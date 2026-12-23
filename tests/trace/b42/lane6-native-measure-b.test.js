@@ -1,4 +1,5 @@
 // @test-size medium
+// @test-serial
 // Batch-42 lane 6, file B — asset routing, code paths, features, errors, recheck and open-gate
 // rows (V5-13:284 286 287 288 289 291 292 293 295 296). Every driving case reads its numbers from
 // a real drive executed by tests/trace/b42/helpers-lane6.js: the real src/native/prebuilds.js

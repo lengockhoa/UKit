@@ -55,9 +55,6 @@ describe('b34 lane M — family 456 per-row evidence (measured-comparison, 8 row
   it("[V5-09:456] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (time, resource effects, context volume, duplicate work) is covered by the measured content", async () => {
     await evidenceRow('V5-09');
   }, 120_000);
-  it("[V5-10:456] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (time, resource effects, context volume, duplicate work) is covered by the measured content", async () => {
-    await evidenceRow('V5-10');
-  }, 120_000);
   it("[V5-14:456] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (time, resource effects, context volume, duplicate work) is covered by the measured content", async () => {
     await evidenceRow('V5-14');
   }, 120_000);

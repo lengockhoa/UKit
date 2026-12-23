@@ -1,4 +1,5 @@
 // tests/trace/b47/lane4-mission-propagation-b.test.js — batch b47 lane 4, rows 11-20
+// @test-serial
 // (V5-03:437..440 + V5-09:071,205,223,260,279,299)
 // class=measure: real bench children, the in-process decision seam, the mission propagation runtime
 // over temp project roots, and measured child processes. Numbers are measured, never invented.

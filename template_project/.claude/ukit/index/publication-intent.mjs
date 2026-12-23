@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:cb3c2a1ff51a0a98fb235ff6b068f5fbad8b2b280bd0532765bf49289f330d81';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:b6e842487cac1a59403086961d29dff644c65a7bd0a65d085673b0138beca16b';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -206,7 +206,7 @@ function authorizedSubjects(promptText) {
 function properNames(promptText) {
   const raw = String(promptText).normalize('NFC').replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFD').replace(/[̀-ͯ]/g, '');
   const out = new Set();
-  for (const m of raw.matchAll(/(?<=[^\s.!?;:\n*#>\-\d)][ \t]+)([A-Z][A-Za-z0-9_-]{2,})\b/g)) out.add(m[1].toLowerCase());
+  for (const m of raw.matchAll(/(?=[A-Z])(?<=[^\s.!?;:\n*#>\-\d)][ \t]+)([A-Z][A-Za-z0-9_-]{2,})\b/g)) out.add(m[1].toLowerCase());
   return out;
 }
 const GATE_LEAD = /\b(?:bi bao|bao rang|reports?|reported|says?|said|shows?|showed|message|thong bao|log|logs|gate|gates|hook|hooks)\b/;
@@ -236,12 +236,12 @@ export function publicationScope(promptText = '') {
 function publicationScopeUncached(promptText = '') {
   const plain = String(promptText).normalize('NFC')
     .replace(/\bdùng\b/giu, 'su dung').replace(/đừng/giu, 'khong')
-    .replace(/(^|[\n;.]\s*)([ \t]*(?:[-*+•]|\d+[.)])?[ \t]*)dung(?=\s+(?:publish|release|npm|git|run|fix|sua)\b)/gi, '$1$2khong')
+    .replace(/(?=dung)(?<=(?:^[ \t]*|[\n;.]\s*)(?:(?:[-*+•]|\d+[.)])[ \t]*)?)dung(?=\s+(?:publish|release|npm|git|run|fix|sua)\b)/gi, 'khong')
     .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
     .replace(/```[^]*?```|~~~[^]*?~~~/g, '').replace(/^[ \t]*>.*$/gm, '')
     .replace(/[“"][^”"\n]*[”"]|‘[^’\n]*’/g, '')
     .replace(/\b(?:not a request to|khong phai yeu cau)\b[^.;\n]*(?=[.;\n]|$)/g, 'review')
-    .replace(/^([ \t]*(?:[-*+•]|\d+[.)])?[ \t]*)(?:(?:hay|vui long|xin)\s+)+/gm, '$1')
+    .replace(/^([ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]*)?)(?:(?:hay|vui long|xin)\s+)+/gm, '$1')
     .replace(/\bout of scope\s*:[^.;\n]*/g, 'review')
     .replace(/(?:^|(?<=[.;\n]))\s*(?:to\s+[^.;\n]{0,80},\s*you can\s+|(?:the\s+)?reviewer\s+suggested\s*:)\s*[^.;\n]*(?=[.;\n]|$)/g, '');
   let section = null;
@@ -348,7 +348,8 @@ function ordersPublicationFromText(scopedText = '') {
     const bullet = /^\s*(?:[-*\u2022]|\d+[.)])\s+/.test(line);
     if (!line.trim()) { blockNegated = false; continue; }
     if (!bullet) blockNegated = line.trim().length <= 80 && (PUBLISH_ORDER_NEGATOR.test(line) || PUBLISH_ORDER_HEADER.test(line)) && /:\s*$|^[^.]{0,40}$/.test(line.trim()) && !/\bnpm\s+publish\b/.test(line);
-    for (const sentence of line.split(/\s*;\s*|\.\s+|\.$/)) {
+    // here and below a run of blanks or a long token is entered only at its start: from every position it took seconds
+    for (const sentence of line.split(/(?:(?<!\s)\s+)?;\s*|\.\s+|\.$/)) {
       for (const hard of sentence.split(/\bthen\b|\bbut\b|\binstead\b/)) {
         let negated = bullet && blockNegated;
         for (const raw of hard.split(/,|\band\b|\bor\b|\bnor\b/)) {
@@ -469,7 +470,10 @@ export function neutralizeNonOrders(text) {
     .replace(/"[^"\n]*\s[^"\n]*"|`[^`\n]*\s[^`\n]*`|\u201c[^\u201d\n]*\u201d/g, ' ')
     .replace(/\b(?:uu tien|prefer(?:red)?)\s+(?:a\s+|an\s+)?(?:configuration|config|cau hinh)\s+(?:change|changes|update|thay doi)\b/g, ' ')
     .replace(/\b(?:neu\s+(?:chi\s+)?(?:phai|can|thieu|khong du|bang chung chua du)(?![^.;\n]*\b(?:restart|deploy|xoa|delete|remove|cancel)\b)|if\s+(?:needed|necessary|required|evidence is insufficient))\b[^.;\n]*/g, ' ')
-    .replace(/[^.;\n]*\b(?:nao|gi|sao|the nao|bao nhieu)\b[^.;\n]*\?/g, ' ')
+    .replace(/[^.;\n]+/g, (part) => { // a question, up to its last '?'; one pass, because one regex for it took 18 s on a 20k line
+      const q = part.lastIndexOf('?');
+      return q >= 0 && /\b(?:nao|gi|sao|bao nhieu)\b/.test(part.slice(0, q)) ? ` ${part.slice(q + 1)}` : part;
+    })
     .replace(/\b(?:truoc khi|before)\s+(?:quay lai|tro lai|returning|going back|you (?:go|return)|we (?:go|return))\b[^.;\n]*/g, ' ')
     .replace(/\b(?:cua|do|tu)\s+chinh\b|\bchinh\s+(?:cac|nhung|phien|no|minh|toi|ban than)\b/g, ' ')
     .replace(/\bchinh\s+(?:xac|sach)\b|\b(?:phuong an|cach|de xuat|ban)\s+(?:sua|fix)\b|\b(?:diem|cho|muc|phan)\s+(?:phai|can|nen)\s+(?:sua|fix)\b/g, ' ')
@@ -477,14 +481,14 @@ export function neutralizeNonOrders(text) {
     .replace(/\bwrite\s+permission\b/g, 'permission')
     .replace(/\b(?:state|status)\s+changes?\b/g, ' ')
     .replace(/\b(?:proposed|suggested|recommended|minimal|each|the|an?|any|that|this|no|which|exact|smallest|possible)\s+fix(?:es)?\b/g, ' ')
-    .replace(/(?:^|[\n.;])[ \t]*(?:[-*+•]|\d+[.)])?[ \t]*(?:outputs?|reports?|deliverables?|each|lists?|includes?|fields?|format|sections?|columns?)(?:\s+\w+){0,3}?\s*:(?:[^\n.;]|\.(?=\w))*/g,
+    .replace(/(?:^|[\n.;])[ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]*)?(?:outputs?|reports?|deliverables?|each|lists?|includes?|fields?|format|sections?|columns?)(?:\s+\w+){0,3}?\s*:(?:[^\n.;]|\.(?=\w))*/g,
       (span, offset, whole) => {
         const fixNouns = /\bfix(?:es)?(?:\s+applied\b|\s+(?:directions?|lists?|plans?|suggestions?|proposals?|items?|entries?|notes?|findings?|acceptance|recommendations?)\b)(?=\s*(?:,|$))|\bfixes\b(?=\s*(?:,|$))/g;
         const residual = span.replace(fixNouns, ' ');
         if (residual === span) return span;
         if (new RegExp(`\\b(?:then|${NON_ORDER_VERBS}|${ORDER_VERBS})\\b`).test(residual)) return span;
         const tail = whole.slice(offset + span.length);
-        if (tail.split(/\s*(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b)\s*/).some((clause) => CLAUSE_ORDER_LEAD.test(clause))) return span;
+        if (tail.split(/(?:(?<!\s)\s+)?(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b)\s*/).some((clause) => CLAUSE_ORDER_LEAD.test(clause))) return span;
         return residual;
       });
 }
@@ -509,7 +513,7 @@ export function declaredReadOnly(promptText, releasePolicy) {
     .replace(/```[\s\S]*?```/g, ' ').replace(/^[ \t]*>.*$/gm, ' ');
   if (!READ_ONLY_DECLARATION.test(plain)) return false;
   const text = neutralizeNonOrders(plain);
-  const clauses = text.split(/\s*(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b)\s*/)
+  const clauses = text.split(/(?:(?<!\s)\s+)?(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b)\s*/)
     .map((clause) => clause.split(/\bwithout\b/)[0])
     .filter((clause) => !/\b(?:do not|don't|never|khong)\b|^[\s*+•>\d.)-]*(?:(?:vui long|xin|hay|please)\s+)*dung\b/.test(clause));
   return /\b(?:audit|inspect|review|analyze|analyse|explain|read|investigate|investigation|inventory|forensic|root cause|kiem tra|kiem ke|phan tich|dieu tra|doc log|tim hieu)\b/.test(text.replace(/\bread[\s_-]*only\b/g, 'task mode'))
@@ -529,7 +533,7 @@ const bansTestRuns = (promptText) => {
 export function isVerificationOnlyRequest(promptText) {
   const plain = String(promptText ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
     .replace(/```[\s\S]*?```/g, ' ').replace(/^[ \t]*>.*$/gm, ' ');
-  const clauses = neutralizeNonOrders(plain).split(/\s*(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b|\broi\b)\s*/)
+  const clauses = neutralizeNonOrders(plain).split(/(?:(?<!\s)\s+)?(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b|\broi\b)\s*/)
     .map((clause) => clause.split(/\bwithout\b/)[0]);
   return clauses.some((clause) => VERIFY_LEAD.test(clause)) && !hasExplicitOrder(clauses)
     && !clauses.some((clause) => CHANGE_LEAD.test(clause));
@@ -735,7 +739,7 @@ const collapseInspectionSentences = (text) => text.replace(INSPECTION_SENTENCE, 
 
 function actionableClauses(promptText) {
   const text = neutralizeBannedLists(neutralizeNonOrders(collapseInspectionSentences(String(promptText).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase())));
-  const clauses = text.split(/\s*(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b|\broi\b(?=\s+(?:redeploy|deploy|restart|khoi dong lai|trien khai)\b))\s*/);
+  const clauses = text.split(/(?:(?<!\s)\s+)?(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b|\broi\b(?=\s+(?:redeploy|deploy|restart|khoi dong lai|trien khai)\b))\s*/);
   const actionable = clauses.map((clause) => clause.split(/\bwithout\b/)[0]).filter((clause) => !/\b(?:do not|don't|never|khong)\b|^[\s*+•>\d.)-]*(?:(?:vui long|xin|hay|please)\s+)*dung\b/.test(clause)
     && !/^[\s*+•>\d.)-]*(?:(?:please|just|hay|vui long|now|also)\s+)*(?:audit|inspect|review|analyze|analyse|explain|read|kiem tra|phan tich)\b/.test(clause)
     // A fragment led by a subordinator continues the previous clause's predicate ("…, including source
@@ -931,7 +935,7 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
   const statusWrapUp = /^[\s*+•>\d.)-]*(?:(?:please|hay|vui long)\s+)*(?:check|status|report|show|summari[sz]e|kiem tra|bao cao)\b/.test(actionable[0] || '')
     && actionable.some((clause) => /^[\s*+•>\d.)-]*(?:report|bao cao)\s*$/.test(clause));
   // File-path tokens name artifacts, not orders: "docs/plans/deploy.md" is not a deploy order.
-  const unpathed = (clause) => clause.replace(/[a-z0-9_.-]*\/[a-z0-9_./-]*|[a-z0-9_-]+\.(?:md|txt)\b/g, ' ');
+  const unpathed = (clause) => clause.replace(/(?<![a-z0-9_.-])[a-z0-9_.-]*\/[a-z0-9_./-]*|(?:(?<![a-z0-9_-])|(?<=\.(?:md|txt)))[a-z0-9_-]+\.(?:md|txt)\b/g, ' ');
   const runtimeClause = (clause) => !operationNotOrdered(clause) && /(?<!\b(?:process|crash|hard|soft|graceful|after|upon|during|across|following)\s)\b(?:restart|redeploy|deploy|khoi dong lai|trien khai\s+(?:len\s+)?(?:service|server|production|prod|staging|dich vu|may chu|moi truong))\b/.test(unpathed(clause))
     && !/\.[cm]?[jt]sx?\b/.test(clause) && !/\bgit\b/.test(clause);
   const runtimeOperation = actionable.some(runtimeClause);
@@ -960,7 +964,7 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
     const noun = CONFIG_NOUN.exec(clause);
     return !CONFIG_CHANGE_REPORT_CLAUSE.test(clause) || Boolean(noun && noun.index > verb.index);
   });
-  const repository = Boolean(targetFile) || /[\w.-]+\.(?:json|ya?ml|toml|ini)\b/.test(text);
+  const repository = Boolean(targetFile) || /[\w.-]\.(?:json|ya?ml|toml|ini)\b/.test(text);
   const mutationWord = /\b(?:implement|fix|refactor|modify|edit|write|update|add|create|build|make|install|deploy|remove|delete|rename|replace|change|sua|viet|chinh|them|tao|xoa|doi|cai|cap nhat)\b/.test(text);
   const ACTIONABLE_MUTATION_ORDER = /(?<!\b(?:what|which|how|nao|gi)\s)(?<!thay )\b(?:implement|fix(?:es)?|refactor|modify|edit|write|update|add|create|build|make|install|deploy|remove|delete|rename|replace|change|sua|viet|chinh|them|tao|xoa|doi|cai|cap nhat)\b/;
   const configReportQuestion = !actionable.some((clause) => ACTIONABLE_MUTATION_ORDER.test(clause))

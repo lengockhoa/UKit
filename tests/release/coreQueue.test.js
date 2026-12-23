@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { planBatches, buildQueue, publishQueue, claimChunk, markChunkDone, undoneChunks, laneMayClaim } from '../../scripts/release/core-plan.mjs';
+import { planBatches, buildQueue, publishQueue, claimChunk, markChunkDone, undoneChunks, laneMayClaim, splitSerial, serialChunks, markChunkEnded, runningChunks } from '../../scripts/release/core-plan.mjs';
 
 const roots = [];
 afterEach(() => { for (const r of roots.splice(0)) fs.rmSync(r, { recursive: true, force: true }); });
@@ -68,6 +68,20 @@ describe('core work queue', () => {
     const first = publishQueue(dir, [{ files: ['a'], priority: [] }]);
     const second = publishQueue(dir, [{ files: ['b'], priority: [] }]);
     expect(second).toEqual(first);
+  });
+  it('files marked @test-serial leave the shared chunks and come last, one per chunk', () => {
+    const root = tmp();
+    for (const [f, text] of [['a.test.js', '// @test-size small\n// @test-serial compares wall times\n'], ['b.test.js', "const s = '// @test-serial';\n"], ['c.test.js', '// @test-serial\n']]) fs.writeFileSync(path.join(root, f), text);
+    const { parallel, serial } = splitSerial(['c.test.js', 'a.test.js', 'b.test.js', 'gone.test.js'], root);
+    expect(parallel).toEqual(['b.test.js', 'gone.test.js']);
+    expect(serialChunks(serial)).toEqual([{ files: ['a.test.js'], priority: [], serial: true }, { files: ['c.test.js'], priority: [], serial: true }]);
+  });
+  it('a serial chunk waits for claimed chunks that have not ended, and is claimed from its own range', () => {
+    const dir = path.join(tmp(), 'q'); fs.mkdirSync(dir);
+    expect([claimChunk(dir, 2), claimChunk(dir, 2), claimChunk(dir, 2)]).toEqual([0, 1, null]);
+    markChunkEnded(dir, 1); expect(runningChunks(dir)).toEqual([0]);
+    markChunkEnded(dir, 0); expect(runningChunks(dir)).toEqual([]);
+    expect([claimChunk(dir, 4, 2), claimChunk(dir, 4, 2), claimChunk(dir, 4, 2)]).toEqual([2, 3, null]);
   });
   it('refuses a plan that does not cover the list', () => {
     const plan = planBatches(files, 1, { timing });

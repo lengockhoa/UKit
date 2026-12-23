@@ -114,8 +114,9 @@ export const ROUTE_CATALOG = [
       { type: 'prompt', regex: /\b(auth|authorization|permission|secret|token|security|validation|sanitize|injection|xss|csrf)\b/i, score: 4 },
       { type: 'prompt', regex: /(\b(security (scan|audit|review)|vulnerabilit(y|ies)|cve-?\d*|pentest|penetration test|hacked|breach)\b|b[aả]o m[aậ]t|l[ỗo] h[ổo]ng|b[ịi] hack|qu[ée]t b[aả]o m[aậ]t)/i, score: 6 },
       // a plain "scan the project" request is a security scan ("scan cho tôi project", "quét dự án", "scan my repo"),
-      // unless it names another purpose ("scan the repo for unused files")
-      { type: 'prompt', regex: /(?!(?![^.!?\n]*(?:secur|vuln|cve|b[aả]o m[aậ]t|l[ỗo] h[ổo]ng))[^.!?\n]*\b(?:unused|dead[- ]code|todos?|fixme|performance|slow|typos?|duplicat\w*|large files?|coverage|lint|formatting|unreferenced|orphan\w*|c[oô]ng n[oợ]|tr[uù]ng l[aặ]p|d[uư] th[uừ]a|kh[oô]ng d[uù]ng)(?![\p{L}\p{N}]))(?:\bscan\b(?:\s+\S+){0,3}?\s+(?:project|repo|repository|codebase|source|d[ựu] [áa]n)\b|\bqu[ée]t\s+(?:cho\s+t[ôo]i\s+|gi[úu]p\s+(?:t[ôo]i\s+)?)?(?:project|repo|codebase|source|code|d[ựu] [áa]n))/iu, score: 6 },
+      // unless it names another purpose ("scan the repo for unused files");
+      // the look-ahead starts only at the verb and is bounded, so a long one-line prompt stays cheap
+      { type: 'prompt', regex: /(?=scan\b|qu[ée]t\s)(?!(?![^.!?\n]{0,300}(?:secur|vuln|cve|b[aả]o m[aậ]t|l[ỗo] h[ổo]ng))[^.!?\n]{0,300}\b(?:unused|dead[- ]code|todos?|fixme|performance|slow|typos?|duplicat\w*|large files?|coverage|lint|formatting|unreferenced|orphan\w*|c[oô]ng n[oợ]|tr[uù]ng l[aặ]p|d[uư] th[uừ]a|kh[oô]ng d[uù]ng)(?![\p{L}\p{N}]))(?:\bscan\b(?:\s+\S+){0,3}?\s+(?:project|repo|repository|codebase|source|d[ựu] [áa]n)\b|\bqu[ée]t\s+(?:cho\s+t[ôo]i\s+|gi[úu]p\s+(?:t[ôo]i\s+)?)?(?:project|repo|codebase|source|code|d[ựu] [áa]n))/iu, score: 6 },
       { type: 'command', regex: /\b(audit|npm audit|pnpm audit|yarn audit)\b/i, score: 3 },
       { type: 'file', regex: /\b(auth|security|secret|token|permission|credential|session)\b/i, score: 3 },
     ],

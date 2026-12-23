@@ -485,6 +485,10 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       for (const r of rows) log(`[UKit] mission: worktree ${path.basename(r.path)}: ${r.worktree ? 'bound' : 'unbound'} (${r.reason})`);
       return;
     }
+    if (sub === 'capture' || sub === 'restore') {
+      // Codex has no session hooks: these two calls start the temp-folder sweep the other hosts run at session start and turn end.
+      try { const t = await import(pathToFileURL(path.join(projectRoot, '.claude/ukit/runtime/tmp-clean.mjs')).href); const c = t.resolveConfig(projectRoot); if (c.enabled) t.startClean({ projectRoot, idleMinutes: c.idleMinutes }); } catch { /* older runtime */ }
+    }
     if (sub === 'capture') {
       const mi = argv.indexOf('--master');
       let text; let masterFile;

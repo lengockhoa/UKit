@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
-import { acquireController } from '../../template_project/.claude/ukit/runtime/mission/controller.mjs';
+import { acquireController, CONTROLLER_TTL_MS } from '../../template_project/.claude/ukit/runtime/mission/controller.mjs';
 import {
   setPlan, setCandidate, addEvidence, grantRelease, readPlan, nextStep, publishDecision, updateMilestone, recordDecision, _planFoldFile,
 } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
@@ -25,10 +25,10 @@ describe('V5-14 evidence producer and continuation', () => {
   it('after a controller takeover the earlier producer generation stays distinguishable from the new one', async () => {
     const c = await setup('sA');
     await setPlan({ ...c, objective: 'x', milestones: [{ id: 'm', title: 'm' }] });
-    await acquireController({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'sA', ttlMs: 60 });
+    await acquireController({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'sA' });
     await addEvidence({ ...c, sessionKey: 'sA', kind: 'review', ref: 'old' });
-    await new Promise((r) => setTimeout(r, 120));
-    const take = await acquireController({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'sB' });
+    // the clock of the takeover is past sA's lease, however long the steps above took
+    const take = await acquireController({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'sB', now: Date.now() + CONTROLLER_TTL_MS + 1000 });
     expect(take.ok).toBe(true);
     await addEvidence({ ...c, sessionKey: 'sB', kind: 'review', ref: 'new' });
     const ev = readPlan(c.projectRoot, c.missionId).evidence;

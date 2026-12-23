@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium
 // Batch-40 lane 7, file C — A29 parity over real live source and scoped fixtures (347),
 // preserved behavior (369), concrete project/owner/operation limits (370), contract-covered
@@ -54,7 +55,7 @@ describe('b40 lane 7 / file C — A29 parity, preserved behavior, limits, variat
     expect(L.project.corruptSchemaFallback.mode).toBe('full');
     expect(L.project.corruptSchemaFallback.reason).toBeTruthy();
     // Operation limit: the 1 ms deadline resolves fast with a failure — never hangs.
-    expect(L.operation.deadlineMs).toBe(1);
+    expect(L.operation.deadlineMs).toBe(50);
     expect(L.operation.resolvedMs).toBeLessThan(10_000);
     expect(L.operation.honored).toBe(true);
     expect(L.operation.reason).toBeTruthy();

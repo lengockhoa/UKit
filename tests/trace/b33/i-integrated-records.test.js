@@ -79,7 +79,7 @@ const INV030 = {
   'V5-15': { test: 'tests/hooks/createScopeGuard.test.js', title: '3 edge: dot-dot collapse and symlink escape are denied', fixture: 'template_project/.claude/hooks/handoff-model-guard.sh', sig: 'create scope guard symlink escape denied dot-dot collapse', recTest: 'tests/core/fileOpsExdev.test.js' },
   'V5-16': { test: 'tests/trace/b29/a3-cargo-detection.test.js', title: '[A3-V516059-pin] the crate toolchain pin and the lockfile reach the derived cargo command through real detection', fixture: 'template_project/.claude/ukit/index/lib/index-core.mjs', sig: 'cargo toolchain pin lockfile derived command detection', recTest: 'tests/cli/index.test.js' },
   'V5-17': { test: 'tests/trace/b21/v5-17-memory-authority.test.js', title: '[V5-17:046] owner decision, verified fact, tentative observation and obsolete guidance each come back with a different, correct standing', fixture: 'src/core/memory/storeV2.js', sig: 'memory standing owner decision verified fact obsolete guidance', recTest: 'tests/decision/registry.test.js' },
-  'V5-18': { test: 'tests/trace/b21/v5-18-writer-ownership.test.js', title: '[V5-18:144] [V5-18:199] two writer processes holding the same snapshot: exactly one wins, the other is rejected as a stale snapshot and its edit never lands', fixture: 'template_project/.claude/ukit/index/safe-patch.mjs', sig: 'two writers same snapshot one wins other rejected stale snapshot', recTest: 'tests/core/freshness.test.js' },
+  'V5-18': { test: 'tests/trace/b21/v5-18-writer-ownership.test.js', title: '[V5-18:144] [V5-18:199] two writer processes holding the same snapshot: exactly one wins, the other is rejected as a stale snapshot and its edit never lands', fixture: 'template_project/.claude/ukit/index/safe-patch.mjs', sig: 'safe-patch stale snapshot rejected: file changed since expectSha was taken', recTest: 'tests/trace/b27/b-safe-patch-receipt.test.js' },
   'V5-19': { test: 'tests/hooks/chainTelemetryRowShape.test.js', title: 'records the failure taxonomy on a row whose gate was killed', fixture: 'template_project/.claude/ukit/runtime/hook-chain-runner.mjs', sig: 'hook chain telemetry row taxonomy killed gate', recTest: 'tests/hooks/hookTelemetry.test.js' },
   'V5-20': { test: 'tests/mission/language.test.js', title: 'mostly-Vietnamese text with English identifiers is Vietnamese', fixture: 'template_project/.claude/ukit/runtime/mission/language.mjs', sig: 'language report vietnamese diacritics deliverable policy', recTest: 'tests/mission/language.test.js' },
 };
@@ -436,7 +436,7 @@ describe('b33 integrated-candidate lane: family driving tests over real entry po
       expect(foreignTest, `${ws}:030 the foreign failure signature recommends a different real tracked test`).not.toBe(inv.recTest);
       expect(/\.test\.js$/.test(foreignTest) && isTracked(foreignTest), `${ws}:030 the foreign recommendation is a real tracked repo test too`).toBe(true);
     }
-  }, 30_000);
+  }, 120_000);
 
   it('reviews the post-integration diff, the operation effects, the untouched user-owned state and the claimed acceptance against scope through the record entry point, per pooled integrated-candidate row', async () => {
     expect(DRIVING_TITLES['460']).toBe('reviews the post-integration diff, the operation effects, the untouched user-owned state and the claimed acceptance against scope through the record entry point, per pooled integrated-candidate row');
@@ -446,7 +446,7 @@ describe('b33 integrated-candidate lane: family driving tests over real entry po
       await expectRow460(ws);
     }
     expectScopeGuard();
-  }, 30_000);
+  }, 120_000);
 
   it('drives the packaged installed artifact and the deterministic fixture path and records which was observed, per pooled integrated-candidate row', async () => {
     expect(DRIVING_TITLES['455']).toBe('drives the packaged installed artifact and the deterministic fixture path and records which was observed, per pooled integrated-candidate row');
@@ -483,5 +483,5 @@ describe('b33 integrated-candidate lane: family driving tests over real entry po
     for (const rec of OBSERVED455) {
       expect(rec.observed, `${rec.item}: the record names which source was observed`).toEqual(['packaged-artifact', 'deterministic-fixture']);
     }
-  }, 30_000);
+  }, 120_000);
 });

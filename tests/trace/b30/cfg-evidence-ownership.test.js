@@ -55,7 +55,7 @@ describe('b30 lane cfg: mission/controller.mjs + mission/plan.mjs consume zero c
     resetCfgReads();
     await setPlan({ projectRoot: root, missionId, objective: 'handoff proof', milestones: [{ id: 'A' }] });
     // the primary session holds the controller lease
-    const lease = await acquireController({ projectRoot: root, missionId, sessionKey: 's1', ttlMs: 100 });
+    const lease = await acquireController({ projectRoot: root, missionId, sessionKey: 's1', ttlMs: 60000 });
     expect(lease).toMatchObject({ ok: true });
     // primary session writes evidence: attributed to s1 WITH the held lease generation
     await addEvidence({ projectRoot: root, missionId, kind: 'release-verify', ref: 'rv-1', sessionKey: 's1' });
@@ -65,8 +65,7 @@ describe('b30 lane cfg: mission/controller.mjs + mission/plan.mjs consume zero c
     expect(refused).toMatchObject({ ok: false, reason: 'controller-held' });
     // the worker takes over after the primary's short lease expires: a NEW generation is minted,
     // the worker's result carries worker + its own generation (a live lease is never stolen)
-    await new Promise((r) => setTimeout(r, 150));
-    const takeover = await acquireController({ projectRoot: root, missionId, sessionKey: 'worker-2', ttlMs: 60000 });
+    const takeover = await acquireController({ projectRoot: root, missionId, sessionKey: 'worker-2', ttlMs: 60000, now: Date.now() + 61000 });
     expect(takeover).toMatchObject({ ok: true, tookOver: true });
     expect(takeover.generation).toBeGreaterThan(1);
     await addEvidence({ projectRoot: root, missionId, kind: 'review', ref: 'rev-1', sessionKey: 'worker-2' });

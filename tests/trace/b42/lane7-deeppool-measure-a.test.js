@@ -1,3 +1,4 @@
+// @test-serial
 // b42 lane 7 — file A: deep-pool continuation rows V5-13:297..312 (class=measure).
 // Drives real entry points (speed-compare gates, npm pack → installed copy children, Safe Patch
 // post-edit gate, native-parity harness); every measured number comes from the real runs in

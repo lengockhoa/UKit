@@ -30,7 +30,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   PUBLISHED_CANDIDATE, PUBLISHED_VERSION, ROOT, SENTENCES,
-  expectConsumerEvidenceSet, expectSentenceIdentity, generatorRecord, makeTmpTracker,
+  expectConsumerEvidenceSet, expectSentenceIdentity, finalGeneratorRecord, generatorRecord, makeTmpTracker,
   publishDecision, runGenerator,
 } from './lane2-helpers.mjs';
 
@@ -79,7 +79,7 @@ describe('b35 lane 2, family 461 part A — the recorded delivery-scope determin
     expect(entry.reason, `${ws}:461 the recorded reason names the open v5 integration task`).toContain('open v5 integration task');
     // (c) or is the final authorized delivery scope: the owner --final flag flips the SAME slice
     //     through the REAL subprocess — both horns of the disjunction are drivable, not prose.
-    const finalRecord = generatorRecord(tmp, ['--final', ws]);
+    const finalRecord = finalGeneratorRecord(tmp, ws);
     const finalEntry = finalRecord.slices.find((e) => e.workstream === ws);
     expect(finalEntry.determination, `${ws}:461 the owner final flag records the slice as the final authorized delivery scope`).toBe('final-delivery');
     expect(finalEntry.reason, `${ws}:461 the final reason names the final authorized delivery scope`).toContain('final authorized delivery scope');

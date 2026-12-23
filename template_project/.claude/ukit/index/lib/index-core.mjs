@@ -4405,6 +4405,24 @@ function basenameStemTokens(filePath) {
   return tokens;
 }
 
+// In a query of several words, a word that is itself a compound identifier
+// (`JsonGraphStore _load`) names one symbol: the file declaring exactly that name
+// beats files that only share its token pieces.
+const NAMED_SYMBOL_BONUS = 3;
+let namedWordsQuery = null;
+let namedWords = new Set();
+function compoundIdentifierWords(rawQuery) {
+  if (rawQuery !== namedWordsQuery) {
+    const words = String(rawQuery ?? '').split(/[^\p{L}\p{N}_$]+/u).filter(Boolean);
+    namedWords = new Set(words.length < 2 ? [] : words
+      .filter((word) => /[a-z0-9][A-Z]|[^_]_[^_]/.test(word))
+      .map((word) => buildTextSearchDescriptor(word).compact)
+      .filter((compact) => compact.length >= 6));
+    namedWordsQuery = rawQuery;
+  }
+  return namedWords;
+}
+
 function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, searchDescriptor, tokenWeights = null }) {
   let score = 0;
   const reasons = [];
@@ -4443,6 +4461,7 @@ function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, search
     reasons.push('basename_covered');
   }
 
+  const namedSymbols = compoundIdentifierWords(rawQuery);
   const symbolHits = [];
   for (const symbolDescriptor of searchDescriptor.symbols) {
     if (
@@ -4486,6 +4505,11 @@ function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, search
         symbolScore += 3;
         symbolReasons.push(`symbol_fuzzy:${symbolDescriptor.name}`);
       }
+    }
+
+    if (symbolContributed && namedSymbols.has(symbolDescriptor.descriptor.compact)) {
+      symbolScore += NAMED_SYMBOL_BONUS;
+      symbolReasons.push(`symbol_named:${symbolDescriptor.name}`);
     }
 
     if (symbolScore > 0) {

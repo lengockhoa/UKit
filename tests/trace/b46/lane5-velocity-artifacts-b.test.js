@@ -1,3 +1,4 @@
+// @test-serial
 // Batch-46 lane 5, file B of 2 — class=measure, V5-12 workstream sweep. Rows 11-20 of the batch
 // rows (lane5-rows.json): V5-12:143/147/181/185/202/206/221/222/224/283. Every driving it() below
 // waits on the memoized lane5Record() (or minutesRecord() for the minutes-scale row) built by

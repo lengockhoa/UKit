@@ -1,3 +1,4 @@
+// @test-serial: it asserts a wall-clock limit of a few hundred ms
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';

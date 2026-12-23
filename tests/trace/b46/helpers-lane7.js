@@ -743,7 +743,9 @@ export function authorityWaitDrive() {
         const liveWindow = !settled;
         const t0 = Date.now();
         const view = npmViewSync([PKG, 'version']);
-        const tree = treeSnapshot(realPkgRoot);
+        // npm swaps the package folder with two renames; a read between them is repeated (at most 1 s)
+        let tree = treeSnapshot(realPkgRoot);
+        for (let i = 0; i < 10 && !tree.length; i++) { await sleep(100); tree = treeSnapshot(realPkgRoot); }
         if (liveWindow) {
           samples.push({
             at: new Date().toISOString(),

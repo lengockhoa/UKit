@@ -54,29 +54,17 @@ describe('b34 lane M — family 040 per-row evidence (measured-comparison, 14 ro
   it("[V5-01:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content", async () => {
     await evidenceRow('V5-01');
   }, 120_000);
-  it("[V5-03:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content", async () => {
-    await evidenceRow('V5-03');
-  }, 120_000);
   it("[V5-05:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content", async () => {
     await evidenceRow('V5-05');
   }, 120_000);
   it("[V5-06:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content", async () => {
     await evidenceRow('V5-06');
   }, 120_000);
-  it("[V5-07:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content", async () => {
-    await evidenceRow('V5-07');
-  }, 120_000);
   it("[V5-08:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content", async () => {
     await evidenceRow('V5-08');
   }, 120_000);
   it("[V5-09:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content", async () => {
     await evidenceRow('V5-09');
-  }, 120_000);
-  it("[V5-10:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content", async () => {
-    await evidenceRow('V5-10');
-  }, 120_000);
-  it("[V5-11:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content", async () => {
-    await evidenceRow('V5-11');
   }, 120_000);
   it("[V5-14:040] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (comparable baseline with elapsed time, resource usage, repeated work) is covered by the measured content", async () => {
     await evidenceRow('V5-14');

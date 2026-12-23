@@ -1,4 +1,5 @@
 // @test-size medium — 10 driving cases (rows 11-20 of batch-46 lane 6, class=measure, mixed
+// @test-serial
 // grammar): native hot-path/profile rows + the V5-18 file-intelligence baseline rows. Heavy
 // machinery lives in ./helpers-lane6.js; each it() drives the real surfaces through the memoized
 // serialized records, asserts every operative clause on the measured output, persists the row

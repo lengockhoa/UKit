@@ -1,3 +1,4 @@
+// @test-serial
 // Batch-44 lane 5, file B of 2 — V5-13 (single workstream, deep pool 1/2): measured
 // performance-tradeoff drives over the real speed-compare gates and the real recorded artifacts.
 // Rows here: 399 receipt/result/scope reconciliation · 400 direct references to the observed

@@ -216,17 +216,27 @@ function classify(cf) {
   return 'js-cpu';
 }
 // cold = generated index cache removed first (full rebuild); warm = rerun against the cache the cold run wrote.
-const coldCache = () => fs.rmSync(path.join(repo, '.cache', 'index'), { recursive: true, force: true, maxRetries: 5 });
+// Works on a copy of the tracked files: the checkout's own index is in use by the session and by other tests.
+const repoCopy = path.join(tmp, 'repo-copy');
+for (const rel of sh('git', ['ls-files', '-z'], { cwd: repo }).stdout.split('\0').filter(Boolean)) {
+  const from = path.join(repo, rel);
+  if (!fs.existsSync(from) || !fs.lstatSync(from).isFile()) continue;
+  fs.mkdirSync(path.dirname(path.join(repoCopy, rel)), { recursive: true });
+  fs.copyFileSync(from, path.join(repoCopy, rel));
+}
+sh('git', ['init', '-q'], { cwd: repoCopy });
+sh('git', ['add', '-A'], { cwd: repoCopy });
+const coldCache = () => fs.rmSync(path.join(repoCopy, '.cache', 'index'), { recursive: true, force: true, maxRetries: 5 });
 const profiles = {};
 for (const [mode, env] of [['jsReference', { UKIT_NATIVE: '0' }], ['nativeEnabled', { UKIT_NATIVE: '', UKIT_NATIVE_BIN: bin }]]) {
   coldCache();
-  profiles[`${mode}Cold`] = profile(`repo-${mode}-cold`, repo, env);
-  profiles[`${mode}Warm`] = profile(`repo-${mode}-warm`, repo, env);
+  profiles[`${mode}Cold`] = profile(`repo-${mode}-cold`, repoCopy, env);
+  profiles[`${mode}Warm`] = profile(`repo-${mode}-warm`, repoCopy, env);
 }
 // Unprofiled cold full-build wall clock (cache removed before each run), same binary/inputs, median of 3.
 function coldWall(env) {
   const xs = [];
-  for (let i = 0; i < 3; i += 1) { coldCache(); const t = performance.now(); sh(process.execPath, [buildIndex, '--root', repo], { env: { ...process.env, ...env } }); xs.push(performance.now() - t); }
+  for (let i = 0; i < 3; i += 1) { coldCache(); const t = performance.now(); sh(process.execPath, [buildIndex, '--root', repoCopy], { env: { ...process.env, ...env } }); xs.push(performance.now() - t); }
   return { medianMs: rounded(median(xs), 0), minMs: rounded(Math.min(...xs), 0) };
 }
 const coldJs = coldWall({ UKIT_NATIVE: '0' });

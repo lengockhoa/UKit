@@ -24,6 +24,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { salvageField } from '../ukit/runtime/hook-field-salvage.mjs';
+import { isTempGarbage, shellPath } from '../ukit/runtime/tmp-clean.mjs';
 
 export const hookFailClosed = true;
 
@@ -37,6 +38,9 @@ const REASON_UNSAFE_TARGET =
   'Unsafe delete target detected; recursive force-delete could cause irreversible damage. UKit defers this to a human decision.';
 const REASON_GENERIC_RM =
   'Recursive force-delete outside safe cleanup targets (dist/build/coverage/.next/.nuxt/.turbo/tmp/.cache/node_modules) is destructive. UKit defers this to a human decision.';
+// Clearing the temp folder is wanted: say what works instead of only refusing.
+const TEMP_HINT =
+  ' Temp files: name one literal path inside the temp folder, or run `node .claude/ukit/runtime/tmp-clean.mjs rm <path>...` / `clean`.';
 const REASON_SALVAGE_REFUSAL =
   'UKit could not fully read this tool-call payload (stdin staging was cut at the deadline/size bound) and the command could not be recovered, so dangerous-command gate cannot prove it safe.';
 
@@ -247,12 +251,42 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
       .replace(/"[^"]*"/g, '"Q"');
   }
 
+  // Garbage in the OS temp folder may go. Not when this command could still move the target: a new link or another TMPDIR.
+  const hint = /\/tmp\b|\/var\/folders\/|\bTMPDIR\b|[\\/]Temp[\\/]/.test(scan) ? TEMP_HINT : '';
+  const tempStable = !/\bln\b|\bmklink\b|TMPDIR/.test(scan.replace(/\$TMPDIR\b|\$\{TMPDIR\}/g, ''));
+  // Something else may have changed or emptied the variable: `$TMPDIR/usr` would then be `/usr`.
+  const varStable = !/\b(?:unset|source|eval|read|env|sudo|su|doas)\b|(?:^|[;&|({\n])\s*\.\s/.test(scan);
+  const SHELL_ROOT = process.platform === 'win32' ? [...'abcdefghijklmnopqrstuvwxyz', 'usr', 'bin', 'var', 'opt', 'clangarm64', 'clang64', 'ucrt64', 'mingw32', 'etc', 'dev', 'proc', 'tmp', 'home', 'cmd', 'mingw64', 'Users', 'Windows'] : []; // what `/` is in Git Bash
+  const atRoot = (top) => { const lit = top.split(/[*?[]/)[0]; try { return [...fs.readdirSync('/'), ...SHELL_ROOT].some((n) => (lit === top ? n.toLowerCase() === top.toLowerCase() : n.toLowerCase().startsWith(lit.toLowerCase()))); } catch { return true; } };
+  const isTempTarget = (word) => {
+    if (!tempStable) return false;
+    // "$TMPDIR/x", "$TMPDIR"/x and $TMPDIR/x are the same word (single quotes would keep the name literal).
+    const v = /^(?:"(\$TMPDIR|\$\{TMPDIR\})(\/[^"'$`\\\s]+)"|"(\$TMPDIR|\$\{TMPDIR\})"(\/[^"'$`\\\s]+)|(\$TMPDIR|\$\{TMPDIR\})(\/[^"'$`\\\s]+))$/.exec(word);
+    const q = /^(["'])([^"'$`\s]+)\1$/.exec(word);
+    if (v && (!varStable || atRoot((v[2] ?? v[4] ?? v[6]).split('/').find(Boolean) ?? ''))) return false;
+    let t = v ? (v[1] ?? v[3] ?? v[5]) + (v[2] ?? v[4] ?? v[6]) : q ? q[2] : word;
+    if (t.length > 1) t = t.replace(/\/+$/, '');
+    if (!v && t.includes('$')) return false;
+    try { return isTempGarbage(shellPath(t, env), { env, projectRoot }); } catch { return false; }
+  };
+  // A plain delete of nothing but such paths is settled here, so the literal patterns below never see it.
+  scan = scan.split(/([;&|\n])/).map((segment) => {
+    const words = segment.trim().split(/\s+/).filter((w) => !/^2?>{1,2}\/dev\/null$/.test(w));
+    if (/^(?:then|do|else)$/.test(words[0])) words.shift();
+    if (words[0] !== 'rm') return segment;
+    const rest = words.slice(1); let n = 0;
+    while (/^-[a-zA-Z]+$|^--(?:recursive|force|verbose)$/.test(rest[n] ?? '')) n += 1;
+    if (rest[n] === '--') n += 1;
+    const targets = rest.slice(n);
+    return targets.length && targets.every(isTempTarget) ? ' true ' : segment;
+  }).join('');
+
   // Blank runs between words are one separator to the shell: `git  reset  --hard` and
   // `git<TAB>push -f` run exactly like the single-space spelling, so the single-space literals
   // below must see them collapsed (newlines stay: they separate commands).
   const flatScan = scan.replace(/[ \t]+/g, ' ');
   for (const literal of DANGEROUS_LITERALS) {
-    if (flatScan.includes(literal)) return emitDangerous(REASON_DANGEROUS, env);
+    if (flatScan.includes(literal)) return emitDangerous(REASON_DANGEROUS + (literal.startsWith('rm ') ? hint : ''), env);
   }
   for (const re of DANGEROUS_REGEXES) {
     if (re.test(flatScan)) return emitDangerous(REASON_DANGEROUS, env);
@@ -351,6 +385,8 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
       if (target.length > 1 && target.endsWith('/')) target = target.slice(0, -1);
       if (isFreshTempTarget(target, segIdx)) {
         // created by this command's own `mktemp -d`: always inside the OS temp area
+      } else if (isTempTarget(target)) {
+        // leftovers of finished work
       } else if (UNSAFE_ONE_TARGET_RE.test(target)) {
         anyUnsafe = true;
         allSafe = false;
@@ -382,8 +418,8 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     else if (!SAFE_DELETE_RE.test(scan)) verdictGeneric = true;
   }
 
-  if (verdictUnsafe) return emitDangerous(REASON_UNSAFE_TARGET, env);
-  if (verdictGeneric) return emitDangerous(REASON_GENERIC_RM, env);
+  if (verdictUnsafe) return emitDangerous(REASON_UNSAFE_TARGET + hint, env);
+  if (verdictGeneric) return emitDangerous(REASON_GENERIC_RM + hint, env);
   return { code: 0, stdout: '', stderr: '' };
 }
 

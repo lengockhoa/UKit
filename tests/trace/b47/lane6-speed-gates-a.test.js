@@ -1,4 +1,5 @@
 // @test-size medium — 10 driving cases (rows 1-10 of batch-47 lane 6, class=measure, mixed
+// @test-serial
 // grammar keyed the full item id). The heavy driving machinery lives in ./helpers-lane6.js; each
 // it() below drives the real surfaces through the memoized serialized records and asserts every
 // operative clause of its row's master sentence on the measured output, then persists the row

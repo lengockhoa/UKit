@@ -379,27 +379,7 @@
     "r364": "test:tests/trace/b41/lane3-verify-speed-c.test.js#it(rowTitle('V5-15:296'",
     "r365": "test:tests/trace/b41/lane3-verify-speed-c.test.js#it(rowTitle('V5-15:368'",
     "r366": "test:tests/trace/b41/lane3-verify-speed-c.test.js#it(rowTitle('V5-15:388'",
-    "r367": "test:tests/trace/b42/lane5-speed-control-a.test.js#it(title('066'",
     "r368": "doc:docs/release/evidence/v5-batch42-closures.json",
-    "r369": "test:tests/trace/b42/lane5-speed-control-a.test.js#it(title('094'",
-    "r370": "test:tests/trace/b42/lane5-speed-control-a.test.js#it(title('125'",
-    "r371": "test:tests/trace/b42/lane5-speed-control-a.test.js#it(title('129'",
-    "r372": "test:tests/trace/b42/lane5-speed-control-a.test.js#it(title('132'",
-    "r373": "test:tests/trace/b42/lane5-speed-control-a.test.js#it(title('135'",
-    "r374": "test:tests/trace/b42/lane5-speed-control-a.test.js#it(title('155'",
-    "r375": "test:tests/trace/b42/lane5-speed-control-a.test.js#it(title('201'",
-    "r376": "test:tests/trace/b42/lane5-speed-control-a.test.js#it(title('202'",
-    "r377": "test:tests/trace/b42/lane5-speed-control-a.test.js#it(title('205'",
-    "r378": "test:tests/trace/b42/lane5-speed-control-b.test.js#it(title('208'",
-    "r379": "test:tests/trace/b42/lane5-speed-control-b.test.js#it(title('216'",
-    "r380": "test:tests/trace/b42/lane5-speed-control-b.test.js#it(title('219'",
-    "r381": "test:tests/trace/b42/lane5-speed-control-b.test.js#it(title('220'",
-    "r382": "test:tests/trace/b42/lane5-speed-control-b.test.js#it(title('222'",
-    "r383": "test:tests/trace/b42/lane5-speed-control-b.test.js#it(title('224'",
-    "r384": "test:tests/trace/b42/lane5-speed-control-b.test.js#it(title('227'",
-    "r385": "test:tests/trace/b42/lane5-speed-control-b.test.js#it(title('257'",
-    "r386": "test:tests/trace/b42/lane5-speed-control-b.test.js#it(title('260'",
-    "r387": "test:tests/trace/b42/lane5-speed-control-b.test.js#it(title('287'",
     "r388": "test:tests/trace/b42/lane7-deeppool-measure-b.test.js#it(rowTitle('V5-15:310'",
     "r389": "test:tests/trace/b42/lane7-deeppool-measure-b.test.js#it(rowTitle('V5-15:321'",
     "r390": "test:tests/trace/b42/lane7-deeppool-measure-b.test.js#it(rowTitle('V5-15:326'",
@@ -422,7 +402,6 @@
     "r407": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:413'",
     "r408": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:417'",
     "r409": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:418'",
-    "r410": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:422'",
     "r411": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:432'",
     "r412": "test:tests/trace/b48/l5-authority.test.js#it('V5-15:045",
     "r413": "test:tests/trace/b48/l5-batches-limits.test.js#V5-15:125 workers are capped to the machine budget and the concurrency",
@@ -471,505 +450,4779 @@
     "r456": "test:tests/trace/b48/l5-baseline-match.test.js#V5-13:310 V5-13:034 V5-15:034 an ordinary update of the same older project ends as it did "
   },
   "requirements": [
-    {"id":"001","textSha":"98cfcc0c070ff49d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
-    {"id":"002","textSha":"cda88ca59acfc4e9","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Integrated tests/consumer proof of the stated goal.\""},
-    {"id":"003","textSha":"72716390b91d5749","status":"na","evidence":["r240"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to T-items; states no obligation of its own. (\"Use T01, T08, T10, T15, T17, T19, and T21 as applicable as the implementation crosswalk.\")"},
-    {"id":"004","textSha":"ff4dbcc550bdb59c","status":"na","evidence":["r240"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to A-items; states no obligation of its own. (\"Use A08, A10, A20, A23, A25, A27, and A30 as acceptance references for the cases and su...\")"},
-    {"id":"005","textSha":"c33d0e323bad9b3e","status":"done","evidence":["r240","r299","r298"],"gap":""},
-    {"id":"006","textSha":"890ab5635f32d512","status":"done","evidence":["r240","r300","r298"],"gap":""},
-    {"id":"007","textSha":"aa2ae486d0c58842","status":"done","evidence":["r240","r296","r289"],"gap":""},
-    {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r1","r233","r232"],"gap":""},
-    {"id":"009","textSha":"43c9451ec8ab09ca","status":"done","evidence":["r240","r295","r289"],"gap":""},
-    {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r2"],"gap":""},
-    {"id":"011","textSha":"2ad18a73b09a8fb6","status":"done","evidence":["r240","r241","r242"],"gap":""},
-    {"id":"012","textSha":"1beee886ac1a0c48","status":"done","evidence":["r240","r243","r242"],"gap":""},
-    {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r3","r4"],"gap":""},
-    {"id":"014","textSha":"ecec70455268c264","status":"done","evidence":["r5","r6"],"gap":""},
-    {"id":"015","textSha":"f21196c31e911ad6","status":"done","evidence":["r7","r234","r235"],"gap":""},
-    {"id":"016","textSha":"4b5e82fcf3866930","status":"done","evidence":["r8","r236","r235"],"gap":""},
-    {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r9","r10"],"gap":""},
-    {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":["r240","r248","r306"],"gap":"Batch 33 kept partial — remaining gap: \"Row gap (own ledger text, batch 25): the only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code, and no installed instruction/router/runtime mechanism selects a \""},
-    {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r11","r12"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r240","r248"],"gap":"Batch 25 kept partial — remaining gap: \"Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-a\""},
-    {"id":"021","textSha":"edd8796dd2d6ccd5","status":"partial","evidence":["r240","r345","r346"],"gap":"Strict re-audit (b48) reopened: b40/lane3-scope-speed-b.test.js:37: checkout binding real, but the narrow change is only a feedback label and broaderOptimizationEvaluated:false is a test literal."},
-    {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r240","r244","r242"],"gap":""},
-    {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r240","r249","r248"],"gap":""},
-    {"id":"024","textSha":"4e23c291a7f5b31c","status":"na","evidence":["r240"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:build-process — Builder orientation (resolve master text for the slice); no shipped behaviour or record. (\"Resolve the accepted master text and supporting acceptance conditions for V5-15 from th...\")"},
-    {"id":"025","textSha":"b198ff39da9ef6a6","status":"done","evidence":["r240","r297","r298"],"gap":""},
-    {"id":"026","textSha":"ec60e23bc10f46e6","status":"done","evidence":["r240","r246","r242"],"gap":""},
-    {"id":"027","textSha":"6ae8f996b8cd2fcb","status":"done","evidence":["r240","r245","r242"],"gap":""},
-    {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r240","r311","r306"],"gap":""},
-    {"id":"029","textSha":"23719e0a8250ad7d","status":"done","evidence":["r240","r309","r310","r306"],"gap":""},
-    {"id":"030","textSha":"bca766c709743f1d","status":"done","evidence":["r240","r298","r314","r315","r306"],"gap":""},
-    {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"partial","evidence":["r240","r317","r325","r324"],"gap":"Strict re-audit (b48) reopened: Identify a V5-15 risk no existing check catches, and add a regression that fails when that shipped protection is removed while the prior suite stays green."},
-    {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r240","r301","r298"],"gap":""},
-    {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r240","r302","r298"],"gap":""},
-    {"id":"034","textSha":"8a33d9ed64867170","status":"done","evidence":["r456","r452","r240"],"gap":""},
-    {"id":"035","textSha":"ac555530df205e35","status":"partial","evidence":["r240","r242"],"gap":"Batch 24 kept partial — remaining gap: \"Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission \""},
-    {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r240","r304","r305","r306"],"gap":""},
-    {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r240","r307","r308","r306"],"gap":""},
-    {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r240","r303","r298"],"gap":""},
-    {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r13","r14"],"gap":""},
-    {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r240","r319","r317"],"gap":""},
-    {"id":"041","textSha":"a838139bad57975d","status":"done","evidence":["r328","r329"],"gap":""},
-    {"id":"042","textSha":"be743cc63c3235a1","status":"done","evidence":["r15","r12"],"gap":""},
-    {"id":"043","textSha":"4360efa9d99750ad","status":"done","evidence":["r16"],"gap":""},
-    {"id":"044","textSha":"40aaa5aa2cc143fa","status":"done","evidence":["r446"],"gap":""},
-    {"id":"045","textSha":"6af689cb12f7ef72","status":"done","evidence":["r412","r347","r346"],"gap":""},
-    {"id":"046","textSha":"83b64e7c91395293","status":"done","evidence":["r17"],"gap":""},
-    {"id":"047","textSha":"dda3436c8aa3cbc2","status":"done","evidence":["r18"],"gap":""},
-    {"id":"048","textSha":"8f507bb5566d13d4","status":"done","evidence":["r423"],"gap":""},
-    {"id":"049","textSha":"d7cea4633c17ecc9","status":"done","evidence":["r424"],"gap":""},
-    {"id":"050","textSha":"a06ce4b0fa742f9f","status":"done","evidence":["r447"],"gap":""},
-    {"id":"051","textSha":"a366a55f36ae03ab","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Reassess the chosen change for project and master binding if it expands affected callers, supported behavior, or owner authority.'"},
-    {"id":"052","textSha":"4eb057f6fdbaf4aa","status":"partial","evidence":["r339","r340"],"gap":"Strict re-audit (b48) reopened: Identify the actual project/master binding code/config diff, map it to its acceptance contract, and show no smaller change passes."},
-    {"id":"053","textSha":"31702dcc0493d974","status":"done","evidence":["r275","r270"],"gap":""},
-    {"id":"054","textSha":"890b86b7023a836e","status":"done","evidence":["r448","r348","r346"],"gap":""},
-    {"id":"055","textSha":"e676fb5ee3bde094","status":"done","evidence":["r447","r258"],"gap":""},
-    {"id":"056","textSha":"ff25fa618afcda5e","status":"done","evidence":["r449","r258"],"gap":""},
-    {"id":"057","textSha":"bf9ea0f87eb95071","status":"done","evidence":["r257","r258"],"gap":""},
-    {"id":"058","textSha":"81bc3842a4d5274b","status":"done","evidence":["r259","r258"],"gap":""},
-    {"id":"059","textSha":"93cb370c19ec3926","status":"done","evidence":["r280","r286","r287"],"gap":""},
-    {"id":"060","textSha":"711f9274ded96499","status":"done","evidence":["r260","r258"],"gap":""},
-    {"id":"061","textSha":"311c32fb2151cbfd","status":"partial","evidence":["r330","r329"],"gap":"Strict re-audit (b48) reopened: Drive the shipped PreToolUse dispatch path (mission/hooks.mjs, routeIneligibility) so UKit itself assesses requirement, compatibility and authority, including an ineligible dispatch at full cap."},
-    {"id":"062","textSha":"3e527302001ccec5","status":"done","evidence":["r443","r349","r346"],"gap":""},
-    {"id":"063","textSha":"16a3b55496768461","status":"done","evidence":["r19"],"gap":""},
-    {"id":"064","textSha":"863655a322bd95d7","status":"done","evidence":["r19"],"gap":""},
-    {"id":"065","textSha":"271aece40abb7e21","status":"done","evidence":["r20"],"gap":""},
-    {"id":"066","textSha":"fdccd241c477710d","status":"partial","evidence":["r367","r368"],"gap":"Strict re-audit (b48) reopened: Elapsed time of the actual review, integration and required checks for one candidate, evaluated through to the final accepted result."},
-    {"id":"067","textSha":"137c30255169fa14","status":"done","evidence":["r21"],"gap":""},
-    {"id":"068","textSha":"40647401ad65eedc","status":"done","evidence":["r418","r350","r346"],"gap":""},
-    {"id":"069","textSha":"521062928499cd4a","status":"done","evidence":["r441"],"gap":""},
-    {"id":"070","textSha":"cf7d1fbc37cc0bda","status":"partial","evidence":["r258"],"gap":"Batch 26 kept partial — remaining gap: \"src/decision/preflight.js blocks an incompatible model/effort pair. But it has no requirement or authority prerequisite record, so the requirement and authority clauses are unproven. src/decision is Lane E's.\""},
-    {"id":"071","textSha":"eed92975ccee64a7","status":"done","evidence":["r341","r340"],"gap":""},
-    {"id":"072","textSha":"020a47586671d17e","status":"done","evidence":["r425"],"gap":""},
-    {"id":"073","textSha":"b6931c4ac2d7ed1d","status":"partial","evidence":["r258"],"gap":"Batch 26 kept partial — remaining gap: \"graph.mjs mutateGraph({projectRoot, missionId}, fn) takes no session and checks no controller lease. Requirement, compatibility and authority graph writes are therefore not refused for a non-owner at the graph layer; only the `mission verify` CLI guards its own write.\""},
-    {"id":"074","textSha":"1a9edcd80a898fa3","status":"done","evidence":["r442","r331","r329"],"gap":""},
-    {"id":"075","textSha":"a8c398a96a354d33","status":"done","evidence":["r429","r258"],"gap":""},
-    {"id":"076","textSha":"c89e2d257e15fc32","status":"done","evidence":["r22"],"gap":""},
-    {"id":"077","textSha":"38480a155e90e0f1","status":"partial","evidence":["r258"],"gap":"Batch 26 kept partial — remaining gap: \"The requirement, compatibility and authority assessment lives in src/decision (Lane E). Its bundle carries no source or candidate identity to mismatch, so reconcile-before-use cannot be driven from real state.\""},
-    {"id":"078","textSha":"1920775225206e1e","status":"done","evidence":["r445"],"gap":""},
-    {"id":"079","textSha":"10b5d3c9a3c4c4be","status":"done","evidence":["r423"],"gap":""},
-    {"id":"080","textSha":"7730a8b0a75ec43f","status":"done","evidence":["r441"],"gap":""},
-    {"id":"081","textSha":"3c95dfa33983f5f8","status":"done","evidence":["r431"],"gap":""},
-    {"id":"082","textSha":"2f8b472f181eff6a","status":"done","evidence":["r431","r332","r329"],"gap":""},
-    {"id":"083","textSha":"94ced468373c2dc4","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Reuse the existing canonical code and supported tool paths where suitable.'"},
-    {"id":"084","textSha":"2eedc972ed36d1b6","status":"partial","evidence":["r342","r340"],"gap":"Strict re-audit (b48) reopened: lane5-obligation-v515:175-184 shows recording one AC's evidence leaves a sibling unchanged; nothing limits or checks which owners a code change touches."},
-    {"id":"085","textSha":"ae7f53243d38d184","status":"done","evidence":["r269","r270"],"gap":""},
-    {"id":"086","textSha":"236a3ac02997adde","status":"partial","evidence":["r343","r340"],"gap":"Strict re-audit (b48) reopened: lane5-obligation-v515:203-215 proves two shipped wrappers re-export canonical functions by reference; no assertion on cross-module churn or on abstractions beyond those two seams."},
-    {"id":"087","textSha":"841832fca05d517a","status":"done","evidence":["r434"],"gap":""},
-    {"id":"088","textSha":"39efe30f257469e8","status":"done","evidence":["r23","r24"],"gap":""},
-    {"id":"089","textSha":"a57f169381dec20c","status":"done","evidence":["r438"],"gap":""},
-    {"id":"090","textSha":"9ba3e5f9eda03c53","status":"done","evidence":["r261","r258"],"gap":""},
-    {"id":"091","textSha":"a36047f14a921de8","status":"done","evidence":["r436","r351","r346"],"gap":""},
-    {"id":"092","textSha":"26ea2b8ac0b4923a","status":"done","evidence":["r432","r333","r329"],"gap":""},
-    {"id":"093","textSha":"6de549357f14df9f","status":"done","evidence":["r279","r280"],"gap":""},
-    {"id":"094","textSha":"541535b1485b0420","status":"partial","evidence":["r369","r368"],"gap":"Strict re-audit (b48) reopened: helpers-lane5.js:684-698 compares repo and installed copies of the same CLI, so no new primitive is selected; actual defects are never asserted."},
-    {"id":"095","textSha":"a7823740579bf8ed","status":"partial","evidence":[],"gap":"no installed-host or packaged-entry run: 'Keep clear status for any part of narrow implementation and reuse that an installed adapter cannot currently observe or execute.'"},
-    {"id":"096","textSha":"0907e248e29f46d1","status":"done","evidence":["r25"],"gap":""},
-    {"id":"097","textSha":"1104dc67591093f1","status":"done","evidence":["r435"],"gap":""},
-    {"id":"098","textSha":"7d517cb43b225afb","status":"done","evidence":["r435"],"gap":""},
-    {"id":"099","textSha":"82cd4709507d3ae4","status":"done","evidence":["r419","r352","r346"],"gap":""},
-    {"id":"100","textSha":"ff745d928b5c400b","status":"done","evidence":["r436"],"gap":""},
-    {"id":"101","textSha":"ac41d437454337a9","status":"done","evidence":["r26","r27","r28"],"gap":""},
-    {"id":"102","textSha":"4e532e469383b308","status":"done","evidence":["r29"],"gap":""},
-    {"id":"103","textSha":"875faf53d76c2ab3","status":"done","evidence":["r30"],"gap":""},
-    {"id":"104","textSha":"8153af634d4cf1ee","status":"done","evidence":["r31"],"gap":""},
-    {"id":"105","textSha":"d548dbbea8102b4b","status":"done","evidence":["r32"],"gap":""},
-    {"id":"106","textSha":"639ff9724fe856f7","status":"done","evidence":["r33","r34"],"gap":""},
-    {"id":"107","textSha":"c4a5aa8091838887","status":"done","evidence":["r31"],"gap":""},
-    {"id":"108","textSha":"ea5be69e85d5ada4","status":"done","evidence":["r35"],"gap":""},
-    {"id":"109","textSha":"dc81b74bad29ddf1","status":"done","evidence":["r36"],"gap":""},
-    {"id":"110","textSha":"e593c66bbdd17050","status":"done","evidence":["r36"],"gap":""},
-    {"id":"111","textSha":"0c56a872268aab33","status":"done","evidence":["r37"],"gap":""},
-    {"id":"112","textSha":"db732a0c56db88e3","status":"done","evidence":["r38"],"gap":""},
-    {"id":"113","textSha":"ce4eccfb3200bd84","status":"done","evidence":["r39"],"gap":""},
-    {"id":"114","textSha":"6b90ec227c4fabac","status":"done","evidence":["r276","r270"],"gap":""},
-    {"id":"115","textSha":"1e89bfbfd33aceb9","status":"done","evidence":["r40"],"gap":""},
-    {"id":"116","textSha":"4ad48468287262fa","status":"done","evidence":["r41"],"gap":""},
-    {"id":"117","textSha":"675b77f0e90deb5d","status":"done","evidence":["r42"],"gap":""},
-    {"id":"118","textSha":"52f3f9c3895704ca","status":"done","evidence":["r37"],"gap":""},
-    {"id":"119","textSha":"7211601a5fd52b6b","status":"done","evidence":["r43"],"gap":""},
-    {"id":"120","textSha":"3b6877c6ab926942","status":"done","evidence":["r444"],"gap":""},
-    {"id":"121","textSha":"c09110126790a2fa","status":"done","evidence":["r455","r452"],"gap":""},
-    {"id":"122","textSha":"e9e271b8326052ea","status":"done","evidence":["r44","r45"],"gap":""},
-    {"id":"123","textSha":"49d8532d390f08be","status":"done","evidence":["r46","r47"],"gap":""},
-    {"id":"124","textSha":"b942648d19eecefc","status":"done","evidence":["r48","r49"],"gap":""},
-    {"id":"125","textSha":"d6d8fd3f96b7a1b8","status":"done","evidence":["r413","r370","r368"],"gap":""},
-    {"id":"126","textSha":"6c85ba6ad7c01017","status":"done","evidence":["r50","r51"],"gap":""},
-    {"id":"127","textSha":"57c77838a4e2317e","status":"done","evidence":["r271","r270"],"gap":""},
-    {"id":"128","textSha":"b31959c4bc3c871d","status":"done","evidence":["r52"],"gap":""},
-    {"id":"129","textSha":"21af1ba19bfd58e1","status":"done","evidence":["r417","r371","r368"],"gap":""},
-    {"id":"130","textSha":"0571e2e459ba065c","status":"done","evidence":["r52"],"gap":""},
-    {"id":"131","textSha":"d23413de0088dec6","status":"done","evidence":["r53"],"gap":""},
-    {"id":"132","textSha":"83df24328c47fd95","status":"done","evidence":["r372","r368"],"gap":""},
-    {"id":"133","textSha":"8489eb7d6b905465","status":"done","evidence":["r54"],"gap":""},
-    {"id":"134","textSha":"b412303d5a8d2263","status":"done","evidence":["r55"],"gap":""},
-    {"id":"135","textSha":"76dac370f40f5dca","status":"partial","evidence":["r373","r368"],"gap":"Strict re-audit (b48) reopened: Shipped memory/worker/budget boundaries (test-batches.mjs) compared with the behavior its existing callers rely on."},
-    {"id":"136","textSha":"790409cbb99ff795","status":"done","evidence":["r56"],"gap":""},
-    {"id":"137","textSha":"cb6aa80ce810f8a8","status":"done","evidence":["r57"],"gap":""},
-    {"id":"138","textSha":"7ed42d84fdfae46f","status":"done","evidence":["r58"],"gap":""},
-    {"id":"139","textSha":"9deed62a7d61318c","status":"done","evidence":["r59"],"gap":""},
-    {"id":"140","textSha":"b9ae45ba8bfae21e","status":"done","evidence":["r55"],"gap":""},
-    {"id":"141","textSha":"02e0540b82e7b44b","status":"done","evidence":["r60"],"gap":""},
-    {"id":"142","textSha":"ab89188e02056065","status":"done","evidence":["r61"],"gap":""},
-    {"id":"143","textSha":"9c7787d1c23c8e98","status":"done","evidence":["r62"],"gap":""},
-    {"id":"144","textSha":"78d88ae41cffc6dd","status":"done","evidence":["r63","r64"],"gap":""},
-    {"id":"145","textSha":"4e606139a5001ca8","status":"done","evidence":["r63","r65"],"gap":""},
-    {"id":"146","textSha":"162ff8adbdd52949","status":"done","evidence":["r62","r66"],"gap":""},
-    {"id":"147","textSha":"0f2d09ea0a0034e9","status":"done","evidence":["r67","r68"],"gap":""},
-    {"id":"148","textSha":"98dcb3302555ef57","status":"done","evidence":["r69"],"gap":""},
-    {"id":"149","textSha":"a1f241cdcb8ba6c7","status":"done","evidence":["r70"],"gap":""},
-    {"id":"150","textSha":"04424d7df400e5ef","status":"done","evidence":["r284","r280"],"gap":""},
-    {"id":"151","textSha":"c5a79d9729bc61a7","status":"done","evidence":["r262","r258"],"gap":""},
-    {"id":"152","textSha":"37ed0f7b14f9df6a","status":"done","evidence":["r71"],"gap":""},
-    {"id":"153","textSha":"9296762f2184fac6","status":"done","evidence":["r72"],"gap":""},
-    {"id":"154","textSha":"4bdff013848f088c","status":"done","evidence":["r73"],"gap":""},
-    {"id":"155","textSha":"e32018f02d39fa1b","status":"partial","evidence":["r374","r368"],"gap":"Strict re-audit (b48) reopened: LCS versus bounded-fallback on the same file, cache state and repeated samples through fairComparison, with the selection following it."},
-    {"id":"156","textSha":"2df679c302617820","status":"done","evidence":["r74"],"gap":""},
-    {"id":"157","textSha":"30065c37eef7efc6","status":"done","evidence":["r75"],"gap":""},
-    {"id":"158","textSha":"aaf45ed0302b405d","status":"done","evidence":["r76","r77"],"gap":""},
-    {"id":"159","textSha":"3102ce0a831ab08f","status":"done","evidence":["r78","r79"],"gap":""},
-    {"id":"160","textSha":"58b696c7eab82ee1","status":"done","evidence":["r420","r353","r346"],"gap":""},
-    {"id":"161","textSha":"3208a3ec79e79bb0","status":"done","evidence":["r453","r452"],"gap":""},
-    {"id":"162","textSha":"887b99ef611c75fe","status":"done","evidence":["r80"],"gap":""},
-    {"id":"163","textSha":"0d50461089b106ac","status":"done","evidence":["r81","r82"],"gap":""},
-    {"id":"164","textSha":"75de0ea39c67201d","status":"done","evidence":["r83"],"gap":""},
-    {"id":"165","textSha":"fce1cc5ee5f765b3","status":"done","evidence":["r3","r84"],"gap":""},
-    {"id":"166","textSha":"b3bbc6e8d924d78b","status":"done","evidence":["r85","r86"],"gap":""},
-    {"id":"167","textSha":"c059c2def612548a","status":"done","evidence":["r87","r88"],"gap":""},
-    {"id":"168","textSha":"f1a9129aea2e95c8","status":"done","evidence":["r89","r90"],"gap":""},
-    {"id":"169","textSha":"0b681a6292a023ba","status":"done","evidence":["r91"],"gap":""},
-    {"id":"170","textSha":"0fd962c49a0b0011","status":"done","evidence":["r92"],"gap":""},
-    {"id":"171","textSha":"9ccaeafc118da3e3","status":"done","evidence":["r92"],"gap":""},
-    {"id":"172","textSha":"be75a97b68e6e3d9","status":"done","evidence":["r93"],"gap":""},
-    {"id":"173","textSha":"ab0ef3a49b88b81d","status":"done","evidence":["r94"],"gap":""},
-    {"id":"174","textSha":"114f24d82ea52378","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Scope authorized alternatives and waits to the smallest actual code or configuration change that fulfills its acceptance contract.'"},
-    {"id":"175","textSha":"285a933b63e8cec7","status":"done","evidence":["r276","r270"],"gap":""},
-    {"id":"176","textSha":"4d5ed8b1d2ac2c20","status":"done","evidence":["r95"],"gap":""},
-    {"id":"177","textSha":"e70060ef13726c0b","status":"done","evidence":["r91"],"gap":""},
-    {"id":"178","textSha":"16cb34d61b621435","status":"done","evidence":["r96"],"gap":""},
-    {"id":"179","textSha":"a01d91e4130c9557","status":"done","evidence":["r97"],"gap":""},
-    {"id":"180","textSha":"4819d8696941f7bb","status":"done","evidence":["r98"],"gap":""},
-    {"id":"181","textSha":"5ef9072fa9b40315","status":"done","evidence":["r440","r334","r329"],"gap":""},
-    {"id":"182","textSha":"05dd26093791a44d","status":"done","evidence":["r99"],"gap":""},
-    {"id":"183","textSha":"a1f1812e6320bf5a","status":"done","evidence":["r100","r101"],"gap":""},
-    {"id":"184","textSha":"6cc0d02344790223","status":"done","evidence":["r102"],"gap":""},
-    {"id":"185","textSha":"34082c447e90bb08","status":"done","evidence":["r103"],"gap":""},
-    {"id":"186","textSha":"b147261ee8213a57","status":"done","evidence":["r104"],"gap":""},
-    {"id":"187","textSha":"87bb5262aa39ac5c","status":"done","evidence":["r105"],"gap":""},
-    {"id":"188","textSha":"ce3ca485034ccf24","status":"done","evidence":["r102"],"gap":""},
-    {"id":"189","textSha":"7aac19cb83ff0deb","status":"done","evidence":["r106"],"gap":""},
-    {"id":"190","textSha":"fbd794b6d5250df3","status":"done","evidence":["r421","r354","r346"],"gap":""},
-    {"id":"191","textSha":"616af40269628225","status":"done","evidence":["r107"],"gap":""},
-    {"id":"192","textSha":"ff6251ba32da255d","status":"done","evidence":["r108"],"gap":""},
-    {"id":"193","textSha":"0f88f089f3007b23","status":"done","evidence":["r109"],"gap":""},
-    {"id":"194","textSha":"358320a3db5b1eeb","status":"done","evidence":["r425"],"gap":""},
-    {"id":"195","textSha":"926c6131f3959784","status":"done","evidence":["r264","r258"],"gap":""},
-    {"id":"196","textSha":"7707fcf025376572","status":"done","evidence":["r110"],"gap":""},
-    {"id":"197","textSha":"aef5f81091b4a0fb","status":"done","evidence":["r111","r112"],"gap":""},
-    {"id":"198","textSha":"ae20cbcc4a08e251","status":"done","evidence":["r110"],"gap":""},
-    {"id":"199","textSha":"bf1486e1c82ccc93","status":"done","evidence":["r113"],"gap":""},
-    {"id":"200","textSha":"366c087a20942859","status":"done","evidence":["r114"],"gap":""},
-    {"id":"201","textSha":"f7ed72577c9846a2","status":"partial","evidence":["r375","r368"],"gap":"Strict re-audit (b48) reopened: helpers-lane5.js:758-772: the plan is hand-written prose; planCapturedBeforeCandidateVerdict is a literal true, set after all measurements; the test checks field presence."},
-    {"id":"202","textSha":"ce0f258913a27da1","status":"done","evidence":["r376","r368"],"gap":""},
-    {"id":"203","textSha":"063998f833fa119a","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Include launch, verification, review, and rework cost where applicable.'"},
-    {"id":"204","textSha":"83dd75064a8d3ac9","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Prefer local proven improvement over unnecessary rewrite.'"},
-    {"id":"205","textSha":"f92bd685f8ab4542","status":"done","evidence":["r377","r368"],"gap":""},
-    {"id":"206","textSha":"edba08c3bda25532","status":"done","evidence":["r115"],"gap":""},
-    {"id":"207","textSha":"8f861291e23b1366","status":"done","evidence":["r116"],"gap":""},
-    {"id":"208","textSha":"83bcfcbd90df4e0a","status":"done","evidence":["r378","r368"],"gap":""},
-    {"id":"209","textSha":"22ceed570e0a457a","status":"done","evidence":["r117"],"gap":""},
-    {"id":"210","textSha":"6ee4005403ea7359","status":"done","evidence":["r118"],"gap":""},
-    {"id":"211","textSha":"6c2cccb6d799d901","status":"done","evidence":["r119","r120"],"gap":""},
-    {"id":"212","textSha":"7f38cabfca58c1c3","status":"done","evidence":["r282","r280"],"gap":""},
-    {"id":"213","textSha":"7e94dcf5faf1f7c6","status":"partial","evidence":["r355","r346"],"gap":"Strict re-audit (b48) reopened: Record a shipped performance choice from real measured samples, e.g. chooseApproach or benchReuseDecision, with its actual trigger, input, return value and observed side effects."},
-    {"id":"214","textSha":"68eb214a72cc5236","status":"done","evidence":["r121"],"gap":""},
-    {"id":"215","textSha":"f613aa180845d988","status":"done","evidence":["r281","r280"],"gap":""},
-    {"id":"216","textSha":"34260dc89e1e8650","status":"partial","evidence":["r379","r368"],"gap":"Strict re-audit (b48) reopened: Fair measured comparison of at least two primitives for the observed full-workflow bottleneck, with the selection following it."},
-    {"id":"217","textSha":"ce73662343b8ac51","status":"done","evidence":["r122"],"gap":""},
-    {"id":"218","textSha":"aaa21b2f4bf4b4d8","status":"done","evidence":["r446"],"gap":""},
-    {"id":"219","textSha":"c55d05c77d7d1392","status":"partial","evidence":["r380","r368"],"gap":"Strict re-audit (b48) reopened: Shipped path reusing a prior accepted finding for unchanged input, and refusing it once the input changes."},
-    {"id":"220","textSha":"8f35ebdd35eccd3c","status":"done","evidence":["r446","r381","r368"],"gap":""},
-    {"id":"221","textSha":"7af4a314ab2a7422","status":"partial","evidence":["r335","r329"],"gap":"Strict re-audit (b48) reopened: Audit the actual candidate git diff against scope, with the proof ledger backed by executed checks, before publishDecision gives the owner outcome."},
-    {"id":"222","textSha":"e6b0773a048b3df4","status":"done","evidence":["r382","r368"],"gap":""},
-    {"id":"223","textSha":"91187b24e7494831","status":"done","evidence":["r344","r340"],"gap":""},
-    {"id":"224","textSha":"5ae1422d25e85349","status":"partial","evidence":["r383","r368"],"gap":"Strict re-audit (b48) reopened: proofParity over real before/after verifier outputs and inventories, plus measured performance of that same change."},
-    {"id":"225","textSha":"245dbbc1b35163d4","status":"done","evidence":["r123"],"gap":""},
-    {"id":"226","textSha":"d6a06f20ab73b78e","status":"done","evidence":["r356","r357"],"gap":""},
-    {"id":"227","textSha":"c236efb8e909d705","status":"partial","evidence":["r384","r368"],"gap":"Strict re-audit (b48) reopened: Vietnamese report with outcome, baseline-versus-candidate improvement and open items taken from current ledger state."},
-    {"id":"228","textSha":"1d1405d0ce0f2815","status":"done","evidence":["r124","r125","r126"],"gap":""},
-    {"id":"229","textSha":"41dc5d3171af7d87","status":"done","evidence":["r250","r251","r252","r248"],"gap":""},
-    {"id":"230","textSha":"d292450de1b36132","status":"done","evidence":["r430"],"gap":""},
-    {"id":"231","textSha":"c892aee823dc5b9a","status":"done","evidence":["r423"],"gap":""},
-    {"id":"232","textSha":"dd20a8275f3f1a47","status":"done","evidence":["r430"],"gap":""},
-    {"id":"233","textSha":"6b430ef9adc21a35","status":"done","evidence":["r430"],"gap":""},
-    {"id":"234","textSha":"2bc2e2a2b2a06616","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Reassess the chosen change for final scope and speed audit if it expands affected callers, supported behavior, or owner authority.'"},
-    {"id":"235","textSha":"7ed61f83866d2524","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Scope final scope and speed audit to the smallest actual code or configuration change that fulfills its acceptance contract.'"},
-    {"id":"236","textSha":"0b57cc555c8a0b20","status":"done","evidence":["r430","r358","r357"],"gap":""},
-    {"id":"237","textSha":"350efcfd41396eff","status":"done","evidence":["r127"],"gap":""},
-    {"id":"238","textSha":"b1bbbfe61438dd33","status":"done","evidence":["r430"],"gap":""},
-    {"id":"239","textSha":"03dd99d6400db0ab","status":"done","evidence":["r285","r280"],"gap":""},
-    {"id":"240","textSha":"5deefa7fd1aa8245","status":"done","evidence":["r128"],"gap":""},
-    {"id":"241","textSha":"4b20274b1759a581","status":"done","evidence":["r424"],"gap":""},
-    {"id":"242","textSha":"5c6cd8ddf0b844f3","status":"done","evidence":["r424","r336","r329"],"gap":""},
-    {"id":"243","textSha":"33046e7f0c726c7b","status":"done","evidence":["r129","r130","r266","r265"],"gap":""},
-    {"id":"244","textSha":"380509b9230db261","status":"done","evidence":["r131"],"gap":""},
-    {"id":"245","textSha":"6ad7d2b3acc8ecf4","status":"done","evidence":["r132"],"gap":""},
-    {"id":"246","textSha":"e573cc5d235748fe","status":"done","evidence":["r130"],"gap":""},
-    {"id":"247","textSha":"9869f6f61f57a917","status":"done","evidence":["r424","r133","r240","r359","r357"],"gap":""},
-    {"id":"248","textSha":"4b8ab89adeeea7b9","status":"done","evidence":["r265","r272","r270"],"gap":""},
-    {"id":"249","textSha":"ba5ab8b1d8395db0","status":"done","evidence":["r265","r273","r270"],"gap":""},
-    {"id":"250","textSha":"878a7c1ac0031cbe","status":"done","evidence":["r447","r360","r357"],"gap":""},
-    {"id":"251","textSha":"3373bddfd53f8291","status":"done","evidence":["r253","r254","r255","r248"],"gap":""},
-    {"id":"252","textSha":"a13b942f91d6905c","status":"done","evidence":["r422"],"gap":""},
-    {"id":"253","textSha":"0bc24cf2544c2fa9","status":"done","evidence":["r427"],"gap":""},
-    {"id":"254","textSha":"5376d0e187f42195","status":"done","evidence":["r426"],"gap":""},
-    {"id":"255","textSha":"ab356270c9347173","status":"done","evidence":["r428"],"gap":""},
-    {"id":"256","textSha":"a5714252c7ceec3a","status":"done","evidence":["r134"],"gap":""},
-    {"id":"257","textSha":"7b1841e9a32c46db","status":"done","evidence":["r450","r385","r368"],"gap":""},
-    {"id":"258","textSha":"f8caeff24cf3d966","status":"done","evidence":["r135"],"gap":""},
-    {"id":"259","textSha":"3e1470b930d42008","status":"partial","evidence":["r361","r357"],"gap":"Strict re-audit (b48) reopened: A supported live observation of an actual task whose source revision and requirement boundary are bound by shipped mission code, contrasted with a labelled replay."},
-    {"id":"260","textSha":"0e726f0013dd03f3","status":"partial","evidence":["r386","r368"],"gap":"Strict re-audit (b48) reopened: Time/resource of the project and admitted-master binding step, baseline versus candidate, on an equivalent workload."},
-    {"id":"261","textSha":"13b42bf26011a8f4","status":"done","evidence":["r362","r357"],"gap":""},
-    {"id":"262","textSha":"78787422b4a52210","status":"done","evidence":["r21"],"gap":""},
-    {"id":"263","textSha":"bc5fd4bfa8f0e1a5","status":"done","evidence":["r21"],"gap":""},
-    {"id":"264","textSha":"b5297ed456ca3f43","status":"done","evidence":["r19"],"gap":""},
-    {"id":"265","textSha":"f7d722aac2e2b0ea","status":"done","evidence":["r20"],"gap":""},
-    {"id":"266","textSha":"e0065dc23d6667dd","status":"done","evidence":["r136"],"gap":""},
-    {"id":"267","textSha":"5a7fa9305fecb526","status":"done","evidence":["r137","r138"],"gap":""},
-    {"id":"268","textSha":"81e53c7ac26c33db","status":"done","evidence":["r22"],"gap":""},
-    {"id":"269","textSha":"f2dfbc270e8ea4c0","status":"done","evidence":["r139"],"gap":""},
-    {"id":"270","textSha":"395e2ecae15fc9f3","status":"partial","evidence":["r265"],"gap":"Batch 27 kept partial — remaining gap: \"No distinct user-facing assessment diagnostic identified beyond status/close-check; unproven clause: compatibility and authority assessment output.\""},
-    {"id":"271","textSha":"1601d095391fb8f1","status":"partial","evidence":["r265"],"gap":"Batch 27 kept partial — remaining gap: \"Assessment of requirement/compatibility/authority has no distinct CLI entry beyond capture/close-check; no test written that would assert every clause honestly.\""},
-    {"id":"272","textSha":"2062baee41000767","status":"partial","evidence":["r265"],"gap":"Batch 27 kept partial — remaining gap: \"Failure-injection fixtures for assessment are not available; b26 f1-replay-scope covers only the replay/expansion subset.\""},
-    {"id":"273","textSha":"856fd6991764a91a","status":"done","evidence":["r140"],"gap":""},
-    {"id":"274","textSha":"b15ab7c552b4409c","status":"done","evidence":["r141"],"gap":""},
-    {"id":"275","textSha":"4b282b099d19bc41","status":"done","evidence":["r442"],"gap":""},
-    {"id":"276","textSha":"2f326e84d4a82764","status":"done","evidence":["r142"],"gap":""},
-    {"id":"277","textSha":"2625015c13586495","status":"done","evidence":["r426"],"gap":""},
-    {"id":"278","textSha":"adceedb269e85fa8","status":"partial","evidence":["r363","r357"],"gap":"Strict re-audit (b48) reopened: Full versus fast option run on the same workload including ledger events, showing time saved plus equal outcomes and controls, with dependents consuming the fast result."},
-    {"id":"279","textSha":"b6c7b170daf946ac","status":"done","evidence":["r143"],"gap":""},
-    {"id":"280","textSha":"3151837de636e454","status":"done","evidence":["r144"],"gap":""},
-    {"id":"281","textSha":"0032e320d240db3f","status":"done","evidence":["r432"],"gap":""},
-    {"id":"282","textSha":"cd83e2a06915caf3","status":"done","evidence":["r68"],"gap":""},
-    {"id":"283","textSha":"7689509a7566e3d5","status":"done","evidence":["r145"],"gap":""},
-    {"id":"284","textSha":"eae37061bd894e26","status":"done","evidence":["r24"],"gap":""},
-    {"id":"285","textSha":"d2b2f0dcadb6dcaa","status":"done","evidence":["r11"],"gap":""},
-    {"id":"286","textSha":"16adc97f60834058","status":"done","evidence":["r68"],"gap":""},
-    {"id":"287","textSha":"8b775ac6cb8dc343","status":"partial","evidence":["r387","r368"],"gap":"Strict re-audit (b48) reopened: Time to verified result of a changed path versus an earlier build, with the same instrumentation and workload."},
-    {"id":"288","textSha":"28f2cbda25884c54","status":"done","evidence":["r146"],"gap":""},
-    {"id":"289","textSha":"bd3341b9bb1ed127","status":"done","evidence":["r435"],"gap":""},
-    {"id":"290","textSha":"2cf53b55afaf0b20","status":"done","evidence":["r433"],"gap":""},
-    {"id":"291","textSha":"cc5fa804896ba437","status":"done","evidence":["r147"],"gap":""},
-    {"id":"292","textSha":"4b69dcaaad38581c","status":"done","evidence":["r148"],"gap":""},
-    {"id":"293","textSha":"4daba68d31bc498f","status":"done","evidence":["r439"],"gap":""},
-    {"id":"294","textSha":"ec7808bb68d41a4f","status":"partial","evidence":["r265"],"gap":"Batch 27 kept partial — remaining gap: \"close-check names unverified requirements (observed) but defects/entry points/canonical owner clauses are not mission-runtime concepts; a test would only prove the AC listing.\""},
-    {"id":"295","textSha":"58a63dd247b0fcd2","status":"done","evidence":["r439"],"gap":""},
-    {"id":"296","textSha":"fab7e4ea50b60455","status":"done","evidence":["r437","r364","r357"],"gap":""},
-    {"id":"297","textSha":"6b9a7ea1f472c2c5","status":"done","evidence":["r265","r274","r270"],"gap":""},
-    {"id":"298","textSha":"7df644048e43063d","status":"done","evidence":["r438"],"gap":""},
-    {"id":"299","textSha":"397ccf9fe25c6529","status":"done","evidence":["r436"],"gap":""},
-    {"id":"300","textSha":"97de1d321022010d","status":"done","evidence":["r437"],"gap":""},
-    {"id":"301","textSha":"28c47527e4908d58","status":"done","evidence":["r149","r150"],"gap":""},
-    {"id":"302","textSha":"550cd043bdce0a0d","status":"done","evidence":["r17"],"gap":""},
-    {"id":"303","textSha":"4aecb6b21cf9e5e5","status":"done","evidence":["r17"],"gap":""},
-    {"id":"304","textSha":"cf307f7607a60734","status":"done","evidence":["r31"],"gap":""},
-    {"id":"305","textSha":"6c265a90bfbbc7d8","status":"done","evidence":["r151"],"gap":""},
-    {"id":"306","textSha":"c377ff854fe42c9f","status":"done","evidence":["r17"],"gap":""},
-    {"id":"307","textSha":"8d998ef8f33dbdc1","status":"done","evidence":["r152"],"gap":""},
-    {"id":"308","textSha":"5a9849fb9dfbe4af","status":"done","evidence":["r153"],"gap":""},
-    {"id":"309","textSha":"66d52b444b871513","status":"done","evidence":["r263","r258"],"gap":""},
-    {"id":"310","textSha":"f229c2607036307e","status":"done","evidence":["r454","r452","r388","r368"],"gap":""},
-    {"id":"311","textSha":"86496e1b766330c1","status":"done","evidence":["r154"],"gap":""},
-    {"id":"312","textSha":"9ab7364075c92e39","status":"done","evidence":["r155"],"gap":""},
-    {"id":"313","textSha":"dad0d862c12dc641","status":"done","evidence":["r156"],"gap":""},
-    {"id":"314","textSha":"1498dcc9835376a5","status":"done","evidence":["r157"],"gap":""},
-    {"id":"315","textSha":"059897968f9c00bb","status":"done","evidence":["r41"],"gap":""},
-    {"id":"316","textSha":"87193891145964ed","status":"done","evidence":["r156"],"gap":""},
-    {"id":"317","textSha":"a5c4455f04c89b0c","status":"done","evidence":["r267","r265"],"gap":""},
-    {"id":"318","textSha":"015927cc07bb1905","status":"done","evidence":["r268","r265"],"gap":""},
-    {"id":"319","textSha":"58068570e5f5a5c2","status":"done","evidence":["r158"],"gap":""},
-    {"id":"320","textSha":"b62a9dc180a03112","status":"done","evidence":["r157"],"gap":""},
-    {"id":"321","textSha":"c8aac0053a3f38fb","status":"partial","evidence":["r389","r368"],"gap":"Strict re-audit (b48) reopened: Show a measured speed gain between different versions using permitted resources while a concurrent unrelated workload keeps its result and acceptable timing."},
-    {"id":"322","textSha":"5bc868b109a16058","status":"done","evidence":["r159"],"gap":""},
-    {"id":"323","textSha":"6ccf318397120f4b","status":"done","evidence":["r160","r159"],"gap":""},
-    {"id":"324","textSha":"8800c8fd8ca5d31e","status":"done","evidence":["r161"],"gap":""},
-    {"id":"325","textSha":"f66084a3309af2c1","status":"done","evidence":["r48"],"gap":""},
-    {"id":"326","textSha":"9298a15fa45ab01f","status":"done","evidence":["r390","r368"],"gap":""},
-    {"id":"327","textSha":"f9cd2feff0fbe032","status":"done","evidence":["r162"],"gap":""},
-    {"id":"328","textSha":"132c93a3b41ac449","status":"done","evidence":["r53","r163"],"gap":""},
-    {"id":"329","textSha":"d3ffad60b162c443","status":"done","evidence":["r52"],"gap":""},
-    {"id":"330","textSha":"dc238012632bd439","status":"done","evidence":["r391","r368"],"gap":""},
-    {"id":"331","textSha":"b9cb79b6cf9fbeeb","status":"partial","evidence":["r392","r368"],"gap":"Strict re-audit (b48) reopened: Attach the operation reference of a run with a genuine measured gain, legitimate resource use, and a separate workload observed unharmed."},
-    {"id":"332","textSha":"7de0938d111b0e17","status":"done","evidence":["r393","r368"],"gap":""},
-    {"id":"333","textSha":"0067ec2cab772159","status":"done","evidence":["r455","r452","r394","r368"],"gap":""},
-    {"id":"334","textSha":"190937189a244343","status":"done","evidence":["r160","r164"],"gap":""},
-    {"id":"335","textSha":"15098a6855c58169","status":"done","evidence":["r165"],"gap":""},
-    {"id":"336","textSha":"5f84bb2c3266138b","status":"done","evidence":["r395","r368"],"gap":""},
-    {"id":"337","textSha":"21be8f1e3ce50b5f","status":"done","evidence":["r57"],"gap":""},
-    {"id":"338","textSha":"f22bfa230c8fa599","status":"done","evidence":["r164"],"gap":""},
-    {"id":"339","textSha":"5d313a5602b5f5a8","status":"done","evidence":["r59"],"gap":""},
-    {"id":"340","textSha":"54ff2a422bc44d43","status":"partial","evidence":["r265"],"gap":"Batch 27 proof rejected by the independent audit — remaining gap: \"only compares --framework override with auto-detect; devices and manual CI not exercised; gap (measured before/after run at equivalent workload) not cured\""},
-    {"id":"341","textSha":"0f22f3c7a6aab6fa","status":"done","evidence":["r166"],"gap":""},
-    {"id":"342","textSha":"5b31fef0b75c38cf","status":"done","evidence":["r167"],"gap":""},
-    {"id":"343","textSha":"ad8cafee883d7800","status":"done","evidence":["r63","r64"],"gap":""},
-    {"id":"344","textSha":"80cd5406ccb7f20f","status":"done","evidence":["r62"],"gap":""},
-    {"id":"345","textSha":"0b70538bcf8b7963","status":"done","evidence":["r168"],"gap":""},
-    {"id":"346","textSha":"5242a526d7fda121","status":"done","evidence":["r169"],"gap":""},
-    {"id":"347","textSha":"24a5aff641d8c4f2","status":"done","evidence":["r166"],"gap":""},
-    {"id":"348","textSha":"54d6ca1aab7def45","status":"done","evidence":["r170"],"gap":""},
-    {"id":"349","textSha":"39efa5697d6abe82","status":"done","evidence":["r171"],"gap":""},
-    {"id":"350","textSha":"24d6b9b4469a8a20","status":"done","evidence":["r172","r173"],"gap":""},
-    {"id":"351","textSha":"17fe28e73161ff9d","status":"done","evidence":["r174","r74"],"gap":""},
-    {"id":"352","textSha":"6a71cc49eac6103e","status":"done","evidence":["r278","r270"],"gap":""},
-    {"id":"353","textSha":"812b3d44ec2dd6f9","status":"done","evidence":["r175"],"gap":""},
-    {"id":"354","textSha":"7aad5ccc84c4e0cd","status":"done","evidence":["r176"],"gap":""},
-    {"id":"355","textSha":"88fbcebd7e1b0c05","status":"done","evidence":["r177","r178"],"gap":""},
-    {"id":"356","textSha":"b94981697da56005","status":"done","evidence":["r451","r452","r396","r368"],"gap":""},
-    {"id":"357","textSha":"717c1997b7516c1c","status":"done","evidence":["r179","r145"],"gap":""},
-    {"id":"358","textSha":"c8ceb96a7e1ac0c9","status":"done","evidence":["r180"],"gap":""},
-    {"id":"359","textSha":"0f84a2073f05247e","status":"done","evidence":["r181"],"gap":""},
-    {"id":"360","textSha":"f306c8836870eaba","status":"done","evidence":["r182"],"gap":""},
-    {"id":"361","textSha":"deafd092d3ccf4aa","status":"done","evidence":["r239","r235"],"gap":""},
-    {"id":"362","textSha":"e5e168cbfa1f7218","status":"done","evidence":["r183"],"gap":""},
-    {"id":"363","textSha":"bfb44e847878c1d1","status":"done","evidence":["r81"],"gap":""},
-    {"id":"364","textSha":"ce4d6c6ab40d4b6f","status":"done","evidence":["r3","r34"],"gap":""},
-    {"id":"365","textSha":"87816db3a2bbecd7","status":"done","evidence":["r183"],"gap":""},
-    {"id":"366","textSha":"baa993fc22fd6f56","status":"done","evidence":["r85"],"gap":""},
-    {"id":"367","textSha":"6f5cd9d14baf16c8","status":"done","evidence":["r34"],"gap":""},
-    {"id":"368","textSha":"dd2ef8601af889ad","status":"partial","evidence":["r365","r357"],"gap":"Strict re-audit (b48) reopened: Pre-registered expectations for a denied or blocked action, its authorized alternative and a real permission/job wait, then compared with shipped guard/mission output."},
-    {"id":"369","textSha":"07146ba39cade44e","status":"done","evidence":["r184"],"gap":""},
-    {"id":"370","textSha":"f442fc8096e46b13","status":"done","evidence":["r185"],"gap":""},
-    {"id":"371","textSha":"d18b8494426c334c","status":"done","evidence":["r423"],"gap":""},
-    {"id":"372","textSha":"6458ba699838be57","status":"done","evidence":["r186"],"gap":""},
-    {"id":"373","textSha":"a6ec4da36d8f0eca","status":"done","evidence":["r187"],"gap":""},
-    {"id":"374","textSha":"6e4fd6a9fdf9cc90","status":"done","evidence":["r97"],"gap":""},
-    {"id":"375","textSha":"2bad7f41603e1dcd","status":"done","evidence":["r186"],"gap":""},
-    {"id":"376","textSha":"16e2655bbd7ad8a7","status":"done","evidence":["r188"],"gap":""},
-    {"id":"377","textSha":"5f58f16cfb03b834","status":"done","evidence":["r188"],"gap":""},
-    {"id":"378","textSha":"263f2d49391e4c0a","status":"done","evidence":["r185"],"gap":""},
-    {"id":"379","textSha":"3f78521268a8f858","status":"done","evidence":["r453","r452","r397","r368"],"gap":""},
-    {"id":"380","textSha":"55842af75d6428a0","status":"done","evidence":["r97"],"gap":""},
-    {"id":"381","textSha":"464f25394f5cbe80","status":"done","evidence":["r189"],"gap":""},
-    {"id":"382","textSha":"e5ae3b5a32a31fc7","status":"done","evidence":["r104"],"gap":""},
-    {"id":"383","textSha":"302b937cd07076ef","status":"done","evidence":["r152"],"gap":""},
-    {"id":"384","textSha":"7edaf28d3091d600","status":"done","evidence":["r190"],"gap":""},
-    {"id":"385","textSha":"9882d6dac317b9ed","status":"done","evidence":["r191"],"gap":""},
-    {"id":"386","textSha":"ef410f293b3ccadf","status":"done","evidence":["r192"],"gap":""},
-    {"id":"387","textSha":"7d1b9b1f17c5179d","status":"done","evidence":["r193"],"gap":""},
-    {"id":"388","textSha":"355a3b0f89cffd5b","status":"partial","evidence":["r366","r357"],"gap":"Strict re-audit (b48) reopened: A real task reaching its outcome while shipped routing/verification skips irrelevant gates, observed live, and separately labelled from a controlled replay."},
-    {"id":"389","textSha":"9dd00b74834a2418","status":"partial","evidence":["r404","r399"],"gap":"Strict re-audit (b48) reopened: Compare developer and release verification time/resources before and after on the same equivalent workload each, using the shipped verification commands."},
-    {"id":"390","textSha":"a8e3b055c22181d7","status":"done","evidence":["r194"],"gap":""},
-    {"id":"391","textSha":"92542f1866cfa2a2","status":"done","evidence":["r398","r399"],"gap":""},
-    {"id":"392","textSha":"593c222e2a54142c","status":"done","evidence":["r195"],"gap":""},
-    {"id":"393","textSha":"314b06c1a65d506a","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Verify that the chosen implementation of developer and release verification respects concrete project, owner, and operation limits.'"},
-    {"id":"394","textSha":"b3b9493681f33ccd","status":"done","evidence":["r196"],"gap":""},
-    {"id":"395","textSha":"1e8fb73788e157ad","status":"done","evidence":["r193"],"gap":""},
-    {"id":"396","textSha":"bd7ae0479473850a","status":"done","evidence":["r99"],"gap":""},
-    {"id":"397","textSha":"3b52057f7bed6190","status":"done","evidence":["r189"],"gap":""},
-    {"id":"398","textSha":"721a613afdeb1997","status":"done","evidence":["r277","r270"],"gap":""},
-    {"id":"399","textSha":"c00cbb4b766d1098","status":"done","evidence":["r197"],"gap":""},
-    {"id":"400","textSha":"568203f06eb4ae89","status":"done","evidence":["r106"],"gap":""},
-    {"id":"401","textSha":"c8de1ba05c763e30","status":"partial","evidence":["r405","r399"],"gap":"Strict re-audit (b48) reopened: Observe a real before/after speedup with equivalent outcomes at the claimed support level; the case must require verdict \"faster\"."},
-    {"id":"402","textSha":"638c1d11182a62d4","status":"done","evidence":["r198"],"gap":""},
-    {"id":"403","textSha":"9ba445c75ec99b48","status":"done","evidence":["r117","r116"],"gap":""},
-    {"id":"404","textSha":"2d3681cd34aa0c59","status":"done","evidence":["r199"],"gap":""},
-    {"id":"405","textSha":"c162c158f0e53fa4","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Compare a broader alternative only if already within authorized assessment.'"},
-    {"id":"406","textSha":"8562e85ef43a467b","status":"done","evidence":["r121"],"gap":""},
-    {"id":"407","textSha":"d59278b4216acd85","status":"done","evidence":["r117"],"gap":""},
-    {"id":"408","textSha":"0922285c81a28501","status":"done","evidence":["r143"],"gap":""},
-    {"id":"409","textSha":"591ab2f43595333f","status":"done","evidence":["r144"],"gap":""},
-    {"id":"410","textSha":"44bef09baefebd8b","status":"done","evidence":["r140"],"gap":""},
-    {"id":"411","textSha":"af29a9b3f1105be7","status":"partial","evidence":["r406","r399"],"gap":"Strict re-audit (b48) reopened: Report a real measured speedup with live observation and a genuine controlled replay as separately labelled sources."},
-    {"id":"412","textSha":"bc0e8e417fbf249d","status":"done","evidence":["r198"],"gap":""},
-    {"id":"413","textSha":"19d937fc88a1d8cb","status":"done","evidence":["r407","r399"],"gap":""},
-    {"id":"414","textSha":"985dd6b5d105fd09","status":"partial","evidence":["r400","r399"],"gap":"Strict re-audit (b48) reopened: Record the expectation first, then run a fresh, non-memoized benchmark for the performance choice and compare it with the recorded expectation."},
-    {"id":"415","textSha":"f0b4760481c08953","status":"done","evidence":["r116"],"gap":""},
-    {"id":"416","textSha":"bcd5de202455d57e","status":"done","evidence":["r120"],"gap":""},
-    {"id":"417","textSha":"3aa9a237d61c8a25","status":"partial","evidence":["r408","r399"],"gap":"Strict re-audit (b48) reopened: Run the installed `ukit` entry point or index command in a consumer project; show which core it resolves, its version, then measure speedup."},
-    {"id":"418","textSha":"db0cad58f1ad5a0b","status":"partial","evidence":["r409","r399"],"gap":"Strict re-audit (b48) reopened: Link a real measured speedup to its requirement id and list the genuine remaining dependency for that requirement."},
-    {"id":"419","textSha":"1aec07dc6ff0b34d","status":"done","evidence":["r118"],"gap":""},
-    {"id":"420","textSha":"aea80153a95f6476","status":"done","evidence":["r122"],"gap":""},
-    {"id":"421","textSha":"ed8de0f7f74fe7f7","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Prove intended result delivered with traceable constraints and verified benefit at the actual support level claimed by this workstream.'"},
-    {"id":"422","textSha":"a1e3b7ac8c04c2d2","status":"done","evidence":["r424","r130","r410","r399"],"gap":""},
-    {"id":"423","textSha":"bfd62c0dd4d5846c","status":"partial","evidence":[],"gap":"no installed-host or packaged-entry run: 'Verify final installed or live behavior where scope requires it.'"},
-    {"id":"424","textSha":"2ad3285dc360dd1b","status":"done","evidence":["r63"],"gap":""},
-    {"id":"425","textSha":"51e0c1c9e5d4c544","status":"done","evidence":["r190"],"gap":""},
-    {"id":"426","textSha":"16ff1a2a67d95bdd","status":"partial","evidence":["r337","r329"],"gap":"Strict re-audit (b48) reopened: b36/lane3-helpers.mjs:414-431 drives decision-acceptance calibration/exclusion/ties; relabelled \"comparability\". No comparison result or its material assumptions are identified."},
-    {"id":"427","textSha":"58e5fa04e947b1a0","status":"done","evidence":["r200"],"gap":""},
-    {"id":"428","textSha":"1d9c001b9fb6110c","status":"done","evidence":["r427"],"gap":""},
-    {"id":"429","textSha":"a2a108558e49444b","status":"done","evidence":["r426"],"gap":""},
-    {"id":"430","textSha":"bc367f6ad0be2413","status":"done","evidence":["r428"],"gap":""},
-    {"id":"431","textSha":"07d3c569e1a82738","status":"done","evidence":["r134"],"gap":""},
-    {"id":"432","textSha":"93c4bc0f09d8df65","status":"done","evidence":["r411","r399"],"gap":""},
-    {"id":"433","textSha":"3910c72362db198e","status":"done","evidence":["r135"],"gap":""},
-    {"id":"434","textSha":"e0842ca9709fcd48","status":"done","evidence":["r401","r399"],"gap":""},
-    {"id":"435","textSha":"18e25cba03485187","status":"partial","evidence":[],"gap":"no measured before/after run at equivalent workload: 'Compare any reported time or resource effect for final scope and speed audit against an equivalent representative workload.'"},
-    {"id":"436","textSha":"5cd3fc5b0b78ae21","status":"partial","evidence":["r338","r329"],"gap":"Strict re-audit (b48) reopened: b36/lane3-final-audit.test.js:74-122: shipped platform/mode/config/policy boundaries asserted, but as unrelated module constants, not tied to V5-15 delivered-result coverage."},
-    {"id":"437","textSha":"436b28fa254dc765","status":"done","evidence":["r402","r399"],"gap":""},
-    {"id":"438","textSha":"08f96fec55a14a2e","status":"done","evidence":["r283","r280"],"gap":""},
-    {"id":"439","textSha":"764777e571107ac5","status":"done","evidence":["r429"],"gap":""},
-    {"id":"440","textSha":"acd0f7a08b522923","status":"done","evidence":["r423"],"gap":""},
-    {"id":"441","textSha":"ab8196cb521c76b2","status":"partial","evidence":[],"gap":"no installed-host or packaged-entry run: 'Run an end-to-end journey that combines the applicable V5-15 workstreams through normal UKit entry points.'"},
-    {"id":"442","textSha":"5017f1388d7a6df2","status":"partial","evidence":[],"gap":"no single integrated-journey artifact binds each V5-15 claim to its evidence; only per-case tests"},
-    {"id":"443","textSha":"498d652e37c3a78f","status":"done","evidence":["r16","r237","r235"],"gap":""},
-    {"id":"444","textSha":"7bf5c31675bef2a1","status":"done","evidence":["r321","r317"],"gap":""},
-    {"id":"445","textSha":"6ce205e0c92d1839","status":"done","evidence":["r434"],"gap":""},
-    {"id":"446","textSha":"2b03b8519debdff2","status":"done","evidence":["r322","r317"],"gap":""},
-    {"id":"447","textSha":"aa7982d69c789cc7","status":"done","evidence":["r323","r317"],"gap":""},
-    {"id":"448","textSha":"42fce1c9db2a70d5","status":"done","evidence":["r201"],"gap":""},
-    {"id":"449","textSha":"251aef17c2e86c0c","status":"done","evidence":["r201","r238","r235"],"gap":""},
-    {"id":"450","textSha":"a5c7bc68b5063ec9","status":"done","evidence":["r192"],"gap":""},
-    {"id":"451","textSha":"8c78aece4a78a766","status":"done","evidence":["r202"],"gap":""},
-    {"id":"452","textSha":"e04aff6265cbe02d","status":"done","evidence":["r203"],"gap":""},
-    {"id":"453","textSha":"2042ca7b3e3bcd35","status":"done","evidence":["r204"],"gap":""},
-    {"id":"454","textSha":"900b14d56913af7b","status":"done","evidence":["r3","r205","r206"],"gap":""},
-    {"id":"455","textSha":"147dce165277b359","status":"done","evidence":["r312","r313","r306"],"gap":""},
-    {"id":"456","textSha":"bc7265907c2c44ed","status":"done","evidence":["r316","r317"],"gap":""},
-    {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r318","r317"],"gap":""},
-    {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r320","r317"],"gap":""},
-    {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r207"],"gap":""},
-    {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r256","r248"],"gap":""},
-    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r414","r415","r324","r326"],"gap":""},
-    {"id":"462","textSha":"cb840ff2c5a5d109","status":"done","evidence":["r416","r415","r324","r327"],"gap":""},
-    {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r219","r220","r221","r222"],"gap":""},
-    {"id":"464","textSha":"7a459942b99d61a3","status":"done","evidence":["r208","r209"],"gap":""},
-    {"id":"465","textSha":"1c166682ecab2927","status":"done","evidence":["r219","r220"],"gap":""},
-    {"id":"466","textSha":"613b60f0c5d2a774","status":"done","evidence":["r210","r211"],"gap":""},
-    {"id":"467","textSha":"31887825a453bf39","status":"done","evidence":["r212","r213"],"gap":""},
-    {"id":"468","textSha":"6f34dde16dd4c02e","status":"done","evidence":["r219","r223","r224"],"gap":""},
-    {"id":"469","textSha":"6acfeef28e331b88","status":"done","evidence":["r214"],"gap":""},
-    {"id":"470","textSha":"14ea518f70e14d8a","status":"done","evidence":["r84"],"gap":""},
-    {"id":"471","textSha":"6e45e89d3994dcb9","status":"done","evidence":["r215","r216"],"gap":""},
-    {"id":"472","textSha":"eade73bedf6ffb23","status":"done","evidence":["r219","r220","r223"],"gap":""},
-    {"id":"473","textSha":"056ba4a7a8c7d6f7","status":"done","evidence":["r225","r226"],"gap":""},
-    {"id":"474","textSha":"499345a6624968b4","status":"done","evidence":["r217","r219","r220","r227"],"gap":""},
-    {"id":"475","textSha":"9c74a41f929a4106","status":"done","evidence":["r228"],"gap":""},
-    {"id":"476","textSha":"c3fa372b4f970789","status":"done","evidence":["r219","r220","r221","r229"],"gap":""},
-    {"id":"477","textSha":"48ccd9c9b74aa1bc","status":"done","evidence":["r219","r220","r221","r229"],"gap":""},
-    {"id":"478","textSha":"7def6d4c53799fda","status":"done","evidence":["r219","r220","r222","r230"],"gap":""},
-    {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r219","r220"],"gap":""},
-    {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r219","r220","r231"],"gap":""},
-    {"id":"481","textSha":"1bab088dcc082e2c","status":"partial","evidence":["r240","r306"],"gap":"Batch 33 kept partial — remaining gap: \"182 mandatory V5-15 outcomes still partial (315 done, 3 na) — the 481 DoD row closes only when its mandatory applicable set is done ∪ na\""},
-    {"id":"482","textSha":"3ba26099298d48ba","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Case-to-evidence mapping in the final report/task record.\""},
-    {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r240","r291","r289"],"gap":""},
-    {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r240","r292","r289"],"gap":""},
-    {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r240","r294","r289"],"gap":""},
-    {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r240","r288","r289"],"gap":""},
-    {"id":"487","textSha":"31768e22550144b8","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Final report section with current evidence for the outcome.\""},
-    {"id":"488","textSha":"b2468511b605cd2d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Final report section with current evidence for the outcome.\""},
-    {"id":"489","textSha":"62bda3e3435c625f","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Final report section with current evidence for the outcome.\""},
-    {"id":"490","textSha":"a4dd8fcf6a01ae3c","status":"done","evidence":["r153"],"gap":""},
-    {"id":"491","textSha":"726bb710acb40a2d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Final report section with current evidence for the outcome.\""},
-    {"id":"492","textSha":"6ec08876d39b5baf","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Final report section with current evidence for the outcome.\""},
-    {"id":"493","textSha":"4b2d958e73211c57","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Linked task record holding the workstream proof.\""},
-    {"id":"494","textSha":"176209907f52d32d","status":"done","evidence":["r240","r290","r289"],"gap":""},
-    {"id":"495","textSha":"fc402dd25a6efc52","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Final report stating candidate, limits and before/after measurements.\""},
-    {"id":"496","textSha":"7c53b91410342dd9","status":"done","evidence":["r219","r220"],"gap":""},
-    {"id":"497","textSha":"b700dd260704c180","status":"done","evidence":["r218"],"gap":""},
-    {"id":"498","textSha":"50c93dbe703774a0","status":"done","evidence":["r240","r293","r289"],"gap":""},
-    {"id":"499","textSha":"260f2489cd3e8c56","status":"done","evidence":["r240","r247","r248"],"gap":""},
-    {"id":"500","textSha":"56f1759e3d1dfac0","status":"partial","evidence":["r240","r403","r399"],"gap":"Strict re-audit (b48) reopened: Show a narrow UKit code change on the bound checkout fixing a real task, with before/after proof recorded ahead of any broader optimization evaluation."}
+    {
+      "id": "001",
+      "textSha": "98cfcc0c070ff49d",
+      "status": "partial",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""
+    },
+    {
+      "id": "002",
+      "textSha": "cda88ca59acfc4e9",
+      "status": "partial",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "Batch 23 re-triage (product, not n/a): no direct test yet — needs \"Integrated tests/consumer proof of the stated goal.\""
+    },
+    {
+      "id": "003",
+      "textSha": "72716390b91d5749",
+      "status": "na",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to T-items; states no obligation of its own. (\"Use T01, T08, T10, T15, T17, T19, and T21 as applicable as the implementation crosswalk.\")"
+    },
+    {
+      "id": "004",
+      "textSha": "ff4dbcc550bdb59c",
+      "status": "na",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to A-items; states no obligation of its own. (\"Use A08, A10, A20, A23, A25, A27, and A30 as acceptance references for the cases and su...\")"
+    },
+    {
+      "id": "005",
+      "textSha": "c33d0e323bad9b3e",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r299",
+        "r298"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "006",
+      "textSha": "890ab5635f32d512",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r300",
+        "r298"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "007",
+      "textSha": "aa2ae486d0c58842",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r296",
+        "r289"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "008",
+      "textSha": "5ef83c8711ae6ee4",
+      "status": "done",
+      "evidence": [
+        "r1",
+        "r233",
+        "r232"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "009",
+      "textSha": "43c9451ec8ab09ca",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r295",
+        "r289"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "010",
+      "textSha": "370c35ae8719a63f",
+      "status": "done",
+      "evidence": [
+        "r2"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "011",
+      "textSha": "2ad18a73b09a8fb6",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r241",
+        "r242"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "012",
+      "textSha": "1beee886ac1a0c48",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r243",
+        "r242"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "013",
+      "textSha": "4a11f591710740d6",
+      "status": "done",
+      "evidence": [
+        "r3",
+        "r4"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "014",
+      "textSha": "ecec70455268c264",
+      "status": "done",
+      "evidence": [
+        "r5",
+        "r6"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "015",
+      "textSha": "f21196c31e911ad6",
+      "status": "done",
+      "evidence": [
+        "r7",
+        "r234",
+        "r235"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "016",
+      "textSha": "4b5e82fcf3866930",
+      "status": "done",
+      "evidence": [
+        "r8",
+        "r236",
+        "r235"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "017",
+      "textSha": "b86517e6a5950f53",
+      "status": "done",
+      "evidence": [
+        "r9",
+        "r10"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "018",
+      "textSha": "26d4556fc32a3986",
+      "status": "partial",
+      "evidence": [
+        "r240",
+        "r248",
+        "r306"
+      ],
+      "gap": "Batch 33 kept partial — remaining gap: \"Row gap (own ledger text, batch 25): the only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code, and no installed instruction/router/runtime mechanism selects a \""
+    },
+    {
+      "id": "019",
+      "textSha": "066ef74c67b01356",
+      "status": "done",
+      "evidence": [
+        "r11",
+        "r12"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "020",
+      "textSha": "f6167ed6ec5596fc",
+      "status": "partial",
+      "evidence": [
+        "r240",
+        "r248"
+      ],
+      "gap": "Batch 25 kept partial — remaining gap: \"Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-a\""
+    },
+    {
+      "id": "021",
+      "textSha": "edd8796dd2d6ccd5",
+      "status": "partial",
+      "evidence": [
+        "r240",
+        "r345",
+        "r346"
+      ],
+      "gap": "Strict re-audit (b48) reopened: b40/lane3-scope-speed-b.test.js:37: checkout binding real, but the narrow change is only a feedback label and broaderOptimizationEvaluated:false is a test literal."
+    },
+    {
+      "id": "022",
+      "textSha": "9733f6006099eb13",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r244",
+        "r242"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "023",
+      "textSha": "0fbc9f6c7195f31f",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r249",
+        "r248"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "024",
+      "textSha": "4e23c291a7f5b31c",
+      "status": "na",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:build-process — Builder orientation (resolve master text for the slice); no shipped behaviour or record. (\"Resolve the accepted master text and supporting acceptance conditions for V5-15 from th...\")"
+    },
+    {
+      "id": "025",
+      "textSha": "b198ff39da9ef6a6",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r297",
+        "r298"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "026",
+      "textSha": "ec60e23bc10f46e6",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r246",
+        "r242"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "027",
+      "textSha": "6ae8f996b8cd2fcb",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r245",
+        "r242"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "028",
+      "textSha": "4af977faf3a4dc8d",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r311",
+        "r306"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "029",
+      "textSha": "23719e0a8250ad7d",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r309",
+        "r310",
+        "r306"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "030",
+      "textSha": "bca766c709743f1d",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r298",
+        "r314",
+        "r315",
+        "r306"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "031",
+      "textSha": "cf8cedf4d23c5fd9",
+      "status": "partial",
+      "evidence": [
+        "r240",
+        "r317",
+        "r325",
+        "r324"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Identify a V5-15 risk no existing check catches, and add a regression that fails when that shipped protection is removed while the prior suite stays green."
+    },
+    {
+      "id": "032",
+      "textSha": "e4f5cdbcba959038",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r301",
+        "r298"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "033",
+      "textSha": "3d07f8a2b303b654",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r302",
+        "r298"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "034",
+      "textSha": "8a33d9ed64867170",
+      "status": "done",
+      "evidence": [
+        "r456",
+        "r452",
+        "r240"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "035",
+      "textSha": "ac555530df205e35",
+      "status": "partial",
+      "evidence": [
+        "r240",
+        "r242"
+      ],
+      "gap": "Batch 24 kept partial — remaining gap: \"Permission: guardCommand/publishDecision enforce a matching release-grant for 'npm publish' only when the plan releaseGates name it (opt-in), and intendMutation (plan.mjs) never checks a grant; a global grant requirement would break ~66 existing test files and non-release effects have no permission \""
+    },
+    {
+      "id": "036",
+      "textSha": "1717594c7b354bf1",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r304",
+        "r305",
+        "r306"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "037",
+      "textSha": "d3d7b8100609a745",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r307",
+        "r308",
+        "r306"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "038",
+      "textSha": "489de2f047c2a336",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r303",
+        "r298"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "039",
+      "textSha": "f650a3001bb3af72",
+      "status": "done",
+      "evidence": [
+        "r13",
+        "r14"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "040",
+      "textSha": "3de537380bd39a7d",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r319",
+        "r317"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "041",
+      "textSha": "a838139bad57975d",
+      "status": "done",
+      "evidence": [
+        "r328",
+        "r329"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "042",
+      "textSha": "be743cc63c3235a1",
+      "status": "done",
+      "evidence": [
+        "r15",
+        "r12"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "043",
+      "textSha": "4360efa9d99750ad",
+      "status": "done",
+      "evidence": [
+        "r16"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "044",
+      "textSha": "40aaa5aa2cc143fa",
+      "status": "done",
+      "evidence": [
+        "r446"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "045",
+      "textSha": "6af689cb12f7ef72",
+      "status": "done",
+      "evidence": [
+        "r412",
+        "r347",
+        "r346"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "046",
+      "textSha": "83b64e7c91395293",
+      "status": "done",
+      "evidence": [
+        "r17"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "047",
+      "textSha": "dda3436c8aa3cbc2",
+      "status": "done",
+      "evidence": [
+        "r18"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "048",
+      "textSha": "8f507bb5566d13d4",
+      "status": "done",
+      "evidence": [
+        "r423"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "049",
+      "textSha": "d7cea4633c17ecc9",
+      "status": "done",
+      "evidence": [
+        "r424"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "050",
+      "textSha": "a06ce4b0fa742f9f",
+      "status": "done",
+      "evidence": [
+        "r447"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "051",
+      "textSha": "a366a55f36ae03ab",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no test body demonstrating this behaviour: 'Reassess the chosen change for project and master binding if it expands affected callers, supported behavior, or owner authority.'"
+    },
+    {
+      "id": "052",
+      "textSha": "4eb057f6fdbaf4aa",
+      "status": "partial",
+      "evidence": [
+        "r339",
+        "r340"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Identify the actual project/master binding code/config diff, map it to its acceptance contract, and show no smaller change passes."
+    },
+    {
+      "id": "053",
+      "textSha": "31702dcc0493d974",
+      "status": "done",
+      "evidence": [
+        "r275",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "054",
+      "textSha": "890b86b7023a836e",
+      "status": "done",
+      "evidence": [
+        "r448",
+        "r348",
+        "r346"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "055",
+      "textSha": "e676fb5ee3bde094",
+      "status": "done",
+      "evidence": [
+        "r447",
+        "r258"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "056",
+      "textSha": "ff25fa618afcda5e",
+      "status": "done",
+      "evidence": [
+        "r449",
+        "r258"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "057",
+      "textSha": "bf9ea0f87eb95071",
+      "status": "done",
+      "evidence": [
+        "r257",
+        "r258"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "058",
+      "textSha": "81bc3842a4d5274b",
+      "status": "done",
+      "evidence": [
+        "r259",
+        "r258"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "059",
+      "textSha": "93cb370c19ec3926",
+      "status": "done",
+      "evidence": [
+        "r280",
+        "r286",
+        "r287"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "060",
+      "textSha": "711f9274ded96499",
+      "status": "done",
+      "evidence": [
+        "r260",
+        "r258"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "061",
+      "textSha": "311c32fb2151cbfd",
+      "status": "partial",
+      "evidence": [
+        "r330",
+        "r329"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Drive the shipped PreToolUse dispatch path (mission/hooks.mjs, routeIneligibility) so UKit itself assesses requirement, compatibility and authority, including an ineligible dispatch at full cap."
+    },
+    {
+      "id": "062",
+      "textSha": "3e527302001ccec5",
+      "status": "done",
+      "evidence": [
+        "r443",
+        "r349",
+        "r346"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "063",
+      "textSha": "16a3b55496768461",
+      "status": "done",
+      "evidence": [
+        "r19"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "064",
+      "textSha": "863655a322bd95d7",
+      "status": "done",
+      "evidence": [
+        "r19"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "065",
+      "textSha": "271aece40abb7e21",
+      "status": "done",
+      "evidence": [
+        "r20"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "066",
+      "textSha": "fdccd241c477710d",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Elapsed time of the actual review, integration and required checks for one candidate, evaluated through to the final accepted result."
+    },
+    {
+      "id": "067",
+      "textSha": "137c30255169fa14",
+      "status": "done",
+      "evidence": [
+        "r21"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "068",
+      "textSha": "40647401ad65eedc",
+      "status": "done",
+      "evidence": [
+        "r418",
+        "r350",
+        "r346"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "069",
+      "textSha": "521062928499cd4a",
+      "status": "done",
+      "evidence": [
+        "r441"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "070",
+      "textSha": "cf7d1fbc37cc0bda",
+      "status": "partial",
+      "evidence": [
+        "r258"
+      ],
+      "gap": "Batch 26 kept partial — remaining gap: \"src/decision/preflight.js blocks an incompatible model/effort pair. But it has no requirement or authority prerequisite record, so the requirement and authority clauses are unproven. src/decision is Lane E's.\""
+    },
+    {
+      "id": "071",
+      "textSha": "eed92975ccee64a7",
+      "status": "done",
+      "evidence": [
+        "r341",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "072",
+      "textSha": "020a47586671d17e",
+      "status": "done",
+      "evidence": [
+        "r425"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "073",
+      "textSha": "b6931c4ac2d7ed1d",
+      "status": "partial",
+      "evidence": [
+        "r258"
+      ],
+      "gap": "Batch 26 kept partial — remaining gap: \"graph.mjs mutateGraph({projectRoot, missionId}, fn) takes no session and checks no controller lease. Requirement, compatibility and authority graph writes are therefore not refused for a non-owner at the graph layer; only the `mission verify` CLI guards its own write.\""
+    },
+    {
+      "id": "074",
+      "textSha": "1a9edcd80a898fa3",
+      "status": "done",
+      "evidence": [
+        "r442",
+        "r331",
+        "r329"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "075",
+      "textSha": "a8c398a96a354d33",
+      "status": "done",
+      "evidence": [
+        "r429",
+        "r258"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "076",
+      "textSha": "c89e2d257e15fc32",
+      "status": "done",
+      "evidence": [
+        "r22"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "077",
+      "textSha": "38480a155e90e0f1",
+      "status": "partial",
+      "evidence": [
+        "r258"
+      ],
+      "gap": "Batch 26 kept partial — remaining gap: \"The requirement, compatibility and authority assessment lives in src/decision (Lane E). Its bundle carries no source or candidate identity to mismatch, so reconcile-before-use cannot be driven from real state.\""
+    },
+    {
+      "id": "078",
+      "textSha": "1920775225206e1e",
+      "status": "done",
+      "evidence": [
+        "r445"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "079",
+      "textSha": "10b5d3c9a3c4c4be",
+      "status": "done",
+      "evidence": [
+        "r423"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "080",
+      "textSha": "7730a8b0a75ec43f",
+      "status": "done",
+      "evidence": [
+        "r441"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "081",
+      "textSha": "3c95dfa33983f5f8",
+      "status": "done",
+      "evidence": [
+        "r431"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "082",
+      "textSha": "2f8b472f181eff6a",
+      "status": "done",
+      "evidence": [
+        "r431",
+        "r332",
+        "r329"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "083",
+      "textSha": "94ced468373c2dc4",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no test body demonstrating this behaviour: 'Reuse the existing canonical code and supported tool paths where suitable.'"
+    },
+    {
+      "id": "084",
+      "textSha": "2eedc972ed36d1b6",
+      "status": "partial",
+      "evidence": [
+        "r342",
+        "r340"
+      ],
+      "gap": "Strict re-audit (b48) reopened: lane5-obligation-v515:175-184 shows recording one AC's evidence leaves a sibling unchanged; nothing limits or checks which owners a code change touches."
+    },
+    {
+      "id": "085",
+      "textSha": "ae7f53243d38d184",
+      "status": "done",
+      "evidence": [
+        "r269",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "086",
+      "textSha": "236a3ac02997adde",
+      "status": "partial",
+      "evidence": [
+        "r343",
+        "r340"
+      ],
+      "gap": "Strict re-audit (b48) reopened: lane5-obligation-v515:203-215 proves two shipped wrappers re-export canonical functions by reference; no assertion on cross-module churn or on abstractions beyond those two seams."
+    },
+    {
+      "id": "087",
+      "textSha": "841832fca05d517a",
+      "status": "done",
+      "evidence": [
+        "r434"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "088",
+      "textSha": "39efe30f257469e8",
+      "status": "done",
+      "evidence": [
+        "r23",
+        "r24"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "089",
+      "textSha": "a57f169381dec20c",
+      "status": "done",
+      "evidence": [
+        "r438"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "090",
+      "textSha": "9ba3e5f9eda03c53",
+      "status": "done",
+      "evidence": [
+        "r261",
+        "r258"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "091",
+      "textSha": "a36047f14a921de8",
+      "status": "done",
+      "evidence": [
+        "r436",
+        "r351",
+        "r346"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "092",
+      "textSha": "26ea2b8ac0b4923a",
+      "status": "done",
+      "evidence": [
+        "r432",
+        "r333",
+        "r329"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "093",
+      "textSha": "6de549357f14df9f",
+      "status": "done",
+      "evidence": [
+        "r279",
+        "r280"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "094",
+      "textSha": "541535b1485b0420",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: helpers-lane5.js:684-698 compares repo and installed copies of the same CLI, so no new primitive is selected; actual defects are never asserted."
+    },
+    {
+      "id": "095",
+      "textSha": "a7823740579bf8ed",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no installed-host or packaged-entry run: 'Keep clear status for any part of narrow implementation and reuse that an installed adapter cannot currently observe or execute.'"
+    },
+    {
+      "id": "096",
+      "textSha": "0907e248e29f46d1",
+      "status": "done",
+      "evidence": [
+        "r25"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "097",
+      "textSha": "1104dc67591093f1",
+      "status": "done",
+      "evidence": [
+        "r435"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "098",
+      "textSha": "7d517cb43b225afb",
+      "status": "done",
+      "evidence": [
+        "r435"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "099",
+      "textSha": "82cd4709507d3ae4",
+      "status": "done",
+      "evidence": [
+        "r419",
+        "r352",
+        "r346"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "100",
+      "textSha": "ff745d928b5c400b",
+      "status": "done",
+      "evidence": [
+        "r436"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "101",
+      "textSha": "ac41d437454337a9",
+      "status": "done",
+      "evidence": [
+        "r26",
+        "r27",
+        "r28"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "102",
+      "textSha": "4e532e469383b308",
+      "status": "done",
+      "evidence": [
+        "r29"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "103",
+      "textSha": "875faf53d76c2ab3",
+      "status": "done",
+      "evidence": [
+        "r30"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "104",
+      "textSha": "8153af634d4cf1ee",
+      "status": "done",
+      "evidence": [
+        "r31"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "105",
+      "textSha": "d548dbbea8102b4b",
+      "status": "done",
+      "evidence": [
+        "r32"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "106",
+      "textSha": "639ff9724fe856f7",
+      "status": "done",
+      "evidence": [
+        "r33",
+        "r34"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "107",
+      "textSha": "c4a5aa8091838887",
+      "status": "done",
+      "evidence": [
+        "r31"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "108",
+      "textSha": "ea5be69e85d5ada4",
+      "status": "done",
+      "evidence": [
+        "r35"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "109",
+      "textSha": "dc81b74bad29ddf1",
+      "status": "done",
+      "evidence": [
+        "r36"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "110",
+      "textSha": "e593c66bbdd17050",
+      "status": "done",
+      "evidence": [
+        "r36"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "111",
+      "textSha": "0c56a872268aab33",
+      "status": "done",
+      "evidence": [
+        "r37"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "112",
+      "textSha": "db732a0c56db88e3",
+      "status": "done",
+      "evidence": [
+        "r38"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "113",
+      "textSha": "ce4eccfb3200bd84",
+      "status": "done",
+      "evidence": [
+        "r39"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "114",
+      "textSha": "6b90ec227c4fabac",
+      "status": "done",
+      "evidence": [
+        "r276",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "115",
+      "textSha": "1e89bfbfd33aceb9",
+      "status": "done",
+      "evidence": [
+        "r40"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "116",
+      "textSha": "4ad48468287262fa",
+      "status": "done",
+      "evidence": [
+        "r41"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "117",
+      "textSha": "675b77f0e90deb5d",
+      "status": "done",
+      "evidence": [
+        "r42"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "118",
+      "textSha": "52f3f9c3895704ca",
+      "status": "done",
+      "evidence": [
+        "r37"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "119",
+      "textSha": "7211601a5fd52b6b",
+      "status": "done",
+      "evidence": [
+        "r43"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "120",
+      "textSha": "3b6877c6ab926942",
+      "status": "done",
+      "evidence": [
+        "r444"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "121",
+      "textSha": "c09110126790a2fa",
+      "status": "done",
+      "evidence": [
+        "r455",
+        "r452"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "122",
+      "textSha": "e9e271b8326052ea",
+      "status": "done",
+      "evidence": [
+        "r44",
+        "r45"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "123",
+      "textSha": "49d8532d390f08be",
+      "status": "done",
+      "evidence": [
+        "r46",
+        "r47"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "124",
+      "textSha": "b942648d19eecefc",
+      "status": "done",
+      "evidence": [
+        "r48",
+        "r49"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "125",
+      "textSha": "d6d8fd3f96b7a1b8",
+      "status": "done",
+      "evidence": [
+        "r413",
+        "r368"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "126",
+      "textSha": "6c85ba6ad7c01017",
+      "status": "done",
+      "evidence": [
+        "r50",
+        "r51"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "127",
+      "textSha": "57c77838a4e2317e",
+      "status": "done",
+      "evidence": [
+        "r271",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "128",
+      "textSha": "b31959c4bc3c871d",
+      "status": "done",
+      "evidence": [
+        "r52"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "129",
+      "textSha": "21af1ba19bfd58e1",
+      "status": "done",
+      "evidence": [
+        "r417",
+        "r368"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "130",
+      "textSha": "0571e2e459ba065c",
+      "status": "done",
+      "evidence": [
+        "r52"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "131",
+      "textSha": "d23413de0088dec6",
+      "status": "done",
+      "evidence": [
+        "r53"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "132",
+      "textSha": "83df24328c47fd95",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Reopened (b48 full trace run): the cited case requires scripts/bench/speed-compare.mjs inside the installed package, but that is a repo-only bench tool no shipped code calls and it is no longer packaged. Needs proof through a shipped entry point."
+    },
+    {
+      "id": "133",
+      "textSha": "8489eb7d6b905465",
+      "status": "done",
+      "evidence": [
+        "r54"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "134",
+      "textSha": "b412303d5a8d2263",
+      "status": "done",
+      "evidence": [
+        "r55"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "135",
+      "textSha": "76dac370f40f5dca",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Shipped memory/worker/budget boundaries (test-batches.mjs) compared with the behavior its existing callers rely on."
+    },
+    {
+      "id": "136",
+      "textSha": "790409cbb99ff795",
+      "status": "done",
+      "evidence": [
+        "r56"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "137",
+      "textSha": "cb6aa80ce810f8a8",
+      "status": "done",
+      "evidence": [
+        "r57"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "138",
+      "textSha": "7ed42d84fdfae46f",
+      "status": "done",
+      "evidence": [
+        "r58"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "139",
+      "textSha": "9deed62a7d61318c",
+      "status": "done",
+      "evidence": [
+        "r59"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "140",
+      "textSha": "b9ae45ba8bfae21e",
+      "status": "done",
+      "evidence": [
+        "r55"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "141",
+      "textSha": "02e0540b82e7b44b",
+      "status": "done",
+      "evidence": [
+        "r60"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "142",
+      "textSha": "ab89188e02056065",
+      "status": "done",
+      "evidence": [
+        "r61"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "143",
+      "textSha": "9c7787d1c23c8e98",
+      "status": "done",
+      "evidence": [
+        "r62"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "144",
+      "textSha": "78d88ae41cffc6dd",
+      "status": "done",
+      "evidence": [
+        "r63",
+        "r64"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "145",
+      "textSha": "4e606139a5001ca8",
+      "status": "done",
+      "evidence": [
+        "r63",
+        "r65"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "146",
+      "textSha": "162ff8adbdd52949",
+      "status": "done",
+      "evidence": [
+        "r62",
+        "r66"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "147",
+      "textSha": "0f2d09ea0a0034e9",
+      "status": "done",
+      "evidence": [
+        "r67",
+        "r68"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "148",
+      "textSha": "98dcb3302555ef57",
+      "status": "done",
+      "evidence": [
+        "r69"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "149",
+      "textSha": "a1f241cdcb8ba6c7",
+      "status": "done",
+      "evidence": [
+        "r70"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "150",
+      "textSha": "04424d7df400e5ef",
+      "status": "done",
+      "evidence": [
+        "r284",
+        "r280"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "151",
+      "textSha": "c5a79d9729bc61a7",
+      "status": "done",
+      "evidence": [
+        "r262",
+        "r258"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "152",
+      "textSha": "37ed0f7b14f9df6a",
+      "status": "done",
+      "evidence": [
+        "r71"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "153",
+      "textSha": "9296762f2184fac6",
+      "status": "done",
+      "evidence": [
+        "r72"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "154",
+      "textSha": "4bdff013848f088c",
+      "status": "done",
+      "evidence": [
+        "r73"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "155",
+      "textSha": "e32018f02d39fa1b",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: LCS versus bounded-fallback on the same file, cache state and repeated samples through fairComparison, with the selection following it."
+    },
+    {
+      "id": "156",
+      "textSha": "2df679c302617820",
+      "status": "done",
+      "evidence": [
+        "r74"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "157",
+      "textSha": "30065c37eef7efc6",
+      "status": "done",
+      "evidence": [
+        "r75"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "158",
+      "textSha": "aaf45ed0302b405d",
+      "status": "done",
+      "evidence": [
+        "r76",
+        "r77"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "159",
+      "textSha": "3102ce0a831ab08f",
+      "status": "done",
+      "evidence": [
+        "r78",
+        "r79"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "160",
+      "textSha": "58b696c7eab82ee1",
+      "status": "done",
+      "evidence": [
+        "r420",
+        "r353",
+        "r346"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "161",
+      "textSha": "3208a3ec79e79bb0",
+      "status": "done",
+      "evidence": [
+        "r453",
+        "r452"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "162",
+      "textSha": "887b99ef611c75fe",
+      "status": "done",
+      "evidence": [
+        "r80"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "163",
+      "textSha": "0d50461089b106ac",
+      "status": "done",
+      "evidence": [
+        "r81",
+        "r82"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "164",
+      "textSha": "75de0ea39c67201d",
+      "status": "done",
+      "evidence": [
+        "r83"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "165",
+      "textSha": "fce1cc5ee5f765b3",
+      "status": "done",
+      "evidence": [
+        "r3",
+        "r84"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "166",
+      "textSha": "b3bbc6e8d924d78b",
+      "status": "done",
+      "evidence": [
+        "r85",
+        "r86"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "167",
+      "textSha": "c059c2def612548a",
+      "status": "done",
+      "evidence": [
+        "r87",
+        "r88"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "168",
+      "textSha": "f1a9129aea2e95c8",
+      "status": "done",
+      "evidence": [
+        "r89",
+        "r90"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "169",
+      "textSha": "0b681a6292a023ba",
+      "status": "done",
+      "evidence": [
+        "r91"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "170",
+      "textSha": "0fd962c49a0b0011",
+      "status": "done",
+      "evidence": [
+        "r92"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "171",
+      "textSha": "9ccaeafc118da3e3",
+      "status": "done",
+      "evidence": [
+        "r92"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "172",
+      "textSha": "be75a97b68e6e3d9",
+      "status": "done",
+      "evidence": [
+        "r93"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "173",
+      "textSha": "ab0ef3a49b88b81d",
+      "status": "done",
+      "evidence": [
+        "r94"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "174",
+      "textSha": "114f24d82ea52378",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no test body demonstrating this behaviour: 'Scope authorized alternatives and waits to the smallest actual code or configuration change that fulfills its acceptance contract.'"
+    },
+    {
+      "id": "175",
+      "textSha": "285a933b63e8cec7",
+      "status": "done",
+      "evidence": [
+        "r276",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "176",
+      "textSha": "4d5ed8b1d2ac2c20",
+      "status": "done",
+      "evidence": [
+        "r95"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "177",
+      "textSha": "e70060ef13726c0b",
+      "status": "done",
+      "evidence": [
+        "r91"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "178",
+      "textSha": "16cb34d61b621435",
+      "status": "done",
+      "evidence": [
+        "r96"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "179",
+      "textSha": "a01d91e4130c9557",
+      "status": "done",
+      "evidence": [
+        "r97"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "180",
+      "textSha": "4819d8696941f7bb",
+      "status": "done",
+      "evidence": [
+        "r98"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "181",
+      "textSha": "5ef9072fa9b40315",
+      "status": "done",
+      "evidence": [
+        "r440",
+        "r334",
+        "r329"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "182",
+      "textSha": "05dd26093791a44d",
+      "status": "done",
+      "evidence": [
+        "r99"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "183",
+      "textSha": "a1f1812e6320bf5a",
+      "status": "done",
+      "evidence": [
+        "r100",
+        "r101"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "184",
+      "textSha": "6cc0d02344790223",
+      "status": "done",
+      "evidence": [
+        "r102"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "185",
+      "textSha": "34082c447e90bb08",
+      "status": "done",
+      "evidence": [
+        "r103"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "186",
+      "textSha": "b147261ee8213a57",
+      "status": "done",
+      "evidence": [
+        "r104"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "187",
+      "textSha": "87bb5262aa39ac5c",
+      "status": "done",
+      "evidence": [
+        "r105"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "188",
+      "textSha": "ce3ca485034ccf24",
+      "status": "done",
+      "evidence": [
+        "r102"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "189",
+      "textSha": "7aac19cb83ff0deb",
+      "status": "done",
+      "evidence": [
+        "r106"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "190",
+      "textSha": "fbd794b6d5250df3",
+      "status": "done",
+      "evidence": [
+        "r421",
+        "r354",
+        "r346"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "191",
+      "textSha": "616af40269628225",
+      "status": "done",
+      "evidence": [
+        "r107"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "192",
+      "textSha": "ff6251ba32da255d",
+      "status": "done",
+      "evidence": [
+        "r108"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "193",
+      "textSha": "0f88f089f3007b23",
+      "status": "done",
+      "evidence": [
+        "r109"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "194",
+      "textSha": "358320a3db5b1eeb",
+      "status": "done",
+      "evidence": [
+        "r425"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "195",
+      "textSha": "926c6131f3959784",
+      "status": "done",
+      "evidence": [
+        "r264",
+        "r258"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "196",
+      "textSha": "7707fcf025376572",
+      "status": "done",
+      "evidence": [
+        "r110"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "197",
+      "textSha": "aef5f81091b4a0fb",
+      "status": "done",
+      "evidence": [
+        "r111",
+        "r112"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "198",
+      "textSha": "ae20cbcc4a08e251",
+      "status": "done",
+      "evidence": [
+        "r110"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "199",
+      "textSha": "bf1486e1c82ccc93",
+      "status": "done",
+      "evidence": [
+        "r113"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "200",
+      "textSha": "366c087a20942859",
+      "status": "done",
+      "evidence": [
+        "r114"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "201",
+      "textSha": "f7ed72577c9846a2",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: helpers-lane5.js:758-772: the plan is hand-written prose; planCapturedBeforeCandidateVerdict is a literal true, set after all measurements; the test checks field presence."
+    },
+    {
+      "id": "202",
+      "textSha": "ce0f258913a27da1",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Reopened (b48 full trace run): the cited case requires scripts/bench/speed-compare.mjs inside the installed package, but that is a repo-only bench tool no shipped code calls and it is no longer packaged. Needs proof through a shipped entry point."
+    },
+    {
+      "id": "203",
+      "textSha": "063998f833fa119a",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no test body demonstrating this behaviour: 'Include launch, verification, review, and rework cost where applicable.'"
+    },
+    {
+      "id": "204",
+      "textSha": "83dd75064a8d3ac9",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no test body demonstrating this behaviour: 'Prefer local proven improvement over unnecessary rewrite.'"
+    },
+    {
+      "id": "205",
+      "textSha": "f92bd685f8ab4542",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Reopened (b48 full trace run): the cited case requires scripts/bench/speed-compare.mjs inside the installed package, but that is a repo-only bench tool no shipped code calls and it is no longer packaged. Needs proof through a shipped entry point."
+    },
+    {
+      "id": "206",
+      "textSha": "edba08c3bda25532",
+      "status": "done",
+      "evidence": [
+        "r115"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "207",
+      "textSha": "8f861291e23b1366",
+      "status": "done",
+      "evidence": [
+        "r116"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "208",
+      "textSha": "83bcfcbd90df4e0a",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Reopened (b48 full trace run): the cited case requires scripts/bench/speed-compare.mjs inside the installed package, but that is a repo-only bench tool no shipped code calls and it is no longer packaged. Needs proof through a shipped entry point."
+    },
+    {
+      "id": "209",
+      "textSha": "22ceed570e0a457a",
+      "status": "done",
+      "evidence": [
+        "r117"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "210",
+      "textSha": "6ee4005403ea7359",
+      "status": "done",
+      "evidence": [
+        "r118"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "211",
+      "textSha": "6c2cccb6d799d901",
+      "status": "done",
+      "evidence": [
+        "r119",
+        "r120"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "212",
+      "textSha": "7f38cabfca58c1c3",
+      "status": "done",
+      "evidence": [
+        "r282",
+        "r280"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "213",
+      "textSha": "7e94dcf5faf1f7c6",
+      "status": "partial",
+      "evidence": [
+        "r355",
+        "r346"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Record a shipped performance choice from real measured samples, e.g. chooseApproach or benchReuseDecision, with its actual trigger, input, return value and observed side effects."
+    },
+    {
+      "id": "214",
+      "textSha": "68eb214a72cc5236",
+      "status": "done",
+      "evidence": [
+        "r121"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "215",
+      "textSha": "f613aa180845d988",
+      "status": "done",
+      "evidence": [
+        "r281",
+        "r280"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "216",
+      "textSha": "34260dc89e1e8650",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Fair measured comparison of at least two primitives for the observed full-workflow bottleneck, with the selection following it."
+    },
+    {
+      "id": "217",
+      "textSha": "ce73662343b8ac51",
+      "status": "done",
+      "evidence": [
+        "r122"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "218",
+      "textSha": "aaa21b2f4bf4b4d8",
+      "status": "done",
+      "evidence": [
+        "r446"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "219",
+      "textSha": "c55d05c77d7d1392",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Shipped path reusing a prior accepted finding for unchanged input, and refusing it once the input changes."
+    },
+    {
+      "id": "220",
+      "textSha": "8f35ebdd35eccd3c",
+      "status": "done",
+      "evidence": [
+        "r446",
+        "r368"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "221",
+      "textSha": "7af4a314ab2a7422",
+      "status": "partial",
+      "evidence": [
+        "r335",
+        "r329"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Audit the actual candidate git diff against scope, with the proof ledger backed by executed checks, before publishDecision gives the owner outcome."
+    },
+    {
+      "id": "222",
+      "textSha": "e6b0773a048b3df4",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Reopened (b48 full trace run): the cited case requires scripts/bench/speed-compare.mjs inside the installed package, but that is a repo-only bench tool no shipped code calls and it is no longer packaged. Needs proof through a shipped entry point."
+    },
+    {
+      "id": "223",
+      "textSha": "91187b24e7494831",
+      "status": "done",
+      "evidence": [
+        "r344",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "224",
+      "textSha": "5ae1422d25e85349",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: proofParity over real before/after verifier outputs and inventories, plus measured performance of that same change."
+    },
+    {
+      "id": "225",
+      "textSha": "245dbbc1b35163d4",
+      "status": "done",
+      "evidence": [
+        "r123"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "226",
+      "textSha": "d6a06f20ab73b78e",
+      "status": "done",
+      "evidence": [
+        "r356",
+        "r357"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "227",
+      "textSha": "c236efb8e909d705",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Vietnamese report with outcome, baseline-versus-candidate improvement and open items taken from current ledger state."
+    },
+    {
+      "id": "228",
+      "textSha": "1d1405d0ce0f2815",
+      "status": "done",
+      "evidence": [
+        "r124",
+        "r125",
+        "r126"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "229",
+      "textSha": "41dc5d3171af7d87",
+      "status": "done",
+      "evidence": [
+        "r250",
+        "r251",
+        "r252",
+        "r248"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "230",
+      "textSha": "d292450de1b36132",
+      "status": "done",
+      "evidence": [
+        "r430"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "231",
+      "textSha": "c892aee823dc5b9a",
+      "status": "done",
+      "evidence": [
+        "r423"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "232",
+      "textSha": "dd20a8275f3f1a47",
+      "status": "done",
+      "evidence": [
+        "r430"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "233",
+      "textSha": "6b430ef9adc21a35",
+      "status": "done",
+      "evidence": [
+        "r430"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "234",
+      "textSha": "2bc2e2a2b2a06616",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no test body demonstrating this behaviour: 'Reassess the chosen change for final scope and speed audit if it expands affected callers, supported behavior, or owner authority.'"
+    },
+    {
+      "id": "235",
+      "textSha": "7ed61f83866d2524",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no test body demonstrating this behaviour: 'Scope final scope and speed audit to the smallest actual code or configuration change that fulfills its acceptance contract.'"
+    },
+    {
+      "id": "236",
+      "textSha": "0b57cc555c8a0b20",
+      "status": "done",
+      "evidence": [
+        "r430",
+        "r358",
+        "r357"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "237",
+      "textSha": "350efcfd41396eff",
+      "status": "done",
+      "evidence": [
+        "r127"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "238",
+      "textSha": "b1bbbfe61438dd33",
+      "status": "done",
+      "evidence": [
+        "r430"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "239",
+      "textSha": "03dd99d6400db0ab",
+      "status": "done",
+      "evidence": [
+        "r285",
+        "r280"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "240",
+      "textSha": "5deefa7fd1aa8245",
+      "status": "done",
+      "evidence": [
+        "r128"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "241",
+      "textSha": "4b20274b1759a581",
+      "status": "done",
+      "evidence": [
+        "r424"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "242",
+      "textSha": "5c6cd8ddf0b844f3",
+      "status": "done",
+      "evidence": [
+        "r424",
+        "r336",
+        "r329"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "243",
+      "textSha": "33046e7f0c726c7b",
+      "status": "done",
+      "evidence": [
+        "r129",
+        "r130",
+        "r266",
+        "r265"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "244",
+      "textSha": "380509b9230db261",
+      "status": "done",
+      "evidence": [
+        "r131"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "245",
+      "textSha": "6ad7d2b3acc8ecf4",
+      "status": "done",
+      "evidence": [
+        "r132"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "246",
+      "textSha": "e573cc5d235748fe",
+      "status": "done",
+      "evidence": [
+        "r130"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "247",
+      "textSha": "9869f6f61f57a917",
+      "status": "done",
+      "evidence": [
+        "r424",
+        "r133",
+        "r240",
+        "r359",
+        "r357"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "248",
+      "textSha": "4b8ab89adeeea7b9",
+      "status": "done",
+      "evidence": [
+        "r265",
+        "r272",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "249",
+      "textSha": "ba5ab8b1d8395db0",
+      "status": "done",
+      "evidence": [
+        "r265",
+        "r273",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "250",
+      "textSha": "878a7c1ac0031cbe",
+      "status": "done",
+      "evidence": [
+        "r447",
+        "r360",
+        "r357"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "251",
+      "textSha": "3373bddfd53f8291",
+      "status": "done",
+      "evidence": [
+        "r253",
+        "r254",
+        "r255",
+        "r248"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "252",
+      "textSha": "a13b942f91d6905c",
+      "status": "done",
+      "evidence": [
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "253",
+      "textSha": "0bc24cf2544c2fa9",
+      "status": "done",
+      "evidence": [
+        "r427"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "254",
+      "textSha": "5376d0e187f42195",
+      "status": "done",
+      "evidence": [
+        "r426"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "255",
+      "textSha": "ab356270c9347173",
+      "status": "done",
+      "evidence": [
+        "r428"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "256",
+      "textSha": "a5714252c7ceec3a",
+      "status": "done",
+      "evidence": [
+        "r134"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "257",
+      "textSha": "7b1841e9a32c46db",
+      "status": "done",
+      "evidence": [
+        "r450",
+        "r368"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "258",
+      "textSha": "f8caeff24cf3d966",
+      "status": "done",
+      "evidence": [
+        "r135"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "259",
+      "textSha": "3e1470b930d42008",
+      "status": "partial",
+      "evidence": [
+        "r361",
+        "r357"
+      ],
+      "gap": "Strict re-audit (b48) reopened: A supported live observation of an actual task whose source revision and requirement boundary are bound by shipped mission code, contrasted with a labelled replay."
+    },
+    {
+      "id": "260",
+      "textSha": "0e726f0013dd03f3",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Time/resource of the project and admitted-master binding step, baseline versus candidate, on an equivalent workload."
+    },
+    {
+      "id": "261",
+      "textSha": "13b42bf26011a8f4",
+      "status": "done",
+      "evidence": [
+        "r362",
+        "r357"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "262",
+      "textSha": "78787422b4a52210",
+      "status": "done",
+      "evidence": [
+        "r21"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "263",
+      "textSha": "bc5fd4bfa8f0e1a5",
+      "status": "done",
+      "evidence": [
+        "r21"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "264",
+      "textSha": "b5297ed456ca3f43",
+      "status": "done",
+      "evidence": [
+        "r19"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "265",
+      "textSha": "f7d722aac2e2b0ea",
+      "status": "done",
+      "evidence": [
+        "r20"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "266",
+      "textSha": "e0065dc23d6667dd",
+      "status": "done",
+      "evidence": [
+        "r136"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "267",
+      "textSha": "5a7fa9305fecb526",
+      "status": "done",
+      "evidence": [
+        "r137",
+        "r138"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "268",
+      "textSha": "81e53c7ac26c33db",
+      "status": "done",
+      "evidence": [
+        "r22"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "269",
+      "textSha": "f2dfbc270e8ea4c0",
+      "status": "done",
+      "evidence": [
+        "r139"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "270",
+      "textSha": "395e2ecae15fc9f3",
+      "status": "partial",
+      "evidence": [
+        "r265"
+      ],
+      "gap": "Batch 27 kept partial — remaining gap: \"No distinct user-facing assessment diagnostic identified beyond status/close-check; unproven clause: compatibility and authority assessment output.\""
+    },
+    {
+      "id": "271",
+      "textSha": "1601d095391fb8f1",
+      "status": "partial",
+      "evidence": [
+        "r265"
+      ],
+      "gap": "Batch 27 kept partial — remaining gap: \"Assessment of requirement/compatibility/authority has no distinct CLI entry beyond capture/close-check; no test written that would assert every clause honestly.\""
+    },
+    {
+      "id": "272",
+      "textSha": "2062baee41000767",
+      "status": "partial",
+      "evidence": [
+        "r265"
+      ],
+      "gap": "Batch 27 kept partial — remaining gap: \"Failure-injection fixtures for assessment are not available; b26 f1-replay-scope covers only the replay/expansion subset.\""
+    },
+    {
+      "id": "273",
+      "textSha": "856fd6991764a91a",
+      "status": "done",
+      "evidence": [
+        "r140"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "274",
+      "textSha": "b15ab7c552b4409c",
+      "status": "done",
+      "evidence": [
+        "r141"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "275",
+      "textSha": "4b282b099d19bc41",
+      "status": "done",
+      "evidence": [
+        "r442"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "276",
+      "textSha": "2f326e84d4a82764",
+      "status": "done",
+      "evidence": [
+        "r142"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "277",
+      "textSha": "2625015c13586495",
+      "status": "done",
+      "evidence": [
+        "r426"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "278",
+      "textSha": "adceedb269e85fa8",
+      "status": "partial",
+      "evidence": [
+        "r363",
+        "r357"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Full versus fast option run on the same workload including ledger events, showing time saved plus equal outcomes and controls, with dependents consuming the fast result."
+    },
+    {
+      "id": "279",
+      "textSha": "b6c7b170daf946ac",
+      "status": "done",
+      "evidence": [
+        "r143"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "280",
+      "textSha": "3151837de636e454",
+      "status": "done",
+      "evidence": [
+        "r144"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "281",
+      "textSha": "0032e320d240db3f",
+      "status": "done",
+      "evidence": [
+        "r432"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "282",
+      "textSha": "cd83e2a06915caf3",
+      "status": "done",
+      "evidence": [
+        "r68"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "283",
+      "textSha": "7689509a7566e3d5",
+      "status": "done",
+      "evidence": [
+        "r145"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "284",
+      "textSha": "eae37061bd894e26",
+      "status": "done",
+      "evidence": [
+        "r24"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "285",
+      "textSha": "d2b2f0dcadb6dcaa",
+      "status": "done",
+      "evidence": [
+        "r11"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "286",
+      "textSha": "16adc97f60834058",
+      "status": "done",
+      "evidence": [
+        "r68"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "287",
+      "textSha": "8b775ac6cb8dc343",
+      "status": "partial",
+      "evidence": [
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Time to verified result of a changed path versus an earlier build, with the same instrumentation and workload."
+    },
+    {
+      "id": "288",
+      "textSha": "28f2cbda25884c54",
+      "status": "done",
+      "evidence": [
+        "r146"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "289",
+      "textSha": "bd3341b9bb1ed127",
+      "status": "done",
+      "evidence": [
+        "r435"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "290",
+      "textSha": "2cf53b55afaf0b20",
+      "status": "done",
+      "evidence": [
+        "r433"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "291",
+      "textSha": "cc5fa804896ba437",
+      "status": "done",
+      "evidence": [
+        "r147"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "292",
+      "textSha": "4b69dcaaad38581c",
+      "status": "done",
+      "evidence": [
+        "r148"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "293",
+      "textSha": "4daba68d31bc498f",
+      "status": "done",
+      "evidence": [
+        "r439"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "294",
+      "textSha": "ec7808bb68d41a4f",
+      "status": "partial",
+      "evidence": [
+        "r265"
+      ],
+      "gap": "Batch 27 kept partial — remaining gap: \"close-check names unverified requirements (observed) but defects/entry points/canonical owner clauses are not mission-runtime concepts; a test would only prove the AC listing.\""
+    },
+    {
+      "id": "295",
+      "textSha": "58a63dd247b0fcd2",
+      "status": "done",
+      "evidence": [
+        "r439"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "296",
+      "textSha": "fab7e4ea50b60455",
+      "status": "done",
+      "evidence": [
+        "r437",
+        "r364",
+        "r357"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "297",
+      "textSha": "6b9a7ea1f472c2c5",
+      "status": "done",
+      "evidence": [
+        "r265",
+        "r274",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "298",
+      "textSha": "7df644048e43063d",
+      "status": "done",
+      "evidence": [
+        "r438"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "299",
+      "textSha": "397ccf9fe25c6529",
+      "status": "done",
+      "evidence": [
+        "r436"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "300",
+      "textSha": "97de1d321022010d",
+      "status": "done",
+      "evidence": [
+        "r437"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "301",
+      "textSha": "28c47527e4908d58",
+      "status": "done",
+      "evidence": [
+        "r149",
+        "r150"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "302",
+      "textSha": "550cd043bdce0a0d",
+      "status": "done",
+      "evidence": [
+        "r17"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "303",
+      "textSha": "4aecb6b21cf9e5e5",
+      "status": "done",
+      "evidence": [
+        "r17"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "304",
+      "textSha": "cf307f7607a60734",
+      "status": "done",
+      "evidence": [
+        "r31"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "305",
+      "textSha": "6c265a90bfbbc7d8",
+      "status": "done",
+      "evidence": [
+        "r151"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "306",
+      "textSha": "c377ff854fe42c9f",
+      "status": "done",
+      "evidence": [
+        "r17"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "307",
+      "textSha": "8d998ef8f33dbdc1",
+      "status": "done",
+      "evidence": [
+        "r152"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "308",
+      "textSha": "5a9849fb9dfbe4af",
+      "status": "done",
+      "evidence": [
+        "r153"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "309",
+      "textSha": "66d52b444b871513",
+      "status": "done",
+      "evidence": [
+        "r263",
+        "r258"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "310",
+      "textSha": "f229c2607036307e",
+      "status": "done",
+      "evidence": [
+        "r454",
+        "r452",
+        "r388",
+        "r368"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "311",
+      "textSha": "86496e1b766330c1",
+      "status": "done",
+      "evidence": [
+        "r154"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "312",
+      "textSha": "9ab7364075c92e39",
+      "status": "done",
+      "evidence": [
+        "r155"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "313",
+      "textSha": "dad0d862c12dc641",
+      "status": "done",
+      "evidence": [
+        "r156"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "314",
+      "textSha": "1498dcc9835376a5",
+      "status": "done",
+      "evidence": [
+        "r157"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "315",
+      "textSha": "059897968f9c00bb",
+      "status": "done",
+      "evidence": [
+        "r41"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "316",
+      "textSha": "87193891145964ed",
+      "status": "done",
+      "evidence": [
+        "r156"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "317",
+      "textSha": "a5c4455f04c89b0c",
+      "status": "done",
+      "evidence": [
+        "r267",
+        "r265"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "318",
+      "textSha": "015927cc07bb1905",
+      "status": "done",
+      "evidence": [
+        "r268",
+        "r265"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "319",
+      "textSha": "58068570e5f5a5c2",
+      "status": "done",
+      "evidence": [
+        "r158"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "320",
+      "textSha": "b62a9dc180a03112",
+      "status": "done",
+      "evidence": [
+        "r157"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "321",
+      "textSha": "c8aac0053a3f38fb",
+      "status": "partial",
+      "evidence": [
+        "r389",
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Show a measured speed gain between different versions using permitted resources while a concurrent unrelated workload keeps its result and acceptable timing."
+    },
+    {
+      "id": "322",
+      "textSha": "5bc868b109a16058",
+      "status": "done",
+      "evidence": [
+        "r159"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "323",
+      "textSha": "6ccf318397120f4b",
+      "status": "done",
+      "evidence": [
+        "r160",
+        "r159"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "324",
+      "textSha": "8800c8fd8ca5d31e",
+      "status": "done",
+      "evidence": [
+        "r161"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "325",
+      "textSha": "f66084a3309af2c1",
+      "status": "done",
+      "evidence": [
+        "r48"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "326",
+      "textSha": "9298a15fa45ab01f",
+      "status": "done",
+      "evidence": [
+        "r390",
+        "r368"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "327",
+      "textSha": "f9cd2feff0fbe032",
+      "status": "done",
+      "evidence": [
+        "r162"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "328",
+      "textSha": "132c93a3b41ac449",
+      "status": "done",
+      "evidence": [
+        "r53",
+        "r163"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "329",
+      "textSha": "d3ffad60b162c443",
+      "status": "done",
+      "evidence": [
+        "r52"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "330",
+      "textSha": "dc238012632bd439",
+      "status": "done",
+      "evidence": [
+        "r391",
+        "r368"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "331",
+      "textSha": "b9cb79b6cf9fbeeb",
+      "status": "partial",
+      "evidence": [
+        "r392",
+        "r368"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Attach the operation reference of a run with a genuine measured gain, legitimate resource use, and a separate workload observed unharmed."
+    },
+    {
+      "id": "332",
+      "textSha": "7de0938d111b0e17",
+      "status": "done",
+      "evidence": [
+        "r393",
+        "r368"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "333",
+      "textSha": "0067ec2cab772159",
+      "status": "done",
+      "evidence": [
+        "r455",
+        "r452",
+        "r394",
+        "r368"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "334",
+      "textSha": "190937189a244343",
+      "status": "done",
+      "evidence": [
+        "r160",
+        "r164"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "335",
+      "textSha": "15098a6855c58169",
+      "status": "done",
+      "evidence": [
+        "r165"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "336",
+      "textSha": "5f84bb2c3266138b",
+      "status": "done",
+      "evidence": [
+        "r395",
+        "r368"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "337",
+      "textSha": "21be8f1e3ce50b5f",
+      "status": "done",
+      "evidence": [
+        "r57"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "338",
+      "textSha": "f22bfa230c8fa599",
+      "status": "done",
+      "evidence": [
+        "r164"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "339",
+      "textSha": "5d313a5602b5f5a8",
+      "status": "done",
+      "evidence": [
+        "r59"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "340",
+      "textSha": "54ff2a422bc44d43",
+      "status": "partial",
+      "evidence": [
+        "r265"
+      ],
+      "gap": "Batch 27 proof rejected by the independent audit — remaining gap: \"only compares --framework override with auto-detect; devices and manual CI not exercised; gap (measured before/after run at equivalent workload) not cured\""
+    },
+    {
+      "id": "341",
+      "textSha": "0f22f3c7a6aab6fa",
+      "status": "done",
+      "evidence": [
+        "r166"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "342",
+      "textSha": "5b31fef0b75c38cf",
+      "status": "done",
+      "evidence": [
+        "r167"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "343",
+      "textSha": "ad8cafee883d7800",
+      "status": "done",
+      "evidence": [
+        "r63",
+        "r64"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "344",
+      "textSha": "80cd5406ccb7f20f",
+      "status": "done",
+      "evidence": [
+        "r62"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "345",
+      "textSha": "0b70538bcf8b7963",
+      "status": "done",
+      "evidence": [
+        "r168"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "346",
+      "textSha": "5242a526d7fda121",
+      "status": "done",
+      "evidence": [
+        "r169"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "347",
+      "textSha": "24a5aff641d8c4f2",
+      "status": "done",
+      "evidence": [
+        "r166"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "348",
+      "textSha": "54d6ca1aab7def45",
+      "status": "done",
+      "evidence": [
+        "r170"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "349",
+      "textSha": "39efa5697d6abe82",
+      "status": "done",
+      "evidence": [
+        "r171"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "350",
+      "textSha": "24d6b9b4469a8a20",
+      "status": "done",
+      "evidence": [
+        "r172",
+        "r173"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "351",
+      "textSha": "17fe28e73161ff9d",
+      "status": "done",
+      "evidence": [
+        "r174",
+        "r74"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "352",
+      "textSha": "6a71cc49eac6103e",
+      "status": "done",
+      "evidence": [
+        "r278",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "353",
+      "textSha": "812b3d44ec2dd6f9",
+      "status": "done",
+      "evidence": [
+        "r175"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "354",
+      "textSha": "7aad5ccc84c4e0cd",
+      "status": "done",
+      "evidence": [
+        "r176"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "355",
+      "textSha": "88fbcebd7e1b0c05",
+      "status": "done",
+      "evidence": [
+        "r177",
+        "r178"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "356",
+      "textSha": "b94981697da56005",
+      "status": "done",
+      "evidence": [
+        "r451",
+        "r452",
+        "r396",
+        "r368"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "357",
+      "textSha": "717c1997b7516c1c",
+      "status": "done",
+      "evidence": [
+        "r179",
+        "r145"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "358",
+      "textSha": "c8ceb96a7e1ac0c9",
+      "status": "done",
+      "evidence": [
+        "r180"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "359",
+      "textSha": "0f84a2073f05247e",
+      "status": "done",
+      "evidence": [
+        "r181"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "360",
+      "textSha": "f306c8836870eaba",
+      "status": "done",
+      "evidence": [
+        "r182"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "361",
+      "textSha": "deafd092d3ccf4aa",
+      "status": "done",
+      "evidence": [
+        "r239",
+        "r235"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "362",
+      "textSha": "e5e168cbfa1f7218",
+      "status": "done",
+      "evidence": [
+        "r183"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "363",
+      "textSha": "bfb44e847878c1d1",
+      "status": "done",
+      "evidence": [
+        "r81"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "364",
+      "textSha": "ce4d6c6ab40d4b6f",
+      "status": "done",
+      "evidence": [
+        "r3",
+        "r34"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "365",
+      "textSha": "87816db3a2bbecd7",
+      "status": "done",
+      "evidence": [
+        "r183"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "366",
+      "textSha": "baa993fc22fd6f56",
+      "status": "done",
+      "evidence": [
+        "r85"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "367",
+      "textSha": "6f5cd9d14baf16c8",
+      "status": "done",
+      "evidence": [
+        "r34"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "368",
+      "textSha": "dd2ef8601af889ad",
+      "status": "partial",
+      "evidence": [
+        "r365",
+        "r357"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Pre-registered expectations for a denied or blocked action, its authorized alternative and a real permission/job wait, then compared with shipped guard/mission output."
+    },
+    {
+      "id": "369",
+      "textSha": "07146ba39cade44e",
+      "status": "done",
+      "evidence": [
+        "r184"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "370",
+      "textSha": "f442fc8096e46b13",
+      "status": "done",
+      "evidence": [
+        "r185"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "371",
+      "textSha": "d18b8494426c334c",
+      "status": "done",
+      "evidence": [
+        "r423"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "372",
+      "textSha": "6458ba699838be57",
+      "status": "done",
+      "evidence": [
+        "r186"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "373",
+      "textSha": "a6ec4da36d8f0eca",
+      "status": "done",
+      "evidence": [
+        "r187"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "374",
+      "textSha": "6e4fd6a9fdf9cc90",
+      "status": "done",
+      "evidence": [
+        "r97"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "375",
+      "textSha": "2bad7f41603e1dcd",
+      "status": "done",
+      "evidence": [
+        "r186"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "376",
+      "textSha": "16e2655bbd7ad8a7",
+      "status": "done",
+      "evidence": [
+        "r188"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "377",
+      "textSha": "5f58f16cfb03b834",
+      "status": "done",
+      "evidence": [
+        "r188"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "378",
+      "textSha": "263f2d49391e4c0a",
+      "status": "done",
+      "evidence": [
+        "r185"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "379",
+      "textSha": "3f78521268a8f858",
+      "status": "done",
+      "evidence": [
+        "r453",
+        "r452",
+        "r397",
+        "r368"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "380",
+      "textSha": "55842af75d6428a0",
+      "status": "done",
+      "evidence": [
+        "r97"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "381",
+      "textSha": "464f25394f5cbe80",
+      "status": "done",
+      "evidence": [
+        "r189"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "382",
+      "textSha": "e5ae3b5a32a31fc7",
+      "status": "done",
+      "evidence": [
+        "r104"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "383",
+      "textSha": "302b937cd07076ef",
+      "status": "done",
+      "evidence": [
+        "r152"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "384",
+      "textSha": "7edaf28d3091d600",
+      "status": "done",
+      "evidence": [
+        "r190"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "385",
+      "textSha": "9882d6dac317b9ed",
+      "status": "done",
+      "evidence": [
+        "r191"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "386",
+      "textSha": "ef410f293b3ccadf",
+      "status": "done",
+      "evidence": [
+        "r192"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "387",
+      "textSha": "7d1b9b1f17c5179d",
+      "status": "done",
+      "evidence": [
+        "r193"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "388",
+      "textSha": "355a3b0f89cffd5b",
+      "status": "partial",
+      "evidence": [
+        "r366",
+        "r357"
+      ],
+      "gap": "Strict re-audit (b48) reopened: A real task reaching its outcome while shipped routing/verification skips irrelevant gates, observed live, and separately labelled from a controlled replay."
+    },
+    {
+      "id": "389",
+      "textSha": "9dd00b74834a2418",
+      "status": "partial",
+      "evidence": [
+        "r404",
+        "r399"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Compare developer and release verification time/resources before and after on the same equivalent workload each, using the shipped verification commands."
+    },
+    {
+      "id": "390",
+      "textSha": "a8e3b055c22181d7",
+      "status": "done",
+      "evidence": [
+        "r194"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "391",
+      "textSha": "92542f1866cfa2a2",
+      "status": "done",
+      "evidence": [
+        "r398",
+        "r399"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "392",
+      "textSha": "593c222e2a54142c",
+      "status": "done",
+      "evidence": [
+        "r195"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "393",
+      "textSha": "314b06c1a65d506a",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no test body demonstrating this behaviour: 'Verify that the chosen implementation of developer and release verification respects concrete project, owner, and operation limits.'"
+    },
+    {
+      "id": "394",
+      "textSha": "b3b9493681f33ccd",
+      "status": "done",
+      "evidence": [
+        "r196"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "395",
+      "textSha": "1e8fb73788e157ad",
+      "status": "done",
+      "evidence": [
+        "r193"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "396",
+      "textSha": "bd7ae0479473850a",
+      "status": "done",
+      "evidence": [
+        "r99"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "397",
+      "textSha": "3b52057f7bed6190",
+      "status": "done",
+      "evidence": [
+        "r189"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "398",
+      "textSha": "721a613afdeb1997",
+      "status": "done",
+      "evidence": [
+        "r277",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "399",
+      "textSha": "c00cbb4b766d1098",
+      "status": "done",
+      "evidence": [
+        "r197"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "400",
+      "textSha": "568203f06eb4ae89",
+      "status": "done",
+      "evidence": [
+        "r106"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "401",
+      "textSha": "c8de1ba05c763e30",
+      "status": "partial",
+      "evidence": [
+        "r405",
+        "r399"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Observe a real before/after speedup with equivalent outcomes at the claimed support level; the case must require verdict \"faster\"."
+    },
+    {
+      "id": "402",
+      "textSha": "638c1d11182a62d4",
+      "status": "done",
+      "evidence": [
+        "r198"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "403",
+      "textSha": "9ba445c75ec99b48",
+      "status": "done",
+      "evidence": [
+        "r117",
+        "r116"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "404",
+      "textSha": "2d3681cd34aa0c59",
+      "status": "done",
+      "evidence": [
+        "r199"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "405",
+      "textSha": "c162c158f0e53fa4",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no test body demonstrating this behaviour: 'Compare a broader alternative only if already within authorized assessment.'"
+    },
+    {
+      "id": "406",
+      "textSha": "8562e85ef43a467b",
+      "status": "done",
+      "evidence": [
+        "r121"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "407",
+      "textSha": "d59278b4216acd85",
+      "status": "done",
+      "evidence": [
+        "r117"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "408",
+      "textSha": "0922285c81a28501",
+      "status": "done",
+      "evidence": [
+        "r143"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "409",
+      "textSha": "591ab2f43595333f",
+      "status": "done",
+      "evidence": [
+        "r144"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "410",
+      "textSha": "44bef09baefebd8b",
+      "status": "done",
+      "evidence": [
+        "r140"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "411",
+      "textSha": "af29a9b3f1105be7",
+      "status": "partial",
+      "evidence": [
+        "r406",
+        "r399"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Report a real measured speedup with live observation and a genuine controlled replay as separately labelled sources."
+    },
+    {
+      "id": "412",
+      "textSha": "bc0e8e417fbf249d",
+      "status": "done",
+      "evidence": [
+        "r198"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "413",
+      "textSha": "19d937fc88a1d8cb",
+      "status": "done",
+      "evidence": [
+        "r407",
+        "r399"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "414",
+      "textSha": "985dd6b5d105fd09",
+      "status": "partial",
+      "evidence": [
+        "r400",
+        "r399"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Record the expectation first, then run a fresh, non-memoized benchmark for the performance choice and compare it with the recorded expectation."
+    },
+    {
+      "id": "415",
+      "textSha": "f0b4760481c08953",
+      "status": "done",
+      "evidence": [
+        "r116"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "416",
+      "textSha": "bcd5de202455d57e",
+      "status": "done",
+      "evidence": [
+        "r120"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "417",
+      "textSha": "3aa9a237d61c8a25",
+      "status": "partial",
+      "evidence": [
+        "r408",
+        "r399"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Run the installed `ukit` entry point or index command in a consumer project; show which core it resolves, its version, then measure speedup."
+    },
+    {
+      "id": "418",
+      "textSha": "db0cad58f1ad5a0b",
+      "status": "partial",
+      "evidence": [
+        "r409",
+        "r399"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Link a real measured speedup to its requirement id and list the genuine remaining dependency for that requirement."
+    },
+    {
+      "id": "419",
+      "textSha": "1aec07dc6ff0b34d",
+      "status": "done",
+      "evidence": [
+        "r118"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "420",
+      "textSha": "aea80153a95f6476",
+      "status": "done",
+      "evidence": [
+        "r122"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "421",
+      "textSha": "ed8de0f7f74fe7f7",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no test body demonstrating this behaviour: 'Prove intended result delivered with traceable constraints and verified benefit at the actual support level claimed by this workstream.'"
+    },
+    {
+      "id": "422",
+      "textSha": "a1e3b7ac8c04c2d2",
+      "status": "done",
+      "evidence": [
+        "r424",
+        "r130",
+        "r399"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "423",
+      "textSha": "bfd62c0dd4d5846c",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no installed-host or packaged-entry run: 'Verify final installed or live behavior where scope requires it.'"
+    },
+    {
+      "id": "424",
+      "textSha": "2ad3285dc360dd1b",
+      "status": "done",
+      "evidence": [
+        "r63"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "425",
+      "textSha": "51e0c1c9e5d4c544",
+      "status": "done",
+      "evidence": [
+        "r190"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "426",
+      "textSha": "16ff1a2a67d95bdd",
+      "status": "partial",
+      "evidence": [
+        "r337",
+        "r329"
+      ],
+      "gap": "Strict re-audit (b48) reopened: b36/lane3-helpers.mjs:414-431 drives decision-acceptance calibration/exclusion/ties; relabelled \"comparability\". No comparison result or its material assumptions are identified."
+    },
+    {
+      "id": "427",
+      "textSha": "58e5fa04e947b1a0",
+      "status": "done",
+      "evidence": [
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "428",
+      "textSha": "1d9c001b9fb6110c",
+      "status": "done",
+      "evidence": [
+        "r427"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "429",
+      "textSha": "a2a108558e49444b",
+      "status": "done",
+      "evidence": [
+        "r426"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "430",
+      "textSha": "bc367f6ad0be2413",
+      "status": "done",
+      "evidence": [
+        "r428"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "431",
+      "textSha": "07d3c569e1a82738",
+      "status": "done",
+      "evidence": [
+        "r134"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "432",
+      "textSha": "93c4bc0f09d8df65",
+      "status": "done",
+      "evidence": [
+        "r411",
+        "r399"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "433",
+      "textSha": "3910c72362db198e",
+      "status": "done",
+      "evidence": [
+        "r135"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "434",
+      "textSha": "e0842ca9709fcd48",
+      "status": "done",
+      "evidence": [
+        "r401",
+        "r399"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "435",
+      "textSha": "18e25cba03485187",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no measured before/after run at equivalent workload: 'Compare any reported time or resource effect for final scope and speed audit against an equivalent representative workload.'"
+    },
+    {
+      "id": "436",
+      "textSha": "5cd3fc5b0b78ae21",
+      "status": "partial",
+      "evidence": [
+        "r338",
+        "r329"
+      ],
+      "gap": "Strict re-audit (b48) reopened: b36/lane3-final-audit.test.js:74-122: shipped platform/mode/config/policy boundaries asserted, but as unrelated module constants, not tied to V5-15 delivered-result coverage."
+    },
+    {
+      "id": "437",
+      "textSha": "436b28fa254dc765",
+      "status": "done",
+      "evidence": [
+        "r402",
+        "r399"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "438",
+      "textSha": "08f96fec55a14a2e",
+      "status": "done",
+      "evidence": [
+        "r283",
+        "r280"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "439",
+      "textSha": "764777e571107ac5",
+      "status": "done",
+      "evidence": [
+        "r429"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "440",
+      "textSha": "acd0f7a08b522923",
+      "status": "done",
+      "evidence": [
+        "r423"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "441",
+      "textSha": "ab8196cb521c76b2",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no installed-host or packaged-entry run: 'Run an end-to-end journey that combines the applicable V5-15 workstreams through normal UKit entry points.'"
+    },
+    {
+      "id": "442",
+      "textSha": "5017f1388d7a6df2",
+      "status": "partial",
+      "evidence": [],
+      "gap": "no single integrated-journey artifact binds each V5-15 claim to its evidence; only per-case tests"
+    },
+    {
+      "id": "443",
+      "textSha": "498d652e37c3a78f",
+      "status": "done",
+      "evidence": [
+        "r16",
+        "r237",
+        "r235"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "444",
+      "textSha": "7bf5c31675bef2a1",
+      "status": "done",
+      "evidence": [
+        "r321",
+        "r317"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "445",
+      "textSha": "6ce205e0c92d1839",
+      "status": "done",
+      "evidence": [
+        "r434"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "446",
+      "textSha": "2b03b8519debdff2",
+      "status": "done",
+      "evidence": [
+        "r322",
+        "r317"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "447",
+      "textSha": "aa7982d69c789cc7",
+      "status": "done",
+      "evidence": [
+        "r323",
+        "r317"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "448",
+      "textSha": "42fce1c9db2a70d5",
+      "status": "done",
+      "evidence": [
+        "r201"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "449",
+      "textSha": "251aef17c2e86c0c",
+      "status": "done",
+      "evidence": [
+        "r201",
+        "r238",
+        "r235"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "450",
+      "textSha": "a5c7bc68b5063ec9",
+      "status": "done",
+      "evidence": [
+        "r192"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "451",
+      "textSha": "8c78aece4a78a766",
+      "status": "done",
+      "evidence": [
+        "r202"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "452",
+      "textSha": "e04aff6265cbe02d",
+      "status": "done",
+      "evidence": [
+        "r203"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "453",
+      "textSha": "2042ca7b3e3bcd35",
+      "status": "done",
+      "evidence": [
+        "r204"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "454",
+      "textSha": "900b14d56913af7b",
+      "status": "done",
+      "evidence": [
+        "r3",
+        "r205",
+        "r206"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "455",
+      "textSha": "147dce165277b359",
+      "status": "done",
+      "evidence": [
+        "r312",
+        "r313",
+        "r306"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "456",
+      "textSha": "bc7265907c2c44ed",
+      "status": "done",
+      "evidence": [
+        "r316",
+        "r317"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "457",
+      "textSha": "f65892a28eb51a3a",
+      "status": "done",
+      "evidence": [
+        "r318",
+        "r317"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "458",
+      "textSha": "82b9f2ed94459324",
+      "status": "done",
+      "evidence": [
+        "r320",
+        "r317"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "459",
+      "textSha": "e4548f630406e32c",
+      "status": "done",
+      "evidence": [
+        "r207"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "460",
+      "textSha": "3bd76d7ec4e31dcd",
+      "status": "done",
+      "evidence": [
+        "r256",
+        "r248"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "461",
+      "textSha": "f8605e2fb4f6ed1a",
+      "status": "done",
+      "evidence": [
+        "r414",
+        "r415",
+        "r324",
+        "r326"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "462",
+      "textSha": "cb840ff2c5a5d109",
+      "status": "done",
+      "evidence": [
+        "r416",
+        "r415",
+        "r324",
+        "r327"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "463",
+      "textSha": "0ff3b5df77769bfd",
+      "status": "done",
+      "evidence": [
+        "r219",
+        "r220",
+        "r221",
+        "r222"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "464",
+      "textSha": "7a459942b99d61a3",
+      "status": "done",
+      "evidence": [
+        "r208",
+        "r209"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "465",
+      "textSha": "1c166682ecab2927",
+      "status": "done",
+      "evidence": [
+        "r219",
+        "r220"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "466",
+      "textSha": "613b60f0c5d2a774",
+      "status": "done",
+      "evidence": [
+        "r210",
+        "r211"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "467",
+      "textSha": "31887825a453bf39",
+      "status": "done",
+      "evidence": [
+        "r212",
+        "r213"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "468",
+      "textSha": "6f34dde16dd4c02e",
+      "status": "done",
+      "evidence": [
+        "r219",
+        "r223",
+        "r224"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "469",
+      "textSha": "6acfeef28e331b88",
+      "status": "done",
+      "evidence": [
+        "r214"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "470",
+      "textSha": "14ea518f70e14d8a",
+      "status": "done",
+      "evidence": [
+        "r84"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "471",
+      "textSha": "6e45e89d3994dcb9",
+      "status": "done",
+      "evidence": [
+        "r215",
+        "r216"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "472",
+      "textSha": "eade73bedf6ffb23",
+      "status": "done",
+      "evidence": [
+        "r219",
+        "r220",
+        "r223"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "473",
+      "textSha": "056ba4a7a8c7d6f7",
+      "status": "done",
+      "evidence": [
+        "r225",
+        "r226"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "474",
+      "textSha": "499345a6624968b4",
+      "status": "done",
+      "evidence": [
+        "r217",
+        "r219",
+        "r220",
+        "r227"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "475",
+      "textSha": "9c74a41f929a4106",
+      "status": "done",
+      "evidence": [
+        "r228"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "476",
+      "textSha": "c3fa372b4f970789",
+      "status": "done",
+      "evidence": [
+        "r219",
+        "r220",
+        "r221",
+        "r229"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "477",
+      "textSha": "48ccd9c9b74aa1bc",
+      "status": "done",
+      "evidence": [
+        "r219",
+        "r220",
+        "r221",
+        "r229"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "478",
+      "textSha": "7def6d4c53799fda",
+      "status": "done",
+      "evidence": [
+        "r219",
+        "r220",
+        "r222",
+        "r230"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "479",
+      "textSha": "0da5b3ed8fd92156",
+      "status": "done",
+      "evidence": [
+        "r219",
+        "r220"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "480",
+      "textSha": "abb96c2cd9701dc0",
+      "status": "done",
+      "evidence": [
+        "r219",
+        "r220",
+        "r231"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "481",
+      "textSha": "1bab088dcc082e2c",
+      "status": "partial",
+      "evidence": [
+        "r240",
+        "r306"
+      ],
+      "gap": "Batch 33 kept partial — remaining gap: \"182 mandatory V5-15 outcomes still partial (315 done, 3 na) — the 481 DoD row closes only when its mandatory applicable set is done ∪ na\""
+    },
+    {
+      "id": "482",
+      "textSha": "3ba26099298d48ba",
+      "status": "partial",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Case-to-evidence mapping in the final report/task record.\""
+    },
+    {
+      "id": "483",
+      "textSha": "23baf0220298b57d",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r291",
+        "r289"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "484",
+      "textSha": "30c06368c25fba29",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r292",
+        "r289"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "485",
+      "textSha": "806c0a4ec2738d88",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r294",
+        "r289"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "486",
+      "textSha": "93a70301c2102016",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r288",
+        "r289"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "487",
+      "textSha": "31768e22550144b8",
+      "status": "partial",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Final report section with current evidence for the outcome.\""
+    },
+    {
+      "id": "488",
+      "textSha": "b2468511b605cd2d",
+      "status": "partial",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Final report section with current evidence for the outcome.\""
+    },
+    {
+      "id": "489",
+      "textSha": "62bda3e3435c625f",
+      "status": "partial",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Final report section with current evidence for the outcome.\""
+    },
+    {
+      "id": "490",
+      "textSha": "a4dd8fcf6a01ae3c",
+      "status": "done",
+      "evidence": [
+        "r153"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "491",
+      "textSha": "726bb710acb40a2d",
+      "status": "partial",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Final report section with current evidence for the outcome.\""
+    },
+    {
+      "id": "492",
+      "textSha": "6ec08876d39b5baf",
+      "status": "partial",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Final report section with current evidence for the outcome.\""
+    },
+    {
+      "id": "493",
+      "textSha": "4b2d958e73211c57",
+      "status": "partial",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Linked task record holding the workstream proof.\""
+    },
+    {
+      "id": "494",
+      "textSha": "176209907f52d32d",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r290",
+        "r289"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "495",
+      "textSha": "fc402dd25a6efc52",
+      "status": "partial",
+      "evidence": [
+        "r240"
+      ],
+      "gap": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Final report stating candidate, limits and before/after measurements.\""
+    },
+    {
+      "id": "496",
+      "textSha": "7c53b91410342dd9",
+      "status": "done",
+      "evidence": [
+        "r219",
+        "r220"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "497",
+      "textSha": "b700dd260704c180",
+      "status": "done",
+      "evidence": [
+        "r218"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "498",
+      "textSha": "50c93dbe703774a0",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r293",
+        "r289"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "499",
+      "textSha": "260f2489cd3e8c56",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r247",
+        "r248"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "500",
+      "textSha": "56f1759e3d1dfac0",
+      "status": "partial",
+      "evidence": [
+        "r240",
+        "r403",
+        "r399"
+      ],
+      "gap": "Strict re-audit (b48) reopened: Show a narrow UKit code change on the bound checkout fixing a real task, with before/after proof recorded ahead of any broader optimization evaluation."
+    }
   ]
 }

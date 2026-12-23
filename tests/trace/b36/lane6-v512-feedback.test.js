@@ -1,4 +1,5 @@
 // @test-size medium — honest resource profile: the feedback cases drive real node child
+// @test-serial
 // processes per sample (b34 m-measured-* convention — real child processes are
 // integration-shaped, never unit)
 // Batch-36 lane 6 — the V5-12 developer-feedback rows, cured by the REAL

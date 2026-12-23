@@ -1,3 +1,4 @@
+// @test-serial: it asserts a wall-clock limit of a few hundred ms
 // TASK-005 (SPEC §5 FR-011, FR-008): installed-side UNIC decision adapter —
 // template_project/.claude/ukit/index/unic-decision.mjs standalone CLI
 // (--fixture offline replay, --health-probe no-tools request, stdin batch) and

@@ -146,7 +146,7 @@ describe('b35 lane 4 — scope cures: a NEW resolver-escape mutant class killed 
     // Clause 2 (operation effects) — the release operation effects reconcile against the ACTUAL
     // registry destination: the recorded 5.2.78 receipts are banked on disk, and the cured
     // reconcile consults the real registry for the recorded version.
-    const publish = JSON.parse(fs.readFileSync(path.resolve('docs/../.ukit/storage/release-guard/publish-5.2.78.json'), 'utf8'));
+    const publish = JSON.parse(fs.readFileSync(path.resolve('docs/release/evidence/release-records/5.2.78/publish-5.2.78.json'), 'utf8'));
     expect(publish.version, 'V5-11:460 the banked publish receipt is the recorded release').toBe('5.2.78');
     expect(publish.verified?.result, 'V5-11:460 the operation effect carries its verification receipt').toBe('passed');
     const regDest = { ...destinationFromProject(process.cwd()), packageName: '@ngockhoale/ukit' };

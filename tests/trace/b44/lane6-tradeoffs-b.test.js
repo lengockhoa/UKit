@@ -113,7 +113,7 @@ if (!registering) {
       if (packaged.packedPkgVersionMatchesPackage !== true || packaged.versionMatchesPackage !== true) throw new Error(`the npm consumer scope is not the accepted revision's version (${packaged.packedPkgVersion}/${packaged.manifestVersion} vs ${packaged.pkgVersion})`);
       if (packaged.allTargetsShaMatch !== true || packaged.protocol !== 1) throw new Error('the npm consumer artifact scope is not compatible (target shas/protocol)');
       const packed = rec.packedLayout.out;
-      if (rec.packedLayout.exitCode !== 0 || packed.openClaimStatus !== 'open' || packed.openRecordComplete !== false || packed.variabilityUnobserved !== 'unobserved') throw new Error(`the packed npm layout did not load standalone with intact gate semantics (${JSON.stringify(packed)})`);
+      if (rec.packedLayout.exitCode !== 0 || packed.installStatus !== 'installed' || packed.repeatStatus !== 'unchanged' || packed.binExit !== 0 || packed.binSha !== rec.packedLayout.manifestSha) throw new Error(`the packed npm layout did not install and run its own binary standalone (${JSON.stringify(packed)})`);
       persistRowEvidence('429', {
         revision: { commit: rec.commit, ledgerTextShaMatch: true, rowsLedger: 'docs/release/v5-trace/V5-13.json' },
         repositoryChanges: { guardDiff: rec.prebuild.guardDiff, stray, confined: stray.length === 0 },
@@ -121,7 +121,7 @@ if (!registering) {
         npmConsumerScope: { manifestVersion: packaged.manifestVersion, pkgVersion: packaged.pkgVersion, packedPkgVersion: packaged.packedPkgVersion, protocol: packaged.protocol, allTargetsShaMatch: packaged.allTargetsShaMatch, packedLayoutStandalone: packed, tgz: packaged.tgz },
       });
       const art = readArtifact('429');
-      if (art.npmConsumerScope.packedLayoutStandalone.openClaimStatus !== 'open' || art.repositoryChanges.confined !== true) throw new Error('the persisted 429 evidence does not carry the revision + npm consumer scope');
+      if (art.npmConsumerScope.packedLayoutStandalone.installStatus !== 'installed' || art.repositoryChanges.confined !== true) throw new Error('the persisted 429 evidence does not carry the revision + npm consumer scope');
     });
 
     it(title('430', SENTENCES['430'], 'driven: verify the affected dependents on the integrated result — the runtime loader resolves the installed artifact, the JS core discovery path still returns the full labeled set, the packed npm consumer loads standalone, the consumer project tree is unchanged outside the native dir, and the gate consumer accepts the real baseline'), { timeout: 300_000 }, async () => {
@@ -137,7 +137,7 @@ if (!registering) {
       };
       if (dependents.runtimeLoader.ok !== true || dependents.runtimeLoader.source !== 'installed') throw new Error(`the runtime-loader dependent is not verified (${JSON.stringify(dependents.runtimeLoader)})`);
       if (dependents.jsCorePath.status !== 'measured' || dependents.jsCorePath.childCount !== 9) throw new Error(`the JS core dependent does not still return the full labeled set (${JSON.stringify(dependents.jsCorePath)})`);
-      if (rec.packedLayout.exitCode !== 0 || dependents.packedConsumers.openRecordComplete === true) throw new Error('the packed-consumer dependent did not load standalone');
+      if (rec.packedLayout.exitCode !== 0 || dependents.packedConsumers.installStatus !== 'installed') throw new Error('the packed-consumer dependent did not load standalone');
       if (dependents.consumerProjectTree.strayWrites.length > 0) throw new Error('the consumer project tree changed outside the native dir');
       if (dependents.gateConsumers.allowed !== true) throw new Error(`the gate consumer does not accept the real baseline (${JSON.stringify(dependents.gateConsumers.missing)})`);
       if (rec.parity.report.parity.identical !== true) throw new Error('the integrated result is not verified before accepting the dependents');

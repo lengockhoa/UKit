@@ -589,8 +589,9 @@ export async function persistGraph(graph, { projectRoot, missionId, expectGraphS
 }
 
 // Optimistic load -> mutate -> persist. A foreign graph event since load means our minted ids may collide: reload and
-// redo fn (so fn must be safe to re-run). After `attempts` conflicts fall back to the unconditional persist (fail-open).
-export async function mutateGraph({ projectRoot, missionId } = {}, fn, { attempts = 3, shouldPersist } = {}) {
+// redo fn (so fn must be safe to re-run). Every round lets at least one writer through, so `attempts` covers that many
+// writers at once; after it fall back to the unconditional persist (fail-open).
+export async function mutateGraph({ projectRoot, missionId } = {}, fn, { attempts = 10, shouldPersist } = {}) {
   let g = null; let value; let p = null;
   for (let i = 1; i <= attempts; i += 1) {
     g = await loadGraph({ projectRoot, missionId });
@@ -601,6 +602,7 @@ export async function mutateGraph({ projectRoot, missionId } = {}, fn, { attempt
     p = await persistGraph(g, last ? { projectRoot, missionId } : { projectRoot, missionId, expectGraphSeq: seq });
     if (last && i > 1) p = { ...p, forced: true }; // unconditional after repeated conflicts: a colliding id may be dropped
     if (!p.conflict) break;
+    if (i > 1) await new Promise((r) => { setTimeout(r, 2 + Math.random() * 6 * i); });
   }
   return { ok: Boolean(p?.ok), value, graph: g, persisted: p };
 }

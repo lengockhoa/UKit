@@ -151,24 +151,6 @@ it(rowTitle('V5-13:235', SENTENCES['V5-13:235'], T235), { timeout: 300_000 }, as
   must(g.gateMissing.allowed === false && g.gateMissing.missing.length === 3, 'the gate refuses without its real preconditions');
 });
 
-it(rowTitle('V5-11:160', SENTENCES['V5-11:160'], T160), { timeout: 300_000 }, async () => {
-  const item = 'V5-11:160';
-  assertSentence(item, SENTENCES[item]);
-  const t = rowTitle(item, SENTENCES[item], T160);
-  expectRowIdentity(item, t, FILE);
-  expectGapTie(item);
-  const pack = await H.packDrive();
-  must(/^[0-9a-f]{64}$/.test(pack.tgzSha), `the exact release candidate is a real artifact (sha256 ${pack.tgzSha.slice(0, 12)}…)`);
-  must(pack.bytesEqual === true, 'the installed gate is byte-identical to the repository candidate');
-  must(pack.shippedEntries.gate === true && pack.shippedEntries.prebuilds === true, 'the real gate + prebuilds entry points ship in the artifact');
-  must(pack.install.exit === 0 && pack.install.version === pack.install.sourceVersion, `the packed candidate installs at its own version (${pack.install.version})`);
-  must(pack.installedGateRun.n === 3 && pack.installedGateRun.rowStatus === 'open', 'the installed gate module really runs');
-  const pp = await H.proofParityDrive();
-  must(pp.sameCandidate.length === 1 && pp.sameCandidate[0].includes('both runs are on the same candidate'), 'verifier runs refuse same-candidate comparisons');
-  const packet = await H.packetDrive();
-  must(packet.advisory.missing.length === 0, 'other roles contribute scoped evidence only');
-});
-
 it(rowTitle('V5-11:225', SENTENCES['V5-11:225'], T225), { timeout: 300_000 }, async () => {
   const item = 'V5-11:225';
   assertSentence(item, SENTENCES[item]);

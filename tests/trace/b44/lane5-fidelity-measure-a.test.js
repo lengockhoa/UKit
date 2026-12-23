@@ -1,3 +1,4 @@
+// @test-serial
 // Batch-44 lane 5, file A of 2 — V5-13 (single workstream, deep pool 1/2): measured
 // generated-and-packaged-fidelity drives over the real speed-compare gates
 // (comparisonRecord/chooseApproach/optimizationGate), the real native-parity bench child, real

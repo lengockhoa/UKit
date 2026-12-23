@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import { withAsyncLock } from '../runtime/async-lock.mjs';
@@ -42,7 +43,9 @@ async function safePatchLockDir(projectRoot) {
   }
   throw new Error('No writable location for the safe patch lock; nothing was written.');
 }
-const heldKeys = new Set();
+// Files being patched by the call chain that is running: only a patch started from inside another one is nested. Two
+// independent calls in one process are ordinary writers and take turns on the lock like two processes do.
+const patchScope = new AsyncLocalStorage();
 export async function applySafePatch(options = {}) {
   const projectRoot = options.projectRoot ?? process.cwd();
   const resolved = resolveProjectFile(projectRoot, options.filePath);
@@ -50,13 +53,14 @@ export async function applySafePatch(options = {}) {
   let key = resolved.absolute;
   try { key = await fs.realpath(resolved.absolute); } catch { /* missing file: the unlocked path reports it */ }
   // A nested safe patch on the same file in this process would wait on its own lock; refuse it at once instead.
-  if (heldKeys.has(key)) throw new Error(`A safe patch on ${resolved.relative} is already running in this process; nothing was written.`);
+  const outer = patchScope.getStore() ?? [];
+  if (outer.some((held) => held.active && held.key === key)) throw new Error(`A safe patch on ${resolved.relative} is already running in this process; nothing was written.`);
   const lockDir = await safePatchLockDir(projectRoot);
-  heldKeys.add(key);
+  const own = { key, active: true };
   let outcome;
   try {
-    outcome = await withAsyncLock(path.join(lockDir, createHash('sha256').update(key).digest('hex').slice(0, 32)), { deadlineMs: SAFE_PATCH_LOCK_WAIT_MS }, () => applySafePatchLocked(options));
-  } finally { heldKeys.delete(key); }
+    outcome = await withAsyncLock(path.join(lockDir, createHash('sha256').update(key).digest('hex').slice(0, 32)), { deadlineMs: SAFE_PATCH_LOCK_WAIT_MS }, () => patchScope.run([...outer, own], () => applySafePatchLocked(options)));
+  } finally { own.active = false; }
   if (outcome?.ok !== true) throw new Error(`Another safe patch holds the lock on ${resolved.relative}; nothing was written, retry.`);
   return outcome.value;
 }

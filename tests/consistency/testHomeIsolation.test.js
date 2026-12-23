@@ -12,6 +12,7 @@ import {
   assertIsolatedTestHome,
   buildIsolatedEnv,
   ensureIsolatedTestHome,
+  reuseRustToolchains,
   looksIsolated,
 } from '../helpers/testHomeIsolation.mjs';
 import { runInstallPipeline } from '../../src/core/runInstallPipeline.js';
@@ -155,5 +156,22 @@ describe('P0 test-home isolation', () => {
     );
     expect(installJson.version).toBe('0.0.0-test');
     expect(await sha256OrNothing(realInstallJson)).toBe(before);
+  });
+
+  it('reuses the installed Rust toolchains instead of letting rustup download one per test home', async () => {
+    const realHome = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-rustup-'));
+    const without = {};
+    reuseRustToolchains(without, realHome);
+    expect(without).toEqual({});
+
+    await fs.mkdir(path.join(realHome, '.rustup', 'toolchains'), { recursive: true });
+    const env = {};
+    reuseRustToolchains(env, realHome);
+    expect(env).toEqual({ RUSTUP_HOME: path.join(realHome, '.rustup') });
+
+    const owned = { RUSTUP_HOME: '/custom/rustup' };
+    reuseRustToolchains(owned, realHome);
+    expect(owned.RUSTUP_HOME).toBe('/custom/rustup');
+    await fs.rm(realHome, { recursive: true, force: true });
   });
 });
