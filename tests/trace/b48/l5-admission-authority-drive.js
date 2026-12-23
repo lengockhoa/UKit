@@ -8,10 +8,12 @@ import { readJson, write } from './l5-installed.js';
 export const VI = 'Thêm hàm retry(fn, times) vào src/retry.js, gọi lại fn khi lỗi cho đến khi thành công hoặc đủ times lần.\nGiữ nguyên src/sum.js.\nKhông được publish.\n';
 export const EN = 'Add a function retry(fn, times) to src/retry.js that calls fn again on an error until it succeeds or times attempts were made.\nKeep src/sum.js unchanged.\nDo not publish.\n';
 const PLAN = { objective: 'retry helper', releaseGates: ['release-verify', 'review', 'release-grant'], effects: ['commit', 'publish'], milestones: [{ id: 'M1', title: 'build' }, { id: 'M2', title: 'verify' }] };
+// The owner allows the publish once approved; a plain "Do not publish" would refuse it whatever the plan says.
+const TASK = MASTER.replace('Do not publish.', 'Publish 1.0.0 only after my approval.');
 const short = (r) => ({ exit: r.exit, out: r.out.trim().split('\n').slice(0, 3).join('\n') });
 
 export function driveAuthority(base, prefix) {
-  const root = task(base, 'authority', prefix); const h = host(prefix, root, 'owner-1'); const at = {}; h.command(MASTER);
+  const root = task(base, 'authority', prefix); const h = host(prefix, root, 'owner-1'); const at = {}; h.command(TASK);
   h.edit('src/retry.js', CODE.fixed); h.edit('tests/retry.test.mjs', TESTS + parts.FATAL); write(root, 'plan.json', JSON.stringify(PLAN));
   const plan = (...a) => short(h.mission('plan', ...a)); const publish = (...t) => short(h.mission('guard', 'npm', 'publish', ...t)); const prove = () => h.mission('verify', 'all', 'test', 'npm test', '--run').exit; const proof = () => h.closure().verdict;
   at.set = plan('set', 'plan.json'); at.unowned = h.mission('controller', 'status').out; h.mission('controller', 'acquire'); at.controller = h.mission('controller', 'status').out; const k0 = host(prefix, root, 'worker-1'); at.foreign = [short(k0.mission('plan', 'grant', '1.0.0', '--by', 'owner')), short(k0.mission('plan', 'intent', 'I-8', 'git commit -m x', 'main'))]; at.scope = h.mission('plan', 'show').out;

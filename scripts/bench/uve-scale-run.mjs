@@ -19,7 +19,8 @@ const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const INDEX = path.join(HERE, 'template_project/.claude/ukit/index');
 const arg = (name, fallback = null) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : fallback; };
 
-const SAMPLER = `
+/** Memory, processes and disk traffic of a process tree, sampled from the kernel's own per-process counters (macOS). */
+export const SAMPLER = `
 import ctypes, json, subprocess, sys, time
 lib = ctypes.CDLL('/usr/lib/libproc.dylib'); top = int(sys.argv[1]); seen = {}; peak_rss = 0; peak_n = 0; samples = 0
 while True:

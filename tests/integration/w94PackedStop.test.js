@@ -33,12 +33,15 @@ describe('V5-09 packed candidate STOP path', { timeout: 60000 }, () => {
   });
 
   // V5-09 #222
-  it('the packaged Codex guard refuses commit, push, tag and publish for the stopped session and allows another session', () => {
+  it('the packaged Codex guard refuses commit, push, tag and publish in the stopped mission from every session and allows a session with an order of its own', () => {
     for (const cmd of [['git', 'commit', '-m', 'x'], ['git', 'push'], ['git', 'tag', 'v9'], ['npm', 'publish']]) {
       const r = p.ukit('mission', 'guard', '--session', 's1', ...cmd);
       expect(r.code).toBe(1);
       expect(r.out).toMatch(/REFUSED - owner STOP is in effect/);
     }
+    // the STOP is the mission's: a session that never spoke does not get around it
+    expect(p.ukit('mission', 'guard', '--session', 's2', 'git', 'push')).toMatchObject({ code: 1, out: expect.stringMatching(/REFUSED - owner STOP is in effect/) });
+    p.say('Add a JSON export to src/report.js', 's2');
     const other = p.ukit('mission', 'guard', '--session', 's2', 'git', 'push');
     expect(other.code).toBe(0);
     expect(other.out).toMatch(/allowed \(git command; no STOP, gates met\)/);

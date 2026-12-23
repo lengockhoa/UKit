@@ -18,7 +18,7 @@ import os from 'node:os';
 //  - Test design audit shells out to git (read only) - independent.
 // Cheap repo-wide gates: listed in the order they are meant to start (fastest feedback first).
 const CHEAP_PREFIXES = [
-  'Test design audit', 'Dead-code check', 'Rendered instructions', 'Live documentation preflight', 'Skill audit', 'Doc contracts', 'Consistency suite',
+  'Test design audit', 'Security check', 'Dead-code check', 'Rendered instructions', 'Live documentation preflight', 'Skill audit', 'Doc contracts', 'Consistency suite',
 ];
 // Fail-first: core batch 1 (index tie-break, first among "Core test suite") holds all hot files and starts in the first heavy wave.
 // Longest-first among ready heavy phases (measured 5.0.14: batches 165-259 s, handoff 131 s, ...).
@@ -28,7 +28,7 @@ const PRIORITY_PREFIXES = [
 
 // Cheap phases that heavy phases do NOT wait for (read-only git/AST work, ~60 s before the 5.1.5 narrowing):
 // they still run, still gate PASS and still fail the verify; only the start dependency is dropped.
-const OFF_CRITICAL_PATH_PREFIXES = ['Test design audit'];
+const OFF_CRITICAL_PATH_PREFIXES = ['Test design audit', 'Security check']; // the second waits for the network
 
 export function buildEdges(steps) {
   const cheap = steps.map((s, i) => (CHEAP_PREFIXES.some((p) => s.label.startsWith(p)) && !OFF_CRITICAL_PATH_PREFIXES.some((p) => s.label.startsWith(p)) ? i : -1)).filter((i) => i >= 0);

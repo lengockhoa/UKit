@@ -9,6 +9,11 @@ describe('the output kept with a check', () => {
     expect(kept).toMatch(/node_modules is a symlink$/);
     expect(kept.length).toBeLessThanOrEqual(240);
   });
+  it('names the first failure next to the counts when both are above the notes', () => {
+    const kept = outputTail(['  passed 6 · failed 1 · error 0', '  FAILED tests/label.test.js::rounds', '  FAILED tests/z.test.js::later', ...notes].join('\n'));
+    expect(kept).toMatch(/^passed 6 · failed 1 · error 0 \| FAILED tests\/label\.test\.js::rounds \| … /);
+    expect(kept).not.toContain('z.test.js'); expect(kept.length).toBeLessThanOrEqual(240);
+  });
   it('takes the last counts, and leaves output without counts or with them in the tail as it was', () => {
     expect(outputTail(['Tests 1 failed', 'Tests 2 passed', ...notes].join('\n'))).toMatch(/^Tests 2 passed \| /);
     expect(outputTail('a\nb\nc\nd')).toBe('b | c | d');

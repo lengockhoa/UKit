@@ -53,6 +53,11 @@ function identityMismatches({ active, missionId, sessionKey, git, cp, projectRoo
   return out;
 }
 
+// Jobs the owner STOP asked to end that still run, or may still run because their process cannot be identified.
+const stoppedJobLines = (jobs) => jobs.filter((x) => x.stillAlive || x.mayStillRun).slice(0, 5).map((j) => (j.stillAlive
+  ? `- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``
+  : `- MAY STILL RUN after owner STOP: job ${j.taskId} pid ${j.pid} (UKit cannot tell whether that pid is still this job) — check what it is; if it is the job, kill it, then \`ukit mission job end ${j.taskId} killed\``));
+
 export async function renderRestore({ projectRoot, missionId, sessionKey = 'default', git = {}, maxChars = 6000 } = {}) {
   try {
     maintainMissionLocked(projectRoot, missionId); // stat-only unless a pre-cap segment is oversized
@@ -106,7 +111,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       const stale = staleDispatches(g, goal.dispatches);
       const staleIds = new Set(stale.map((d) => d.toolUseId));
       for (const d of stale.slice(0, 5)) L.push(`- STALE dispatch ${d.toolUseId}: launched under ${d.taskId} r${d.launchedRevision}, task now r${d.currentRevision} (worker saw older requirements)`);
-      if (goal.stopped) for (const j of jobLiveness({ projectRoot, missionId, sessionKey: goalSession }).filter((x) => x.stillAlive).slice(0, 5)) L.push(`- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``);
+      if (goal.stopped) for (const j of stoppedJobLines(jobLiveness({ projectRoot, missionId, sessionKey: goalSession }))) L.push(j);
       for (const j of goal.openJobs.slice(0, 5)) L.push(`- open job ${j.taskId || j.toolUseId}${j.description ? `: ${clip(j.description, 60)}` : ''}`);
       // V5-01 A02/A03: every child dispatch (not only background ones) with its state and next action, so a new session
       // can tell which workers are live, which finished and what to do with each. Running first, then the newest ended.
@@ -119,7 +124,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
     }
     for (const p of preds.slice(1).filter((x) => x.goal.openJobs.length).slice(0, 3)) {
       L.push(`${renderGoal(p.goal)}${p.goal.stopped ? ' [STOPPED]' : ''} [from a previous session]`);
-      if (p.goal.stopped) for (const j of jobLiveness({ projectRoot, missionId, sessionKey: p.sessionKey }).filter((x) => x.stillAlive).slice(0, 5)) L.push(`- STILL ALIVE after owner STOP: job ${j.taskId} pid ${j.pid} — kill it (UKit cannot) then \`ukit mission job end ${j.taskId} killed\``);
+      if (p.goal.stopped) for (const j of stoppedJobLines(jobLiveness({ projectRoot, missionId, sessionKey: p.sessionKey }))) L.push(j);
       for (const d of p.goal.dispatches.filter((x) => x.status === 'running').slice(0, 5)) L.push(`- ${d.toolUseId} [running${d.background ? ', background' : ''}]${d.description ? `: ${clip(d.description, 60)}` : ''} -> ${d.stopRequested ? 'stop requested: confirm it ended' : 'await its result (do not relaunch)'}`);
     }
 

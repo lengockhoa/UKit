@@ -653,11 +653,11 @@ const speedControlDrive = memoize(async () => {
   must(/BLOCKED/.test(probeByName['over-budget-shared-risk'].result.message) && probeByName['over-budget-shared-risk'].result.message.includes('changedLines=130/120'), 'the blocked message names the real budget numbers');
 
   // stored-settings dependency: a tight deltaMaxDiffCells flips the diff algorithm (bounded fallback)
-  const pevCfg = newSafePatchProject(tracker, { config: { safePatch: { deltaMaxDiffCells: 60 } } });
+  const pevCfg = newSafePatchProject(tracker, { config: { safePatch: { deltaMaxDiffCells: 1 } } });
   const pevCfgRun = runPevColdWarm(pevCfg.proj, 'src/calc-e.js', 'src/calc-e.js');
   must(pevCfgRun.cold.delta.algorithm === 'bounded-fallback', `the stored setting really changed the primitive (${pevCfgRun.cold.delta.algorithm})`);
   must(pevCfgRun.cold.delta.changedLines === 1 && pevCfgRun.cold.status === 'ok', 'the bounded fallback still reconciles the same small edit');
-  must(pevCfgRun.cold.delta.cellCount > 60, `the cell budget really bound (${pevCfgRun.cold.delta.cellCount} cells vs max 60)`);
+  must(pevCfgRun.cold.delta.cellCount > 1, `the cell budget really bound (${pevCfgRun.cold.delta.cellCount} cells vs max 1)`);
 
   // ---- 205: actual change impact on developer feedback + final wall time ------------------------
   const offMedian = medianOf([offRun1.wallMs, offRun2.wallMs]);

@@ -4054,12 +4054,15 @@ function extractFunctionCalls(filePath, content) {
 function buildTestsMap(fileRecords) {
   const tests = fileRecords.filter((x) => isLikelyTestFile(x.filePath));
   const sources = fileRecords.filter((x) => CODE_EXTENSIONS.has(x.ext) && !isLikelyTestFile(x.filePath));
+  // Every source meets every test: take each path apart once, not once per pair.
+  const testParts = tests.map((test) => testPathParts(test.filePath));
 
   return sources.map((source) => {
+    const sourceParts = sourcePathParts(source.filePath);
     const matches = tests
-      .map((test) => ({
+      .map((test, i) => ({
         filePath: test.filePath,
-        score: scoreTestMatch(source.filePath, test.filePath),
+        score: scoreTestMatch(sourceParts, testParts[i]),
       }))
       .filter((match) => match.score > 0)
       .sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath))
@@ -6036,19 +6039,27 @@ function stripLineComments(raw) {
   return result;
 }
 
-function scoreTestMatch(sourceFilePath, testFilePath) {
-  const sourcePathLower = sourceFilePath.toLowerCase();
-  const testPathLower = testFilePath.toLowerCase();
-  const sourceBase = path.basename(sourcePathLower, path.extname(sourcePathLower));
-  const sourceParentDir = path.posix.basename(path.posix.dirname(sourcePathLower));
-  const sourceStem = sourceBase === 'index' ? sourceParentDir : sourceBase;
-  const testBase = path.basename(testPathLower, path.extname(testPathLower));
-  const testStem = normalizeTestStem(testBase);
+function sourcePathParts(sourceFilePath) {
+  const lower = sourceFilePath.toLowerCase();
+  const base = path.basename(lower, path.extname(lower));
+  const parentDir = path.posix.basename(path.posix.dirname(lower));
+  const stem = base === 'index' ? parentDir : base;
+  return { base, parentDir, stem, asFile: `/${stem}.`, asDir: `/${stem}/` };
+}
 
+function testPathParts(testFilePath) {
+  const lower = testFilePath.toLowerCase();
+  return { lower, stem: normalizeTestStem(path.basename(lower, path.extname(lower))) };
+}
+
+function scoreTestMatch(
+  { base: sourceBase, parentDir: sourceParentDir, stem: sourceStem, asFile, asDir },
+  { lower: testPathLower, stem: testStem },
+) {
   let score = 0;
 
   if (testStem === sourceStem) score += 100;
-  if (testPathLower.includes(`/${sourceStem}.`) || testPathLower.includes(`/${sourceStem}/`)) score += 50;
+  if (testPathLower.includes(asFile) || testPathLower.includes(asDir)) score += 50;
   if (sourceBase === 'index' && testStem === 'index' && testPathLower.includes(`/${sourceParentDir}/`)) score += 90;
   if (sourceBase === 'index' && testStem === sourceParentDir) score += 80;
   if (

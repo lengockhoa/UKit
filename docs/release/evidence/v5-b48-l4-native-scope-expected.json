@@ -1,0 +1,17 @@
+{
+ "batch": 48,
+ "lane": 4,
+ "topic": "native-scope",
+ "writtenAt": "2026-12-23",
+ "writtenBefore": "the capture v5-b48-l4-native-scope.json; this file was committed first",
+ "knownThen": "v5-b48-l5-native-ab.json had been read: discovery and comment stripping together cut a cold build of 5,799 files well below 0.75 of the JavaScript time. How the gain splits between the two operations, and what is left after them, was not known.",
+ "workload": "one cold `build-index.mjs` of the installed package over a copy of this repository; index content must be equal in every sample",
+ "arms": {
+  "js": "no native operation",
+  "discover": "the loader sees a program that only offers file discovery (what was there before the comment stripper was added)",
+  "strip": "discovery and comment stripping: the change that was made"
+ },
+ "contract": "equal index in every sample, and a median wall time of at most 0.75 of the js arm",
+ "scopeRule": "The change is the smallest sufficient one only if the smaller arm (discover) misses the contract and the arm with the one added operation meets it. A broader port is needed only if strip misses it.",
+ "profileRule": "Before any further operation is moved to native code, the end-to-end cold build of the strip arm is profiled. A JavaScript function is a candidate only if its own time, with what it calls, is at least 0.20 of the whole command and it is one self-contained text or hash operation. Without such a function nothing more is moved."
+}

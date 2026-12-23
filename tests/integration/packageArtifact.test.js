@@ -617,15 +617,17 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // maintainer-only registry consumer e2e (npm CLI against the public registry, isolated HOME; registry-consumer.yml)
     '!scripts/e2e/registry-consumer.mjs',
     // maintainer-only installed-project observation harness (V5-05/V5-06; registry install, isolated HOME, optional host turns)
-    '!scripts/e2e/v5-director-playbook-live.mjs',
     '!scripts/e2e/v5-director-playbook-itemmap.json',
-    // maintainer-only installed-project evidence harnesses (V5 S23-S36 records; isolated HOME, loopback registry)
-    '!scripts/e2e/v5-*-installed.mjs',
-    // maintainer-only V5-11/V5-17/V5-19 journeys and the temporary world they share; no shipped file imports them
-    '!scripts/e2e/v5-*-journey.mjs',
-    '!scripts/e2e/lib/update-world.mjs',
+    // maintainer-only V5 journeys, live runs, cost and evidence records, with the helpers they share; no shipped file imports them
+    '!scripts/e2e/v5-*.mjs',
+    '!scripts/e2e/lib/**',
     // maintainer-only predecessor->candidate migration check (V5-11; loopback registry, isolated HOME)
     '!scripts/release/migration-check.mjs',
+    // maintainer-only: final reports, delivery record and the security phase of release:verify (runs in the checkout)
+    '!scripts/release/final-report.mjs',
+    '!scripts/release/uve-final-report.mjs',
+    '!scripts/release/workstream-delivery.mjs',
+    '!scripts/release/security-check.mjs',
     // maintainer-only: reads the repo ledger (docs/release/v5-trace), which never ships; no shipped file names it
     '!scripts/release/delivery-scope-determination.mjs',
     // batch-31 owner-report renderer: renders docs/release/v5-owner-summary-vi.md from committed
@@ -652,7 +654,6 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 5.2.x size review: no shipped file names any of these four — repo audit, repo e2e helper, maintainer
     // cross-build driver, and a module only the repo's own bench and tests import.
     '!scripts/audit/unused-exports.mjs',
-    '!scripts/e2e/lib/update-hygiene.mjs',
     '!scripts/native/build-all-local.mjs',
     '!src/index/importResolution.js',
     // twin-trace: repo-only audit tool (imports dead-modules, itself excluded); no shipped src/bin/runtime import.
@@ -671,8 +672,6 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/audit/test-speed-inventory.mjs',
     // Read-only maintainer inventory of repeated verification work; no shipped importer.
     '!scripts/audit/uve-lean-inventory.mjs',
-    // maintainer-only installed-project UVE observation (isolated HOME, loopback registry)
-    '!scripts/e2e/v5-uve-director-live.mjs',
     // 3.5.3: the repo-only Release Policy overlay (rendered into this checkout's own CLAUDE.md/AGENTS.md).
     // It must never reach installed projects; the renderer skips the overlay when the file is absent.
     '!template_project/instructions/overlays/repo.md',

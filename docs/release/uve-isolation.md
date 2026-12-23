@@ -7,16 +7,16 @@ Scope: owner requirements 591-650, 779-780, 784-785, 787. Code: `template_projec
 
 ## Protocol v1 (summary)
 - Request: `protocol, requestId, attemptId, actionId, projectId, snapshotId, candidateId, adapter, tests[], inputs, env, timeoutMs`.
-  `env` is an allow-list on top of a small baseline (PATH, HOME, TMPDIR...).
-- Control frames travel on a dedicated JSONL file (`UKIT_UVE_CONTROL`), never parsed from test stdout/stderr.
+  The batch process inherits the caller's environment; secret values are removed from its saved output (`redactSaved`).
+- The runner writes the control frames itself, to `<batch>/control.jsonl`, from the framework's report after the process has
+  ended; test stdout/stderr go to a log and are never read for frames. `runBatch` is the only place that starts a batch.
 - Receipt binding: a frame counts only when requestId, attemptId, actionId, snapshotId and candidateId all match AND the
   final frame's `executed` equals the requested test ids exactly. Late frames from a previous attempt, other action or
   snapshot, and partial scopes are rejected (`infra-failure`, `incomplete: true`).
 - Statuses: `ok | test-failure | infra-failure | cancelled | timeout`. Crash, signal, broken/half-written frame, missing
   final frame, oversize frame, contradictory final status -> `infra-failure`, never PASS.
 - Max frame 256 KiB; large results are chunked (`chunkResults`) with gapless `seq` checked against `final.chunks`.
-- No silent retry: `executeWithPolicy` retries only with an explicit `retryOn` list and always mints a new `attemptId`;
-  `test-failure` is never retried.
+- No silent retry: a failed attempt is reported as it is; running the batch again is a new `attemptId` of the same `actionId`.
 - Cancel/timeout have two acks: `cancel-received` (kill issued) and `tree-cleaned` (process tree confirmed gone).
   Only `resourcesReleasable === true` (second ack) lets a scheduler release the slot.
 

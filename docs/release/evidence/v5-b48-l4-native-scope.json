@@ -1,0 +1,458 @@
+{
+ "kind": "ukit-v5-b48-l4-native-scope",
+ "command": "node tests/trace/b48/l4-native-scope.mjs 7 <out>",
+ "commit": "bf7168e79402fe2bc93cbe4e2946752a7081956f",
+ "host": {
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "cpus": 10
+ },
+ "startedAt": "2026-12-23T10:41:38.563Z",
+ "profiles": {
+  "js": {
+   "takenAt": "2026-12-23T10:42:08.367Z",
+   "wallMs": 7934,
+   "load": 17.3,
+   "functions": [
+    {
+     "name": "buildCodeIndexInner index-core.mjs",
+     "share": 0.27,
+     "self": 0.001
+    },
+    {
+     "name": "extractImports index-core.mjs",
+     "share": 0.224,
+     "self": 0.033
+    },
+    {
+     "name": "buildTestsMap index-core.mjs",
+     "share": 0.208,
+     "self": 0
+    },
+    {
+     "name": "scoreTestMatch index-core.mjs",
+     "share": 0.191,
+     "self": 0.118
+    },
+    {
+     "name": "stripCommentsStringAware index-core.mjs",
+     "share": 0.175,
+     "self": 0.03
+    },
+    {
+     "name": "extractSymbols index-core.mjs",
+     "share": 0.149,
+     "self": 0.002
+    },
+    {
+     "name": "isRegexLiteralStart index-core.mjs",
+     "share": 0.145,
+     "self": 0
+    },
+    {
+     "name": "addMatches index-core.mjs",
+     "share": 0.102,
+     "self": 0.005
+    },
+    {
+     "name": "(garbage collector) ",
+     "share": 0.084,
+     "self": 0.084
+    },
+    {
+     "name": "extractFunctionCalls index-core.mjs",
+     "share": 0.049,
+     "self": 0.001
+    },
+    {
+     "name": "tokenCounts edit-graph.mjs",
+     "share": 0.045,
+     "self": 0.034
+    },
+    {
+     "name": "buildEditGraph edit-graph.mjs",
+     "share": 0.039,
+     "self": 0.002
+    },
+    {
+     "name": "extractFunctionBlocks index-core.mjs",
+     "share": 0.032,
+     "self": 0.001
+    },
+    {
+     "name": "buildAnalogs index-core.mjs",
+     "share": 0.032,
+     "self": 0
+    },
+    {
+     "name": "(idle) ",
+     "share": 0.031,
+     "self": 0.031
+    },
+    {
+     "name": "normalizeTestStem index-core.mjs",
+     "share": 0.03,
+     "self": 0.021
+    },
+    {
+     "name": "mentionCountsFor edit-graph.mjs",
+     "share": 0.029,
+     "self": 0.029
+    },
+    {
+     "name": "runWorker index-core.mjs",
+     "share": 0.014,
+     "self": 0.001
+    },
+    {
+     "name": "accumulateAnalogCandidates index-core.mjs",
+     "share": 0.014,
+     "self": 0.009
+    },
+    {
+     "name": "buildResolvedImportMap index-core.mjs",
+     "share": 0.013,
+     "self": 0
+    },
+    {
+     "name": "(program) ",
+     "share": 0.012,
+     "self": 0.012
+    },
+    {
+     "name": "findParenArrowDeclarations index-core.mjs",
+     "share": 0.012,
+     "self": 0.001
+    },
+    {
+     "name": "resolveImportSpecifier index-core.mjs",
+     "share": 0.012,
+     "self": 0.002
+    },
+    {
+     "name": "writeArtifact index-core.mjs",
+     "share": 0.011,
+     "self": 0.009
+    },
+    {
+     "name": "computeLineStarts index-core.mjs",
+     "share": 0.008,
+     "self": 0.008
+    }
+   ]
+  },
+  "strip": {
+   "takenAt": "2026-12-23T10:42:13.823Z",
+   "wallMs": 5255,
+   "load": 16.8,
+   "functions": [
+    {
+     "name": "buildCodeIndexInner index-core.mjs",
+     "share": 0.378,
+     "self": 0.001,
+     "selfContained": false,
+     "why": "the whole build, not one operation"
+    },
+    {
+     "name": "buildTestsMap index-core.mjs",
+     "share": 0.286,
+     "self": 0,
+     "selfContained": false,
+     "why": "pairs records; its time is the scoring it calls"
+    },
+    {
+     "name": "scoreTestMatch index-core.mjs",
+     "share": 0.267,
+     "self": 0.162,
+     "selfContained": false,
+     "why": "small string work called once per pair of source and test; the cost is that both paths are taken apart again for every pair, which is a loop to correct, not an operation to move"
+    },
+    {
+     "name": "extractSymbols index-core.mjs",
+     "share": 0.189,
+     "self": 0.002
+    },
+    {
+     "name": "addMatches index-core.mjs",
+     "share": 0.13,
+     "self": 0.004
+    },
+    {
+     "name": "(idle) ",
+     "share": 0.083,
+     "self": 0.083
+    },
+    {
+     "name": "(garbage collector) ",
+     "share": 0.08,
+     "self": 0.08
+    },
+    {
+     "name": "tokenCounts edit-graph.mjs",
+     "share": 0.068,
+     "self": 0.049
+    },
+    {
+     "name": "extractFunctionCalls index-core.mjs",
+     "share": 0.059,
+     "self": 0.002
+    },
+    {
+     "name": "buildEditGraph edit-graph.mjs",
+     "share": 0.057,
+     "self": 0.002
+    },
+    {
+     "name": "buildAnalogs index-core.mjs",
+     "share": 0.049,
+     "self": 0.001
+    },
+    {
+     "name": "mentionCountsFor edit-graph.mjs",
+     "share": 0.044,
+     "self": 0.044
+    },
+    {
+     "name": "normalizeTestStem index-core.mjs",
+     "share": 0.043,
+     "self": 0.033
+    },
+    {
+     "name": "extractFunctionBlocks index-core.mjs",
+     "share": 0.038,
+     "self": 0.001
+    },
+    {
+     "name": "extractImports index-core.mjs",
+     "share": 0.022,
+     "self": 0
+    },
+    {
+     "name": "buildResolvedImportMap index-core.mjs",
+     "share": 0.02,
+     "self": 0
+    },
+    {
+     "name": "accumulateAnalogCandidates index-core.mjs",
+     "share": 0.02,
+     "self": 0.016
+    },
+    {
+     "name": "resolveImportSpecifier index-core.mjs",
+     "share": 0.019,
+     "self": 0.002
+    },
+    {
+     "name": "findParenArrowDeclarations index-core.mjs",
+     "share": 0.016,
+     "self": 0
+    },
+    {
+     "name": "writeArtifact index-core.mjs",
+     "share": 0.016,
+     "self": 0.012
+    },
+    {
+     "name": "computeLineStarts index-core.mjs",
+     "share": 0.013,
+     "self": 0.013
+    },
+    {
+     "name": "resolveCandidateBase index-core.mjs",
+     "share": 0.012,
+     "self": 0.01
+    },
+    {
+     "name": "(program) ",
+     "share": 0.01,
+     "self": 0.01
+    },
+    {
+     "name": "rankTestsForSource edit-graph.mjs",
+     "share": 0.008,
+     "self": 0.004
+    },
+    {
+     "name": "computeSignature index-core.mjs",
+     "share": 0.005,
+     "self": 0.004
+    }
+   ]
+  }
+ },
+ "samples": [
+  {
+   "round": 0,
+   "arm": "js",
+   "wallMs": 7464,
+   "load": 15.9,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 0,
+   "arm": "discover",
+   "wallMs": 7895,
+   "load": 14.8,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 0,
+   "arm": "strip",
+   "wallMs": 7757,
+   "load": 14.5,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 1,
+   "arm": "discover",
+   "wallMs": 8389,
+   "load": 15.6,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 1,
+   "arm": "strip",
+   "wallMs": 6600,
+   "load": 14.7,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 1,
+   "arm": "js",
+   "wallMs": 7745,
+   "load": 14,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 2,
+   "arm": "strip",
+   "wallMs": 6021,
+   "load": 13.1,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 2,
+   "arm": "js",
+   "wallMs": 7106,
+   "load": 13.3,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 2,
+   "arm": "discover",
+   "wallMs": 7987,
+   "load": 13.1,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 3,
+   "arm": "js",
+   "wallMs": 7113,
+   "load": 12.8,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 3,
+   "arm": "discover",
+   "wallMs": 6555,
+   "load": 11.9,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 3,
+   "arm": "strip",
+   "wallMs": 5553,
+   "load": 11.6,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 4,
+   "arm": "discover",
+   "wallMs": 7437,
+   "load": 12,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 4,
+   "arm": "strip",
+   "wallMs": 6085,
+   "load": 12.6,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 4,
+   "arm": "js",
+   "wallMs": 7372,
+   "load": 12.6,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 5,
+   "arm": "strip",
+   "wallMs": 5780,
+   "load": 13.5,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 5,
+   "arm": "js",
+   "wallMs": 8547,
+   "load": 13.3,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 5,
+   "arm": "discover",
+   "wallMs": 7592,
+   "load": 12.8,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 6,
+   "arm": "js",
+   "wallMs": 8383,
+   "load": 12.7,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 6,
+   "arm": "discover",
+   "wallMs": 8148,
+   "load": 12.2,
+   "index": "7536597b50531a81"
+  },
+  {
+   "round": 6,
+   "arm": "strip",
+   "wallMs": 7149,
+   "load": 12.3,
+   "index": "7536597b50531a81"
+  }
+ ],
+ "files": 6466,
+ "finishedAt": "2026-12-23T10:44:51.745Z",
+ "decision": {
+  "wall": {
+   "js": 7464,
+   "discover": 7895,
+   "strip": 6085
+  },
+  "ratio": {
+   "discover": 1.058,
+   "strip": 0.815
+  },
+  "same": true,
+  "smallest": "broader",
+  "left": [
+   "buildCodeIndexInner index-core.mjs",
+   "buildTestsMap index-core.mjs",
+   "scoreTestMatch index-core.mjs"
+  ],
+  "next": [],
+  "written": "after this capture and before any change that follows from it",
+  "nativeStep": "none: no function at or above 0.20 is one self-contained text or hash operation",
+  "jsStep": "take each path apart once and reuse the parts in buildTestsMap; the index must stay byte for byte the same",
+  "expected": "median cold build of the strip arm lower than before in alternating samples; if the ranges touch, no gain is claimed",
+  "contractMissed": "the strip arm took 0.815 of the js arm on a loaded machine; the written limit is 0.75, so the limit was not met"
+ }
+}

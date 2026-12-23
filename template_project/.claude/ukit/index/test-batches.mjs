@@ -29,7 +29,7 @@ import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN, VITEST_EVENTS, adapterManifest, 
 import { declaredSize } from './test-speed-audit.mjs';
 import * as uve from './uve.mjs';
 import * as cov from './uve-coverage.mjs';
-import { DEFAULT_RECYCLE, shouldRecycle } from './uve-worker-hygiene.mjs';
+import { DEFAULT_RECYCLE, killProcessTree, shouldRecycle } from './uve-worker-hygiene.mjs';
 import { redactText } from '../runtime/sensitive-value-scanner.mjs';
 import { batchReceipt, batchRequest, confirmGone, negotiateProtocol, processTreeGone } from './uve-worker-protocol.mjs';
 import { ENVIRONMENT_FAILURES, environmentRecord, missingNeeds, runPreflight } from './uve-preflight.mjs';
@@ -837,17 +837,18 @@ function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap, signal: abo
     try {
       child = spawn(finalCmd, finalArgs, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', log, log], detached: process.platform !== 'win32', windowsHide: true });
     } catch (error) { fs.closeSync(log); resolve({ code: null, signal: null, error: error.message, timedOut: false }); return; }
-    let timedOut = false;
-    const killTree = (sig) => { try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']); else process.kill(-child.pid, sig); } catch { /* gone */ } };
-    const timer = setTimeout(() => { timedOut = true; killTree('SIGTERM'); setTimeout(() => killTree('SIGKILL'), 5000).unref(); }, timeoutMs);
+    let timedOut = false; let cancelled = false;
+    const acks = []; let force = null; // cancel and timeout answer twice: the stop was sent, and the whole tree is confirmed gone
+    const killTree = (signal) => killProcessTree(child.pid, { signal });
+    const stop = (graceMs) => { if (!acks.length) acks.push('cancel-received'); killTree('SIGTERM'); clearTimeout(force); force = setTimeout(() => killTree('SIGKILL'), graceMs); };
+    const timer = setTimeout(() => { timedOut = true; stop(5000); }, timeoutMs);
     const seen = []; const more = eventsFile ? eventReader(eventsFile) : null; let overdue = null;
     const look = () => { const got = more(); if (got.length) { seen.push(...got); onEvents?.(got); } };
     const watch = more && (onEvents || fileTimeoutMs) ? setInterval(() => {
       look(); overdue = fileTimeoutMs && !timedOut && overdueFile(seen, Date.now(), fileTimeoutMs);
-      if (overdue) { timedOut = true; clearInterval(watch); killTree('SIGTERM'); setTimeout(() => killTree('SIGKILL'), 5000).unref(); }
+      if (overdue) { timedOut = true; clearInterval(watch); stop(5000); }
     }, 200) : null;
-    const acks = []; let force = null;
-    const onAbort = () => { acks.push('cancel-received'); killTree('SIGTERM'); force = setTimeout(() => killTree('SIGKILL'), 2000); };
+    const onAbort = () => { cancelled = true; stop(2000); };
     // This process ends while the batch is alive: leave neither its tree nor its scratch directory behind.
     const onExit = () => { killTree('SIGKILL'); if (scratch) try { fs.rmSync(scratch, { recursive: true, force: true }); } catch { /* removed by the next cleanup */ } };
     process.once('exit', onExit);
@@ -858,9 +859,9 @@ function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap, signal: abo
       settle();
       fs.closeSync(log);
       // Reap anything the batch left behind (servers, workers) so the next batch starts clean.
-      if (process.platform !== 'win32') { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* none left */ } }
+      if (process.platform !== 'win32') killTree('SIGKILL');
       if (acks.length && await confirmGone(child.pid, processTreeGone)) acks.push('tree-cleaned');
-      resolve({ code, signal, error: null, timedOut, events: seen, ...(overdue ? { overdue } : {}), ...(acks.length ? { cancelled: true, acks } : {}) });
+      resolve({ code, signal, error: null, timedOut, events: seen, ...(overdue ? { overdue } : {}), ...(cancelled ? { cancelled } : {}), ...(acks.length ? { acks } : {}) });
     });
   });
 }
@@ -956,7 +957,7 @@ export async function runBatch(ctx, adapter, batch, { wrap = (usableWrap ??= { v
   const detached = detachedLeftovers(tmp);
   const result = {
     index: batch.index, files: batch.files, cases: batch.cases, ...(batch.split ? { split: batch.split } : {}), durationMs, exitCode: proc.code, signal: proc.signal,
-    timedOut: proc.timedOut, complete: !crashed, failureKind: crashed ? classifyFailure(proc, parsed) : null, ...(proc.cancelled ? { cancelled: true, acks: proc.acks } : {}), error: crashed ? (proc.cancelled ? `cancelled by ${ctx.signal?.reason ?? 'the caller'}` : proc.error ?? (proc.overdue ? `${proc.overdue.file ? named(proc.overdue).file : 'a test file that was still loading'} ran for more than ${ctx.fileTimeoutMs} ms, the limit for one file` : proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : redactSaved(parsed.error) ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
+    timedOut: proc.timedOut, complete: !crashed, failureKind: crashed ? classifyFailure(proc, parsed) : null, ...(proc.cancelled ? { cancelled: true } : {}), ...(proc.acks ? { acks: proc.acks } : {}), error: crashed ? (proc.cancelled ? `cancelled by ${ctx.signal?.reason ?? 'the caller'}` : proc.error ?? (proc.overdue ? `${proc.overdue.file ? named(proc.overdue).file : 'a test file that was still loading'} ran for more than ${ctx.fileTimeoutMs} ms, the limit for one file` : proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : redactSaved(parsed.error) ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
     peakRss, peakRssSource: timeRss != null ? `${wrap.cmd} ${wrap.flag}` : pluginRss != null ? 'in-process ru_maxrss' : 'unknown',
     results: parsed.results ?? [], fileErrors: parsed.fileErrors ?? [], fileMs: parsed.fileMs ?? null,
     liveThreads: parsed.session?.liveThreads ?? [], liveChildren: [...(parsed.session?.liveChildren ?? []), ...detached.map((d) => `${d.command} (pid ${d.pid}, detached)`)],
@@ -1029,13 +1030,23 @@ export function rssGrowthWarnings(batchResults) {
 
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
 
+// Two runs started in the same millisecond share a stamp: each claims a folder of its own, because the first one to finish
+// removes the reporter files from its folder and the other would then get no report.
+export function claimRunDir(parent, name, out = null) {
+  if (out) { fs.mkdirSync(out, { recursive: true }); return { runId: name, runDir: out }; }
+  fs.mkdirSync(parent, { recursive: true });
+  for (let n = 1; ; n += 1) {
+    const runId = n === 1 ? name : `${name}-${n}`;
+    const runDir = path.resolve(parent, runId);
+    try { fs.mkdirSync(runDir); return { runId, runDir }; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+}
+
 export function makeContext(args, root) {
   const config = loadProjectConfig(root);
   const learn = args.mode === 'run' && !args.changed && (args.learnCoverage === true || config.learnCoverage === true);
   const storage = path.join(root, '.ukit', 'storage', 'test-batches');
-  const runId = `${args.mode}-${stamp()}`;
-  const runDir = path.resolve(root, args.out ?? path.join(storage, 'runs', runId));
-  fs.mkdirSync(runDir, { recursive: true });
+  const { runId, runDir } = claimRunDir(path.join(storage, 'runs'), `${args.mode}-${stamp()}`, args.out ? path.resolve(root, args.out) : null);
   const pluginDir = path.join(runDir, '.plugin');
   fs.mkdirSync(pluginDir, { recursive: true });
   fs.writeFileSync(path.join(pluginDir, 'ukit_batch_report.py'), PYTEST_PLUGIN);
