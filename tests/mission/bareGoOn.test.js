@@ -37,3 +37,29 @@ describe('a bare "go on" prompt', () => {
     expect(await reqs(c)).toHaveLength(2);
   });
 });
+
+describe('a sentence that only says how to answer the question beside it', () => {
+  const kinds = (t) => extractRequirements(t).requirements.map((r) => r.kind);
+  const LIVE = ['Hiện src có những file nào? Dùng lệnh ls src trong Bash để trả lời.', 'Which files are in src? Run ls src to answer.'];
+
+  it('belongs to the question; a sentence that orders work stays work', () => {
+    for (const t of LIVE) expect(kinds(t), t).toEqual(['question', 'question']);
+    expect(kinds('Which files are in src? Add a test and then answer.')).toEqual(['question', 'test']);
+    expect(kinds('Why does it crash? Update the parser to answer empty input.')).toEqual(['question', 'feature']);
+    expect(kinds('Dùng lệnh ls src để trả lời.')).toEqual(['feature']); // no question beside it
+  });
+
+  it('"trả lời" (answer) is not read as "lỗi" (error)', () => {
+    expect([kinds('Trả lời khách hàng bằng email mới'), kinds('Sửa lỗi trả lời chậm'), kinds('Sửa lỗi đăng nhập')]).toEqual([['feature'], ['defect'], ['defect']]);
+  });
+
+  it('leaves verified work verified and adds nothing to prove', async () => {
+    const c = await setup();
+    await say(c, 'Sửa lỗi src/parse.js bị crash khi input rỗng.');
+    const before = Object.values((await loadGraph(c)).state.tasks).map((t) => `${t.id}:${t.revision ?? 1}:${t.status}`);
+    await say(c, LIVE[0]);
+    const g = (await loadGraph(c)).state;
+    expect(Object.values(g.tasks).map((t) => `${t.id}:${t.revision ?? 1}:${t.status}`)).toEqual(before);
+    expect(Object.values(g.reqs).slice(1).map((r) => r.kind)).toEqual(['question', 'question']);
+  });
+});

@@ -58,7 +58,8 @@ const RE = {
   statusQuestion: /\b(?:da|xong|fix|sua|chay|lam|done)\b.*\bchua\s*[?!.]*$|\b(?:toi dau|den dau|the nao|ra sao|sao) roi\s*[?!.]*$|\btien do\b.*\b(?:roi|the nao|ra sao)\b|\broi sao\s*[?!.]*$|^(?:sao|tai sao) (?:van|lai|chua|khong|ko|con)\b|^(?:is it|are we|is this) (?:done|finished|ready)\b/,
   imperative: /\b(?:implement|add|fix|create|make|build|change|update|remove|delete|write|refactor|include|replace|rename|move|thay|doi|them|sua|xoa|tao|lam|cap nhat|viet)\b/,
   supersede: /\b(?:instead of|no longer|rather than|replace|replaced|switch from|change\b.+\bto|thay vi|khong con|doi\b.+\bsang|doi\b.+\bthanh|bo\b.+\bdung)\b/,
-  defect: /\b(?:fix|bug|bugs|broken|crash|crashes|regress\w*|fails?|failing|loi|hong|khong chay|sua loi)\b/,
+  // folded "trả lời" (answer) ends in the same letters as "lỗi" (error)
+  defect: /\b(?:fix|bug|bugs|broken|crash|crashes|regress\w*|fails?|failing|(?<!tra )loi|hong|khong chay|sua loi)\b/,
   extend: /\b(?:also|include|including|plus|additionally|as well|in addition|them|cung|bao gom|nua)\b/,
   edit: /\b(?:update|modify|change|edit|refine|improve|adjust|sua|cap nhat|chinh)\b/,
   priority: /\b(?:urgent|asap|critical|highest priority|high priority|top priority|priority|first|uu tien|gap|truoc tien)\b/,
@@ -244,6 +245,10 @@ export function advisoryClause(segment) {
 const BARE_GO_ON = /^(?:(?:ok|oke|okay|yes|vang|da|roi|please|continue|go on|go ahead|carry on|keep going|proceed|resume|(?:chay |lam )?tiep(?: tuc)?)(?: (?:di|nhe|nha|luon|thoi|a|please|cho toi|cho anh|cho em))*[\s,.!]*)+$/;
 export const isBareGoOn = (text) => { const t = String(text ?? '').trim(); return t.length <= 80 && BARE_GO_ON.test(foldText(t)); }; // the length cap bounds backtracking
 
+// "…? Use `ls src` to answer." tells how to answer the question beside it; it is no work of its own to verify.
+const HOW_TO_ANSWER = /\b(?:(?:de|roi|va) (?:tra loi|kiem tra roi tra loi)|(?:to|and|then) answer)\b/;
+const answersQuestion = (seg) => { const f = foldIntent(seg); return HOW_TO_ANSWER.test(f) && !RE.imperative.test(f); };
+
 export function extractRequirements(text) {
   try {
     const src = String(text ?? '');
@@ -255,6 +260,7 @@ export function extractRequirements(text) {
       const adv = r.kind === 'suggestion' || r.kind === 'question' || r.kind === 'prohibition' ? null : advisoryClause(r.text);
       return adv ? { ...r, suggestions: [adv] } : r;
     });
+    if (requirements.some((r) => r.kind === 'question')) for (const r of requirements) if (r.kind !== 'question' && answersQuestion(r.text)) { r.kind = 'question'; delete r.suggestions; }
     return {
       requirements,
       constraints: requirements.filter((r) => r.kind === 'constraint').map((r) => r.text),
