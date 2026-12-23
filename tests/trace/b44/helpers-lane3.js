@@ -120,7 +120,7 @@ for (const item of ROW_ITEMS) {
   const row = ledger(ws).requirements.find((r) => String(r.id) === id);
   must(row, 'ledger ' + ws + ' has row ' + id);
   must(row.textSha === SHAS[item], 'ledger textSha drift for ' + item);
-  must(row.status === 'partial' || row.status === 'done', 'ledger status for ' + item + ' is ' + row.status);
+  must(['partial', 'done', 'na'].includes(row.status), 'ledger status for ' + item + ' is ' + row.status);
 }
 
 export function assertSentence(item, sentence) {

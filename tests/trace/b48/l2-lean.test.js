@@ -63,7 +63,7 @@ describe('UVE part 2: lean scan of the shipped code', () => {
     expect(tracked.filter((f) => /\.(tmp|temp|bak|orig|rej|swp|log|old)$|~$|\.DS_Store$/.test(f) && !/^docs\/AI_HANDOFF\/benchmark\/C97-[\w-]+\.log$/.test(f))).toEqual([]);
   });
   it('UVE-P2:L456 every adapter is selectable, and every engine module is reached from the one entry point', () => {
-    expect(Object.keys(ADAPTERS)).toEqual(['pytest', 'vitest', 'jest', 'cargo']);
+    expect(Object.keys(ADAPTERS)).toEqual(['pytest', 'vitest', 'jest', 'cargo', 'go']);
     for (const a of Object.values(ADAPTERS)) for (const k of ['discover', 'run']) if (k in a) expect(typeof a[k]).toBe('function');
     const engine = code.filter((f) => /\/index\/(uve|test-batches)[\w-]*\.mjs$/.test(f)); const seen = new Set(); const queue = [`${ENGINE}test-batches.mjs`];
     while (queue.length) { const f = queue.pop(); if (seen.has(f)) continue; seen.add(f); for (const m of text[f].matchAll(/['"]\.\/((?:uve|test-batches)[\w-]*\.mjs)['"]/g)) queue.push(ENGINE + m[1]); }
