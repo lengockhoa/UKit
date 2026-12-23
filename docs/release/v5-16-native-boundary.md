@@ -47,10 +47,9 @@ the host process and one more artifact chain, so the CLI stays; the decision res
 
 ## What native support was checked on, and what it was not
 
-From `docs/release/evidence/v5-b48-l5-platform-cells.json` (package 5.2.85 built from commit 7c8ab8d1, installed by npm from a
-local tarball). The programs for Windows were not installed from a package yet:
-GitHub Actions run 51373636422 (commit 445444c1) ran them from the checkout in the native tests, then failed on a test defect
-before the packed install; the last Windows jobs that installed a package (run 49291246555, commit 81cdce9c) had the older ones.
+From `docs/release/evidence/v5-b48-l5-platform-cells.json` (package 5.2.85 built from commit d3f23817, installed by npm from a
+local tarball). The programs for Windows were not run when this was recorded;
+the Windows jobs before it had older ones.
 
 | Platform | Node versions run | How |
 |---|---|---|
