@@ -365,6 +365,7 @@ async function applyRouteEscalation(projectRoot, payload, config, l) {
 // (or asks for an architecture/design decision) needs Tier 3 judgment; a defect that spans modules is
 // concrete complexity evidence, so it raises effort (never tier) to High. Narrow phrases only.
 const AMBIGUITY_CUE_RE = /\b(?:ambiguous|ambiguity|underspecified|unclear\s+(?:which|what|whether|how|requirements?|scope)|not\s+(?:sure|clear)\s+(?:which|what|whether|how)|several\s+(?:possible\s+)?interpretations|architecture\s+(?:decision|trade-?off|choice))\b/i;
+const DESIGN_DECISION_RE = /\b(?:decide|choose|recommend|weigh|judge)\b[^.\n]*\b(?:architecture|design|trade-?offs?)\b/i;
 const CROSS_MODULE_CUE_RE = /\b(?:cross-?module|across\s+(?:\d+|two|three|several|multiple|many)?\s*modules|spans?\s+(?:\d+|two|three|several|multiple)\s+modules|between\s+(?:the\s+)?\w[\w./-]*\s+and\s+(?:the\s+)?\w[\w./-]*\s+modules)\b/i;
 export function assignmentDepthCues(text) {
   const t = String(text || '');
@@ -396,6 +397,8 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
     if (riskFloor?.floor === 'high-risk' && textRisk.length) {
       return { lane: mode, tier: 'smart', effort: 'high', reason: `high-risk: ${textRisk.join(',')}`, requestedTier };
     }
+    // A design decision is judgment even when nothing is edited: it is not a light read.
+    if (mode === 'informational' && DESIGN_DECISION_RE.test(text)) return { lane: mode, tier: 'smart', effort: 'high', reason: 'design decision', requestedTier };
     if (mode === 'informational') return { lane: mode, tier: 'lite', effort: 'medium', reason: 'read-only', requestedTier };
     const cues = assignmentDepthCues(text);
     const { tier: baseTier, effort } = resolveModelTier({ executionMode: mode, riskFloor, complexityEvidence: cues.crossModule });

@@ -1,52 +1,14 @@
 /**
- * projector.js (TASK-009, SPEC §5 DF-FR06/DF-FR10, §8) — sanitized,
- * atomic `UKit Support` materialized view.
- *
- *   projectSupport(snapshot, options?)
- *     → { status: 'written'|'skipped'|'degraded', reason?, bytes }
- *
- * snapshot: { records?: record[], root?: string, coverage?: object,
- *             project_ref?: string }
- *   - `records` — already-collected canonical records, or
- *   - `root`    — canonical segment root; records are pulled through
- *                 readSegments (TASK-006) and its coverage is surfaced.
- * options: { homeDir?, env?, platform?, config?, caps?, now?,
- *            projectKey?, projectRoot? }
- *   - `config.observability.stage` — 'off' is the kill switch: the call
- *     returns skipped/stage_off AND best-effort invalidates this
- *     project's previously-owned material (foreign files survive).
- *   - `caps` — { maxBytes, maxAgeMs, maxDigests, maxRecords }.
- *   - `projectKey`/`projectRoot`/`snapshot.project_key` — project identity
- *     for the per-project subdirectory
- *     `proj-<sha256(key).slice(0,12)>`; precedence
- *     projectKey > project_key > projectRoot > literal 'unknown'.
- *
- *   invalidateSupportView(dir) → { ok, removed } | { ok: false, reason }
- *     Removes only projector-owned names (our-format manifest list,
- *     isOwnedName allowlist, digest-* convention); never follows
- *     symlinks, never touches foreign files.
- *
- * Pipeline: stage gate → Documents resolution → collect → double-gate
- * (validateSemanticRecord + sanitizeForSupport — default-deny, unknown
- * fields rejected) → age cap → bundle-local pseudonymization → per-trace
- * summarize + digest (failure-promoted ordering) → byte cap →
- * detectAnomalies over the final digest set + readCrashReports (DF2-FR11:
- * anomalies section + crash_count in SUMMARY.md and manifest coverage) →
- * atomic per-file temp-rename write (manifest.json last = commit point) →
- * stale owned-file cleanup → support-view prune.
- *
+ * projector.js (TASK-009) — sanitized, atomic `UKit Support` materialized view.
+ * Pipeline: stage gate → Documents resolution → collect → validate + sanitize (default-deny) → age cap → pseudonyms →
+ * per-trace digest (failures first) → byte cap → anomalies + crash reports → per-file temp-rename (manifest.json last =
+ * commit point) → stale owned-file cleanup → prune. Stage 'off' skips AND invalidates this project's own material.
+ * Project identity precedence: projectKey > project_key > projectRoot > 'unknown'.
  * Safety invariants:
- *   - No raw fallback: unresolved Documents degrades; nothing is ever
- *     written to a leakier location.
- *   - Symlinks and foreign files are never overwritten, deleted, or
- *     traversed; a blocked required file degrades the projection with a
- *     typed reason instead of forcing a write.
- *   - Every identifier in written bytes is a bundle-local pseudonym
- *     (salted sha256, per projection) — raw record/trace/project/session
- *     IDs never appear, so support material cannot be cross-joined
- *     (SPEC §14 memory-W1 default).
- *   - redaction_version is stamped in the manifest; material produced
- *     under an older version is invalidated and replaced.
+ *   - Unresolved Documents degrades; nothing is written to a leakier location.
+ *   - Symlinks and foreign files are never overwritten, deleted or traversed; a blocked file degrades with a reason.
+ *   - Every identifier written is a bundle-local salted pseudonym; raw record/trace/project/session IDs never appear.
+ *   - Material produced under an older redaction_version is invalidated and replaced.
  */
 
 import fs from 'node:fs';

@@ -1,52 +1,13 @@
 /**
- * crash.js (TASK-004, SPEC §5 DF2-FR04, §7, §10) — bounded crash capture.
- *
- *   registerCrashCapture({ root, writerId, bootId, now? })
- *     → { ok: true,  dispose, _onError }
- *     → { ok: false, reason, dispose, _onError }
- *   readCrashReports(root)
- *     → { ok: true, crashes, coverage:{files,parsed,corrupt,expired} }
- *     → { ok: false, reason }
- *
- * Behaviour contract (DF2-FR04):
- *   - Installs process handlers for uncaughtException, unhandledRejection,
- *     SIGINT, SIGTERM. Every capture is BEST-EFFORT: synchronous fs only
- *     (signal handlers cannot await), never throws, never blocks.
- *   - Writes `crashes/crash-<boot>-<seq>.json` via temp-write + rename
- *     (all-or-nothing publish), capped at MAX_CRASH_FILES = 10, FIFO —
- *     the oldest file is evicted, newest data wins (flight-recorder rule).
- *     The seq counter is shared per (dir, bootId) so a second registration
- *     in the same process appends instead of overwriting prior files.
- *   - Original signal/error semantics are preserved (AC2). When several
- *     captures are live the LAST-registered one decides fate; every
- *     sibling still records first (Node emits to a listener snapshot —
- *     removal mid-emit never skips a sibling's write). The deciding
- *     handler strips all of this module's listeners for the event, so
- *     the two-registration case can never mutual-defer into a live
- *     process swallowing a fatal error/signal:
- *       signals        — when a foreign listener survives we return and
- *                        it decides; otherwise every listener is removed
- *                        and we re-kill self with the same signal so the
- *                        OS default (die by signal, exit 128+n) applies.
- *       uncaughtException — when no foreign listener survives we print
- *                        the original stack to stderr and exit(1) —
- *                        UNCONDITIONALLY, a stderr/write failure must
- *                        not leave the loop alive. (Re-throwing inside
- *                        the handler exits 7, not 1 — it cannot restore
- *                        the default, so we reproduce it explicitly.)
- *       unhandledRejection — same rule; the reason is wrapped when it
- *                        is not Error-like so a printed stack exists.
- *   - Crash records pass through sanitizeObserved (the canonical write
- *     gate): payload carries codes[], digest, kind/signal/error_kind/
- *     exit_code ONLY — no stack strings, no paths, no argv, no messages.
- *     `digest` is a sha256 of normalised stack frames (fn name + file
- *     basename, line:col stripped) so identical crashes correlate
- *     without leaking the filesystem layout.
- *
- * readCrashReports is synchronous by design (same fs-only constraint);
- * callers may still `await` it harmlessly. `coverage.expired` counts
- * crash files older than CRASH_EXPIRY_MS (30 days) — they are excluded
- * from `crashes` and are candidates for projection-side cleanup.
+ * crash.js (TASK-004) — bounded, best-effort crash capture: synchronous fs only, never throws, never blocks.
+ *   - Handles uncaughtException, unhandledRejection, SIGINT, SIGTERM. Writes crashes/crash-<boot>-<seq>.json by
+ *     temp + rename, at most MAX_CRASH_FILES, oldest evicted; seq is shared per (dir, bootId).
+ *   - Original semantics are preserved: every live capture records, then the LAST-registered one decides. A surviving
+ *     foreign listener decides instead. Signals: remove our listeners and re-kill self (exit 128+n). Exceptions and
+ *     rejections: print the stack and exit(1) unconditionally (re-throwing inside the handler would exit 7).
+ *   - Records pass sanitizeObserved: codes, digest, kind/signal/error_kind/exit_code ONLY — no stacks, paths, argv or
+ *     messages. `digest` hashes normalised frames (function + file basename).
+ * readCrashReports is synchronous; reports older than CRASH_EXPIRY_MS (30 days) count as coverage.expired.
  */
 
 import fs from 'node:fs';

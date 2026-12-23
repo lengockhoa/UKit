@@ -23,15 +23,18 @@ export function resolveHeavyCap(config = null) {
 }
 
 const WRITE_INTENT = /\b(?:edit|modify|write|implement|fix|update|refactor|create|change|patch|rewrite|rename)\b/i;
-const PATH_RE = /(?:^|[\s"'`(\[])((?:\.{0,2}\/)?(?:[\w@.-]+\/)+[\w@.-]+\.[A-Za-z0-9]{1,6})(?=$|[\s"'`)\],:;])/g;
+const PATH_RE = /(?:^|[\s"'`(\[])((?:\.{0,2}\/)?(?:[\w@.-]+\/)+[\w@.-]+\.[A-Za-z0-9]{1,6})(?=$|[\s"'`)\],:;]|\.(?:\s|$))/g;
 const normPath = (p) => String(p).trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/').slice(0, 200);
+// "Do not edit anything" declares no write; a clause that names an exception ("... except src/a.js") still does.
+const NO_WRITE = /\b(?:do not|don't|never|must not)\s+(?:edit|modify|write|implement|fix|update|refactor|create|change|patch|rewrite|rename)\b(?!(?:[^.;\n]|\.(?=\w))*\b(?:except|other than|outside|beyond|besides|but|only|until|unless|before)\b)(?:[^.;\n]|\.(?=\w))*/gi;
 export function declaredFiles(input = {}, text = '') {
+  text = String(text).replace(NO_WRITE, ' ');
   const explicit = [input.files, input.target_files, input.ukit_files].find((x) => Array.isArray(x) && x.length);
   let list = explicit ? explicit.filter((x) => typeof x === 'string') : [];
-  if (!explicit && WRITE_INTENT.test(String(text))) {
-    list = []; const s = String(text); let m;
+  if (!explicit && WRITE_INTENT.test(text)) {
+    list = []; let m;
     PATH_RE.lastIndex = 0;
-    while ((m = PATH_RE.exec(s))) list.push(m[1]);
+    while ((m = PATH_RE.exec(text))) list.push(m[1]);
   }
   return [...new Set(list.map(normPath).filter(Boolean))].slice(0, 20);
 }

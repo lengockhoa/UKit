@@ -1,61 +1,15 @@
 /**
  * agentRuntime/shadowRun.js — agent-VM live-path driver (D-02/D-03).
- *
- * The shadow driver makes `decisionRuntime.vm` ≥ 'shadow' actually produce
- * evidence: it loads a pinned reference plan via `planLibrary.loadPlan`,
- * runs it inside a real `createVmEngine` rooted at
- * `.ukit/storage/agent-runtime/shadow/<planId>/`, and feeds each activated
- * node a deterministic synthetic event:
- *
- *   RUN / WAIT_EVENT  → <node.selector.eventType> (default
- *                       'operation.completed') with
- *                       safePayload { outcome:'completed', ...selector.fields }
- *   BRANCH            → <node.selector.eventType> (default 'branch.selected')
- *                       with safePayload { [selector.field]: <first declared
- *                       choice> }
- *   COMPLETE          → resolved by the engine itself (no external event)
- *
- * `startFn` is a noop — shadow runs measure VM/decision-plane behaviour
- * (journals, continuations, classify verdicts on unclassifiable events),
- * never real operation side effects. The run is deterministic modulo the
- * decision model: selector-matched events never call classifyFn; an
- * unroutable node degrades to the deterministic escalation lane
- * (recovery_required) exactly as the V-05 contract requires.
- *
- * Live lane (BL-031): `runLivePlan` drives the same engine through the
- * REAL startFn — a `createSupervisor` launch per RUN node rooted at
- * `.ukit/storage/agent-runtime/live/<planId>/`. Only plan specs carrying
- * the supervisor contract (`spec.command` or `spec.argv`) launch;
- * descriptive `spec.cmd` prose is never shelled out — an unlaunchable
- * spec resolves its node 'failed' with the launch code recorded.
- * Supervisor terminal outcomes are relayed back into the engine as
- * selector-matched `operation.completed` events. The lane is gated at
- * `decisionRuntime.vm` canary/default: 'off' → `stage_off`, 'shadow' →
- * `live_stage_required`, both zero-write typed refuses.
- *
- * Replay comparison (BL-031): `buildReplayComparison` pairs VM replay
- * verdicts with archived doc-pipeline outcomes and applies the
- * pre-registered promotion bar verbatim — promote ONLY if the VM catches
- * ≥1 defect the doc pipeline missed OR cuts cycle time ≥25% at equal
- * verdicts. `recordReplayComparison` appends the artifact to the evidence
- * store where `ukit vm evidence` reports it.
- *
- * Never throws: every failure resolves to a typed
- * `{ ok:false, code, reason }` — `stage_off` (decisionRuntime.vm 'off' →
- * zero filesystem writes, G-D1), `live_stage_required`, plan-load error
- * codes verbatim from loadPlan, `malformed_plan`, `unknown_plan_id`,
- * `engine_error`, `unterminated` (bounded-loop guard tripped).
- *
- * Evidence (D-03): each run appends one JSONL record to
- * `.ukit/storage/agent-runtime/evidence/<key>.jsonl`
- * `{planId, irHash, planVersion, planInstanceId, status, lane?, transitions,
- *   wallMs, qualityDelta, wallP95Ratio, costRatio, forbidden, at}` —
- * `lane:'live'` marks records produced by runLivePlan (absent = shadow).
- * qualityDelta/wallP95Ratio/costRatio stay `null` until a measured
- * baseline exists (promotion.js treats missing metrics as non-passing,
- * so shadow evidence can never self-promote). The file rotates to
- * `<key>.jsonl.1` at 256 KiB (single generation, bounded). Callers may
- * pass `evidence:false` to skip the append (tests, dry probing).
+ *   - Shadow: loads a pinned plan, runs it in a real engine under .ukit/storage/agent-runtime/shadow/<planId>/ and feeds
+ *     each node a deterministic synthetic event (RUN/WAIT_EVENT → selector.eventType or 'operation.completed'; BRANCH →
+ *     'branch.selected' with the first declared choice). startFn is a noop: no real side effects.
+ *   - Live (BL-031): runLivePlan uses a real supervisor per RUN node under live/<planId>/. Only `spec.command`/`spec.argv`
+ *     launch; descriptive `spec.cmd` prose is never shelled out. Needs decisionRuntime.vm canary/default.
+ *   - Replay comparison: promote ONLY if the VM catches ≥1 defect the doc pipeline missed OR cuts cycle time ≥25% at
+ *     equal verdicts.
+ *   - Evidence (D-03): one JSONL record per run in agent-runtime/evidence/<key>.jsonl, rotated at 256 KiB; unmeasured
+ *     ratios stay null, so shadow evidence can never self-promote. evidence:false skips the append.
+ * Never throws: failures are typed { ok:false, code, reason }; stage 'off' writes nothing.
  */
 
 import { promises as fs } from 'node:fs';

@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { applyRouteDecisionAccept } from '../../../template_project/.claude/ukit/index/decision-accept-route.mjs';
 import { withLedgerFixLoop } from '../../../template_project/.claude/ukit/index/route-task.mjs';
 import { isFixLoopEscalationDue } from '../../../template_project/.claude/ukit/index/fix-loop-escalation.mjs';
+import { declaredFiles } from '../../../template_project/.claude/ukit/runtime/mission/schedule.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'l4-dec-')); afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 fs.mkdirSync(path.join(root, '.ukit/playbooks'), { recursive: true });
@@ -48,5 +49,18 @@ describe('failed fixes are counted from the receipts of the session', () => {
   it('makes the escalation due at the configured number of failed fixes', () => {
     const due = (...r) => isFixLoopEscalationDue({ historySignals: withLedgerFixLoop({ fixLoopCount: 0 }, { taskInstanceId: 't1', receipts: r }), config: {} });
     expect(due(run(false, 'a'), run(false, 'b'))).toBe(false); expect(due(run(false, 'a'), run(false, 'b'), run(false, 'c'))).toBe(true);
+  });
+});
+
+describe('a brief that forbids writing claims no file', () => {
+  const files = (text) => declaredFiles({}, text);
+  it('reads the negation in its own clause only', () => {
+    for (const t of ['Read src/pay.js and src/cart.js. Do not edit anything.', "Report on src/pay.js; don't modify it", 'Review src/pay.js. You must not change src/pay.js or fix it.']) expect(files(t), t).toEqual([]);
+    expect(files('Do not edit src/cart.js. Fix src/pay.js.')).toEqual(['src/pay.js']);
+  });
+  it('claims a file that ends a sentence', () => { expect(files('Fix src/pay.js. Then update src/cart.js.')).toEqual(['src/pay.js', 'src/cart.js']); });
+  it('still claims the file named as the exception, and an explicit field always counts', () => {
+    expect(files('Do not edit anything except src/pay.js')).toEqual(['src/pay.js']); expect(files('Never change files outside src/pay.js')).toEqual(['src/pay.js']);
+    expect(declaredFiles({ files: ['src/pay.js'] }, 'Do not edit anything.')).toEqual(['src/pay.js']);
   });
 });

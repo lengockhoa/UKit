@@ -1,55 +1,13 @@
-// review-policy.mjs — review decision policy evaluator (BL-015 / SPEC FR-003 /
-// ARCH §Review Decision Policy). Sole copy since 5.2.2 (the src/index twin was
-// removed as tests-only); tests/consistency/reviewPolicyParity.test.js pins the
-// export surface.
-//
-// The evaluator answers "is one more verification round needed?" at checkpoints
-// — playbook step boundaries and explicit verification/release operations —
-// from checkable signals only. It is the TRIGGER for the existing review lane
-// (`review-verdict.mjs` + `review-panel-aggregate.mjs`, GAP M05 reuse), never a
-// new reviewer and never a second gate.
-// SPEC FR-003 / ARCH §Review Decision Policy).
-//
-// The evaluator answers "is one more verification round needed?" at checkpoints
-// — playbook step boundaries and explicit verification/release operations —
-// from checkable signals only. It is the TRIGGER for the existing review lane
-// (`review-verdict.mjs` + `review-panel-aggregate.mjs`, GAP M05 reuse), never a
-// new reviewer and never a second gate: consumers record the verdict as an
-// advisory while the completion gate stays the single Stop authority.
-//
-// Contract:
-//   evaluateReviewPolicy({signals, doneCriteria, evidenceClasses, fixLoopCount,
-//     round, cap, escalationDepth?, projectRoot?, appendDecisionReceipt?})
-//   → {action, namedCheck?, signalsHit[], rationale, reviewRounds,
-//      verified[], notVerified[], missingEvidence[]}
-//
-//   action ∈ REVIEW_POLICY_ACTIONS — exactly five:
-//     'finish'               stop; done predicates evidenced, no suspicion.
-//     'run-targeted-check'   name the command/surface + predicate to satisfy.
-//     'independent-review'   name what the reviewer must verify; the caller
-//                            bundles {original request, diff, context files,
-//                            run evidence} for the review-verdict lane — never
-//                            the agent's summary alone (SPEC FR-004d).
-//     'escalate'             name the deeper lane/question (unic-decision
-//                            laneDeepening/verificationDepth family) or the
-//                            human authorization boundary. Terminal hand-off:
-//                            it is NOT another round, so the cap never traps it.
-//     'inconclusive'         honest stop: report verified-vs-not, name the
-//                            missing evidence. Round cap + timeout land here —
-//                            never an infinite block.
-//
-// Safety boundary (ARCH §Safety boundary): no self-declared confidence exists
-// in the input contract — keys like `confidence`/`statedConfidence` are ignored
-// by design, so identical signal sets decide identically whether or not the
-// agent narrates certainty.
-//
-// Calibration (ARCH §Calibration plan): when a caller supplies `projectRoot` +
-// an `appendDecisionReceipt` implementation (execution-ledger.mjs signature,
-// consumed unchanged), every evaluation emits one `kind:'review-policy'`
-// receipt carrying action + namedCheck + signalsHit + round so decision↔outcome
-// joins can measure unnecessary-review and escaped-defect rates.
-//
-// Export surface: tests/consistency/reviewPolicyParity.test.js.
+// review-policy.mjs — review decision policy evaluator (BL-015 / SPEC FR-003). Answers "is one more verification round
+// needed?" at playbook step boundaries and explicit verification/release operations, from checkable signals only. It is the
+// TRIGGER for the existing review lane (review-verdict.mjs + review-panel-aggregate.mjs), never a new reviewer or a second
+// gate: consumers record the verdict as an advisory.
+// Actions (REVIEW_POLICY_ACTIONS, exactly five): 'finish' (done predicates evidenced) · 'run-targeted-check' (names the
+// command + predicate) · 'independent-review' (names what to verify; the caller bundles request, diff, files and run
+// evidence, never the agent's summary alone) · 'escalate' (deeper lane or the human boundary; terminal, not a round) ·
+// 'inconclusive' (honest stop at the round cap or timeout: verified vs not, missing evidence; never an infinite block).
+// Self-declared confidence is ignored by design. With projectRoot + appendDecisionReceipt each evaluation emits one
+// 'review-policy' receipt. Export surface: tests/consistency/reviewPolicyParity.test.js.
 
 import { resolveCrossCheckDepth } from './cross-check-matrix.mjs';
 
