@@ -456,7 +456,8 @@
     "r443": "test:tests/trace/b48/l2-release-rehearsal.test.js#UVE-P2:L591 the pipeline itself verifies: with its real gate on, the package is published only with a complete verification run and an approving review of that very candidate, then installed, run and promoted",
     "r444": "test:tests/trace/b48/l2-scale.test.js#UVE-P2:L173 the benchmark scales by one number: the same generator builds every size, each a larger project of the same shape",
     "r445": "test:tests/release/uvePart2Inspection.test.js#UVE-P2:L008 the inspected state is the document of that day, byte for byte",
-    "r446": "test:tests/release/uvePart2Inspection.test.js#UVE-P2:%s names what that state said under"
+    "r446": "test:tests/release/uvePart2Inspection.test.js#UVE-P2:%s names what that state said under",
+    "r447": "test:tests/release/uveBefore.test.js#UVE:036, UVE-P2:L547 running"
   },
   "requirements": [
     {"id":"L001","textSha":"260a98bfd8226521","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — Section heading; no obligation of its own. (\"# UKit V5 — CAPABILITY 21\")"},
@@ -1005,7 +1006,7 @@
     {"id":"L544","textSha":"dc643332d1d60a94","status":"partial","evidence":["r1","r410","r408"],"gap":"Measured at e95813a3 (2427 files, 27309 cases, 7 files not readable), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the release commit."},
     {"id":"L545","textSha":"3af06eb7889a7594","status":"done","evidence":["r409","r410","r408","r1"],"gap":""},
     {"id":"L546","textSha":"fb915c4c6bdffc36","status":"partial","evidence":["r1","r410","r408"],"gap":"Measured at e95813a3 (median 8517 ms of 5 samples on a loaded machine), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the release commit."},
-    {"id":"L547","textSha":"644c613822dbc41e","status":"partial","evidence":["r1"],"gap":"No full verification of the baseline commit was timed; the figure of about 19 minutes in the prompt has no raw record here. Unavailable."},
+    {"id":"L547","textSha":"644c613822dbc41e","status":"done","evidence":["r447","r1"],"gap":""},
     {"id":"L548","textSha":"4478e14f73eea629","status":"partial","evidence":["r1"],"gap":"Needs the full suite, timed, at the final candidate; this lane may run targeted tests only."},
     {"id":"L549","textSha":"9a255322be552937","status":"done","evidence":["r411","r410","r401","r1"],"gap":""},
     {"id":"L550","textSha":"1f3e85163800266f","status":"done","evidence":["r411","r410","r401","r1"],"gap":""},

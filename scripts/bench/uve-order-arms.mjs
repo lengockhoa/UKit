@@ -6,14 +6,14 @@
 //             failures of EARLIER faults.
 // scheduling: seven ways to run one suite that contains a regression, each through the shipped CLI (naive = the framework's default).
 //             The suite has one test that needs a second attempt, so every arm shows what it does with a retry. --rounds <n> repeats
-//             the arms, every other round backwards. macOS: disk traffic from proc_pid_rusage, sampled every 250 ms.
+//             the arms, every other round backwards. Disk traffic comes from process-cost.mjs, sampled every 250 ms.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeProject } from './uve-scale-shipped.mjs';
-import { SAMPLER } from './uve-scale-run.mjs';
+import { CAN_COST, costed, SAMPLER } from './process-cost.mjs';
 import { rank, reverseDepths } from '../../template_project/.claude/ukit/index/uve-rank.mjs';
 import { pickFaults } from '../../template_project/.claude/ukit/index/uve-shadow.mjs';
 import * as uve from '../../template_project/.claude/ukit/index/uve.mjs';
@@ -38,11 +38,10 @@ function tree(pid) {
 
 /** One child with its whole process tree sampled: wall, CPU, block I/O, summed peak RSS, process counts, lowest free memory. */
 export async function observe(cwd, env, args) {
-  const mac = process.platform === 'darwin';
   const t0 = performance.now(); const startedAt = Date.now();
-  const c = spawn(mac ? '/usr/bin/time' : process.execPath, mac ? ['-l', process.execPath, ...args] : args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const c = spawn(...costed(args), { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let so = ''; let se = ''; c.stdout.on('data', (d) => { so += d; }); c.stderr.on('data', (d) => { se = (se + d).slice(-20_000); });
-  const disk = mac ? spawn('python3', ['-I', '-c', SAMPLER, String(c.pid)], { stdio: ['ignore', 'pipe', 'ignore'] }) : null; let sampled = ''; disk?.stdout.on('data', (d) => { sampled += d; }); const diskDone = disk ? new Promise((res) => { disk.on('close', res); disk.on('error', res); }) : null;
+  const disk = CAN_COST ? spawn('python3', ['-I', '-c', SAMPLER, String(c.pid)], { stdio: ['ignore', 'pipe', 'ignore'] }) : null; let sampled = ''; disk?.stdout.on('data', (d) => { sampled += d; }); const diskDone = disk ? new Promise((res) => { disk.on('close', res); disk.on('error', res); }) : null;
   let peakMb = 0; let peakProcs = 0; const seen = new Set(); let minFree = availableMemoryMb() ?? null;
   const tick = () => { const t = tree(c.pid); peakMb = Math.max(peakMb, t.mb); peakProcs = Math.max(peakProcs, t.pids.length); t.pids.forEach((p) => seen.add(p)); };
   const timer = setInterval(tick, 200); const free = setInterval(() => { const f = availableMemoryMb(); if (f != null) minFree = minFree == null ? f : Math.min(minFree, f); }, 1000);

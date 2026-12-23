@@ -1,0 +1,22 @@
+{
+  "kind": "ukit-v5-b48-l3-remaining",
+  "note": "Where the parts of each workstream that its owner report does not repeat are proven: part -> accepted ledger rows. Checked by tests/trace/b48/l3-owner-reports.test.js.",
+  "V5-02": {
+    "progress-aware lifecycle": ["361"],
+    "stop and explicit resume": ["381"],
+    "requirement changes and closure": ["401"],
+    "installed verification and efficiency": ["423", "440"]
+  },
+  "V5-05": {
+    "effort and justified escalation": ["361"],
+    "flexible team contribution": ["381"],
+    "runtime fallback and constraints": ["401"],
+    "normal installed and upgraded proof": ["421"]
+  },
+  "V5-06": {
+    "user customization and migration": ["361"],
+    "Rust workflows and deterministic tools": ["381"],
+    "independent capabilities and policy interaction": ["401"],
+    "catalog adoption and outcome measurement": ["421"]
+  }
+}
