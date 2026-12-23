@@ -991,7 +991,8 @@
     "r969": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 no function body exists in two scripts of the index and test engine",
     "r970": "test:tests/trace/b48/l7-kernel-workflow.test.js#UVE:529 after the same change the installed commands leave the untouched test out only with the program",
     "r971": "test:tests/trace/b48/l7-kernel-workflow.test.js#UVE:529 the same project and commands were run with and without the program, and all runs passed",
-    "r972": "test:tests/trace/b48/l7-kernel-workflow.test.js#UVE:529 the document states the measured figures, also those without a gain"
+    "r972": "test:tests/trace/b48/l7-kernel-workflow.test.js#UVE:529 the document states the measured figures, also those without a gain",
+    "r973": "test:tests/trace/b48/l2-hosted-scale.test.js#UVE:387 a stress case above the largest listed size was measured: 165,766 cases are indexed, planned for eight kinds of change, and updated after one"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1380,7 +1381,7 @@
     {"id":"384","textSha":"8acee60f6d05490d","status":"done","evidence":["r705","r634","r9"],"gap":""},
     {"id":"385","textSha":"4cd97d94466cbc9c","status":"done","evidence":["r790","r634","r9"],"gap":""},
     {"id":"386","textSha":"42a34f27b32e11e7","status":"done","evidence":["r849","r9"],"gap":""},
-    {"id":"387","textSha":"01cba81f23b0888c","status":"partial","evidence":["r9"],"gap":"No stress size above the listed ones was measured with the shipped commands. Needed: uve-scale-run.mjs with a size above 100,000 on a machine whose free disk and memory allow it, on a quiet host."},
+    {"id":"387","textSha":"01cba81f23b0888c","status":"done","evidence":["r973","r9"],"gap":""},
     {"id":"388","textSha":"6346d28946520799","status":"done","evidence":["r771","r772","r9"],"gap":""},
     {"id":"389","textSha":"d97810011adb8267","status":"done","evidence":["r636","r634","r9"],"gap":""},
     {"id":"390","textSha":"124bc09a2fbf7574","status":"done","evidence":["r637","r634","r9"],"gap":""},
