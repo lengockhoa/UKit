@@ -18,12 +18,14 @@ afterAll(() => { for (const [k, v] of Object.entries(had)) if (v === undefined) 
 /** Every way the architecture in `dir`, with the program `bin`, breaks the rule; an accepted one gives []. */
 async function kernelViolations(dir, bin) {
   const load = (f) => import(pathToFileURL(path.join(dir, f)).href); const out = [];
-  const { getNativeCapabilities } = await load('lib/native.mjs'); const { buildPlan } = await load('uve.mjs'); const { judgeRun, scheduleBatches } = await load('test-batches.mjs');
+  const { getNativeCapabilities } = await load('lib/native.mjs'); const { buildPlan, recordEnvironment } = await load('uve.mjs'); const { judgeRun, scheduleBatches } = await load('test-batches.mjs');
   const able = await getNativeCapabilities({ env: { ...process.env, UKIT_NATIVE: '1', UKIT_NATIVE_BIN: bin } });
   for (const op of DECISIONS) if (!able.includes(op)) out.push(`the kernel does not own ${op}`);
   const p = makeProject({ 'package.json': '{"type":"module"}\n', 'vitest.config.js': 'export default {};\n', ...BASIC });
   try {
-    const universe = universeOf(p.root); const plan = (on) => { Object.assign(process.env, { UKIT_NATIVE: on ? '1' : '0', UKIT_NATIVE_BIN: bin }); return buildPlan({ root: p.root, universe, changed: ['src/leaf.js'], index: p.index(), lastEnv: null, runner: { name: 'vitest', version: '3.0.0' }, impact: nativeProvesAll(universe) }); };
+    const universe = universeOf(p.root); const runner = { name: 'vitest', version: '3.0.0' }; const index = p.index();
+    if (!recordEnvironment(p.root, universe, { runner, index })) out.push('the engine cannot note the environment of a pass'); // a note of another engine version is not valid for this one
+    const plan = (on) => { Object.assign(process.env, { UKIT_NATIVE: on ? '1' : '0', UKIT_NATIVE_BIN: bin }); return buildPlan({ root: p.root, universe, changed: ['src/leaf.js'], index, lastEnv: null, runner, impact: nativeProvesAll(universe) }); };
     const spared = (pl) => Object.values(pl.files).filter((r) => r.status !== 'required').length;
     const own = plan(true); if (own.selector?.backend !== 'native' || !spared(own)) out.push('the selection does not come from the kernel');
     if (spared(plan(false))) out.push('a second selector leaves tests out when the kernel does not answer');
@@ -53,7 +55,7 @@ describe.skipIf(!BIN)('Capability #21: one canonical kernel', () => {
 
   it.each([
     ['a selector in the planner', 'uve.mjs', "const noSelector = (why) => ({ status: 'required',", "const noSelector = (why) => ({ status: 'unaffected',", 'a second selector leaves tests out when the kernel does not answer'],
-    ['a planner that does not ask', 'uve.mjs', "() => runNativeOpSync('select', { ...request, store: { ...asked, now: asOf } }, { timeoutMs: 20_000, env })", "() => ({ ok: false, reason: 'own-rules' })", 'the selection does not come from the kernel'],
+    ['a planner that does not ask', 'uve.mjs', "() => runNativeOpSync('select', { ...request, store: { ...where, now: asOf } }, { timeoutMs: 20_000, env })", "() => ({ ok: false, reason: 'own-rules' })", 'the selection does not come from the kernel'],
     ['a scheduler in the runner', 'test-batches.mjs', 'if (r.ok) {\n      const idsOf', 'if (!r.ok) {\n      const idsOf', 'the run does not execute the batches of the kernel'],
     ['a verdict in the runner', 'test-batches.mjs', 'const v = r.ok ? r.value : null;', 'const v = null;', 'the verdict of the kernel does not decide the run'],
   ])('UVE:530 the gate rejects %s', async (name, file, from, to, violation) => {
