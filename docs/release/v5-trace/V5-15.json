@@ -479,7 +479,9 @@
     "r485": "test:tests/mission/ownerEffectBan.test.js#refuses the prohibited effect by guard and intent",
     "r486": "test:tests/mission/controllerFencePlan.test.js#non-controller plan writes",
     "r487": "test:tests/trace/b48/l7-installed-guard.test.js#V5-14:321",
-    "r488": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:035]"
+    "r488": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:035]",
+    "r489": "test:tests/trace/b48/l4-delta-primitive.test.js#V5-15:155 the way that counts was chosen from repeated runs over the same file, edit and state, and it is the shipped one",
+    "r490": "test:tests/trace/b48/l4-operation.test.js#V5-15:095 what a host cannot check or carry out during a narrow fix is named for that host, and the unseen part is never counted as done"
   },
   "requirements": [
     {"id":"001","textSha":"98cfcc0c070ff49d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -576,7 +578,7 @@
     {"id":"092","textSha":"26ea2b8ac0b4923a","status":"done","evidence":["r432","r333","r329"],"gap":""},
     {"id":"093","textSha":"6de549357f14df9f","status":"done","evidence":["r279","r280"],"gap":""},
     {"id":"094","textSha":"541535b1485b0420","status":"partial","evidence":["r368"],"gap":"Strict re-audit (b48) reopened: helpers-lane5.js:684-698 compares repo and installed copies of the same CLI, so no new primitive is selected; actual defects are never asserted."},
-    {"id":"095","textSha":"a7823740579bf8ed","status":"partial","evidence":[],"gap":"no installed-host or packaged-entry run: 'Keep clear status for any part of narrow implementation and reuse that an installed adapter cannot currently observe or execute.'"},
+    {"id":"095","textSha":"a7823740579bf8ed","status":"done","evidence":["r490"],"gap":""},
     {"id":"096","textSha":"0907e248e29f46d1","status":"done","evidence":["r25"],"gap":""},
     {"id":"097","textSha":"1104dc67591093f1","status":"done","evidence":["r435"],"gap":""},
     {"id":"098","textSha":"7d517cb43b225afb","status":"done","evidence":["r435"],"gap":""},
@@ -636,7 +638,7 @@
     {"id":"152","textSha":"37ed0f7b14f9df6a","status":"done","evidence":["r71"],"gap":""},
     {"id":"153","textSha":"9296762f2184fac6","status":"done","evidence":["r72"],"gap":""},
     {"id":"154","textSha":"4bdff013848f088c","status":"done","evidence":["r73"],"gap":""},
-    {"id":"155","textSha":"e32018f02d39fa1b","status":"partial","evidence":["r368"],"gap":"Strict re-audit (b48) reopened: LCS versus bounded-fallback on the same file, cache state and repeated samples through fairComparison, with the selection following it."},
+    {"id":"155","textSha":"e32018f02d39fa1b","status":"done","evidence":["r489","r368"],"gap":""},
     {"id":"156","textSha":"2df679c302617820","status":"done","evidence":["r74"],"gap":""},
     {"id":"157","textSha":"30065c37eef7efc6","status":"done","evidence":["r75"],"gap":""},
     {"id":"158","textSha":"aaf45ed0302b405d","status":"done","evidence":["r76","r77"],"gap":""},

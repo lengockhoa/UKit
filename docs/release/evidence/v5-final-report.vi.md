@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9535 điều kiện đạt và 79 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9546 điều kiện đạt và 79 điều kiện không áp dụng, kèm lý do.
 
 ### V5-02 Goal và tự nối tiếp
 
@@ -96,6 +96,7 @@ Trong 10000 điều kiện có 9535 điều kiện đạt và 79 điều kiện 
 
 ### V5-13 Gọn mã nguồn và bộ test
 
+- Sau khi cập nhật bình thường chỉ còn một nơi sở hữu đang hoạt động, phần cũ được gỡ.
 - Mỗi ca test bị bỏ đều được một ca khác có tên trong cây hiện tại giữ lại đúng điều kiểm tra.
 - Mã nguồn `template_project/.claude/ukit/index/test-batches-adapters.mjs`, được gọi từ `template_project/.claude/ukit/index/test-batches.mjs` qua lệnh chạy bộ test theo lượt.
 - Giữ nguyên (nội dung của chủ dự án): Cấu hình của người dùng được khôi phục đúng từng byte.
@@ -254,7 +255,7 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 386 điều kiện chưa đủ bằng chứng.
+- Còn 375 điều kiện chưa đủ bằng chứng.
 - V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 241, 247, 253, 254, 255, 258, 259, 260.
 - V5-01: chưa kết luận được câu "Lời chỉnh thêm chỉ thay đúng quy tắc nó nêu, vẫn trong cùng một Goal; worker đang chạy theo bản cũ bị đánh dấu là đã lỗi thời." vì còn điều kiện mở: 368, 378.
 - V5-01: chưa kết luận được câu "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy." vì còn điều kiện mở: 381, 382, 387, 388, 193.
@@ -272,10 +273,9 @@ Số đo trước và sau:
 - V5-11: chưa kết luận được câu "Lần phát hành bị mất phản hồi được tra lại từ npm ở lần chạy sau, không phát hành lần thứ hai." vì còn điều kiện mở: 194.
 - V5-11: chưa kết luận được câu "Đã đóng gói, đã gửi, đã có trên npm và dùng được là bốn trạng thái riêng, thiếu cái nào thì nêu cái đó." vì còn điều kiện mở: 429, 222, 225.
 - V5-13: chưa kết luận được câu "Nơi đang dùng và nơi sở hữu được liệt kê đủ trước khi dọn; module còn được gọi qua chuỗi không bị coi là thừa." vì còn điều kiện mở: 259, 260.
-- V5-13: chưa kết luận được câu "Sau khi cập nhật bình thường chỉ còn một nơi sở hữu đang hoạt động, phần cũ được gỡ." vì còn điều kiện mở: 319.
 - V5-13: chưa kết luận được câu "Bộ test đầy đủ chạy theo lượt với mỗi file nằm trong đúng một lượt, nên giảm tài nguyên mà không mất ca nào." vì còn điều kiện mở: 341, 349, 354, 360.
-- V5-13: chưa kết luận được câu "Bản native được đo trên máy cài thật với đầu vào thường và đầu vào khó, kết quả giống bản JavaScript." vì còn điều kiện mở: 361, 162, 164, 167, 171, 172, 173, 174.
-- V5-13: chưa kết luận được câu "Sau khi cập nhật không còn bản sao cũ nào hoạt động; cây file của từng agent khớp với bản phát hành." vì còn điều kiện mở: 387, 388, 193.
+- V5-13: chưa kết luận được câu "Bản native được đo trên máy cài thật với đầu vào thường và đầu vào khó, kết quả giống bản JavaScript." vì còn điều kiện mở: 162, 173, 174.
+- V5-13: chưa kết luận được câu "Sau khi cập nhật không còn bản sao cũ nào hoạt động; cây file của từng agent khớp với bản phát hành." vì còn điều kiện mở: 388, 193.
 - V5-13: chưa kết luận được câu "Phép so sánh bộ test có kỳ vọng ghi trước khi đo; cùng file, cùng ca, cùng kết quả ở mọi lượt." vì còn điều kiện mở: 202, 203, 208, 210, 216, 218.
 - V5-13: chưa kết luận được câu "Module ít dùng nhưng còn nơi gọi và ca test cũ duy nhất đều được giữ; bỏ đi một ca như vậy thì bị nêu tên." vì còn điều kiện mở: 421, 426, 427, 434, 225, 227.
 - V5-14: chưa kết luận được câu "Bốn trường hợp A06, A07, A08 và A25 chạy trên bản cài, kỳ vọng được ghi trước bước đầu tiên." vì còn điều kiện mở: 227.

@@ -1,0 +1,1299 @@
+{
+ "kind": "ukit-v5-b48-l4-delta-primitive",
+ "rule": "exact in every workload first; then the lowest sum of medians",
+ "startedAt": "2026-12-23T10:28:12.008Z",
+ "endedAt": "2026-12-23T10:28:20.285Z",
+ "command": "node tests/trace/b48/l4-delta-primitive.mjs <before> <after> <reps> <out>",
+ "commits": {
+  "before": "3089dc9ee4e24dd03d0d2000a81a8f90fa1fb820",
+  "after": "6f964fde3414999b7249682a9810fba3d3ae238d"
+ },
+ "host": {
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "load": [
+   23.2,
+   20.7
+  ]
+ },
+ "shapes": {
+  "small": {
+   "lines": 200,
+   "at": [
+    100
+   ],
+   "truth": {
+    "changedLines": 2,
+    "hunkCount": 1
+   }
+  },
+  "near": {
+   "lines": 1300,
+   "at": [
+    600,
+    620
+   ],
+   "truth": {
+    "changedLines": 4,
+    "hunkCount": 2
+   }
+  },
+  "large": {
+   "lines": 4000,
+   "at": [
+    1900,
+    1950,
+    2000
+   ],
+   "truth": {
+    "changedLines": 6,
+    "hunkCount": 3
+   }
+  },
+  "spread": {
+   "lines": 1300,
+   "at": [
+    5,
+    1290
+   ],
+   "truth": {
+    "changedLines": 4,
+    "hunkCount": 2
+   }
+  }
+ },
+ "result": {
+  "arms": [
+   {
+    "arm": "whole",
+    "wrong": [
+     "large"
+    ],
+    "medians": {
+     "small": 31.5,
+     "near": 66.6,
+     "large": 29.5,
+     "spread": 65.1
+    },
+    "total": 192.7
+   },
+   {
+    "arm": "coarse",
+    "wrong": [
+     "large",
+     "near",
+     "spread"
+    ],
+    "medians": {
+     "small": 29.2,
+     "near": 30.9,
+     "large": 30.5,
+     "spread": 29.6
+    },
+    "total": 120.2
+   },
+   {
+    "arm": "middle",
+    "wrong": [],
+    "medians": {
+     "small": 29.3,
+     "near": 31.3,
+     "large": 31.1,
+     "spread": 65
+    },
+    "total": 156.7
+   }
+  ],
+  "chosen": "middle"
+ },
+ "samples": [
+  {
+   "rep": 0,
+   "shape": "small",
+   "arm": "whole",
+   "ms": 35,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 40401
+  },
+  {
+   "rep": 0,
+   "shape": "small",
+   "arm": "coarse",
+   "ms": 29.1,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 40401
+  },
+  {
+   "rep": 0,
+   "shape": "small",
+   "arm": "middle",
+   "ms": 29.3,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 4
+  },
+  {
+   "rep": 0,
+   "shape": "near",
+   "arm": "whole",
+   "ms": 66.6,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 0,
+   "shape": "near",
+   "arm": "coarse",
+   "ms": 30.7,
+   "exit": 0,
+   "changedLines": 42,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 0,
+   "shape": "near",
+   "arm": "middle",
+   "ms": 31.7,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 484
+  },
+  {
+   "rep": 0,
+   "shape": "large",
+   "arm": "whole",
+   "ms": 29.5,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 0,
+   "shape": "large",
+   "arm": "coarse",
+   "ms": 29.7,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 0,
+   "shape": "large",
+   "arm": "middle",
+   "ms": 31.1,
+   "exit": 0,
+   "changedLines": 6,
+   "hunkCount": 3,
+   "algorithm": "lcs",
+   "cellCount": 10404
+  },
+  {
+   "rep": 0,
+   "shape": "spread",
+   "arm": "whole",
+   "ms": 63.6,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 0,
+   "shape": "spread",
+   "arm": "coarse",
+   "ms": 31.9,
+   "exit": 2,
+   "changedLines": 2572,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 0,
+   "shape": "spread",
+   "arm": "middle",
+   "ms": 64.4,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1656369
+  },
+  {
+   "rep": 1,
+   "shape": "small",
+   "arm": "coarse",
+   "ms": 31.9,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 40401
+  },
+  {
+   "rep": 1,
+   "shape": "small",
+   "arm": "middle",
+   "ms": 28.4,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 4
+  },
+  {
+   "rep": 1,
+   "shape": "small",
+   "arm": "whole",
+   "ms": 31.5,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 40401
+  },
+  {
+   "rep": 1,
+   "shape": "near",
+   "arm": "coarse",
+   "ms": 31.9,
+   "exit": 0,
+   "changedLines": 42,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 1,
+   "shape": "near",
+   "arm": "middle",
+   "ms": 31.3,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 484
+  },
+  {
+   "rep": 1,
+   "shape": "near",
+   "arm": "whole",
+   "ms": 61.5,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 1,
+   "shape": "large",
+   "arm": "coarse",
+   "ms": 30.1,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 1,
+   "shape": "large",
+   "arm": "middle",
+   "ms": 31.8,
+   "exit": 0,
+   "changedLines": 6,
+   "hunkCount": 3,
+   "algorithm": "lcs",
+   "cellCount": 10404
+  },
+  {
+   "rep": 1,
+   "shape": "large",
+   "arm": "whole",
+   "ms": 29.6,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 1,
+   "shape": "spread",
+   "arm": "coarse",
+   "ms": 28.3,
+   "exit": 2,
+   "changedLines": 2572,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 1,
+   "shape": "spread",
+   "arm": "middle",
+   "ms": 64.9,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1656369
+  },
+  {
+   "rep": 1,
+   "shape": "spread",
+   "arm": "whole",
+   "ms": 71.9,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 2,
+   "shape": "small",
+   "arm": "middle",
+   "ms": 31.6,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 4
+  },
+  {
+   "rep": 2,
+   "shape": "small",
+   "arm": "whole",
+   "ms": 41.5,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 40401
+  },
+  {
+   "rep": 2,
+   "shape": "small",
+   "arm": "coarse",
+   "ms": 45.8,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 40401
+  },
+  {
+   "rep": 2,
+   "shape": "near",
+   "arm": "middle",
+   "ms": 36.7,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 484
+  },
+  {
+   "rep": 2,
+   "shape": "near",
+   "arm": "whole",
+   "ms": 73,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 2,
+   "shape": "near",
+   "arm": "coarse",
+   "ms": 36.5,
+   "exit": 0,
+   "changedLines": 42,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 2,
+   "shape": "large",
+   "arm": "middle",
+   "ms": 38.3,
+   "exit": 0,
+   "changedLines": 6,
+   "hunkCount": 3,
+   "algorithm": "lcs",
+   "cellCount": 10404
+  },
+  {
+   "rep": 2,
+   "shape": "large",
+   "arm": "whole",
+   "ms": 34.9,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 2,
+   "shape": "large",
+   "arm": "coarse",
+   "ms": 32.5,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 2,
+   "shape": "spread",
+   "arm": "middle",
+   "ms": 153.1,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1656369
+  },
+  {
+   "rep": 2,
+   "shape": "spread",
+   "arm": "whole",
+   "ms": 68.2,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 2,
+   "shape": "spread",
+   "arm": "coarse",
+   "ms": 30.7,
+   "exit": 2,
+   "changedLines": 2572,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 3,
+   "shape": "small",
+   "arm": "whole",
+   "ms": 29.5,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 40401
+  },
+  {
+   "rep": 3,
+   "shape": "small",
+   "arm": "coarse",
+   "ms": 29.1,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 40401
+  },
+  {
+   "rep": 3,
+   "shape": "small",
+   "arm": "middle",
+   "ms": 30,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 4
+  },
+  {
+   "rep": 3,
+   "shape": "near",
+   "arm": "whole",
+   "ms": 70.9,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 3,
+   "shape": "near",
+   "arm": "coarse",
+   "ms": 30.9,
+   "exit": 0,
+   "changedLines": 42,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 3,
+   "shape": "near",
+   "arm": "middle",
+   "ms": 31.8,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 484
+  },
+  {
+   "rep": 3,
+   "shape": "large",
+   "arm": "whole",
+   "ms": 29.3,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 3,
+   "shape": "large",
+   "arm": "coarse",
+   "ms": 30.8,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 3,
+   "shape": "large",
+   "arm": "middle",
+   "ms": 116.5,
+   "exit": 0,
+   "changedLines": 6,
+   "hunkCount": 3,
+   "algorithm": "lcs",
+   "cellCount": 10404
+  },
+  {
+   "rep": 3,
+   "shape": "spread",
+   "arm": "whole",
+   "ms": 161.3,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 3,
+   "shape": "spread",
+   "arm": "coarse",
+   "ms": 34.6,
+   "exit": 2,
+   "changedLines": 2572,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 3,
+   "shape": "spread",
+   "arm": "middle",
+   "ms": 63.1,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1656369
+  },
+  {
+   "rep": 4,
+   "shape": "small",
+   "arm": "coarse",
+   "ms": 32.3,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 40401
+  },
+  {
+   "rep": 4,
+   "shape": "small",
+   "arm": "middle",
+   "ms": 28.7,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 4
+  },
+  {
+   "rep": 4,
+   "shape": "small",
+   "arm": "whole",
+   "ms": 33.6,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 40401
+  },
+  {
+   "rep": 4,
+   "shape": "near",
+   "arm": "coarse",
+   "ms": 30.9,
+   "exit": 0,
+   "changedLines": 42,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 4,
+   "shape": "near",
+   "arm": "middle",
+   "ms": 34.6,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 484
+  },
+  {
+   "rep": 4,
+   "shape": "near",
+   "arm": "whole",
+   "ms": 66.7,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 4,
+   "shape": "large",
+   "arm": "coarse",
+   "ms": 30.5,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 4,
+   "shape": "large",
+   "arm": "middle",
+   "ms": 30.2,
+   "exit": 0,
+   "changedLines": 6,
+   "hunkCount": 3,
+   "algorithm": "lcs",
+   "cellCount": 10404
+  },
+  {
+   "rep": 4,
+   "shape": "large",
+   "arm": "whole",
+   "ms": 29.1,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 4,
+   "shape": "spread",
+   "arm": "coarse",
+   "ms": 29.4,
+   "exit": 2,
+   "changedLines": 2572,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 4,
+   "shape": "spread",
+   "arm": "middle",
+   "ms": 69.9,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1656369
+  },
+  {
+   "rep": 4,
+   "shape": "spread",
+   "arm": "whole",
+   "ms": 169.6,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 5,
+   "shape": "small",
+   "arm": "middle",
+   "ms": 38.5,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 4
+  },
+  {
+   "rep": 5,
+   "shape": "small",
+   "arm": "whole",
+   "ms": 35.7,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 40401
+  },
+  {
+   "rep": 5,
+   "shape": "small",
+   "arm": "coarse",
+   "ms": 30.2,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 40401
+  },
+  {
+   "rep": 5,
+   "shape": "near",
+   "arm": "middle",
+   "ms": 31,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 484
+  },
+  {
+   "rep": 5,
+   "shape": "near",
+   "arm": "whole",
+   "ms": 73.1,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 5,
+   "shape": "near",
+   "arm": "coarse",
+   "ms": 31.2,
+   "exit": 0,
+   "changedLines": 42,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 5,
+   "shape": "large",
+   "arm": "middle",
+   "ms": 33.1,
+   "exit": 0,
+   "changedLines": 6,
+   "hunkCount": 3,
+   "algorithm": "lcs",
+   "cellCount": 10404
+  },
+  {
+   "rep": 5,
+   "shape": "large",
+   "arm": "whole",
+   "ms": 30.9,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 5,
+   "shape": "large",
+   "arm": "coarse",
+   "ms": 32.5,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 5,
+   "shape": "spread",
+   "arm": "middle",
+   "ms": 66.3,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1656369
+  },
+  {
+   "rep": 5,
+   "shape": "spread",
+   "arm": "whole",
+   "ms": 63.8,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 5,
+   "shape": "spread",
+   "arm": "coarse",
+   "ms": 31.3,
+   "exit": 2,
+   "changedLines": 2572,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 6,
+   "shape": "small",
+   "arm": "whole",
+   "ms": 28.7,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 40401
+  },
+  {
+   "rep": 6,
+   "shape": "small",
+   "arm": "coarse",
+   "ms": 27.6,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 40401
+  },
+  {
+   "rep": 6,
+   "shape": "small",
+   "arm": "middle",
+   "ms": 28.4,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 4
+  },
+  {
+   "rep": 6,
+   "shape": "near",
+   "arm": "whole",
+   "ms": 64.4,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 6,
+   "shape": "near",
+   "arm": "coarse",
+   "ms": 31.1,
+   "exit": 0,
+   "changedLines": 42,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 6,
+   "shape": "near",
+   "arm": "middle",
+   "ms": 28.6,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 484
+  },
+  {
+   "rep": 6,
+   "shape": "large",
+   "arm": "whole",
+   "ms": 28.5,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 6,
+   "shape": "large",
+   "arm": "coarse",
+   "ms": 29.3,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 6,
+   "shape": "large",
+   "arm": "middle",
+   "ms": 30.7,
+   "exit": 0,
+   "changedLines": 6,
+   "hunkCount": 3,
+   "algorithm": "lcs",
+   "cellCount": 10404
+  },
+  {
+   "rep": 6,
+   "shape": "spread",
+   "arm": "whole",
+   "ms": 63.9,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 6,
+   "shape": "spread",
+   "arm": "coarse",
+   "ms": 28.7,
+   "exit": 2,
+   "changedLines": 2572,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 6,
+   "shape": "spread",
+   "arm": "middle",
+   "ms": 65,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1656369
+  },
+  {
+   "rep": 7,
+   "shape": "small",
+   "arm": "coarse",
+   "ms": 29.2,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 40401
+  },
+  {
+   "rep": 7,
+   "shape": "small",
+   "arm": "middle",
+   "ms": 30.3,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 4
+  },
+  {
+   "rep": 7,
+   "shape": "small",
+   "arm": "whole",
+   "ms": 30.6,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 40401
+  },
+  {
+   "rep": 7,
+   "shape": "near",
+   "arm": "coarse",
+   "ms": 28.4,
+   "exit": 0,
+   "changedLines": 42,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 7,
+   "shape": "near",
+   "arm": "middle",
+   "ms": 27.7,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 484
+  },
+  {
+   "rep": 7,
+   "shape": "near",
+   "arm": "whole",
+   "ms": 63.8,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 7,
+   "shape": "large",
+   "arm": "coarse",
+   "ms": 34.6,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 7,
+   "shape": "large",
+   "arm": "middle",
+   "ms": 29.6,
+   "exit": 0,
+   "changedLines": 6,
+   "hunkCount": 3,
+   "algorithm": "lcs",
+   "cellCount": 10404
+  },
+  {
+   "rep": 7,
+   "shape": "large",
+   "arm": "whole",
+   "ms": 29,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 7,
+   "shape": "spread",
+   "arm": "coarse",
+   "ms": 29.6,
+   "exit": 2,
+   "changedLines": 2572,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 7,
+   "shape": "spread",
+   "arm": "middle",
+   "ms": 63.3,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1656369
+  },
+  {
+   "rep": 7,
+   "shape": "spread",
+   "arm": "whole",
+   "ms": 65.1,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 8,
+   "shape": "small",
+   "arm": "middle",
+   "ms": 28.8,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 4
+  },
+  {
+   "rep": 8,
+   "shape": "small",
+   "arm": "whole",
+   "ms": 30.6,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "lcs",
+   "cellCount": 40401
+  },
+  {
+   "rep": 8,
+   "shape": "small",
+   "arm": "coarse",
+   "ms": 28,
+   "exit": 0,
+   "changedLines": 2,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 40401
+  },
+  {
+   "rep": 8,
+   "shape": "near",
+   "arm": "middle",
+   "ms": 28.5,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 484
+  },
+  {
+   "rep": 8,
+   "shape": "near",
+   "arm": "whole",
+   "ms": 65.8,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 8,
+   "shape": "near",
+   "arm": "coarse",
+   "ms": 29.3,
+   "exit": 0,
+   "changedLines": 42,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 8,
+   "shape": "large",
+   "arm": "middle",
+   "ms": 30.8,
+   "exit": 0,
+   "changedLines": 6,
+   "hunkCount": 3,
+   "algorithm": "lcs",
+   "cellCount": 10404
+  },
+  {
+   "rep": 8,
+   "shape": "large",
+   "arm": "whole",
+   "ms": 30.4,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 8,
+   "shape": "large",
+   "arm": "coarse",
+   "ms": 29.1,
+   "exit": 2,
+   "changedLines": 202,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 16008001
+  },
+  {
+   "rep": 8,
+   "shape": "spread",
+   "arm": "middle",
+   "ms": 68.2,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1656369
+  },
+  {
+   "rep": 8,
+   "shape": "spread",
+   "arm": "whole",
+   "ms": 64.9,
+   "exit": 0,
+   "changedLines": 4,
+   "hunkCount": 2,
+   "algorithm": "lcs",
+   "cellCount": 1692601
+  },
+  {
+   "rep": 8,
+   "shape": "spread",
+   "arm": "coarse",
+   "ms": 27,
+   "exit": 2,
+   "changedLines": 2572,
+   "hunkCount": 1,
+   "algorithm": "bounded-fallback",
+   "cellCount": 1692601
+  }
+ ]
+}
