@@ -114,7 +114,7 @@ export async function setPlan({ projectRoot, missionId, objective, scope = '', r
     v: PLAN_VERSION, objective: clean(objective, 600), scope: clean(scope, 600),
     revision: Number.isFinite(revision) ? revision : null, milestones: ms,
     maxJobAttempts: Number.isInteger(maxJobAttempts) && maxJobAttempts > 0 ? maxJobAttempts : DEFAULT_MAX_JOB_ATTEMPTS,
-    releaseGates: Array.isArray(releaseGates) && releaseGates.length ? releaseGates.slice(0, 8).map((g) => clean(g, 40)) : null,
+    releaseGates: Array.isArray(releaseGates) && releaseGates.length ? releaseGates.slice(0, 8).map((g) => clean(g && typeof g === 'object' ? g.id ?? g.kind ?? g.title : g, 40)).filter(Boolean) : null, // a gate written as {id, title} is known by its id
     roleFlow: roleSignals ? selectRoleFlow(roleSignals) : sanitizeRoleFlow(roleFlow), // V5-05: persisted so restore shows it
   });
 }

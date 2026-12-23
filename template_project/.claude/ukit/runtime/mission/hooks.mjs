@@ -110,7 +110,7 @@ async function resumeRecordStep({ projectRoot, missionId, sessionKey, engine, pr
     const was = cp?.trigger === 'owner-stop' ? cp.git : null;
     const now = gitInfo(projectRoot);
     const reconcile = ['head', 'branch'].filter((k) => was?.[k] && now?.[k] && was[k] !== now[k]).map((k) => `${k} ${String(was[k]).slice(0, 12)} -> ${String(now[k]).slice(0, 12)}`);
-    await appendEvent(projectRoot, missionId, { kind: 'owner.resume', dedupeKey: `owner.resume:${prompt.promptId}`, sessionKey, engine, data: { stopPromptId: stop.promptId, stopSession: by?.sessionKey || null, resumePromptId: prompt.promptId, atStop: was ? { head: was.head, branch: was.branch } : null, atResume: { head: now?.head || null, branch: now?.branch || null }, reconcile } });
+    await appendEvent(projectRoot, missionId, { kind: 'owner.lifted', dedupeKey: `owner.lifted:${prompt.promptId}`, sessionKey, engine, data: { stopPromptId: stop.promptId, stopSession: by?.sessionKey || null, resumePromptId: prompt.promptId, atStop: was ? { head: was.head, branch: was.branch } : null, atResume: { head: now?.head || null, branch: now?.branch || null }, reconcile } });
     return reconcile.length ? `[owner resume] ${stop.promptId} lifted by ${prompt.promptId}, but the checkout changed since the STOP (${reconcile.join('; ')}): reconcile before using results from before it.` : '';
   } catch { return ''; }
 }

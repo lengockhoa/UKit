@@ -8,7 +8,7 @@ beforeAll(() => { d = drive(); }, 180_000);
 afterAll(() => d?.close());
 const kinds = (l, k) => l.filter((e) => e.kind === k);
 const evOf = (re, id) => d.events(re).filter((e) => e.data.taskId === id);
-const names = (t) => [...String(t).matchAll(/job (bg-\w+) (\w+)/g)].map((m) => `${m[1]} ${m[2]}`);
+const names = (t) => [...String(t).matchAll(/job (bg-\w+)(?: \(started by session [^)]*\))? (\w+)/g)].map((m) => `${m[1]} ${m[2]}`);
 
 describe('one task traced across events and receipts', () => {
   it('V5-19:261 the task, both dispatches, both jobs and both results carry one goal, and the timeline shows that goal with its work', () => {
@@ -26,7 +26,7 @@ describe('one task traced across events and receipts', () => {
     const [end] = evOf(/^goal\.job\.end$/, 'bg-b'); expect(end.sessionKey).toBe('s-own'); expect(end.data.goalId).toBe(d.goalId); expect(d.events(/./).filter((e) => JSON.stringify(e.data).includes('"bg-unknown"') && /job/.test(e.kind))).toEqual([]);
   });
   it('V5-19:266 after a reconnect the new session lists the same jobs with their results and the session that owns them', () => {
-    const seen = names(S.trace.reconnect.jobs.out); expect(seen).toEqual(['bg-a failed', 'bg-b completed']); expect(names(d.reconnect)).toEqual(seen); expect(d.reconnect).toMatch(/started by other sessions:/); expect(d.reconnect.match(/session=s-own/g)).toHaveLength(2);
+    const seen = names(S.trace.reconnect.jobs.out); expect(seen).toEqual(['bg-a failed', 'bg-b completed']); expect(names(d.reconnect)).toEqual(seen); expect(d.reconnect.match(/\(started by session s-own\)/g)).toHaveLength(2);
   });
   it('V5-19:268 V5-19:314 a changed source makes the earlier receipt stale before anything is accepted on it, and history keeps the first run', () => {
     expect(d.proof.accepted.close.exit).toBe(0); expect(d.proof.stale.close.exit).toBe(1); expect(d.proof.stale.close.out).toMatch(/stale evidence/); expect(d.proof.fresh.close.exit).toBe(0); expect(S.replay.stale.close.exit).toBe(1);

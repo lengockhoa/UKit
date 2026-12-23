@@ -235,9 +235,9 @@ export function jobLiveness({ projectRoot, missionId, sessionKey, probe } = {}) 
 
 // V5-08: the jobs of the whole owner task as this session sees them: its own, plus the ones an earlier session left running. A
 // resumed session has no goal of its own yet, so its own list alone would hide the job it has to recover.
-export function taskJobs({ projectRoot, missionId, sessionKey, probe } = {}) {
+export function taskJobs({ projectRoot, missionId, sessionKey, probe, ended = false } = {}) {
   const own = jobLiveness({ projectRoot, missionId, sessionKey, probe });
-  const left = predecessorGoals(projectRoot, missionId, { exclude: sessionKey }).flatMap((p) => jobLiveness({ projectRoot, missionId, sessionKey: p.sessionKey, probe }).filter((j) => j.status === 'running').map((j) => ({ ...j, session: p.sessionKey })));
+  const left = predecessorGoals(projectRoot, missionId, { exclude: sessionKey }).flatMap((p) => jobLiveness({ projectRoot, missionId, sessionKey: p.sessionKey, probe }).filter((j) => ended || j.status === 'running').map((j) => ({ ...j, session: p.sessionKey })));
   return [...own, ...left];
 }
 
