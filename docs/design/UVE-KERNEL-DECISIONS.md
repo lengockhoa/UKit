@@ -113,7 +113,7 @@ changed files and limits and reads the verdict; it cannot set one.
 
 | Responsibility | Where | Not in the kernel |
 |---|---|---|
-| Dependency computation | import and test rows: the JavaScript index build (native discovery, hashing and comment stripping); reverse dependencies and closure: `impact`, `select` | parsing source into import rows |
+| Dependency computation | import and test rows: the JavaScript index build (native discovery, hashing and comment stripping); reverse dependencies and closure: `impact`, `select`, `closure` | reading a source file into import rows (see below) |
 | Impact selection | `impact`, `select` | nothing; without the kernel everything runs |
 | Caching | `select` decides whether a stored pass counts | the evidence key of a test and writing the record |
 | Scheduling | `schedule` divides the files into batches, `execute` starts the next one when a slot, its exclusive resources and the free memory allow it | the machine-wide slot a run waits for before it starts |
@@ -141,6 +141,32 @@ one delivered with the engine; `summary.execution` names which of the two ran an
   by `taskkill` and the run goes on.
 - **Side by side.** `parallelBatches` in `.ukit/storage/test-batches.json` (default 1). Two batches that name the same exclusive
   resource never overlap. With a machine-wide worker lease it stays 1. The JavaScript loop always runs one at a time.
+
+### Where the adapter ends and dependency computation begins (UVE:507)
+The kernel is assigned "dependency computation, impact selection, caching, scheduling, execution coordination, and evidence
+aggregation". Which imports one source file states is not part of that; three requirements say whose work it is:
+
+- UVE:401: "Implement a stable language adapter interface for discovery, test execution, result collection, and dependency evidence."
+  An import row is such evidence: one file in, the names it imports out. No other file is looked at to decide anything.
+- UVE:561 and UVE:562: "Integrate UVE with UKit V5's canonical deterministic file intelligence capability rather than creating a
+  competing parser infrastructure." and "Reuse existing parser and AST transformation facilities where they expose stable,
+  sufficiently accurate interfaces." The index of UKit reads imports for every feature, so a reader in Rust would be the competing one.
+- UVE:510: "Avoid maintaining separate Rust, TypeScript, and Python implementations of the same verification selection algorithm."
+  So what follows from the rows is computed once, in Rust.
+
+| From the rows | Program op | Without its answer |
+|---|---|---|
+| which files a test depends on; their content is the evidence key a stored pass is found by | `closure` | no key: nothing is reused and nothing is stored for later |
+| which files the test runner loads for every test | `closure` | every test runs |
+| whether anything depends on a changed test file, so that it affects only itself | `closure`, backwards | every test runs |
+| what a file with an unprovable link can reach | `closure`, both ways | every test that would have been left out runs |
+| which tests a change reaches, which stored pass counts, which test is left out | `impact`, `select` | every test runs |
+
+`tests/trace/b48/l1-kernel-division.test.js` holds the rows fixed and changes only the program's answer: the result follows the answer.
+
+What JavaScript still does with the graph can make a run larger or order it, never smaller: tests found by a changed file's name in
+their text, tests a semantic opinion names (`applyImpactOpinion`), the ranking, the fault picker of a shadow run. The list of a Python
+file's project imports (`uve-test-index.mjs`) says when its test cases are listed again; no decision to skip or reuse reads it.
 
 ## Digest and message formats (measured 2026-12-23)
 Raw data: `docs/release/evidence/v5-b48-l1-digest-and-ipc-formats.json` (`tests/native/format-probe <dir>`, not shipped) and

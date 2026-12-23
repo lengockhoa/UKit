@@ -16,9 +16,11 @@
 //! - `judge`: the counts and the verdict of a finished run.
 //! - `execute`: runs the planned batches: starts, limits, cancels and repeats
 //!   their processes, in a two-way session with the caller (v2 only).
+//! - `closure`: all files a group of files depends on, from the imports of each.
 //! - `strip`: read an explicit file list and return each with comments removed
 //!   (string/template/regex literals kept) for the import extractor.
 
+pub mod closure;
 pub mod discover;
 pub mod execute;
 pub mod grep;

@@ -2,6 +2,7 @@
 // Windows-critical test was skipped/missing on its native OS. No silent skips.
 //   node .github/ci/assert-native-ran.mjs <report.json>
 import fs from 'node:fs';
+import os from 'node:os';
 
 const report = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const tests = report.testResults.flatMap((f) =>
@@ -29,6 +30,11 @@ required.push('v2 ok result echoes requestId/candidateId/projectId');
 // The native program runs the batches itself; the end of its caller must end every process (process group / job object).
 required.push('a program gets its arguments as they are, without a shell');
 required.push('when the calling process is killed, the native program ends every process');
+required.push('a passing test that leaves processes behind passes, and they are gone before the run ends');
+required.push('batches run side by side only when the project allows it');
+// What was observed on this system about the program that starts and ends the test processes.
+console.log(`[UVE:691] ${process.platform}-${process.arch}, ${os.version()} ${os.release()}, node ${process.version}, commit ${process.env.GITHUB_SHA ?? 'unknown'}`);
+for (const t of tests.filter((x) => /l1-native-execut(or|e-op)\.test\.js$/.test(x.file))) console.log(`[UVE:691] ${t.status}: ${t.title}`);
 for (const r of required) {
   const hit = tests.filter((t) => t.title.includes(r));
   if (!hit.length || hit.some((t) => t.status !== 'passed')) {

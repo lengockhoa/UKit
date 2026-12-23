@@ -346,6 +346,7 @@ const buildRecord = async () => {
     select: [{ names: ['a.test.js', 'b.test.js', 'a.js'], edges: [[0, 2]], seeds: [{ node: 2, changed: true }], tests: [{ node: 0, indexed: true }, { node: 1, indexed: true }], certain: true, proven: [0, 1] }, (v) => v.tests.map((t) => t.class)],
     judge: [{ files: one, ids: null, planned: [{ index: 1, files: one }], batches: [{ index: 1, complete: true, exit: 1, files: one, fileErrors: [], results: [['a', 'a.js', 'failed']] }], changed: false, deferred: false, failFast: false, expected: one }, (v) => [v.verdict, v.failedIds]],
   };
+  opRequests.closure = [{ uses: [[1], [2], []], starts: [[0]] }, (v) => v.files];
   rec.loader.opAnswers = {};
   for (const [op, [request, read]] of Object.entries(opRequests)) {
     const r = await loader.runNativeOp(op, request, opDir);

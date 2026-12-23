@@ -14,6 +14,7 @@ export const DEFECTS = {
   select: ['} else if !req.certain {', '} else if req.names.is_empty() {'],
   judge: ['"error" => 4,', '"error" => 0,'],
   execute: ['Some(false) if req.fail_fast && ', 'Some(false) if !req.fail_fast && '],
+  closure: ['    led.push(led[i]);', '    led.push(f);'],
 };
 export function runBatches(root) {
   const r = spawnSync(process.execPath, [path.join(root, '.claude/ukit/index/test-batches.mjs'), 'run', '--json'], { cwd: root, encoding: 'utf8', maxBuffer: 1e9, env: { ...process.env, CLAUDE_PROJECT_DIR: root, CARGO_NET_OFFLINE: 'true' } });

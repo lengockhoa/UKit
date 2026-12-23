@@ -419,7 +419,9 @@ mod sys {
             let (mut child, tree) = start(&mut cmd).unwrap();
             assert!(tree.contained() && !tree.gone());
             drop(tree); // closing the job is all that happens here
-            assert!(!child.wait().unwrap().success());
+            let end = child.wait().unwrap();
+            println!("[UVE:691] closing the job ended the process: {end}");
+            assert!(!end.success());
         }
 
         #[test]
@@ -436,6 +438,7 @@ mod sys {
                 let rated = SetInformationJobObject(job, CPU_RATE, &rate as *const _ as *const c_void, size_of::<CpuRate>() as u32) != 0;
                 assert_ne!(AssignProcessToJobObject(job, GetCurrentProcess()), 0);
                 let got = enclosing_limits().unwrap();
+                println!("[UVE:691] read inside the job: memory {:?} MB, processes {:?}, cores {:?}", got.memory_mb, got.processes, got.cores);
                 assert_eq!(got.memory_mb, Some(4096));
                 assert!(got.processes.unwrap() < 40);
                 if rated {
