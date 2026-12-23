@@ -1,0 +1,192 @@
+{
+ "package": "@ngockhoale/ukit@5.2.83",
+ "tarballSha256": "9ad9068a9159c4aab70efb7702c47dc4df24097b6079b67ba622b8bcbbe32325",
+ "masterSha256": "54bfd980b3fb2950924b7bf553f8e5530ef170c065ee48949ac6c3683bc59af0",
+ "host": {
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v22.22.1"
+ },
+ "recordedAt": "2026-12-23T03:21:28.333Z",
+ "command": "node scripts/e2e/v5-admission-baseline.mjs <package.tgz> <facts.json> <state.json>",
+ "ms": {
+  "intake": 27950,
+  "review": 55856
+ },
+ "facts": {
+  "intake": {
+   "requirements": [
+    "R-1 test active /ukit:sol-review Add a retry helper to this project and prove it with tests",
+    "R-2 feature active Export retry(fn, times) from src/retry.js",
+    "R-3 feature active it calls fn again after a failure until it succeeds or times attempts were made",
+    "R-4 test active Add tests in tests/retry.test.mjs for a success after one failure and for giving up",
+    "R-5 feature active Keep src/sum.js unchanged",
+    "R-6 prohibition active Do not publish",
+    "R-7 constraint active In src/retry.js an error whose code is EFATAL_Q9 must end the retry after one call"
+   ],
+   "criteria": [
+    "AC-1 R-1 unverified",
+    "AC-2 R-2 unverified",
+    "AC-3 R-3 unverified",
+    "AC-4 R-4 unverified",
+    "AC-5 R-5 unverified",
+    "AC-6 R-7 unverified"
+   ],
+   "stored": [
+    "b28b91ee138fb8e76cc218842fdd1dc1d61a1c3d71bd32a4415c5127c919d5d2",
+    "b28b91ee138fb8e76cc218842fdd1dc1d61a1c3d71bd32a4415c5127c919d5d2",
+    "b28b91ee138fb8e76cc218842fdd1dc1d61a1c3d71bd32a4415c5127c919d5d2"
+   ],
+   "start": {
+    "verdict": "not-closable",
+    "satisfied": 0,
+    "total": 7,
+    "open": [
+     "R-1",
+     "R-2",
+     "R-3",
+     "R-4",
+     "R-5",
+     "R-7",
+     "R-8"
+    ]
+   },
+   "afterGoOn": 8,
+   "material": [
+    [
+     "docs-in/rules.md missing"
+    ],
+    [
+     "docs-in/rules.md available"
+    ]
+   ],
+   "altered": {
+    "exit": 0
+   },
+   "stop": {
+    "there": 2,
+    "here": 0
+   }
+  },
+  "steering": {
+   "before": [
+    "AC-1 R-1 verified",
+    "AC-2 R-2 verified",
+    "AC-3 R-3 verified",
+    "AC-4 R-4 verified",
+    "AC-5 R-5 verified",
+    "AC-6 R-7 verified"
+   ],
+   "requirements": [
+    "R-1 test active /ukit:sol-review Add a retry helper to this project and prove it with tests",
+    "R-2 feature active Export retry(fn, times) from src/retry.js",
+    "R-3 feature active it calls fn again after a failure until it succeeds or times attempts were made",
+    "R-4 test active Add tests in tests/retry.test.mjs for a success after one failure and for giving up",
+    "R-5 feature active Keep src/sum.js unchanged",
+    "R-6 prohibition active Do not publish",
+    "R-8 constraint active Change the rule: in src/retry.js an error whose code is EFATAL_Q9 must end the retry after two calls instead of one call"
+   ],
+   "after": [
+    "AC-1 R-1 verified",
+    "AC-2 R-2 verified",
+    "AC-3 R-3 verified",
+    "AC-4 R-4 verified",
+    "AC-5 R-5 verified",
+    "AC-7 R-8 unverified"
+   ],
+   "closure": {
+    "verdict": "not-closable",
+    "satisfied": 5,
+    "total": 6,
+    "open": [
+     "R-8"
+    ]
+   },
+   "otherProject": [
+    "active",
+    "active",
+    "active",
+    "active",
+    "active",
+    "active",
+    "active"
+   ],
+   "unfinished": 1,
+   "stop": [
+    1,
+    2,
+    2
+   ],
+   "released": [
+    0,
+    0
+   ],
+   "role": [
+    1,
+    1,
+    [
+     "D-1",
+     "D-2"
+    ]
+   ]
+  },
+  "review": {
+   "packet": {
+    "sandbox": "read-only",
+    "model": "unic-sol",
+    "appendix": true,
+    "restriction": true,
+    "evidence": true
+   },
+   "finding": [
+    "OPEN",
+    "VERIFIED"
+   ],
+   "verdictOnly": {
+    "verdict": "not-closable",
+    "satisfied": 0,
+    "total": 6,
+    "open": [
+     "R-1",
+     "R-2",
+     "R-3",
+     "R-4",
+     "R-5",
+     "R-7"
+    ]
+   },
+   "linked": {
+    "verdict": "not-closable",
+    "satisfied": 1,
+    "total": 6,
+    "open": [
+     "R-1",
+     "R-2",
+     "R-3",
+     "R-4",
+     "R-5"
+    ]
+   },
+   "closed": {
+    "verdict": "closable",
+    "satisfied": 6,
+    "total": 6,
+    "open": []
+   },
+   "moved": {
+    "verdict": "not-closable",
+    "satisfied": 0,
+    "total": 6,
+    "open": []
+   },
+   "again": {
+    "verdict": "closable",
+    "satisfied": 6,
+    "total": 6,
+    "open": []
+   },
+   "altered": "closable",
+   "packetBytes": 40079
+  }
+ }
+}
