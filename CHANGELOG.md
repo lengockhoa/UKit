@@ -17,6 +17,7 @@ All notable changes to UKit are documented here.
 ### Fixes
 - **omp prompt hook**: the skill router's time limit could be passed on long prompts; it is kept now.
 - **Windows**: the worktree index is copied for paths with non-ASCII characters.
+- **Hung-shell notice**: only processes that work in this project are reported or cleaned up; a test run of another project on the same machine is left alone.
 - **Test batches**: two runs started in the same millisecond no longer share a run folder; a batch that ran out of time confirms that its process tree is gone; the kept output of a failed check still shows the counts and the first failing test.
 - **Safe patch**: a small edit in a very large shared file is counted exactly instead of being refused as a broad rewrite.
 - **Sessions**: a new session told only to go on takes the open Sol task along, and Sol gets the original prompt; mission commands know the session of the host; the same text sent in two sessions counts once per session.
