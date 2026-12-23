@@ -110,6 +110,6 @@ function main(argv) {
     after: { manday: probe.stdout.trim(), diff: clip(sh('git', ['diff', '--', 'src', 'tests']).stdout, 4000), status: sh('git', ['status', '--porcelain', '--', 'src', 'tests']).stdout, plan: clip(after.stdout, 2000) } };
   fs.writeFileSync(out, `${JSON.stringify(redactDeep(rec, { root: W }), null, 1)}\n`.replace(/[\s\S]+/, (s) => redactEvidence(s)));
   console.log(JSON.stringify({ completed: rec.host.completed, exit: turn.status, manday: rec.after.manday, commands: rec.turn.commands.map((c) => c.command.slice(0, 160)), final: rec.turn.final.slice(0, 600) }, null, 1));
-  if (argv.includes('--keep')) console.log(`kept ${W}`); else fs.rmSync(W, { recursive: true, force: true });
+  if (argv.includes('--keep')) console.log(`kept ${W}`); else fs.rmSync(W, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); // the host may still be writing its last session file
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
