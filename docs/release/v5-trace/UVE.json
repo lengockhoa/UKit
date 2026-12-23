@@ -1090,7 +1090,14 @@
     "r1070": "test:tests/trace/b48/l1-kernel-division.test.js#UVE:507 UVE-P2:L683 dependency closure",
     "r1071": "test:tests/trace/b48/l1-kernel-division.test.js#UVE:507 UVE-P2:L683 reverse dependencies",
     "r1072": "test:tests/trace/b48/l1-kernel-division.test.js#UVE:507 UVE-P2:L683 selection",
-    "r1073": "test:tests/trace/b48/l1-kernel-division.test.js#UVE:507 UVE-P2:L683 without a native answer to"
+    "r1073": "test:tests/trace/b48/l1-kernel-division.test.js#UVE:507 UVE-P2:L683 without a native answer to",
+    "r1074": "test:tests/trace/b48/l1-surface.test.js#UVE:006 UVE:438 omp, through its installed bridge",
+    "r1075": "test:tests/trace/b48/l1-surface.test.js#UVE:006 a task given in omp",
+    "r1076": "test:tests/trace/b48/l1-surface.test.js#UVE:006 the commands Codex is told to run",
+    "r1077": "test:tests/trace/b48/l1-surface.test.js#UVE:006 a task in plain language",
+    "r1078": "test:tests/trace/b48/l1-surface.test.js#UVE:006 the commands of the program end",
+    "r1079": "test:tests/trace/b48/l1-surface.test.js#UVE:438 every ordinary tool call",
+    "r1080": "doc:docs/release/evidence/v5-b48-l1-surface.json"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1098,7 +1105,7 @@
     {"id":"003","textSha":"fe86895ec20272ef","status":"done","evidence":["r1021","r1017","r1022","r1","r195","r196"],"gap":""},
     {"id":"004","textSha":"58d0575a469a6098","status":"done","evidence":["r496","r448","r1","r195","r196"],"gap":""},
     {"id":"005","textSha":"09b26cc5a4a3c6d0","status":"partial","evidence":["r1","r195","r196"],"gap":"Executed on macOS only in this lane; Windows and Linux runs are listed in needs-ci."},
-    {"id":"006","textSha":"abdb245471840544","status":"partial","evidence":["r1","r195","r196"],"gap":"tests/trace/b48/l1-surface.test.js compares names (commands, options, files, hooks, permissions, settings) and the answers of an installed UKit with the commit before UVE: nothing lost. Missing: the run on the final candidate, and the answers inside omp and Codex themselves (only the hooks as Claude Code calls them are compared)."},
+    {"id":"006","textSha":"abdb245471840544","status":"done","evidence":["r1074","r1075","r1076","r1077","r1078","r1079","r1080","r1","r195","r196"],"gap":""},
     {"id":"007","textSha":"f98e26d46e5bfbbe","status":"done","evidence":["r978","r979","r1","r195","r196"],"gap":""},
     {"id":"008","textSha":"f2c15301a63edd88","status":"done","evidence":["r477","r479","r534","r449","r1","r195","r196"],"gap":""},
     {"id":"009","textSha":"45671e547f6ae01a","status":"done","evidence":["r376","r477","r534","r449","r1","r195","r196"],"gap":""},

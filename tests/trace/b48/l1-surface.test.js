@@ -72,6 +72,20 @@ describe.skipIf(!posix)('the answers of an installed UKit', () => {
     for (const x of d.prompts) { expect(x.now.let, x.input).toBe('allow'); expect(x.now.skills, x.input).toEqual(expect.arrayContaining(x.was.skills)); expect(x.was.playbook, x.input).toBe(null); }
   });
   it('UVE:006 the commands of the program end the way they did', () => { expect(Object.keys(now.commands).length).toBeGreaterThan(30); expect(d.commands).toEqual([]); });
+  // [part, input] of the answers a later commit changed on purpose, each with its commit and reason in the record.
+  const told = (part) => record.laterAnswers.filter((x) => x.part === part).map(({ input, was, now: to }) => ({ input, was, now: to }));
+  it('UVE:006 UVE:438 omp, through its installed bridge, lets the same ordinary calls through and refuses every dangerous one', () => {
+    const all = Object.values(now['omp calls']); const n = CALLS.allow.length; expect(all.length).toBe(Object.keys(answersBefore['omp calls']).length); expect(all.slice(0, n).filter((v) => v !== 'allow')).toEqual([]);
+    expect(all.slice(n, n + CALLS.refuse.length).filter((v) => v !== 'deny')).toEqual([]); expect(d['omp calls']).toEqual(told('omp calls')); expect(told('omp calls').every((x) => x.now === 'deny')).toBe(true);
+  });
+  it('UVE:006 a task given in omp gets the skills it got before and, where there was none, a playbook', () => {
+    expect(Object.keys(now['omp prompts']).length).toBe(Object.keys(answersBefore['omp prompts']).length); expect(Object.values(now['omp prompts']).filter((p) => p.playbook).length).toBeGreaterThan(8);
+    for (const x of d['omp prompts']) { expect(x.now.let, x.input).toBe(x.was.let); expect(x.now.skills, x.input).toEqual(expect.arrayContaining(x.was.skills)); expect(x.was.playbook, x.input).toBe(null); }
+  });
+  it('UVE:006 the commands Codex is told to run end the way they did, except that a check nobody ran no longer closes a task', () => {
+    expect(Object.keys(now['codex commands']).length).toBeGreaterThan(12); expect(d['codex commands']).toEqual(told('codex commands'));
+    if (known) for (const x of record.laterAnswers) { expect(git('show', '-s', '--format=%s', x.commit)).toBe(x.subject); expect(x.reason.length).toBeGreaterThan(40); }
+  });
   it('UVE:437 the strictest answer of several hooks counts, by exit code or by document', () => {
     const doc = (p) => ({ status: 0, out: JSON.stringify({ hookSpecificOutput: { permissionDecision: p } }) });
     expect([[doc('allow'), doc('ask')], [doc('allow'), { status: 2, out: '' }], [doc('ask'), doc('deny')], [{ status: 0, out: '{"decision":"block"}' }], [{ status: 0, out: 'text' }]].map(verdict)).toEqual(['ask', 'deny', 'deny', 'deny', 'allow']);

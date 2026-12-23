@@ -70,7 +70,6 @@
 {"row":"UVE","id":"001","status":"partial","class":"unclassified","group":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled.","hasEvidence":true},
 {"row":"UVE","id":"002","status":"partial","class":"unclassified","group":"Statement of the whole capability: UVE ships and runs by default, but the open rows on the execution controller and on scale are still part ","hasEvidence":true},
 {"row":"UVE","id":"005","status":"partial","class":"live","group":"Executed on macOS only in this lane; Windows and Linux runs are listed in needs-ci.","hasEvidence":true},
-{"row":"UVE","id":"006","status":"partial","class":"live","group":"tests/trace/bN/lN-surface.test.js compares names (commands, options, files, hooks, permissions, settings) and the answers of an installed UK","hasEvidence":true},
 {"row":"UVE","id":"020","status":"partial","class":"unclassified","group":"Decided at the end of the release: needs the published package and the final gates.","hasEvidence":true},
 {"row":"UVE","id":"037","status":"partial","class":"measure","group":"Peak memory, processes, disk and CPU are measured for synthetic projects only, not for a release verification.","hasEvidence":true},
 {"row":"UVE","id":"074","status":"partial","class":"live","group":"Written for Windows and unit-tested on macOS; needs a Windows run (needs-ci).","hasEvidence":true},
