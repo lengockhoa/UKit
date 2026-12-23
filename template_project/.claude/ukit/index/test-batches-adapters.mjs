@@ -112,6 +112,10 @@ export function parsePytestCollect(stdout) {
   return ids;
 }
 
+// `run -- <files>`: those names chose the files at listing time. A batch gets its own files only, or every batch would run
+// the whole choice again. After a bare option (`-k`, `--config`) a word may be its value, so it is kept.
+const batchExtra = ({ extra }) => { const o = extra.findIndex((a) => /^-[^=]*$/.test(a)); return extra.filter((a, i) => a[0] === '-' || (o >= 0 && i > o)); };
+
 const pytest = {
   name: 'pytest',
   // Node ids select single cases, so an oversized file may be split into id chunks (opt-in --split-oversized).
@@ -130,7 +134,7 @@ const pytest = {
   batchCommand(ctx, files, report) {
     const args = ['-m', 'pytest', '-p', 'no:cacheprovider', '-p', 'ukit_batch_report', '-q', '-rN'];
     if (ctx.resourceWarnings) args.push('-W', 'error::ResourceWarning');
-    args.push(...ctx.extra, ...files);
+    args.push(...batchExtra(ctx), ...files);
     const pp = [ctx.pluginDir, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter);
     return { cmd: pythonCmd(ctx), args, env: { UKIT_BATCH_REPORT: report, PYTHONPATH: pp, PYTHONDONTWRITEBYTECODE: '1' } };
   },
@@ -394,7 +398,7 @@ const vitest = {
   },
   batchCommand(ctx, files, report) {
     const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
-    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--reporter=json', `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...(ctx.reuse ? this.reuseArgs : []), ...ctx.extra], env: {} };
+    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--reporter=json', `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...(ctx.reuse ? this.reuseArgs : []), ...batchExtra(ctx)], env: {} };
   },
   // Persistent worker: ONE forked worker runs every file of the batch with module/global state shared (no isolate).
   // Only used for batches the planner marked `reuse`; the runner verifies hygiene and falls back to a fresh process.
@@ -426,7 +430,7 @@ const jest = {
   },
   batchCommand(ctx, files, report) {
     const bin = nodeBin(ctx, 'jest', path.join('bin', 'jest.js'));
-    return { cmd: bin.cmd, args: [...bin.pre, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`] : ['--runInBand']), '--json', `--outputFile=${report}`, '--passWithNoTests', ...ctx.extra, '--runTestsByPath', ...files], env: {} };
+    return { cmd: bin.cmd, args: [...bin.pre, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`] : ['--runInBand']), '--json', `--outputFile=${report}`, '--passWithNoTests', ...batchExtra(ctx), '--runTestsByPath', ...files], env: {} };
   },
   parseReport: vitest.parseReport,
   leakCommand(ctx, file, samples) {
