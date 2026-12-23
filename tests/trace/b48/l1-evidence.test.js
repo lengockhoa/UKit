@@ -6,6 +6,7 @@ import { evaluateGate } from '../../../template_project/.claude/ukit/index/uve.m
 import { goodResults, writeShadow } from '../../helpers/uveGateLedger.mjs';
 import { REPO, sh } from '../b27/_uve-fixture.js';
 import { project, texts } from './l1-kit.js';
+import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
 
 const A = 'tests/a.test.js'; const B = 'tests/b.test.js';
 const test = (dep, value = 1) => `import { it, expect } from 'vitest';\nimport { ${dep} } from '../src/${dep}.js';\nit('adds up', () => expect(${dep}).toBe(${value}));\n`;
@@ -103,7 +104,8 @@ describe('reuse of a recorded pass', () => {
   it('UVE:248 evidence made by another version of the verification policy or an adapter is not reused', async () => {
     await run();
     const copy = path.join(p.home, 'ukit'); fs.cpSync(path.join(REPO, 'template_project', '.claude', 'ukit'), copy, { recursive: true });
-    const cli = { json: async (args) => { const r = await sh([path.join(copy, 'index', 'test-batches.mjs'), ...args, '--json', '--root', p.root], p.root, p.env); return { body: JSON.parse(r.stdout) }; } };
+    const cli = { json: async (args) => { const r = await sh([path.join(copy, 'index', 'test-batches.mjs'), ...args, '--json', '--root', p.root], p.root, { ...p.env, UKIT_NATIVE_BIN: resolveHostBinary() ?? '' }); // the copy is not beside the prebuilt programs
+      return { body: JSON.parse(r.stdout) }; } };
     const plan = async () => (await cli.json(['plan', '--changed'])).body;
     expect(status(await plan())).toEqual(REUSED);
     for (const f of ['test-batches-adapters.mjs', 'uve-evidence-inputs.mjs']) {

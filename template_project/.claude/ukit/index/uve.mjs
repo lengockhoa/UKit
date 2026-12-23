@@ -15,7 +15,7 @@ import { isBuiltin } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { RANK_MODEL, rank } from './uve-rank.mjs';
-import { nativeImpact, resolveNativeBackend } from './lib/native.mjs';
+import { nativeImpact, resolveNativeBackend, runNativeOpSync } from './lib/native.mjs';
 import { isJvmFile } from './lib/batch-kit.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
 import { GENERATED_RE, projectFiles } from './uve-candidate.mjs';
@@ -158,8 +158,18 @@ export function buildGraph(root, index) {
   // The path the index uses for a file, or null. The same file may be imported in another letter case (on a volume that
   // ignores case) or through a directory link; a file outside the project is not ours to follow.
   let realRoot = null;
+  // Most names asked for are not there: one listing per directory answers them all. Only plain ASCII names are answered this
+  // way, because volumes fold other letters by rules of their own; everything else is asked of the file system.
+  const listed = new Map();
+  const absent = (rel) => {
+    const dir = path.posix.dirname(rel); const name = path.posix.basename(rel);
+    if (!/^[\x20-\x7e]+$/.test(name)) return false;
+    if (!listed.has(dir)) { let names = null; try { names = new Set(fs.readdirSync(path.join(root, dir)).map((x) => x.toLowerCase())); } catch (e) { if (e.code === 'ENOENT' || e.code === 'ENOTDIR') names = new Set(); } listed.set(dir, names); }
+    return listed.get(dir) !== null && !listed.get(dir).has(name.toLowerCase());
+  };
   const fileAt = (rel) => {
     if (known.has(rel)) return rel;
+    if (absent(rel)) return null;
     try {
       if (!fs.statSync(path.join(root, rel)).isFile()) return null;
       const real = toPosix(path.relative(realRoot ??= fs.realpathSync.native(root), fs.realpathSync.native(path.join(root, rel))));
@@ -422,11 +432,38 @@ export function sharedInputs(root, hasher, runner = {}) {
 const identityPath = (root) => path.join(root, '.ukit', 'storage', 'uve', 'project.json');
 const readIdentity = (root) => { const v = stateDirSafe(root, path.dirname(identityPath(root))) ? readJson(identityPath(root)) : null; return v?.schema === 1 && /^[0-9a-f]{24}$/.test(v.id) && typeof v.path === 'string' ? v : null; };
 
+// Where git keeps the repository of `root`, read without starting git: { common, main, rel, linked }, or null outside a repository.
+// `main` is the directory of this project in the main checkout (null for a bare repository), `rel` its place below the checkout.
+function repositoryOf(root) {
+  const real = realOf(root);
+  for (let top = real; ; top = path.dirname(top)) {
+    let entry = null; try { entry = fs.lstatSync(path.join(top, '.git')); } catch { /* look further up */ }
+    if (entry) {
+      const rel = path.relative(top, real); if (entry.isDirectory()) return { common: path.join(top, '.git'), main: real, rel, linked: false };
+      const at = /^gitdir:\s*(.+?)\s*$/m.exec(readText(path.join(top, '.git')) ?? '')?.[1]; const gitDir = at && path.resolve(top, at);
+      const up = gitDir && path.basename(path.dirname(gitDir)) === 'worktrees' ? readText(path.join(gitDir, 'commondir'))?.trim() : null; if (!up) return null; // a submodule is a repository of its own
+      const common = realOf(path.resolve(gitDir, up)); return { common, main: path.basename(common) === '.git' ? path.join(path.dirname(common), rel) : null, rel, linked: true };
+    }
+    if (path.dirname(top) === top) return null;
+  }
+}
+
+/** The same project in the other worktrees of its repository. What was proven there for identical inputs is proven here. */
+export function otherWorktrees(root, max = 16) {
+  const repo = repositoryOf(root); if (!repo) return [];
+  let names = []; try { names = fs.readdirSync(path.join(repo.common, 'worktrees')).sort(); } catch { /* none */ }
+  const tops = names.map((n) => readText(path.join(repo.common, 'worktrees', n, 'gitdir'))?.trim()).filter((f) => f && path.isAbsolute(f)).map((f) => path.join(path.dirname(f), repo.rel));
+  const self = realOf(root); return [...new Set([...(repo.main ? [repo.main] : []), ...tops].map(realOf))].filter((dir) => dir !== self && fs.existsSync(evidenceDir(dir))).slice(0, max);
+}
+
 /**
  * The project's identity. It starts as a digest of where the project is, and is kept with its state (keepProjectId), so moving the
  * project keeps its evidence and checkpoint. A copy is another project: while the original still has the id, the copy gets its own.
+ * A linked worktree has the identity of its repository, wherever it is and however often it is created again.
  */
 export function projectId(root) {
+  const repo = repositoryOf(root);
+  if (repo?.linked) return repo.main ? projectId(repo.main) : sha256(`${toPosix(repo.common)}\0${toPosix(repo.rel)}`).slice(0, 24);
   const real = realOf(root); const kept = readIdentity(root);
   if (kept && (kept.path === toPosix(real) || readIdentity(kept.path)?.id !== kept.id)) return kept.id;
   return sha256(`${toPosix(real)}\0${readJson(path.join(root, 'package.json'))?.name ?? ''}`).slice(0, 24);
@@ -624,7 +661,7 @@ export function readEvidence(root, key, { log = null } = {}) {
   const r = rec.receipt;
   if (!r || typeof r !== 'object' || !r.runId || r.exitCode !== 0 || !(r.resultCount >= 1) || r.partial === true) return reject('receipt-missing-or-partial');
   if (r.projectId !== projectId(root)) return reject('other-project');
-  if (Date.now() - Date.parse(rec.createdAt) > EVIDENCE_MAX_AGE_MS) return reject('expired');
+  if (!(Date.now() - Date.parse(rec.createdAt) <= EVIDENCE_MAX_AGE_MS)) return reject('expired'); // also a date nobody can read
   try { const now = new Date(); fs.utimesSync(file, now, now); } catch { /* LRU touch is best effort */ }
   return { ok: true, record: rec };
 }
@@ -884,7 +921,8 @@ export function writeGate(root, { seeded = 0, missed = 0, extra = {} }, file = g
  * Evaluate the ledger and write gate.json. Criteria hold -> open gate with provenance; any confirmed miss (or unmet criterion) ->
  * a CLOSED record is written (missed > 0 when a miss exists) so a previously open gate cannot survive.
  */
-const nativeEnv = (root) => { const bin = process.env.UKIT_NATIVE_BIN ? null : repoPrebuiltBin(root); return bin ? { ...process.env, UKIT_NATIVE_BIN: bin } : process.env; };
+const PACKAGE_ROOT = path.resolve(path.dirname(SELF), '..', '..', '..', '..'); // UKit's own checkout or package; in an installed project there is no such folder
+const nativeEnv = (root) => { const bin = process.env.UKIT_NATIVE_BIN ? null : repoPrebuiltBin(root) ?? (resolveNativeBackend().ok ? null : repoPrebuiltBin(PACKAGE_ROOT)); return bin ? { ...process.env, UKIT_NATIVE_BIN: bin } : process.env; };
 export async function evaluateGate(root, { nativeProbe = () => probeNativeImpact({ env: nativeEnv(root) }), file = gatePath(root), dir = ledgerDir(root), now = new Date() } = {}) {
   if (ledgerLinked(root, dir) || ledgerLinked(root, path.dirname(file))) return { open: false, reasons: [LINKED_LEDGER], stats: null, file, record: null };
   const entries = readLedger(root, dir);
@@ -928,19 +966,21 @@ export const purposeFromEnv = (env = process.env) => (env.UKIT_RELEASE_VERIFY ==
 
 // ---------------------------------------------------------------- per-file results from runner batches
 
-export function fileResultsOf(batchResults) {
+/** Per file, over every batch it ran in: a divided file is complete only when all its parts are (`notRun` = files of batches that never started). */
+export function fileResultsOf(batchResults, notRun = []) {
   const out = {};
   for (const b of batchResults) {
     for (const f of b.files) {
-      const mine = (b.results ?? []).filter((r) => r.file === f);
+      const mine = (b.results ?? []).filter((r) => r.file === f); const had = out[f]; const ms = b.fileMs?.[f] ?? null;
       out[f] = {
-        count: mine.length, passed: mine.filter((r) => r.outcome === 'passed').length,
-        failed: mine.filter((r) => r.outcome === 'failed' || r.outcome === 'error').length,
-        collectionError: (b.fileErrors ?? []).some((e) => e.file === f), batchComplete: b.complete === true,
-        batchExit: b.exitCode ?? null, durationMs: b.fileMs?.[f] ?? null,
+        count: mine.length + (had?.count ?? 0), passed: mine.filter((r) => r.outcome === 'passed').length + (had?.passed ?? 0),
+        failed: mine.filter((r) => r.outcome === 'failed' || r.outcome === 'error').length + (had?.failed ?? 0),
+        collectionError: (b.fileErrors ?? []).some((e) => e.file === f) || had?.collectionError === true, batchComplete: b.complete === true && had?.batchComplete !== false,
+        batchExit: had && had.batchExit !== 0 ? had.batchExit : b.exitCode ?? null, durationMs: had?.durationMs == null ? ms : had.durationMs + (ms ?? 0),
       };
     }
   }
+  for (const f of notRun) if (out[f]) out[f].batchComplete = false;
   return out;
 }
 export const fileOk = (r) => Boolean(r && r.count >= 1 && r.passed >= 1 && r.failed === 0 && !r.collectionError && r.batchComplete && r.batchExit === 0);
@@ -995,24 +1035,44 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   Object.defineProperty(plan, 'checkpointBehind', { value: Boolean(impact?.cold) || Object.values(impact?.changes ?? {}).some((v) => v?.length > 0), enumerable: false });
   const cost = { analysisMs: 0, cachingMs: 0, modelMs: 0, rankingMs: 0 }; Object.defineProperty(plan, 'cost', { value: cost, enumerable: false }); // where planning time went; not part of the answer
   let planIdx = null; let planGraph = null;
-  let sharedOnce = null;
-  // The op only knows tests that carry the name of a source file. Any other one may still have a pass with exactly these inputs.
-  // With a certain answer that is enough: links the key cannot see were followed for everything that moved since that run.
-  const reused = (f, why) => {
-    if (!auth.native || auth.uncertain) return null;
-    const t0 = performance.now(); try {
-    const print = evidenceFingerprint(f, planGraph, hasher, sharedOnce ??= sharedInputs(root, hasher, runner));
-    const ev = print.key && !print.reason ? readEvidence(root, print.key, { log: evidenceLog }) : null;
-    return ev?.ok ? { status: 'cached', reasons: [`valid evidence ${print.key.slice(0, 12)} (run ${ev.record.receipt.runId})`, why], key: print.key, evidence: explainHit(ev.record, print.parts) } : null;
-    } finally { cost.cachingMs += performance.now() - t0; }
-  };
-  // Only the native op may prove a test unaffected. The JS closure result is kept as an advisory jsHint.
-  const unaffected = (f, why) => {
-    const proven = auth.native && !auth.uncertain && auth.proven.has(f); const t0 = performance.now();
-    if (proven && !sameEnv(root, f, evidenceFingerprint(f, planGraph, hasher, sharedOnce ??= sharedInputs(root, hasher, runner)).env)) return { status: 'required', reasons: ['environment-changed', 'no pass of it is recorded with the present values of the environment variables it reads', why], jsHint: 'unaffected' };
+  let sharedOnce = null; let indexed = new Set();
+  // The native `select` op decides what happens to each test; this function collects the facts and applies the answer.
+  // Without an answer nothing may be skipped or reused: every test runs.
+  const decide = ({ seeds = [], relations = [], support = [], guards = () => false, edited = () => false, hidden = [], links = [] }) => {
+    const t0 = performance.now(); const shared = sharedOnce ??= sharedInputs(root, hasher, runner);
+    const names = []; const at = new Map(); const id = (f) => { let i = at.get(f); if (i === undefined) { i = names.length; at.set(f, i); names.push(f); } return i; };
+    const prints = new Map(); const edges = [];
+    const tests = universe.map((f) => {
+      const indexedTest = indexed.has(f); const own = edited(f);
+      if (indexedTest && !own) prints.set(f, evidenceFingerprint(f, planGraph, hasher, shared));
+      const print = prints.get(f);
+      return { node: id(f), indexed: indexedTest, edited: own, guard: guards(f), key: print?.key ?? null, reusable: Boolean(print?.key && !print.reason) };
+    });
+    for (const [to, froms] of planGraph.rev) for (const from of froms) edges.push([id(from), id(to)]);
+    const request = { names, edges, links: links.map(([dir, users]) => [dir, [...users].map(id)]), hidden: hidden.map(([from, to, r]) => [id(from), id(to), r]), relations,
+      seeds: seeds.map((s) => ({ node: id(s.file), changed: s.changed, covered: s.covered })), support: support.map(id), tests, certain: auth.native && !auth.uncertain, proven: [...auth.proven].filter((f) => U.has(f)).map(id),
+      store: { root: path.resolve(root), others: otherWorktrees(root), keyFile: integrityKeyPath(), schema: UVE_SCHEMA, projectId: projectId(root), now: Date.now(), maxAgeMs: EVIDENCE_MAX_AGE_MS } };
+    const r = runNativeOpSync('select', request, { timeoutMs: 20_000, env: nativeEnv(root) });
+    plan.selector = r.ok ? { backend: 'native', reason: null } : { backend: null, reason: r.reason };
     cost.cachingMs += performance.now() - t0;
-    return proven ? { status: 'unaffected', reasons: [`native-impact proven unaffected (producer ${auth.producerVersion ?? 'unknown'})`, why], jsHint: 'unaffected', evidence: `nothing it depends on differs from checkpoint revision ${impact?.state?.graphRevision ?? 'unknown'}, stored after a complete passing run` }
-      : reused(f, why) ?? { status: 'required', reasons: [auth.why === 'native-unavailable' ? 'native-unavailable' : 'uncertain', auth.native && !auth.uncertain ? 'not proven unaffected by native-impact' : (auth.detail ?? 'native impact cannot prove it'), why], jsHint: 'unaffected' };
+    if (!r.ok) return null;
+    const rows = new Map(universe.map((f, i) => {
+      const row = r.value.tests[i]; const print = prints.get(f);
+      if (row.evidence && row.evidence !== 'absent') evidenceLog.push({ key: print.key, reason: row.evidence });
+      if (row.class === 'cached' && !row.run.store) { const file = path.join(evidenceDir(root), `${print.key}.json`); try { const now = new Date(); fs.utimesSync(file, now, now); } catch { /* LRU touch is best effort */ } }
+      return [f, { ...row, print, chain: row.chain?.map((n) => names[n]), at: row.at == null ? null : names[row.at], from: row.from == null ? null : names[row.from] }];
+    }));
+    return { rows, runner: r.value.runner == null ? null : names[r.value.runner], via: new Map(r.value.via.map(([n, relation]) => [names[n], relation])) };
+  };
+  const NOT_INDEXED = 'not-in-index (discovered by runner, unknown to the index)';
+  const noSelector = (why) => ({ status: 'required', reasons: ['native-unavailable', `no native selection (${plan.selector.reason}): nothing is skipped or reused`, why] });
+  const hit = (row, why) => ({ status: 'cached', reasons: [`valid evidence ${row.print.key.slice(0, 12)} (run ${row.run.runId}${row.run.store ? ', recorded in another worktree of this repository' : ''})`, why], key: row.print.key, evidence: explainHit({ key: row.print.key, receipt: row.run, createdAt: row.run.createdAt, schema: row.run.schema }, row.print.parts) });
+  // Tests the change does not reach. Only the native impact op may prove one unaffected.
+  const outside = (f, row, why) => {
+    if (row.class === 'cached') return hit(row, why);
+    if (row.class === 'unaffected' && !sameEnv(root, f, row.print?.env)) return { status: 'required', reasons: ['environment-changed', 'no pass of it is recorded with the present values of the environment variables it reads', why], jsHint: 'unaffected', ...(row.print ? { key: row.print.key } : {}) };
+    if (row.class === 'unaffected') return { status: 'unaffected', reasons: [`native-impact proven unaffected (producer ${auth.producerVersion ?? 'unknown'})`, why], jsHint: 'unaffected', evidence: `nothing it depends on differs from checkpoint revision ${impact?.state?.graphRevision ?? 'unknown'}, stored after a complete passing run` };
+    return { status: 'required', reasons: [auth.why === 'native-unavailable' ? 'native-unavailable' : 'uncertain', row.why === 'not-proven' ? 'not proven unaffected by native-impact' : (auth.detail ?? 'native impact cannot prove it'), why], jsHint: 'unaffected', ...(row.print ? { key: row.print.key } : {}) };
   };
   const finish = (files, forced = null) => {
     const t0 = performance.now();
@@ -1044,12 +1104,9 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   const graph = planGraph = buildGraph(root, idx);
   plan.index.relations = {};
   for (const e of graphEdges(graph)) (plan.index.relations[e.source] ??= { confidence: e.confidence, count: 0 }).count += 1;
-  const indexed = new Set(idx.files.map((f) => f.filePath));
+  indexed = new Set(idx.files.map((f) => f.filePath)); // closed inventory: a test the runner lists but the index never saw can only be required
   const indexSha = new Map(idx.files.map((f) => [f.filePath, f.sha256]));
   const inReg = (f) => U.has(f);
-
-  // Closed inventory: a test the runner lists but the index never saw can only be required.
-  const unindexed = universe.filter((f) => !indexed.has(f));
 
   // The native op compares with the last checkpoint, so it also sees edits that were committed since. They get the same
   // text, alias and listing rules as uncommitted ones: it cannot see those links itself.
@@ -1059,8 +1116,8 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   // Files came or went, or nobody can tell: every directory listing may have a new answer.
   const membership = !auth.native || auth.uncertain || Boolean(moved.new?.length || moved.deleted?.length || moved.renamed?.length);
   if (!examined.length) {
-    const files = {};
-    for (const f of universe) files[f] = unindexed.includes(f) ? { status: 'required', reasons: ['not-in-index (discovered by runner, unknown to the index)'] } : unaffected(f, 'no changed files');
+    const files = {}; const answer = decide({}); const why = 'no changed files';
+    for (const f of universe) files[f] = !indexed.has(f) ? { status: 'required', reasons: [NOT_INDEXED] } : answer ? outside(f, answer.rows.get(f), why) : noSelector(why);
     return finish(files);
   }
 
@@ -1128,49 +1185,37 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     for (const m of idx.testsMap) if (seedsReal.includes(m.sourceFile)) for (const t of m.tests ?? []) if (inReg(t) && !seeds.has(t)) seed(t, `tests-map lists it for ${m.sourceFile}`, 'tests map', m.sourceFile);
   }
 
-  // Reverse closure with parent pointers (for --explain).
-  const parent = new Map(); const via = new Map(); const unseen = new Map(); // via: reached by something else than an import; unseen: file -> the relation that no evidence key covers
-  const queue = [];
-  for (const s of seeds.keys()) { parent.set(s, null); queue.push(s); }
-  for (let i = 0; i < queue.length; i += 1) {
-    for (const p of graph.rev.get(queue[i]) ?? []) if (!parent.has(p)) { parent.set(p, queue[i]); queue.push(p); }
-    for (const [dir, users] of graph.links) if (queue[i].startsWith(dir)) for (const p of users) if (!parent.has(p)) { parent.set(p, queue[i]); via.set(p, 'workspace package'); queue.push(p); }
-    for (const [p, source] of hidden.next(queue[i])) { unseen.set(p, `${source}: ${queue[i]} -> ${p}`); if (!parent.has(p)) { parent.set(p, queue[i]); via.set(p, source); queue.push(p); } }
-  }
-  const shared = sharedInputs(root, hasher, runner);
-  for (const [f, why] of seedsReal.length ? Object.entries(shared.computed) : []) return all(`runner-configuration-unknown: ${f}: ${why}`);
+  sharedOnce ??= sharedInputs(root, hasher, runner);
+  for (const [f, why] of seedsReal.length ? Object.entries(sharedOnce.computed) : []) return all(`runner-configuration-unknown: ${f}: ${why}`);
+  // A key hashes only the import closure: a link through text, a computed load, an unresolved import or the tests map is invisible
+  // to it. A basename seen only inside import specifiers is a plain closure edge.
+  const stripSpec = (t) => t.replace(/(from\s*|import\s*\(?\s*|require\s*\(\s*)(['"`])[^'"`\n]*\2/g, '');
+  const covered = (n) => { if (!seeds.get(n).startsWith('references "')) return false; const t = stripSpec(text(n)); return ![...bases.values()].some((b) => t.includes(b)); };
+  const direct = new Set(seedsReal); const relations = []; const hiddenRows = [];
+  for (const n of new Set([...graph.nodes, ...seeds.keys()])) for (const [to, source] of hidden.next(n)) { let r = relations.indexOf(source); if (r < 0) r = relations.push(source) - 1; hiddenRows.push([n, to, r]); }
+  const answer = decide({ seeds: [...seeds.keys()].map((n) => ({ file: n, changed: direct.has(n), covered: !direct.has(n) && covered(n) })), relations, hidden: hiddenRows, links: [...graph.links], support: [...graph.support],
+    edited: (f) => directTests.has(f), guards: (f) => Boolean(highImpact) && guardsOrCrosses(f) });
   // A runner file that may load the change without naming it puts every test in doubt.
-  const viaRunner = [...graph.support].find((f) => parent.has(f));
-  if (viaRunner) return all(`shared-input-uncertain: the test runner loads ${viaRunner} for every test, and it may load the change`);
-  const chainOf = (f) => { const c = [f]; let cur = parent.get(f); while (cur != null) { c.push(cur); cur = parent.get(cur); } return c; };
+  if (answer?.runner) return all(`shared-input-uncertain: the test runner loads ${answer.runner} for every test, and it may load the change`);
+  const via = answer?.via ?? new Map(); // reached by something else than an import
 
   // The relations that lead from a test to what changed, each with where it was found and its confidence.
   const linksOf = (chain) => { const l = chain.slice(1).map((to, i) => edge(chain[i], to, via.get(chain[i]) ?? 'import')); const last = found.get(chain.at(-1));
     return !last ? l : [...l, last.source === 'text reference' && graph.fwd.get(last.from)?.has(last.to) ? edge(last.from, last.to, 'import') : last]; }; // the text found may be the import itself
 
-  const files = {};
+  const files = {}; const noPath = `no import path to changed file(s) ${seedsReal.join(', ') || '(only leaf tests changed)'}; no text/dynamic/unresolved link`;
   for (const f of universe) {
-    if (!indexed.has(f)) { files[f] = { status: 'required', reasons: ['not-in-index (discovered by runner, unknown to the index)'], evidence: 'not reusable: its imports are unknown until the index covers it' }; continue; }
+    if (!indexed.has(f)) { files[f] = { status: 'required', reasons: [NOT_INDEXED], evidence: 'not reusable: its imports are unknown until the index covers it' }; continue; }
     if (directTests.has(f)) { files[f] = { status: 'required', reasons: [directTests.get(f)], evidence: `not reusable: ${directTests.get(f)}` }; continue; }
-    if (parent.has(f)) {
-      const chain = chainOf(f);
-      const start = chain[chain.length - 1]; const links = linksOf(chain);
-      const why = chain.length === 1 ? `is itself: ${seeds.get(start)}` : `${chain.some((n) => via.has(n)) ? 'depends on' : 'imports (transitively)'} ${start}: ${chain.join(' -> ')}; ${seeds.get(start)}`;
-      const print = evidenceFingerprint(f, graph, hasher, shared);
-      const { key } = print;
-      // The evidence key hashes only the import closure: a link through text/dynamic/unresolved/tests-map seeds is invisible to it.
-      const stripSpec = (t) => t.replace(/(from\s*|import\s*\(?\s*|require\s*\(\s*)(['"`])[^'"`\n]*\2/g, '');
-      const nonClosure = [...forwardClosure(graph, f)].find((n) => seeds.has(n) && !seedsReal.includes(n)
-        && !(seeds.get(n).startsWith('references "') && ![...bases.values()].some((b) => stripSpec(text(n)).includes(b)))); // a basename seen only inside import specifiers is a plain closure edge
-      if (nonClosure) { files[f] = { status: 'required', reasons: [`${why}; not cacheable: linked via non-import-closure seed (${seeds.get(nonClosure)})`], links, key, evidence: `not reusable: ${seeds.get(nonClosure)}` }; continue; }
-      const other = [...forwardClosure(graph, f)].find((n) => unseen.has(n));
-      if (other) { files[f] = { status: 'required', reasons: [`${why}; not cacheable: ${unseen.get(other)}`], links, key, evidence: `not reusable: ${unseen.get(other)}` }; continue; }
-      const ev = key && !print.reason ? readEvidence(root, key, { log: evidenceLog }) : { ok: false, reason: 'absent' };
-      files[f] = ev.ok ? { status: 'cached', reasons: [`valid evidence ${key.slice(0, 12)} (run ${ev.record.receipt.runId})`, why], links, key, evidence: explainHit(ev.record, print.parts) } : { status: 'required', reasons: [why], links, key, evidence: explainMiss(root, f, print, ev.reason) };
-      continue;
-    }
-    if (highImpact && guardsOrCrosses(f)) { files[f] = { status: 'required', reasons: [highImpact], evidence: `not reusable: ${highImpact}` }; continue; }
-    files[f] = unaffected(f, `no import path to changed file(s) ${seedsReal.join(', ') || '(only leaf tests changed)'}; no text/dynamic/unresolved link`);
+    if (!answer) { files[f] = noSelector('what the change reaches is not known'); continue; }
+    const row = answer.rows.get(f);
+    if (row.why === 'guards-wide-change') { files[f] = { status: 'required', reasons: [highImpact], evidence: `not reusable: ${highImpact}` }; continue; }
+    if (!row.chain) { files[f] = outside(f, row, noPath); continue; }
+    const { chain, print } = row; const { key } = print; const start = chain[chain.length - 1]; const links = linksOf(chain);
+    const why = chain.length === 1 ? `is itself: ${seeds.get(start)}` : `${chain.some((n) => via.has(n)) ? 'depends on' : 'imports (transitively)'} ${start}: ${chain.join(' -> ')}; ${seeds.get(start)}`;
+    if (row.why === 'link-not-in-key') files[f] = { status: 'required', reasons: [`${why}; not cacheable: linked via non-import-closure seed (${seeds.get(row.at)})`], links, key, evidence: `not reusable: ${seeds.get(row.at)}` };
+    else if (row.why === 'relation-not-in-key') { const link = `${row.relation}: ${row.from} -> ${row.at}`; files[f] = { status: 'required', reasons: [`${why}; not cacheable: ${link}`], links, key, evidence: `not reusable: ${link}` }; }
+    else files[f] = row.class === 'cached' ? { ...hit(row, why), links } : { status: 'required', reasons: [why], links, key, evidence: explainMiss(root, f, print, row.evidence) };
   }
   return finish(files);
 }
@@ -1375,9 +1420,12 @@ export function selectExecution(plan, gate) {
   return { execute, wouldSkip: unaffected, cached, gateOpen: gate.open, gateReason: gate.reason, skipped: gate.open ? unaffected : [] };
 }
 
+const RECEIPT_EXIT = Object.freeze({ PASS: 0, FAIL: 1, INCOMPLETE: 2, UNSAFE: 3 });
 // Closed receipt: every file we planned to run must come back with a passing result, no failure and a complete batch with exit 0.
 // Collection failure / crashed batch / too few results => never PASS.
 export function reconcileReceipt(expected, summary) {
+  const judged = summary.judge?.receipt; // the native verdict covers exactly the files this run was asked for
+  if (judged && canonical(judged.expected) === canonical(expected)) return { verdict: judged.verdict, problems: judged.problems, passed: judged.passed, exitCode: RECEIPT_EXIT[judged.verdict] ?? 2 };
   const fr = summary.fileResults ?? {};
   const problems = [];
   const passed = [];
@@ -1396,7 +1444,7 @@ export function reconcileReceipt(expected, summary) {
   let verdict = summary.verdict;
   if (problems.length && verdict === 'PASS') verdict = 'INCOMPLETE';
   if (!problems.length && verdict !== 'PASS' && verdict !== 'FAIL') verdict = summary.verdict;
-  return { verdict, problems, passed, exitCode: verdict === 'PASS' ? 0 : verdict === 'FAIL' ? 1 : verdict === 'UNSAFE' ? 3 : 2 };
+  return { verdict, problems, passed, exitCode: RECEIPT_EXIT[verdict] ?? 2 };
 }
 
 export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, max = DEFAULT_EVIDENCE_MAX, index = undefined } = {}) {
@@ -1453,6 +1501,18 @@ function opinionLine({ status, modelId, workflows, consumers, data, security, co
   return said.length ? `Model opinion, not proof (${modelId}): ${said.join('; ')}` : null;
 }
 
+const VERDICTS = { interface: ' (its interface changed)', implementation: ' (only its implementation changed)' };
+function renderStructure({ files, renamed, relocated }) {
+  const list = (d) => [...d.added.map((x) => `+${x}`), ...d.removed.map((x) => `-${x}`), ...d.changed.map((x) => `~${x}`)].join(' ');
+  const line = (f) => {
+    if (!f.parsed) return `not parsed (${f.reason})`;
+    const parts = [['symbols', f.symbols], ['dependency edges', f.edges], ['contracts', f.contracts], ['calls and inheritance', f.relations]].filter(([, d]) => list(d)).map(([n, d]) => `${n} ${list(d)}`);
+    const used = Object.entries(f.usedBy ?? {}).filter(([, u]) => u.length).map(([n, u]) => `; ${n} is used by ${u.join(', ')}`).join('');
+    return `${parts.join('; ') || (f.verdict === 'implementation' ? 'code outside any symbol' : 'no structural difference')}${VERDICTS[f.verdict] ?? ''}${used}`;
+  };
+  return [...files.map((f) => `  ${f.file}: ${line(f)}`), ...renamed.map((m) => `  renamed: ${m.from} is now ${m.to}`), ...relocated.map((m) => `  moved: ${m.from} is now ${m.to}`)];
+}
+
 export function renderPlan(plan, selection = null, { explain = null } = {}) {
   const c = plan.counts;
   const unknownRequired = Object.values(plan.files).filter((v) => v.status === 'required' && v.reasons.some((r) => /^(index-unavailable|environment-changed|shared-input|high-impact|runner-configuration|changed-not-in|non-literal|not-in-index|changed-file-deleted|index-)/.test(r))).length;
@@ -1473,7 +1533,7 @@ export function renderPlan(plan, selection = null, { explain = null } = {}) {
   if (plan.mandatory?.promoted.length) L.push(`Mandatory by project policy: ${plan.mandatory.promoted.length} test(s) added`);
   for (const g of plan.mandatory?.unmatched ?? []) L.push(`Warning: mandatory pattern "${g}" matches no test`);
   if (plan.ranker.added.length) L.push(`Ranker added ${plan.ranker.added.length} test(s)`);
-  if (explain && plan.structure) L.push('', 'Structural changes:', ...plan.structure.files.map((f) => `  ${f.file}: ${f.parsed ? [['symbols', f.symbols], ['dependency edges', f.edges], ['contracts', f.contracts]].filter(([, d]) => d.added.length + d.removed.length + d.changed.length).map(([n, d]) => `${n} ${[...d.added.map((x) => `+${x}`), ...d.removed.map((x) => `-${x}`), ...d.changed.map((x) => `~${x}`)].join(' ')}`).join('; ') || 'no structural difference' : `not parsed (${f.reason})`}`));
+  if (explain && plan.structure) L.push('', 'Structural changes:', ...renderStructure(plan.structure));
   if (explain && explain !== true) L.push('', explainFile(plan, explain));
   else if (explain === true) { L.push('', 'Per-file reasons (required/cached):'); for (const [f, v] of Object.entries(plan.files)) if (v.status !== 'unaffected') L.push(`  ${v.status} ${f}: ${v.reasons[v.reasons.length - 1]}${v.evidence ? ` [${v.evidence}]` : ''}`); }
   return L.join('\n');

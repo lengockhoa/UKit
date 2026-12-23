@@ -48,7 +48,7 @@ describe('UVE working-tree state beyond the commit (b22 l4)', () => {
     const plan = () => buildPlan({ root: p.root, universe: universeOf(p.root), changed: gitChangedFiles(p.root).files, index: p.index(), lastEnv: null });
     const h = createHasher(p.root);
     const key = evidenceKey('tests/b.test.js', buildGraph(p.root, p.index()), h, sharedInputs(p.root, h, {}));
-    writeEvidence(p.root, { schema: UVE_SCHEMA, key, testFile: 'tests/b.test.js', result: 'pass', durationMs: 1, candidate: 'c', createdAt: 'x',
+    writeEvidence(p.root, { schema: UVE_SCHEMA, key, testFile: 'tests/b.test.js', result: 'pass', durationMs: 1, candidate: 'c', createdAt: new Date().toISOString(),
       receipt: { runId: 'r1', exitCode: 0, resultCount: 1, projectId: projectId(p.root), partial: false } });
     const before = plan();
     expect(before.files['tests/b.test.js'].status).toBe('cached'); // counterfactual: evidence for E1 is reused on E1

@@ -78,7 +78,7 @@ describe('recovery from processes that died', () => {
     const forms = [`${src('v')}`, `import { w } from './w.js';\nexport const v = w;\n`]; const seen = [];
     for (const [i, at] of ['files.json', 'symbols.json', 'imports.json', 'tests-map.json', 'meta.json'].entries()) {
       p.write('src/v.js', forms[(i + 1) % 2]);
-      p.write(`src/n${i}.js`, src(`n${i}`)); p.write(`tests/n${i}.test.js`, test(`n${i}`)); // every file of the index has something new to say
+      p.write(`src/n${i}.js`, `${src(`n${i}`)}export function f${i}() { return String(${i}); }\n`); p.write(`tests/n${i}.test.js`, test(`n${i}`)); // every file of the index has something new to say (one that says the same is not written again)
       const dead = await p.node(['--import', pathToFileURL(kill).href, REFRESH, '--root', p.root], { KILL_AT: at });
       expect([at, dead.signal]).toEqual([at, 'SIGKILL']);
       const plan = (await p.plan()).plan;

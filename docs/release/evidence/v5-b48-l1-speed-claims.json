@@ -506,6 +506,16 @@
    "file": "docs/archive/CHANGELOG-5.1.5-5.2.0.md",
    "quote": "100k shared-core investigation",
    "reason": "a slowdown and a gap that did not come back"
+  },
+  {
+   "file": "docs/release/uve-scale.md",
+   "quote": "gets the same answer: correct, but not faster",
+   "reason": "says that there is no gain"
+  },
+  {
+   "file": "docs/design/UVE-KERNEL-DECISIONS.md",
+   "quote": "Against that saving:",
+   "reason": "an estimate for a design that was not adopted"
   }
  ]
 }

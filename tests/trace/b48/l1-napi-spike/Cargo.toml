@@ -1,0 +1,22 @@
+[package]
+name = "ukit-napi"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Spike: the same ukit-core requests through Node-API instead of a child process (V5-16:322). Not shipped."
+
+# Standalone: keeps the shipping native/ workspace untouched.
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+ukit-core = { path = "../../../../native/crates/ukit-core" }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

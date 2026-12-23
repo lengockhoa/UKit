@@ -26,7 +26,7 @@ const ptr = (q) => JSON.parse(fs.readFileSync(ptrFile(q), 'utf8'));
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const deadPid = () => Number(spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8', timeout: 30_000 }).stdout);
 const repo = (parent, name, pkg) => { const d = path.join(parent, name); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'package.json'), JSON.stringify({ name: pkg })); return d; };
-const evid = (root, key, over = {}) => ({ schema: UVE_SCHEMA, key, testFile: 'tests/a.test.js', result: 'pass', durationMs: 1, candidate: 'c', createdAt: 'x',
+const evid = (root, key, over = {}) => ({ schema: UVE_SCHEMA, key, testFile: 'tests/a.test.js', result: 'pass', durationMs: 1, candidate: 'c', createdAt: new Date().toISOString(),
   receipt: { runId: 'r1', exitCode: 0, resultCount: 1, projectId: projectId(root), partial: false }, ...over });
 
 describe('UVE persistence on the real host filesystem', () => {

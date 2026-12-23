@@ -19,4 +19,10 @@ describe('the output kept with a check', () => {
     expect(outputTail('a\nb\nc\nd')).toBe('b | c | d');
     expect(outputTail('x\nTests  8 passed (8)\ntime')).toBe('x | Tests  8 passed (8) | time');
   });
+  it('keeps the line that counted cases when cargo ends with an empty doc-test run', () => {
+    const cargo = ['running 1 test', 'test tests::n ... ok', '', 'test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s', '', '   Doc-tests solo', '', 'running 0 tests', '', 'test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s'].join('\n');
+    expect(outputTail(cargo)).toMatch(/^test result: ok\. 1 passed; 0 failed.* \| … /);
+    expect(outputTail(cargo).length).toBeLessThanOrEqual(240);
+    expect(outputTail('test result: ok. 0 passed; 0 failed')).toBe('test result: ok. 0 passed; 0 failed');
+  });
 });

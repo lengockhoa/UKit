@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9622 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9643 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -135,8 +135,12 @@ Trong 10000 điều kiện có 9622 điều kiện đạt và 80 điều kiện 
 
 ### V5-16 Rust và native
 
+- Crate sở hữu file và các crate phụ thuộc được tìm đúng trong crate đơn, workspace và dự án nhiều ngôn ngữ.
 - Lệnh Cargo ngắn cho phản hồi sớm, còn mỗi lần chạy trong kế hoạch bắt đúng lỗi mà chỉ nó thấy được.
 - Điểm nghẽn được đo trên cả luồng thật từ đầu đến cuối, không phải trên một đoạn mã tách riêng.
+- Phần native chỉ nhận việc hợp lệ, cho ra từng byte giống JavaScript; khi chương trình hỏng thì JavaScript vẫn trả lời.
+- Sau khi cập nhật bình thường chỉ có một đường native đang hoạt động và đã được kiểm tra.
+- Hệ máy không có chương trình phù hợp nhận được lý do rõ ràng, không lặng lẽ dùng nhầm bản của hệ khác.
 
 ### V5-17 Ghi nhớ
 
@@ -268,7 +272,7 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 298 điều kiện chưa đủ bằng chứng.
+- Còn 277 điều kiện chưa đủ bằng chứng.
 - V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 241, 247, 253, 254, 255, 258, 259.
 - V5-01: chưa kết luận được câu "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy." vì còn điều kiện mở: 381, 382, 387, 388.
 - V5-01: chưa kết luận được câu "Một lỗi mà Sol tìm ra chỉ được đóng khi bản sửa đã nằm trong mã nguồn cuối cùng." vì còn điều kiện mở: 401, 411, 413, 417, 214.
@@ -284,18 +288,14 @@ Số đo trước và sau:
 - V5-11: chưa kết luận được câu "Lần phát hành bị mất phản hồi được tra lại từ npm ở lần chạy sau, không phát hành lần thứ hai." vì còn điều kiện mở: 194.
 - V5-11: chưa kết luận được câu "Đã đóng gói, đã gửi, đã có trên npm và dùng được là bốn trạng thái riêng, thiếu cái nào thì nêu cái đó." vì còn điều kiện mở: 429, 222, 225.
 - V5-13: chưa kết luận được câu "Bộ test đầy đủ chạy theo lượt với mỗi file nằm trong đúng một lượt, nên giảm tài nguyên mà không mất ca nào." vì còn điều kiện mở: 341, 349, 354, 360.
-- V5-13: chưa kết luận được câu "Bản native được đo trên máy cài thật với đầu vào thường và đầu vào khó, kết quả giống bản JavaScript." vì còn điều kiện mở: 173, 174.
+- V5-13: chưa kết luận được câu "Bản native được đo trên máy cài thật với đầu vào thường và đầu vào khó, kết quả giống bản JavaScript." vì còn điều kiện mở: 174.
 - V5-13: chưa kết luận được câu "Phép so sánh bộ test có kỳ vọng ghi trước khi đo; cùng file, cùng ca, cùng kết quả ở mọi lượt." vì còn điều kiện mở: 202.
 - V5-13: chưa kết luận được câu "Module ít dùng nhưng còn nơi gọi và ca test cũ duy nhất đều được giữ; bỏ đi một ca như vậy thì bị nêu tên." vì còn điều kiện mở: 421, 426, 427, 225, 227.
 - V5-14: chưa kết luận được câu "Bốn trường hợp A06, A07, A08 và A25 chạy trên bản cài, kỳ vọng được ghi trước bước đầu tiên." vì còn điều kiện mở: 227.
 - V5-15: chưa kết luận được câu "Việc không được đóng khi chỉ còn thiếu một yêu cầu trong phụ lục, và lời từ chối nêu đúng yêu cầu đó." vì còn điều kiện mở: 421, 227.
-- V5-16: chưa kết luận được câu "Crate sở hữu file và các crate phụ thuộc được tìm đúng trong crate đơn, workspace và dự án nhiều ngôn ngữ." vì còn điều kiện mở: 259.
-- V5-16: chưa kết luận được câu "Phần native chỉ nhận việc hợp lệ, cho ra từng byte giống JavaScript; khi chương trình hỏng thì JavaScript vẫn trả lời." vì còn điều kiện mở: 321, 322.
-- V5-16: chưa kết luận được câu "Sau khi cập nhật bình thường chỉ có một đường native đang hoạt động và đã được kiểm tra." vì còn điều kiện mở: 349, 355.
-- V5-16: chưa kết luận được câu "Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ." vì còn điều kiện mở: 379, 161, 163, 173, 174, 175.
-- V5-16: chưa kết luận được câu "Hệ máy không có chương trình phù hợp nhận được lý do rõ ràng, không lặng lẽ dùng nhầm bản của hệ khác." vì còn điều kiện mở: 389, 193.
+- V5-16: chưa kết luận được câu "Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ." vì còn điều kiện mở: 379, 161, 163, 174.
 - V5-16: chưa kết luận được câu "Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên." vì còn điều kiện mở: 405.
-- V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 425, 426, 427, 434, 227, 234.
+- V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 425, 426, 227.
 - V5-17: chưa kết luận được câu "Mỗi mục ghi nhớ quan trọng mang theo phạm vi và nguồn gốc truy được." vì còn điều kiện mở: 254.
 - V5-17: chưa kết luận được câu "Dự án chuyển chỗ vẫn giữ quy tắc của nó; bản sao và bản clone không nhận được gì." vì còn điều kiện mở: 277.
 - V5-17: chưa kết luận được câu "Ghi nhớ mới nhất còn hiệu lực của chủ dự án trả lời ở cả tìm kiếm, giải thích và định tuyến; bản bị thay thế không còn hiện ra." vì còn điều kiện mở: 300.
