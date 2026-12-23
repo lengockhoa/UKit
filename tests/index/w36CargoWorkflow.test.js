@@ -42,7 +42,7 @@ const WORKSPACE = {
   'crates/core/src/lib.rs': 'pub mod parser;\n',
   'crates/core/src/parser.rs': 'pub fn parse() {}\n#[cfg(feature = "fast")]\npub fn fast() {}\n',
   'crates/app/Cargo.toml': '[package]\nname = "app"\nversion = "0.1.0"\n[dependencies]\ncore-lib = { path = "../core" }\n',
-  'crates/app/src/main.rs': 'fn main() {}\n',
+  'crates/app/src/main.rs': 'fn main() {}\n#[test]\nfn t() {}\n',
   'crates/other/Cargo.toml': '[package]\nname = "other"\nversion = "0.1.0"\n',
   'crates/other/src/lib.rs': 'pub fn o() {}\n',
   'vendor/old/Cargo.toml': '[package]\nname = "old"\nversion = "0.1.0"\n[dependencies]\ncore-lib = { path = "../../crates/core" }\n',

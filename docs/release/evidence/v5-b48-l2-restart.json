@@ -1,0 +1,509 @@
+{
+ "schema": 1,
+ "kind": "uve-restart",
+ "ciRun": 51376687909,
+ "commit": "493377bb2",
+ "note": "One virtual machine with its own kernel and disk on a hosted runner; one run per step. scripts/bench/uve-restart-vm.sh, output unchanged.",
+ "date": "2026-12-23T16:06:26.051Z",
+ "machine": {
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "cores": 4,
+  "memGB": 10,
+  "node": "v22.24.0",
+  "kernel": "6.8.0-155-generic",
+  "virtual": "kvm"
+ },
+ "phases": [
+  {
+   "phase": "prepare",
+   "bootId": "cc7a625f-59b8-4e1d-aa14-4d115eccce72",
+   "uptimeS": 19,
+   "startedAt": "2026-12-23T16:06:26.058Z",
+   "runs": [
+    {
+     "name": "cold",
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 313,
+      "cpuS": 0.38,
+      "loadBefore": 0.4,
+      "samples": 2,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 83,
+      "diskReadMB": 0.3,
+      "diskWrittenMB": 0.3
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 33368,
+      "cpuS": 89.63,
+      "loadBefore": 0.4,
+      "samples": 128,
+      "processesSeen": 242,
+      "processesPeak": 8,
+      "treeRssPeakMB": 452,
+      "diskReadMB": 0.3,
+      "diskWrittenMB": 17.7
+     },
+     "verdict": "PASS",
+     "error": null,
+     "files": {
+      "executed": 100,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 0
+     },
+     "casesRun": 2000,
+     "forcedAll": null,
+     "gateOpen": true
+    },
+    {
+     "name": "unchanged",
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 128,
+      "cpuS": 0.11,
+      "loadBefore": 1.9,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 39,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 820,
+      "cpuS": 0.97,
+      "loadBefore": 1.9,
+      "samples": 4,
+      "processesSeen": 3,
+      "processesPeak": 3,
+      "treeRssPeakMB": 138,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0.1
+     },
+     "verdict": "PASS",
+     "error": null,
+     "files": {
+      "executed": 0,
+      "cached": 0,
+      "unaffected": 100,
+      "required": 0
+     },
+     "casesRun": 0,
+     "forcedAll": null,
+     "gateOpen": true
+    },
+    {
+     "name": "unchanged-again",
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 137,
+      "cpuS": 0.11,
+      "loadBefore": 1.9,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 38,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 810,
+      "cpuS": 0.97,
+      "loadBefore": 1.8,
+      "samples": 4,
+      "processesSeen": 3,
+      "processesPeak": 3,
+      "treeRssPeakMB": 138,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "verdict": "PASS",
+     "error": null,
+     "files": {
+      "executed": 0,
+      "cached": 0,
+      "unaffected": 100,
+      "required": 0
+     },
+     "casesRun": 0,
+     "forcedAll": null,
+     "gateOpen": true
+    }
+   ]
+  },
+  {
+   "phase": "killed",
+   "bootId": "cc7a625f-59b8-4e1d-aa14-4d115eccce72",
+   "uptimeS": 57,
+   "startedAt": "2026-12-23T16:07:03.414Z",
+   "runs": [
+    {
+     "name": "after-kill",
+     "changed": [
+      "src/core/util0.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 150,
+      "cpuS": 0.12,
+      "loadBefore": 2.4,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 39,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 32409,
+      "cpuS": 87.58,
+      "loadBefore": 2.4,
+      "samples": 124,
+      "processesSeen": 236,
+      "processesPeak": 12,
+      "treeRssPeakMB": 469,
+      "diskReadMB": 0,
+      "diskWrittenMB": 16.3
+     },
+     "verdict": "PASS",
+     "error": null,
+     "files": {
+      "executed": 96,
+      "cached": 0,
+      "unaffected": 4,
+      "required": 0
+     },
+     "casesRun": 1920,
+     "forcedAll": null,
+     "gateOpen": true
+    },
+    {
+     "name": "unchanged",
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 126,
+      "cpuS": 0.11,
+      "loadBefore": 3,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 39,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 823,
+      "cpuS": 1.01,
+      "loadBefore": 3,
+      "samples": 4,
+      "processesSeen": 3,
+      "processesPeak": 3,
+      "treeRssPeakMB": 136,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0.2
+     },
+     "verdict": "PASS",
+     "error": null,
+     "files": {
+      "executed": 0,
+      "cached": 96,
+      "unaffected": 4,
+      "required": 0
+     },
+     "casesRun": 0,
+     "forcedAll": null,
+     "gateOpen": true
+    }
+   ],
+   "interrupted": {
+    "pid": 6299,
+    "vitestProcesses": 3
+   },
+   "killMs": 0.4,
+   "strayKilled": 0
+  },
+  {
+   "phase": "restarted",
+   "bootId": "29611222-6b6f-475a-bce6-b5093a3aa4b2",
+   "uptimeS": 14,
+   "startedAt": "2026-12-23T16:07:59.798Z",
+   "runs": [
+    {
+     "name": "first-after-restart",
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 179,
+      "cpuS": 0.14,
+      "loadBefore": 0.8,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 32,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 916,
+      "cpuS": 1.03,
+      "loadBefore": 0.8,
+      "samples": 4,
+      "processesSeen": 5,
+      "processesPeak": 4,
+      "treeRssPeakMB": 166,
+      "diskReadMB": 26.9,
+      "diskWrittenMB": 0
+     },
+     "verdict": "PASS",
+     "error": null,
+     "files": {
+      "executed": 0,
+      "cached": 96,
+      "unaffected": 4,
+      "required": 0
+     },
+     "casesRun": 0,
+     "forcedAll": null,
+     "gateOpen": true
+    },
+    {
+     "name": "unchanged",
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 129,
+      "cpuS": 0.12,
+      "loadBefore": 0.8,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 39,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 812,
+      "cpuS": 0.97,
+      "loadBefore": 0.8,
+      "samples": 4,
+      "processesSeen": 3,
+      "processesPeak": 3,
+      "treeRssPeakMB": 135,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0.2
+     },
+     "verdict": "PASS",
+     "error": null,
+     "files": {
+      "executed": 0,
+      "cached": 96,
+      "unaffected": 4,
+      "required": 0
+     },
+     "casesRun": 0,
+     "forcedAll": null,
+     "gateOpen": true
+    },
+    {
+     "name": "shared-core-change",
+     "changed": [
+      "src/core/util0.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 227,
+      "cpuS": 0.23,
+      "loadBefore": 0.8,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 38,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 31986,
+      "cpuS": 86.38,
+      "loadBefore": 0.8,
+      "samples": 123,
+      "processesSeen": 232,
+      "processesPeak": 8,
+      "treeRssPeakMB": 454,
+      "diskReadMB": 9.1,
+      "diskWrittenMB": 16.9
+     },
+     "verdict": "PASS",
+     "error": null,
+     "files": {
+      "executed": 96,
+      "cached": 0,
+      "unaffected": 4,
+      "required": 0
+     },
+     "casesRun": 1920,
+     "forcedAll": null,
+     "gateOpen": true
+    }
+   ]
+  },
+  {
+   "phase": "leave",
+   "bootId": "29611222-6b6f-475a-bce6-b5093a3aa4b2",
+   "uptimeS": 50,
+   "startedAt": "2026-12-23T16:08:35.448Z",
+   "runs": [],
+   "interrupted": {
+    "pid": 5708,
+    "vitestProcesses": 3
+   }
+  },
+  {
+   "phase": "restarted",
+   "bootId": "6cd5b1ca-aea2-4545-a37a-959fe4ee834e",
+   "uptimeS": 14,
+   "startedAt": "2026-12-23T16:08:55.919Z",
+   "runs": [
+    {
+     "name": "first-after-restart",
+     "changed": [
+      "src/core/util0.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 179,
+      "cpuS": 0.14,
+      "loadBefore": 1.2,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 33,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 32358,
+      "cpuS": 87.53,
+      "loadBefore": 1.2,
+      "samples": 124,
+      "processesSeen": 233,
+      "processesPeak": 9,
+      "treeRssPeakMB": 455,
+      "diskReadMB": 37.3,
+      "diskWrittenMB": 15.9
+     },
+     "verdict": "PASS",
+     "error": null,
+     "files": {
+      "executed": 96,
+      "cached": 0,
+      "unaffected": 4,
+      "required": 0
+     },
+     "casesRun": 1920,
+     "forcedAll": null,
+     "gateOpen": true
+    },
+    {
+     "name": "unchanged",
+     "changed": [],
+     "index": {
+      "status": 0,
+      "wallMs": 130,
+      "cpuS": 0.11,
+      "loadBefore": 2.4,
+      "samples": 1,
+      "processesSeen": 2,
+      "processesPeak": 2,
+      "treeRssPeakMB": 36,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 819,
+      "cpuS": 0.98,
+      "loadBefore": 2.4,
+      "samples": 4,
+      "processesSeen": 3,
+      "processesPeak": 3,
+      "treeRssPeakMB": 134,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "verdict": "PASS",
+     "error": null,
+     "files": {
+      "executed": 0,
+      "cached": 96,
+      "unaffected": 4,
+      "required": 0
+     },
+     "casesRun": 0,
+     "forcedAll": null,
+     "gateOpen": true
+    },
+    {
+     "name": "shared-core-change",
+     "changed": [
+      "src/core/util0.js"
+     ],
+     "index": {
+      "status": 0,
+      "wallMs": 237,
+      "cpuS": 0.24,
+      "loadBefore": 2.4,
+      "samples": 1,
+      "processesSeen": 1,
+      "processesPeak": 1,
+      "treeRssPeakMB": 11,
+      "diskReadMB": 0,
+      "diskWrittenMB": 0
+     },
+     "run": {
+      "status": 0,
+      "wallMs": 32022,
+      "cpuS": 86.7,
+      "loadBefore": 2.4,
+      "samples": 123,
+      "processesSeen": 230,
+      "processesPeak": 8,
+      "treeRssPeakMB": 455,
+      "diskReadMB": 0,
+      "diskWrittenMB": 16.1
+     },
+     "verdict": "PASS",
+     "error": null,
+     "files": {
+      "executed": 96,
+      "cached": 0,
+      "unaffected": 4,
+      "required": 0
+     },
+     "casesRun": 1920,
+     "forcedAll": null,
+     "gateOpen": true
+    }
+   ]
+  }
+ ],
+ "project": {
+  "cases": 2000,
+  "testFiles": 100,
+  "modules": 70
+ }
+}

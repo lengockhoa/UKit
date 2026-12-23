@@ -1,0 +1,126 @@
+{
+ "schema": 1,
+ "date": "2026-12-23",
+ "node": "v22.22.1",
+ "platform": "darwin-arm64",
+ "from": "5.0.15",
+ "to": "5.2.85",
+ "candidateSha256": "cd096b901b59912c69d9a4115419b0c9c158482e55ca339abb58239dabd96ccd",
+ "before": {
+  "version": "5.0.15",
+  "engine": {
+   "plan": false,
+   "files": 0,
+   "matches": false
+  },
+  "callers": [
+   ".claude/agents/code-reviewer.md",
+   ".claude/agents/feature-implementer.md",
+   ".claude/hooks/post-edit-verify.sh",
+   ".claude/hooks/skill-router.sh",
+   ".claude/settings.json",
+   ".claude/skills/code-review/SKILL.md",
+   ".claude/skills/testing-quality/SKILL.md",
+   ".claude/skills/testing-quality/memory-safe-tests.md",
+   ".claude/ukit/index/post-edit-verify.mjs",
+   ".claude/ukit/index/pre-edit-backup.mjs",
+   ".claude/ukit/index/route-task.mjs",
+   ".claude/ukit/index/stale-spec-check.mjs",
+   ".claude/ukit/index/test-batches-adapters.mjs",
+   ".claude/ukit/index/test-batches.mjs",
+   ".claude/ukit/index/tier-lane.mjs",
+   ".claude/ukit/index/verify-context.mjs",
+   ".claude/ukit/runtime/hook-chain-runner.mjs",
+   ".codex/README.md",
+   ".codex/settings.json",
+   ".omp/RULES.md",
+   ".omp/agents/code-reviewer.md",
+   ".omp/agents/feature-implementer.md",
+   ".omp/hooks/pre/ukit-bridge.js",
+   "AGENTS.md",
+   "CLAUDE.md",
+   "docs/AI_HANDOFF/RULES.md",
+   "docs/UKIT_INTERNALS.md",
+   "docs/memory/testing.md"
+  ]
+ },
+ "after": {
+  "version": "5.2.85",
+  "engine": {
+   "plan": true,
+   "files": 16,
+   "matches": true
+  },
+  "callers": [
+   ".claude/agents/code-reviewer.md",
+   ".claude/agents/feature-implementer.md",
+   ".claude/hooks/post-edit-verify.sh",
+   ".claude/settings.json",
+   ".claude/skills/code-review/SKILL.md",
+   ".claude/skills/rust/SKILL.md",
+   ".claude/skills/testing-quality/SKILL.md",
+   ".claude/skills/testing-quality/memory-safe-tests.md",
+   ".claude/skills/testing-quality/references/fast-tests.md",
+   ".claude/skills/testing-quality/references/improve-suite.md",
+   ".claude/skills/testing-quality/references/review-checklist.md",
+   ".claude/ukit/index/lib/batch-kit.mjs",
+   ".claude/ukit/index/lib/index-core.mjs",
+   ".claude/ukit/index/post-edit-verify.mjs",
+   ".claude/ukit/index/pre-edit-backup.mjs",
+   ".claude/ukit/index/route-task.mjs",
+   ".claude/ukit/index/stale-spec-check.mjs",
+   ".claude/ukit/index/test-batches-adapters.mjs",
+   ".claude/ukit/index/test-batches-junit.mjs",
+   ".claude/ukit/index/test-batches-playwright.mjs",
+   ".claude/ukit/index/test-batches.mjs",
+   ".claude/ukit/index/test-speed-audit.mjs",
+   ".claude/ukit/index/tier-lane.mjs",
+   ".claude/ukit/index/uve-candidate.mjs",
+   ".claude/ukit/index/uve-evidence-inputs.mjs",
+   ".claude/ukit/index/uve-preflight.mjs",
+   ".claude/ukit/index/uve-resources.mjs",
+   ".claude/ukit/index/uve-shadow.mjs",
+   ".claude/ukit/index/uve-worker-protocol.mjs",
+   ".claude/ukit/index/uve.mjs",
+   ".claude/ukit/index/verify-context.mjs",
+   ".claude/ukit/runtime/hook-chain-runner.mjs",
+   ".claude/ukit/runtime/mission/hooks.mjs",
+   ".claude/ukit/runtime/skill-router-core.mjs",
+   ".codex/README.md",
+   ".codex/settings.json",
+   ".omp/RULES.md",
+   ".omp/agents/code-reviewer.md",
+   ".omp/agents/feature-implementer.md",
+   ".omp/hooks/pre/ukit-bridge.js",
+   "AGENTS.md",
+   "CLAUDE.md",
+   "docs/AI_HANDOFF/RULES.md",
+   "docs/UKIT_INTERNALS.md",
+   "docs/memory/testing.md"
+  ]
+ },
+ "callersKeptFromOldVersion": [],
+ "callersRemoved": [],
+ "callersThatDifferFromFresh": [],
+ "otherDifferences": [
+  "docs/AI_HANDOFF/tasks/_TEMPLATE.md",
+  "docs/MEMORY.md"
+ ],
+ "run": {
+  "verdict": "PASS",
+  "uve": true,
+  "changed": [
+   "src/a.js"
+  ],
+  "reasons": {
+   "tests/a.test.js": "is itself: references \"a.js\" as text (src/a.js) in tests/a.test.js",
+   "tests/b.test.js": "uncertain"
+  },
+  "passed": 2
+ },
+ "verifyContext": {
+  "exit": 0,
+  "text": "[ukit:verify]\ntaskType: simple\nmode: minimal\ncommands: none\nfallback: npm test\nreasons: nonEmptyFloor, uve:native-impact\npolicy: recommend-only\nautoRunPrimary: no\nautoRunFallbacks: no\nconfirmBroad: no\nnotes: verify: check-only insufficient for this lane — verify on the real surface (run the feature / inspect the artifact).\n"
+ },
+ "managedFiles": 1045
+}

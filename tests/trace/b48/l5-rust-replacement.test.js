@@ -50,7 +50,7 @@ describe.skipIf(!N.available || process.platform === 'win32')('b48 l5 A27: the n
     const shipped = walk(path.join(N.root, '.claude')); expect(shipped.filter((p) => /ukit-native|\.node$/.test(path.basename(p)))).toEqual([N.bin]);
     // the JavaScript function is defined once and has the one caller the record names; it is the fallback, not a second live route
     const code = shipped.filter((p) => /\.(mjs|js|cjs)$/.test(p)).map((p) => [path.relative(N.root, p), fs.readFileSync(p, 'utf8')]);
-    expect(code.filter(([, t]) => /function stripCommentsStringAware\(/.test(t)).map(([p]) => p)).toEqual(['.claude/ukit/index/lib/index-core.mjs']); expect(code.flatMap(([, t]) => t.match(/(?<!function )stripCommentsStringAware\(/g) ?? [])).toHaveLength(1);
+    expect(code.filter(([, t]) => /function stripCommentsStringAware\(/.test(t)).map(([p]) => p)).toEqual(['.claude/ukit/index/lib/index-core.mjs']); expect(code.filter(([, t]) => /(?<!function )stripCommentsStringAware\(/.test(t)).map(([p, t]) => [p, t.match(/(?<!function )stripCommentsStringAware\(/g).length])).toEqual([['.claude/ukit/index/lib/index-core.mjs', 1], ['.claude/ukit/index/uve-change.mjs', 2]]);
     expect(E.replaced.kept).toMatch(/JavaScript function stays/);
   }, 150_000);
 });

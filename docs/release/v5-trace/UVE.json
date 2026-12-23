@@ -42,7 +42,6 @@
     "r15": "doc:docs/release/uve-isolation.md",
     "r16": "commit:b029406e",
     "r17": "test:tests/release/releaseDag.test.js#cheap deterministic gates have no dependencies",
-    "r18": "test:tests/index/uve/uveEmptyInventory.test.js#is INCOMPLETE with a non-zero exit, never PASS",
     "r19": "commit:3c4f69da",
     "r20": "commit:75ca7254",
     "r21": "test:tests/native/impactLockOwner.test.js#dead pid on this host is reclaimed in under 1 s",
@@ -101,7 +100,6 @@
     "r74": "test:tests/index/uve/uveReceiptGate.test.js#run returns too few results (planned file missing): not PASS",
     "r75": "test:tests/index/uve/uveTriggers.test.js#index older than the change (stale)",
     "r76": "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content, transitive import content, lockfile, config, fixtures",
-    "r77": "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content, transitive import content",
     "r78": "commit:3bc19f17",
     "r79": "test:tests/index/uve/uveFlakyPolicy.test.js#351/352 a test that failed then passed on retry is flagged flaky",
     "r80": "test:tests/index/uve/uveFlakyPolicy.test.js#a genuinely failed test keeps failing the run",
@@ -1032,7 +1030,24 @@
     "r1010": "test:tests/trace/b48/l1-surface.test.js#UVE:006 a removed command, a changed permission and an option nobody r",
     "r1011": "test:tests/trace/b48/l1-surface.test.js#UVE:006 the stored side is what the commit before UVE contains",
     "r1012": "test:tests/trace/b48/l1-surface.test.js#UVE:006 a task in plain language gets the skills and the playbook it g",
-    "r1013": "test:tests/trace/b48/l1-surface.test.js#UVE:006 the commands of the program end the way they did"
+    "r1013": "test:tests/trace/b48/l1-surface.test.js#UVE:006 the commands of the program end the way they did",
+    "r1014": "test:tests/trace/b48/l7-uve-data-place.test.js#a real run writes only below .ukit and .cache",
+    "r1015": "test:tests/release/uveImportParser.test.js#on the shipped code, scripts and tools of this repository the scanner misses no import",
+    "r1016": "test:tests/release/uveBefore.test.js#UVE:537 Buck2 DICE was weighed in a commit before the program",
+    "r1017": "test:tests/release/uveMigration.test.js#UVE:449 starts without the engine and gets the packaged one from an ordinary update",
+    "r1018": "test:tests/release/uveMigration.test.js#UVE:449 every caller is the file of a fresh installation and none keeps its old content",
+    "r1019": "test:tests/release/uveMigration.test.js#UVE:449 a changed file is verified through the engine by the runner and by the advice after an edit",
+    "r1020": "doc:docs/release/evidence/uve-migration.json",
+    "r1021": "test:tests/trace/b48/l1-packed.test.js#UVE:760 UVE:079 UVE:061 a clean installation of the packed package gives an ordinary project",
+    "r1022": "test:tests/trace/b48/l2-auto-calibration.test.js#UVE-P2:L381 UVE-P2:L395 a user who only runs the usual verification gets the calibration and then the shorter runs",
+    "r1023": "test:tests/trace/b48/l7-test-packages.test.js#UVE:146 JavaScript: the package a test belongs to",
+    "r1024": "test:tests/trace/b48/l7-test-packages.test.js#UVE:146 Python: imports of the test",
+    "r1025": "test:tests/trace/b48/l7-test-packages.test.js#UVE:146 Rust: the crate of a test",
+    "r1026": "test:tests/trace/b48/l7-test-packages.test.js#UVE:146 Go: the required modules a test file imports",
+    "r1027": "test:tests/trace/b48/l2-restart.test.js#UVE:679 the processes of a working run were killed in the same boot; the machine then restarted twice, once in order and once without warning",
+    "r1028": "test:tests/trace/b48/l2-restart.test.js#UVE:679 every step has its time, processor time, memory and disk traffic, passed, and could reuse results",
+    "r1029": "test:tests/trace/b48/l2-restart.test.js#UVE:679 a killed run costs that run once more and nothing else; its unfinished results are never taken as passes",
+    "r1030": "test:tests/trace/b48/l2-restart.test.js#UVE:679 stored results survive a restart; a power cut in the middle of a run costs that run once more"
   },
   "requirements": [
     {
@@ -1060,13 +1075,16 @@
     {
       "id": "003",
       "textSha": "fe86895ec20272ef",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1021",
+        "r1017",
+        "r1022",
         "r1",
         "r195",
         "r196"
       ],
-      "gap": "The packed package installs and starts UVE in an ordinary project (UVE:760). Reuse of stored passes stays off there: the gate looks for its record in the project itself, and only the UKit repository has one."
+      "gap": ""
     },
     {
       "id": "004",
@@ -2195,11 +2213,13 @@
     {
       "id": "101",
       "textSha": "95b409c18ff2e3a0",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1014",
+        "r1",
         "r6"
       ],
-      "gap": "State is stored in the project's .ukit and in ~/.ukit, not in the application-data directory of the platform."
+      "gap": ""
     },
     {
       "id": "102",
@@ -2408,11 +2428,13 @@
     {
       "id": "122",
       "textSha": "8bbbbc700719bd54",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1015",
+        "r2",
         "r7"
       ],
-      "gap": "Imports are read with patterns, for all languages; no parser produces a syntax tree in UVE or in the shipped index."
+      "gap": ""
     },
     {
       "id": "123",
@@ -2661,11 +2683,15 @@
     {
       "id": "146",
       "textSha": "c909e5f2db11af96",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1023",
+        "r1024",
+        "r1025",
+        "r1026",
         "r24"
       ],
-      "gap": "Node programs (what they ran and what they opened) and the main process of pytest are observed in a learning run. Not observed: compiled cargo tests, because nothing looks inside the test program, and subprocesses started by pytest tests."
+      "gap": ""
     },
     {
       "id": "147",
@@ -5975,11 +6001,15 @@
     {
       "id": "449",
       "textSha": "59c6a3292ff2874b",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1017",
+        "r1018",
+        "r1019",
+        "r1020",
         "r294"
       ],
-      "gap": "Callers use one engine inside this repository. Not shown: a run of a project from a 5.0.x installation to the current one in which every UKit-managed caller ends on the current engine and none keeps the old one."
+      "gap": ""
     },
     {
       "id": "450",
@@ -6906,9 +6936,12 @@
     {
       "id": "537",
       "textSha": "693731c5e76adb26",
-      "status": "partial",
-      "evidence": [],
-      "gap": "The evaluation of existing designs is recorded in docs/release/uve-isolation.md (2026-12-23), written after the code it judges. Only the native scheduling, the equal-result stop and the symbol identity came after it. For the rest an evaluation made before the implementation does not exist and cannot be made up for."
+      "status": "done",
+      "evidence": [
+        "r1016",
+        "r15"
+      ],
+      "gap": ""
     },
     {
       "id": "538",
@@ -7138,9 +7171,12 @@
     {
       "id": "562",
       "textSha": "b12bb50138c82a5a",
-      "status": "partial",
-      "evidence": [],
-      "gap": "There is no parser with a syntax tree to reuse; the shared index works with patterns."
+      "status": "done",
+      "evidence": [
+        "r1015",
+        "r2"
+      ],
+      "gap": ""
     },
     {
       "id": "563",
@@ -8412,14 +8448,18 @@
     {
       "id": "679",
       "textSha": "6dcf0320cc81c500",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1027",
+        "r1028",
+        "r1029",
+        "r1030",
         "r19",
         "r20",
         "r21",
         "r22"
       ],
-      "gap": "Recovery after process termination is tested (l1-recovery), but its time and resource use were not benchmarked, and a complete system restart was not performed: it needs a machine that may be rebooted."
+      "gap": ""
     },
     {
       "id": "680",

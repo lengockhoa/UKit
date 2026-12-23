@@ -4759,6 +4759,9 @@ export function receiptEvidenceSatisfied(requiredClass, ledger = {}) {
   return findingStatus === 'satisfied';
 }
 
+/** The user reads the last message only: after a continuation it has to stand alone, not answer the gate. */
+export const CLOSING_MESSAGE = 'Your next final message replaces the previous one: give the user the whole result in plain words (what was wrong, what changed, what was checked, what is left) and do not mention this gate, receipts or the ledger.';
+
 function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { cwd } = {}) {
   let instruction = null;
   // TASK-009 (BL-011): bug-fix floor instructions take precedence — the fix
@@ -4769,9 +4772,9 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
     && (missingEvidence.includes('repro-before') || missingEvidence.includes('repro-after') || missingEvidence.includes('root-cause'))) {
     instruction = `UNSUPPORTED_EVIDENCE: omp job ${lastRun.backgroundTaskId} has no exit status, so it is neither the failing repro nor the passing re-run. Run the original command once in the foreground (async:false, long enough timeout) for a native exit; do not poll, relaunch, or write docs. The bug-fix obligations are unchanged.`;
   } else if (missingEvidence.includes('repro-before')) {
-    instruction = 'Reproduce the original failure verbatim on the defect surface and record it as the repro-before receipt (failing run). No fix evidence counts before the failure is proven.';
+    instruction = 'Reproduce the original failure verbatim on the defect surface and record it as the repro-before receipt (failing run). No fix evidence counts before the failure is proven. Run it as one plain command (no `&&`, `;` or pipe): the run after the fix must be the same text.';
   } else if (missingEvidence.includes('repro-after')) {
-    instruction = 'Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof.';
+    instruction = 'Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof. Use the exact text of the failing run, as one plain command.';
   } else if (missingEvidence.includes('root-cause')) {
     instruction = 'Record the root cause: attest the named mechanism (UKIT_EVIDENCE root-cause/instrumentation/behavioral-check with claim) — the rejected hypotheses and the surviving mechanism, one line each.';
   }
@@ -5705,6 +5708,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
       `UKit completion gate: missing ${missingEvidence.join(', ')}.`,
       instruction,
       finalAttempt ? 'Final automatic recovery attempt: finish now or report a concrete blocker with its evidence.' : null,
+      CLOSING_MESSAGE,
       vibecode ? 'Continuous (vibecode) execution is active: keep working until the requested result is complete; UKit stops only on completion evidence, a genuine blocker, or a dangerous-command decision.' : null,
     ].filter(Boolean).join(' '),
   };

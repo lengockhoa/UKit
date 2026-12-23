@@ -103,4 +103,17 @@ describe.skipIf(!full)('the state before UVE', () => { // 2026-12-23: a shallow 
     expect(git('show', `${evaluation.commit}:${runner}`)).not.toMatch(/persistentWorkers/);
     expect(git('show', `${implementation.commit}:${runner}`)).toMatch(/persistentWorkers: false/);
   });
+
+  it('UVE:537 Buck2 DICE was weighed in a commit before the program that decides which results stay valid', () => {
+    const { evaluation, implementation, earlier } = rec.invalidation;
+    const rows = git('show', `${evaluation.commit}:${evaluation.file}`).split('\n').filter((l) => l.startsWith(`| ${evaluation.design} |`));
+    expect(rows).toHaveLength(evaluation.principles);
+    expect(rows.join('\n')).toMatch(/typed keys[\s\S]*stops the invalidation[\s\S]*one owner process/);
+    git('merge-base', '--is-ancestor', evaluation.commit, implementation.commit);
+    expect(when(evaluation.commit)).toBeLessThan(when(implementation.commit));
+    expect(git('ls-tree', '-r', '--name-only', evaluation.commit, '--', implementation.file)).toBe('');
+    expect(git('show', `${implementation.commit}:${implementation.file}`)).toMatch(/This is the only place that decides it/);
+    expect(git('ls-tree', '-r', '--name-only', evaluation.commit, '--', earlier.file)).toBe(earlier.file);
+    expect(readFileSync(path.join(root, evaluation.file), 'utf8')).toContain('was written without this evaluation');
+  });
 });

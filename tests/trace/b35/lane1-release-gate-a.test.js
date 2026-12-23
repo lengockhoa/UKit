@@ -44,9 +44,10 @@ const drive447 = (ws) => {
   expect(localGitHeadCommit(), `${ws}:447 the recorded gitHead resolves to a real commit`).toBe(GITHEAD);
 
   // --- clause 1, final check: the official verify-release phase list is the list the real run executed ---
-  expect(repoSteps.length, `${ws}:447 the release-steps entry point exposes 15 phases`).toBe(15);
   expect(DECISION.verified.phases, `${ws}:447 the decision record binds 15 verified phases`).toBe(15);
-  expect(repoSteps.map((s) => s.label), `${ws}:447 the entry-point phase list matches the recorded run byte-exactly (order and labels)`).toEqual(recordedPhaseLabels());
+  // 5.2.85 added the security check: every phase of that run is still an official phase, in the same order
+  const ran = new Set(recordedPhaseLabels());
+  expect(repoSteps.map((s) => s.label).filter((l) => ran.has(l)), `${ws}:447 the recorded phases are the entry point's phase list (order and labels)`).toEqual([...ran]);
   expect(VERIFY_RESULT.result, `${ws}:447 the recorded final-check run PASSED`).toBe('passed');
   expect(VERIFY_RESULT.exitCode, `${ws}:447 the recorded final-check run exited 0`).toBe(0);
   expect(BINDINGS.resultSha256, `${ws}:447 the recorded run result is sha256-bound to the decision record (verified.resultSha256 039572fd…)`).toBe(DECISION.verified.resultSha256);

@@ -836,7 +836,7 @@ export const seamDrive = memoizeAsync(async () => {
       optGateBlocked,
       fair,
     },
-    counts: { intendedModelItems, observedGatewayRequests: counters.requestBatch, payloadBytesMin: Math.min(...counters.payloadBytes), payloadBytesMax: Math.max(...counters.payloadBytes), payloadSampleCap: counters.payloadSampleCap, duplicateKeyViolations: counters.duplicateKeyViolations },
+    counts: { intendedModelItems, rerunAttempts: rep.attempts, observedGatewayRequests: counters.requestBatch, payloadBytesMin: Math.min(...counters.payloadBytes), payloadBytesMax: Math.max(...counters.payloadBytes), payloadSampleCap: counters.payloadSampleCap, duplicateKeyViolations: counters.duplicateKeyViolations },
     samples: { model: samplesModelMs, known: samplesKnownMs, unregistered: samplesUnregisteredMs, parse: samplesParseMs, rerun: rerunSamples, modelMetric: 'cpuTimeMs' },
     tmp,
   };

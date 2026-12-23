@@ -39,9 +39,9 @@ const WS = {
   'crates/core/src/lib.rs': 'pub mod parser;\n',
   'crates/core/src/parser.rs': 'pub fn parse() {}\n#[cfg(feature = "fast")]\npub fn fast() {}\n',
   'crates/app/Cargo.toml': dep('app'),
-  'crates/app/src/lib.rs': 'pub fn a() {}\n',
+  'crates/app/src/lib.rs': 'pub fn a() {}\n#[test]\nfn t() {}\n',
   'crates/tool/Cargo.toml': dep('tool'),
-  'crates/tool/src/lib.rs': 'pub fn t() {}\n',
+  'crates/tool/src/lib.rs': 'pub fn t() {}\n#[test]\nfn works() {}\n',
   'crates/util/Cargo.toml': plain('util'),
   'crates/util/src/lib.rs': 'pub fn u() {}\n',
 };
