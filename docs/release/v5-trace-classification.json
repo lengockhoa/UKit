@@ -305,8 +305,6 @@
 {"row":"V5-04","id":"107","status":"partial","class":"unclassified","group":"Batch N kept partial — remaining gap: \"…\"","hasEvidence":true},
 {"row":"V5-04","id":"131","status":"partial","class":"unclassified","group":"Batch N kept partial — remaining gap: \"…\"","hasEvidence":true},
 {"row":"V5-04","id":"155","status":"partial","class":"measure","group":"Strict re-audit (bN) reopened: Fair measured comparison of shipped write-ownership primitives in goal.mjs/schedule.mjs with identical owner ","hasEvidence":true},
-{"row":"V5-04","id":"202","status":"partial","class":"live","group":"no test reconciles real host subagent state before claiming/releasing slots after reconnect","hasEvidence":false},
-{"row":"V5-04","id":"207","status":"partial","class":"live","group":"explicit resume proven; resume with live accounting reconciliation not tested","hasEvidence":true},
 {"row":"V5-04","id":"216","status":"partial","class":"measure","group":"Strict re-audit (bN) reopened: Comparison of real alternative cancel/fence/restore primitives in goal.mjs with repeated samples and a record","hasEvidence":true},
 {"row":"V5-04","id":"301","status":"partial","class":"live","group":"live run used one lane (Explore/haiku); live routing across lanes with source/acceptance context not observed","hasEvidence":true},
 {"row":"V5-04","id":"308","status":"partial","class":"live","group":"Strict re-audit (bN) reopened: Capture a live host dispatch through route-task and the shipped mission hooks, linking its chosen lane, sourc","hasEvidence":true},

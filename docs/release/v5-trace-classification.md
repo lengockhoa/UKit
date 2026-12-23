@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **626** (partial 626, open 0).
+Tổng mục chưa xong: **624** (partial 624, open 0).
 
 ## Nhóm
 
@@ -14,7 +14,7 @@ Tổng mục chưa xong: **626** (partial 626, open 0).
 | report | 121 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 30 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 30 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 159 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| live | 157 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 64 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 2 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
 | unclassified | 213 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
@@ -28,7 +28,7 @@ Tổng mục chưa xong: **626** (partial 626, open 0).
 | V5-01 | 1 | 4 | 0 | 2 | 30 | 5 | 0 | 13 | 55 |
 | V5-02 | 0 | 3 | 0 | 0 | 5 | 2 | 0 | 1 | 11 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
-| V5-04 | 0 | 8 | 0 | 1 | 6 | 2 | 0 | 9 | 26 |
+| V5-04 | 0 | 8 | 0 | 1 | 4 | 2 | 0 | 9 | 24 |
 | V5-05 | 0 | 3 | 0 | 0 | 3 | 0 | 0 | 3 | 9 |
 | V5-06 | 0 | 6 | 0 | 0 | 2 | 0 | 0 | 2 | 10 |
 | V5-07 | 0 | 1 | 0 | 0 | 4 | 0 | 0 | 6 | 11 |
@@ -102,7 +102,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-15 · no test body demonstrating this behaviour: 'Verify that the chosen implementation of developer and release verification respects concrete pr
 - … 11 lý do khác, 11 mục
 
-### live — 159 mục, 102 lý do khác nhau
+### live — 157 mục, 100 lý do khác nhau
 
 - 13 · V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
 - 13 · V5-13, V5-15 · Reopened (bN full trace run): the cited case requires scripts/bench/speed-compare.mjs inside the installed package, but that is a repo-only 
@@ -119,7 +119,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 2 · V5-16 · Process/delivery/ release-state sentence (npm/Git/registry/consumer); the VN-N slice is part of the open vN integration, no per-slice artifa
 - 1 · V5-11 · A clean consumer without a compiler was run on darwin-armN only. Needs the same test on the Windows and Linux runners.
 - 1 · UVE · A live evaluation on five synthetic hidden-dependency cases exists, but its deterministic baseline is a stub and it predates the current can
-- … 87 lý do khác, 87 mục
+- … 85 lý do khác, 85 mục
 
 ### measure — 64 mục, 63 lý do khác nhau
 

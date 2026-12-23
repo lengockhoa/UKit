@@ -23,10 +23,10 @@ export function procProbe(pid, root = '/proc') {
 }
 
 // probe(pid) -> {exists:boolean, start:string|null}; exists:null = cannot tell.
-export function psProbe(pid) {
+export function psProbe(pid, env = null) {
   if (process.platform === 'win32' || !Number.isInteger(pid) || pid <= 0) return { exists: null, start: null };
   try {
-    const r = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000 });
+    const r = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000, ...(env ? { env: { ...process.env, ...env } } : {}) });
     const start = clean(r.stdout);
     if (!r.error && r.status === 0 && start) return { exists: true, start };
     const viaProc = process.platform === 'linux' ? procProbe(pid) : null;
@@ -49,4 +49,25 @@ export function processLiveness(proc, { probe = psProbe } = {}) {
   if (!p.exists) return 'dead';
   if (!p.start || p.start.startsWith('proc:') !== proc.start.startsWith('proc:')) return 'unknown'; // the two notations cannot be compared
   return p.start === proc.start ? 'alive' : 'reused';
+}
+
+// V5-04 #202: the agent host (Claude Code or omp) a hook runs under: the nearest ancestor process that is one, found by its command.
+// Its workers live inside it, so a host proven gone ends them. Only pid + start time are returned, never the command text.
+// null = no recognised host in the chain, win32, or a failed probe: the caller must then assume the worker may still be alive.
+const AGENT_HOST = /^(?:\S*\/)?(?:claude|omp)(?:\s|$)|^(?:\S*\/)?(?:node|bun)\s+(?:\S+\s+)*?\S*\/(?:claude|omp)(?:\.m?js)?(?:\s|$)|^\S*\/claude\/versions\/[\d.]+(?:\s|$)/;
+// The start time is text in the reader's locale and time zone; a resumed terminal may have another one, so both are fixed here.
+const FIXED = { LC_ALL: 'C', TZ: 'UTC' };
+export const hostProbe = (pid) => psProbe(pid, FIXED);
+export function agentHostProcess(from = process.ppid) {
+  if (process.platform === 'win32') return null;
+  try {
+    for (let pid = from, n = 0; pid > 1 && n < 8; n += 1) {
+      const r = spawnSync('ps', ['-ww', '-o', 'ppid=,args=', '-p', String(pid)], { encoding: 'utf8', timeout: 1000 });
+      const m = r.status === 0 && r.stdout.trim().match(/^(\d+)\s+([\s\S]*)$/);
+      if (!m) return null;
+      if (AGENT_HOST.test(m[2])) { const id = processIdentity(pid, { probe: hostProbe }); return id?.status === 'verified' ? id : null; }
+      pid = Number(m[1]);
+    }
+  } catch { /* unknown */ }
+  return null;
 }
