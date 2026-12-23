@@ -407,6 +407,14 @@ export function assignmentDepthCues(text) {
   return { ambiguity: AMBIGUITY_CUE_RE.test(t) && !SETTLED_CUE_RE.test(t), crossModule: CROSS_MODULE_CUE_RE.test(t) };
 }
 const WRITE_LANES = new Set(['tiny-fix', 'local-fix', 'local-build', 'shared-edit']);
+// The role bounds the lane: a reviewer reviews, an implementer builds or fixes and the read-only explorer never writes, whatever
+// error, fix or build words the brief quotes. Only the lane moves; risk and depth still set tier and effort.
+function roleLane(subagentType, mode, text) {
+  if (subagentType === 'code-reviewer') return 'review-release';
+  if (subagentType === 'feature-implementer' && mode === 'find-cause') return /\b(?:fix(?:es|ed|ing)?|repair|bug)\b/i.test(text) ? 'local-fix' : 'local-build';
+  if (subagentType === 'Explore' && WRITE_LANES.has(mode)) return 'map-impact';
+  return mode;
+}
 async function baseAssignmentLane(projectRoot, text, requestedModel, config, subagentType = '') {
   try {
     if (!text) return null;
@@ -416,8 +424,7 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config, sub
     const cache = { read: () => null, write: () => false };
     const r = await routeTask({ rootDir: projectRoot, promptText: text.slice(0, 1500), modeOnly: true }, { deadlineMs: 1200, cache });
     if (!r?.routeSummary?.executionMode) return null;
-    // The reviewer role is a review whatever it reviews: a brief that quotes bugs, fixes or builds does not make it one.
-    const mode = subagentType === 'code-reviewer' ? 'review-release' : r.routeSummary.executionMode;
+    const mode = roleLane(subagentType, r.routeSummary.executionMode, text);
     // The router omits riskFloor on degraded paths (no index yet) — derive it from the same rule on this text.
     // A read-only brief is judged without its own ban: "do not delete any file" is not a destructive action.
     const banned = isReadOnlyBrief(text);

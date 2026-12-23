@@ -83,4 +83,13 @@ describe('freed worker slots', () => {
     expect(by.t1).toMatchObject({ lane: 'review-release', tier: 'smart' });
     expect(by.t2.lane).not.toBe('review-release');
   });
+  it('keeps an implementer in a build or fix lane and the read-only explorer out of the write lanes', async () => {
+    const s = session(); const lanes = {};
+    const go = async (n, subagent_type, prompt) => { expect((await s.start(n, { subagent_type, prompt })).ok).toBe(true); lanes[n] = goalStatus(s.root, missionOf(s.root), 's1').dispatches.find((d) => d.toolUseId === `t${n}`).lane; };
+    const build = 'Create src/m7.js. Otherwise code E_BASE62 for bad input. Error messages must not throw. The run fails here because sibling modules are absent; report any crash.';
+    await go(1, 'feature-implementer', build); await go(2, 'feature-implementer', 'Fix the crash in src/a.js: it throws an error on empty input.');
+    await go(3, 'Explore', 'Build a list of every mismatch between docs/spec.md and src/m2.js and implement nothing else.'); await go(4, 'bug-debugger', 'Find the root cause of the crash in src/a.js.');
+    expect(lanes[1]).toBe('local-build'); expect(['local-fix', 'tiny-fix']).toContain(lanes[2]);
+    expect(['map-impact', 'informational', 'find-cause']).toContain(lanes[3]); expect(lanes[4]).toBe('find-cause');
+  });
 });
