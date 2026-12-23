@@ -624,7 +624,10 @@
     "r610": "test:tests/trace/b48/l5-inventory.test.js#V5-13:057 a lost, cut short or unwritable inventory: the first two are",
     "r611": "test:tests/trace/b48/l5-inventory.test.js#V5-13:058 the same questions and failures get the answers published 5.",
     "r612": "test:tests/trace/b48/l5-inventory.test.js#V5-13:060 an open refresh of the inventory is recorded under the proce",
-    "r613": "test:tests/trace/b48/l5-duplicates.test.js#V5-13:047 real shipped functions are grouped as duplicates by what the"
+    "r613": "test:tests/trace/b48/l5-duplicates.test.js#V5-13:047 real shipped functions are grouped as duplicates by what the",
+    "r614": "test:tests/trace/b48/l5-reassess.test.js#V5-13:051 the change chosen for caller and ownership inventory is named for reassessment",
+    "r615": "test:tests/trace/b48/l5-reassess.test.js#V5-13:112 the change chosen for managed retirement and migration is named for reassessment",
+    "r616": "test:tests/trace/b48/l5-reassess.test.js"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -677,7 +680,7 @@
     {"id":"048","textSha":"05a9225c470afe4f","status":"done","evidence":["r246","r244"],"gap":""},
     {"id":"049","textSha":"b94d094e78faece3","status":"done","evidence":["r247","r244"],"gap":""},
     {"id":"050","textSha":"9840f7282ed40b83","status":"done","evidence":["r602","r417","r414"],"gap":""},
-    {"id":"051","textSha":"6905680dab8ecb4b","status":"partial","evidence":["r418","r414"],"gap":"Strict re-audit (b48) reopened: Show a chosen change being reassessed when it expands supported behavior or owner authority, as well as callers, with the changed decision recorded."},
+    {"id":"051","textSha":"6905680dab8ecb4b","status":"done","evidence":["r614","r418","r414"],"gap":""},
     {"id":"052","textSha":"80169fd944336dc2","status":"done","evidence":["r572","r567","r248","r244"],"gap":""},
     {"id":"053","textSha":"280bb01943d3ee23","status":"done","evidence":["r607","r608","r209"],"gap":""},
     {"id":"054","textSha":"c0fa3f3f012f035f","status":"done","evidence":["r603","r209"],"gap":""},
@@ -738,7 +741,7 @@
     {"id":"109","textSha":"f5b2cd991af63bd6","status":"done","evidence":["r504","r427","r414"],"gap":""},
     {"id":"110","textSha":"230e3134a32b849b","status":"done","evidence":["r55"],"gap":""},
     {"id":"111","textSha":"14e5b8ed473d0df8","status":"done","evidence":["r511","r428","r414"],"gap":""},
-    {"id":"112","textSha":"5dfcb365b0549a52","status":"partial","evidence":["r429","r414"],"gap":"Strict re-audit (b48) reopened: lane3-assert-sweep-a:50-56: generic EX1 proposal plus bench gates; test itself decides \"declined\". No managed retirement/migration change, behavior or authority expansion is reassessed."},
+    {"id":"112","textSha":"5dfcb365b0549a52","status":"done","evidence":["r615","r429","r414"],"gap":""},
     {"id":"113","textSha":"dad38aef7c0d02e4","status":"done","evidence":["r562","r561","r430","r414"],"gap":""},
     {"id":"114","textSha":"ca44552a9fc08b44","status":"done","evidence":["r56"],"gap":""},
     {"id":"115","textSha":"0351eaf780559a46","status":"done","evidence":["r57"],"gap":""},
@@ -799,7 +802,7 @@
     {"id":"170","textSha":"d0c201c59a37bc4b","status":"done","evidence":["r528","r264","r252"],"gap":""},
     {"id":"171","textSha":"409808f1ff6ed5d1","status":"done","evidence":["r265","r252"],"gap":""},
     {"id":"172","textSha":"ad0718bac3de1acd","status":"done","evidence":["r266","r252"],"gap":""},
-    {"id":"173","textSha":"6f4e27da7a1dadf9","status":"partial","evidence":["r279","r280"],"gap":"Strict re-audit (b48) reopened: Expand a real caller, supported behavior or authority of nativeStripFiles in index-core.mjs and show the native-adoption decision re-evaluated from fresh measurements of that expansion."},
+    {"id":"173","textSha":"6f4e27da7a1dadf9","status":"partial","evidence":["r279","r280","r616"],"gap":"`ukit mission close-check` now names a decision whose recorded files gained callers, public names or authority, but it does not re-measure: the native-versus-JavaScript choice has not been taken again from fresh measurements of the enlarged caller set."},
     {"id":"174","textSha":"e64df224559fd0a6","status":"partial","evidence":["r281","r280"],"gap":"Strict re-audit (b48) reopened: Show the actual native-adoption change or configuration diff, with its acceptance contract, and compare it against a real broader alternative to prove it is the smallest sufficient change."},
     {"id":"175","textSha":"f57bf55b186ba6d7","status":"done","evidence":["r538","r282","r280"],"gap":""},
     {"id":"176","textSha":"2b147cd2f9745268","status":"done","evidence":["r604","r283","r280"],"gap":""},

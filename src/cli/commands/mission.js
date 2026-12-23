@@ -175,7 +175,7 @@ export function printMissionHelp(log = console.log) {
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
   log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--scope s] [--deadline-min N] | job end <id> <outcome> [ref] [--reported <outcome>] [--scope executed] [--candidate <ran-on>]');
   log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"] [--result ok|fail] | trace');
-  log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected] [--task T] [--req R]');
+  log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected] [--task T] [--req R] [--files a,b  close-check names what the files gained since: callers, public functions, wider authority]');
   log('  plan grant <version> [--action publish] [--by owner] [--channel next]  V5-14 grant bound to the current candidate and channel (default latest; needed when releaseGates name release-grant)');
   log('  plan authority <version> [--action publish] [--channel latest] [--candidate id]  does a recorded grant cover exactly this request? exit 0 = reuse it, 1 = names what differs');
   log('  plan expansion propose <id> "<title>" [--evidence e] [--modules a,b] [--value v] [--scope s] | expansion accepted|declined <id>');
@@ -300,8 +300,8 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'decision') {
     const rejected = flag(args, '--rejected') === true; const scope = flag(args, '--scope');
     const str = (v) => (typeof v === 'string' ? v : '');
-    const taskId = str(flag(args, '--task')); const reqId = str(flag(args, '--req'));
-    done(await plan.recordDecision({ ...ctx, id: args[0], decision: args.slice(1).join(' '), scope: str(scope), rejected, taskId, reqId }), `decision ${args[0]} recorded`);
+    const taskId = str(flag(args, '--task')); const reqId = str(flag(args, '--req')); const files = str(flag(args, '--files')).split(',').filter(Boolean);
+    done(await plan.recordDecision({ ...ctx, id: args[0], decision: args.slice(1).join(' '), scope: str(scope), rejected, taskId, reqId, files }), `decision ${args[0]} recorded`);
     return;
   }
   if (sub === 'grant') {
@@ -796,6 +796,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         for (const i of rep.items) log(safe(`[UKit]   - ${i}`));
         for (const d of rep.deferred || []) log(safe(`[UKit]   deferred: ${d.id} (${d.reason})`));
         for (const d of rep.cancelled || []) log(safe(`[UKit]   cancelled: ${d.id} (${d.reason})`));
+        for (const d of rep.staleDecisions || []) log(safe(`[UKit]   decision to reassess: ${d.id} (${d.reasons.join('; ')})`));
         for (const w of rep.warnings) log(`[UKit]   warning: ${w.id} ${w.code}`);
         if (rep.releaseScope && !rep.releaseScope.applicable) log(safe(`[UKit]   release: not applicable (${rep.releaseScope.reason}, ${rep.releaseScope.requirement})`));
         if (closed) log('[UKit] mission: goal closed (closure-verified).');

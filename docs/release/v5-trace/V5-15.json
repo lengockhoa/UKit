@@ -494,7 +494,8 @@
     "r479": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:270 the refusals and notes reach the ordinary paths and followin",
     "r480": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:272 failures are injected only into the disposable project, and ",
     "r481": "test:tests/trace/b48/l5-continue.test.js#V5-16:115 V5-15:219 the profiling work: the profile of the index build, the meas",
-    "r482": "test:tests/trace/b48/l5-defect.test.js#V5-15:294 the installed lookups name the defect, every entry point it "
+    "r482": "test:tests/trace/b48/l5-defect.test.js#V5-15:294 the installed lookups name the defect, every entry point it ",
+    "r483": "test:tests/trace/b48/l5-reassess.test.js#V5-15:051 the change chosen for project and master binding is named for reassessment"
   },
   "requirements": [
     {"id":"001","textSha":"98cfcc0c070ff49d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -547,7 +548,7 @@
     {"id":"048","textSha":"8f507bb5566d13d4","status":"done","evidence":["r423"],"gap":""},
     {"id":"049","textSha":"d7cea4633c17ecc9","status":"done","evidence":["r424"],"gap":""},
     {"id":"050","textSha":"a06ce4b0fa742f9f","status":"done","evidence":["r447"],"gap":""},
-    {"id":"051","textSha":"a366a55f36ae03ab","status":"partial","evidence":[],"gap":"no test body demonstrating this behaviour: 'Reassess the chosen change for project and master binding if it expands affected callers, supported behavior, or owner authority.'"},
+    {"id":"051","textSha":"a366a55f36ae03ab","status":"done","evidence":["r483"],"gap":""},
     {"id":"052","textSha":"4eb057f6fdbaf4aa","status":"done","evidence":["r457","r458","r339","r340"],"gap":""},
     {"id":"053","textSha":"31702dcc0493d974","status":"done","evidence":["r275","r270"],"gap":""},
     {"id":"054","textSha":"890b86b7023a836e","status":"done","evidence":["r448","r348","r346"],"gap":""},

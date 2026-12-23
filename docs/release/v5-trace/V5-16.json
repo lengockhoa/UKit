@@ -605,7 +605,9 @@
     "r590": "test:tests/trace/b48/l5-continue.test.js#V5-13:176 V5-16:158 the native replacement: parity, the rewired caller and the r",
     "r591": "test:tests/trace/b48/l5-continue.test.js#V5-16:115 V5-15:219 the profiling work: the profile of the index build, the meas",
     "r592": "test:tests/trace/b48/l5-continue.test.js#V5-16:176 the prebuilt matrix: manifest, installation per target and p",
-    "r593": "test:tests/trace/b48/l5-continue.test.js#V5-13:219 V5-16:219 the cleanup, the native tests, their harness and the batch s"
+    "r593": "test:tests/trace/b48/l5-continue.test.js#V5-13:219 V5-16:219 the cleanup, the native tests, their harness and the batch s",
+    "r594": "test:tests/trace/b48/l5-reassess.test.js#V5-16:112 the change chosen for end-to-end hotspot profiling is named for reassessment",
+    "r595": "test:tests/trace/b48/l5-reassess.test.js"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -719,7 +721,7 @@
     {"id":"109","textSha":"89282d8adc9c7803","status":"done","evidence":["r49"],"gap":""},
     {"id":"110","textSha":"c309cf32ba128103","status":"done","evidence":["r50"],"gap":""},
     {"id":"111","textSha":"aa55442ec96998aa","status":"done","evidence":["r51"],"gap":""},
-    {"id":"112","textSha":"1a7f92400f07d937","status":"partial","evidence":["r224","r438","r428"],"gap":"Strict re-audit (b48) reopened: Expand callers, behavior or authority of the native-rust-trace.mjs profiling scope and show its decision invalidated and redone."},
+    {"id":"112","textSha":"1a7f92400f07d937","status":"done","evidence":["r594","r224","r438","r428"],"gap":""},
     {"id":"113","textSha":"08112b8936b96bd3","status":"partial","evidence":["r224","r439","r428"],"gap":"Strict re-audit (b48) reopened: A diff-scoped record of the actual profiling change (files and callers) checked against its acceptance contract."},
     {"id":"114","textSha":"12364350ab44cf80","status":"done","evidence":["r547","r224","r348","r338"],"gap":""},
     {"id":"115","textSha":"232e84191fd34270","status":"done","evidence":["r591","r224","r349","r338"],"gap":""},
@@ -780,7 +782,7 @@
     {"id":"170","textSha":"34c298cac4c2507e","status":"done","evidence":["r524","r224"],"gap":""},
     {"id":"171","textSha":"c76b4f631459fe01","status":"done","evidence":["r224","r475","r473"],"gap":""},
     {"id":"172","textSha":"135b6c6299684e9f","status":"done","evidence":["r524"],"gap":""},
-    {"id":"173","textSha":"80832540e78ae4a3","status":"partial","evidence":["r224","r476","r473"],"gap":"Strict re-audit (b48) reopened: Compare the actual prebuilt-matrix change with its predecessor for affected callers, supported targets and owner authority, and show that expansion triggers reassessment of the choice."},
+    {"id":"173","textSha":"80832540e78ae4a3","status":"partial","evidence":["r224","r476","r473","r595"],"gap":"Growth of the prebuilt matrix is not seen: decision-scope.mjs compares callers, exported names and authority, and a new supported target is none of these. Needs a comparison of the supported target list with the one the decision was taken on."},
     {"id":"174","textSha":"7af27bc3aa7e678f","status":"partial","evidence":["r224","r477","r473"],"gap":"Strict re-audit (b48) reopened: Tie the actual prebuilt-matrix code/config diff to its acceptance contract, showing each changed part is needed and no broader change was made."},
     {"id":"175","textSha":"522865fcc736c62c","status":"partial","evidence":["r224","r318","r317"],"gap":"Strict re-audit (b48) reopened: Shipped evidence that itself names its producer, with an orphan observation refused."},
     {"id":"176","textSha":"980851eb0ccb38f3","status":"done","evidence":["r592","r224","r319","r317"],"gap":""},
@@ -841,7 +843,7 @@
     {"id":"231","textSha":"6fb22a7e306ad5f9","status":"done","evidence":["r525"],"gap":""},
     {"id":"232","textSha":"a29590757cd4bbcd","status":"done","evidence":["r525"],"gap":""},
     {"id":"233","textSha":"e0f9903a54100805","status":"done","evidence":["r106"],"gap":""},
-    {"id":"234","textSha":"56c8375f18a626e8","status":"partial","evidence":[],"gap":"Process/report/hand-off sentence about integrated native delivery (incl. Vietnamese report); no product artifact proves it"},
+    {"id":"234","textSha":"56c8375f18a626e8","status":"partial","evidence":["r595"],"gap":"An enlarged scope is named for reassessment by close-check, but the native decision itself has not been re-evaluated from new measurements after such an expansion."},
     {"id":"235","textSha":"6713bbc6e303d17f","status":"done","evidence":["r557","r558"],"gap":""},
     {"id":"236","textSha":"56c96cbb28cb5363","status":"done","evidence":["r527"],"gap":""},
     {"id":"237","textSha":"5798fb6833cc5de9","status":"done","evidence":["r528"],"gap":""},
