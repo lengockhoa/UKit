@@ -139,6 +139,18 @@ describe('UVE part 2: a miss is recorded, investigated, corrected and measured a
     expect(JSON.stringify(plan.coverage.missingEdges)).toContain('bin/rate.js');
     expect(JSON.stringify(plan.coverage.missingEdges)).toContain('tests/run.test.js');
   });
+  it('UVE-P2:L164 every planted fault, not a sample, has its failing tests, its selection and its misses recorded, and every one is run again after the correction', () => {
+    const by = Object.fromEntries(second.results.map((r) => [r.mutationDigest, r]));
+    expect(first.results.length).toBeGreaterThanOrEqual(5); expect(Object.keys(by).sort()).toEqual(first.results.map((r) => r.mutationDigest).sort());
+    for (const r of first.results) {
+      const again2 = by[r.mutationDigest]; const at = `${r.id} ${r.file}`;
+      for (const x of [r, again2]) { expect(x.error ?? null, at).toBeNull(); expect(x.accountingEqual, at).toBe(true); expect(x.selected, at).toBeGreaterThanOrEqual(x.failingTests.length - x.falseNegatives.length); expect(x.detected, at).toBe(x.failingTests.length > 0); }
+      expect(again2.failingTests, at).toEqual(r.failingTests); // the same fault breaks the same tests
+      expect(r.falseNegatives.every((f) => r.failingTests.includes(f)), at).toBe(true); expect((r.falseNegativeEvidence ?? []).map((e) => e.file), at).toEqual(r.falseNegatives);
+      expect(again2.falseNegatives, at).toEqual([]);
+    }
+    expect(first.results.some((r) => r.falseNegatives.length)).toBe(true);
+  });
   it('UVE-P2:L170 the identical faults are repeated and none is missed', () => {
     expect(hit(second).map((r) => r.mutationDigest)).toEqual(hit(first).map((r) => r.mutationDigest));
     for (const r of hit(second)) { expect(r.failingTests).toEqual(['tests/run.test.js']); expect(r.falseNegatives).toEqual([]); }

@@ -69,7 +69,8 @@ describe('UVE part 2: lean scan of the shipped code', () => {
     while (queue.length) { const f = queue.pop(); if (seen.has(f)) continue; seen.add(f); for (const m of text[f].matchAll(/['"]\.\/((?:uve|test-batches)[\w-]*\.mjs)['"]/g)) queue.push(ENGINE + m[1]); }
     expect(engine.length).toBeGreaterThan(8); expect(engine.filter((f) => !seen.has(f))).toEqual([]); // a module only tests keep alive is dead for users
   });
-  it('the plan, the list of tests, the refusal and the cancellation each have one implementation, and the second way to start a batch that only tests use is named', () => {
+  it('UVE-P2:L448 after integration the scan covers the merged tree: the modules of both halves are in it, and the plan, the list of tests, the refusal and the cancellation each have one implementation, and the second way to start a batch that only tests use is named', () => {
+    expect(shipped).toEqual(expect.arrayContaining(at('uve-candidate.mjs', 'uve-evidence-inputs.mjs', 'uve-preflight.mjs', 'uve-shadow.mjs', 'uve-test-index.mjs', 'uve-worker-protocol.mjs', 'uve.mjs', 'test-batches.mjs')));
     const engine = code.filter((f) => /\/index\/(uve|test-batches|verification-plan)[\w-]*\.mjs$/.test(f)); const owners = (re) => engine.flatMap((f) => (text[f].match(re) ?? []).map(() => f));
     expect(owners(/function buildPlan\(/g)).toEqual(at('uve.mjs')); expect(owners(/\bbuildPlan\(\{(?! root, universe, changed, base = )/g)).toEqual(at('uve.mjs')); // planWithUve is its only caller
     expect(owners(/test-index-\$|function discoverIndexed\(/g).every((f) => f === at('uve-test-index.mjs')[0])).toBe(true); expect(owners(/openCaseIndex|listCases/g)).toEqual([]);
