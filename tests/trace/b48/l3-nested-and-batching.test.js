@@ -1,9 +1,11 @@
-// @test-size small
+// @test-size medium
 // Nested workers count against the same limit; measured batch times decide whether a worker process is reused.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { dispatchStep } from '../../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { benchReuseDecision, isolationPolicy } from '../../../template_project/.claude/ukit/index/test-batches.mjs';
+import { accepted } from './_l3-live.js';
 import { cleanRoots, mkRoot } from '../../mission/_wp3-helpers.js';
 
 afterEach(cleanRoots);
@@ -47,5 +49,16 @@ describe('nested launches and batch reuse', () => {
     expect(benchReuseDecision({ batchMs, reuseMs: [9000], orderDiffs: bench.orderDependence }).persistentReuse).toBe(false);
     expect(benchReuseDecision({ batchMs, reuseMs, orderDiffs: { reuseVsFresh: ['x'] } }).persistentReuse).toBe(false);
     expect(benchReuseDecision({ batchMs: [], reuseMs })).toMatchObject({ persistentReuse: false, reason: expect.stringMatching(/unverified/) });
+  });
+
+  it('V5-04:429 the package that was measured was built against the accepted master text, and every level used that package', () => {
+    const { runs } = read('v5-b48-l3-concurrency'); const record = read('v5-b48-l3-concurrency-record');
+    const master = read('v5-b48-l3-accepted-master-bytes'); expect(JSON.stringify(master)).toContain(record.master.fileSha256);
+    for (const commit of new Set(runs.map((r) => r.candidate.commit))) {
+      const ledger = JSON.parse(execFileSync('git', ['show', `${commit}:docs/release/v5-trace/V5-04.json`], { encoding: 'utf8', maxBuffer: 1 << 26 }));
+      expect(ledger.sources[0]).toMatchObject({ ref: `${record.master.file}#${record.master.lines}`, sha256: record.master.sectionSha256, requirements: 500 });
+    }
+    expect(JSON.parse(fs.readFileSync('docs/release/v5-trace/V5-04.json', 'utf8')).sources[0].sha256).toBe(record.master.sectionSha256); // unchanged since
+    for (const r of runs) { expect(r.candidate).toEqual(runs[0].candidate); expect(accepted(r)).toBeGreaterThan(0); } // including the merge that closes each run
   });
 });
