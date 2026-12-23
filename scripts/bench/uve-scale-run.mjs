@@ -3,6 +3,7 @@
 // refresh-index and `test-batches run --changed`, next to plain vitest over the whole project. (uve-scale.mjs models selection with code of its own.)
 //   node scripts/bench/uve-scale-run.mjs --scratch <new dir> --out <file> [--sizes 1000,5000] [--reps 1]
 // --sizes none --real <name>=<clone>=<leaf module>=<core module>,... measures existing projects with their own tests instead.
+// --narrow measures one fixed change that four test files depend on, in projects whose files declare what they read.
 // macOS only: disk I/O and processes come from proc_pid_rusage, sampled every 250 ms over the process tree, so the last
 // quarter second of a short process can be missing. Needs a native binary (UKIT_NATIVE_BIN or prebuilds/).
 import { spawn, spawnSync } from 'node:child_process';
@@ -121,6 +122,28 @@ export async function measureSize(root, cases, env, log = () => {}) {
   return row;
 }
 
+/** Every test file that reads its fixture through node:fs says so, the way a project declares it: which file, and why that is all. */
+export function declareInputs(root) {
+  const evidenceContracts = {};
+  for (const n of fs.readdirSync(path.join(root, 'tests'))) {
+    const fixture = /^import fs .*[\s\S]*new URL\('\.\.\/([^']+)'/m.exec(fs.readFileSync(path.join(root, 'tests', n), 'utf8'))?.[1];
+    if (fixture) evidenceContracts[`tests/${n}`] = { allow: { filesystem: 'reads only its own fixture' }, inputs: [fixture] };
+  }
+  const file = path.join(root, '.ukit/storage/test-batches.json'); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify({ evidenceContracts }));
+  return Object.keys(evidenceContracts).length;
+}
+
+/** The same narrow change at every size: one module that exactly `reach` test files import, in a project that declares its inputs. */
+export async function measureNarrow(root, cases, env, log = () => {}, reach = 4) {
+  const { gen, git, write, read } = prepare(root, cases); const declared = declareInputs(root); await openGate(root); git('add', '-A'); git('commit', '-qm', 'base');
+  const row = { cases, testFiles: gen.files, declared, reach, steps: {} }; const { verify } = stepper({ root, row, git, env, log });
+  const tests = fs.readdirSync(path.join(root, 'tests')).filter((t) => t.endsWith('.test.js')).map((t) => read(`tests/${t}`));
+  const target = gen.mods.find((m) => m.layer === 5 && tests.filter((t) => t.includes(`'../${m.f}'`)).length === reach).f;
+  await verify('cold-cache'); await verify('warm-unchanged', []);
+  write(target, read(target).replace(/\) % 1000003;/, ') % 1000003 + 0;')); await verify('narrow-change', [target]);
+  return row;
+}
+
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const scratch = arg('--scratch'); const outFile = arg('--out');
   if (!scratch || !outFile || process.platform !== 'darwin') { console.error('usage (macOS): uve-scale-run.mjs --scratch <new dir> --out <file> [--sizes 1000,5000] [--reps 1]'); process.exit(2); }
@@ -136,7 +159,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
   }
   for (const size of sizes === 'none' ? [] : sizes.split(',').map(Number)) for (let rep = 1; rep <= Number(arg('--reps', '1')); rep += 1) {
     const root = path.join(fs.realpathSync(scratch), `p${size}-${rep}`);
-    doc.results.push({ rep, ...await measureSize(root, size, process.env, (l) => console.error(`[scale] ${l}`)) });
+    doc.results.push({ rep, ...await (process.argv.includes('--narrow') ? measureNarrow : measureSize)(root, size, process.env, (l) => console.error(`[scale] ${l}`)) });
     fs.writeFileSync(outFile, `${JSON.stringify(doc, null, 1)}\n`); fs.rmSync(root, { recursive: true, force: true });
   }
 }

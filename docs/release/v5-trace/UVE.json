@@ -805,7 +805,10 @@
     "r783": "test:tests/trace/b48/l1-permissions.test.js#UVE:316 nothing that needed a permission rule lost it, and nothing new",
     "r784": "test:tests/trace/b48/l1-permissions.test.js#UVE:316 every guard still stands before every tool it stood before",
     "r785": "test:tests/trace/b48/l1-permissions.test.js#UVE:316 each destructive command and protected file that was stopped t",
-    "r786": "doc:docs/release/evidence/v5-b48-l1-permissions-baseline.json"
+    "r786": "doc:docs/release/evidence/v5-b48-l1-permissions-baseline.json",
+    "r787": "test:tests/trace/b48/l1-narrow-run.test.js#UVE:400 ten times the tests: the same four files run and the time stay",
+    "r788": "test:tests/trace/b48/l1-narrow-run.test.js#UVE:400 files that read nothing declare nothing",
+    "r789": "doc:docs/release/evidence/v5-b48-l1-narrow-run.json"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -817,7 +820,7 @@
     {"id":"007","textSha":"f98e26d46e5bfbbe","status":"partial","evidence":["r1","r195","r196"],"gap":"The names of all cases before the engine and now were compared: 157 went away, each with its commit and reason, none because of size or speed (docs/release/evidence/v5-b48-l1-test-changes.json). Open: the comparison is by name, so a case that kept its name but checks less today would not show."},
     {"id":"008","textSha":"f2c15301a63edd88","status":"done","evidence":["r477","r479","r534","r449","r1","r195","r196"],"gap":""},
     {"id":"009","textSha":"45671e547f6ae01a","status":"done","evidence":["r376","r477","r534","r449","r1","r195","r196"],"gap":""},
-    {"id":"010","textSha":"1b342751aea3529d","status":"partial","evidence":["r1","r195","r196"],"gap":"A leaf edit in this repository skipped 325 of 1242 test files (1829 s to 1464 s, measured-run-2026-12-10.json), so most of the cost still follows the size of the suite; the generated projects show the same through files that read the filesystem themselves (see UVE:400). The reuse gate also needs a new CI shadow run after the uve.mjs changes of this batch. Needed: reuse for tests with observed file reads, a reopened gate and a measurement where a small change costs about its affected tests."},
+    {"id":"010","textSha":"1b342751aea3529d","status":"partial","evidence":["r1","r195","r196"],"gap":"In generated projects that declare what their tests read, the same narrow change costs 4 to 5 s at 1,000, 5,000 and 10,000 cases (v5-b48-l1-narrow-run.json). In this repository a leaf edit skipped 325 of 1242 test files (1829 s to 1464 s, measured-run-2026-12-10.json), so most of the cost still follows the size of the suite: its tests start processes and read files without declaring them. Needed: declared inputs for those files, a CI shadow run on the changed uve.mjs that opens the gate again, and a new measurement here."},
     {"id":"011","textSha":"2490f00a339722b3","status":"partial","evidence":["r1","r195","r196"],"gap":"Listing 100,000 tests and querying their graph is measured (v5-b48-l1-impact-memory); a full verification at that size is not."},
     {"id":"012","textSha":"942c6f2f40261d67","status":"done","evidence":["r490","r535","r1","r195","r196"],"gap":""},
     {"id":"013","textSha":"c4314b29a3f2b0bb","status":"done","evidence":["r480","r536","r537","r1","r195","r196"],"gap":""},
@@ -1207,7 +1210,7 @@
     {"id":"397","textSha":"a8afb5e94f67da0d","status":"done","evidence":["r651","r652","r9"],"gap":""},
     {"id":"398","textSha":"80e694a314d669bc","status":"done","evidence":["r642","r634","r9"],"gap":""},
     {"id":"399","textSha":"322eae88552dc421","status":"partial","evidence":["r9"],"gap":"At 10,000 cases a small change took 16 s wall and a shared-core change 137 s (v5-b48-l1-scale-run.json, busy machine), but this repository's own full verification took p50 14.3 min (docs/release/uve-benchmark-report.md), so the 10-minute target is not met on the real workload."},
-    {"id":"400","textSha":"f925be5ddeab3fb7","status":"partial","evidence":["r9"],"gap":"For the same small change the executed files are 54 of 500 at 10,000 cases, because files that read the filesystem themselves (a tenth of the project) run every time; that part grows with the project. Needs declared inputs for those files, and a series that shows a flat cost."},
+    {"id":"400","textSha":"f925be5ddeab3fb7","status":"done","evidence":["r787","r788","r789","r9"],"gap":""},
     {"id":"401","textSha":"982629338918b45c","status":"done","evidence":["r338","r339","r363","r348","r342","r362"],"gap":""},
     {"id":"402","textSha":"af993597a16f8c98","status":"done","evidence":["r212","r213"],"gap":""},
     {"id":"403","textSha":"4a4e8eb005659fe7","status":"done","evidence":["r214","r215"],"gap":""},
