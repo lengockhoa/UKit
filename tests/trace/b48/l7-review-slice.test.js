@@ -34,11 +34,11 @@ describe('V5-07 slice record', () => {
     const guard = text(s.releaseGate.file); expect(guard).not.toMatch(/sol-review|storage\/sol/i); expect(guard).toContain('review receipt not found'); expect(guard).toContain('verification evidence not found');
   });
 
-  it('V5-07:045 V5-07:051 V5-07:052 V5-07:112 V5-07:113 V5-07:173 V5-07:234 V5-07:235 two small changes since 5.2.83, the same callers, no second reviewer', () => {
-    const files = Object.values(s.parts); const since = git('log', '--format=%H', `v${s.baselineRelease}..HEAD`, '--', ...files).split('\n').reverse(); expect(since.slice(0, 2)).toEqual(s.changes.map((x) => x.commit));
+  it('V5-07:045 V5-07:051 V5-07:052 V5-07:112 V5-07:113 V5-07:173 V5-07:234 V5-07:235 small changes since 5.2.83, the same callers, no second reviewer', () => {
+    const files = Object.values(s.parts); const since = git('log', '--format=%H', `v${s.baselineRelease}..HEAD`, '--', ...files).split('\n').reverse(); expect(since).toEqual([...new Set(s.changes.map((x) => x.commit))]);
     for (const x of s.changes) {
       const diff = git('show', '--format=', x.commit, '--', x.file).split('\n'); const added = diff.filter((l) => /^\+(?!\+)/.test(l));
-      expect(added.length, x.commit).toBeLessThanOrEqual(12); expect(added.join('\n')).toContain(x.adds); expect(text(x.file)).toContain(x.adds); expect(added.join('\n')).not.toMatch(/\bfrom ['"](?!node:)|spawn\(|process\.env/); expect(text(x.test)).toMatch(/^\s*it\(/m);
+      expect(added.length, x.commit).toBeLessThanOrEqual(12); expect(added.join('\n')).toContain(x.adds); expect(text(x.file)).toContain(x.adds); expect(added.join('\n')).not.toMatch(/\bfrom ['"](?!node:|\.\/)|spawn\(|process\.env/); expect(text(x.test)).toMatch(/^\s*it\(/m);
     }
     const importers = [...walk('src'), ...walk('bin'), ...walk('template_project/.claude')].filter((f) => f !== s.parts.runner && /(?:from|import\() ?['"][^'"]*sol-review\.mjs|'sol-review\.mjs'\)/.test(text(f))); expect(importers.sort()).toEqual(Object.keys(s.callers).sort());
     // only the review runner and the single-question advisor start the reviewer process

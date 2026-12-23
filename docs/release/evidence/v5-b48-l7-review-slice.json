@@ -78,6 +78,41 @@
    "adds": "const elsewhere",
    "contract": "a decision on a plan finding sent with the final call is recorded on the plan instead of refusing the whole call",
    "test": "tests/hooks/solReviewConvergence.test.js"
+  },
+  {
+   "commit": "680258a9b974651a8f354da19a57adbad4fc7f5d",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "scopeRef",
+   "contract": "a review job and its findings name the requirement they were made for",
+   "test": "tests/trace/b48/l7-effect-scope.test.js"
+  },
+  {
+   "commit": "680258a9b974651a8f354da19a57adbad4fc7f5d",
+   "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+   "adds": "sessionScope",
+   "contract": "an advisor call names the requirement it was asked for",
+   "test": "tests/trace/b48/l7-effect-scope.test.js"
+  },
+  {
+   "commit": "55c9a411c672ff6caece86d4d8db5d8dc1b7499c",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "state: 'unavailable'",
+   "contract": "status shows an attempt that ended without a usable answer, with the next step",
+   "test": "tests/trace/b48/l7-review-rest.test.js"
+  },
+  {
+   "commit": "55c9a411c672ff6caece86d4d8db5d8dc1b7499c",
+   "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+   "adds": "usage.?limit",
+   "contract": "a usage-limit message of the Codex CLI is an unavailable reviewer, not a failed review",
+   "test": "tests/trace/b48/l7-review-rest.test.js"
+  },
+  {
+   "commit": "e853e506d846b841c5e1aab3ca37059d3cf7a90d",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "recordReviewRun",
+   "contract": "the task record keeps each reviewer call; the verdict still opens and closes nothing",
+   "test": "tests/trace/b48/l7-review-record.test.js"
   }
  ],
  "scope": {

@@ -4,20 +4,20 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **3467** (partial 3465, open 2).
+Tổng mục chưa xong: **3433** (partial 3431, open 2).
 
 ## Nhóm
 
 | Nhóm | Số mục | Ý nghĩa |
 |---|---:|---|
 | owner | 18 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
-| report | 157 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
+| report | 156 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 514 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
-| test | 194 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 1170 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| test | 188 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
+| live | 1157 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 337 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 329 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 748 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 734 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
@@ -31,10 +31,10 @@ Tổng mục chưa xong: **3467** (partial 3465, open 2).
 | V5-04 | 1 | 10 | 0 | 6 | 31 | 21 | 0 | 62 | 131 |
 | V5-05 | 0 | 6 | 0 | 6 | 116 | 2 | 0 | 21 | 151 |
 | V5-06 | 0 | 10 | 0 | 19 | 134 | 3 | 0 | 22 | 188 |
-| V5-07 | 0 | 3 | 0 | 2 | 12 | 0 | 0 | 11 | 28 |
+| V5-07 | 0 | 2 | 0 | 0 | 7 | 0 | 0 | 7 | 16 |
 | V5-08 | 0 | 10 | 0 | 25 | 66 | 13 | 0 | 18 | 132 |
 | V5-09 | 0 | 1 | 0 | 4 | 1 | 0 | 0 | 7 | 13 |
-| V5-10 | 0 | 1 | 0 | 8 | 12 | 1 | 0 | 14 | 36 |
+| V5-10 | 0 | 1 | 0 | 4 | 4 | 1 | 0 | 4 | 14 |
 | V5-11 | 0 | 2 | 0 | 12 | 102 | 6 | 0 | 96 | 218 |
 | V5-12 | 2 | 13 | 0 | 18 | 42 | 39 | 0 | 63 | 177 |
 | V5-13 | 0 | 2 | 0 | 3 | 40 | 23 | 0 | 68 | 136 |
@@ -69,7 +69,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-01 · Strict re-audit (bN) reopened: Only unknown-option check uses installed bin; source availability calls functions in-process, no entry-to-own
 - … 3 lý do khác, 3 mục
 
-### report — 157 mục, 44 lý do khác nhau
+### report — 156 mục, 43 lý do khác nhau
 
 - 62 · UVE, V5-01, V5-03, V5-04, V5-05, V5-06, V5-07, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19, V5-20 · Batch N re-triage (artifact, not n/a): no recorded evidence artifact yet — needs "…"
 - 12 · V5-05, V5-06 · Final-report step "…": process/report item, no product artifact proves it
@@ -86,15 +86,15 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-12 · comparator N.N.N named in doc only; no committed evidence artifact for the vN arm
 - 1 · V5-03 · final report counts N owner AskUserQuestion prompts in Vietnamese, but for candidate N.N.N; not refreshed for current candidate
 - 1 · V5-03 · final report evidence (cNe) is for N.N.N and uses a synthetic host event; no current-candidate concise evidence for this row
-- … 29 lý do khác, 29 mục
+- … 28 lý do khác, 28 mục
 
 ### uve — 514 mục, 1 lý do khác nhau
 
 - 514 · UVE-P2 · Theme-level UVE coverage only; no line-specific proof recorded for this entry.
 
-### test — 194 mục, 107 lý do khác nhau
+### test — 188 mục, 102 lý do khác nhau
 
-- 46 · UVE, V5-01, V5-02, V5-03, V5-08, V5-10, V5-11, V5-12, V5-13, V5-15, V5-17, V5-18 · Batch N re-triage (product, not n/a): no direct test yet — needs "…"
+- 45 · UVE, V5-01, V5-02, V5-03, V5-08, V5-10, V5-11, V5-12, V5-13, V5-15, V5-17, V5-18 · Batch N re-triage (product, not n/a): no direct test yet — needs "…"
 - 25 · V5-05, V5-06 · No test shows this sentence: "…"; needs a test of the named behaviour, not found in tests/
 - 7 · V5-19 · Implement directive "…": existing vNTelemetry/dispatchSpan/delay tests do not pin this exact behaviour
 - 6 · UVE · no lean pass over UVE modules; upgrade from N.N.x state not tested in migration-check
@@ -109,9 +109,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-01 · AN-AN links only at theme level in the acceptance matrix
 - 1 · V5-08 · AN, AN, AN and AN fixtures exist; AN-AN are not mapped to tests so their covered cases are not linked
 - 1 · V5-03 · audit downgrade: Declined rewrite stays out of scope; separation from external effects not exercised.
-- … 92 lý do khác, 92 mục
+- … 87 lý do khác, 87 mục
 
-### live — 1170 mục, 464 lý do khác nhau
+### live — 1157 mục, 451 lý do khác nhau
 
 - 122 · V5-05, V5-06 · Needs authentic installed/live observation for "…"; only source or fixture tests exist
 - 53 · V5-18, V5-19 · Integrated-journey, delivery or report step "…": needs real installed-consumer/registry/owner-report evid
@@ -128,7 +128,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 14 · V5-05, V5-06 · Integrated journey step "…": release-gate evidence on the exact candidate, no standing test
 - 14 · V5-12 · no equal-quality concurrency comparison: n=N/N runs not green, n=N timed out; no installed-path live N-subagent run
 - 14 · UVE · no live eval; default off
-- … 449 lý do khác, 707 mục
+- … 436 lý do khác, 694 mục
 
 ### measure — 337 mục, 207 lý do khác nhau
 
@@ -168,11 +168,11 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 7 · UVE · Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact
 - … 18 lý do khác, 19 mục
 
-### unclassified — 748 mục, 543 lý do khác nhau
+### unclassified — 734 mục, 541 lý do khác nhau
 
-- 187 · UVE, V5-01, V5-02, V5-03, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19 · Batch N kept partial — remaining gap: "…"
-- 6 · V5-10, V5-13, V5-15 · Batch N proof rejected by the independent audit — remaining gap: "…"
+- 177 · UVE, V5-01, V5-02, V5-03, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19 · Batch N kept partial — remaining gap: "…"
 - 5 · V5-04, V5-11, V5-13, V5-16 · Reopened (bN full trace run): the delivery-scope determination now refuses to call a slice final while the ledger has open rows, so the earl
+- 4 · V5-13, V5-15 · Batch N proof rejected by the independent audit — remaining gap: "…"
 - 4 · V5-02, V5-18, V5-19, V5-20 · Strict re-audit (bN) reopened: Name the shipped files implementing VN-N and show those exact files in the verified candidate and in the publ
 - 3 · V5-05, V5-06, V5-11 · Strict re-audit (bN) reopened: Real `yarn release:verify` re-run after VN-N integration, after a source change and after an owner steering c
 - 2 · V5-01, V5-09 · Batch N kept partial: The product binds one owner STOP to one mission, and all sessions of a root share that mission (existing contract test
@@ -185,5 +185,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-04 · AN run via real runner but without independent light work running concurrently
 - 1 · V5-16 · AN/AN are memory/update cases; no native packaging update run for native artifact
 - 1 · V5-17 · AN/AN/AN/AN coverage is claimed in the acceptance matrix, closure of all is pending
-- … 528 lý do khác, 528 mục
+- … 526 lý do khác, 526 mục
 
