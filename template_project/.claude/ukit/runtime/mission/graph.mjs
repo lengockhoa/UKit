@@ -439,7 +439,7 @@ export function createGraph(snap) {
       return out && { ...out, masterRevision: { added: out.reqIds, kept, gone } };
     },
 
-    applyPrompt(prompt, { classification, revisionOf = [], otherTask = [] } = {}) {
+    applyPrompt(prompt, { classification, revisionOf = [], otherTask = [], peerPrompts = [] } = {}) {
       try {
         if (!prompt || prompt.origin === 'system' || !prompt.text) return null;
         const reqsNow = Object.values(s.reqs);
@@ -451,7 +451,7 @@ export function createGraph(snap) {
           if (listed.length) return g.applyRevision(prompt, known, listed);
         }
         const cls = classification || (prompt.relation ? { relation: prompt.relation, extracted: prompt.extracted } : null)
-          || classifyPrompt({ text: prompt.text, requirements: reqsNow });
+          || classifyPrompt({ text: prompt.text, requirements: reqsNow.filter((r) => !otherTask.includes(r.promptId)), peerPrompts });
         const relation = cls.relation;
         const extracted = cls.extracted || { requirements: [] };
         if (isBareGoOn(prompt.text)) return { relation, reqIds: [], taskIds: [], acIds: [] }; // orders nothing new

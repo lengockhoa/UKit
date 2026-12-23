@@ -480,7 +480,7 @@
     "installed versus fixture: the hook records the consumer project, never the package checkout",
     "environment, invocation, expected and observed result: schedule evidence rows hold invocation lane, files, outcome and denial",
     "terminal status: a captured delay with no end is reported UNKNOWN, an ended one is measured",
-    "failure, compatibility and migration coverage: a corrupt config keeps the installed hook recording with defaults",
+    "failure, compatibility and migration coverage: a corrupt config is refused by name, and the installed hook records with defaults again once it is valid",
     "platform coverage: a codex host limit applies to the CLI only, a claude limit to the installed hook only",
     "consumer coverage: the omp bridge in the installed project denies over its host limit and records the deny as over-cap"
    ],

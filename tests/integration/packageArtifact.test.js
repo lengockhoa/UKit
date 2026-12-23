@@ -644,6 +644,17 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // (release-steps.mjs is deliberately NOT excluded: the shipped verify-release.mjs imports
     // it, and `--post-publish` registry parity must load from installed copies.)
     '!scripts/release/publish-guard-core.mjs',
+    // Release steps that only run in the development checkout; no shipped file imports them (verify-release and its
+    // imports stay, because `--post-publish` must load from an installed copy).
+    '!scripts/release/staged-release.mjs',
+    '!scripts/release/installed-package-check.mjs',
+    '!scripts/release/run-core-batch.mjs',
+    '!scripts/release/flaky-policy.mjs',
+    '!scripts/e2e/real-v3-upgrade.mjs',
+    '!scripts/native/collect-prebuilds.mjs',
+    '!scripts/release/prepare-release-worktree.mjs',
+    // The registry of this repository's own documents; the shipped check reads the registry of the user's project.
+    '!manifests/documentation.yaml',
     // P0 size reduction (owner-approved, ceilings unchanged): repo-only maintainer tooling with no shipped src/bin/runtime
     // import. worktree-preflight backs the `worktree:preflight` dev script (a checkout-only command), measure-decision-gateway
     // is a benchmark harness run from tests, and codex-capability-probe is cited only by docs/manifest notes as the way the
@@ -672,9 +683,10 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/audit/test-speed-inventory.mjs',
     // Read-only maintainer inventory of repeated verification work; no shipped importer.
     '!scripts/audit/uve-lean-inventory.mjs',
-    // 3.5.3: the repo-only Release Policy overlay (rendered into this checkout's own CLAUDE.md/AGENTS.md).
-    // It must never reach installed projects; the renderer skips the overlay when the file is absent.
-    '!template_project/instructions/overlays/repo.md',
+    // 5.2.85: the sources CLAUDE.md/AGENTS.md/.omp/RULES.md are rendered from. The rendered files ship; the
+    // renderer is repo-only (excluded below), so nothing installed reads the sources. This also keeps the
+    // repo-only Release Policy overlay (3.5.3) out of installed projects.
+    '!template_project/instructions/**',
     // 3.5.5 size reduction: read only by tests (instructionRules/instructionRender/payloadDocs); no src, bin,
     // scripts, template_project or manifest reader ships it.
     '!manifests/instructionRules.yaml',

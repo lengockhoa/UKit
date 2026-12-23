@@ -306,7 +306,7 @@ function rank(text, reqs) {
     .filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
 }
 
-export function classifyPrompt({ text, requirements = [], origin = 'user' } = {}) {
+export function classifyPrompt({ text, requirements = [], origin = 'user', peerPrompts = [] } = {}) {
   try {
     if (origin === 'system') return { relation: null, extracted: null };
     const extracted = extractRequirements(text);
@@ -323,11 +323,13 @@ export function classifyPrompt({ text, requirements = [], origin = 'user' } = {}
 
     const supersedes = RE.supersede.test(f) && (REPLACES.test(f) || !ADDITIVE.test(f.trim()));
     if (supersedes && best && best.score >= AMBIGUOUS_MIN) {
-      const second = ranked[1];
-      const tie = second && best.score - second.score < 0.05;
-      if (best.score >= SUPERSEDE_MIN && !tie) return mk('supersedes', [best.id], best.score, 'supersede-cue+overlap');
+      const tied = ranked.filter((x) => best.score - x.score < 0.05);
+      const own = tied.filter((x) => !peerPrompts.includes(x.r.promptId)); // this session's own request wins a tie with another session's
+      const pick = tied.length === 1 ? best : own.length === 1 ? own[0] : null;
+      if (best.score >= SUPERSEDE_MIN && pick) return mk('supersedes', [pick.id], pick.score, 'supersede-cue+overlap');
+      const tie = tied.length > 1;
       // Bounded: a long master ties with many live reqs; an unbounded set fans out candidates x targets events.
-      const targets = tie ? ranked.filter((x) => best.score - x.score < 0.05).slice(0, MAX_TIE_TARGETS).map((x) => x.id) : [best.id];
+      const targets = tie ? tied.slice(0, MAX_TIE_TARGETS).map((x) => x.id) : [best.id];
       return mk('ambiguous', targets, best.score, tie ? 'supersede-tie' : 'supersede-sub-threshold');
     }
 

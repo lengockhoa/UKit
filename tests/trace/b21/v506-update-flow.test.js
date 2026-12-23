@@ -80,7 +80,7 @@ describe('V5-06 owner-managed policy and ordinary ukit update', () => {
     writeInstalledPkg(PKG);
     const good = await loadUpdate();
     await good.runUpdate({ packageVersion: '5.0.0', argv: [], cwd: proj, safety: good.safety });
-    expect(good.runInstall).toHaveBeenCalledWith({ projectRoot: proj });
+    expect(good.runInstall).toHaveBeenCalledWith({ projectRoot: proj, operationId: expect.stringMatching(/^update-/) });
     expect(process.exitCode).toBe(0);
   });
 
@@ -89,7 +89,7 @@ describe('V5-06 owner-managed policy and ordinary ukit update', () => {
     const ok = await loadUpdate();
     await ok.runUpdate({ packageVersion: '5.0.0', argv: [], cwd: proj, safety: ok.safety });
     expect(ok.runInstall).toHaveBeenCalledTimes(1);
-    expect(ok.runInstall).toHaveBeenCalledWith({ projectRoot: proj });
+    expect(ok.runInstall).toHaveBeenCalledWith({ projectRoot: proj, operationId: expect.stringMatching(/^update-/) });
     expect(ok.logs.some((l) => l.includes('Update complete — UKit 5.0.1 installed and project refreshed.'))).toBe(true);
 
     const missing = await loadUpdate({ installResult: { ran: false, reason: 'global-bin-not-found' } });
@@ -117,7 +117,7 @@ describe('V5-06 owner-managed policy and ordinary ukit update', () => {
     const { runCli } = await import('../../../src/cli/index.js');
     await runCli({ argv: ['update'], packageRoot: path.resolve(import.meta.dirname, '../../..'), projectRoot: proj, packageVersion: '5.0.0' });
     vi.doUnmock('../../../src/core/updateSafety.js');
-    expect(runInstall).toHaveBeenCalledWith({ projectRoot: proj });
+    expect(runInstall).toHaveBeenCalledWith({ projectRoot: proj, operationId: expect.stringMatching(/^update-/) });
     // the real hand-off runs the UPGRADED global package in a child process, cwd = project
     const calls = [];
     const spawnSync = (cmd, args, opts) => {
@@ -181,7 +181,7 @@ describe('V5-06 final package and update state verification', () => {
     // offline: the refresh still runs but the unverified integrity is surfaced as a warning
     const off = await loadUpdate();
     await off.runUpdate({ packageVersion: '5.0.0', argv: [], cwd: proj, safety: { ...off.safety, verifyInstalledPackage: () => off.actual.verifyInstalledPackage({ spawnSync: stubWith(null) }) } });
-    expect(off.runInstall).toHaveBeenCalledWith({ projectRoot: proj });
+    expect(off.runInstall).toHaveBeenCalledWith({ projectRoot: proj, operationId: expect.stringMatching(/^update-/) });
     expect(off.logs.some((l) => l.startsWith('[UKit] Warning:') && l.includes('integrity not verified'))).toBe(true);
   });
 });
