@@ -34,7 +34,7 @@ describe('b48 l5: recorded native cost and coverage', () => {
 
   it('V5-16:203 every operation that moved to Rust has native tests that notice a defect in it, and the installed runner reports which', () => {
     expect(E.coverage.defects.map((d) => d.op).sort()).toEqual([...NATIVE_OPS].sort());
-    expect([E.coverage.before, E.coverage.after]).toEqual([0, 0].map(() => ({ exitCode: 0, verdict: 'PASS', passed: 41, failed: [] })));
+    expect([E.coverage.before, E.coverage.after]).toEqual([0, 0].map(() => ({ exitCode: 0, verdict: 'PASS', passed: 55, failed: [] })));
     for (const d of E.coverage.defects) {
       expect(d, d.op).toMatchObject({ exitCode: 1, verdict: 'FAIL' }); expect(d.failed.some((id) => id.includes(`::${d.op}::tests::`)), d.op).toBe(true);
       const own = d.failed.map((id) => id.split('::').slice(1)); const text = Object.fromEntries(own.map(([m]) => [m, fs.readFileSync(path.join(CORE, `${m}.rs`), 'utf8')]));

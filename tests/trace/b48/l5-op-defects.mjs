@@ -10,6 +10,9 @@ export const DEFECTS = {
   strip: ["if ch == '*' && next == Some('/') {", "if ch == '*' {"],
   grep: ['let max_bytes = req.max_bytes.min(MAX_BYTES_CEILING);', 'let max_bytes = MAX_BYTES_CEILING;'],
   impact: ['if req.project_id.is_empty()', 'if !req.project_id.is_empty()'],
+  schedule: ['self.predicted_mb(&mems) <= self.req.limits.memory_mb', 'self.predicted_mb(&mems) <= f64::MAX'],
+  select: ['} else if !req.certain {', '} else if req.names.is_empty() {'],
+  judge: ['"error" => 4,', '"error" => 0,'],
 };
 export function runBatches(root) {
   const r = spawnSync(process.execPath, [path.join(root, '.claude/ukit/index/test-batches.mjs'), 'run', '--json'], { cwd: root, encoding: 'utf8', maxBuffer: 1e9, env: { ...process.env, CLAUDE_PROJECT_DIR: root, CARGO_NET_OFFLINE: 'true' } });

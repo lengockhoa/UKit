@@ -334,6 +334,26 @@ const buildRecord = async () => {
     nativeOps: [...loader.NATIVE_OPS],
     versionFromManifest: resolved.ok === true ? resolved.version : null,
   };
+  // every operation of the contract is asked one real request through the loader and the installed artifact; the answers are kept
+  const opRoot = tracker.tmp('op-surface'); const one = ['a.js']; const opDir = { nativeDir: naturalDirFor(proj) };
+  fs.writeFileSync(path.join(opRoot, 'a.js'), 'const keep = 1; // c\n');
+  const opRequests = {
+    discover: [{ root: opRoot, extensions: ['.js'], excludedDirs: [], maxBytes: 1000 }, (v) => v.files.map((f) => f.path)],
+    hash: [{ root: opRoot, files: one, maxBytes: 1000 }, (v) => v.files[0].sha256 === sha256File(path.join(opRoot, 'a.js'))],
+    grep: [{ root: opRoot, files: one, needles: ['keep'], maxBytes: 1000, maxMatchesPerFile: 3 }, (v) => v.files[0].lines],
+    strip: [{ root: opRoot, files: one, maxBytes: 1000 }, (v) => v.files[0].stripped],
+    schedule: [{ files: [{ file: 'a.js', category: 'unit', caseCap: 9, fileBudget: 9, estMb: 1 }], limits: { workers: 1, fileSlots: 1, memoryMb: 100, minBatchMs: 1 } }, (v) => v.batches.map((b) => b.files)],
+    select: [{ names: ['a.test.js', 'b.test.js', 'a.js'], edges: [[0, 2]], seeds: [{ node: 2, changed: true }], tests: [{ node: 0, indexed: true }, { node: 1, indexed: true }], certain: true, proven: [0, 1] }, (v) => v.tests.map((t) => t.class)],
+    judge: [{ files: one, ids: null, planned: [{ index: 1, files: one }], batches: [{ index: 1, complete: true, exit: 1, files: one, fileErrors: [], results: [['a', 'a.js', 'failed']] }], changed: false, deferred: false, failFast: false, expected: one }, (v) => [v.verdict, v.failedIds]],
+  };
+  rec.loader.opAnswers = {};
+  for (const [op, [request, read]] of Object.entries(opRequests)) {
+    const r = await loader.runNativeOp(op, request, opDir);
+    rec.loader.opAnswers[op] = r.ok ? read(r.value) : r.reason;
+  }
+  const impact = await loader.runNativeOpV2('impact', { root: opRoot, projectId: 'p', stateDir: path.join(opRoot, '.state'), files: one, edges: [] }, { candidateId: 'c', projectId: 'p', ...opDir });
+  rec.loader.opAnswers.impact = impact.ok ? impact.payload.reasons : impact.reason;
+  rec.loader.ninthOp = (await loader.runNativeOp('nope', {}, opDir)).reason;
   must(resolved.ok === true && resolved.source === 'installed', 'the real loader resolves the installed artifact');
   must(resolved.version === manifest.version, 'the loader-resolved artifact version matches the installed manifest version');
 
