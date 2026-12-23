@@ -13,10 +13,11 @@ import { isLiveReq, loadGraph, revisionStale, taskRevision } from './graph.mjs';
 import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
 import { decisionValidity, readPlan, standingOwnerStop } from './plan.mjs';
-import { readActive, readEvents } from './store.mjs';
+import { missionDir, readActive, readEvents, readJsonl } from './store.mjs';
 import { listMaterials } from './materials.mjs';
 import { claimOwners } from './worktree-binding.mjs';
 import fs from 'node:fs';
+import path from 'node:path';
 
 // A requirement that asks to publish/release to npm obliges a publish receipt; dev-only missions carry no such obligation.
 const normCmd = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -106,17 +107,20 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     for (const ac of Object.values(g.state.acs)) {
       const evs = ac.evidence || [];
       if (ac.status !== 'verified' || !evs.length) continue;
+      // V5-08: a receipt without run provenance is a claim. It proves nothing by itself, so it cannot renew proof that is stale either.
+      const proof = evs.filter((e) => e.kind !== 'receipt' || receiptBound(e));
+      const counted = proof.length ? proof : evs;
       const verdicts = evs.map((e) => evidenceStale(projectRoot, e, curCand));
       // Evidence minted for an older revision of the task (steering bumped it since) no longer counts.
       const rev = taskRevision(g.state.tasks[ac.taskId]);
-      if (evs.every((e) => revisionStale(e, rev))) {
-        const known = evs.map((e) => e.taskRevision).filter(Number.isInteger);
+      if (counted.every((e) => revisionStale(e, rev))) {
+        const known = counted.map((e) => e.taskRevision).filter(Number.isInteger);
         staleAcs.set(ac.id, { files: [], reason: known.length ? 'revision-changed' : 'revision-unknown' });
         const t = g.state.tasks[ac.taskId];
         (rep.recovery ||= []).push({ id: ac.reqId || t?.reqIds?.[0], taskId: ac.taskId, provenRevision: known.length ? Math.max(...known) : null, currentRevision: rev, steeredBy: t?.revisedBy || null });
         continue;
       }
-      if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: [...new Set(verdicts.map((v) => v.reason).filter(Boolean))].join(',') || undefined });
+      if (counted.every((e) => verdicts[evs.indexOf(e)])) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v?.files || []))], reason: [...new Set(verdicts.map((v) => v?.reason).filter(Boolean))].join(',') || undefined });
       else if (evs.every((e) => !e.files?.length)) (rep.candidateUnbound ||= []).push(ac.id);
     }
     const missing = new Set(g.isComplete().missing);
@@ -127,7 +131,12 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     }
     rep.stale = [];
     // Reconcile every captured requirement: satisfied (below), deferred/cancelled with a reason, or superseded/answered; anything else was dropped.
-    rep.deferred = []; rep.cancelled = []; rep.superseded = []; rep.dropped = [];
+    rep.deferred = []; rep.cancelled = []; rep.superseded = []; rep.dropped = []; rep.restrictions = [];
+    // A replaced requirement leaves the live graph for the archive; the owner still sees what replaced it.
+    for (const e of readJsonl(path.join(missionDir(projectRoot, mid), 'graph-archive'))) {
+      const r = e?.kind === 'reqs' ? e.item : null;
+      if (r?.status === 'superseded' && !g.state.reqs[r.id] && !rep.superseded.some((x) => x.id === r.id)) rep.superseded.push({ id: r.id, by: r.supersededBy || null });
+    }
     for (const r of Object.values(g.state.reqs)) {
       if (!r) continue;
       if (r.status === 'superseded' || r.status === 'answered') { rep.superseded.push({ id: r.id, by: r.supersededBy || null }); continue; }
@@ -138,6 +147,8 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
         continue;
       }
       if (r.status !== 'active' && r.status !== 'conflict') rep.dropped.push({ id: r.id, reason: 'unknown-status' });
+      // V5-01: a pure restriction has no task and no proof of its own; it is named, not counted and not a reason to refuse.
+      else if (r.kind === 'prohibition' && !isLiveReq(r)) rep.restrictions.push({ id: r.id, promptId: r.promptId, text: String(r.text || '').slice(0, 200) });
     }
     const reqs = Object.values(g.state.reqs).filter(isLiveReq);
     rep.requirements.total = reqs.length;
@@ -176,10 +187,14 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     rep.audit = reqs.map((r) => {
       const outcome = outcomeOf(r.id);
       const results = outcome !== 'satisfied' ? [] : Object.values(g.state.acs).filter((a) => a.reqId === r.id && a.status === 'verified')
-        .flatMap((a) => (a.evidence || []).filter((e) => !revisionStale(e, taskRevision(g.state.tasks[a.taskId])))
+        .flatMap((a) => (a.evidence || []).filter((e) => e.kind !== 'receipt' || receiptBound(e)).filter((e) => !revisionStale(e, taskRevision(g.state.tasks[a.taskId])))
           .map((e) => ({ acId: a.id, kind: e.kind, ref: String(e.ref).slice(0, 120), taskRevision: e.taskRevision ?? null })));
       return { id: r.id, promptId: r.promptId, outcome, results };
     });
+    // V5-01: which session added each cited result; kept beside the audit so its entries stay the shape callers already read.
+    const cited = new Set(rep.audit.flatMap((a) => a.results.map((r) => `${r.acId}\0${r.kind}\0${r.ref}`)));
+    rep.producers = Object.values(g.state.acs).flatMap((a) => (a.evidence || []).filter((e) => e.producer?.session && cited.has(`${a.id}\0${e.kind}\0${String(e.ref).slice(0, 120)}`))
+      .map((e) => ({ acId: a.id, kind: e.kind, ref: String(e.ref).slice(0, 120), session: e.producer.session })));
     const gs = goalStatus(projectRoot, mid, sessionKey);
     rep.openJobs = (gs?.openJobs || []).map((j) => ({ id: j.toolUseId || j.taskId || j.jobId, kind: j.kind || 'dispatch', description: j.description || '' }));
     rep.ownerStop = standingOwnerStop(listPrompts(projectRoot, mid));

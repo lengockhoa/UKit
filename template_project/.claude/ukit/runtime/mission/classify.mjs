@@ -243,10 +243,15 @@ export function advisoryClause(segment) {
   } catch { return null; }
 }
 
+// A prompt that is only "go on" or "ok" orders nothing new: as a requirement it could never be proven and would keep the
+// mission open. The words still reach the journal and the STOP rules, which read the prompt itself.
+const BARE_GO_ON = /^(?:(?:ok|oke|okay|yes|vang|da|roi|please|continue|go on|go ahead|carry on|keep going|proceed|resume|(?:chay |lam )?tiep(?: tuc)?)(?: (?:di|nhe|nha|luon|thoi|a|please|cho toi|cho anh|cho em))*[\s,.!]*)+$/;
+export const isBareGoOn = (text) => { const t = String(text ?? '').trim(); return t.length <= 80 && BARE_GO_ON.test(foldText(t)); }; // the length cap bounds backtracking
+
 export function extractRequirements(text) {
   try {
     const src = String(text ?? '');
-    const requirements = splitSegments(src).map((seg) => ({
+    const requirements = (isBareGoOn(src) ? [] : splitSegments(src)).map((seg) => ({
       text: seg, kind: kindOf(seg),
       priority: RE.priority.test(foldText(seg)) ? 'high' : 'normal',
       files: cleanFiles(seg.match(FILE_RE)),

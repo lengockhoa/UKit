@@ -921,7 +921,7 @@ function ensureLedger(t, phase) {
 
 // The primary agent receives the CONTENT of each finding (not just a label): root cause, issue, evidence, how to verify,
 // and which candidate version it was raised on, so a point raised on an older plan/diff can be re-checked on the current one.
-const summarize = (ph) => ph.findings.map((f) => ({ id: f.id, severity: f.severity, blocking: effBlocking(f), status: f.status, rootCause: clipT(f.rootCause, 400), issue: f.issue, evidence: clipT(f.evidence, 800), verify: clipT(f.verify, 400), raisedOn: f.raisedOn || null, counter: f.counter ? f.counter.decision : null }));
+const summarize = (ph) => ph.findings.map((f) => ({ id: f.id, severity: f.severity, blocking: effBlocking(f), status: f.status, rootCause: clipT(f.rootCause, 400), issue: f.issue, evidence: clipT(f.evidence, 800), verify: clipT(f.verify, 400), raisedOn: f.raisedOn || null, counter: f.counter ? f.counter.decision : null, ...(f.resolution ? { resolution: f.resolution } : {}) }));
 
 // OPTIONAL_IMPROVEMENT on an effectively-blocking finding is a rebuttal: it needs evidence like the others.
 function blockerCounterError(ph, counter) {
@@ -1052,6 +1052,13 @@ const PROMPTS = {
 const ADVISOR_NOTE = 'Sol is an advisor, not a gate: this result neither grants nor blocks anything. Check each important finding against the CURRENT plan/diff/tests — fix what is real (then rerun the related check), note briefly why a point is resolved, stale (raised on an older version) or out of scope, and continue the allowed work. Ask Sol again only with new evidence or a specific question (--question); never rerun just to get a different verdict. Your own required tests, acceptance criteria, Owner STOP and release policy still apply independently.';
 
 // ---------- spawn helper ----------
+// V5-01 #411: what this round was answered by. A real Codex run opens with its banner (CLI version, model, session id);
+// without one the answer still counts as advice, but nothing here may report it as a live observation (a stand-in, a replay).
+export function observedReviewer(stderr) {
+  const pick = (re) => re.exec(String(stderr || ''))?.[1] || null;
+  const cli = pick(/^OpenAI Codex v(\d[\w.-]*)/m); const model = pick(/^model: ([\w./:-]{1,80})\s*$/m); const session = pick(/^session id: ([0-9a-f-]{36})\s*$/m);
+  return cli && session ? { source: 'live', cli, model, session } : { source: 'not-observed', reason: 'the reviewer process showed no Codex session: controlled replay or unknown, not a live observation' };
+}
 function spawnCodex(args, spawnImpl, env) {
   const opts = { stdio: ['pipe', 'ignore', 'pipe'], shell: false, env };
   if (process.platform === 'win32' && args.every((a) => /^[\w.:=@,\\/ \-{}"]*$/.test(a))) {
@@ -1264,15 +1271,21 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     try { verdict = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* malformed */ }
     if (!verdict || !validateVerdict(phase, verdict)) { return failRound({ status: 'rejected', reason: 'malformed' }); }
 
-    const at = new Date().toISOString();
+    const at = new Date().toISOString(); const reviewer = observedReviewer(stderr);
     let result;
     mutate(projectRoot, sessionId, (s) => {
       const t = s.tasks[taskId];
-      const j = t.jobs.find((x) => x.id === jobId); if (j) { j.status = 'done'; j.endedAt = new Date().toISOString(); }
+      const j = t.jobs.find((x) => x.id === jobId); if (j) { j.status = 'done'; j.endedAt = new Date().toISOString(); j.reviewer = reviewer; }
       const ph = ensureLedger(t, phase);
       const material = ph.lastKey !== key;
       const candidateChanged = ph.lastCandidate !== candidate;
+      const openBefore = new Set(ph.findings.filter((f) => !DONE_S.includes(f.status)).map((f) => f.id));
       const { dropped, newEvidenceIds } = applyRound(ph, verdict, { round: snap.round, mode: snap.mode, material, candidateChanged, raisedOn: snap.raisedOn });
+      // A finding is resolved on one candidate by one round; the record says whether that round was observed live.
+      for (const f of ph.findings) {
+        if (!DONE_S.includes(f.status)) delete f.resolution;
+        else if (openBefore.has(f.id)) f.resolution = { round: snap.round, candidate: snap.raisedOn, reviewer: reviewer.source };
+      }
       ph.rounds += 1; ph.roundsSinceApproval += 1; ph.lastKey = key; ph.lastCandidate = candidate; ph.failStreak = 0; ph.failKey = null; ph.failUnavailable = false; if (t[phase]) delete t[phase].reviewerUnavailable;
       const openB = ph.findings.filter((f) => effBlocking(f) && OPEN_S.includes(f.status));
       const nonBlk = ph.findings.some((f) => f.status === 'DEFERRED' || (!effBlocking(f) && OPEN_S.includes(f.status)));
@@ -1294,7 +1307,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
       if (phase === 'plan') Object.assign(t.plan, { verdict: stored, solVerdict: verdict.verdict, outcome: ph.outcome, grounds: verdict.grounds, at, model: cfg.reviewerModel, effort: t.preflight?.details?.effort || cfg.effort, version: planVersion });
       else Object.assign(t.final, { fingerprint: startFp, verdict: stored, solVerdict: verdict.verdict, outcome: ph.outcome, grounds: verdict.grounds, findings: list, at });
       const pendingIds = ph.outcome === 'DECISION_PENDING' ? undecided.map((f) => f.id) : [];
-      result = { status: 'done', advisory: true, gate: 'none', candidate: snap.raisedOn, verdict: stored, solVerdict: verdict.verdict, outcome: ph.outcome, round: ph.rounds, mode: snap.mode, grounds: verdict.grounds, findings: list, dropped, advisorNote: ADVISOR_NOTE,
+      result = { status: 'done', advisory: true, gate: 'none', candidate: snap.raisedOn, reviewer, verdict: stored, solVerdict: verdict.verdict, outcome: ph.outcome, round: ph.rounds, mode: snap.mode, grounds: verdict.grounds, findings: list, dropped, advisorNote: ADVISOR_NOTE,
         ...(primaryDecides ? { primaryOverruled: ph.primaryOverruled, primaryDecided: ph.primaryDecided, decisions: decisionList(openB), note: DECISION_NOTE } : {}),
         ...(pendingIds.length ? { ids: pendingIds, note: `Round cap reached: record YOUR decision for each listed id via --counter-file (${phase === 'plan' ? 'adopt with the concrete plan change' : 'fix it, then ALREADY_RESOLVED + evidence'}, or decline with evidence) and rerun — an unchanged candidate records PRIMARY_DECISION without another Sol round; a revised one gets one more learning round, then your decision stands. You decide; never ask the owner to break the tie.` } : {}) };
     });

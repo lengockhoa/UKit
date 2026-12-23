@@ -34,7 +34,7 @@ import { addEvidence } from './plan.mjs';
 import { recordSessionBase, claimWorktree, worktreeAddPath, isolatedWorktreeOf } from './worktree-binding.mjs';
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
-import { extractRequirements } from './classify.mjs';
+import { extractRequirements, isBareGoOn } from './classify.mjs';
 import { detectMaterials, refreshMaterials } from './materials.mjs';
 import { bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
 
@@ -481,7 +481,10 @@ export function englishExcerpts(projectRoot, missionId, graph, task) {
 
 // `sessionKey` keeps the advisory to the dispatching owner task's own prompts when other tasks share the mission.
 export function englishBriefAdvisory(projectRoot, missionId, sessionKey = null) {
-  const vi = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.lang === 'vi' && (sessionKey == null || !p.sessionKey || p.sessionKey === sessionKey)).slice(-3);
+  // A bare "go on" carries no requirement: a session that only continued the task is sent to the task's own prompts.
+  const all = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.lang === 'vi' && !isBareGoOn(p.text));
+  const own = all.filter((p) => sessionKey == null || !p.sessionKey || p.sessionKey === sessionKey);
+  const vi = (own.length || listPrompts(projectRoot, missionId, { origin: 'user' }).some((p) => p.sessionKey === sessionKey && !isBareGoOn(p.text)) ? own : all).slice(-3);
   const cached = vi.filter((p) => getNormalized(projectRoot, missionId, p.textSha256));
   const base = '[language] This subagent brief is Vietnamese; write assignment briefs in English (final owner report stays Vietnamese).';
   if (cached.length) return `${base} Use the cached English representation of ${cached.map((p) => p.promptId).join(', ')}: ${cached.map((p) => path.join(missionDir(projectRoot, missionId), 'normalized', `${p.textSha256}.json`)).join(', ')} (field "english").`;
