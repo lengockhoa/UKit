@@ -11,6 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { isBuiltin } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { packageNameOf as pkgName, realOf } from './lib/kit.mjs';
 
 // Instrumentation identity: a map recorded by a different tool or Node major is ignored (revalidated by a new learning run).
 export const INSTRUMENT = Object.freeze({ tool: 'inspector-precise-v2', node: process.versions.node.split('.')[0] });
@@ -53,7 +54,6 @@ if (dir) {
 }
 `;
 
-const realOf = (p) => { try { return fs.realpathSync(p); } catch { return p; } };
 const posix = (p) => String(p).split(path.sep).join('/');
 export function hashFile(root, rel) {
   try { return crypto.createHash('sha256').update(fs.readFileSync(path.join(root, rel))).digest('hex'); } catch { return null; }
@@ -243,7 +243,6 @@ const JS_FILE = /\.[cm]?[jt]sx?$|\.vue$|\.svelte$/;
 const GLOB_LOAD = /import\.meta\.glob(Eager)?\s*[(<]|\brequire\.context\s*\(/;
 const RUNS_SCRIPT = /process\.execPath|\bfork\s*\(|new\s+Worker\s*\(|['"`]node['"`]/;
 const SPAWNS = new Set(['child_process', 'node:child_process', 'worker_threads', 'node:worker_threads']);
-const pkgName = (spec) => spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/');
 
 /**
  * Files whose real dependencies the import graph cannot show: a bundler alias or workspace package (a bare specifier

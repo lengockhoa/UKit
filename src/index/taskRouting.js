@@ -156,13 +156,14 @@ If the user says "new task", re-route — do not treat the message as the next s
    Other cause met on the way, behaviour stated by code/tests/docs, local fix →
    fix + report it with its impact (crash, hang, wrong data); crash/hang with
    unstated output → smallest guard, named as an assumption; other product
-   choices or irreversible steps → report with options. No repo-wide scan. After the
-   last edit: the repro, then \`node .claude/ukit/index/test-batches.mjs run --changed\`
-   (picks the affected tests) — an in-scope failure reopens the list;
-   "not verified" on a reachable path = not done. Before
+   choices or irreversible steps → report with options. No repo-wide scan. Before
    replying, do what you'd recommend and can safely do now (fix a test command
    you worked around); leave only owner-only items.
-6. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
+6. After the last edit: the repro, then
+   \`node .claude/ukit/index/test-batches.mjs run --changed\` (picks
+   the affected tests), not the bare runner; a failure in scope reopens the
+   list; "not verified" = not done.
+7. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
    this same defect cross the fix-loop threshold, stop retrying this lane —
    escalate to runtime-forensics (live symptom) or a deeper debug/verify lane.
 Tests: the regression test joins a focused file with budget left (or a new

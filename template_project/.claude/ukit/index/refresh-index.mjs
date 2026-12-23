@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import path from 'node:path';
 import {
   buildCodeIndex,
   inspectIndexStaleness,
@@ -7,6 +6,7 @@ import {
   getIndexArtifactGeneratedAt,
 } from './lib/index-core.mjs';
 import { spawnBackgroundEmbed } from './lib/semantic-lane.mjs';
+import { getRootDir, readFlagValue } from './lib/kit.mjs';
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
@@ -103,14 +103,3 @@ try {
   }
 } catch { /* topic pages are optional */ }
 
-function getRootDir(argv) {
-  const value = readFlagValue(argv, '--root');
-  return value ? path.resolve(value) : process.cwd();
-}
-
-function readFlagValue(argv, flag) {
-  const exact = argv.indexOf(flag);
-  if (exact >= 0 && argv[exact + 1] && !argv[exact + 1].startsWith('--')) return argv[exact + 1];
-  const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
-  return withEquals ? withEquals.slice(flag.length + 1) : null;
-}

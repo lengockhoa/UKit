@@ -63,7 +63,7 @@ describe('UVE part 2: lean scan of the shipped code', () => {
     expect(tracked.filter((f) => /\.(tmp|temp|bak|orig|rej|swp|log|old)$|~$|\.DS_Store$/.test(f) && !/^docs\/AI_HANDOFF\/benchmark\/C97-[\w-]+\.log$/.test(f))).toEqual([]);
   });
   it('UVE-P2:L456 every adapter is selectable, and every engine module is reached from the one entry point', () => {
-    expect(Object.keys(ADAPTERS)).toEqual(['pytest', 'vitest', 'jest', 'cargo', 'go']);
+    expect(Object.keys(ADAPTERS)).toEqual(['pytest', 'vitest', 'jest', 'cargo', 'go', 'junit', 'playwright']);
     for (const a of Object.values(ADAPTERS)) for (const k of ['discover', 'run']) if (k in a) expect(typeof a[k]).toBe('function');
     const engine = code.filter((f) => /\/index\/(uve|test-batches)[\w-]*\.mjs$/.test(f)); const seen = new Set(); const queue = [`${ENGINE}test-batches.mjs`];
     while (queue.length) { const f = queue.pop(); if (seen.has(f)) continue; seen.add(f); for (const m of text[f].matchAll(/['"]\.\/((?:uve|test-batches)[\w-]*\.mjs)['"]/g)) queue.push(ENGINE + m[1]); }
@@ -74,7 +74,7 @@ describe('UVE part 2: lean scan of the shipped code', () => {
     const engine = code.filter((f) => /\/index\/(uve|test-batches|verification-plan)[\w-]*\.mjs$/.test(f)); const owners = (re) => engine.flatMap((f) => (text[f].match(re) ?? []).map(() => f));
     expect(owners(/function buildPlan\(/g)).toEqual(at('uve.mjs')); expect(owners(/\bbuildPlan\(\{(?! root, universe, changed, base = )/g)).toEqual(at('uve.mjs')); // planWithUve is its only caller
     expect(owners(/test-index-\$|function discoverIndexed\(/g).every((f) => f === at('uve-test-index.mjs')[0])).toBe(true); expect(owners(/openCaseIndex|listCases/g)).toEqual([]);
-    expect(owners(/= spawn\(/g)).toEqual(at('test-batches.mjs', 'uve-shadow.mjs')); // batches; and the calibration, which starts the same runner in its clone
+    expect(owners(/(?<![.\w])spawn\((?!\?)/g)).toEqual(at('test-batches-junit.mjs', 'test-batches.mjs', 'uve-shadow.mjs')); // the Java command inside its batch; the batches; and the calibration, which starts the same runner in its clone
     expect(holds(/\b(?:executeRequest|executeWithPolicy|runProcess|assembleResponse)\b/)).toEqual([]); // the earlier worker, removed once its callers used the runner
     expect(owners(/taskkill/g).filter((f, i, all) => all.indexOf(f) === i)).toEqual(at('uve-worker-hygiene.mjs')); // one way to end a process tree
     expect(owners(/\brunPreflight\(ctx\.root/g)).toEqual(at('test-batches.mjs')); expect(owners(/function (?:runPreflight|missingNeeds|checkRequirements)\(/g)).toEqual(at('uve-preflight.mjs', 'uve-preflight.mjs', 'uve-preflight.mjs'));

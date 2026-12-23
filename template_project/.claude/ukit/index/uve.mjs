@@ -15,10 +15,13 @@ import { isBuiltin } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { RANK_MODEL, rank } from './uve-rank.mjs';
-import { nativeImpact } from './lib/native.mjs';
+import { nativeImpact, resolveNativeBackend } from './lib/native.mjs';
+import { isJvmFile } from './lib/batch-kit.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
 import { GENERATED_RE, projectFiles } from './uve-candidate.mjs';
 import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, inPaths, isRunnerInput, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
+import { packageNameOf, readJson, readText, realOf, sha256, toPosix } from './lib/kit.mjs';
+export { sha256 };
 
 export const UVE_SCHEMA = 1;
 export const STATUSES = Object.freeze(['executed', 'cached', 'unaffected', 'required']);
@@ -30,10 +33,6 @@ export const DEFAULT_EVIDENCE_MAX = 20000;
 export const EVIDENCE_MAX_AGE_MS = 30 * 86_400_000; // what no fingerprint sees (OS patches, drift) bounds how long a pass may be reused
 const SELF = fileURLToPath(import.meta.url);
 
-const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
-export const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
-const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 export function canonical(v) {
   if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
   if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(',')}}`;
@@ -118,7 +117,6 @@ export function literalReads(text, file) {
 
 const JS_FROM = /\.(?:[cm]?[jt]sx?|vue|svelte)$/;
 const RUNNER_PKG = /^(?:vitest|jest|mocha|@jest\/globals|@vitest\/.+)$/;
-const packageNameOf = (spec) => spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/');
 
 /**
  * Imports that are neither relative nor clearly external. `links`: package directory of this project -> files that import
@@ -421,7 +419,6 @@ export function sharedInputs(root, hasher, runner = {}) {
   };
 }
 
-const realOf = (root) => { try { return fs.realpathSync(root); } catch { return root; } };
 const identityPath = (root) => path.join(root, '.ukit', 'storage', 'uve', 'project.json');
 const readIdentity = (root) => { const v = stateDirSafe(root, path.dirname(identityPath(root))) ? readJson(identityPath(root)) : null; return v?.schema === 1 && /^[0-9a-f]{24}$/.test(v.id) && typeof v.path === 'string' ? v : null; };
 
@@ -488,6 +485,7 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
   for (const [f, why] of Object.entries(shared.computed ?? {})) reason ??= `runner configuration ${f}: ${why}`;
   const run = hasher.runner ??= runnerInputs(graph, hasher); // the same for every test of one plan
   if (run.reason) reason ??= run.reason;
+  if (/^playwright@/.test(shared.runner)) reason ??= 'a browser test reaches the program through its address, not through an import';
   const contract = shared.contracts?.[testFile] ?? null;
   const ext = externalInputs(hasher.root, testFile, closure, { hasher, packages: graph.packages, reader: graph.reader, contract });
   if (!ext.ok) reason ??= ext.reason;
@@ -504,7 +502,7 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
     ...(secret ? Object.fromEntries(Object.entries(env).map(([n, v]) => [`environment ${n}`, v === null ? 'unset' : crypto.createHmac('sha256', secret).update(v).digest('hex').slice(0, 16)])) : {}),
     ...each('config', common?.config), ...each('dependency manifest', common?.manifests), 'shared fixtures': short([common?.fixtures, rest.fixtures]), 'generated data': short(common?.generated),
     ...each('toolchain', common?.toolchain), platform: short([common?.platform, rest.target, rest.env]), 'verification policy': short(common?.policy), runner: short(rest.runner) };
-  return { key, reason, parts };
+  return { key, reason, parts, env: secret ? crypto.createHmac('sha256', secret).update(canonical(env)).digest('hex') : null };
 }
 export const evidenceKey = (testFile, graph, hasher, shared) => evidenceFingerprint(testFile, graph, hasher, shared).key;
 
@@ -570,6 +568,16 @@ function writeAtomic(target, text) {
 // Last recorded pass per test file. Explains a miss ("these inputs changed"); it is never a reason to reuse anything.
 const latestDir = (root) => path.join(root, '.ukit', 'storage', 'uve', 'latest');
 const latestPath = (root, testFile) => path.join(latestDir(root), `${sha256(testFile).slice(0, 32)}.json`);
+// The environment of the last pass of a test, whether or not that pass can be used again. The native op compares files only.
+const envPath = (root, testFile) => latestPath(root, testFile).replace(/json$/, 'env');
+const sameEnv = (root, testFile, env) => Boolean(env) && stateDirSafe(root, latestDir(root)) && readText(envPath(root, testFile))?.trim() === env;
+const keepEnv = (root, testFile, env) => { if (!stateDirSafe(root, latestDir(root))) return true; try { fs.mkdirSync(latestDir(root), { recursive: true }); writeAtomic(envPath(root, testFile), `${env}\n`); return true; } catch { return false; } };
+/** Note the present environment as that of the last pass of these tests: a pass used again belongs to it too. False: not all could be noted. */
+export function recordEnvironment(root, files, { runner = {}, index = loadIndex(root) } = {}) {
+  if (!files.length) return true; if (!index.ok) return false;
+  const graph = buildGraph(root, index); const hasher = createHasher(root); const shared = sharedInputs(root, hasher, runner); try { ensureIntegrityKey(); } catch { return false; }
+  return files.filter((f) => { const { env } = evidenceFingerprint(f, graph, hasher, shared); return !env || !keepEnv(root, f, env); }).length === 0;
+}
 
 /** Why a test has no reusable evidence: the inputs that changed since its last recorded pass, or what is wrong with the evidence. */
 export function explainMiss(root, testFile, fingerprint, reason = 'absent') {
@@ -999,9 +1007,13 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     } finally { cost.cachingMs += performance.now() - t0; }
   };
   // Only the native op may prove a test unaffected. The JS closure result is kept as an advisory jsHint.
-  const unaffected = (f, why) => (auth.native && !auth.uncertain && auth.proven.has(f)
-    ? { status: 'unaffected', reasons: [`native-impact proven unaffected (producer ${auth.producerVersion ?? 'unknown'})`, why], jsHint: 'unaffected', evidence: `nothing it depends on differs from checkpoint revision ${impact?.state?.graphRevision ?? 'unknown'}, stored after a complete passing run` }
-    : reused(f, why) ?? { status: 'required', reasons: [auth.why === 'native-unavailable' ? 'native-unavailable' : 'uncertain', auth.native && !auth.uncertain ? 'not proven unaffected by native-impact' : (auth.detail ?? 'native impact cannot prove it'), why], jsHint: 'unaffected' });
+  const unaffected = (f, why) => {
+    const proven = auth.native && !auth.uncertain && auth.proven.has(f); const t0 = performance.now();
+    if (proven && !sameEnv(root, f, evidenceFingerprint(f, planGraph, hasher, sharedOnce ??= sharedInputs(root, hasher, runner)).env)) return { status: 'required', reasons: ['environment-changed', 'no pass of it is recorded with the present values of the environment variables it reads', why], jsHint: 'unaffected' };
+    cost.cachingMs += performance.now() - t0;
+    return proven ? { status: 'unaffected', reasons: [`native-impact proven unaffected (producer ${auth.producerVersion ?? 'unknown'})`, why], jsHint: 'unaffected', evidence: `nothing it depends on differs from checkpoint revision ${impact?.state?.graphRevision ?? 'unknown'}, stored after a complete passing run` }
+      : reused(f, why) ?? { status: 'required', reasons: [auth.why === 'native-unavailable' ? 'native-unavailable' : 'uncertain', auth.native && !auth.uncertain ? 'not proven unaffected by native-impact' : (auth.detail ?? 'native impact cannot prove it'), why], jsHint: 'unaffected' };
+  };
   const finish = (files, forced = null) => {
     const t0 = performance.now();
     if (planIdx?.ok) {
@@ -1057,8 +1069,10 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   const hidden = hiddenRelations(root, graph, text); plan.index.generated = hidden.generated;
   for (const [source, count] of hidden.count) (plan.index.relations[source] ??= { confidence: EDGE_SOURCES[source], count: 0 }).count += count;
 
-  // The files of a Go package use each other without an import, and go.mod is no source: no edge says what a change reaches.
-  if (universe.some((f) => f.endsWith('.go'))) return all(`go-package-relations-not-indexed: ${examined[0]}`);
+  // The files of a package use each other without an import in Go and on the JVM, and a browser test reaches the program through
+  // its address: no edge says what a change reaches.
+  const noEdges = universe.some((f) => f.endsWith('.go')) ? 'go-package-relations-not-indexed' : universe.some(isJvmFile) ? 'jvm-class-relations-not-indexed' : runner.name === 'playwright' ? 'browser-tests-name-no-source' : null;
+  if (noEdges) return all(`${noEdges}: ${examined[0]}`);
 
   // Changed-file classification.
   const seedsReal = [];
@@ -1201,10 +1215,23 @@ function orderRequired(plan, graph, history, now) {
   } catch { plan.order = required; plan.orderReasons = {}; }
 }
 
+// UKIT_NATIVE_BIN may choose the binary, but whoever sets a variable must not be able to say which tests need no run: only a
+// binary this engine was delivered with, or that its own source tree built, may prove that.
+const nativeTrust = new Map();
+export function nativeIsOurs(options = {}) {
+  const b = resolveNativeBackend(options); if (!b.ok || b.source !== 'override') return true;
+  if (nativeTrust.has(b.bin)) return nativeTrust.get(b.bin);
+  const dir = path.dirname(SELF); const homes = [path.resolve(dir, '../../..'), path.resolve(dir, '../../../..')];
+  const known = [readJson(path.join(dir, '..', 'native', 'manifest.json'))?.sha256, ...homes.flatMap((h) => Object.values(readJson(path.join(h, 'prebuilds', 'manifest.json'))?.targets ?? {}).map((t) => t.sha256))].filter(Boolean);
+  let ours = false; try { const bin = fs.realpathSync(b.bin); ours = homes.some((h) => bin.startsWith(path.join(realOf(h), 'native', 'target') + path.sep)) || known.includes(sha256(fs.readFileSync(bin))); } catch { /* unreadable: not ours */ }
+  nativeTrust.set(b.bin, ours); return ours;
+}
+
 /** Ask the native impact op (protocol v2). Never throws; resolves a classifyImpact-compatible object. */
 export async function resolveImpact({ root, changed, index, universe = [], nativeImpactImpl = nativeImpact, options = {}, persist = false }) {
   if (!index?.ok) return null;
   if (!stateDirSafe(root, path.join(root, '.ukit', 'storage', 'uve', 'impact'))) return { ok: false, backend: null, reason: 'state-dir-unsafe' };
+  if (nativeImpactImpl === nativeImpact && !nativeIsOurs(options)) return { ok: false, backend: null, reason: 'UKIT_NATIVE_BIN names a binary that was not delivered with this engine' };
   try {
     // The native op only judges files it knows as tests. The tests map lists a test under the source it is named after, so
     // every other indexed test the runner discovered is declared here; otherwise it could never be proven unaffected.
@@ -1228,11 +1255,14 @@ export function planStillCurrent(root, plan) {
   return sha256(canonical({ head: plan.head, base: plan.base, changed: plan.changed.map((f) => [f, hasher.file(f)]) })).slice(0, 16) === plan.candidate;
 }
 
-/** Persist the native checkpoint (the "last verified state") - call only after a fully passing, unmodified run. */
+/**
+ * The answer to the kernel's impact plan: persist its checkpoint (the "last verified state"). Call only after a fully passing,
+ * unmodified run. It goes out under the candidate the batches ran for, and an answer for another candidate does not count.
+ */
 export async function commitImpactCheckpoint(plan, { nativeImpactImpl = nativeImpact, options = {} } = {}) {
   const request = plan?.impactRequest;
   if (!request || plan.native.backend !== 'native') return { committed: false, reason: 'no-native-plan' };
-  try { const r = await nativeImpactImpl({ ...request, persist: true, gc: true }, { candidateId: 'uve-commit', ...options }); return { committed: Boolean(r?.persisted), reason: r?.commit ?? r?.reason ?? null }; } catch (e) { return { committed: false, reason: String(e?.message ?? e) }; }
+  try { const r = await nativeImpactImpl({ ...request, persist: true, gc: true }, { candidateId: plan.candidate, ...options }); return { committed: Boolean(r?.persisted), reason: r?.commit ?? r?.reason ?? null }; } catch (e) { return { committed: false, reason: String(e?.message ?? e) }; }
 }
 
 /**
@@ -1382,12 +1412,13 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
   for (const f of passedFiles) {
     const fr = summary.fileResults?.[f];
     if (!fileOk(fr)) continue; // only a complete, passing, non-empty result is ever evidence
-    const { key, parts, reason } = evidenceFingerprint(f, graph, hasher, shared);
+    const { key, parts, reason, env } = evidenceFingerprint(f, graph, hasher, shared);
     if (!key) continue;
     // Mid-run invalidation: inputs re-hashed now must equal the plan-time key, else the tree moved under the run.
     const planned = plan?.files?.[f]?.key;
     if (planned !== undefined && planned !== key) { invalidated.push(f); continue; }
     if (plan?.keysFrozen && planned === undefined && plan.files?.[f]) { invalidated.push(f); continue; }
+    if (env && !keepEnv(root, f, env)) { invalidated.push(f); continue; } // no new checkpoint with the environment of an older one
     if (reason) continue; // a pass that proves nothing about the next run is not evidence
     try {
       writeEvidence(root, { schema: UVE_SCHEMA, key, testFile: f, result: 'pass', durationMs: fr.durationMs ?? null, candidate: plan?.candidate ?? null, createdAt: new Date().toISOString(),

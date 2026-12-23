@@ -20,6 +20,23 @@ Scope: owner requirements 591-650, 779-780, 784-785, 787. Code: `template_projec
 - Cancel/timeout have two acks: `cancel-received` (kill issued) and `tree-cleaned` (process tree confirmed gone).
   Only `resourcesReleasable === true` (second ack) lets a scheduler release the slot.
 
+## The kernel's end of the protocol
+The Rust kernel decides which tests a change can reach and keeps the last verified state; it starts no test process, on purpose
+(`docs/design/UVE-KERNEL-DECISIONS.md`). What it exchanges with the adapters therefore crosses two versioned links, and the
+runner relays between them:
+
+| Step | Sender -> receiver | Message | Bound by |
+|---|---|---|---|
+| 1 | runner -> kernel | `{v:2, requestId, projectId, snapshotId, candidateId, op:"impact", payload}`, one JSON line on stdin | `v` negotiated from the handshake's `protocols` |
+| 2 | kernel -> runner | `{v:2, requestId, candidateId, status, payload:{plan, provenUnaffected, state}}` on stdout, progress lines before it | both ids echoed, otherwise `id-mismatch` |
+| 3 | runner -> adapter | batch request, protocol 1 (above): the tests the plan leaves to run, never one the kernel proved unaffected while the gate is open | same `projectId`, the plan's `candidateId` |
+| 4 | adapter -> runner | frames and receipt, protocol 1 (above) | all five ids and the executed scope |
+| 5 | runner -> kernel | `impact` with `persist:true` under the plan's `candidateId`, only when every receipt is `ok` and the tree did not move | step 1 and 2 again |
+
+Without step 5 the kernel keeps the older state, so the next plan names the same tests again: a failed, partial, cancelled or
+forged batch cannot advance it. The kernel's own error codes and statuses are in `native/crates/ukit-core/src/protocol.rs`
+(`STATUSES`, `ERROR_CODES`) and mirrored in `lib/native.mjs`. Held by `tests/trace/b48/l2-kernel-protocol.test.js`.
+
 ## Hygiene contract
 An action leaves its worker as found: no new globals, active handles/resources (timers), process listeners or env
 changes (`checkAction` / `detectLeaks`, uses `process.getActiveResourcesInfo` / `_getActiveHandles` when present and

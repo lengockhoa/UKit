@@ -88,7 +88,7 @@ Options: `--framework pytest|vitest|jest`, `--batch-files N` (default 10), `--ba
 `--heavy-mb N` (flag only, default 1024), `--critical-free-mb N` (default 200), `--timeout-ms N`,
 `--resource-warnings` (pytest `-W error::ResourceWarning`), `--split-oversized` (pytest only, see below),
 `--python <path>`, `--out <dir>`, `--json`,
-`-- <framework args>`. Project defaults: `.ukit/storage/test-batches.json`. Two project rules live there: `"mandatory": ["tests/smoke/**"]` (always selected by `--changed`) and `"requires": {"env": ["DATABASE_URL", "TZ=UTC"], "services": ["127.0.0.1:5432"]}` (checked first; if one does not hold the run is INCOMPLETE and starts no test).
+`-- <framework args>`. Project defaults: `.ukit/storage/test-batches.json`. Two project rules live there: `"mandatory": ["tests/smoke/**"]` (always selected by `--changed`) and `"requires": {"env": ["DATABASE_URL", "TZ=UTC"], "services": ["127.0.0.1:5432"]}` (checked first; if one does not hold the run is INCOMPLETE and starts no test). `"autoCalibrate": true` (off by default) lets a green `run --changed` calibrate the selection in the background, so later runs skip proven work.
 
 Guarantees:
 - Native discovery (pytest `--collect-only` node ids, `vitest list`, `jest --listTests`); batches are whole
@@ -135,6 +135,9 @@ heap every 250 ms (vitest/jest) and classifies `warmup-then-flat` / `some-growth
 not prove a leak.
 
 ## 6. Other frameworks — adapter contract
+
+Built in: Vitest, Jest, pytest, Cargo, Go, JUnit (Maven or Gradle, machine-readable reports) and Playwright Test.
+For any other framework:
 
 Add an adapter object to `test-batches-adapters.mjs` exposing `discover`, `batchCommand`, `parseReport` and
 optionally `leakCommand` (contract documented at the top of that file). Discovery must use the framework's

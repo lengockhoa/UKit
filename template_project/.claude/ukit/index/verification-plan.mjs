@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { getDeclaredPackageManager, isTestLikeFile, unique } from './lib/kit.mjs';
 
 
 // Single source of truth for deriveVerificationPlan (V5-13). Dependency-free ESM:
@@ -14,15 +15,6 @@ const PACKAGE_MANAGER_LOCKFILES = [
   ['bun.lock', 'bun'],
   ['package-lock.json', 'npm'],
 ];
-
-function getDeclaredPackageManager(pkg = null) {
-  const declared = String(pkg?.packageManager ?? '').toLowerCase();
-  if (declared.startsWith('pnpm')) return 'pnpm';
-  if (declared.startsWith('yarn')) return 'yarn';
-  if (declared.startsWith('bun')) return 'bun';
-  if (declared.startsWith('npm')) return 'npm';
-  return null;
-}
 
 function detectPackageManagerFromFingerprint({ fingerprintEntries = [], pkg = null } = {}) {
   const declared = getDeclaredPackageManager(pkg);
@@ -816,11 +808,3 @@ function setRecentCacheEntry(cache, key, value, maxEntries) {
   }
 }
 
-function unique(values) {
-  return [...new Set(values.filter(Boolean))];
-}
-
-function isTestLikeFile(filePath) {
-  return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
-    || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
-}

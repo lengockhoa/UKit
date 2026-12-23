@@ -16,9 +16,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { ownerGone, procStartTime } from './uve-slots.mjs';
+import { sha256 as sha } from './lib/kit.mjs';
 
 export const CANDIDATE_SCHEMA = 1;
-const sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
 const posix = (p) => p.split(path.sep).join('/');
 const canonical = (v) => (Array.isArray(v) ? `[${v.map(canonical).join(',')}]` : v && typeof v === 'object' ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(',')}}` : JSON.stringify(v ?? null));
 const deepFreeze = (o) => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); Object.values(o).forEach(deepFreeze); } return o; };

@@ -1998,6 +1998,8 @@ items:
     requires:
       - ukit-test-batches-adapters-script
       - ukit-uve-script
+      - ukit-index-kit-lib
+      - ukit-index-saved-text-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2020,7 +2022,61 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/test-batches-adapters.mjs
     targetPath: .claude/ukit/index/test-batches-adapters.mjs
-    requires: []
+    requires:
+      - ukit-test-batches-junit-script
+      - ukit-test-batches-playwright-script
+      - ukit-index-batch-kit-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-test-batches-junit-script
+    type: config
+    sourceTemplate: .claude/ukit/index/test-batches-junit.mjs
+    targetPath: .claude/ukit/index/test-batches-junit.mjs
+    requires:
+      - ukit-index-batch-kit-lib
+      - ukit-index-kit-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-test-batches-playwright-script
+    type: config
+    sourceTemplate: .claude/ukit/index/test-batches-playwright.mjs
+    targetPath: .claude/ukit/index/test-batches-playwright.mjs
+    requires:
+      - ukit-index-batch-kit-lib
+      - ukit-index-kit-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-batch-kit-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/batch-kit.mjs
+    targetPath: .claude/ukit/index/lib/batch-kit.mjs
+    requires:
+      - ukit-index-kit-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-saved-text-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/saved-text.mjs
+    targetPath: .claude/ukit/index/lib/saved-text.mjs
+    requires:
+      - ukit-index-batch-kit-lib
+      - ukit-runtime-scripts
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2031,7 +2087,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve.mjs
     targetPath: .claude/ukit/index/uve.mjs
-    requires: []
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2044,6 +2101,7 @@ items:
     targetPath: .claude/ukit/index/ci-check.mjs
     requires:
       - ukit-index-safe-patch-script
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2068,6 +2126,7 @@ items:
     targetPath: .claude/ukit/index/worktree-sweep.mjs
     requires:
       - ukit-runtime-scripts
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2082,6 +2141,7 @@ items:
     targetPath: .claude/ukit/index/land-worktree.mjs
     requires:
       - ukit-runtime-scripts
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2097,6 +2157,7 @@ items:
     targetPath: .claude/ukit/index/cleanup-task-worktree.mjs
     requires:
       - ukit-runtime-scripts
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2109,6 +2170,7 @@ items:
     targetPath: .claude/ukit/index/stale-spec-check.mjs
     requires:
       - ukit-runtime-scripts
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2121,6 +2183,7 @@ items:
     targetPath: .claude/ukit/index/pre-edit-backup.mjs
     requires:
       - ukit-runtime-scripts
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2133,6 +2196,7 @@ items:
     targetPath: .claude/ukit/index/post-edit-verify.mjs
     requires:
       - ukit-runtime-scripts
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2147,6 +2211,31 @@ items:
       - ukit-index-semantic-lane-lib
       - ukit-index-native-lib
       - ukit-index-polyglot-imports-lib
+      - ukit-index-kit-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-kit-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/kit.mjs
+    targetPath: .claude/ukit/index/lib/kit.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-context-cli-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/context-cli.mjs
+    targetPath: .claude/ukit/index/lib/context-cli.mjs
+    requires:
+      - ukit-index-kit-lib
+      - ukit-index-core-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2179,7 +2268,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve-candidate.mjs
     targetPath: .claude/ukit/index/uve-candidate.mjs
-    requires: []
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2190,7 +2280,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve-evidence-inputs.mjs
     targetPath: .claude/ukit/index/uve-evidence-inputs.mjs
-    requires: []
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2201,7 +2292,9 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve-test-index.mjs
     targetPath: .claude/ukit/index/uve-test-index.mjs
-    requires: []
+    requires:
+      - ukit-index-kit-lib
+      - ukit-index-saved-text-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2212,7 +2305,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve-preflight.mjs
     targetPath: .claude/ukit/index/uve-preflight.mjs
-    requires: []
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2223,7 +2317,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve-coverage.mjs
     targetPath: .claude/ukit/index/uve-coverage.mjs
-    requires: []
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2278,7 +2373,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve-resources.mjs
     targetPath: .claude/ukit/index/uve-resources.mjs
-    requires: []
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2370,6 +2466,7 @@ items:
     targetPath: .claude/ukit/index/build-index.mjs
     requires:
       - ukit-index-core-lib
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2382,6 +2479,7 @@ items:
     targetPath: .claude/ukit/index/refresh-index.mjs
     requires:
       - ukit-index-core-lib
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2394,6 +2492,8 @@ items:
     targetPath: .claude/ukit/index/query-index.mjs
     requires:
       - ukit-index-core-lib
+      - ukit-index-kit-lib
+      - ukit-index-context-cli-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2406,6 +2506,8 @@ items:
     targetPath: .claude/ukit/index/triage.mjs
     requires:
       - ukit-index-core-lib
+      - ukit-index-kit-lib
+      - ukit-index-context-cli-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2419,6 +2521,8 @@ items:
     requires:
       - ukit-index-core-lib
       - ukit-index-cache-utils-script
+      - ukit-index-kit-lib
+      - ukit-index-context-cli-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2431,6 +2535,7 @@ items:
     targetPath: .claude/ukit/index/verification-plan.mjs
     requires:
       - ukit-index-core-lib
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2445,6 +2550,8 @@ items:
       - ukit-index-core-lib
       - ukit-index-cache-utils-script
       - ukit-index-verification-plan-script
+      - ukit-index-kit-lib
+      - ukit-index-context-cli-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2515,6 +2622,7 @@ items:
       - ukit-index-unic-decision-script
       - ukit-index-session-history-extractor-script
       - ukit-index-extract-image-script
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2545,6 +2653,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/session-history-extractor.mjs
     targetPath: .claude/ukit/index/session-history-extractor.mjs
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2567,6 +2677,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/verification-map.mjs
     targetPath: .claude/ukit/index/verification-map.mjs
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2581,6 +2693,7 @@ items:
     targetPath: .claude/ukit/index/review-policy.mjs
     requires:
       - ukit-index-cross-check-matrix-script
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2594,6 +2707,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/cross-check-matrix.mjs
     targetPath: .claude/ukit/index/cross-check-matrix.mjs
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2610,6 +2725,7 @@ items:
     requires:
       - ukit-index-route-resolver-script
       - ukit-index-cross-check-matrix-script
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2656,6 +2772,7 @@ items:
     targetPath: .claude/ukit/index/unic-decision.mjs
     requires:
       - ukit-runtime-scripts
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2668,6 +2785,7 @@ items:
     targetPath: .claude/ukit/index/review-verdict.mjs
     requires:
       - ukit-index-unic-decision-script
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2680,6 +2798,7 @@ items:
     targetPath: .claude/ukit/index/sidecar-decision.mjs
     requires:
       - ukit-index-unic-decision-script
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2739,6 +2858,7 @@ items:
       - ukit-index-tier-selection-script
       - ukit-index-tier-lane-script
       - ukit-index-skill-tombstones-lib
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2789,7 +2909,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/task-budget-validator.mjs
     targetPath: .claude/ukit/index/task-budget-validator.mjs
-    requires: []
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2807,6 +2928,7 @@ items:
     targetPath: .claude/ukit/index/project-intel.mjs
     requires:
       - ukit-runtime-scripts
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2829,7 +2951,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/source-snapshot.mjs
     targetPath: .claude/ukit/index/source-snapshot.mjs
-    requires: []
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2854,7 +2977,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/ready-gate.mjs
     targetPath: .claude/ukit/index/ready-gate.mjs
-    requires: []
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2866,7 +2990,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/amend-guard.mjs
     targetPath: .claude/ukit/index/amend-guard.mjs
-    requires: []
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2878,7 +3003,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/plan-count.mjs
     targetPath: .claude/ukit/index/plan-count.mjs
-    requires: []
+    requires:
+      - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

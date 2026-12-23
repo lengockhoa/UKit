@@ -48,6 +48,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { reconcileTaskRecord } from '../runtime/task-record-reconciliation.mjs';
+import { isInsideOrEqual, realPath, resolveReal } from './lib/kit.mjs';
 
 const GIT_TIMEOUT_MS = (() => {
   const raw = Number(process.env.UKIT_LAND_GIT_TIMEOUT_MS);
@@ -259,33 +260,6 @@ function readScope() {
   }
   return { taskId, baseCommit, sourceRoot, destinationRoot, sourceHead, destinationHead, targetPaths };
 }
-
-// --- path helpers ------------------------------------------------------------
-
-const realPath = (p) => {
-  try { return fs.realpathSync(p); } catch { return path.resolve(p); }
-};
-// Resolve symlinks in the LONGEST EXISTING ancestor of a not-yet-created path,
-// then append the remaining segments. macOS `os.tmpdir()` (/var → /private/var)
-// makes a naive resolve() a different string from the realpath'd roots, which
-// would silently defeat the containment checks below.
-function resolveReal(p) {
-  const abs = path.resolve(p);
-  const root = path.parse(abs).root;
-  const parts = abs.slice(root.length).split(path.sep).filter(Boolean);
-  let cur = root;
-  let i = 0;
-  for (; i < parts.length; i += 1) {
-    const next = path.join(cur, parts[i]);
-    if (fs.existsSync(next)) cur = next; else break;
-  }
-  return path.join(realPath(cur), ...parts.slice(i));
-}
-const isInsideOrEqual = (child, parent) => {
-  const c = resolveReal(child);
-  const p = realPath(parent);
-  return c === p || c.startsWith(p + path.sep);
-};
 
 // --- main --------------------------------------------------------------------
 

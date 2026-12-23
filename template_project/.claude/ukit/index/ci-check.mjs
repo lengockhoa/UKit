@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { isDirectRun } from './lib/kit.mjs';
 
 export const DEFAULTS = Object.freeze({
   workflow: 'cross-platform-ci.yml',
@@ -666,9 +666,6 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
   return 0;
 }
 
-const isEntry = () => {
-  try { return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
-};
-if (process.argv[1] && isEntry()) {
+if (isDirectRun(import.meta.url)) {
   main().then((c) => { process.exitCode = c; }, (e) => { process.stderr.write(`${e.stack || e}\n`); process.exitCode = 1; });
 }

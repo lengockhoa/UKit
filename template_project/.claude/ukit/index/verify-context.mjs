@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import * as indexCore from './lib/index-core.mjs';
 import {
   DEFAULT_RECENT_CACHE_MAX_ENTRIES,
@@ -9,12 +8,11 @@ import {
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
 import { deriveVerificationPlan, nestedCargoFingerprintEntries } from './verification-plan.mjs';
+import { buildResolveContextRequestKey, buildVerifyContextRequestKey, collectPositionalArgs, getDeclaredPackageManager, getRootDir, readFlagValue, unique } from './lib/kit.mjs';
+import { deriveHelperIntent, ensureFreshIndex, expandHelperContext } from './lib/context-cli.mjs';
 
 const {
   resolveContext,
-  buildCodeIndex,
-  DEFAULT_INDEX_CACHE_MAX_AGE_MS,
-  getIndexArtifactGeneratedAt,
 } = indexCore;
 const VERIFY_COMMAND_DISPLAY_LIMIT = 2;
 const VERIFY_REASON_DISPLAY_LIMIT = 2;
@@ -38,7 +36,7 @@ if (!intent && !targetFile) {
   });
   const projectVerification = await readProjectVerificationFingerprint(rootDir, targetFile);
   const cachePath = path.join(rootDir, '.claude', 'ukit', 'verify-context-cache.json');
-  const requestKey = buildRequestKey({
+  const requestKey = buildVerifyContextRequestKey({
     indexGeneratedAtMs,
     projectFingerprint: projectVerification.fingerprint,
     intent: effectiveIntent,
@@ -93,30 +91,6 @@ if (!intent && !targetFile) {
 catch (error) {
   console.error(error && error.message ? error.message : error);
   process.exit(1);
-}
-
-async function ensureFreshIndex({ rootDir, logPrefix }) {
-  if (typeof indexCore.ensureIndexFresh === 'function') {
-    return indexCore.ensureIndexFresh({ rootDir, logPrefix });
-  }
-  const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
-  const stale = lastRefreshMs === null
-    ? true
-    : typeof indexCore.isIndexStale === 'function'
-      ? await indexCore.isIndexStale({
-          rootDir,
-          maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS,
-          now: Date.now(),
-          generatedAtMs: lastRefreshMs,
-        })
-      : (Date.now() - lastRefreshMs) > DEFAULT_INDEX_CACHE_MAX_AGE_MS;
-  if (!stale) return lastRefreshMs;
-  const summary = await buildCodeIndex({ rootDir });
-  // Prefer the build's own generatedAtMs; only re-read when the stubbed
-  // build didn't report one (keeps generatedAt call count at 1).
-  return Number.isFinite(summary?.generatedAtMs)
-    ? summary.generatedAtMs
-    : getIndexArtifactGeneratedAt({ rootDir });
 }
 
 async function readProjectVerificationFingerprint(rootDir, targetFile = null) {
@@ -183,136 +157,6 @@ async function readProjectVerificationFingerprint(rootDir, targetFile = null) {
     entries,
     fingerprint: JSON.stringify(entries),
   };
-}
-
-function getDeclaredPackageManager(pkg = null) {
-  const declared = String(pkg?.packageManager ?? '').toLowerCase();
-  if (declared.startsWith('pnpm')) return 'pnpm';
-  if (declared.startsWith('yarn')) return 'yarn';
-  if (declared.startsWith('bun')) return 'bun';
-  if (declared.startsWith('npm')) return 'npm';
-  return null;
-}
-
-function buildRequestKey({
-  indexGeneratedAtMs = null,
-  projectFingerprint = '',
-  intent = '',
-  targetFile = null,
-  taskType = null,
-  autonomyLevel = 'balanced',
-} = {}) {
-  return buildCompactMachineKey('verify-v1', {
-    indexGeneratedAtMs,
-    projectFingerprint,
-    intent: String(intent || '').trim(),
-    targetFile: String(targetFile || '').trim(),
-    taskType: String(taskType || '').trim(),
-    // Autonomy steers the execution policy — the cached plan must not bleed
-    // a free-run policy into a conservative invocation (W3-VC2).
-    autonomyLevel: String(autonomyLevel || 'balanced').trim(),
-  });
-}
-
-function buildResolveContextRequestKey({
-  indexGeneratedAtMs = null,
-  intent = '',
-  targetFile = null,
-  taskType = null,
-} = {}) {
-  return buildCompactMachineKey('resolve-v1', {
-    indexGeneratedAtMs,
-    intent: String(intent || '').trim(),
-    targetFile: String(targetFile || '').trim(),
-    taskType: String(taskType || '').trim(),
-  });
-}
-
-function buildCompactMachineKey(prefix, payload) {
-  return `${prefix}:${stableMachineDigest(payload)}`;
-}
-
-function stableMachineDigest(payload) {
-  return crypto
-    .createHash('sha256')
-    .update(JSON.stringify(payload))
-    .digest('base64url');
-}
-
-function deriveHelperIntent({ intent = '', targetFile = null } = {}) {
-  const normalizedIntent = String(intent || '').trim();
-  if (normalizedIntent) {
-    return normalizedIntent;
-  }
-
-  const normalizedTarget = String(targetFile || '').trim();
-  if (!normalizedTarget) {
-    return '';
-  }
-
-  if (/^docs\//i.test(normalizedTarget)) {
-    return `update docs for ${normalizedTarget}`;
-  }
-
-  return `work on ${normalizedTarget}`;
-}
-
-function expandHelperContext(contextResult) {
-  if (!contextResult) {
-    return contextResult;
-  }
-
-  const directTests = (contextResult.primaryTargets ?? []).filter(isTestLikeFile);
-  if (directTests.length === 0) {
-    return contextResult;
-  }
-
-  const relatedTests = unique([
-    ...(contextResult.relatedTests ?? []),
-    ...directTests,
-  ]);
-  const relatedTestExplanations = mergeRelatedTestExplanations(
-    contextResult.explanations?.relatedTests ?? [],
-    directTests,
-  );
-
-  return {
-    ...contextResult,
-    relatedTests,
-    explanations: {
-      ...(contextResult.explanations ?? {}),
-      relatedTests: relatedTestExplanations,
-    },
-  };
-}
-
-function mergeRelatedTestExplanations(existingExplanations = [], directTests = []) {
-  const next = [...existingExplanations];
-
-  for (const filePath of directTests) {
-    const existing = next.find((entry) => entry.filePath === filePath);
-    const reason = `direct test target ${filePath}`;
-    if (!existing) {
-      next.push({ filePath, reason });
-      continue;
-    }
-    if (!String(existing.reason || '').includes(reason)) {
-      existing.reason = existing.reason
-        ? `${existing.reason}; ${reason}`
-        : reason;
-    }
-  }
-
-  return next;
-}
-
-function isTestLikeFile(filePath) {
-  return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
-    || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
-}
-
-function unique(values = []) {
-  return [...new Set(values.filter(Boolean))];
 }
 
 function printVerificationPlan(plan) {
@@ -463,35 +307,3 @@ function compactVerificationDisplayNote(note) {
   return normalized;
 }
 
-function getRootDir(argv) {
-  const value = readFlagValue(argv, '--root');
-  return value ? path.resolve(value) : process.cwd();
-}
-
-function readFlagValue(argv, flag) {
-  const exact = argv.indexOf(flag);
-  // A `--flag` token is never a value for the previous flag (W3-VC3).
-  if (exact >= 0 && argv[exact + 1] && !argv[exact + 1].startsWith('--')) {
-    return argv[exact + 1];
-  }
-  const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
-  return withEquals ? withEquals.slice(flag.length + 1) : null;
-}
-
-function collectPositionalArgs(argv, flagsWithValues = []) {
-  return argv
-    .filter((arg, index) => !isFlagOrValue(argv, index, flagsWithValues))
-    .join(' ')
-    .trim();
-}
-
-function isFlagOrValue(argv, index, flagsWithValues = []) {
-  const arg = argv[index];
-  if (!arg.startsWith('--')) {
-    const prev = argv[index - 1];
-    return Boolean(prev && flagsWithValues.includes(prev));
-  }
-  // An intent may itself start with `--` (e.g. "--max-old-space-size exceeded");
-  // a real flag is `--name` or `--name=value`, nothing else.
-  return /^--[\w-]*(=|$)/.test(arg);
-}

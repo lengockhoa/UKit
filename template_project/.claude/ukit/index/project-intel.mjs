@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { scanText } from '../runtime/sensitive-value-scanner.mjs';
 import { redactText } from '../runtime/mission/redact.mjs';
 import { STATUS_MODEL_VERSION, normalizeStatus, applyStaleness, statusTransition } from './pi-status-model.mjs';
+import { isDirectRun, readJson, readText } from './lib/kit.mjs';
 
 export { STATUS_MODEL_VERSION, normalizeStatus };
 
@@ -52,9 +53,6 @@ const toPosix = (p) => p.split(path.sep).join('/');
 function git(root, args) {
   try { return execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 }); } catch { return null; }
 }
-
-function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
-function readText(file) { try { return fs.readFileSync(file, 'utf8'); } catch { return null; } }
 
 function insideRoot(root, rel) {
   const abs = path.resolve(root, rel);
@@ -810,11 +808,7 @@ function parseArgs(argv) {
   return { pos, opt };
 }
 
-function isDirectRun() {
-  try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
-}
-
-if (isDirectRun()) {
+if (isDirectRun(import.meta.url)) {
   const [cmd, ...rest] = process.argv.slice(2);
   const { pos, opt } = parseArgs(rest);
   let res;

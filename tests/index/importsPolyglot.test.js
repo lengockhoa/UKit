@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildCodeIndex } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
 import { extractPolyglotImports, resolvePolyglotImports } from '../../template_project/.claude/ukit/index/lib/polyglot-imports.mjs';
-import { buildPlan, loadIndex } from '../../template_project/.claude/ukit/index/uve.mjs';
+import { buildPlan, loadIndex, recordEnvironment } from '../../template_project/.claude/ukit/index/uve.mjs';
 import { nativeProvesAll } from '../helpers/uveFixture.mjs';
 
 const FIX = path.resolve('tests/fixtures');
@@ -61,7 +61,7 @@ describe('polyglot import extraction (unit)', () => {
 
 async function planFor(name, change, tests) {
   const root = copyFixture(name);
-  await buildCodeIndex({ rootDir: root });
+  await buildCodeIndex({ rootDir: root }); recordEnvironment(root, listFiles(root, tests)); // the passing run the native answer speaks of
   fs.writeFileSync(path.join(root, change.file), fs.readFileSync(path.join(root, change.file), 'utf8') + change.append);
   await buildCodeIndex({ rootDir: root });
   const universeList = listFiles(root, tests);
@@ -99,6 +99,7 @@ describe('polyglot index + UVE plan (integration)', () => {
     await buildCodeIndex({ rootDir: root });
     const items = edgesOf(root);
     expect(items.some((e) => e.from === 'tests/test_other.py' && e.uncertain === true && e.raw === 'pkg.vanished_mod')).toBe(true);
+    recordEnvironment(root, listFiles(root, /^tests\/test_.*\.py$/));
     fs.appendFileSync(path.join(root, 'other.py'), 'X = 1\n');
     await buildCodeIndex({ rootDir: root });
     const uni = listFiles(root, /^tests\/test_.*\.py$/);

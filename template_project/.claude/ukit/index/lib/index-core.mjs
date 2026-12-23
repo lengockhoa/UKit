@@ -7,6 +7,7 @@ import { withFileLock } from '../../runtime/token-utils.mjs';
 import { withAsyncLock } from '../../runtime/async-lock.mjs';
 import { extractPolyglotImports, resolvePolyglotImports } from './polyglot-imports.mjs';
 import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, semanticCacheSignature } from './semantic-lane.mjs';
+import { isTestLikeFile, unique as uniqueImpact } from './kit.mjs';
 // native.mjs is optional like edit-graph.mjs: a partial install without it must
 // keep the JS discovery path instead of losing the whole index core.
 let runNativeOp = () => ({ ok: false, reason: 'not-installed' });
@@ -2215,11 +2216,6 @@ function includeDirectTestTargets(result) {
     if (!isTestLikeFile(primaryTarget)) continue;
     addExplainedFile(result, 'relatedTests', primaryTarget, `direct test target ${primaryTarget}`);
   }
-}
-
-function isTestLikeFile(filePath) {
-  return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
-    || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
 }
 
 const RELATED_TEST_RELATION_TYPES = [
@@ -6552,10 +6548,6 @@ const DEFAULT_IMPACT_LIMITS = {
 
 function normalizeImpactPath(filePath) {
   return String(filePath ?? '').trim().replace(/\\/g, '/').replace(/^\.\//, '');
-}
-
-function uniqueImpact(values = []) {
-  return [...new Set(values.filter(Boolean))];
 }
 
 function classifyImpactRisk(filePaths = []) {
