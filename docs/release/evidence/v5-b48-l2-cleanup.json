@@ -1,0 +1,372 @@
+{
+ "schema": 1,
+ "kind": "uve-cleanup-scope",
+ "command": "node tests/trace/b48/l2-cleanup.mjs",
+ "commits": [
+  {
+   "commit": "ce2343a97f664006fbcf95a687e74d8f607b3fdf",
+   "subject": "feat(uve): JUnit and Playwright adapters, streamed results, one shared helper module, trusted environment",
+   "files": {
+    "src/bug/triageBug.js": {
+     "status": "M",
+     "gone": [
+      "buildTestCommand"
+     ],
+     "added": [
+      "return shippedTriageBug({ rootDir, signature });"
+     ]
+    },
+    "src/index/verificationMap.js": {
+     "status": "M",
+     "gone": [
+      "UI_PATH_RE",
+      "UI_EXT_RE",
+      "DOCS_PATH_RE",
+      "DOCS_EXT_RE",
+      "CONFIG_BASENAME_RE",
+      "CLI_PATH_RE",
+      "CLI_EXT_RE",
+      "LOCKFILE_RE",
+      "INTERNAL_STATE_RE",
+      "unquotePorcelainPath",
+      "classifyArtifactClass",
+      "verificationMapCandidatePaths",
+      "isPlainObject",
+      "validateVerificationMap",
+      "inspectVerificationMap",
+      "loadVerificationMap",
+      "normalizeArtifactClass",
+      "recipeForArtifact",
+      "receiptEvidenceSatisfied",
+      "doctorRecipeCheck",
+      "loadVerificationMapSync"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/amend-guard.mjs": {
+     "status": "M",
+     "gone": [
+      "isDirectRun"
+     ],
+     "added": [
+      "if (isDirectRun(import.meta.url)) {"
+     ]
+    },
+    "template_project/.claude/ukit/index/build-index.mjs": {
+     "status": "M",
+     "gone": [
+      "getRootDir",
+      "readFlagValue"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/ci-check.mjs": {
+     "status": "M",
+     "gone": [
+      "isEntry"
+     ],
+     "added": [
+      "if (isDirectRun(import.meta.url)) {"
+     ]
+    },
+    "template_project/.claude/ukit/index/cleanup-task-worktree.mjs": {
+     "status": "M",
+     "gone": [
+      "realPath",
+      "resolveReal",
+      "isInsideOrEqual"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/cross-check-matrix.mjs": {
+     "status": "M",
+     "gone": [
+      "isPlainObject"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/fix-loop-escalation.mjs": {
+     "status": "M",
+     "gone": [
+      "isPlainObject"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/land-worktree.mjs": {
+     "status": "M",
+     "gone": [
+      "realPath",
+      "resolveReal",
+      "isInsideOrEqual"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/plan-count.mjs": {
+     "status": "M",
+     "gone": [
+      "isDirectRun"
+     ],
+     "added": [
+      "if (isDirectRun(import.meta.url)) {"
+     ]
+    },
+    "template_project/.claude/ukit/index/post-edit-verify.mjs": {
+     "status": "M",
+     "gone": [
+      "emitSystemMessage",
+      "readStdin",
+      "getFilePath"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/pre-edit-backup.mjs": {
+     "status": "M",
+     "gone": [
+      "readStdin",
+      "getFilePath"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/project-intel.mjs": {
+     "status": "M",
+     "gone": [
+      "readJson",
+      "readText",
+      "isDirectRun"
+     ],
+     "added": [
+      "if (isDirectRun(import.meta.url)) {"
+     ]
+    },
+    "template_project/.claude/ukit/index/query-index.mjs": {
+     "status": "M",
+     "gone": [
+      "ensureFreshIndex",
+      "buildCompactMachineKey",
+      "stableMachineDigest",
+      "getRootDir",
+      "readFlagValue"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/ready-gate.mjs": {
+     "status": "M",
+     "gone": [
+      "isDirectRun",
+      "readFileSafe"
+     ],
+     "added": [
+      "if (isDirectRun(import.meta.url)) {"
+     ]
+    },
+    "template_project/.claude/ukit/index/refresh-index.mjs": {
+     "status": "M",
+     "gone": [
+      "getRootDir",
+      "readFlagValue"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/resolve-context.mjs": {
+     "status": "M",
+     "gone": [
+      "ensureFreshIndex",
+      "getRootDir",
+      "readFlagValue",
+      "collectPositionalArgs",
+      "isFlagOrValue",
+      "buildRequestKey",
+      "buildCompactMachineKey",
+      "stableMachineDigest",
+      "deriveHelperIntent",
+      "expandHelperContext",
+      "mergeRelatedTestExplanations",
+      "isTestLikeFile",
+      "unique"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/review-policy.mjs": {
+     "status": "M",
+     "gone": [
+      "isPlainObject"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/review-verdict.mjs": {
+     "status": "M",
+     "gone": [
+      "isPlainObject",
+      "safeReadJson",
+      "mergeConfigObjects",
+      "readMergedConfig",
+      "readFlagValue",
+      "printResult"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/route-resolver.mjs": {
+     "status": "M",
+     "gone": [
+      "unique"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/route-task.mjs": {
+     "status": "M",
+     "gone": [
+      "isTestLikeFile",
+      "getDeclaredPackageManager",
+      "unique",
+      "getRootDir",
+      "buildResolveContextRequestKey",
+      "buildVerifyContextRequestKey",
+      "buildCompactMachineKey",
+      "stableMachineDigest",
+      "isPlainObject"
+     ],
+     "added": [
+      "export { isTestLikeFile, unique };",
+      "const rootDir = getRootDir(args, readFlagValue);"
+     ]
+    },
+    "template_project/.claude/ukit/index/session-history-extractor.mjs": {
+     "status": "M",
+     "gone": [
+      "isPlainObject"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/sidecar-decision.mjs": {
+     "status": "M",
+     "gone": [
+      "safeReadJson",
+      "isPlainObject",
+      "mergeConfigObjects",
+      "readMergedConfig",
+      "readFlagValue",
+      "readStdin",
+      "printResult"
+     ],
+     "added": [
+      "const raw = await readStdin(MAX_STDIN_BYTES);"
+     ]
+    },
+    "template_project/.claude/ukit/index/source-snapshot.mjs": {
+     "status": "M",
+     "gone": [
+      "isDirectRun"
+     ],
+     "added": [
+      "const isMain = isDirectRun(import.meta.url);"
+     ]
+    },
+    "template_project/.claude/ukit/index/stale-spec-check.mjs": {
+     "status": "M",
+     "gone": [
+      "emitSystemMessage",
+      "getFilePath",
+      "readStdin"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/task-budget-validator.mjs": {
+     "status": "M",
+     "gone": [
+      "isDirectRun"
+     ],
+     "added": [
+      "if (isDirectRun(import.meta.url)) {"
+     ]
+    },
+    "template_project/.claude/ukit/index/triage.mjs": {
+     "status": "M",
+     "gone": [
+      "ensureFreshIndex",
+      "buildCompactMachineKey",
+      "stableMachineDigest",
+      "getRootDir",
+      "readFlagValue",
+      "collectPositionalArgs",
+      "isFlagOrValue"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/unic-decision.mjs": {
+     "status": "M",
+     "gone": [
+      "safeReadJson",
+      "isPlainObject",
+      "mergeConfigObjects",
+      "readMergedConfig",
+      "readFlagValue",
+      "readStdin",
+      "printResult"
+     ],
+     "added": [
+      "const raw = await readStdin(MAX_STDIN_BYTES);"
+     ]
+    },
+    "template_project/.claude/ukit/index/verification-map.mjs": {
+     "status": "M",
+     "gone": [
+      "isPlainObject"
+     ],
+     "added": [
+      "const classRow = isPlainObject(map.artifactClasses) && Object.hasOwn(map.artifactClasses, cls) ? map.artifactClasses[cls] : null;",
+      "const row = isPlainObject(map.playbooks) && Object.hasOwn(map.playbooks, id) ? map.playbooks[id] : null;"
+     ]
+    },
+    "template_project/.claude/ukit/index/verification-plan.mjs": {
+     "status": "M",
+     "gone": [
+      "getDeclaredPackageManager",
+      "unique",
+      "isTestLikeFile"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/index/verify-context.mjs": {
+     "status": "M",
+     "gone": [
+      "ensureFreshIndex",
+      "getDeclaredPackageManager",
+      "buildRequestKey",
+      "buildResolveContextRequestKey",
+      "buildCompactMachineKey",
+      "stableMachineDigest",
+      "deriveHelperIntent",
+      "expandHelperContext",
+      "mergeRelatedTestExplanations",
+      "isTestLikeFile",
+      "unique",
+      "getRootDir",
+      "readFlagValue",
+      "collectPositionalArgs",
+      "isFlagOrValue"
+     ],
+     "added": [
+      "const requestKey = buildVerifyContextRequestKey({"
+     ]
+    },
+    "template_project/.claude/ukit/index/worktree-sweep.mjs": {
+     "status": "M",
+     "gone": [
+      "realPath"
+     ],
+     "added": []
+    },
+    "template_project/.claude/ukit/runtime/execution-ledger.mjs": {
+     "status": "M",
+     "gone": [],
+     "added": []
+    }
+   }
+  },
+  {
+   "commit": "ce7ea07171e471a703f76a7971164142b2b7d4d1",
+   "subject": "refactor(uve): one way to run a test batch; the unused second worker path is gone, a timed-out batch now confirms its tree is gone",
+   "files": {}
+  }
+ ]
+}

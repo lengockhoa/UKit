@@ -82,7 +82,7 @@ describe('UVE part 2: lean scan of the shipped code', () => {
   });
   it('UVE-P2:L457 the engine has one configuration file, and no key of it is read by two owners', () => {
     const files = holds(/storage(?:\/|',\s*')test-batches\.json/); // the candidate only hashes it
-    expect(files).toEqual(at('test-batches.mjs', 'uve-candidate.mjs', 'uve-evidence-inputs.mjs', 'uve-preflight.mjs'));
+    expect(files).toEqual(at('test-batches.mjs', 'uve-candidate.mjs', 'uve-evidence-inputs.mjs', 'uve-file-access.mjs', 'uve-preflight.mjs'));
     const keys = files.flatMap((f) => [...new Set([...text[f].matchAll(/(?:\bconfig|test-batches\.json'\)\))\??\.(?!(?:json|[cm]?[jt]s)\b)(\w+)/g)].map((m) => m[1]))]);
     expect(keys).toEqual(expect.arrayContaining(['budgets', 'candidateInputs', 'evidenceContracts', 'relations', 'needs', 'requires']));
     expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
