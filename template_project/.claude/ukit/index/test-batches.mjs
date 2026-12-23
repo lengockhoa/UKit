@@ -879,6 +879,8 @@ export function makeContext(args, root) {
     batchCases: args.batchCases ?? config.batchCases ?? null,
     workers: learn ? 1 : (() => { const w = args.workers ?? config.workers ?? 1; return Number.isInteger(w) && w >= 1 ? w : 1; })(),
     criticalFreeMb: args.criticalFreeMb ?? config.criticalFreeMb ?? DEFAULTS.criticalFreeMb,
+    // How long a batch waits for memory before the run is deferred (INCOMPLETE); a project may shorten or extend it.
+    lowMemWaitMs: Number.isFinite(config.lowMemWaitMs) && config.lowMemWaitMs >= 0 ? config.lowMemWaitMs : DEFAULTS.lowMemWaitMs,
     persistentWorkers: learn ? false : args.persistentWorkers ?? (typeof config.persistentWorkers === 'boolean' ? config.persistentWorkers : DEFAULTS.persistentWorkers),
     fixtureAffinity: learn ? false : args.fixtureAffinity ?? (typeof config.fixtureAffinity === 'boolean' ? config.fixtureAffinity : DEFAULTS.fixtureAffinity),
     guard: [...(config.guard ?? []), ...args.guard],
@@ -1034,7 +1036,7 @@ async function runSuiteInner(ctx, framework, deps = {}) {
   let deferred = null;
   let failFastStopped = null;
   for (const batch of batches) {
-    const mem = await (deps.waitForMemory ?? waitForMemory)({ criticalFreeMb: ctx.criticalFreeMb, maxWaitMs: DEFAULTS.lowMemWaitMs, pollMs: DEFAULTS.lowMemPollMs });
+    const mem = await (deps.waitForMemory ?? waitForMemory)({ criticalFreeMb: ctx.criticalFreeMb, maxWaitMs: ctx.lowMemWaitMs ?? DEFAULTS.lowMemWaitMs, pollMs: DEFAULTS.lowMemPollMs });
     if (!mem.ok) { deferred = `available memory ${mem.freeMb} MB stayed below ${ctx.criticalFreeMb} MB for ${Math.round(mem.waitedMs / 1000)} s before batch ${batch.index}; remaining batches not started — free memory and rerun`; break; }
     const result = await runWithReuseGate(ctx, adapter, batch, worker, deps);
     batchResults.push(result);

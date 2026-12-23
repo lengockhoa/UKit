@@ -54,5 +54,24 @@
   "another prompt, fixture or check",
   "another host version or model",
   "a run that shares the machine with another live run of this lane"
- ]
+ ],
+ "firstSeries": {
+  "candidate": "aebdb045",
+  "stopped": "after run 4 of 6; the remaining runs were not started",
+  "reason": "UKit refused workers that had their own worktrees because every brief named docs/spec.md, and its circuit breaker then told the session to stop and ask the owner. Runs 2 and 3 (4 and 8 workers) ended with one module built. No level can be compared.",
+  "correction": "the worktree named in a brief is recognised, a file that is only pointed at or forbidden is not a write target, and a wait for capacity is not an owner decision (commit that adds this block)"
+ },
+ "rerun": {
+  "why": "another package commit invalidates the first series, so a complete new series is measured with the same prompt, fixture, checks, order and rule",
+  "levels": [
+   1,
+   4,
+   8,
+   8,
+   4,
+   1
+  ],
+  "writtenBefore": "committed together with the correction and before the first run of the new series",
+  "reporting": "the first series stays in the record as failed"
+ }
 }

@@ -42,6 +42,11 @@ const PATH_RE = /(?:^|[\s"'`(\[])((?:\.{0,2}\/)?(?:[\w@.-]+\/)+[\w@.-]+\.[A-Za-z
 // Two writers told to read the same guide do not contend for it.
 const GUIDE_FILE = /(?:^|\/)(?:SKILL|AGENTS|CLAUDE)\.md$/;
 const READ_BEFORE = /\b(?:read|follow|load|see|consult|open)(?:\s+(?:the|first))*:?[\s"'`(\[]*$/i;
+// A file the brief only points at ("per docs/spec.md", "require ./contract.js", "node test/m1.js") or forbids ("do not edit
+// docs/spec.md") is not a write target. Naming the same file again as a target still counts.
+const REFERENCE_BEFORE = /\b(?:per|against|according\s+to|(?:described|defined|specified|documented|listed)\s+(?:in|by)|requires?|imports?|match(?:es|ing)?|node|run|see)(?:\s+the)?[\s"'`(\[]*$/i;
+const FORBIDDEN_BEFORE = new RegExp(`\\b(?:do\\s+not|don['’]t|never|must\\s+not|without)\\s+${BAN_VERB}\\b(?:(?!\\b(?:except|outside|other\\s+than|apart|but|unless|until|before|then)\\b)[^;\\n:](?!\\.\\s))*$`, 'i');
+const pointedAt = (before) => REFERENCE_BEFORE.test(before.slice(-60)) || FORBIDDEN_BEFORE.test(before.slice(-240));
 const normPath = (p) => String(p).trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/').slice(0, 200);
 export function declaredFiles(input = {}, text = '') {
   const explicit = [input.files, input.target_files, input.ukit_files].find((x) => Array.isArray(x) && x.length);
@@ -49,7 +54,10 @@ export function declaredFiles(input = {}, text = '') {
   if (!explicit && WRITE_INTENT.test(String(text)) && !isReadOnlyBrief(text)) {
     list = []; const s = String(text); let m;
     PATH_RE.lastIndex = 0;
-    while ((m = PATH_RE.exec(s))) if (!(GUIDE_FILE.test(m[1]) && READ_BEFORE.test(s.slice(Math.max(0, m.index - 30), m.index + 1)))) list.push(m[1]);
+    while ((m = PATH_RE.exec(s))) {
+      const before = s.slice(Math.max(0, m.index - 240), m.index + 1);
+      if (!pointedAt(before) && !(GUIDE_FILE.test(m[1]) && READ_BEFORE.test(before.slice(-31)))) list.push(m[1]);
+    }
   }
   return [...new Set(list.map(normPath).filter(Boolean))].slice(0, 20);
 }
