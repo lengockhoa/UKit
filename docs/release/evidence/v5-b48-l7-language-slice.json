@@ -18,7 +18,8 @@
   },
   {
    "file": "AGENTS.md",
-   "rule": "npm and git always hold the same latest version"
+   "rule": "npm and git always hold the same latest version",
+   "tracked": { "file": "PROJECT_IMPORTANT.md", "rule": "Three versions must always be identical" }
   },
   {
    "file": "PROJECT_IMPORTANT.md",

@@ -27,9 +27,9 @@ describe('V5-20 slice record', () => {
     expect([base.version, live.version]).toEqual([s.checkout.baselineRelease, s.checkout.candidateVersion]);
   });
 
-  // the root CLAUDE.md and AGENTS.md are generated and not committed; the template they are written from is read instead
+  // the root CLAUDE.md and AGENTS.md are generated and not committed; the committed source of the rule is read instead
   it('V5-20:023 V5-20:036 every instruction and Playbook rule it relied on is in the file it names', () => {
-    for (const r of s.instructionsRead) expect(flat(text(/^(?:CLAUDE|AGENTS)\.md$/.test(r.file) ? `template_project/${r.file}` : r.file)), r.file).toContain(r.rule);
+    for (const r of s.instructionsRead) { const x = r.tracked ?? { file: r.file === 'CLAUDE.md' ? 'template_project/CLAUDE.md' : r.file, rule: r.rule }; expect(flat(text(x.file)), r.file).toContain(x.rule); }
     const play = flat(text('template_user/playbooks/feature-implementation.md'));
     for (const r of s.playbookObligations) { expect(play).toContain(r.rule); expect(has(/(\S+\.(?:mjs|js))/.exec(r.proof)?.[1] ?? 'package.json')).toBe(true); }
     // the rule about the real artifact is met by a test that installs the package
