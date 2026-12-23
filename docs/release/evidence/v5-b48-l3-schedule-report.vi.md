@@ -57,6 +57,43 @@ Cùng một đề bài 8 module, cùng một gói UKit, tất cả là **chạy 
 - Mỗi mức chỉ có 2 phiên, máy còn chạy việc khác, và phần lớn chênh lệch là thời gian review. Không nên coi đây là mức tăng tốc chung.
 - **Chạy mô phỏng** không được dùng để nói về thời gian. Nó chỉ xác nhận cách tính: 8 worker phải thật sự chồng nhau mới được ghi là 8.
 
+### Số chỗ đã giữ và số worker thật chạy
+
+| Cách quan sát | Kết quả | Bằng chứng |
+|---|---|---|
+| **Chạy thật** | 17 yêu cầu mở worker, UKit ghi đủ 17. 16 worker chạy và đều được ghi kết thúc; 1 yêu cầu bị từ chối và không giữ chỗ nào. Cao nhất 8 worker, tính theo Claude Code hay theo sổ của UKit đều ra số này. | `v5-b48-l3-concurrency-scenario.json`, phiên runN1 |
+
+### Giao đúng vai, kèm yêu cầu gốc và tiêu chí đạt
+
+| Cách quan sát | Kết quả | Bằng chứng |
+|---|---|---|
+| **Chạy thật** | Claude Code: 5 việc đi 5 đường khác nhau (tra cứu, tìm nguyên nhân, sửa lỗi, viết mới, review). Việc nào cũng kèm yêu cầu của bạn và tiêu chí đạt. | `v5-b48-l3-routing-r4.json` |
+| **Chạy thật** | Codex và omp: đường đi được ghi đúng cho 3 loại việc. Mức suy nghĩ chỉ là gợi ý, UKit không đặt được trên hai công cụ này. | `v5-b48-l3-a12.json` |
+
+Với worker Explore có sẵn của Claude Code, UKit chỉ gợi ý model nhẹ; phiên thử chạy bằng model mạnh do Claude Code tự chọn.
+
+### Các phần độc lập và bản nháp của bạn
+
+| Cách quan sát | Kết quả | Bằng chứng |
+|---|---|---|
+| **Chạy thật** | Cả 6 phiên: 8 nhánh đều tách từ cùng một commit và được gộp nguyên vẹn. `README.md` bạn sửa dở và `NOTES.local` chưa commit vẫn y nguyên. | `v5-b48-l3-concurrency.json` |
+
+### Phần dùng chung chỉ sửa một lần
+
+| Cách quan sát | Kết quả | Bằng chứng |
+|---|---|---|
+| **Chạy thật** | Cả 6 phiên: quy ước chung được sửa trong đúng 1 commit, xong rồi 8 module mới bắt đầu, và `npm test` sau khi gộp đạt. | `v5-b48-l3-concurrency.json` |
+
+### Trước và sau
+
+| Việc đo | Trước | Sau | Điều kiện so sánh |
+|---|---|---|---|
+| Module làm xong khi cho 4 hoặc 8 worker | 1 trên 8 | 8 trên 8 | **Chạy thật**, cùng đề bài 8 module; trước là bản thử `aebdb045` |
+| Việc giao bị xếp sai đường | 32 trên 32 | 0 trên 32 | **Chạy mô phỏng** lại đúng 32 lời giao việc từng bị xếp sai; đây không phải tỉ lệ sai chung |
+| Thời gian tới khi đạt | 854.1–1669.6 giây (1 worker) | 226.7–362.6 giây (tối đa 8 worker) | **Chạy thật**, cùng đề bài, cùng gói UKit, mỗi mức 2 phiên, máy còn chạy việc khác |
+
+Phiên một worker duy nhất trên bản thử `aebdb045` đạt sau 383.9 giây, vì phiên chính tự làm phần lớn module. Không đưa vào bảng vì khác gói UKit.
+
 ### Bốn tình huống nghiệm thu
 
 | Mã | Cách quan sát | Kết quả | Chưa phủ |
