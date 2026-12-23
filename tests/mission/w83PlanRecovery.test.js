@@ -210,7 +210,7 @@ describe('session takeover and fencing', () => {
     expect(await guardController({ ...lib(c), sessionKey: 's2' })).toEqual({ ok: true, enforced: false });
     expect(await updateMilestone({ ...lib(c), id: 'M1', status: 'in_progress', sessionKey: 's2' })).toMatchObject({ ok: true });
     await acquireController({ ...lib(c), sessionKey: 's1' });
-    expect(await updateMilestone({ ...lib(c), id: 'M1', status: 'done', sessionKey: 's2' })).toEqual({ ok: false, reason: 'controller-held', controllerHeld: true });
+    expect(await updateMilestone({ ...lib(c), id: 'M1', status: 'done', sessionKey: 's2' })).toEqual({ ok: false, reason: 'controller-held', controllerHeld: true, holder: expect.objectContaining({ owner: 's1', generation: expect.any(Number) }) });
   });
 
   // V5-08 #332

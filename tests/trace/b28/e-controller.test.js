@@ -104,8 +104,8 @@ describe('b28 E: worker cancel, owner fence and active-state restore vary with t
     expect((await c.cli('job', 'end', 'h2', 'completed')).out).toContain('job h2 completed');
     expect(readPlan(c.root, c.mid).jobs.find((j) => j.jobId === 'bash-h1')).toMatchObject({ status: 'cancelled' });
     expect(readPlan(c.root, c.mid).jobs.find((j) => j.jobId === 'bash-h2')).toMatchObject({ status: 'success' });
-    // owner fence: the lease holder fences every other session's new work (short real ttl so the restore step can run)
-    expect(await acquireController({ projectRoot: c.root, missionId: c.mid, sessionKey: 's1', ttlMs: 300 })).toMatchObject({ ok: true, generation: 1 });
+    // owner fence: the lease holder fences every other session's new work
+    expect(await acquireController({ projectRoot: c.root, missionId: c.mid, sessionKey: 's1', ttlMs: 30_000 })).toMatchObject({ ok: true, generation: 1 });
     const s2 = cliAs(c.root, 's2');
     expect((await s2('capture', WORK)).out).toContain('prompt captured');
     const fenced = await s2('dispatch', 'start', 's2d', 'some work');

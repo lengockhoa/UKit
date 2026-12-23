@@ -150,7 +150,7 @@ describe('family 13: the persistent effect along X has one named owner and a non
     expect((await loadGraph(c)).state.acs['AC-1'].evidence ?? []).toEqual([]);
     // publication authorization: the guard refuses while the gates are unmet
     const refused = await cli(c, ['guard', 'npm', 'publish', '--tag', 'latest']);
-    expect([refused.code, refused.out]).toEqual([1, '[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review). Do not publish.']);
+    expect([refused.code, refused.out]).toEqual([1, '[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review). Do not publish.\n  release-verify: none recorded\n  review: none recorded']);
     // a non-owner session cannot supply the gate evidence; nothing is written
     const rows = digest(stateEvents(c));
     const n0 = receipts(c).length;

@@ -95,7 +95,7 @@ const nonce = () => `${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
 async function planFence(a = {}) {
   if (!a?.sessionKey) return null;
   const gate = await guardController({ projectRoot: a.projectRoot, missionId: a.missionId, sessionKey: a.sessionKey, generation: a.controllerGeneration ?? null });
-  return gate.ok ? null : { ok: false, reason: gate.reason, controllerHeld: true };
+  return gate.ok ? null : { ok: false, reason: gate.reason, controllerHeld: true, ...(gate.holder ? { holder: gate.holder } : {}) };
 }
 
 async function emit(projectRoot, missionId, kind, data) {
@@ -757,6 +757,15 @@ export function explainMissing(st, { version, requiredEvidence, channel = 'lates
     if (old.length) return `${k}: bound to superseded candidate ${String(old[old.length - 1].candidate).slice(0, 24)}, current is ${cur.slice(0, 24) || 'none'}`;
     if (other.length) return `${k}: granted for ${other[other.length - 1].ref}, not ${want}`;
     return `${k}: none recorded`;
+  });
+}
+
+/** V5-09: the lines a refused publish prints - each unmet gate, why its proof does not count, and the session that produced that proof. */
+export function explainRefusal(st, command, missing = [], configChannel = null) {
+  const ch = publishChannel(String(command ?? ''), configChannel);
+  return explainMissing(st, { version: st?.candidate?.version, channel: ch.ok ? ch.channel : 'latest' }).filter((w) => missing.some((k) => w.startsWith(`${k}:`))).map((w) => {
+    const by = st.evidence.filter((x) => x.kind === w.slice(0, w.indexOf(':')) && x.by?.session).at(-1)?.by.session;
+    return by ? `${w} (last recorded by session ${by})` : w;
   });
 }
 

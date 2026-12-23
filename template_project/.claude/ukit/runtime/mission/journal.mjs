@@ -121,6 +121,18 @@ export function listPrompts(projectRoot, missionId, { from, to, origin } = {}) {
   } catch { return []; }
 }
 
+/**
+ * V5-09: the requirement revision work is accepted under right now: the newest owner prompt and, when a master file was
+ * admitted, that file with its content hash. A worker or job records it at its start, so a late result shows what it was for.
+ */
+export function acceptedRevision(projectRoot, missionId, prompts = listPrompts(projectRoot, missionId)) {
+  const mine = prompts.filter((p) => p.origin === 'user'); const last = mine.at(-1); if (!last) return null;
+  const m = mine.filter((p) => p.masterFile).at(-1);
+  return { prompt: last.promptId, ...(m ? { master: { file: m.masterFile, promptId: m.promptId, sha256: m.textSha256 } } : {}) };
+}
+/** Was this work started under another master text than the one accepted now? */
+export const masterMoved = (then, now) => Boolean(then && (then.master?.sha256 ?? null) !== (now?.master?.sha256 ?? null));
+
 // Full redacted prompt text: the side file when the record has one and its hash matches, otherwise the inline
 // (possibly truncated) text. complete=false means only a prefix survives (pre-5.0 records or a lost side file).
 export function readPromptText(projectRoot, missionId, recordOrId) {

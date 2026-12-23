@@ -213,6 +213,9 @@ function gitTagsAt(cwd, head) {
   try { return execFileSync('git', ['tag', '--points-at', head], { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').map((t) => t.trim()).filter(Boolean); } catch { return []; }
 }
 
+/** V5-09: a refusal by the controller lease names the holder and its generation. */
+const heldBy = (r) => (r?.holder ? `; held by session ${r.holder.owner}, generation ${r.holder.generation}` : '');
+
 async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, sessionKey = null }) {
   const sub = (args.shift() || 'show').toLowerCase();
   const ctx = { projectRoot, missionId, sessionKey };
@@ -221,7 +224,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     // V5-09 (Codex has no PreToolUse gate): a standing owner STOP refuses new jobs and side-effect intents here.
     if (r?.reason === 'owner-stop') { fail(`refused: owner STOP is in effect for this task — no new job or side effect (commit/tag/publish) may start until the owner explicitly resumes. Record the outcome of an action already in flight with \`ukit mission plan receipt <id> success|failure|absent\`.`); return; }
     if (r?.reason === 'excluded' || r?.reason === 'effect-not-authorized') { fail(`refused (${r.reason}): this plan ${r.reason === 'excluded' ? `excludes ${r.detail}` : `authorizes only ${r.detail}`}; "${r.effect}" was not started. The owner widens it by updating the plan.`); return; }
-    if (r?.controllerHeld) { fail(`refused (${r.reason}): another session holds the controller lease for this mission (or this session's generation is stale); only the controller may write plan state.`); return; }
+    if (r?.controllerHeld) { fail(`refused (${r.reason}): another session holds the controller lease for this mission (or this session's generation is stale)${heldBy(r)}; only the controller may write plan state.`); return; }
     fail(`plan ${what} failed (${r?.reason || 'error'}).`);
   };
   if (sub === 'show' || sub === 'json') {
@@ -442,6 +445,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         : v.reason === 'excluded' || v.reason === 'effect-not-authorized' ? `[UKit] mission guard: REFUSED - ${v.reason}: "${v.effect}" (${v.reason === 'excluded' ? `plan excludes ${v.detail}` : `plan authorizes only ${v.detail}`}). Do not run it.`
         : v.reason === 'channel-unverified' ? `[UKit] mission guard: REFUSED - effective publish channel cannot be verified (${v.detail || 'unknown'}); pass an explicit literal --tag <channel>. Do not publish.`
         : `[UKit] mission guard: REFUSED - release gate unmet (${v.decision}${v.missing?.length ? `; missing: ${v.missing.join(', ')}` : ''}). Do not publish.`));
+      for (const why of plan.explainRefusal?.(st, cmd, v.missing, configChannel) ?? []) log(safe(`  ${why}`));
       process.exitCode = 1;
       return;
     }
@@ -651,7 +655,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         if (!missionId) { fail('job status needs an active mission.'); return; }
         const rows = rest[0] === 'reconcile' ? await gm.reconcileJobs({ projectRoot, missionId, sessionKey }) : gm.jobLiveness({ projectRoot, missionId, sessionKey });
         if (!rows.length) log('[UKit] mission: no goal jobs.');
-        for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.stillAlive ? ' STILL ALIVE after owner STOP - kill it, then `job end <id> killed`' : ''}${r.settled ? ' -> settled failed' : ''}`));
+        const short = (x) => (x ? `${x.promptId} (${x.sha256.slice(0, 12)})` : 'none');
+        for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.stillAlive ? ' STILL ALIVE after owner STOP - kill it, then `job end <id> killed`' : ''}${r.masterMoved ? ` started under master ${short(r.masterMoved.from)}, accepted now: ${short(r.masterMoved.to)} - check its result against the new text` : ''}${r.settled ? ' -> settled failed' : ''}`));
         return;
       }
       const pidFlag = flag(rest, '--pid');
@@ -679,7 +684,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (sub === 'job') {
         if (!missionId) { fail('job start needs an active mission (capture the prompt first).'); return; }
         const r = await goalMod.jobStart({ projectRoot, missionId, sessionKey, engine: 'codex', taskId: id, command: text, pid: typeof pidFlag === 'string' ? Number(pidFlag) : null });
-        if (!r?.ok) { fail(`job ${id} start failed (${r?.reason || 'error'}).`); return; }
+        if (!r?.ok) { fail(`job ${id} start failed (${r?.reason || 'error'})${heldBy(r)}.`); return; }
         log(r.skipped ? `[UKit] mission: job ${id} not attached (${r.skipped}; a goal starts at the first dispatch).` : `[UKit] mission: job ${id} ${r.duplicate ? 'already open' : 'started'} on goal ${r.goalId}.`);
         return;
       }
@@ -695,7 +700,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         if (ng?.readCodexNativeGoal) nativeGoal = await ng.readCodexNativeGoal({ threadId, cwd: projectRoot, timeoutMs: 3000 });
       }
       const res = await hooks.dispatchStep({ projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: sessionKey, ukit_harness: 'codex', ...(nativeGoal ? { ukit_native_goal: nativeGoal } : {}), tool_input: { description: text.slice(0, 200), prompt: text, run_in_background: bg, ...(typeof agent === 'string' ? { subagent_type: agent } : {}), ...(typeof taskArg === 'string' ? { task_id: taskArg } : {}), ...(typeof model === 'string' ? { model } : {}), ...(typeof filesArg === 'string' ? { files: filesArg.split(',').map((f) => f.trim()).filter(Boolean) } : {}) } } });
-      if (!res?.ok) { fail(`dispatch ${id} not recorded (${res?.reason || 'error'}).`); return; }
+      if (!res?.ok) { fail(`dispatch ${id} not recorded (${res?.reason || 'error'})${heldBy(res)}.`); return; }
       const v = res.verdict || {};
       if (v.permissionDecision === 'deny') { log(safe(`[UKit] mission: dispatch ${id} REFUSED - ${v.permissionDecisionReason} Do not spawn it.`)); process.exitCode = 1; return; }
       log(`[UKit] mission: dispatch ${id} on goal ${res.goalId}${res.activated ? ' (goal activated)' : ''}${bg ? `, background job ${res.jobStarted ? 'started' : 'not started'}` : ''}; run \`ukit mission dispatch end ${id}\` when it finishes.`);

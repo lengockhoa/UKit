@@ -3320,6 +3320,10 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     let hasPlan = false;
     try { hasPlan = fsSync.existsSync(path.join(store.missionDir(projectRoot, mid), 'events.jsonl')) && Boolean((await import('./mission/plan.mjs')).readPlan(projectRoot, mid, { now })); } catch { /* no plan */ }
     if (!hasPlan && !Object.values(g.state.reqs).some(live)) return merged;
+    // V5-09: another session controls this mission. Its lease refuses this session's plan writes and dispatches, so asking
+    // this session to continue the work could only loop.
+    const lease = (await import('./mission/controller.mjs')).controllerStatus(projectRoot, mid, { now });
+    if (lease.active && lease.owner !== sid) return { ...merged, systemMessage: [merged.systemMessage, `[ukit-mission] session ${lease.owner} (generation ${lease.generation}) controls this mission; stop released here, the open work stays with that session (not completion).`].filter(Boolean).join('\n') };
     // R6-1: the completion gate released this Stop as a WAIT on a pending host background job/agent.
     // Blocking cannot produce that result, so the mission gate releases too (advisory, no block budget).
     if (typeof merged.waitingOn === 'string' && merged.waitingOn) {

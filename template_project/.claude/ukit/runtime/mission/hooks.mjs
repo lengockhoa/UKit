@@ -598,7 +598,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       }
       if (res?.controllerHeld) {
         for (const id of started) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
-        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.' };
+        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: `Another session holds the controller lease for this mission${res.holder ? ` (session ${res.holder.owner}, generation ${res.holder.generation})` : ''}: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.` };
         return res;
       }
       started.push(ids[i]);
