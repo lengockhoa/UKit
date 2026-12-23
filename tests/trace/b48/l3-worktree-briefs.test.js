@@ -43,6 +43,16 @@ describe('worktree workers named only in the brief', () => {
     expect(declaredFiles({}, 'Implement src/a.js per docs/spec.md, then update docs/spec.md')).toEqual(['src/a.js', 'docs/spec.md']);
     expect(declaredFiles({}, 'Move the parser from src/a.js to src/b.js and fix it')).toEqual(['src/a.js', 'src/b.js']);
   });
+  it('V5-04:125 generated files, build outputs and shared metadata have one writer at a time, and that writer is named', async () => {
+    for (const [text, files] of [['Regenerate dist/bundle.js and package-lock.json.', ['dist/bundle.js', 'package-lock.json']], ['Rebuild `dist/bundle.js` with source maps.', ['dist/bundle.js']], ['Bump package.json, yarn.lock and CHANGELOG.md', ['package.json', 'yarn.lock', 'CHANGELOG.md']],
+      // mentioned, forbidden, or run: not a write
+      ['Implement src/a.js. Check package.json for scripts.', ['src/a.js']], ['Update src/a.js; do not edit package.json.', ['src/a.js']], ['Run node scripts/generate.mjs and report', []], ['Rebuild the index and read docs/x.md', []], ['Do not regenerate dist/bundle.js.', []], ['Read dist/bundle.js and package.json', []]]) expect(declaredFiles({}, text).sort(), text).toEqual([...files].sort());
+    const c = await project(1);
+    expect(await start(c, 'g1', 'Regenerate dist/bundle.js and package-lock.json.')).toBeNull();
+    expect(await start(c, 'g2', 'Rebuild dist/bundle.js with source maps.')).toMatch(/^File dist\/bundle\.js is being written by running dispatch g1;/);
+    expect(await start(c, 'g3', 'Update package-lock.json for the new version.')).toMatch(/^File package-lock\.json is being written by running dispatch g1;/);
+    expect(await start(c, 'g4', 'Implement src/a.js. Check package.json for scripts.')).toBeNull();
+  });
   it('workers in their own worktrees start together although every brief names the same shared document', async () => {
     const c = await project();
     for (let i = 0; i < 3; i += 1) expect(await start(c, `m${i + 1}`, brief(c.trees[i], i + 1, c.root)), `m${i + 1}`).toBeNull();

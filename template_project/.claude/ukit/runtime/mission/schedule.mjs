@@ -39,6 +39,10 @@ export function isReadOnlyBrief(text = '') {
 
 const WRITE_INTENT = /\b(?:edit|modify|write|implement|fix|update|refactor|create|change|patch|rewrite|rename)\b/i;
 const PATH_RE = /(?:^|[\s"'`(\[])((?:\.{0,2}\/)?(?:[\w@.-]+\/)+[\w@.-]+\.[A-Za-z0-9]{1,6})(?=$|[\s"'`)\],:;]|[.!?](?:\s|$))/g;
+// Generated files are owned like written ones ("rebuild dist/bundle.js"). Shared project metadata sits at the root, so it has no folder in its name. It is a write target only as the direct object
+// of a write verb ("update package.json and yarn.lock"), never when it is just mentioned.
+const ROOT_META = /(?<![\w./-])(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|tsconfig\.json|CHANGELOG\.md|Cargo\.(?:toml|lock)|go\.(?:mod|sum)|pyproject\.toml|(?:poetry|uv)\.lock|composer\.(?:json|lock)|Gemfile(?:\.lock)?)(?![\w/-]|\.\w)/g;
+const WRITES_IT = /\b(?:edit|modify|write|fix|update|refactor|create|change|patch|rewrite|bump|(?:re-?)?generate|re-?build)\s+(?:(?:the|and|both|root|shared)\s+|["'`]?[\w@./-]+\.[A-Za-z0-9]{1,6}["'`]?\s*,?\s*)*["'`]?$/i;
 // Two writers told to read the same guide do not contend for it.
 const GUIDE_FILE = /(?:^|\/)(?:SKILL|AGENTS|CLAUDE)\.md$/;
 const READ_BEFORE = /\b(?:read|follow|load|see|consult|open)(?:\s+(?:the|first))*:?[\s"'`(\[]*$/i;
@@ -51,13 +55,16 @@ const normPath = (p) => String(p).trim().replace(/\\/g, '/').replace(/^\.\//, ''
 export function declaredFiles(input = {}, text = '') {
   const explicit = [input.files, input.target_files, input.ukit_files].find((x) => Array.isArray(x) && x.length);
   let list = explicit ? explicit.filter((x) => typeof x === 'string') : [];
-  if (!explicit && WRITE_INTENT.test(String(text)) && !isReadOnlyBrief(text)) {
+  if (!explicit && !isReadOnlyBrief(text)) {
+    const intent = WRITE_INTENT.test(String(text)); const ordered = (before) => { const verb = WRITES_IT.exec(before); return Boolean(verb) && !FORBIDDEN_BEFORE.test(before) && !/\b(?:not|n['’]t|never|without)\s+$/i.test(before.slice(0, verb.index)); };
     list = []; const s = String(text); let m;
     PATH_RE.lastIndex = 0;
     while ((m = PATH_RE.exec(s))) {
       const before = s.slice(Math.max(0, m.index - 240), m.index + 1);
+      if (!intent) { if (ordered(s.slice(Math.max(0, m.index - 240), m.index + m[0].length - m[1].length))) list.push(m[1]); continue; }
       if (!pointedAt(before) && !(GUIDE_FILE.test(m[1]) && READ_BEFORE.test(before.slice(-31)))) list.push(m[1]);
     }
+    for (const x of s.matchAll(ROOT_META)) { const before = s.slice(Math.max(0, x.index - 240), x.index); if (ordered(before)) list.push(x[0]); }
   }
   return [...new Set(list.map(normPath).filter(Boolean))].slice(0, 20);
 }

@@ -511,7 +511,8 @@
     "r497": "test:tests/trace/b48/l3-dispatch-states.test.js#V5-04:045 an owner STOP turns",
     "r498": "test:tests/trace/b48/l3-dispatch-states.test.js#V5-04:166 low memory narrows",
     "r499": "test:tests/trace/b48/l3-dispatch-states.test.js#V5-04:166 the real machine reading",
-    "r500": "test:tests/trace/b48/l3-dispatch-states.test.js#V5-04:166 a lowered host limit"
+    "r500": "test:tests/trace/b48/l3-dispatch-states.test.js#V5-04:166 a lowered host limit",
+    "r501": "test:tests/trace/b48/l3-worktree-briefs.test.js#V5-04:125 generated files, build outputs and shared metadata have one writer at a time"
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -638,7 +639,7 @@
     {"id":"122","textSha":"eed54f0827e07dd0","status":"done","evidence":["r84"],"gap":""},
     {"id":"123","textSha":"b9e2c3b160c00159","status":"done","evidence":["r85"],"gap":""},
     {"id":"124","textSha":"4716387d85f1dc00","status":"done","evidence":["r86","r87","r311","r317","r316"],"gap":""},
-    {"id":"125","textSha":"8a19f2246fd9aa8f","status":"partial","evidence":["r8"],"gap":"declared-file conflicts guarded; shared generated assets/build outputs/metadata ownership not specifically guarded"},
+    {"id":"125","textSha":"8a19f2246fd9aa8f","status":"done","evidence":["r501","r8"],"gap":""},
     {"id":"126","textSha":"117ec29846fca099","status":"done","evidence":["r88","r89"],"gap":""},
     {"id":"127","textSha":"1027b6f657306a1e","status":"done","evidence":["r90","r91"],"gap":""},
     {"id":"128","textSha":"e8e467a372bbe892","status":"partial","evidence":["r318","r414","r413"],"gap":"Strict re-audit (b48) reopened: lane4-subagent-a:239-246 checks files/isolated scope only; no taskId/reqId is dispatched, and the requirement reference exists only in the test's own record (255,259)."},
