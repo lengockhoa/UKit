@@ -147,6 +147,15 @@ async function originResolves(projectRoot, missionId, origin, store, planMod, wb
 }
 
 const lastLines = (text) => String(text).trim().split('\n').slice(-3).join(' | ');
+// The kept tail must still say what passed and failed when a runner prints notes after its counts.
+const COUNTS_LINE = /\b\d+ (?:passed|failed)\b|\b(?:passed|failed) \d+/i;
+export function outputTail(text, max = 240) {
+  const tail = lastLines(text);
+  const kept = tail.slice(-max);
+  if (COUNTS_LINE.test(kept)) return kept;
+  const counts = String(text).trim().split('\n').findLast((l) => COUNTS_LINE.test(l))?.trim().slice(0, 120);
+  return counts ? `${counts} | … ${tail.slice(-(max - counts.length - 5))}` : kept;
+}
 function runVerificationCommand(projectRoot, ref) {
   const startedAt = Date.now();
   const res = spawnSync(ref, { cwd: projectRoot, shell: true, encoding: 'utf8', timeout: RUN_TIMEOUT_MS(), maxBuffer: 16 * 1024 * 1024 });
@@ -154,7 +163,7 @@ function runVerificationCommand(projectRoot, ref) {
   const out = `${res.stdout || ''}${res.stderr || ''}`;
   const timedOut = Boolean(res.error && res.error.code === 'ETIMEDOUT');
   const exitCode = typeof res.status === 'number' ? res.status : (timedOut ? 124 : 1);
-  return { exitCode, timedOut, startedAt, durationMs, sha: createHash('sha256').update(out).digest('hex').slice(0, 12), tail: lastLines(out).slice(0, 240), raw: out, output: lastLines(res.stdout || out).slice(-240) };
+  return { exitCode, timedOut, startedAt, durationMs, sha: createHash('sha256').update(out).digest('hex').slice(0, 12), tail: lastLines(out).slice(0, 240), raw: out, output: outputTail(res.stdout || out) };
 }
 
 export function printMissionHelp(log = console.log) {
