@@ -73,7 +73,11 @@ describe('b48 l5: inventory of callers and owners in an installed project', () =
 
   it('V5-13:058 the same questions and failures get the answers published 5.2.83 gave, except the cut short index, which 5.2.83 answered wrongly', () => {
     const before = readJson(path.join(REPO, 'docs/release/evidence/v5-b48-l5-inventory-5.2.83.json')); expect(before.version).toBe('5.2.83');
-    const now = observe(base, prefix); const { 'index cut short': torn, ...same } = now; const { 'index cut short': tornBefore, ...sameBefore } = before.observed;
+    // Since 5.2.83 an answer the index cannot confirm is followed by places found in the text, labelled as such. That block is the only addition.
+    const SEARCHED = /\nsource: text-search \(not an index entry\)((?:\n\d+\. \S+:\d+ needs-confirmation: true)+)$/; const searched = [];
+    const now = Object.fromEntries(Object.entries(observe(base, prefix)).map(([f, qs]) => [f, Object.fromEntries(Object.entries(qs).map(([q, r]) => [q, { ...r, out: r.out.replace(SEARCHED, () => { searched.push(`${f}: ${q}`); return ''; }) }]))]));
+    expect(searched).toContain('rule deleted: symbol'); expect(searched.filter((x) => /unknown|nothing|callers/.test(x))).toEqual([]);
+    const { 'index cut short': torn, ...same } = now; const { 'index cut short': tornBefore, ...sameBefore } = before.observed;
     expect(Object.keys(same)).toHaveLength(6); expect(same).toEqual(sameBefore);
     expect(tornBefore.symbol.out).toBe('[ukit:index:symbol] no matches'); expect(tornBefore.callers.out).not.toContain('callers:');
     const body = (o) => Object.fromEntries(Object.entries(o).map(([k, r]) => [k, { ...r, out: r.out.replace(/^.*stale index refreshed.*\n/, '') }])); expect(body(torn)).toEqual(body(now.intact));

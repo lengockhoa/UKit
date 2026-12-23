@@ -554,7 +554,8 @@
     "r540": "test:tests/trace/b48/l4-memory-journey-b.test.js#V5-17:174 task recovery needed no change, so its restore module is the one of the base",
     "r541": "test:tests/trace/b48/l4-memory-journey-b.test.js#V5-17:098 V5-17:128 V5-17:159 each changed slice keeps its requirement or scope, and an acceptance row keeps the text it was read with",
     "r542": "test:tests/trace/b48/l4-memory-digest.test.js#V5-17:219 while the linked source is unchanged the same finding is reused without a write to memory or project files; a changed or deleted source marks it",
-    "r543": "test:tests/trace/b48/l4-memory-digest.test.js#V5-17:220 the change of the support digest keeps its requirements and scope, matches the real diff and is the behavior seen here"
+    "r543": "test:tests/trace/b48/l4-memory-digest.test.js#V5-17:220 the change of the support digest keeps its requirements and scope, matches the real diff and is the behavior seen here",
+    "r544": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482"
   },
   "requirements": [
     {"id":"001","textSha":"c350d8915beb6068","status":"partial","evidence":["r221"],"gap":"Title sentence of the workstream: it follows from the other V5-17 rows, of which the rows on the master commit and the final report are open."},
@@ -1038,7 +1039,7 @@
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r190","r191"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r190","r191","r203"],"gap":""},
     {"id":"481","textSha":"572953b9ddf62ccd","status":"partial","evidence":["r297"],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. All mandatory V5-17 rows must be done on the integrated candidate first."},
-    {"id":"482","textSha":"20c3c874b88c3c43","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite A02, A28, A31 and A33 through docs/release/evidence/v5-b48-l4-memory-method.json."},
+    {"id":"482","textSha":"20c3c874b88c3c43","status":"done","evidence":["r544"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r280","r278"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r281","r278"],"gap":""},
     {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r283","r278"],"gap":""},

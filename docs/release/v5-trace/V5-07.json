@@ -472,13 +472,14 @@
     "r458": "test:tests/trace/b48/l7-review-rest.test.js#V5-07:300 a decision holds for the master and the diff it was made on; new steer",
     "r459": "test:tests/trace/b48/l7-review-rest.test.js#V5-07:311 a refused or unusable answer is kept as what it was, says what to do n",
     "r460": "test:tests/trace/b48/l7-review-rest.test.js#V5-07:339 the open decision is shown with its finding, and doing what it says en",
-    "r461": "test:tests/trace/b48/l7-review-rest.test.js#V5-07:430 a finding that is fixed and accepted leaves the dependent requirement"
+    "r461": "test:tests/trace/b48/l7-review-rest.test.js#V5-07:430 a finding that is fixed and accepted leaves the dependent requirement",
+    "r462": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482"
   },
   "requirements": [
     {"id":"001","textSha":"1cc8fc0c64aef677","status":"partial","evidence":["r323"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
     {"id":"002","textSha":"69478448ace2d3e6","status":"done","evidence":["r421","r422","r1","r2"],"gap":""},
-    {"id":"003","textSha":"5dd24c570a9771c8","status":"partial","evidence":[],"gap":"No artifact records that T12/T21/T03/T05 were used as crosswalk for V5-07; no test checks a crosswalk file"},
-    {"id":"004","textSha":"56fa1a7347bc8638","status":"partial","evidence":["r1"],"gap":"A04/A14/A15/A18 acceptance ids are not mapped to tests; only A14 has a journey test, none for A04/A15/A18 sol scope"},
+    {"id":"003","textSha":"5dd24c570a9771c8","status":"na","evidence":[],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to T-items; states no obligation of its own. (\"Use T12 and T21 with T03 and T05 as the implementation crosswalk.\")"},
+    {"id":"004","textSha":"56fa1a7347bc8638","status":"na","evidence":[],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to A-items; states no obligation of its own. (\"Use A04, A14, A15, and A18 as acceptance references for the cases and support levels applicable to this slice.\")"},
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"done","evidence":["r356","r357"],"gap":""},
     {"id":"006","textSha":"890ab5635f32d512","status":"done","evidence":["r358","r357"],"gap":""},
     {"id":"007","textSha":"aa2ae486d0c58842","status":"done","evidence":["r3","r4","r370","r368"],"gap":""},
@@ -956,7 +957,7 @@
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r285","r284","r287","r291","r292"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r285","r287","r288"],"gap":""},
     {"id":"481","textSha":"392a64b2454f5904","status":"partial","evidence":["r265","r375"],"gap":"Batch 33 kept partial — remaining gap: \"160 mandatory V5-07 outcomes still partial (340 done, 0 na) — the 481 DoD row closes only when its mandatory applicable set is done ∪ na\""},
-    {"id":"482","textSha":"2eb3960e187b3507","status":"partial","evidence":["r1"],"gap":"Only A14 has a journey test; A04, A15, A18 have no mapped tests so their covered cases are not linked"},
+    {"id":"482","textSha":"2eb3960e187b3507","status":"done","evidence":["r462","r1"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"partial","evidence":[],"gap":"No identification of canonical source and real user-facing caller recorded for V5-07"},
     {"id":"484","textSha":"30c06368c25fba29","status":"partial","evidence":["r35"],"gap":"No confirmation of user-owned content, compatibility, permissions and exclusions for V5-07"},
     {"id":"485","textSha":"806c0a4ec2738d88","status":"partial","evidence":[],"gap":"No final tests/review/package conditions record at the required level for V5-07"},

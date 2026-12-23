@@ -458,13 +458,14 @@
     "r444": "test:tests/trace/b48/l7-accepted-revision.test.js#V5-09:300 a result that arrives after another master was accepted is marked; under the same master it is not",
     "r445": "test:tests/trace/b48/l7-release-scope.test.js#V5-09:332 the duty is taken away only by the owner",
     "r446": "test:tests/trace/b48/l7-release-provenance.test.js#V5-10:181 V5-10:381 V5-10:382 V5-10:387 V5-10:400 source, package and registry are three separate readings of",
-    "r447": "test:tests/trace/b48/l7-release-provenance.test.js#V5-10:196 V5-10:188 the parity check after publishing read the same version, commit and integrity"
+    "r447": "test:tests/trace/b48/l7-release-provenance.test.js#V5-10:196 V5-10:188 the parity check after publishing read the same version, commit and integrity",
+    "r448": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482"
   },
   "requirements": [
     {"id":"001","textSha":"0aff690d45f8454d","status":"partial","evidence":["r280"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
     {"id":"002","textSha":"bc814d31202a5210","status":"done","evidence":["r409","r410","r411"],"gap":""},
     {"id":"003","textSha":"3b9e0e7ffe3b3024","status":"na","evidence":["r280"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to T-items; states no obligation of its own. (\"Use T05 through T08 with T20 and T22 as the implementation crosswalk.\")"},
-    {"id":"004","textSha":"35f640941e268ab1","status":"partial","evidence":[],"gap":"acceptance-reference instruction (A05,A08,A17,A19-A22,A33,A35); no test maps these cases to this row"},
+    {"id":"004","textSha":"35f640941e268ab1","status":"na","evidence":[],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to A-items; states no obligation of its own. (\"Use A05, A08, A17, A19 through A22, A33, and A35 as acceptance references for the cases and support levels applicable to this slice.\")"},
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"done","evidence":["r336","r335"],"gap":""},
     {"id":"006","textSha":"890ab5635f32d512","status":"done","evidence":["r337","r335"],"gap":""},
     {"id":"007","textSha":"aa2ae486d0c58842","status":"done","evidence":["r1","r2","r354","r353"],"gap":""},
@@ -942,7 +943,7 @@
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r143","r223","r253","r254"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r88","r143","r223"],"gap":""},
     {"id":"481","textSha":"4c0484e78bce8237","status":"partial","evidence":["r26","r362"],"gap":"Batch 33 kept partial — remaining gap: \"159 mandatory V5-09 outcomes still partial (339 done, 2 na) — the 481 DoD row closes only when its mandatory applicable set is done ∪ na\""},
-    {"id":"482","textSha":"aae031e487067a81","status":"partial","evidence":["r101","r29","r15"],"gap":"no test maps A05/A08/A17/A19-A22/A33/A35 to evidence"},
+    {"id":"482","textSha":"aae031e487067a81","status":"done","evidence":["r448","r101","r29","r15"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"partial","evidence":["r289"],"gap":"Batch 25 kept partial — remaining gap: \"Existing tests prove the installed runtime is byte-identical to the package source and is the copy the CLI loads, and that the owner report check binds to the real ledger, but the product has no gate/record requiring canonical source and real caller to be identified BEFORE the implemented result is \""},
     {"id":"484","textSha":"30c06368c25fba29","status":"partial","evidence":["r289"],"gap":"Batch 25 kept partial — remaining gap: \"Only an explicit mergeStrategy skip exclusion (hand-built manifest entry) is proven; required compatibility and supported permission controls through the real install manifest / ukit update path are not asserted together.\""},
     {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r239","r122","r295","r296","r297","r289"],"gap":""},

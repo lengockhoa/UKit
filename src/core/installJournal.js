@@ -30,6 +30,7 @@ export function newOperation(env = process.env) {
 }
 
 const pidAlive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
   try { process.kill(pid, 0); return true; } catch (error) { return error?.code === 'EPERM'; }
 };
 const describeHolder = (h) => `${h?.operation?.id ?? 'an unidentified run'}${h?.pid ? `, pid ${h.pid}` : ''}`;
