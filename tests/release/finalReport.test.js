@@ -75,9 +75,10 @@ describe('final V5 report', () => {
       expect(/phiên AI thật/.test(proof), c.id).toBe(levels.includes('live'));
       expect(limit === '', c.id).toBe(!c.open);
     }
-    delete state.record.cases[10].limit;
+    const limited = state.record.cases.find((c) => c.limit && c.id !== 'A38');
+    delete limited.limit;
     state.record.cases.pop();
-    expect(offline(check(ROOT, state))).toEqual(expect.arrayContaining(['A11: the limit in the map and in the report differ', 'A38: not in the report']));
+    expect(offline(check(ROOT, state))).toEqual(expect.arrayContaining([`${limited.id}: the limit in the map and in the report differ`, 'A38: not in the report']));
   });
 
   it('states the delivery from the registry record, and never calls an unpublished version published', () => {
