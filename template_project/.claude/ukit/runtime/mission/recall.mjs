@@ -108,7 +108,10 @@ export async function detail(id, { projectRoot, missionId } = {}) {
       const p = getPrompt(projectRoot, missionId, id);
       if (!p) return null;
       const reqs = Object.values(g.state.reqs).filter((r) => r.promptId === id).map((r) => ({ id: r.id, text: r.text, status: r.status }));
-      return { id, kind: 'prompt', origin: p.origin, ts: p.ts, truncated: p.truncated, requirements: reqs, textPreview: p.text.slice(0, 400) };
+      return { id, kind: 'prompt', origin: p.origin, ts: p.ts, truncated: p.truncated,
+        // V5-01 (046): what UKit saw is the payload that reached its capture; what a host did to the text before that is not visible here.
+        observed: { boundary: 'mission-capture', engine: p.engine ?? null, receivedSha256: p.textSha256, redactions: p.redactions?.length ?? p.redactions ?? 0, hostTransformations: 'not-observable' },
+        requirements: reqs, textPreview: p.text.slice(0, 400) };
     }
     if (/^R-/.test(id)) {
       const r = find('req', g.state.reqs);

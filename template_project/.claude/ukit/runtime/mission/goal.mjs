@@ -211,6 +211,8 @@ export async function jobStart({ projectRoot, missionId, sessionKey, engine = nu
     const g = goalStatus(projectRoot, missionId, sessionKey);
     if (!g) return { ok: true, skipped: 'no-goal' };
     if (g.stopped) return { ok: true, skipped: 'goal-stopped' };
+    // V5-08: a STOP given in another session of this task also covers this one; its own goal record does not know about it.
+    if (standingOwnerStop(listPrompts(projectRoot, missionId))) return { ok: true, skipped: 'owner-stop' };
     if (g.jobs.some((x) => x.taskId === tid)) return { ok: true, duplicate: true, goalId: g.goalId };
     const heavy = classifyHeavy(command);
     const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(heavy ? { heavy } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
@@ -232,10 +234,18 @@ export function jobLiveness({ projectRoot, missionId, sessionKey, probe } = {}) 
   });
 }
 
+// V5-08: the jobs of the whole owner task as this session sees them: its own, plus the ones an earlier session left running. A
+// resumed session has no goal of its own yet, so its own list alone would hide the job it has to recover.
+export function taskJobs({ projectRoot, missionId, sessionKey, probe } = {}) {
+  const own = jobLiveness({ projectRoot, missionId, sessionKey, probe });
+  const left = predecessorGoals(projectRoot, missionId, { exclude: sessionKey }).flatMap((p) => jobLiveness({ projectRoot, missionId, sessionKey: p.sessionKey, probe }).filter((j) => j.status === 'running').map((j) => ({ ...j, session: p.sessionKey })));
+  return [...own, ...left];
+}
+
 // Settle running jobs whose process is provably gone (dead, or the pid now belongs to another process) as failed. UNKNOWN is left running.
 export async function reconcileJobs({ projectRoot, missionId, sessionKey, probe } = {}) {
   const out = [];
-  for (const j of jobLiveness({ projectRoot, missionId, sessionKey, probe })) {
+  for (const j of taskJobs({ projectRoot, missionId, sessionKey, probe })) {
     if (j.liveness === 'dead' || j.liveness === 'reused') { const r = await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.taskId, status: 'failed' }); out.push({ ...j, settled: Boolean(r.ok) }); } else out.push({ ...j, settled: false });
   }
   return out;
@@ -483,17 +493,22 @@ export async function closeGoal({ projectRoot, missionId, sessionKey, reason = '
 export async function stopGoal({ projectRoot, missionId, sessionKey, checkpoint = null, probe } = {}) {
   try {
     const g = goalStatus(projectRoot, missionId, sessionKey);
-    if (!g) return { ok: true, goalId: null, running: [] };
+    // V5-08: a STOP given in a resumed session also reaches the job an earlier session left running.
+    const settle = async () => {
+      const jobs = [];
+      for (const j of taskJobs({ projectRoot, missionId, sessionKey, probe })) {
+        if (j.status !== 'running') continue;
+        if (j.liveness === 'dead' || j.liveness === 'reused') await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.taskId, status: 'killed' });
+        else jobs.push({ taskId: j.taskId, pid: j.pid, liveness: j.liveness, ...(j.session ? { session: j.session } : {}) });
+      }
+      return jobs;
+    };
+    if (!g) return { ok: true, goalId: null, running: [], jobs: await settle() };
     const running = g.dispatches.filter((x) => x.status === 'running').map((x) => ({ toolUseId: x.toolUseId, description: x.description || '', background: Boolean(x.background) }));
     // A repeated STOP while the goal is already stopped is one effect: no second goal.stop (resume reopens it; a later STOP is new).
     const r = g.stopped ? { ok: true, duplicate: true } : await appendEvent(projectRoot, missionId, { kind: 'goal.stop', sessionKey, data: { goalId: g.goalId, checkpoint, running: running.map((x) => x.toolUseId) } });
     // UKit cannot kill a host process: a job whose pid is provably gone is settled as killed now; one still alive is named so the agent stops it.
-    const jobs = [];
-    for (const j of jobLiveness({ projectRoot, missionId, sessionKey, probe })) {
-      if (j.status !== 'running') continue;
-      if (j.liveness === 'dead' || j.liveness === 'reused') await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.taskId, status: 'killed' });
-      else jobs.push({ taskId: j.taskId, pid: j.pid, liveness: j.liveness });
-    }
+    const jobs = await settle();
     return { ok: Boolean(r.ok), goalId: g.goalId, running, jobs };
   } catch { return { ok: false, goalId: null, running: [] }; }
 }
