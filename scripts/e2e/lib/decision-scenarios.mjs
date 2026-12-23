@@ -24,7 +24,7 @@ const m=JSON.parse(fs.readFileSync(path.join(D,'mode.json'),'utf8'));const b=JSO
 if(m.mode==='down'){log({exit:3});process.exit(3);}
 if(m.mode==='invalid'){log({});process.stdout.write('this is not JSON');return;}
 if(m.mode==='slow'){log({});setTimeout(()=>process.exit(0),20000);return;}
-if(m.mode==='live'){const r=spawnSync(process.execPath,[m.adapter,...process.argv.slice(2)],{input:s,encoding:'utf8',env:{...process.env,HOME:m.home,UKIT_DECISION_CLI_PATH:''},timeout:30000});let a=null;try{a=JSON.parse(r.stdout)}catch{};log({exit:r.status,status:a&&a.status,observedModel:a&&a.observedModel,answers:a&&a.answers});process.stdout.write(r.stdout||'');process.exitCode=r.status??1;return;}
+if(m.mode==='live'){const env={...process.env,HOME:m.home,UKIT_DECISION_CLI_PATH:''};delete env.UKIT_DECISION_BASE_URL;const r=spawnSync(process.execPath,[m.adapter,...process.argv.slice(2)],{input:s,encoding:'utf8',env,timeout:30000});let a=null;try{a=JSON.parse(r.stdout)}catch{};log({exit:r.status,status:a&&a.status,observedModel:a&&a.observedModel,answers:a&&a.answers});process.stdout.write(r.stdout||'');process.exitCode=r.status??1;return;}
 const a=(b.questions||[]).map(q=>({decisionKey:q.decisionKey,validationStatus:'valid',confidence:0.95,value:(q.candidates||q.options||[])[0],...(m.answers||{})[q.decisionKey]}));const out={status:'accepted',contractVersion:b.contractVersion,observedModel:'stub',answers:a};log({answers:a});process.stdout.write(JSON.stringify(out));});`;
 
 /** An installed project with a real defect, its own decision CLI and a call log. The hook gets a wide time limit so that a busy machine

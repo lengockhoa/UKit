@@ -391,6 +391,15 @@ export function missionOwnerStopFor(projectRoot, sessionIds = []) {
   } catch { /* fail-open */ }
   return false;
 }
+// True only when this session's journal holds the STOP and, after both it and `ts`, an owner order that lifts it.
+export function ownerResumedAfter(projectRoot, sessionId, ts) {
+  const mid = readActive(projectRoot)?.sessions?.[String(sessionId).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80)]?.missionId;
+  const at = +new Date(ts);
+  if (!mid || !Number.isFinite(at)) return false;
+  const users = listPrompts(projectRoot, mid).filter((p) => p.origin === 'user');
+  const stop = users.findLastIndex((p) => p.ownerStop);
+  return stop >= 0 && users.slice(stop + 1).some((p) => +new Date(p.ts) > at && !keepsOwnerStop(p.text));
+}
 function lastOwnerStop(projectRoot, missionId) {
   try { return standingOwnerStop(listPrompts(projectRoot, missionId)); } catch { return null; }
 }

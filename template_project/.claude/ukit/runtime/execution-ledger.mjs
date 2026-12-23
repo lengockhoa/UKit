@@ -363,14 +363,19 @@ export function ownerStopActive(state, payload = {}) {
   return Boolean(sessionId && owner && sessionId === owner);
 }
 
+// The router step may time out on the prompt that lifts a STOP and leave its marker; the mission journal still holds that later order.
+async function resumedSince(projectRoot, id, ts) {
+  try { return (await import('./mission/plan.mjs')).ownerResumedAfter(projectRoot, id, ts); } catch { return false; }
+}
+
 export async function ownerStopGovernsStart(projectRoot, sessionIds = []) {
   const ids = [...new Set((Array.isArray(sessionIds) ? sessionIds : [sessionIds])
     .filter((v) => typeof v === 'string' && v.trim()).map((v) => v.trim()))];
   for (const id of ids) {
     const probe = { session_id: id };
     const raw = await readJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${safeSegment(id)}.json`), null);
-    if (raw && ownerStopActive(raw, probe)) return true;
-    if (ownerStopActive(await readRouteState(projectRoot, probe), probe)) return true;
+    const state = raw && ownerStopActive(raw, probe) ? raw : await readRouteState(projectRoot, probe);
+    if (ownerStopActive(state, probe) && !(await resumedSince(projectRoot, id, state.ownerControl.ts))) return true;
   }
   return false;
 }

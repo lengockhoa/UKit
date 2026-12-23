@@ -17,3 +17,5 @@ export function drive(...names) {
 }
 /** Every dotted path of `want` has its value in `o`; returns the ones that do not. */
 export const misses = (o, want) => Object.entries(want).filter(([k, v]) => JSON.stringify(at(o, k)) !== JSON.stringify(v)).map(([k, v]) => `${k}: ${JSON.stringify(at(o, k))?.slice(0, 200)} instead of ${JSON.stringify(v)}`);
+/** The part of the committed expectations (written before the recorded journey) that starts with one of these prefixes. */
+export const expected = (...prefix) => Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync(path.join(REPO, 'docs/release/evidence/v5-b48-l4-decision-expectations.json'), 'utf8')).candidate).filter(([k]) => prefix.some((p) => k.startsWith(`${p}.`))));
