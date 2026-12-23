@@ -7,7 +7,7 @@
 import { it } from '../nodeTestCompat.mjs';
 import {
   SENTENCES, title, assertSentence, expectRowIdentity, expectGapTie, must, HOST_ID, sha256Hex,
-  gatesDrive, packDrive, nativeDrive, batchesDrive, a24Drive, writeArtifact, sc,
+  gatesDrive, nativeDrive, batchesDrive, a24Drive, writeArtifact, sc,
 } from './helpers-lane4.js';
 
 const FILE = 'tests/trace/b43/lane4-measure-a.test.js';

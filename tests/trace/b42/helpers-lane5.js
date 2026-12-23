@@ -213,7 +213,7 @@ export const installedPackageRoot = () => {
   const pkg = path.join(dir, 'package');
   must(fs.existsSync(path.join(pkg, 'bin', 'ukit')), 'the installed package ships the real CLI entry (bin/ukit)');
   must(fs.existsSync(path.join(pkg, 'src', 'cli', 'commands', 'feedback.js')), 'the installed package ships src/cli/commands/feedback.js');
-  must(fs.existsSync(path.join(pkg, 'scripts', 'bench', 'speed-compare.mjs')), 'the installed package ships scripts/bench/speed-compare.mjs');
+  must(!fs.existsSync(path.join(pkg, 'scripts', 'bench', 'speed-compare.mjs')), 'the measuring tool is repo-only and stays out of the installed package');
   // a real npm install binds production dependencies into the package; the tarball alone does not
   // (bin/ukit -> src/cli/index.js -> commands/doctor.js imports 'yaml'). Bind the repo's node_modules
   // (packed from the SAME package.json -> identical dependency bytes, keeps the repo-vs-installed
@@ -790,7 +790,7 @@ const speedControlDrive = memoize(async () => {
   return {
     kind: 'b42-lane5-record', workstream: 'V5-15', domain: 'recommendation/scope/speed control (measured comparisons)',
     controller, producer: PRODUCER, commit, candidateFp, evidenceRef, host,
-    installed: { pkgRoot: pkg, version: instVersion, repoVersion, versionMatches: instVersion === repoVersion, shippedCli: installedCli, shippedSpeedCompare: fs.existsSync(path.join(pkg, 'scripts', 'bench', 'speed-compare.mjs')) },
+    installed: { pkgRoot: pkg, version: instVersion, repoVersion, versionMatches: instVersion === repoVersion, shippedCli: installedCli },
     feedback: {
       repo: { coldWallMs: repoCold.wallMs, samplesMs: repoSamples, pids: [repoWarm1.pid, repoWarm2.pid], manualCount: repoManual.length, sessionRecorded: repoManual[1].sessionId === 'sess-b42-l5' },
       installed: { coldWallMs: instCold.wallMs, samplesMs: instSamples, pids: [instWarm1.pid, instWarm2.pid], manualCount: instManual.length },
