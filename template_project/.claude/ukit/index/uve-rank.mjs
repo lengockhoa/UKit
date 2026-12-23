@@ -2,10 +2,10 @@
 // ctx: { changed: string[], imports: {items:[{from,to}]}, history: {files:{[f]:{ms}}} (test-batches shape),
 //        failures: {[f]: number[] epoch-ms of past failures}, now: epoch-ms, halfLifeDays?: number,
 //        mode?: 'combined'|'dep'|'hist'|'short', maxDepth?: number, sizes?: {[f]:bytes} (duration fallback) }
-// Returns { order: string[], explain: {[file]: {score, depth, dep, hist, ms}} }. Same set as input (asserted).
+// Returns { order: string[], explain: {[file]: {score, depth, dep, hist, ms, startMs}} }. Same set as input (asserted).
 
 /** Names the ranking formula; a plan records which one ordered it. */
-export const RANK_MODEL = 'uve-rank-1';
+export const RANK_MODEL = 'uve-rank-2';
 
 export function reverseDepths(imports, changed, maxDepth = 8) {
   const rev = new Map();
@@ -41,9 +41,10 @@ export function rank(files, ctx = {}) {
     const hist = h / (1 + h);
     const ms = ctx.history?.files?.[f]?.ms ?? (ctx.sizes?.[f] != null ? ctx.sizes[f] : Infinity);
     const score = mode === 'dep' ? dep : mode === 'hist' ? hist : mode === 'short' ? 0 : dep + 0.5 * hist;
-    explain[f] = { score, depth, dep, hist, ms: Number.isFinite(ms) ? ms : null };
+    const startMs = ctx.history?.files?.[f]?.startMs ?? null; // loading the file: paid before its first case can fail
+    explain[f] = { score, depth, dep, hist, ms: Number.isFinite(ms) ? ms : null, startMs };
   }
-  const key = (f) => explain[f].ms ?? Infinity;
+  const key = (f) => (explain[f].ms ?? Infinity) + (explain[f].startMs ?? 0);
   const order = [...new Set(input)].sort((a, b) => explain[b].score - explain[a].score || key(a) - key(b) || (a < b ? -1 : a > b ? 1 : 0));
   const same = order.length === new Set(input).size && order.every((f) => explain[f] !== undefined) && input.every((f) => order.includes(f));
   if (!same) throw new Error('uve-rank: output set differs from input set');

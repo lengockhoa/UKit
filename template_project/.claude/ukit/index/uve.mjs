@@ -16,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 import { RANK_MODEL, rank } from './uve-rank.mjs';
 import { nativeImpact } from './lib/native.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
-import { projectFiles } from './uve-candidate.mjs';
-import { commonInputs, evidenceContracts, externalInputs } from './uve-evidence-inputs.mjs';
+import { GENERATED_RE, projectFiles } from './uve-candidate.mjs';
+import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, inPaths, needsOf, RELATION_KINDS } from './uve-evidence-inputs.mjs';
 
 export const UVE_SCHEMA = 1;
 export const STATUSES = Object.freeze(['executed', 'cached', 'unaffected', 'required']);
@@ -224,6 +224,7 @@ export function envFingerprint() {
 /** How a relation between two files was found, and how far that can be trusted. Only imports are read off the code itself. */
 export const EDGE_SOURCES = Object.freeze({
   import: 'verified', 'workspace package': 'verified', 'runtime coverage': 'observed', 'model proposal': 'proposed',
+  ...Object.fromEntries(RELATION_KINDS.map((k) => [`declared ${k}`, 'declared'])), 'names a generated file': 'heuristic',
   'tests map': 'heuristic', 'text reference': 'heuristic', 'child process': 'heuristic', 'directory listing': 'heuristic', 'computed load': 'heuristic', 'unknown specifier': 'heuristic', 'unresolved import': 'heuristic',
 });
 export const edge = (from, to, source) => ({ from, to, source, confidence: EDGE_SOURCES[source] });
@@ -234,6 +235,27 @@ export function* graphEdges(g) {
   for (const [from, spec] of g.aliases) yield edge(from, spec, 'unknown specifier');
   for (const [from, specs] of g.unresolved) for (const x of specs) yield edge(from, x, 'unresolved import');
 }
+
+/**
+ * Relations that no import shows: the declared ones, and code that names a generated file without importing it, which may be
+ * what writes that file. `next(file)` gives what a change in `file` reaches through them, with the source of each.
+ */
+function hiddenRelations(root, graph, text) {
+  const { rules, problems } = declaredRelations(root); const code = [...graph.nodes].filter((n) => CODE_EXT.has(path.extname(n)));
+  const marked = code.filter((n) => GENERATED_RE.test(n) || GENERATED_HEAD_RE.test(text(n).slice(0, 1000))); const isOutput = (n) => rules.some((r) => r.kind === 'generator' && inPaths(r.to, n));
+  const writers = new Map(); // file -> generated files it names
+  for (const g of marked) { const base = path.posix.basename(g); for (const n of code) if (n !== g && !graph.fwd.get(n)?.has(g) && !isTestPath(n) && text(n).includes(base)) writers.set(n, [...(writers.get(n) ?? []), g]); }
+  const targets = rules.map((r) => [...graph.nodes].filter((n) => inPaths(r.to, n)));
+  const known = new Set([...writers.values()].flat());
+  return {
+    problems, count: rules.map((r, i) => [`declared ${r.kind}`, r.from.length * targets[i].length]),
+    generated: code.filter((n) => marked.includes(n) || isOutput(n)).sort().map((file) => ({ file, generator: isOutput(file) ? 'declared' : known.has(file) ? 'named in code' : 'unknown' })),
+    next: (f) => [...rules.flatMap((r, i) => (inPaths(r.from, f) ? targets[i].map((n) => [n, `declared ${r.kind}`]) : [])), ...(writers.get(f) ?? []).map((n) => [n, 'names a generated file'])],
+  };
+}
+// The first lines of a file that a tool wrote.
+const GENERATED_HEAD_RE = /^\s*(?:\/\/|\/?\*|#).*(?:@generated\b|\bDO NOT EDIT\b|\bauto-?generated\b)/im;
+const MIGRATION_RE = /(^|\/)migrations?\//i; // applied by a tool that lists the directory
 
 // Setup files and plugins the configuration names by an expression: nobody can say which file that is, so nothing is known about it.
 const SETUP_VALUE_RE = /\b(setupFiles|setupFilesAfterEnv|globalSetup|globalTeardown)\b\s*(?::\s*(\[[^\]]*\]|(?:[^,\n}()]|\((?:[^()]|\([^()]*\))*\))+)|(?=[,}]))/g;
@@ -289,7 +311,7 @@ export function sharedInputs(root, hasher, runner = {}) {
   const lock = ['yarn.lock', 'package-lock.json', 'pnpm-lock.yaml'].map((f) => `${f}:${hasher.file(f)}`);
   const pkg = readJson(path.join(root, 'package.json')); const common = commonInputs(root, hasher, runner);
   return {
-    schema: UVE_SCHEMA, common, computed: computedRunnerFiles(Object.keys(common.config), (f) => hasher.text(f)), target: prebuildKey(), contracts: evidenceContracts(root), runner: `${runner.name ?? 'vitest'}@${runner.version ?? 'unknown'}`,
+    schema: UVE_SCHEMA, common, computed: computedRunnerFiles(Object.keys(common.config), (f) => hasher.text(f)), target: prebuildKey(), contracts: evidenceContracts(root), needs: declaredNeeds(root).needs, runner: `${runner.name ?? 'vitest'}@${runner.version ?? 'unknown'}`,
     config: sha256(cfg.join('|')), lockfile: sha256(lock.join('|')), packageJson: hasher.file('package.json'), packageName: pkg?.name ?? null,
     fixtures: sha256([hasher.dir('tests/fixtures'), hasher.dir('tests/helpers'), hasher.file('tests/helpers.js')].join('|')),
     env: envFingerprint(), envNames: ENV_ALLOWLIST.filter((n) => process.env[n] !== undefined).sort(),
@@ -348,14 +370,16 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
   const contract = shared.contracts?.[testFile] ?? null;
   const ext = externalInputs(hasher.root, testFile, closure, { hasher, packages: graph.packages, contract });
   if (!ext.ok) reason ??= ext.reason;
-  const { contracts, common, envValues, ...rest } = shared; // eslint-disable-line no-unused-vars
+  const needed = needsOf(shared.needs ?? [], testFile); const loose = needed.find((n) => !n.version); // a named version is the project's word that the same version gives the same answer
+  if (loose) reason ??= `needs ${loose.kind} "${loose.name}", whose version is not declared`;
+  const { contracts, needs, common, envValues, ...rest } = shared; // eslint-disable-line no-unused-vars
   const env = Object.fromEntries([...new Set([...Object.keys(envValues ?? {}), ...ext.env])].sort().map((n) => [n, process.env[n] === undefined ? null : sha256(`${n}\0${process.env[n]}`)]));
   const sources = { ...ext.sources, ...files };
-  const key = sha256(canonical({ test: testFile, own, sources, packages: ext.packages, inputs: ext.inputs, contract, env, common, shared: rest }));
+  const key = sha256(canonical({ test: testFile, own, sources, packages: ext.packages, inputs: ext.inputs, contract, ...(needed.length ? { needed } : {}), env, common, shared: rest }));
   const secret = readIntegrityKey();
   const short = (v) => sha256(canonical(v ?? null)).slice(0, 16);
   const each = (label, m) => Object.fromEntries(Object.entries(m ?? {}).map(([k, v]) => [`${label} ${k}`, short(v)]));
-  const parts = { ...each('source', sources), ...each('package', ext.packages), ...each('declared input', ext.inputs), 'external contract': short(contract),
+  const parts = { ...each('source', sources), ...each('package', ext.packages), ...each('declared input', ext.inputs), 'external contract': short(contract), ...each('needed service', Object.fromEntries(needed.map((n) => [`${n.kind} ${n.name}`, n]))),
     ...(secret ? Object.fromEntries(Object.entries(env).map(([n, v]) => [`environment ${n}`, v === null ? 'unset' : crypto.createHmac('sha256', secret).update(v).digest('hex').slice(0, 16)])) : {}),
     ...each('config', common?.config), ...each('dependency manifest', common?.manifests), 'shared fixtures': short([common?.fixtures, rest.fixtures]), 'generated data': short(common?.generated),
     ...each('toolchain', common?.toolchain), platform: short([common?.platform, rest.target, rest.env]), 'verification policy': short(common?.policy), runner: short(rest.runner) };
@@ -850,6 +874,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
       for (const f of Object.keys(files)) if (files[f].key === undefined) files[f].key = evidenceKey(f, planGraph ?? (planGraph = buildGraph(root, planIdx)), hasher2, shared2);
     }
     plan.keysFrozen = Boolean(planIdx?.ok);
+    const { needs } = declaredNeeds(root); for (const f of Object.keys(files)) { const n = needsOf(needs, f); if (n.length) files[f].needs = n.map((x) => `${x.kind} ${x.name}`); }
     plan.files = files; plan.forcedAll = forced; plan.counts = assertInvariant(universe, files);
     const g = planIdx?.ok ? (planGraph ?? (planGraph = buildGraph(root, planIdx))) : null; const t0 = performance.now();
     orderRequired(plan, g, history, now); cost.rankingMs = performance.now() - t0;
@@ -890,6 +915,11 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     return finish(files);
   }
 
+  const texts = new Map();
+  const text = (f) => { if (!texts.has(f)) texts.set(f, readText(path.join(root, f)) ?? ''); return texts.get(f); };
+  const hidden = hiddenRelations(root, graph, text); plan.index.generated = hidden.generated;
+  for (const [source, count] of hidden.count) (plan.index.relations[source] ??= { confidence: EDGE_SOURCES[source], count: 0 }).count += count;
+
   // Changed-file classification.
   const seedsReal = [];
   const directTests = new Map();
@@ -908,9 +938,11 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     const sha = indexSha.get(f);
     if (sha && sha !== hasher.file(f)) return all(`index-content-mismatch: ${f} (refresh the index)`);
     const risk = incoming > 1 && !isTestPath(f) ? highImpactOf(f) : null;
+    if (!incoming && !isTestPath(f) && MIGRATION_RE.test(f)) return all(`database-migration-changed: ${f} (no import says who depends on the schema)`);
     if (risk) return all(`high-impact-change: ${f} (${risk}, used by ${incoming} files)`);
     seedsReal.push(f);
   }
+  if (seedsReal.length && hidden.problems.length) return all(`relation-declaration-invalid: ${hidden.problems.join('; ')}`);
   const seeds = new Map(); // seed file -> why
   const found = new Map(); // seed file -> the relation that made it one
   const seed = (n, why, source, to = null) => { seeds.set(n, why); found.set(n, edge(n, to, source)); };
@@ -918,8 +950,6 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   for (const f of seedsReal) seeds.set(f, `changed ${f}`);
 
   // Non-literal dynamic import / require in a changed file: it may load anything.
-  const texts = new Map();
-  const text = (f) => { if (!texts.has(f)) texts.set(f, readText(path.join(root, f)) ?? ''); return texts.get(f); };
   for (const f of seedsReal) if (hasNonLiteralLoad(text(f))) return all(`non-literal-dynamic-load-in-changed-file: ${f}`);
 
   if (seeds.size) {
@@ -942,17 +972,18 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   }
 
   // Reverse closure with parent pointers (for --explain).
-  const parent = new Map(); const byName = new Set(); // byName: reached through the name of a workspace package
+  const parent = new Map(); const via = new Map(); const unseen = new Map(); // via: reached by something else than an import; unseen: file -> the relation that no evidence key covers
   const queue = [];
   for (const s of seeds.keys()) { parent.set(s, null); queue.push(s); }
   for (let i = 0; i < queue.length; i += 1) {
     for (const p of graph.rev.get(queue[i]) ?? []) if (!parent.has(p)) { parent.set(p, queue[i]); queue.push(p); }
-    for (const [dir, users] of graph.links) if (queue[i].startsWith(dir)) for (const p of users) if (!parent.has(p)) { parent.set(p, queue[i]); byName.add(p); queue.push(p); }
+    for (const [dir, users] of graph.links) if (queue[i].startsWith(dir)) for (const p of users) if (!parent.has(p)) { parent.set(p, queue[i]); via.set(p, 'workspace package'); queue.push(p); }
+    for (const [p, source] of hidden.next(queue[i])) { unseen.set(p, `${source}: ${queue[i]} -> ${p}`); if (!parent.has(p)) { parent.set(p, queue[i]); via.set(p, source); queue.push(p); } }
   }
   const chainOf = (f) => { const c = [f]; let cur = parent.get(f); while (cur != null) { c.push(cur); cur = parent.get(cur); } return c; };
 
   // The relations that lead from a test to what changed, each with where it was found and its confidence.
-  const linksOf = (chain) => { const l = chain.slice(1).map((to, i) => edge(chain[i], to, byName.has(chain[i]) ? 'workspace package' : 'import')); const last = found.get(chain.at(-1));
+  const linksOf = (chain) => { const l = chain.slice(1).map((to, i) => edge(chain[i], to, via.get(chain[i]) ?? 'import')); const last = found.get(chain.at(-1));
     return !last ? l : [...l, last.source === 'text reference' && graph.fwd.get(last.from)?.has(last.to) ? edge(last.from, last.to, 'import') : last]; }; // the text found may be the import itself
 
   const shared = sharedInputs(root, hasher, runner);
@@ -969,7 +1000,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     if (parent.has(f)) {
       const chain = chainOf(f);
       const start = chain[chain.length - 1]; const links = linksOf(chain);
-      const why = chain.length === 1 ? `is itself: ${seeds.get(start)}` : `imports (transitively) ${start}: ${chain.join(' -> ')}; ${seeds.get(start)}`;
+      const why = chain.length === 1 ? `is itself: ${seeds.get(start)}` : `${chain.some((n) => via.has(n)) ? 'depends on' : 'imports (transitively)'} ${start}: ${chain.join(' -> ')}; ${seeds.get(start)}`;
       const print = evidenceFingerprint(f, graph, hasher, shared);
       const { key } = print;
       // The evidence key hashes only the import closure: a link through text/dynamic/unresolved/tests-map seeds is invisible to it.
@@ -977,6 +1008,8 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
       const nonClosure = [...forwardClosure(graph, f)].find((n) => seeds.has(n) && !seedsReal.includes(n)
         && !(seeds.get(n).startsWith('references "') && ![...bases.values()].some((b) => stripSpec(text(n)).includes(b)))); // a basename seen only inside import specifiers is a plain closure edge
       if (nonClosure) { files[f] = { status: 'required', reasons: [`${why}; not cacheable: linked via non-import-closure seed (${seeds.get(nonClosure)})`], links, key, evidence: `not reusable: ${seeds.get(nonClosure)}` }; continue; }
+      const other = [...forwardClosure(graph, f)].find((n) => unseen.has(n));
+      if (other) { files[f] = { status: 'required', reasons: [`${why}; not cacheable: ${unseen.get(other)}`], links, key, evidence: `not reusable: ${unseen.get(other)}` }; continue; }
       const ev = key && !print.reason ? readEvidence(root, key, { log: evidenceLog }) : { ok: false, reason: 'absent' };
       files[f] = ev.ok ? { status: 'cached', reasons: [`valid evidence ${key.slice(0, 12)} (run ${ev.record.receipt.runId})`, why], links, key, evidence: explainHit(ev.record, print.parts) } : { status: 'required', reasons: [why], links, key, evidence: explainMiss(root, f, print, ev.reason) };
       continue;
@@ -1022,7 +1055,7 @@ function orderRequired(plan, graph, history, now) {
   try {
     const r = rank(required, { changed: plan.changed, imports: { items }, history: history ?? {}, failures, now: Math.ceil(now / DAY_MS) * DAY_MS });
     plan.order = r.order;
-    plan.orderReasons = Object.fromEntries(r.order.slice(0, RANK_EXPLAINED).map((f) => { const { depth, hist, ms, score } = r.explain[f]; return [f, { score, importDistance: depth, failureWeight: hist, failures: failures[f]?.length ?? 0, ms }]; }));
+    plan.orderReasons = Object.fromEntries(r.order.slice(0, RANK_EXPLAINED).map((f) => { const { depth, hist, ms, startMs, score } = r.explain[f]; return [f, { score, importDistance: depth, failureWeight: hist, failures: failures[f]?.length ?? 0, ms, startMs }]; }));
   } catch { plan.order = required; plan.orderReasons = {}; }
 }
 

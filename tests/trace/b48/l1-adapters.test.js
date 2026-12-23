@@ -72,11 +72,12 @@ describe('UVE adapter capability manifests against real behaviour', () => {
   it('UVE:598 cancellation, timeout, progress and structured-result capabilities are declared and match the run', async () => {
     for (const n of NAMES) {
       const c = adapterManifest(n).control;
-      expect(c).toMatchObject({ cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false });
+      expect(c).toMatchObject({ cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: n === 'cargo' ? false : 'jsonl-events' });
       const dir = path.join(P[n].runDir(run[n]), 'batch-001');
       const structured = /^json/.test(c.structuredResult);
       expect(req(n).inputs.expectedOutputs).toEqual([structured ? 'report.json' : 'output.log']);
-      expect(fs.readFileSync(path.join(dir, 'control.jsonl'), 'utf8')).not.toContain('"type":"progress"');
+      expect(fs.existsSync(path.join(dir, 'events.jsonl'))).toBe(Boolean(c.progress));
+      if (c.progress) expect(fs.readFileSync(path.join(dir, 'events.jsonl'), 'utf8')).toMatch(/"event":\s?"file-start"/);
     }
     expect(json(path.join(P.vitest.runDir(run.vitest), 'batch-001', 'report.json')).numTotalTests).toBeGreaterThan(0);
     expect(fs.readFileSync(path.join(P.cargo.runDir(run.cargo), 'batch-001', 'output.log'), 'utf8')).toMatch(/test result: ok\. 2 passed/);

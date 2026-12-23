@@ -61,6 +61,6 @@ describe('a trained ranker against the fixed rules', () => {
     expect(decide([...Array(10).fill(r(1, 0.5)), ...Array(11).fill(r(0.79, 0.8))]).retain).toBe(false); // worse on most of them
     expect(decide([r(1, 0.2), r(0.81, 0.8), r(0.81, 0.8), r(0.2, 0.8)]).gain95[0]).toBeLessThan(0); expect(decide([r(1, 0.2), r(0.81, 0.8), r(0.81, 0.8), r(0.2, 0.8)]).retain).toBe(false); // four commits that say little
     expect(doc.ruleNote).toContain('added to the rule after'); expect(doc.decision).toEqual(decide(doc.results)); expect(doc.decision.retain).toBe(false);
-    expect(RANK_MODEL).toBe('uve-rank-1'); expect(Object.keys(rank(['a'], {}).explain.a).sort()).toEqual(['dep', 'depth', 'hist', 'ms', 'score']);
+    expect(RANK_MODEL).toBe('uve-rank-2'); expect(Object.keys(rank(['a'], {}).explain.a).sort()).toEqual(['dep', 'depth', 'hist', 'ms', 'score', 'startMs']); // version 2 adds the loading time to the tie-break; without a recorded one (as in the study) the order is that of version 1
   });
 });

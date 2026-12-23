@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolveNativeBackend } from './lib/native.mjs';
+import { declaredNeeds, needsOf } from './uve-evidence-inputs.mjs';
 
 // Managed instructions AND managed configuration (settings.json, config.yml, ...) can carry unrendered tokens.
 const MANAGED_TEXT_RE = /\.(md|json|ya?ml|toml)$/;
@@ -89,6 +90,9 @@ export const ENVIRONMENT_FAILURES = Object.freeze([
   { id: 'mirror-stale', level: 'release', mode: 'the managed mirror differs from the source or install record it was generated from' },
   { id: 'index-missing', level: 'warn', mode: 'the generated test index is missing, partial or unreadable' },
   { id: 'runner-missing', level: 'error', mode: 'the test framework of the project is not installed in this tree' },
+  { id: 'needs-invalid', level: 'error', mode: 'a declared database, cache, browser, queue or container cannot be understood, so tests that need it would fail for another reason' },
+  { id: 'need-missing', level: 'error', mode: 'something the selected tests need is not there; looked at after selection, for those tests only' },
+  { id: 'dependencies-drift', level: 'release', mode: 'the installed packages are not the ones the lockfile names' },
   { id: 'native-invalid', level: 'release', mode: 'the native executable is for another platform or protocol, or its checksum does not match' },
   { id: 'node-modules-symlink', level: 'warn', mode: 'dependencies are linked from another tree and can change or resolve outside the candidate' },
   { id: 'root-in-tmp', level: 'warn', mode: 'the tree lives in the shared temporary directory, which the system cleans and tests write to' },
@@ -133,15 +137,56 @@ function mirrorState(root) {
 const INDEX_FILES = ['meta.json', 'imports.json', 'files.json', 'tests-map.json'];
 const brokenIndex = (root) => INDEX_FILES.filter((f) => parse(path.join(root, '.cache', 'index', f)) == null);
 
+const onPath = (cmd, env) => (env.PATH ?? env.Path ?? '').split(path.delimiter).some((d) => d && ['', '.exe', '.cmd', '.bat'].some((x) => fs.existsSync(path.join(d, cmd + x))));
+
+const CONNECT = "const [h,p]=process.argv.slice(1);const s=require('net').connect(+p,h);const end=(c)=>process.exit(c);s.once('connect',()=>end(0));s.once('error',()=>end(1));setTimeout(end,3000,1)";
+const CHECK = {
+  env: (v, { env }) => (env[v] ? null : `the environment variable ${v} is not set`),
+  command: (v, { env }) => (onPath(v, env) ? null : `${v} is not on PATH`),
+  port: (v, { env }) => { const i = v.lastIndexOf(':'); const host = i > 0 ? v.slice(0, i) : '127.0.0.1'; return spawnSync(process.execPath, ['-e', CONNECT, host, v.slice(i + 1)], { env, timeout: 10_000, windowsHide: true }).status === 0 ? null : `nothing answers on ${host}:${v.slice(i + 1)}`; },
+  container: (v, { env }) => {
+    const tool = ['docker', 'podman'].find((c) => onPath(c, env)); if (!tool) return 'neither docker nor podman is on PATH';
+    const r = spawnSync(tool, ['ps', '--quiet', '--filter', `name=^/?${v}$`], { env, encoding: 'utf8', timeout: 20_000, windowsHide: true });
+    return r.status === 0 && r.stdout.trim() ? null : `container ${v} is not running`;
+  },
+};
+/** What the given tests need and do not find: checked, never started. Nothing is asked for tests that are not about to run. */
+export function missingNeeds(rootDir, tests, { env = process.env } = {}) {
+  const wanted = declaredNeeds(rootDir).needs.map((n) => [n, tests.filter((t) => needsOf([n], t).length)]).filter(([, at]) => at.length);
+  return wanted.flatMap(([n, at]) => {
+    const why = Object.entries(n.check).map(([k, v]) => CHECK[k](v, { env })).filter(Boolean);
+    return why.length ? [{ id: 'need-missing', class: 'environment', blocking: true, detail: `${n.kind} "${n.name}" for ${names(at)}: ${why.join('; ')}`, remedy: n.remedy ?? `start or install ${n.name}, then run again` }] : [];
+  });
+}
+
+const DRIFT_REMEDY = { 'package-lock.json': 'run `npm ci`', 'yarn.lock': 'run `yarn install --frozen-lockfile`', 'pnpm-lock.yaml': 'run `pnpm install --frozen-lockfile`' };
+/** Packages whose installed version is not the one the lockfile names, from the record the package manager left in node_modules. */
+function lockfileDrift(root) {
+  const text = (...x) => { try { return fs.readFileSync(path.join(root, ...x), 'utf8'); } catch { return null; } };
+  const npm = parse(path.join(root, 'package-lock.json'))?.packages; const got = parse(path.join(root, 'node_modules', '.package-lock.json'))?.packages;
+  if (npm && got) return { file: 'package-lock.json', off: Object.entries(npm).filter(([k, v]) => k.startsWith('node_modules/') && (got[k] ? got[k].version !== v.version : !v.optional && !v.dev && !v.devOptional && !v.peer)).map(([k]) => k.slice(13)) };
+  const entries = parse(path.join(root, 'node_modules', '.yarn-integrity'))?.lockfileEntries; const yarn = text('yarn.lock');
+  if (entries && yarn && /^# yarn lockfile v1$/m.test(yarn)) {
+    const want = {}; let keys = [];
+    for (const line of yarn.split(/\r?\n/)) {
+      if (/^\S.*:$/.test(line)) keys = line.slice(0, -1).split(', ').map((k) => k.replace(/^"|"$/g, ''));
+      const m = /^ {2}resolved "([^"]*)"$/.exec(line); if (m) for (const k of keys) want[k] = m[1];
+    }
+    return { file: 'yarn.lock', off: [...new Set([...Object.keys(want), ...Object.keys(entries)])].filter((k) => want[k] !== (entries[k] || undefined)) };
+  }
+  const pnpm = text('pnpm-lock.yaml'); const mine = text('node_modules', '.pnpm', 'lock.yaml');
+  if (pnpm != null && mine != null && pnpm !== mine) return { file: 'pnpm-lock.yaml', off: ['the installed lockfile differs'] };
+  return null; // nothing recorded what was installed
+}
+
 const PACKAGE_RUNNERS = { vitest: 'vitest', jest: 'jest' };
 function runnerProblem(root, framework, { python, env }) {
-  const onPath = (cmd) => (env.PATH ?? env.Path ?? '').split(path.delimiter).some((d) => d && ['', '.exe', '.cmd', '.bat'].some((x) => fs.existsSync(path.join(d, cmd + x))));
   if (PACKAGE_RUNNERS[framework]) {
     const name = PACKAGE_RUNNERS[framework];
     for (let d = root; ; d = path.dirname(d)) { if (fs.existsSync(path.join(d, 'node_modules', name, 'package.json')) || fs.existsSync(path.join(d, '.pnp.cjs'))) return null; if (d === path.dirname(d)) break; }
-    return onPath(name) ? null : { detail: `${name} is not installed in this tree or on PATH`, remedy: 'install the project dependencies, then run again' };
+    return onPath(name, env) ? null : { detail: `${name} is not installed in this tree or on PATH`, remedy: 'install the project dependencies, then run again' };
   }
-  if (framework === 'cargo') return onPath('cargo') ? null : { detail: 'cargo is not on PATH', remedy: 'install a Rust toolchain or put cargo on PATH' };
+  if (framework === 'cargo') return onPath('cargo', env) ? null : { detail: 'cargo is not on PATH', remedy: 'install a Rust toolchain or put cargo on PATH' };
   if (framework === 'pytest') {
     const r = spawnSync(python, ['-c', 'import pytest'], { cwd: root, encoding: 'utf8', timeout: 30_000, windowsHide: true });
     if (r.error?.code === 'ENOENT') return { detail: `${python} was not found`, remedy: 'install Python or pass --python <interpreter>' };
@@ -188,6 +233,8 @@ export function runPreflight(rootDir, { framework = null, purpose = 'daily', ind
   if (mirror.stale.length) report('mirror-stale', `differs from its source: ${names(mirror.stale)}`, 'rerun `ukit install`');
 
   if (framework) { const p = runnerProblem(root, framework, { python, env }); if (p) report('runner-missing', p.detail, p.remedy); }
+  const { problems } = declaredNeeds(root); if (problems.length) report('needs-invalid', names(problems), 'correct "needs" in .ukit/storage/test-batches.json');
+  const drift = lockfileDrift(root); if (drift?.off.length) report('dependencies-drift', `not as in ${drift.file}: ${names(drift.off)}`, DRIFT_REMEDY[drift.file]);
   const native = resolveNativeBackend({ env, nativeDir });
   if (!native.ok && !['disabled', 'not-installed'].includes(native.reason)) report('native-invalid', `${native.reason}${native.detail ? ` (${native.detail})` : ''}`, 'rerun `ukit install`; until then the slower built-in analysis is used');
 

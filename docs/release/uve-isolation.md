@@ -83,3 +83,52 @@ limit 50 actions), so the gain is confounded with the smaller batches and cache 
 Limitations: single run per mode, no warm-up pass; the 67 baseline failures were not investigated; batch 14's missing
 report was not root-caused; affinity is a static import scan (dynamic imports and non-relative helpers are not seen);
 the Windows/Codex/omp paths use the same Node runner (no engine-specific code) but were not run separately.
+
+## Files that share one process: limits, state and leaks
+- File limit: `--file-timeout-ms` (or `fileTimeoutMs` in `.ukit/storage/test-batches.json`; off by default). A file that runs
+  longer ends its batch with `file-timeout` and its name. Vitest and pytest only; Jest and cargo keep the batch limit.
+- State: the pytest plugin compares environment, working directory, `sys.path`, replaced modules, threads and open
+  connections before and after each file. When a file left them changed, the files after it run again in a new process and
+  that result counts (warning `state-left-changed`); from the next run on that file has a process of its own, until it is
+  clean again. A changed ordinary variable inside a module is NOT seen.
+- `detect-leaks` names open files, sockets, sqlite connections, servers, timers, threads and child processes per file.
+- Timing is split into process start-up, and per file loading, fixtures and cases (`startupMs`, `fileSplit`).
+- `load` says per batch whether it was bound by processor, memory, input/output or waiting. It is a figure of the whole
+  process; a file gets it in the history only when it ran alone.
+- `run --events` prints one JSON line per step (`run-start`, `batch-start`, `file-start`, `file-end`, `batch-end`, `result`).
+- Problems of a run are listed in `problems` with an area and a stable code (`ERROR_TAXONOMY` in `test-batches.mjs`).
+
+## Adapters: what ran, and where
+
+Every adapter passes the same contract against the real framework: it finds the test files, runs them, counts passes, failures and
+skips, names the failing test, never passes a file that cannot be loaded, stops a test that does not end, leaves no process behind,
+and its requests and receipts are valid protocol v1. The contract is `tests/trace/b48/l1-adapter-contract.js`; Jest is no dependency
+of this repository, so its run is recorded with `scripts/bench/uve-adapter-lab.mjs` in `evidence/v5-b48-l1-adapter-lab.json`, and a
+test asks for a new run when the code of an adapter changes. Every adapter also ran a project written by others (vitest: `ufo`,
+Jest: `commander` 14, pytest: `itsdangerous`, cargo: `semver`) with the result of the own command of that project. Two cases of
+one file with the same name count once in UKit, with the worse outcome; Jest and vitest count them twice.
+
+Framework versions with a recorded run; everything else is not recorded, not refused:
+
+| adapter | darwin | linux | win32 |
+|---|---|---|---|
+| `vitest` | 2.1.9, 4.1.5 | not recorded | not recorded |
+| `jest` | 30.5.2, 29.7.0 | not recorded | not recorded |
+| `pytest` | 9.1.1, 9.2.0 | not recorded | not recorded |
+| `cargo` | 1.100.1 | not recorded | not recorded |
+
+`commander` showed a real fault: Jest runs tests in its own process when it runs them in order, so a test that parses `process.argv`
+saw the flags of the adapter and ended the process. Jest now gets the flags as a parameter and the tests see a bare `jest`.
+
+**pytest-testmon 2.4.2: not adopted.** Seven projects with one kind of dependency each, one edit that breaks exactly one test. testmon
+chose the broken test for an imported function, a fixture in `conftest.py` and a module imported by a computed name. It missed a
+module constant, a data file, a script started as a process and a new file in a listed folder. UVE requires all seven tests after each of these
+edits: it misses none, because it does not narrow a pytest project at all. testmon could only ever be a hint for the order of tests.
+
+**cargo-nextest 0.9.154: not adopted.** Five runs each in turns, everything built beforehand, on a busy machine (load 60 to 75, so
+no quiet measurement). Many small tests cost nextest one process each; nothing here was faster with it.
+
+| workspace | tests | `cargo test`, median | `nextest`, median |
+|---|---|---|---|
+| semver | 34 | 0.23 s | 0.46 s |
+| this repository, native/ | 41 | 1.86 s | 2.14 s |

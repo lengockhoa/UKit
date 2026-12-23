@@ -1,56 +1,13 @@
 // The optional model lane and the local ranking around a verification plan: the shipped CLI, the native impact op and a local HTTP gateway.
 import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pickCandidates, suggestAdditionalTests } from '../../../template_project/.claude/ukit/index/uve-semantic.mjs';
 import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
 import { REPO, sh } from '../b27/_uve-fixture.js';
-import { project } from './l1-kit.js';
+import { add, AUTH, DEEP, FILES, gateway, GATEWAY_KEY, HIDDEN, KEY, open, PLAIN, scene, src, test } from './l1-semantic-kit.js';
 
-const KEY = 'uve.add-test.v1#';
-const GATEWAY_KEY = ['local', 'gateway', 'only'].join('-');
-const AUTH = 'tests/auth.test.js'; const DEEP = 'tests/aaa.test.js'; const HIDDEN = 'tests/report.test.js'; const PLAIN = 'tests/plain.test.js';
-const test = (dep) => `import { it, expect } from 'vitest';\nimport { ${dep} } from '../src/${dep}.js';\nit('adds up', () => expect(${dep}).toBe(1));\n`;
-const src = (name, note = '') => `export const ${name} = 1;${note && ` // ${note}`}\n`;
-const FILES = {
-  'src/session.js': src('session'), 'src/mid.js': "export { session as mid } from './session.js';\n", 'src/report.js': src('report'), 'src/plain.js': src('plain'),
-  [AUTH]: test('session'), [DEEP]: test('mid'), [HIDDEN]: test('report'), [PLAIN]: test('plain'),
-};
-const open = []; afterEach(async () => { for (const x of open.splice(0)) await x.cleanup(); });
-
-/** answer(question ids, request) => { id: value } | { status } | 'hang' | raw text; every request is kept as sent. */
-async function gateway(answer) {
-  const seen = [];
-  const server = http.createServer((req, res) => {
-    let text = ''; req.on('data', (d) => { text += d; }).on('end', async () => {
-      const body = JSON.parse(text); const fields = Object.keys(body.tools[0].function.parameters.properties);
-      seen.push({ url: req.url, headers: req.headers, text, body, state: JSON.parse(body.messages[0].content), asked: fields.map((f) => f.slice(KEY.length)) });
-      const a = await answer(fields, body);
-      if (a === 'hang') return;
-      res.writeHead(a?.status ?? 200, { 'content-type': 'application/json' });
-      res.end(typeof a === 'string' ? a : JSON.stringify({ model: 'judge-7', choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'decide', arguments: JSON.stringify(a) } }] } }] }));
-    });
-  });
-  await new Promise((r) => server.listen(0, '127.0.0.1', r));
-  open.push({ cleanup: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) });
-  return { seen, env: { UKIT_DECISION_BASE_URL: `http://127.0.0.1:${server.address().port}`, UKIT_DECISION_API_KEY: GATEWAY_KEY } };
-}
-const add = (...tests) => (fields) => Object.fromEntries(fields.map((f) => [f, tests.includes(f.slice(KEY.length)) ? 'add' : 'no_change']));
-
-async function scene(files = {}, { edit = { 'src/session.js': src('session', 'edited') }, enabled = true, native = true } = {}) {
-  const p = await project({ ...FILES, ...files }, { index: false }); open.push(p);
-  p.env.UKIT_NATIVE_BIN = native ? resolveHostBinary() : path.join(p.home, 'no-such-binary');
-  p.semantic = (on) => { fs.mkdirSync(path.join(p.root, '.ukit/storage'), { recursive: true }); fs.writeFileSync(path.join(p.root, '.ukit/storage/config.json'), JSON.stringify({ uve: { semantic: { enabled: on } } })); };
-  p.edit = async (o) => { for (const [f, t] of Object.entries(o)) p.write(f, t); await p.refresh(); };
-  // One passing run first: without a checkpoint the native op proves nothing.
-  await p.edit({ 'src/session.js': src('session', 'seed') }); const seed = (await p.json(['run', '--changed'])).body; expect([seed.verdict, seed.uveImpactCheckpoint?.committed ?? false]).toEqual(['PASS', native]);
-  p.git('checkout', '-q', '--', 'src'); p.semantic(enabled); await p.edit(edit);
-  p.batches = (body) => JSON.parse(fs.readFileSync(path.join(p.runDir(body), 'manifest.json'), 'utf8')).batches.map((b) => b.files);
-  p.store = path.join(p.root, '.ukit/storage/uve/semantic.json');
-  p.plan = async (g, env = {}) => { const r = await p.json(['plan', '--changed'], { ...g?.env, ...env }); expect([r.status, r.body.verdict]).toEqual([0, 'PLANNED']); return r.body.plan; };
-  return p;
-}
+afterEach(async () => { for (const x of open.splice(0)) await x.cleanup(); });
 const statuses = (plan) => Object.fromEntries(Object.entries(plan.files).map(([f, e]) => [f, e.status]));
 const BASE = { [AUTH]: 'required', [DEEP]: 'required', [HIDDEN]: 'unaffected', [PLAIN]: 'unaffected' };
 
@@ -169,7 +126,7 @@ describe('ranking and accounting around the same plan', () => {
     const p = await scene({}, { enabled: false }); p.config({ batchFiles: 1 });
     const r = (await p.json(['plan', '--changed'])).body;
     expect(r.executeFiles.slice(0, 2)).toEqual([AUTH, DEEP]); // one import away before two, although the names sort the other way
-    expect(r.plan.orderedBy).toBe('uve-rank-1');
+    expect(r.plan.orderedBy).toBe('uve-rank-2');
     const own = path.join(p.home, 'ukit'); fs.cpSync(path.join(REPO, 'template_project/.claude/ukit'), own, { recursive: true });
     const ranker = path.join(own, 'index/uve-rank.mjs'); expect(fs.statSync(ranker).size).toBeLessThan(8192);
     fs.writeFileSync(ranker, "export const RANK_MODEL = 'broken';\nexport function rank() { throw new Error('no ranking'); }\n");

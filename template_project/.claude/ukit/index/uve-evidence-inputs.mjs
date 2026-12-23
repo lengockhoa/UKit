@@ -88,6 +88,49 @@ export function packageInput(root, spec) {
 
 export const evidenceContracts = (root) => { const c = readJson(path.join(root, '.ukit', 'storage', 'test-batches.json'))?.evidenceContracts; return c && typeof c === 'object' && !Array.isArray(c) ? c : {}; };
 
+// Relations no import shows, declared by the project in the same file:
+//   "relations": [{ "kind": "generator", "from": ["tools/gen.js", "schema/"], "to": ["src/api/types.js"] }]
+// A change in `from` reaches everything that depends on `to`; a path that ends with "/" is a directory. A declaration can
+// only add tests. One that cannot be read, or names a path that is not there, is a problem: the plan then trusts no link.
+export const RELATION_KINDS = Object.freeze(['generator', 'contract', 'database', 'flag', 'registry']);
+export function declaredRelations(root) {
+  const list = readJson(path.join(root, '.ukit', 'storage', 'test-batches.json'))?.relations; const rules = []; const problems = [];
+  if (list === undefined) return { rules, problems };
+  if (!Array.isArray(list)) return { rules, problems: ['"relations" is not a list'] };
+  list.forEach((r, i) => {
+    const bad = !RELATION_KINDS.includes(r?.kind) ? `kind is not one of ${RELATION_KINDS.join(', ')}` : ['from', 'to'].map((k) => {
+      if (!Array.isArray(r[k]) || !r[k].length || r[k].some((x) => typeof x !== 'string' || !x)) return `"${k}" is not a list of paths`;
+      const lost = r[k].find((x) => path.isAbsolute(x) || path.posix.normalize(x) !== x || x.startsWith('..') || !fs.existsSync(path.join(root, x)));
+      return lost ? `"${lost}" is no path inside this project` : null;
+    }).find(Boolean);
+    if (bad) problems.push(`relation ${i + 1}: ${bad}`); else rules.push({ kind: r.kind, from: r.from, to: r.to });
+  });
+  return { rules, problems };
+}
+export const inPaths = (list, f) => list.some((x) => (x.endsWith('/') ? f.startsWith(x) : f === x));
+
+// Services and programs a test needs, declared by the project in the same file. Nothing here starts one of them.
+//   "needs": [{ "kind": "database", "name": "orders", "tests": ["tests/db/"], "check": { "port": "127.0.0.1:5432" },
+//               "exclusive": true, "version": "postgres 16", "remedy": "docker compose up -d db" }]
+// check: env (a variable that must be set), command (on PATH), port (accepts a connection), container (is running).
+export const NEED_KINDS = Object.freeze(['database', 'cache', 'browser', 'queue', 'container', 'service']);
+export const NEED_CHECKS = Object.freeze(['env', 'command', 'port', 'container']);
+export function declaredNeeds(root, config = readJson(path.join(root, '.ukit', 'storage', 'test-batches.json'))) {
+  const list = config?.needs; const needs = []; const problems = [];
+  if (list === undefined) return { needs, problems };
+  if (!Array.isArray(list)) return { needs, problems: ['"needs" is not a list'] };
+  list.forEach((n, i) => {
+    const checks = Object.entries(n?.check ?? {});
+    const bad = !NEED_KINDS.includes(n?.kind) ? `kind is not one of ${NEED_KINDS.join(', ')}` : typeof n.name !== 'string' || !n.name.trim() ? 'it has no name'
+      : !Array.isArray(n.tests) || !n.tests.length || n.tests.some((t) => typeof t !== 'string' || !t) ? '"tests" is not a list of paths'
+        : checks.some(([k, v]) => !NEED_CHECKS.includes(k) || typeof v !== 'string' || !v || (k === 'port' && !/^(?:.+:)?\d{1,5}$/.test(v)) || (k !== 'port' && !/^[\w.-]+$/.test(v))) ? `check is not one of ${NEED_CHECKS.join(', ')} with a usable value` : null;
+    if (bad) problems.push(`need ${i + 1}: ${bad}`);
+    else needs.push({ kind: n.kind, name: n.name.trim(), tests: n.tests, check: Object.fromEntries(checks), exclusive: n.exclusive === true, version: typeof n.version === 'string' && n.version.trim() ? n.version.trim() : null, remedy: typeof n.remedy === 'string' ? n.remedy : null });
+  });
+  return { needs, problems };
+}
+export const needsOf = (needs, test) => needs.filter((n) => inPaths(n.tests, test));
+
 const POLICY_FILES = ['uve.mjs', 'uve-evidence-inputs.mjs', 'uve-candidate.mjs', 'uve-worker-protocol.mjs', 'uve-resources.mjs', 'uve-test-index.mjs', 'test-batches.mjs', 'test-batches-adapters.mjs'];
 let policyMemo = null;
 /** Digest of the shipped code that selects, runs and judges tests: evidence made under other rules is not comparable. */

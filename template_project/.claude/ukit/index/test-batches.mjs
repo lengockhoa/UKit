@@ -22,13 +22,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN, adapterManifest, pythonCmd } from './test-batches-adapters.mjs';
+import { ADAPTERS, NODE_SAMPLER, PYTEST_PLUGIN, VITEST_EVENTS, adapterManifest, pythonCmd } from './test-batches-adapters.mjs';
 import { declaredSize } from './test-speed-audit.mjs';
 import * as uve from './uve.mjs';
 import * as cov from './uve-coverage.mjs';
 import { DEFAULT_RECYCLE, shouldRecycle } from './uve-worker-hygiene.mjs';
 import { batchReceipt, batchRequest, confirmGone, negotiateProtocol, processTreeGone } from './uve-worker-protocol.mjs';
-import { environmentRecord, runPreflight } from './uve-preflight.mjs';
+import { ENVIRONMENT_FAILURES, environmentRecord, missingNeeds, runPreflight } from './uve-preflight.mjs';
+import { declaredNeeds } from './uve-evidence-inputs.mjs';
 import { discoverIndexed, recordObservations } from './uve-test-index.mjs';
 import { candidateDrift, candidateIntact, candidateManifest, createSnapshot, writeCandidate } from './uve-candidate.mjs';
 
@@ -77,7 +78,7 @@ const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 export function parseArgs(argv) {
   const out = { mode: 'run', framework: null, root: null, out: null, json: false, guard: [], changed: false, since: null,
     batchCases: null, batchFiles: null, workers: null, heavyMb: null, timeoutMs: null, file: null, python: null,
-    resourceWarnings: false, splitOversized: false, persistentWorkers: null, fixtureAffinity: null, isolated: null, explain: null, criticalFreeMb: null, focus: [], failFast: false, learnCoverage: false, extra: [], errors: [] };
+    events: false, fileTimeoutMs: null, resourceWarnings: false, splitOversized: false, persistentWorkers: null, fixtureAffinity: null, isolated: null, explain: null, criticalFreeMb: null, focus: [], failFast: false, learnCoverage: false, extra: [], errors: [] };
   const num = (flag, v) => { const n = Number(v); if (!Number.isFinite(n) || n <= 0) out.errors.push(`${flag} needs a positive number`); return n; };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -105,6 +106,8 @@ export function parseArgs(argv) {
       case '--heavy-mb': out.heavyMb = num(a, next()); break;
       case '--timeout-ms': out.timeoutMs = num(a, next()); break;
       case '--critical-free-mb': { const n = Number(next()); if (!Number.isFinite(n) || n < 0) out.errors.push(`${a} needs a number >= 0`); out.criticalFreeMb = n; break; }
+      case '--file-timeout-ms': out.fileTimeoutMs = num(a, next()); break;
+      case '--events': out.events = true; break;
       case '--file': out.file = next(); break;
       case '--python': out.python = next(); break;
       case '--resource-warnings': out.resourceWarnings = true; break;
@@ -121,6 +124,7 @@ export function parseArgs(argv) {
   if (out.framework && !ADAPTERS[out.framework]) out.errors.push(`--framework must be one of: ${Object.keys(ADAPTERS).join(', ')}`);
   if (out.mode === 'uve' && !out.uveSub) out.errors.push('uve needs a subcommand: gate [--evaluate] | status');
   if (out.mode === 'detect-leaks' && !out.file) out.errors.push('detect-leaks needs --file <test file>');
+  if (out.events && out.mode !== 'run') out.errors.push('--events belongs to run');
   return out;
 }
 
@@ -334,7 +338,7 @@ function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCas
       caseCap: (batchCases ?? budgets[category]?.batch ?? BUDGETS.unit.batch) * W,
       knownMb: hist?.isolatedPeakMb ?? null,
       estMb: hist?.isolatedPeakMb ?? history.batchPeakMb?.[file] ?? UNKNOWN_FILE_MB,
-      ms: Number.isFinite(hist?.ms) ? hist.ms : null,
+      ms: Number.isFinite(hist?.ms) ? hist.ms : null, leavesState: hist?.leavesState === true,
     };
   });
   const splitBatches = splitOversized && inventory.ids ? splitOversizedFiles(inventory, allInfo, budgets) : [];
@@ -342,7 +346,7 @@ function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCas
   const info = allInfo.filter((f) => !splitFiles.has(f.file));
   batches.push(...splitBatches.map((b) => (W > 1 ? { ...b, workers: 1 } : b)));
   const riskySolo = (f) => persistent && affinity?.get(f.file)?.risky === true;
-  const isSolo = (f) => riskySolo(f) || f.category === 'e2e' || (f.knownMb != null && f.knownMb >= targetBatchMb / 2);
+  const isSolo = (f) => riskySolo(f) || f.leavesState || f.category === 'e2e' || (f.knownMb != null && f.knownMb >= targetBatchMb / 2);
   const soloBatch = (f) => ({ files: [f.file], cases: f.cases, categories: [f.category], memMb: f.knownMb, solo: true, ...(W > 1 ? { workers: 1 } : {}) });
   const newBatch = (f) => ({ files: [], cases: f.cases == null ? null : 0, categories: [], memMb: null, solo: false, ms: 0, mems: [], ests: [], slots: 0 });
   // workers=1 keeps the historical rule (sum of every known peak); workers>1 predicts the peak as the sum of the
@@ -507,6 +511,20 @@ export function parseTimeRss(text, platform = process.platform) {
   return null;
 }
 
+const LOAD_CPU = 0.7; const LOAD_IO_OPS = 1000;
+/** What a batch process mostly spent its time on, from the figures the time program prints. null = this host does not say. */
+export function parseTimeLoad(text, { peakMb = null, heavyMb = Infinity } = {}) {
+  const s = String(text ?? ''); const n = (re) => { const m = s.match(re); return m ? Number(m[1]) : null; };
+  const bsd = s.match(/([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys/);
+  const wall = s.match(/Elapsed \(wall clock\) time[^\n]*?: (?:(\d+):)?(\d+):([\d.]+)\s*$/m);
+  const real = bsd ? Number(bsd[1]) : wall ? Number(wall[1] ?? 0) * 3600 + Number(wall[2]) * 60 + Number(wall[3]) : null;
+  const cpu = bsd ? Number(bsd[2]) + Number(bsd[3]) : wall ? (n(/User time \(seconds\): ([\d.]+)/) ?? 0) + (n(/System time \(seconds\): ([\d.]+)/) ?? 0) : null;
+  if (!real) return null;
+  const io = (n(/(\d+)\s+block input operations/) ?? n(/File system inputs: (\d+)/) ?? 0) + (n(/(\d+)\s+block output operations/) ?? n(/File system outputs: (\d+)/) ?? 0);
+  const cpuRatio = Math.round((cpu / real) * 100) / 100;
+  return { bound: peakMb != null && peakMb >= heavyMb ? 'memory' : cpuRatio >= LOAD_CPU ? 'cpu' : io >= LOAD_IO_OPS ? 'io' : 'wait', cpuRatio, ioOps: io };
+}
+
 export const toMb = (bytes) => (bytes == null || !Number.isFinite(bytes) ? null : Math.round(bytes / 1048576));
 
 export function timeWrapper(platform = process.platform, fileExists = fs.existsSync) {
@@ -557,6 +575,7 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
         : { batch: br.index, files: br.files, peakMb: mb, attribution: 'batch — profile files alone (detect-leaks) before blaming one' });
     }
     if (br.liveThreads?.length) warnings.push({ batch: br.index, kind: 'live-threads-at-exit', detail: br.liveThreads });
+    for (const x of br.dirty ?? []) warnings.push({ batch: br.index, kind: 'state-left-changed', detail: `${x.file} changed what the test files after it share (${x.changed.slice(0, 5).join(', ')}${x.changed.length > 5 ? `, ${x.changed.length - 5} more` : ''})${(br.rerun ?? []).some((y) => y.after === x.file) ? '; they ran again in a new process' : ''}` });
     if (br.liveChildren?.length) warnings.push({ batch: br.index, kind: 'live-child-processes-at-exit', detail: br.liveChildren });
   }
   const infraFailures = batchResults.filter((b) => !b.complete).map((b) => ({
@@ -740,7 +759,30 @@ export function cancelOnSignal(proc = process) {
   return { signal: ctl.signal, dispose: () => { for (const [s, h] of handlers) proc.removeListener(s, h); } };
 }
 
-function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap, signal: abort = null }) {
+// Lines a running batch adds to its events file. A line that is still being written waits for the next look.
+function eventReader(file) {
+  let at = 0;
+  return () => {
+    let fd; try { fd = fs.openSync(file, 'r'); } catch { return []; }
+    try {
+      const size = fs.fstatSync(fd).size; if (size <= at) return [];
+      const buf = Buffer.alloc(size - at); fs.readSync(fd, buf, 0, buf.length, at);
+      const end = buf.lastIndexOf(10); if (end < 0) return [];
+      at += end + 1;
+      return buf.subarray(0, end).toString('utf8').split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
+    } finally { fs.closeSync(fd); }
+  };
+}
+
+// The test file that has been running longer than one file may. Loading counts: with nothing started, the time since the last event does.
+export function overdueFile(events, now, limitMs) {
+  const open = new Map(); let last = null;
+  for (const e of events) { last = e; if (e.event === 'file-start') open.set(e.file, e.at); else if (e.event === 'file-end') open.delete(e.file); }
+  for (const [file, at] of open) if (now - at > limitMs) return { file, ms: now - at };
+  return last && !open.size && now - last.at > limitMs ? { file: null, ms: now - last.at } : null;
+}
+
+function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap, signal: abort = null, eventsFile = null, onEvents = null, fileTimeoutMs = null }) {
   return new Promise((resolve) => {
     const finalCmd = wrap ? wrap.cmd : cmd;
     const finalArgs = wrap ? [wrap.flag, cmd, ...args] : args;
@@ -752,12 +794,18 @@ function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap, signal: abo
     let timedOut = false;
     const killTree = (sig) => { try { if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F']); else process.kill(-child.pid, sig); } catch { /* gone */ } };
     const timer = setTimeout(() => { timedOut = true; killTree('SIGTERM'); setTimeout(() => killTree('SIGKILL'), 5000).unref(); }, timeoutMs);
+    const seen = []; const more = eventsFile ? eventReader(eventsFile) : null; let overdue = null;
+    const look = () => { const got = more(); if (got.length) { seen.push(...got); onEvents?.(got); } };
+    const watch = more && (onEvents || fileTimeoutMs) ? setInterval(() => {
+      look(); overdue = fileTimeoutMs && !timedOut && overdueFile(seen, Date.now(), fileTimeoutMs);
+      if (overdue) { timedOut = true; clearInterval(watch); killTree('SIGTERM'); setTimeout(() => killTree('SIGKILL'), 5000).unref(); }
+    }, 200) : null;
     const acks = []; let force = null;
     const onAbort = () => { acks.push('cancel-received'); killTree('SIGTERM'); force = setTimeout(() => killTree('SIGKILL'), 2000); };
     const onExit = () => killTree('SIGKILL'); // this process ends while the batch is alive: never leave its tree behind
     process.once('exit', onExit);
     if (abort?.aborted) onAbort(); else abort?.addEventListener('abort', onAbort, { once: true });
-    const settle = () => { clearTimeout(timer); clearTimeout(force); process.removeListener('exit', onExit); abort?.removeEventListener('abort', onAbort); };
+    const settle = () => { clearTimeout(timer); clearInterval(watch); if (more) look(); clearTimeout(force); process.removeListener('exit', onExit); abort?.removeEventListener('abort', onAbort); };
     child.on('error', (error) => { settle(); fs.closeSync(log); resolve({ code: null, signal: null, error: error.message, timedOut }); });
     child.on('close', async (code, signal) => {
       settle();
@@ -765,7 +813,7 @@ function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap, signal: abo
       // Reap anything the batch left behind (servers, workers) so the next batch starts clean.
       if (process.platform !== 'win32') { try { process.kill(-child.pid, 'SIGKILL'); } catch { /* none left */ } }
       if (acks.length && await confirmGone(child.pid, processTreeGone)) acks.push('tree-cleaned');
-      resolve({ code, signal, error: null, timedOut, ...(acks.length ? { cancelled: true, acks } : {}) });
+      resolve({ code, signal, error: null, timedOut, events: seen, ...(overdue ? { overdue } : {}), ...(acks.length ? { cancelled: true, acks } : {}) });
     });
   });
 }
@@ -802,7 +850,7 @@ export const evidenceOk = (r) => uve.fileOk(r) && !r?.flaky && !r?.snapshotMutat
 export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {}) {
   const dir = path.join(ctx.runDir, `batch-${String(batch.index).padStart(3, '0')}`);
   fs.mkdirSync(dir, { recursive: true });
-  const report = path.join(dir, 'report.json');
+  const report = path.join(dir, 'report.json'); fs.rmSync(report, { force: true }); // a second process of the same batch must not add to the first one's report
   const logFile = path.join(dir, 'output.log');
   const tmp = path.join(dir, 'tmp');
   fs.mkdirSync(tmp, { recursive: true });
@@ -814,10 +862,14 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   }
   const command = adapter.batchCommand(batch.workers != null ? { ...ctx, workers: batch.workers } : ctx, batch.selectors ?? batch.files, report);
   const covEnv = coverageEnv(ctx, adapter, batch, dir);
+  const eventsFile = adapterManifest(adapter.name)?.control.progress ? path.join(dir, 'events.jsonl') : null;
+  if (eventsFile) fs.rmSync(eventsFile, { force: true });
+  const known = new Map(batch.files.map((f) => [f, f]));
+  const named = (e) => { const { file, ...rest } = e; if (typeof file !== 'string') return e; let at = toPosix(path.isAbsolute(file) ? path.relative(ctx.root, file) : file); if (!known.has(at)) try { at = toPosix(path.relative(ctx.root, fs.realpathSync(file))); } catch { /* keep */ } return { ...rest, file: at }; };
   const t0 = Date.now();
   const req = batchRequest({ framework: adapter.name, files: batch.files, file: path.join(dir, 'request.json'), projectId: uve.projectId(ctx.projectRoot ?? ctx.root), snapshotId: ctx.snapshotId ?? ctx.runId, candidateId: ctx.candidateId ?? ctx.runId, actionId: `batch-${batch.index}`, timeoutMs: ctx.timeoutMs,
     inputs: { files: ctx.candidateFiles ?? [], fixtures: ctx.candidateFixtures ?? [], ...(batch.selectors ? { selectors: batch.selectors } : {}), runtime: { node: process.versions.node, workers: batch.workers ?? ctx.workers ?? 1, reuse: ctx.reuse === true }, expectedOutputs: [/^json/.test(String(adapterManifest(adapter.name)?.control.structuredResult)) ? 'report.json' : 'output.log'] } });
-  let proc = await spawnBatch({ ...command, signal: ctx.signal, env: { ...compileCacheEnv(ctx, adapter), ...command.env, ...covEnv.env, UKIT_TEST_TMPDIR: tmp }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap });
+  let proc = await spawnBatch({ ...command, signal: ctx.signal, env: { ...compileCacheEnv(ctx, adapter), ...command.env, ...covEnv.env, UKIT_TEST_TMPDIR: tmp, ...(eventsFile ? { UKIT_BATCH_EVENTS: eventsFile } : {}) }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap, eventsFile, fileTimeoutMs: ctx.fileTimeoutMs, onEvents: ctx.onEvent ? (list) => { for (const e of list) if (e.event === 'file-start' || e.event === 'file-end') { const { stateChanged, ...rest } = named(e); ctx.onEvent({ ...rest, batch: batch.index }); } } : null });
   const durationMs = Date.now() - t0;
   const log = (() => { try { return fs.readFileSync(logFile, 'utf8'); } catch { return ''; } })();
   const parsed = adapter.parseReport(ctx, batch.files, report);
@@ -841,13 +893,15 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   }
   const result = {
     index: batch.index, files: batch.files, cases: batch.cases, ...(batch.split ? { split: batch.split } : {}), durationMs, exitCode: proc.code, signal: proc.signal,
-    timedOut: proc.timedOut, complete: !crashed, failureKind: crashed ? classifyFailure(proc, parsed) : null, ...(proc.cancelled ? { cancelled: true, acks: proc.acks } : {}), error: crashed ? (proc.cancelled ? `cancelled by ${ctx.signal?.reason ?? 'the caller'}` : proc.error ?? (proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : parsed.error ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
+    timedOut: proc.timedOut, complete: !crashed, failureKind: crashed ? classifyFailure(proc, parsed) : null, ...(proc.cancelled ? { cancelled: true, acks: proc.acks } : {}), error: crashed ? (proc.cancelled ? `cancelled by ${ctx.signal?.reason ?? 'the caller'}` : proc.error ?? (proc.overdue ? `${proc.overdue.file ? named(proc.overdue).file : 'a test file that was still loading'} ran for more than ${ctx.fileTimeoutMs} ms, the limit for one file` : proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : parsed.error ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
     peakRss, peakRssSource: timeRss != null ? `${wrap.cmd} ${wrap.flag}` : pluginRss != null ? 'in-process ru_maxrss' : 'unknown',
     results: parsed.results ?? [], fileErrors: parsed.fileErrors ?? [], fileMs: parsed.fileMs ?? null,
     liveThreads: parsed.session?.liveThreads ?? [], liveChildren: parsed.session?.liveChildren ?? [],
     logTail: crashed ? log.slice(-2000) : undefined,
     ...(covEnv.dir ? { covDir: covEnv.dir } : {}),
+    ...splitOf((proc.events ?? []).map(named), t0),
   };
+  const load = wrap ? parseTimeLoad(log, { peakMb: toMb(peakRss), heavyMb: ctx.heavyMb ?? Infinity }) : null; if (load) result.load = load;
   const reportedFiles = new Set(result.results.map((r) => r.file));
   result.msPerTest = result.results.length ? Math.round(durationMs / result.results.length) : null;
   result.silentFiles = batch.files.filter((f) => !reportedFiles.has(f) && !result.fileErrors.some((e) => e.file === f));
@@ -858,6 +912,16 @@ export async function runBatch(ctx, adapter, batch, { wrap = timeWrapper() } = {
   fs.writeFileSync(path.join(dir, 'batch.json'), `${JSON.stringify({ ...result, results: undefined, resultCount: result.results.length }, null, 2)}\n`);
   fs.rmSync(tmp, { recursive: true, force: true });
   return result;
+}
+
+// Start-up (until the runner is ready), and per file: loading, fixtures, and the cases themselves; plus what a file left changed.
+function splitOf(events, t0) {
+  const ready = events.find((e) => e.event === 'runner-ready'); const files = {}; const dirty = [];
+  for (const e of events) {
+    if (Number.isFinite(e.testMs)) files[e.file] = { startMs: e.startMs, fixtureMs: e.fixtureMs, testMs: e.testMs };
+    if (e.stateChanged?.length) dirty.push({ file: e.file, changed: e.stateChanged });
+  }
+  return { ...(ready ? { startupMs: Math.max(0, ready.at - t0) } : {}), ...(Object.keys(files).length ? { fileSplit: files } : {}), ...(dirty.length ? { dirty } : {}), ran: events.filter((e) => e.event === 'file-start').map((e) => e.file) };
 }
 
 // Infrastructure failure class — kept apart from assertion failures so a reader knows what to fix.
@@ -873,6 +937,7 @@ export function parseTimeTermination(text) {
 
 export function classifyFailure(proc, parsed = {}) {
   if (proc.cancelled) return 'cancelled';
+  if (proc.overdue) return 'file-timeout';
   if (proc.timedOut) return 'timeout';
   if (proc.error) return 'spawn-error';
   if (proc.signal === 'SIGKILL' || proc.code === 137) return 'killed-resource-exhaustion-suspected';
@@ -913,13 +978,16 @@ export function makeContext(args, root) {
   fs.writeFileSync(path.join(pluginDir, 'ukit_batch_report.py'), PYTEST_PLUGIN);
   const samplerFile = path.join(pluginDir, 'ukit-leak-sampler.cjs');
   fs.writeFileSync(samplerFile, NODE_SAMPLER);
+  const reporterFile = path.join(pluginDir, 'ukit-events.mjs');
+  fs.writeFileSync(reporterFile, VITEST_EVENTS);
   return {
-    root, config, storage, runId, runDir, pluginDir, samplerFile, tmpDir: pluginDir,
+    reporterFile, root, config, storage, runId, runDir, pluginDir, samplerFile, tmpDir: pluginDir,
     clock: { preflightMs: 0, collectionMs: 0, analysisMs: 0, modelMs: 0, rankingMs: 0, schedulingMs: 0, executionMs: 0 }, cliFilter: args.extra.length > 0,
     extra: args.extra.length ? args.extra : (config.extraArgs ?? []),
     python: args.python ?? config.python ?? null,
     resourceWarnings: args.resourceWarnings || config.resourceWarnings === true,
     splitOversized: !learn && (args.splitOversized || config.splitOversized === true),
+    fileTimeoutMs: args.fileTimeoutMs ?? (Number(config.fileTimeoutMs) > 0 ? Number(config.fileTimeoutMs) : null),
     timeoutMs: args.timeoutMs ?? config.timeoutMs ?? DEFAULTS.timeoutMs,
     heavyMb: args.heavyMb ?? config.heavyMb ?? DEFAULTS.heavyMb,
     batchFiles: learn ? 1 : args.batchFiles ?? config.batchFiles ?? DEFAULTS.batchFiles,
@@ -961,6 +1029,11 @@ export function updateHistory(history, batchResults) {
       if (b.files.includes(file) && Number.isFinite(ms) && !bad.has(file)) next.files[file] = { ...(next.files[file] ?? {}), ms, msRuns: [...(next.files[file]?.msRuns ?? []), ms].slice(-HIST_RUNS), at: next.updatedAt };
     }
   }
+  for (const b of batchResults) if (b.complete) for (const [file, x] of Object.entries(b.fileSplit ?? {})) if (next.files[file]) next.files[file] = { ...next.files[file], startMs: x.startMs, fixtureMs: x.fixtureMs };
+  for (const b of batchResults) if (b.complete && b.ran) { // a file that left its interpreter changed gets one of its own from now on
+    const left = new Set((b.dirty ?? []).map((x) => x.file));
+    for (const file of b.ran) if (left.has(file)) next.files[file] = { ...next.files[file], leavesState: true }; else if (next.files[file]?.leavesState) next.files[file] = { ...next.files[file], leavesState: false };
+  }
   for (const b of batchResults) { // failure flag: only complete batches are authoritative, others keep the previous flag
     if (!b.complete) continue;
     const bad = new Set((b.results ?? []).filter((r) => r.outcome === 'failed' || r.outcome === 'error').map((r) => r.file ?? String(r.id).split('::')[0])); // jest/vitest ids are `file > suite > test`
@@ -975,7 +1048,7 @@ export function updateHistory(history, batchResults) {
     // Planning estimate only (never blamed on a file): the largest process seen while this file's batch ran.
     if (b.complete && b.files.length > 1 && b.peakRss != null) for (const f of b.files) next.batchPeakMb[f] = toMb(b.peakRss);
     if (b.complete && b.files.length === 1 && !b.split && b.peakRss != null) {
-      next.files[b.files[0]] = { ...(next.files[b.files[0]] ?? {}), isolatedPeakMb: toMb(b.peakRss), ms: b.durationMs, at: next.updatedAt };
+      next.files[b.files[0]] = { ...(next.files[b.files[0]] ?? {}), isolatedPeakMb: toMb(b.peakRss), ms: b.fileMs?.[b.files[0]] ?? b.durationMs, ...(b.load ? { bound: b.load.bound } : {}), at: next.updatedAt };
     }
   }
   return next;
@@ -997,8 +1070,9 @@ export function pruneRuns(storage, keep = DEFAULTS.keepRuns) {
 // these prefixes). Resource → prefixes.
 export function resourceMap(config) {
   const raw = config?.exclusiveResources ?? [];
+  const shared = declaredNeeds('', config ?? {}).needs.filter((n) => n.exclusive).map((n) => [`${n.kind}:${n.name}`, n.tests]);
   const entries = Array.isArray(raw) ? raw.map((name) => [name, ['']]) : typeof raw === 'object' ? Object.entries(raw).map(([name, at]) => [name, [at].flat().filter((x) => typeof x === 'string')]) : [];
-  return Object.fromEntries(entries.filter(([name]) => typeof name === 'string' && name.trim()).map(([name, at]) => [name.trim(), at]));
+  return Object.fromEntries([...shared, ...entries].filter(([name]) => typeof name === 'string' && name.trim()).map(([name, at]) => [name.trim(), at]));
 }
 
 // Two files that need the same exclusive resource must not run side by side: a batch holding both runs with one worker.
@@ -1090,6 +1164,26 @@ export async function runWithReuseGate(ctx, adapter, batch, worker, deps = {}) {
   return fresh;
 }
 
+// Files that ran in one interpreter share it. When a file left it changed, the results of the files after it say nothing about them:
+// they run again in a new process, and only that result counts.
+export async function runInCleanState(ctx, adapter, batch, worker, deps = {}, again = false) {
+  const first = await runWithReuseGate(ctx, adapter, batch, worker, deps);
+  const from = first.complete && first.dirty ? first.ran.indexOf(first.dirty[0].file) : -1; const later = from < 0 ? [] : first.ran.slice(from + 1).filter((f) => f !== first.dirty[0].file);
+  if (!later.length || ctx.signal?.aborted) return first;
+  const redo = new Set(later); const own = (x) => !redo.has(x.file);
+  const part = (files) => runInCleanState(ctx, adapter, { ...batch, files, ...(batch.selectors ? { selectors: batch.selectors.filter((id) => files.includes(id.split('::')[0])) } : {}) }, worker, deps, true);
+  // Once together; when that leaves changes as well, one process per file, so the work stays linear in the number of files.
+  let second = null; for (const files of again ? later.map((f) => [f]) : [later]) { const next = await part(files); second = second ? joinResults(second, next) : next; if (!next.complete) break; }
+  const kept = { ...first, results: first.results.filter(own), fileErrors: first.fileErrors.filter(own), silentFiles: first.silentFiles.filter((f) => !redo.has(f)), dirty: [first.dirty[0]], rerun: [{ files: later, after: first.dirty[0].file, changed: first.dirty[0].changed }] };
+  return joinResults(kept, second);
+}
+// Two processes that answer for one batch: the later one decides how it ended, everything measured is kept.
+function joinResults(a, b) {
+  const most = (k) => (a[k] == null && b[k] == null ? null : Math.max(a[k] ?? 0, b[k] ?? 0)); const both = (k) => [...(a[k] ?? []), ...(b[k] ?? [])];
+  return { ...b, index: a.index, files: a.files, cases: a.cases, durationMs: a.durationMs + b.durationMs, startupMs: (a.startupMs ?? 0) + (b.startupMs ?? 0), peakRss: most('peakRss'), fileMs: { ...a.fileMs, ...b.fileMs }, fileSplit: { ...a.fileSplit, ...b.fileSplit },
+    ran: [...new Set(both('ran'))], ...Object.fromEntries(['results', 'fileErrors', 'silentFiles', 'liveThreads', 'liveChildren', 'dirty', 'rerun'].map((k) => [k, both(k)])) };
+}
+
 // Opt-in (uve.resourceCoordinator): size in-run workers from the machine-wide lease so concurrent runs share one budget.
 async function runSuiteLeased(ctx, framework, deps = {}) {
   const lease = (deps.leaseWorkers ?? (await import('./uve-resources.mjs')).leaseWorkers)(ctx);
@@ -1154,6 +1248,8 @@ async function runCandidate(ctx, framework, deps = {}) {
     return { runId: ctx.runId, framework, frameworkVersion: planned.version ?? null, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: planned.error };
   }
   const { inventory, batches } = planned;
+  const lacking = missingNeeds(ctx.root, inventory.files.map(toPosix)).filter((f) => !ctx.config?.preflight?.ignore?.includes?.(f.id));
+  if (lacking.length) return { frameworkVersion: planned.version ?? null, ...environmentRefusal(ctx, framework, { ok: false, failures: lacking, warnings: [], regenerated: [], checked: ['need-missing'] }) };
   const policy = isolationPolicy(framework, { persistent: Boolean(ctx.persistentWorkers) });
   fs.writeFileSync(path.join(ctx.runDir, 'manifest.json'), `${JSON.stringify({ framework, isolationPolicy: policy, workers: ctx.workers, files: inventory.files, ids: inventory.ids, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, ...(b.selectors ? { selectors: b.selectors, split: b.split } : {}), ...(b.workers != null ? { workers: b.workers } : {}) })) }, null, 2)}\n`);
   const guard = ctx.guard.length ? createGuard(ctx.root, ctx.guard) : null;
@@ -1165,7 +1261,9 @@ async function runCandidate(ctx, framework, deps = {}) {
     if (ctx.signal?.aborted) { deferred = `cancelled by ${ctx.signal.reason} before batch ${batch.index}; remaining batches not started`; break; }
     const mem = await (deps.waitForMemory ?? waitForMemory)({ criticalFreeMb: ctx.criticalFreeMb, maxWaitMs: DEFAULTS.lowMemWaitMs, pollMs: DEFAULTS.lowMemPollMs, signal: ctx.signal });
     if (!mem.ok) { deferred = `available memory ${mem.freeMb} MB stayed below ${ctx.criticalFreeMb} MB for ${Math.round(mem.waitedMs / 1000)} s before batch ${batch.index}; remaining batches not started — free memory and rerun`; break; }
-    const result = await runWithReuseGate(ctx, adapter, batch, worker, deps);
+    ctx.onEvent?.({ event: 'batch-start', batch: batch.index, of: batches.length, files: batch.files.length });
+    const result = await runInCleanState(ctx, adapter, batch, worker, deps);
+    ctx.onEvent?.({ event: 'batch-end', batch: batch.index, complete: result.complete, reported: result.results.length, failed: failCount(result), durationMs: result.durationMs });
     batchResults.push(result);
     deps.onBatch?.(result, batches.length);
     if (ctx.failFast && !batchClean(result)) { failFastStopped = batch.index; break; }
@@ -1187,7 +1285,7 @@ async function runCandidate(ctx, framework, deps = {}) {
     for (const b of batchResults) if (b.covDir) fs.rmSync(b.covDir, { recursive: true, force: true });
   }
   if (guard?.truncated) summary.warnings.push({ kind: 'guard-truncated', detail: `guard snapshot capped at ${DEFAULTS.guardMaxEntries} entries — narrow --guard paths` });
-  summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, ...(b.receipt ? { receipt: b.receipt } : {}), silentFiles: b.silentFiles }));
+  summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, ...(b.startupMs != null ? { startupMs: b.startupMs } : {}), ...(b.fileSplit ? { fileSplit: b.fileSplit } : {}), ...(b.load ? { load: b.load } : {}), ...(b.rerun ? { rerun: b.rerun } : {}), peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, ...(b.receipt ? { receipt: b.receipt } : {}), silentFiles: b.silentFiles }));
   fs.mkdirSync(ctx.storage, { recursive: true });
   const history = path.join(ctx.storage, 'history.json'); const next = `${history}.${process.pid}.tmp`; // replaced whole: a crash here keeps the old measurements
   fs.writeFileSync(next, `${JSON.stringify(updateHistory(readHistory(ctx.storage), batchResults), null, 2)}\n`); fs.renameSync(next, history);
@@ -1473,7 +1571,8 @@ export async function detectLeaks(ctx, framework, file) {
   const samples = path.join(ctx.runDir, 'leak-samples.jsonl');
   const cmd = adapter.leakCommand(ctx, toPosix(file), samples);
   const logFile = path.join(ctx.runDir, 'leak.log');
-  let proc = await spawnBatch({ ...cmd, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap: null });
+  const eventsFile = path.join(ctx.runDir, 'leak-events.jsonl');
+  const proc = await spawnBatch({ ...cmd, env: { ...cmd.env, UKIT_LEAK_SAMPLES: samples, UKIT_BATCH_EVENTS: eventsFile }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap: null, eventsFile });
   let rows = [];
   try { rows = fs.readFileSync(samples, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { rows = []; }
   let series; let resourceFindings = [];
@@ -1482,10 +1581,12 @@ export async function detectLeaks(ctx, framework, file) {
     series = analyzeSeries(tests.map((r) => r.rss ?? r.peakRss));
     series.rssSource = tests.some((r) => r.rss != null) ? 'current RSS (/proc)' : 'peak RSS (ru_maxrss; monotonic by definition — growth shows only new highs)';
     const session = rows.find((r) => r.session);
+    for (const e of proc.events) for (const c of e.stateChanged ?? []) if (/^open |still running$/.test(c)) resourceFindings.push(`left behind: ${c}`);
     if (session?.liveThreads?.length) resourceFindings.push(`threads alive at session end: ${session.liveThreads.join(', ')}`);
     if (session?.liveChildren?.length) resourceFindings.push(`child processes alive at session end: ${session.liveChildren.join(', ')}`);
   } else {
     const byPid = new Map();
+    for (const r of rows) for (const [kind, n] of Object.entries(r.open ?? {})) resourceFindings.push(`left behind: ${n} open ${kind}${n > 1 ? 's' : ''}`);
     for (const r of rows) { if (!byPid.has(r.pid)) byPid.set(r.pid, []); byPid.get(r.pid).push(r.heap); }
     const worker = [...byPid.entries()].sort((a, b) => b[1].length - a[1].length)[0];
     series = { ...analyzeSeries(worker?.[1] ?? []), rssSource: 'heapUsed of the busiest process (sampled every 250 ms)' };
@@ -1503,6 +1604,44 @@ export async function detectLeaks(ctx, framework, file) {
 }
 
 // ---------------------------------------------------------------- rendering / main
+
+// What can go wrong around the tests, by the part that reports it. `code` is stable; the text next to it is for people.
+export const ERROR_TAXONOMY = Object.freeze({
+  'native-startup': ['native-unavailable', 'native-invalid', 'state-dir-unsafe'],
+  'graph-analysis': ['native-uncertain', 'index-missing', 'index-unavailable', 'environment-changed', 'shared-input-changed', 'changed-not-in-import-graph', 'changed-file-deleted-index-stale', 'index-older-than-change', 'index-content-mismatch', 'database-migration-changed', 'high-impact-change', 'relation-declaration-invalid', 'non-literal-dynamic-load-in-changed-file', 'runner-configuration-unknown', 'runner-configuration-affected'],
+  scheduling: ['cancelled', 'memory-low', 'batches-not-run'],
+  'worker-execution': ['file-timeout', 'timeout', 'spawn-error', 'killed-resource-exhaustion-suspected', 'killed-by-signal-unknown', 'killed-by-signal', 'no-report', 'runner-crash', 'protocol-mismatch', 'protocol-violation'],
+  'evidence-validation': ['unsafe-store', 'unparseable', 'schema-mismatch', 'legacy-integrity', 'integrity-mismatch', 'key-mismatch', 'not-pass', 'receipt-missing-or-partial', 'other-project', 'expired', 'inputs-changed-during-run'],
+  environment: ENVIRONMENT_FAILURES.map((c) => c.id).filter((id) => !['native-invalid', 'index-missing'].includes(id)),
+});
+const AREA_OF = new Map(Object.entries(ERROR_TAXONOMY).flatMap(([area, codes]) => codes.map((c) => [c, area])));
+/** Every problem of one result as { area, code, effect, detail }. effect: `incomplete` = no verdict, `runs-more` = tests run that a healthy project could skip. */
+export function problemsOf(r) {
+  const out = []; const add = (code, effect, detail, area = AREA_OF.get(code)) => out.push({ area, code: AREA_OF.has(code) ? code : 'other', effect, detail: String(detail ?? code).slice(0, 300) });
+  for (const f of r.environment?.failures ?? []) add(f.id, 'incomplete', f.detail);
+  for (const f of r.environment?.warnings ?? []) add(f.id, 'none', f.detail);
+  const { native, forcedAll, files } = r.plan ?? {};
+  if (native?.why === 'native-unavailable') { const why = (r.plan.native.detail ?? '').trim(); add(AREA_OF.has(why) ? why : 'native-unavailable', 'runs-more', why); } else if (native?.uncertain) add('native-uncertain', 'runs-more', native.reasons.join(', '));
+  for (const why of forcedAll ?? []) add(why.split(':')[0], 'runs-more', why, 'graph-analysis');
+  const missed = new Map(); for (const [f, v] of Object.entries(files ?? {})) { const m = /^evidence rejected: (.+)$/.exec(v.evidence ?? ''); if (m) missed.set(m[1], [...(missed.get(m[1]) ?? []), f]); }
+  for (const [code, of] of missed) add(code, 'runs-more', `${of.length} file(s): ${of.slice(0, 3).join(', ')}`, 'evidence-validation');
+  if (r.uveEvidence?.invalidated?.length) add('inputs-changed-during-run', 'runs-more', r.uveEvidence.invalidated.slice(0, 3).join(', '));
+  for (const x of r.infraFailures ?? []) add(/^killed-SIG/.test(x.kind) ? 'killed-by-signal' : x.kind, 'incomplete', `batch ${x.batch}: ${x.error ?? x.kind}`, 'worker-execution');
+  if (r.deferred) add(/^cancelled/.test(r.deferred) ? 'cancelled' : 'memory-low', 'incomplete', r.deferred); else if (r.batches?.notRun?.length) add('batches-not-run', 'incomplete', `batches ${r.batches.notRun.join(', ')}`);
+  return out;
+}
+
+const VI_VERDICT = { PASS: 'ĐẠT', FAIL: 'KHÔNG ĐẠT', INCOMPLETE: 'CHƯA ĐỦ KẾT QUẢ', UNSAFE: 'KHÔNG AN TOÀN' };
+/** The few lines a Vietnamese reader needs (`language: "vi"` in the project configuration); names and messages stay as they are. */
+export function renderVietnamese(s) {
+  const c = s.counts; const n = s.plan?.counts; const L = [`[kiểm thử] ${VI_VERDICT[s.verdict]}${c ? `: ${c.passed} đạt, ${c.failed + c.error} lỗi, ${c.skipped + c.xfailed} bỏ qua` : ''}${s.timing ? `, ${(s.timing.wallMs / 1000).toFixed(1)} giây` : ''}`];
+  if (n) L.push(`  đã chạy ${n.executed} tệp, dùng lại kết quả cũ ${n.cached} tệp, không bị ảnh hưởng ${n.unaffected} tệp`);
+  for (const id of (s.failedIds ?? []).slice(0, 10)) L.push(`  lỗi: ${id}`);
+  if (s.failedIds?.length > 10) L.push(`  và ${s.failedIds.length - 10} lỗi khác`);
+  for (const p of (s.problems ?? []).filter((x) => x.effect === 'incomplete').slice(0, 5)) L.push(`  chưa có kết luận vì ${p.code}: ${p.detail}`);
+  if (s.verdict === 'INCOMPLETE' && L.length === 1) L.push(`  lý do: ${s.error ?? s.warnings?.[0] ?? 'xem summary.json'}`);
+  return L.join('\n');
+}
 
 /** Environment problems are listed apart from FAILED tests in every output form. */
 export function renderSummary(s) {
@@ -1617,7 +1756,7 @@ export async function uveChanged(ctx, args, framework, root) {
     out.verdict = 'PASS'; out.exitCode = EXIT.PASS; out.note = 'nothing required: every test is cached or proven unaffected'; return out;
   }
   const runCtx = { ...ctx, onlyFiles: selection.execute, candidateId: plan.candidate };
-  const summary = await runSuite(runCtx, framework, { onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`) });
+  const summary = await runSuite(runCtx, framework, { onBatch: progressLine(ctx) });
   if (summary.error) return { ...out, ...summary, uvePlanText: text };
   const rec = uve.reconcileReceipt(selection.execute, summary);
   for (const f of selection.execute) plan.files[f] = { ...plan.files[f], status: 'executed' };
@@ -1688,6 +1827,10 @@ function renderUveStatus({ store: s, reuse: r }) {
     r.runs ? `  reuse over ${r.runs} run(s): ${r.hits}/${r.lookups} lookups hit (${Math.round(r.hitRatio * 100)}%)${Object.keys(r.causes).length ? `; misses: ${list(r.causes)}` : ''}` : '  reuse: no `run --changed` recorded yet'].join('\n');
 }
 
+const progressLine = (ctx) => (b, n) => { const sec = Math.round(b.durationMs / 1000); process.stderr.write(ctx.config.language === 'vi'
+  ? `[kiểm thử] nhóm ${b.index}/${n}: ${b.results.length} kết quả, ${sec} giây${b.complete ? '' : ` CHƯA XONG (${b.error})`}\n`
+  : `[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${toMb(b.peakRss) ?? '?'} MB, ${sec} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`); };
+
 export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   const started = performance.now();
   const args = parseArgs(argv);
@@ -1709,6 +1852,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   const chosen = chooseFramework(root, args.framework ?? ctx.config.framework);
   const cancel = args.mode === 'run' ? cancelOnSignal() : null;
   if (cancel) ctx.signal = cancel.signal;
+  if (args.events) { ctx.onEvent = (e) => process.stdout.write(`${JSON.stringify({ at: Date.now(), ...e })}\n`); ctx.onEvent({ event: 'run-start', runId: ctx.runId, framework: chosen.framework ?? null }); }
   let result; let environment = null;
   try {
     if (chosen.error && !(args.mode === 'audit')) result = { verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: chosen.error };
@@ -1724,7 +1868,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
       // Freeze evidence keys BEFORE the run (review F1): a file edited mid-run must not inherit a post-edit key.
       const frozen = args.mode === 'run' ? freezeFullRunKeys(ctx, chosen.framework, root) : null;
       result = await runSuite(ctx, chosen.framework, {
-        onBatch: (b, n) => process.stderr.write(`[test-batches] batch ${b.index}/${n}: ${b.results.length} results, ${toMb(b.peakRss) ?? '?'} MB, ${Math.round(b.durationMs / 1000)} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}\n`),
+        onBatch: progressLine(ctx),
       });
       result.runDir = toPosix(path.relative(root, ctx.runDir));
       // Never record pass evidence from an UNSAFE run (review F3).
@@ -1735,6 +1879,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
       }
     }
     if (environment && !result.environment) result.environment = environment;
+    if (args.mode === 'run') result.problems = problemsOf(result);
     if (args.mode === 'run' && args.changed) noteReuse(ctx.storage, result);
     // Wall time is the whole command; `other` is hashing, waiting for a slot and writing evidence.
     if (args.mode === 'run' || args.mode === 'plan') {
@@ -1749,7 +1894,8 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
     if (args.mode !== 'run' && !args.out) fs.rmSync(ctx.runDir, { recursive: true, force: true });
     if (!args.out) pruneRuns(ctx.storage);
   }
-  process.stdout.write(`${args.json ? JSON.stringify(result, null, 2) : renderSummary(result)}\n`);
+  if (args.events) { ctx.onEvent({ event: 'result', verdict: result.verdict, exitCode: result.exitCode ?? EXIT.INCOMPLETE, runDir: result.runDir ?? null, problems: result.problems, ...(result.counts ? { counts: result.counts, failedIds: result.failedIds } : {}), ...(result.error ? { error: result.error } : {}) }); return result.exitCode ?? EXIT.INCOMPLETE; }
+  process.stdout.write(`${args.json ? JSON.stringify(result, null, 2) : args.mode === 'run' && ctx.config.language === 'vi' ? renderVietnamese(result) : renderSummary(result)}\n`);
   return result.exitCode ?? EXIT.INCOMPLETE;
 }
 

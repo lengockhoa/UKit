@@ -33,13 +33,16 @@ function run(cmd, args, { cwd, env, timeoutMs = 10 * 60 * 1000 } = {}) {
 // Written into the run directory and loaded with `-p ukit_batch_report`. Records one JSON line per test
 // (final outcome after teardown) plus an RSS sample, and a session-end line listing live threads/children.
 // ru_maxrss units: bytes on macOS, KiB on Linux; the resource module does not exist on Windows (→ null).
-export const PYTEST_PLUGIN = String.raw`import json, os, sys, threading
+export const PYTEST_PLUGIN = String.raw`import gc, io, json, os, sys, threading, time
+import pytest
 try:
     import resource
 except ImportError:
     resource = None
 
 _OUT = os.environ.get("UKIT_BATCH_REPORT")
+_EVENTS = os.environ.get("UKIT_BATCH_EVENTS")
+_FILES = bool(os.environ.get("UKIT_LEAK_SAMPLES"))  # open files are looked at by detect-leaks only
 _state = {}
 _ms = {}
 _RANK = {"passed": 0, "skipped": 1, "xfailed": 1, "xpassed": 2, "failed": 3, "error": 4}
@@ -62,6 +65,110 @@ def _write(obj):
     with open(_OUT, "a", encoding="utf-8") as f:
         f.write(json.dumps(obj) + "\n")
 
+def _say(**o):
+    if not _EVENTS:
+        return
+    with open(_EVENTS, "a", encoding="utf-8") as f:
+        f.write(json.dumps(dict(o, at=int(time.time() * 1000))) + "\n")
+
+# What one interpreter shares between test files. Names only: a changed variable is reported without its value.
+def _open_connections():
+    out = {}
+    try:
+        import socket
+        sqlite3 = sys.modules.get("sqlite3")
+        for o in gc.get_objects():
+            if _FILES and isinstance(o, io.FileIO):
+                if not o.closed:
+                    out[id(o)] = "open file"
+            elif isinstance(o, socket.socket):
+                if o.fileno() != -1:
+                    out[id(o)] = "open socket"
+            elif sqlite3 is not None and isinstance(o, sqlite3.Connection):
+                try:
+                    o.total_changes
+                except sqlite3.ProgrammingError as e:
+                    if "closed" in str(e):
+                        continue
+                out[id(o)] = "open sqlite3 connection"
+    except Exception:
+        pass
+    return out
+
+def _shared():
+    return {
+        "env": {k: v for k, v in os.environ.items() if k != "PYTEST_CURRENT_TEST"},
+        "cwd": os.getcwd(), "path": list(sys.path), "modules": {k: id(v) for k, v in list(sys.modules.items())},
+        "threads": {t.ident: ("timer " if isinstance(t, threading.Timer) else "thread ") + t.name for t in threading.enumerate() if t.is_alive()}, "open": _open_connections(),
+    }
+
+def _changes(a, b):
+    out = ["environment variable " + k for k in sorted(set(a["env"]) | set(b["env"])) if a["env"].get(k) != b["env"].get(k)]
+    if a["cwd"] != b["cwd"]:
+        out.append("working directory")
+    if a["path"] != b["path"]:
+        out.append("sys.path")
+    out += ["module " + k + " replaced or removed" for k in sorted(a["modules"]) if b["modules"].get(k) != a["modules"][k]]
+    out += [n + " still running" for i, n in sorted(b["threads"].items()) if i not in a["threads"]]
+    out += sorted(n for i, n in b["open"].items() if i not in a["open"])
+    return out
+
+def _merge(base, before, after):
+    # A session fixture is meant to outlive its file: what it changes becomes the starting point.
+    for part in ("env", "modules", "threads", "open"):
+        for k in set(before[part]) | set(after[part]):
+            if before[part].get(k) != after[part].get(k):
+                if k in after[part]:
+                    base[part][k] = after[part][k]
+                else:
+                    base[part].pop(k, None)
+    for part in ("cwd", "path"):
+        if before[part] != after[part]:
+            base[part] = after[part]
+
+_run = {"file": None, "base": None, "setup": 0.0, "test": 0.0, "imports": {}}
+
+def _file_of(nodeid):
+    return nodeid.split("::")[0]
+
+def _file_end():
+    f = _run["file"]
+    if f is None:
+        return
+    _run["file"] = None
+    changed = _changes(_run["base"], _shared()) if _run["base"] is not None else []
+    _say(event="file-end", file=f, startMs=_run["imports"].get(f, 0), fixtureMs=round(_run["setup"], 2), testMs=round(_run["test"], 2), stateChanged=changed)
+
+def pytest_sessionstart(session):
+    _say(event="runner-ready")
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_make_collect_report(collector):
+    t0 = time.perf_counter()
+    yield
+    f = _file_of(collector.nodeid)
+    if f.endswith(".py"):
+        _run["imports"][f] = round(_run["imports"].get(f, 0) + (time.perf_counter() - t0) * 1000, 2)
+
+def pytest_collection_finish(session):
+    if _EVENTS:
+        _run["base"] = _shared()
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_fixture_setup(fixturedef, request):
+    lasting = _run["base"] is not None and fixturedef.scope in ("session", "package")
+    before = _shared() if lasting else None
+    yield
+    if lasting:
+        _merge(_run["base"], before, _shared())
+
+def pytest_runtest_logstart(nodeid, location):
+    f = _file_of(nodeid)
+    if f != _run["file"]:
+        _file_end()
+        _run.update(file=f, setup=0.0, test=0.0)
+        _say(event="file-start", file=f)
+
 def _outcome(rep):
     xf = hasattr(rep, "wasxfail")
     if rep.when == "call":
@@ -83,11 +190,13 @@ def pytest_runtest_logreport(report):
         if prev is None or _RANK[o] > _RANK[prev]:
             _state[report.nodeid] = o
     _ms[report.nodeid] = _ms.get(report.nodeid, 0) + getattr(report, "duration", 0) * 1000
+    _run["test" if report.when == "call" else "setup"] += getattr(report, "duration", 0) * 1000
     if report.when == "teardown":
         peak, cur = _rss()
         _write({"id": report.nodeid, "outcome": _state.pop(report.nodeid, "passed"), "ms": round(_ms.pop(report.nodeid, 0), 2), "peakRss": peak, "rss": cur})
 
 def pytest_sessionfinish(session, exitstatus):
+    _file_end()
     names = [t.name for t in threading.enumerate() if t is not threading.main_thread() and t.is_alive()]
     kids = []
     try:
@@ -399,6 +508,29 @@ export function parseJestLikeReport(root, files, json) {
   return { results, fileErrors, fileMs };
 }
 
+// Progress and time split of a vitest run, one JSON line per event. The JSON report arrives only at the end and has one duration
+// per file; this says which file is running now and how long loading and fixtures took. Handles the reporter calls of vitest 1 to 4.
+export const VITEST_EVENTS = String.raw`import fs from 'node:fs';
+const out = process.env.UKIT_BATCH_EVENTS;
+const say = (o) => { if (out) try { fs.appendFileSync(out, JSON.stringify({ ...o, at: Date.now() }) + '\n'); } catch { /* progress is never a verdict */ } };
+const cases = (t) => (t.tasks ? t.tasks.reduce((n, x) => n + cases(x), 0) : t.result?.duration ?? 0);
+const round = (n) => Math.round(Math.max(0, n) * 100) / 100;
+export default class {
+  open = new Map(); state = new Map();
+  onInit() { say({ event: 'runner-ready' }); }
+  start(file) { if (this.state.has(file)) return; this.state.set(file, 'run'); say({ event: 'file-start', file }); }
+  end(file, more) { this.start(file); if (this.state.get(file) === 'end') return; this.state.set(file, 'end'); say({ event: 'file-end', file, ...more }); }
+  onCollected(files) { for (const f of files ?? []) { this.open.set(f.id, f); this.start(f.filepath); } }
+  onTaskUpdate(packs) { for (const p of packs ?? []) { const f = this.open.get(p[0]); if (f && ['pass', 'fail', 'skip'].includes(p[1]?.state)) this.end(f.filepath); } }
+  onFinished(files) { for (const f of files ?? []) { this.end(f.filepath); const all = cases(f); say({ event: 'file-timing', file: f.filepath, startMs: round((f.prepareDuration ?? 0) + (f.environmentLoad ?? 0) + (f.collectDuration ?? 0)), fixtureMs: round((f.setupDuration ?? 0) + (f.result?.duration ?? 0) - all), testMs: round(all) }); } }
+  onTestModuleStart(m) { this.start(m.moduleId); }
+  onTestModuleEnd(m) {
+    this.end(m.moduleId); const d = m.diagnostic?.(); if (!d) return; let all = 0; for (const c of m.children?.allTests?.() ?? []) all += c.diagnostic?.()?.duration ?? 0;
+    say({ event: 'file-timing', file: m.moduleId, startMs: round((d.prepareDuration ?? 0) + (d.environmentSetupDuration ?? 0) + (d.collectDuration ?? 0)), fixtureMs: round((d.setupDuration ?? 0) + (d.duration ?? 0) - all), testMs: round(all) });
+  }
+}
+`;
+
 const vitest = {
   name: 'vitest',
   discover(ctx) {
@@ -422,7 +554,7 @@ const vitest = {
   },
   batchCommand(ctx, files, report) {
     const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
-    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--disableConsoleIntercept', '--reporter=json', `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...(ctx.reuse ? this.reuseArgs : []), ...ctx.extra], env: {} };
+    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--disableConsoleIntercept', '--reporter=json', ...(ctx.reporterFile ? [`--reporter=${ctx.reporterFile}`] : []), `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...(ctx.reuse ? this.reuseArgs : []), ...ctx.extra], env: {} };
   },
   // Persistent worker: ONE forked worker runs every file of the batch with module/global state shared (no isolate).
   // Only used for batches the planner marked `reuse`; the runner verifies hygiene and falls back to a fresh process.
@@ -439,6 +571,17 @@ const vitest = {
   },
 };
 
+// Jest runs tests in its own process when it runs them in order, so a test that reads process.argv (an argument parser's
+// own tests, for example) would see the flags of this adapter. Jest gets them as a parameter; the tests see what a bare
+// `jest` shows them. The two entries of `-e` leave execArgv too: Jest starts its workers with that list.
+const JEST_START = [
+  'const [bin, ...args] = process.argv.slice(1);',
+  "let jest; try { jest = require(require('path').dirname(require('path').dirname(bin))); } catch { /* its own program decides */ }",
+  "if (typeof jest?.run !== 'function') { process.argv.splice(1, Infinity, bin, ...args); require(bin); } else {",
+  "process.execArgv.splice(process.execArgv.indexOf('-e'), 2); process.argv.splice(1, Infinity, bin);",
+  "process.env.NODE_ENV ??= 'test'; jest.run(args); }",
+].join(' ');
+
 const jest = {
   name: 'jest',
   discover(ctx) {
@@ -454,7 +597,8 @@ const jest = {
   },
   batchCommand(ctx, files, report) {
     const bin = nodeBin(ctx, 'jest', path.join('bin', 'jest.js'));
-    return { cmd: bin.cmd, args: [...bin.pre, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`] : ['--runInBand']), '--json', `--outputFile=${report}`, '--passWithNoTests', ...ctx.extra, '--runTestsByPath', ...files], env: {} };
+    const pre = path.basename(bin.pre[0]) === 'jest.js' ? ['-e', JEST_START, ...bin.pre] : bin.pre;
+    return { cmd: bin.cmd, args: [...pre, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`] : ['--runInBand']), '--json', `--outputFile=${report}`, '--passWithNoTests', ...ctx.extra, '--runTestsByPath', ...files], env: {} };
   },
   parseReport: vitest.parseReport,
   leakCommand(ctx, file, samples) {
@@ -471,7 +615,12 @@ if (out) {
   const tick = () => { try { const m = process.memoryUsage(); fs.appendFileSync(out, JSON.stringify({ pid: process.pid, t: Date.now() - t0, rss: m.rss, heap: m.heapUsed }) + '\n'); } catch {} };
   tick();
   setInterval(tick, 250).unref();
-  process.on('exit', tick);
+  // What still keeps the process busy when it is told to end. Its own channels to the parent (pipes, message ports) are no finding.
+  const KIND = { TCPSocketWrap: 'socket', TCPServerWrap: 'server', PipeServerWrap: 'server', UDPWrap: 'socket', ProcessWrap: 'child process', Timeout: 'timer', FSEventWrap: 'file watcher', StatWatcher: 'file watcher', Worker: 'worker thread' };
+  let last = false;
+  const end = () => { if (last) return; last = true; const open = {}; for (const r of process.getActiveResourcesInfo?.() ?? []) if (KIND[r]) open[KIND[r]] = (open[KIND[r]] ?? 0) + 1; try { fs.appendFileSync(out, JSON.stringify({ pid: process.pid, open, argv: process.argv.slice(1, 3) }) + '\n'); } catch {} };
+  process.on('exit', () => { tick(); end(); });
+  process.once('SIGTERM', () => { end(); process.kill(process.pid, 'SIGTERM'); });
 }
 `;
 
@@ -491,7 +640,7 @@ export const ADAPTER_MANIFESTS = Object.freeze({
     execution: { granularity: 'file', selectsIds: false },
     isolation: { default: 'process-per-batch', fileIsolation: 'worker-per-file', reuseSafe: false, reason: 'module/global state may leak when pools or isolate are relaxed' },
     instrumentation: { coverage: 'v8/istanbul (opt-in via ctx.extra)', dependencyGraph: false },
-    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'json-report' },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: 'jsonl-events', structuredResult: 'json-report' },
   }),
   jest: manifest({
     discovery: { granularity: 'file', cost: 'static' },
@@ -505,7 +654,7 @@ export const ADAPTER_MANIFESTS = Object.freeze({
     execution: { granularity: 'case', selectsIds: true },
     isolation: { default: 'process-per-batch', fileIsolation: 'none', reuseSafe: false, reason: 'one interpreter shares sys.modules, fixtures and threads across files' },
     instrumentation: { coverage: 'coverage.py (opt-in via ctx.extra)', dependencyGraph: false },
-    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'jsonl-plugin' },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: 'jsonl-events', structuredResult: 'jsonl-plugin' },
   }),
   cargo: manifest({
     discovery: { granularity: 'file', cost: 'static' },

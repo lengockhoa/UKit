@@ -25,8 +25,8 @@ describe('order of the required tests', () => {
   it('UVE:216 UVE:202 without any record the order follows import distance and name, and the plan shows that nothing else was known', async () => {
     const p = await scene(); await p.edit({ 'src/core.js': '// note\nexport const core = 1;\n', 'src/zeta.js': '// note\nexport const zeta = 1;\n' });
     const { plan, executeFiles } = await p.plan(); expect(fs.existsSync(p.historyFile)).toBe(false);
-    expect([plan.orderedBy, plan.order, executeFiles]).toEqual(['uve-rank-1', [T('slow'), T('swift'), T('zeta')], [T('slow'), T('swift'), T('zeta')]]);
-    for (const f of plan.order) expect(plan.orderReasons[f], f).toEqual({ score: 0.5, importDistance: 1, failureWeight: 0, failures: 0, ms: null });
+    expect([plan.orderedBy, plan.order, executeFiles]).toEqual(['uve-rank-2', [T('slow'), T('swift'), T('zeta')], [T('slow'), T('swift'), T('zeta')]]);
+    for (const f of plan.order) expect(plan.orderReasons[f], f).toEqual({ score: 0.5, importDistance: 1, failureWeight: 0, failures: 0, ms: null, startMs: null });
     p.setHistory({}); fs.writeFileSync(p.historyFile, '{"schema":1,"files":{"tests/zeta'); // a torn record is no record
     expect((await p.plan()).plan.orderReasons).toEqual(plan.orderReasons);
   }, 120_000);

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { ENVIRONMENT_FAILURES, runPreflight } from '../../../template_project/.claude/ukit/index/uve-preflight.mjs';
+import { ENVIRONMENT_FAILURES, missingNeeds, runPreflight } from '../../../template_project/.claude/ukit/index/uve-preflight.mjs';
 import { nativePlatformKey } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
 import { project } from './l1-kit.js';
 
@@ -24,6 +24,8 @@ const BUILD = {
   'instructions-placeholder': () => p.write('CLAUDE.md', `# ${TOKEN}\n`),
   'nested-source-copy': () => { for (const f of ['package.json', 'tests/a.test.js']) p.write(`copy/${f}`, fs.readFileSync(at(f), 'utf8')); },
   'engine-missing': () => install({ '.claude/ukit/index/uve.mjs': sha('x') }),
+  'needs-invalid': () => p.write('.ukit/storage/test-batches.json', '{ "needs": [{ "kind": "oven" }] }'),
+  'dependencies-drift': () => { fs.unlinkSync(at('node_modules')); p.write('node_modules/vitest/package.json', '{}'); for (const [f, v] of [['package-lock.json', '1.0.0'], ['node_modules/.package-lock.json', '1.0.1']]) p.write(f, JSON.stringify({ packages: { 'node_modules/one': { version: v } } })); },
   'mirror-stale': () => install({ '.claude/ukit/index/uve.mjs': sha('x') }, { '.claude/ukit/index/uve.mjs': 'y' }),
 };
 
@@ -47,6 +49,8 @@ describe('environment preflight', () => {
     check('native-invalid', { nativeDir: dir });
     p.write('.cache/index/meta.json', '{'); // the index cannot be written over a directory
     fs.mkdirSync(at('.cache', 'index', 'imports.json')); check('index-missing', { index: true });
+    p.write('.ukit/storage/test-batches.json', '{ "needs": [{ "kind": "database", "name": "a", "tests": ["tests/"], "check": { "env": "L1_NOT_SET" } }] }');
+    for (const f of missingNeeds(p.root, ['tests/a.test.js'], { env: {} })) seen.add(f.id); // only the selected tests can tell
     // The one mode a fixture cannot build everywhere: the shared temporary directory of the host.
     if (process.platform !== 'win32') expect(ids([...runPreflight('/tmp').failures, ...runPreflight('/tmp').warnings])).toContain('root-in-tmp');
     seen.add('root-in-tmp');
