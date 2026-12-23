@@ -1,0 +1,377 @@
+{
+ "date": "2026-12-23",
+ "through": "5.2.84",
+ "method": "Every line of the changelogs up to this version that contains one of the signals was read. A line is either a failure to build the environment tests run in, with the test that would notice it again, or it is listed under notEnvironment with the reason.",
+ "signals": "node_modules|temp[ -]?(dir|folder|file)|TMPDIR|half-built|placeholder|queue dir|orphan(ed)? (process|node)|frozen candidate|memory-limited|test-environment|gitignored|prebuilds/|install manifest|mirror.*missing|missing.*mirror|[Ii]solated (test )?HOME|\\.claude/worktrees|mirror `",
+ "failures": [
+  {
+   "release": "5.2.65",
+   "quote": "unrendered project-name tokens in managed configuration",
+   "failure": "unresolved placeholder in a managed file",
+   "test": "tests/trace/b48/l1-preflight.test.js",
+   "title": "UVE:295 an unresolved placeholder in a configuration stops the run"
+  },
+  {
+   "release": "5.2.65",
+   "quote": "a half-built index (missing",
+   "failure": "test index missing or partial",
+   "test": "tests/trace/b48/l1-preflight.test.js",
+   "title": "UVE:293 a missing or damaged index is rebuilt"
+  },
+  {
+   "release": "5.2.65",
+   "quote": "a nested copy of the source tree made with its absolute path",
+   "failure": "tree copied into itself",
+   "test": "tests/trace/b48/l1-preflight.test.js",
+   "title": "UVE:294 a tree that contains a copy of itself"
+  },
+  {
+   "release": "2.0.x",
+   "quote": "Fixed mirror `route-task.mjs` not showing",
+   "failure": "managed mirror differs from its source",
+   "test": "tests/consistency/installedMirrorSync.test.js",
+   "title": "restores drifted mirror files"
+  },
+  {
+   "release": "3.x",
+   "quote": "restored the missing `index-core` declaration in the installed",
+   "failure": "managed mirror lacks a file",
+   "test": "tests/trace/b48/l1-preflight.test.js",
+   "title": "UVE:292 a mirror that is missing files stops the run"
+  },
+  {
+   "release": "3.x",
+   "quote": "it no longer walks `docs/AI_HANDOFF/**` reports or gitignored runtime dirs",
+   "failure": "a consistency check reads generated folders",
+   "test": "tests/consistency/docContracts.test.js",
+   "title": "3. render-vars stays bounded"
+  },
+  {
+   "release": "3.4.x",
+   "quote": "bootstraps the gitignored runtime in a fresh worktree",
+   "failure": "a fresh worktree lacks the generated runtime",
+   "test": "tests/scripts/worktreePreflight.test.js",
+   "title": "bootstraps the worktree"
+  },
+  {
+   "release": "3.4.x",
+   "quote": "prune isolated worktree checkouts",
+   "failure": "other worktrees read as part of the tree",
+   "test": "tests/consistency/docContracts.test.js",
+   "title": "regression: nested .claude/worktrees raw literals"
+  },
+  {
+   "release": "4.0.x",
+   "quote": "are now listed in the install manifest",
+   "failure": "a runtime module missing from the install manifest",
+   "test": "tests/trace/b48/l1-known-env.test.js",
+   "title": "UVE:300 every module the installed index imports"
+  },
+  {
+   "release": "3.x",
+   "quote": "Isolated test HOME sets USERPROFILE",
+   "failure": "tests on Windows reach the real home",
+   "test": "tests/consistency/testHomeIsolationCrossPlatform.test.js",
+   "title": "REGRESSION: win32 with only HOME isolated"
+  },
+  {
+   "release": "5.2.8",
+   "quote": "no longer counts its own `node_modules` symlink as a changed file",
+   "failure": "the linked dependency folder counted as a change",
+   "test": "tests/trace/b48/l1-known-env.test.js",
+   "title": "UVE:300 the linked dependency folder"
+  },
+  {
+   "release": "5.2.7",
+   "quote": "every coordinated test run waited the full 600 s and failed",
+   "failure": "a small container never admitted a run",
+   "test": "tests/index/uveSlots.test.js",
+   "title": "memory term never starves the only job"
+  },
+  {
+   "release": "5.2.7",
+   "quote": "so on Linux the shadow harness and the gate",
+   "failure": "native file looked up under a key that does not exist",
+   "test": "tests/index/uve/uvePrebuiltKey.test.js",
+   "title": "matches the manifest keys of all 8 native targets"
+  },
+  {
+   "release": "5.2.x",
+   "quote": "so a killed vitest run leaves no orphan node processes",
+   "failure": "processes left behind by a killed run",
+   "test": "tests/index/uveWorkerOrphanSafety.test.js",
+   "title": "watchdog child exits on its own"
+  },
+  {
+   "release": "5.2.x",
+   "quote": "Test runs keep their temp files in a run-scoped",
+   "failure": "test files left in the shared temporary folder",
+   "test": "tests/trace/b48/l1-known-env.test.js",
+   "title": "UVE:300 a test process works in the temporary folder of its run"
+  },
+  {
+   "release": "5.2.x",
+   "quote": "when TMPDIR holds over 20,000 entries",
+   "failure": "overfull temporary folder",
+   "test": "tests/release/tmpPreflight.test.js",
+   "title": "prunes only above threshold"
+  },
+  {
+   "release": "5.2.x",
+   "quote": "The provisioned test Python venv is a persistent cache",
+   "failure": "Python packages of the tests not found or taken from the user",
+   "test": "tests/scripts/testPythonSite.test.js",
+   "title": "fails closed when the venv exists but a dependency is missing"
+  },
+  {
+   "release": "5.2.13",
+   "quote": "saw a different candidate fingerprint",
+   "failure": "a file the test runner writes changed the candidate",
+   "test": "tests/trace/b48/l1-known-env.test.js",
+   "title": "UVE:300 the temporary copy of its configuration"
+  },
+  {
+   "release": "5.2.4x",
+   "quote": "concurrent native prebuild installs each use a unique temp file",
+   "failure": "two installations wrote the same temporary file",
+   "test": "tests/native/w77PrebuildConcurrency.test.js",
+   "title": "V5-11 #136 many concurrent installs"
+  },
+  {
+   "release": "5.2.4x",
+   "quote": "no longer leaks an inherited core queue dir",
+   "failure": "a variable of an outer run reached an inner one",
+   "test": "tests/trace/b48/l1-known-env.test.js",
+   "title": "UVE:300 the queue folder of an outer verification"
+  },
+  {
+   "release": "5.2.6x",
+   "quote": "no longer contains a template token literal",
+   "failure": "the check itself carried the token it looks for",
+   "test": "tests/trace/b48/l1-known-env.test.js",
+   "title": "UVE:300 no shipped runtime module carries"
+  }
+ ],
+ "notEnvironment": [
+  {
+   "line": "78aa161b7fa34fb4",
+   "starts": "- Lane tests: `tests/trace/b36/` gains 45 files across 6 lanes — lane 1 V5-19 te",
+   "reason": "a list of tests or records"
+  },
+  {
+   "line": "19637780f00a6700",
+   "starts": "- Lane tests: `tests/trace/b33/{p-process-steps-records,p-process-steps-rows-a,p",
+   "reason": "a list of tests or records"
+  },
+  {
+   "line": "93d9979447ee6d3a",
+   "starts": "- Install journal: the `UKIT_TEST_FAULT_AT` test seam only fires inside a dispos",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "fadf2bd88ee52c4c",
+   "starts": "- **One pasted screenshot could brick `Edit`/`Write` for an entire session on ev",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "38209982ed1e56ff",
+   "starts": "- Updated template mirror `templates/docs/AI_HANDOFF/` to match new folder struc",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "859095bc302826f9",
+   "starts": "- Added gitignored `docs/TASKS.md` as a local AI task queue for deferred work th",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "eba6dbca06ee74a9",
+   "starts": "- Fixed publish packaging so the OpenCode adapter preset is included in the npm ",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "1b287bc519be0392",
+   "starts": "- Removed empty `frontend-vue` placeholder components from the shipped hidden sk",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "66b868febcb0f428",
+   "starts": "byte-capped `head`, drained producer, overflow policies `truncate`/`temp-file`/`",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "4553ef3244a22ccc",
+   "starts": "and `hook-input.mjs` (streaming reader + CLI) stage every payload to a bounded t",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "c066781a91233d8e",
+   "starts": "Fix: the skill-router hook could hang the session and leak an orphaned process. ",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "e21b42b749fc9e12",
+   "starts": "that installs UKit locally (`node_modules/@ngockhoale/ukit/templates`) therefore",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "882e7b35d6d8bb5c",
+   "starts": "`@ngockhoale/ukit`. Locked by a new `buildPlan` regression for the `node_modules",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "77f5a141e389282d",
+   "starts": "ships in both `src/core/fileOps.js` and the runtime mirror `token-utils.mjs` usi",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "a5e2e6825d46a849",
+   "starts": "clean their temp file up before rethrowing.",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "83141893ee3399b8",
+   "starts": "through temp files, corrupt-fixture tests asserting the warned paths and survivi",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "b5c528d94701c52a",
+   "starts": "now writes the payload to a temp file (`@path` marker, hourly sweep, inline fall",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "e8daedde298a2299",
+   "starts": "omp bridge, and the install manifest. Live-fire verified across all four channel",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "577d7476fb736817",
+   "starts": "- B3: doctor strips `{{...}}` placeholders before `parse()`ing the omp config",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "6a563fc823108827",
+   "starts": "template, so a placeholder in key position no longer makes the `yaml` lib",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "ecb32a95efe2e718",
+   "starts": "content; edits elsewhere, unchanged skeletons and inert placeholders (`Not start",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "b84eb4e8df32c92a",
+   "starts": "`handoff-planner` isolated in a worktree (`.claude/worktrees/<n>/`, `.worktrees/",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "189f789bfe497812",
+   "starts": "**sensitive-data-guard reads .env placeholders.** `classifySecretFile` now",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "2b74661b94560a4c",
+   "starts": "- Fix: **a command that only mentions a test runner no longer counts as verifica",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "9a3cf89670e6943a",
+   "starts": "- `ukit marker-store migrate`: plan by default; `--apply --writers-stopped` refu",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "414019275fcb41fd",
+   "starts": "- **The user-level project registry prunes itself.** `~/.ukit/storage/projects/r",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "d7b00022147d0f19",
+   "starts": "- Regression: `tests/decision/claudeCredentialIsolation.test.js` (offline, fake ",
+   "reason": "a list of tests or records"
+  },
+  {
+   "line": "022fa2bf8dc33a31",
+   "starts": "- Consent is checked again after the manifest temp file is written, immediately ",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "7890e3190b1afef2",
+   "starts": "- **Loops and tests before the runner no longer mask it (R8-1).** `for f in a b;",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "1d182f94b5fe8b79",
+   "starts": "- `scripts/release/migration-check.mjs` removes its temp directory when it finis",
+   "reason": "a check that left its folder behind; nothing failed because of it"
+  },
+  {
+   "line": "ad579fe22478080f",
+   "starts": "- **Native prebuilds (not stable v4).** `prebuilds/<key>/ukit-native[.exe]` + `m",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "1f3441fe8f375742",
+   "starts": "- **Mission plan (`ukit mission plan`).** Substantial goals with milestones, bac",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "e110e37b1c256965",
+   "starts": "- **Security batch guard: symlinked project roots.** While a remediation batch w",
+   "reason": "a guard of the product refused a write; no test environment was involved"
+  },
+  {
+   "line": "ed057114ab51d37c",
+   "starts": "- **Safe Patch stops talking on success (#16, #10).** The `[ukit-safe-patch] OK:",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "fe553139770dd4e1",
+   "starts": "- Not changed by default: worker count stays 1 unless set (`--workers`, `workers",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "1825db8b11022f01",
+   "starts": "- A lane stops claiming new chunks after ~70% of the per-step deadline (the last",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "88f7147d66e21289",
+   "starts": "- Windows: the protocol v2 bridge fake-binary tests are skipped on win32 like th",
+   "reason": "stand-in programs that Windows cannot start; those cases are skipped there with a reason"
+  },
+  {
+   "line": "8a81d75a2b276fef",
+   "starts": "- rm-allowlist hook tests use a temp project instead of the checkout (a worktree",
+   "reason": "the tests were wrong about a linked folder and were changed; the environment was built correctly"
+  },
+  {
+   "line": "a80f056aa15dcf1e",
+   "starts": "A/B replay on the same base (registry 5.2.20 against this candidate, which diffe",
+   "reason": "a list of tests or records"
+  },
+  {
+   "line": "28c36a6c0cff93bb",
+   "starts": "- Agent-side translation follows the same rule: `ukit mission normalize --prompt",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "d2e349753f2ec623",
+   "starts": "- Hook stdin boundary: `readHookInput` returns an `observed` report (received/de",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "6da27a3e56674894",
+   "starts": "- Evidence (repo-only harnesses, packed candidate installed in an isolated HOME)",
+   "reason": "a list of tests or records"
+  },
+  {
+   "line": "c8193314707447d0",
+   "starts": "- Evidence records no longer contain per-machine temp paths (uid, macOS temp-dir",
+   "reason": "behaviour of the product, not the construction of a test environment"
+  },
+  {
+   "line": "9793f029f466974c",
+   "starts": "- New repo-only harness `scripts/e2e/v5-director-playbook-live.mjs` (not shipped",
+   "reason": "a list of tests or records"
+  }
+ ]
+}

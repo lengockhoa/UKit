@@ -818,7 +818,16 @@
     "r796": "test:tests/trace/b48/l1-lean-inventory.test.js#UVE:451 lists worktrees and recursive copies with their line, not the",
     "r797": "test:tests/trace/b48/l1-lean-inventory.test.js#UVE:451 judges the paths that make or copy a tree, each found by the s",
     "r798": "test:tests/trace/b48/l1-lean-inventory.test.js#UVE:452 finds a copied function under another name, spacing and commen",
-    "r799": "test:tests/trace/b48/l1-lean-inventory.test.js#UVE:452 names the copied discovery rules and staleness checks, and the"
+    "r799": "test:tests/trace/b48/l1-lean-inventory.test.js#UVE:452 names the copied discovery rules and staleness checks, and the",
+    "r800": "test:tests/trace/b48/l1-known-env.test.js#UVE:300 every line of the changelogs that names such a failure is mapp",
+    "r801": "test:tests/trace/b48/l1-known-env.test.js#UVE:300 every known failure is a sentence of a changelog and has a tes",
+    "r802": "test:tests/trace/b48/l1-known-env.test.js#UVE:300 the temporary copy of its configuration that the test runner w",
+    "r803": "test:tests/trace/b48/l1-known-env.test.js#UVE:300 the queue folder of an outer verification does not reach the p",
+    "r804": "test:tests/trace/b48/l1-known-env.test.js#UVE:300 the linked dependency folder of the comparison run is not a ch",
+    "r805": "test:tests/trace/b48/l1-known-env.test.js#UVE:300 a test process works in the temporary folder of its run, not i",
+    "r806": "test:tests/trace/b48/l1-known-env.test.js#UVE:300 every module the installed index imports is in the installatio",
+    "r807": "test:tests/trace/b48/l1-known-env.test.js#UVE:300 no shipped runtime module carries an unrendered token of the t",
+    "r808": "doc:docs/release/evidence/v5-b48-l1-known-environment-failures.json"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1120,7 +1129,7 @@
     {"id":"297","textSha":"86dbe08b87100234","status":"done","evidence":["r400","r15"],"gap":""},
     {"id":"298","textSha":"7ae86f1a2b3e0a02","status":"done","evidence":["r406","r15"],"gap":""},
     {"id":"299","textSha":"d58285d05523ddc0","status":"done","evidence":["r406","r15"],"gap":""},
-    {"id":"300","textSha":"3116dfed3f499a54","status":"partial","evidence":["r15"],"gap":"Missing index, mirrors, placeholders, runner and native file have tests (UVE:292-298); there is no list of the environment failures of earlier releases to compare them with."},
+    {"id":"300","textSha":"3116dfed3f499a54","status":"done","evidence":["r800","r801","r802","r803","r804","r805","r806","r807","r808","r15"],"gap":""},
     {"id":"301","textSha":"acd17cfb1cc1c6ef","status":"partial","evidence":[],"gap":"Agents are told to use the runner by the installed instructions; no recorded Director session shows UVE taking part without being asked."},
     {"id":"302","textSha":"5eaa3ae9074e4f09","status":"partial","evidence":[],"gap":"No recorded Director session shows the final decision staying with the Director while UVE runs."},
     {"id":"303","textSha":"f873a9793ab7abf0","status":"done","evidence":["r334","r336","r333"],"gap":""},
