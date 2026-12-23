@@ -19,6 +19,7 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const until = async (fn, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return true; await new Promise((r) => setTimeout(r, 100)); } return Boolean(fn()); };
 const T = (from, name, body) => `import { it, expect } from 'vitest';\nimport { ${name} } from '${from}';\nit('${name}', () => { ${body} });\n`;
+const COMPILERS = ['cc', 'gcc', 'g++', 'c++', 'clang', 'clang++', 'cl', 'make', 'cmake', 'cargo', 'rustc', 'rustup', 'zig', 'node-gyp'];
 const LONG = `src/${Array.from({ length: 6 }, (_, i) => `mot-thu-muc-rat-dai-de-kiem-tra-duong-dan-${i}`).join('/')}/rate.js`;
 const FILES = {
   'package.json': '{"name":"cham-cong","version":"1.0.0","type":"module","scripts":{"test":"vitest run"}}\n', '.gitignore': 'node_modules\n.cache\n.ukit\n',
@@ -32,7 +33,7 @@ const FILES = {
 const TESTS = Object.keys(FILES).filter((f) => f.startsWith('tests/')).sort();
 
 describe('UVE part 2: the installed engine on this platform', () => {
-  let dir; let root; let env; let server; let cli; const seen = { platform: nativePlatformKey(), node: process.version, os: `${os.type()} ${os.release()}`, steps: {} };
+  let dir; let root; let env; let traps; let server; let cli; const seen = { platform: nativePlatformKey(), node: process.version, os: `${os.type()} ${os.release()}`, steps: {} };
   const start = (cmd, args, opt = {}) => spawn(cmd, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'], shell: false, ...opt });
   const run = (cmd, args, opt) => new Promise((ok) => { const c = start(cmd, args, opt); let out = ''; let err = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { err += d; }); c.on('close', (status) => ok({ status, out, err })); });
   const npm = (line, cwd) => run(`npm ${line}`, [], { cwd, shell: true }); // npm is a .cmd on Windows
@@ -61,12 +62,17 @@ describe('UVE part 2: the installed engine on this platform', () => {
     env = { ...clean, [PATH]: `${win ? prefix : path.join(prefix, 'bin')}${path.delimiter}${clean[PATH]}`, HOME, USERPROFILE: HOME, CODEX_HOME: path.join(HOME, '.codex'), npm_config_prefix: prefix, npm_config_cache: path.join(dir, 'cache'), npm_config_userconfig: path.join(dir, 'npmrc'), npm_config_registry: `http://127.0.0.1:${server.address().port}/`, npm_config_update_notifier: 'false', npm_config_audit: 'false', npm_config_fund: 'false', UKIT_UVE_MAX_SLOTS: '1', UKIT_UVE_SLOTS_DIR: path.join(dir, 'slots') };
     const packed = await run('npm pack --ignore-scripts --silent', [], { cwd: REPO, shell: true, env: { ...env, npm_config_pack_destination: dir } }); if (packed.status !== 0) throw new Error(packed.err);
     fs.renameSync(path.join(dir, fs.readdirSync(dir).find((f) => f.startsWith('ngockhoale-ukit-'))), path.join(dir, 'ukit.tgz'));
+    // No compiler for this consumer: every compiler command it could find first fails and leaves its name in the log.
+    traps = path.join(dir, 'no-compiler'); fs.mkdirSync(traps); const log = path.join(dir, 'compiler-calls.txt'); fs.writeFileSync(log, '');
+    for (const c of COMPILERS) fs.writeFileSync(path.join(traps, win ? `${c}.cmd` : c), win ? `@echo ${c}>>"${log}"\r\n@exit /b 127\r\n` : `#!/bin/sh\necho ${c} >> "${log}"\nexit 127\n`, { mode: 0o755 });
+    env[PATH] = `${traps}${path.delimiter}${env[PATH]}`; const probe = await run(`${COMPILERS[0]} --version`, [], { shell: true }); step('compiler', { status: probe.status, calls: fs.readFileSync(log, 'utf8').trim() }); fs.writeFileSync(log, '');
     step('install', await npm('install -g ./ukit.tgz', dir));
     for (const [rel, text] of Object.entries(FILES)) write(rel, text);
     fs.mkdirSync(path.join(root, 'node_modules'));
     for (const n of fs.readdirSync(path.join(REPO, 'node_modules'))) { const at = path.join(REPO, 'node_modules', n); if (!['.vite', '.cache', 'left-lib'].includes(n) && fs.statSync(at).isDirectory()) fs.symlinkSync(fs.realpathSync(at), path.join(root, 'node_modules', n), win ? 'junction' : undefined); }
     git('init', '-q'); git('config', 'user.email', 'a@example.invalid'); git('config', 'user.name', 'x');
     step('version', await run('ukit --version', [], { shell: true })); step('setup', await run('ukit install', [], { shell: true }));
+    step('compilerCalls', fs.readFileSync(log, 'utf8').trim());
     cli = path.join(root, '.claude/ukit/index/test-batches.mjs');
     git('add', '-A'); git('commit', '-qm', 'base');
   }, 400_000);
@@ -85,6 +91,11 @@ describe('UVE part 2: the installed engine on this platform', () => {
     const r = await run(process.execPath, ['--input-type=module', '-e', "const m = await import('./.claude/ukit/index/lib/native.mjs'); const b = m.resolveNativeBackend(); const h = await m.runNativeOp('handshake', {}); console.log(JSON.stringify({ file: b.bin, source: b.source, version: b.version, ok: h.ok, protocols: h.value?.protocols }));"]);
     const hs = JSON.parse(r.out); step('handshake', { ok: hs.ok, version: hs.version, protocols: hs.protocols });
     expect(hs).toMatchObject({ ok: true, source: 'installed', version: pkg.version }); expect(hs.protocols).toContain(2); expect(fs.realpathSync.native(hs.file)).toBe(fs.realpathSync.native(file));
+  });
+  it('V5-11:127 V5-11:322 a clean consumer without a compiler installs the candidate and gets the binary of its own platform', () => {
+    expect(seen.steps.compiler.status).not.toBe(0); expect(seen.steps.compiler.calls).toBe(COMPILERS[0]); // the consumer really finds no working compiler
+    expect(seen.steps.install.status).toBe(0); expect(seen.steps.setup.status).toBe(0); expect(seen.steps.compilerCalls).toBe('');
+    expect(fs.existsSync(path.join(root, '.claude/ukit/native', win ? 'ukit-native.exe' : 'ukit-native'))).toBe(true);
   });
   it('UVE-P2:L500 UVE-P2:L505 UVE-P2:L506 UVE-P2:L507 UVE-P2:L508 every test is found and executed under its own name: Vietnamese, spaced and over-long paths too', async () => {
     expect(path.join(root, LONG).length).toBeGreaterThan(300);
