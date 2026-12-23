@@ -556,7 +556,9 @@
     "r542": "test:tests/trace/b48/l3-schedule-slice.test.js#V5-04:220 V5-04:234 V5-04:235 the cancelling state and the m",
     "r543": "test:tests/trace/b48/l3-schedule-slice.test.js#V5-04:158 V5-04:164 what decides file, place and heavy owner",
     "r544": "test:tests/trace/b48/l3-schedule-slice.test.js#V5-04:239 settings and mission journals written before the c",
-    "r545": "test:tests/trace/b48/l3-schedule-slice.test.js#V5-04:181 V5-04:201 what the runner and the owner fence do t"
+    "r545": "test:tests/trace/b48/l3-schedule-slice.test.js#V5-04:181 V5-04:201 what the runner and the owner fence do t",
+    "r546": "test:tests/trace/b48/l3-nested-and-batching.test.js#V5-04:046 a worker started inside a worker takes a place of ",
+    "r547": "test:tests/trace/b48/l3-nested-and-batching.test.js#V5-04:193 measured batch and reuse times of real test files "
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -604,7 +606,7 @@
     {"id":"043","textSha":"cceec83814ec7a33","status":"done","evidence":["r1","r18"],"gap":""},
     {"id":"044","textSha":"60f4a44293daf236","status":"done","evidence":["r1"],"gap":""},
     {"id":"045","textSha":"e30f445d521eed97","status":"done","evidence":["r495","r496","r497","r19","r20","r320"],"gap":""},
-    {"id":"046","textSha":"fe78c65d096409e1","status":"partial","evidence":[],"gap":"nested launches from inside a subagent never exercised (live Explore agents had no Agent tool); aggregate nested accounting unproven"},
+    {"id":"046","textSha":"fe78c65d096409e1","status":"done","evidence":["r546"],"gap":""},
     {"id":"047","textSha":"b16688e834ba4cab","status":"done","evidence":["r21","r22"],"gap":""},
     {"id":"048","textSha":"08ad0ad0d54c597c","status":"done","evidence":["r23"],"gap":""},
     {"id":"049","textSha":"bdb6a971ff746465","status":"done","evidence":["r24"],"gap":""},
@@ -751,7 +753,7 @@
     {"id":"190","textSha":"7381b95a6f77e1f6","status":"done","evidence":["r318","r482","r465"],"gap":""},
     {"id":"191","textSha":"54faf073ac261223","status":"done","evidence":["r130"],"gap":""},
     {"id":"192","textSha":"4933ada4dc04d8a5","status":"done","evidence":["r131"],"gap":""},
-    {"id":"193","textSha":"d57dcb7e132c6ae6","status":"partial","evidence":["r318","r483","r465"],"gap":"Strict re-audit (b48) reopened: Feed benchReuseDecision/isolationPolicy real batch-versus-reuse measurements, as in docs/release/evidence/uve-isolation-bench.json."},
+    {"id":"193","textSha":"d57dcb7e132c6ae6","status":"done","evidence":["r547","r318","r483","r465"],"gap":""},
     {"id":"194","textSha":"83caab986258df34","status":"done","evidence":["r132","r133"],"gap":""},
     {"id":"195","textSha":"a6d70915eb285552","status":"done","evidence":["r134"],"gap":""},
     {"id":"196","textSha":"6b637b1bb95428e1","status":"done","evidence":["r135"],"gap":""},
