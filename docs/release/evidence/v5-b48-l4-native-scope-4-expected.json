@@ -1,0 +1,23 @@
+{
+ "batch": 48,
+ "lane": 4,
+ "topic": "native-scope, after one more operation",
+ "writtenAt": "2026-12-23",
+ "writtenBefore": "the capture v5-b48-l4-native-scope-4.json; this file was committed first",
+ "whyAgain": "v5-b48-l4-native-scope-3-expected.json said that there is no fourth capture, and its miss (0.752) stands for the code it measured. This capture measures other code: counting the names of sources in the test files became one more native operation (`mentions`), and the JavaScript that uses the counts looks each name up once instead of once per test file. The second part makes the JavaScript arm faster too.",
+ "exception": "The profile rule of v5-b48-l4-native-scope-expected.json names a JavaScript function as a candidate from 0.20 of the command. The two functions this step replaces had 0.093 and 0.084 in the profile of the third capture, 0.177 together: below that line. They were taken because the contract was missed by comment stripping alone, and they are the largest text work left that one operation can answer without a regular expression library.",
+ "knownThen": "Uncounted looks while this was written, on the code before the merge with the other lanes, direct program, about 6,480 files: 0.744 before the change, 0.667 with the operation, 0.611 with the lookup as well. The machine was loaded (1-minute load 36 to 111).",
+ "arms": {
+  "js": "no program",
+  "discover": "every operation except comment stripping and name counting",
+  "strip": "every operation except name counting: what was there before this change",
+  "mentions": "the whole change"
+ },
+ "workload": "one cold `build-index.mjs` of the installed package over a copy of this repository; index content, with the edit graph, must be equal in every sample",
+ "rounds": 15,
+ "contract": 0.75,
+ "margin": 0.7,
+ "sharedRounds": 13,
+ "quiet": { "maxLoad": 15, "waitMinutes": 20 },
+ "rule": "15 rounds, each arm once per round in rotating order. An arm is sufficient when the index is equal in every sample, its median wall time is at most 0.70 of the js median (the contract asks for 0.75; the rest is margin), and it is within 0.75 of the js sample of the same round in at least 13 of 15 rounds. The change meets the contract if the arm `mentions` is sufficient; it is the smallest sufficient one if neither `strip` nor `discover` is. A round starts only when the 1-minute load is at most 15 on this machine with 10 cores; if that does not happen within 20 minutes the capture stops and decides nothing. Every sample is kept. A capture that ran to its end is the result; it is repeated only if the measured sources (strip, mentions, hash, discover, the index build) change afterwards."
+}
