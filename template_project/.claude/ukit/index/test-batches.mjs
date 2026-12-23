@@ -670,7 +670,7 @@ export async function judgeRun(summary, { inventory, batches, batchResults, chan
   const request = { files: inventory.files, ids: inventory.ids ?? null, planned: batches.map((b) => ({ index: b.index, files: b.files })), changed, deferred: Boolean(deferred), failFast, expected,
     batches: batchResults.map((b) => ({ index: b.index, complete: b.complete === true, exit: Number.isInteger(b.exitCode) ? b.exitCode : null, files: b.files, fileErrors: (b.fileErrors ?? []).map((e) => e.file ?? null), results: (b.results ?? []).map((r) => [r.id, r.file ?? null, String(r.outcome)]) })) };
   let r;
-  try { r = await (run ?? (await import('./lib/native.mjs')).runNativeOp)('judge', request, { timeoutMs: 20_000, env }); } catch (e) { r = { ok: false, reason: String(e?.message ?? e).slice(0, 200) }; }
+  try { r = run || uve.nativeIsOurs({ env }) ? await (run ?? (await import('./lib/native.mjs')).runNativeOp)('judge', request, { timeoutMs: 20_000, env }) : { ok: false, reason: uve.NOT_OURS }; } catch (e) { r = { ok: false, reason: String(e?.message ?? e).slice(0, 200) }; }
   const v = r.ok ? r.value : null;
   if (!v || !(v.verdict in EXIT) || !(v.receipt?.verdict in EXIT)) { summary.judge = { backend: 'js', reason: r.reason ?? 'invalid-answer' }; return summary; }
   Object.assign(summary, { counts: Object.fromEntries([...new Set([...Object.keys(summary.counts), ...Object.keys(v.counts)])].map((o) => [o, v.counts[o] ?? 0])), reported: v.reported, failedIds: v.failedIds, unaccounted: v.unaccounted, unaccountedFiles: v.unaccountedFiles, verdict: v.verdict, exitCode: EXIT[v.verdict], judge: { backend: 'native', reason: null } });

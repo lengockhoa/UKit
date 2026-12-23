@@ -639,7 +639,18 @@
     "r627": "test:tests/trace/b48/l1-native-size.test.js#V5-16:018 V5-13:018",
     "r628": "test:tests/trace/b48/l1-native-size.test.js#V5-16:034",
     "r629": "test:tests/trace/b48/l5-reassess.test.js#V5-16:173",
-    "r630": "test:tests/trace/b48/l1-native-size.test.js#V5-16:234 V5-13:173"
+    "r630": "test:tests/trace/b48/l1-native-size.test.js#V5-16:234 V5-13:173",
+    "r631": "test:tests/trace/b48/l1-native-slice.test.js#V5-16:024 the accepted text",
+    "r632": "doc:docs/release/evidence/v5-b48-l1-native-slice.json",
+    "r633": "test:tests/trace/b48/l1-native-slice.test.js#V5-16:159 each change keeps",
+    "r634": "test:tests/trace/b48/l1-native-slice.test.js#V5-16:161 the state of the prebuilt matrix",
+    "r635": "doc:docs/release/evidence/v5-b48-l1-reproducible-build.json",
+    "r636": "test:tests/trace/b48/l1-native-slice.test.js#V5-16:163 the committed source gives",
+    "r637": "test:tests/trace/b48/l1-native-slice.test.js#V5-16:174 each linker setting",
+    "r638": "test:tests/trace/b48/l1-profiling-scope.test.js#V5-16:113 every changed place",
+    "r639": "test:tests/trace/b48/l1-profiling-scope.test.js#V5-16:113 each cut made",
+    "r640": "test:tests/trace/b48/l1-profiling-scope.test.js#V5-16:113 the rules keep",
+    "r641": "doc:docs/release/evidence/v5-b48-l1-profiling-scope.json"
   },
   "requirements": [
     {
@@ -889,9 +900,12 @@
     {
       "id": "024",
       "textSha": "22ef1e01c9df0f7e",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Sentence not directly covered by a specific test; no product artifact proves it"
+      "status": "done",
+      "evidence": [
+        "r631",
+        "r632"
+      ],
+      "gap": ""
     },
     {
       "id": "025",
@@ -1817,13 +1831,17 @@
     {
       "id": "113",
       "textSha": "08112b8936b96bd3",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r638",
+        "r639",
+        "r640",
+        "r641",
         "r224",
         "r439",
         "r428"
       ],
-      "gap": "Strict re-audit (b48) reopened: A diff-scoped record of the actual profiling change (files and callers) checked against its acceptance contract."
+      "gap": ""
     },
     {
       "id": "114",
@@ -2309,13 +2327,15 @@
     {
       "id": "159",
       "textSha": "f27f4183d241ebef",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r633",
+        "r632",
         "r224",
         "r316",
         "r317"
       ],
-      "gap": "Strict re-audit (b48) reopened: Authentic commit/task record of the actual native caller rewiring and retirement, carrying requirement and scope references."
+      "gap": ""
     },
     {
       "id": "160",
@@ -2332,11 +2352,14 @@
     {
       "id": "161",
       "textSha": "c88f44687aac4220",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r634",
+        "r632",
+        "r635",
         "r224"
       ],
-      "gap": "Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"A recorded baseline describing the current implementation and the expected effect for Prebuilt npm matrix (Windows, macOS, Linux, and supported runtime distinctions), linked to the workstream's evidence.\""
+      "gap": ""
     },
     {
       "id": "162",
@@ -2350,11 +2373,13 @@
     {
       "id": "163",
       "textSha": "1e56261c2135324b",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r636",
+        "r635",
         "r70"
       ],
-      "gap": "Manifest association is tested; reproducible (byte-identical) builds are not -- acceptance matrix says local builds are not byte-identical"
+      "gap": ""
     },
     {
       "id": "164",
@@ -2468,13 +2493,16 @@
     {
       "id": "174",
       "textSha": "7af27bc3aa7e678f",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r637",
+        "r632",
+        "r635",
         "r224",
         "r477",
         "r473"
       ],
-      "gap": "Strict re-audit (b48) reopened: Tie the actual prebuilt-matrix code/config diff to its acceptance contract, showing each changed part is needed and no broader change was made."
+      "gap": ""
     },
     {
       "id": "175",
