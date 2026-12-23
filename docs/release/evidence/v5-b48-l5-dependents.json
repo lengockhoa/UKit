@@ -1,0 +1,2957 @@
+{
+ "kind": "v5-b48-l5-dependents",
+ "recordedAt": "2026-12-23T22:25:39.048Z",
+ "wallMs": 2248838,
+ "commit": "3b6e0dfeb6326cee17b0ffc898a4ccba9ee2000b",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "command": "npx vitest run --maxWorkers=2, 60 files at a time; node <file> for the scripts under tests/handoff",
+ "changedFiles": [
+  "src/cli/commands/mission.js",
+  "template_project/.claude/hooks/skill-router.sh",
+  "template_project/.claude/hooks/sol-review-gate.mjs",
+  "template_project/.claude/ukit/runtime/mission/checkpoint.mjs",
+  "template_project/.claude/ukit/runtime/mission/classify.mjs",
+  "template_project/.claude/ukit/runtime/mission/closure.mjs",
+  "template_project/.claude/ukit/runtime/mission/goal.mjs",
+  "template_project/.claude/ukit/runtime/mission/graph.mjs",
+  "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+  "template_project/.claude/ukit/runtime/mission/journal.mjs",
+  "template_project/.claude/ukit/runtime/mission/recall.mjs",
+  "template_project/.claude/ukit/runtime/mission/restore.mjs",
+  "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+  "template_project/.claude/ukit/runtime/sol-review.mjs"
+ ],
+ "exits": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0
+ ],
+ "totals": {
+  "files": 578,
+  "reported": 578,
+  "passed": 5887,
+  "failed": 1,
+  "skipped": 0
+ },
+ "failed": [
+  {
+   "file": "tests/trace/b29/a3-platform-classification.test.js",
+   "first": [
+    {
+     "title": "[A3-V503133-hook] the hook path classifies the same prompt to the same playbook with the transcript-host difference intact",
+     "message": "AssertionError: expected '' to contain '<ukit-playbook id=\"bug-fix\">'"
+    }
+   ],
+   "load": null,
+   "alone": {
+    "exit": 0,
+    "failed": []
+   }
+  }
+ ],
+ "files": {
+  "tests/handoff/cycle7/provision-worktree.test.mjs": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/consistency/conditionalRepairMirrorParity.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/consistency/releaseTruthfulness.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/consistency/routeResolverParity.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/decision/w66ConsentDefaultsAndHosts.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/cli/mission.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/cli/missionControllerJob.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/cli/missionDispatch.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/cli/w150MissionGoalCli.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/cli/w56MatchedJourney.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/cli/w56OwnerReport.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/cli/w82NormalizeRelease.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/core/w42DirectorLaneConfig.test.js": {
+   "passed": 22,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/core/w61GuidanceUpdate.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/core/w85LaneValidation.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/e2e/w160SolReviewInstalledGoal.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/answerOnlyPrompt.test.js": {
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/completionContractLifecycle.test.js": {
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/conditionalReleaseNoGo.test.js": {
+   "passed": 25,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/gitOnlyOrderClassification.test.js": {
+   "passed": 20,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/gitPrivateVisibility.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/guidanceSupplementBinding.test.js": {
+   "passed": 505,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/handoffLegacyAdoption.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/handoffProvenance.b.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/handoffProvenance.c.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/handoffProvenance.d.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/hooksCliRound7Bugs.test.js": {
+   "passed": 22,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/missionRound3Bugs.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/ownerStopControl.test.js": {
+   "passed": 30,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/ownerStopRouterKeepPath.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/p0WakeupProvenance.test.js": {
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/pendingConfirmation.test.js": {
+   "passed": 30,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/pendingConfirmationOptions.test.js": {
+   "passed": 22,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/progressQuestionRouting.test.js": {
+   "passed": 78,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/reinjectContextHook.test.js": {
+   "passed": 31,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/reinjectPlanEvidence.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/routePublicationMatrix.test.js": {
+   "passed": 30,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/routingNegationTable.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/runtimeRound7Bugs.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/s36SolSensitivePath.test.js": {
+   "passed": 31,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/safePatchProtocol.test.js": {
+   "passed": 22,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/scheduledReadOnlyReminder.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/semanticContractModeChurn.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/skillRouterAcceptLateSamePrompt.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/skillRouterAcceptPlanVersion.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solAdvisor.test.js": {
+   "passed": 40,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solAdvisorPacketV507.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReview.test.js": {
+   "passed": 32,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReviewActivationRace.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReviewAdvisorContract.test.js": {
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReviewBinding.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReviewBugfix.test.js": {
+   "passed": 24,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReviewEngine.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReviewGoals.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReviewIntegration.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/audit/canonicalReuseTwins.test.js": {
+   "passed": 22,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/e2e/journeys/journeysAtoD.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/e2e/journeys/v5AcceptanceB.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/e2e/journeys/v5Journey.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/e2e/journeys/w162InstalledBilingualB.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/core/observability/hookTraceTimeline.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/index/expectedSourceProvenance.test.js": {
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/index/interjectionTaskContinuity.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/index/routeResolver.test.js": {
+   "passed": 21,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/index/taskRouting.test.js": {
+   "passed": 68,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/index/taskRoutingLanes.test.js": {
+   "passed": 30,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/index/v3RouteCorpus.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/integration/packageArtifact.test.js": {
+   "passed": 27,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/integration/packageArtifactInstall.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/integration/w94PackedIdentity.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/a02a03RestoreChildren.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/a02a03RestoreJourney.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/a05UnrelatedGoal.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/a14SolReviewJourney.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/a20a26PlaybookJourney.test.js": {
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/a22Scenario.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/a25AdhocWorktree.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/a31QuotaDelay.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/a33Predecessor.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/a38ClaimAudit.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/a38ClosureReconcile.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/a38ReleaseProofKinds.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/approxSpanWindow.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/bareAnswerCapture.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/bareGoOn.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/classify.test.js": {
+   "passed": 55,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/closure.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/codexGuard.test.js": {
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/codexRollout.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/codexRolloutRealShape.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReviewNaturalActivation.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReviewRound1Bugs.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReviewRouterTurnMarker.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReviewSession.test.js": {
+   "passed": 41,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/solReviewTiming.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/staleContractRederive.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/techIntelRouterHook.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/telemetryAuditRouting.test.js": {
+   "passed": 43,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/updateNoticeWiring.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w104ReviewDisposition.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w108SolAdvisorProvenance.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w131SolPacketObligations.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w131SolRecoveryRefs.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w134SolRecoveryStatus.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w41SolAdvisorRoutes.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w41SolFindingReopen.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w41SolPacketCandidate.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w41SolRecoveryAuthority.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w41SolStateHandoff.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w57SolDisposition.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w62SolAdvisorPacket.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w62SolCliGoal.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w62SolRecovery.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w66ConfirmGateDifferences.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w85SolGateProvenance.test.js": {
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w85SolRecoveryEntry.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w85SolReopenScope.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w85SolStaleFollowup.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w85SolTrigger.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w95SolAdvisorBinding.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/hooks/w97SolInstalledDisposition.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/continuationMetrics.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/continuity-memory.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/continuity-restore.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/controllerFencePlan.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/controllerLease.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/declaredPathDotDotName.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/delay.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/dispatchAppliedModel.test.js": {
+   "passed": 26,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/dispatchCap.test.js": {
+   "passed": 20,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/dispatchSchedule.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/dispatchSlotRace.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/drift.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/evidenceBinding.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/evidenceOutputTail.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/evidenceOwnerSession.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/goal.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/goalFold.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/goalJobs.test.js": {
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/graph.test.js": {
+   "passed": 41,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/graphPersistRace.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/graphTailRead.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/hooks.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/hostProcessIdentity.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/journal.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/keyedEvents.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/language.test.js": {
+   "passed": 22,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/languageShortPrompt.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/masterAppendixMaterial.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/masterFileRef.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/masterIntake.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/masterR2Intake.test.js": {
+   "passed": 21,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/masterRevision.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/masterV501Intake.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/metricsCompare.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/ompBackgroundJobs.test.js": {
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/ompWorkerPrompt.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/ownerStopEngines.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/ownerStopTail.test.js": {
+   "passed": 54,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/ownerStopTask.test.js": {
+   "passed": 22,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/plan.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/planNextTrace.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/playbookStep.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/readOnlyDispatch.test.js": {
+   "passed": 26,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/receiptRebind.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/restorePointerG22.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/roleflow.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/routeFallback.test.js": {
+   "passed": 28,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/routeObserved.test.js": {
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/scheduleEvidence.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/stopObligations.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/stopWaitsForOwnJob.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/taskRevision.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/v5ClosureClaimAudit.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/v5ContinuityClosure.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/v5ControlsTogether.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/v5DecisionToDispatch.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/v5EscalatedLaneDispatch.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/v5GoalReplayEscalation.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/v5GrantReuseAndWhy.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/v5ReceiptDiagnosability.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/v5StopAcrossSessions.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/v5TakeoverContinuation.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/verifyAllSessionScope.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w102StopFence.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w103AssignmentPacket.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w103ResourceBounds.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w103SchedulingBudgets.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w103ScopedWorkerSource.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w104EvidenceBinding.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w104GoalIdentityClosure.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w105LanguageEvidence.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w105LanguageRecovery.test.js": {
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w105NormalizeConcurrency.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w105RolePropagation.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w106AcceptedScope.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w106ControllerProvenance.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w106RecoveryIdentity.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w106RecoveryScope.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w107ClosureAcceptance.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w107DispatchBinding.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w107IntakeTrust.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w107ParallelIdentity.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w107RestoreRecovery.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w112GoalSupport.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w112NestedWork.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w112ScheduleMasterMap.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w112SolReviewFirstDispatch.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w122ParallelIndependent.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w122RestoreIdentityAxes.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w123PlanOutcomes.test.js": {
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w131AdmissionAttribution.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w131ClosureInventory.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w132ClosureCli.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w132DispatchStatus.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w132EfficiencyCompare.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w132EvidenceAudit.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w132Reevaluation.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w132ResumeRecovery.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w136EvidenceBinding.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w142GoalIdentityParallel.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w150NativeGoalBinding.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w151GoalPlanCarry.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w152ReleaseClosure.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w153Admission.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w153LaneOutput.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w153ReadyDirty.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w161ParallelAssign.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w161RestoreCompare.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w162EnglishArtifacts.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w162FailureReuse.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w162FidelityAdmission.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w162SteeringReport.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w163InstalledRouting.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w171CargoEvidenceInvalidation.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w172GraphScope.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w172PredecessorUpgrade.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w172SessionRecovery.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w20MissionVerifyRun.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w31PlaybookObligations.test.js": {
+   "passed": 23,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w31RoleFlow.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w31RouteFallback.test.js": {
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w31WorkerHandback.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w32ControllerTakeover.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w32JobRecovery.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w32ReceiptProvenance.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w32RestoreContinuation.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w32StopSessions.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w33ClosureReceipts.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w33ClosureReceiptsJobs.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w33DevOnlyRelease.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w33ReleaseAuthority.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w33StopFence.test.js": {
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w34ConsumerProof.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w35ScopeClosure.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w42RoleFlowPersistence.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w42RouteLaneProvenance.test.js": {
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w43EndToEnd.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w43JobRecovery.test.js": {
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w43RestoreUpgrade.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w43StopReceipts.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w43Takeover.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w45ScopeExpansion.test.js": {
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w51ClosureProof.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w51DispatchContext.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w51GoalIdentity.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w51MasterIntake.test.js": {
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w51MasterStorage.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w51ParallelDeps.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w51SteeringRevision.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w52Closure.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w52DispatchEntry.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w52FirstDispatch.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w52IndependentWork.test.js": {
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w52JobContinuation.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w52JobContinuationReplay.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w52StopResume.test.js": {
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w53IntakeClassify.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w54Readiness.test.js": {
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w54SlotLedger.test.js": {
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w54StopNested.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w54StopRecovery.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w56LanguageRestore.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w56NormalizationBudget.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w57ReplayUncertainty.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w61DepthCues.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w61DirectorResume.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w61EffectiveRoute.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w63PlanReconcile.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w63PredecessorStop.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w63RestoreIdentity.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w64Completion.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w64StopFence.test.js": {
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w66GoalWaitAndCandidate.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w67GoalIdentityJobs.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w68LanguageBinding.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w68SolReviewIntake.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w74VietnameseSteering.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w74WorkerEnglishView.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w75GoalLifecycleEvidence.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w76IntakeCounts.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/observability/dispatchSpan.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/observability/solSpan.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/orchestration/w103SlotAccounting.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/release/v5GoalInstalled.test.js": {
+   "passed": 24,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w76MissingMaterial.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w81MetricsAccounting.test.js": {
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w81SlotIdentity.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w82GoalNestedWorkA.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w82GoalNestedWorkB.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w82LaneRouting.test.js": {
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w82LanguageRecovery.test.js": {
+   "passed": 21,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w82OwnerReport.test.js": {
+   "passed": 21,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w83HostJobRecovery.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w83PlanRecovery.test.js": {
+   "passed": 22,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w83PredecessorSchema.test.js": {
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w83RestoreIdentity.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w83UpgradeUnfinished.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w84LanguageIntake.test.js": {
+   "passed": 38,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w84MissionJourneyA.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w84MissionJourneyB.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w84PermissionWait.test.js": {
+   "passed": 32,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w85DirectorTraceEffort.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w85PresetAdapters.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w85RouteDirector.test.js": {
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w86ApplicabilityAudit.test.js": {
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w86CandidateDrift.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w86LateNoProgress.test.js": {
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w86OwnerReportVi.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w86PermissionRelease.test.js": {
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w86ResumeMigration.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w91AuthorizedAlternatives.test.js": {
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w91DevReleaseVerification.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w91LifecycleDiagnosis.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w91ScopeExpansion.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w92TaskRecovery.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w93EnglishFastPath.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w93FidelityChecks.test.js": {
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w93LanguagePropagation.test.js": {
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w93MatchedJourney.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w93NormalizeRecovery.test.js": {
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w95DecisionBinding.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w95GraphWriterRace.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w95PlanAuthority.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w95SafetyRegression.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w95WorktreeLifecycle.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w96InstalledRecoveryJourney.test.js": {
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w97ObligationInventory.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w97OutcomeStates.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/mission/w97ReceiptProvenance.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-01-intake-binding.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-04-concurrent-ownership.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-07-decision-refs-guard.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-07-sol-advisor-settings.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-08-drift-evidence.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-09-owner-delivery.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-09-stop-controller.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-09-stop-fence.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-10-plan-jobs.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-10-stop-report.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-11-update-ownership.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-14-owner-choice.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-15-evidence-continuity.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-15-orchestration-limits.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-18-writer-ownership.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-19-waits-stop-trace.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v5-20-owner-steering.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v503-language-delivery.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v503-parallel-scopes.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v503-requirement-steering.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v503-worker-cap.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b21/v506-playbook-steering.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b23/assignmentPacketDerived.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b23/e-edit-permission-and-stop.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b23/e-entry-point-language.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b23/e-owner-tasks-same-root.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b23/e-parallel-overlap.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b23/e-route-clear-recommendation.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b23/e-sol-advisor-independent-work.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b23/e-steering-requirement-binding.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b23/lane-d-decisions.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b23/lane-d-evidence.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b23/lane-d-stop.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b24/bindingProvenance.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b24/c-stop-evidence.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b24/evaluatorPriorState.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b24/evaluatorRunRecord.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b24/evidenceRerun.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b24/missionStateRetire.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b24/unaffectedProofReuse.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b24/v5-d-identity-before-effects.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b24/v5-d-job-control.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b22/normalizationFanout.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b22/steeringContinuity.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/a-concurrent-access.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/a-concurrent-processes.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/a-continue-evidence.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/a-ready-condition.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/a-recovery-fallback.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/b-dependencies.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/b-inflight-attribution.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/b-input-failure-semantics.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/b-validation-before-effect.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/c-requirement-refs.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/d-effect-owner.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/d-evidence-producer.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/d-trigger-record.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/d-unaffected-state.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/e-earlier-data.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/e-open-effects.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/f1-loop-progress.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/f1-replay-scope.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b25/d-final-check-candidate.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b25/d-plan-state.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b25/d-reviewer-nits.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b25/free-slot-ready-work.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b25/post-integration-review.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b25/recoverable-before-summary.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b25/restore-approvals-handoff.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b25/task-record-command-owner-status-2.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b25/task-record-command-owner-status.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/f1-stop-recovery.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b26/f2-installed-evaluator-inventory.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b27/d-adjacent-ideas.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b27/d-director-routing.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b27/d-host-choice.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b27/e-jobs.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b27/e-worktree-ownership.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/c3-artifact.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/c6-uve.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/d-recall-fallback.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/e-closure.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/e-installed.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/e-journal.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/e-lang.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/e-pilot.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/e-plan.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/e-stopfence.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/e-verify.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/e-worktree.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b28/r-update-real-predecessor.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b29/a3-platform-classification.test.js": {
+   "passed": 2,
+   "failed": 1,
+   "skipped": 0
+  },
+  "tests/trace/b29/b-attribution.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b29/c3-mission-regression.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b29/c3-release-gate.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b29/e3-live-replay.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b29/e3-oc-tasks.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b29/e3-ps-guards.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b29/e3-semantics.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b29/f3-language-intake.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b29/f3-recheck-restore.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b29/p2-producer-lf.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b29/s3-missiongate-settings.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b29/s4-provider-settings.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b30/cfg-language-goal.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b30/cfg-ledger-journal.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b30/cfg-plan-hostproc.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b30/cfg-worktree-allocate.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b30/proof-final-guard-receipts.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b31/d-scope-resolution.test.js": {
+   "passed": 26,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b32/e-caller-ownership-map.test.js": {
+   "passed": 21,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b32/f-distinguishing-inventory.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b33/i-integrated-records.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b34/i-integrated-031-regressions.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b34/i-integrated-packaged.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b34/p-records-446-449.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b35/lane4-reconcile-452.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b36/lane1-telemetry-a.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b36/lane1-telemetry-b.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b36/lane1-telemetry-d.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b36/lane1-telemetry-e.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b36/lane3-dispatch-routing.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b36/lane3-final-audit.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b36/lane3-permission-wait.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b36/lane3-scope-binding.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b36/lane5-closure-gate.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b36/lane5-obligation-inventory.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b36/lane5-package-registry.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b36/lane5-review-disposition.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b37/lane1-telemetry-a.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b37/lane1-telemetry-b.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b37/lane1-telemetry-c.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b37/lane1-telemetry-d.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b37/lane2-adapter-a.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b37/lane2-adapter-b.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b37/lane5-obligation-v510.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b37/lane5-obligation-v514.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b37/lane5-obligation-v515.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b38/lane2-memory-b.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b38/lane3-admission-v501-b.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b38/lane3-admission-v501.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b38/lane4-subagent-b.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b39/lane2-memory-c.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b39/lane3-admission-v501-c.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b39/lane3-admission-v501-d.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b39/lane5-subagent-c.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b40/lane4-admission-v501-a.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b40/lane4-admission-v501-b.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b41/lane2-compaction-b.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b41/lane4-soladvisor-b.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b41/lane7-goal-activation-a.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b42/lane3-suite-evidence-a.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b42/lane3-suite-evidence-b.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b42/lane8-live-a.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b42/lane8-live-b.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b46/lane1-admission-scope-a.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b46/lane1-admission-scope-b.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b46/lane2-goal-activation-a.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b46/lane2-goal-activation-b.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b47/lane3-owner-stop-b.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b47/lane4-mission-propagation-b.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l1-misses.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l2-concurrent.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l2-director.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-a11-live.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-a12-live.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-accepted-master-bytes.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-admission-bounds.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-closure-live.test.js": {
+   "passed": 26,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-concurrency-live.test.js": {
+   "passed": 30,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-critical-path.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-dispatch-live.test.js": {
+   "passed": 29,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-dispatch-states.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-fix-escalation.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-host-briefs.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-host-reconnect.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-installed-dispatch-guidance.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-invalid-config-dispatch.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-lane-facts.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-lane-location.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-nested-and-batching.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-nested-live.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-owner-reports.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-reassess.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-role-evidence.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-schedule-outcome.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-schedule-slice.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-slot-release.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-stop-primitives.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-update-proof.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-upgrade-presets.test.js": {
+   "passed": 25,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-worker-guidance.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l3-worktree-briefs.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l4-memory-journey-b.test.js": {
+   "passed": 29,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l4-recovery-host-session.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l4-recovery-slice.test.js": {
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l4-speed-turns.test.js": {
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l4-telemetry-bounds.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l4-telemetry-journey-c.test.js": {
+   "passed": 31,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l4-telemetry-journey-d.test.js": {
+   "passed": 34,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l5-admission-live.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l5-admission-measure.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l5-admission-slice.test.js": {
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l5-binding.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l5-change-scope.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l5-continue.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l5-duplicates.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l5-expansion-deadline.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l5-native-delivery.test.js": {
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l5-reassess-tasks.test.js": {
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l5-sol-blocked-message.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l5-stop-unknown-job.test.js": {
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-accepted-revision.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-candidate-results.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-effect-scope.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-governed-installed.test.js": {
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-installed-four-cases.test.js": {
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-installed-hosts.test.js": {
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-installed-reassess.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-installed-review-journey.test.js": {
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-installed-stop-journey.test.js": {
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-installed-verify-journey.test.js": {
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-invalidation.test.js": {
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-owner-state.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-release-scope.test.js": {
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-review-record.test.js": {
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-review-rest.test.js": {
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0
+  },
+  "tests/trace/b48/l7-review-route.test.js": {
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0
+  }
+ },
+ "notRun": [
+  "test files that name none of the changed product files",
+  "Windows and Linux"
+ ]
+}
