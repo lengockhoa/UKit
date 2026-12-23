@@ -4,7 +4,7 @@ Câu không có nhãn là kết quả đã kiểm chứng: mọi điều kiện 
 
 ## A. Tóm tắt
 
-- Phần 1: 800 điều kiện, 766 đạt, 6 không áp dụng (có lý do), 28 còn mở.
+- Phần 1: 800 điều kiện, 768 đạt, 6 không áp dụng (có lý do), 26 còn mở.
 - Phần 2: 691 điều kiện, 530 đạt, 91 không áp dụng (có lý do), 70 còn mở.
 - UKit chọn đúng phần test cần chạy lại sau mỗi thay đổi, dùng lại kết quả còn hợp lệ, và không bao giờ giấu một test nào khỏi phần kiểm đếm.
 - Việc này chạy ngay trên máy người dùng: không cần máy chủ và không cần cài Rust.
@@ -145,4 +145,4 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.2.85: còn 77 điều kiện mở; bản này chưa được xác nhận trên npm.
+**CHƯA PASS** cho bản 5.2.85: còn 75 điều kiện mở; bản này chưa được xác nhận trên npm.
