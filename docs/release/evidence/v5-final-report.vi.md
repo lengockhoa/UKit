@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9460 điều kiện đạt và 79 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9511 điều kiện đạt và 79 điều kiện không áp dụng, kèm lý do.
 
 ### V5-02 Goal và tự nối tiếp
 
@@ -53,6 +53,12 @@ Trong 10000 điều kiện có 9460 điều kiện đạt và 79 điều kiện 
 
 ### V5-08 Giữ việc qua phiên và nén ngữ cảnh
 
+- Sau khi nén ngữ cảnh, đổi phiên và đổi bộ điều khiển, công việc vẫn giữ nguyên mã, lời gốc và yêu cầu.
+- Sửa một file hoặc thêm một điều kiện chỉ mở lại những bằng chứng chạm tới nó.
+- Kết nối lại sau STOP khôi phục công việc ở trạng thái dừng và không tự mở việc mới.
+- Dự án chuyển chỗ vẫn được nhận ra là chính nó, và bản khôi phục ghi đúng nhánh đang làm.
+- Việc đang dở và việc đã STOP đều còn nguyên trạng thái sau khi nâng cấp.
+- Từng yêu cầu đóng bằng bằng chứng riêng, công việc chỉ đóng khi yêu cầu cuối đạt, và không phát hành lặp lại.
 - Mã nguồn `template_project/.claude/ukit/runtime/mission/restore.mjs`, được gọi từ `src/cli/commands/mission.js` qua phiên mới, nén ngữ cảnh hoặc `ukit mission restore`.
 
 ### V5-09 STOP và quyền
@@ -244,7 +250,7 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 461 điều kiện chưa đủ bằng chứng.
+- Còn 410 điều kiện chưa đủ bằng chứng.
 - V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 241, 247, 253, 254, 255, 258, 259, 260.
 - V5-01: chưa kết luận được câu "Lời chỉnh thêm chỉ thay đúng quy tắc nó nêu, vẫn trong cùng một Goal; worker đang chạy theo bản cũ bị đánh dấu là đã lỗi thời." vì còn điều kiện mở: 368, 378, 174.
 - V5-01: chưa kết luận được câu "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy." vì còn điều kiện mở: 381, 382, 387, 388, 193.
@@ -259,12 +265,6 @@ Số đo trước và sau:
 - V5-05: chưa kết luận được câu "Sau khi cập nhật, cấu hình vai trò của người dùng còn nguyên, và đường chạy thật được quan sát khớp với cấu hình." vì còn điều kiện mở: 422.
 - V5-06: chưa kết luận được câu "Kết quả được đo bằng việc hướng dẫn có thật sự được áp dụng, không đếm số lượng skill hay số lần nhắc tên." vì còn điều kiện mở: 427.
 - V5-07: chưa kết luận được câu "Sol tìm ra yêu cầu trong phụ lục mà bộ test xanh vẫn bỏ sót; bản không đổi thì không bị soát lại." vì còn điều kiện mở: 422, 224.
-- V5-08: chưa kết luận được câu "Sau khi nén ngữ cảnh, đổi phiên và đổi bộ điều khiển, công việc vẫn giữ nguyên mã, lời gốc và yêu cầu." vì còn điều kiện mở: 253, 259, 260.
-- V5-08: chưa kết luận được câu "Sửa một file hoặc thêm một điều kiện chỉ mở lại những bằng chứng chạm tới nó." vì còn điều kiện mở: 351, 356, 359.
-- V5-08: chưa kết luận được câu "Kết nối lại sau STOP khôi phục công việc ở trạng thái dừng và không tự mở việc mới." vì còn điều kiện mở: 374, 379.
-- V5-08: chưa kết luận được câu "Dự án chuyển chỗ vẫn được nhận ra là chính nó, và bản khôi phục ghi đúng nhánh đang làm." vì còn điều kiện mở: 388, 389, 181, 193.
-- V5-08: chưa kết luận được câu "Việc đang dở và việc đã STOP đều còn nguyên trạng thái sau khi nâng cấp." vì còn điều kiện mở: 411, 412, 413, 216.
-- V5-08: chưa kết luận được câu "Từng yêu cầu đóng bằng bằng chứng riêng, công việc chỉ đóng khi yêu cầu cuối đạt, và không phát hành lặp lại." vì còn điều kiện mở: 422, 426, 428, 429, 434, 435, 436, 437, 440, 221, 222, 223, 235.
 - V5-09: chưa kết luận được câu "Chữ "stop" nằm trong nội dung công việc không còn chặn nhầm, còn những gì 5.2.83 từ chối đúng thì vẫn bị từ chối." vì còn điều kiện mở: 422.
 - V5-10: chưa kết luận được câu "Mỗi yêu cầu được báo là đạt đều nối tới đúng lần kiểm tra đã chứng minh nó; mục chưa đạt được liệt kê riêng." vì còn điều kiện mở: 407.
 - V5-11: chưa kết luận được câu "Sau khi cập nhật chỉ còn một bộ chạy đang hoạt động và chương trình native đúng với hệ máy." vì còn điều kiện mở: 322, 324.
