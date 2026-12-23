@@ -430,6 +430,8 @@ const WRITE_LANES = new Set(['tiny-fix', 'local-fix', 'local-build', 'shared-edi
 // The role bounds the lane: a reviewer reviews, an implementer builds or fixes, a debugger looks for a cause and the
 // read-only explorer never writes, whatever error, fix or build words the brief quotes. Only the lane moves; risk and
 // depth still set tier and effort.
+// Codex has no agent field: its dispatch note opens with the role ("feature-implementer: Fix add()").
+function namedRole(text) { return /^\s*(code-reviewer|feature-implementer|bug-debugger|Explore)\s*:/.exec(text)?.[1] || ''; }
 function roleLane(subagentType, mode, text) {
   if (subagentType === 'code-reviewer') return 'review-release';
   if (subagentType === 'feature-implementer' && ['find-cause', 'local-fix', 'informational'].includes(mode)) {
@@ -441,6 +443,17 @@ function roleLane(subagentType, mode, text) {
   if (subagentType === 'Explore' && WRITE_LANES.has(mode)) return 'map-impact';
   return mode;
 }
+// "Do not diagnose bugs" excludes that work; the words name what the worker leaves alone, not what it is for.
+const NOT_DIAGNOSE_RE = /\b(?:do\s+not|don['’]t|never|without)\s+(?:diagnos\w*|debug\w*|troubleshoot\w*|investigat\w*)\b[^.;:\n]*/gi;
+// Where the project lies says nothing about the work: a checkout under /work/build or a worktree named fix-login is no build or fix order.
+// Paths inside the project keep their relative part; other machine directories (no file extension)
+// are left out. A URL path such as /api/auth/login is not a machine directory and stays.
+const ABS_DIR_RE = /(^|[\s`'"(=:])(?:[A-Za-z]:[\\/]|\/(?:Users|home|Volumes|tmp|private|var|opt|srv|mnt|media|root|workspaces?)\/)[^\s`'"()<>,;]*/g;
+function withoutLocation(text, projectRoot) {
+  const roots = [projectRoot]; try { roots.push(fs.realpathSync(projectRoot)); } catch { /* keep the given one */ }
+  let s = text; for (const r of roots) if (r && r.length > 1) s = s.split(`${r}/`).join('').split(`${r}\\`).join('');
+  return s.replace(ABS_DIR_RE, (m, lead) => (/\.[A-Za-z][A-Za-z0-9]{0,9}(?::\d+)?[.:]?$/.test(m) ? m : lead));
+}
 async function baseAssignmentLane(projectRoot, text, requestedModel, config, subagentType = '') {
   try {
     if (!text) return null;
@@ -448,7 +461,7 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config, sub
     const { resolveModelTier } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'execution-contracts.mjs')).href);
     const { classifyModelTier } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'tier-lane.mjs')).href);
     const cache = { read: () => null, write: () => false };
-    const r = await routeTask({ rootDir: projectRoot, promptText: text.slice(0, 1500), modeOnly: true }, { deadlineMs: 1200, cache });
+    const r = await routeTask({ rootDir: projectRoot, promptText: withoutLocation(text, projectRoot).replace(NOT_DIAGNOSE_RE, ' ').slice(0, 1500), modeOnly: true }, { deadlineMs: 1200, cache });
     if (!r?.routeSummary?.executionMode) return null;
     const mode = roleLane(subagentType, r.routeSummary.executionMode, text);
     // The router omits riskFloor on degraded paths (no index yet) — derive it from the same rule on this text.
@@ -662,10 +675,13 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const p = parts[i];
       const it = shape.items[i];
       const text = it.text;
+      // An omp batch states its shared contract once ("Report only, change nothing") beside the tasks: a read-only one bounds each task.
+      const shared = batch ? str(input.context) : '';
+      const brief = shared && isReadOnlyBrief(`${shared}\n${text}`) ? `${shared}\n${text}` : text;
       const model = it.model || str(input.model);
       const akey = assignmentKey(text);
       const earlier = goalStatus(projectRoot, missionId, sessionKey)?.dispatches || [];
-      const dFiles = declaredFiles(batch ? p : input, it.text);
+      const dFiles = declaredFiles(batch ? p : input, brief);
       const redo = dFiles.length && earlier.some((d) => d.status === 'completed' && (d.files || []).some((f) => dFiles.includes(f)));
       const unfixed = redo ? failedFixAttempts(earlier, dFiles, await recordedChecks(projectRoot, missionId, payload)) : { count: 0, check: '' };
       const failures = earlier.filter((d) => d.status === 'failed' && d.key === akey).length + unfixed.count;
@@ -688,7 +704,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
         const enx = named ? englishExcerpts(projectRoot, missionId, gr, named) : '';
         if (enx) advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${enx}` : enx };
       } catch { /* dispatch is recorded without a task binding */ }
-      let l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures, it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : '', unfixed.check));
+      let l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, brief, model, cfg, failures, it.known ? (it.agent || str(input.subagent_type) || str(input.agent) || namedRole(text)) : '', unfixed.check));
       // V5-05 runtime fallback: worker route only (the Director is never rerouted); provenance goes on the dispatch event.
       let observed = null;
       try { observed = observedUnavailable(readEventsOfKinds(projectRoot, missionId, ['route.unavailable', 'route.available'])); } catch { /* static config only */ }

@@ -517,7 +517,13 @@
     "r502": "test:tests/trace/b48/l3-authority.test.js#V5-05:035",
     "r503": "test:tests/trace/b48/l3-delivery.test.js#V5-05:223",
     "r504": "test:tests/trace/b48/l3-master-revision-hosts.test.js#V5-05:277",
-    "r505": "doc:docs/release/evidence/v5-b48-l3-master-revision-hosts.json"
+    "r505": "doc:docs/release/evidence/v5-b48-l3-master-revision-hosts.json",
+    "r506": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 V5-05:347 the investigation output answers the narrow questi",
+    "r507": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 V5-05:347 every implementation output is the repair of the a",
+    "r508": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 V5-05:347 the migration output is a decision with its rollba",
+    "r509": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 V5-05:347 the model and effort that really ran match the rec",
+    "r510": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 V5-05:347 the escalation started only after two finished att",
+    "r511": "doc:docs/release/evidence/v5-b48-l3-a11.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"V5-05 was built and checked in this worktree and driven through installed packages, but some V5-05 rows are open and the integrated candidate has not been verified through the normal installed workflow. Needs those rows closed and that run."},
@@ -866,7 +872,7 @@
     {"id":"344","textSha":"7e58c6c3b9dfd130","status":"done","evidence":["r415","r399","r400","r258","r260"],"gap":""},
     {"id":"345","textSha":"6217bc00b0129439","status":"done","evidence":["r113","r196"],"gap":""},
     {"id":"346","textSha":"f0a903f2e4293bb7","status":"done","evidence":["r197","r198"],"gap":""},
-    {"id":"347","textSha":"3e2a7fce95a9604c","status":"partial","evidence":[],"gap":"Real launches and outputs are in v5-b48-l3-presets-live run up5, but case A11 has no definition in the owner prompt file, so the record cannot be matched to it. Needs the definition of A11."},
+    {"id":"347","textSha":"3e2a7fce95a9604c","status":"done","evidence":["r506","r507","r508","r509","r510","r511"],"gap":""},
     {"id":"348","textSha":"16ee2c99f662add9","status":"done","evidence":["r258","r260","r261"],"gap":""},
     {"id":"349","textSha":"6e728c4fc279a32c","status":"done","evidence":["r416","r399","r400"],"gap":""},
     {"id":"350","textSha":"9f4cc6df5a97e006","status":"done","evidence":["r258","r260","r261"],"gap":""},

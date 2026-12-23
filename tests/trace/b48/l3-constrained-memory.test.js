@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { evidenceOut } from '../evidenceOut.mjs';
 import { installed } from './_l3-installed.js';
 
 const REPO = path.resolve(import.meta.dirname, '../../..');
@@ -21,6 +22,9 @@ beforeAll(() => {
     return { exit: r.exit, out: r.out, summary: JSON.parse(fs.readFileSync(path.join(out, 'summary.json'), 'utf8')) };
   };
   free = run('free', null); tight = run('tight', '--max-old-space-size=96');
+  // the two real summaries, kept for the schedule report (docs/release/evidence/v5-b48-l3-schedule-report.vi.md)
+  const kept = ({ exit, summary: s }) => ({ exit, verdict: s.verdict, counts: s.counts, inventory: s.inventory, fileErrors: s.fileErrors.map((e) => e.file) });
+  fs.writeFileSync(evidenceOut('docs/release/evidence/v5-b48-l3-constrained-memory.json'), `${JSON.stringify({ kind: 'ukit-v5-b48-l3-constrained-memory', observation: 'installed replay', how: 'the installed test-batches.mjs run by a script, once without a limit and once with a 96 MB V8 heap per process; the memory error is real, the machine itself was not short of memory', driver: 'tests/trace/b48/l3-constrained-memory.test.js', heapLimitMb: 96, platform: `${process.platform} ${process.arch}`, free: kept(free), tight: kept(tight) }, null, 1)}\n`);
 }, 400_000);
 afterAll(() => I?.clean());
 

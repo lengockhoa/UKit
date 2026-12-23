@@ -1022,6 +1022,7 @@ function isInformationalPrompt({
   // A leading creative/refinement imperative ("Design a landing page ...", "Improve the workspace ...") is an order even when
   // a modal elsewhere in the prompt ("it should feel premium") looks like a question. Three copies - keep identical.
   if (!strongQuestion && !consultShape && /^(?:please\s+)?(?:design|redesign|improve|restyle|polish|revamp|rework|enhance)\b/.test(raw)) return false;
+  if (!strongQuestion && !consultShape && /(?:^|[.!;\n]\s*)(?:please\s+)?(?:optimi[sz]e|speed\s+up|toi\s+uu|tang\s+toc)\b/.test(folded)) return false; // "… is slow. Optimize it.": the statement's "is" is no question
   if (implementWords && !consultShape) return false;
   const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
   if (investigationWords && !consultShape) return false;
