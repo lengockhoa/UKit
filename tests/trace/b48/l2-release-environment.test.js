@@ -34,7 +34,7 @@ describe.skipIf(process.platform === 'win32' || shallow)('UVE part 2: the releas
     fs.appendFileSync(path.join(dir, 'package.json'), 'left over from an earlier attempt'); lost = PARTS.filter((f) => !has(f));
     again = await prepare(); if (again.status === 0) seen.again = state();
   }, 1_500_000);
-  afterAll(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); if (base) fs.rmSync(base, { recursive: true, force: true }); });
+  afterAll(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); if (base) fs.rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
 
   it('UVE-P2:L323 one command makes a complete release environment of a commit, and its own check passes there', () => {
     expect(first.status, first.out.slice(-3000)).toBe(0); expect(first.out).toContain('preflight PASS');
