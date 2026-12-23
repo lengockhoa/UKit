@@ -988,7 +988,11 @@
     "r966": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 the entry reader gives what JSON.parse gives, whatever stands at the seam, and refuses a torn file",
     "r967": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 the tag reader and the reader of the end of a file do the same",
     "r968": "test:tests/trace/b48/l2-replaced.test.js#UVE:454 UVE-P2:L461 every verification file of 4.0.1 is accounted for: removed ones are gone, the others exist and say what they are for",
-    "r969": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 no function body exists in two scripts of the index and test engine"
+    "r969": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 no function body exists in two scripts of the index and test engine",
+    "r970": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 the longest chain starts first",
+    "r971": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 a single file that is longer",
+    "r972": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 short files of one resource",
+    "r973": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 UVE:273 a real run follows the chain"
   },
   "requirements": [
     {
@@ -3982,11 +3986,16 @@
     {
       "id": "274",
       "textSha": "6f7d8caa845fe504",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r970",
+        "r971",
+        "r972",
+        "r973",
+        "r2",
         "r14"
       ],
-      "gap": "The kernel fills the lanes with the longest file first and keeps priorities and limits (UVE:261). No test depends on another test, so there is no dependency critical path to put first; the longest single file is the only bound, and it is started first."
+      "gap": ""
     },
     {
       "id": "275",

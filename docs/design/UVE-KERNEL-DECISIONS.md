@@ -13,7 +13,9 @@ never linked into `ukit-native`). Single machine, single run per size (bench med
   Since the ops below exist, its proof is one input of `select`, which gives every test its class.
 - **One kernel decides, JavaScript applies.** `select` classifies every test, stored passes included: it walks the reverse
   dependencies from the changed files, opens the evidence store itself and checks key, signature, age, schema and project.
-  `schedule` turns ranked tests, their recorded cost and the resource limits into the executable batches of the run. `judge` turns
+  `schedule` turns ranked tests, their recorded cost and the resource limits into the executable batches of the run. Among
+  tests of equal priority the longest chain starts first; a chain is one file, or all files of one exclusive resource, which can
+  only run one after another. Each batch takes one link of a chain and fills the other lanes with free files. `judge` turns
   what the batches reported into the counts, the verdict and the receipt per file. `uve.mjs` and `test-batches.mjs` collect the
   facts, call the op and use its answer; `tests/consistency/kernelArchitectureGate.test.js` rejects a version that does not.
 - **No API-based early cutoff for tests.** While the index is refreshed, rows that parse equal leave what is derived from them

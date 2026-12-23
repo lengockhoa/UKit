@@ -126,7 +126,7 @@ Failing files seen before: 14 distinct; after: 13 distinct (the verify-release s
 
 Mechanics: `scripts/release/core-plan.mjs` (LPT balance by recorded per-file ms in `.cache/release-core/timing.json`;
 failed-last-run, then changed-since-last-tag or content-hash-drifted files first; hashing via the Rust `hash` op with JS
-fallback). The Rust kernel has no schedule op (`schedule` is only an error code), so planning is JS. Cheap gates (test
+fallback). The phases of the release check are planned in JS; the kernel's `schedule` op plans the batches of a test run. Cheap gates (test
 design audit, dead-code, render, doc preflight, skill audit, doc contracts, consistency) start first. `--collect-all`
 (or `UKIT_VERIFY_COLLECT_ALL=1`) runs every phase and lists all failures; result.json stays `failed`.
 
