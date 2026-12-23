@@ -617,7 +617,9 @@
     "r602": "doc:docs/release/evidence/v5-b48-l3-playbook-rules.json",
     "r603": "test:tests/trace/b48/l3-first-correction.test.js#V5-02:036",
     "r604": "test:tests/trace/b48/l3-first-correction.test.js#V5-02:037",
-    "r605": "test:tests/trace/b48/l3-reconcile.test.js#V5-02:077"
+    "r605": "test:tests/trace/b48/l3-reconcile.test.js#V5-02:077",
+    "r606": "test:tests/trace/b48/l3-english-work.test.js#V5-02:016",
+    "r607": "evidence:docs/release/evidence/v5-b48-l3-english-work.json"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -635,7 +637,7 @@
     {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r10","r11"],"gap":""},
     {"id":"014","textSha":"ecec70455268c264","status":"done","evidence":["r12","r13","r14"],"gap":""},
     {"id":"015","textSha":"f21196c31e911ad6","status":"done","evidence":["r478","r450","r451","r452","r15","r16"],"gap":""},
-    {"id":"016","textSha":"4b5e82fcf3866930","status":"partial","evidence":["r17","r18"],"gap":"operating language bound to en and advisory issued, but nothing enforces English in actual implementation/review work"},
+    {"id":"016","textSha":"4b5e82fcf3866930","status":"done","evidence":["r606","r607","r17","r18"],"gap":""},
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r19","r20","r239","r238"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":["r267","r312","r313"],"gap":"The ordinary and delegated routes were measured live (v5-b48-l3-delivery, 5 runs each): 68.0 s and 79.3 s median, a difference of 11.2 s against a spread of 34.4 s and 72.1 s inside each arm. No dispatch route is measurably faster. Needs a route that is faster by more than the noise with the same checks passing."},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r242","r247","r248"],"gap":""},
