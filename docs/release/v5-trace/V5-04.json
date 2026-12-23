@@ -589,7 +589,9 @@
     "r575": "test:tests/trace/b48/l3-concurrency-live.test.js#V5-04:071 the measured hold after a worker ended decides how",
     "r576": "test:tests/trace/b48/l3-concurrency-live.test.js#V5-04:132 worktree setup is too small a share of the request",
     "r577": "test:tests/trace/b48/l3-concurrency-live.test.js#V5-04:130 each writer result keeps its host, worktree and co",
-    "r578": "test:tests/trace/b48/l3-nested-and-batching.test.js#V5-04:429 the package that was measured was built against th"
+    "r578": "test:tests/trace/b48/l3-nested-and-batching.test.js#V5-04:429 the package that was measured was built against th",
+    "r579": "test:tests/trace/b48/l3-worker-guidance.test.js#V5-04:105 the assignment carries the effective revision, sou",
+    "r580": "test:tests/trace/b48/l3-worker-guidance.test.js#V5-04:105 a worker without an own worktree is not told it ha"
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -696,7 +698,7 @@
     {"id":"102","textSha":"2d517642cd398324","status":"done","evidence":["r66"],"gap":""},
     {"id":"103","textSha":"c64908bc6d0f2d6e","status":"done","evidence":["r67"],"gap":""},
     {"id":"104","textSha":"1117e5e50e6439e4","status":"done","evidence":["r68"],"gap":""},
-    {"id":"105","textSha":"b336c57a30ab03a4","status":"partial","evidence":["r69","r314","r316"],"gap":"Batch 23 kept partial: Packet derivation from mission state is proven (recorded dispatch event). Delivering it to the worker via the dispatch hook additionalContext was implemented and tried, but an always-on '[assignment]' advisory breaks 8 existing contracts (first dispatch emits nothing; an unbound/other-task worker mu"},
+    {"id":"105","textSha":"b336c57a30ab03a4","status":"done","evidence":["r579","r580","r69","r314","r316"],"gap":""},
     {"id":"106","textSha":"9019b2baf1bc6e9d","status":"done","evidence":["r70"],"gap":""},
     {"id":"107","textSha":"6cc62373fa73522a","status":"partial","evidence":["r71","r330"],"gap":"Batch 25 kept partial — remaining gap: \"No mission/runtime record keeps Sol independent where review applies; the cited publishGuard test covers repository reviewer-transcript independence, not Sol, and primary integration ownership is not in the same proof.\""},
     {"id":"108","textSha":"f628f20c00ed7b3b","status":"done","evidence":["r72"],"gap":""},

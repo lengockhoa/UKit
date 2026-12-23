@@ -747,6 +747,9 @@ export async function workerGuidanceStep({ projectRoot, payload, config } = {}) 
     if (!task && !rules.length) return '';
     const parts = [task ? taskExcerpts(graph, task) : '', task ? englishExcerpts(projectRoot, missionId, graph, task) : '',
       rules.length ? `[mission] owner limits and constraints in force:\n${rules.join('\n')}` : '',
+      // V5-04 #105: the boundary the start was admitted for. The launch directory alone is not proof of an own worktree.
+      d?.isolated ? `[mission] own worktree: ${d.isolated}` : '',
+      d?.files?.length ? `[mission] write scope: ${d.files.join(', ')}` : '',
       d?.packet?.playbook ? `[mission] governing Playbook: ${d.packet.playbook} (${playbookPath(projectRoot, d.packet.playbook)}); apply its rules to your part only.` : '',
       d?.packet?.proof ? `[mission] return proof: ${d.packet.proof}` : ''].filter(Boolean);
     return parts.length ? redactText(`<ukit-worker-guidance${task ? ` task="${task.id}"` : ''}>\n${parts.join('\n')}`).text.slice(0, WORKER_GUIDANCE_CAP) + '\n</ukit-worker-guidance>' : '';
