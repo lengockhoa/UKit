@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9671 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9670 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -273,7 +273,7 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 249 điều kiện chưa đủ bằng chứng.
+- Còn 250 điều kiện chưa đủ bằng chứng.
 - V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 241, 247, 253, 254, 255, 258, 259.
 - V5-01: chưa kết luận được câu "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy." vì còn điều kiện mở: 381, 382, 387, 388.
 - V5-01: chưa kết luận được câu "Một lỗi mà Sol tìm ra chỉ được đóng khi bản sửa đã nằm trong mã nguồn cuối cùng." vì còn điều kiện mở: 401, 411, 413, 417, 214.

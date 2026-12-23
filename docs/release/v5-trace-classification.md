@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **386** (partial 386, open 0).
+Tổng mục chưa xong: **387** (partial 387, open 0).
 
 ## Nhóm
 
@@ -15,7 +15,7 @@ Tổng mục chưa xong: **386** (partial 386, open 0).
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 13 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
 | live | 113 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 28 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| measure | 29 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
 | unclassified | 112 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
@@ -26,7 +26,7 @@ Tổng mục chưa xong: **386** (partial 386, open 0).
 | UVE | 2 | 0 | 0 | 5 | 12 | 11 | 0 | 21 | 51 |
 | UVE-P2 | 0 | 22 | 0 | 1 | 19 | 7 | 0 | 37 | 86 |
 | V5-01 | 0 | 1 | 0 | 0 | 27 | 0 | 0 | 4 | 32 |
-| V5-02 | 0 | 0 | 0 | 0 | 2 | 2 | 0 | 2 | 6 |
+| V5-02 | 0 | 0 | 0 | 0 | 2 | 3 | 0 | 2 | 7 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
 | V5-04 | 0 | 0 | 0 | 1 | 0 | 2 | 0 | 3 | 6 |
 | V5-05 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 2 | 3 |
@@ -110,7 +110,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-01 · all resume proof is deterministic fixtures; no actual live session change
 - … 57 lý do khác, 57 mục
 
-### measure — 28 mục, 28 lý do khác nhau
+### measure — 29 mục, 29 lý do khác nhau
 
 - 1 · UVE-P2 · A rule on how to present the targets; the targets LN-LN are not all measured at the final candidate.
 - 1 · UVE-P2 · Measured at eNaN (median N ms of N samples on a loaded machine), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the re
@@ -127,7 +127,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-16 · Strict re-audit (bN) reopened: A whole-suite test-batches run with elapsed time, peak RAM and warm/cold comparison.
 - 1 · V5-04 · Strict re-audit (bN) reopened: Comparison of real alternative cancel/fence/restore primitives in goal.mjs with repeated samples and a record
 - 1 · V5-04 · Strict re-audit (bN) reopened: Fair measured comparison of shipped write-ownership primitives in goal.mjs/schedule.mjs with identical owner 
-- … 13 lý do khác, 13 mục
+- … 14 lý do khác, 14 mục
 
 ### unclassified — 112 mục, 70 lý do khác nhau
 
