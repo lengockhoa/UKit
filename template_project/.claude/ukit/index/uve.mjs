@@ -24,7 +24,8 @@ import { GENERATED_RE, projectFiles } from './uve-candidate.mjs';
 import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, factsIn, inPaths, isRunnerInput, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
 import { FACT_RULES, hasNonLiteralLoad } from './lib/file-facts.mjs';
 import { packageNameOf, readJson, readText, realOf, sha256, toPosix, writeAtomic } from './lib/kit.mjs';
-export { sha256 };
+import { KEY_KINDS, canonical, computation, digestOf, keyOf, keyed, kindOf, nodeId, sayKey } from './uve-keys.mjs';
+export { canonical, sha256 };
 
 export const UVE_SCHEMA = 1;
 export const STATUSES = Object.freeze(['executed', 'cached', 'unaffected', 'required']);
@@ -36,11 +37,6 @@ export const DEFAULT_EVIDENCE_MAX = 20000;
 export const EVIDENCE_MAX_AGE_MS = 30 * 86_400_000; // what no fingerprint sees (OS patches, drift) bounds how long a pass may be reused
 const SELF = fileURLToPath(import.meta.url);
 
-export function canonical(v) {
-  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
-  if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(',')}}`;
-  return JSON.stringify(v) ?? 'null';
-}
 export const rulesHash = () => sha256(fs.readFileSync(SELF));
 
 // quotepath=false: otherwise a changed "src/chấm công.js" arrives as an octal-escaped name no index knows, and every test runs.
@@ -383,38 +379,31 @@ export function createHasher(root) {
     memo.set(rel, h);
     return h;
   };
-  const dir = (rel) => {
-    const key = `dir:${rel}`;
-    if (memo.has(key)) return memo.get(key);
+  const tree = (rel) => {
     const parts = [];
     const walk = (r) => {
       let ents = [];
       try { ents = fs.readdirSync(path.join(root, r), { withFileTypes: true }); } catch { return; }
       for (const e of ents.sort((a, b) => (a.name < b.name ? -1 : 1))) {
         const c = `${r}/${e.name}`;
-        if (e.isDirectory()) walk(c); else if (e.isFile()) parts.push(`${c}:${file(c)}`);
+        if (e.isDirectory()) walk(c); else if (e.isFile()) parts.push(c);
       }
     };
     walk(rel);
-    const h = sha256(parts.join('\n'));
-    memo.set(key, h);
-    return h;
+    return parts;
   };
+  const dir = (rel) => { const key = `dir:${rel}`; if (!memo.has(key)) memo.set(key, sha256(tree(rel).map((c) => `${c}:${file(c)}`).join('\n'))); return memo.get(key); };
   const texts = new Map();
   const text = (rel) => { if (!texts.has(rel)) texts.set(rel, readText(path.join(root, rel))); return texts.get(rel); };
   let files = null;
   const list = () => (files ??= projectFiles(root));
-  return { root, file, dir, text, list };
+  return { root, file, dir, tree, text, list };
 }
 
 export function sharedInputs(root, hasher, runner = {}) {
-  const cfg = ['vitest.config.js', 'vitest.config.mjs', 'vitest.config.ts', 'jest.config.js'].map((f) => `${f}:${hasher.file(f)}`);
-  const lock = ['yarn.lock', 'package-lock.json', 'pnpm-lock.yaml'].map((f) => `${f}:${hasher.file(f)}`);
-  const pkg = readJson(path.join(root, 'package.json')); const common = commonInputs(root, hasher, runner);
+  const common = commonInputs(root, hasher, runner);
   return {
     schema: UVE_SCHEMA, common, computed: computedRunnerFiles(Object.keys(common.config), (f) => hasher.text(f)), target: prebuildKey(), contracts: evidenceContracts(root), needs: declaredNeeds(root).needs, runner: `${runner.name ?? 'vitest'}@${runner.version ?? 'unknown'}`,
-    config: sha256(cfg.join('|')), lockfile: sha256(lock.join('|')), packageJson: hasher.file('package.json'), packageName: pkg?.name ?? null,
-    fixtures: sha256([hasher.dir('tests/fixtures'), hasher.dir('tests/helpers'), hasher.file('tests/helpers.js')].join('|')),
     ...(fileAccessKey(root) ? { fileAccess: fileAccessKey(root) } : {}), // a pass with open files says nothing about a restricted run
     env: envFingerprint(), envNames: ENV_ALLOWLIST.filter((n) => process.env[n] !== undefined).sort(),
     // Value HASHES (never raw values: NODE_OPTIONS may carry secrets): NODE_ENV test->production must change the key.
@@ -489,6 +478,26 @@ function runnerInputs(graph, hasher) {
   return out;
 }
 
+// What all tests of a run have in common is worked out once per plan: the suite with its configuration, fixtures, tools and platform.
+const SETUPS = new WeakMap();
+export function setupOf(shared, run = null) {
+  const had = SETUPS.get(shared); if (had && had.run === run) return had.node;
+  const { common = {}, schema, runner, fileAccess = null, target, env } = shared;
+  const node = computation('setup', keyOf('suite', runner), {
+    [keyOf('suite', runner.replace(/@[^@]*$/, ''))]: digestOf({ schema, runner, fileAccess }), ...keyed('module', run?.files), ...keyed('config', common.config), ...keyed('manifest', common.manifests),
+    ...keyed('fixture', common.fixtures), ...keyed('data', common.generated), ...keyed('toolchain', common.toolchain), [keyOf('platform', 'host')]: digestOf([common.platform, target, env]), [keyOf('policy', 'uve')]: common.policy ?? null,
+  });
+  SETUPS.set(shared, { run, node }); return node;
+}
+// Every external contract has a key of its own; what else a declaration says belongs to the test it is for.
+function contractInputs(test, contract) {
+  if (contract == null) return {};
+  const { externals, ...rest } = contract; const named = externals && typeof externals === 'object' && !Array.isArray(externals);
+  return { ...(named ? keyed('contract', externals) : {}), [keyOf('contract', test)]: digestOf(named ? [rest, externals[test] ?? null] : contract) };
+}
+// The closure and what it reads: a file that is only read is another input than the same file loaded as code.
+const sourceInputs = (sources) => Object.fromEntries(Object.entries(sources).map(([f, h]) => (f.startsWith('read:') ? [keyOf('file', f.slice(5)), h] : [keyOf('module', f), h])));
+
 /**
  * The exact fingerprint of one test: { key, reason, parts }. A non-null reason means its passes are never reused: the closure
  * cannot be hashed completely (then key is null too), or the test depends on state no fingerprint covers. parts holds digests only (environment values as keyed digests), to explain hits and misses.
@@ -505,7 +514,7 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
     if (h == null) return none(`${n} cannot be read`);
     // Edges came from the indexed text: a file edited since then may import something the closure does not know about.
     if (graph.indexedSha?.get(n) && graph.indexedSha.get(n) !== h) reason ??= `${n} changed after it was indexed`;
-    const loose = once(hasher, `code ${n}`, () => { const { load, made } = factsIn(graph, hasher, n); return load ? `non-literal dynamic load in ${n}` : made && `${made} in ${n}`; });
+    const loose = once(hasher, nodeId('loading', keyOf('module', n)), () => { const { load, made } = factsIn(graph, hasher, n); return load ? `non-literal dynamic load in ${n}` : made && `${made} in ${n}`; });
     if (loose) reason ??= loose;
     files[n] = h;
     for (const f of graph.reader?.(n)?.reads ?? []) files[`read:${f}`] = hasher.file(f) ?? 'absent';
@@ -521,17 +530,12 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
   if (!ext.ok) reason ??= ext.reason;
   const needed = needsOf(shared.needs ?? [], testFile); const loose = needed.find((n) => !n.version); // a named version is the project's word that the same version gives the same answer
   if (loose) reason ??= `needs ${loose.kind} "${loose.name}", whose version is not declared`;
-  const { contracts, needs, common, envValues, ...rest } = shared; // eslint-disable-line no-unused-vars
-  const env = Object.fromEntries([...new Set([...Object.keys(envValues ?? {}), ...ext.env, ...run.env])].sort().map((n) => [n, valueDigest(n)]));
-  const sources = { ...ext.sources, ...files };
-  const key = sha256(canonical({ test: testFile, own, sources, support: run.files, packages: ext.packages, inputs: ext.inputs, contract, ...(needed.length ? { needed } : {}), env, common, shared: rest }));
-  const secret = readIntegrityKey();
-  const short = (v) => sha256(canonical(v ?? null)).slice(0, 16);
-  const each = (label, m) => Object.fromEntries(Object.entries(m ?? {}).map(([k, v]) => [`${label} ${k}`, short(v)]));
-  const parts = { ...each('source', sources), ...each('runner file', run.files), ...each('package', ext.packages), ...each('declared input', ext.inputs), 'external contract': short(contract), ...each('needed service', Object.fromEntries(needed.map((n) => [`${n.kind} ${n.name}`, n]))),
-    ...(secret ? Object.fromEntries(Object.keys(env).map((n) => [`environment ${n}`, keyedValue(secret, n) ?? 'unset'])) : {}),
-    ...each('config', common?.config), ...each('dependency manifest', common?.manifests), 'shared fixtures': short([common?.fixtures, rest.fixtures]), 'generated data': short(common?.generated),
-    ...each('toolchain', common?.toolchain), platform: short([common?.platform, rest.target, rest.env]), 'verification policy': short(common?.policy), runner: short(rest.runner) };
+  const env = Object.fromEntries([...new Set([...Object.keys(shared.envValues ?? {}), ...ext.env, ...run.env])].sort().map((n) => [n, valueDigest(n)]));
+  const inputs = { ...keyed('file', ext.inputs), ...sourceInputs({ ...ext.sources, ...files, [testFile]: own }), ...keyed('package', ext.packages), ...contractInputs(testFile, contract), ...keyed('service', Object.fromEntries(needed.map(({ kind, name }) => [`${kind} ${name}`, digestOf(needed.filter((n) => n.kind === kind && n.name === name))]))) };
+  const setup = setupOf(shared, run); const { digest: key } = computation('pass', keyOf('test', testFile), { ...inputs, ...keyed('environment', env), [keyOf('suite', shared.runner)]: setup.digest });
+  const secret = readIntegrityKey(); const short = (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, digestOf(v).slice(0, 16)]));
+  setup.short ??= short(setup.inputs);
+  const parts = { ...setup.short, ...short(inputs), ...(secret ? keyed('environment', Object.fromEntries(Object.keys(env).map((n) => [n, keyedValue(secret, n) ?? 'unset']))) : {}) };
   return { key, reason, parts, env: secret ? Object.fromEntries(Object.keys(env).map((n) => [n, keyedValue(secret, n)])) : null };
 }
 const valueDigest = (name) => (process.env[name] === undefined ? null : sha256(`${name}\0${process.env[name]}`));
@@ -640,13 +644,13 @@ export function explainMiss(root, testFile, fingerprint, reason = 'absent') {
   if (last?.testFile !== testFile || !last.parts || typeof last.parts !== 'object') return 'no evidence: no earlier pass of this test is recorded';
   if (last.key === fingerprint.key) return `evidence missing: the record of run ${last.runId} was deleted or pruned`;
   const names = [...new Set([...Object.keys(last.parts), ...Object.keys(fingerprint.parts)])].filter((k) => last.parts[k] !== fingerprint.parts[k]).sort();
-  return `inputs changed since run ${last.runId}: ${names.slice(0, 8).join(', ') || 'unlisted input'}${names.length > 8 ? ` and ${names.length - 8} more` : ''}`;
+  return `inputs changed since run ${last.runId}: ${names.slice(0, 8).map(sayKey).join(', ') || 'unlisted input'}${names.length > 8 ? ` and ${names.length - 8} more` : ''}`;
 }
 
 /** The exact match and every validity requirement the reused record met. */
 export function explainHit(record, parts) {
-  const kinds = {}; for (const k of Object.keys(parts ?? {})) { const c = k.replace(/ [^ ]*$/, (m) => (/^(?:source|runner file|package|declared input|environment|config|dependency manifest|toolchain) /.test(k) ? '' : m)); kinds[c] = (kinds[c] ?? 0) + 1; }
-  return `fingerprint ${record.key} matches run ${record.receipt.runId} (${record.receipt.resultCount} result(s), recorded ${record.createdAt}) on ${Object.entries(kinds).map(([k, n]) => (n > 1 ? `${n} x ${k}` : k)).join(', ')}; valid: signed by this install, schema ${record.schema}, this project, passing complete receipt, exit 0, not older than ${Math.round(EVIDENCE_MAX_AGE_MS / 86_400_000)} days`;
+  const kinds = {}; for (const k of Object.keys(parts ?? {})) { const c = kindOf(k) ?? k; kinds[c] = (kinds[c] ?? 0) + 1; }
+  return `fingerprint ${record.key} matches run ${record.receipt.runId} (${record.receipt.resultCount} result(s), recorded ${record.createdAt}) on ${Object.entries(kinds).map(([k, n]) => `${n > 1 ? `${n} x ` : ''}${KEY_KINDS[k] ?? k}`).join(', ')}; valid: signed by this install, schema ${record.schema}, this project, passing complete receipt, exit 0, not older than ${Math.round(EVIDENCE_MAX_AGE_MS / 86_400_000)} days`;
 }
 
 export function writeEvidence(root, rec) {

@@ -41,7 +41,7 @@ const cachedThen = (p, change, runner) => {
 describe('fingerprint inputs', () => {
   it('UVE:243 every production source in the closure is an input, and a module it only names by package path never hides', () => {
     const p = mk();
-    expect(cachedThen(p, () => p.write('src/leaf.js', 'export const leaf = 2;\n'))).toBe('inputs changed since run run-1: source src/leaf.js');
+    expect(cachedThen(p, () => p.write('src/leaf.js', 'export const leaf = 2;\n'))).toBe('inputs changed since run run-1: module src/leaf.js');
     const q = mk();
     // An alias import has no file edge: the closure is unknown, so nothing is reused.
     q.write(T, `import '#internal/leaf';\n${FILES[T]}`);
@@ -51,10 +51,10 @@ describe('fingerprint inputs', () => {
   it.each([['Python', 'pkg/calc.py', 'tests/test_calc.py', 'pyproject.toml'], ['Rust', 'src/lib.rs', 'tests/calc.rs', 'Cargo.toml']])('UVE:243 %s sources have no import edge, so every one of them is an input', (_n, source, file, manifest) => {
     const p = mk({ [manifest]: '\n', [source]: '# one\n', [file]: '# a test\n' });
     const print = () => { const h = createHasher(p.root); const index = p.index(); return evidenceFingerprint(file, buildGraph(p.root, index), h, sharedInputs(p.root, h, RUNNER)); };
-    const before = print(); expect(before.parts).toHaveProperty([`source ${source}`]);
+    const before = print(); expect(before.parts).toHaveProperty([`module:${source}`]);
     p.write(source, '# two\n'); const after = print();
     expect(after.key).not.toBe(before.key);
-    expect(Object.keys(before.parts).filter((k) => before.parts[k] !== after.parts[k])).toEqual([`source ${source}`]);
+    expect(Object.keys(before.parts).filter((k) => before.parts[k] !== after.parts[k])).toEqual([`module:${source}`]);
   });
   it('UVE:243 a linked workspace package is project source the lockfile does not pin, so it blocks reuse', () => {
     const p = mk({ 'packages/kit/package.json': '{"name":"kit","version":"1.0.0"}\n', 'packages/kit/index.js': 'export const k = 1;\n' });
@@ -65,16 +65,16 @@ describe('fingerprint inputs', () => {
     expect(plan(p).files[T].evidence).toMatch(/not reusable: import "kit" is a linked workspace package/);
   });
   it.each([
-    ['a nested fixture', 'packages/x/__fixtures__/in.json', 'shared fixtures'],
-    ['a snapshot fixture', 'src/testdata/rows.csv', 'shared fixtures'],
-    ['generated test data', 'src/generated/table.js', 'generated data'],
+    ['a nested fixture', 'packages/x/__fixtures__/in.json', 'fixture packages/x/__fixtures__/in.json'],
+    ['a snapshot fixture', 'src/testdata/rows.csv', 'fixture src/testdata/rows.csv'],
+    ['generated test data', 'src/generated/table.js', 'generated data src/generated/table.js'],
   ])('UVE:244 %s is an input', (_n, file, label) => {
     const p = mk({ [file]: '1\n' });
     expect(cachedThen(p, () => p.write(file, '2\n'))).toBe(`inputs changed since run run-1: ${label}`);
   });
   it('UVE:245 the exact runtime, runner and interpreter versions are inputs', () => {
     const p = mk();
-    expect(cachedThen(p, () => {}, { name: 'vitest', version: '3.0.1' })).toBe('inputs changed since run run-1: runner, toolchain runner');
+    expect(cachedThen(p, () => {}, { name: 'vitest', version: '3.0.1' })).toBe('inputs changed since run run-1: suite vitest, toolchain runner');
     // A patch release of the runtime: same major, same ABI, still another toolchain.
     setProcess('versions', { ...process.versions, node: `${process.versions.node}-other` });
     expect(plan(p).files[T].evidence).toBe('inputs changed since run run-1: toolchain node');
@@ -88,11 +88,11 @@ describe('fingerprint inputs', () => {
     setEnv('PATH', `${bin}${path.delimiter}${process.env.PATH}`);
     pass(p);
     const last = latest(p);
-    expect(Object.keys(last.parts)).toEqual(expect.arrayContaining(['toolchain rustc', 'toolchain python']));
+    expect(Object.keys(last.parts)).toEqual(expect.arrayContaining(['toolchain:rustc', 'toolchain:python']));
     const q = mk({ 'Cargo.toml': '[package]\nname = "x"\n', 'pyproject.toml': '[project]\nname = "x"\n' });
     tool('rustc', '1.0.1'); pass(q);
     const other = latest(q);
-    expect(Object.keys(last.parts).filter((k) => last.parts[k] !== other.parts[k])).toEqual(['toolchain rustc']);
+    expect(Object.keys(last.parts).filter((k) => last.parts[k] !== other.parts[k])).toEqual(['toolchain:rustc']);
   });
   it('UVE:247 the environment a test reads and the platform it ran on are inputs; unrelated variables are not', () => {
     const p = mk({ 'src/mid.js': "import { leaf } from './leaf.js';\nexport const mid = process.env.L1_REGION ? leaf : 0;\n" });
@@ -137,7 +137,7 @@ describe('what may be reused at all', () => {
   it('UVE:249 a declared, versioned external contract makes the test reusable and is itself an input', () => {
     const p = mk(NET);
     contract(p, { allow: { network: 'only talks to the pinned stub' }, externals: { billing: 'v3' } });
-    expect(cachedThen(p, () => contract(p, { allow: { network: 'only talks to the pinned stub' }, externals: { billing: 'v4' } }))).toBe('inputs changed since run run-1: external contract');
+    expect(cachedThen(p, () => contract(p, { allow: { network: 'only talks to the pinned stub' }, externals: { billing: 'v4' } }))).toBe('inputs changed since run run-1: contract billing');
   });
   it('UVE:249 a contract without a justification, a version or its inputs justifies nothing', () => {
     const p = mk(NET);
@@ -148,7 +148,7 @@ describe('what may be reused at all', () => {
     contract(q, { allow: { filesystem: 'reads the price table' } });
     expect(plan(q).files[T].evidence).toMatch(/no inputs are declared/);
     contract(q, { allow: { filesystem: 'reads the price table' }, inputs: ['data/prices.json'] });
-    expect(cachedThen(q, () => q.write('data/prices.json', '2'))).toBe('inputs changed since run run-1: declared input data/prices.json');
+    expect(cachedThen(q, () => q.write('data/prices.json', '2'))).toBe('inputs changed since run run-1: file data/prices.json');
   });
 });
 
@@ -156,7 +156,7 @@ describe('invalidation and explanation', () => {
   it.each([
     ['a runner config', 'vitest.config.js', 'config vitest.config.js'], ['a nested package manifest', 'packages/x/package.json', 'dependency manifest packages/x/package.json'],
     ['a nested lockfile', 'packages/x/pnpm-lock.yaml', 'dependency manifest packages/x/pnpm-lock.yaml'], ['a pytest config', 'pytest.ini', 'config pytest.ini'],
-    ['a test setup file', 'config/setupTests.js', 'config config/setupTests.js'], ['a shared fixture', 'tests/fixtures/a.json', 'shared fixtures'],
+    ['a test setup file', 'config/setupTests.js', 'config config/setupTests.js'], ['a shared fixture', 'tests/fixtures/a.json', 'fixture tests/fixtures/a.json'],
   ])('UVE:257 %s that changed invalidates the stored pass', (_n, file, label) => {
     const p = mk({ [file]: '// 1\n' });
     expect(cachedThen(p, () => p.write(file, '// 2\n'))).toContain(label);
@@ -185,6 +185,6 @@ describe('invalidation and explanation', () => {
     sign({ createdAt: new Date(Date.now() - EVIDENCE_MAX_AGE_MS - 60_000).toISOString() }); expect(plan(p).files[T]).toMatchObject({ status: 'required', evidence: 'evidence expired: older than 30 days' });
     fs.writeFileSync(file, JSON.stringify({ ...rec, durationMs: 1 })); expect(plan(p).files[T]).toMatchObject({ status: 'required', evidence: 'evidence rejected: integrity-mismatch' });
     fs.rmSync(file); expect(plan(p).files[T].evidence).toBe('evidence missing: the record of run run-1 was deleted or pruned');
-    p.write('src/mid.js', `${FILES['src/mid.js']}// edited\n`); expect(plan(p).files[T].evidence).toBe('inputs changed since run run-1: source src/mid.js');
+    p.write('src/mid.js', `${FILES['src/mid.js']}// edited\n`); expect(plan(p).files[T].evidence).toBe('inputs changed since run run-1: module src/mid.js');
   });
 });

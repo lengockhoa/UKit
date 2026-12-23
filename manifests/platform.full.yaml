@@ -2089,6 +2089,7 @@ items:
     sourceTemplate: .claude/ukit/index/uve.mjs
     targetPath: .claude/ukit/index/uve.mjs
     requires:
+      - ukit-index-uve-keys
       - ukit-index-file-facts-lib
       - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
@@ -2284,6 +2285,7 @@ items:
     sourceTemplate: .claude/ukit/index/uve-evidence-inputs.mjs
     targetPath: .claude/ukit/index/uve-evidence-inputs.mjs
     requires:
+      - ukit-index-uve-keys
       - ukit-index-file-facts-lib
       - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
@@ -2296,6 +2298,18 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/lib/file-facts.mjs
     targetPath: .claude/ukit/index/lib/file-facts.mjs
+    requires:
+      - ukit-index-kit-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-keys
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-keys.mjs
+    targetPath: .claude/ukit/index/uve-keys.mjs
     requires:
       - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
@@ -2322,6 +2336,7 @@ items:
     sourceTemplate: .claude/ukit/index/uve-test-index.mjs
     targetPath: .claude/ukit/index/uve-test-index.mjs
     requires:
+      - ukit-index-uve-keys
       - ukit-index-polyglot-imports-lib
       - ukit-index-kit-lib
       - ukit-index-saved-text-lib
@@ -2360,7 +2375,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve-change.mjs
     targetPath: .claude/ukit/index/uve-change.mjs
-    requires: []
+    requires:
+      - ukit-index-uve-keys
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2382,7 +2398,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve-inflight.mjs
     targetPath: .claude/ukit/index/uve-inflight.mjs
-    requires: []
+    requires:
+      - ukit-index-uve-keys
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

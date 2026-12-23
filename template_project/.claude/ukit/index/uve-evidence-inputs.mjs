@@ -15,6 +15,7 @@ import { isJvmFile } from './lib/batch-kit.mjs';
 import { DISCOVERY_RE, FIXTURE_RE, GENERATED_RE, isManifestPath, toolchainOf } from './uve-candidate.mjs';
 import { factsOf, langOf } from './lib/file-facts.mjs';
 import { readJson, sha256 as sha } from './lib/kit.mjs';
+import { grouped, keyOf, nodeId } from './uve-keys.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -49,7 +50,7 @@ export function once(hasher, key, make) {
 }
 
 /** The facts of a file as it is now: from the index when it read these bytes under these rules, else from the text. */
-export const factsIn = (graph, hasher, file) => once(hasher, `facts ${file}`, () => {
+export const factsIn = (graph, hasher, file) => once(hasher, nodeId('facts', keyOf('file', file)), () => {
   const kept = graph?.facts?.get(file); return kept && kept.sha === hasher.file(file) ? kept.facts : factsOf(file, hasher.text(file) ?? '');
 });
 
@@ -124,7 +125,7 @@ export function declaredNeeds(root, config = readJson(path.join(root, '.ukit', '
 }
 export const needsOf = (needs, test) => needs.filter((n) => inPaths(n.tests, test));
 
-const POLICY_FILES = ['uve.mjs', 'uve-graph-store.mjs', 'uve-evidence-inputs.mjs', 'uve-candidate.mjs', 'uve-worker-protocol.mjs', 'uve-resources.mjs', 'uve-test-index.mjs', 'test-batches.mjs', 'test-batches-adapters.mjs', 'test-batches-junit.mjs', 'test-batches-playwright.mjs', 'lib/batch-kit.mjs', 'lib/file-facts.mjs'];
+const POLICY_FILES = ['uve.mjs', 'uve-keys.mjs', 'uve-graph-store.mjs', 'uve-evidence-inputs.mjs', 'uve-candidate.mjs', 'uve-worker-protocol.mjs', 'uve-resources.mjs', 'uve-test-index.mjs', 'test-batches.mjs', 'test-batches-adapters.mjs', 'test-batches-junit.mjs', 'test-batches-playwright.mjs', 'lib/batch-kit.mjs', 'lib/file-facts.mjs'];
 let policyMemo = null;
 /** Digest of the shipped code that selects, runs and judges tests: evidence made under other rules is not comparable. */
 export const policyFingerprint = () => (policyMemo ??= sha(POLICY_FILES.map((f) => { try { return `${f}:${sha(fs.readFileSync(path.join(HERE, f)))}`; } catch { return `${f}:missing`; } }).join('\n')));
@@ -155,13 +156,13 @@ function configFiles(files, hasher) {
 /** Inputs every test of the project shares, by section: { config, manifests, fixtures, generated, toolchain, platform, policy }. */
 export function commonInputs(root, hasher, runner = {}) {
   const files = hasher.list();
-  const map = (test) => Object.fromEntries(files.filter(test).map((f) => [f, hasher.file(f)]));
-  const digest = (m) => sha(JSON.stringify(m)); const configs = configFiles(files, hasher);
+  const map = (test, more = []) => Object.fromEntries([...new Set([...files.filter(test), ...more])].filter((f) => hasher.file(f) != null).map((f) => [f, hasher.file(f)]));
+  const configs = configFiles(files, hasher);
   return {
-    config: map((f) => configs.has(f)),
-    manifests: map((f) => isManifestPath(f)),
-    fixtures: digest(map((f) => FIXTURE_RE.test(f))),
-    generated: digest(map((f) => GENERATED_RE.test(f))),
+    config: map((f) => configs.has(f), ['vitest.config.js', 'vitest.config.mjs', 'vitest.config.ts', 'jest.config.js']),
+    manifests: map((f) => isManifestPath(f), ['package.json', 'yarn.lock', 'package-lock.json', 'pnpm-lock.yaml']),
+    fixtures: grouped(map((f) => FIXTURE_RE.test(f), [...hasher.tree('tests/fixtures'), ...hasher.tree('tests/helpers'), 'tests/helpers.js'])),
+    generated: grouped(map((f) => GENERATED_RE.test(f))),
     toolchain: toolchainOf(root, runner),
     platform: { os: `${os.type()} ${os.release()}`, endianness: os.endianness() },
     policy: policyFingerprint(),
@@ -182,12 +183,12 @@ export function externalInputs(root, testFile, closure, { hasher, packages = new
   for (const f of [...scan].sort()) {
     if (OPAQUE_RE.test(f)) refuse(`${f} is a component file whose own imports are not indexed`);
     const specs = [...(packages.get(f) ?? [])];
-    const named = Boolean(reader?.(f)?.reads); const s = once(hasher, `state ${named} ${f}\0${specs.join('\0')}`, () => externalStateOf(f, facts(f), specs, named));
+    const named = Boolean(reader?.(f)?.reads); const s = once(hasher, nodeId('outside-state', keyOf('module', f), named, ...specs), () => externalStateOf(f, facts(f), specs, named));
     for (const [cls, what] of s.states) if (!states.has(cls)) states.set(cls, `${what} in ${f}`);
     for (const n of s.envNames) env.add(n);
     if (langOf(f) !== 'js') continue;
     for (const spec of specs) {
-      const p = once(hasher, `package ${root}\0${spec}`, () => packageInput(root, spec));
+      const p = once(hasher, nodeId('installed', keyOf('package', spec), root), () => packageInput(root, spec));
       if (!p.ok) refuse(`${p.reason} (${f})`);
       if (p.name) out.packages[p.name] = p.version;
     }

@@ -13,6 +13,7 @@ import { extractPolyglotImports } from './lib/polyglot-imports.mjs';
 import { externalStateOf, factsIn } from './uve-evidence-inputs.mjs';
 import { readJson, readText, toPosix } from './lib/kit.mjs';
 import { redactSaved, safeJson } from './lib/saved-text.mjs';
+import { computation, digestOf, keyOf, keyed } from './uve-keys.mjs';
 
 export const TEST_INDEX_SCHEMA = 1;
 const RETIRED_MAX = 5000; // records of deleted tests kept so one that comes back, or moves, keeps its history
@@ -155,9 +156,10 @@ function collectionInputs(root, projectRoot, runner, extra) {
   const idx = uve.loadIndex(projectRoot); const hasher = uve.createHasher(root);
   const graph = idx.ok ? uve.buildGraph(root, idx) : null;
   const shared = uve.sharedInputs(root, hasher, runner);
-  const { common, target, config, lockfile, packageJson, env, envValues } = shared;
-  const setup = { config: common?.config, manifests: common?.manifests, toolchain: common?.toolchain, platform: common?.platform, policy: common?.policy, own: MODULE_SHA, target, configs: config, lockfile, packageJson, env, envValues, runner, extra, addopts: process.env.PYTEST_ADDOPTS ?? null };
-  const keyOf = (file, files, more = null) => uve.sha256(uve.canonical({ file, setup, more, files: Object.fromEntries([...files].sort().map((f) => [f, hasher.file(f)])) }));
+  const common = shared.common;
+  // What the list of cases depends on besides the file: not the fixtures, unless the file does not spell its cases out.
+  const setup = { [keyOf('suite', shared.runner)]: digestOf([common?.config, common?.manifests, common?.toolchain, common?.platform, shared.target, shared.env, shared.envValues, runner, extra, process.env.PYTEST_ADDOPTS ?? null]), [keyOf('policy', 'uve')]: digestOf([common?.policy, MODULE_SHA]) };
+  const listing = (file, files, more = {}) => computation('cases', keyOf('test', file), { ...setup, ...more, ...keyed('module', Object.fromEntries([...files].map((f) => [f, hasher.file(f)]))) }).digest;
   const py = new Map(); const conftests = [];
   for (const f of hasher.list()) if (f.endsWith('.py')) { const n = f.endsWith('__init__.py') ? path.posix.basename(path.posix.dirname(f)) : path.posix.basename(f, '.py'); py.set(n, [...(py.get(n) ?? []), f]); if (path.posix.basename(f) === 'conftest.py') conftests.push(f); }
   return { hasher, shared, facts: (f) => factsIn(graph, hasher, f), of(file) {
@@ -166,12 +168,12 @@ function collectionInputs(root, projectRoot, runner, extra) {
       const near = conftests.filter((c) => file.startsWith(c.slice(0, -'conftest.py'.length)));
       for (const c of near) for (const x of pythonClosure(c, py, hasher).files) files.add(x);
       for (const f of files) { const [s] = externalStateOf(f, factsIn(graph, hasher, f)).states; if (s) reason ??= `may depend on ${s[0]} (${s[1]} in ${f})`; }
-      return { key: keyOf(file, files, [common?.fixtures, common?.generated]), reason, literal: literalPythonCases(hasher.text(file) ?? '', near.map((c) => hasher.text(c) ?? '')), closure: files, direct: [...files].filter((f) => f !== file), packages: [] };
+      return { key: listing(file, files, { ...keyed('fixture', common?.fixtures), ...keyed('data', common?.generated) }), reason, literal: literalPythonCases(hasher.text(file) ?? '', near.map((c) => hasher.text(c) ?? '')), closure: files, direct: [...files].filter((f) => f !== file), packages: [] };
     }
     if (!graph) return { key: null, reason: `${idx.reason ?? 'no code index'}: its imports are unknown`, literal: null, closure: new Set([file]), direct: [], packages: [] };
     const fp = uve.evidenceFingerprint(file, graph, hasher, shared);
     const closure = uve.forwardClosure(graph, file); const literal = literalCases(hasher.text(file) ?? '');
-    return { key: keyOf(file, closure, literal == null ? fp.key : null), reason: fp.reason, literal, closure, direct: [...(graph.fwd.get(file) ?? [])], packages: [...(graph.packages.get(file) ?? [])] };
+    return { key: listing(file, closure, literal == null ? { [keyOf('action', 'pass')]: fp.key } : {}), reason: fp.reason, literal, closure, direct: [...(graph.fwd.get(file) ?? [])], packages: [...(graph.packages.get(file) ?? [])] };
   } };
 }
 

@@ -43,7 +43,7 @@ describe('reuse of a recorded pass', () => {
     const { rec, name } = record(A);
     expect(name).toBe(`${rec.key}.json`); // addressed by the digest of its inputs
     expect(why(warm)).toContain(`fingerprint ${rec.key} matches run ${cold.runId} (1 result(s), recorded ${rec.createdAt}) on`);
-    for (const x of ['2 x source', 'platform', 'verification policy', 'runner', 'signed by this install', 'passing complete receipt', 'not older than 30 days']) expect(why(warm)).toContain(x);
+    for (const x of ['3 x module', 'platform', 'verification policy', 'suite', 'signed by this install', 'passing complete receipt', 'not older than 30 days']) expect(why(warm)).toContain(x);
     const text = (await p.cli(['plan', '--changed', '--explain', A])).stdout;
     expect(text).toContain(`evidence: fingerprint ${rec.key}`);
   }, 120_000);
@@ -97,7 +97,7 @@ describe('reuse of a recorded pass', () => {
       await save(test('v', 2)); // committed: only its fingerprint still tells the two versions apart
       const r = await run();
       expect([r.verdict, status(r)]).toEqual(['FAIL', { [A]: 'executed', [B]: 'cached' }]);
-      expect(why(r)).toBe(`inputs changed since run ${cold.runId}: source ${A}`);
+      expect(why(r)).toBe(`inputs changed since run ${cold.runId}: module ${A}`);
     } finally { await save(test('v')); }
   }, 120_000);
 
