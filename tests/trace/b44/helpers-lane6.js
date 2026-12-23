@@ -661,7 +661,7 @@ process.stdout.write(JSON.stringify({ installStatus: first.status, repeatStatus:
 
   // intended vs observed counts/side effects (row 432: duplication is a meaningful risk)
   rec.counts = {
-    intended: { labeledExpected: rec.labels.expected.length, installWrites: install.files.length, nativeOps: 10, runsRequested: 2 },
+    intended: { labeledExpected: rec.labels.expected.length, installWrites: install.files.length, nativeOps: 11, runsRequested: 2 },
     observed: {
       jsChildCount: report.js.childReportedCount, nativeCount: rec.resources.native.count,
       guardDiffEntries: rec.prebuild.guardDiff.length, loaderOps: rec.loader.nativeOps.length,

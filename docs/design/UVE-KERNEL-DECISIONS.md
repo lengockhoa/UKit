@@ -194,7 +194,9 @@ Raw data: `docs/release/evidence/uve-boundary.json` (`node scripts/bench/uve-bou
 | crates to keep up to date | 23 | 41 |
 | file size | 0.70 MB | 0.70 MB |
 
-The sizes are those of the comparison; with `schedule`, `select` and `judge` the program is 0.95 MB on macOS arm64.
+The sizes are those of the comparison. With execution and name counting the shipped program is 1.2 MB on macOS arm64.
+
+The release profile stays at `opt-level = 3`: `"s"` for the dependencies with 2 for `ukit-core` and 3 for `sha2` makes the program 11% smaller at no measurable cost in time (macOS arm64 only, machine under load), about 0.44 MB in the package, which does not justify taking the speed records again.
 
 Both give the same answers. The addon saves about 2 ms on a small request and up to a fifth on a large one, and nothing that can
 be told apart where UKit calls the kernel most: hooks and commands are short Node processes that ask once. Against that saving:

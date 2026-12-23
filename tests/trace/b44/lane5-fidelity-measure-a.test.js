@@ -65,7 +65,7 @@ if (!registering) {
       const b = rec.boundaries;
       if (!b.platform.hostSupported || !b.platform.supportedTargets.includes(b.platform.hostKey)) throw new Error('the supported platform set is not explicit');
       if (b.platform.refusedPlatform !== 'unsupported-platform' || b.platform.refusedKey !== null || b.platform.inTargets === true) throw new Error(`the platform boundary is not explicit (${JSON.stringify(b.platform)})`);
-      if (b.mode.disabledReason !== 'disabled' || b.mode.loaderDisabledReason !== 'disabled' || b.mode.nativeOps.length !== 10) throw new Error(`the mode boundary is not explicit (${JSON.stringify(b.mode)})`);
+      if (b.mode.disabledReason !== 'disabled' || b.mode.loaderDisabledReason !== 'disabled' || b.mode.nativeOps.length !== 11) throw new Error(`the mode boundary is not explicit (${JSON.stringify(b.mode)})`);
       if (b.configuration.protocolRefusal !== 'protocol-mismatch' || b.configuration.checksumRefusal !== 'checksum-mismatch' || b.configuration.requestedProtocol !== b.configuration.shippedProtocol + 1) throw new Error(`the configuration boundary is not explicit (${JSON.stringify(b.configuration)})`);
       if (b.policy.deadlineMs !== 30000 || b.policy.extensions !== 25 || b.policy.excludedDirs !== 18 || b.policy.unknownOpRefusal !== 'unknown-op') throw new Error(`the policy boundary is not explicit (${JSON.stringify(b.policy)})`);
       if (b.staleReplacement.staleGone !== true) throw new Error('no stale active copy was replaced (the stale boundary is untested)');
@@ -135,7 +135,7 @@ if (!registering) {
         },
       });
       const art = readArtifact('393');
-      if (art.limits.owner.strayWrites.length !== 0 || art.limits.operation.ops.length !== 9) throw new Error('the persisted 393 evidence does not carry the verified limits');
+      if (art.limits.owner.strayWrites.length !== 0 || art.limits.operation.ops.length !== 11) throw new Error('the persisted 393 evidence does not carry the verified limits');
     });
 
     it(title('394', SENTENCES['394'], 'driven: resolve the installed artifact through the real runtime loader in the installed-consumer layout and bind the artifact version to the installed manifest and the shipped package version, with the stale-copy replacement verified first'), { timeout: 300_000 }, async () => {
