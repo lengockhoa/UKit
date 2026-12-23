@@ -50,6 +50,22 @@ describe('planModelApplication (C3 decision)', () => {
   ])('%s', (_n, over, want) => { expect(planModelApplication({ ...base, ...over })).toEqual(want); });
 });
 
+describe('dispatch names where its model comes from', () => {
+  it('tells an applied model, the caller, an agent file and a host built-in apart', async () => {
+    const c = await setup(); const put = (f, model) => { const p = path.join(c.projectRoot, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, `---\nname: x\nmodel: ${model}\n---\nbody model: opus\n`); };
+    put('.claude/agents/worker-a.md', 'sonnet  # unic-code'); put('.omp/agents/worker-a.md', '"@slow"'); put('.claude/agents/worker-b.md', 'inherit');
+    const from = async (id, config, input, extra) => { await dispatchStep({ projectRoot: c.projectRoot, config, payload: payload(c, id, extra, { run_in_background: true, ...input }) }); return dispatchOf(c, id).modelFrom; };
+    expect(await from('m1', FALLBACK, { subagent_type: 'worker-a' })).toBe('ukit:opus');
+    expect(await from('m2', {}, { subagent_type: 'worker-a', model: 'haiku' })).toBe('caller');
+    expect(await from('m3', {}, { subagent_type: 'worker-a' })).toBe('agent-file:code');
+    expect(await from('m3o', {}, { subagent_type: 'worker-a' }, { ukit_harness: 'omp' })).toBe('agent-file:smart');
+    expect(await from('m3x', {}, { subagent_type: 'worker-a' }, { ukit_harness: 'codex' })).toBe('host-default');
+    expect(await from('m4', {}, { subagent_type: 'worker-b' })).toBe('host-default');
+    expect(await from('m5', {}, { subagent_type: 'Explore' })).toBe('host-default');
+    expect(await from('m6', {}, { subagent_type: '../worker-a' })).toBe('host-default');
+  });
+});
+
 describe('dispatch applies a fallback tier to the Claude Agent call (C3)', () => {
   it('returns allow + updatedInput.model and records applied-host-input', async () => {
     const c = await setup();
