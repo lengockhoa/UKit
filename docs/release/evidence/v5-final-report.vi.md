@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9643 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9665 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -22,6 +22,7 @@ Trong 10000 điều kiện có 9643 điều kiện đạt và 80 điều kiện 
 - Mỗi phiên có một agent chính và tối đa tám agent phụ; agent phụ thứ chín bị từ chối kèm lý do ngắn.
 - Tín hiệu kết thúc bị lặp chỉ trả lại đúng một chỗ; tín hiệu bị mất thì chỗ vẫn được giữ, nên không bao giờ cấp dư.
 - Trong lần chạy thật, chia việc song song rút ngắn thời gian tới kết quả đã tích hợp so với chạy lần lượt.
+- Việc đọc đi làn nhẹ, việc viết mã đi làn chính, việc rủi ro đi làn mạnh; mô hình thật sự chạy được ghi lại lúc kết thúc.
 - Mỗi nhánh giữ đúng mốc xuất phát, bản nháp đang dở của chủ dự án không bị đụng tới.
 - Hợp đồng dùng chung chỉ được sửa một lần, các module phụ thuộc làm tiếp trên bản cuối đó rồi mới kiểm tra chung.
 - Còn bảy chỗ trống cũng không mở thêm bộ test đầy đủ thứ hai khi bộ đầu đang chạy.
@@ -272,13 +273,12 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 277 điều kiện chưa đủ bằng chứng.
+- Còn 255 điều kiện chưa đủ bằng chứng.
 - V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 241, 247, 253, 254, 255, 258, 259.
 - V5-01: chưa kết luận được câu "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy." vì còn điều kiện mở: 381, 382, 387, 388.
 - V5-01: chưa kết luận được câu "Một lỗi mà Sol tìm ra chỉ được đóng khi bản sửa đã nằm trong mã nguồn cuối cùng." vì còn điều kiện mở: 401, 411, 413, 417, 214.
 - V5-01: chưa kết luận được câu "Mỗi yêu cầu chỉ đóng bằng bằng chứng của chính nó; biên nhận thuộc bản khác hoặc ghi UNKNOWN đều bị từ chối." vì còn điều kiện mở: 421, 422, 427, 434.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421.
-- V5-04: chưa kết luận được câu "Việc đọc đi làn nhẹ, việc viết mã đi làn chính, việc rủi ro đi làn mạnh; mô hình thật sự chạy được ghi lại lúc kết thúc." vì còn điều kiện mở: 301, 308, 312.
 - V5-04: chưa kết luận được câu "Tín hiệu kết thúc trễ hoặc lặp chỉ tính một lần; STOP không làm việc khác bị dừng theo." vì còn điều kiện mở: 216.
 - V5-07: chưa kết luận được câu "Sol tìm ra yêu cầu trong phụ lục mà bộ test xanh vẫn bỏ sót; bản không đổi thì không bị soát lại." vì còn điều kiện mở: 422, 224.
 - V5-09: chưa kết luận được câu "Chữ "stop" nằm trong nội dung công việc không còn chặn nhầm, còn những gì 5.2.83 từ chối đúng thì vẫn bị từ chối." vì còn điều kiện mở: 422.
