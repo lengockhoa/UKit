@@ -1,0 +1,2131 @@
+{
+ "date": "2026-12-23T07:30:16.705Z",
+ "candidate": "0acf3bda01e68262100d8f13dfaa024c93a81177",
+ "node": "v22.22.1",
+ "platform": "darwin",
+ "isolation": "own HOME and CODEX_HOME per run; packages installed from npm tarballs with --ignore-scripts",
+ "published": {
+  "note": "Preset files in the npm tarball of each version, as [file, declared name]. No version ships two files for one name, so the real updates below had no duplicate to retire.",
+  "versions": {
+   "2.3.11": {
+    "claude": [
+     [
+      "bug-debugger.md",
+      "bug-debugger"
+     ],
+     [
+      "code-reviewer.md",
+      "code-reviewer"
+     ],
+     [
+      "feature-implementer.md",
+      "feature-implementer"
+     ],
+     [
+      "handoff-planner.md",
+      "handoff-planner"
+     ],
+     [
+      "ukit-small-task-maintainer.md",
+      "ukit-small-task-maintainer"
+     ],
+     [
+      "ukit-vision-analyst.md",
+      "ukit-vision-analyst"
+     ]
+    ],
+    "omp": [
+     [
+      "bug-debugger.md",
+      "bug-debugger"
+     ],
+     [
+      "code-reviewer.md",
+      "code-reviewer"
+     ],
+     [
+      "feature-implementer.md",
+      "feature-implementer"
+     ],
+     [
+      "handoff-planner.md",
+      "handoff-planner"
+     ],
+     [
+      "ukit-small-task-maintainer.md",
+      "ukit-small-task-maintainer"
+     ],
+     [
+      "ukit-vision-analyst.md",
+      "ukit-vision-analyst"
+     ]
+    ]
+   },
+   "3.10.4": {
+    "claude": [
+     [
+      "bug-debugger.md",
+      "bug-debugger"
+     ],
+     [
+      "code-reviewer.md",
+      "code-reviewer"
+     ],
+     [
+      "feature-implementer.md",
+      "feature-implementer"
+     ],
+     [
+      "handoff-planner.md",
+      "handoff-planner"
+     ],
+     [
+      "ukit-deep-reasoner.md",
+      "ukit-deep-reasoner"
+     ],
+     [
+      "ukit-small-task-maintainer.md",
+      "ukit-small-task-maintainer"
+     ],
+     [
+      "ukit-vision-analyst.md",
+      "ukit-vision-analyst"
+     ]
+    ],
+    "omp": [
+     [
+      "bug-debugger.md",
+      "bug-debugger"
+     ],
+     [
+      "code-reviewer.md",
+      "code-reviewer"
+     ],
+     [
+      "feature-implementer.md",
+      "feature-implementer"
+     ],
+     [
+      "handoff-planner.md",
+      "handoff-planner"
+     ],
+     [
+      "ukit-deep-reasoner.md",
+      "ukit-deep-reasoner"
+     ],
+     [
+      "ukit-small-task-maintainer.md",
+      "ukit-small-task-maintainer"
+     ],
+     [
+      "ukit-vision-analyst.md",
+      "ukit-vision-analyst"
+     ]
+    ]
+   },
+   "4.0.0": {
+    "claude": [
+     [
+      "bug-debugger.md",
+      "bug-debugger"
+     ],
+     [
+      "code-reviewer.md",
+      "code-reviewer"
+     ],
+     [
+      "feature-implementer.md",
+      "feature-implementer"
+     ],
+     [
+      "handoff-planner.md",
+      "handoff-planner"
+     ],
+     [
+      "ukit-deep-reasoner.md",
+      "ukit-deep-reasoner"
+     ],
+     [
+      "ukit-small-task-maintainer.md",
+      "ukit-small-task-maintainer"
+     ],
+     [
+      "ukit-vision-analyst.md",
+      "ukit-vision-analyst"
+     ]
+    ],
+    "omp": [
+     [
+      "bug-debugger.md",
+      "bug-debugger"
+     ],
+     [
+      "code-reviewer.md",
+      "code-reviewer"
+     ],
+     [
+      "feature-implementer.md",
+      "feature-implementer"
+     ],
+     [
+      "handoff-planner.md",
+      "handoff-planner"
+     ],
+     [
+      "ukit-deep-reasoner.md",
+      "ukit-deep-reasoner"
+     ],
+     [
+      "ukit-small-task-maintainer.md",
+      "ukit-small-task-maintainer"
+     ],
+     [
+      "ukit-vision-analyst.md",
+      "ukit-vision-analyst"
+     ]
+    ]
+   },
+   "5.2.40": {
+    "claude": [
+     [
+      "bug-debugger.md",
+      "bug-debugger"
+     ],
+     [
+      "code-reviewer.md",
+      "code-reviewer"
+     ],
+     [
+      "feature-implementer.md",
+      "feature-implementer"
+     ],
+     [
+      "handoff-planner.md",
+      "handoff-planner"
+     ],
+     [
+      "ukit-deep-reasoner.md",
+      "ukit-deep-reasoner"
+     ],
+     [
+      "ukit-small-task-maintainer.md",
+      "ukit-small-task-maintainer"
+     ],
+     [
+      "ukit-vision-analyst.md",
+      "ukit-vision-analyst"
+     ]
+    ],
+    "omp": [
+     [
+      "bug-debugger.md",
+      "bug-debugger"
+     ],
+     [
+      "code-reviewer.md",
+      "code-reviewer"
+     ],
+     [
+      "feature-implementer.md",
+      "feature-implementer"
+     ],
+     [
+      "handoff-planner.md",
+      "handoff-planner"
+     ],
+     [
+      "ukit-deep-reasoner.md",
+      "ukit-deep-reasoner"
+     ],
+     [
+      "ukit-small-task-maintainer.md",
+      "ukit-small-task-maintainer"
+     ],
+     [
+      "ukit-vision-analyst.md",
+      "ukit-vision-analyst"
+     ]
+    ]
+   },
+   "5.2.63": {
+    "claude": [
+     [
+      "bug-debugger.md",
+      "bug-debugger"
+     ],
+     [
+      "code-reviewer.md",
+      "code-reviewer"
+     ],
+     [
+      "feature-implementer.md",
+      "feature-implementer"
+     ],
+     [
+      "handoff-planner.md",
+      "handoff-planner"
+     ],
+     [
+      "ukit-deep-reasoner.md",
+      "ukit-deep-reasoner"
+     ],
+     [
+      "ukit-small-task-maintainer.md",
+      "ukit-small-task-maintainer"
+     ],
+     [
+      "ukit-vision-analyst.md",
+      "ukit-vision-analyst"
+     ]
+    ],
+    "omp": [
+     [
+      "bug-debugger.md",
+      "bug-debugger"
+     ],
+     [
+      "code-reviewer.md",
+      "code-reviewer"
+     ],
+     [
+      "feature-implementer.md",
+      "feature-implementer"
+     ],
+     [
+      "handoff-planner.md",
+      "handoff-planner"
+     ],
+     [
+      "ukit-deep-reasoner.md",
+      "ukit-deep-reasoner"
+     ],
+     [
+      "ukit-small-task-maintainer.md",
+      "ukit-small-task-maintainer"
+     ],
+     [
+      "ukit-vision-analyst.md",
+      "ukit-vision-analyst"
+     ]
+    ]
+   },
+   "5.2.83": {
+    "claude": [
+     [
+      "bug-debugger.md",
+      "bug-debugger"
+     ],
+     [
+      "code-reviewer.md",
+      "code-reviewer"
+     ],
+     [
+      "feature-implementer.md",
+      "feature-implementer"
+     ],
+     [
+      "handoff-planner.md",
+      "handoff-planner"
+     ],
+     [
+      "ukit-deep-reasoner.md",
+      "ukit-deep-reasoner"
+     ],
+     [
+      "ukit-small-task-maintainer.md",
+      "ukit-small-task-maintainer"
+     ],
+     [
+      "ukit-vision-analyst.md",
+      "ukit-vision-analyst"
+     ]
+    ],
+    "omp": [
+     [
+      "bug-debugger.md",
+      "bug-debugger"
+     ],
+     [
+      "code-reviewer.md",
+      "code-reviewer"
+     ],
+     [
+      "feature-implementer.md",
+      "feature-implementer"
+     ],
+     [
+      "handoff-planner.md",
+      "handoff-planner"
+     ],
+     [
+      "ukit-deep-reasoner.md",
+      "ukit-deep-reasoner"
+     ],
+     [
+      "ukit-small-task-maintainer.md",
+      "ukit-small-task-maintainer"
+     ],
+     [
+      "ukit-vision-analyst.md",
+      "ukit-vision-analyst"
+     ]
+    ]
+   }
+  }
+ },
+ "controlled": {
+  "note": "No published version has a duplicate, so retirement is exercised with the published 5.2.83 package to which two preset files were added in its template and manifest: review-agent.md (declares code-reviewer) and debug-agent.md (declares bug-debugger). In this run the owner edited debug-agent.md before the update."
+ },
+ "template": {
+  "claude": {
+   "bug-debugger": "c31068e0ca469724",
+   "code-reviewer": "b51f677d243db6ec",
+   "feature-implementer": "c0ec2bf95ee3daa5",
+   "handoff-planner": "ae5ab5f63bcd1f71",
+   "ukit-deep-reasoner": "db6645e3f83fab58",
+   "ukit-small-task-maintainer": "5fde42f5a00ee9bc",
+   "ukit-vision-analyst": "ef11c877a815ca78"
+  },
+  "omp": {
+   "bug-debugger": "0ad5548563011e02",
+   "code-reviewer": "8fa2b70631fba97b",
+   "feature-implementer": "c999efac38739d08",
+   "handoff-planner": "6b3d1470d214fb66",
+   "ukit-deep-reasoner": "b803fc22947fb002",
+   "ukit-small-task-maintainer": "77c9e6acd183ecb8",
+   "ukit-vision-analyst": "15a89e5acb732da0"
+  }
+ },
+ "runs": {
+  "5.2.40": [
+   {
+    "label": "install predecessor",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] User layer: seeded=23 kept=0 (<work>/home/<user>\n[UKit] Codex advisor: skill installed at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Install completed.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m"
+   },
+   {
+    "label": "predecessor version",
+    "command": "ukit --version",
+    "exit": 0,
+    "out": "ukit 5.2.40"
+   },
+   {
+    "label": "before",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.40"
+   },
+   {
+    "label": "candidate version",
+    "command": "ukit --version",
+    "exit": 0,
+    "out": "ukit 5.2.84"
+   },
+   {
+    "label": "update",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] Updated managed file(s) you had not edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md, AGENTS.md, .claude/skills/discover-security/SKILL.md, .claude/skills/discover-security/references/remediation-patterns.md, .claude/commands/ukit/handoff-status.md, .claude/ukit/index/publication-intent.mjs, .claude/ukit/runtime/block-breaker.mjs, .claude/ukit/runtime/context-budget-policy.mjs, .claude/ukit/runtime/execution-ledger.mjs, .claude/ukit/runtime/handoff-intent.mjs, .claude/ukit/runtime/hook-input.mjs (+64 more) — backups under .claude/ukit/.ukit/backups/\n[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill updated at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Install completed.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m"
+   },
+   {
+    "label": "after update",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.84"
+   },
+   {
+    "label": "second update",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill unchanged at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Install completed.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m"
+   },
+   {
+    "label": "after second update",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.84"
+   },
+   {
+    "label": "status",
+    "command": "ukit status",
+    "exit": 0,
+    "out": "UKit v5.2.84 — Status"
+   },
+   {
+    "label": "control: leftover planted",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "old-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "old-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.84"
+   },
+   {
+    "label": "control: status",
+    "command": "ukit status",
+    "exit": 0,
+    "out": "UKit v5.2.84 — Status\nPresets:        7/7 valid; duplicate code-reviewer (code-reviewer.md, old-reviewer.md); duplicate code-reviewer on omp (code-reviewer.md, old-reviewer.md)"
+   }
+  ],
+  "5.2.63": [
+   {
+    "label": "install predecessor",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] User layer: seeded=23 kept=0 (<work>/home/<user>\n[UKit] Codex advisor: skill installed at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Install completed.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m"
+   },
+   {
+    "label": "predecessor version",
+    "command": "ukit --version",
+    "exit": 0,
+    "out": "ukit 5.2.63"
+   },
+   {
+    "label": "before",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.63"
+   },
+   {
+    "label": "candidate version",
+    "command": "ukit --version",
+    "exit": 0,
+    "out": "ukit 5.2.84"
+   },
+   {
+    "label": "update",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] Updated managed file(s) you had not edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md, AGENTS.md, .claude/skills/discover-security/SKILL.md, .claude/skills/discover-security/references/remediation-patterns.md, .claude/ukit/index/publication-intent.mjs, .claude/ukit/runtime/block-breaker.mjs, .claude/ukit/runtime/execution-ledger.mjs, .claude/ukit/runtime/hook-span.mjs, .claude/ukit/runtime/loop-state.mjs, .claude/ukit/runtime/memory-lanes.mjs, .claude/ukit/runtime/memory-recall.mjs (+52 more) — backups under .claude/ukit/.ukit/backups/\n[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill updated at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Install completed.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m"
+   },
+   {
+    "label": "after update",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.84"
+   },
+   {
+    "label": "second update",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill unchanged at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Install completed.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m"
+   },
+   {
+    "label": "after second update",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.84"
+   },
+   {
+    "label": "status",
+    "command": "ukit status",
+    "exit": 0,
+    "out": "UKit v5.2.84 — Status"
+   },
+   {
+    "label": "control: leftover planted",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "old-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "old-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.84"
+   },
+   {
+    "label": "control: status",
+    "command": "ukit status",
+    "exit": 0,
+    "out": "UKit v5.2.84 — Status\nPresets:        7/7 valid; duplicate code-reviewer (code-reviewer.md, old-reviewer.md); duplicate code-reviewer on omp (code-reviewer.md, old-reviewer.md)"
+   }
+  ],
+  "controlled": [
+   {
+    "label": "install predecessor",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] User layer: seeded=23 kept=0 (<work>/home/<user>\n[UKit] Codex advisor: skill installed at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Install completed.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m"
+   },
+   {
+    "label": "predecessor version",
+    "command": "ukit --version",
+    "exit": 0,
+    "out": "ukit 5.2.83"
+   },
+   {
+    "label": "before",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "debug-agent.md",
+        "name": "bug-debugger",
+        "sha": "0f54d4f961daec22"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "review-agent.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/debug-agent.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/review-agent.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "debug-agent.md",
+        "name": "bug-debugger",
+        "sha": "ba8d2a29121f8c6c"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "review-agent.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/debug-agent.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/review-agent.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.83"
+   },
+   {
+    "label": "candidate version",
+    "command": "ukit --version",
+    "exit": 0,
+    "out": "ukit 5.2.84"
+   },
+   {
+    "label": "update",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] Updated managed file(s) you had not edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md, AGENTS.md, .claude/ukit/index/publication-intent.mjs, .claude/ukit/runtime/block-breaker.mjs, .claude/ukit/runtime/execution-ledger.mjs, .claude/ukit/runtime/memory-lanes.mjs, .claude/ukit/runtime/memory-recall.mjs, .claude/ukit/runtime/mission/classify.mjs, .claude/ukit/runtime/mission/closure.mjs, .claude/ukit/runtime/mission/delay.mjs, .claude/ukit/runtime/mission/goal.mjs (+24 more) — backups under .claude/ukit/.ukit/backups/\n[UKit] Pruned 2 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.\n[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill updated at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Install completed.\n[UKit] Note: kept obsolete path .claude/agents/debug-agent.md — it was modified since UKit wrote it. Delete it manually if intended.\n[UKit] Note: kept obsolete path .omp/agents/debug-agent.md — it was modified since UKit wrote it. Delete it manually if intended.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m"
+   },
+   {
+    "label": "after update",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "debug-agent.md",
+        "name": "bug-debugger",
+        "sha": "0f54d4f961daec22"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "debug-agent.md",
+        "name": "bug-debugger",
+        "sha": "ba8d2a29121f8c6c"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.84"
+   },
+   {
+    "label": "second update",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill unchanged at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Install completed.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m"
+   },
+   {
+    "label": "after second update",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "debug-agent.md",
+        "name": "bug-debugger",
+        "sha": "0f54d4f961daec22"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "debug-agent.md",
+        "name": "bug-debugger",
+        "sha": "ba8d2a29121f8c6c"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.84"
+   },
+   {
+    "label": "status",
+    "command": "ukit status",
+    "exit": 0,
+    "out": "UKit v5.2.84 — Status\nPresets:        7/7 valid; duplicate bug-debugger (bug-debugger.md, debug-agent.md); duplicate bug-debugger on omp (bug-debugger.md, debug-agent.md)"
+   },
+   {
+    "label": "control: leftover planted",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "debug-agent.md",
+        "name": "bug-debugger",
+        "sha": "0f54d4f961daec22"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "old-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "debug-agent.md",
+        "name": "bug-debugger",
+        "sha": "ba8d2a29121f8c6c"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "old-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.84"
+   },
+   {
+    "label": "control: status",
+    "command": "ukit status",
+    "exit": 0,
+    "out": "UKit v5.2.84 — Status\nPresets:        7/7 valid; duplicate bug-debugger (bug-debugger.md, debug-agent.md); duplicate code-reviewer (code-reviewer.md, old-reviewer.md); duplicate bug-debugger on omp (bug-debugger.md, debug-agent.md); duplicate code-reviewer on omp (code-reviewer.md, old-reviewer.md)"
+   }
+  ]
+ },
+ "beforeFix": {
+  "note": "The same controlled update to the candidate of the day before the correction: both old files stayed beside the new ones.",
+  "candidate": "778a9ab66205da46f7315beb0debb7b6561350fe",
+  "controlled": [
+   {
+    "label": "after update",
+    "inventory": {
+     "claude": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "c31068e0ca469724"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "debug-agent.md",
+        "name": "bug-debugger",
+        "sha": "0f54d4f961daec22"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c0ec2bf95ee3daa5"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "ae5ab5f63bcd1f71"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "review-agent.md",
+        "name": "code-reviewer",
+        "sha": "b51f677d243db6ec"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "db6645e3f83fab58"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "5fde42f5a00ee9bc"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "ef11c877a815ca78"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".claude/agents/bug-debugger.md",
+       ".claude/agents/code-reviewer.md",
+       ".claude/agents/feature-implementer.md",
+       ".claude/agents/handoff-planner.md",
+       ".claude/agents/ukit-deep-reasoner.md",
+       ".claude/agents/ukit-small-task-maintainer.md",
+       ".claude/agents/ukit-vision-analyst.md"
+      ]
+     },
+     "omp": {
+      "files": [
+       {
+        "file": "bug-debugger.md",
+        "name": "bug-debugger",
+        "sha": "0ad5548563011e02"
+       },
+       {
+        "file": "code-reviewer.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "debug-agent.md",
+        "name": "bug-debugger",
+        "sha": "ba8d2a29121f8c6c"
+       },
+       {
+        "file": "feature-implementer.md",
+        "name": "feature-implementer",
+        "sha": "c999efac38739d08"
+       },
+       {
+        "file": "handoff-planner.md",
+        "name": "handoff-planner",
+        "sha": "6b3d1470d214fb66"
+       },
+       {
+        "file": "owner-auditor.md",
+        "name": "owner-auditor",
+        "sha": "99c5baa539f04170"
+       },
+       {
+        "file": "review-agent.md",
+        "name": "code-reviewer",
+        "sha": "8fa2b70631fba97b"
+       },
+       {
+        "file": "ukit-deep-reasoner.md",
+        "name": "ukit-deep-reasoner",
+        "sha": "b803fc22947fb002"
+       },
+       {
+        "file": "ukit-small-task-maintainer.md",
+        "name": "ukit-small-task-maintainer",
+        "sha": "77c9e6acd183ecb8"
+       },
+       {
+        "file": "ukit-vision-analyst.md",
+        "name": "ukit-vision-analyst",
+        "sha": "15a89e5acb732da0"
+       }
+      ],
+      "user": [],
+      "recorded": [
+       ".omp/agents/bug-debugger.md",
+       ".omp/agents/code-reviewer.md",
+       ".omp/agents/feature-implementer.md",
+       ".omp/agents/handoff-planner.md",
+       ".omp/agents/ukit-deep-reasoner.md",
+       ".omp/agents/ukit-small-task-maintainer.md",
+       ".omp/agents/ukit-vision-analyst.md"
+      ]
+     }
+    },
+    "record": "5.2.84"
+   },
+   {
+    "label": "status",
+    "command": "ukit status",
+    "exit": 0,
+    "out": "UKit v5.2.84 — Status\nPresets:        7/7 valid; duplicate bug-debugger (bug-debugger.md, debug-agent.md); duplicate code-reviewer (code-reviewer.md, review-agent.md)"
+   }
+  ]
+ }
+}

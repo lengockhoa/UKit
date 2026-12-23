@@ -523,7 +523,14 @@
     "r508": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 V5-05:347 the migration output is a decision with its rollba",
     "r509": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 V5-05:347 the model and effort that really ran match the rec",
     "r510": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 V5-05:347 the escalation started only after two finished att",
-    "r511": "doc:docs/release/evidence/v5-b48-l3-a11.json"
+    "r511": "doc:docs/release/evidence/v5-b48-l3-a11.json",
+    "r512": "test:tests/trace/b48/l3-preset-owner.test.js#V5-05:286 after the update from %s every preset name has one",
+    "r513": "test:tests/trace/b48/l3-preset-owner.test.js#V5-05:286 the preset of the owner is the same",
+    "r514": "test:tests/trace/b48/l3-preset-owner.test.js#V5-05:286 no published version checked had",
+    "r515": "test:tests/trace/b48/l3-preset-owner.test.js#V5-05:286 a duplicate that a predecessor did ship is retired",
+    "r516": "test:tests/trace/b48/l3-preset-owner.test.js#V5-05:286 the same count and the status command",
+    "r517": "test:tests/trace/b48/l3-preset-owner.test.js#V5-05:286 retires an untouched old preset",
+    "r518": "doc:docs/release/evidence/v5-b48-l3-preset-owner.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"V5-05 was built and checked in this worktree and driven through installed packages, but some V5-05 rows are open and the integrated candidate has not been verified through the normal installed workflow. Needs those rows closed and that run."},
@@ -811,7 +818,7 @@
     {"id":"283","textSha":"c2312928448480cd","status":"done","evidence":["r407","r399","r400","r258","r260"],"gap":""},
     {"id":"284","textSha":"639ffd2d41198429","status":"done","evidence":["r189"],"gap":""},
     {"id":"285","textSha":"92257e39dea4807a","status":"done","evidence":["r190"],"gap":""},
-    {"id":"286","textSha":"24fc1bee6141528a","status":"partial","evidence":["r258","r260"],"gap":"Nothing in the product history has the duplication this sentence assumes: tags v4.0.0, v5.2.40 and 5.2.63 and this candidate all ship the same seven managed preset names with one file per name in .claude/agents and one adapter per name in .omp/agents. No retired managed preset was found, so its single active owner cannot be shown. Needs a reviewer ruling that the row does not apply, or the name of a retired preset."},
+    {"id":"286","textSha":"24fc1bee6141528a","status":"done","evidence":["r512","r513","r514","r515","r516","r517","r518","r258","r260"],"gap":""},
     {"id":"287","textSha":"44c0086d1fc31ee2","status":"done","evidence":["r359","r360","r361","r362","r258","r260"],"gap":""},
     {"id":"288","textSha":"5f741f227d5894cd","status":"done","evidence":["r258","r260","r261"],"gap":""},
     {"id":"289","textSha":"fc24def54e439608","status":"done","evidence":["r363","r360","r361","r362"],"gap":""},
