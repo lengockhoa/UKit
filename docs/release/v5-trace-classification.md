@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **313** (partial 313, open 0).
+Tổng mục chưa xong: **311** (partial 311, open 0).
 
 ## Nhóm
 
@@ -14,10 +14,10 @@ Tổng mục chưa xong: **313** (partial 313, open 0).
 | report | 116 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 6 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 88 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| live | 87 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 17 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 84 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 83 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
@@ -25,7 +25,7 @@ Tổng mục chưa xong: **313** (partial 313, open 0).
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | UVE | 1 | 0 | 0 | 0 | 10 | 5 | 0 | 6 | 22 |
 | UVE-P2 | 0 | 22 | 0 | 0 | 15 | 4 | 0 | 27 | 68 |
-| V5-01 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 3 | 7 |
+| V5-01 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 2 | 5 |
 | V5-02 | 0 | 0 | 0 | 0 | 3 | 2 | 0 | 2 | 7 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
 | V5-04 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2 |
@@ -83,14 +83,14 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-09 · no test exercises AN-AN equivalent scopes together; scenarios exist in aNScenario and vNJourney
 - 1 · V5-10 · no test records AN/AN without inventing approval or policy
 
-### live — 88 mục, 62 lý do khác nhau
+### live — 87 mục, 62 lý do khác nhau
 
 - 12 · V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
 - 7 · UVE-P2 · Instruction about how the work is carried out; no authentic record with a check that reads it exists. Needs the closing record of the whole 
 - 3 · UVE · covered by tests/trace/bN/lN-graph-change.test.js, which adapts to the volume it runs on; seen on macOS only, needs a run on Windows and on 
 - 3 · UVE-P2 · Needs a run on the target platform (windows-latest); the platform-neutral test is tests/trace/bN/lN-platform.test.js.
-- 3 · V5-01 · no integrated VN-N journey through normal entry points with recorded environment/result
 - 2 · V5-03, V5-12 · Integration, the release verification and delivery happen on the merged candidate, which does not exist yet. The implementation and its inst
+- 2 · V5-01 · no integrated VN-N journey through normal entry points with recorded environment/result
 - 2 · V5-09, V5-10 · no test binds each material VN-N claim to evidence on the integrated result
 - 2 · V5-16 · Process/delivery/ release-state sentence (npm/Git/registry/consumer); the VN-N slice is part of the open vN integration, no per-slice artifa
 - 1 · V5-11 · A clean consumer without a compiler was run on darwin-armN only. Needs the same test on the Windows and Linux runners.
@@ -121,7 +121,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-13 · The time of the changed tests and of the installed check commands is measured with its callers; the total time of the release verifier (veri
 - … 2 lý do khác, 2 mục
 
-### unclassified — 84 mục, 44 lý do khác nhau
+### unclassified — 83 mục, 43 lý do khác nhau
 
 - 17 · V5-01, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
@@ -138,5 +138,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · Decided at the end of the release: needs all final gates and the publication.
 - 1 · UVE · Decided at the end of the release: needs the published package and the final gates.
 - 1 · UVE-P2 · Depends on the open platform, compatibility and release rows; reuse also needs a calibration that nobody starts automatically.
-- … 29 lý do khác, 29 mục
+- … 28 lý do khác, 28 mục
 
