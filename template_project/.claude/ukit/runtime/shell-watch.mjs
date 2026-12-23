@@ -13,7 +13,9 @@
 //   (d) stalled Claude Code background tasks: `<tmp>/claude-<uid>/<slug>/<session>/tasks/*.output`
 //       whose (symlink-resolved) mtime is older than staleMinutes while the transcript
 //       is unfinished (last message is not a final assistant turn).
-// Report-only except (a). Fail-open: any error -> no output. Result cached ~60 s.
+// (a)-(c) count only when the process works in this project (its working directory is inside the project root):
+// the same user may run tests of other projects, and those are never reported or killed. An unreadable directory
+// means "not ours". Report-only except (a). Fail-open: any error -> no output. Result cached ~60 s.
 // Engines: Claude Code + omp share the UserPromptSubmit chain step (hooks/shell-watch.mjs);
 // Codex has no hook surface (not covered); omp does not use the Claude tasks dir (no task scan).
 import fs from 'node:fs';
@@ -30,6 +32,7 @@ export const DEFAULTS = Object.freeze({
 });
 const CACHE_TTL_MS = 60_000;
 const PS_TIMEOUT_MS = 300;
+const CWD_TIMEOUT_MS = 500;
 const MAX_CMD = 100;
 const SNAPSHOT_MARKER = '.claude/shell-snapshots/snapshot-';
 
@@ -220,6 +223,28 @@ const defaultReadPs = () => new Promise((resolve) => {
   });
 });
 
+/** Working directory per pid: /proc on Linux, lsof elsewhere. A process that cannot be read is left out. */
+const defaultReadCwds = (pids) => {
+  if (process.platform === 'linux') {
+    return new Map(pids.flatMap((pid) => { try { return [[pid, fs.readlinkSync(`/proc/${pid}/cwd`)]]; } catch { return []; } }));
+  }
+  return new Promise((resolve) => {
+    execFile('lsof', ['-a', '-w', '-n', '-P', '-d', 'cwd', '-p', pids.join(','), '-Fpn'], { timeout: CWD_TIMEOUT_MS, maxBuffer: 1024 * 1024 }, (_err, stdout) => {
+      const out = new Map(); let pid = null; // lsof exits 1 when one of the pids is gone, and still lists the others
+      for (const l of String(stdout || '').split('\n')) { if (l[0] === 'p') pid = Number(l.slice(1)); else if (l[0] === 'n' && pid) out.set(pid, l.slice(1)); }
+      resolve(out);
+    });
+  });
+};
+
+const real = (dir) => { try { return fs.realpathSync.native(dir); } catch { return path.resolve(dir); } };
+/** The suspects that work inside the project; everything else belongs to somebody else. */
+async function ownSuspects(suspects, projectRoot, readCwds) {
+  if (!suspects.length) return [];
+  const cwds = await readCwds(suspects.map((s) => s.pid)); const root = real(projectRoot);
+  return suspects.filter((s) => { const cwd = cwds.get(s.pid); if (!cwd) return false; const rel = path.relative(root, real(cwd)); return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)); });
+}
+
 export function formatDirective(pending, killed) {
   const items = pending.map((s) => (s.kind === 'task'
     ? `- task ${s.id} (${fmtAge(s.ageMin)} idle): ${s.text}`
@@ -250,10 +275,10 @@ async function logKill(projectRoot, entry) {
 
 /**
  * @returns {Promise<string>} directive text, or '' when nothing is found / disabled / any error.
- * Injectables for tests: readPs, killer, now, uid, selfPid, taskDirs, platform.
+ * Injectables for tests: readPs, readCwds, killer, now, uid, selfPid, taskDirs, platform.
  */
 export async function runShellWatch({
-  projectRoot, config, readPs = defaultReadPs, killer = (pid) => process.kill(pid, 'SIGTERM'),
+  projectRoot, config, readPs = defaultReadPs, readCwds = defaultReadCwds, killer = (pid) => process.kill(pid, 'SIGTERM'),
   now = Date.now(), uid = typeof process.getuid === 'function' ? process.getuid() : null,
   selfPid = process.pid, taskDirs, platform = process.platform, useCache = true,
 }) {
@@ -270,7 +295,7 @@ export async function runShellWatch({
     const deadline = Date.now() + 250;
     const psText = await readPs();
     if (typeof psText !== 'string') return '';
-    const suspects = classifyShells(parsePs(psText), { staleMinutes: cfg.staleMinutes, uid, selfPid });
+    const suspects = await ownSuspects(classifyShells(parsePs(psText), { staleMinutes: cfg.staleMinutes, uid, selfPid }), projectRoot, readCwds);
     const killed = [];
     const pending = [];
     for (const s of suspects) {

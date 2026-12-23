@@ -533,7 +533,12 @@ export async function closeGoal({ projectRoot, missionId, sessionKey, reason = '
   const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration });
   if (!gate.ok) return { ok: false, closed: false, reason: gate.reason };
   const g = goalStatus(projectRoot, missionId, sessionKey);
-  if (!g) return { ok: true, closed: false };
+  if (!g) {
+    // A task that never dispatched a worker has no goal of its own. Its proven closure is still recorded, once, so it counts as completed.
+    if (!missionId || reason !== 'closure-verified' || readEventsOfKinds(projectRoot, missionId, ['goal.close']).some((e) => e.data?.reason === reason)) return { ok: true, closed: false };
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.close', dedupeKey: 'goal.close:no-worker', sessionKey, data: { goalId: null, reason } });
+    return { ok: Boolean(r.ok), closed: Boolean(r.ok) };
+  }
   const r = await appendEvent(projectRoot, missionId, { kind: 'goal.close', dedupeKey: `goal.close:${g.goalId}`, sessionKey, data: { goalId: g.goalId, reason: clean(reason, 120) } });
   return { ok: Boolean(r.ok), closed: true };
 }

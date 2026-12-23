@@ -931,7 +931,64 @@
     "r909": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:716 UVE:261 the shipped runner executes the batches the native pro",
     "r910": "test:tests/trace/b48/l1-cutoff.test.js#UVE:552 a kept result is still the right one after files come, go and",
     "r911": "test:tests/trace/b48/l1-cutoff.test.js#UVE:552 UVE:553",
-    "r912": "test:tests/trace/b48/l1-structure.test.js#UVE:581 what a user of a module can see is its interface, wherever it"
+    "r912": "test:tests/trace/b48/l1-structure.test.js#UVE:581 what a user of a module can see is its interface, wherever it",
+    "r913": "test:tests/release/uveBefore.test.js#UVE:021 the repository was inspected",
+    "r914": "test:tests/release/uveBefore.test.js#UVE:022 version, package",
+    "r915": "test:tests/release/uveBefore.test.js#UVE:035 listing the cases",
+    "r916": "test:tests/release/uveBefore.test.js#UVE:036, UVE-P2:L547 running",
+    "r917": "test:tests/release/uveBefore.test.js#UVE:039 the report states",
+    "r918": "test:tests/release/uveBefore.test.js#UVE:622 the Bazel",
+    "r919": "test:tests/trace/b48/l7-graph-concurrency.test.js#UVE:555 a graph computation of another project",
+    "r920": "test:tests/trace/b48/l7-first-start.test.js#UVE:773 every supported system has a first start",
+    "r921": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 the search does find a copy, also under another name and with other white space",
+    "r922": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 every helper of the shared module serves at least two scripts, or another helper that does",
+    "r923": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 every name a script of the engine uses is declared in it or imported",
+    "r924": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 a path that does not exist yet is inside its folder, also through a symlink, and a neighbour with the same start is not",
+    "r925": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 flags, positional words and the project folder are read the same way everywhere",
+    "r926": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 the project setting wins, the rest of the user setting stays and a hostile key is dropped",
+    "r927": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 standard input is read whole, and one that is longer than the limit gives null without being kept",
+    "r928": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 a script knows it was started directly, also through a symlinked folder, and stays quiet when imported",
+    "r929": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 a message for the user reaches a closed-down process and package managers are read from package.json",
+    "r930": "test:tests/trace/b48/l2-kernel-protocol.test.js#UVE:591 both ends speak a negotiated version with the same statuses and error codes",
+    "r931": "test:tests/trace/b48/l2-kernel-protocol.test.js#UVE:591 the kernel names the test, and the request to the adapter carries that test under the same candidate and project",
+    "r932": "test:tests/trace/b48/l2-kernel-protocol.test.js#UVE:591 the receipt answers that request and no other",
+    "r933": "test:tests/trace/b48/l2-kernel-protocol.test.js#UVE:591 a failed receipt never reaches the kernel: it asks for the same test again; a good one moves it on",
+    "r934": "test:tests/trace/b48/l2-kernel-protocol.test.js#UVE:591 the commit is sent under the candidate the batches ran for, and an answer for another candidate does not count",
+    "r935": "test:tests/trace/b48/l2-replaced.test.js#UVE:752 UVE-P2:L460 answer every recorded question as the old ones did, except the differences the record explains",
+    "r936": "test:tests/trace/b48/l2-replaced.test.js#UVE:752 the explained difference is what the record says: only the level that asks still asks",
+    "r937": "test:tests/trace/b48/l2-replaced.test.js#UVE:752 UVE-P2:L460 the recorded old answers are the answers of 4.0.1 itself, asked again",
+    "r938": "test:tests/trace/b48/l2-replaced.test.js#UVE:798 UVE-P2:L464 UVE-P2:L688 each replaced implementation has one successor, and what is left under the old name only passes on to it",
+    "r939": "test:tests/trace/b48/l2-junit.test.js#UVE:410 every kind of test method counts, a comment, a string and a class without one do not",
+    "r940": "test:tests/trace/b48/l2-junit.test.js#UVE:410 a class has the tests it inherits from the project, also over several steps; an abstract one runs none itself; a base from outside counts by its name",
+    "r941": "test:tests/trace/b48/l2-junit.test.js#UVE:410 an annotation of the project that carries @Test is a test annotation",
+    "r942": "test:tests/trace/b48/l2-junit.test.js#UVE:410 Kotlin: a class without a body, constructor arguments, objects and tests named with backquotes",
+    "r943": "test:tests/trace/b48/l2-junit.test.js#UVE:410 Maven takes four names by itself; includes, excludes and a test directory in the pom replace that, also for the modules below",
+    "r944": "test:tests/trace/b48/l2-junit.test.js#UVE:410 the wrapper of the project comes first, Gradle only wins over a pom when it is the one with a wrapper, and Windows starts a .cmd through its shell",
+    "r945": "test:tests/trace/b48/l2-junit.test.js#UVE:410 a JVM build is found by itself, but never takes over a project whose other runner was used so far",
+    "r946": "test:tests/trace/b48/l2-junit.test.js#UVE:410 a passed JVM test is never kept as evidence, because what it uses is not indexed",
+    "r947": "test:tests/trace/b48/l2-junit.test.js#UVE:410 passed, failed, ended by an error, skipped and passed after a retry are told apart; printed text that looks like a tag is text",
+    "r948": "test:tests/trace/b48/l2-junit.test.js#UVE:410 each batch runs its own classes, and every case is named after the file that holds it",
+    "r949": "test:tests/trace/b48/l2-junit.test.js#UVE:410 modules: only the one of a class is run, with what it needs, and a class of another module that ran too is not counted",
+    "r950": "test:tests/trace/b48/l2-junit.test.js#UVE:410 a result of an earlier run, a torn result, no result and a build that fails are errors of the files, with the reason",
+    "r951": "test:tests/trace/b48/l2-junit.test.js#UVE:410 without a build tool or a JDK the run says what is missing before it starts, and passes nothing",
+    "r952": "test:tests/trace/b48/l2-junit.test.js#UVE:410 a changed class requires every test: classes of a package use each other without an import",
+    "r953": "test:tests/trace/b48/l1-adapter-contract.test.js#UVE:417 each adapter ran a project written by others and agreed with the own command of that project",
+    "r954": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 passed, failed, skipped, expected to fail and passed after a retry are told apart; nested groups and projects are part of the name",
+    "r955": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 two tests with one name keep two ids, and a failed setup in another file is an error of every file that waited for it",
+    "r956": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 an error outside a test belongs to its file, or to every file when it names none; a torn report or none is no result",
+    "r957": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 a file is asked for by its whole path, so that a name which is part of another, or holds signs of a pattern, selects one file",
+    "r958": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 it is found by its package or its configuration, never takes over a project with another runner, and counts as end-to-end",
+    "r959": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 each batch runs its own files once, and a failed test fails the run under its name",
+    "r960": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 a changed page requires every browser test, and a pass of one is never reused: it names no source",
+    "r961": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 without the package the run says so before it starts, and passes nothing",
+    "r962": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 a JSON report on one line is read entry by entry; reading it in one piece fails with the same memory",
+    "r963": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 a line report (pytest) and an XML result with the output of its tests (JUnit) are read the same way",
+    "r964": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 a secret is removed from a log larger than memory, wherever it stands, and nothing else changes",
+    "r965": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 a secret, also one of many lines, is found at every place around the end of a block",
+    "r966": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 the entry reader gives what JSON.parse gives, whatever stands at the seam, and refuses a torn file",
+    "r967": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 the tag reader and the reader of the end of a file do the same",
+    "r968": "test:tests/trace/b48/l2-replaced.test.js#UVE:454 UVE-P2:L461 every verification file of 4.0.1 is accounted for: removed ones are gone, the others exist and say what they are for",
+    "r969": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 no function body exists in two scripts of the index and test engine"
   },
   "requirements": [
     {
@@ -1191,20 +1248,22 @@
     {
       "id": "021",
       "textSha": "7f2fedcbc5490d55",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r913",
         "r292"
       ],
-      "gap": "The record of the repository as it was (docs/release/evidence/v5-b48-l1-baseline.json) was made afterwards from commit 21ec6d0d, the parent of the first UVE commit 7af614c9 that followed it by an hour. No design or audit document with an earlier date shows that the repository was inspected before the structure was chosen; that cannot be made up for now."
+      "gap": ""
     },
     {
       "id": "022",
       "textSha": "3a2e714689a31d17",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r914",
         "r292"
       ],
-      "gap": "Version, package identity and release process at the start are recorded and checked (docs/release/evidence/v5-b48-l1-baseline.json, l1-baseline.test.js). Which branches were active at that time was not written down, and today's branch list does not show it."
+      "gap": ""
     },
     {
       "id": "023",
@@ -1351,20 +1410,22 @@
     {
       "id": "035",
       "textSha": "dfcd60fd52509f63",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r915",
         "r292"
       ],
-      "gap": "Listing is measured cold and warm (v5-b48-l1-incremental-discovery) on this version, not on the baseline before UVE."
+      "gap": ""
     },
     {
       "id": "036",
       "textSha": "157a87e40f881820",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r916",
         "r292"
       ],
-      "gap": "The record of 2026-12-09 times tests and package; reviewer and publication checks are not in one comparable record."
+      "gap": ""
     },
     {
       "id": "037",
@@ -1390,11 +1451,12 @@
     {
       "id": "039",
       "textSha": "a552b552d7bef7ef",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r917",
         "r292"
       ],
-      "gap": "docs/release/uve-benchmark-report.md holds measurements of later versions; there is no report of the state before UVE."
+      "gap": ""
     },
     {
       "id": "040",
@@ -5404,16 +5466,46 @@
     {
       "id": "410",
       "textSha": "3e62f7ce3bc787a9",
-      "status": "partial",
-      "evidence": [],
-      "gap": "No adapter for a JVM test runner exists."
+      "status": "done",
+      "evidence": [
+        "r939",
+        "r940",
+        "r941",
+        "r942",
+        "r943",
+        "r944",
+        "r945",
+        "r946",
+        "r947",
+        "r948",
+        "r949",
+        "r950",
+        "r951",
+        "r952",
+        "r697",
+        "r15",
+        "r953"
+      ],
+      "gap": ""
     },
     {
       "id": "411",
       "textSha": "92bca929e2f2ab21",
-      "status": "partial",
-      "evidence": [],
-      "gap": "No Playwright adapter exists; browser tests run only through a runner that is already supported."
+      "status": "done",
+      "evidence": [
+        "r954",
+        "r955",
+        "r956",
+        "r957",
+        "r958",
+        "r959",
+        "r960",
+        "r961",
+        "r697",
+        "r15",
+        "r953"
+      ],
+      "gap": ""
     },
     {
       "id": "412",
@@ -5864,9 +5956,11 @@
     {
       "id": "454",
       "textSha": "4bf934a7479e7246",
-      "status": "partial",
-      "evidence": [],
-      "gap": "No record names the implementations that UVE replaced together with proof of equal behaviour and moved callers."
+      "status": "done",
+      "evidence": [
+        "r968"
+      ],
+      "gap": ""
     },
     {
       "id": "455",
@@ -5893,11 +5987,21 @@
     {
       "id": "457",
       "textSha": "1ce39fbb0e8f6423",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r969",
+        "r921",
+        "r922",
+        "r923",
+        "r924",
+        "r925",
+        "r926",
+        "r927",
+        "r928",
+        "r929",
         "r294"
       ],
-      "gap": "37 functions with the same body still exist in more than one of the 68 engine modules (inventory of 2026-12-23). Needs them moved to shared modules, or a recorded reason for each that stays."
+      "gap": ""
     },
     {
       "id": "458",
@@ -6889,9 +6993,11 @@
     {
       "id": "555",
       "textSha": "7bc1ad1676b0d13e",
-      "status": "partial",
-      "evidence": [],
-      "gap": "The graph is computed in one thread; no computation runs next to another."
+      "status": "done",
+      "evidence": [
+        "r919"
+      ],
+      "gap": ""
     },
     {
       "id": "556",
@@ -7209,11 +7315,16 @@
     {
       "id": "591",
       "textSha": "5d2c1706633e8343",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r930",
+        "r931",
+        "r932",
+        "r933",
+        "r934",
         "r15"
       ],
-      "gap": "The protocol is spoken between the JavaScript runner and the adapters; the native kernel does not start tests."
+      "gap": ""
     },
     {
       "id": "592",
@@ -7332,11 +7443,17 @@
     {
       "id": "603",
       "textSha": "8fed8d41a2622459",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r962",
+        "r963",
+        "r964",
+        "r965",
+        "r966",
+        "r967",
         "r15"
       ],
-      "gap": "streamResponse delivers chunked results from a bounded buffer (UVE:618 backpressure case), but the batch runner has no caller for it: the adapters parse the whole framework report (report.json) in memory"
+      "gap": ""
     },
     {
       "id": "604",
@@ -7541,11 +7658,12 @@
     {
       "id": "622",
       "textSha": "19daa0ac0c8fb0e8",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r918",
         "r15"
       ],
-      "gap": "The candidates (nextest, Pants, Bazel, Buck2) are evaluated with reasons and tests in docs/release/uve-isolation.md, dated 2026-12-23, after the code existed. That the evaluation came before the implementation cannot be shown afterwards."
+      "gap": ""
     },
     {
       "id": "623",
@@ -8974,12 +9092,15 @@
     {
       "id": "752",
       "textSha": "c7f38bd3b2a1b59d",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r935",
+        "r936",
+        "r937",
         "r112",
         "r191"
       ],
-      "gap": "A release check script of the user is kept byte for byte by an update. Not shown: a list of UKit-managed orchestration layers that were replaced, each with old and new run side by side on the same input before the old one went."
+      "gap": ""
     },
     {
       "id": "753",
@@ -9199,12 +9320,13 @@
     {
       "id": "773",
       "textSha": "47e941dde272d5e2",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r920",
         "r135",
         "r136"
       ],
-      "gap": "Start-up times were measured on one machine that already had the file in its caches. Needs a measurement on a machine that never ran the executable, next to one that did."
+      "gap": ""
     },
     {
       "id": "774",
@@ -9468,11 +9590,12 @@
     {
       "id": "798",
       "textSha": "7d2d5a7869d02174",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r938",
         "r170"
       ],
-      "gap": "Unused source modules were removed. Not done: a list of UKit-managed verification paths that the engine replaces, with each one removed or kept for a stated reason."
+      "gap": ""
     },
     {
       "id": "799",

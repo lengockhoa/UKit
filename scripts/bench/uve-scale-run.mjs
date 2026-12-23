@@ -4,7 +4,7 @@
 //   node scripts/bench/uve-scale-run.mjs --scratch <new dir> --out <file> [--sizes 1000,5000] [--reps 1]
 // --sizes none --real <name>=<clone>=<leaf module>=<core module>,... measures existing projects with their own tests instead.
 // --narrow measures one fixed change that four test files depend on, in projects whose files declare what they read.
-// macOS only: disk I/O and processes come from proc_pid_rusage, sampled every 250 ms over the process tree, so the last
+// macOS and Linux (process-cost.mjs): disk I/O and processes are sampled every 250 ms over the process tree, so the last
 // quarter second of a short process can be missing. Needs a native binary (UKIT_NATIVE_BIN or prebuilds/).
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,37 +13,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as uve from '../../template_project/.claude/ukit/index/uve.mjs';
 import { goodResults, writeShadow } from '../../tests/helpers/uveGateLedger.mjs';
+import { CAN_COST, costed, SAMPLER } from './process-cost.mjs';
 import { generate } from './uve-scale.mjs';
+
+export { SAMPLER };
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const INDEX = path.join(HERE, 'template_project/.claude/ukit/index');
 const arg = (name, fallback = null) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : fallback; };
 
-/** Memory, processes and disk traffic of a process tree, sampled from the kernel's own per-process counters (macOS). */
-export const SAMPLER = `
-import ctypes, json, subprocess, sys, time
-lib = ctypes.CDLL('/usr/lib/libproc.dylib'); top = int(sys.argv[1]); seen = {}; peak_rss = 0; peak_n = 0; samples = 0
-while True:
-    rows = [l.split() for l in subprocess.run(['ps', '-axo', 'pid=,ppid='], capture_output=True, text=True).stdout.splitlines()]
-    kids = {}
-    for pid, ppid in rows: kids.setdefault(int(ppid), []).append(int(pid))
-    if not any(int(p) == top for p, _ in rows): break
-    tree = []; todo = [top]
-    while todo:
-        x = todo.pop(); tree.append(x); todo += kids.get(x, [])
-    rss = 0; alive = 0
-    for pid in tree:
-        b = ctypes.create_string_buffer(512)
-        if lib.proc_pid_rusage(pid, 2, b) != 0: continue
-        v = (ctypes.c_uint64 * 18).from_buffer_copy(b.raw[16:160]); seen[(pid, v[8])] = (v[16], v[17]); rss += v[6]; alive += 1
-    peak_rss = max(peak_rss, rss); peak_n = max(peak_n, alive); samples += 1; time.sleep(0.25)
-print(json.dumps({'samples': samples, 'processesSeen': len(seen), 'processesPeak': peak_n, 'treeRssPeakMB': round(peak_rss / 1048576), 'diskReadMB': round(sum(a for a, _ in seen.values()) / 1048576, 1), 'diskWrittenMB': round(sum(b for _, b in seen.values()) / 1048576, 1)}))
-`;
-
 /** Runs node with args in cwd: wall and CPU of the finished tree, plus the sampled peak memory, disk I/O and process count. */
 export async function measure(args, cwd, env, out) {
   const load = os.loadavg()[0]; const started = performance.now();
-  const child = spawn('/usr/bin/time', ['-l', process.execPath, ...args], { cwd, env, stdio: ['ignore', fs.openSync(out, 'w'), 'pipe'] });
+  const child = spawn(...costed(args), { cwd, env, stdio: ['ignore', fs.openSync(out, 'w'), 'pipe'] });
   const sampler = spawn('python3', ['-I', '-c', SAMPLER, String(child.pid)], { stdio: ['ignore', 'pipe', 'inherit'] });
   let err = ''; let sampled = ''; child.stderr.on('data', (d) => { err = (err + d).slice(-20_000); }); sampler.stdout.on('data', (d) => { sampled += d; });
   const over = new Promise((r) => sampler.on('close', r));
@@ -71,7 +53,7 @@ export function prepare(root, cases) {
   return { gen, git, write, read: (f) => fs.readFileSync(path.join(root, f), 'utf8') };
 }
 
-const openGate = async (root) => { writeShadow(root, goodResults()); await uve.evaluateGate(root, { nativeProbe: async () => true }); }; // a project whose gate is open
+export const openGate = async (root) => { writeShadow(root, goodResults()); await uve.evaluateGate(root, { nativeProbe: async () => true }); }; // a project whose gate is open
 
 /** The steps of one project: `verify` refreshes the index and runs the affected tests, `plain` runs its own runner over everything. */
 function stepper({ root, row, git, env, log, runner }) {
@@ -147,7 +129,7 @@ export async function measureNarrow(root, cases, env, log = () => {}, reach = 4)
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const scratch = arg('--scratch'); const outFile = arg('--out');
-  if (!scratch || !outFile || process.platform !== 'darwin') { console.error('usage (macOS): uve-scale-run.mjs --scratch <new dir> --out <file> [--sizes 1000,5000] [--reps 1]'); process.exit(2); }
+  if (!scratch || !outFile || !CAN_COST) { console.error('usage (macOS, Linux): uve-scale-run.mjs --scratch <new dir> --out <file> [--sizes 1000,5000] [--reps 1]'); process.exit(2); }
   if (fs.existsSync(scratch)) throw new Error('--scratch must not exist yet');
   const home = path.join(scratch, 'home'); fs.mkdirSync(home, { recursive: true });
   Object.assign(process.env, { HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex') }); process.env.UKIT_NATIVE_BIN ??= uve.repoPrebuiltBin(HERE);

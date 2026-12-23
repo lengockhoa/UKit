@@ -4,8 +4,8 @@ Câu không có nhãn là kết quả đã kiểm chứng: mọi điều kiện 
 
 ## A. Tóm tắt
 
-- Phần 1: 800 điều kiện, 727 đạt, 6 không áp dụng (có lý do), 67 còn mở.
-- Phần 2: 691 điều kiện, 489 đạt, 91 không áp dụng (có lý do), 111 còn mở.
+- Phần 1: 800 điều kiện, 743 đạt, 6 không áp dụng (có lý do), 51 còn mở.
+- Phần 2: 691 điều kiện, 514 đạt, 91 không áp dụng (có lý do), 86 còn mở.
 - UKit chọn đúng phần test cần chạy lại sau mỗi thay đổi, dùng lại kết quả còn hợp lệ, và không bao giờ giấu một test nào khỏi phần kiểm đếm.
 - Việc này chạy ngay trên máy người dùng: không cần máy chủ và không cần cài Rust.
 
@@ -118,6 +118,7 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 - Chỉ còn một nơi dò test, một nơi lưu kết quả dùng lại và một file cấu hình cho bộ máy này.
 - Không xoá test để chạy nhanh hơn: mỗi file test bị xoá đều đi cùng phần mã đã bỏ, và ca test trong file bị tách vẫn còn.
+- Đường kiểm tra cũ đã được chuyển hết sang bộ máy mới và gỡ bỏ.
 
 ## O. Giới hạn còn lại
 
@@ -125,7 +126,6 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 - Chưa kết luận được câu "Hệ máy nào chưa chạy thật thì báo là chưa kiểm chứng, không tính là đạt." vì còn điều kiện mở: L514.
 - Chưa kết luận được câu "Kết quả của phần được chọn đã được so với lần chạy toàn bộ. Test liên quan nào bị bỏ sót thì tính là lỗi đúng sai và phải sửa." vì còn điều kiện mở: L123.
 - Chưa kết luận được câu "Đã thử các kiểu tấn công như nội dung độc hại trong repo, kết quả test giả, sửa bộ nhớ đệm, đường dẫn lắt léo và hồ sơ phát hành giả; không kiểu nào được chấp nhận." vì còn điều kiện mở: L477.
-- Chưa kết luận được câu "Đường kiểm tra cũ đã được chuyển hết sang bộ máy mới và gỡ bỏ." vì còn điều kiện mở: L459, L460, L461, L464.
 - Chưa kết luận được câu "Gói tải từ npm đã được cài và chạy thử sau khi đăng." vì còn điều kiện mở: L585.
 - Giới hạn: mục tiêu kiểm tra UKit trong 10 phút chưa đạt. Trong 8 lần đo, nhanh nhất là 12,8 phút, mức giữa là 14,3 phút.
 - Giới hạn: các số đo ở phần J và K lấy trên một máy Mac ARM64 đang chạy nhiều việc khác; thời gian trên máy khác sẽ khác.
@@ -145,4 +145,4 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.2.85: còn 157 điều kiện mở; bản này chưa được xác nhận trên npm.
+**CHƯA PASS** cho bản 5.2.85: còn 116 điều kiện mở; bản này chưa được xác nhận trên npm.

@@ -1,0 +1,278 @@
+{
+ "schema": 1,
+ "kind": "uve-first-start-record",
+ "run": "https://github.com/lengockhoa/UKit/actions/runs/51343498030",
+ "how": "registry-consumer.yml, mode bench: each job starts on a new hosted machine, checks the repository out and runs uve-first-start.mjs before anything of UKit is installed or started",
+ "machines": [
+  {
+   "schema": 1,
+   "kind": "uve-first-start",
+   "date": "2026-12-23T13:36:37.810Z",
+   "target": "darwin-x64",
+   "commit": "1cb66ec4e9e1a01e55b464dfe46220f4836947c5",
+   "machine": {
+    "cpu": "Intel(R) Core(TM) i7-8700B CPU @ 3.20GHz",
+    "cores": 4,
+    "memGB": 14,
+    "node": "v22.24.0",
+    "os": "Darwin 24.6.0",
+    "uptimeS": 89,
+    "hosted": "github-hosted",
+    "image": "macos15"
+   },
+   "program": {
+    "sha256": "9aa566f4a82937ffc1551425fa897479afd975a326cd1f5f6482f443a64b0dad",
+    "bytes": 1090872
+   },
+   "systemProgramMs": [
+    7.33,
+    6.55,
+    6.08,
+    5.57,
+    5.96
+   ],
+   "first": {
+    "ms": 4.1,
+    "status": 0,
+    "error": null
+   },
+   "again": {
+    "n": 50,
+    "failed": 0,
+    "medianMs": 4.73,
+    "minMs": 3.96,
+    "maxMs": 6.34
+   },
+   "copyMs": [
+    4.33,
+    4.53,
+    4.16
+   ]
+  },
+  {
+   "schema": 1,
+   "kind": "uve-first-start",
+   "date": "2026-12-23T13:36:37.213Z",
+   "target": "darwin-arm64",
+   "commit": "1cb66ec4e9e1a01e55b464dfe46220f4836947c5",
+   "machine": {
+    "cpu": "Apple M1 (Virtual)",
+    "cores": 3,
+    "memGB": 7,
+    "node": "v22.24.0",
+    "os": "Darwin 25.6.0",
+    "uptimeS": 82,
+    "hosted": "github-hosted",
+    "image": "macos26"
+   },
+   "program": {
+    "sha256": "eb147bc0ce58daad787504451c6eb0645f62be554c3363c95963988df4289491",
+    "bytes": 950832
+   },
+   "systemProgramMs": [
+    6.37,
+    8.6,
+    5.34,
+    5.25,
+    5.52
+   ],
+   "first": {
+    "ms": 3.95,
+    "status": 0,
+    "error": null
+   },
+   "again": {
+    "n": 50,
+    "failed": 0,
+    "medianMs": 4.84,
+    "minMs": 2.61,
+    "maxMs": 10.17
+   },
+   "copyMs": [
+    7.65,
+    9.72,
+    8.68
+   ]
+  },
+  {
+   "schema": 1,
+   "kind": "uve-first-start",
+   "date": "2026-12-23T13:26:33.282Z",
+   "target": "linux-arm64-gnu",
+   "commit": "1cb66ec4e9e1a01e55b464dfe46220f4836947c5",
+   "machine": {
+    "cpu": "unknown",
+    "cores": 4,
+    "memGB": 16,
+    "node": "v22.24.0",
+    "os": "Linux 7.0.0-1020-azure",
+    "uptimeS": 77,
+    "hosted": "github-hosted",
+    "image": "ubuntu24-arm64"
+   },
+   "program": {
+    "sha256": "c58a8674bd6b000b31bdd579f45cca31cb514da3764628513ec1c059ec9d8eda",
+    "bytes": 1019240
+   },
+   "systemProgramMs": [
+    2.02,
+    1.46,
+    1.02,
+    0.96,
+    0.99
+   ],
+   "first": {
+    "ms": 1.05,
+    "status": 0,
+    "error": null
+   },
+   "again": {
+    "n": 50,
+    "failed": 0,
+    "medianMs": 0.94,
+    "minMs": 0.86,
+    "maxMs": 1.4
+   },
+   "copyMs": [
+    1.01,
+    1.11,
+    1.03
+   ]
+  },
+  {
+   "schema": 1,
+   "kind": "uve-first-start",
+   "date": "2026-12-23T13:26:35.702Z",
+   "target": "linux-x64-gnu",
+   "commit": "1cb66ec4e9e1a01e55b464dfe46220f4836947c5",
+   "machine": {
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cores": 4,
+    "memGB": 16,
+    "node": "v22.24.0",
+    "os": "Linux 7.0.0-1024-azure",
+    "uptimeS": 26,
+    "hosted": "github-hosted",
+    "image": "ubuntu26"
+   },
+   "program": {
+    "sha256": "fe9995d1739845dcba7be8e2d314419b7a664830e48efa4349ec454ecdd69f1f",
+    "bytes": 1198880
+   },
+   "systemProgramMs": [
+    3.12,
+    2.35,
+    1.46,
+    1.72,
+    1.45
+   ],
+   "first": {
+    "ms": 1.6,
+    "status": 0,
+    "error": null
+   },
+   "again": {
+    "n": 50,
+    "failed": 0,
+    "medianMs": 1.49,
+    "minMs": 1.37,
+    "maxMs": 2.22
+   },
+   "copyMs": [
+    1.57,
+    1.42,
+    1.66
+   ]
+  },
+  {
+   "schema": 1,
+   "kind": "uve-first-start",
+   "date": "2026-12-23T13:26:41.335Z",
+   "target": "win32-arm64",
+   "commit": "1cb66ec4e9e1a01e55b464dfe46220f4836947c5",
+   "machine": {
+    "cpu": "Cobalt 100",
+    "cores": 4,
+    "memGB": 16,
+    "node": "v22.24.0",
+    "os": "Windows_NT 10.0.26200",
+    "uptimeS": 614,
+    "hosted": "github-hosted",
+    "image": "win11-vs2026-arm64"
+   },
+   "program": {
+    "sha256": "a8fb156574cdf9be951db6c69ff2ec0d377cc20ccd8f2834768ba2a542e1c7a2",
+    "bytes": 851968
+   },
+   "systemProgramMs": [
+    29.97,
+    17.84,
+    18.27,
+    18.13,
+    19
+   ],
+   "first": {
+    "ms": 21.61,
+    "status": 0,
+    "error": null
+   },
+   "again": {
+    "n": 50,
+    "failed": 0,
+    "medianMs": 8.53,
+    "minMs": 7.95,
+    "maxMs": 10.24
+   },
+   "copyMs": [
+    28.33,
+    16.07,
+    20.11
+   ]
+  },
+  {
+   "schema": 1,
+   "kind": "uve-first-start",
+   "date": "2026-12-23T13:26:43.277Z",
+   "target": "win32-x64",
+   "commit": "1cb66ec4e9e1a01e55b464dfe46220f4836947c5",
+   "machine": {
+    "cpu": "AMD EPYC 7763 64-Core Processor                ",
+    "cores": 4,
+    "memGB": 16,
+    "node": "v22.24.0",
+    "os": "Windows_NT 10.0.26100",
+    "uptimeS": 128,
+    "hosted": "github-hosted",
+    "image": "win25-vs2026"
+   },
+   "program": {
+    "sha256": "d90eda109f35973d3f42c50de33bd065be812e6ae67d25eb1c366658a716c84a",
+    "bytes": 997376
+   },
+   "systemProgramMs": [
+    64.96,
+    13.37,
+    13.59,
+    13.27,
+    13.17
+   ],
+   "first": {
+    "ms": 11,
+    "status": 0,
+    "error": null
+   },
+   "again": {
+    "n": 50,
+    "failed": 0,
+    "medianMs": 6.29,
+    "minMs": 6.1,
+    "maxMs": 8.13
+   },
+   "copyMs": [
+    22.14,
+    9.52,
+    9.26
+   ]
+  }
+ ]
+}

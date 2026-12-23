@@ -413,11 +413,15 @@
        "file": "tests/e2e/journeys/v5AcceptanceA11.test.js",
        "title": "escalation without current evidence does not apply",
        "level": "replay"
+      },
+      {
+       "file": "tests/trace/b48/l3-a11-live.test.js",
+       "title": "V5-04:307 V5-05:347 the escalation started only after two finished attempts with a red check, and names that evidence",
+       "level": "live"
       }
      ]
     }
-   ],
-   "open": "An escalation after repeated failures was not seen in a live model session; it is shown by the replayed dispatch path only."
+   ]
   },
   {
    "id": "A12",
@@ -898,7 +902,7 @@
      "tests": [
       {
        "file": "tests/trace/b48/l3-installed-heavy-journey.test.js",
-       "title": "V5-04:379 the same suite on 5.2.63 and on this candidate: same cases and batches, the usual process count, processor, memory and disk use no heavier",
+       "title": "V5-04:379 the same suite on 5.2.63 and on this candidate: same cases and batches, the usual process count, processor and memory no heavier, and the larger run folder is explained by named records",
        "level": "installed"
       },
       {

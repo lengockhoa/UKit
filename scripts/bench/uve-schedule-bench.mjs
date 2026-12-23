@@ -4,14 +4,16 @@
 //     coordination, (c) all at once under the shared queue and the machine-wide worker budget.
 //   batches: one project in batches of 2 and of 24 files, cold (no record of an earlier run), warm, and with files
 //     that share an expensive helper.
-// Arms alternate within each round, so load from other work hits all of them. macOS only (see uve-scale-run.mjs).
+// Arms alternate within each round, so load from other work hits all of them. macOS and Linux.
 //   node scripts/bench/uve-schedule-bench.mjs --scratch <new dir> --out <file> [--reps 3]
+// --real <dir>,<dir>,... schedules different existing projects (copies, all their own tests) instead, and leaves the batches out.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readMemory } from '../../template_project/.claude/ukit/index/uve-slots.mjs';
+import { CAN_COST } from './process-cost.mjs';
 import { measure } from './uve-scale-run.mjs';
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -33,11 +35,18 @@ export function project(root, { shared = false, coordinated = false } = {}) {
   return root;
 }
 
+/** A copy of an existing project with its installed packages. */
+export function copyReal(dir, root, { coordinated = false } = {}) {
+  fs.cpSync(dir, root, { recursive: true, verbatimSymlinks: true, filter: (f) => !['.ukit', '.cache'].includes(path.relative(dir, f)) });
+  fs.mkdirSync(path.join(root, '.ukit/storage'), { recursive: true }); fs.writeFileSync(path.join(root, '.ukit/storage/config.json'), JSON.stringify({ uve: { resourceCoordinator: coordinated } }));
+  return root;
+}
+
 const runOne = (root, args, env) => new Promise((resolve) => {
-  const started = performance.now(); let out = '';
+  const started = performance.now(); const startedAt = Date.now(); let out = '';
   const child = spawn(process.execPath, [RUNNER, 'run', '--json', '--root', root, ...args], { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'ignore'] });
   child.stdout.on('data', (d) => { out += d; });
-  child.on('close', (status) => { let b = {}; try { b = JSON.parse(out); } catch { /* reported as no verdict */ } resolve({ status, verdict: b.verdict ?? null, passed: b.counts?.passed ?? null, workers: b.workers ?? null, lease: b.workerLease?.reason ?? null, batches: b.batchDetail?.length ?? null, readyMs: Math.round(performance.now() - started), timing: b.timing ?? null }); });
+  child.on('close', (status) => { let b = {}; try { b = JSON.parse(out); } catch { /* reported as no verdict */ } resolve({ startedAt, status, verdict: b.verdict ?? null, passed: b.counts?.passed ?? null, workers: b.workers ?? null, lease: b.workerLease?.reason ?? null, batches: b.batchDetail?.length ?? null, readyMs: Math.round(performance.now() - started), timing: b.timing ?? null }); });
 });
 
 /** One arm in its own process, so that `measure` sees its whole tree: prints one JSON line. */
@@ -53,14 +62,15 @@ async function drive(spec) {
 if (process.argv[2] === '--drive') await drive(JSON.parse(process.argv[3]));
 else if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const scratch = arg('--scratch'); const outFile = arg('--out'); const reps = Number(arg('--reps', '3'));
-  if (!scratch || !outFile || process.platform !== 'darwin' || fs.existsSync(scratch)) { console.error('usage (macOS): uve-schedule-bench.mjs --scratch <new dir> --out <file> [--reps 3]'); process.exit(2); }
+  if (!scratch || !outFile || !CAN_COST || fs.existsSync(scratch)) { console.error('usage (macOS, Linux): uve-schedule-bench.mjs --scratch <new dir> --out <file> [--reps 3] [--real <dir>,<dir>]'); process.exit(2); }
   fs.mkdirSync(path.join(scratch, 'home'), { recursive: true }); const base = fs.realpathSync(scratch); const home = path.join(base, 'home');
   const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex') };
   const arm = async (spec) => {
     const out = path.join(base, 'out'); const cost = await measure([fileURLToPath(import.meta.url), '--drive', JSON.stringify(spec)], base, env, out);
     return { ...cost, ...JSON.parse(fs.readFileSync(out, 'utf8')) };
   };
-  const trio = (name, coordinated) => [0, 1, 2].map((i) => project(path.join(base, `${name}${i}`), { coordinated }));
+  const real = (arg('--real') ?? '').split(',').filter(Boolean).map((d) => fs.realpathSync(d));
+  const trio = (name, coordinated) => real.length ? real.map((d) => copyReal(d, path.join(base, `${name}-${path.basename(d)}`), { coordinated })) : [0, 1, 2].map((i) => project(path.join(base, `${name}${i}`), { coordinated }));
   const schedule = { sequential: { roots: trio('s', false), args: ['--workers', '1'] }, fixed: { roots: trio('f', false), args: ['--workers', String(WORKERS)], together: true }, scheduler: { roots: trio('c', true), args: ['--workers', String(WORKERS)], together: true, shared: true } };
   const plain = project(path.join(base, 'plain')); const shared = project(path.join(base, 'shared'), { shared: true });
   const forget = (root) => fs.rmSync(path.join(root, '.ukit/storage/test-batches'), { recursive: true, force: true }); // vitest 2 keeps no transform cache of its own
@@ -69,7 +79,7 @@ else if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync
   for (let rep = 1; rep <= reps; rep += 1) {
     const names = Object.keys(schedule); if (rep % 2 === 0) names.reverse();
     for (const name of names) { const r = await arm(schedule[name]); doc.schedule.push({ rep, arm: name, ...r }); save(); console.error(`[schedule] ${rep} ${name}: ${r.wallMs} ms, ${r.cpuS} s CPU, ${r.runs.map((x) => x.verdict)}`); }
-    for (const size of rep % 2 ? [2, FILES] : [FILES, 2]) for (const scene of ['cold', 'warm', 'shared-fixture']) {
+    for (const size of real.length ? [] : rep % 2 ? [2, FILES] : [FILES, 2]) for (const scene of ['cold', 'warm', 'shared-fixture']) {
       const root = scene === 'shared-fixture' ? shared : plain; if (scene !== 'warm') forget(root);
       const r = await arm({ roots: [root], args: ['--batch-files', String(size)] }); doc.batches.push({ rep, batchFiles: size, scene, ...r }); save(); console.error(`[batches] ${rep} ${size} ${scene}: ${r.wallMs} ms, ${r.cpuS} s CPU, ${r.runs[0].verdict}`);
     }

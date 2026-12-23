@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9643 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9670 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -22,6 +22,7 @@ Trong 10000 điều kiện có 9643 điều kiện đạt và 80 điều kiện 
 - Mỗi phiên có một agent chính và tối đa tám agent phụ; agent phụ thứ chín bị từ chối kèm lý do ngắn.
 - Tín hiệu kết thúc bị lặp chỉ trả lại đúng một chỗ; tín hiệu bị mất thì chỗ vẫn được giữ, nên không bao giờ cấp dư.
 - Trong lần chạy thật, chia việc song song rút ngắn thời gian tới kết quả đã tích hợp so với chạy lần lượt.
+- Việc đọc đi làn nhẹ, việc viết mã đi làn chính, việc rủi ro đi làn mạnh; mô hình thật sự chạy được ghi lại lúc kết thúc.
 - Mỗi nhánh giữ đúng mốc xuất phát, bản nháp đang dở của chủ dự án không bị đụng tới.
 - Hợp đồng dùng chung chỉ được sửa một lần, các module phụ thuộc làm tiếp trên bản cuối đó rồi mới kiểm tra chung.
 - Còn bảy chỗ trống cũng không mở thêm bộ test đầy đủ thứ hai khi bộ đầu đang chạy.
@@ -209,7 +210,7 @@ Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 | A08 Hành động cần quyền vẫn bị chặn ở đúng cửa quyền | 2 bản cài đặt, 2 tình huống phát lại |  |
 | A09 Tám việc độc lập chạy song song | 2 phiên AI thật, 1 tình huống phát lại |  |
 | A10 Việc chồng file và test nặng được xếp thứ tự | 5 bản cài đặt |  |
-| A11 Model và mức suy luận khớp từng loại việc | 1 phiên AI thật, 4 tình huống phát lại | việc tăng mức sau nhiều lần hỏng mới thấy ở tình huống phát lại, chưa thấy trong phiên AI thật |
+| A11 Model và mức suy luận khớp từng loại việc | 2 phiên AI thật, 4 tình huống phát lại |  |
 | A12 Preset đã lưu hoạt động trên từng host | 1 phiên AI thật, 4 bản cài đặt |  |
 | A13 Playbook được kích hoạt đúng việc | 1 phiên AI thật, 1 bản cài đặt, 3 tình huống phát lại | phiên AI thật chỉ chạy các Playbook đại diện |
 | A14 Sol nhận đúng yêu cầu gốc và đúng diff | 2 bản cài đặt, 1 tình huống phát lại |  |
@@ -272,13 +273,12 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 277 điều kiện chưa đủ bằng chứng.
+- Còn 250 điều kiện chưa đủ bằng chứng.
 - V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 241, 247, 253, 254, 255, 258, 259.
 - V5-01: chưa kết luận được câu "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy." vì còn điều kiện mở: 381, 382, 387, 388.
 - V5-01: chưa kết luận được câu "Một lỗi mà Sol tìm ra chỉ được đóng khi bản sửa đã nằm trong mã nguồn cuối cùng." vì còn điều kiện mở: 401, 411, 413, 417, 214.
 - V5-01: chưa kết luận được câu "Mỗi yêu cầu chỉ đóng bằng bằng chứng của chính nó; biên nhận thuộc bản khác hoặc ghi UNKNOWN đều bị từ chối." vì còn điều kiện mở: 421, 422, 427, 434.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421.
-- V5-04: chưa kết luận được câu "Việc đọc đi làn nhẹ, việc viết mã đi làn chính, việc rủi ro đi làn mạnh; mô hình thật sự chạy được ghi lại lúc kết thúc." vì còn điều kiện mở: 301, 308, 312.
 - V5-04: chưa kết luận được câu "Tín hiệu kết thúc trễ hoặc lặp chỉ tính một lần; STOP không làm việc khác bị dừng theo." vì còn điều kiện mở: 216.
 - V5-07: chưa kết luận được câu "Sol tìm ra yêu cầu trong phụ lục mà bộ test xanh vẫn bỏ sót; bản không đổi thì không bị soát lại." vì còn điều kiện mở: 422, 224.
 - V5-09: chưa kết luận được câu "Chữ "stop" nằm trong nội dung công việc không còn chặn nhầm, còn những gì 5.2.83 từ chối đúng thì vẫn bị từ chối." vì còn điều kiện mở: 422.
@@ -293,7 +293,7 @@ Số đo trước và sau:
 - V5-13: chưa kết luận được câu "Module ít dùng nhưng còn nơi gọi và ca test cũ duy nhất đều được giữ; bỏ đi một ca như vậy thì bị nêu tên." vì còn điều kiện mở: 421, 426, 427, 225, 227.
 - V5-14: chưa kết luận được câu "Bốn trường hợp A06, A07, A08 và A25 chạy trên bản cài, kỳ vọng được ghi trước bước đầu tiên." vì còn điều kiện mở: 227.
 - V5-15: chưa kết luận được câu "Việc không được đóng khi chỉ còn thiếu một yêu cầu trong phụ lục, và lời từ chối nêu đúng yêu cầu đó." vì còn điều kiện mở: 421, 227.
-- V5-16: chưa kết luận được câu "Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ." vì còn điều kiện mở: 379, 161, 163, 174.
+- V5-16: chưa kết luận được câu "Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ." vì còn điều kiện mở: 379.
 - V5-16: chưa kết luận được câu "Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên." vì còn điều kiện mở: 405.
 - V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 425, 426, 227.
 - V5-17: chưa kết luận được câu "Mỗi mục ghi nhớ quan trọng mang theo phạm vi và nguồn gốc truy được." vì còn điều kiện mở: 254.
