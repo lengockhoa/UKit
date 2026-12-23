@@ -377,7 +377,17 @@ export async function runMission(opts = {}) {
   }
 }
 
-// `--session <key>` addresses another session's goal/mission (default: the Codex session).
+// V5-08: the session a host exports to its shell. A Codex thread (also one started inside a Claude Code shell) keeps the
+// shared Codex key, and so does an environment that names two hosts at once.
+export function hostSessionOf(env = process.env) {
+  const named = String(env.UKIT_HARNESS || '').toLowerCase().replace('claude-code', 'claude');
+  if (named === 'codex' || (!named && (env.CODEX_THREAD_ID || env.CODEX_SESSION_ID || env.CODEX_SANDBOX))) return null;
+  const ids = { claude: env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID, omp: env.OMP_SESSION_ID };
+  const found = Object.keys(ids).filter((h) => ids[h] && (!named || h === named));
+  return found.length === 1 ? { key: String(ids[found[0]]), engine: found[0] } : null;
+}
+
+// `--session <key>` addresses another session's goal/mission (default: the calling session if the mission runtime knows it, else the Codex session).
 function splitSessionArg(rawArgv, defaultKey) {
   let argv = rawArgv; let sessionKey = defaultKey;
   const si = rawArgv.indexOf('--session');
@@ -386,8 +396,8 @@ function splitSessionArg(rawArgv, defaultKey) {
   return { argv, sessionKey };
 }
 
-async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = [], log = console.log, sessionKey: defaultKey = SESSION_KEY, trace = null } = {}) {
-  const { argv, sessionKey } = splitSessionArg(rawArgv, defaultKey);
+async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = [], log = console.log, sessionKey: defaultKey = SESSION_KEY, hostSession = null, trace = null } = {}) {
+  let { argv, sessionKey } = splitSessionArg(rawArgv, defaultKey); let engineName = 'codex';
   const sub = (argv[0] ?? 'status').toLowerCase();
   if (['help', '--help', '-h'].includes(sub)) { printMissionHelp(log); return; }
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
@@ -403,6 +413,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
     if (!store || !graphMod || !redact) { fail('runtime not installed (run `ukit install`).'); return; }
     const safe = (t) => redact.redactText(String(t ?? '')).text;
     const active = store.readActive(projectRoot);
+    // Without this every Claude Code session typed its commands as one shared "codex" session: no goal for its jobs, one lease for all.
+    if (hostSession && !rawArgv.includes('--session') && active?.sessions?.[hostSession.key]) { sessionKey = hostSession.key; engineName = hostSession.engine; }
     const missionId = active?.sessions?.[sessionKey]?.missionId || active?.activeMissionId || null;
     if (trace) Object.assign(trace, { projectRoot, missionId, sessionKey, store, safe });
     const git = async () => {
@@ -664,7 +676,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!text) { fail(`${sub} start needs a ${sub === 'dispatch' ? 'brief' : 'command'}.`); return; }
       if (sub === 'job') {
         if (!missionId) { fail('job start needs an active mission (capture the prompt first).'); return; }
-        const r = await goalMod.jobStart({ projectRoot, missionId, sessionKey, engine: 'codex', taskId: id, command: text, pid: typeof pidFlag === 'string' ? Number(pidFlag) : null });
+        const r = await goalMod.jobStart({ projectRoot, missionId, sessionKey, engine: engineName, taskId: id, command: text, pid: typeof pidFlag === 'string' ? Number(pidFlag) : null });
         if (!r?.ok) { fail(`job ${id} start failed (${r?.reason || 'error'}).`); return; }
         log(r.skipped ? `[UKit] mission: job ${id} not attached (${r.skipped}; ${r.skipped === 'owner-stop' ? 'start nothing until the owner explicitly resumes' : 'a goal starts at the first dispatch'}).` : `[UKit] mission: job ${id} ${r.duplicate ? 'already open' : 'started'} on goal ${r.goalId}.`);
         return;
@@ -680,7 +692,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const ng = await load(projectRoot, 'native-goal.mjs');
         if (ng?.readCodexNativeGoal) nativeGoal = await ng.readCodexNativeGoal({ threadId, cwd: projectRoot, timeoutMs: 3000 });
       }
-      const res = await hooks.dispatchStep({ projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: sessionKey, ukit_harness: 'codex', ...(nativeGoal ? { ukit_native_goal: nativeGoal } : {}), tool_input: { description: text.slice(0, 200), prompt: text, run_in_background: bg, ...(typeof agent === 'string' ? { subagent_type: agent } : {}), ...(typeof taskArg === 'string' ? { task_id: taskArg } : {}), ...(typeof model === 'string' ? { model } : {}), ...(typeof filesArg === 'string' ? { files: filesArg.split(',').map((f) => f.trim()).filter(Boolean) } : {}) } } });
+      const res = await hooks.dispatchStep({ projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: id, session_id: sessionKey, ukit_harness: engineName, ...(nativeGoal ? { ukit_native_goal: nativeGoal } : {}), tool_input: { description: text.slice(0, 200), prompt: text, run_in_background: bg, ...(typeof agent === 'string' ? { subagent_type: agent } : {}), ...(typeof taskArg === 'string' ? { task_id: taskArg } : {}), ...(typeof model === 'string' ? { model } : {}), ...(typeof filesArg === 'string' ? { files: filesArg.split(',').map((f) => f.trim()).filter(Boolean) } : {}) } } });
       if (!res?.ok) { fail(`dispatch ${id} not recorded (${res?.reason || 'error'}).`); return; }
       const v = res.verdict || {};
       if (v.permissionDecision === 'deny') { log(safe(`[UKit] mission: dispatch ${id} REFUSED - ${v.permissionDecisionReason} Do not spawn it.`)); process.exitCode = 1; return; }
