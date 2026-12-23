@@ -180,7 +180,7 @@ export function foldCached(projectRoot, missionId, sessionKey, { persist = true 
     seq = e.seq; anchorId = e.id;
   }
   if (persist && tail.events.length) {
-    try { writeJsonAtomicFile(file, { v: FOLD_VERSION, seq, anchorId, sessions: Object.fromEntries([...states].map(([k, st]) => [k, freeze(st)])) }); } catch { /* cache is best effort */ }
+    try { writeJsonAtomicFile(file, { v: FOLD_VERSION, seq, anchorId, sessions: Object.fromEntries([...states].map(([k, st]) => [k, freeze(st)])) }, { sync: false }); } catch { /* cache is best effort */ }
   }
   return toView(states.get(sessionKey) || newState());
 }
