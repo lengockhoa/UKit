@@ -793,7 +793,9 @@
     "r771": "test:tests/trace/b48/l1-real-run.test.js#UVE:388 two published projects with their own tests, one for vitest an",
     "r772": "test:tests/trace/b48/l1-real-run.test.js#UVE:388 the record shows where UVE was slower than the runner alone: e",
     "r773": "test:tests/trace/b48/l1-real-run.test.js#UVE:486 every step at two sizes has its memory, processor seconds and",
-    "r774": "test:tests/trace/b48/l1-real-run.test.js#UVE:486 choosing the order and the workers is a small part: ranking an"
+    "r774": "test:tests/trace/b48/l1-real-run.test.js#UVE:486 choosing the order and the workers is a small part: ranking an",
+    "r775": "test:tests/trace/b48/l1-sampling.test.js#UVE:154 a profile taken by sampling is not used for the choice of test",
+    "r776": "test:tests/trace/b48/l1-sampling.test.js#UVE:154 sampled memory and earlier durations change the estimate, not"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -949,7 +951,7 @@
     {"id":"151","textSha":"82e33e7380412985","status":"done","evidence":["r28"],"gap":""},
     {"id":"152","textSha":"97c45fda00dc4660","status":"done","evidence":["r29"],"gap":""},
     {"id":"153","textSha":"cad0b8bbd2adee46","status":"done","evidence":["r29","r24"],"gap":""},
-    {"id":"154","textSha":"b60d5d5f5e8124d0","status":"partial","evidence":["r24","r292"],"gap":"No sampled runtime profiling exists, and no check forbids using one as proof."},
+    {"id":"154","textSha":"b60d5d5f5e8124d0","status":"done","evidence":["r775","r776","r24","r292"],"gap":""},
     {"id":"155","textSha":"bfde9bcb4a2fb262","status":"done","evidence":["r24"],"gap":""},
     {"id":"156","textSha":"3e4913b50297af30","status":"done","evidence":["r649","r650","r24","r292","r294"],"gap":""},
     {"id":"157","textSha":"3b640ff60fbf1e7d","status":"done","evidence":["r26","r24"],"gap":""},
