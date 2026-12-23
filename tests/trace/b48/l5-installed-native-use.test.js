@@ -49,7 +49,7 @@ process.stdout.write(JSON.stringify(JSON.parse(r.stdout), (k, v) => (k === 'file
     const stamp = () => { const out = {}; const walk = (rel) => { for (const e of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) { const p = path.posix.join(rel, e.name); if (p === '.git' || p === '.cache/index') continue; if (e.isDirectory()) walk(p); else if (e.isFile()) out[p] = sha256(path.join(root, p)); } }; walk('.'); return out; };
     const before = stamp();
     const r = index('build-index.mjs'); // trigger: the cold build command
-    expect(r.log.find((l) => l.start === 'strip').keys).toEqual(['files', 'maxBytes', 'op', 'protocol', 'root']); // input
+    expect(r.log.find((l) => l.start === 'strip').keys).toEqual(['files', 'maxBytes', 'op', 'protocol', 'root', 'threads']); // input
     expect(r.log.filter((l) => 'end' in l).map((l) => [l.end, l.code, l.ok])).toEqual([['discover', 0, true], ['handshake', 0, true], ['strip', 0, true]]); // return
     expect(stamp()).toEqual(before); // side effects: the index directory only
     expect(fs.readdirSync(path.join(root, '.cache/index'))).toEqual(expect.arrayContaining(INDEX));

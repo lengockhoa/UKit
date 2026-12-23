@@ -228,7 +228,7 @@ export function createSnapshot(root, manifest, { env = process.env, capture = nu
   const tree = path.join(dir, 'tree');
   const release = () => { try { dropSnapshot(dir, project); } catch { /* the next sweep takes it once this process is gone */ } };
   try {
-    if (git(root, ['worktree', 'add', '--detach', '--force', tree, manifest.source.commit]) == null) throw new Error('git worktree add failed');
+    if (git(root, ['-c', 'core.longpaths=true', 'worktree', 'add', '--detach', '--force', tree, manifest.source.commit]) == null) throw new Error('git worktree add failed');
     for (const d of [...manifest.source.dirty, ...Object.entries(manifest.generated).map(([p, h]) => ({ path: p, ...h }))]) {
       const to = inTree(tree, d.path);
       if (d.state === 'missing') { fs.rmSync(to, { force: true }); continue; }

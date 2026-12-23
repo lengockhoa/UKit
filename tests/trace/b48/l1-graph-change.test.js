@@ -1,13 +1,14 @@
 // What the plan makes of files that came, went, moved or changed their imports since the last verified state.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CLI, sh } from '../b27/_uve-fixture.js';
 import { A, O, passed as start, t } from './l1-kit.js';
 
 const open = []; afterEach(async () => { for (const x of open.splice(0)) await x.cleanup(); });
-const passed = (files, prepare) => start(files, prepare, open);
+const passed = (files, prepare, from) => start(files, prepare, open, from);
 const one = (name, n = 1) => `export const ${name} = ${n};\n`;
 const uses = (name, from = name) => t(`import { ${name} } from '../src/${from}.js';`, name);
 const count = (out, what) => Number(new RegExp(`^${what}: (\\d+)`, 'm').exec(out)?.[1] ?? NaN);
@@ -53,8 +54,10 @@ describe('files that changed', () => {
   }, 300_000);
 
   it('UVE:568 UVE:569 UVE:570 letter case: the volume decides whether two spellings are one file', async () => {
-    const p = await passed({ [A]: "import { it, expect } from 'vitest';\nit('holds', async () => { const m = await import('../src/V.js').catch(() => ({})); expect(m).toBeTruthy(); });\n" });
-    const insensitive = fs.existsSync(path.join(p.root, 'SRC/v.js'));
+    // On a volume that tells letter case apart the import has no file: such a test is asked for in every plan.
+    const insensitive = fs.existsSync(path.join(os.tmpdir().replace(/[^/\\]+$/, (s) => (s === s.toUpperCase() ? s.toLowerCase() : s.toUpperCase()))));
+    const p = await passed({ [A]: "import { it, expect } from 'vitest';\nit('holds', async () => { const m = await import('../src/V.js').catch(() => ({})); expect(m).toBeTruthy(); });\n" }, undefined, insensitive ? undefined : 'required,unaffected');
+    expect(fs.existsSync(path.join(p.root, 'SRC/v.js'))).toBe(insensitive);
     let r = await p.status({ 'src/v.js': one('v', 2) }); expect([r.a, r.o]).toEqual(['required', 'unaffected']);
     expect(r.why).toContain(insensitive ? `${A} -> src/v.js` : `unresolved import in ${A}`);
     if (insensitive) return;

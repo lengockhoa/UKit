@@ -40,8 +40,9 @@ export async function repo(files = FILES, { extraBase = {}, index = true } = {})
   const env = { HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex') };
   const p = {
     root, home, write, git, env,
-    // Windows gives a folder free a moment after the last process in it has ended; a process that stays still fails here.
-    cleanup: () => { for (const d of [root, home]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }); },
+    // Windows gives a folder free a moment after the last process in it has ended (seen on the hosted machines: rmSync gave up on the
+    // first EBUSY, its own retry did not wait). A process that stays for good still fails here.
+    cleanup: () => { const end = Date.now() + 8000; for (const d of [root, home]) for (;;) { try { fs.rmSync(d, { recursive: true, force: true }); break; } catch (e) { if (!['EBUSY', 'EPERM', 'ENOTEMPTY'].includes(e.code) || Date.now() > end) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100); } } },
     refresh: (...changed) => sh([REFRESH, '--root', root, ...(changed.length ? ['--changed', ...changed] : [])], root, env),
     cli: (args, extraEnv = {}) => sh([CLI, ...args, '--root', root], root, { ...env, ...extraEnv }),
     json: async (args, extraEnv = {}) => { const r = await p.cli([...args, '--json'], extraEnv); return { ...r, body: JSON.parse(r.stdout) }; },

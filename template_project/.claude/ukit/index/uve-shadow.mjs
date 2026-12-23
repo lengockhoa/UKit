@@ -148,7 +148,7 @@ export function boundAuto(env = process.env) {
 }
 
 export async function runShadow(root, { limit = 24, framework = null, out = null, log = () => {} } = {}) {
-  const git = (cwd, ...a) => spawnSync('git', ['-c', 'core.quotepath=false', ...a], { cwd, encoding: 'utf8', timeout: 600_000, maxBuffer: 64 * 1024 * 1024 });
+  const git = (cwd, ...a) => spawnSync('git', ['-c', 'core.quotepath=false', '-c', 'core.longpaths=true', ...a], { cwd, encoding: 'utf8', timeout: 600_000, maxBuffer: 64 * 1024 * 1024 });
   const fail = (error) => ({ ok: false, error });
   if (git(root, 'rev-parse', 'HEAD').status !== 0) return fail('not a git repository with a commit');
   if (!out && uve.ledgerLinked(root)) return fail(uve.LINKED_LEDGER); // before the long run, not after it
@@ -169,7 +169,7 @@ export async function runShadow(root, { limit = 24, framework = null, out = null
   const refresh = (f) => node([path.join(HERE, 'refresh-index.mjs'), '--root', box, ...(f ? ['--changed', f] : [])]);
   try {
     const t0 = performance.now();
-    const c = git(root, 'clone', '-q', '--no-hardlinks', '--', root, box); // own .git: nothing is registered in the project's repository
+    const c = git(root, 'clone', '-q', '--no-hardlinks', '--', root, box); // own .git: nothing is registered in the project's repository. Long paths: Windows git refuses to write them unless told
     if (c.status !== 0) return fail(`clone failed: ${(c.stderr ?? '').trim().slice(0, 200)}`);
     const head = git(root, 'rev-parse', 'HEAD').stdout.trim();
     if (git(box, 'checkout', '-q', '--detach', head).status !== 0) return fail('checkout of HEAD failed');

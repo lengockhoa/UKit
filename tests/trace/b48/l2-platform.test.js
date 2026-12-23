@@ -121,7 +121,7 @@ describe('UVE part 2: the installed engine on this platform', () => {
   it('UVE-P2:L503 a comparison runs in its own snapshot and leaves the working tree as it was', async () => {
     write('src/manday.js', `${FILES['src/manday.js']}// my unsaved work\n`); const before = git('status', '--porcelain', '-uall');
     const r = await engine('uve', 'shadow', '--limit', '2'); step('snapshot', r.json?.stats ?? null);
-    expect(r.json?.stats?.comparisons, r.err + r.out).toBeGreaterThan(0); expect(git('status', '--porcelain', '-uall')).toBe(before);
+    expect(r.json?.stats, r.err + r.out).toBeTruthy(); expect(r.json.stats.comparisons).toBeGreaterThan(0); expect(git('status', '--porcelain', '-uall')).toBe(before);
     expect(git('worktree', 'list').trim().split('\n')).toHaveLength(1); write('src/manday.js', FILES['src/manday.js']);
   }, 300_000);
   const HELD = (wait) => `import { it, expect } from 'vitest';\nimport fs from 'node:fs';\nimport { spawn } from 'node:child_process';\nit('leaves a helper', async () => { const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }); c.unref(); fs.writeFileSync('.cache/pids', c.pid + ' ' + process.pid); await new Promise((r) => setTimeout(r, ${wait})); expect(1).toBe(1); });\n`;

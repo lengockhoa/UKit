@@ -94,7 +94,7 @@ describe.skipIf(!available)('b48 l5: both arms on an installed project', () => {
     const run = (env) => { const before = tree(); const r = index('build-index.mjs', { env }); expect(tree()).toEqual(before); expect(r.code).toBe(0); return r; };
     try {
       const on = run({}); const off = run({ UKIT_NATIVE: '0' }); expect([status().resolved.ok, status({ UKIT_NATIVE: '0' }).resolved]).toEqual([true, { ok: false, reason: 'disabled' }]);
-      expect(on.log.find((l) => l.start === 'strip')).toMatchObject({ keys: ['files', 'maxBytes', 'op', 'protocol', 'root'] });
+      expect(on.log.find((l) => l.start === 'strip')).toMatchObject({ keys: ['files', 'maxBytes', 'op', 'protocol', 'root', 'threads'] });
       expect(on.log.filter((l) => 'end' in l).map((l) => [l.end, l.code, l.ok])).toEqual([['discover', 0, true], ['handshake', 0, true], ['strip', 0, true]]);
       expect(off.log).toEqual([]);
       plantBroken(); expect(status().resolved).toMatchObject({ ok: false, reason: 'checksum-mismatch' });
