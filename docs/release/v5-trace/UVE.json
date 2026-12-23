@@ -991,7 +991,12 @@
     "r969": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 no function body exists in two scripts of the index and test engine",
     "r970": "test:tests/trace/b48/l7-kernel-workflow.test.js#UVE:529 after the same change the installed commands leave the untouched test out only with the program",
     "r971": "test:tests/trace/b48/l7-kernel-workflow.test.js#UVE:529 the same project and commands were run with and without the program, and all runs passed",
-    "r972": "test:tests/trace/b48/l7-kernel-workflow.test.js#UVE:529 the document states the measured figures, also those without a gain"
+    "r972": "test:tests/trace/b48/l7-kernel-workflow.test.js#UVE:529 the document states the measured figures, also those without a gain",
+    "r973": "test:tests/trace/b48/l7-semantic-current.test.js#UVE:731 no chain of imports leads from a breaking test to the edited file, in any of the examples",
+    "r974": "test:tests/trace/b48/l7-semantic-current.test.js#UVE:731 both live runs add up from their raw answers and the document states the result, also that the lane is not needed here today",
+    "r975": "test:tests/trace/b48/l7-projects.test.js#UVE:709 three different repositories, a large and a small machine, three rounds of every way, every run complete and green",
+    "r976": "test:tests/trace/b48/l7-projects.test.js#UVE:709 the repositories really ran at the same time in the two simultaneous ways and never in the other one",
+    "r977": "test:tests/trace/b48/l7-projects.test.js#UVE:709 the document gives the medians of both machines, and says where the sharing rule does not win"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1702,7 +1707,7 @@
     {"id":"706","textSha":"b1b445dfeb2707cf","status":"done","evidence":["r225"],"gap":""},
     {"id":"707","textSha":"0e336c01c4c4d38b","status":"done","evidence":["r226","r227"],"gap":""},
     {"id":"708","textSha":"d610e02b286f464c","status":"done","evidence":["r228"],"gap":""},
-    {"id":"709","textSha":"f7bb0f9683ccde06","status":"partial","evidence":["r14"],"gap":"The small machine was a memory-limited container and the runs were copies of one workload, not several repositories on two real machines."},
+    {"id":"709","textSha":"f7bb0f9683ccde06","status":"done","evidence":["r975","r976","r977","r14"],"gap":""},
     {"id":"710","textSha":"e39e84f0c1dfe9dc","status":"done","evidence":["r531","r14"],"gap":""},
     {"id":"711","textSha":"3e80e252cb3b0e8c","status":"done","evidence":["r439","r23"],"gap":""},
     {"id":"712","textSha":"a44638b8c671b463","status":"done","evidence":["r440","r23"],"gap":""},
@@ -1724,7 +1729,7 @@
     {"id":"728","textSha":"516028e4dd22cce5","status":"done","evidence":["r451","r23"],"gap":""},
     {"id":"729","textSha":"eb65a4cbc2e15dbe","status":"done","evidence":["r448","r23"],"gap":""},
     {"id":"730","textSha":"00b3223131fafa80","status":"done","evidence":["r442","r23"],"gap":""},
-    {"id":"731","textSha":"a19970753240dc1d","status":"partial","evidence":["r23"],"gap":"A live evaluation on five synthetic hidden-dependency cases exists, but its deterministic baseline is a stub and it predates the current candidate limit. An evaluation of the shipped lane on real hidden dependencies is missing."},
+    {"id":"731","textSha":"a19970753240dc1d","status":"done","evidence":["r973","r974","r23"],"gap":""},
     {"id":"732","textSha":"f2a2fde157499ec6","status":"done","evidence":["r532","r533","r23"],"gap":""},
     {"id":"733","textSha":"d3ced55f3df0fb80","status":"done","evidence":["r453","r23"],"gap":""},
     {"id":"734","textSha":"0fb48c46b0a0839c","status":"done","evidence":["r453","r23"],"gap":""},

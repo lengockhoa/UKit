@@ -75,3 +75,22 @@ Setup: `docker run --platform linux/arm64 --memory 2500m --memory-swap 2500m --c
   a session that starts right after another one gets one worker for a while even when the machine is free again. That happened in two of three rounds.
 - Nothing was read from the disk (the files were still in memory). Writing grows with the number of processes started, not with parallelism.
 - The unstable test got exactly two attempts in every way of running and never changed the verdict.
+
+### Three different repositories at once, on a large and a small machine (2026-12-23)
+
+ufo and defu (Vitest) and commander.js (Jest) at fixed commits, 1,873 cases together, three rounds per way; every run passed with the
+same case counts (`docs/release/evidence/v5-b48-l7-projects.json`; Linux: CI run 51349601157). Medians:
+
+| machine | way | wall s | CPU s | peak memory MB (all processes) | processes at once |
+|---|---|---|---|---|---|
+| 10 cores, 24 GB (Mac, other work running) | one after the other, one worker | 21.3 | 24.8 | 627 | 13 |
+| 10 cores, 24 GB (Mac, other work running) | at once, eight workers each | 5.6 | 24.2 | 1920 | 25 |
+| 10 cores, 24 GB (Mac, other work running) | at once, sharing rule | 16.5 | 27.5 | 835 | 17 |
+| 4 cores, 16 GB (hosted Linux) | one after the other, one worker | 19.8 | 28.3 | 433 | 7 |
+| 4 cores, 16 GB (hosted Linux) | at once, eight workers each | 9.0 | 30.8 | 1734 | 24 |
+| 4 cores, 16 GB (hosted Linux) | at once, sharing rule | 15.3 | 26.1 | 765 | 10 |
+
+- With these small suites eight workers each is the fastest way on both machines, also on the one with four cores. The sharing rule ends
+  sooner than one after the other and needs about half the memory of eight workers each; it does not win on time.
+- Memory was never short (at least 11 GB free on the Mac, 13 GB on the runner), so these runs say nothing about a machine without free memory;
+  the memory-limited container above does.

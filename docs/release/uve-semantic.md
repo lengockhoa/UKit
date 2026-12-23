@@ -60,3 +60,26 @@ Verdict: with excerpts, live recall beats the deterministic baseline on this set
 - Excerpt prompts need a larger state budget than the shipped default.
 - False positives appeared in pass 2.
 - The deterministic baseline is a stub, not a run of the real selector.
+
+## Live evaluation on working code (2026-12-23)
+
+`scripts/bench/uve-semantic-live.mjs`: a small shop project with 27 test files and eight one-line edits. Each edit breaks a test that
+no static import connects to the edited file (path built at run time, a value that travels through a database file, an event name, a
+file another package reads). The breaking tests are found by running the whole suite, not by a label somebody wrote. The baseline is
+the real plan, each edit was asked three times, observed model `gpt-6-luna`.
+
+| | plan of commit `660a0cc0` | plan of commit `111e2cb0` |
+|---|---|---|
+| breaking tests the plan missed (24 plans) | 27 | 0 |
+| of those named by the model | 27 | - |
+| tests added that did not break | 14 | 5 |
+| same lane with file names only (8 plans) | 3 of 9 | not run |
+| calls, median time per call | 78, 5.7 s | 72, 4.8 s |
+
+(`docs/release/evidence/v5-b48-l2-semantic.json` and `v5-b48-l7-semantic-current.json`.)
+
+- The model can find a dependency that imports do not show, if it sees excerpts. With names only it mostly does not.
+- Since then the plan itself keeps every test with an unresolved link and selects all nine breaking tests without the model. On this
+  project the lane now adds only cost and a few unneeded tests.
+- Therefore the lane stays EXPERIMENTAL and off by default. The project was written by the author of the lane; the evaluation by somebody
+  else on real changes, which the status line asks for, still does not exist.
