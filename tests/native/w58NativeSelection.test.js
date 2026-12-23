@@ -270,7 +270,7 @@ describe.skipIf(!hasHost)('V5-16 real host prebuild selection and CLI use', () =
     const fresh = { env: {}, nativeDir: dir };
     expect(describeNativeCapability(fresh)).toMatchObject({ backend: 'native', reason: 'installed', handshake: false });
     expect(await getNativeCapabilities(fresh)).toEqual(expect.arrayContaining(['discover', 'hash', 'grep', 'strip', 'impact']));
-    expect(describeNativeCapability(fresh)).toMatchObject({ ops: ['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute'], handshake: true });
+    expect(describeNativeCapability(fresh)).toMatchObject({ ops: ['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute', 'closure'], handshake: true });
   });
 });
 

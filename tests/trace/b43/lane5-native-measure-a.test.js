@@ -192,9 +192,9 @@ if (!registering) {
       const stray = rec.prebuild.guardDiff.filter((c) => !underNativeDir(c));
       if (rec.prebuild.guardDiff.length !== 2 || stray.length > 0) throw new Error(`the owner write scope escaped .claude/ukit/native (${JSON.stringify(rec.prebuild.guardDiff)})`);
       if (rec.prebuild.guardRoots[0] !== '.') throw new Error('the guard did not watch the whole project root');
-      if (JSON.stringify(rec.loader.nativeOps) !== JSON.stringify(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute'])) throw new Error(`the operation surface differs from the shipped contract (${JSON.stringify(rec.loader.nativeOps)})`);
+      if (JSON.stringify(rec.loader.nativeOps) !== JSON.stringify(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute', 'closure'])) throw new Error(`the operation surface differs from the shipped contract (${JSON.stringify(rec.loader.nativeOps)})`);
       if (JSON.stringify(rec.loader.capabilities) !== JSON.stringify(rec.loader.nativeOps)) throw new Error(`the installed artifact does not offer exactly the contract (${JSON.stringify(rec.loader.capabilities)})`);
-      const wantedAnswers = { discover: ['a.js'], hash: true, grep: [1], strip: 'const keep = 1; \n', schedule: [['a.js']], select: ['required', 'unaffected'], judge: ['FAIL', ['a']], impact: ['cold-state'], execute: [null, [], '42'] };
+      const wantedAnswers = { discover: ['a.js'], hash: true, grep: [1], strip: 'const keep = 1; \n', schedule: [['a.js']], select: ['required', 'unaffected'], judge: ['FAIL', ['a']], impact: ['cold-state'], execute: [null, [], '42'], closure: [[0, 1, 2]] };
       if (JSON.stringify(rec.loader.opAnswers) !== JSON.stringify(wantedAnswers)) throw new Error(`an operation did not give its real answer (${JSON.stringify(rec.loader.opAnswers)})`);
       if (rec.loader.unknownOp !== 'unknown-op') throw new Error(`the loader accepted an operation outside the contract (${rec.loader.unknownOp})`);
       if (rec.parity.report.malformedRequest.native.unknownOp !== 'unknown-op') throw new Error('the unknown-op limit is not enforced by the real binary');

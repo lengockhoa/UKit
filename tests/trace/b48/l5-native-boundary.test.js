@@ -51,6 +51,9 @@ const canon = (v) => JSON.stringify(v, (k, x) => (x === undefined ? null : x && 
   for (const [name, q, left] of [['reached', {}, 2], ['other-file', { seeds: [{ node: 6, changed: true }] }, 3], ['uncertain', { certain: false }, 0], ['not-proven', { proven: [0, 1] }, 1], ['not-indexed', { tests: [{ node: 1, indexed: false }, { node: 3, indexed: true }] }, 1], ['setup-file', { edges: [[7, 5]], support: [7] }, 0]]) {
     const ask = { ...base, ...q }; const r = await n.runNativeOp('select', ask); const a = r.ok ? r.value.tests.map((t) => t.class) : null; const off = await js(() => n.runNativeOp('select', ask));
     seen.push([name, eq(a, wanted(ask)) && a.filter((c) => c === 'unaffected').length === left && off.ok === false]); }
+  const list = (q, back) => { const at = new Set(q); for (const f of at) for (const [a, b] of base.edges) if ((back ? b : a) === f) at.add(back ? a : b); return [...at].sort(); }; const uses = names.map((_, i) => base.edges.filter(([a]) => a === i).map(([, b]) => b)); const got = [];
+  for (const [name, starts, back] of [['uses', [[0], [1], [3]], false], ['used-by', [[5], [6], [0]], true], ['group', [[1, 2], []], false]]) { const ask = { uses, starts, back }; const r = await n.runNativeOp('closure', ask); const off = await js(() => n.runNativeOp('closure', ask)); got.push([name, r.ok && eq(r.value.files.map((x) => x.sort()), starts.map((s) => list(s, back))) && off.ok === false]); }
+  put('closure', got.map((s) => s[0]), got.filter((s) => !s[1]).map((s) => s[0]));
   put('select', seen.map((s) => s[0]), seen.filter((s) => !s[1]).map((s) => s[0])); }
 // a run of batches, through the installed command: the native program starts them, or the runner does where none runs
 { const { spawnSync } = await import('node:child_process'); const seen = [];
@@ -111,8 +114,8 @@ describe.skipIf(!available)('b48 l5: native boundary', () => {
     const first = p.prove(OPS); expect(first.code, `${first.out}${JSON.stringify(p.runs())}`).toBe(0);
     expect(report()).toEqual({ ...Object.fromEntries(['discover', 'hash', 'grep', 'strip'].map((op) => [op, { cases: all, bad: [] }])), impact: { cases: ['cold', 'warm', 'changed'], bad: [] },
       schedule: { cases: ['slots', 'memory', 'cases', 'workers', 'shared', 'failed-first'], bad: [] }, judge: { cases: ['clean', 'failed', 'cut-off', 'not-run', 'lost-test', 'nothing'], bad: [] }, select: { cases: ['reached', 'other-file', 'uncertain', 'not-proven', 'not-indexed', 'setup-file'], bad: [] },
-      execute: { cases: ['passes', 'fails', 'first-failure', 'no-report', 'over-time'], bad: [] } });
-    expect(p.runs().at(-1).observed.output).toContain('discover 7, hash 7, grep 7, strip 7, impact 3, schedule 6, select 6, judge 6, execute 5, missing , wrong');
+      execute: { cases: ['passes', 'fails', 'first-failure', 'no-report', 'over-time'], bad: [] }, closure: { cases: ['uses', 'used-by', 'group'], bad: [] } });
+    expect(p.runs().at(-1).observed.output).toContain('discover 7, hash 7, grep 7, strip 7, impact 3, schedule 6, select 6, judge 6, execute 5, closure 3, missing , wrong');
     expect(p.close().verdict).toBe('closable');
     // a run that selected nothing for an operation is not parity
     edit(p.root, 'tools/ops.mjs', ["put('impact', seen.map((s) => s[0])", "put('impact', []"]);

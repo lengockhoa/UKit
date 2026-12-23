@@ -4,6 +4,7 @@ use std::sync::mpsc::Receiver;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use crate::closure::{closure, ClosureRequest};
 use crate::discover::{discover, DiscoverRequest};
 use crate::execute::{execute, ExecuteRequest};
 use crate::grep::{grep, GrepRequest};
@@ -18,7 +19,7 @@ use crate::strip::{strip, StripRequest};
 /// an artifact whose handshake reports a different protocol.
 pub const PROTOCOL_VERSION: u32 = 1;
 
-pub const CAPABILITIES: &[&str] = &["discover", "hash", "grep", "strip", "impact", "schedule", "select", "judge", "execute"];
+pub const CAPABILITIES: &[&str] = &["discover", "hash", "grep", "strip", "impact", "schedule", "select", "judge", "execute", "closure"];
 /// Protocol versions this binary can speak. `protocol` in the handshake stays
 /// 1 (legacy loaders compare it for equality); v2 clients read `protocols`.
 pub const SUPPORTED_PROTOCOLS: &[u32] = &[1, 2];
@@ -220,6 +221,10 @@ fn handle_v1(raw: &[u8], ctx: &Ctx, inbox: Option<&Receiver<Value>>) -> Value {
         "execute" => match serde_json::from_slice::<ExecuteRequest>(raw) {
             Ok(req) => execute(&req, ctx, inbox),
             Err(e) => error("bad-request", format!("invalid execute request: {e}")),
+        },
+        "closure" => match serde_json::from_slice::<ClosureRequest>(raw) {
+            Ok(req) => closure(&req),
+            Err(e) => error("bad-request", format!("invalid closure request: {e}")),
         },
         other => error("unknown-op", format!("unsupported op: {other}")),
     }

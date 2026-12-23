@@ -21,9 +21,9 @@ describe.skipIf(!hostBin || process.platform === 'win32')('V5-16 hotspot profili
   // V5-16 #104 #40
   it('every migrated batch op except impact has a bench that measures a speedup against the JS reference with zero mismatches', () => {
     const root = makeFixtureRepo(tmps);
-    // Batches over file contents. The decisions of a run are timed by their own drivers; execute waits for the tests it runs and has no second program to be compared with here.
+    // Batches over file contents. The decisions of a run are timed by their own drivers; execute waits for the tests it runs; it and closure have no JavaScript twin to be compared with here.
     const decisions = { impact: ['scripts/native/bench-impact.mjs', "'impact'"], schedule: ['tests/trace/b48/l1-kernel-ops.mjs', 'scheduleNative'], select: ['tests/trace/b48/l1-kernel-ops.mjs', 'planNative'], judge: ['tests/trace/b48/l1-kernel-ops.mjs', 'judgeNative'] };
-    const benched = NATIVE_OPS.filter((op) => !(op in decisions) && op !== 'execute');
+    const benched = NATIVE_OPS.filter((op) => !(op in decisions) && !['execute', 'closure'].includes(op));
     expect(benched).toEqual(['discover', 'hash', 'grep', 'strip']);
     for (const op of benched) {
       const r = runBench(op, [root, '--runs', '1'], { UKIT_NATIVE_BIN: hostBin });

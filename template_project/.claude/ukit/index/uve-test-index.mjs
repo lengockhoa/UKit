@@ -161,7 +161,7 @@ function collectionInputs(root, projectRoot, runner, extra) {
   const keyOf = (file, files, more = null) => uve.sha256(uve.canonical({ file, setup, more, files: Object.fromEntries([...files].sort().map((f) => [f, hasher.file(f)])) }));
   const py = new Map(); const conftests = [];
   for (const f of hasher.list()) if (f.endsWith('.py')) { const n = f.endsWith('__init__.py') ? path.posix.basename(path.posix.dirname(f)) : path.posix.basename(f, '.py'); py.set(n, [...(py.get(n) ?? []), f]); if (path.posix.basename(f) === 'conftest.py') conftests.push(f); }
-  return { hasher, shared, of(file) {
+  return { hasher, shared, prepare: (files) => { if (graph) uve.followImports(graph, files.filter((f) => !f.endsWith('.py'))); }, of(file) {
     if (file.endsWith('.py')) {
       const { files, dynamic } = pythonClosure(file, py, hasher); let reason = dynamic;
       const near = conftests.filter((c) => file.startsWith(c.slice(0, -'conftest.py'.length)));
@@ -171,7 +171,7 @@ function collectionInputs(root, projectRoot, runner, extra) {
     }
     if (!graph) return { key: null, reason: `${idx.reason ?? 'no code index'}: its imports are unknown`, literal: null, closure: new Set([file]), direct: [], packages: [] };
     const fp = uve.evidenceFingerprint(file, graph, hasher, shared);
-    const closure = uve.forwardClosure(graph, file); const literal = literalCases(hasher.text(file) ?? '');
+    const closure = uve.forwardClosure(graph, file) ?? new Set([file]); const literal = literalCases(hasher.text(file) ?? '');
     return { key: keyOf(file, closure, literal == null ? fp.key : null), reason: fp.reason, literal, closure, direct: [...(graph.fwd.get(file) ?? [])], packages: [...(graph.packages.get(file) ?? [])] };
   } };
 }
@@ -267,7 +267,7 @@ export function discoverIndexed(ctx, adapter, { only = null, config = {}, resour
   const index = persist ? readTestIndex(ctx.storage, adapter.name) : { schema: TEST_INDEX_SCHEMA, framework: adapter.name, files: {}, retired: {} };
   const runner = { name: adapter.name, version: universe.version ?? null };
   const inputs = collectionInputs(ctx.root, ctx.projectRoot ?? ctx.root, runner, [...(ctx.extra ?? []), ...(universe.plugins ?? [])]);
-  const known = new Map(wanted.map((f) => [f, inputs.of(f)]));
+  inputs.prepare(wanted); const known = new Map(wanted.map((f) => [f, inputs.of(f)]));
   const listing = universe.listsCases !== false; const why = {};
   const stale = wanted.filter((f) => {
     const e = index.files[f]; const i = known.get(f);

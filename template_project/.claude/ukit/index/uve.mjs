@@ -221,7 +221,7 @@ export function buildGraph(root, index) {
   };
   const mapped = new Set((index.testsMap ?? []).flatMap((m) => m.tests ?? [])); // tied to their sources by the tests map
   const indexedSha = new Map(index.files.map((f) => [f.filePath, f.sha256]));
-  const graph = { fwd, rev, unresolved, nodes, known, packages, indexedSha, reader, mapped, ...projectSpecifiers(root, index, packages) };
+  const graph = { root, fwd, rev, unresolved, nodes, known, packages, indexedSha, reader, mapped, ...projectSpecifiers(root, index, packages) };
   let support = null;
   Object.defineProperty(graph, 'support', { enumerable: false, get: () => (support ??= runnerSupport(root, graph, resolve)) });
   return graph;
@@ -244,11 +244,13 @@ function runnerSupport(root, graph, resolve) {
   };
   const pkg = readJson(path.join(root, 'package.json'));
   for (const k of ['vitest', 'jest', 'mocha', 'ava', 'babel']) if (pkg?.[k]) named('package.json', JSON.stringify(pkg[k]));
-  for (const f of seen) { // grows while it is walked
-    for (const n of graph.fwd.get(f) ?? []) seen.add(n);
-    if (/\.([cm]?[jt]s|json|ya?ml)$|rc$/.test(f)) named(f, readText(path.join(root, f)) ?? '');
+  // The imports of these files are followed by the native program, the names in their text are read here, until neither adds one.
+  // Without its answer the set is `incomplete`: no key is made from it and every test runs.
+  for (const read = new Set(); ;) {
+    if ([...seen].some((f) => !read.has(f) && graph.fwd.get(f)?.size)) { const all = follow(graph, [[...seen]]); if (!all) seen.incomplete = true; for (const f of all?.files[0] ?? []) seen.add(f); }
+    const fresh = [...seen].filter((f) => !read.has(f)); if (!fresh.length) return seen;
+    for (const f of fresh) { read.add(f); if (/\.([cm]?[jt]s|json|ya?ml)$|rc$/.test(f)) named(f, readText(path.join(root, f)) ?? ''); }
   }
-  return seen;
 }
 
 // True when every mention of the changed file's name in a runner file is a whole fixed path that is certainly another file.
@@ -264,12 +266,35 @@ function namesOnlyOthers(root, file, text, changed) {
   return !rest.includes(base);
 }
 
-export function forwardClosure(graph, start) {
-  const seen = new Set([start]);
-  const stack = [start];
-  while (stack.length) for (const n of graph.fwd.get(stack.pop()) ?? []) if (!seen.has(n)) { seen.add(n); stack.push(n); }
-  return seen;
+// What a file depends on, or with `back` what depends on it, is computed by the native `closure` op alone; here are only the imports
+// each file states. { files, from } per group of starts (from: the start that led to a file, only with `back`), null without an answer.
+const rowsOf = new WeakMap(); // the imports of a graph, as numbers
+export function follow(graph, groups, { back = false } = {}) {
+  let rows = rowsOf.get(graph);
+  if (!rows) {
+    const names = []; const at = new Map(); const uses = [];
+    const id = (f) => { let i = at.get(f); if (i === undefined) { i = names.length; at.set(f, i); names.push(f); uses.push([]); } return i; };
+    for (const [f, tos] of graph.fwd) { const i = id(f); uses[i] = [...tos].map(id); }
+    rowsOf.set(graph, rows = { names, uses, id });
+  }
+  const { names, uses, id } = rows; const starts = groups.map((g) => [...g].map(id)); const env = nativeEnv(graph.root ?? PACKAGE_ROOT);
+  const r = nativeIsOurs({ env }) ? runNativeOpSync('closure', { uses, starts, back }, { timeoutMs: 20_000, env }) : { ok: false };
+  const named = (lists) => lists.map((list) => list.map((n) => names[n]));
+  return r.ok && r.value.files?.length === groups.length ? { files: named(r.value.files), from: named(r.value.from) } : null;
 }
+const closures = new WeakMap(); const CLOSURES_AT_ONCE = 1000; // bounds the size of one answer
+/** Follows the imports of many files with few questions; forwardClosure then answers from here. */
+export function followImports(graph, files) {
+  let known = closures.get(graph); if (!known) closures.set(graph, known = new Map());
+  const open = [...new Set(files)].filter((f) => !known.has(f));
+  for (let i = 0; i < open.length; i += CLOSURES_AT_ONCE) {
+    const part = open.slice(i, i + CLOSURES_AT_ONCE); const answer = follow(graph, part.map((f) => [f]));
+    part.forEach((f, k) => known.set(f, answer && new Set(answer.files[k])));
+  }
+  return known;
+}
+/** A file and everything it imports, directly or not; null when the native program does not answer. */
+export const forwardClosure = (graph, start) => followImports(graph, [start]).get(start);
 
 // ---------------------------------------------------------------- conservative triggers
 
@@ -504,7 +529,7 @@ function runnerInputs(graph, hasher) {
 export function evidenceFingerprint(testFile, graph, hasher, shared) {
   const none = (reason) => ({ key: null, reason, parts: null });
   if (!graph.nodes.has(testFile) && !hasher.file(testFile)) return none('the test file cannot be read');
-  const closure = forwardClosure(graph, testFile);
+  const closure = forwardClosure(graph, testFile); if (!closure || graph.support?.incomplete) return none('native-unavailable: nothing followed its imports');
   const files = {};
   let reason = null;
   for (const n of closure) {
@@ -614,7 +639,7 @@ const keepEnv = (root, testFile, env) => { if (!stateDirSafe(root, latestDir(roo
 export function recordEnvironment(root, files, { runner = {}, index = loadIndex(root) } = {}) {
   if (!files.length) return true; if (!index.ok) return false;
   const graph = buildGraph(root, index); const hasher = createHasher(root); const shared = sharedInputs(root, hasher, runner); try { ensureIntegrityKey(); } catch { return false; }
-  return files.filter((f) => { const { env } = evidenceFingerprint(f, graph, hasher, shared); return !env || !keepEnv(root, f, env); }).length === 0;
+  followImports(graph, files); return files.filter((f) => { const { env } = evidenceFingerprint(f, graph, hasher, shared); return !env || !keepEnv(root, f, env); }).length === 0;
 }
 
 /** Why a test has no reusable evidence: the inputs that changed since its last recorded pass, or what is wrong with the evidence. */
@@ -1042,7 +1067,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   const decide = ({ seeds = [], relations = [], support = [], guards = () => false, edited = () => false, hidden = [], links = [] }) => {
     const t0 = performance.now(); const shared = sharedOnce ??= sharedInputs(root, hasher, runner);
     const names = []; const at = new Map(); const id = (f) => { let i = at.get(f); if (i === undefined) { i = names.length; at.set(f, i); names.push(f); } return i; };
-    const prints = new Map(); const edges = [];
+    const prints = new Map(); const edges = []; followImports(planGraph, universe.filter((f) => indexed.has(f) && !edited(f)));
     const tests = universe.map((f) => {
       const indexedTest = indexed.has(f); const own = edited(f);
       if (indexedTest && !own) prints.set(f, evidenceFingerprint(f, planGraph, hasher, shared));
@@ -1082,7 +1107,8 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
       // Freeze the planned evidence key of everything that may run: recordEvidence re-hashes at record time and compares.
       const hasher2 = createHasher(root);
       const shared2 = sharedInputs(root, hasher2, runner);
-      for (const f of Object.keys(files)) if (files[f].key === undefined) files[f].key = evidenceKey(f, planGraph ?? (planGraph = buildGraph(root, planIdx)), hasher2, shared2);
+      const open = Object.keys(files).filter((f) => files[f].key === undefined); planGraph ??= buildGraph(root, planIdx); followImports(planGraph, open);
+      for (const f of open) files[f].key = evidenceKey(f, planGraph, hasher2, shared2);
     }
     cost.cachingMs += performance.now() - t0; plan.keysFrozen = Boolean(planIdx?.ok);
     const { needs } = declaredNeeds(root); for (const f of Object.keys(files)) { const n = needsOf(needs, f); if (n.length) files[f].needs = n.map((x) => `${x.kind} ${x.name}`); }
@@ -1137,15 +1163,16 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   const seedsReal = [];
   const directTests = new Map();
   let highImpact = null;
+  const editedTests = examined.filter(inReg); const users = editedTests.length ? follow(graph, editedTests.map((f) => [f]), { back: true })?.files : null;
+  const leaves = new Set(editedTests.filter((_, i) => users?.[i].length === 1));
   for (const f of examined) {
-    const trig = triggerFor(f);
+    const trig = triggerFor(f); if (!trig && (graph.support.incomplete || (editedTests.length && !users))) return all('native-unavailable: nothing followed the imports, so every test runs');
     if (trig) return all(`shared-input-changed: ${f} (${trig})`);
     if (graph.support.has(f)) return all(`shared-input-changed: ${f} (loaded by the test runner for every test)`);
     const exists = fs.existsSync(path.join(root, f));
     const incoming = graph.rev.get(f)?.size ?? 0;
-    // A leaf test (nobody imports it) only affects itself: it needs no index freshness.
-    if (inReg(f) && incoming === 0 && exists) { directTests.set(f, 'test file changed'); continue; }
-    if (inReg(f) && !exists) continue; // deleted leaf test: nothing left to run
+    // A leaf test (nothing depends on it) only affects itself: it needs no index freshness. A deleted one leaves nothing to run.
+    if (leaves.has(f)) { if (exists) directTests.set(f, 'test file changed'); continue; }
     if (!graph.nodes.has(f) || !CODE_EXT.has(path.extname(f)) && !graph.rev.has(f)) return all(`changed-not-in-import-graph: ${f}`);
     if (!exists) return all(`changed-file-deleted-index-stale: ${f}`);
     const st = fs.statSync(path.join(root, f));
@@ -1477,7 +1504,7 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
   const shared = sharedInputs(root, hasher, runner);
   const pid = keepProjectId(root);
   try { ensureIntegrityKey(); } catch { /* an unwritable home records nothing below */ }
-  let written = 0;
+  let written = 0; followImports(graph, passedFiles);
   const invalidated = [];
   for (const f of passedFiles) {
     const fr = summary.fileResults?.[f];

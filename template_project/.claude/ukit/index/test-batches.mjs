@@ -2029,7 +2029,7 @@ export function freezeFullRunKeys(ctx, framework, root) {
     const graph = uve.buildGraph(root, idx);
     const hasher = uve.createHasher(root);
     const shared = uve.sharedInputs(root, hasher, runner);
-    const files = {};
+    const files = {}; uve.followImports(graph, (disc.files ?? []).map(toPosix));
     for (const f of (disc.files ?? []).map(toPosix)) files[f] = { key: uve.evidenceKey(f, graph, hasher, shared) ?? undefined };
     return { runner, universe: (disc.files ?? []).map(toPosix), plan: { keysFrozen: true, files } };
   } catch { return null; }
