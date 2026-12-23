@@ -1,0 +1,7 @@
+# The same source gives the same bytes in every folder: no debug map with object paths (macOS),
+# and neither a time stamp nor a debug entry in the program header (Windows).
+[target.'cfg(target_os = "macos")']
+rustflags = ["-C", "link-arg=-Wl,-S"]
+
+[target.'cfg(target_env = "msvc")']
+rustflags = ["-C", "link-arg=/Brepro", "-C", "link-arg=/DEBUG:NONE"]
