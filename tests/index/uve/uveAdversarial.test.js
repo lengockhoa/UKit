@@ -24,7 +24,7 @@ const symlinkOk = process.platform !== 'win32';
 const statuses = (pl) => Object.fromEntries(Object.entries(pl.files).map(([f, e]) => [f, e.status]));
 const plan = (p, changed = ['src/leaf.js']) => buildPlan({ root: p.root, universe: universeOf(p.root), changed, index: p.index(), lastEnv: null });
 const keyOf = (p, f = 'tests/b.test.js') => { const h = createHasher(p.root); return evidenceKey(f, buildGraph(p.root, p.index()), h, sharedInputs(p.root, h, {})); };
-const rec = (p, key, over = {}) => ({ schema: UVE_SCHEMA, key, testFile: 'tests/b.test.js', result: 'pass', durationMs: 1, candidate: 'c', createdAt: 'x',
+const rec = (p, key, over = {}) => ({ schema: UVE_SCHEMA, key, testFile: 'tests/b.test.js', result: 'pass', durationMs: 1, candidate: 'c', createdAt: new Date().toISOString(),
   receipt: { runId: 'r1', exitCode: 0, resultCount: 1, projectId: projectId(p.root), partial: false }, ...over });
 const walkText = (dir, out = []) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) walkText(f, out); else out.push(fs.readFileSync(f, 'utf8')); } return out; };
 

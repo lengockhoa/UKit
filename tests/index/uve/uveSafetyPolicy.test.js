@@ -15,7 +15,7 @@ const plan = (p, changed, extra = {}) => buildPlan({ root: p.root, universe: uni
 const seedPass = (p, f) => {
   const h = createHasher(p.root);
   const key = evidenceKey(f, buildGraph(p.root, p.index()), h, sharedInputs(p.root, h, {}));
-  writeEvidence(p.root, { schema: UVE_SCHEMA, key, testFile: f, result: 'pass', durationMs: 1, candidate: 'c', createdAt: 'x',
+  writeEvidence(p.root, { schema: UVE_SCHEMA, key, testFile: f, result: 'pass', durationMs: 1, candidate: 'c', createdAt: new Date().toISOString(),
     receipt: { runId: 'r', exitCode: 0, resultCount: 1, projectId: projectId(p.root), partial: false } });
   return key;
 };

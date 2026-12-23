@@ -157,6 +157,36 @@ function resolveUncached(env, nativeDir) {
   return { ok: true, bin, source: 'installed', version: manifest?.version ?? null };
 }
 
+// The program refused this one request; it is still good for the next.
+const REQUEST_ERRORS = ['bad-request', 'root-unavailable', 'unknown-op', 'schedule', 'graph', 'payload-too-large'];
+// The line end completes the request: on macOS a loaded machine now and then never delivers the end of the pipe
+// (seen with /bin/cat as well), and a program that waits for it stalls until the timeout.
+const requestText = (op, payload) => `${JSON.stringify({ op, protocol: NATIVE_PROTOCOL_VERSION, ...payload })}\n`;
+function readResponse(text) {
+  let response;
+  try { response = JSON.parse(text); } catch { return { ok: false, reason: 'crashed' }; }
+  if (response?.protocol !== NATIVE_PROTOCOL_VERSION) return { ok: false, reason: 'protocol-mismatch', detail: `response ${response?.protocol}` };
+  if (response.ok !== true) return { ok: false, reason: String(response?.error?.code ?? 'error'), detail: response?.error?.message ?? null };
+  return { ok: true, value: response };
+}
+
+/** runNativeOp for a caller that cannot wait for a promise. Same answers, same reasons. */
+export function runNativeOpSync(op, payload, { timeoutMs = 30_000, env = process.env, nativeDir = DEFAULT_NATIVE_DIR } = {}) {
+  const backend = resolveNativeBackend({ env, nativeDir }); const startedAt = Date.now(); let result;
+  if (!backend.ok) result = { ok: false, reason: backend.reason, detail: backend.detail };
+  else {
+    const r = spawnSync(backend.bin, [], { input: requestText(op, payload), encoding: 'utf8', timeout: Math.max(1, Math.ceil(timeoutMs)), killSignal: 'SIGKILL', maxBuffer: MAX_RESPONSE_BYTES, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+    const code = r.error?.code;
+    result = code === 'ETIMEDOUT' ? { ok: false, reason: 'timeout' } : code === 'ENOBUFS' ? { ok: false, reason: 'bad-response', detail: 'response too large' }
+      : code && code !== 'EPIPE' ? { ok: false, reason: 'spawn-failed', detail: code } : readResponse(r.stdout);
+    if (!result.ok && result.reason !== 'timeout' && !REQUEST_ERRORS.includes(result.reason)) processDisabledReason = result.reason;
+  }
+  const ms = Date.now() - startedAt;
+  lastStatus = result.ok ? { op, backend: 'native', source: backend.source, ms } : { op, backend: 'js', reason: result.reason, detail: result.detail ?? null, ms };
+  opOutcomes.set(op, lastStatus);
+  return { ...result, ms };
+}
+
 /**
  * Run one native batch operation.
  * Resolves `{ok: true, value, ms}` or `{ok: false, reason, detail?}` — never
@@ -183,7 +213,7 @@ export function runNativeOp(op, payload, { timeoutMs = 30_000, signal = null, en
       clearTimeout(timer);
       signal?.removeEventListener?.('abort', onAbort);
       const ms = Date.now() - startedAt;
-      if (!result.ok && !['timeout', 'aborted'].includes(result.reason) && !['bad-request', 'root-unavailable', 'unknown-op'].includes(result.reason)) {
+      if (!result.ok && !['timeout', 'aborted'].includes(result.reason) && !REQUEST_ERRORS.includes(result.reason)) {
         processDisabledReason = result.reason;
       }
       lastStatus = result.ok
@@ -227,26 +257,10 @@ export function runNativeOp(op, payload, { timeoutMs = 30_000, signal = null, en
     });
     child.on('error', (error) => finish({ ok: false, reason: 'spawn-failed', detail: error?.code ?? String(error) }));
     child.on('close', () => {
-      let response;
-      try {
-        response = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-      } catch {
-        finish({ ok: false, reason: 'crashed' });
-        return;
-      }
-      if (response?.protocol !== NATIVE_PROTOCOL_VERSION) {
-        finish({ ok: false, reason: 'protocol-mismatch', detail: `response ${response?.protocol}` });
-        return;
-      }
-      if (response.ok !== true) {
-        const code = String(response?.error?.code ?? 'error');
-        finish({ ok: false, reason: code, detail: response?.error?.message ?? null });
-        return;
-      }
-      finish({ ok: true, value: response });
+      finish(readResponse(Buffer.concat(chunks).toString('utf8')));
     });
     child.stdin.on('error', () => { /* surfaced through close/error */ });
-    child.stdin.end(JSON.stringify({ op, protocol: NATIVE_PROTOCOL_VERSION, ...payload }));
+    child.stdin.end(requestText(op, payload));
   });
 }
 
@@ -267,7 +281,7 @@ export async function getNativeCapabilities(options = {}) {
   return list;
 }
 
-export const NATIVE_OPS = Object.freeze(['discover', 'hash', 'grep', 'strip', 'impact']);
+export const NATIVE_OPS = Object.freeze(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge']);
 
 /**
  * Sync, spawn-free description of native capability for the ExecutionPlan.

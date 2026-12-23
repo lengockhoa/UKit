@@ -12,7 +12,7 @@ const keyOf = (p, f = 'tests/b.test.js') => {
   const idx = p.index(); const h = createHasher(p.root);
   return evidenceKey(f, buildGraph(p.root, idx), h, sharedInputs(p.root, h, { name: 'vitest', version: '1' }));
 };
-const rec = (p, key, over = {}) => ({ schema: UVE_SCHEMA, key, testFile: 'tests/b.test.js', result: 'pass', durationMs: 3, candidate: 'c', createdAt: 'x',
+const rec = (p, key, over = {}) => ({ schema: UVE_SCHEMA, key, testFile: 'tests/b.test.js', result: 'pass', durationMs: 3, candidate: 'c', createdAt: new Date().toISOString(),
   receipt: { runId: 'run-1', exitCode: 0, resultCount: 2, projectId: projectId(p.root), partial: false }, ...over });
 
 describe('evidence key identity', () => {

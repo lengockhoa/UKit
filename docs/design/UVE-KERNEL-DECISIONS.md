@@ -10,7 +10,12 @@ never linked into `ukit-native`). Single machine, single run per size (bench med
   (`protocol` stays 1 in the handshake for legacy loaders, `protocols:[1,2]` for v2 clients).
 - **Selection authority = native `impact` op.** The JS twin (`index/lib/impact.mjs`) is a conservative fallback
   (`authority:"js-fallback-conservative"`, `fullRequired:true`, `provenUnaffected:[]`). Only native may carry `provenUnaffected`.
-  The op never decides to skip: its output is a candidate-bound plan for the JS accounting layer.
+  Since the ops below exist, its proof is one input of `select`, which gives every test its class.
+- **One kernel decides, JavaScript applies.** `select` classifies every test, stored passes included: it walks the reverse
+  dependencies from the changed files, opens the evidence store itself and checks key, signature, age, schema and project.
+  `schedule` turns ranked tests, their recorded cost and the resource limits into the executable batches of the run. `judge` turns
+  what the batches reported into the counts, the verdict and the receipt per file. `uve.mjs` and `test-batches.mjs` collect the
+  facts, call the op and use its answer; `tests/consistency/kernelArchitectureGate.test.js` rejects a version that does not.
 - **No API-based early cutoff.** Cutoff reuses only identical-content results (hash unchanged => file is not a seed). A changed file
   always propagates along reverse deps to every transitive dependent. Unindexed changes (fixtures, data, generators), dynamic or
   unresolved edges, config/lockfile/manifest changes, cold/invalid state => `uncertain` => full required.
@@ -68,8 +73,34 @@ Not added as a dependency.
 - Warm coordinator / daemon: **not adopted**. Spawn+handshake is 3.4 ms; per-call cost is dominated by file hashing that a
   resident process would also pay without a trusted watcher. No measured benefit => stay one-shot. Watchers not adopted either;
   content identity is authoritative.
-- Fallback honesty: the JS twin is a second implementation kept minimal; parity tests compare classification, closure,
-  reasons and checkpoint state across both engines; the selection verdict is native-only.
+- Without the kernel nothing is left out and no stored pass is reused: every test is required, with the reason
+  `native-unavailable`. There is no second selector. The JS twin of `impact` still reports the closure for display and never
+  proves a test unaffected. Batches and verdict have a JavaScript fallback, because a run has to be divided and judged on a host
+  without the native file too; generated runs compare both, and the summary names the one that answered.
+- **Stores of sibling worktrees.** A linked git worktree has the project identity of its repository. `select` reads the evidence
+  stores of the other worktrees too, and accepts a pass from one of them only under the same key, signature, age, schema and
+  project checks. It never writes there. Two sessions that plan at the same moment share one index build, not the plan itself.
+- **No stored reverse index.** `impact` and `select` build the reverse adjacency from the edges of the request and query it from
+  the changed files, so a test the query does not return is never examined for reachability. The planner needs all import rows
+  anyway for the evidence keys, and the edges travel with each request. An index the kernel would keep and update between
+  requests is a second copy of the graph that can disagree with the import rows where a wrong answer skips a test. Not built;
+  what it would save has not been measured.
+
+## Who does what in a run (Capability #21)
+The Director (the UKit skills and the mission runtime) decides that something is verified and for which goal. It hands over the
+changed files and limits and reads the verdict; it cannot set one.
+
+| Responsibility | Where | Not in the kernel |
+|---|---|---|
+| Dependency computation | import and test rows: the JavaScript index build (native discovery, hashing and comment stripping); reverse dependencies and closure: `impact`, `select` | parsing source into import rows |
+| Impact selection | `impact`, `select` | nothing; without the kernel everything runs |
+| Caching | `select` decides whether a stored pass counts | the evidence key of a test and writing the record |
+| Scheduling | `schedule` | starting the next batch when a slot is free, and its memory check at that moment |
+| Execution coordination | JavaScript (`test-batches.mjs`) | starting, watching, cancelling and repeating test processes |
+| Evidence aggregation | `judge` | reading the reporter files and writing the summary |
+
+The primary controller of a run is therefore still JavaScript. That is a limit of the present state, not a decision by the owner
+to replace the Rust controller UVE:501 asks for.
 
 ## Digest and message formats (measured 2026-12-23)
 Raw data: `docs/release/evidence/v5-b48-l1-digest-and-ipc-formats.json` (`tests/native/format-probe <dir>`, not shipped) and
@@ -91,4 +122,4 @@ Raw data: `docs/release/evidence/v5-b48-l1-digest-and-ipc-formats.json` (`tests/
   changed module (worst case), not the real distribution.
 - Progress frames: protocol and bridge support them, but `impact` currently emits a single `hash` progress frame only.
 - v2 cancellation is a stdin `cancel` line + SIGKILL of the process group after a grace period; no ack frame yet.
-- K5 (worker protocol/isolation) not done.
+- The kernel does not talk to test workers; the worker protocol (`uve-worker-protocol.mjs`) is JavaScript on both ends.

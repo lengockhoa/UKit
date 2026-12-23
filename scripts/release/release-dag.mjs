@@ -160,3 +160,29 @@ export async function runDag({ steps, edges = buildEdges(steps), cap, heavyCap =
   const skipped = steps.map((_, i) => i).filter((i) => state[i] === 'pending');
   return { failed, failedAll, skipped, order, state };
 }
+
+// Phases of an earlier, unfinished run that stand for this one (verify-release.mjs --resume <result.json>): a failed phase does not
+// make the others run again. Only a phase that passed natively on these exact bytes, with the same command, toolchain, installed
+// dependencies and settings, and less than a day ago. What looks outside the tree is always asked again.
+const ALWAYS_AGAIN = ['Test design audit', 'Security check']; // git tags; the advisory service
+export const CARRY_MAX_AGE_MS = 24 * 3600 * 1000;
+const SAME = ['node', 'platform', 'arch', 'osRelease', 'gitHead', 'installed'];
+export function carriedPhases({ steps, previous, candidate, invocation, coreDone = () => false, now = Date.now() }) {
+  const none = (reason) => ({ phases: steps.map(() => null), reason });
+  if (!Array.isArray(previous?.phases)) return none('the earlier run has no phase records');
+  if (previous.result === 'passed') return none('the earlier run already passed');
+  if (previous.candidate !== candidate) return none('the files changed since the earlier run');
+  const was = previous.invocation ?? {}; const other = SAME.find((k) => !was[k] || was[k] !== invocation[k]);
+  if (other) return none(`${other} is not the same as in the earlier run`);
+  if (JSON.stringify(was.config ?? null) !== JSON.stringify(invocation.config)) return none('the verifier settings are not the same as in the earlier run');
+  const phases = steps.map((s) => {
+    const p = previous.phases.find((x) => x?.label === s.label); const age = now - Date.parse(p?.finishedAt);
+    const ok = p && !ALWAYS_AGAIN.some((x) => s.label.startsWith(x)) && p.nativeExitCode === 0 && p.terminationReason === 'native-exit' && !p.signal && age >= 0 && age < CARRY_MAX_AGE_MS
+      && p.command === s.command && JSON.stringify(p.args) === JSON.stringify(s.args) && [p.candidate, p.candidateBefore, p.candidateAfter].every((c) => c === candidate);
+    return ok ? p : null;
+  });
+  // The core lanes share one work queue: one lane's pass says nothing about the files another lane had taken.
+  const core = steps.map((s, i) => (s.label.startsWith('Core test suite') ? i : -1)).filter((i) => i >= 0);
+  if (!core.every((i) => phases[i]) || !coreDone(phases[core[0]]?.carriedFrom ?? null)) for (const i of core) phases[i] = null;
+  return { phases, reason: null };
+}

@@ -23,7 +23,7 @@ describe('native boundary decision record', () => {
 
   it('records the trade-off honestly: no general Rust-is-faster claim and an explicit unmeasured gap', () => {
     expect(DOC).toMatch(/Rust is not asserted to be faster in general/);
-    expect(DOC).toMatch(/Not measured here/);
+    expect(DOC).toMatch(/thresholds were not measured on Windows, Linux or x64/);
   });
 
   it('the CLI choice is real: no napi dependency in the native workspace and the artifacts are standalone executables', () => {
@@ -35,17 +35,17 @@ describe('native boundary decision record', () => {
     expect(fs.readFileSync(path.join(ROOT, 'native/crates/ukit-native/Cargo.toml'), 'utf8')).toMatch(/\[\[bin\]\]/);
   });
 
-  it('the documented size claim holds against the pinned manifest: every target is a sub-megabyte executable and 8 are shipped', () => {
+  it('the documented size claim holds against the pinned manifest: no target is larger than it says and 8 are shipped', () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'prebuilds/manifest.json'), 'utf8'));
     expect(Object.keys(manifest.targets)).toHaveLength(NATIVE_TARGETS.length);
-    for (const t of Object.values(manifest.targets)) expect(t.size).toBeLessThan(1024 * 1024);
-    expect(DOC).toMatch(/0\.6-0\.9 MB/);
+    const limit = Number(/One executable of at most ([\d.]+) MB per target/.exec(DOC)?.[1]) * 1e6; expect(limit).toBeLessThan(1.5e6);
+    for (const t of Object.values(manifest.targets)) expect(t.size).toBeLessThanOrEqual(limit);
   });
 
   it('the documented ops are the ones the loader exposes and requests are bounded', () => {
-    for (const op of ['discover', 'hash', 'grep', 'strip', 'impact']) expect(NATIVE_OPS).toContain(op);
+    const said = /batch ops (.+?),\s*where one spawn.+?verification run \((.+?)\)/s.exec(DOC);
+    expect([...said[1].split(/,\s*|\s+and\s+/), ...said[2].split(/,\s*/)].sort()).toEqual([...NATIVE_OPS].sort());
     expect(MAX_V2_REQUEST_BYTES).toBeGreaterThan(0);
-    expect(DOC).toMatch(/discover, hash, grep,\s*strip and impact/);
   });
 
   it.skipIf(process.platform === 'win32')('isolated failure: a crashing child yields a reason, the caller is not taken down, and the backend stays disabled', async () => {

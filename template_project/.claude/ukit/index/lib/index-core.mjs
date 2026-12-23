@@ -374,7 +374,8 @@ export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = n
   const outcome = await withAsyncLock(
     lockBase,
     { signal, deadlineMs: INDEX_BUILD_LOCK_WAIT_MS },
-    () => buildCodeIndexInner({ rootDir: absoluteRoot, changedFiles, discoverySnapshot, signal, deadlineMs }),
+    async () => await publishedMeanwhile(absoluteRoot, discoverySnapshot)
+      ?? buildCodeIndexInner({ rootDir: absoluteRoot, changedFiles, discoverySnapshot, signal, deadlineMs }),
   );
   if (outcome?.ok === true) {
     return outcome.value;
@@ -386,6 +387,18 @@ export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = n
     waitedMs: outcome?.waitedMs ?? INDEX_BUILD_LOCK_WAIT_MS,
     lockPath: `${lockBase}.lock`,
   });
+}
+
+// Another session published the index of exactly these sources after this one had looked at them: its answer is this one's answer.
+async function publishedMeanwhile(rootDir, snapshot) {
+  if (!isDiscoverySnapshotUsable(snapshot, rootDir) || !snapshot.fingerprint || snapshot.indexSeenMs === undefined) return null;
+  const meta = await readArtifactIfExists(rootDir, INDEX_ARTIFACTS.meta);
+  const generatedAtMs = parseArtifactGeneratedAt(meta);
+  if (generatedAtMs === null || generatedAtMs === snapshot.indexSeenMs || meta.schemaVersion !== INDEX_SCHEMA_VERSION
+    || !areSourceFingerprintsEqual(meta.sourceFingerprint, snapshot.fingerprint)
+    || await hasTornArtifact(rootDir) || await hasForeignArtifact(rootDir, meta)) return null;
+  const files = meta.artifactItemCounts?.[INDEX_ARTIFACTS.files] ?? snapshot.files.length;
+  return { mode: 'joined', generatedAtMs, indexDir: getIndexDir(rootDir), fileCount: files, parsedCodeFileCount: 0, reusedCodeFileCount: files, removedFiles: [] };
 }
 
 async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = null, discoverySnapshot = null, signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
@@ -478,6 +491,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   let filesToParse = [];
   let reusedCodeFileCount = 0;
   let canReuseParsedArtifacts = false;
+  let previousRows = null; // the symbols, imports and calls this build may keep file by file
   // V5-18:267: record the basis each reuse decision actually used (digest vs
   // mtime for over-cap files), not an assumed one.
   const reusedFileBases = new Set();
@@ -509,6 +523,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
       && Array.isArray(previousCallsArtifact.items);
 
     if (canReuseParsedArtifacts) {
+      previousRows = { symbols: previousSymbolsArtifact.items, imports: previousImportsArtifact.items, calls: previousCallsArtifact.items };
       const previousSymbolsByPath = groupBy(previousSymbolsArtifact.items ?? [], (item) => item?.filePath);
       const previousImportsByPath = groupBy(previousImportsArtifact.items ?? [], (item) => item?.from);
       const previousCallsByPath = groupBy(previousCallsArtifact.items ?? [], (item) => item?.filePath);
@@ -585,25 +600,27 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
 
   const currentCodePaths = new Set(codeFiles.map((f) => f.filePath));
   const canReuseArchetypesCandidate = canReusePrevious
-    && filesToParse.length === 0
     && codeFiles.every((file) => previousCodeMetaByPath.has(file.filePath));
   const previousArchetypesArtifact = canReuseArchetypesCandidate
     ? await readOwn(INDEX_ARTIFACTS.archetypes)
     : null;
-  const canReuseArchetypes = canReuseArchetypesCandidate
+  const archetypesUsable = canReuseArchetypesCandidate
     && previousArchetypesArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(previousArchetypesArtifact.items)
     && previousArchetypesArtifact.items.length === codeFiles.length
     && previousArchetypesArtifact.items.every((item) => currentCodePaths.has(item.filePath));
 
-  // Reuse cached archetypes only when every indexed code file is unchanged
-  const archetypes = canReuseArchetypes
-    ? previousArchetypesArtifact.items
-    : classifyArchetypes(fileRecords, symbols);
+  // Reuse cached archetypes only when every indexed code file is unchanged, or when they come out the same
+  const classified = archetypesUsable && filesToParse.length === 0 ? null : classifyArchetypes(fileRecords, symbols);
+  const canReuseArchetypes = archetypesUsable && (!classified || sameRowsByOwner(previousArchetypesArtifact.items, classified, (item) => item.filePath));
+  const archetypes = canReuseArchetypes ? previousArchetypesArtifact.items : classified;
   imports = resolvePolyglotImports(imports, new Set(codeFiles.map((f) => f.filePath)), { rootDir: absoluteRoot });
   const needsAliasContext = importsNeedAliasContext(imports);
+  const sameSymbols = canReuseAllParsedArtifacts || (previousRows !== null && sameRowsByOwner(previousRows.symbols, symbols, (item) => item?.filePath));
+  const sameImports = canReuseAllParsedArtifacts || (previousRows !== null && sameRowsByOwner(previousRows.imports, imports, (item) => item?.from));
+  const sameCalls = canReuseAllParsedArtifacts || (previousRows !== null && sameRowsByOwner(previousRows.calls, calls, (item) => item?.filePath));
   const canReuseGraphArtifactsCandidate = canReusePrevious
-    && filesToParse.length === 0
+    && (filesToParse.length === 0 || (sameImports && canReuseArchetypes))
     && haveStableTrackedFileIdentities(previousCodeFileRecords, codeFiles);
   const [previousRelationsArtifact, previousAnalogsArtifact] = canReuseGraphArtifactsCandidate
     ? await Promise.all([
@@ -686,10 +703,8 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   if (!canReuseFilesArtifact) {
     artifactDigests[INDEX_ARTIFACTS.files] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: fileRecords });
   }
-  if (!canReuseAllParsedArtifacts) {
-    artifactDigests[INDEX_ARTIFACTS.symbols] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: symbols });
-    artifactDigests[INDEX_ARTIFACTS.imports] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.imports, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: imports });
-    artifactDigests[INDEX_ARTIFACTS.calls] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.calls, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: calls });
+  for (const [name, same, items] of [[INDEX_ARTIFACTS.symbols, sameSymbols, symbols], [INDEX_ARTIFACTS.imports, sameImports, imports], [INDEX_ARTIFACTS.calls, sameCalls, calls]]) {
+    if (!same) artifactDigests[name] = await writeArtifact(absoluteRoot, name, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items });
   }
   if (!canReuseTestsMap) {
     artifactDigests[INDEX_ARTIFACTS.testsMap] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.testsMap, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: testsMap });
@@ -744,6 +759,8 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     reusedHotspots: canReuseHotspots,
     reusedRelations: canReuseRelations,
     reusedAnalogs: canReuseAnalogs,
+    // Rows that came out as they were although a file was parsed again; what is derived from them alone was kept.
+    unchangedRows: { symbols: sameSymbols, imports: sameImports, calls: sameCalls },
     preservedRuntimeCaches,
     mode: 'full',
     // C92-B-02: when changed-file hints were offered but the incremental merge
@@ -1199,18 +1216,10 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   const hotspots = canReuseHotspots ? hotspotsArtifact.items : await buildHotspots(absoluteRoot, bugIndexSnapshot);
 
   const archetypes = classifyArchetypes(mergedFileRecords, symbols);
-  const previousCodePaths = new Set(
-    filesArtifact.items.filter((item) => CODE_EXTENSIONS.has(item?.ext)).map((item) => item.filePath),
-  );
-  const currentCodePaths = new Set(codeFiles.map((file) => file.filePath));
-  const canReuseArchetypes = parsedFiles.length === 0
-    && !recordsChanged
-    && intact.has(INDEX_ARTIFACTS.archetypes)
+  const canReuseArchetypes = intact.has(INDEX_ARTIFACTS.archetypes)
     && archetypesArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(archetypesArtifact.items)
-    && codeFiles.every((file) => previousCodePaths.has(file.filePath))
-    && archetypesArtifact.items.length === archetypes.length
-    && archetypesArtifact.items.every((item) => currentCodePaths.has(item?.filePath));
+    && sameRowsByOwner(archetypesArtifact.items, archetypes, (item) => item?.filePath);
   const archetypeItems = canReuseArchetypes ? archetypesArtifact.items : archetypes;
 
   imports = resolvePolyglotImports(imports, new Set(codeFiles.map((f) => f.filePath)), { rootDir: absoluteRoot });
@@ -1224,7 +1233,10 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     importAliasSnapshot: importAliasState?.snapshot ?? [],
   };
 
-  const graphInputsChanged = parsedArtifactsChanged || styleListChanged;
+  const sameSymbols = !parsedArtifactsChanged || sameRowsByOwner(symbolsArtifact.items, symbols, (item) => item?.filePath);
+  const sameImports = !parsedArtifactsChanged || sameRowsByOwner(importsArtifact.items, imports, (item) => item?.from);
+  const sameCalls = !parsedArtifactsChanged || sameRowsByOwner(callsArtifact.items, calls, (item) => item?.filePath);
+  const graphInputsChanged = codeIdentitiesChanged || !sameImports || !canReuseArchetypes || !canReuseTestsMap || styleListChanged;
   const canReuseRelations = !graphInputsChanged
     && areStringArraysEqual(relationsArtifact?.sourceSnapshot?.styleFiles, styleFilePaths)
     && arePathSnapshotsEqual(relationsArtifact?.sourceSnapshot?.importAliasSnapshot, styleSnapshot.importAliasSnapshot);
@@ -1278,10 +1290,8 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   if (recordsChanged) {
     artifactDigests[INDEX_ARTIFACTS.files] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: mergedFileRecords });
   }
-  if (parsedArtifactsChanged) {
-    artifactDigests[INDEX_ARTIFACTS.symbols] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: symbols });
-    artifactDigests[INDEX_ARTIFACTS.imports] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.imports, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: imports });
-    artifactDigests[INDEX_ARTIFACTS.calls] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.calls, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: calls });
+  for (const [name, same, items] of [[INDEX_ARTIFACTS.symbols, sameSymbols, symbols], [INDEX_ARTIFACTS.imports, sameImports, imports], [INDEX_ARTIFACTS.calls, sameCalls, calls]]) {
+    if (!same) artifactDigests[name] = await writeArtifact(absoluteRoot, name, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items });
   }
   if (!canReuseTestsMap) {
     artifactDigests[INDEX_ARTIFACTS.testsMap] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.testsMap, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: testsMap });
@@ -1353,6 +1363,8 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     reusedHotspots: canReuseHotspots,
     reusedRelations: canReuseRelations,
     reusedAnalogs: canReuseAnalogs,
+    // Rows that came out as they were although a file was parsed again; what is derived from them alone was kept.
+    unchangedRows: { symbols: sameSymbols, imports: sameImports, calls: sameCalls },
     preservedRuntimeCaches,
     mode: 'incremental',
     parsedFiles,
@@ -5010,6 +5022,15 @@ function haveStableTrackedFileIdentities(previousRecords, nextRecords) {
   });
 }
 
+// Same rows for every owner file, whatever order the files come in. An edit that leaves the parsed rows as they were (a comment,
+// a function body) then ends there: what is derived from those rows is kept, not computed and written again.
+function sameRowsByOwner(previousItems, nextItems, ownerOf) {
+  if (!Array.isArray(previousItems) || previousItems.length !== nextItems.length) return false;
+  const previous = groupBy(previousItems, ownerOf);
+  const next = groupBy(nextItems, ownerOf);
+  return previous.size === next.size && [...next].every(([owner, rows]) => JSON.stringify(previous.get(owner)) === JSON.stringify(rows));
+}
+
 function areStringArraysEqual(previousValues, nextValues) {
   if (!Array.isArray(previousValues) || !Array.isArray(nextValues)) {
     return false;
@@ -6264,7 +6285,7 @@ function isDiscoveryPathContained(rootRealPath, realPath) {
   return relative !== '' && !relative.startsWith('..') && !path.isAbsolute(relative);
 }
 
-function createDiscoverySnapshot(rootDir, files, fingerprint) {
+function createDiscoverySnapshot(rootDir, files, fingerprint, indexSeenMs) {
   // Deep-frozen, and each file entry is cloned into a fresh frozen record: the
   // snapshot must stay byte-stable between the staleness inspection and the
   // build that consumes it, and a caller that keeps a reference must not be able
@@ -6274,6 +6295,7 @@ function createDiscoverySnapshot(rootDir, files, fingerprint) {
     schemaVersion: INDEX_SCHEMA_VERSION,
     rootDir,
     fingerprint: Object.freeze({ ...fingerprint }),
+    indexSeenMs,
     files: Object.freeze(files.map((entry) => Object.freeze({
       absolutePath: entry?.absolutePath,
       mtimeMs: entry?.mtimeMs,
@@ -6997,7 +7019,7 @@ async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, e
     stale: staleWithoutEnumeration
       || !areSourceFingerprintsEqual(metaArtifact.sourceFingerprint, fingerprint)
       || await hasForeignArtifact(absoluteRoot, metaArtifact),
-    snapshot: createDiscoverySnapshot(absoluteRoot, discoveredFiles, fingerprint),
+    snapshot: createDiscoverySnapshot(absoluteRoot, discoveredFiles, fingerprint, parseArtifactGeneratedAt(metaArtifact)),
   };
 }
 

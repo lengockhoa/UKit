@@ -81,7 +81,7 @@ if (changedFiles.length > 0 && !force) {
     console.log(`reused: ${summary.reusedCodeFileCount}`);
     if (summary.reuseBasis) console.log(`reuseBasis: ${summary.reuseBasis}`);
     console.log(`indexDir: ${summary.indexDir}`);
-    indexRebuilt = true;
+    indexRebuilt = summary.mode !== 'joined'; // the session that built it also updates what follows from it
   }
 }
 

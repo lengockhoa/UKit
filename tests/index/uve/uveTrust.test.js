@@ -18,7 +18,7 @@ const cleanups = [];
 afterEach(() => { while (cleanups.length) cleanups.pop()(); });
 const mk = () => { const p = makeProject(BASIC); cleanups.push(p.cleanup); return p; };
 const mkOutside = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'uve-out-')); cleanups.push(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
-const rec = (p, over = {}) => ({ schema: UVE_SCHEMA, key: KEY, testFile: 'tests/a.test.js', result: 'pass', durationMs: 1, candidate: 'c', createdAt: 'x',
+const rec = (p, over = {}) => ({ schema: UVE_SCHEMA, key: KEY, testFile: 'tests/a.test.js', result: 'pass', durationMs: 1, candidate: 'c', createdAt: new Date().toISOString(),
   receipt: { runId: 'r1', exitCode: 0, resultCount: 1, projectId: projectId(p.root), partial: false }, ...over });
 const rawWrite = (p, key, obj) => { const d = evidenceDir(p.root); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, `${key}.json`), JSON.stringify(obj)); };
 const symlinkOk = process.platform !== 'win32';
