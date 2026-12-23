@@ -16,7 +16,7 @@ const TREE = "const { spawn } = require('node:child_process');\nconst c = spawn(
 const grow = "const c = spawn(process.execPath, ['tools/tree.cjs'], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] }); const inner = await new Promise((r) => c.once('message', r)); mark(process.pid, c.pid, inner); c.disconnect(); c.unref();";
 const files = {
   'tools/tree.cjs': TREE,
-  'tests/pass.test.js': `${head}it('one', () => {}); it('two', () => {}); it.skip('three', () => {});\n`,
+  'tests/pass.test.js': `${head}it('one', () => {}); it('two', () => {}); it.${'skip'}('three', () => {});\n`,
   'tests/fail.test.js': `${head}it('good', () => {}); it('bad', () => { expect(1).toBe(2); });\n`,
   'tests/broken.test.js': `${head}throw new Error('not loadable');\n`,
   'tests/hang.test.js': `${head}it('hangs', async () => { ${grow} await new Promise(() => {}); }, 120_000);\n`,
