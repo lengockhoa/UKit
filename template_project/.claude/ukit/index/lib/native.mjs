@@ -10,8 +10,10 @@
 //   - reports every failure with a distinct reason so callers can fall back to
 //     the JS implementation and diagnostics can say exactly why.
 //
-// Overrides (maintainers/tests): UKIT_NATIVE=0 disables the backend;
-// UKIT_NATIVE_BIN=<path> uses an explicit binary (no manifest check).
+// Overrides (maintainers/tests): UKIT_NATIVE=0 disables the backend, UKIT_NATIVE=1
+// uses it at every size; UKIT_NATIVE_BIN=<path> uses an explicit binary (no
+// manifest check, every size). Without an override the index commands follow
+// NATIVE_SIZE_RULE below.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -31,12 +33,58 @@ export function nativePlatformKey(platform = process.platform, arch = process.ar
   return `${platform}-${arch}`;
 }
 
+// Below these sizes the JS path is as fast or faster: starting a process costs more than the batch
+// saves. Values are the measured crossover (docs/release/v5-16-native-boundary.md, "Choice by size").
+// `strip` and `grep` also need an average file size: many tiny files are mostly request/response text.
+export const NATIVE_SIZE_RULE = Object.freeze({
+  discover: Object.freeze({ minFiles: 250 }),
+  hash: Object.freeze({ minFiles: 250 }),
+  strip: Object.freeze({ minBytes: 512 * 1024, minAverageBytes: 4 * 1024 }),
+  grep: Object.freeze({ minFiles: 600, minAverageBytes: 8 * 1024 }),
+});
+
+// Latest choice per op in this process, for the index commands' own output.
+const choices = new Map();
+export const getNativeChoices = () => Object.fromEntries(choices);
+
+/**
+ * Native or JS for one batch of a known (or cheaply estimated) size; starts nothing. An unknown size
+ * (`files: null`) keeps native. The answer is the same index either way, so this is a cost choice only.
+ * @returns {{native: boolean, reason: string, files: number|null, bytes: number|null}}
+ */
+export function chooseNativeForSize(op, { files = null, bytes = null } = {}, { env = process.env } = {}) {
+  const toggle = String(env.UKIT_NATIVE ?? '').trim().toLowerCase();
+  const rule = NATIVE_SIZE_RULE[op] ?? {};
+  let native = true;
+  let reason = 'large-enough';
+  if (['0', 'off', 'false'].includes(toggle)) [native, reason] = [false, 'disabled'];
+  else if (['1', 'on', 'true'].includes(toggle) || String(env.UKIT_NATIVE_BIN ?? '').trim()) reason = 'override';
+  else if (files === null) reason = 'size-unknown';
+  else if (files === 0 || files < (rule.minFiles ?? 0) || (bytes !== null && (bytes < (rule.minBytes ?? 0) || bytes / files < (rule.minAverageBytes ?? 0)))) {
+    [native, reason] = [false, 'below-native-size'];
+  }
+  const choice = { native, reason, files, bytes };
+  if (files !== 0) choices.set(op, choice);
+  if (!native && files !== 0) lastStatus = { op, backend: 'js', reason, detail: null };
+  return choice;
+}
+
+/** One line for the index commands: what each batch really ran on, and why. */
+export function describeNativeChoices() {
+  return [...choices].map(([op, c]) => {
+    const ran = c.native && opOutcomes.get(op);
+    const size = c.files === null ? '' : ` ${c.files} files${c.bytes === null ? '' : ` ${Math.round(c.bytes / 1024)} KB`}`;
+    return c.native && ran?.backend === 'native' ? `${op}=native (${c.reason}${size})` : `${op}=js (${c.native ? ran?.reason ?? 'not-run' : c.reason}${size})`;
+  }).join(', ');
+}
+
 let resolvedCache = null;
 let resolvedCacheKey = null;
 // A spawn-level failure (crash, bad response) disables the backend for the rest
 // of the process so a broken artifact costs one failed spawn, not one per call.
 let processDisabledReason = null;
 let lastStatus = null;
+const opOutcomes = new Map(); // op -> latest status of a request in this process
 let capabilitiesCache = null;
 
 export function resetNativeBackendCache() {
@@ -45,6 +93,8 @@ export function resetNativeBackendCache() {
   resolvedCacheKey = null;
   processDisabledReason = null;
   lastStatus = null;
+  choices.clear();
+  opOutcomes.clear();
 }
 
 export function getLastNativeStatus() {
@@ -117,6 +167,7 @@ export function runNativeOp(op, payload, { timeoutMs = 30_000, signal = null, en
   const backend = resolveNativeBackend({ env, nativeDir });
   if (!backend.ok) {
     lastStatus = { op, backend: 'js', reason: backend.reason, detail: backend.detail ?? null };
+    opOutcomes.set(op, lastStatus);
     return Promise.resolve({ ok: false, reason: backend.reason, detail: backend.detail });
   }
   if (signal?.aborted) {
@@ -138,6 +189,7 @@ export function runNativeOp(op, payload, { timeoutMs = 30_000, signal = null, en
       lastStatus = result.ok
         ? { op, backend: 'native', source: backend.source, ms }
         : { op, backend: 'js', reason: result.reason, detail: result.detail ?? null, ms };
+      opOutcomes.set(op, lastStatus);
       resolve({ ...result, ms });
     };
 

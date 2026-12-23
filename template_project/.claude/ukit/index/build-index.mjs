@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import path from 'node:path';
-import { buildCodeIndex } from './lib/index-core.mjs';
+import { buildCodeIndex, describeNativeChoices } from './lib/index-core.mjs';
 
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
@@ -13,6 +13,8 @@ console.log(`symbols: ${summary.symbolCount}`);
 console.log(`imports: ${summary.importCount}`);
 console.log(`tests-map: ${summary.testsMapCount}`);
 console.log(`hotspots: ${summary.hotspotCount}`);
+const backend = describeNativeChoices();
+if (backend) console.log(`backend: ${backend}`);
 console.log(`indexDir: ${summary.indexDir}`);
 
 function getRootDir(argv) {

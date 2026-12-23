@@ -2,6 +2,7 @@
 import path from 'node:path';
 import {
   buildCodeIndex,
+  describeNativeChoices,
   inspectIndexStaleness,
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
   getIndexArtifactGeneratedAt,
@@ -88,6 +89,8 @@ if (changedFiles.length > 0 && !force) {
 // Detached: the git-hook deadline killer never waits on the embedding endpoint. Only new hashes
 // are sent, so an unchanged repo costs one probe request.
 if (indexRebuilt) {
+  const backend = describeNativeChoices();
+  if (backend) console.log(`backend: ${backend}`);
   const embed = spawnBackgroundEmbed({ rootDir });
   if (embed.started) console.log(`semantic-vectors: background update started via ${embed.source} (.cache/index/embed.log)`);
 }

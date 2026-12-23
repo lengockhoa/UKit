@@ -13,8 +13,10 @@ let runNativeOp = () => ({ ok: false, reason: 'not-installed' });
 let nativeHashFiles = async () => null;
 let nativeGrepFiles = async () => null;
 let nativeStripFiles = async () => null;
+let chooseNativeForSize = () => ({ native: false, reason: 'not-installed' });
+export let describeNativeChoices = () => '';
 try {
-  ({ runNativeOp, nativeHashFiles, nativeGrepFiles, nativeStripFiles } = await import('./native.mjs'));
+  ({ runNativeOp, nativeHashFiles, nativeGrepFiles, nativeStripFiles, chooseNativeForSize, describeNativeChoices } = await import('./native.mjs'));
 } catch {
   // keep the JS fallback
 }
@@ -531,7 +533,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   // by INDEX_PARSE_BATCH_SIZE and the caller's signal is re-checked before
   // every new file, so an abort stops the phase with queued files unread.
   // Results come back in filesToParse order, matching the previous batch loop.
-  const nativeStrips = await prepareNativeStrips(absoluteRoot, filesToParse);
+  const nativeStrips = await prepareNativeStrips(absoluteRoot, filesToParse, codeFiles);
   const parsedFiles = await mapLimit(filesToParse, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
     try {
       const absolutePath = path.join(absoluteRoot, filePath);
@@ -946,7 +948,7 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
   }
 
   // One native batch when available; any miss falls to the JS reference.
-  const nativeHashes = await nativeHashFiles(rootDir, pendingHash, { maxBytes: MAX_CONTENT_HASH_BYTES });
+  const nativeHashes = await hashInBatch(rootDir, pendingHash, { maxBytes: MAX_CONTENT_HASH_BYTES });
   for (const relativePath of pendingHash) {
     const record = upserts.get(relativePath);
     record.sha256 = nativeHashes?.has(relativePath)
@@ -1085,7 +1087,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     }
   }
   const sortedStylePaths = [...styleSet].sort((a, b) => a.localeCompare(b));
-  const nativeStyleHashes = await nativeHashFiles(absoluteRoot, sortedStylePaths, { maxBytes: MAX_CONTENT_HASH_BYTES });
+  const nativeStyleHashes = await hashInBatch(absoluteRoot, sortedStylePaths, { maxBytes: MAX_CONTENT_HASH_BYTES });
   const styleEntries = (await mapLimit(sortedStylePaths, INDEX_IO_CONCURRENCY, async (stylePath) => {
     try {
       const stat = await fs.stat(path.join(absoluteRoot, stylePath));
@@ -1149,7 +1151,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   }
 
   if (parsedFiles.length > 0) {
-    const nativeStrips = await prepareNativeStrips(absoluteRoot, parsedFiles);
+    const nativeStrips = await prepareNativeStrips(absoluteRoot, parsedFiles, codeFiles);
     const parsed = await mapLimit(parsedFiles, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
       try {
         const absolutePath = path.join(absoluteRoot, filePath);
@@ -3797,9 +3799,17 @@ function isRegexLiteralStart(prefix) {
 // extractScriptContent first (different input) and stay on the JS path, as does
 // any file native does not answer for.
 const NATIVE_STRIP_MAX_BYTES = 8 * 1024 * 1024;
-async function prepareNativeStrips(absoluteRoot, filePaths) {
+async function prepareNativeStrips(absoluteRoot, filePaths, records) {
   const plain = filePaths.filter((filePath) => !/\.(?:vue|svelte)$/.test(filePath));
+  const wanted = new Set(plain);
+  const bytes = records.reduce((sum, file) => sum + (wanted.has(file.filePath) ? file.size : 0), 0);
+  if (!chooseNativeForSize('strip', { files: plain.length, bytes }).native) return new Map();
   return (await nativeStripFiles(absoluteRoot, plain, { maxBytes: NATIVE_STRIP_MAX_BYTES })) ?? new Map();
+}
+
+/** One native hash request when the batch is large enough to pay for it; null = the caller hashes in JS. */
+async function hashInBatch(root, relPaths, options) {
+  return chooseNativeForSize('hash', { files: relPaths.length }).native ? nativeHashFiles(root, relPaths, options) : null;
 }
 
 export function extractImports(filePath, content, preStripped = null) {
@@ -5152,7 +5162,8 @@ async function scanContentLane({ absoluteRoot, ordered, tokens, limit }) {
   // authoritative; every other file, and any native failure, takes the JS read.
   const nativeProbes = new Map();
   let nativeFetched = 0;
-  let nativeUsable = true;
+  const probed = ordered.slice(0, CONTENT_LANE_MAX_FILES);
+  let nativeUsable = chooseNativeForSize('grep', { files: probed.length, bytes: probed.reduce((sum, row) => sum + (row.size ?? 0), 0) }).native;
   const ensureNativeProbes = async (end) => {
     while (nativeUsable && nativeFetched < Math.min(end, ordered.length)) {
       const chunk = ordered.slice(nativeFetched, nativeFetched + CONTENT_LANE_NATIVE_CHUNK);
@@ -6077,7 +6088,7 @@ export async function discoverProjectFiles(rootDir, { signal = null, deadlineMs 
   // Hash in one native batch when the backend reports `hash`; any file it does
   // not answer authoritatively (or any failure) uses the streamed JS reference.
   const relOf = (entry) => path.relative(rootDir, entry.absolutePath).split(path.sep).join('/');
-  const nativeHashes = await nativeHashFiles(path.resolve(rootDir), files.map(relOf), {
+  const nativeHashes = await hashInBatch(path.resolve(rootDir), files.map(relOf), {
     maxBytes: MAX_CONTENT_HASH_BYTES,
     timeoutMs: Math.max(1, Math.ceil(remainingDiscoveryMs(budget))),
     signal: budget.signal,
@@ -6091,7 +6102,40 @@ export async function discoverProjectFiles(rootDir, { signal = null, deadlineMs 
   }, budget.signal, 'hash');
 }
 
+// How many files the project has, without starting a process: the last index says it, else the header of
+// the git index, else a bounded walk (null = more than the bound, or unknown: native stays the choice).
+// Only the cost of discovery depends on it, never the result, so an outdated number is harmless.
+const SIZE_WALK_MAX_ENTRIES = 5_000;
+async function estimateProjectFiles(rootDir) {
+  const recorded = (await readArtifactIfExists(rootDir, INDEX_ARTIFACTS.meta))?.artifactItemCounts?.[INDEX_ARTIFACTS.files];
+  if (Number.isInteger(recorded) && recorded > 0) return recorded;
+  try {
+    let gitDir = path.join(rootDir, '.git');
+    if ((await fs.stat(gitDir)).isFile()) gitDir = path.resolve(rootDir, (await fs.readFile(gitDir, 'utf8')).replace(/^gitdir:\s*/, '').trim());
+    const handle = await fs.open(path.join(gitDir, 'index'), 'r');
+    try {
+      const { buffer, bytesRead } = await handle.read(Buffer.alloc(12), 0, 12, 0);
+      if (bytesRead === 12 && buffer.toString('latin1', 0, 4) === 'DIRC' && buffer.readUInt32BE(8) > 0) return buffer.readUInt32BE(8);
+    } finally {
+      await handle.close();
+    }
+  } catch { /* no git index here: walk */ }
+  let files = 0;
+  let entries = 0;
+  for (const queue = [rootDir]; queue.length > 0;) {
+    const dir = queue.pop();
+    for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+      if ((entries += 1) > SIZE_WALK_MAX_ENTRIES) return null;
+      if (entry.isDirectory()) {
+        if (!shouldSkipDirectory(entry.name)) queue.push(path.join(dir, entry.name));
+      } else if (DISCOVERED_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) files += 1;
+    }
+  }
+  return files;
+}
+
 async function discoverWithNativeBackend(rootDir, budget) {
+  if (!chooseNativeForSize('discover', { files: await estimateProjectFiles(path.resolve(rootDir)) }).native) return null;
   const remainingMs = Math.max(1, Math.ceil(remainingDiscoveryMs(budget)));
   const result = await runNativeOp('discover', {
     root: path.resolve(rootDir),
