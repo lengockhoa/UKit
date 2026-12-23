@@ -141,6 +141,13 @@
    "adds": "The route of this session is not written yet",
    "contract": "a review asked before the route exists names the next step instead of asking the owner to retype",
    "test": "tests/trace/b48/l5-expansion-deadline.test.js"
+  },
+  {
+   "commit": "9160168ecc1a980e297b2fed1a14c644382ce2c8",
+   "file": "template_project/.claude/hooks/sol-review-gate.mjs",
+   "adds": "blockedMessage",
+   "contract": "a sol-review command blocked by a failed reviewer probe says that nothing ran and that the next ordinary message retries; blocking itself is unchanged",
+   "test": "tests/trace/b48/l5-sol-blocked-message.test.js"
   }
  ],
  "scope": {
