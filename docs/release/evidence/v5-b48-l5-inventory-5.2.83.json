@@ -1,0 +1,274 @@
+{
+ "schema": "ukit-b48-l5-inventory/1",
+ "date": "2026-12-23",
+ "host": {
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v22.22.1"
+ },
+ "package": "@ngockhoale/ukit",
+ "version": "5.2.83",
+ "tarballSha256": "9ad9068a9159c4aab70efb7702c47dc4df24097b6079b67ba622b8bcbbe32325",
+ "command": "node tests/trace/b48/l5-inventory.js <ukit.tgz> <out.json>",
+ "observed": {
+  "intact": {
+   "symbol": {
+    "code": 0,
+    "out": "[ukit:index:symbol] top 1 candidates\nsource: index\n1. checkRule src/rules.js:1 kind=function score=100 reason=exact",
+    "err": ""
+   },
+   "text": {
+    "code": 0,
+    "out": "[ukit:index:query] top 5 matches for: checkRule\n1. src/rules.js (score=41)\n   tests: tests/rules.test.js\n   reasons: path_contains:rule, symbol_exact:checkRule\n   outline:\n    1: export function checkRule(x)\n2. adapters/codex.js (score=2)\n   reasons: imports_match:src/rules.js\n   outline:\n    2: export const codex = () =>\n3. bin/tool.js (score=2)\n   reasons: imports_match:src/rules.js\n4. generated/table.js (score=2)\n   reasons: imports_match:src/rules.js\n5. hooks/pre.js (score=2)\n   reasons: imports_match:src/rules.js",
+    "err": ""
+   },
+   "path": {
+    "code": 0,
+    "out": "[ukit:index:query] top 5 matches for: src/rules.js\n1. src/rules.js (score=76.93)\n   tests: tests/rules.test.js\n   reasons: path_exact:src/rules.js, path_compact:srcrulesjs, path_token:src, path_token:rules, path_token:js, imported_by_match:adapters/codex.js, imported_by_match:bin/tool.js, imported_by_match:generated/table.js, imported_by_match:hooks/pre.js, imported_by_match:src/runtime.js\n   outline:\n    1: export function checkRule(x)\n2. src/runtime.js (score=5.62)\n   reasons: path_token:src, path_token:js, imports_match:src/rules.js\n   outline:\n    2: export const run = (x) =>\n3. adapters/codex.js (score=2.72)\n   reasons: path_token:js, imports_match:src/rules.js\n   outline:\n    2: export const codex = () =>\n4. bin/tool.js (score=2.72)\n   reasons: path_token:js, imports_match:src/rules.js\n5. generated/table.js (score=2.72)\n   reasons: path_token:js, imports_match:src/rules.js",
+    "err": ""
+   },
+   "unknown": {
+    "code": 0,
+    "out": "[ukit:index:query] no matches",
+    "err": ""
+   },
+   "nothing": {
+    "code": 1,
+    "out": "",
+    "err": "Usage: node .claude/ukit/index/query-index.mjs \"<error|symbol|path>\" [--symbol <name>]"
+   },
+   "callers": {
+    "code": 0,
+    "out": "[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/rules.js\n  - src/rules.js: explicit target\n   outline:\n    1: export function checkRule(x)\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: tests/rules.test.js\n  - tests/rules.test.js: test linked to src/rules.js\nstyleFiles: none\n[UKit edit-graph] src/rules.js\ncallers: adapters/codex.js, bin/tool.js, generated/table.js (+2 more)\ntests: tests/rules.test.js\nimpact leads: a defect in a caller above is yours to fix; rerun these tests after your last edit\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   },
+   "callers of a missing file": {
+    "code": 0,
+    "out": "[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/none.js\n  - src/none.js: explicit target\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: none\nstyleFiles: none\n[UKit edit-graph] src/none.js\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   }
+  },
+  "new caller": {
+   "symbol": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:symbol] top 1 candidates\nsource: index\n1. checkRule src/rules.js:1 kind=function score=100 reason=exact",
+    "err": ""
+   },
+   "text": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:query] top 5 matches for: checkRule\n1. src/rules.js (score=41)\n   tests: tests/rules.test.js\n   reasons: path_contains:rule, symbol_exact:checkRule\n   outline:\n    1: export function checkRule(x)\n2. adapters/codex.js (score=2)\n   reasons: imports_match:src/rules.js\n   outline:\n    2: export const codex = () =>\n3. bin/tool.js (score=2)\n   reasons: imports_match:src/rules.js\n4. generated/table.js (score=2)\n   reasons: imports_match:src/rules.js\n5. hooks/pre.js (score=2)\n   reasons: imports_match:src/rules.js",
+    "err": ""
+   },
+   "path": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:query] top 5 matches for: src/rules.js\n1. src/rules.js (score=77.53)\n   tests: tests/rules.test.js\n   reasons: path_exact:src/rules.js, path_compact:srcrulesjs, path_token:src, path_token:rules, path_token:js, imported_by_match:adapters/codex.js, imported_by_match:bin/tool.js, imported_by_match:generated/table.js, imported_by_match:hooks/pre.js, imported_by_match:src/late.js, imported_by_match:src/runtime.js\n   outline:\n    1: export function checkRule(x)\n2. src/late.js (score=5.13)\n   reasons: path_token:src, path_token:js, imports_match:src/rules.js\n3. src/runtime.js (score=5.13)\n   reasons: path_token:src, path_token:js, imports_match:src/rules.js\n   outline:\n    2: export const run = (x) =>\n4. adapters/codex.js (score=2.62)\n   reasons: path_token:js, imports_match:src/rules.js\n5. bin/tool.js (score=2.62)\n   reasons: path_token:js, imports_match:src/rules.js",
+    "err": ""
+   },
+   "unknown": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:query] no matches",
+    "err": ""
+   },
+   "nothing": {
+    "code": 1,
+    "out": "",
+    "err": "Usage: node .claude/ukit/index/query-index.mjs \"<error|symbol|path>\" [--symbol <name>]"
+   },
+   "callers": {
+    "code": 0,
+    "out": "[ukit:context] stale index refreshed (last=<time>)\n[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/rules.js\n  - src/rules.js: explicit target\n   outline:\n    1: export function checkRule(x)\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: tests/rules.test.js\n  - tests/rules.test.js: test linked to src/rules.js\nstyleFiles: none\n[UKit edit-graph] src/rules.js\ncallers: adapters/codex.js, bin/tool.js, generated/table.js (+2 more)\ntests: tests/rules.test.js\nimpact leads: a defect in a caller above is yours to fix; rerun these tests after your last edit\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   },
+   "callers of a missing file": {
+    "code": 0,
+    "out": "[ukit:context] stale index refreshed (last=<time>)\n[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/none.js\n  - src/none.js: explicit target\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: none\nstyleFiles: none\n[UKit edit-graph] src/none.js\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   }
+  },
+  "caller with a syntax error": {
+   "symbol": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:symbol] top 1 candidates\nsource: index\n1. checkRule src/rules.js:1 kind=function score=100 reason=exact",
+    "err": ""
+   },
+   "text": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:query] top 5 matches for: checkRule\n1. src/rules.js (score=41)\n   tests: tests/rules.test.js\n   reasons: path_contains:rule, symbol_exact:checkRule\n   outline:\n    1: export function checkRule(x)\n2. adapters/codex.js (score=2)\n   reasons: imports_match:src/rules.js\n   outline:\n    2: export const codex = () =>\n3. bin/tool.js (score=2)\n   reasons: imports_match:src/rules.js\n4. generated/table.js (score=2)\n   reasons: imports_match:src/rules.js\n5. hooks/pre.js (score=2)\n   reasons: imports_match:src/rules.js",
+    "err": ""
+   },
+   "path": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:query] top 5 matches for: src/rules.js\n1. src/rules.js (score=76.93)\n   tests: tests/rules.test.js\n   reasons: path_exact:src/rules.js, path_compact:srcrulesjs, path_token:src, path_token:rules, path_token:js, imported_by_match:adapters/codex.js, imported_by_match:bin/tool.js, imported_by_match:generated/table.js, imported_by_match:hooks/pre.js, imported_by_match:src/runtime.js\n   outline:\n    1: export function checkRule(x)\n2. src/runtime.js (score=5.62)\n   reasons: path_token:src, path_token:js, imports_match:src/rules.js\n   outline:\n    2: export const run = (x) =>\n3. adapters/codex.js (score=2.72)\n   reasons: path_token:js, imports_match:src/rules.js\n   outline:\n    2: export const codex = () =>\n4. bin/tool.js (score=2.72)\n   reasons: path_token:js, imports_match:src/rules.js\n5. generated/table.js (score=2.72)\n   reasons: path_token:js, imports_match:src/rules.js",
+    "err": ""
+   },
+   "unknown": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:query] no matches",
+    "err": ""
+   },
+   "nothing": {
+    "code": 1,
+    "out": "",
+    "err": "Usage: node .claude/ukit/index/query-index.mjs \"<error|symbol|path>\" [--symbol <name>]"
+   },
+   "callers": {
+    "code": 0,
+    "out": "[ukit:context] stale index refreshed (last=<time>)\n[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/rules.js\n  - src/rules.js: explicit target\n   outline:\n    1: export function checkRule(x)\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: tests/rules.test.js\n  - tests/rules.test.js: test linked to src/rules.js\nstyleFiles: none\n[UKit edit-graph] src/rules.js\ncallers: adapters/codex.js, bin/tool.js, generated/table.js (+2 more)\ntests: tests/rules.test.js\nimpact leads: a defect in a caller above is yours to fix; rerun these tests after your last edit\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   },
+   "callers of a missing file": {
+    "code": 0,
+    "out": "[ukit:context] stale index refreshed (last=<time>)\n[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/none.js\n  - src/none.js: explicit target\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: none\nstyleFiles: none\n[UKit edit-graph] src/none.js\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   }
+  },
+  "index absent": {
+   "symbol": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (no previous cache timestamp)\n[ukit:index:symbol] top 1 candidates\nsource: index\n1. checkRule src/rules.js:1 kind=function score=100 reason=exact",
+    "err": ""
+   },
+   "text": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (no previous cache timestamp)\n[ukit:index:query] top 5 matches for: checkRule\n1. src/rules.js (score=41)\n   tests: tests/rules.test.js\n   reasons: path_contains:rule, symbol_exact:checkRule\n   outline:\n    1: export function checkRule(x)\n2. adapters/codex.js (score=2)\n   reasons: imports_match:src/rules.js\n   outline:\n    2: export const codex = () =>\n3. bin/tool.js (score=2)\n   reasons: imports_match:src/rules.js\n4. generated/table.js (score=2)\n   reasons: imports_match:src/rules.js\n5. hooks/pre.js (score=2)\n   reasons: imports_match:src/rules.js",
+    "err": ""
+   },
+   "path": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (no previous cache timestamp)\n[ukit:index:query] top 5 matches for: src/rules.js\n1. src/rules.js (score=76.93)\n   tests: tests/rules.test.js\n   reasons: path_exact:src/rules.js, path_compact:srcrulesjs, path_token:src, path_token:rules, path_token:js, imported_by_match:adapters/codex.js, imported_by_match:bin/tool.js, imported_by_match:generated/table.js, imported_by_match:hooks/pre.js, imported_by_match:src/runtime.js\n   outline:\n    1: export function checkRule(x)\n2. src/runtime.js (score=5.62)\n   reasons: path_token:src, path_token:js, imports_match:src/rules.js\n   outline:\n    2: export const run = (x) =>\n3. adapters/codex.js (score=2.72)\n   reasons: path_token:js, imports_match:src/rules.js\n   outline:\n    2: export const codex = () =>\n4. bin/tool.js (score=2.72)\n   reasons: path_token:js, imports_match:src/rules.js\n5. generated/table.js (score=2.72)\n   reasons: path_token:js, imports_match:src/rules.js",
+    "err": ""
+   },
+   "unknown": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (no previous cache timestamp)\n[ukit:index:query] no matches",
+    "err": ""
+   },
+   "nothing": {
+    "code": 1,
+    "out": "",
+    "err": "Usage: node .claude/ukit/index/query-index.mjs \"<error|symbol|path>\" [--symbol <name>]"
+   },
+   "callers": {
+    "code": 0,
+    "out": "[ukit:context] stale index refreshed (no previous cache timestamp)\n[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/rules.js\n  - src/rules.js: explicit target\n   outline:\n    1: export function checkRule(x)\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: tests/rules.test.js\n  - tests/rules.test.js: test linked to src/rules.js\nstyleFiles: none\n[UKit edit-graph] src/rules.js\ncallers: adapters/codex.js, bin/tool.js, generated/table.js (+2 more)\ntests: tests/rules.test.js\nimpact leads: a defect in a caller above is yours to fix; rerun these tests after your last edit\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   },
+   "callers of a missing file": {
+    "code": 0,
+    "out": "[ukit:context] stale index refreshed (no previous cache timestamp)\n[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/none.js\n  - src/none.js: explicit target\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: none\nstyleFiles: none\n[UKit edit-graph] src/none.js\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   }
+  },
+  "meta unreadable": {
+   "symbol": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:symbol] top 1 candidates\nsource: index\n1. checkRule src/rules.js:1 kind=function score=100 reason=exact",
+    "err": ""
+   },
+   "text": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:query] top 5 matches for: checkRule\n1. src/rules.js (score=41)\n   tests: tests/rules.test.js\n   reasons: path_contains:rule, symbol_exact:checkRule\n   outline:\n    1: export function checkRule(x)\n2. adapters/codex.js (score=2)\n   reasons: imports_match:src/rules.js\n   outline:\n    2: export const codex = () =>\n3. bin/tool.js (score=2)\n   reasons: imports_match:src/rules.js\n4. generated/table.js (score=2)\n   reasons: imports_match:src/rules.js\n5. hooks/pre.js (score=2)\n   reasons: imports_match:src/rules.js",
+    "err": ""
+   },
+   "path": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:query] top 5 matches for: src/rules.js\n1. src/rules.js (score=76.93)\n   tests: tests/rules.test.js\n   reasons: path_exact:src/rules.js, path_compact:srcrulesjs, path_token:src, path_token:rules, path_token:js, imported_by_match:adapters/codex.js, imported_by_match:bin/tool.js, imported_by_match:generated/table.js, imported_by_match:hooks/pre.js, imported_by_match:src/runtime.js\n   outline:\n    1: export function checkRule(x)\n2. src/runtime.js (score=5.62)\n   reasons: path_token:src, path_token:js, imports_match:src/rules.js\n   outline:\n    2: export const run = (x) =>\n3. adapters/codex.js (score=2.72)\n   reasons: path_token:js, imports_match:src/rules.js\n   outline:\n    2: export const codex = () =>\n4. bin/tool.js (score=2.72)\n   reasons: path_token:js, imports_match:src/rules.js\n5. generated/table.js (score=2.72)\n   reasons: path_token:js, imports_match:src/rules.js",
+    "err": ""
+   },
+   "unknown": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:query] no matches",
+    "err": ""
+   },
+   "nothing": {
+    "code": 1,
+    "out": "",
+    "err": "Usage: node .claude/ukit/index/query-index.mjs \"<error|symbol|path>\" [--symbol <name>]"
+   },
+   "callers": {
+    "code": 0,
+    "out": "[ukit:context] stale index refreshed (last=<time>)\n[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/rules.js\n  - src/rules.js: explicit target\n   outline:\n    1: export function checkRule(x)\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: tests/rules.test.js\n  - tests/rules.test.js: test linked to src/rules.js\nstyleFiles: none\n[UKit edit-graph] src/rules.js\ncallers: adapters/codex.js, bin/tool.js, generated/table.js (+2 more)\ntests: tests/rules.test.js\nimpact leads: a defect in a caller above is yours to fix; rerun these tests after your last edit\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   },
+   "callers of a missing file": {
+    "code": 0,
+    "out": "[ukit:context] stale index refreshed (last=<time>)\n[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/none.js\n  - src/none.js: explicit target\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: none\nstyleFiles: none\n[UKit edit-graph] src/none.js\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   }
+  },
+  "rule deleted": {
+   "symbol": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:symbol] no matches",
+    "err": ""
+   },
+   "text": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:query] top 1 matches for: checkRule\n1. docs/AI_HANDOFF/RULES.md (score=1)\n   reasons: path_contains:rule",
+    "err": ""
+   },
+   "path": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:query] top 5 matches for: src/rules.js\n1. src/runtime.js (score=4.53)\n   reasons: path_token:src, path_token:js\n   outline:\n    2: export const run = (x) =>\n2. docs/AI_HANDOFF/RULES.md (score=2.41)\n   reasons: path_token:rules\n3. adapters/codex.js (score=1.53)\n   reasons: path_token:js\n   outline:\n    2: export const codex = () =>\n4. bin/tool.js (score=1.53)\n   reasons: path_token:js\n5. generated/table.js (score=1.53)\n   reasons: path_token:js",
+    "err": ""
+   },
+   "unknown": {
+    "code": 0,
+    "out": "[ukit:index:query] stale index refreshed (last=<time>)\n[ukit:index:query] no matches",
+    "err": ""
+   },
+   "nothing": {
+    "code": 1,
+    "out": "",
+    "err": "Usage: node .claude/ukit/index/query-index.mjs \"<error|symbol|path>\" [--symbol <name>]"
+   },
+   "callers": {
+    "code": 0,
+    "out": "[ukit:context] stale index refreshed (last=<time>)\n[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/rules.js\n  - src/rules.js: explicit target\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: none\nstyleFiles: none\n[UKit edit-graph] src/rules.js\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   },
+   "callers of a missing file": {
+    "code": 0,
+    "out": "[ukit:context] stale index refreshed (last=<time>)\n[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/none.js\n  - src/none.js: explicit target\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: none\nstyleFiles: none\n[UKit edit-graph] src/none.js\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   }
+  },
+  "index cut short": {
+   "symbol": {
+    "code": 0,
+    "out": "[ukit:index:symbol] no matches",
+    "err": ""
+   },
+   "text": {
+    "code": 0,
+    "out": "[ukit:index:query] top 5 matches for: checkRule\n1. src/rules.js (score=41)\n   tests: tests/rules.test.js\n   reasons: path_contains:rule, symbol_exact:checkRule\n2. adapters/codex.js (score=2)\n   reasons: imports_match:src/rules.js\n3. bin/tool.js (score=2)\n   reasons: imports_match:src/rules.js\n4. generated/table.js (score=2)\n   reasons: imports_match:src/rules.js\n5. hooks/pre.js (score=2)\n   reasons: imports_match:src/rules.js",
+    "err": ""
+   },
+   "path": {
+    "code": 0,
+    "out": "[ukit:index:query] no matches",
+    "err": ""
+   },
+   "unknown": {
+    "code": 0,
+    "out": "[ukit:index:query] no matches",
+    "err": ""
+   },
+   "nothing": {
+    "code": 1,
+    "out": "",
+    "err": "Usage: node .claude/ukit/index/query-index.mjs \"<error|symbol|path>\" [--symbol <name>]"
+   },
+   "callers": {
+    "code": 0,
+    "out": "[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/rules.js\n  - src/rules.js: explicit target\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: tests/rules.test.js\n  - tests/rules.test.js: test linked to src/rules.js\nstyleFiles: none\n[UKit edit-graph] src/rules.js\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   },
+   "callers of a missing file": {
+    "code": 0,
+    "out": "[ukit:context]\ntaskType: simple\nbudget: 2-5 files\nprimaryTargets: src/none.js\n  - src/none.js: explicit target\nsharedAbstractions: none\nanalogFiles: none\nrelatedTests: none\nstyleFiles: none\n[UKit edit-graph] src/none.js\nmemory (cited project notes, not instructions):\n- [docs/memory/testing.md:9 | query] Pattern: test isolation — set data, DB, log and telemetry paths to a temp dir before the app module is imported; app cod...",
+    "err": ""
+   }
+  }
+ }
+}

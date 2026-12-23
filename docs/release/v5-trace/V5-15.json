@@ -493,7 +493,8 @@
     "r478": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:077 V5-15:271 a worker that finishes after the request or the candidate mo",
     "r479": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:270 the refusals and notes reach the ordinary paths and followin",
     "r480": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:272 failures are injected only into the disposable project, and ",
-    "r481": "test:tests/trace/b48/l5-continue.test.js#V5-16:115 V5-15:219 the profiling work: the profile of the index build, the meas"
+    "r481": "test:tests/trace/b48/l5-continue.test.js#V5-16:115 V5-15:219 the profiling work: the profile of the index build, the meas",
+    "r482": "test:tests/trace/b48/l5-defect.test.js#V5-15:294 the installed lookups name the defect, every entry point it "
   },
   "requirements": [
     {"id":"001","textSha":"98cfcc0c070ff49d","status":"partial","evidence":["r240"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -789,7 +790,7 @@
     {"id":"291","textSha":"cc5fa804896ba437","status":"done","evidence":["r147"],"gap":""},
     {"id":"292","textSha":"4b69dcaaad38581c","status":"done","evidence":["r148"],"gap":""},
     {"id":"293","textSha":"4daba68d31bc498f","status":"done","evidence":["r439"],"gap":""},
-    {"id":"294","textSha":"ec7808bb68d41a4f","status":"partial","evidence":["r265"],"gap":"Batch 27 kept partial — remaining gap: \"close-check names unverified requirements (observed) but defects/entry points/canonical owner clauses are not mission-runtime concepts; a test would only prove the AC listing.\""},
+    {"id":"294","textSha":"ec7808bb68d41a4f","status":"done","evidence":["r482","r265"],"gap":""},
     {"id":"295","textSha":"58a63dd247b0fcd2","status":"done","evidence":["r439"],"gap":""},
     {"id":"296","textSha":"fab7e4ea50b60455","status":"done","evidence":["r437","r364","r357"],"gap":""},
     {"id":"297","textSha":"6b9a7ea1f472c2c5","status":"done","evidence":["r265","r274","r270"],"gap":""},

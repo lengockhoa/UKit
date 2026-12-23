@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { project, readJson, sha256, write } from './l5-installed.js';
-import { available, setup, teardown, base, prefix, root, hook, bin, reference, key, NAME, INDEX, source, content, index, setManifest, install } from './l5-installed-native.js';
+import { available, setup, teardown, base, prefix, root, hook, bin, reference, key, NAME, NATIVE, INDEX, source, content, index, setManifest, install } from './l5-installed-native.js';
 
 describe.skipIf(!available)('b48 l5: installed native backend in use', () => {
   beforeAll(setup, 240_000);
@@ -101,6 +101,7 @@ process.stdout.write(JSON.stringify(JSON.parse(r.stdout), (k, v) => (k === 'file
     let t = performance.now();
     expect((await installNativePrebuild({ packageRoot: prefix.pkg, projectRoot: target, env: {} })).status).toBe('installed');
     const copyMs = performance.now() - t;
+    expect(sha256(path.join(target, NATIVE, NAME))).toBe(sha256(bin)); // the timed step really copied the binary
     const r = index('build-index.mjs');
     const ms = Object.fromEntries(r.log.filter((l) => 'end' in l).map((l) => [l.end, l.ms]));
     t = { copyMs: Math.round(copyMs), startupMs: ms.handshake, executionMs: ms.discover + ms.strip, endToEndMs: Math.round(r.ms) };
