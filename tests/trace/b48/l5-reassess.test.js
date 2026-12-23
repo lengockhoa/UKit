@@ -17,7 +17,10 @@ beforeAll(() => { base = mkBase('reassess'); prefix = packPrefix(base); seen = g
 afterAll(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 5 }));
 
 describe('b48 l5: the chosen change is reassessed when it grows', () => {
-  it.each(AREAS)('$row the change chosen for $area is named for reassessment once it gains a caller, a public function or owner authority', (a) => expectReassessed(seen, a));
+  it('V5-13:051 the change chosen for caller and ownership inventory is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[0]));
+  it('V5-13:112 the change chosen for managed retirement and migration is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[1]));
+  it('V5-15:051 the change chosen for project and master binding is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[2]));
+  it('V5-16:112 the change chosen for end-to-end hotspot profiling is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[3]));
 
   it('a lifted exclusion, a dropped gate and an added effect widen authority; narrowing it, losing a caller and a rejected option do not', () => {
     const root = project(base, 'small', { 'package.json': '{"name":"x","type":"module"}', 'a.js': 'export const a = 1;\n', 'b.js': "import { a } from './a.js';\nexport const b = a;\n" }, prefix);

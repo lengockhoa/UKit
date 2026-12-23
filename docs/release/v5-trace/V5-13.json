@@ -627,7 +627,7 @@
     "r613": "test:tests/trace/b48/l5-duplicates.test.js#V5-13:047 real shipped functions are grouped as duplicates by what the",
     "r614": "test:tests/trace/b48/l5-reassess.test.js#V5-13:051 the change chosen for caller and ownership inventory is named for reassessment",
     "r615": "test:tests/trace/b48/l5-reassess.test.js#V5-13:112 the change chosen for managed retirement and migration is named for reassessment",
-    "r616": "test:tests/trace/b48/l5-reassess.test.js"
+    "r616": "test:tests/trace/b48/l5-reassess.test.js#a lifted exclusion, a dropped gate and an added effect widen authority"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},

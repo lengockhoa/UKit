@@ -607,7 +607,7 @@
     "r592": "test:tests/trace/b48/l5-continue.test.js#V5-16:176 the prebuilt matrix: manifest, installation per target and p",
     "r593": "test:tests/trace/b48/l5-continue.test.js#V5-13:219 V5-16:219 the cleanup, the native tests, their harness and the batch s",
     "r594": "test:tests/trace/b48/l5-reassess.test.js#V5-16:112 the change chosen for end-to-end hotspot profiling is named for reassessment",
-    "r595": "test:tests/trace/b48/l5-reassess.test.js"
+    "r595": "test:tests/trace/b48/l5-reassess.test.js#a lifted exclusion, a dropped gate and an added effect widen authority"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},

@@ -21,5 +21,12 @@ beforeAll(() => { base = mkBase('reassess2'); prefix = packPrefix(base); seen = 
 afterAll(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 5 }));
 
 describe('b48 l5: the chosen change is reassessed when it grows', () => {
-  it.each(AREAS)('$row the change chosen for $area is named for reassessment once it gains a caller, a public function or owner authority', (a) => expectReassessed(seen, a));
+  it('V5-01:051 the change chosen for installed admission is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[0]));
+  it('V5-01:112 the change chosen for trust and partial intake is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[1]));
+  it('V5-01:173 the change chosen for owner steering is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[2]));
+  it('V5-01:234 the change chosen for end-to-end closure is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[3]));
+  it('V5-08:051 the change chosen for durable task identity is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[4]));
+  it('V5-08:112 the change chosen for foreign and stale receipts is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[5]));
+  it('V5-08:173 the change chosen for STOP across session changes is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[6]));
+  it('V5-08:234 the change chosen for end-to-end recovery and completion is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[7]));
 });
