@@ -735,8 +735,10 @@ function producingVersion(root) {
 export function writeGate(root, { seeded = 0, missed = 0, extra = {} }, file = gatePath(root)) {
   const rec = { schema: UVE_SCHEMA, kind: 'uve-gate', seeded, missed, recall: seeded ? (seeded - missed) / seeded : null, rulesHash: rulesHash(), createdAt: new Date().toISOString(), ...extra };
   rec.integrity = integrityOf(rec);
+  const rel = path.relative(path.resolve(root), path.resolve(file)); const inside = !rel.startsWith('..') && !path.isAbsolute(rel); // a caller may name a file elsewhere; a link may not
+  if (inside && path.dirname(path.resolve(file)) !== path.resolve(root) && !stateDirSafe(root, path.dirname(file))) throw new Error('the gate folder is a link or leaves the project: nothing written');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify(rec, null, 2)}\n`);
+  writeAtomic(file, `${JSON.stringify(rec, null, 2)}\n`); // replaces a link at this name instead of following it
   return rec;
 }
 

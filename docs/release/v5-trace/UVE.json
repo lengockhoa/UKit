@@ -734,7 +734,14 @@
     "r712": "test:tests/trace/b48/l1-opinion.test.js#UVE:186 the schemas, models and stored tables around the change are na",
     "r713": "test:tests/trace/b48/l1-opinion.test.js#UVE:193 UVE:210 it is asked about old data and migrations; a concern r",
     "r714": "test:tests/trace/b48/l1-opinion.test.js#UVE:194 UVE:210 it is asked which protection a change may weaken; the",
-    "r715": "test:tests/trace/b48/l1-opinion.test.js#UVE:195 answers outside the list, silence and nonsense add nothing; th"
+    "r715": "test:tests/trace/b48/l1-opinion.test.js#UVE:195 answers outside the list, silence and nonsense add nothing; th",
+    "r716": "test:tests/trace/b48/l1-escape.test.js#UVE:430 the test runs as the caller: same user, group, groups and file",
+    "r717": "test:tests/trace/b48/l1-escape.test.js#UVE:430 the environment gains only paths and switches of the runner, n",
+    "r718": "test:tests/trace/b48/l1-escape.test.js#UVE:431 a snapshot never writes through a link that the commit holds i",
+    "r719": "test:tests/trace/b48/l1-escape.test.js#UVE:431 the gate record is refused when its folder is a link, and repl",
+    "r720": "test:tests/trace/b48/l1-escape.test.js#UVE:431 an archive with a parent-relative or absolute member is refuse",
+    "r721": "test:tests/trace/b48/l1-escape.test.js#UVE:431 a program that is a link inside its archive is refused",
+    "r722": "test:tests/index/uve/uveAdversarial.test.js#the gate record is not written through a linked evidence folder"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1166,8 +1173,8 @@
     {"id":"427","textSha":"91726aca53a9aa11","status":"done","evidence":["r78","r94","r54"],"gap":""},
     {"id":"428","textSha":"8c284a744b7a6896","status":"done","evidence":["r78","r95","r96"],"gap":""},
     {"id":"429","textSha":"c19ef23427036fa9","status":"done","evidence":["r78","r97"],"gap":""},
-    {"id":"430","textSha":"7757c59f733215a4","status":"partial","evidence":["r87"],"gap":"structural only (no elevation, env filtered); no dedicated test"},
-    {"id":"431","textSha":"5f116c6e120d4c93","status":"partial","evidence":["r78","r98","r99"],"gap":"writeGate/ledger have no stateDirSafe check (it.todo; uve.mjs frozen for shadow evidence)"},
+    {"id":"430","textSha":"7757c59f733215a4","status":"done","evidence":["r716","r717","r87"],"gap":""},
+    {"id":"431","textSha":"5f116c6e120d4c93","status":"done","evidence":["r718","r719","r720","r721","r722","r78","r98","r99"],"gap":""},
     {"id":"432","textSha":"6760ba9c02873719","status":"done","evidence":["r78","r100"],"gap":""},
     {"id":"433","textSha":"abca0f560d6b5705","status":"done","evidence":["r78","r101"],"gap":""},
     {"id":"434","textSha":"6b1722672c541439","status":"done","evidence":["r40","r292","r313","r312"],"gap":""},

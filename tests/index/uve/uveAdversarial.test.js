@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  buildPlan as buildPlanRaw, planWithUve, writeEvidence, readEvidence, evidenceDir, integrityOf, projectId, recordEvidence,
+  buildPlan as buildPlanRaw, planWithUve, writeEvidence, readEvidence, evidenceDir, integrityOf, projectId, recordEvidence, writeGate,
   stateDirSafe, createHasher, sharedInputs, buildGraph, evidenceKey, UVE_SCHEMA,
 } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { learnFromBatches, readCoverageMap, applyCoverage, COVERAGE_MAP_REL } from '../../../template_project/.claude/ukit/index/uve-coverage.mjs';
@@ -134,8 +134,10 @@ describe('431 state-dir containment', () => {
     const r = learnFromBatches({ root: p.root, batches: [{ files: ['tests/a.test.js'], covDir: cov }], fileOk: () => true, isSafeDir: (d) => stateDirSafe(p.root, d) });
     expect(r.file).toBeNull(); expect(fs.readdirSync(out)).toEqual([]);
   });
-  // 2026-12-09: uve.mjs edits change rulesHash (recorded shadow evidence must be re-recorded); residual risk tracked in docs/release/uve-threat-model.md.
-  it.todo('uve.mjs writeGate follows a symlinked gate.json / ledger dir out of the root (no stateDirSafe check) - needs a uve.mjs change');
+  it.skipIf(!symlinkOk)('the gate record is not written through a linked evidence folder', () => {
+    const p = mk(); const out = mkdir(); fs.mkdirSync(path.join(p.root, 'docs/release'), { recursive: true }); fs.symlinkSync(out, path.join(p.root, 'docs/release/uve-evidence'));
+    expect(() => writeGate(p.root, { seeded: 1, missed: 0 })).toThrow(/link or leaves the project/); expect(fs.readdirSync(out)).toEqual([]);
+  });
 });
 
 describe('coverage map corruption (add-only, never trusted)', () => {

@@ -196,6 +196,20 @@ export function sweepSnapshots({ env = process.env, graceMs = 3_600_000, now = D
   return { removed, kept };
 }
 
+// Where a candidate path lies in the snapshot. The commit may hold a link where the project now has a real directory; writing
+// through that link would leave the snapshot, so a link in a parent folder is removed first (only the snapshot's own link).
+function inTree(tree, rel) {
+  const to = path.resolve(tree, rel);
+  if (path.isAbsolute(rel) || !to.startsWith(tree + path.sep)) throw new Error(`path leaves the snapshot: ${rel}`);
+  let cur = tree;
+  for (const seg of path.relative(tree, path.dirname(to)).split(path.sep).filter(Boolean)) {
+    cur = path.join(cur, seg);
+    let st; try { st = fs.lstatSync(cur); } catch { break; }
+    if (st.isSymbolicLink()) { fs.rmSync(cur, { force: true }); break; }
+  }
+  return to;
+}
+
 /**
  * Materialize the candidate in its own detached git worktree plus the exact staged/unstaged/untracked content, so edits made
  * in the project afterwards (another AI session, an editor) cannot reach the files being verified. Installed dependencies are
@@ -216,7 +230,7 @@ export function createSnapshot(root, manifest, { env = process.env, capture = nu
   try {
     if (git(root, ['worktree', 'add', '--detach', '--force', tree, manifest.source.commit]) == null) throw new Error('git worktree add failed');
     for (const d of [...manifest.source.dirty, ...Object.entries(manifest.generated).map(([p, h]) => ({ path: p, ...h }))]) {
-      const to = path.join(tree, d.path);
+      const to = inTree(tree, d.path);
       if (d.state === 'missing') { fs.rmSync(to, { force: true }); continue; }
       if (d.state === 'directory') continue;
       fs.mkdirSync(path.dirname(to), { recursive: true });
