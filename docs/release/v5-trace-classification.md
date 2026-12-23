@@ -4,20 +4,20 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **1480** (partial 1478, open 2).
+Tổng mục chưa xong: **1415** (partial 1413, open 2).
 
 ## Nhóm
 
 | Nhóm | Số mục | Ý nghĩa |
 |---|---:|---|
-| owner | 9 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
+| owner | 3 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
 | report | 150 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 138 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
-| test | 68 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 345 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 209 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| test | 64 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
+| live | 330 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| measure | 207 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 329 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 232 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 194 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
@@ -25,7 +25,7 @@ Tổng mục chưa xong: **1480** (partial 1478, open 2).
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | UVE | 0 | 20 | 0 | 19 | 107 | 138 | 329 | 15 | 628 |
 | UVE-P2 | 1 | 0 | 138 | 8 | 16 | 7 | 0 | 52 | 222 |
-| V5-01 | 7 | 4 | 0 | 6 | 45 | 5 | 0 | 50 | 117 |
+| V5-01 | 1 | 4 | 0 | 2 | 30 | 5 | 0 | 13 | 55 |
 | V5-02 | 0 | 3 | 0 | 0 | 5 | 10 | 0 | 1 | 19 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
 | V5-04 | 0 | 8 | 0 | 2 | 11 | 3 | 0 | 11 | 35 |
@@ -37,10 +37,10 @@ Tổng mục chưa xong: **1480** (partial 1478, open 2).
 | V5-10 | 0 | 1 | 0 | 3 | 4 | 1 | 0 | 4 | 13 |
 | V5-11 | 1 | 11 | 0 | 0 | 11 | 1 | 0 | 3 | 27 |
 | V5-12 | 0 | 0 | 0 | 0 | 5 | 1 | 0 | 0 | 6 |
-| V5-13 | 0 | 2 | 0 | 1 | 30 | 13 | 0 | 19 | 65 |
+| V5-13 | 0 | 2 | 0 | 1 | 30 | 12 | 0 | 19 | 64 |
 | V5-14 | 0 | 8 | 0 | 0 | 0 | 0 | 0 | 3 | 11 |
 | V5-15 | 0 | 9 | 0 | 5 | 12 | 2 | 0 | 13 | 41 |
-| V5-16 | 0 | 12 | 0 | 1 | 8 | 10 | 0 | 15 | 46 |
+| V5-16 | 0 | 12 | 0 | 1 | 8 | 9 | 0 | 14 | 44 |
 | V5-17 | 0 | 12 | 0 | 0 | 4 | 1 | 0 | 0 | 17 |
 | V5-18 | 0 | 16 | 0 | 0 | 1 | 0 | 0 | 2 | 19 |
 | V5-19 | 0 | 18 | 0 | 0 | 4 | 1 | 0 | 3 | 26 |
@@ -50,16 +50,10 @@ Tổng mục chưa xong: **1480** (partial 1478, open 2).
 
 Các mục cùng một lý do thường đóng được bằng CÙNG một lần chạy hoặc CÙNG một quyết định của owner.
 
-### owner — 9 mục, 9 lý do khác nhau
+### owner — 3 mục, 3 lý do khác nhau
 
 - 1 · UVE-P2 · Disk I/O was sampled for every scheduling arm, but the macOS block counters read N in every run, so no usable disk figure exists; needs a Li
-- 1 · V5-01 · Strict re-audit (bN) reopened: Admit a selected owner master through real intake and show existing policy and STOP limits still bind it.
-- 1 · V5-01 · Strict re-audit (bN) reopened: Capture a master through mission intake and prove task persistence plus source refs from the journal.
 - 1 · V5-01 · Strict re-audit (bN) reopened: Compare the actual trust/partial-intake change set with its acceptance contract, failing on unrelated files.
-- 1 · V5-01 · Strict re-audit (bN) reopened: Drive installed `/ukit:sol-review` command resolution and task intake, asserting the persisted schema they wr
-- 1 · V5-01 · Strict re-audit (bN) reopened: Drive the shipped sol-review preflight/plan command and its recorded task intake on a temp project.
-- 1 · V5-01 · Strict re-audit (bN) reopened: One persisted record from a real sol-review round holding candidate fingerprint, host, inputs and terminal re
-- 1 · V5-01 · Strict re-audit (bN) reopened: Only unknown-option check uses installed bin; source availability calls functions in-process, no entry-to-own
 - 1 · V5-11 · The Windows path of the registry question is covered with an injected process only. Needs a real run on Windows and Linux.
 
 ### report — 150 mục, 43 lý do khác nhau
@@ -85,9 +79,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 
 - 138 · UVE-P2 · Theme-level UVE coverage only; no line-specific proof recorded for this entry.
 
-### test — 68 mục, 46 lý do khác nhau
+### test — 64 mục, 45 lý do khác nhau
 
-- 15 · UVE, V5-01, V5-10, V5-13, V5-15 · Batch N re-triage (product, not n/a): no direct test yet — needs "…"
+- 12 · UVE, V5-01, V5-10, V5-13, V5-15 · Batch N re-triage (product, not n/a): no direct test yet — needs "…"
 - 6 · UVE · no lean pass over UVE modules; upgrade from N.N.x state not tested in migration-check
 - 3 · V5-08 · Fixture evidence only; no current evidence statement for the report
 - 2 · UVE-P2 · No check covers the whole history of the capability; the lean scan covers what ships now and still names two unused files (uve-worker-protoc
@@ -100,11 +94,11 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-08 · Intent/receipt states tested; no test names all four states intent reserved, effect accepted, result durable, ack delivered
 - 1 · V5-08 · Memory identity tests; no test records checkout/project/owner scope as a unit for handoff
 - 1 · UVE-P2 · No check compares a performance choice against correctness in general; single cases are covered (runner support files, unnamed file reads an
-- 1 · V5-01 · no check proves a correction on the true release candidate
 - 1 · UVE-P2 · No check shows that finished work was not overwritten across the whole history of the capability; only the test deletions of this lane were 
-- … 31 lý do khác, 31 mục
+- 1 · UVE · no evidence expert commands stay optional
+- … 30 lý do khác, 30 mục
 
-### live — 345 mục, 188 lý do khác nhau
+### live — 330 mục, 176 lý do khác nhau
 
 - 29 · UVE · simulated restart only; no power-loss test; non-darwin unverified
 - 19 · UVE · no contention benefit shown; cgroup/Windows paths injected only
@@ -113,17 +107,17 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 15 · V5-12, V5-13, V5-15 · Reopened (bN full trace run): the cited case requires scripts/bench/speed-compare.mjs inside the installed package, but that is a repo-only 
 - 14 · UVE · no live eval; default off
 - 13 · V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
-- 11 · V5-01 · no integrated VN-N journey through normal entry points with recorded environment/result
 - 10 · UVE · Windows rename/lock semantics unverified
+- 8 · V5-01 · no integrated VN-N journey through normal entry points with recorded environment/result
 - 7 · UVE-P2 · Instruction about how the work is carried out; no authentic record with a check that reads it exists. Needs the closing record of the whole 
 - 7 · V5-01 · needs a real installed /ukit:sol-review run in a disposable consumer on a live host with captured host version; only source-level fixtures e
 - 5 · UVE-P2 · Seen live in Codex and omp, which ran `run --changed` unasked; the Claude Code run fixed the defect and tested it without the engine. Needs 
 - 3 · V5-02, V5-05, V5-06 · Integration into the release branch, release verification and delivery happen outside this lane. Needs the VN-N files compared byte for byte
 - 3 · UVE-P2 · Needs a run on the target platform (windows-latest); the platform-neutral test is tests/trace/bN/lN-platform.test.js.
 - 2 · V5-03, V5-12 · Integration, the release verification and delivery happen on the merged candidate, which does not exist yet. The implementation and its inst
-- … 173 lý do khác, 176 mục
+- … 161 lý do khác, 164 mục
 
-### measure — 209 mục, 82 lý do khác nhau
+### measure — 207 mục, 80 lý do khác nhau
 
 - 30 · UVE · N requires a live independent eval: not run
 - 20 · UVE · only N/N shadow mutations caught by any test; N-mutation harness not run to criteria
@@ -140,7 +134,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · cold/warm and small/broad change timings measured on one darwin-armN host only (N timing runs); linux/winN not measured
 - 1 · V5-02 · Conditional sentence: it asks for a measured comparison when a new primitive is selected. No new primitive was selected for host adapters, G
 - 1 · V5-02 · Conditional sentence: it asks for a measured comparison when a new primitive is selected. No new primitive was selected for notification, st
-- … 67 lý do khác, 67 mục
+- … 65 lý do khác, 65 mục
 
 ### limit — 329 mục, 33 lý do khác nhau
 
@@ -161,15 +155,14 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 7 · UVE · Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact
 - … 18 lý do khác, 19 mục
 
-### unclassified — 232 mục, 134 lý do khác nhau
+### unclassified — 194 mục, 101 lý do khác nhau
 
-- 60 · UVE, V5-01, V5-02, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
+- 56 · UVE, V5-01, V5-02, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
 - 9 · UVE-P2 · No dated inspection record of the state before Part N with this category exists that a test reads; the trace shows today's open rows only.
 - 5 · V5-04, V5-11, V5-13, V5-16 · Reopened (bN full trace run): the delivery-scope determination now refuses to call a slice final while the ledger has open rows, so the earl
 - 4 · UVE-P2 · Nothing shipped starts `uve shadow`, so a new project runs every test until someone opens the gate; needs an owner decision on starting that
 - 4 · UVE-P2 · uve-worker-protocol.mjs still ships although no shipped code reaches it (only tests import it, and rows LN-LN cite it); needs a decision to 
-- 2 · V5-01, V5-09 · Batch N kept partial: The product binds one owner STOP to one mission, and all sessions of a root share that mission (existing contract test
 - 2 · V5-05, V5-06 · Can only be confirmed after every other VN-N row is closed; some VN-N rows are still partial.
 - 2 · UVE-P2 · Needs a run on the target platform (every supported target); the platform-neutral test is tests/trace/bN/lN-platform.test.js.
 - 2 · UVE-P2 · Needs the full suite, timed, at the final candidate; this lane may run targeted tests only.
@@ -178,5 +171,6 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 2 · V5-07, V5-08 · No identification of canonical source and real user-facing caller recorded for VN-N
 - 1 · V5-13 · A lookup never names a deleted owner in the lN-lean-mission drive, but no single or paired fault in the index refresh or query (stale rows k
 - 1 · UVE-P2 · A statement of priorities over the whole work; cross-platform use and a full compatibility run are still open (LN-LN, LN).
-- … 119 lý do khác, 119 mục
+- 1 · V5-19 · AN and AN have no definition anywhere in this repository, so no run can be matched to them. Needs the owner to supply the two scenario defin
+- … 86 lý do khác, 86 mục
 

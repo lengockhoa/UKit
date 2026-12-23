@@ -975,14 +975,16 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       // staleAc re-verification reads it, so single-target verifies never pay that cost.
       let cur = null;
       const curOf = () => (cur ??= evMod.candidateOf(projectRoot));
+      const isClaim = (e) => e.kind === 'receipt' && e.runBound?.exitCode !== 0 && !e.files?.length && !e.jobId && !e.worktree;
       const staleAc = (a, st) => {
         const evs = a.evidence || [];
         if (!evMod || !evs.length) return false;
         const rev = graphMod.taskRevision ? graphMod.taskRevision(st.tasks[a.taskId]) : 1;
-        return evs.every((e) => Boolean(graphMod.revisionStale?.(e, rev)) || Boolean(evMod.evidenceStale(projectRoot, e, curOf())));
+        const proof = evs.filter((e) => !isClaim(e)); // same rule as the closure audit: a later free-text receipt renews nothing
+        return (proof.length ? proof : evs).every((e) => Boolean(graphMod.revisionStale?.(e, rev)) || Boolean(evMod.evidenceStale(projectRoot, e, curOf())));
       };
       // An AC resting only on free-text receipts does not satisfy the closure audit: `all` proves it with the real run.
-      const claimOnly = (a) => Boolean(a.evidence?.length) && a.evidence.every((e) => e.kind === 'receipt' && e.runBound?.exitCode !== 0 && !e.files?.length && !e.jobId && !e.worktree);
+      const claimOnly = (a) => Boolean(a.evidence?.length) && a.evidence.every(isClaim);
       const m = await graphMod.mutateGraph({ projectRoot, missionId }, (g) => {
         const st = g.state;
         let ids;
