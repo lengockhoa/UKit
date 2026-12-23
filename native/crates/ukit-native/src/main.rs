@@ -2,7 +2,8 @@
 //! it) or `--handshake`, one JSON response on stdout. v2: the request is the
 //! first newline-terminated JSON line; the process then emits optional NDJSON
 //! `{"type":"progress"}` frames and one final `{"type":"result"}` frame. While
-//! it runs a `{"type":"cancel"}` line on stdin cancels it (status `cancelled`).
+//! it runs a `{"type":"cancel"}` line on stdin cancels it (status `cancelled`);
+//! every other line, and the end of the input, goes to the op.
 //! Exit 0 when the response is `ok`, 2 otherwise. No algorithm lives here.
 
 use std::io::{BufRead, Read, Write};
@@ -39,22 +40,24 @@ fn main() {
     let response = if args.iter().any(|a| a == "--handshake") {
         ukit_core::protocol::handshake()
     } else {
-        let mut stdin = std::io::stdin().lock();
-        match read_request(&mut stdin) {
+        // The lock ends with this statement: the thread below needs it to see a cancel line while the op runs.
+        let request = read_request(&mut std::io::stdin().lock());
+        match request {
             Err(e) => e,
             Ok(raw) => {
                 let is_v2 = serde_json::from_slice::<serde_json::Value>(&raw)
                     .ok()
                     .map_or(false, |v| v.get("v").is_some());
+                let (to_op, inbox) = std::sync::mpsc::channel();
                 if is_v2 {
                     std::thread::spawn(move || {
-                        let stdin = std::io::stdin();
-                        for line in stdin.lock().lines() {
+                        for line in std::io::stdin().lock().lines() {
                             let Ok(line) = line else { break };
-                            if line.contains("\"cancel\"") {
+                            let Ok(message) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+                            if message["type"] == "cancel" {
                                 cancel.store(true, Ordering::Relaxed);
-                                break;
                             }
+                            let _ = to_op.send(message);
                         }
                     });
                 }
@@ -65,7 +68,7 @@ fn main() {
                         let _ = o.flush();
                     }
                 };
-                ukit_core::handle_request_ctx(&raw, &Ctx { cancel, emit: &emit })
+                ukit_core::handle_session(&raw, &Ctx { cancel, emit: &emit }, is_v2.then_some(&inbox))
             }
         }
     };

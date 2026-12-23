@@ -2425,6 +2425,17 @@ items:
     packs:
       - core
 
+  - id: ukit-index-uve-execute
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-execute.mjs
+    targetPath: .claude/ukit/index/uve-execute.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-uve-worker-protocol
     type: config
     sourceTemplate: .claude/ukit/index/uve-worker-protocol.mjs

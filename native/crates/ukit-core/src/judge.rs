@@ -1,7 +1,7 @@
 //! `judge`: what a finished run proves. The caller started the processes and
 //! read their reports; this op counts the results, says which planned tests
 //! never answered, gives the verdict, and says for each file that had to run
-//! whether it passed. A result that is missing never counts as a pass.
+//! whether it passed and whether that pass may be stored. A result that is missing never counts as a pass.
 
 use std::collections::{HashMap, HashSet};
 
@@ -69,6 +69,23 @@ pub struct JudgeRequest {
     /// The files the selection said must run; they are judged one by one.
     #[serde(default)]
     pub expected: Vec<String>,
+    /// Files with a test that passed only when it was repeated.
+    #[serde(default)]
+    pub flaky: Vec<String>,
+}
+
+/// What a file that had to run is missing for a pass; None = it passed.
+fn problem(state: Option<&FileState>) -> Option<&'static str> {
+    match state {
+        None => Some("missing-results"),
+        Some(s) if s.count == 0 => Some("missing-results"),
+        Some(s) if s.failed > 0 => Some("failed"),
+        Some(s) if s.collection => Some("collection-error"),
+        Some(s) if s.incomplete => Some("incomplete-batch"),
+        Some(s) if s.bad_exit => Some("invalid-batch-exit"),
+        Some(s) if s.passed == 0 => Some("no-passing-results"),
+        Some(_) => None,
+    }
 }
 
 #[derive(Default)]
@@ -150,26 +167,21 @@ pub fn judge(req: &JudgeRequest) -> Value {
 
     let (mut passed, mut problems) = (Vec::new(), Vec::new());
     for f in &req.expected {
-        let kind = match files.get(f.as_str()) {
-            None => "missing-results",
-            Some(s) if s.count == 0 => "missing-results",
-            Some(s) if s.failed > 0 => "failed",
-            Some(s) if s.collection => "collection-error",
-            Some(s) if s.incomplete => "incomplete-batch",
-            Some(s) if s.bad_exit => "invalid-batch-exit",
-            Some(s) if s.passed == 0 => "no-passing-results",
-            Some(_) => {
-                passed.push(f);
-                continue;
-            }
-        };
-        problems.push(json!({ "file": f, "kind": kind }));
+        match problem(files.get(f.as_str())) {
+            None => passed.push(f),
+            Some(kind) => problems.push(json!({ "file": f, "kind": kind })),
+        }
     }
+    // The passes a later run may rely on: never one that needed a second try, and none at all from a run that touched guarded data.
+    let flaky: HashSet<&str> = req.flaky.iter().map(String::as_str).collect();
+    let mut evidence: Vec<&str> = files.iter().filter(|(f, s)| !req.changed && !flaky.contains(*f) && problem(Some(s)).is_none()).map(|(f, _)| *f).collect();
+    evidence.sort_unstable();
     let receipt = if verdict == "PASS" && !problems.is_empty() { "INCOMPLETE" } else { verdict };
     let counts: Map<String, Value> = counts.into_iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
     json!({
         "ok": true, "protocol": PROTOCOL_VERSION, "verdict": verdict, "counts": counts, "reported": outcome.len(),
         "failedIds": order, "incomplete": incomplete, "notRun": not_run, "unaccounted": lost, "unaccountedFiles": lost_files,
+        "evidence": evidence,
         "receipt": { "verdict": receipt, "passed": passed, "problems": problems },
     })
 }
@@ -210,6 +222,16 @@ mod tests {
         let r = ask(|r| r["batches"][0]["results"] = json!([["a::1", "a", "passed"], ["a::1", "a", "failed"], ["a::1", "a", "error"], ["a::1", "a", "passed"]]));
         assert_eq!((r["counts"]["passed"].as_i64(), r["counts"]["failed"].as_i64(), r["counts"]["error"].as_i64()), (Some(1), Some(0), Some(1)));
         assert_eq!(r["failedIds"], json!(["a::1"]));
+    }
+
+    #[test]
+    fn only_a_clean_first_pass_may_be_relied_on_later() {
+        assert_eq!(ask(|_| {})["evidence"], json!(["a", "b"]));
+        assert_eq!(ask(|r| r["expected"] = json!([]))["evidence"], json!(["a", "b"]));
+        assert_eq!(ask(|r| r["flaky"] = json!(["a"]))["evidence"], json!(["b"]));
+        assert_eq!(ask(|r| r["batches"][0]["exit"] = json!(1))["evidence"], json!(["b"]));
+        assert_eq!(ask(|r| r["batches"][0]["results"][0][2] = json!("skipped"))["evidence"], json!(["b"]));
+        assert_eq!(ask(|r| r["changed"] = json!(true))["evidence"], json!([]));
     }
 
     #[test]

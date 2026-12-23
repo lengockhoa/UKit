@@ -1481,7 +1481,7 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
   const invalidated = [];
   for (const f of passedFiles) {
     const fr = summary.fileResults?.[f];
-    if (!fileOk(fr)) continue; // only a complete, passing, non-empty result is ever evidence
+    if (!(summary.judge?.evidence ? summary.judge.evidence.has(f) : fileOk(fr))) continue; // only a complete, passing, non-empty result is ever evidence
     const { key, parts, reason, env } = evidenceFingerprint(f, graph, hasher, shared);
     if (!key) continue;
     // Mid-run invalidation: inputs re-hashed now must equal the plan-time key, else the tree moved under the run.
