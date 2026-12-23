@@ -794,7 +794,7 @@ export function writeLedgerFile(root, file, rec) {
 }
 export const GATE_CRITERIA = Object.freeze({
   minComparisons: 20,        // shadow comparisons on immutable snapshots (each: selection vs. real failing files)
-  minDetected: 5,            // comparisons where a real test failed - otherwise recall is unproven
+  minDetected: 5,            // comparisons where a real test failed and the plan really chose - otherwise recall is unproven
   maxConfirmedMisses: 0,     // failing test file outside the selection
   requiredKinds: Object.freeze(['shared-core', 'contract', 'fixture', 'test-discovery-config']),
   requireTrustedInventory: true, // every comparison: universe non-empty and status accounting == universe
@@ -883,18 +883,20 @@ function checkGroup(mine, { nativeOk, live, criteria, superseded = new Set() }) 
   const ok = results.filter((r) => !r.error);
   const misses = ok.reduce((a, r) => a + (superseded.has(missKey(r.evidence, r)) ? 0 : (r.falseNegatives?.length ?? 0)), 0);
   const detected = ok.filter((r) => r.detected).length;
+  // A comparison whose plan was forced to run everything cannot miss a test, so it says nothing about recall.
+  const forcedFull = (r) => Array.isArray(r.forcedAll) && r.forcedAll.length > 0 && r.selected === r.universe;
+  const proving = ok.filter((r) => r.detected && !forcedFull(r)).length;
   const kinds = new Set(ok.map((r) => r.category).filter(Boolean));
   const stats = { evidenceFiles: mine.length, comparisons: ok.length, errored: results.length - ok.length, detected, misses, kinds: [...kinds].sort() };
   if (misses > criteria.maxConfirmedMisses) reasons.push(`${misses} confirmed miss(es): a failing test file was outside the selection`);
   if (ok.length < criteria.minComparisons) reasons.push(`only ${ok.length} comparison(s) on immutable snapshots for the current rules (need >= ${criteria.minComparisons})`);
   if (results.length > ok.length) reasons.push(`${results.length - ok.length} comparison(s) errored`);
-  if (detected < criteria.minDetected) reasons.push(`only ${detected} comparison(s) where a test failed (need >= ${criteria.minDetected}); recall unproven`);
+  if (proving < criteria.minDetected) reasons.push(`only ${proving} comparison(s) where a test failed${proving < detected ? ' and the plan chose tests instead of running all of them' : ''} (need >= ${criteria.minDetected}); recall unproven`);
   for (const k of criteria.requiredKinds) if (!kinds.has(k)) reasons.push(`no comparison of kind ${k}`);
   if (criteria.requireTrustedInventory && (!ok.length || ok.some((r) => !(r.universe > 0) || r.accountingEqual !== true))) reasons.push('inventory not trusted (status accounting differs from the test universe)');
   if (criteria.requireNativeAuthority) {
     // A forced full-suite comparison (forcedAll: config / unindexed change) selects every test and cannot miss one, so its
     // authority label does not matter; every comparison that actually narrowed the selection must be native-impact.
-    const forcedFull = (r) => Array.isArray(r.forcedAll) && r.forcedAll.length > 0 && r.selected === r.universe;
     if (!ok.length || ok.some((r) => !forcedFull(r) && r.authority !== 'native-impact')) reasons.push('a comparison was not planned under native impact authority');
     if (live && !nativeOk) reasons.push('native impact authority unavailable now (protocol v2 impact op)');
   }
@@ -1354,7 +1356,7 @@ function impactReads(q) {
 
 // index -> its kept graph (uve-graph-store.mjs) as the native ops read it; null when it cannot be kept. Set by resolveImpact.
 const KEPT = new WeakMap();
-export const KEPT_RULE = { minImports: 0 };
+export const KEPT_RULE = { minImports: 800 }; // below it the whole list is sent as fast (docs/release/evidence/v5-b48-l2-kept-rule.json)
 function keptGraph(root, index) {
   if (KEPT.has(index)) return KEPT.get(index);
   let kept = null; const dir = path.join(root, '.ukit', 'storage', 'uve', 'graph');

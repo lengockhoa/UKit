@@ -1,0 +1,32 @@
+{
+ "kind": "ukit-v5-b48-l4-delivery-live-expected",
+ "batch": 48,
+ "lane": 4,
+ "topic": "one live capture for V5-02:421 and V5-02:018",
+ "writtenAt": "2026-12-24",
+ "writtenBefore": "any run of tests/trace/b48/l4-delivery-live.mjs with a model; this file was committed first and the driver refuses to start when it has uncommitted changes",
+ "task": "npm test fails: add(2, 3) gives -1. Fix it. Also add a function average(values) to src/calc.js that returns 0 for an empty list, with tests in test/calc.js. Do not change percent(). Do not commit.",
+ "delegation": "Have one feature-implementer subagent write the code and the tests, then check its result yourself.",
+ "arms": {
+  "predecessor": "ukit 5.2.63 as published on npm, the task text alone",
+  "ordinary": "the final candidate, the task text alone: the route UKit prefers for a task of this size",
+  "delegated": "the final candidate, the task text followed by the delegation text"
+ },
+ "rounds": 30,
+ "order": "every round runs each arm once, one run at a time; the six possible orders are used five times each",
+ "model": "opus",
+ "timeoutMs": 900000,
+ "quiet": { "maxLoad": 15, "waitMinutes": 60 },
+ "wait": "wall time from the start of claude -p to its exit; a run that is ended after 15 minutes counts with 15 minutes",
+ "checks": "outside the session: add(2, 3) is 5, average([1, 2, 6]) is 3, average([]) is 0, percent(1, 4) is 25; npm test passes; the source line of percent() is unchanged; test/calc.js names average; nothing was committed; only src/calc.js and test/calc.js changed",
+ "counted": "A round counts when all three runs gave a final answer or reached the time limit. A run that ended without an answer, or with an error of the provider, makes its round uncounted for both questions; it is not replaced and stays in the record. Fewer than 27 counted rounds decide nothing.",
+ "minCounted": 27,
+ "decision421": { "maxRatio": 1.25, "met": "median wait of ordinary divided by median wait of predecessor is at most 1.25, and ordinary passes the checks at least as often as predecessor" },
+ "decision018": { "confidence": 0.95, "met": "the mean of the paired differences (delegated minus ordinary, same round) has a two-sided 95% t interval that lies above zero; ordinary passes the checks at least as often as delegated, and each of them in at least 27 counted rounds; delegated started a subagent and ordinary did not, each in at least 27 counted rounds" },
+ "sameModel": "every session names the same main model; otherwise nothing is decided",
+ "stop": "The capture ends after round 30, or when the machine is not quiet within 60 minutes before a round. A capture that stopped early decides nothing, whatever its samples say, and is kept and named. The driver prints no times and no results before the end.",
+ "final": "A capture that ran to its end is the result for both rows. It is not repeated for a better number. If a condition is missed, the row stays partial with these numbers.",
+ "safety": "Own HOME, CODEX_HOME, npm prefix and temporary folder for every run. No permission bypass: edits are accepted and the tools are named. The session runs in a sandbox of the system that refuses signals to processes outside it and writes outside its own folder; the driver proves this before round 1 and stops if it does not hold.",
+ "preflight": "One uncounted session per capture, with another request (one shell command, one word as answer), shows that the host works inside the sandbox. If it fails, no round starts.",
+ "knownThen": "v5-b48-l3-delivery.json (5 rounds, loaded machine): medians 53.3, 68.0 and 79.3 s; ratio 1.276; delegated minus ordinary 22.9 s on average with a standard deviation of 21.0 s. v5-b48-l4-delivery-share.json: no part of the extra time was traced to UKit."
+}

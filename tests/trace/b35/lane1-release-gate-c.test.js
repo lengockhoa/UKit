@@ -78,7 +78,9 @@ const drive020 = (ws) => {
   // --- clause: integration — the tagged candidate is the integrated release head ---
   expect(DECISION.source.tags, `${ws}:020 the integration is tagged v5.2.79 in the decision record`).toEqual(['v5.2.79']);
   expect(versionAtLeast(pkgVersion(), VERSION), `${ws}:020 the tree never regressed below the carried candidate's version (exact 5.2.79 binding on the recorded gate artifacts)`).toBe(true);
-  expect(fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8'), `${ws}:020 the integrated result is recorded in the changelog §5.2.79`).toContain(`## ${VERSION} - 2026-12-19`);
+  // Older sections move to docs/archive; the current changelog names the archive file.
+  const changelog = ['CHANGELOG.md', 'docs/archive/CHANGELOG-5.2.65-5.2.83.md'].map((f) => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+  expect(changelog, `${ws}:020 the integrated result is recorded in the changelog §5.2.79`).toContain(`## ${VERSION} - 2026-12-19`);
 
   // --- clause: applicable verification — the full 15-phase release:verify run, sha256-bound ---
   expect(VERIFY_RESULT.result, `${ws}:020 the carried implementation PASSED its verification`).toBe('passed');

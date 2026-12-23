@@ -2,7 +2,7 @@
 
 All notable changes to UKit are documented here.
 
-## 5.2.85 - 2026-12-23
+## 5.2.85 - 2026-12-24
 
 ### Security
 - **Native engine without known advisories**: the Rust engine is rebuilt with a `serde_json` that no longer carries RUSTSEC-2026-0649, -0650 and -0659.
@@ -41,6 +41,8 @@ All notable changes to UKit are documented here.
 - **Faster plan in large repositories**: a file that many tests share is examined once per plan instead of once per test. In this repository (2753 test files) the processor time of one plan fell from 20.8 s to 2.8 s.
 - The test index is kept between runs, damaged index files are rebuilt, the test list is read once per run, and the native engine is chosen by project size. Go, JUnit (Maven, Gradle) and Playwright projects have their own adapter. Waiting for memory has a limit (`lowMemWaitMs`).
 - **Selection in the native engine**: which tests a change reaches, and which stored passes may be reused, is decided by the Rust program; without it nothing is skipped or reused. Worktrees of one repository share their stored passes, and a test runs again when an environment variable it reads has changed.
+- **The native engine also starts and supervises the test batches**: time limits, cancelling and ending the whole process tree on macOS, Linux and Windows. It follows the imports that decide which stored pass is still valid, and counts the word matches of the edit graph. The JavaScript runner is used where no native program fits; without one, no test is skipped.
+- The dependency graph of a project is kept between runs; the index is rebuilt once after the update.
 - **Restricted file access (opt-in)**: tests can be run so that they cannot read or change files in home folders and on other disks (macOS sandbox, Linux bubblewrap).
 - **Background calibration (opt-in, `autoCalibrate`)** after a green selective run.
 - `ukit mission results` lists the test, review and build results of the present code state and marks those of an older one.

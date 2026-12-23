@@ -1,0 +1,11 @@
+{
+ "batch": 48,
+ "lane": 4,
+ "topic": "native-scope, repeated on the merged index build",
+ "writtenAt": "2026-12-24",
+ "writtenBefore": "the capture v5-b48-l4-native-scope-6.json; this file was committed first",
+ "rule": "v5-b48-l4-native-scope-4-expected.json, unchanged: arms, rounds, quiet condition, contract, margin and decision.",
+ "whyAgain": "The capture v5-b48-l4-native-scope-5.json met the rule on commit 8682fb043. After it the index build changed: index schema 16 reads facts from the text of every code file (lib/file-facts.mjs, factsOf). That is JavaScript work in every arm, with or without a program, so it moves the ratio towards 1 and the earlier result does not carry over by itself. The rule asks for a repetition when the index build changes.",
+ "knownThen": "The whole of v5-b48-l4-native-scope-5.json: ratio discover 0.941, strip 0.730, mentions 0.660; within 0.75 of the same round 0, 10 and 13 of 15; index equal. No timing of the merged code.",
+ "final": "The result of this capture is the result for the merged code, whatever it is. A stop because the machine is not quiet decides nothing and is named in the record of this lane."
+}

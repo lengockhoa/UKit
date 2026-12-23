@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { OWNER_FILE, RUN_PREFIX, reapAbandonedRuns } from '../../scripts/release/test-run-reaper.mjs';
 import { TEST_HOME_ROOT_ENV } from '../helpers/testHomeIsolation.mjs';
 
 // One throwaway parent per vitest run. Every per-file HOME (tests/setup/isolated-home.mjs) is created
@@ -10,33 +11,6 @@ import { TEST_HOME_ROOT_ENV } from '../helpers/testHomeIsolation.mjs';
 //
 // Teardown never runs for a killed run (SIGKILL, timeout, closed terminal), and those trees filled the disk again
 // (392 dirs, 92 GB). So each run records its owner pid and the next run removes trees whose owner is gone.
-export const RUN_PREFIX = 'ukit-test-run-';
-export const OWNER_FILE = 'owner.json';
-const REAP_GRACE_MS = 10 * 60 * 1000; // detached children of a killed run get this long to finish
-
-function ownerGone(pid) {
-  try { process.kill(pid, 0); return false; } catch (error) { return error?.code === 'ESRCH'; }
-}
-
-/** Remove run trees in `dir` whose recorded owner is dead. A tree without a readable owner record is left alone. */
-export function reapAbandonedRuns(dir, { now = Date.now(), graceMs = REAP_GRACE_MS } = {}) {
-  const removed = [];
-  let names = [];
-  try { names = fs.readdirSync(dir).filter((name) => name.startsWith(RUN_PREFIX)); } catch { return removed; }
-  for (const name of names) {
-    const runDir = path.join(dir, name);
-    try {
-      if (!fs.lstatSync(runDir).isDirectory()) continue;
-      const owner = JSON.parse(fs.readFileSync(path.join(runDir, OWNER_FILE), 'utf8'));
-      if (!Number.isInteger(owner.pid) || owner.pid <= 0 || !Number.isFinite(owner.startedAt)) continue;
-      if (now - owner.startedAt < graceMs || !ownerGone(owner.pid)) continue;
-      fs.rmSync(runDir, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
-      removed.push(name);
-    } catch { /* unreadable owner or a concurrent reaper: never block the test run */ }
-  }
-  return removed;
-}
-
 export default function setup() {
   const inherited = process.env[TEST_HOME_ROOT_ENV];
   if (inherited && fs.existsSync(inherited)) return undefined; // nested run reuses the owner's root
@@ -55,7 +29,7 @@ export default function setup() {
   // removed with the root, even when the test has no teardown or fails before reaching it. Hundreds of
   // fixtures used to leak into the real tmpdir (226k entries: `ls` took 33 s and hook deadlines were missed).
   // Persistent caches that must outlive the run (the provisioned test Python venv) resolve from the real
-  // tmpdir, recorded here before the redirect (UKIT_REAL_TMPDIR, read by venvDirFor in tests/helpers/testPythonSite.mjs).
+  // tmpdir, recorded here before the redirect (UKIT_REAL_TMPDIR, read by venvDirFor of the test Python helper).
   const ownsRealTmp = !process.env.UKIT_REAL_TMPDIR;
   if (ownsRealTmp) process.env.UKIT_REAL_TMPDIR = os.tmpdir();
   for (const key of ['TMPDIR', 'TMP', 'TEMP']) process.env[key] = tmp;

@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { OWNER_FILE, RUN_PREFIX, reapAbandonedRuns } from './test-home-root.mjs';
+import { OWNER_FILE, RUN_PREFIX, reapAbandonedRuns } from '../../scripts/release/test-run-reaper.mjs';
 import { TEST_HOME_ROOT_ENV } from '../helpers/testHomeIsolation.mjs';
 
 const setupUrl = new URL('./test-home-root.mjs', import.meta.url).href;

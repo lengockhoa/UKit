@@ -1299,7 +1299,7 @@
      "tests": [
       {
        "file": "tests/trace/b48/l5-native-platforms.test.js",
-       "title": "V5-16:362 V5-16:223 every shipped target was installed from a package on its own platform, with the binary this package ships",
+       "title": "V5-16:362 V5-16:223 every shipped target was installed from a package on its own platform with the binary this package ships, or is named as not run",
        "level": "installed"
       }
      ]
