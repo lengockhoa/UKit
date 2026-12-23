@@ -307,10 +307,11 @@ export async function decisionValidity({ projectRoot, missionId } = {}) {
     return { id: d.id, valid: reasons.length === 0, reasons };
   });
 }
+const noPlan = (projectRoot, missionId) => { const st = readPlan(projectRoot, missionId); return !st || Boolean(st.implicit); };
 export async function grantRelease({ projectRoot, missionId, action = 'publish', version, candidate, by = '', channel = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!version || !action) return { ok: false, reason: 'invalid' };
-  if (projectRoot && missionId && !readPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' }; // a plan-less fold drops it
+  if (projectRoot && missionId && noPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' }; // a plan-less fold drops it
   // V5-07 #471: a grant may name the intended dist-tag channel ('<action>@<version>#<channel>'); without one it covers 'latest' only.
   const ch = clean(channel, 40);
   return addEvidence({ projectRoot, missionId, sessionKey, kind: 'release-grant', ref: `${clean(action, 40)}@${clean(version, 40)}${ch && ch !== 'latest' ? `#${ch}` : ''}`, summary: by ? `granted by ${by}` : '', candidate });
@@ -319,7 +320,7 @@ const EXPANSION_DECISIONS = new Set(['accepted', 'declined']);
 export async function proposeExpansion({ projectRoot, missionId, id, title, evidence = '', modules = [], value = '', scope = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !title) return { ok: false, reason: 'invalid' };
-  if (projectRoot && missionId && !readPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' };
+  if (projectRoot && missionId && noPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' };
   return emit(projectRoot, missionId, 'expansion.propose', { id: clean(id, 40), title: clean(title, 160), evidence: clean(evidence, 400), modules: (Array.isArray(modules) ? modules : []).slice(0, 20).map((m) => clean(m, 120)).filter(Boolean), value: clean(value, 240), scope: clean(scope, 240) });
 }
 export async function decideExpansion({ projectRoot, missionId, id, decision, sessionKey = null, controllerGeneration = null } = {}) {
@@ -443,6 +444,8 @@ function applyPlanEvents(st, events) {
       };
       continue;
     }
+    // V5-08: a side effect begun before any plan was set still has to be reconciled after a crash: it opens an implicit plan without milestones, which sets no release gates and admits no scope.
+    if (!st && e.kind === 'mutation.intent') st = { v: PLAN_VERSION, implicit: true, objective: 'side effects of this task', scope: '', revision: 0, milestones: [], maxJobAttempts: DEFAULT_MAX_JOB_ATTEMPTS, releaseGates: DEFAULT_RELEASE_GATES, mutations: [], decisions: {}, suspended: null, roleFlow: null, candidate: null, candidates: [], evidence: [], jobs: [], releases: [], expansions: [], next: null, lastVerified: null, trace: [], blockers: {}, updatedAt: e.ts };
     if (!st) continue;
     st.updatedAt = e.ts;
     if (!st.expansions) st.expansions = []; // fold snapshots written before 5.2.14
@@ -775,7 +778,7 @@ export function guardCommand(command, { st = null, stop = false, configChannel =
   if (stop || st?.ownerStop) return { allowed: false, kind: hit[1], reason: 'owner-stop' };
   if (hit[1] === 'publish') {
     const ch = publishChannel(text, configChannel);
-    if (st) {
+    if (st && !st.implicit) {
       // Channel-independent gates are reported first so their diagnostics never hide behind a channel question.
       const pd = publishDecision(st, { version: st.candidate?.version, channel: ch.ok ? ch.channel : 'latest' });
       const other = pd.missing.filter((k) => k !== 'release-grant');

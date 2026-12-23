@@ -3250,7 +3250,7 @@ export async function evaluatePlanGate({ merged, projectRoot, missionId, store, 
   let planMod = null;
   try { planMod = await import('./mission/plan.mjs'); } catch { return null; }
   const st = planMod.readPlan(projectRoot, missionId, { now });
-  if (!st || st.complete) return null;
+  if (!st || st.complete || (st.implicit && !st.mutations.some((m) => m.status === 'unknown'))) return null;
   const n = planMod.nextStep(st);
   const advise = (text) => ({ ...merged, systemMessage: [merged.systemMessage, text].filter(Boolean).join('\n') });
   const summary = planMod.renderPlan(st, 600);
