@@ -132,6 +132,12 @@ function routeTaskAnyEngine(root, sessionId) {
 
 const ctxOut = (text) => ({ code: 0, stdout: `${text}\n`, stderr: '' });
 
+// A blocked expansion runs nothing this turn, so the preflight's "the task runs on meanwhile" would be untrue here.
+function blockedMessage(r) {
+  const cause = String(r.message || '').replace(/\s*;?\s*trong lúc đó task (?:vẫn )?chạy[^.]*\./i, '').trim().replace(/[^.!?)]$/, '$&.');
+  return `${cause} Lượt này đã dừng, chưa có việc nào chạy. Gửi một tin nhắn bình thường bất kỳ (ví dụ "tiếp tục") để task chạy${r.code === 'not-claude-code' ? ' theo default của UKit.' : ' và UKit tự thử lại Sol review.'}`;
+}
+
 function block(env, event, reason) {
   const inChain = Boolean(env.UKIT_HOOK_CHAIN_RUNNER);
   if (event === 'PreToolUse') {
@@ -215,7 +221,7 @@ export async function runHook(ctx) {
           return block(env, event, 'Sol review đã sẵn sàng nhưng chưa có mục tiêu: cứ gửi yêu cầu bằng một tin nhắn bình thường — UKit tự bật Sol review cho yêu cầu đó.');
         }
         if (r.code !== 'not-claude-code') writeRetryIntent(root, { sessionId: sid, goal: args, code: r.code });
-        return block(env, event, r.message);
+        return block(env, event, blockedMessage(r));
       }
       clearRetryIntent(root, sid);
       // Plain-text context, NOT hookSpecificOutput: the --emit-verdict chain runner treats a clean
