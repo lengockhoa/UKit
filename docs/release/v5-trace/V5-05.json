@@ -507,7 +507,8 @@
     "r504": "test:tests/trace/b48/l3-master-revision-hosts.test.js#V5-05:277",
     "r505": "doc:docs/release/evidence/v5-b48-l3-master-revision-hosts.json",
     "r506": "test:tests/trace/b48/l3-role-evidence.test.js#V5-05:190 every team role contributes",
-    "r507": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482"
+    "r507": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482",
+    "r508": "doc:docs/release/evidence/v5-na-review-2026-12-23.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"V5-05 was built and checked in this worktree and driven through installed packages, but some V5-05 rows are open and the integrated candidate has not been verified through the normal installed workflow. Needs those rows closed and that run."},
@@ -664,7 +665,7 @@
     {"id":"152","textSha":"b9c28ec4d21cbae0","status":"done","evidence":["r117"],"gap":""},
     {"id":"153","textSha":"ef192f41afba3718","status":"done","evidence":["r118"],"gap":""},
     {"id":"154","textSha":"30309c258e97563f","status":"done","evidence":["r119"],"gap":""},
-    {"id":"155","textSha":"bbccc1fabb383f86","status":"partial","evidence":["r335","r327"],"gap":"Conditional sentence: it asks for a measured comparison when a new primitive is selected. No new primitive was selected for per-assignment workload characterization in this scope, so there is nothing to compare. Needs either a reviewer ruling that the condition is not met, or a real selection with repeated samples of both options."},
+    {"id":"155","textSha":"bbccc1fabb383f86","status":"na","evidence":["r508"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — asks for a comparison \"when selecting a new primitive\"; none was selected here, the shipped mechanisms were kept. (\"Use a credible measured comparison when selecting a new primitive for per-assignment workload characterization.\")"},
     {"id":"156","textSha":"534b1bb0075c7e89","status":"done","evidence":["r120"],"gap":""},
     {"id":"157","textSha":"d1fac0ccbdc6727b","status":"done","evidence":["r121","r122","r94"],"gap":""},
     {"id":"158","textSha":"e73898864c5d8952","status":"done","evidence":["r490","r280"],"gap":""},
@@ -725,7 +726,7 @@
     {"id":"213","textSha":"726624e05e73585a","status":"done","evidence":["r173"],"gap":""},
     {"id":"214","textSha":"29ba909ae3a300d7","status":"done","evidence":["r174"],"gap":""},
     {"id":"215","textSha":"99a80d725501bf38","status":"done","evidence":["r175"],"gap":""},
-    {"id":"216","textSha":"3928c7fc6fde28c6","status":"partial","evidence":["r338"],"gap":"Strict re-audit (b48) reopened: lane3-director-v505.test.js:595-675 fairly compares two shipped primitives, but as a sub-millisecond microbenchmark; neither is new, either choice passes, and owner permissions are absent."},
+    {"id":"216","textSha":"3928c7fc6fde28c6","status":"na","evidence":["r508"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — asks for a comparison \"when selecting a new primitive\"; none was selected here, the shipped mechanisms were kept. (\"Use a credible measured comparison when selecting a new primitive for lane adapter capabilities and owner permissions.\")"},
     {"id":"217","textSha":"ad0eae0cf68ef059","status":"done","evidence":["r176"],"gap":""},
     {"id":"218","textSha":"9e9102b190d1c075","status":"done","evidence":["r177"],"gap":""},
     {"id":"219","textSha":"539ab32b94ce7628","status":"done","evidence":["r491","r280"],"gap":""},

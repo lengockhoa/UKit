@@ -511,7 +511,8 @@
     "r506": "test:tests/trace/b48/l3-accepted-master-bytes.test.js#V5-06:254",
     "r507": "doc:docs/release/evidence/v5-b48-l3-accepted-master-bytes.json",
     "r508": "test:tests/trace/b48/l3-installed-dispatch-guidance.test.js#V5-06:301",
-    "r509": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482"
+    "r509": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482",
+    "r510": "doc:docs/release/evidence/v5-na-review-2026-12-23.json"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"done","evidence":["r375","r376","r377","r224"],"gap":""},
@@ -607,7 +608,7 @@
     {"id":"091","textSha":"d5ce719d35c2a11e","status":"done","evidence":["r35"],"gap":""},
     {"id":"092","textSha":"8123ea4d765f69fd","status":"done","evidence":["r36"],"gap":""},
     {"id":"093","textSha":"a15dee4631ba7911","status":"done","evidence":["r37"],"gap":""},
-    {"id":"094","textSha":"6159bfa595aed593","status":"partial","evidence":["r305"],"gap":"Strict re-audit (b48) reopened: lane3-director-v506:463-465 compares the same evaluator called with full versus minimal arguments; no new primitive is a candidate, and either winner passes (525-526)."},
+    {"id":"094","textSha":"6159bfa595aed593","status":"na","evidence":["r510"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — asks for a comparison \"when selecting a new primitive\"; none was selected here, the shipped mechanisms were kept. (\"Use a credible measured comparison when selecting a new primitive for requirement evaluator and rule authority.\")"},
     {"id":"095","textSha":"11ccf81b233e1617","status":"done","evidence":["r38"],"gap":""},
     {"id":"096","textSha":"022ea8b0660ad7a4","status":"done","evidence":["r39"],"gap":""},
     {"id":"097","textSha":"d33ba847525f7a23","status":"done","evidence":["r40"],"gap":""},
@@ -668,7 +669,7 @@
     {"id":"152","textSha":"a3d7b571bfac7cb9","status":"done","evidence":["r89","r90"],"gap":""},
     {"id":"153","textSha":"bcf34c41dca4b34a","status":"done","evidence":["r313","r305"],"gap":""},
     {"id":"154","textSha":"120baec27b6e3027","status":"done","evidence":["r91"],"gap":""},
-    {"id":"155","textSha":"92ca5a6dea69c58a","status":"partial","evidence":[],"gap":"Conditional sentence: it asks for a measured comparison when a new primitive is selected. No new primitive was selected for the canonical rule source and package generation in this scope, so there is nothing to compare. Needs either a reviewer ruling that the condition is not met, or a real selection with repeated samples of both options."},
+    {"id":"155","textSha":"92ca5a6dea69c58a","status":"na","evidence":["r510"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — asks for a comparison \"when selecting a new primitive\"; none was selected here, the shipped mechanisms were kept. (\"Use a credible measured comparison when selecting a new primitive for canonical rule source and package generation.\")"},
     {"id":"156","textSha":"ae225cd1618f0546","status":"done","evidence":["r92"],"gap":""},
     {"id":"157","textSha":"b03d83d850f92ca6","status":"done","evidence":["r93"],"gap":""},
     {"id":"158","textSha":"f62764813ffceaaa","status":"done","evidence":["r94"],"gap":""},
@@ -729,7 +730,7 @@
     {"id":"213","textSha":"38ba658a826a2269","status":"done","evidence":["r472","r440","r376","r239"],"gap":""},
     {"id":"214","textSha":"73a14a3a73d09fcd","status":"done","evidence":["r473","r440","r376"],"gap":""},
     {"id":"215","textSha":"633f563ba11ff0d9","status":"done","evidence":["r249","r248"],"gap":""},
-    {"id":"216","textSha":"246348a03dc024a5","status":"partial","evidence":[],"gap":"Conditional sentence: it asks for a measured comparison when a new primitive is selected. No new primitive was selected for Skill boundaries and execution authority in this scope, so there is nothing to compare. Needs either a reviewer ruling that the condition is not met, or a real selection with repeated samples of both options."},
+    {"id":"216","textSha":"246348a03dc024a5","status":"na","evidence":["r510"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — asks for a comparison \"when selecting a new primitive\"; none was selected here, the shipped mechanisms were kept. (\"Use a credible measured comparison when selecting a new primitive for applicable Skill boundaries and execution authority.\")"},
     {"id":"217","textSha":"68939ab954364ea9","status":"done","evidence":["r136"],"gap":""},
     {"id":"218","textSha":"f5bb8c76fa8089a0","status":"done","evidence":["r474","r440","r376","r239"],"gap":""},
     {"id":"219","textSha":"0c60b3291d601560","status":"done","evidence":["r475","r440","r376","r239"],"gap":""},

@@ -4,13 +4,14 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9460 điều kiện đạt và 69 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9460 điều kiện đạt và 79 điều kiện không áp dụng, kèm lý do.
 
 ### V5-02 Goal và tự nối tiếp
 
 - Khi máy chủ của agent có Goal gốc thì UKit dùng nó; khi không có, UKit tự nối tiếp công việc và ghi rõ đang ở chế độ nào.
 - Khi một việc nền còn chạy và không có gì mới thì UKit đợi, không chạy lại; khi việc đó hỏng thì bước kế tiếp chuyển sang sửa.
 - Công việc đã STOP vẫn dừng dù kết quả cũ về trễ, và chỉ chạy lại khi chủ dự án nói rõ.
+- Phiên bản có trên npm mà chưa có biên bản kiểm tra thì vẫn bị coi là chưa xác minh, công việc chưa được đóng.
 
 ### V5-04 Điều phối nhiều agent
 
@@ -25,6 +26,7 @@ Trong 10000 điều kiện có 9460 điều kiện đạt và 69 điều kiện 
 - Trong phiên thật, Claude Code giữ vai trò điều phối và cấu hình lưu model là null, nên dùng đúng model chủ dự án đang chọn.
 - Mức suy luận mặc định là trung bình; mức cao chỉ dùng cho việc rủi ro và có ghi lý do.
 - Chỉ những vai trò cần thiết mới chạy; agent điều phối là nơi tích hợp kết quả.
+- Khi model của một vai trò không dùng được, UKit chọn vai trò thay thế hợp lệ mà không đổi agent điều phối hay quyền hạn.
 
 ### V5-06 Skill và quy tắc
 
@@ -34,6 +36,7 @@ Trong 10000 điều kiện có 9460 điều kiện đạt và 69 điều kiện 
 - Mỗi hướng dẫn chỉ có một bản do UKit quản lý đang hoạt động; phần mở rộng của người dùng được giữ.
 - Skill riêng và phần ghi đè của người dùng còn nguyên sau khi cập nhật.
 - Lệnh Rust được chọn đúng và chạy thật trên crate đơn, workspace và dự án nhiều ngôn ngữ.
+- Hướng dẫn được chọn không mở rộng quyền và không chặn các lệnh độc lập khác.
 
 ### V5-07 Sol góp ý
 
@@ -118,6 +121,7 @@ Trong 10000 điều kiện có 9460 điều kiện đạt và 69 điều kiện 
 - Trên kho ghi nhớ lớn, lần tra đầu dùng ít bộ nhớ và CPU hơn 5.2.83, kết quả tra không đổi.
 - Phạm vi công việc cần thiết được khôi phục đúng sau khi nén ngữ cảnh.
 - Ghi nhớ hợp lệ còn dùng được sau khi chuyển dữ liệu từ bản cũ.
+- Phần giải thích nêu được vì sao một mục được chọn mà không lộ nội dung nhạy cảm.
 
 ### V5-18 Tìm và sửa mã nguồn
 
@@ -240,22 +244,19 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 471 điều kiện chưa đủ bằng chứng.
+- Còn 461 điều kiện chưa đủ bằng chứng.
 - V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 241, 247, 253, 254, 255, 258, 259, 260.
 - V5-01: chưa kết luận được câu "Lời chỉnh thêm chỉ thay đúng quy tắc nó nêu, vẫn trong cùng một Goal; worker đang chạy theo bản cũ bị đánh dấu là đã lỗi thời." vì còn điều kiện mở: 368, 378, 174.
 - V5-01: chưa kết luận được câu "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy." vì còn điều kiện mở: 381, 382, 387, 388, 193.
 - V5-01: chưa kết luận được câu "Một lỗi mà Sol tìm ra chỉ được đóng khi bản sửa đã nằm trong mã nguồn cuối cùng." vì còn điều kiện mở: 401, 411, 412, 413, 417, 214, 216.
 - V5-01: chưa kết luận được câu "Mỗi yêu cầu chỉ đóng bằng bằng chứng của chính nó; biên nhận thuộc bản khác hoặc ghi UNKNOWN đều bị từ chối." vì còn điều kiện mở: 421, 422, 427, 434, 437, 235.
-- V5-02: chưa kết luận được câu "Phiên bản có trên npm mà chưa có biên bản kiểm tra thì vẫn bị coi là chưa xác minh, công việc chưa được đóng." vì còn điều kiện mở: 216.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421, 422.
 - V5-04: chưa kết luận được câu "Mỗi phiên có một agent chính và tối đa tám agent phụ; agent phụ thứ chín bị từ chối kèm lý do ngắn." vì còn điều kiện mở: 259.
 - V5-04: chưa kết luận được câu "Việc đọc đi làn nhẹ, việc viết mã đi làn chính, việc rủi ro đi làn mạnh; mô hình thật sự chạy được ghi lại lúc kết thúc." vì còn điều kiện mở: 301, 307, 308, 312.
 - V5-04: chưa kết luận được câu "Khi RAM bị giới hạn, đúng những ca test bắt buộc đó vẫn được lên lịch, và ca hỏng vẫn bị báo hỏng." vì còn điều kiện mở: 388.
 - V5-04: chưa kết luận được câu "Tín hiệu kết thúc trễ hoặc lặp chỉ tính một lần; STOP không làm việc khác bị dừng theo." vì còn điều kiện mở: 411, 202, 207, 216.
 - V5-04: chưa kết luận được câu "Cùng một khối lượng việc, cả hai lượt chạy với mức trần tám worker đều cho kết quả đã tích hợp sớm hơn mọi lượt chạy một worker; mức bốn worker chưa tách biệt rõ nên không kết luận." vì còn điều kiện mở: 427, 434, 227.
-- V5-05: chưa kết luận được câu "Khi model của một vai trò không dùng được, UKit chọn vai trò thay thế hợp lệ mà không đổi agent điều phối hay quyền hạn." vì còn điều kiện mở: 216.
 - V5-05: chưa kết luận được câu "Sau khi cập nhật, cấu hình vai trò của người dùng còn nguyên, và đường chạy thật được quan sát khớp với cấu hình." vì còn điều kiện mở: 422.
-- V5-06: chưa kết luận được câu "Hướng dẫn được chọn không mở rộng quyền và không chặn các lệnh độc lập khác." vì còn điều kiện mở: 216.
 - V5-06: chưa kết luận được câu "Kết quả được đo bằng việc hướng dẫn có thật sự được áp dụng, không đếm số lượng skill hay số lần nhắc tên." vì còn điều kiện mở: 427.
 - V5-07: chưa kết luận được câu "Sol tìm ra yêu cầu trong phụ lục mà bộ test xanh vẫn bỏ sót; bản không đổi thì không bị soát lại." vì còn điều kiện mở: 422, 224.
 - V5-08: chưa kết luận được câu "Sau khi nén ngữ cảnh, đổi phiên và đổi bộ điều khiển, công việc vẫn giữ nguyên mã, lời gốc và yêu cầu." vì còn điều kiện mở: 253, 259, 260.
@@ -295,7 +296,6 @@ Số đo trước và sau:
 - V5-17: chưa kết luận được câu "Mỗi mục ghi nhớ quan trọng mang theo phạm vi và nguồn gốc truy được." vì còn điều kiện mở: 254.
 - V5-17: chưa kết luận được câu "Dự án chuyển chỗ vẫn giữ quy tắc của nó; bản sao và bản clone không nhận được gì." vì còn điều kiện mở: 277.
 - V5-17: chưa kết luận được câu "Ghi nhớ mới nhất còn hiệu lực của chủ dự án trả lời ở cả tìm kiếm, giải thích và định tuyến; bản bị thay thế không còn hiện ra." vì còn điều kiện mở: 300.
-- V5-17: chưa kết luận được câu "Phần giải thích nêu được vì sao một mục được chọn mà không lộ nội dung nhạy cảm." vì còn điều kiện mở: 216.
 - V5-17: chưa kết luận được câu "Kết luận "sẵn sàng" chỉ có khi mọi yêu cầu về ghi nhớ có lần chạy đạt trên file hiện tại." vì còn điều kiện mở: 427, 226, 227.
 - V5-18: chưa kết luận được câu "Tra cứu, từ chối kết quả cũ, sửa đúng phạm vi và làm mới chỉ mục chạy nối tiếp trên một mục tiêu thật." vì còn điều kiện mở: 226.
 - V5-19: chưa kết luận được câu "Khi chẩn đoán, UKit đi từ quan sát tới nơi giữ trạng thái thật và kết quả thật; bản cũ thiếu dữ kiện nào được ghi rõ." vì còn điều kiện mở: 254.

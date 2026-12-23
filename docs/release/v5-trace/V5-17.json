@@ -555,7 +555,8 @@
     "r541": "test:tests/trace/b48/l4-memory-journey-b.test.js#V5-17:098 V5-17:128 V5-17:159 each changed slice keeps its requirement or scope, and an acceptance row keeps the text it was read with",
     "r542": "test:tests/trace/b48/l4-memory-digest.test.js#V5-17:219 while the linked source is unchanged the same finding is reused without a write to memory or project files; a changed or deleted source marks it",
     "r543": "test:tests/trace/b48/l4-memory-digest.test.js#V5-17:220 the change of the support digest keeps its requirements and scope, matches the real diff and is the behavior seen here",
-    "r544": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482"
+    "r544": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482",
+    "r545": "doc:docs/release/evidence/v5-na-review-2026-12-23.json"
   },
   "requirements": [
     {"id":"001","textSha":"c350d8915beb6068","status":"partial","evidence":["r221"],"gap":"Title sentence of the workstream: it follows from the other V5-17 rows, of which the rows on the master commit and the final report are open."},
@@ -773,7 +774,7 @@
     {"id":"213","textSha":"fc5cce5778adde5d","status":"done","evidence":["r113"],"gap":""},
     {"id":"214","textSha":"df165fdf6e68d018","status":"done","evidence":["r105","r114","r115","r116"],"gap":""},
     {"id":"215","textSha":"a4842f34c1c9489f","status":"done","evidence":["r221","r274","r273"],"gap":""},
-    {"id":"216","textSha":"dad4c86eee9bcf8d","status":"partial","evidence":["r221","r362","r344"],"gap":"No new primitive was selected for the support digest: ukit memory recall --explain existed before and was only extended (V5-17:220). No real alternative exists to measure against."},
+    {"id":"216","textSha":"dad4c86eee9bcf8d","status":"na","evidence":["r545"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — asks for a comparison \"when selecting a new primitive\"; none was selected here, the existing support digest (ukit memory recall --explain) was only extended. (\"Use a credible measured comparison when selecting a new primitive for scoped support digest and authoritative source links.\")"},
     {"id":"217","textSha":"142b2d376694a948","status":"done","evidence":["r262","r244"],"gap":""},
     {"id":"218","textSha":"accb37242345accb","status":"done","evidence":["r117"],"gap":""},
     {"id":"219","textSha":"850aae41667fa6d2","status":"done","evidence":["r542","r221","r469","r457"],"gap":""},

@@ -621,7 +621,8 @@
     "r612": "test:tests/trace/b48/l7-delivery-measure.test.js#V5-02:435",
     "r613": "test:tests/trace/b48/l7-delivery-measure.test.js#V5-02:437",
     "r614": "test:tests/trace/b48/l7-delivery-measure.test.js#V5-02:438",
-    "r615": "test:tests/trace/b48/l7-delivery-measure.test.js#V5-02:440"
+    "r615": "test:tests/trace/b48/l7-delivery-measure.test.js#V5-02:440",
+    "r616": "doc:docs/release/evidence/v5-na-review-2026-12-23.json"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -717,7 +718,7 @@
     {"id":"091","textSha":"d6cf212a67dd4377","status":"done","evidence":["r480","r450","r451","r452","r242","r309","r307"],"gap":""},
     {"id":"092","textSha":"d9b8c3e9ae7c6027","status":"done","evidence":["r214","r224","r225","r226"],"gap":""},
     {"id":"093","textSha":"fd72fcb25e907323","status":"done","evidence":["r585","r584","r242","r346","r334"],"gap":""},
-    {"id":"094","textSha":"2c365833a05cee4f","status":"partial","evidence":["r242","r310","r307"],"gap":"Conditional sentence: it asks for a measured comparison when a new primitive is selected. No new primitive was selected for host adapters, Goal or hook APIs in this scope, so there is nothing to compare. Needs either a reviewer ruling that the condition is not met, or a real selection with repeated samples of both options."},
+    {"id":"094","textSha":"2c365833a05cee4f","status":"na","evidence":["r616"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — asks for a comparison \"when selecting a new primitive\"; none was selected here, the shipped mechanisms were kept. (\"Use a credible measured comparison when selecting a new primitive for installed host adapters and Goal or hook APIs.\")"},
     {"id":"095","textSha":"23ef284c12bff299","status":"done","evidence":["r586","r584","r45","r235"],"gap":""},
     {"id":"096","textSha":"593c7bad9f5fdb4a","status":"done","evidence":["r242","r347","r334"],"gap":""},
     {"id":"097","textSha":"b051fb6a2a5bb0cd","status":"done","evidence":["r587","r584","r242","r348","r334"],"gap":""},
@@ -778,7 +779,7 @@
     {"id":"152","textSha":"1fb19eb258ae4f36","status":"done","evidence":["r386","r355","r381"],"gap":""},
     {"id":"153","textSha":"e857b07bf5bddcb0","status":"done","evidence":["r387","r355","r381"],"gap":""},
     {"id":"154","textSha":"639b7d4f1dc325fa","status":"done","evidence":["r388","r355","r381"],"gap":""},
-    {"id":"155","textSha":"7fab090274660b22","status":"partial","evidence":["r388"],"gap":"Conditional sentence: it asks for a measured comparison when a new primitive is selected. No new primitive was selected for notification, status and exit proof in this scope, so there is nothing to compare. Needs either a reviewer ruling that the condition is not met, or a real selection with repeated samples of both options."},
+    {"id":"155","textSha":"7fab090274660b22","status":"na","evidence":["r616"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — asks for a comparison \"when selecting a new primitive\"; none was selected here, the shipped mechanisms were kept. (\"Use a credible measured comparison when selecting a new primitive for supported notification, status, and exit proof.\")"},
     {"id":"156","textSha":"98610810c89fe216","status":"done","evidence":["r389","r355","r381"],"gap":""},
     {"id":"157","textSha":"0c7a7b3e8d2fcb76","status":"done","evidence":["r390","r355","r381"],"gap":""},
     {"id":"158","textSha":"aff1a5aeecb6e22e","status":"done","evidence":["r391","r355","r381"],"gap":""},
@@ -839,7 +840,7 @@
     {"id":"213","textSha":"9b24ac39d7d1ab21","status":"done","evidence":["r531","r524","r525"],"gap":""},
     {"id":"214","textSha":"1982c27ca4a7852d","status":"done","evidence":["r532","r524","r525"],"gap":""},
     {"id":"215","textSha":"71c4897be346a824","status":"done","evidence":["r533","r524","r525"],"gap":""},
-    {"id":"216","textSha":"a12b30510893dba4","status":"partial","evidence":[],"gap":"Conditional sentence: it asks for a measured comparison when a new primitive is selected. No new primitive was selected for the effective revision and the obligation evaluator in this scope, so there is nothing to compare. Needs either a reviewer ruling that the condition is not met, or a real selection with repeated samples of both options."},
+    {"id":"216","textSha":"a12b30510893dba4","status":"na","evidence":["r616"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — asks for a comparison \"when selecting a new primitive\"; none was selected here, the shipped mechanisms were kept. (\"Use a credible measured comparison when selecting a new primitive for effective revision and V5-10 obligation evaluator.\")"},
     {"id":"217","textSha":"502f29d65e4f4d4c","status":"done","evidence":["r534","r524","r525"],"gap":""},
     {"id":"218","textSha":"56585e0705151d14","status":"done","evidence":["r535","r524","r525"],"gap":""},
     {"id":"219","textSha":"bbd12fd446ff6b92","status":"done","evidence":["r536","r524","r525"],"gap":""},

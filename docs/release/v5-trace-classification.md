@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **1321** (partial 1319, open 2).
+Tổng mục chưa xong: **1311** (partial 1309, open 2).
 
 ## Nhóm
 
@@ -15,9 +15,9 @@ Tổng mục chưa xong: **1321** (partial 1319, open 2).
 | uve | 138 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 47 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
 | live | 278 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 201 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| measure | 193 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 329 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 176 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 174 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
@@ -26,22 +26,22 @@ Tổng mục chưa xong: **1321** (partial 1319, open 2).
 | UVE | 0 | 20 | 0 | 19 | 107 | 138 | 329 | 15 | 628 |
 | UVE-P2 | 1 | 0 | 138 | 8 | 16 | 7 | 0 | 52 | 222 |
 | V5-01 | 1 | 4 | 0 | 2 | 30 | 5 | 0 | 13 | 55 |
-| V5-02 | 0 | 3 | 0 | 0 | 5 | 5 | 0 | 1 | 14 |
+| V5-02 | 0 | 3 | 0 | 0 | 5 | 2 | 0 | 1 | 11 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
 | V5-04 | 0 | 8 | 0 | 2 | 11 | 3 | 0 | 10 | 34 |
-| V5-05 | 0 | 3 | 0 | 0 | 4 | 1 | 0 | 5 | 13 |
-| V5-06 | 0 | 6 | 0 | 0 | 3 | 2 | 0 | 3 | 14 |
+| V5-05 | 0 | 3 | 0 | 0 | 4 | 0 | 0 | 4 | 11 |
+| V5-06 | 0 | 6 | 0 | 0 | 3 | 0 | 0 | 2 | 11 |
 | V5-07 | 0 | 1 | 0 | 0 | 4 | 0 | 0 | 6 | 11 |
 | V5-08 | 0 | 9 | 0 | 5 | 20 | 13 | 0 | 8 | 55 |
 | V5-09 | 0 | 1 | 0 | 2 | 1 | 0 | 0 | 4 | 8 |
 | V5-10 | 0 | 1 | 0 | 2 | 2 | 1 | 0 | 3 | 9 |
-| V5-11 | 1 | 11 | 0 | 0 | 10 | 1 | 0 | 3 | 26 |
+| V5-11 | 1 | 11 | 0 | 0 | 10 | 0 | 0 | 3 | 25 |
 | V5-12 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
 | V5-13 | 0 | 2 | 0 | 1 | 30 | 12 | 0 | 19 | 64 |
 | V5-14 | 0 | 8 | 0 | 0 | 0 | 0 | 0 | 3 | 11 |
 | V5-15 | 0 | 9 | 0 | 5 | 12 | 2 | 0 | 13 | 41 |
 | V5-16 | 0 | 12 | 0 | 1 | 8 | 9 | 0 | 14 | 44 |
-| V5-17 | 0 | 12 | 0 | 0 | 4 | 1 | 0 | 0 | 17 |
+| V5-17 | 0 | 12 | 0 | 0 | 4 | 0 | 0 | 0 | 16 |
 | V5-18 | 0 | 16 | 0 | 0 | 1 | 0 | 0 | 1 | 18 |
 | V5-19 | 0 | 18 | 0 | 0 | 4 | 1 | 0 | 2 | 25 |
 | V5-20 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 6 |
@@ -117,7 +117,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 2 · V5-03, V5-12 · Integration, the release verification and delivery happen on the merged candidate, which does not exist yet. The implementation and its inst
 - … 111 lý do khác, 114 mục
 
-### measure — 201 mục, 79 lý do khác nhau
+### measure — 193 mục, 71 lý do khác nhau
 
 - 30 · UVE · N requires a live independent eval: not run
 - 20 · UVE · only N/N shadow mutations caught by any test; N-mutation harness not run to criteria
@@ -131,10 +131,10 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-16 · An enlarged scope is named for reassessment by close-check, but the native decision itself has not been re-evaluated from new measurements a
 - 1 · UVE · Capability N not complete: measured N-N-N: a leaf edit skipped N/N test files, N s -> N s (-N.N%), both PASS on one host only; N-N partials 
 - 1 · UVE · cold/warm and small/broad change timings measured on one darwin-armN host only (N timing runs); linux/winN not measured
-- 1 · V5-02 · Conditional sentence: it asks for a measured comparison when a new primitive is selected. No new primitive was selected for host adapters, G
-- 1 · V5-02 · Conditional sentence: it asks for a measured comparison when a new primitive is selected. No new primitive was selected for notification, st
-- 1 · V5-05 · Conditional sentence: it asks for a measured comparison when a new primitive is selected. No new primitive was selected for per-assignment w
-- … 64 lý do khác, 64 mục
+- 1 · UVE · gate is open, but in the measured run no real-suite file was cacheable (child-process/dynamic-load seeds); warm reuse shown on the synthetic
+- 1 · V5-16 · Growth of the prebuilt matrix is not seen: decision-scope.mjs compares callers, exported names and authority, and a new supported target is 
+- 1 · UVE · handshake/first/warm call medians in one session; no measurement on a fresh uninitialized machine
+- … 56 lý do khác, 56 mục
 
 ### limit — 329 mục, 33 lý do khác nhau
 
@@ -155,7 +155,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 7 · UVE · Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact
 - … 18 lý do khác, 19 mục
 
-### unclassified — 176 mục, 95 lý do khác nhau
+### unclassified — 174 mục, 93 lý do khác nhau
 
 - 44 · UVE, V5-01, V5-02, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
@@ -172,5 +172,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-13 · A lookup never names a deleted owner in the lN-lean-mission drive, but no single or paired fault in the index refresh or query (stale rows k
 - 1 · UVE-P2 · A statement of priorities over the whole work; cross-platform use and a full compatibility run are still open (LN-LN, LN).
 - 1 · V5-16 · AN/AN are memory/update cases; no native packaging update run for native artifact
-- … 80 lý do khác, 80 mục
+- … 78 lý do khác, 78 mục
 
