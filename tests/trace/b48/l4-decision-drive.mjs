@@ -12,7 +12,7 @@ export function drive(...names) {
   const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'l4-dec-')));
   try {
     const w = mkWorld(base, 'src'); const f = path.join(w.prefix, 'bin', 'ukit'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, `#!/bin/sh\nexec node "${REPO}/bin/ukit" "$@"\n`, { mode: 0o755 });
-    return Object.fromEntries(names.map((n) => [n, SCENARIOS[n](w)]));
+    return Object.fromEntries(names.map((n) => (typeof n === 'function' ? [n.name, n(w)] : [n, SCENARIOS[n](w)])));
   } finally { fs.rmSync(base, { recursive: true, force: true, maxRetries: 3 }); }
 }
 /** Every dotted path of `want` has its value in `o`; returns the ones that do not. */
