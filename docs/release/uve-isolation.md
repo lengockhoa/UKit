@@ -68,7 +68,7 @@ used. "Held by" names the test that fails when the statement stops being true.
 | Bazel | a worker answers framed requests on a channel of its own; anything else written there is an error | taken | test output must not look like a result | l1-worker#UVE:618 a worker of another protocol |
 | Bazel | workers keep warm state and may carry it over; sandboxing is optional | not taken by default: no process is reused unless asked for and proven | measured gain too small and one lost report, see above | l1-reuse#UVE:626 |
 | Buck2 DICE | typed keys; the dependencies read by a computation are recorded while it runs | partly: files, tests and actions have keys; dependencies come from the index and, in a learning run, from observation | a computation graph of our own is not justified by the measured share of graph time | l1-reads#UVE:144 vitest |
-| Buck2 DICE | a recomputed value that is equal stops the invalidation | not taken: equality is decided on the bytes of a file | an equal parse result does not prove equal behaviour | l1-graph-change#UVE:548 |
+| Buck2 DICE | a recomputed value that is equal stops the invalidation | partly: in the index, yes (rows parsed equal leave what is derived from them alone); for the choice of tests, no, there equality is decided on the bytes of a file | an equal parse result does not prove equal behaviour | l1-graph-change#UVE:548 |
 | Buck2 DICE | one owner process, one transaction per command, requests in flight shared | not taken: every command is a short process; writes are made safe by content names and compare-and-swap | a warm process saves nothing here, see UVE-KERNEL-DECISIONS.md | l1-evidence#UVE:254 |
 
 ## Persistent reuse + fixture affinity in the batch runner (requirements 779-780, 787)

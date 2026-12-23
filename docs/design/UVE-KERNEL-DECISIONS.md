@@ -16,7 +16,8 @@ never linked into `ukit-native`). Single machine, single run per size (bench med
   `schedule` turns ranked tests, their recorded cost and the resource limits into the executable batches of the run. `judge` turns
   what the batches reported into the counts, the verdict and the receipt per file. `uve.mjs` and `test-batches.mjs` collect the
   facts, call the op and use its answer; `tests/consistency/kernelArchitectureGate.test.js` rejects a version that does not.
-- **No API-based early cutoff.** Cutoff reuses only identical-content results (hash unchanged => file is not a seed). A changed file
+- **No API-based early cutoff for tests.** While the index is refreshed, rows that parse equal leave what is derived from them
+  alone (`tests/trace/b48/l1-cutoff.test.js`). The choice of tests never uses that: its cutoff reuses only identical-content results (hash unchanged => file is not a seed). A changed file
   always propagates along reverse deps to every transitive dependent. Unindexed changes (fixtures, data, generators), dynamic or
   unresolved edges, config/lockfile/manifest changes, cold/invalid state => `uncertain` => full required.
 - State (`<stateDir>/cache/`, disposable; history store is a sibling dir GC never touches): schema-2 JSON pointer
@@ -127,6 +128,8 @@ Raw data: `docs/release/evidence/uve-boundary.json` (`node scripts/bench/uve-bou
 | running Node, 5000 tests | 181 ms | 145 ms |
 | crates to keep up to date | 23 | 41 |
 | file size | 0.70 MB | 0.70 MB |
+
+The sizes are those of the comparison; with `schedule`, `select` and `judge` the program is 0.95 MB on macOS arm64.
 
 Both give the same answers. The addon saves about 2 ms on a small request and up to a fifth on a large one, and nothing that can
 be told apart where UKit calls the kernel most: hooks and commands are short Node processes that ask once. Against that saving:
