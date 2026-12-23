@@ -50,7 +50,7 @@ describe('the execute op', () => {
   it('UVE:504 a run is given to the native program only when it came with this engine and knows the op, and the summary says which', async () => {
     const run = async (extra) => (await p.json(['run'], extra)).body;
     expect(await run({ UKIT_NATIVE_BIN: bin })).toMatchObject({ verdict: 'PASS', execution: { backend: 'native', reason: null, parallel: 1 } });
-    const copy = path.join(p.home, path.basename(bin)); fs.copyFileSync(bin, copy);
+    const copy = path.join(p.home, path.basename(bin)); fs.copyFileSync(bin, copy); fs.appendFileSync(copy, 'x'); // not the bytes of a shipped program
     expect(await run({ UKIT_NATIVE_BIN: copy })).toMatchObject({ verdict: 'PASS', execution: { backend: 'js', reason: 'not-delivered-with-this-engine' } });
     expect(await run({ UKIT_NATIVE: '0' })).toMatchObject({ verdict: 'PASS', execution: { backend: 'js' } });
     expect(await executorReady({ ours: true, env })).toEqual({ native: true, reason: null });
