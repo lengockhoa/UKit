@@ -132,6 +132,7 @@ async function seedHookProject() {
   await copyMirrorFile('.claude/ukit/index/lib/impact.mjs');
   // index-core.mjs statically imports ./polyglot-imports.mjs (5.1.2 polyglot import graph).
   await copyMirrorFile('.claude/ukit/index/lib/polyglot-imports.mjs');
+  await copyMirrorFile('.claude/ukit/index/lib/file-facts.mjs');
   // The one copy of the small helpers every index script shares.
   await copyMirrorFile('.claude/ukit/index/lib/kit.mjs');
   // index-core.mjs → runtime/token-utils.mjs → async-lock chain: without the

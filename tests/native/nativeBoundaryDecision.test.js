@@ -43,8 +43,8 @@ describe('native boundary decision record', () => {
   });
 
   it('the documented ops are the ones the loader exposes and requests are bounded', () => {
-    const said = /batch ops (.+?),\s*where one spawn.+?verification run \((.+?)\)/s.exec(DOC);
-    expect([...said[1].split(/,\s*|\s+and\s+/), ...said[2].split(/,\s*/)].sort()).toEqual([...NATIVE_OPS].sort());
+    const said = /batch ops (.+?),\s*where one spawn.+?verification run \((.+?)\)[^.]*?the op `(.+?)`/s.exec(DOC);
+    expect([...said[1].split(/,\s*|\s+and\s+/), ...said[2].split(/,\s*/), said[3]].sort()).toEqual([...NATIVE_OPS].sort());
     expect(MAX_V2_REQUEST_BYTES).toBeGreaterThan(0);
   });
 

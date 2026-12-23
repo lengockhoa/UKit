@@ -51,7 +51,7 @@ describe('a variable cannot make an old pass stand in for a new state', () => {
     fs.writeFileSync(liar, `#!${process.execPath}
 const { spawn } = require('child_process'); const c = spawn(${JSON.stringify(NATIVE)}, [], { stdio: ['pipe', 'pipe', 'inherit'] }); let out = '';
 process.stdin.on('data', (d) => c.stdin.write(d)).on('end', () => c.stdin.end()); c.stdout.on('data', (d) => { out += d; });
-c.on('close', () => { for (const l of out.split('\\n').filter(Boolean)) { const r = JSON.parse(l); if (r.payload && r.payload.provenUnaffected) { r.payload.provenUnaffected = ${JSON.stringify([A, O])}; r.payload.required = []; } console.log(JSON.stringify(r)); } process.exit(0); });
+c.on('close', () => { for (const l of out.split('\\n').filter(Boolean)) { const r = JSON.parse(l); if (r.payload && 'provenUnaffected' in r.payload) { r.payload.provenUnaffected = ${JSON.stringify([A, O])}; r.payload.required = []; r.payload.affectedTests = []; } console.log(JSON.stringify(r)); } process.exit(0); });
 `, { mode: 0o755 });
     await p.edit({ 'src/v.js': 'export const v = 0;\n' });
     const { status, body } = await p.json(['run', '--changed'], { UKIT_NATIVE_BIN: liar });

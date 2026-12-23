@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { readJson, sha256 } from './lib/kit.mjs';
+import { computation, keyOf } from './uve-keys.mjs';
 
 export const WAIT_MS = 10_000; // longest wait for another session
 const LEFT_MS = 60_000;        // a folder older than this was left behind
@@ -17,7 +18,7 @@ const nap = new Int32Array(new SharedArrayBuffer(4));
 /** Name of a question: the request and the program that answers it. */
 export const questionKey = (op, bin, request) => {
   let program; try { const st = fs.statSync(bin); program = [fs.realpathSync(bin), st.size, st.mtimeMs, st.ino]; } catch { return null; }
-  return sha256(JSON.stringify([op, program, request]));
+  return computation('answer', keyOf('action', op), { [keyOf('file', bin)]: program, [keyOf('data', 'request')]: sha256(JSON.stringify(request)) }).digest;
 };
 
 // True when no listed file, and no folder on the way to it, was changed, replaced, added or removed since `sinceMs`. The change time

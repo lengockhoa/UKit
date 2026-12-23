@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { extractImports, extractScriptContent, extractSymbols, stripCommentsStringAware } from './lib/index-core.mjs';
 import { extractPolyglotImports } from './lib/polyglot-imports.mjs';
+import { keyOf } from './uve-keys.mjs';
 
 export const CHANGE_LIMITS = Object.freeze({ files: 60, bytes: 512 * 1024 });
 const CODE = /\.(?:[cm]?[jt]sx?|vue|svelte|py|go|java|cs|php|rb|rs|sql)$/i;
@@ -89,7 +90,7 @@ function relationsOf(code, symbols) {
 }
 
 /** The identity of a symbol: its file, its owner and its name. Lines, order and body are not part of it, so ordinary edits keep it. */
-export const symbolId = (file, key) => `symbol:${file}#${key}`;
+export const symbolId = (file, key) => keyOf('symbol', `${file}#${key}`);
 
 export function structureOf(file, text) {
   const symbols = new Map();

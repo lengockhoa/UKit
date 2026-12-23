@@ -1996,6 +1996,7 @@ items:
     sourceTemplate: .claude/ukit/index/test-batches.mjs
     targetPath: .claude/ukit/index/test-batches.mjs
     requires:
+      - ukit-index-file-facts-lib
       - ukit-test-batches-adapters-script
       - ukit-uve-script
       - ukit-index-kit-lib
@@ -2088,6 +2089,8 @@ items:
     sourceTemplate: .claude/ukit/index/uve.mjs
     targetPath: .claude/ukit/index/uve.mjs
     requires:
+      - ukit-index-uve-keys
+      - ukit-index-file-facts-lib
       - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -2208,6 +2211,7 @@ items:
     sourceTemplate: .claude/ukit/index/lib/index-core.mjs
     targetPath: .claude/ukit/index/lib/index-core.mjs
     requires:
+      - ukit-index-file-facts-lib
       - ukit-index-semantic-lane-lib
       - ukit-index-native-lib
       - ukit-index-polyglot-imports-lib
@@ -2281,7 +2285,46 @@ items:
     sourceTemplate: .claude/ukit/index/uve-evidence-inputs.mjs
     targetPath: .claude/ukit/index/uve-evidence-inputs.mjs
     requires:
+      - ukit-index-uve-keys
+      - ukit-index-file-facts-lib
       - ukit-index-kit-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-file-facts-lib
+    type: config
+    sourceTemplate: .claude/ukit/index/lib/file-facts.mjs
+    targetPath: .claude/ukit/index/lib/file-facts.mjs
+    requires:
+      - ukit-index-kit-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-keys
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-keys.mjs
+    targetPath: .claude/ukit/index/uve-keys.mjs
+    requires:
+      - ukit-index-kit-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-graph-store
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-graph-store.mjs
+    targetPath: .claude/ukit/index/uve-graph-store.mjs
+    requires:
+      - ukit-index-kit-lib
+      - ukit-index-impact-lib
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2293,6 +2336,8 @@ items:
     sourceTemplate: .claude/ukit/index/uve-test-index.mjs
     targetPath: .claude/ukit/index/uve-test-index.mjs
     requires:
+      - ukit-index-uve-keys
+      - ukit-index-polyglot-imports-lib
       - ukit-index-kit-lib
       - ukit-index-saved-text-lib
     mergeStrategy: overwrite_with_backup
@@ -2318,6 +2363,7 @@ items:
     sourceTemplate: .claude/ukit/index/uve-coverage.mjs
     targetPath: .claude/ukit/index/uve-coverage.mjs
     requires:
+      - ukit-index-file-facts-lib
       - ukit-index-kit-lib
     mergeStrategy: overwrite_with_backup
     variables: []
@@ -2329,7 +2375,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve-change.mjs
     targetPath: .claude/ukit/index/uve-change.mjs
-    requires: []
+    requires:
+      - ukit-index-uve-keys
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2351,7 +2398,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve-inflight.mjs
     targetPath: .claude/ukit/index/uve-inflight.mjs
-    requires: []
+    requires:
+      - ukit-index-uve-keys
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -2418,6 +2466,17 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve-worker-hygiene.mjs
     targetPath: .claude/ukit/index/uve-worker-hygiene.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-execute
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-execute.mjs
+    targetPath: .claude/ukit/index/uve-execute.mjs
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []

@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath } from 'node:url';
 import { computeImpact } from './impact.mjs';
 
@@ -282,7 +283,7 @@ export async function getNativeCapabilities(options = {}) {
   return list;
 }
 
-export const NATIVE_OPS = Object.freeze(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'mentions']);
+export const NATIVE_OPS = Object.freeze(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute', 'mentions', 'closure']);
 
 /**
  * Sync, spawn-free description of native capability for the ExecutionPlan.
@@ -532,6 +533,46 @@ export function runNativeOpV2(op, payload, { requestId = crypto.randomUUID(), ca
 }
 
 /**
+ * Open one two-way v2 session (`execute`): frames arrive through `onFrame` as they are written, `send` answers them, `done` resolves
+ * like runNativeOpV2. There is no overall time limit: the program holds the limits of what it runs, and the caller has `kill`.
+ * It starts outside this process's group and job on every platform, so a Ctrl-C reaches it as a cancel and not as a kill; the end of
+ * its input, which the system also closes when this process dies, tells it that nobody is left.
+ */
+export function openNativeSession(op, payload, { requestId = crypto.randomUUID(), candidateId = 'adhoc', projectId = null, snapshotId = null, onFrame = () => {}, env = process.env, nativeDir = DEFAULT_NATIVE_DIR } = {}) {
+  const none = (reason, detail = null) => ({ send() {}, kill() {}, pid: null, done: Promise.resolve({ ok: false, reason, detail }) });
+  const backend = resolveNativeBackend({ env, nativeDir });
+  if (!backend.ok) return none(backend.reason, backend.detail);
+  const request = JSON.stringify({ v: 2, requestId, projectId, snapshotId, candidateId, op, payload });
+  if (Buffer.byteLength(request) > MAX_V2_REQUEST_BYTES) return none('payload-too-large');
+  let child;
+  try { child = spawn(backend.bin, [], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true, detached: true }); } catch (error) { return none('spawn-failed', error?.code ?? String(error)); }
+  let result = null; let bad = null; let rest = ''; const text = new StringDecoder('utf8');
+  const kill = () => { try { child.kill('SIGKILL'); } catch { /* already gone */ } };
+  const line = (l) => {
+    if (!l.trim() || result || bad) return;
+    let f; try { f = JSON.parse(l); } catch { bad = 'bad-response'; kill(); return; }
+    if (f?.type === 'progress') onFrame(f); else { result = f; child.stdin.end(); }
+  };
+  child.stdout.on('data', (chunk) => {
+    const parts = (rest + text.write(chunk)).split('\n'); rest = parts.pop();
+    for (const l of parts) line(l);
+    if (rest.length > MAX_V2_REQUEST_BYTES) { bad = 'bad-response'; kill(); }
+  });
+  child.stdin.on('error', () => { /* surfaced through close */ });
+  const done = new Promise((resolve) => {
+    child.on('error', (error) => resolve({ ok: false, reason: 'spawn-failed', detail: error?.code ?? String(error) }));
+    child.on('close', () => {
+      line(rest);
+      if (bad || !result) resolve({ ok: false, reason: bad ?? 'crashed' });
+      else if (result.v !== NATIVE_PROTOCOL_V2 || result.requestId !== requestId || result.candidateId !== candidateId) resolve({ ok: false, reason: 'id-mismatch' });
+      else resolve(result.ok === true ? { ok: true, payload: result.payload } : { ok: false, reason: result.error?.code ?? 'error', detail: result.error?.message ?? null });
+    });
+  });
+  child.stdin.write(`${request}\n`);
+  return { send: (message) => { if (child.stdin.writable) child.stdin.write(`${JSON.stringify(message)}\n`); }, kill, pid: child.pid, done };
+}
+
+/**
  * Candidate-bound impact plan. Native `impact` over protocol v2 when the binary
  * advertises it, else the JS twin (same algorithm, same on-disk checkpoint).
  * Returns the plan plus `backend`; never decides skipping itself.
@@ -550,5 +591,6 @@ export async function nativeImpact(request, { candidateId = 'adhoc', ...options 
       }
     }
   } catch { /* fall through to JS */ }
+  if (request.kept) return { ok: false, backend: null, reason: 'kept-graph-needs-native' }; // the JS twin reads whole lists: the caller sends them
   return { ...computeImpact(request), backend: 'js' };
 }

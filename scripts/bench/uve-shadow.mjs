@@ -13,7 +13,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { confirmMisses } from './uve-shadow-confirm.mjs';
-import { changedPaths, runBlindSelection } from './uve-shadow-select.mjs';
+import { changedPaths, runBlindSelection, vacuousPlan } from './uve-shadow-select.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (n, d = null) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : d; };
@@ -117,6 +117,8 @@ const baselineFailed = new Set(base.failed);
 // answers cold-state/fullRequired and nothing can be proven unaffected, which would make every comparison vacuous.
 {
   const warm = await uve.planWithUve({ root: scratch, universe, changed: [], runner: { name: 'vitest' }, semanticEnabled: false });
+  // A green run also notes the environment of what passed; without that note every test is required again.
+  uve.recordEnvironment(scratch, universe.filter((f) => !baselineFailed.has(f)), { runner: { name: 'vitest' } });
   const c = await uve.commitImpactCheckpoint(warm);
   console.error(`[uve-shadow] native checkpoint: ${JSON.stringify(c)} authority=${warm.authority}`);
   if (!c.committed) throw new Error(`native checkpoint not committed (${c.reason}); refusing a vacuous run`);
@@ -140,6 +142,7 @@ for (const m of MUTATIONS) {
     const changed = changedPaths(sh('git', ['diff', '--name-only']).stdout, sh('git', ['ls-files', '--others', '--exclude-standard']).stdout);
     fs.rmSync(path.join(scratch, '.ukit', 'storage', 'uve', 'evidence'), { recursive: true, force: true }); // no cached test evidence in shadow (the native impact checkpoint is kept)
     const plan = await runBlindSelection(uve, { root: scratch, universe, changed }); // blind boundary: scripts/bench/uve-shadow-select.mjs
+    const nothingChosen = vacuousPlan(m, plan); if (nothingChosen) throw new Error(`mutation ${m.id}: ${nothingChosen}`);
     const selected = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required'));
     const acct = plan.counts.required + plan.counts.cached + plan.counts.unaffected + plan.counts.executed;
     const run = runVitest(DIRS, `m${m.id}`);

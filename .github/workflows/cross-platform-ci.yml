@@ -52,7 +52,7 @@ jobs:
           yarn -v
           python --version
           echo "UKIT_TEST_PYTHON=$(python -c 'import sys;print(sys.executable)')" >> "$GITHUB_ENV"
-          # setup-test-venv.mjs keeps its pip wheel cache under os.tmpdir(), which differs from RUNNER_TEMP.
+          # provision-test-venv.mjs keeps its pip wheel cache under os.tmpdir(), which differs from RUNNER_TEMP.
           echo "UKIT_OS_TMP=$(node -p "require('os').tmpdir()")" >> "$GITHUB_ENV"
 
       # Windows hook tests spawn `bash`. Make Git Bash explicit: System32 bash.exe is the WSL stub.
@@ -118,6 +118,8 @@ jobs:
             tests/native/w59WinPersistence.test.js \
             tests/index/uve/w59WinCoordinator.test.js \
             tests/scripts/w59WinAdapters.test.js \
+            tests/trace/b48/l1-native-executor.test.js \
+            tests/trace/b48/l1-native-execute-op.test.js \
             -t '^(?!.*keeps the dev mirror byte-identical)' \
             --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/native-report.json"
 

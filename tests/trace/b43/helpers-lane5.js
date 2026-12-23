@@ -346,6 +346,8 @@ const buildRecord = async () => {
     select: [{ names: ['a.test.js', 'b.test.js', 'a.js'], edges: [[0, 2]], seeds: [{ node: 2, changed: true }], tests: [{ node: 0, indexed: true }, { node: 1, indexed: true }], certain: true, proven: [0, 1] }, (v) => v.tests.map((t) => t.class)],
     judge: [{ files: one, ids: null, planned: [{ index: 1, files: one }], batches: [{ index: 1, complete: true, exit: 1, files: one, fileErrors: [], results: [['a', 'a.js', 'failed']] }], changed: false, deferred: false, failFast: false, expected: one }, (v) => [v.verdict, v.failedIds]],
   };
+  opRequests.mentions = [{ root: opRoot, files: one, words: ['gone', 'keep'], maxBytes: 1000 }, (v) => v.files[0].counts];
+  opRequests.closure = [{ uses: [[1], [2], []], starts: [[0]] }, (v) => v.files];
   rec.loader.opAnswers = {};
   for (const [op, [request, read]] of Object.entries(opRequests)) {
     const r = await loader.runNativeOp(op, request, opDir);
@@ -353,7 +355,14 @@ const buildRecord = async () => {
   }
   const impact = await loader.runNativeOpV2('impact', { root: opRoot, projectId: 'p', stateDir: path.join(opRoot, '.state'), files: one, edges: [] }, { candidateId: 'c', projectId: 'p', ...opDir });
   rec.loader.opAnswers.impact = impact.ok ? impact.payload.reasons : impact.reason;
-  rec.loader.ninthOp = (await loader.runNativeOp('nope', {}, opDir)).reason;
+  // a run of one batch: the program asks for the process of the batch, starts it and reports its end
+  const { execute } = await import('../../../template_project/.claude/ukit/index/uve-execute.mjs');
+  const ranBatch = await execute({ batches: [{ index: 1, files: one }] }, { candidateId: 'c', ...opDir, prepare: () => ({
+    spec: { cmd: process.execPath, args: ['-e', 'console.log(6 * 7)'], cwd: opRoot, env: {}, logFile: path.join(opRoot, 'log'), timeoutMs: 60_000 },
+    finish: (proc) => ({ complete: proc.code === 0, cancelled: false, failures: [], silent: [], dirtyFile: null, ran: one, peakMb: null }),
+  }) });
+  rec.loader.opAnswers.execute = ranBatch.ok ? [ranBatch.stopped, ranBatch.notRun, fs.readFileSync(path.join(opRoot, 'log'), 'utf8').trim()] : ranBatch.reason;
+  rec.loader.unknownOp = (await loader.runNativeOp('nope', {}, opDir)).reason;
   must(resolved.ok === true && resolved.source === 'installed', 'the real loader resolves the installed artifact');
   must(resolved.version === manifest.version, 'the loader-resolved artifact version matches the installed manifest version');
 

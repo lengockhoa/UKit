@@ -4,29 +4,29 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **325** (partial 325, open 0).
+Tổng mục chưa xong: **321** (partial 321, open 0).
 
 ## Nhóm
 
 | Nhóm | Số mục | Ý nghĩa |
 |---|---:|---|
-| owner | 1 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
+| owner | 2 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
 | report | 116 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 6 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
 | live | 88 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 20 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| measure | 19 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 94 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 90 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| UVE | 0 | 0 | 0 | 0 | 12 | 6 | 0 | 14 | 32 |
+| UVE | 1 | 0 | 0 | 0 | 11 | 6 | 0 | 10 | 28 |
 | UVE-P2 | 0 | 22 | 0 | 0 | 14 | 5 | 0 | 29 | 70 |
 | V5-01 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 3 | 7 |
-| V5-02 | 0 | 0 | 0 | 0 | 2 | 3 | 0 | 2 | 7 |
+| V5-02 | 0 | 0 | 0 | 0 | 3 | 2 | 0 | 2 | 7 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
 | V5-04 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2 |
 | V5-05 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 2 | 3 |
@@ -50,8 +50,9 @@ Tổng mục chưa xong: **325** (partial 325, open 0).
 
 Các mục cùng một lý do thường đóng được bằng CÙNG một lần chạy hoặc CÙNG một quyết định của owner.
 
-### owner — 1 mục, 1 lý do khác nhau
+### owner — 2 mục, 2 lý do khác nhau
 
+- 1 · UVE · The native operation `execute` puts each batch into its own job object that ends with the program, and lowers the parallelism to the limits 
 - 1 · V5-11 · The Windows path of the registry question is covered with an injected process only. Needs a real run on Windows and Linux.
 
 ### report — 116 mục, 33 lý do khác nhau
@@ -101,11 +102,10 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-07 · Evidence bound to HEAD and diff hash; no test ties Sol evidence to the final integrated source and packed artifact
 - … 47 lý do khác, 47 mục
 
-### measure — 20 mục, 20 lý do khác nhau
+### measure — 19 mục, 19 lý do khác nhau
 
 - 1 · UVE-P2 · Measured at eNaN (median N ms of N samples on a loaded machine), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the re
 - 1 · UVE-P2 · Measured at eNaN (N files, N cases, N files not readable), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the release 
-- 1 · V5-02 · Measured live in vN-bN-lN-delivery: the candidate had a median of N.N s against N.N s for N.N.N, ratio N.N, over the limit of N.N set before
 - 1 · V5-10 · no report test states before/after measurements
 - 1 · V5-19 · Overhead was measured on a package of a lane commit. Rerun scripts/eNe/vN-bN-telemetry-journey.mjs --only overhead on the integrated master 
 - 1 · UVE · Peak memory, processes, disk and CPU are measured for synthetic projects only, not for a release verification.
@@ -118,9 +118,10 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-02 · The linked record (vN-bN-lN-remaining.json, checked by lN-owner-reports.test.js VN-N:N) lists what is left. One row it names, VN-N:N (delive
 - 1 · UVE · The native op receives all test records with every request and walks only the affected part of the graph; no index restricts what is read. W
 - 1 · V5-02 · The ordinary and delegated routes were measured live (vN-bN-lN-delivery, N runs each): N.N s and N.N s median, a difference of N.N s against
-- … 5 lý do khác, 5 mục
+- 1 · UVE-P2 · The recorded comparisons of selection against the full suite on clean snapshots of this repository (docs/release/uve-evidence/shadow-*.json:
+- … 4 lý do khác, 4 mục
 
-### unclassified — 94 mục, 54 lý do khác nhau
+### unclassified — 90 mục, 50 lý do khác nhau
 
 - 17 · V5-01, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
@@ -130,12 +131,12 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 2 · UVE-P2 · Needs a run on the target platform (every supported target); the platform-neutral test is tests/trace/bN/lN-platform.test.js.
 - 2 · UVE-P2 · Needs the full suite, timed, at the final candidate; this lane may run targeted tests only.
 - 1 · UVE-P2 · A statement of priorities over the whole work; cross-platform use and a full compatibility run are still open (LN-LN, LN).
-- 1 · UVE · After a change every release phase runs again, by the owner's rule that both gates judge the exact candidate. The next check of the same byt
 - 1 · V5-14 · Batch N kept partial: checkOwnerReport enforces the three Vietnamese sections (done / verified / remaining) but the product has no delivery-
 - 1 · V5-09 · Batch N kept partial: The product binds one owner STOP to one mission, and all sessions of a root share that mission (existing contract test
 - 1 · UVE · Can only be shown on the published package (final list).
 - 1 · UVE-P2 · Checked with planted faults in generated projects only (N comparisons, N detected, none missed); the corpus on the UKit repository itself wa
 - 1 · V5-07 · Close-check binds requirements to evidence generally; no VN-N outcome record binding each claim to evidence
 - 1 · UVE · Decided at the end of the release: needs all final gates and the publication.
-- … 39 lý do khác, 39 mục
+- 1 · UVE · Decided at the end of the release: needs the published package and the final gates.
+- … 35 lý do khác, 35 mục
 

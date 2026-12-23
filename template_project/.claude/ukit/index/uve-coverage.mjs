@@ -11,7 +11,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { isBuiltin } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { loadsByGlob } from './lib/file-facts.mjs';
 import { packageNameOf as pkgName, realOf } from './lib/kit.mjs';
+import { follow, followImports, forwardClosure } from './uve.mjs';
 
 // Instrumentation identity: a map recorded by a different tool or Node major is ignored (revalidated by a new learning run).
 export const INSTRUMENT = Object.freeze({ tool: 'inspector-precise-v2', node: process.versions.node.split('.')[0] });
@@ -240,7 +242,6 @@ export function applyCoverage(plan, { root, coverageMap }) {
 // ---------------------------------------------------------------- hidden links (add-only)
 
 const JS_FILE = /\.[cm]?[jt]sx?$|\.vue$|\.svelte$/;
-const GLOB_LOAD = /import\.meta\.glob(Eager)?\s*[(<]|\brequire\.context\s*\(/;
 const RUNS_SCRIPT = /process\.execPath|\bfork\s*\(|new\s+Worker\s*\(|['"`]node['"`]/;
 const SPAWNS = new Set(['child_process', 'node:child_process', 'worker_threads', 'node:worker_threads']);
 
@@ -276,7 +277,7 @@ export function hiddenLinkNodes({ root, index, reverseReach }) {
   for (const { filePath: f } of index.files) {
     if (out.has(f) || !JS_FILE.test(f)) continue;
     let text; try { text = fs.readFileSync(path.join(root, f), 'utf8'); } catch { continue; }
-    if (GLOB_LOAD.test(text)) { out.set(f, 'loads modules through a bundler glob'); continue; }
+    if (loadsByGlob(text)) { out.set(f, 'loads modules through a bundler glob'); continue; }
     if (!spawners.has(f) || !RUNS_SCRIPT.test(text)) continue;
     const targets = [...text.matchAll(/([\w.-]+\.[cm]?[jt]s)\b/g)].flatMap((m) => byBase.get(m[1]) ?? []).filter((t) => t !== f && !/\.(test|spec)\.[cm]?[jt]sx?$/.test(t)); // a test named in a comment is not a target
     if (!targets.length) out.set(f, 'starts a script whose path is computed');
@@ -292,15 +293,14 @@ export function hiddenLinkNodes({ root, index, reverseReach }) {
  * JavaScript imports are judged here.
  */
 function fileReaders(tests, { graph }) {
-  const out = new Map();
+  const out = new Map(); followImports(graph, tests.filter((t) => !graph.mapped.has(t)));
   for (const t of tests) {
     if (graph.mapped.has(t)) continue;
-    const seen = new Set([t]);
-    for (const f of seen) {
+    const seen = forwardClosure(graph, t); if (!seen) out.set(t, 'nothing followed its imports');
+    for (const f of seen ?? []) {
       if (/\.json$/.test(f)) continue;
       const r = graph.reader(f);
       if (r?.opaque || !JS_FILE.test(f)) { out.set(t, `${f} ${r ? `uses "${r.opaque}"` : 'is not JavaScript'}, so it can depend on files no import names`); break; }
-      for (const n of graph.fwd.get(f) ?? []) seen.add(n);
     }
   }
   return out;
@@ -312,17 +312,14 @@ function fileReaders(tests, { graph }) {
  */
 export function applyHiddenLinks(plan, { root, index, graph }) {
   if (plan.forcedAll || !plan.changed?.length || !index?.ok) { plan.hiddenLinks = { status: 'skipped', promoted: [] }; return plan; }
-  const reverse = (starts) => {
-    const from = new Map(starts.map((s) => [s, s]));
-    const queue = [...starts];
-    for (let i = 0; i < queue.length; i += 1) for (const p of graph.rev.get(queue[i]) ?? []) if (!from.has(p)) { from.set(p, from.get(queue[i])); queue.push(p); }
-    return from;
-  };
-  const nodes = hiddenLinkNodes({ root, index, reverseReach: reverse(plan.changed) });
-  const reached = reverse([...nodes.keys()].sort());
+  // file -> the start it depends on. Without an answer nobody knows what a hidden link reaches: every skipped test runs.
+  const reverse = (starts) => { if (!starts.length) return new Map(); const r = follow(graph, [starts], { back: true }); return r && new Map(r.files[0].map((f, i) => [f, r.from[0][i]])); };
+  const changed = reverse(plan.changed); const nodes = changed ? hiddenLinkNodes({ root, index, reverseReach: changed }) : new Map();
+  const reached = changed && reverse([...nodes.keys()].sort());
   const promoted = [];
   for (const [f, e] of Object.entries(plan.files)) {
-    if ((e.status !== 'unaffected' && e.status !== 'cached') || !reached.has(f)) continue;
+    if ((e.status !== 'unaffected' && e.status !== 'cached') || (reached && !reached.has(f))) continue;
+    if (!reached) { plan.files[f] = { ...e, status: 'required', reasons: [`native-unavailable: nothing followed the hidden links (was ${e.status})`, ...e.reasons] }; promoted.push(f); continue; }
     const via = reached.get(f);
     plan.files[f] = { ...e, status: 'required', reasons: [`hidden link in ${via}: ${nodes.get(via)} (was ${e.status})`, ...e.reasons] };
     promoted.push(f);

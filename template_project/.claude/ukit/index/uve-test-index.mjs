@@ -9,9 +9,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as uve from './uve.mjs';
-import { externalStateOf } from './uve-evidence-inputs.mjs';
+import { extractPolyglotImports } from './lib/polyglot-imports.mjs';
+import { externalStateOf, factsIn } from './uve-evidence-inputs.mjs';
 import { readJson, readText, toPosix } from './lib/kit.mjs';
 import { redactSaved, safeJson } from './lib/saved-text.mjs';
+import { computation, digestOf, keyOf, keyed } from './uve-keys.mjs';
 
 export const TEST_INDEX_SCHEMA = 1;
 const RETIRED_MAX = 5000; // records of deleted tests kept so one that comes back, or moves, keeps its history
@@ -140,9 +142,7 @@ function pythonClosure(start, py, hasher) {
   while (stack.length) {
     const f = stack.pop(); const text = hasher.text(f) ?? '';
     if (/\bimportlib\b|\b__import__\s*\(|\bpytest_plugins\b|\bimportorskip\b/.test(text)) dynamic ??= `non-literal dynamic load in ${f}`;
-    const names = [];
-    for (const m of text.matchAll(/^[ \t]*import[ \t]+([\w., \t]+)/gm)) names.push(...m[1].split(',').map((x) => x.trim().split(/\s+/)[0]));
-    for (const m of text.matchAll(/^[ \t]*from[ \t]+(\.*)([\w.]*)[ \t]+import[ \t]+(\([^)]*\)|[^\n]*)/gm)) { const base = m[2]; if (base) names.push(base); for (const n of m[3].replace(/[()#]/g, ' ').split(',')) { const x = n.trim().split(/\s+/)[0]; if (x) names.push(base ? `${base}.${x}` : x); } }
+    const names = extractPolyglotImports(f, text).map((e) => e.raw.replace(/^\.+/, ''));
     for (const n of names.filter(Boolean)) for (const c of py.get(n.split('.').pop()) ?? []) { const p = n.split('.').join('/'); if ((c === `${p}.py` || c.endsWith(`/${p}.py`) || c.endsWith(`${p}/__init__.py`)) && !seen.has(c)) { seen.add(c); stack.push(c); } }
   }
   return { files: seen, dynamic };
@@ -156,23 +156,24 @@ function collectionInputs(root, projectRoot, runner, extra) {
   const idx = uve.loadIndex(projectRoot); const hasher = uve.createHasher(root);
   const graph = idx.ok ? uve.buildGraph(root, idx) : null;
   const shared = uve.sharedInputs(root, hasher, runner);
-  const { common, target, config, lockfile, packageJson, env, envValues } = shared;
-  const setup = { config: common?.config, manifests: common?.manifests, toolchain: common?.toolchain, platform: common?.platform, policy: common?.policy, own: MODULE_SHA, target, configs: config, lockfile, packageJson, env, envValues, runner, extra, addopts: process.env.PYTEST_ADDOPTS ?? null };
-  const keyOf = (file, files, more = null) => uve.sha256(uve.canonical({ file, setup, more, files: Object.fromEntries([...files].sort().map((f) => [f, hasher.file(f)])) }));
+  const common = shared.common;
+  // What the list of cases depends on besides the file: not the fixtures, unless the file does not spell its cases out.
+  const setup = { [keyOf('suite', shared.runner)]: digestOf([common?.config, common?.manifests, common?.toolchain, common?.platform, shared.target, shared.env, shared.envValues, runner, extra, process.env.PYTEST_ADDOPTS ?? null]), [keyOf('policy', 'uve')]: digestOf([common?.policy, MODULE_SHA]) };
+  const listing = (file, files, more = {}) => computation('cases', keyOf('test', file), { ...setup, ...more, ...keyed('module', Object.fromEntries([...files].map((f) => [f, hasher.file(f)]))) }).digest;
   const py = new Map(); const conftests = [];
   for (const f of hasher.list()) if (f.endsWith('.py')) { const n = f.endsWith('__init__.py') ? path.posix.basename(path.posix.dirname(f)) : path.posix.basename(f, '.py'); py.set(n, [...(py.get(n) ?? []), f]); if (path.posix.basename(f) === 'conftest.py') conftests.push(f); }
-  return { hasher, shared, of(file) {
+  return { hasher, shared, facts: (f) => factsIn(graph, hasher, f), prepare: (files) => { if (graph) uve.followImports(graph, files.filter((f) => !f.endsWith('.py'))); }, of(file) {
     if (file.endsWith('.py')) {
       const { files, dynamic } = pythonClosure(file, py, hasher); let reason = dynamic;
       const near = conftests.filter((c) => file.startsWith(c.slice(0, -'conftest.py'.length)));
       for (const c of near) for (const x of pythonClosure(c, py, hasher).files) files.add(x);
-      for (const f of files) { const [s] = externalStateOf(f, hasher.text(f)).states; if (s) reason ??= `may depend on ${s[0]} (${s[1]} in ${f})`; }
-      return { key: keyOf(file, files, [common?.fixtures, common?.generated]), reason, literal: literalPythonCases(hasher.text(file) ?? '', near.map((c) => hasher.text(c) ?? '')), closure: files, direct: [...files].filter((f) => f !== file), packages: [] };
+      for (const f of files) { const [s] = externalStateOf(f, factsIn(graph, hasher, f)).states; if (s) reason ??= `may depend on ${s[0]} (${s[1]} in ${f})`; }
+      return { key: listing(file, files, { ...keyed('fixture', common?.fixtures), ...keyed('data', common?.generated) }), reason, literal: literalPythonCases(hasher.text(file) ?? '', near.map((c) => hasher.text(c) ?? '')), closure: files, direct: [...files].filter((f) => f !== file), packages: [] };
     }
     if (!graph) return { key: null, reason: `${idx.reason ?? 'no code index'}: its imports are unknown`, literal: null, closure: new Set([file]), direct: [], packages: [] };
     const fp = uve.evidenceFingerprint(file, graph, hasher, shared);
-    const closure = uve.forwardClosure(graph, file); const literal = literalCases(hasher.text(file) ?? '');
-    return { key: keyOf(file, closure, literal == null ? fp.key : null), reason: fp.reason, literal, closure, direct: [...(graph.fwd.get(file) ?? [])], packages: [...(graph.packages.get(file) ?? [])] };
+    const closure = uve.forwardClosure(graph, file) ?? new Set([file]); const literal = literalCases(hasher.text(file) ?? '');
+    return { key: listing(file, closure, literal == null ? { [keyOf('action', 'pass')]: fp.key } : {}), reason: fp.reason, literal, closure, direct: [...(graph.fwd.get(file) ?? [])], packages: [...(graph.packages.get(file) ?? [])] };
   } };
 }
 
@@ -180,9 +181,9 @@ function collectionInputs(root, projectRoot, runner, extra) {
 // nearest manifest declares, so a local module of the same spelling is not taken for one.
 const manifestAbove = (hasher, file, name) => { for (let d = path.posix.dirname(file); ; d = path.posix.dirname(d)) { const t = hasher.text(path.posix.join(d, name)); if (t != null || d === '.' || d === '/') return t ?? ''; } };
 const IMPORTED = {
-  '.py'(text, hasher) {
+  '.py'(text, hasher, file) {
     const own = new Set(hasher.list().filter((f) => f.endsWith('.py')).flatMap((f) => f.split('/')).map((x) => x.replace(/\.py$/, '')));
-    return [...text.matchAll(/^[ \t]*(?:from[ \t]+(\w+)[\w.]*[ \t]+import\b|import[ \t]+([\w., \t]+))/gm)].flatMap((m) => (m[1] ?? m[2]).split(',').map((x) => x.trim().split(/[.\s]/)[0])).filter((n) => n && !own.has(n));
+    return extractPolyglotImports(file, text).filter((e) => !e.optional).map((e) => e.raw.split('.')[0]).filter((n) => n && !own.has(n));
   },
   '.rs'(text, hasher, file) {
     const declared = manifestAbove(hasher, file, 'Cargo.toml').split(/^\s*\[/m).flatMap((part) => { const head = /^(?:[^\]]*\.)?(?:dev-|build-)?dependencies(?:\.([\w-]+))?\]/.exec(part); return !head ? [] : head[1] ? [head[1]] : [...part.matchAll(/^\s*([\w-]+)(?:\.\w+)?\s*=/gm)].map((m) => m[1]); });
@@ -221,9 +222,9 @@ const SETUP_CALL = /\b(beforeAll|beforeEach|afterAll|afterEach|setup_module|setu
 const TRAIT = { network: 'external-resources', filesystem: 'stateful', process: 'non-hermetic', environment: 'non-hermetic', host: 'non-hermetic', clock: 'non-deterministic', randomness: 'non-deterministic' };
 
 /** Everything recorded about a file besides its cases. Unknown facts stay null; nothing is guessed. */
-function describeFile(root, file, inputs, { hasher, config, runner, contract, resources, owners, states: seen, suiteOf, isolation }) {
+function describeFile(root, file, inputs, { hasher, factsOf, config, runner, contract, resources, owners, states: seen, suiteOf, isolation }) {
   const text = hasher.text(file) ?? ''; const states = new Map();
-  const external = (f) => { if (f === file) return externalStateOf(f, text, inputs.packages).states; if (!seen.has(f)) seen.set(f, externalStateOf(f, hasher.text(f)).states); return seen.get(f); };
+  const external = (f) => { if (f === file) return externalStateOf(f, factsOf(f), inputs.packages).states; if (!seen.has(f)) seen.set(f, externalStateOf(f, factsOf(f)).states); return seen.get(f); };
   for (const f of inputs.closure) for (const [c, what] of external(f)) if (!states.has(c)) states.set(c, `${what} in ${f}`);
   const uses = resources.filter(([, at]) => at.some((p) => file.startsWith(p))).map(([n]) => n);
   const traits = [...new Set([...[...states.keys()].map((c) => TRAIT[c]), ...(uses.length || contract?.externals ? ['external-resources'] : [])])].sort();
@@ -267,7 +268,7 @@ export function discoverIndexed(ctx, adapter, { only = null, config = {}, resour
   const index = persist ? readTestIndex(ctx.storage, adapter.name) : { schema: TEST_INDEX_SCHEMA, framework: adapter.name, files: {}, retired: {} };
   const runner = { name: adapter.name, version: universe.version ?? null };
   const inputs = collectionInputs(ctx.root, ctx.projectRoot ?? ctx.root, runner, [...(ctx.extra ?? []), ...(universe.plugins ?? [])]);
-  const known = new Map(wanted.map((f) => [f, inputs.of(f)]));
+  inputs.prepare(wanted); const known = new Map(wanted.map((f) => [f, inputs.of(f)]));
   const listing = universe.listsCases !== false; const why = {};
   const stale = wanted.filter((f) => {
     const e = index.files[f]; const i = known.get(f);
@@ -288,7 +289,7 @@ export function discoverIndexed(ctx, adapter, { only = null, config = {}, resour
   const complete = listing && (listed || !stale.length);
 
   const now = new Date().toISOString(); const moved = {}; const removed = Object.keys(index.files).filter((f) => !present.has(f));
-  const facts = { hasher: inputs.hasher, config, runner, resources, owners: ownerRules(ctx.root), states: new Map(), suiteOf, isolation };
+  const facts = { hasher: inputs.hasher, factsOf: inputs.facts, config, runner, resources, owners: ownerRules(ctx.root), states: new Map(), suiteOf, isolation };
   const taken = stale.length ? idsInUse(index.files) : new Set();
   const gone = new Map(removed.map((f) => [f, index.files[f]]));
   for (const f of stale) {

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Explicit provisioning for the test-only Python venv (never run by vitest).
 //   yarn test:python:setup
+// The name does not start with "setup": UVE reads such a file as one the test runner loads for every test.
 // Creates a standard venv and installs tests/python/requirements-test.txt with
 // pip: wheel-only, hash-verified, --no-deps (the lock lists the whole closure),
 // TLS verification untouched, ignoring user/global pip config. Idempotent: a

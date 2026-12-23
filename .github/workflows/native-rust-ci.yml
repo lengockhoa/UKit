@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]  # windows: the job object tests of process.rs exist only there
     defaults:
       run:
         shell: bash
@@ -44,3 +44,13 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: cargo test
         run: cargo test --workspace
+      # What the kernel's process control really does on this system (UVE:691): the job object tests on Windows, the process
+      # groups and the run controller elsewhere. The step fails when none of them exists here.
+      - name: Evidence of process control
+        run: |
+          echo "[UVE:691] $(rustc -vV | grep host) on ${{ matrix.os }}, commit $GITHUB_SHA"
+          cargo test -p ukit-core --lib -- --nocapture --test-threads=1 process:: execute:: | tee "$RUNNER_TEMP/process.log"
+          need='execute::tests::an_enclosing_job_lowers_what_runs_side_by_side_but_never_below_one'
+          if [ "$RUNNER_OS" = Windows ]; then need="$need a_job_has_the_limit_it_was_given_and_ends_what_is_in_it the_limits_of_an_enclosing_job_are_read"
+          else need="$need a_process_over_its_limit_is_stopped_with_everything_it_started cancel_stops_what_runs_and_starts_nothing_more"; fi
+          for t in $need; do grep -q "$t" "$RUNNER_TEMP/process.log" || { echo "[UVE:691] missing on $RUNNER_OS: $t"; exit 1; }; done

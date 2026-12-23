@@ -7,6 +7,7 @@ import { withFileLock } from '../../runtime/token-utils.mjs';
 import { withAsyncLock } from '../../runtime/async-lock.mjs';
 import { extractPolyglotImports, resolvePolyglotImports } from './polyglot-imports.mjs';
 import { embedConfig, looksLikeQuestion, semanticCandidates, fuseSemantic, semanticCacheSignature } from './semantic-lane.mjs';
+import { FACT_RULES, factsOf } from './file-facts.mjs';
 import { isTestLikeFile, unique as uniqueImpact } from './kit.mjs';
 // native.mjs is optional like edit-graph.mjs: a partial install without it must
 // keep the JS discovery path instead of losing the whole index core.
@@ -148,7 +149,7 @@ const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 // Bump whenever extraction output changes, so older artifacts are never reused.
-export const INDEX_SCHEMA_VERSION = 15;
+export const INDEX_SCHEMA_VERSION = 16;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
 export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;
@@ -432,10 +433,11 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
 
   const previousFilesArtifact = await readArtifactWithDigest(absoluteRoot, INDEX_ARTIFACTS.files);
   // files.json says which parsed rows are current, and each artifact is reused only when it is the one that build published.
-  const recordedDigests = previousFilesArtifact.artifact ? await recordedDigestsOf(absoluteRoot, await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.meta)) : null;
+  const previousMeta = previousFilesArtifact.artifact ? await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.meta) : null;
+  const recordedDigests = previousMeta ? await recordedDigestsOf(absoluteRoot, previousMeta) : null;
   const readOwn = async (name) => ownArtifact(recordedDigests, name, await readArtifactWithDigest(absoluteRoot, name));
   const previousFiles = ownArtifact(recordedDigests, INDEX_ARTIFACTS.files, previousFilesArtifact);
-  const canReusePrevious = previousFiles?.schemaVersion === INDEX_SCHEMA_VERSION;
+  const canReusePrevious = previousFiles?.schemaVersion === INDEX_SCHEMA_VERSION && previousMeta?.factRules === FACT_RULES;
   if (previousFilesArtifact.artifact && !previousFiles) {
     incrementalFallbackReason ??= recordedDigests ? 'previous-artifacts-not-from-one-build' : 'previous-artifacts-without-digests';
   }
@@ -565,12 +567,14 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
           ...extractPolyglotImports(filePath, content),
         ],
         calls: extractFunctionCalls(filePath, scriptContent),
+        facts: factsOf(filePath, content),
       };
     } catch {
       return null;
     }
   }, signal, 'parse');
 
+  recordFacts(codeFiles, previousCodeMetaByPath, filesToParse, parsedFiles);
   for (const parsedFile of parsedFiles) {
     if (!parsedFile) continue;
     symbols.push(...parsedFile.symbols);
@@ -726,6 +730,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.meta, {
     schemaVersion: INDEX_SCHEMA_VERSION,
     generatedAt,
+    factRules: FACT_RULES,
     sourceFingerprint,
     artifactDigests,
     // Item counts let a later incremental update prove the artifacts it reuses
@@ -1036,6 +1041,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   // C92-B-02: the count gate used to fold silently into the same null as every
   // other unusability, so a torn publish permanently disabled incremental
   // refresh with no diagnostic. Name the artifacts that disagree with meta.
+  if (metaArtifact.factRules !== FACT_RULES) return { rejected: 'fact-rules-changed' };
   const recordedCounts = metaArtifact?.artifactItemCounts;
   const countsRecorded = recordedCounts && typeof recordedCounts === 'object' && !Array.isArray(recordedCounts);
   const countMismatchDetail = !countsRecorded
@@ -1169,9 +1175,10 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     reusedCodeFileCount += 1;
   }
 
+  let parsed = [];
   if (parsedFiles.length > 0) {
     const nativeStrips = await prepareNativeStrips(absoluteRoot, parsedFiles, codeFiles);
-    const parsed = await mapLimit(parsedFiles, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
+    parsed = await mapLimit(parsedFiles, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
       try {
         const absolutePath = path.join(absoluteRoot, filePath);
         const content = await fs.readFile(absolutePath, 'utf8');
@@ -1185,6 +1192,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
             ...extractPolyglotImports(filePath, content),
           ],
           calls: extractFunctionCalls(filePath, scriptContent),
+          facts: factsOf(filePath, content),
         };
       } catch {
         return null;
@@ -1201,6 +1209,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     }
   }
 
+  recordFacts([...hintUpdates.upserts.values()].filter((r) => CODE_EXTENSIONS.has(r.ext)), previousRecordsByPath, parsedFiles, parsed);
   // Derived artifacts are recomputed in memory from the merged inputs — the
   // expensive work being avoided is discovery and re-parsing, not these pure
   const canReuseTestsMap = haveStableTrackedFileIdentities(filesArtifact.items, mergedFileRecords)
@@ -1317,6 +1326,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.meta, {
       schemaVersion: INDEX_SCHEMA_VERSION,
       generatedAt,
+      factRules: FACT_RULES,
       sourceFingerprint: refreshedFingerprint,
       artifactDigests,
       // Keep the truncation guard armed for the next incremental update: these
@@ -5066,6 +5076,16 @@ function arePathSnapshotsEqual(previousSnapshot, nextSnapshot) {
       && entry?.size === nextEntry.size
       && entry?.mtimeMs === nextEntry.mtimeMs;
   });
+}
+
+// What the text of a file says (lib/file-facts.mjs) lies in its record: of this parse, or as it was while the content is the same.
+// A file that could not be read gets `null`, not the empty facts a reader would take a missing entry for.
+function recordFacts(records, previousByPath, parsedPaths, parsedFiles) {
+  const now = new Map(parsedPaths.map((f) => [f, null])); for (const p of parsedFiles) if (p) now.set(p.filePath, p.facts);
+  for (const record of records) {
+    const facts = now.has(record.filePath) ? now.get(record.filePath) : previousByPath.get(record.filePath)?.facts;
+    if (facts === null || (facts && Object.keys(facts).length)) record.facts = facts;
+  }
 }
 
 function areFileRecordSnapshotsEqual(previousRecords, nextRecords) {

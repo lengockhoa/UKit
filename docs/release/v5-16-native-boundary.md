@@ -2,9 +2,10 @@
 
 Decision: keep the prebuilt standalone CLI (`ukit-native`, one JSON request per batch, protocol 1/2) and do not add a
 Node-API binding. Rust is not asserted to be faster in general; it is used for the batch ops discover, hash, grep,
-strip and mentions, where one spawn replaces many per-file reads, and for the four decisions of a verification run (impact, select, schedule, judge).
-Those four are native at every size because one program has to own the decision, not because they are faster; what they cost is in
-`docs/design/UVE-KERNEL-DECISIONS.md`. Cargo workflows themselves stay JS-planned (the hot path
+strip and mentions, where one spawn replaces many per-file reads, and for the five decisions of a verification run (impact, select, schedule, judge, closure),
+and the op `execute` runs the test processes of such a run. The five decisions are native at every size because one program has to own the decision, not because they are faster; what they cost is in
+`docs/design/UVE-KERNEL-DECISIONS.md`. `execute` is native so that one program starts, limits, stops and repeats the test processes and ends
+them when its caller dies; no speed is claimed for it. Cargo workflows themselves stay JS-planned (the hot path
 there is I/O and subprocess cost, not compute).
 
 ## Criteria and trade-offs (CLI versus Node-API)

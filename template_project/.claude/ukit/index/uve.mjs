@@ -15,14 +15,17 @@ import { isBuiltin } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { RANK_MODEL, rank } from './uve-rank.mjs';
+import { dropGraph, keepGraph, meanings, storedPath } from './uve-graph-store.mjs';
 import { WAIT_MS, askTogether, askTogetherSync, questionKey, untouchedSince } from './uve-inflight.mjs';
 import { nativeImpact, resolveNativeBackend, runNativeOpSync } from './lib/native.mjs';
 import { isJvmFile } from './lib/batch-kit.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
 import { GENERATED_RE, projectFiles } from './uve-candidate.mjs';
-import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, inPaths, isRunnerInput, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
-import { packageNameOf, readJson, readText, realOf, sha256, toPosix } from './lib/kit.mjs';
-export { sha256 };
+import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, factsIn, inPaths, isRunnerInput, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
+import { FACT_RULES, hasNonLiteralLoad } from './lib/file-facts.mjs';
+import { packageNameOf, readJson, readText, realOf, sha256, toPosix, writeAtomic } from './lib/kit.mjs';
+import { KEY_KINDS, canonical, computation, digestOf, keyOf, keyed, kindOf, nodeId, sayKey } from './uve-keys.mjs';
+export { canonical, sha256 };
 
 export const UVE_SCHEMA = 1;
 export const STATUSES = Object.freeze(['executed', 'cached', 'unaffected', 'required']);
@@ -34,11 +37,6 @@ export const DEFAULT_EVIDENCE_MAX = 20000;
 export const EVIDENCE_MAX_AGE_MS = 30 * 86_400_000; // what no fingerprint sees (OS patches, drift) bounds how long a pass may be reused
 const SELF = fileURLToPath(import.meta.url);
 
-export function canonical(v) {
-  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
-  if (v && typeof v === 'object') return `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(',')}}`;
-  return JSON.stringify(v) ?? 'null';
-}
 export const rulesHash = () => sha256(fs.readFileSync(SELF));
 
 // quotepath=false: otherwise a changed "src/chấm công.js" arrives as an octal-escaped name no index knows, and every test runs.
@@ -154,6 +152,11 @@ function projectSpecifiers(root, index, packages) {
   return { links, linked, aliases };
 }
 
+export { hasNonLiteralLoad, madeCode } from './lib/file-facts.mjs';
+/** file -> { sha, facts } as the index read it, or null when it read it under other rules. A row with `facts: null` could not be read. */
+export const indexedFacts = (index) => (index.meta?.factRules !== FACT_RULES ? null
+  : new Map(index.files.filter((f) => f.sha256 && f.facts !== null && CODE_EXT.has(path.extname(f.filePath))).map((f) => [f.filePath, { sha: f.sha256, facts: f.facts ?? {} }])));
+
 export function buildGraph(root, index) {
   const known = new Set(index.files.map((f) => f.filePath));
   // The path the index uses for a file, or null. The same file may be imported in another letter case (on a volume that
@@ -184,6 +187,13 @@ export function buildGraph(root, index) {
   const packages = new Map(); // file -> its non-relative import specifiers
   const add = (m, k, v) => { let s = m.get(k); if (!s) m.set(k, s = new Set()); s.add(v); };
   const memo = new Map();
+  // Where the file system answers a path in another way than the kept graph's rule (the first of its meanings the index knows).
+  // Null when one stored path has two answers (`./dir` and `./dir/`): then that graph cannot stand for this one.
+  let overrides = new Map(); const answers = new Map();
+  const compare = (base, hit) => {
+    const at = storedPath(base); if (answers.has(at)) { if (answers.get(at) !== hit) overrides = null; return; } answers.set(at, hit);
+    if (hit !== at && (known.has(at) || hit !== `${at}.js`) && hit !== (meanings(at).find((c) => known.has(c)) ?? null)) overrides?.set(at, hit);
+  };
   const resolve = (from, spec) => {
     const key = `${path.posix.dirname(from)}\0${spec}`;
     if (memo.has(key)) return memo.get(key);
@@ -191,6 +201,7 @@ export function buildGraph(root, index) {
     let hit = null;
     if (!base.startsWith('..')) {
       for (const c of [base, ...RESOLVE_EXT.map((e) => base + e), ...RESOLVE_EXT.map((e) => `${base}/index${e}`)]) if ((hit = fileAt(c))) break;
+      compare(base, hit);
     }
     memo.set(key, hit);
     return hit;
@@ -221,7 +232,7 @@ export function buildGraph(root, index) {
   };
   const mapped = new Set((index.testsMap ?? []).flatMap((m) => m.tests ?? [])); // tied to their sources by the tests map
   const indexedSha = new Map(index.files.map((f) => [f.filePath, f.sha256]));
-  const graph = { fwd, rev, unresolved, nodes, known, packages, indexedSha, reader, mapped, ...projectSpecifiers(root, index, packages) };
+  const graph = { root, fwd, rev, overrides, unresolved, nodes, known, packages, indexedSha, facts: indexedFacts(index), reader, mapped, ...projectSpecifiers(root, index, packages) };
   let support = null;
   Object.defineProperty(graph, 'support', { enumerable: false, get: () => (support ??= runnerSupport(root, graph, resolve)) });
   return graph;
@@ -244,11 +255,13 @@ function runnerSupport(root, graph, resolve) {
   };
   const pkg = readJson(path.join(root, 'package.json'));
   for (const k of ['vitest', 'jest', 'mocha', 'ava', 'babel']) if (pkg?.[k]) named('package.json', JSON.stringify(pkg[k]));
-  for (const f of seen) { // grows while it is walked
-    for (const n of graph.fwd.get(f) ?? []) seen.add(n);
-    if (/\.([cm]?[jt]s|json|ya?ml)$|rc$/.test(f)) named(f, readText(path.join(root, f)) ?? '');
+  // The imports of these files are followed by the native program, the names in their text are read here, until neither adds one.
+  // Without its answer the set is `incomplete`: no key is made from it and every test runs.
+  for (const read = new Set(); ;) {
+    if ([...seen].some((f) => !read.has(f) && graph.fwd.get(f)?.size)) { const all = follow(graph, [[...seen]]); if (!all) seen.incomplete = true; for (const f of all?.files[0] ?? []) seen.add(f); }
+    const fresh = [...seen].filter((f) => !read.has(f)); if (!fresh.length) return seen;
+    for (const f of fresh) { read.add(f); if (/\.([cm]?[jt]s|json|ya?ml)$|rc$/.test(f)) named(f, readText(path.join(root, f)) ?? ''); }
   }
-  return seen;
 }
 
 // True when every mention of the changed file's name in a runner file is a whole fixed path that is certainly another file.
@@ -264,12 +277,35 @@ function namesOnlyOthers(root, file, text, changed) {
   return !rest.includes(base);
 }
 
-export function forwardClosure(graph, start) {
-  const seen = new Set([start]);
-  const stack = [start];
-  while (stack.length) for (const n of graph.fwd.get(stack.pop()) ?? []) if (!seen.has(n)) { seen.add(n); stack.push(n); }
-  return seen;
+// What a file depends on, or with `back` what depends on it, is computed by the native `closure` op alone; here are only the imports
+// each file states. { files, from } per group of starts (from: the start that led to a file, only with `back`), null without an answer.
+const rowsOf = new WeakMap(); // the imports of a graph, as numbers
+export function follow(graph, groups, { back = false } = {}) {
+  let rows = rowsOf.get(graph);
+  if (!rows) {
+    const names = []; const at = new Map(); const uses = [];
+    const id = (f) => { let i = at.get(f); if (i === undefined) { i = names.length; at.set(f, i); names.push(f); uses.push([]); } return i; };
+    for (const [f, tos] of graph.fwd) { const i = id(f); uses[i] = [...tos].map(id); }
+    rowsOf.set(graph, rows = { names, uses, id });
+  }
+  const { names, uses, id } = rows; const starts = groups.map((g) => [...g].map(id)); const env = nativeEnv(graph.root ?? PACKAGE_ROOT);
+  const r = nativeIsOurs({ env }) ? runNativeOpSync('closure', { uses, starts, back }, { timeoutMs: 20_000, env }) : { ok: false };
+  const named = (lists) => lists.map((list) => list.map((n) => names[n]));
+  return r.ok && r.value.files?.length === groups.length ? { files: named(r.value.files), from: named(r.value.from) } : null;
 }
+const closures = new WeakMap(); const CLOSURES_AT_ONCE = 1000; // bounds the size of one answer
+/** Follows the imports of many files with few questions; forwardClosure then answers from here. */
+export function followImports(graph, files) {
+  let known = closures.get(graph); if (!known) closures.set(graph, known = new Map());
+  const open = [...new Set(files)].filter((f) => !known.has(f));
+  for (let i = 0; i < open.length; i += CLOSURES_AT_ONCE) {
+    const part = open.slice(i, i + CLOSURES_AT_ONCE); const answer = follow(graph, part.map((f) => [f]));
+    part.forEach((f, k) => known.set(f, answer && new Set(answer.files[k])));
+  }
+  return known;
+}
+/** A file and everything it imports, directly or not; null when the native program does not answer. */
+export const forwardClosure = (graph, start) => followImports(graph, [start]).get(start);
 
 // ---------------------------------------------------------------- conservative triggers
 
@@ -304,27 +340,6 @@ export function triggerFor(file) {
 // `.ukit/storage/config.json` is deliberately NOT generated: it configures runtime behaviour.
 export const GENERATED_PATHS = Object.freeze([/^docs\/memory\/topics\//, /^\.cache\//, /^\.ukit\/storage\/(?!config\.json$)/]);
 export const isGeneratedPath = (f) => GENERATED_PATHS.some((re) => re.test(toPosix(f)));
-const DYN_RE = /\bimport\s*\(\s*(?!(['"])[^'"`$]*\1\s*\))/;
-const REQ_RE = /(?<![.\w$])require\s*\(\s*(?!(['"])[^'"`$]*\1\s*\))/;
-const PY_DYN_RE = /\b__import__\s*\(|\bimportlib\.import_module\s*\(/;
-export const hasNonLiteralLoad = (text) => DYN_RE.test(text) || REQ_RE.test(text) || PY_DYN_RE.test(text);
-
-// Code that only exists while the program runs or is built: names in it are in no source, so nothing says what it uses.
-const JS_MADE_RE = /(?<![.\w$])eval\s*\(|\bnew\s+Function\s*\(|\bvm\.(?:runIn\w+|compileFunction)\s*\(|\bnew\s+(?:vm\.)?(?:Script|SourceTextModule)\s*\(/;
-const JS_MACRO_RE = /(?:from\s*|require\s*\(\s*)['"][^'"\n]*[./]macros?(?:\.[cm]?[jt]sx?)?['"]|\b(?:with|assert)\s*\{\s*type\s*:\s*['"]macro['"]/;
-const PY_MADE_RE = /(?<![.\w])(?:exec|eval)\s*\(|\bsys\.modules\s*\[|\bglobals\s*\(\s*\)\s*\[|\bentry_points\s*\(/;
-const RS_MACRO_RE = /\binclude(?:_str|_bytes)?!\s*[([{]\s*(?!")/;
-/** Why the relations of a file cannot be complete, or null: code made at run time, reflection over loaded modules, build-time macros. */
-export function madeCode(file, text) {
-  const ext = path.extname(file);
-  if (ext === '.py') return PY_MADE_RE.test(text) ? 'runs code or looks up modules by a computed name' : null;
-  if (ext === '.rs') return RS_MACRO_RE.test(text) ? 'a macro includes a file by a computed name' : null;
-  return JS_MADE_RE.test(text) ? 'runs code made at run time' : JS_MACRO_RE.test(text) ? 'a macro runs while the file is compiled' : null;
-}
-
-// Code whose result depends on which files a directory holds. BUNDLED ones also load the files they find.
-const BUNDLED_GLOB_RE = /\bimport\.meta\.glob(?:Eager)?\s*[(<]|\brequire\.context\s*\(/;
-const LISTING_RE = /\b(?:readdir|opendir|glob)(?:Sync)?\s*\(|\bos\.(?:listdir|walk|scandir)\s*\(|\bi?glob\.i?glob\s*\(|\.rglob\s*\(/;
 
 export function envFingerprint() {
   return { node: process.version.split('.')[0], modules: process.versions.modules, platform: process.platform, arch: process.arch };
@@ -349,9 +364,9 @@ export function* graphEdges(g) {
  * Relations that no import shows: the declared ones, and code that names a generated file without importing it, which may be
  * what writes that file. `next(file)` gives what a change in `file` reaches through them, with the source of each.
  */
-function hiddenRelations(root, graph, text) {
+function hiddenRelations(root, graph, text, facts) {
   const { rules, problems } = declaredRelations(root); const code = [...graph.nodes].filter((n) => CODE_EXT.has(path.extname(n)));
-  const marked = code.filter((n) => GENERATED_RE.test(n) || GENERATED_HEAD_RE.test(text(n).slice(0, 1000))); const isOutput = (n) => rules.some((r) => r.kind === 'generator' && inPaths(r.to, n));
+  const marked = code.filter((n) => GENERATED_RE.test(n) || facts(n).gen); const isOutput = (n) => rules.some((r) => r.kind === 'generator' && inPaths(r.to, n));
   const writers = new Map(); // file -> generated files it names
   for (const g of marked) { const base = path.posix.basename(g); for (const n of code) if (n !== g && !graph.fwd.get(n)?.has(g) && !isTestPath(n) && text(n).includes(base)) writers.set(n, [...(writers.get(n) ?? []), g]); }
   const targets = rules.map((r) => [...graph.nodes].filter((n) => inPaths(r.to, n)));
@@ -362,8 +377,6 @@ function hiddenRelations(root, graph, text) {
     next: (f) => [...rules.flatMap((r, i) => (inPaths(r.from, f) ? targets[i].map((n) => [n, `declared ${r.kind}`]) : [])), ...(writers.get(f) ?? []).map((n) => [n, 'names a generated file'])],
   };
 }
-// The first lines of a file that a tool wrote.
-const GENERATED_HEAD_RE = /^\s*(?:\/\/|\/?\*|#).*(?:@generated\b|\bDO NOT EDIT\b|\bauto-?generated\b)/im;
 const MIGRATION_RE = /(^|\/)migrations?\//i; // applied by a tool that lists the directory
 
 // Setup files and plugins the configuration names by an expression: nobody can say which file that is, so nothing is known about it.
@@ -391,38 +404,31 @@ export function createHasher(root) {
     memo.set(rel, h);
     return h;
   };
-  const dir = (rel) => {
-    const key = `dir:${rel}`;
-    if (memo.has(key)) return memo.get(key);
+  const tree = (rel) => {
     const parts = [];
     const walk = (r) => {
       let ents = [];
       try { ents = fs.readdirSync(path.join(root, r), { withFileTypes: true }); } catch { return; }
       for (const e of ents.sort((a, b) => (a.name < b.name ? -1 : 1))) {
         const c = `${r}/${e.name}`;
-        if (e.isDirectory()) walk(c); else if (e.isFile()) parts.push(`${c}:${file(c)}`);
+        if (e.isDirectory()) walk(c); else if (e.isFile()) parts.push(c);
       }
     };
     walk(rel);
-    const h = sha256(parts.join('\n'));
-    memo.set(key, h);
-    return h;
+    return parts;
   };
+  const dir = (rel) => { const key = `dir:${rel}`; if (!memo.has(key)) memo.set(key, sha256(tree(rel).map((c) => `${c}:${file(c)}`).join('\n'))); return memo.get(key); };
   const texts = new Map();
   const text = (rel) => { if (!texts.has(rel)) texts.set(rel, readText(path.join(root, rel))); return texts.get(rel); };
   let files = null;
   const list = () => (files ??= projectFiles(root));
-  return { root, file, dir, text, list };
+  return { root, file, dir, tree, text, list };
 }
 
 export function sharedInputs(root, hasher, runner = {}) {
-  const cfg = ['vitest.config.js', 'vitest.config.mjs', 'vitest.config.ts', 'jest.config.js'].map((f) => `${f}:${hasher.file(f)}`);
-  const lock = ['yarn.lock', 'package-lock.json', 'pnpm-lock.yaml'].map((f) => `${f}:${hasher.file(f)}`);
-  const pkg = readJson(path.join(root, 'package.json')); const common = commonInputs(root, hasher, runner);
+  const common = commonInputs(root, hasher, runner);
   return {
     schema: UVE_SCHEMA, common, computed: computedRunnerFiles(Object.keys(common.config), (f) => hasher.text(f)), target: prebuildKey(), contracts: evidenceContracts(root), needs: declaredNeeds(root).needs, runner: `${runner.name ?? 'vitest'}@${runner.version ?? 'unknown'}`,
-    config: sha256(cfg.join('|')), lockfile: sha256(lock.join('|')), packageJson: hasher.file('package.json'), packageName: pkg?.name ?? null,
-    fixtures: sha256([hasher.dir('tests/fixtures'), hasher.dir('tests/helpers'), hasher.file('tests/helpers.js')].join('|')),
     ...(fileAccessKey(root) ? { fileAccess: fileAccessKey(root) } : {}), // a pass with open files says nothing about a restricted run
     env: envFingerprint(), envNames: ENV_ALLOWLIST.filter((n) => process.env[n] !== undefined).sort(),
     // Value HASHES (never raw values: NODE_OPTIONS may carry secrets): NODE_ENV test->production must change the key.
@@ -488,14 +494,34 @@ function runnerInputs(graph, hasher) {
     if (graph.unresolved.has(n)) out.reason ??= `unresolved import in ${n}: ${[...graph.unresolved.get(n)][0]}`;
     const h = out.files[n] = hasher.file(n) ?? 'absent';
     if (graph.indexedSha?.get(n) && graph.indexedSha.get(n) !== h) out.reason ??= `${n} changed after it was indexed`;
-    if (hasNonLiteralLoad(hasher.text(n) ?? '')) out.reason ??= `non-literal dynamic load in ${n}`;
+    if (factsIn(graph, hasher, n).load) out.reason ??= `non-literal dynamic load in ${n}`;
     const r = graph.reader(n);
     if (r?.opaque) out.reason ??= `the test runner loads ${n}, which uses "${r.opaque}" on files its text does not name`;
     for (const f of r?.reads ?? []) out.files[`read:${f}`] = hasher.file(f) ?? 'absent';
-    out.env.push(...externalStateOf(n, hasher.text(n)).envNames);
+    out.env.push(...externalStateOf(n, factsIn(graph, hasher, n)).envNames);
   }
   return out;
 }
+
+// What all tests of a run have in common is worked out once per plan: the suite with its configuration, fixtures, tools and platform.
+const SETUPS = new WeakMap();
+export function setupOf(shared, run = null) {
+  const had = SETUPS.get(shared); if (had && had.run === run) return had.node;
+  const { common = {}, schema, runner, fileAccess = null, target, env } = shared;
+  const node = computation('setup', keyOf('suite', runner), {
+    [keyOf('suite', runner.replace(/@[^@]*$/, ''))]: digestOf({ schema, runner, fileAccess }), ...keyed('module', run?.files), ...keyed('config', common.config), ...keyed('manifest', common.manifests),
+    ...keyed('fixture', common.fixtures), ...keyed('data', common.generated), ...keyed('toolchain', common.toolchain), [keyOf('platform', 'host')]: digestOf([common.platform, target, env]), [keyOf('policy', 'uve')]: common.policy ?? null,
+  });
+  SETUPS.set(shared, { run, node }); return node;
+}
+// Every external contract has a key of its own; what else a declaration says belongs to the test it is for.
+function contractInputs(test, contract) {
+  if (contract == null) return {};
+  const { externals, ...rest } = contract; const named = externals && typeof externals === 'object' && !Array.isArray(externals);
+  return { ...(named ? keyed('contract', externals) : {}), [keyOf('contract', test)]: digestOf(named ? [rest, externals[test] ?? null] : contract) };
+}
+// The closure and what it reads: a file that is only read is another input than the same file loaded as code.
+const sourceInputs = (sources) => Object.fromEntries(Object.entries(sources).map(([f, h]) => (f.startsWith('read:') ? [keyOf('file', f.slice(5)), h] : [keyOf('module', f), h])));
 
 /**
  * The exact fingerprint of one test: { key, reason, parts }. A non-null reason means its passes are never reused: the closure
@@ -504,7 +530,7 @@ function runnerInputs(graph, hasher) {
 export function evidenceFingerprint(testFile, graph, hasher, shared) {
   const none = (reason) => ({ key: null, reason, parts: null });
   if (!graph.nodes.has(testFile) && !hasher.file(testFile)) return none('the test file cannot be read');
-  const closure = forwardClosure(graph, testFile);
+  const closure = forwardClosure(graph, testFile); if (!closure || graph.support?.incomplete) return none('native-unavailable: nothing followed its imports');
   const files = {};
   let reason = null;
   for (const n of closure) {
@@ -513,7 +539,7 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
     if (h == null) return none(`${n} cannot be read`);
     // Edges came from the indexed text: a file edited since then may import something the closure does not know about.
     if (graph.indexedSha?.get(n) && graph.indexedSha.get(n) !== h) reason ??= `${n} changed after it was indexed`;
-    const loose = once(hasher, `code ${n}`, () => { const t = hasher.text(n) ?? ''; const made = madeCode(n, t); return hasNonLiteralLoad(t) ? `non-literal dynamic load in ${n}` : made && `${made} in ${n}`; });
+    const loose = once(hasher, nodeId('loading', keyOf('module', n)), () => { const { load, made } = factsIn(graph, hasher, n); return load ? `non-literal dynamic load in ${n}` : made && `${made} in ${n}`; });
     if (loose) reason ??= loose;
     files[n] = h;
     for (const f of graph.reader?.(n)?.reads ?? []) files[`read:${f}`] = hasher.file(f) ?? 'absent';
@@ -525,23 +551,20 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
   if (run.reason) reason ??= run.reason;
   if (/^playwright@/.test(shared.runner)) reason ??= 'a browser test reaches the program through its address, not through an import';
   const contract = shared.contracts?.[testFile] ?? null;
-  const ext = externalInputs(hasher.root, testFile, closure, { hasher, packages: graph.packages, reader: graph.reader, contract });
+  const ext = externalInputs(hasher.root, testFile, closure, { hasher, packages: graph.packages, reader: graph.reader, contract, facts: (f) => factsIn(graph, hasher, f) });
   if (!ext.ok) reason ??= ext.reason;
   const needed = needsOf(shared.needs ?? [], testFile); const loose = needed.find((n) => !n.version); // a named version is the project's word that the same version gives the same answer
   if (loose) reason ??= `needs ${loose.kind} "${loose.name}", whose version is not declared`;
-  const { contracts, needs, common, envValues, ...rest } = shared; // eslint-disable-line no-unused-vars
-  const env = Object.fromEntries([...new Set([...Object.keys(envValues ?? {}), ...ext.env, ...run.env])].sort().map((n) => [n, process.env[n] === undefined ? null : sha256(`${n}\0${process.env[n]}`)]));
-  const sources = { ...ext.sources, ...files };
-  const key = sha256(canonical({ test: testFile, own, sources, support: run.files, packages: ext.packages, inputs: ext.inputs, contract, ...(needed.length ? { needed } : {}), env, common, shared: rest }));
-  const secret = readIntegrityKey();
-  const short = (v) => sha256(canonical(v ?? null)).slice(0, 16);
-  const each = (label, m) => Object.fromEntries(Object.entries(m ?? {}).map(([k, v]) => [`${label} ${k}`, short(v)]));
-  const parts = { ...each('source', sources), ...each('runner file', run.files), ...each('package', ext.packages), ...each('declared input', ext.inputs), 'external contract': short(contract), ...each('needed service', Object.fromEntries(needed.map((n) => [`${n.kind} ${n.name}`, n]))),
-    ...(secret ? Object.fromEntries(Object.entries(env).map(([n, v]) => [`environment ${n}`, v === null ? 'unset' : crypto.createHmac('sha256', secret).update(v).digest('hex').slice(0, 16)])) : {}),
-    ...each('config', common?.config), ...each('dependency manifest', common?.manifests), 'shared fixtures': short([common?.fixtures, rest.fixtures]), 'generated data': short(common?.generated),
-    ...each('toolchain', common?.toolchain), platform: short([common?.platform, rest.target, rest.env]), 'verification policy': short(common?.policy), runner: short(rest.runner) };
-  return { key, reason, parts, env: secret ? crypto.createHmac('sha256', secret).update(canonical(env)).digest('hex') : null };
+  const env = Object.fromEntries([...new Set([...Object.keys(shared.envValues ?? {}), ...ext.env, ...run.env])].sort().map((n) => [n, valueDigest(n)]));
+  const inputs = { ...keyed('file', ext.inputs), ...sourceInputs({ ...ext.sources, ...files, [testFile]: own }), ...keyed('package', ext.packages), ...contractInputs(testFile, contract), ...keyed('service', Object.fromEntries(needed.map(({ kind, name }) => [`${kind} ${name}`, digestOf(needed.filter((n) => n.kind === kind && n.name === name))]))) };
+  const setup = setupOf(shared, run); const { digest: key } = computation('pass', keyOf('test', testFile), { ...inputs, ...keyed('environment', env), [keyOf('suite', shared.runner)]: setup.digest });
+  const secret = readIntegrityKey(); const short = (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, digestOf(v).slice(0, 16)]));
+  setup.short ??= short(setup.inputs);
+  const parts = { ...setup.short, ...short(inputs), ...(secret ? keyed('environment', Object.fromEntries(Object.keys(env).map((n) => [n, keyedValue(secret, n) ?? 'unset']))) : {}) };
+  return { key, reason, parts, env: secret ? Object.fromEntries(Object.keys(env).map((n) => [n, keyedValue(secret, n)])) : null };
 }
+const valueDigest = (name) => (process.env[name] === undefined ? null : sha256(`${name}\0${process.env[name]}`));
+const keyedValue = (secret, name) => { const v = valueDigest(name); return v && crypto.createHmac('sha256', secret).update(v).digest('hex').slice(0, 16); };
 export const evidenceKey = (testFile, graph, hasher, shared) => evidenceFingerprint(testFile, graph, hasher, shared).key;
 
 // ---------------------------------------------------------------- content-addressed evidence store
@@ -597,24 +620,44 @@ export function stateDirSafe(root, dir) {
   } catch { return false; }
 }
 
-// Whole-file replacement: a reader sees the old text or the new one, and an interrupted write leaves only a temp file.
-function writeAtomic(target, text) {
-  const tmp = `${target}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  try { fs.writeFileSync(tmp, text); fs.renameSync(tmp, target); } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch { /* swept later */ } throw e; }
-}
-
 // Last recorded pass per test file. Explains a miss ("these inputs changed"); it is never a reason to reuse anything.
 const latestDir = (root) => path.join(root, '.ukit', 'storage', 'uve', 'latest');
 const latestPath = (root, testFile) => path.join(latestDir(root), `${sha256(testFile).slice(0, 32)}.json`);
-// The environment of the last pass of a test, whether or not that pass can be used again. The native op compares files only.
-const envPath = (root, testFile) => latestPath(root, testFile).replace(/json$/, 'env');
-const sameEnv = (root, testFile, env) => Boolean(env) && stateDirSafe(root, latestDir(root)) && readText(envPath(root, testFile))?.trim() === env;
-const keepEnv = (root, testFile, env) => { if (!stateDirSafe(root, latestDir(root))) return true; try { fs.mkdirSync(latestDir(root), { recursive: true }); writeAtomic(envPath(root, testFile), `${env}\n`); return true; } catch { return false; } };
+// The environment of the last pass of every test, whether or not that pass can be used again: the native op compares files only.
+// One signed file, tests with equal environments in one group. A name in it stands with a keyed digest of its value.
+const environmentsPath = (root) => path.join(latestDir(root), 'environments.json');
+const contractOf = (shared, f) => sha256(canonical(shared.contracts?.[f] ?? null)).slice(0, 16);
+function readEnvironments(root, shared) {
+  const text = stateDirSafe(root, latestDir(root)) ? readText(environmentsPath(root)) : null; const cut = text?.indexOf('\n') ?? -1; if (cut < 0) return null;
+  const body = text.slice(cut + 1); if (!integrityValid({ environments: sha256(body), integrity: text.slice(0, cut) })) return null;
+  try { const kept = JSON.parse(body); return kept.policy === (shared.common?.policy ?? null) ? kept : null; } catch { return null; }
+}
+/** (test) => the recorded environment of its last pass is the present one. `names`: variables that count for every test now. */
+function sameEnvironment(root, shared, names) {
+  const kept = readEnvironments(root, shared); const secret = readIntegrityKey(); if (!kept || !secret) return () => false;
+  const now = kept.groups.map((g) => names.every((n) => n in g.env) && Object.entries(g.env).every(([n, v]) => keyedValue(secret, n) === v));
+  return (f) => { const g = Object.hasOwn(kept.tests, f) ? kept.tests[f] : -1; return now[g] === true && kept.groups[g].contract === contractOf(shared, f); };
+}
+/** Notes `envs` (test -> environment; none: its old note goes). False: it could not be stored, and no state may be called verified. */
+function keepEnvironments(root, shared, envs) {
+  const dir = latestDir(root); if (!envs.size) return true; if (!stateDirSafe(root, dir)) return false;
+  let lock = null;
+  try {
+    fs.mkdirSync(dir, { recursive: true }); lock = acquireOwnerLock(path.join(dir, 'environments.lock')); if (!lock) return false;
+    const had = readEnvironments(root, shared); const groups = []; const ids = new Map(); const tests = {};
+    const put = (f, g) => { const k = canonical(g); if (!ids.has(k)) ids.set(k, groups.push(g) - 1); tests[f] = ids.get(k); };
+    for (const [f, g] of Object.entries(had?.tests ?? {})) if (!envs.has(f)) put(f, had.groups[g]);
+    for (const [f, env] of envs) if (env) put(f, { contract: contractOf(shared, f), env });
+    const body = JSON.stringify({ policy: shared.common?.policy ?? null, groups, tests });
+    writeAtomic(environmentsPath(root), `${integrityOf({ environments: sha256(body) })}\n${body}`); return true;
+  } catch { return false; } finally { if (lock) releaseLock(lock.lp, lock.body); }
+}
 /** Note the present environment as that of the last pass of these tests: a pass used again belongs to it too. False: not all could be noted. */
 export function recordEnvironment(root, files, { runner = {}, index = loadIndex(root) } = {}) {
   if (!files.length) return true; if (!index.ok) return false;
   const graph = buildGraph(root, index); const hasher = createHasher(root); const shared = sharedInputs(root, hasher, runner); try { ensureIntegrityKey(); } catch { return false; }
-  return files.filter((f) => { const { env } = evidenceFingerprint(f, graph, hasher, shared); return !env || !keepEnv(root, f, env); }).length === 0;
+  followImports(graph, files); const envs = new Map(files.map((f) => [f, evidenceFingerprint(f, graph, hasher, shared).env]));
+  return keepEnvironments(root, shared, envs) && [...envs.values()].every(Boolean); // a test without a fingerprint costs only itself
 }
 
 /** Why a test has no reusable evidence: the inputs that changed since its last recorded pass, or what is wrong with the evidence. */
@@ -626,13 +669,13 @@ export function explainMiss(root, testFile, fingerprint, reason = 'absent') {
   if (last?.testFile !== testFile || !last.parts || typeof last.parts !== 'object') return 'no evidence: no earlier pass of this test is recorded';
   if (last.key === fingerprint.key) return `evidence missing: the record of run ${last.runId} was deleted or pruned`;
   const names = [...new Set([...Object.keys(last.parts), ...Object.keys(fingerprint.parts)])].filter((k) => last.parts[k] !== fingerprint.parts[k]).sort();
-  return `inputs changed since run ${last.runId}: ${names.slice(0, 8).join(', ') || 'unlisted input'}${names.length > 8 ? ` and ${names.length - 8} more` : ''}`;
+  return `inputs changed since run ${last.runId}: ${names.slice(0, 8).map(sayKey).join(', ') || 'unlisted input'}${names.length > 8 ? ` and ${names.length - 8} more` : ''}`;
 }
 
 /** The exact match and every validity requirement the reused record met. */
 export function explainHit(record, parts) {
-  const kinds = {}; for (const k of Object.keys(parts ?? {})) { const c = k.replace(/ [^ ]*$/, (m) => (/^(?:source|runner file|package|declared input|environment|config|dependency manifest|toolchain) /.test(k) ? '' : m)); kinds[c] = (kinds[c] ?? 0) + 1; }
-  return `fingerprint ${record.key} matches run ${record.receipt.runId} (${record.receipt.resultCount} result(s), recorded ${record.createdAt}) on ${Object.entries(kinds).map(([k, n]) => (n > 1 ? `${n} x ${k}` : k)).join(', ')}; valid: signed by this install, schema ${record.schema}, this project, passing complete receipt, exit 0, not older than ${Math.round(EVIDENCE_MAX_AGE_MS / 86_400_000)} days`;
+  const kinds = {}; for (const k of Object.keys(parts ?? {})) { const c = kindOf(k) ?? k; kinds[c] = (kinds[c] ?? 0) + 1; }
+  return `fingerprint ${record.key} matches run ${record.receipt.runId} (${record.receipt.resultCount} result(s), recorded ${record.createdAt}) on ${Object.entries(kinds).map(([k, n]) => `${n > 1 ? `${n} x ` : ''}${KEY_KINDS[k] ?? k}`).join(', ')}; valid: signed by this install, schema ${record.schema}, this project, passing complete receipt, exit 0, not older than ${Math.round(EVIDENCE_MAX_AGE_MS / 86_400_000)} days`;
 }
 
 export function writeEvidence(root, rec) {
@@ -751,7 +794,7 @@ export function writeLedgerFile(root, file, rec) {
 }
 export const GATE_CRITERIA = Object.freeze({
   minComparisons: 20,        // shadow comparisons on immutable snapshots (each: selection vs. real failing files)
-  minDetected: 5,            // comparisons where a real test failed - otherwise recall is unproven
+  minDetected: 5,            // comparisons where a real test failed and the plan really chose - otherwise recall is unproven
   maxConfirmedMisses: 0,     // failing test file outside the selection
   requiredKinds: Object.freeze(['shared-core', 'contract', 'fixture', 'test-discovery-config']),
   requireTrustedInventory: true, // every comparison: universe non-empty and status accounting == universe
@@ -840,18 +883,20 @@ function checkGroup(mine, { nativeOk, live, criteria, superseded = new Set() }) 
   const ok = results.filter((r) => !r.error);
   const misses = ok.reduce((a, r) => a + (superseded.has(missKey(r.evidence, r)) ? 0 : (r.falseNegatives?.length ?? 0)), 0);
   const detected = ok.filter((r) => r.detected).length;
+  // A comparison whose plan was forced to run everything cannot miss a test, so it says nothing about recall.
+  const forcedFull = (r) => Array.isArray(r.forcedAll) && r.forcedAll.length > 0 && r.selected === r.universe;
+  const proving = ok.filter((r) => r.detected && !forcedFull(r)).length;
   const kinds = new Set(ok.map((r) => r.category).filter(Boolean));
   const stats = { evidenceFiles: mine.length, comparisons: ok.length, errored: results.length - ok.length, detected, misses, kinds: [...kinds].sort() };
   if (misses > criteria.maxConfirmedMisses) reasons.push(`${misses} confirmed miss(es): a failing test file was outside the selection`);
   if (ok.length < criteria.minComparisons) reasons.push(`only ${ok.length} comparison(s) on immutable snapshots for the current rules (need >= ${criteria.minComparisons})`);
   if (results.length > ok.length) reasons.push(`${results.length - ok.length} comparison(s) errored`);
-  if (detected < criteria.minDetected) reasons.push(`only ${detected} comparison(s) where a test failed (need >= ${criteria.minDetected}); recall unproven`);
+  if (proving < criteria.minDetected) reasons.push(`only ${proving} comparison(s) where a test failed${proving < detected ? ' and the plan chose tests instead of running all of them' : ''} (need >= ${criteria.minDetected}); recall unproven`);
   for (const k of criteria.requiredKinds) if (!kinds.has(k)) reasons.push(`no comparison of kind ${k}`);
   if (criteria.requireTrustedInventory && (!ok.length || ok.some((r) => !(r.universe > 0) || r.accountingEqual !== true))) reasons.push('inventory not trusted (status accounting differs from the test universe)');
   if (criteria.requireNativeAuthority) {
     // A forced full-suite comparison (forcedAll: config / unindexed change) selects every test and cannot miss one, so its
     // authority label does not matter; every comparison that actually narrowed the selection must be native-impact.
-    const forcedFull = (r) => Array.isArray(r.forcedAll) && r.forcedAll.length > 0 && r.selected === r.universe;
     if (!ok.length || ok.some((r) => !forcedFull(r) && r.authority !== 'native-impact')) reasons.push('a comparison was not planned under native impact authority');
     if (live && !nativeOk) reasons.push('native impact authority unavailable now (protocol v2 impact op)');
   }
@@ -1036,34 +1081,50 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   Object.defineProperty(plan, 'checkpointBehind', { value: Boolean(impact?.cold) || Object.values(impact?.changes ?? {}).some((v) => v?.length > 0), enumerable: false });
   const cost = { analysisMs: 0, cachingMs: 0, modelMs: 0, rankingMs: 0 }; Object.defineProperty(plan, 'cost', { value: cost, enumerable: false }); // where planning time went; not part of the answer
   let planIdx = null; let planGraph = null;
-  let sharedOnce = null; let indexed = new Set();
+  let sharedOnce = null; let indexed = new Set(); let environmentSame = null;
   // The native `select` op decides what happens to each test; this function collects the facts and applies the answer.
   // Without an answer nothing may be skipped or reused: every test runs.
   const decide = ({ seeds = [], relations = [], support = [], guards = () => false, edited = () => false, hidden = [], links = [] }) => {
     const t0 = performance.now(); const shared = sharedOnce ??= sharedInputs(root, hasher, runner);
-    const names = []; const at = new Map(); const id = (f) => { let i = at.get(f); if (i === undefined) { i = names.length; at.set(f, i); names.push(f); } return i; };
-    const prints = new Map(); const edges = [];
-    const tests = universe.map((f) => {
-      const indexedTest = indexed.has(f); const own = edited(f);
-      if (indexedTest && !own) prints.set(f, evidenceFingerprint(f, planGraph, hasher, shared));
-      const print = prints.get(f);
-      return { node: id(f), indexed: indexedTest, edited: own, guard: guards(f), key: print?.key ?? null, reusable: Boolean(print?.key && !print.reason) };
-    });
-    for (const [to, froms] of planGraph.rev) for (const from of froms) edges.push([id(from), id(to)]);
-    const request = { names, edges, links: links.map(([dir, users]) => [dir, [...users].map(id)]), hidden: hidden.map(([from, to, r]) => [id(from), id(to), r]), relations,
-      seeds: seeds.map((s) => ({ node: id(s.file), changed: s.changed, covered: s.covered })), support: support.map(id), tests, certain: auth.native && !auth.uncertain, proven: [...auth.proven].filter((f) => U.has(f)).map(id),
-      store: { root: path.resolve(root), others: otherWorktrees(root), keyFile: integrityKeyPath(), schema: UVE_SCHEMA, projectId: projectId(root), now: Date.now(), maxAgeMs: EVIDENCE_MAX_AGE_MS } };
-    const env = nativeEnv(root); const { now: asOf, ...asked } = request.store; // the moment differs between two sessions, the question does not
-    const { value: r, joined } = nativeIsOurs({ env }) ? askTogetherSync(together(root, 'select', { env }, { ...request, store: { ...asked, rules: rulesHash() } }, [asked.keyFile, ...[root, ...asked.others].map(evidenceDir)].map((f) => [f, ['.']])), () => runNativeOpSync('select', { ...request, store: { ...asked, now: asOf } }, { timeoutMs: 20_000, env })) : { value: { ok: false, reason: NOT_OURS } };
+    const certain = auth.native && !auth.uncertain; const env = nativeEnv(root);
+    const store = { root: path.resolve(root), others: otherWorktrees(root), keyFile: integrityKeyPath(), schema: UVE_SCHEMA, projectId: projectId(root), now: Date.now(), maxAgeMs: EVIDENCE_MAX_AGE_MS };
+    const prints = new Map(); const printOf = (f) => { if (!prints.has(f)) prints.set(f, evidenceFingerprint(f, planGraph, hasher, shared)); return prints.get(f); };
+    const ask = (asked, kept) => {
+      followImports(planGraph, asked.filter((f) => indexed.has(f) && !edited(f) && !prints.has(f))); const names = []; const at = new Map(); const id = (f) => { let i = at.get(f); if (i === undefined) { i = names.length; at.set(f, i); names.push(f); } return i; };
+      const tests = asked.map((f) => {
+        const indexedTest = indexed.has(f); const own = edited(f); const print = indexedTest && !own ? printOf(f) : null;
+        return { node: id(f), indexed: indexedTest, edited: own, guard: guards(f), key: print?.key ?? null, reusable: Boolean(print?.key && !print.reason) };
+      });
+      const edges = []; if (!kept) for (const [to, froms] of planGraph.rev) for (const from of froms) edges.push([id(from), id(to)]);
+      const request = { names, ...(kept ? { kept } : { edges }), links: links.map(([dir, users]) => [dir, [...users].map(id)]), hidden: hidden.map(([from, to, r]) => [id(from), id(to), r]), relations,
+        seeds: seeds.map((s) => ({ node: id(s.file), changed: s.changed, covered: s.covered })), support: support.map(id), tests, certain, proven: asked.filter((f) => auth.proven.has(f)).map(id), store };
+      const { now: asOf, ...where } = store; // the moment differs between two sessions, the question does not
+      const { value: r, joined } = nativeIsOurs({ env }) ? askTogetherSync(together(root, 'select', { env }, { ...request, store: { ...where, rules: rulesHash() } }, [where.keyFile, ...[root, ...where.others].map(evidenceDir)].map((f) => [f, ['.']])), () => runNativeOpSync('select', { ...request, store: { ...where, now: asOf } }, { timeoutMs: 20_000, env })) : { value: { ok: false, reason: NOT_OURS } };
+      return { r, joined, asked, names: r.value?.names ?? names };
+    };
+    // With the kept graph only the tests without a proof and those the change reaches are asked about; the op says which those are.
+    // Everything else keeps the proof of the impact op, exactly as it would in the answer to the whole list.
+    let answer = null; const graphKept = planGraph.overrides && KEPT.get(planIdx);
+    if (graphKept && nativeIsOurs({ env })) {
+      const kept = { ...graphKept, overrides: [...planGraph.overrides] }; const open = new Set(universe.filter((f) => !certain || !auth.proven.has(f) || !indexed.has(f) || edited(f) || guards(f)));
+      const usable = (a) => a.r.ok && Array.isArray(a.r.value.names) && Array.isArray(a.r.value.reached); // an older program does not know the kept graph
+      answer = ask([...open], kept);
+      if (usable(answer) && answer.r.value.runner == null) { const more = answer.r.value.reached.map((n) => answer.names[n]).filter((f) => U.has(f) && !open.has(f)); if (more.length) answer = ask([...open, ...more], kept); }
+      if (!usable(answer)) { if (!answer.r.ok) dropGraph(graphKept.dir); answer = null; }
+    }
+    answer ??= ask(universe, null); const { r, joined, names } = answer;
     plan.selector = r.ok ? { backend: 'native', reason: null, ...(joined ? { sharedWith: 'another session' } : {}) } : { backend: null, reason: r.reason };
+    Object.defineProperty(plan, 'asked', { value: { tests: answer.asked.length, shardsRead: r.value?.shardsRead ?? null }, configurable: true, enumerable: false });
     cost.cachingMs += performance.now() - t0;
     if (!r.ok) return null;
-    const rows = new Map(universe.map((f, i) => {
+    environmentSame ??= sameEnvironment(root, shared, [...Object.keys(shared.envValues ?? {}), ...(hasher.runner ??= runnerInputs(planGraph, hasher)).env]);
+    const rows = new Map(universe.map((f) => [f, { class: 'unaffected', why: 'proven' }]));
+    for (const [i, f] of answer.asked.entries()) {
       const row = r.value.tests[i]; const print = prints.get(f);
       if (row.evidence && row.evidence !== 'absent') evidenceLog.push({ key: print.key, reason: row.evidence });
       if (row.class === 'cached' && !row.run.store) { const file = path.join(evidenceDir(root), `${print.key}.json`); try { const now = new Date(); fs.utimesSync(file, now, now); } catch { /* LRU touch is best effort */ } }
-      return [f, { ...row, print, chain: row.chain?.map((n) => names[n]), at: row.at == null ? null : names[row.at], from: row.from == null ? null : names[row.from] }];
-    }));
+      rows.set(f, { ...row, print, chain: row.chain?.map((n) => names[n]), at: row.at == null ? null : names[row.at], from: row.from == null ? null : names[row.from] });
+    }
     return { rows, runner: r.value.runner == null ? null : names[r.value.runner], via: new Map(r.value.via.map(([n, relation]) => [names[n], relation])) };
   };
   const NOT_INDEXED = 'not-in-index (discovered by runner, unknown to the index)';
@@ -1072,18 +1133,18 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   // Tests the change does not reach. Only the native impact op may prove one unaffected.
   const outside = (f, row, why) => {
     if (row.class === 'cached') return hit(row, why);
-    if (row.class === 'unaffected' && !sameEnv(root, f, row.print?.env)) return { status: 'required', reasons: ['environment-changed', 'no pass of it is recorded with the present values of the environment variables it reads', why], jsHint: 'unaffected', ...(row.print ? { key: row.print.key } : {}) };
+    if (row.class === 'unaffected' && !environmentSame(f)) return { status: 'required', reasons: ['environment-changed', 'no pass of it is recorded with the present values of the environment variables it reads', why], jsHint: 'unaffected', ...(row.print ? { key: row.print.key } : {}) };
     if (row.class === 'unaffected') return { status: 'unaffected', reasons: [`native-impact proven unaffected (producer ${auth.producerVersion ?? 'unknown'})`, why], jsHint: 'unaffected', evidence: `nothing it depends on differs from checkpoint revision ${impact?.state?.graphRevision ?? 'unknown'}, stored after a complete passing run` };
     return { status: 'required', reasons: [auth.why === 'native-unavailable' ? 'native-unavailable' : 'uncertain', row.why === 'not-proven' ? 'not proven unaffected by native-impact' : (auth.detail ?? 'native impact cannot prove it'), why], jsHint: 'unaffected', ...(row.print ? { key: row.print.key } : {}) };
   };
   const finish = (files, forced = null) => {
     const t0 = performance.now();
-    if (planIdx?.ok) {
-      // Freeze the planned evidence key of everything that may run: recordEvidence re-hashes at record time and compares.
-      const hasher2 = createHasher(root);
-      const shared2 = sharedInputs(root, hasher2, runner);
-      for (const f of Object.keys(files)) if (files[f].key === undefined) files[f].key = evidenceKey(f, planGraph ?? (planGraph = buildGraph(root, planIdx)), hasher2, shared2);
-    }
+    // Freeze the evidence key of everything that may run: recordEvidence hashes again and compares. A test proven unaffected gets its
+    // key when it is chosen to run after all (selectExecution).
+    let frozen = null;
+    const freeze = (list) => { if (!planIdx?.ok || !list.length) return; frozen ??= [planGraph ?? (planGraph = buildGraph(root, planIdx)), createHasher(root)]; const with_ = sharedInputs(root, frozen[1], runner); const open = list.filter((f) => files[f].key === undefined); followImports(frozen[0], open); for (const f of open) files[f].key = evidenceKey(f, ...frozen, with_); };
+    freeze(Object.keys(files).filter((f) => files[f].status !== 'unaffected'));
+    Object.defineProperty(plan, 'freezeKeys', { value: (list) => { frozen = null; freeze(list.filter((f) => files[f] && files[f].key === undefined)); }, enumerable: false });
     cost.cachingMs += performance.now() - t0; plan.keysFrozen = Boolean(planIdx?.ok);
     const { needs } = declaredNeeds(root); for (const f of Object.keys(files)) { const n = needsOf(needs, f); if (n.length) files[f].needs = n.map((x) => `${x.kind} ${x.name}`); }
     plan.files = files; plan.forcedAll = forced; plan.counts = assertInvariant(universe, files);
@@ -1125,7 +1186,8 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
 
   const texts = new Map();
   const text = (f) => { if (!texts.has(f)) texts.set(f, readText(path.join(root, f)) ?? ''); return texts.get(f); };
-  const hidden = hiddenRelations(root, graph, text); plan.index.generated = hidden.generated;
+  const facts = (f) => factsIn(graph, hasher, f);
+  const hidden = hiddenRelations(root, graph, text, facts); plan.index.generated = hidden.generated;
   for (const [source, count] of hidden.count) (plan.index.relations[source] ??= { confidence: EDGE_SOURCES[source], count: 0 }).count += count;
 
   // The files of a package use each other without an import in Go and on the JVM, and a browser test reaches the program through
@@ -1137,15 +1199,16 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   const seedsReal = [];
   const directTests = new Map();
   let highImpact = null;
+  const editedTests = examined.filter(inReg); const users = editedTests.length ? follow(graph, editedTests.map((f) => [f]), { back: true })?.files : null;
+  const leaves = new Set(editedTests.filter((_, i) => users?.[i].length === 1));
   for (const f of examined) {
-    const trig = triggerFor(f);
+    const trig = triggerFor(f); if (!trig && (graph.support.incomplete || (editedTests.length && !users))) return all('native-unavailable: nothing followed the imports, so every test runs');
     if (trig) return all(`shared-input-changed: ${f} (${trig})`);
     if (graph.support.has(f)) return all(`shared-input-changed: ${f} (loaded by the test runner for every test)`);
     const exists = fs.existsSync(path.join(root, f));
     const incoming = graph.rev.get(f)?.size ?? 0;
-    // A leaf test (nobody imports it) only affects itself: it needs no index freshness.
-    if (inReg(f) && incoming === 0 && exists) { directTests.set(f, 'test file changed'); continue; }
-    if (inReg(f) && !exists) continue; // deleted leaf test: nothing left to run
+    // A leaf test (nothing depends on it) only affects itself: it needs no index freshness. A deleted one leaves nothing to run.
+    if (leaves.has(f)) { if (exists) directTests.set(f, 'test file changed'); continue; }
     if (!graph.nodes.has(f) || !CODE_EXT.has(path.extname(f)) && !graph.rev.has(f)) return all(`changed-not-in-import-graph: ${f}`);
     if (!exists) return all(`changed-file-deleted-index-stale: ${f}`);
     const st = fs.statSync(path.join(root, f));
@@ -1165,7 +1228,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   for (const f of seedsReal) seeds.set(f, `changed ${f}`);
 
   // Non-literal dynamic import / require in a changed file: it may load anything.
-  for (const f of seedsReal) if (hasNonLiteralLoad(text(f))) return all(`non-literal-dynamic-load-in-changed-file: ${f}`);
+  for (const f of seedsReal) if (facts(f).load) return all(`non-literal-dynamic-load-in-changed-file: ${f}`);
 
   if (seeds.size) {
     // Nodes the edge model cannot fully see: they may load a changed file without an edge, so their dependents are not provable.
@@ -1173,13 +1236,13 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     bases = new Map(seedsReal.map((f) => [f, path.posix.basename(f)]));
     for (const n of codeNodes) {
       if (seeds.has(n)) continue;
-      const t = text(n);
-      if (hasNonLiteralLoad(t)) { seed(n, `non-literal dynamic load in ${n}`, 'computed load'); continue; }
-      const made = madeCode(n, t); if (made) { seed(n, `${made} in ${n}`, 'made code'); continue; }
+      const { load, made, glob, list } = facts(n);
+      if (load) { seed(n, `non-literal dynamic load in ${n}`, 'computed load'); continue; }
+      if (made) { seed(n, `${made} in ${n}`, 'made code'); continue; }
       if (graph.aliases.has(n)) { seed(n, `import "${graph.aliases.get(n)}" in ${n} is no known file or package`, 'unknown specifier', graph.aliases.get(n)); continue; }
-      if (BUNDLED_GLOB_RE.test(t) || ((membership || isTestPath(n)) && LISTING_RE.test(t))) { seed(n, `lists a directory in ${n}`, 'directory listing'); continue; }
+      if (glob || ((membership || isTestPath(n)) && list)) { seed(n, `lists a directory in ${n}`, 'directory listing'); continue; }
       if (graph.unresolved.has(n)) { seed(n, `unresolved import in ${n}: ${[...graph.unresolved.get(n)][0]}`, 'unresolved import', [...graph.unresolved.get(n)][0]); continue; }
-      for (const [cf, b] of bases) if (t.includes(b) && !(graph.support.has(n) && namesOnlyOthers(root, n, t, cf))) { seed(n, `references "${b}" as text (${cf}) in ${n}`, 'text reference', cf); break; }
+      const t = text(n); for (const [cf, b] of bases) if (t.includes(b) && !(graph.support.has(n) && namesOnlyOthers(root, n, t, cf))) { seed(n, `references "${b}" as text (${cf}) in ${n}`, 'text reference', cf); break; }
     }
     // A test file that starts a child process (or worker) can load any changed file through it: no import edge shows it
     // (same rule as the native op's spawn-scoped owners).
@@ -1287,8 +1350,29 @@ function together(root, op, options, request, reads) {
 function impactReads(q) {
   const pointer = path.join(q.stateDir, 'cache', `checkpoint-${q.projectId}.json`);
   const stored = readJson(path.join(q.stateDir, 'cache', 'segments', `${readJson(pointer)?.segmentSha256}.json`))?.entries ?? {};
-  const files = new Set([...q.files, ...q.changed, ...q.edges.map((e) => e.from), ...q.testsMap.flatMap((t) => [t.sourceFile, ...(t.tests ?? [])]), ...Object.keys(stored).map((k) => k.slice(q.projectId.length + 1))]);
+  const files = new Set([...q.files, ...q.changed, ...(q.edges ?? []).map((e) => e.from), ...(q.testsMap ?? []).flatMap((t) => [t.sourceFile, ...(t.tests ?? [])]), ...Object.keys(stored).map((k) => k.slice(q.projectId.length + 1))]);
   return [[q.root, [...files]], [path.dirname(pointer), [path.basename(pointer)]]];
+}
+
+// index -> its kept graph (uve-graph-store.mjs) as the native ops read it; null when it cannot be kept. Set by resolveImpact.
+const KEPT = new WeakMap();
+export const KEPT_RULE = { minImports: 0 };
+function keptGraph(root, index) {
+  if (KEPT.has(index)) return KEPT.get(index);
+  let kept = null; const dir = path.join(root, '.ukit', 'storage', 'uve', 'graph');
+  if (index.imports.length >= KEPT_RULE.minImports && stateDirSafe(root, dir)) try { const { shards, dynamic, spawn } = keepGraph(dir, index); kept = { dir, shards, dynamic, spawn }; } catch { /* the whole list is sent */ }
+  KEPT.set(index, kept); return kept;
+}
+/** The impact question with the kept graph in place of the edges and the tests map. `files` has to name every file they name. */
+function keptRequest(kept, index, { edges, testsMap, ...rest }) {
+  const mapped = index.testsMap.flatMap((m) => m.tests ?? []); const declared = testsMap.slice(index.testsMap.length);
+  const files = new Set([...rest.files, ...declared.map((d) => d.sourceFile), ...index.testsMap.map((m) => m.sourceFile), ...mapped]); for (const e of edges) files.add(e.from);
+  return { ...rest, files: [...files], testsMap: declared.filter((d) => !isTestPath(d.sourceFile)), oddTests: [...new Set(mapped)].filter((f) => !isTestPath(f)), kept };
+}
+/** The tests the kept form of the answer proves: it names only those that are affected or gone. */
+function provenOf(r, testsMap) {
+  if (r.uncertain !== false || r.plan?.fullRequired !== false) return [];
+  const not = new Set([...(r.affectedTests ?? []), ...(r.absent ?? [])]); return [...new Set(testsMap.flatMap((m) => m.tests ?? []))].filter((f) => !not.has(f)).sort();
 }
 
 /** Ask the native impact op (protocol v2). Never throws; resolves a classifyImpact-compatible object. */
@@ -1303,15 +1387,21 @@ export async function resolveImpact({ root, changed, index, universe = [], nativ
     const testsMap = [...index.testsMap, ...universe.map(toPosix).filter((f) => indexed.has(f) && !mapped.has(f)).map((f) => ({ sourceFile: f, tests: [f] }))];
     const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap, files: index.files.map((f) => f.filePath).filter((f) => !isGeneratedPath(f)), persist, snapshotId: index.meta.generatedAt,
       parserVersion: `index-${index.meta.schemaVersion}`, policyVersion: rulesHash().slice(0, 16) };
+    const kept = nativeImpactImpl === nativeImpact ? keptGraph(root, index) : null; const sent = kept ? keptRequest(kept, index, request) : request;
     const ask = async () => {
-      const r = await nativeImpactImpl(request, { candidateId: 'uve-plan', ...options });
+      let r = await nativeImpactImpl(sent, { candidateId: 'uve-plan', ...options });
+      // Anything but a plain answer from the kept graph (an older program ignores it): ask with the whole lists.
+      if (kept && !['cancelled', 'timeout'].includes(r?.status) && !(r?.backend === 'native' && r.ok !== false && typeof r.shardsRead === 'number' && r.provenUnaffected === null)) {
+        if (r?.reason === 'graph') dropGraph(kept.dir); KEPT.set(index, null); r = await nativeImpactImpl(request, { candidateId: 'uve-plan', ...options });
+      }
       if (r?.backend !== 'native' || r.ok === false) return r;
       const { runNativeOp } = await import('./lib/native.mjs');
       const hs = await runNativeOp('handshake', {}, { timeoutMs: 5_000, ...options });
       return { ...r, producerVersion: hs?.value?.version ?? null, protocol: 2 };
     };
     if (nativeImpactImpl !== nativeImpact || persist) return { ...await ask(), request }; // storing a checkpoint is an act, not a question
-    const { value, joined } = await askTogether(together(root, 'impact', options, request, () => impactReads(request)), ask);
+    const { value, joined } = await askTogether(together(root, 'impact', options, sent, () => impactReads(sent)), ask);
+    if (typeof value?.shardsRead === 'number') { value.provenUnaffected = provenOf(value, testsMap); Object.defineProperty(request, 'inKeptForm', { value: sent, enumerable: false }); }
     return { ...value, request, ...(joined ? { joined: true } : {}) };
   } catch (e) { return { ok: false, backend: null, reason: String(e?.message ?? e) }; }
 }
@@ -1329,7 +1419,8 @@ export function planStillCurrent(root, plan) {
 export async function commitImpactCheckpoint(plan, { nativeImpactImpl = nativeImpact, options = {} } = {}) {
   const request = plan?.impactRequest;
   if (!request || plan.native.backend !== 'native') return { committed: false, reason: 'no-native-plan' };
-  try { const r = await nativeImpactImpl({ ...request, persist: true, gc: true }, { candidateId: plan.candidate, ...options }); return { committed: Boolean(r?.persisted), reason: r?.commit ?? r?.reason ?? null }; } catch (e) { return { committed: false, reason: String(e?.message ?? e) }; }
+  const store = (q) => nativeImpactImpl({ ...q, persist: true, gc: true }, { candidateId: plan.candidate, ...options });
+  try { let r = request.inKeptForm ? await store(request.inKeptForm) : null; if (!r?.persisted && !['cancelled', 'timeout'].includes(r?.status) && typeof r?.shardsRead !== 'number') r = await store(request); return { committed: Boolean(r?.persisted), reason: r?.commit ?? r?.reason ?? null }; } catch (e) { return { committed: false, reason: String(e?.message ?? e) }; }
 }
 
 /**
@@ -1370,7 +1461,8 @@ export async function applySemanticLane(plan, { root, universe, decide, enabled,
     // Only a test the plan would not run can be added, so only those are shown, each with bounded code evidence.
     const open = Object.keys(plan.files).filter((f) => !['required', 'executed'].includes(plan.files[f].status));
     if (!open.length) { plan.semantic = { status: 'skipped', reason: 'all-required', reasons: gate.reasons }; return plan; }
-    const ev = sem.collectEvidence({ root, changed: plan.changed, base: plan.base, candidates: open });
+    const idx = index ?? loadIndex(root); const graph = idx.ok === false ? null : buildGraph(root, idx);
+    const ev = sem.collectEvidence({ root, changed: plan.changed, base: plan.base, candidates: open, imports: (f) => graph?.fwd.get(f) ?? [] });
     const calls = [];
     const store = path.join(root, '.ukit', 'storage', 'uve'); const kept = (name) => (stateDirSafe(root, store) ? path.join(store, name) : null);
     let dec = decide; let requestBatch = null; let options = null;
@@ -1439,6 +1531,7 @@ export function selectExecution(plan, gate) {
   const cached = Object.keys(plan.files).filter((f) => plan.files[f].status === 'cached');
   // Gate closed (default): the full set runs (required + cached + unaffected); the plan only reports what it WOULD have skipped.
   const execute = gate.open ? required : [...required, ...[...cached, ...unaffected].sort()];
+  plan.freezeKeys?.(execute);
   return { execute, wouldSkip: unaffected, cached, gateOpen: gate.open, gateReason: gate.reason, skipped: gate.open ? unaffected : [] };
 }
 
@@ -1477,18 +1570,22 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
   const shared = sharedInputs(root, hasher, runner);
   const pid = keepProjectId(root);
   try { ensureIntegrityKey(); } catch { /* an unwritable home records nothing below */ }
-  let written = 0;
-  const invalidated = [];
+  let written = 0; followImports(graph, passedFiles);
+  const invalidated = []; const passes = [];
   for (const f of passedFiles) {
     const fr = summary.fileResults?.[f];
-    if (!fileOk(fr)) continue; // only a complete, passing, non-empty result is ever evidence
+    if (!(summary.judge?.evidence ? summary.judge.evidence.has(f) : fileOk(fr))) continue; // only a complete, passing, non-empty result is ever evidence
     const { key, parts, reason, env } = evidenceFingerprint(f, graph, hasher, shared);
     if (!key) continue;
     // Mid-run invalidation: inputs re-hashed now must equal the plan-time key, else the tree moved under the run.
     const planned = plan?.files?.[f]?.key;
     if (planned !== undefined && planned !== key) { invalidated.push(f); continue; }
     if (plan?.keysFrozen && planned === undefined && plan.files?.[f]) { invalidated.push(f); continue; }
-    if (env && !keepEnv(root, f, env)) { invalidated.push(f); continue; } // no new checkpoint with the environment of an older one
+    passes.push({ f, fr, key, parts, reason, env });
+  }
+  // No new checkpoint with the environment of an older one.
+  if (!keepEnvironments(root, shared, new Map(passes.filter((p) => p.env).map((p) => [p.f, p.env])))) invalidated.push(...passes.splice(0).map((p) => p.f));
+  for (const { f, fr, key, parts, reason } of passes) {
     if (reason) continue; // a pass that proves nothing about the next run is not evidence
     try {
       writeEvidence(root, { schema: UVE_SCHEMA, key, testFile: f, result: 'pass', durationMs: fr.durationMs ?? null, candidate: plan?.candidate ?? null, createdAt: new Date().toISOString(),
