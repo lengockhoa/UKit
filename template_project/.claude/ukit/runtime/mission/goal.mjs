@@ -21,7 +21,7 @@ import { startJob, endJob, standingOwnerStop, readPlan } from './plan.mjs';
 import { redactText } from './redact.mjs';
 import { startSpan } from '../hook-span.mjs';
 import { classifyCapacityFailure, classifyRouteFailure, observedUnavailable, routeCooldownMs } from './route-fallback.mjs';
-import { processIdentity, processLiveness } from './hostproc.mjs';
+import { hostProbe, processIdentity, processLiveness } from './hostproc.mjs';
 import { autoDelayStart, autoDelayEnd } from './delay.mjs';
 import { guardController } from './controller.mjs';
 import { classifyModelTier } from '../../index/tier-lane.mjs';
@@ -295,7 +295,7 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, taskNamed = false, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, isolated = null, parentAgent = null, capBound = null, packet = null, userOwnedDirty = null, pathProblems = null, nativeGoal = null, resources = null, director = null, modelApplied = null, effortApplied = null, modelFrom = null, invalidConfig = null, criticalFreeMb = null, memoryProbe = null, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, hostProc = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, taskNamed = false, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, isolated = null, parentAgent = null, capBound = null, packet = null, userOwnedDirty = null, pathProblems = null, nativeGoal = null, resources = null, director = null, modelApplied = null, effortApplied = null, modelFrom = null, invalidConfig = null, criticalFreeMb = null, memoryProbe = null, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     // Session-level controller lease (opt-in via `ukit mission controller acquire`): only the lease holder may dispatch.
@@ -344,7 +344,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const availableMb = !replay && criticalFreeMb > 0 && memoryProbe && running + heavyJobs.length > 0 ? await memoryProbe() : null;
       const pressure = Number.isFinite(availableMb) && availableMb < criticalFreeMb;
       const extra = { ...(director ? { director: { engine: clean(director.engine, 20), model: director.model ? clean(director.model, 60) : null } } : {}), ...(modelApplied ? { modelApplied: { applied: clean(modelApplied.applied, 30), ...(modelApplied.model ? { model: clean(modelApplied.model, 20) } : {}), ...(modelApplied.why ? { why: clean(modelApplied.why, 60) } : {}), effort: 'not-applicable-on-agent-tool' } } : {}), ...(effortApplied ? { effortApplied: { applied: clean(effortApplied.applied, 30), ...(effortApplied.effort ? { effort: clean(effortApplied.effort, 20) } : {}), ...(effortApplied.why ? { why: clean(effortApplied.why, 60) } : {}) } } : {}), ...(modelFrom ? { modelFrom: clean(modelFrom, 60) } : {}), ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision, ...(taskNamed ? { taskNamed: true } : {}) } : {}), ...(packetRec ? { packet: packetRec } : {}), ...(resources ? { resources: resourceState(resources) } : {}), ...(Array.isArray(pathProblems) && pathProblems.length ? { pathProblems: pathProblems.map((x) => ({ file: clean(x.file, 200), problem: clean(x.problem, 30) })).slice(0, 20) } : {}), ...(Array.isArray(userOwnedDirty) && userOwnedDirty.length ? { userOwnedDirty: userOwnedDirty.map((f) => clean(f, 200)).slice(0, 20) } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40), ...(Number.isFinite(routeBlocked.retryAt) ? { retryAt: routeBlocked.retryAt } : {}) } } : {}) };
-      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(cap) && capBound ? { capBound: clean(capBound, 20) } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...(generation !== null ? { controllerGeneration: generation } : {}), ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(engine ? { host: clean(engine, 20) } : {}), ...(isolated ? { isolated: clean(isolated, 240) } : {}), ...(worktree ? { worktree: clean(worktree, 240) } : {}), ...(parentAgent ? { parentAgent: clean(parentAgent, 80) } : {}), ...extra } });
+      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(cap) && capBound ? { capBound: clean(capBound, 20) } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...(generation !== null ? { controllerGeneration: generation } : {}), ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(engine ? { host: clean(engine, 20) } : {}), ...(hostProc?.start ? { hostProc: { pid: hostProc.pid, start: clean(hostProc.start, 40), status: 'verified' } } : {}), ...(isolated ? { isolated: clean(isolated, 240) } : {}), ...(worktree ? { worktree: clean(worktree, 240) } : {}), ...(parentAgent ? { parentAgent: clean(parentAgent, 80) } : {}), ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated, ...(extra.pathProblems ? { pathProblems: extra.pathProblems } : {}) };
       const endEv = (why, more = {}) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why, ...(more.owner ? { owner: clean(more.owner, 80) } : {}), ...(more.file ? { file: clean(more.file, 200) } : {}), ...(Number.isFinite(more.availableMb) ? { availableMb: more.availableMb, criticalFreeMb: more.criticalFreeMb } : {}) } });
       if (!replay && stopNow) {
@@ -423,7 +423,7 @@ export async function dispatchAsync({ projectRoot, missionId, toolUseId, session
   } catch { return { ok: false, reason: 'error' }; }
 }
 
-export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 'completed', sessionKey = null, force = false, observedModel = '', resultText = '', cooldownMs = null } = {}) {
+export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 'completed', sessionKey = null, force = false, reason = '', observedModel = '', resultText = '', cooldownMs = null } = {}) {
   try {
     const tid = clean(toolUseId, 80);
     if (!projectRoot || !missionId || !tid || !OUTCOME[status]) return { ok: false, reason: 'invalid' };
@@ -433,7 +433,7 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     if (!disp) return foreignDispatch(all, sessionKey);
     const bg = Boolean(disp.data.background) || evs.some((e) => e.kind === 'dispatch.async');
     if (bg && !force) return { ok: true, skipped: 'background-launch-ack' };
-    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null, ...(classifyModelTier(observedModel) ? { observedTier: classifyModelTier(observedModel) } : {}) } : {}) } });
+    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(reason ? { reason: clean(reason, 40) } : {}), ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null, ...(classifyModelTier(observedModel) ? { observedTier: classifyModelTier(observedModel) } : {}) } : {}) } });
     // V5-05 observed availability: a quota/capacity failure marks the tier unavailable for a cooldown; a success on it clears.
     try {
       const tier = clean(disp.data.tier, 20);
@@ -470,6 +470,26 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     } catch { /* telemetry is advisory */ }
     return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
   } catch { return { ok: false, reason: 'error' }; }
+}
+
+// V5-04 #202: after a reconnect, a worker whose agent host process is proven gone cannot report any more, so its slot and its files
+// are released here. A host that still lives, or whose state cannot be proven, keeps every claim. The mission's STOP is untouched.
+export async function settleEndedHosts({ projectRoot, missionId, current = null, probe = hostProbe } = {}) {
+  const ended = [];
+  try {
+    const seen = new Map(current?.start ? [[`${current.pid} ${current.start}`, 'alive']] : []);
+    for (const { sessionKey, goal } of predecessorGoals(projectRoot, missionId)) {
+      for (const d of goal.dispatches) {
+        if (d.status !== 'running' || !d.hostProc) continue;
+        const k = `${d.hostProc.pid} ${d.hostProc.start}`;
+        if (!seen.has(k)) seen.set(k, processLiveness(d.hostProc, { probe }));
+        if (!['dead', 'reused'].includes(seen.get(k))) continue;
+        const r = await dispatchEnd({ projectRoot, missionId, toolUseId: d.toolUseId, status: 'killed', sessionKey, force: true, reason: 'host-ended' });
+        if (r.ok) ended.push({ toolUseId: d.toolUseId, description: d.description, files: d.files || [] });
+      }
+    }
+  } catch { /* an unsettled worker keeps its claim */ }
+  return ended;
 }
 
 export async function closeGoal({ projectRoot, missionId, sessionKey, reason = '', controllerGeneration = null } = {}) {
