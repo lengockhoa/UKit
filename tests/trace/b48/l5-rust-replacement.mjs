@@ -76,7 +76,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(new 
       outputs: { real: { files: sets.real.length, answered: real.answered, differ: real.differ }, edge: { files: sets.edge.length, answered: edge.answered, differ: edge.differ, digests: Object.fromEntries(sets.edge.map((f) => [f, edge.out[f]])) } },
       caller: { script: 'build-index.mjs', native: caller(nat), javascript: caller(js), sameIndex: JSON.stringify(nat.content) === JSON.stringify(js.content) }, faults,
       boundary: { note: 'one request = one process start plus JSON both ways; interleaved with the JavaScript function on the same files, samples as measured', samples, medians: costs(samples) },
-      effect: { record: 'docs/release/evidence/v5-b48-l5-native-ab.json', expectations: 'docs/release/evidence/v5-b48-l5-native-ab-expected.json' } }, null, 1)}\n`);
+      effect: { record: 'docs/release/evidence/v5-b48-l5-native-ab-current.json', expectations: 'docs/release/evidence/v5-b48-l5-native-ab-expected.json' } }, null, 1)}\n`);
     console.log(JSON.stringify({ real: [sets.real.length, real.answered, real.differ], edge: [edge.answered, edge.differ], nat: caller(nat), js: caller(js), faults, cost: costs(samples) }, null, 1));
   } finally { N.teardown(); }
 }

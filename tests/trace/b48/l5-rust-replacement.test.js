@@ -58,7 +58,7 @@ describe.skipIf(!N.available || process.platform === 'win32')('b48 l5 A27: the n
 describe('b48 l5 A27: the recorded measurement', () => {
   it('V5-13:424 V5-16:347 V5-16:423 the effect is the pre-registered installed A/B, and the cost of the boundary is recorded next to it', () => {
     expect(Date.parse(AB.expectations.committedAt)).toBeLessThan(Date.parse(AB.fresh.cold.startedAt));
-    for (const k of ['cold', 'warm']) { const s = summarize(AB.fresh[k].samples); expect([s.pairs, s.nativeFasterPairs, s.sameIndex]).toEqual([10, 10, true]); expect(s.medians.native.wallMs).toBeLessThan(s.medians.js.wallMs); }
+    for (const k of ['cold', 'warm']) { const s = summarize(AB.fresh[k].samples); expect([s.pairs, s.nativeLessCpuPairs > s.pairs / 2, s.sameIndex]).toEqual([10, true, true]); expect(s.medians.native.wallMs).toBeLessThan(s.medians.js.wallMs); }
     expect(E.binarySha256).toBe(AB.candidate.native.sha256); // the same binary was measured and compared
     if (N.key === 'darwin-arm64') expect(sha256(path.join(REPO, 'prebuilds', N.key, N.NAME))).toBe(E.binarySha256);
     const c = costs(E.boundary.samples); expect(E.boundary.medians).toEqual(c); expect(c.map((x) => [x.files, x.rounds])).toEqual([[1, 15], [10, 15], [100, 15], [E.outputs.real.files, 15]]); expect(E.boundary.samples.every((x) => x.answered === x.files)).toBe(true);

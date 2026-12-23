@@ -3,11 +3,11 @@
  "lane": 5,
  "topic": "platform-cells",
  "recordedAt": "2026-12-24",
- "candidateCommit": "d3f2381793b411589b95d6bca7e1a86ee83343f5",
+ "candidateCommit": "980930ccf0b8752028a4942ea418235c705fc2f9",
  "version": "5.2.85",
  "package": {
   "file": "ngockhoale-ukit-5.2.85.tgz",
-  "sha256": "71f0871b3638c058a75d2d465f4c9c22b9f7e9a8b631fbe4cf6e815e09400f2c",
+  "sha256": "b7abe6052b5b4e70574eccb47cc160da47f9339cb67468b2f764521f318d1f9a",
   "from": "npm pack of git archive of the candidate commit; not a registry download"
  },
  "script": {
@@ -38,6 +38,8 @@
   "Windows, see notRun",
   "linux-x64 on Node 20 or 24",
   "Windows, see notRun",
+  "linux-x64 on Node 20 or 24",
+  "Windows, see notRun",
   "linux-x64 on Node 20 or 24"
  ],
  "notRun": [
@@ -54,148 +56,148 @@
  ],
  "runs": [
   {
-   "at": "2026-12-23T20:38:32.967Z",
+   "at": "2026-12-23T21:21:28.028Z",
    "command": "node \"$CELLS/cell.mjs\" \"$CELLS/ngockhoale-ukit-5.2.85.tgz\" darwin-arm64 \"$(mktemp -d)\"",
    "producer": {
     "engine": "unknown",
     "session": "73e61c927c53"
    },
    "candidate": {
-    "head": "a10ffb661505e4eef5b67ebeff3a4fb8c674d33f",
+    "head": "a642c12b5128d15ca2422fdd5d66cca4f3776246",
     "dirtySha": "da39a3ee5e6b"
    },
    "status": "passed",
    "exitCode": 0,
    "how": "live",
-   "output": "PASS darwin-arm64 node v22.22.1 package 71f0871b3638 binary 41cb3adbfe01; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
+   "output": "PASS darwin-arm64 node v22.22.1 package b7abe6052b5b binary 41cb3adbfe01; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": "2026-12-23T20:38:44.184Z",
+   "at": "2026-12-23T21:21:35.352Z",
    "command": "\"$NVM/v20.18.3/bin/node\" \"$CELLS/cell.mjs\" \"$CELLS/ngockhoale-ukit-5.2.85.tgz\" darwin-arm64 \"$(mktemp -d)\"",
    "producer": {
     "engine": "unknown",
     "session": "73e61c927c53"
    },
    "candidate": {
-    "head": "a10ffb661505e4eef5b67ebeff3a4fb8c674d33f",
+    "head": "a642c12b5128d15ca2422fdd5d66cca4f3776246",
     "dirtySha": "da39a3ee5e6b"
    },
    "status": "passed",
    "exitCode": 0,
    "how": "live",
-   "output": "PASS darwin-arm64 node v20.18.3 package 71f0871b3638 binary 41cb3adbfe01; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
+   "output": "PASS darwin-arm64 node v20.18.3 package b7abe6052b5b binary 41cb3adbfe01; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": "2026-12-23T20:39:00.088Z",
+   "at": "2026-12-23T21:21:46.926Z",
    "command": "\"$CELLS/node24.24.0-darwin-arm64/bin/node\" \"$CELLS/cell.mjs\" \"$CELLS/ngockhoale-ukit-5.2.85.tgz\" darwin-arm64 \"$(mktemp -d)\"",
    "producer": {
     "engine": "unknown",
     "session": "73e61c927c53"
    },
    "candidate": {
-    "head": "a10ffb661505e4eef5b67ebeff3a4fb8c674d33f",
+    "head": "a642c12b5128d15ca2422fdd5d66cca4f3776246",
     "dirtySha": "da39a3ee5e6b"
    },
    "status": "passed",
    "exitCode": 0,
    "how": "live",
-   "output": "PASS darwin-arm64 node v24.24.0 package 71f0871b3638 binary 41cb3adbfe01; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
+   "output": "PASS darwin-arm64 node v24.24.0 package b7abe6052b5b binary 41cb3adbfe01; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": "2026-12-23T20:39:26.077Z",
+   "at": "2026-12-23T21:22:04.838Z",
    "command": "\"$CELLS/node22.22.1-darwin-x64/bin/node\" \"$CELLS/cell.mjs\" \"$CELLS/ngockhoale-ukit-5.2.85.tgz\" darwin-x64 \"$(mktemp -d)\"",
    "producer": {
     "engine": "unknown",
     "session": "73e61c927c53"
    },
    "candidate": {
-    "head": "a10ffb661505e4eef5b67ebeff3a4fb8c674d33f",
+    "head": "a642c12b5128d15ca2422fdd5d66cca4f3776246",
     "dirtySha": "da39a3ee5e6b"
    },
    "status": "passed",
    "exitCode": 0,
    "how": "live-emulated (Rosetta on an arm64 Mac)",
-   "output": "PASS darwin-x64 node v22.22.1 package 71f0871b3638 binary a8b3f8821c58; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
+   "output": "PASS darwin-x64 node v22.22.1 package b7abe6052b5b binary a8b3f8821c58; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": "2026-12-23T20:40:04.264Z",
+   "at": "2026-12-23T21:22:13.218Z",
    "command": "docker run --rm --pull=never -v \"$CELLS\":/c:ro --platform linux/arm64 node:22-bookworm-slim node /c/cell.mjs /c/ngockhoale-ukit-5.2.85.tgz linux-arm64-gnu /tmp/w",
    "producer": {
     "engine": "unknown",
     "session": "73e61c927c53"
    },
    "candidate": {
-    "head": "a10ffb661505e4eef5b67ebeff3a4fb8c674d33f",
+    "head": "a642c12b5128d15ca2422fdd5d66cca4f3776246",
     "dirtySha": "da39a3ee5e6b"
    },
    "status": "passed",
    "exitCode": 0,
    "how": "live (container)",
-   "output": "PASS linux-arm64-gnu node v22.23.5 package 71f0871b3638 binary 48e099adbd9a; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
+   "output": "PASS linux-arm64-gnu node v22.23.5 package b7abe6052b5b binary 48e099adbd9a; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": "2026-12-23T20:40:29.028Z",
+   "at": "2026-12-23T21:22:59.070Z",
    "command": "docker run --rm --pull=never -v \"$CELLS\":/c:ro --platform linux/amd64 -v \"$CELLS/node22.22.1-linux-x64/\":/n:ro debian:bookworm-slim /n/bin/node /c/cell.mjs /c/ngockhoale-ukit-5.2.85.tgz linux-x64-gnu /tmp/w",
    "producer": {
     "engine": "unknown",
     "session": "73e61c927c53"
    },
    "candidate": {
-    "head": "a10ffb661505e4eef5b67ebeff3a4fb8c674d33f",
+    "head": "a642c12b5128d15ca2422fdd5d66cca4f3776246",
     "dirtySha": "da39a3ee5e6b"
    },
    "status": "passed",
    "exitCode": 0,
    "how": "live-emulated (amd64 container on an arm64 Mac)",
-   "output": "PASS linux-x64-gnu node v22.22.1 package 71f0871b3638 binary da2dc0aff147; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
+   "output": "PASS linux-x64-gnu node v22.22.1 package b7abe6052b5b binary da2dc0aff147; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": "2026-12-23T20:40:37.994Z",
+   "at": "2026-12-23T21:23:06.700Z",
    "command": "docker run --rm --pull=never -v \"$CELLS\":/c:ro --platform linux/arm64 node:22-alpine node /c/cell.mjs /c/ngockhoale-ukit-5.2.85.tgz linux-arm64-musl /tmp/w",
    "producer": {
     "engine": "unknown",
     "session": "73e61c927c53"
    },
    "candidate": {
-    "head": "a10ffb661505e4eef5b67ebeff3a4fb8c674d33f",
+    "head": "a642c12b5128d15ca2422fdd5d66cca4f3776246",
     "dirtySha": "da39a3ee5e6b"
    },
    "status": "passed",
    "exitCode": 0,
    "how": "live (container)",
-   "output": "PASS linux-arm64-musl node v22.23.5 package 71f0871b3638 binary e1f9bdf8278c; live: native index = JavaScript index, bash false, adapters codex+omp; injected: foreign-platform manifest"
+   "output": "PASS linux-arm64-musl node v22.23.5 package b7abe6052b5b binary e1f9bdf8278c; live: native index = JavaScript index, bash false, adapters codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": "2026-12-23T20:40:46.461Z",
+   "at": "2026-12-23T21:23:16.519Z",
    "command": "docker run --rm --pull=never -v \"$CELLS\":/c:ro --platform linux/arm64 node:22-alpine sh -c 'apk add -q --no-cache bash && node /c/cell.mjs /c/ngockhoale-ukit-5.2.85.tgz linux-arm64-musl /tmp/w'",
    "producer": {
     "engine": "unknown",
     "session": "73e61c927c53"
    },
    "candidate": {
-    "head": "a10ffb661505e4eef5b67ebeff3a4fb8c674d33f",
+    "head": "a642c12b5128d15ca2422fdd5d66cca4f3776246",
     "dirtySha": "da39a3ee5e6b"
    },
    "status": "passed",
    "exitCode": 0,
    "how": "live (container)",
-   "output": "PASS linux-arm64-musl node v22.23.5 package 71f0871b3638 binary e1f9bdf8278c; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
+   "output": "PASS linux-arm64-musl node v22.23.5 package b7abe6052b5b binary e1f9bdf8278c; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": "2026-12-23T20:41:08.714Z",
+   "at": "2026-12-23T21:24:08.520Z",
    "command": "docker run --rm --pull=never -v \"$CELLS\":/c:ro --platform linux/amd64 node:22-alpine sh -c 'apk add -q --no-cache bash && node /c/cell.mjs /c/ngockhoale-ukit-5.2.85.tgz linux-x64-musl /tmp/w'",
    "producer": {
     "engine": "unknown",
     "session": "73e61c927c53"
    },
    "candidate": {
-    "head": "a10ffb661505e4eef5b67ebeff3a4fb8c674d33f",
+    "head": "a642c12b5128d15ca2422fdd5d66cca4f3776246",
     "dirtySha": "da39a3ee5e6b"
    },
    "status": "passed",
    "exitCode": 0,
    "how": "live-emulated (amd64 container on an arm64 Mac)",
-   "output": "PASS linux-x64-musl node v22.23.5 package 71f0871b3638 binary f4b542acfdbe; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
+   "output": "PASS linux-x64-musl node v22.23.5 package b7abe6052b5b binary f4b542acfdbe; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   }
  ]
 }
