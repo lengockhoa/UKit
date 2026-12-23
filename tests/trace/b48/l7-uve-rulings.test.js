@@ -24,6 +24,33 @@ describe('scale', () => {
     // the case can be repeated: the size is an argument of a kept script
     expect(run.command).toMatch(/^node scripts\/bench\/uve-scale-shipped\.mjs --sizes [\d,]*100000/); expect(fs.existsSync(path.join(ROOT, 'scripts/bench/uve-scale-shipped.mjs'))).toBe(true);
   });
+
+  it('UVE:010 at one suite size the cost follows what the change reaches, and at one reach it does not follow the suite size', () => {
+    for (const s of run.sizes.slice(0, 3)) {
+      const { isolatedRun: narrow, moduleRun: broad, sharedRun: all } = s.scenarios;
+      expect(narrow.required).toBeLessThan(broad.required); expect(broad.required).toBeLessThan(all.required);
+      expect(narrow.wallMs * 2.5, String(s.cases)).toBeLessThan(broad.wallMs); expect(broad.wallMs * 2).toBeLessThan(all.wallMs);
+    }
+    const narrow = run.sizes.map((s) => s.scenarios.isolatedRun); expect(new Set(narrow.map((n) => n.required))).toEqual(new Set([5]));
+    const cost = (s) => s.scenarios.isolatedRun.cpuS; const [small, large] = [run.sizes[0], run.sizes.at(-1)]; // 99 times the cases
+    expect(large.cases / small.cases).toBeGreaterThan(90); expect(cost(large) / cost(small)).toBeLessThan(5);
+    // where it does not hold today: this repository's own tests start processes and list folders, so a change there still runs nearly all of them
+    expect(read('docs/release/uve-scale.md')).toMatch(/UKit repository itself[^\n]*every test file/);
+  });
+
+  it('UVE:399 both time targets are met where the measured workloads permit it, and the workload that does not is named', () => {
+    for (const s of run.sizes) for (const k of ['isolatedRun', 'localizedRun']) if (s.scenarios[k]) expect(s.scenarios[k].wallMs + s.scenarios[k].indexUpdate.wallMs, `${k} ${s.cases}`).toBeLessThan(60_000);
+    const at = run.sizes.find((s) => s.cases === 11066); expect(at.scenarios.coldRun.wallMs).toBeLessThan(600_000); expect(at.scenarios.sharedRun.wallMs).toBeLessThan(600_000);
+    expect(read('docs/release/uve-scale.md')).toMatch(/UKit repository itself[^\n]*12\.8 to 14\.3 minutes/);
+  });
+
+  it('UVE:559 after a first analysis, a small change is analysed for a fraction of the cost', () => {
+    const big = run.sizes.at(-1).scenarios; const first = run.sizes.at(-1).indexFull.wallMs + big.coldPlan.wallMs;
+    const later = big.localizedPlan.wallMs + big.localizedPlan.indexUpdate.wallMs;
+    expect(later).toBeLessThan(first / 10);
+    const own = json('uve-analysis-cost.json'); expect(own.testFiles).toBeGreaterThan(2500); expect(own.changes.length).toBeGreaterThanOrEqual(3); // this repository, 2,825 test files
+    for (const c of own.changes) { expect([c.indexExit, c.verdict]).toEqual([0, 'PLANNED']); expect(c.totalMs, c.changed).toBeLessThan(own.first.totalMs * 0.75); }
+  });
 });
 
 describe('settings that follow a measurement', () => {
@@ -47,6 +74,18 @@ describe('settings that follow a measurement', () => {
 });
 
 describe('kept small on purpose', () => {
+  it('UVE:068 the kernel stays a program: the Node addon was built, gave the same answers, saved a few milliseconds and cost more upkeep', () => {
+    const r = json('uve-boundary.json'); expect(r.sameAnswer).toEqual({ program: true, addon: true, handshakes: true }); expect(r.rounds).toBeGreaterThanOrEqual(30);
+    const { newNodeProcess: fresh, runningNode: warm, upkeep } = r;
+    expect(fresh.program.medianMs - fresh.addon.medianMs).toBeLessThan(5); expect(warm.programHandshake.medianMs - warm.addonHandshake.medianMs).toBeLessThan(5);
+    expect(upkeep.crates.addon).toBeGreaterThan(upkeep.crates.program * 1.5);
+    const text = read('docs/design/UVE-KERNEL-DECISIONS.md').split('## Program or Node addon')[1].split('\n## ')[0];
+    for (const n of [fresh.program.medianMs, fresh.addon.medianMs, warm.programSmall.medianMs, warm.addonSmall.medianMs]) expect(text).toContain(`${n.toFixed(1)} ms`);
+    expect(text).toContain(`| ${upkeep.crates.program} | ${upkeep.crates.addon} |`); expect(text).toContain('decision: program');
+    for (const c of ['ukit-core', 'ukit-native']) expect(read(`native/crates/${c}/Cargo.toml`)).not.toMatch(/napi|cdylib/);
+    expect(JSON.parse(read('package.json')).files.some((f) => f.startsWith('native'))).toBe(false); // the trial is not shipped
+  });
+
   it('UVE:459 the clean-up checks are steps of every release, and publishing only accepts a run that has all of them', () => {
     const labels = releaseSteps.map((s) => s.label);
     for (const re of [/^Test design audit/, /^Dead-code check/, /^Rendered instructions up to date/, /^Live documentation preflight/, /^Skill audit/, /^Core test suite/]) expect(labels.some((l) => re.test(l)), String(re)).toBe(true);

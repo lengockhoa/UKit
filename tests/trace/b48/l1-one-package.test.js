@@ -17,6 +17,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 function registry(at, landed) {
   const s = { calls: 0, versions: [], tags: { latest: '1.0.0' }, verified: [], early: false };
   const effect = ([cmd, a, b, c]) => {
+    if (cmd === 'config') return { status: 0, stdout: 'https://registry.npmjs.org/\n' };
     if (cmd === 'view' && b === 'version') return s.versions.includes(a.split('@').pop()) ? { status: 0, stdout: '2.0.0\n' } : { status: 1, stdout: '' };
     if (cmd === 'view') return { status: 0, stdout: JSON.stringify(s.tags) };
     if (cmd === 'publish') { s.versions.push('2.0.0'); s.tags[b] = '2.0.0'; } else if (cmd === 'dist-tag') { s.early ||= !s.verified.includes('next'); s.tags[c] = '2.0.0'; } else throw new Error(`unexpected npm ${cmd}`);

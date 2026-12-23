@@ -69,3 +69,10 @@ Findings:
 - A smaller, repeatable penalty **was** reproduced: passing the selected files as argv costs +6% (25k), +9% (50k), +14-18% (100k) wall versus full, with only ~1-3% more CPU. It grows with list length, consistent with vitest matching each discovered file against every filter argument (O(files x filters)). One tests/ pattern selecting the same files removes it entirely (50k: 65.8-67.7 s vs 66.3-67.1 s full). Chunking the list does not help (slower, extra startup per chunk).
 - Root cause location: the bench harness (and any caller) that hands vitest a huge filter list. UVE's shipped code (`template_project/.claude/ukit/index/uve*.mjs`) never invokes vitest with a file list, so no product code was changed. Caller guidance: when the selection covers most files (shared-core), run the full suite with accounting or a single directory/pattern filter instead of an enumerated list.
 - Limitations: single machine; 100k only 2 reps and no pattern/chunked variants at 100k; 25k/50k pattern variant only at 50k; the cause of the 2026-12-07 slow state is not identified.
+
+## Where a small change is cheap today, and where it is not (2026-12-23)
+
+Raw data: `docs/release/evidence/v5-b48-l2-scale.json` (shipped commands, generated projects) and `docs/release/evidence/uve-analysis-cost.json` (this repository).
+
+- Generated projects whose tests only import what they test: the same narrow change runs 5 test files at 1,121 and at 110,516 cases (2 to 12 s). At one size, 5,541 cases, a narrow change takes 7 s, one inside a module 59 s, one in the shared core 162 s.
+- UKit repository itself: a change to one source file still selects nearly every test file. 513 of them start processes and 427 list folders, so what they read cannot be named beforehand, and a full run takes 12.8 to 14.3 minutes. A project whose tests do the same gets the same answer: correct, but not faster.
