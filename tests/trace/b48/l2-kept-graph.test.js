@@ -116,8 +116,8 @@ describe.skipIf(!able)('the kept dependency graph', () => {
   it('UVE:586 the shipped size rule: a project with fewer imports than the rule keeps nothing and sends the whole list, one with more keeps its graph', async () => {
     const p = await project('rule', 10, 8); const f = p.sources()[3]; await settle(p); fs.rmSync(PARTS(p), { recursive: true }); fs.appendFileSync(path.join(p.root, f), '// e\n'); p.refresh();
     const plan = () => { Object.assign(KEPT_RULE, rule); return planWithUve({ root: p.root, universe: p.tests(), changed: [f], runner: RUNNER }); };
-    const small = await plan(); expect(rule.minImports).toBe(800); expect(loadIndex(p.root).imports.length).toBeLessThan(800); expect(small.counts.unaffected).toBeGreaterThan(0); expect(small.asked?.shardsRead ?? null).toBe(null); expect(fs.existsSync(PARTS(p))).toBe(false);
-    for (let i = 0; i < 200; i += 1) p.module(`src/wide/w${i}.js`, [0, 1, 2, 3].map((n) => p.sources()[n])); p.refresh(); expect(loadIndex(p.root).imports.length).toBeGreaterThanOrEqual(800); await settle(p); fs.appendFileSync(path.join(p.root, f), '// f\n'); p.refresh();
+    const small = await plan(); expect(rule.minImports).toBe(1500); expect(loadIndex(p.root).imports.length).toBeLessThan(1500); expect(small.counts.unaffected).toBeGreaterThan(0); expect(small.asked?.shardsRead ?? null).toBe(null); expect(fs.existsSync(PARTS(p))).toBe(false);
+    for (let i = 0; i < 400; i += 1) p.module(`src/wide/w${i}.js`, [0, 1, 2, 3].map((n) => p.sources()[n])); p.refresh(); expect(loadIndex(p.root).imports.length).toBeGreaterThanOrEqual(1500); await settle(p); fs.appendFileSync(path.join(p.root, f), '// f\n'); p.refresh();
     const large = await plan(); expect(typeof large.asked?.shardsRead).toBe('number'); expect(fs.existsSync(PARTS(p))).toBe(true);
   }, 60_000);
 
