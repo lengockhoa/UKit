@@ -114,6 +114,16 @@ the Windows/Codex/omp paths use the same Node runner (no engine-specific code) b
 - `run --events` prints one JSON line per step (`run-start`, `batch-start`, `file-start`, `file-end`, `batch-end`, `result`).
 - Problems of a run are listed in `problems` with an area and a stable code (`ERROR_TAXONOMY` in `test-batches.mjs`).
 
+## Files outside the project (UVE:283, 284)
+`.ukit/storage/test-batches.json`: `{ "fileAccess": "restricted", "fileAccessAllow": ["../shared-fixtures"] }`; for one run `UKIT_TEST_FILE_ACCESS=restricted` (or `open`).
+A restricted batch cannot read or write the content of files in home folders and on other disks, except the project, its linked packages, temporary folders,
+the tools on `PATH`, tool caches and the declared paths. A test that leans on another file fails, and the report names the closed folders and the setting.
+- **Where it works:** macOS (`sandbox-exec`, 24.2) and Linux with `bubblewrap` 0.12 (Debian 12 container that allows user namespaces); both ran `tests/trace/b48/l7-file-access.test.js`.
+  Elsewhere (Windows, no bubblewrap, a container without namespaces) the run goes on open and says `file access was NOT restricted: <reason>`.
+- **Off by default.** A test may read a file in the home folder on purpose, and UKit cannot know that; turning this on for everyone would fail such suites. In an open run a
+  visible outside access still makes the test ineligible for reuse. A pass made with open files is not reused for a restricted run, nor the other way round.
+- **Not covered:** listing the tests (`vitest list`, `pytest --collect-only`) runs without it; file names and sizes stay visible on macOS; `/tmp`, `/etc` and `/usr` stay open; the network is not limited.
+
 ## Adapters: what ran, and where
 
 Every adapter passes the same contract against the real framework: it finds the test files, runs them, counts passes, failures and

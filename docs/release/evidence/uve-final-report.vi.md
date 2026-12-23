@@ -4,7 +4,7 @@ Câu không có nhãn là kết quả đã kiểm chứng: mọi điều kiện 
 
 ## A. Tóm tắt
 
-- Phần 1: 800 điều kiện, 707 đạt, 6 không áp dụng (có lý do), 87 còn mở.
+- Phần 1: 800 điều kiện, 711 đạt, 6 không áp dụng (có lý do), 83 còn mở.
 - Phần 2: 691 điều kiện, 489 đạt, 91 không áp dụng (có lý do), 111 còn mở.
 - UKit chọn đúng phần test cần chạy lại sau mỗi thay đổi, dùng lại kết quả còn hợp lệ, và không bao giờ giấu một test nào khỏi phần kiểm đếm.
 - Việc này chạy ngay trên máy người dùng: không cần máy chủ và không cần cài Rust.
@@ -140,9 +140,9 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## Q. Tình trạng trên npm
 
-- Trạng thái phát hành: bản 5.2.84 đã có trên npm, khớp với mã nguồn đã kiểm tra và duyệt.
+- Trạng thái phát hành: bản 5.2.85 chưa phát hành; bản mới nhất trên npm là 5.2.84.
 - Trên npm: bản 5.2.84, lúc 2026-12-23T02:01:22.680Z, mã toàn vẹn `sha512-TErcmP6JeMjTG+IzQH+YHMKouCtVB3LApDRj3HG5sQhAR2BIYqo7b1v5xkj0WXo4GJh/X3fXzezptKspeqGYTA==`.
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.2.84: còn 177 điều kiện mở.
+**CHƯA PASS** cho bản 5.2.85: còn 173 điều kiện mở; bản này chưa được xác nhận trên npm.

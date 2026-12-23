@@ -176,6 +176,7 @@ export function printMissionHelp(log = console.log) {
   log('  recall <q>  search mission memory (progressive disclosure index)');
   log('  detail <id> show one requirement/task/AC/prompt/decision');
   log('  raw <P-n>   print the exact journaled original of one prompt (the restore Recall line names it)');
+  log('  results [--json]  every test run, reused result, review and release of the task, grouped by the exact candidate it is about');
   log('  maintain    re-chunk oversized journal/event segments (order and bytes preserved; also runs on restore)');
   log('  restore     print the verified restoration text');
   log('  checkpoint  write a semantic checkpoint now');
@@ -477,7 +478,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'raw', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'handoff-context', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller', 'guard', 'goal'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'raw', 'results', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'handoff-context', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller', 'guard', 'goal'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -957,6 +958,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
           // V5-10: exit 0 with every test filtered out or skipped proves nothing.
           const executed = (await load(projectRoot, 'test-selection.mjs'))?.executedTests(run.raw) ?? null;
           const nothingRan = run.exitCode === 0 && executed === 0;
+          const reused = (await load(projectRoot, 'test-selection.mjs'))?.reusedTests?.(run.raw) || 0;
           // V5-10 #446: every executed evaluator run (pass AND fail) is recorded in the mission journal with its
           // environment, invocation, expected result, observed result and terminal status. A record is never evidence.
           try {
@@ -975,7 +977,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
                 ...(workOf(store, projectRoot, missionId, sessionKey)),
                 ownerStop,
                 expected: ids.slice(0, 20).map((id) => ({ ac: id, text: safe(g0.acText(st0.acs[id])).slice(0, 200) })),
-                observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha, output: safe(run.output), startedAt: run.startedAt, durationMs: run.durationMs, ...(executed === null ? {} : { executedTests: executed }) },
+                observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha, output: safe(run.output), startedAt: run.startedAt, durationMs: run.durationMs, ...(executed === null ? {} : { executedTests: executed }), ...(reused ? { reusedFiles: reused } : {}) },
                 status: run.exitCode === 0 && !nothingRan ? 'passed' : 'failed', ...(nothingRan ? { reason: 'no-test-executed' } : {}),
               },
             });
@@ -1096,6 +1098,13 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!r || r.text == null) { fail(`prompt ${pid} not found.`); return; }
       log(safe(r.text));
       if (!r.complete) { log(`[UKit] mission: ${pid} original is incomplete (side file missing or changed); the text above is the stored ${journal.getPrompt?.(projectRoot, missionId, pid)?.truncated === false ? 'text, which no longer matches the hash taken when it was captured' : 'prefix'}.`); process.exitCode = 1; }
+      return;
+    }
+    if (sub === 'results') {
+      const rl = await load(projectRoot, 'review-log.mjs');
+      if (!rl?.candidateResults || !missionId) { fail('results: no active mission.'); return; }
+      const groups = rl.candidateResults(projectRoot, missionId);
+      log(safe(argv.includes('--json') ? JSON.stringify(groups, null, 2) : rl.renderResults(groups) || '[UKit] mission results: nothing recorded yet.'));
       return;
     }
     if (sub === 'recall' || sub === 'detail') {

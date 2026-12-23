@@ -4,7 +4,11 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9606 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9608 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+
+### V5-01 Tiếp nhận yêu cầu
+
+- Lời chỉnh thêm chỉ thay đúng quy tắc nó nêu, vẫn trong cùng một Goal; worker đang chạy theo bản cũ bị đánh dấu là đã lỗi thời.
 
 ### V5-02 Goal và tự nối tiếp
 
@@ -229,7 +233,7 @@ Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 | A37 Yêu cầu tiếng Việt giữ bản gốc và chuẩn hóa một lần | 3 bản cài đặt, 2 tình huống phát lại |  |
 | A38 Kết luận cuối khớp số lượng và bằng chứng | 5 tình huống phát lại |  |
 
-Trạng thái phát hành: bản 5.2.84 đã có trên npm, khớp với mã nguồn đã kiểm tra và duyệt.
+Trạng thái phát hành: bản 5.2.85 chưa phát hành; bản mới nhất trên npm là 5.2.84.
 
 Số đo trước và sau:
 
@@ -263,9 +267,8 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 314 điều kiện chưa đủ bằng chứng.
+- Còn 312 điều kiện chưa đủ bằng chứng.
 - V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 241, 247, 253, 254, 255, 258, 259.
-- V5-01: chưa kết luận được câu "Lời chỉnh thêm chỉ thay đúng quy tắc nó nêu, vẫn trong cùng một Goal; worker đang chạy theo bản cũ bị đánh dấu là đã lỗi thời." vì còn điều kiện mở: 378.
 - V5-01: chưa kết luận được câu "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy." vì còn điều kiện mở: 381, 382, 387, 388.
 - V5-01: chưa kết luận được câu "Một lỗi mà Sol tìm ra chỉ được đóng khi bản sửa đã nằm trong mã nguồn cuối cùng." vì còn điều kiện mở: 401, 411, 413, 417, 214.
 - V5-01: chưa kết luận được câu "Mỗi yêu cầu chỉ đóng bằng bằng chứng của chính nó; biên nhận thuộc bản khác hoặc ghi UNKNOWN đều bị từ chối." vì còn điều kiện mở: 421, 422, 427, 434.

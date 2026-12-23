@@ -567,7 +567,10 @@
     "r553": "test:tests/trace/b48/l5-admission-measure.test.js#V5-01:216 V5-01:412 the review journey is compared on the same packet, the same two review",
     "r554": "test:tests/trace/b48/l5-admission-measure.test.js#V5-01:368 what steering must do was written down before it was seen, and was see",
     "r555": "test:tests/trace/b48/l5-admission-measure.test.js#V5-01:437 what the closure must say was written down before it was seen, and was",
-    "r556": "test:tests/trace/b48/l5-ready-condition.test.js#V5-01:055 an admitted task is ready only while policy, source and execution stat"
+    "r556": "test:tests/trace/b48/l5-ready-condition.test.js#V5-01:055 an admitted task is ready only while policy, source and execution stat",
+    "r557": "test:tests/trace/b48/l5-admission-runs.test.js#V5-01:378 the owner steering cases really selected are all the cases of its file",
+    "r558": "doc:docs/release/evidence/v5-b48-l5-admission-runs.json",
+    "r559": "test:tests/trace/b48/l5-admission-runs.test.js#V5-01:493 the proof of the four remaining workstreams is in this record, case by"
   },
   "requirements": [
     {"id":"001","textSha":"55c5d8b5d8842734","status":"done","evidence":["r534","r1","r2","r386","r381"],"gap":""},
@@ -947,7 +950,7 @@
     {"id":"375","textSha":"30b4973640f7fc56","status":"done","evidence":["r512","r510","r4","r312","r431","r426"],"gap":""},
     {"id":"376","textSha":"c7a2bb98dd74b548","status":"done","evidence":["r4","r312","r406","r390"],"gap":""},
     {"id":"377","textSha":"ee9ece4f7de4ff89","status":"done","evidence":["r194"],"gap":""},
-    {"id":"378","textSha":"66299d1cd07b46f1","status":"partial","evidence":["r4","r312","r407","r390"],"gap":"Strict re-audit (b48) reopened: Authentic record of the owner-steering cases actually selected and their result scope, inspected before verification is claimed."},
+    {"id":"378","textSha":"66299d1cd07b46f1","status":"done","evidence":["r557","r558","r4","r312","r407","r390"],"gap":""},
     {"id":"379","textSha":"097a19017f6d15f0","status":"done","evidence":["r521","r508","r509","r4","r312","r432","r426"],"gap":""},
     {"id":"380","textSha":"60f3688cfbad737b","status":"done","evidence":["r4","r312","r408","r390"],"gap":""},
     {"id":"381","textSha":"9d0975d8a01c4773","status":"partial","evidence":["r4"],"gap":"all resume proof is deterministic fixtures; no actual live session change"},
@@ -1062,7 +1065,7 @@
     {"id":"490","textSha":"b7e9f8c51eb98371","status":"done","evidence":["r284"],"gap":""},
     {"id":"491","textSha":"32fc2a2f7b5f647d","status":"done","evidence":["r285"],"gap":""},
     {"id":"492","textSha":"a00949722245779b","status":"done","evidence":["r286"],"gap":""},
-    {"id":"493","textSha":"b7735bbe7641d2ba","status":"partial","evidence":["r4"],"gap":"process instruction; no product artifact proves it; final-report/DoD item with no recorded artifact for V5-01"},
+    {"id":"493","textSha":"b7735bbe7641d2ba","status":"done","evidence":["r559","r558","r4"],"gap":""},
     {"id":"494","textSha":"176209907f52d32d","status":"done","evidence":["r4","r351","r352"],"gap":""},
     {"id":"495","textSha":"fc402dd25a6efc52","status":"done","evidence":["r546","r547","r4"],"gap":""},
     {"id":"496","textSha":"7c53b91410342dd9","status":"done","evidence":["r4","r288","r289"],"gap":""},

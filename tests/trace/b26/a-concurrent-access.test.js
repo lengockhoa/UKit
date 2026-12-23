@@ -31,13 +31,13 @@ describe('b26 lane A: concurrent access resolved by existing controls', () => {
     expect(won).toBeGreaterThanOrEqual(0);
     const winner = won === 0 ? 'A' : 'B'; const loser = won === 0 ? 'B' : 'A';
     expect(outs[1 - won]).toBe(`[UKit] mission: controller acquire refused (controller-held; held by ${winner} generation 1).`);
-    expect(await cli(c.projectRoot, loser, 'controller', 'status')).toBe(`[UKit] mission: controller ${winner} generation 1 active`);
+    expect(await cli(c.projectRoot, loser, 'controller', 'status')).toBe(`[UKit] mission: controller ${winner} generation 1 active; claim task ${c.missionId}, project ${c.projectRoot}`);
     // current checkout / project identity: a claim for another checkout is refused before the lease is touched
     const other = mkRoot();
     expect(await cli(c.projectRoot, winner, 'controller', 'acquire', '--project', other)).toMatch(/controller acquire refused \(identity-mismatch: project - claimed .+, mission repository is .+\)\./);
     // owner scope: a claim for another task is refused; the lease owner and generation are unchanged
     expect(await cli(c.projectRoot, winner, 'controller', 'acquire', '--task', 'M-other')).toBe(`[UKit] mission: controller acquire refused (identity-mismatch: task - claimed M-other, mission is ${c.missionId}).`);
-    expect(await cli(c.projectRoot, winner, 'controller', 'status')).toBe(`[UKit] mission: controller ${winner} generation 1 active`);
+    expect(await cli(c.projectRoot, winner, 'controller', 'status')).toBe(`[UKit] mission: controller ${winner} generation 1 active; claim task ${c.missionId}, project ${c.projectRoot}`);
     // the refused session cannot write evidence while the lease is held
     expect(await cli(c.projectRoot, loser, 'verify', 'AC-1', 'review', 'loser-review')).toMatch(/^\[UKit\] mission: refused \(controller-held\): another session holds the controller lease/);
     const g = await loadGraph(c);
