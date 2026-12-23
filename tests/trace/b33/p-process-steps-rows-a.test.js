@@ -14,7 +14,8 @@
 // apply-b33 commits the evidence — expected before apply; never loosened to hit a count.
 // Companion family driving tests: p-process-steps-records.test.js.
 import { describe, expect, it } from 'vitest';
-import { closeRow, ledgerRow, KEEP_PARTIAL_ROWS } from './p-process-steps-helpers.mjs';
+import fs from 'node:fs';
+import { closeRow, ledgerRefs, ledgerRow, KEEP_PARTIAL_ROWS } from './p-process-steps-helpers.mjs';
 
 describe('b33 process-step lane — per-row closure bar (rows a)', () => {
   it('[V5-01:036] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited', () => {
@@ -86,12 +87,16 @@ describe('b33 process-step lane — per-row closure bar (rows a)', () => {
   it('[V5-09:037] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited', () => {
     closeRow('V5-09', '037');
   });
-  it('keep-partial guard: the rows this lane proposes to keep partial stay not-done (no closure it, precise remaining gap recorded in the evidence)', () => {
+  it('keep-partial guard: the rows this lane keeps partial are never closed on its own work, only on a later test that is there', () => {
     expect(KEEP_PARTIAL_ROWS.length, 'the keep-partial set is explicit').toBeGreaterThan(0);
     for (const item of KEEP_PARTIAL_ROWS) {
       const [ws, id] = item.split(':');
       const row = ledgerRow(ws, id);
-      expect(row.status, item + ': the keep-partial row stays not-done (never flipped without an accepted audit)').not.toBe('done');
+      if (row.status === 'done') {
+        const tests = row.evidence.map((k) => ledgerRefs(ws)[k]).filter((r) => r.startsWith('test:')).map((r) => r.slice(5).split('#')[0]);
+        expect(tests.length, item + ': closed by a later test').toBeGreaterThan(0);
+        for (const f of tests) { expect(f, item + ': not closed on the work of this lane').not.toContain('tests/trace/b33/'); expect(fs.existsSync(f), f).toBe(true); }
+      }
       expect(row.textSha, item + ': the keep-partial row keeps its sentence identity').toBeTruthy();
     }
   });

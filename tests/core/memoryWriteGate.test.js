@@ -193,11 +193,11 @@ describe('markdown checker', () => {
 });
 
 describe('directory default, twins, mirror parity', () => {
-  it('memory-check.mjs is byte-identical to memoryCheck.js and imports only node: builtins', async () => {
+  it('memory-check.mjs is the one implementation (memoryCheck.js only re-exports it) and imports only node: builtins', async () => {
     const a = await fs.readFile(path.join(REPO, 'src/core/memory/memoryCheck.js'), 'utf8');
     const b = await fs.readFile(path.join(REPO, 'template_project/.claude/ukit/runtime/memory-check.mjs'), 'utf8');
-    expect(b).toBe(a);
-    expect([...a.matchAll(/^import .* from '([^']+)'/gm)].every((m) => m[1].startsWith('node:'))).toBe(true);
+    expect(a.replace(/^\/\/.*\n/gm, '')).toBe("export * from '../../../template_project/.claude/ukit/runtime/memory-check.mjs';\n");
+    expect([...b.matchAll(/^import .* from '([^']+)'/gm)].every((m) => m[1].startsWith('node:'))).toBe(true);
   });
 
   it('default sources cover docs/memory/*.md: a detail file of any name is recalled and checked', async () => {

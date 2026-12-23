@@ -49,7 +49,7 @@
     "r34": "test:tests/hooks/w93LeanSensitivePath.test.js#sol-review has no private copy and resolves the filter exported by sol",
     "r35": "test:tests/audit/w44TwinParity.test.js#defined exactly once, in the shipped runtime module",
     "r36": "test:tests/hooks/w93LeanSensitivePath.test.js#the advisor file context uses the same filter so both callers skip the",
-    "r37": "test:tests/audit/mirrorPayload.test.js#route-catalog.mjs is byte-identical to src/index/routeCatalog.js",
+    "r37": "test:tests/audit/mirrorPayload.test.js#route-catalog.mjs is the one implementation: src/index/routeCatalog.js",
     "r38": "test:tests/audit/w44TwinParity.test.js#the package ships the canonical modules",
     "r39": "test:tests/mission/w81DecisionBindingA.test.js#canonical reuse change keeps the admitting",
     "r40": "test:tests/mission/w81SemanticsA.test.js#canonical reuse and small change",

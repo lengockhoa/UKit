@@ -94,7 +94,7 @@ describe('owner reports of the goal, preset and guidance workstreams', () => {
     const t = by('guidance', 'Nguồn gốc và nơi đang dùng'); expect(Object.keys(t)).toHaveLength(4);
     calls(`${T}ukit/index/route-task.mjs`, 'route-catalog.mjs'); calls(`${T}ukit/runtime/skill-router-core.mjs`, 'route-catalog.mjs'); calls(`${T}ukit/index/route-task.mjs`, 'playbook-registry.mjs'); calls(`${T}hooks/skill-router.sh`, 'skill-router-core.mjs'); calls(`${T}ukit/runtime/mission/hooks.mjs`, 'route-task.mjs');
     const settings = JSON.parse(text(`${T}settings.json`)).hooks; expect(str(settings.UserPromptSubmit)).toContain('skill-router.sh'); expect(str(settings.PreToolUse)).toContain('mission-capture.mjs');
-    expect(text('src/index/routeCatalog.js')).toBe(text(`${T}ukit/index/route-catalog.mjs`)); // the Playbook twins differ in their import paths; tests/consistency/registryParity.test.js locks them
+    for (const [src, own] of [['routeCatalog', 'route-catalog'], ['playbookRegistry', 'playbook-registry']]) expect(text(`src/index/${src}.js`)).toMatch(new RegExp(`^// Re-export only[^\\n]*\\nexport \\* from '[^']*/${own}\\.mjs';\\n$`)); // one implementation, and the CLI side only passes it on
   });
   it('V5-06:489 required, optional and inapplicable guidance had different effects in the live sessions', () => {
     expect(PB.playbook).toMatch(/1\. PREREQ-7[\s\S]*2\. Optional: use git bisect[\s\S]*4\. Only when the task also releases/); const t = by('guidance', 'Bắt buộc, tùy chọn và không áp dụng'); expect(Object.keys(t)).toHaveLength(3);

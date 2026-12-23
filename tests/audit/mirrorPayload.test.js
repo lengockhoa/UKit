@@ -52,10 +52,9 @@ describe('shipped payload carries no runtime state', () => {
 });
 
 describe('.mjs twin parity with src/', () => {
-  it('route-catalog.mjs is byte-identical to src/index/routeCatalog.js', () => {
-    const mirror = fs.readFileSync(path.join(TEMPLATE, '.claude/ukit/index/route-catalog.mjs'), 'utf8');
+  it('route-catalog.mjs is the one implementation: src/index/routeCatalog.js only re-exports it', () => {
     const src = fs.readFileSync(path.join(PACKAGE_ROOT, 'src/index/routeCatalog.js'), 'utf8');
-    expect(mirror).toBe(src);
+    expect(src.replace(/^\/\/.*\n/gm, '')).toBe("export * from '../../template_project/.claude/ukit/index/route-catalog.mjs';\n");
   });
 
   it('installed mirror file list matches template (no mirror-only drift)', () => {

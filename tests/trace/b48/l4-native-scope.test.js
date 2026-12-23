@@ -13,7 +13,7 @@ const S = json(`${EV}.json`); const A = json(`${EV}-after.json`); const CORE = '
 
 describe('b48 l4: profile before a compiled substitution', () => {
   it('V5-13:162 the whole cold command was profiled first; the largest remaining cost was a JavaScript loop, so nothing more was moved to native code', () => {
-    const [rule, prof] = [added(`${EV}-expected.json`), added(`${EV}.json`)]; expect(prof).not.toBe(rule); expect(git('merge-base', rule, prof).trim()).toBe(rule); const change = git('log', '--format=%H', '--reverse', `${prof}..HEAD`, '--', CORE).trim().split('\n')[0]; expect(change).toMatch(/^[0-9a-f]{40}$/); // rule, then profile, then change
+    const [rule, prof] = [added(`${EV}-expected.json`), added(`${EV}.json`)]; expect(prof).not.toBe(rule); expect(git('merge-base', rule, prof).trim()).toBe(rule); const change = git('log', '--format=%H', '--reverse', '--ancestry-path', `${prof}..HEAD`, '--', CORE).trim().split('\n')[0]; expect(change).toMatch(/^[0-9a-f]{40}$/); // rule, then profile, then change
     expect(JSON.parse(git('show', `${prof}:${EV}.json`))).toEqual(S); expect(Date.parse(S.profiles.strip.takenAt)).toBeLessThan(Number(git('show', '-s', '--format=%ct', change)) * 1000);
     const { decision, ...raw } = S; expect(decision).toMatchObject(decide(raw)); expect(decision.left).toContain('scoreTestMatch index-core.mjs'); expect(decision.next).toEqual([]); expect(decision.nativeStep).toMatch(/^none/);
     expect(git('show', '--format=', '--name-only', change).split('\n').filter((f) => /^(native|prebuilds)\//.test(f))).toEqual([]);

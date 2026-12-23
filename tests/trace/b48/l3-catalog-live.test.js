@@ -137,7 +137,7 @@ describe('b48 lane 3: guidance that is applied, not only listed', () => {
   });
   it('V5-06:455 the installed run, the deterministic route and the source text are three separate sources', () => {
     expect(up.candidate.tarballSha256).toMatch(/^[0-9a-f]{64}$/); expect(up.candidate.tarballSha256).not.toBe(base.candidate.tarballSha256); expect(D.rust.exit).toBe(0); expect(D.rust.out).not.toMatch(/calc ok|test result/);
-    expect(res(steps('up', 'rust').at(-1))).toMatch(/Compiling acme-native/); expect(doc('src/index/routeCatalog.js')).toBe(doc('template_project/.claude/ukit/index/route-catalog.mjs'));
+    expect(res(steps('up', 'rust').at(-1))).toMatch(/Compiling acme-native/); expect(doc('src/index/routeCatalog.js')).toContain("export * from '../../template_project/.claude/ukit/index/route-catalog.mjs';");
   });
   it('V5-06:456 time, tokens, context volume and repeated commands were measured in every case', () => {
     for (const v of VERSIONS) for (const c of CASES) { const p = at(v, c); expect(p.ms).toBeGreaterThan(1000); const u = p.result.usage; for (const k of ['input_tokens', 'cache_read_input_tokens', 'output_tokens']) expect(u[k]).toBeGreaterThan(0); }

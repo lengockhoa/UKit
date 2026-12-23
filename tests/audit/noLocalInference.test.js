@@ -52,8 +52,7 @@ describe('no local inference runtime', () => {
     const ALLOW = {
       'src/decision/client.js': 'unic-decision -> configured gateway /v1/chat/completions',
       'template_project/.claude/ukit/index/unic-decision.mjs': 'installed mirror of the decision client',
-      'src/index/semanticLane.js': 'unic-embedding -> configured gateway /v1/embeddings (consent + secret gates)',
-      'template_project/.claude/ukit/index/lib/semantic-lane.mjs': 'installed mirror of the embedding lane',
+      'template_project/.claude/ukit/index/lib/semantic-lane.mjs': 'unic-embedding -> configured gateway /v1/embeddings (consent + secret gates)',
       'src/core/gatewayProbe.js': 'gateway reachability probe (doctor/status)',
       'template_project/.claude/ukit/runtime/update-notice.mjs': 'UKit update reminder: one GET of registry.npmjs.org/@ngockhoale/ukit/latest per intervalHours in a detached child (no project data sent; CI/test runs skip)',
       'scripts/bench/decision-prompt-eval.mjs': 'maintainer eval against the configured gateway',

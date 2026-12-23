@@ -115,3 +115,19 @@ The gain does not come from faster arithmetic: a single impact query takes 94 ms
 repository. It comes from what the engine allows: only the native program may decide that a test can be left out or an earlier pass be
 used again. Without it every change runs every test. A first run and a change of the shared core gain nothing. The machine was busier
 during the runs with the program (load 88) than during the runs without it (load 37), so the difference is not made by the load.
+
+## Ranking on observed failures (offline, 2026-12-23)
+
+The study above used a stand-in label. This one runs the tests. For each commit of commander.js that changed code and tests, all tests
+ran on the code of the commit and again on the code before it; a test file that passed on the first and failed on the second is an
+observed failure. Of 700 commits, 94 commits gave one. A model for a commit is fitted only on earlier commits.
+
+| order | mean APFD |
+|---|---|
+| alphabetical | 0.62 |
+| the order UKit ships | 0.66 |
+| learned (two features) | 0.74 |
+
+The gain is 0.08 (95 % interval 0.03 to 0.14); the learned order was better on 44 commits and worse on 39. Limits: one repository,
+small test files, and failures that the commit itself repaired. The product does not use the learned order.
+Raw data: `docs/release/evidence/v5-b48-l7-verified-outcomes.json`; script: `scripts/bench/uve-verified-outcomes.mjs`.

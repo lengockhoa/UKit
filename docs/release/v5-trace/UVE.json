@@ -998,7 +998,10 @@
     "r976": "test:tests/trace/b48/l7-projects.test.js#UVE:709 the repositories really ran at the same time in the two simultaneous ways and never in the other one",
     "r977": "test:tests/trace/b48/l7-projects.test.js#UVE:709 the document gives the medians of both machines, and says where the sharing rule does not win",
     "r978": "test:tests/trace/b48/l7-kept-cases.test.js#UVE:007 the cases that lost a check are exactly the recorded ones, each with one reason",
-    "r979": "test:tests/trace/b48/l1-baseline.test.js#UVE:007, UVE:455 the cases that went away between the two commits are exactly the recorded ones"
+    "r979": "test:tests/trace/b48/l1-baseline.test.js#UVE:007, UVE:455 the cases that went away between the two commits are exactly the recorded ones",
+    "r980": "test:tests/trace/b48/l7-verified-outcomes.test.js#UVE:203 only a test that passed with the change and failed without it",
+    "r981": "test:tests/trace/b48/l7-verified-outcomes.test.js#UVE:203 what a sample may read about failures",
+    "r982": "test:tests/trace/b48/l7-verified-outcomes.test.js#UVE:203 the recorded study"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1203,7 +1206,7 @@
     {"id":"200","textSha":"56e8c411a019feb5","status":"done","evidence":["r232","r237"],"gap":""},
     {"id":"201","textSha":"60d8121f919d0a15","status":"done","evidence":["r653","r654","r9"],"gap":""},
     {"id":"202","textSha":"9c7a9e3ba92f8272","status":"done","evidence":["r462","r9"],"gap":""},
-    {"id":"203","textSha":"7ffb178f92bd48c0","status":"partial","evidence":["r9"],"gap":"The rank study (v5-b48-l1-rank-study.json) trains on the git history only, in order. Its label is \"a test file changed in the same commit\", a stand-in for a caught regression; no store of verified historical test outcomes long enough to train on exists. Needs recorded real failures per change."},
+    {"id":"203","textSha":"7ffb178f92bd48c0","status":"done","evidence":["r980","r981","r982","r9"],"gap":""},
     {"id":"204","textSha":"b95e9c7dece9e324","status":"done","evidence":["r238"],"gap":""},
     {"id":"205","textSha":"5a52d7a044cef2e4","status":"done","evidence":["r463","r9"],"gap":""},
     {"id":"206","textSha":"4a816ddc4573bf2f","status":"done","evidence":["r464","r9"],"gap":""},

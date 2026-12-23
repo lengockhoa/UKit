@@ -19,7 +19,7 @@ describe('V5-13 duplicates by behaviour', () => {
     expect(groupOf('masking', `${T}/runtime/sol-advisor.mjs#redactText`)).toEqual(['src/core/codexPlugin.js#redact', `${T}/runtime/shell-watch.mjs#redact`, `${T}/runtime/sol-advisor.mjs#redactText`]);
     // same function name, different behaviour: not duplicates
     expect(sizes('failure')).toEqual([1, 1, 1]);
-    expect(groupOf('similarity', 'src/core/codeintel/analogy.js#jaccard')).toHaveLength(1); expect(groupOf('similarity', 'src/core/memory/memoryCheck.js#jaccard')).toHaveLength(4);
+    expect(groupOf('similarity', 'src/core/codeintel/analogy.js#jaccard')).toHaveLength(1); expect(groupOf('similarity', `${T}/runtime/memory-check.mjs#jaccard`)).toHaveLength(3);
     expect(groupOf('masking', `${T}/runtime/mission/redact.mjs#redactText`)).toHaveLength(1);
     // two functions of one file with nearly one name do not answer the same
     expect(groupOf('masking', `${T}/runtime/sol-advisor.mjs#redact`)).toEqual([`${T}/runtime/sol-advisor.mjs#redact`]);

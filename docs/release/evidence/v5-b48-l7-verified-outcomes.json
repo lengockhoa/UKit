@@ -1,0 +1,3335 @@
+{
+ "schema": 1,
+ "kind": "uve-verified-outcomes",
+ "date": "2026-12-23T14:16:20.738Z",
+ "repository": "https://github.com/tj/commander.js",
+ "from": "395cf7145fe28122f5a69026b310e02df114f907",
+ "commits": 700,
+ "skipped": {
+  "noCodeAndTest": 593,
+  "noResult": 0,
+  "nothingFailed": 13
+ },
+ "label": "observed: the test file passed with the code of the commit and failed with the code before it, both runs made for this record",
+ "model": {
+  "name": "logistic-1",
+  "featureSchema": 1,
+  "features": [
+   "distance",
+   "failureHistory",
+   "size",
+   "criticality",
+   "contractExposure"
+  ],
+  "iterations": 200,
+  "rate": 0.5,
+  "l2": 0.01,
+  "negativesPerCommit": 40,
+  "minimumTrainingCommits": 8,
+  "last": {
+   "bias": -0.11078933812565162,
+   "weights": [
+    0.092552397653834,
+    0.16716939905571984,
+    0.41148183426479734,
+    0,
+    0
+   ],
+   "mean": [
+    0.0018607123870281765,
+    0.07781905072315319,
+    0.5601418724237407,
+    0,
+    0
+   ],
+   "sd": [
+    0.027380344033637517,
+    0.1562942681618096,
+    0.06142387267148657,
+    1,
+    1
+   ]
+  }
+ },
+ "decision": {
+  "apfd": {
+   "listed": 0.6243127152617127,
+   "random": 0.6237047804910045,
+   "shortest": 0.4465562149906291,
+   "distance": 0.4555726056187002,
+   "shipped": 0.6605929305984608,
+   "learned": 0.7438330607005456
+  },
+  "bestSimpleRule": "shipped",
+  "margin": 0.005,
+  "gain": 0.08324013010208475,
+  "gain95": [
+   0.026884157768221433,
+   0.14115936469554155
+  ],
+  "wins": 44,
+  "losses": 39,
+  "retain": true
+ },
+ "outcomes": [
+  {
+   "id": "d7f9cd443c0e",
+   "ts": 1568973720000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/args.variadic.test.js",
+    "tests/command.allowUnknownOptions.test.js",
+    "tests/command.executableSubcommand.test.js",
+    "tests/command.exitOverride.test.js",
+    "tests/command.help.test.js",
+    "tests/command.helpOption.test.js",
+    "tests/options.version.test.js"
+   ],
+   "tests": 27
+  },
+  {
+   "id": "8df692e204f6",
+   "ts": 1569020849000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/args.variadic.test.js",
+    "tests/command.allowUnknownOptions.test.js",
+    "tests/command.executableSubcommand.test.js",
+    "tests/command.exitOverride.test.js",
+    "tests/command.help.test.js",
+    "tests/command.helpOption.test.js",
+    "tests/options.version.test.js"
+   ],
+   "tests": 27
+  },
+  {
+   "id": "9593656ab0b6",
+   "ts": 1569046650000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.unknownOption.test.js"
+   ],
+   "tests": 28
+  },
+  {
+   "id": "5cac9d66bc21",
+   "ts": 1569046833000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.executableSubcommand.default.test.js"
+   ],
+   "tests": 28
+  },
+  {
+   "id": "cc4a525a01aa",
+   "ts": 1569046860000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.action.test.js"
+   ],
+   "tests": 29
+  },
+  {
+   "id": "725ebd1f7b7d",
+   "ts": 1569062543000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/helpwrap.test.js"
+   ],
+   "tests": 30
+  },
+  {
+   "id": "7f9edba0280b",
+   "ts": 1570497329000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.exitOverride.test.js",
+    "tests/options.mandatory.test.js"
+   ],
+   "tests": 31
+  },
+  {
+   "id": "36082ba09343",
+   "ts": 1573435091000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/options.mandatory.test.js"
+   ],
+   "tests": 31
+  },
+  {
+   "id": "11abe21c636c",
+   "ts": 1573694980000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/helpwrap.test.js"
+   ],
+   "tests": 31
+  },
+  {
+   "id": "81c6e285ba30",
+   "ts": 1576035902000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/commander.configureCommand.test.js",
+    "tests/options.opts.test.js"
+   ],
+   "tests": 32
+  },
+  {
+   "id": "4fb9ed40d5af",
+   "ts": 1576053234000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.action.test.js",
+    "tests/command.asterisk.test.js"
+   ],
+   "tests": 32
+  },
+  {
+   "id": "7bcf1175a35d",
+   "ts": 1578208480000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.action.test.js"
+   ],
+   "tests": 33
+  },
+  {
+   "id": "62234f60f9dc",
+   "ts": 1579078028000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.action.test.js",
+    "tests/command.parseOptions.test.js"
+   ],
+   "tests": 34
+  },
+  {
+   "id": "16913444224f",
+   "ts": 1579587407000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.parseOptions.test.js"
+   ],
+   "tests": 34
+  },
+  {
+   "id": "1345f98c0fb0",
+   "ts": 1580457338000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.action.test.js",
+    "tests/command.addCommand.test.js",
+    "tests/command.default.test.js",
+    "tests/command.executableSubcommand.lookup.test.js",
+    "tests/command.exitOverride.test.js",
+    "tests/command.help.test.js",
+    "tests/command.helpCommand.test.js",
+    "tests/command.nested.test.js",
+    "tests/command.unknownCommand.test.js",
+    "tests/helpwrap.test.js"
+   ],
+   "tests": 38
+  },
+  {
+   "id": "d9ac483eee00",
+   "ts": 1580880158000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/args.variadic.test.js",
+    "tests/command.executableSubcommand.lookup.test.js"
+   ],
+   "tests": 38
+  },
+  {
+   "id": "30ae4ac91bc7",
+   "ts": 1581056375000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.parse.test.js"
+   ],
+   "tests": 39
+  },
+  {
+   "id": "28b649dc6f26",
+   "ts": 1581317383000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.exitOverride.test.js"
+   ],
+   "tests": 39
+  },
+  {
+   "id": "0a50bd6c7696",
+   "ts": 1581802749000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/program.test.js"
+   ],
+   "tests": 40
+  },
+  {
+   "id": "8c3dd6ffe90b",
+   "ts": 1583130703000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/createCommand.test.js"
+   ],
+   "tests": 41
+  },
+  {
+   "id": "b5d95ee4548c",
+   "ts": 1585551394000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.default.test.js",
+    "tests/command.help.test.js"
+   ],
+   "tests": 41
+  },
+  {
+   "id": "28e8d3f31ec0",
+   "ts": 1587450446000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.alias.test.js"
+   ],
+   "tests": 41
+  },
+  {
+   "id": "e1966fcff33e",
+   "ts": 1587450546000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.help.test.js"
+   ],
+   "tests": 41
+  },
+  {
+   "id": "a31bb3fa119d",
+   "ts": 1590483997000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/options.flags.test.js",
+    "tests/options.version.test.js"
+   ],
+   "tests": 41
+  },
+  {
+   "id": "913389f2dadd",
+   "ts": 1591004159000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/options.variadic.test.js"
+   ],
+   "tests": 42
+  },
+  {
+   "id": "42f61cae193f",
+   "ts": 1592187202000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/options.detectClash.test.js"
+   ],
+   "tests": 43
+  },
+  {
+   "id": "6b2e42c9c666",
+   "ts": 1597129228000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.help.test.js",
+    "tests/command.helpOption.test.js",
+    "tests/command.usage.test.js"
+   ],
+   "tests": 43
+  },
+  {
+   "id": "84fe0da4628c",
+   "ts": 1597129275000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.parseOptions.test.js"
+   ],
+   "tests": 43
+  },
+  {
+   "id": "d26a26d23289",
+   "ts": 1599635065000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.addHelp.test.js",
+    "tests/command.help.test.js"
+   ],
+   "tests": 44
+  },
+  {
+   "id": "a05a8bc27cdd",
+   "ts": 1600072599000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.chain.test.js",
+    "tests/command.exitOverride.test.js",
+    "tests/command.help.test.js",
+    "tests/option.chain.test.js",
+    "tests/options.custom-processing.test.js"
+   ],
+   "tests": 46
+  },
+  {
+   "id": "9236449a9f6e",
+   "ts": 1600978422000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.help.test.js"
+   ],
+   "tests": 43
+  },
+  {
+   "id": "19ae912184f7",
+   "ts": 1603445321000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.chain.test.js",
+    "tests/command.configureHelp.test.js",
+    "tests/command.createHelp.test.js",
+    "tests/help.columns.test.js",
+    "tests/help.commandDescription.test.js",
+    "tests/help.commandTerm.test.js",
+    "tests/help.commandUsage.test.js",
+    "tests/help.longestArgumentTermLength.test.js",
+    "tests/help.longestCommandTermLength.test.js",
+    "tests/help.longestOptionTermLength.test.js",
+    "tests/help.optionDescription.test.js",
+    "tests/help.optionTerm.test.js",
+    "tests/help.padWidth.test.js",
+    "tests/help.sortCommands.test.js",
+    "tests/help.sortOptions.test.js",
+    "tests/help.visibleArgumnets.test.js",
+    "tests/help.visibleCommands.test.js",
+    "tests/help.visibleOptions.test.js",
+    "tests/help.wrap.test.js"
+   ],
+   "tests": 63
+  },
+  {
+   "id": "b1d984b188f2",
+   "ts": 1603681771000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.createOption.test.js"
+   ],
+   "tests": 65
+  },
+  {
+   "id": "ed7f13ee224a",
+   "ts": 1605595438000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.action.test.js",
+    "tests/command.chain.test.js",
+    "tests/command.configureOutput.test.js",
+    "tests/command.exitOverride.test.js",
+    "tests/options.variadic.test.js",
+    "tests/options.version.test.js"
+   ],
+   "tests": 65
+  },
+  {
+   "id": "eac478708264",
+   "ts": 1605925446000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.configureOutput.test.js",
+    "tests/help.wrap.test.js"
+   ],
+   "tests": 65
+  },
+  {
+   "id": "689d7a056e35",
+   "ts": 1606286579000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.exitOverride.test.js"
+   ],
+   "tests": 65
+  },
+  {
+   "id": "9b087c8d1693",
+   "ts": 1606286890000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/help.sortOptions.test.js"
+   ],
+   "tests": 65
+  },
+  {
+   "id": "bd538aa42818",
+   "ts": 1606797287000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.onCommand.test.js"
+   ],
+   "tests": 66
+  },
+  {
+   "id": "09f277a75e23",
+   "ts": 1607073304000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.allowExcessArguments.test.js",
+    "tests/command.chain.test.js",
+    "tests/command.exitOverride.test.js"
+   ],
+   "tests": 67
+  },
+  {
+   "id": "f76bc71d1735",
+   "ts": 1607928642000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/args.variadic.test.js",
+    "tests/command.action.test.js",
+    "tests/command.allowExcessArguments.test.js",
+    "tests/commander.configureCommand.test.js"
+   ],
+   "tests": 66
+  },
+  {
+   "id": "d8faba2cfac6",
+   "ts": 1609702924000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/incrementNodeInspectorPort.test.js"
+   ],
+   "tests": 67
+  },
+  {
+   "id": "8ac84ec23c1d",
+   "ts": 1609743559000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.chain.test.js",
+    "tests/command.positionalOptions.test.js"
+   ],
+   "tests": 68
+  },
+  {
+   "id": "e2670f428728",
+   "ts": 1610060952000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.allowExcessArguments.test.js"
+   ],
+   "tests": 68
+  },
+  {
+   "id": "a28a89b9c3fb",
+   "ts": 1612003804000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.executableSubcommand.lookup.test.js"
+   ],
+   "tests": 68
+  },
+  {
+   "id": "09dfb6741f43",
+   "ts": 1612068124000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/options.variadic.test.js"
+   ],
+   "tests": 68
+  },
+  {
+   "id": "4f78587db031",
+   "ts": 1612554898000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.asterisk.test.js",
+    "tests/command.unknownCommand.test.js"
+   ],
+   "tests": 68
+  },
+  {
+   "id": "b286da9c5ae8",
+   "ts": 1617866537000,
+   "changed": [
+    "esm.mjs",
+    "index.js"
+   ],
+   "failed": [
+    "tests/argument.variadic.test.js",
+    "tests/command.action.test.js",
+    "tests/command.allowExcessArguments.test.js",
+    "tests/command.allowUnknownOption.test.js",
+    "tests/command.argumentVariations.test.js",
+    "tests/command.asterisk.test.js",
+    "tests/command.chain.test.js",
+    "tests/command.help.test.js",
+    "tests/command.positionalOptions.test.js",
+    "tests/command.unknownCommand.test.js",
+    "tests/command.unknownOption.test.js",
+    "tests/command.usage.test.js",
+    "tests/commander.configureCommand.test.js",
+    "tests/help.commandTerm.test.js",
+    "tests/help.commandUsage.test.js",
+    "tests/help.longestArgumentTermLength.test.js",
+    "tests/help.padWidth.test.js",
+    "tests/help.visibleArguments.test.js",
+    "tests/options.variadic.test.js"
+   ],
+   "tests": 71
+  },
+  {
+   "id": "0504945ee161",
+   "ts": 1618111606000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.allowExcessArguments.test.js",
+    "tests/command.exitOverride.test.js"
+   ],
+   "tests": 71
+  },
+  {
+   "id": "387b6fc46c33",
+   "ts": 1618217617000,
+   "changed": [
+    "esm.mjs",
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.createArgument.test.js"
+   ],
+   "tests": 72
+  },
+  {
+   "id": "f99d6fa52a56",
+   "ts": 1620027931000,
+   "changed": [
+    "esm.mjs",
+    "index.js"
+   ],
+   "failed": [
+    "tests/argument.custom-processing.test.js",
+    "tests/command.exitOverride.test.js",
+    "tests/command.help.test.js",
+    "tests/help.argumentDescription.test.js"
+   ],
+   "tests": 74
+  },
+  {
+   "id": "6c0652881431",
+   "ts": 1621317751000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.chain.test.js",
+    "tests/options.getset.test.js"
+   ],
+   "tests": 75
+  },
+  {
+   "id": "c20284d079ca",
+   "ts": 1621318072000,
+   "changed": [
+    "index.js"
+   ],
+   "failed": [
+    "tests/command.chain.test.js",
+    "tests/command.hook.test.js"
+   ],
+   "tests": 76
+  },
+  {
+   "id": "708527ed128f",
+   "ts": 1622062057000,
+   "changed": [
+    "lib/argument.js",
+    "lib/help.js"
+   ],
+   "failed": [
+    "tests/argument.chain.test.js",
+    "tests/argument.custom-processing.test.js",
+    "tests/argument.variadic.test.js",
+    "tests/command.exitOverride.test.js",
+    "tests/command.help.test.js",
+    "tests/help.argumentDescription.test.js"
+   ],
+   "tests": 77
+  },
+  {
+   "id": "082717f3f1a4",
+   "ts": 1622531054000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.chain.test.js",
+    "tests/command.exitOverride.test.js",
+    "tests/command.showHelpAfterError.test.js"
+   ],
+   "tests": 78
+  },
+  {
+   "id": "4663597b7655",
+   "ts": 1622620891000,
+   "changed": [
+    "lib/command.js",
+    "lib/help.js"
+   ],
+   "failed": [
+    "tests/argument.custom-processing.test.js"
+   ],
+   "tests": 78
+  },
+  {
+   "id": "5517d250a654",
+   "ts": 1625351878000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.chain.test.js",
+    "tests/command.copySettings.test.js"
+   ],
+   "tests": 79
+  },
+  {
+   "id": "6f51e4a10912",
+   "ts": 1626048343000,
+   "changed": [
+    "lib/argument.js"
+   ],
+   "failed": [
+    "tests/argument.chain.test.js",
+    "tests/argument.required.test.js"
+   ],
+   "tests": 80
+  },
+  {
+   "id": "b1b7acab92b1",
+   "ts": 1628290118000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.chain.test.js",
+    "tests/command.executableSubcommand.search.test.js",
+    "tests/command.name.test.js"
+   ],
+   "tests": 81
+  },
+  {
+   "id": "8571a7590b3a",
+   "ts": 1629791827000,
+   "changed": [
+    "lib/command.js",
+    "lib/help.js",
+    "lib/option.js"
+   ],
+   "failed": [
+    "tests/help.optionDescription.test.js",
+    "tests/option.chain.test.js",
+    "tests/options.env.test.js",
+    "tests/options.mandatory.test.js"
+   ],
+   "tests": 81
+  },
+  {
+   "id": "91ccfd5d6329",
+   "ts": 1630909650000,
+   "changed": [
+    "lib/command.js",
+    "lib/suggestSimilar.js"
+   ],
+   "failed": [
+    "tests/command.chain.test.js",
+    "tests/command.showSuggestionAfterError.test.js",
+    "tests/command.unknownOption.test.js",
+    "tests/help.suggestion.test.js"
+   ],
+   "tests": 83
+  },
+  {
+   "id": "6e00f444c4de",
+   "ts": 1632726534000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.chain.test.js",
+    "tests/options.env.test.js",
+    "tests/options.getset.test.js"
+   ],
+   "tests": 83
+  },
+  {
+   "id": "9a56cc7c11c1",
+   "ts": 1640058076000,
+   "changed": [
+    "lib/command.js",
+    "lib/help.js",
+    "lib/option.js"
+   ],
+   "failed": [
+    "tests/help.optionDescription.test.js",
+    "tests/options.bool.combo.test.js",
+    "tests/options.bool.test.js",
+    "tests/options.default.test.js",
+    "tests/options.optional.test.js",
+    "tests/options.preset.test.js",
+    "tests/options.twice.test.js"
+   ],
+   "tests": 87
+  },
+  {
+   "id": "ad640de56727",
+   "ts": 1641273486000,
+   "changed": [
+    "lib/argument.js",
+    "lib/option.js"
+   ],
+   "failed": [
+    "tests/argument.choices.test.js",
+    "tests/options.choices.test.js"
+   ],
+   "tests": 89
+  },
+  {
+   "id": "772eb532d24b",
+   "ts": 1641892335000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/options.optsWithGlobals.test.js"
+   ],
+   "tests": 90
+  },
+  {
+   "id": "7a59df49d62c",
+   "ts": 1642153487000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.error.test.js",
+    "tests/command.exitOverride.test.js"
+   ],
+   "tests": 91
+  },
+  {
+   "id": "fc4fd417ee3d",
+   "ts": 1646527397000,
+   "changed": [
+    "lib/command.js",
+    "lib/option.js"
+   ],
+   "failed": [
+    "tests/command.conflicts.test.js",
+    "tests/command.exitOverride.test.js",
+    "tests/option.chain.test.js"
+   ],
+   "tests": 92
+  },
+  {
+   "id": "bf205d10295d",
+   "ts": 1648241597000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/options.conflicts.test.js"
+   ],
+   "tests": 92
+  },
+  {
+   "id": "d6609677a5ff",
+   "ts": 1652250035000,
+   "changed": [
+    "lib/command.js",
+    "lib/option.js"
+   ],
+   "failed": [
+    "tests/options.dual-options.test.js",
+    "tests/options.implies.test.js"
+   ],
+   "tests": 94
+  },
+  {
+   "id": "cc2db5b9a20e",
+   "ts": 1652862206000,
+   "changed": [
+    "lib/command.js",
+    "lib/help.js"
+   ],
+   "failed": [
+    "tests/command.summary.test.js",
+    "tests/help.subcommandDescription.test.js"
+   ],
+   "tests": 95
+  },
+  {
+   "id": "2c7f687eaea6",
+   "ts": 1657608110000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.hook.test.js"
+   ],
+   "tests": 96
+  },
+  {
+   "id": "84d9201e92d0",
+   "ts": 1662455353000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/options.getset.test.js"
+   ],
+   "tests": 96
+  },
+  {
+   "id": "186f0c8e108a",
+   "ts": 1664665971000,
+   "changed": [
+    "lib/help.js"
+   ],
+   "failed": [
+    "tests/help.wrap.test.js"
+   ],
+   "tests": 96
+  },
+  {
+   "id": "0ae5b2fbaad3",
+   "ts": 1670442754000,
+   "changed": [
+    "lib/help.js"
+   ],
+   "failed": [
+    "tests/help.padWidth.test.js",
+    "tests/help.showGlobalOptions.test.js",
+    "tests/help.visibleGlobalOptions.test.js"
+   ],
+   "tests": 98
+  },
+  {
+   "id": "5a201ecb5d1e",
+   "ts": 1671429743000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/options.optsWithGlobals.test.js"
+   ],
+   "tests": 98
+  },
+  {
+   "id": "f4c7349a78a5",
+   "ts": 1678859928000,
+   "changed": [
+    "lib/option.js"
+   ],
+   "failed": [
+    "tests/options.implies.test.js"
+   ],
+   "tests": 98
+  },
+  {
+   "id": "63abdaca08fd",
+   "ts": 1682114702000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.helpCommand.test.js"
+   ],
+   "tests": 98
+  },
+  {
+   "id": "7d234372fb7d",
+   "ts": 1694416976000,
+   "changed": [
+    "lib/command.js",
+    "lib/help.js"
+   ],
+   "failed": [
+    "tests/command.argumentVariations.test.js",
+    "tests/command.createArgument.test.js"
+   ],
+   "tests": 98
+  },
+  {
+   "id": "5aaca0d66627",
+   "ts": 1696714008000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.executableSubcommand.signals.test.js"
+   ],
+   "tests": 98
+  },
+  {
+   "id": "d90c59c95950",
+   "ts": 1697180017000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/commander.configureCommand.test.js"
+   ],
+   "tests": 98
+  },
+  {
+   "id": "b96af407cd79",
+   "ts": 1698824753000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/options.registerClash.test.js"
+   ],
+   "tests": 99
+  },
+  {
+   "id": "1d3dd47d7637",
+   "ts": 1699134624000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.registerClash.test.js"
+   ],
+   "tests": 100
+  },
+  {
+   "id": "ff08a02866d5",
+   "ts": 1704947639000,
+   "changed": [
+    "lib/command.js",
+    "lib/help.js"
+   ],
+   "failed": [
+    "tests/command.chain.test.js",
+    "tests/command.copySettings.test.js"
+   ],
+   "tests": 100
+  },
+  {
+   "id": "09244af7ab71",
+   "ts": 1705483184000,
+   "changed": [
+    "lib/command.js",
+    "lib/help.js",
+    "lib/option.js"
+   ],
+   "failed": [
+    "tests/command.addHelpOption.test.js",
+    "tests/command.chain.test.js",
+    "tests/command.copySettings.test.js"
+   ],
+   "tests": 101
+  },
+  {
+   "id": "b9ca39062455",
+   "ts": 1712449683000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.parse.test.js"
+   ],
+   "tests": 101
+  },
+  {
+   "id": "58c28eb13da5",
+   "ts": 1720409297000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.allowExcessArguments.test.js",
+    "tests/command.copySettings.test.js",
+    "tests/command.unknownCommand.test.js"
+   ],
+   "tests": 101
+  },
+  {
+   "id": "966720af9470",
+   "ts": 1730190863000,
+   "changed": [
+    "lib/option.js"
+   ],
+   "failed": [
+    "tests/option.bad-flags.test.js"
+   ],
+   "tests": 102
+  },
+  {
+   "id": "5629947a2ff3",
+   "ts": 1732232610000,
+   "changed": [
+    "lib/command.js",
+    "lib/help.js"
+   ],
+   "failed": [
+    "tests/command.configureOutput.test.js",
+    "tests/help.boxWrap.test.js",
+    "tests/help.minWidthToWrap.test.js",
+    "tests/help.preformatted.test.js",
+    "tests/help.stripAnsi.test.js",
+    "tests/help.style.test.js",
+    "tests/useColor.test.js"
+   ],
+   "tests": 107
+  },
+  {
+   "id": "437e4e3252a1",
+   "ts": 1732649977000,
+   "changed": [
+    "lib/help.js"
+   ],
+   "failed": [
+    "tests/help.style.test.js"
+   ],
+   "tests": 107
+  },
+  {
+   "id": "49423a288b65",
+   "ts": 1735264291000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.parse.test.js"
+   ],
+   "tests": 107
+  },
+  {
+   "id": "8263b7f09898",
+   "ts": 1736742614000,
+   "changed": [
+    "lib/command.js",
+    "lib/option.js"
+   ],
+   "failed": [
+    "tests/option.bad-flags.test.js"
+   ],
+   "tests": 107
+  },
+  {
+   "id": "672e3806c684",
+   "ts": 1742863255000,
+   "changed": [
+    "lib/help.js"
+   ],
+   "failed": [
+    "tests/help.optionDescription.test.js"
+   ],
+   "tests": 107
+  },
+  {
+   "id": "68199e64b318",
+   "ts": 1743033312000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/command.configureOutput.test.js"
+   ],
+   "tests": 107
+  },
+  {
+   "id": "f6302de32c77",
+   "ts": 1744337655000,
+   "changed": [
+    "lib/command.js"
+   ],
+   "failed": [
+    "tests/negatives.test.js"
+   ],
+   "tests": 108
+  },
+  {
+   "id": "c324ea3d70e0",
+   "ts": 1746747820000,
+   "changed": [
+    "lib/command.js",
+    "lib/help.js",
+    "lib/option.js"
+   ],
+   "failed": [
+    "tests/command.chain.test.js",
+    "tests/helpGroup.test.js",
+    "tests/option.chain.test.js"
+   ],
+   "tests": 109
+  }
+ ],
+ "results": [
+  {
+   "id": "11abe21c636c",
+   "ts": 1573694980000,
+   "trainedUntil": 1573435091000,
+   "tests": 31,
+   "trainMs": 6.454082999960519,
+   "inferenceMs": 0.03666700003668666,
+   "weights": [
+    0,
+    0.01442046477820286,
+    0.3972022604845997,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.4354838709677419,
+    "random": 0.4741935483870968,
+    "shortest": 0.17741935483870963,
+    "distance": 0.17741935483870963,
+    "shipped": 0.7258064516129032,
+    "learned": 0.8225806451612903
+   },
+   "trainedOn": 8
+  },
+  {
+   "id": "81c6e285ba30",
+   "ts": 1576035902000,
+   "trainedUntil": 1573694980000,
+   "tests": 32,
+   "trainMs": 1.3720000000903383,
+   "inferenceMs": 0.015042000100947917,
+   "weights": [
+    0,
+    0.01313263158236265,
+    0.3806546501180051,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.453125,
+    "random": 0.6546874999999999,
+    "shortest": 0.421875,
+    "distance": 0.421875,
+    "shipped": 0.203125,
+    "learned": 0.609375
+   },
+   "trainedOn": 9
+  },
+  {
+   "id": "4fb9ed40d5af",
+   "ts": 1576053234000,
+   "trainedUntil": 1576035902000,
+   "tests": 32,
+   "trainMs": 1.9225830000359565,
+   "inferenceMs": 0.038958000019192696,
+   "weights": [
+    0,
+    0.001624977775397625,
+    0.39538248687818117,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.921875,
+    "random": 0.6671875,
+    "shortest": 0.265625,
+    "distance": 0.265625,
+    "shipped": 0.640625,
+    "learned": 0.796875
+   },
+   "trainedOn": 10
+  },
+  {
+   "id": "7bcf1175a35d",
+   "ts": 1578208480000,
+   "trainedUntil": 1576053234000,
+   "tests": 33,
+   "trainMs": 1.6924579999176785,
+   "inferenceMs": 0.01608299999497831,
+   "weights": [
+    0,
+    -0.02499522937186003,
+    0.4454916787899306,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.9242424242424242,
+    "random": 0.5348484848484848,
+    "shortest": 0.25757575757575757,
+    "distance": 0.25757575757575757,
+    "shipped": 0.9848484848484849,
+    "learned": 0.7424242424242424
+   },
+   "trainedOn": 11
+  },
+  {
+   "id": "62234f60f9dc",
+   "ts": 1579078028000,
+   "trainedUntil": 1578208480000,
+   "tests": 34,
+   "trainMs": 1.8785000001080334,
+   "inferenceMs": 0.018666999996639788,
+   "weights": [
+    0,
+    0.031199802158218593,
+    0.4434954108639007,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.926470588235294,
+    "random": 0.6470588235294116,
+    "shortest": 0.16176470588235298,
+    "distance": 0.16176470588235298,
+    "shipped": 0.9852941176470588,
+    "learned": 0.9558823529411764
+   },
+   "trainedOn": 12
+  },
+  {
+   "id": "16913444224f",
+   "ts": 1579587407000,
+   "trainedUntil": 1579078028000,
+   "tests": 34,
+   "trainMs": 2.1562919999705628,
+   "inferenceMs": 0.019708000007085502,
+   "weights": [
+    0,
+    0.07191487209227897,
+    0.47722873212359207,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.5147058823529411,
+    "random": 0.6102941176470588,
+    "shortest": 0.014705882352941176,
+    "distance": 0.014705882352941176,
+    "shipped": 0.9558823529411764,
+    "learned": 0.9852941176470588
+   },
+   "trainedOn": 13
+  },
+  {
+   "id": "1345f98c0fb0",
+   "ts": 1580457338000,
+   "trainedUntil": 1579587407000,
+   "tests": 38,
+   "trainMs": 2.177707999944687,
+   "inferenceMs": 0.016958000021986663,
+   "weights": [
+    0,
+    0.12253824702475072,
+    0.4972208162620748,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.9342105263157895,
+    "random": 0.9276315789473683,
+    "shortest": 0.986842105263158,
+    "distance": 0.986842105263158,
+    "shipped": 0.986842105263158,
+    "learned": 0.9342105263157895
+   },
+   "trainedOn": 14
+  },
+  {
+   "id": "d9ac483eee00",
+   "ts": 1580880158000,
+   "trainedUntil": 1580457338000,
+   "tests": 38,
+   "trainMs": 2.3513329999987036,
+   "inferenceMs": 0.01587499992456287,
+   "weights": [
+    0,
+    0.03871886538406505,
+    0.4594447138773515,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.9605263157894738,
+    "random": 0.7105263157894736,
+    "shortest": 0.4605263157894736,
+    "distance": 0.4605263157894736,
+    "shipped": 0.7236842105263158,
+    "learned": 0.7763157894736843
+   },
+   "trainedOn": 15
+  },
+  {
+   "id": "30ae4ac91bc7",
+   "ts": 1581056375000,
+   "trainedUntil": 1580880158000,
+   "tests": 39,
+   "trainMs": 7.307374999974854,
+   "inferenceMs": 0.041084000025875866,
+   "weights": [
+    0,
+    0.05063254507024103,
+    0.46289880192470395,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.5,
+    "random": 0.36538461538461536,
+    "shortest": 0.6282051282051282,
+    "distance": 0.6282051282051282,
+    "shipped": 0.217948717948718,
+    "learned": 0.37179487179487175
+   },
+   "trainedOn": 16
+  },
+  {
+   "id": "28b649dc6f26",
+   "ts": 1581317383000,
+   "trainedUntil": 1581056375000,
+   "tests": 39,
+   "trainMs": 7.8388750000158325,
+   "inferenceMs": 0.023166000028140843,
+   "weights": [
+    0,
+    0.034985892476898706,
+    0.4679520809618467,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.6538461538461537,
+    "random": 0.5230769230769231,
+    "shortest": 0.06410256410256414,
+    "distance": 0.06410256410256414,
+    "shipped": 0.8333333333333333,
+    "learned": 0.9358974358974359
+   },
+   "trainedOn": 17
+  },
+  {
+   "id": "0a50bd6c7696",
+   "ts": 1581802749000,
+   "trainedUntil": 1581317383000,
+   "tests": 40,
+   "trainMs": 8.668749999953434,
+   "inferenceMs": 0.02420799992978573,
+   "weights": [
+    0,
+    0.04071135048021483,
+    0.48926668403054335,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.0125,
+    "random": 0.53375,
+    "shortest": 0.9375,
+    "distance": 0.9375,
+    "shipped": 0.41250000000000003,
+    "learned": 0.06250000000000004
+   },
+   "trainedOn": 18
+  },
+  {
+   "id": "8c3dd6ffe90b",
+   "ts": 1583130703000,
+   "trainedUntil": 1581802749000,
+   "tests": 41,
+   "trainMs": 8.990833999938332,
+   "inferenceMs": 0.021292000077664852,
+   "weights": [
+    0,
+    0.022016614672430018,
+    0.4232535150125293,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.3780487804878049,
+    "random": 0.3219512195121952,
+    "shortest": 0.7926829268292683,
+    "distance": 0.7926829268292683,
+    "shipped": 0.3292682926829268,
+    "learned": 0.20731707317073167
+   },
+   "trainedOn": 19
+  },
+  {
+   "id": "b5d95ee4548c",
+   "ts": 1585551394000,
+   "trainedUntil": 1583130703000,
+   "tests": 41,
+   "trainMs": 9.714208999997936,
+   "inferenceMs": 0.027082999935373664,
+   "weights": [
+    0,
+    0.011865430955923179,
+    0.399161558995925,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.7926829268292683,
+    "random": 0.6329268292682928,
+    "shortest": 0.3292682926829268,
+    "distance": 0.3292682926829268,
+    "shipped": 0.7682926829268293,
+    "learned": 0.7926829268292683
+   },
+   "trainedOn": 20
+  },
+  {
+   "id": "28e8d3f31ec0",
+   "ts": 1587450446000,
+   "trainedUntil": 1585551394000,
+   "tests": 41,
+   "trainMs": 10.227792000048794,
+   "inferenceMs": 0.03845800005365163,
+   "weights": [
+    0,
+    0.03475628144565585,
+    0.3932128182845122,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8902439024390244,
+    "random": 0.4439024390243904,
+    "shortest": 0.5975609756097562,
+    "distance": 0.5975609756097562,
+    "shipped": 0.20731707317073167,
+    "learned": 0.3780487804878049
+   },
+   "trainedOn": 21
+  },
+  {
+   "id": "e1966fcff33e",
+   "ts": 1587450546000,
+   "trainedUntil": 1587450446000,
+   "tests": 41,
+   "trainMs": 10.488250000053085,
+   "inferenceMs": 0.020874999929219484,
+   "weights": [
+    0,
+    0.049999567159257616,
+    0.37690709570590436,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.6463414634146342,
+    "random": 0.4487804878048781,
+    "shortest": 0.13414634146341464,
+    "distance": 0.13414634146341464,
+    "shipped": 0.9634146341463414,
+    "learned": 0.9146341463414634
+   },
+   "trainedOn": 22
+  },
+  {
+   "id": "a31bb3fa119d",
+   "ts": 1590483997000,
+   "trainedUntil": 1587450546000,
+   "tests": 41,
+   "trainMs": 12.591917000012472,
+   "inferenceMs": 0.04650000005494803,
+   "weights": [
+    0,
+    0.095609686411567,
+    0.3719330082600863,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.20731707317073167,
+    "random": 0.678048780487805,
+    "shortest": 0.3780487804878049,
+    "distance": 0.3780487804878049,
+    "shipped": 0.426829268292683,
+    "learned": 0.8658536585365854
+   },
+   "trainedOn": 23
+  },
+  {
+   "id": "913389f2dadd",
+   "ts": 1591004159000,
+   "trainedUntil": 1590483997000,
+   "tests": 42,
+   "trainMs": 11.740416000015102,
+   "inferenceMs": 0.02470900001935661,
+   "weights": [
+    0,
+    0.0863071110845953,
+    0.39498872794912565,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.059523809523809576,
+    "random": 0.5083333333333333,
+    "shortest": 0.0833333333333333,
+    "distance": 0.0833333333333333,
+    "shipped": 0.011904761904761904,
+    "learned": 0.8690476190476191
+   },
+   "trainedOn": 24
+  },
+  {
+   "id": "42f61cae193f",
+   "ts": 1592187202000,
+   "trainedUntil": 1591004159000,
+   "tests": 43,
+   "trainMs": 14.787999999942258,
+   "inferenceMs": 0.031083000008948147,
+   "weights": [
+    0,
+    0.08978965995219988,
+    0.3950090619117749,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.24418604651162787,
+    "random": 0.5848837209302327,
+    "shortest": 0.7790697674418605,
+    "distance": 0.7790697674418605,
+    "shipped": 0.24418604651162787,
+    "learned": 0.22093023255813957
+   },
+   "trainedOn": 25
+  },
+  {
+   "id": "6b2e42c9c666",
+   "ts": 1597129228000,
+   "trainedUntil": 1592187202000,
+   "tests": 43,
+   "trainMs": 16.22062499995809,
+   "inferenceMs": 0.025707999942824244,
+   "weights": [
+    0,
+    0.09344974076118925,
+    0.3822289649203796,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.6627906976744187,
+    "random": 0.727906976744186,
+    "shortest": 0.4767441860465117,
+    "distance": 0.4767441860465117,
+    "shipped": 0.8953488372093024,
+    "learned": 0.872093023255814
+   },
+   "trainedOn": 26
+  },
+  {
+   "id": "84fe0da4628c",
+   "ts": 1597129275000,
+   "trainedUntil": 1597129228000,
+   "tests": 43,
+   "trainMs": 15.074917000019923,
+   "inferenceMs": 0.03920799994375557,
+   "weights": [
+    0,
+    0.08409255413486508,
+    0.4116277155388285,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.5232558139534884,
+    "random": 0.5046511627906978,
+    "shortest": 0.011627906976744186,
+    "distance": 0.011627906976744186,
+    "shipped": 0.686046511627907,
+    "learned": 0.9883720930232558
+   },
+   "trainedOn": 27
+  },
+  {
+   "id": "d26a26d23289",
+   "ts": 1599635065000,
+   "trainedUntil": 1597129275000,
+   "tests": 44,
+   "trainMs": 15.369291999959387,
+   "inferenceMs": 0.021207999903708696,
+   "weights": [
+    0,
+    0.09122128945091677,
+    0.44536033204249365,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8977272727272727,
+    "random": 0.759090909090909,
+    "shortest": 0.1022727272727273,
+    "distance": 0.1022727272727273,
+    "shipped": 0.9886363636363636,
+    "learned": 0.9431818181818182
+   },
+   "trainedOn": 28
+  },
+  {
+   "id": "a05a8bc27cdd",
+   "ts": 1600072599000,
+   "trainedUntil": 1599635065000,
+   "tests": 46,
+   "trainMs": 15.71570800000336,
+   "inferenceMs": 0.022374999942258,
+   "weights": [
+    0,
+    0.10763366907028997,
+    0.48291412420999397,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8152173913043479,
+    "random": 0.8336956521739132,
+    "shortest": 0.8369565217391305,
+    "distance": 0.8369565217391305,
+    "shipped": 0.9891304347826088,
+    "learned": 0.9673913043478262
+   },
+   "trainedOn": 29
+  },
+  {
+   "id": "9236449a9f6e",
+   "ts": 1600978422000,
+   "trainedUntil": 1600072599000,
+   "tests": 43,
+   "trainMs": 15.812541999970563,
+   "inferenceMs": 0.01937500003259629,
+   "weights": [
+    0,
+    0.09595334931227062,
+    0.5061063337503159,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.6627906976744187,
+    "random": 0.5151162790697674,
+    "shortest": 0.08139534883720931,
+    "distance": 0.08139534883720931,
+    "shipped": 0.9883720930232558,
+    "learned": 0.9651162790697675
+   },
+   "trainedOn": 30
+  },
+  {
+   "id": "19ae912184f7",
+   "ts": 1603445321000,
+   "trainedUntil": 1600978422000,
+   "tests": 63,
+   "trainMs": 34.86149999999907,
+   "inferenceMs": 0.055875000078231096,
+   "weights": [
+    0,
+    0.13245799677301043,
+    0.5130146792842588,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8650793650793651,
+    "random": 0.9444444444444445,
+    "shortest": 0.9603174603174602,
+    "distance": 0.9603174603174602,
+    "shipped": 0.9444444444444444,
+    "learned": 0.8968253968253967
+   },
+   "trainedOn": 31
+  },
+  {
+   "id": "b1d984b188f2",
+   "ts": 1603681771000,
+   "trainedUntil": 1603445321000,
+   "tests": 65,
+   "trainMs": 70.31708400009666,
+   "inferenceMs": 0.0325420000590384,
+   "weights": [
+    0,
+    0.03544839761465839,
+    0.30657353549085,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8076923076923077,
+    "random": 0.5746153846153846,
+    "shortest": 0.6692307692307692,
+    "distance": 0.6692307692307692,
+    "shipped": 0.13076923076923078,
+    "learned": 0.23846153846153842
+   },
+   "trainedOn": 32
+  },
+  {
+   "id": "ed7f13ee224a",
+   "ts": 1605595438000,
+   "trainedUntil": 1603681771000,
+   "tests": 65,
+   "trainMs": 49.97824999992736,
+   "inferenceMs": 0.35491700004786253,
+   "weights": [
+    0,
+    0.007429118450119511,
+    0.31393484592453447,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.9615384615384615,
+    "random": 0.8653846153846153,
+    "shortest": 0.17692307692307688,
+    "distance": 0.17692307692307688,
+    "shipped": 0.9769230769230769,
+    "learned": 0.9461538461538461
+   },
+   "trainedOn": 33
+  },
+  {
+   "id": "eac478708264",
+   "ts": 1605925446000,
+   "trainedUntil": 1605595438000,
+   "tests": 65,
+   "trainMs": 159.20612500002608,
+   "inferenceMs": 0.05412500002421439,
+   "weights": [
+    0,
+    -0.017306055832931207,
+    0.3892495448811562,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.823076923076923,
+    "random": 0.6053846153846153,
+    "shortest": 0.11538461538461534,
+    "distance": 0.11538461538461534,
+    "shipped": 0.9153846153846154,
+    "learned": 0.9307692307692308
+   },
+   "trainedOn": 34
+  },
+  {
+   "id": "689d7a056e35",
+   "ts": 1606286579000,
+   "trainedUntil": 1605925446000,
+   "tests": 65,
+   "trainMs": 77.48312499991152,
+   "inferenceMs": 0.056250000023283064,
+   "weights": [
+    0,
+    -0.0018478411869099025,
+    0.40878527221491306,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.6846153846153846,
+    "random": 0.5130769230769231,
+    "shortest": 0.08461538461538456,
+    "distance": 0.08461538461538456,
+    "shipped": 0.9461538461538461,
+    "learned": 0.9153846153846154
+   },
+   "trainedOn": 35
+  },
+  {
+   "id": "9b087c8d1693",
+   "ts": 1606286890000,
+   "trainedUntil": 1606286579000,
+   "tests": 65,
+   "trainMs": 34.04370799998287,
+   "inferenceMs": 0.028999999980442226,
+   "weights": [
+    0,
+    -0.0007620341972434738,
+    0.4120446568553844,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.3153846153846154,
+    "random": 0.503076923076923,
+    "shortest": 0.29999999999999993,
+    "distance": 0.29999999999999993,
+    "shipped": 0.6230769230769231,
+    "learned": 0.7
+   },
+   "trainedOn": 36
+  },
+  {
+   "id": "bd538aa42818",
+   "ts": 1606797287000,
+   "trainedUntil": 1606286890000,
+   "tests": 66,
+   "trainMs": 27.172250000061467,
+   "inferenceMs": 0.028291999944485724,
+   "weights": [
+    0,
+    0.006443669100256642,
+    0.40940937844831493,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.5984848484848484,
+    "random": 0.4113636363636365,
+    "shortest": 0.6893939393939394,
+    "distance": 0.6893939393939394,
+    "shipped": 0.15909090909090906,
+    "learned": 0.31060606060606055
+   },
+   "trainedOn": 37
+  },
+  {
+   "id": "09f277a75e23",
+   "ts": 1607073304000,
+   "trainedUntil": 1606797287000,
+   "tests": 67,
+   "trainMs": 21.534666000050493,
+   "inferenceMs": 0.03279199998360127,
+   "weights": [
+    0,
+    -0.006076538928942016,
+    0.415215247429326,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.9029850746268657,
+    "random": 0.7567164179104477,
+    "shortest": 0.21641791044776124,
+    "distance": 0.21641791044776124,
+    "shipped": 0.9925373134328358,
+    "learned": 0.9477611940298508
+   },
+   "trainedOn": 38
+  },
+  {
+   "id": "f76bc71d1735",
+   "ts": 1607928642000,
+   "trainedUntil": 1607073304000,
+   "tests": 66,
+   "trainMs": 25.157375000067987,
+   "inferenceMs": 0.03149999992456287,
+   "weights": [
+    0,
+    0.013577286123151441,
+    0.4272458986825807,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.9772727272727273,
+    "random": 0.8553030303030301,
+    "shortest": 0.5075757575757576,
+    "distance": 0.5075757575757576,
+    "shipped": 0.9166666666666666,
+    "learned": 0.7954545454545454
+   },
+   "trainedOn": 39
+  },
+  {
+   "id": "d8faba2cfac6",
+   "ts": 1609702924000,
+   "trainedUntil": 1607928642000,
+   "tests": 67,
+   "trainMs": 22.849874999956228,
+   "inferenceMs": 0.03070800006389618,
+   "weights": [
+    0,
+    0.018334541776877267,
+    0.4416181170755347,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.23134328358208953,
+    "random": 0.408955223880597,
+    "shortest": 0.15671641791044774,
+    "distance": 0.15671641791044774,
+    "shipped": 0.02238805970149258,
+    "learned": 0.8283582089552239
+   },
+   "trainedOn": 40
+  },
+  {
+   "id": "8ac84ec23c1d",
+   "ts": 1609743559000,
+   "trainedUntil": 1609702924000,
+   "tests": 68,
+   "trainMs": 23.645083000068553,
+   "inferenceMs": 0.031541000003926456,
+   "weights": [
+    0,
+    0.012569929178490234,
+    0.45124723663854793,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8602941176470588,
+    "random": 0.6786764705882353,
+    "shortest": 0.1691176470588235,
+    "distance": 0.1691176470588235,
+    "shipped": 0.9632352941176471,
+    "learned": 0.9926470588235294
+   },
+   "trainedOn": 41
+  },
+  {
+   "id": "e2670f428728",
+   "ts": 1610060952000,
+   "trainedUntil": 1609743559000,
+   "tests": 68,
+   "trainMs": 23.593541999929585,
+   "inferenceMs": 0.02941600000485778,
+   "weights": [
+    0,
+    0.021053279428985425,
+    0.4669787386629282,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.9044117647058824,
+    "random": 0.5573529411764706,
+    "shortest": 0.25735294117647056,
+    "distance": 0.25735294117647056,
+    "shipped": 0.9632352941176471,
+    "learned": 0.7573529411764706
+   },
+   "trainedOn": 42
+  },
+  {
+   "id": "a28a89b9c3fb",
+   "ts": 1612003804000,
+   "trainedUntil": 1610060952000,
+   "tests": 68,
+   "trainMs": 26.72070900001563,
+   "inferenceMs": 0.031457999954000115,
+   "weights": [
+    0,
+    0.03748062179949909,
+    0.4615186189771576,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.7279411764705882,
+    "random": 0.5727941176470588,
+    "shortest": 0.22794117647058823,
+    "distance": 0.22794117647058823,
+    "shipped": 0.4338235294117647,
+    "learned": 0.7426470588235294
+   },
+   "trainedOn": 43
+  },
+  {
+   "id": "09dfb6741f43",
+   "ts": 1612068124000,
+   "trainedUntil": 1612003804000,
+   "tests": 68,
+   "trainMs": 27.858291999902576,
+   "inferenceMs": 0.03133399994112551,
+   "weights": [
+    0,
+    0.03258059965850216,
+    0.4618689386095546,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.03676470588235295,
+    "random": 0.5323529411764706,
+    "shortest": 0.11029411764705879,
+    "distance": 0.11029411764705879,
+    "shipped": 0.8014705882352942,
+    "learned": 0.875
+   },
+   "trainedOn": 44
+  },
+  {
+   "id": "4f78587db031",
+   "ts": 1612554898000,
+   "trainedUntil": 1612068124000,
+   "tests": 68,
+   "trainMs": 29.344959000009112,
+   "inferenceMs": 0.032208000076934695,
+   "weights": [
+    0,
+    0.028827744674592485,
+    0.46155977489079114,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.875,
+    "random": 0.6544117647058824,
+    "shortest": 0.4632352941176471,
+    "distance": 0.4632352941176471,
+    "shipped": 0.34558823529411764,
+    "learned": 0.8308823529411764
+   },
+   "trainedOn": 45
+  },
+  {
+   "id": "b286da9c5ae8",
+   "ts": 1617866537000,
+   "trainedUntil": 1612554898000,
+   "tests": 71,
+   "trainMs": 26.925791000016034,
+   "inferenceMs": 0.03104100003838539,
+   "weights": [
+    0,
+    0.017344268539033692,
+    0.46758760567568775,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.9647887323943662,
+    "random": 0.9640845070422535,
+    "shortest": 0.823943661971831,
+    "distance": 0.823943661971831,
+    "shipped": 0.9929577464788732,
+    "learned": 0.9929577464788732
+   },
+   "trainedOn": 46
+  },
+  {
+   "id": "0504945ee161",
+   "ts": 1618111606000,
+   "trainedUntil": 1617866537000,
+   "tests": 71,
+   "trainMs": 29.841374999959953,
+   "inferenceMs": 0.03162499994505197,
+   "weights": [
+    0,
+    -0.026377847632061066,
+    0.5109509861120848,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8943661971830986,
+    "random": 0.7183098591549296,
+    "shortest": 0.30281690140845074,
+    "distance": 0.30281690140845074,
+    "shipped": 0.9788732394366197,
+    "learned": 0.9647887323943662
+   },
+   "trainedOn": 47
+  },
+  {
+   "id": "387b6fc46c33",
+   "ts": 1618217617000,
+   "trainedUntil": 1618111606000,
+   "tests": 72,
+   "trainMs": 34.853082999936305,
+   "inferenceMs": 0.032915999996475875,
+   "weights": [
+    0,
+    -0.020759156568036587,
+    0.5090319104928064,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.7847222222222222,
+    "random": 0.5298611111111111,
+    "shortest": 0.7708333333333333,
+    "distance": 0.7708333333333333,
+    "shipped": 0.17361111111111108,
+    "learned": 0.22916666666666666
+   },
+   "trainedOn": 48
+  },
+  {
+   "id": "f99d6fa52a56",
+   "ts": 1620027931000,
+   "trainedUntil": 1618217617000,
+   "tests": 74,
+   "trainMs": 32.20404099998996,
+   "inferenceMs": 0.03187499998603016,
+   "weights": [
+    0,
+    -0.02931205102254317,
+    0.48738378443321967,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.9662162162162162,
+    "random": 0.8236486486486486,
+    "shortest": 0.7094594594594594,
+    "distance": 0.7094594594594594,
+    "shipped": 0.9256756756756757,
+    "learned": 0.9662162162162162
+   },
+   "trainedOn": 49
+  },
+  {
+   "id": "6c0652881431",
+   "ts": 1621317751000,
+   "trainedUntil": 1620027931000,
+   "tests": 75,
+   "trainMs": 32.49004100007005,
+   "inferenceMs": 0.05883300001733005,
+   "weights": [
+    0,
+    -0.027180058739756846,
+    0.5073633955560387,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8333333333333334,
+    "random": 0.7213333333333335,
+    "shortest": 0.8733333333333334,
+    "distance": 0.8733333333333334,
+    "shipped": 0.8866666666666667,
+    "learned": 0.8333333333333334
+   },
+   "trainedOn": 50
+  },
+  {
+   "id": "c20284d079ca",
+   "ts": 1621318072000,
+   "trainedUntil": 1621317751000,
+   "tests": 76,
+   "trainMs": 30.396957999910228,
+   "inferenceMs": 0.03245800000149757,
+   "weights": [
+    0,
+    -0.021192713976237416,
+    0.4976351427637761,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8355263157894737,
+    "random": 0.7032894736842104,
+    "shortest": 0.1513157894736842,
+    "distance": 0.1513157894736842,
+    "shipped": 0.9934210526315789,
+    "learned": 0.9671052631578947
+   },
+   "trainedOn": 51
+  },
+  {
+   "id": "708527ed128f",
+   "ts": 1622062057000,
+   "trainedUntil": 1621318072000,
+   "tests": 77,
+   "trainMs": 30.961709000053816,
+   "inferenceMs": 0.03462500008754432,
+   "weights": [
+    0,
+    -0.013516612678889995,
+    0.5005069107359733,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.9675324675324675,
+    "random": 0.8558441558441555,
+    "shortest": 0.9025974025974025,
+    "distance": 0.9025974025974025,
+    "shipped": 0.9805194805194805,
+    "learned": 0.9675324675324675
+   },
+   "trainedOn": 52
+  },
+  {
+   "id": "082717f3f1a4",
+   "ts": 1622531054000,
+   "trainedUntil": 1622062057000,
+   "tests": 78,
+   "trainMs": 32.424833000055514,
+   "inferenceMs": 0.03258300002198666,
+   "weights": [
+    0,
+    0.02211270497171047,
+    0.48363276718618714,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8269230769230769,
+    "random": 0.7929487179487178,
+    "shortest": 0.28846153846153844,
+    "distance": 0.28846153846153844,
+    "shipped": 0.9935897435897436,
+    "learned": 0.9551282051282051
+   },
+   "trainedOn": 53
+  },
+  {
+   "id": "4663597b7655",
+   "ts": 1622620891000,
+   "trainedUntil": 1622531054000,
+   "tests": 78,
+   "trainMs": 36.927417000057176,
+   "inferenceMs": 0.03658399998676032,
+   "weights": [
+    0,
+    0.03762484573388714,
+    0.4949471349246035,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.9551282051282051,
+    "random": 0.46217948717948715,
+    "shortest": 0.10897435897435895,
+    "distance": 0.10897435897435895,
+    "shipped": 0.9423076923076923,
+    "learned": 0.9294871794871795
+   },
+   "trainedOn": 54
+  },
+  {
+   "id": "5517d250a654",
+   "ts": 1625351878000,
+   "trainedUntil": 1622620891000,
+   "tests": 79,
+   "trainMs": 35.00845800002571,
+   "inferenceMs": 0.036958000040613115,
+   "weights": [
+    0,
+    0.046427294202487576,
+    0.49097212286912917,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8291139240506329,
+    "random": 0.6987341772151899,
+    "shortest": 0.20886075949367086,
+    "distance": 0.20886075949367086,
+    "shipped": 0.9936708860759494,
+    "learned": 0.879746835443038
+   },
+   "trainedOn": 55
+  },
+  {
+   "id": "6f51e4a10912",
+   "ts": 1626048343000,
+   "trainedUntil": 1625351878000,
+   "tests": 80,
+   "trainMs": 34.974333000020124,
+   "inferenceMs": 0.035124999936670065,
+   "weights": [
+    0,
+    0.05951204745577072,
+    0.48647202163262104,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.96875,
+    "random": 0.6587500000000002,
+    "shortest": 0.85625,
+    "distance": 0.85625,
+    "shipped": 0.8937499999999999,
+    "learned": 0.23124999999999998
+   },
+   "trainedOn": 56
+  },
+  {
+   "id": "b1b7acab92b1",
+   "ts": 1628290118000,
+   "trainedUntil": 1626048343000,
+   "tests": 81,
+   "trainMs": 34.6023330000462,
+   "inferenceMs": 0.03733299998566508,
+   "weights": [
+    0,
+    0.06639524525825467,
+    0.46458744548808534,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8209876543209877,
+    "random": 0.8154320987654322,
+    "shortest": 0.6234567901234569,
+    "distance": 0.6234567901234569,
+    "shipped": 0.9938271604938271,
+    "learned": 0.9320987654320988
+   },
+   "trainedOn": 57
+  },
+  {
+   "id": "8571a7590b3a",
+   "ts": 1629791827000,
+   "trainedUntil": 1628290118000,
+   "tests": 81,
+   "trainMs": 36.720041000051424,
+   "inferenceMs": 0.036958999931812286,
+   "weights": [
+    0,
+    0.07461504627835139,
+    0.46524337821942857,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.3271604938271605,
+    "random": 0.8358024691358025,
+    "shortest": 0.7345679012345679,
+    "distance": 0.7345679012345679,
+    "shipped": 0.4135802469135803,
+    "learned": 0.9444444444444444
+   },
+   "trainedOn": 58
+  },
+  {
+   "id": "91ccfd5d6329",
+   "ts": 1630909650000,
+   "trainedUntil": 1629791827000,
+   "tests": 83,
+   "trainMs": 35.92679100006353,
+   "inferenceMs": 0.04508399998303503,
+   "weights": [
+    0,
+    0.06577158827178824,
+    0.4730988268216861,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.825301204819277,
+    "random": 0.758433734939759,
+    "shortest": 0.680722891566265,
+    "distance": 0.680722891566265,
+    "shipped": 0.9939759036144578,
+    "learned": 0.9096385542168675
+   },
+   "trainedOn": 59
+  },
+  {
+   "id": "6e00f444c4de",
+   "ts": 1632726534000,
+   "trainedUntil": 1630909650000,
+   "tests": 83,
+   "trainMs": 37.18933299998753,
+   "inferenceMs": 0.0550420000217855,
+   "weights": [
+    0,
+    0.07036195561906027,
+    0.4752953881720478,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.825301204819277,
+    "random": 0.8042168674698794,
+    "shortest": 0.5722891566265059,
+    "distance": 0.5722891566265059,
+    "shipped": 0.9939759036144578,
+    "learned": 0.9819277108433735
+   },
+   "trainedOn": 60
+  },
+  {
+   "id": "9a56cc7c11c1",
+   "ts": 1640058076000,
+   "trainedUntil": 1632726534000,
+   "tests": 87,
+   "trainMs": 44.50508300005458,
+   "inferenceMs": 0.035334000014699996,
+   "weights": [
+    0,
+    0.08390895420523106,
+    0.4833713570234502,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.3505747126436782,
+    "random": 0.9114942528735636,
+    "shortest": 0.6609195402298851,
+    "distance": 0.6609195402298851,
+    "shipped": 0.9252873563218391,
+    "learned": 0.8793103448275863
+   },
+   "trainedOn": 61
+  },
+  {
+   "id": "ad640de56727",
+   "ts": 1641273486000,
+   "trainedUntil": 1640058076000,
+   "tests": 89,
+   "trainMs": 45.83216700004414,
+   "inferenceMs": 0.0381249999627471,
+   "weights": [
+    0,
+    0.07018182970461324,
+    0.49091266232948905,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.9606741573033708,
+    "random": 0.6893258426966292,
+    "shortest": 0.6123595505617977,
+    "distance": 0.6123595505617977,
+    "shipped": 0.07303370786516859,
+    "learned": 0.3876404494382023
+   },
+   "trainedOn": 62
+  },
+  {
+   "id": "772eb532d24b",
+   "ts": 1641892335000,
+   "trainedUntil": 1641273486000,
+   "tests": 90,
+   "trainMs": 40.03066600009333,
+   "inferenceMs": 0.038249999983236194,
+   "weights": [
+    0,
+    0.06703397664293471,
+    0.48628497117143954,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.08333333333333327,
+    "random": 0.5372222222222222,
+    "shortest": 0.5944444444444444,
+    "distance": 0.5944444444444444,
+    "shipped": 0.06111111111111114,
+    "learned": 0.37222222222222223
+   },
+   "trainedOn": 63
+  },
+  {
+   "id": "7a59df49d62c",
+   "ts": 1642153487000,
+   "trainedUntil": 1641892335000,
+   "tests": 91,
+   "trainMs": 38.80912500002887,
+   "inferenceMs": 0.03808299999218434,
+   "weights": [
+    0,
+    0.06894061952075468,
+    0.48330449134760667,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.7197802197802198,
+    "random": 0.6,
+    "shortest": 0.7197802197802198,
+    "distance": 0.7197802197802198,
+    "shipped": 0.7637362637362637,
+    "learned": 0.9615384615384616
+   },
+   "trainedOn": 64
+  },
+  {
+   "id": "fc4fd417ee3d",
+   "ts": 1646527397000,
+   "trainedUntil": 1642153487000,
+   "tests": 92,
+   "trainMs": 92.18645899998955,
+   "inferenceMs": 0.04225000005681068,
+   "weights": [
+    0,
+    0.06895217214037579,
+    0.4822257177420226,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.7880434782608696,
+    "random": 0.6907608695652174,
+    "shortest": 0.7445652173913043,
+    "distance": 0.7445652173913043,
+    "shipped": 0.9945652173913043,
+    "learned": 0.9728260869565217
+   },
+   "trainedOn": 65
+  },
+  {
+   "id": "bf205d10295d",
+   "ts": 1648241597000,
+   "trainedUntil": 1646527397000,
+   "tests": 92,
+   "trainMs": 74.4747910000151,
+   "inferenceMs": 0.09224999998696148,
+   "weights": [
+    0,
+    0.07174170333195332,
+    0.4877285317561834,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.1793478260869565,
+    "random": 0.4668478260869565,
+    "shortest": 0.07065217391304343,
+    "distance": 0.07065217391304343,
+    "shipped": 0.005434782608695652,
+    "learned": 0.9293478260869565
+   },
+   "trainedOn": 66
+  },
+  {
+   "id": "d6609677a5ff",
+   "ts": 1652250035000,
+   "trainedUntil": 1648241597000,
+   "tests": 94,
+   "trainMs": 58.71962500002701,
+   "inferenceMs": 0.04029200004879385,
+   "weights": [
+    0,
+    0.07577483989232009,
+    0.48853503536682663,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.16489361702127656,
+    "random": 0.6313829787234042,
+    "shortest": 0.3670212765957446,
+    "distance": 0.9946808510638299,
+    "shipped": 0.9946808510638299,
+    "learned": 0.8351063829787234
+   },
+   "trainedOn": 67
+  },
+  {
+   "id": "cc2db5b9a20e",
+   "ts": 1652862206000,
+   "trainedUntil": 1652250035000,
+   "tests": 95,
+   "trainMs": 54.7630829999689,
+   "inferenceMs": 0.03995899995788932,
+   "weights": [
+    0.09356923225477143,
+    0.08155236253257862,
+    0.488217788591997,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.5210526315789474,
+    "random": 0.6305263157894735,
+    "shortest": 0.9947368421052631,
+    "distance": 0.9947368421052631,
+    "shipped": 0.1421052631578947,
+    "learned": 0.23684210526315794
+   },
+   "trainedOn": 68
+  },
+  {
+   "id": "2c7f687eaea6",
+   "ts": 1657608110000,
+   "trainedUntil": 1652862206000,
+   "tests": 96,
+   "trainMs": 53.84333299996797,
+   "inferenceMs": 0.04037499998230487,
+   "weights": [
+    0.09317179422534894,
+    0.08855214617181707,
+    0.4464677238947028,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.6197916666666666,
+    "random": 0.51875,
+    "shortest": 0.036458333333333336,
+    "distance": 0.036458333333333336,
+    "shipped": 0.6302083333333334,
+    "learned": 0.953125
+   },
+   "trainedOn": 69
+  },
+  {
+   "id": "84d9201e92d0",
+   "ts": 1662455353000,
+   "trainedUntil": 1657608110000,
+   "tests": 96,
+   "trainMs": 51.8961249999702,
+   "inferenceMs": 0.057792000006884336,
+   "weights": [
+    0.09269591538558114,
+    0.09255660903482284,
+    0.45039773934117505,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.13020833333333334,
+    "random": 0.4156250000000001,
+    "shortest": 0.5364583333333334,
+    "distance": 0.5364583333333334,
+    "shipped": 0.7760416666666667,
+    "learned": 0.4635416666666667
+   },
+   "trainedOn": 70
+  },
+  {
+   "id": "186f0c8e108a",
+   "ts": 1664665971000,
+   "trainedUntil": 1662455353000,
+   "tests": 96,
+   "trainMs": 43.2398749999702,
+   "inferenceMs": 0.039875000016763806,
+   "weights": [
+    0.09223206265299011,
+    0.0973652929640794,
+    0.447907335981062,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.2760416666666667,
+    "random": 0.5979166666666668,
+    "shortest": 0.14062499999999997,
+    "distance": 0.14062499999999997,
+    "shipped": 0.4010416666666667,
+    "learned": 0.8489583333333334
+   },
+   "trainedOn": 71
+  },
+  {
+   "id": "0ae5b2fbaad3",
+   "ts": 1670442754000,
+   "trainedUntil": 1664665971000,
+   "tests": 98,
+   "trainMs": 45.01549999997951,
+   "inferenceMs": 0.04041700006928295,
+   "weights": [
+    0.09180737403218873,
+    0.10235688736681423,
+    0.44804910385261226,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.3724489795918367,
+    "random": 0.7484693877551021,
+    "shortest": 0.7091836734693877,
+    "distance": 0.7091836734693877,
+    "shipped": 0.5051020408163265,
+    "learned": 0.3724489795918367
+   },
+   "trainedOn": 72
+  },
+  {
+   "id": "5a201ecb5d1e",
+   "ts": 1671429743000,
+   "trainedUntil": 1670442754000,
+   "tests": 98,
+   "trainMs": 43.34337500005495,
+   "inferenceMs": 0.04166600003372878,
+   "weights": [
+    0.0911723067042166,
+    0.10343989782064433,
+    0.4333958044219821,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.07653061224489793,
+    "random": 0.6596938775510204,
+    "shortest": 0.3112244897959184,
+    "distance": 0.3112244897959184,
+    "shipped": 0.8520408163265305,
+    "learned": 0.6887755102040816
+   },
+   "trainedOn": 73
+  },
+  {
+   "id": "f4c7349a78a5",
+   "ts": 1678859928000,
+   "trainedUntil": 1671429743000,
+   "tests": 98,
+   "trainMs": 44.02837499999441,
+   "inferenceMs": 0.041333000059239566,
+   "weights": [
+    0.09075454987262806,
+    0.10843906218613983,
+    0.4304153899625244,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.11734693877551022,
+    "random": 0.5673469387755101,
+    "shortest": 0.11734693877551022,
+    "distance": 0.11734693877551022,
+    "shipped": 0.8928571428571428,
+    "learned": 0.8622448979591837
+   },
+   "trainedOn": 74
+  },
+  {
+   "id": "63abdaca08fd",
+   "ts": 1682114702000,
+   "trainedUntil": 1678859928000,
+   "tests": 98,
+   "trainMs": 47.500333999982104,
+   "inferenceMs": 0.04129199997987598,
+   "weights": [
+    0.09029384643664642,
+    0.11185539962531098,
+    0.4346944107749795,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.6479591836734693,
+    "random": 0.43418367346938774,
+    "shortest": 0.21938775510204084,
+    "distance": 0.21938775510204084,
+    "shipped": 0.1581632653061224,
+    "learned": 0.7806122448979591
+   },
+   "trainedOn": 75
+  },
+  {
+   "id": "7d234372fb7d",
+   "ts": 1694416976000,
+   "trainedUntil": 1682114702000,
+   "tests": 98,
+   "trainMs": 53.761457999935374,
+   "inferenceMs": 0.04141700000036508,
+   "weights": [
+    0.0898471303162876,
+    0.11451435417565259,
+    0.43569298538793105,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8622448979591837,
+    "random": 0.6423469387755101,
+    "shortest": 0.8010204081632653,
+    "distance": 0.8010204081632653,
+    "shipped": 0.5153061224489796,
+    "learned": 0.6683673469387754
+   },
+   "trainedOn": 76
+  },
+  {
+   "id": "5aaca0d66627",
+   "ts": 1696714008000,
+   "trainedUntil": 1694416976000,
+   "tests": 98,
+   "trainMs": 50.29404200008139,
+   "inferenceMs": 0.040625000023283064,
+   "weights": [
+    0.08932955973693528,
+    0.11665273571184978,
+    0.42898748167307477,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.6887755102040816,
+    "random": 0.4591836734693877,
+    "shortest": 0.6275510204081632,
+    "distance": 0.6275510204081632,
+    "shipped": 0.05612244897959178,
+    "learned": 0.35204081632653067
+   },
+   "trainedOn": 77
+  },
+  {
+   "id": "d90c59c95950",
+   "ts": 1697180017000,
+   "trainedUntil": 1696714008000,
+   "tests": 98,
+   "trainMs": 51.069332999992184,
+   "inferenceMs": 0.03829199995379895,
+   "weights": [
+    0.06471973455600759,
+    0.12086451770615181,
+    0.42304285099301736,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.4846938775510204,
+    "random": 0.5096938775510204,
+    "shortest": 0.413265306122449,
+    "distance": 0.413265306122449,
+    "shipped": 0.4744897959183673,
+    "learned": 0.5663265306122449
+   },
+   "trainedOn": 78
+  },
+  {
+   "id": "b96af407cd79",
+   "ts": 1698824753000,
+   "trainedUntil": 1697180017000,
+   "tests": 99,
+   "trainMs": 49.366832999978215,
+   "inferenceMs": 0.03783299995120615,
+   "weights": [
+    0.059255964230267126,
+    0.12441706452799123,
+    0.4200050911405523,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.06565656565656561,
+    "random": 0.48686868686868684,
+    "shortest": 0.7020202020202021,
+    "distance": 0.7020202020202021,
+    "shipped": 0.06565656565656561,
+    "learned": 0.2676767676767677
+   },
+   "trainedOn": 79
+  },
+  {
+   "id": "1d3dd47d7637",
+   "ts": 1699134624000,
+   "trainedUntil": 1698824753000,
+   "tests": 100,
+   "trainMs": 49.302832999965176,
+   "inferenceMs": 0.04220899997744709,
+   "weights": [
+    0.056051166372770224,
+    0.12910289101403455,
+    0.41057476791384934,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.555,
+    "random": 0.48749999999999993,
+    "shortest": 0.765,
+    "distance": 0.755,
+    "shipped": 0.06500000000000006,
+    "learned": 0.22499999999999998
+   },
+   "trainedOn": 80
+  },
+  {
+   "id": "ff08a02866d5",
+   "ts": 1704947639000,
+   "trainedUntil": 1699134624000,
+   "tests": 100,
+   "trainMs": 47.3623329999391,
+   "inferenceMs": 0.04137500002980232,
+   "weights": [
+    0.053539052806486034,
+    0.13449616716643373,
+    0.3992480985742941,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.845,
+    "random": 0.555,
+    "shortest": 0.22499999999999998,
+    "distance": 0.22499999999999998,
+    "shipped": 0.6749999999999999,
+    "learned": 0.895
+   },
+   "trainedOn": 81
+  },
+  {
+   "id": "09244af7ab71",
+   "ts": 1705483184000,
+   "trainedUntil": 1704947639000,
+   "tests": 101,
+   "trainMs": 62.75195800000802,
+   "inferenceMs": 0.04349999991245568,
+   "weights": [
+    0.053321002333121086,
+    0.13457714887582856,
+    0.4055853636052801,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.905940594059406,
+    "random": 0.6841584158415843,
+    "shortest": 0.7277227722772277,
+    "distance": 0.7178217821782178,
+    "shipped": 0.9752475247524752,
+    "learned": 0.9752475247524752
+   },
+   "trainedOn": 82
+  },
+  {
+   "id": "b9ca39062455",
+   "ts": 1712449683000,
+   "trainedUntil": 1705483184000,
+   "tests": 101,
+   "trainMs": 63.74304099997971,
+   "inferenceMs": 0.06033400003798306,
+   "weights": [
+    0.051082650017953535,
+    0.1495643894796603,
+    0.4019375352299565,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.5792079207920793,
+    "random": 0.596039603960396,
+    "shortest": 0.1732673267326733,
+    "distance": 0.1732673267326733,
+    "shipped": 0.1633663366336634,
+    "learned": 0.806930693069307
+   },
+   "trainedOn": 83
+  },
+  {
+   "id": "58c28eb13da5",
+   "ts": 1720409297000,
+   "trainedUntil": 1712449683000,
+   "tests": 101,
+   "trainMs": 54.820917000062764,
+   "inferenceMs": 0.09437499998603016,
+   "weights": [
+    0.05108080740706019,
+    0.1519359644527916,
+    0.4030483663784561,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8762376237623762,
+    "random": 0.6326732673267327,
+    "shortest": 0.5594059405940595,
+    "distance": 0.5594059405940595,
+    "shipped": 0.9653465346534653,
+    "learned": 0.806930693069307
+   },
+   "trainedOn": 84
+  },
+  {
+   "id": "966720af9470",
+   "ts": 1730190863000,
+   "trainedUntil": 1720409297000,
+   "tests": 102,
+   "trainMs": 56.14416699996218,
+   "inferenceMs": 0.052041999995708466,
+   "weights": [
+    0.04855439067622482,
+    0.15034277949176128,
+    0.4042579482377033,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.2598039215686274,
+    "random": 0.507843137254902,
+    "shortest": 0.8970588235294117,
+    "distance": 0.8774509803921569,
+    "shipped": 0.08333333333333338,
+    "learned": 0.10294117647058822
+   },
+   "trainedOn": 85
+  },
+  {
+   "id": "5629947a2ff3",
+   "ts": 1732232610000,
+   "trainedUntil": 1730190863000,
+   "tests": 107,
+   "trainMs": 57.142541000037454,
+   "inferenceMs": 0.051915999967604876,
+   "weights": [
+    0.046421199077861276,
+    0.15340690936885976,
+    0.3976128835293279,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8177570093457943,
+    "random": 0.8850467289719627,
+    "shortest": 0.7523364485981309,
+    "distance": 0.9953271028037383,
+    "shipped": 0.9953271028037383,
+    "learned": 0.9953271028037383
+   },
+   "trainedOn": 86
+  },
+  {
+   "id": "437e4e3252a1",
+   "ts": 1732649977000,
+   "trainedUntil": 1732232610000,
+   "tests": 107,
+   "trainMs": 53.049416000023484,
+   "inferenceMs": 0.05516699992585927,
+   "weights": [
+    0.1035561753624011,
+    0.14570940429635026,
+    0.40525934668952623,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.3317757009345795,
+    "random": 0.47710280373831776,
+    "shortest": 0.1074766355140187,
+    "distance": 0.1074766355140187,
+    "shipped": 0.9299065420560747,
+    "learned": 0.9579439252336448
+   },
+   "trainedOn": 87
+  },
+  {
+   "id": "49423a288b65",
+   "ts": 1735264291000,
+   "trainedUntil": 1732649977000,
+   "tests": 107,
+   "trainMs": 54.19945800001733,
+   "inferenceMs": 0.05279099999461323,
+   "weights": [
+    0.10357392260370547,
+    0.15528528208370812,
+    0.4045837602487776,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.602803738317757,
+    "random": 0.49112149532710275,
+    "shortest": 0.014018691588785048,
+    "distance": 0.014018691588785048,
+    "shipped": 0.8831775700934579,
+    "learned": 0.9392523364485981
+   },
+   "trainedOn": 88
+  },
+  {
+   "id": "8263b7f09898",
+   "ts": 1736742614000,
+   "trainedUntil": 1735264291000,
+   "tests": 107,
+   "trainMs": 57.099500000011176,
+   "inferenceMs": 0.07070799998473376,
+   "weights": [
+    0.10196388568740232,
+    0.15600157847778404,
+    0.4116454405229715,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.25700934579439255,
+    "random": 0.447196261682243,
+    "shortest": 0.836448598130841,
+    "distance": 0.7990654205607476,
+    "shipped": 0.9018691588785046,
+    "learned": 0.294392523364486
+   },
+   "trainedOn": 89
+  },
+  {
+   "id": "672e3806c684",
+   "ts": 1742863255000,
+   "trainedUntil": 1736742614000,
+   "tests": 107,
+   "trainMs": 67.91375000006519,
+   "inferenceMs": 0.04387499997392297,
+   "weights": [
+    0.09786513882902775,
+    0.1631269629716827,
+    0.4007228812882931,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.4065420560747664,
+    "random": 0.5948598130841121,
+    "shortest": 0.34112149532710284,
+    "distance": 0.34112149532710284,
+    "shipped": 0.6401869158878505,
+    "learned": 0.630841121495327
+   },
+   "trainedOn": 90
+  },
+  {
+   "id": "68199e64b318",
+   "ts": 1743033312000,
+   "trainedUntil": 1742863255000,
+   "tests": 107,
+   "trainMs": 64.88349999999627,
+   "inferenceMs": 0.04587499995250255,
+   "weights": [
+    0.09647201130454883,
+    0.16519146291404685,
+    0.4000714823742141,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8177570093457943,
+    "random": 0.585981308411215,
+    "shortest": 0.08878504672897197,
+    "distance": 0.08878504672897197,
+    "shipped": 0.9299065420560747,
+    "learned": 0.911214953271028
+   },
+   "trainedOn": 91
+  },
+  {
+   "id": "f6302de32c77",
+   "ts": 1744337655000,
+   "trainedUntil": 1743033312000,
+   "tests": 108,
+   "trainMs": 70.03991699998733,
+   "inferenceMs": 0.04579200001899153,
+   "weights": [
+    0.09375849245241394,
+    0.16612457577138143,
+    0.40589024265926327,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.26388888888888895,
+    "random": 0.5800925925925926,
+    "shortest": 0.16203703703703706,
+    "distance": 0.16203703703703706,
+    "shipped": 0.01388888888888893,
+    "learned": 0.8009259259259259
+   },
+   "trainedOn": 92
+  },
+  {
+   "id": "c324ea3d70e0",
+   "ts": 1746747820000,
+   "trainedUntil": 1744337655000,
+   "tests": 109,
+   "trainMs": 118.93283299996983,
+   "inferenceMs": 0.09991700004320592,
+   "weights": [
+    0.092552397653834,
+    0.16716939905571984,
+    0.41148183426479734,
+    0,
+    0
+   ],
+   "apfd": {
+    "listed": 0.8486238532110092,
+    "random": 0.7316513761467891,
+    "shortest": 0.68348623853211,
+    "distance": 0.6651376146788991,
+    "shipped": 0.8486238532110092,
+    "learned": 0.8577981651376146
+   },
+   "trainedOn": 93
+  }
+ ]
+}

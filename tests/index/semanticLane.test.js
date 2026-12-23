@@ -226,10 +226,9 @@ describe.each([['src', queryCodeIndex], ['index-core', coreQuery]])('semantic la
 });
 
 describe('semantic lane build and failure modes', () => {
-  it('keeps the shipped mirror byte-identical to the source module', async () => {
+  it('keeps one implementation: the source module only re-exports the shipped file', async () => {
     const a = await fs.readFile(new URL('../../src/index/semanticLane.js', import.meta.url), 'utf8');
-    const b = await fs.readFile(new URL('../../template_project/.claude/ukit/index/lib/semantic-lane.mjs', import.meta.url), 'utf8');
-    expect(b).toBe(a);
+    expect(a.replace(/^\/\/.*\n/gm, '')).toBe("export * from '../../template_project/.claude/ukit/index/lib/semantic-lane.mjs';\n");
   });
 
   it('times out quickly on a hanging endpoint (query side)', async () => {
