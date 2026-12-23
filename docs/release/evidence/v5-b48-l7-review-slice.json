@@ -141,6 +141,13 @@
    "adds": "The route of this session is not written yet",
    "contract": "a review asked before the route exists names the next step instead of asking the owner to retype",
    "test": "tests/trace/b48/l5-expansion-deadline.test.js"
+  },
+  {
+   "commit": "20adaa5d987020d2eeecfeacb9f7f3e32524a9a2",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "candidateNow",
+   "contract": "each recorded reviewer call names the code state it looked at; the verdict still opens and closes nothing",
+   "test": "tests/trace/b48/l7-candidate-results.test.js"
   }
  ],
  "scope": {
