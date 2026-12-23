@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { resetNativeBackendCache } from '../../template_project/.claude/ukit/index/lib/native.mjs';
 import { resolveHostBinary } from './helpers/hostBinary.js';
+import { STRIP_SAMPLES } from './helpers/stripSamples.js';
 
 const repo = path.resolve(import.meta.dirname, '..', '..');
 // The op-logging wrapper below is a /bin/sh script: only the two tests that use it skip on win32.
@@ -48,6 +49,9 @@ const FILES = {
   'src/styles/main.css': '.a { color: red; }\n',
   'src/styles/theme.scss': '$c: red;\n.b { color: $c; }\n',
   'README.md': '# fixture\n',
+  // the imports found in these depend on the comments that were stripped; a component is stripped by JS in both modes
+  ...Object.fromEntries(Object.entries(STRIP_SAMPLES).map(([name, text]) => [`src/strip/${name}`, text])),
+  'src/strip/cmp.vue': '<script>\nimport a from "./a.js" // c\n</script>\n',
 };
 function write(root, rel, content) {
   const abs = path.join(root, rel);
@@ -82,9 +86,11 @@ describe.skipIf(!realBin)('native adoption parity (JS reference vs forced-native
         setMode('js'); await buildCodeIndex({ rootDir: jsRoot });
         setMode('native', spy.bin); await buildCodeIndex({ rootDir: natRoot });
         expect(spy.ops()).toMatch(/"op":"(discover|hash)"/);
+        expect(spy.ops()).toContain('"op":"strip"');
         const js = snapshot(jsRoot); const nat = snapshot(natRoot);
         expect(allHashes(js).length).toBeGreaterThanOrEqual(4);
         expect(allHashes(nat)).toEqual(allHashes(js));
+        expect(JSON.stringify(js['imports.json'])).toContain('./y.js');
         expect(nat).toEqual(js);
       });
 
