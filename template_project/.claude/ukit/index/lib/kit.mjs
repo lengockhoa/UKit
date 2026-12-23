@@ -42,6 +42,11 @@ export function isTestLikeFile(filePath) {
 
 // Values
 export const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
+/** Replaces a file in one step: readers see the old text or the new one. */
+export function writeAtomic(target, text) {
+  const tmp = `${target}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+  try { fs.writeFileSync(tmp, text); fs.renameSync(tmp, target); } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch { /* swept later */ } throw e; }
+}
 export const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 export const unique = (values = []) => [...new Set(values.filter(Boolean))];
 export const packageNameOf = (spec) => spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/');

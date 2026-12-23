@@ -25,6 +25,7 @@ use serde_json::{json, Value};
 
 use crate::discover::{hash_file, is_contained};
 use crate::hash::safe_relative;
+use crate::kept::{Kept, KeptRef};
 use crate::protocol::error;
 
 const MAX_NODES: usize = 400_000;
@@ -68,6 +69,12 @@ pub struct ImpactRequest {
     pub tests_map: Option<Vec<TestsEntry>>,
     #[serde(default)]
     pub tests_map_path: Option<String>,
+    /// The kept graph, sent instead of `edges` and `testsMap`. `files` then names every node.
+    #[serde(default)]
+    pub kept: Option<KeptRef>,
+    /// With `kept`: tests whose path does not show that they are one.
+    #[serde(default)]
+    pub odd_tests: Vec<String>,
     #[serde(default)]
     pub files: Vec<String>,
     #[serde(default = "yes")]
@@ -86,7 +93,7 @@ fn yes() -> bool {
     true
 }
 
-const EXTS: &[&str] = &[
+pub(crate) const EXTS: &[&str] = &[
     ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx", ".mts", ".cts", ".json", ".vue", ".svelte",
 ];
 const CODE_EXTS: &[&str] = &[
@@ -232,7 +239,7 @@ fn segment_path(dir: &Path, digest: &str) -> std::path::PathBuf {
     cache_dir(dir).join("segments").join(format!("{digest}.json"))
 }
 
-fn sha_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -789,6 +796,10 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
         Ok(e) => e,
         Err(m) => return error("graph", m),
     };
+    let mut kept = match req.kept.as_ref().map(Kept::new).transpose() {
+        Ok(k) => k,
+        Err(m) => return error("graph", m),
+    };
     let state_dir = Path::new(&req.state_dir);
     let versions = Versions {
         snapshot_id: req.snapshot_id.clone(),
@@ -855,6 +866,10 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
     }
     for t in &tests_map {
         graph_nodes.insert(t.source_file.clone());
+    }
+    if let Some(k) = &req.kept {
+        dynamic_edges.extend(k.dynamic.iter().cloned());
+        spawn_owners.extend(k.spawn.iter().cloned());
     }
 
     // Hash current disk state for nodes plus everything previously tracked.
@@ -968,6 +983,15 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
         if steps % 4096 == 0 && ctx.cancel.load(Ordering::Relaxed) {
             return json!({"ok": false, "cancelled": true});
         }
+        if let Some(k) = kept.as_mut() {
+            match k.importers_among(&n, &known) {
+                Ok(parents) if !parents.is_empty() => {
+                    reverse.insert(n.clone(), parents);
+                }
+                Ok(_) => {}
+                Err(m) => return error("graph", m),
+            }
+        }
         if let Some(parents) = reverse.get(&n) {
             for p in parents {
                 if affected.insert(p.clone()) {
@@ -981,7 +1005,14 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
     for s in &seeds {
         // Fixtures, generators, data, docs: a change with no graph evidence
         // is never proof of non-impact.
-        if !is_test_path(s) && !graph_nodes.contains(s) && !reverse.contains_key(s) {
+        if is_test_path(s) || graph_nodes.contains(s) || reverse.contains_key(s) {
+            continue;
+        }
+        let node = kept.as_mut().map_or(Ok(false), |k| k.is_node(s));
+        if let Err(m) = node {
+            return error("graph", m);
+        }
+        if node == Ok(false) {
             reasons.insert(format!("unindexed-change:{s}"));
         }
     }
@@ -993,8 +1024,15 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
         test_set.extend(t.tests.iter().map(|s| s.as_str()));
         direct.insert(t.source_file.as_str(), &t.tests);
     }
+    test_set.extend(req.odd_tests.iter().map(|s| s.as_str()));
     let mut affected_tests: BTreeSet<String> = BTreeSet::new();
     for a in &affected {
+        if let Some(k) = kept.as_mut() {
+            match k.tests_of(a) {
+                Ok(ts) => affected_tests.extend(ts.into_iter().filter(|t| current.contains_key(t))),
+                Err(m) => return error("graph", m),
+            }
+        }
         if current.contains_key(a) && (test_set.contains(a.as_str()) || is_test_path(a)) {
             affected_tests.insert(a.clone());
         }
@@ -1073,7 +1111,10 @@ pub fn impact(req: &ImpactRequest, ctx: &Ctx) -> Value {
         "persisted": persisted,
         "commit": commit,
         "authority": "native",
-        "provenUnaffected": proven_unaffected,
+        // With the kept graph the proven tests are not listed: they are the known ones that are neither affected nor absent.
+        "provenUnaffected": if kept.is_some() { Value::Null } else { json!(proven_unaffected) },
+        "absent": if kept.is_some() { json!(to_hash.iter().filter(|p| !current.contains_key(*p)).collect::<Vec<_>>()) } else { Value::Null },
+        "shardsRead": kept.as_ref().map(Kept::read),
         "evidence": { "testResults": null, "source": "graph-state-only" },
         "state": {
             "schema": CHECKPOINT_SCHEMA, "graphRevision": graph_revision, "snapshotId": req.snapshot_id,

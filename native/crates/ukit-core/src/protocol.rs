@@ -203,7 +203,7 @@ fn handle_v1(raw: &[u8], ctx: &Ctx) -> Value {
             Err(e) => error("bad-request", format!("invalid schedule request: {e}")),
         },
         "select" => match serde_json::from_slice::<SelectRequest>(raw) {
-            Ok(req) => select(&req),
+            Ok(req) => select(req),
             Err(e) => error("bad-request", format!("invalid select request: {e}")),
         },
         "judge" => match serde_json::from_slice::<JudgeRequest>(raw) {

@@ -17,6 +17,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+use crate::kept::{Kept, KeptRef};
 use crate::protocol::{error, PROTOCOL_VERSION};
 use crate::schedule::text_order;
 
@@ -73,7 +74,11 @@ pub struct Store {
 pub struct SelectRequest {
     pub names: Vec<String>,
     /// importer, imported
+    #[serde(default)]
     pub edges: Vec<(usize, usize)>,
+    /// The kept graph, sent instead of `edges`: only what the change reaches is read from it.
+    #[serde(default)]
+    pub kept: Option<KeptRef>,
     /// directory prefix of a workspace package, files that use it by name
     #[serde(default)]
     pub links: Vec<(String, Vec<usize>)>,
@@ -305,7 +310,73 @@ impl Evidence<'_> {
     }
 }
 
-pub fn select(req: &SelectRequest) -> Value {
+/// Reads the part of the kept graph this question needs: everything the seeds reach, and all that the asked tests among it use.
+fn expand(req: &mut SelectRequest, at: &KeptRef) -> Result<usize, String> {
+    let mut kept = Kept::new(at)?;
+    let mut ids: HashMap<String, usize> = req.names.iter().cloned().enumerate().map(|(i, f)| (f, i)).collect();
+    let mut id = |names: &mut Vec<String>, f: String| {
+        *ids.entry(f).or_insert_with_key(|f| {
+            names.push(f.clone());
+            names.len() - 1
+        })
+    };
+    let mut queue: Vec<usize> = req.seeds.iter().map(|s| s.node).collect();
+    let mut reached: HashSet<usize> = queue.iter().copied().collect();
+    let mut i = 0;
+    while i < queue.len() {
+        let from = queue[i];
+        i += 1;
+        let mut next = Vec::new();
+        for f in kept.importers(&req.names[from])? {
+            let p = id(&mut req.names, f);
+            req.edges.push((p, from));
+            next.push(p);
+        }
+        next.extend(req.links.iter().filter(|l| req.names[from].starts_with(l.0.as_str())).flat_map(|l| l.1.iter().copied()));
+        next.extend(req.hidden.iter().filter(|h| h.0 == from).map(|h| h.1));
+        queue.extend(next.into_iter().filter(|p| reached.insert(*p)));
+    }
+    let mut stack: Vec<usize> = req.tests.iter().map(|t| t.node).filter(|t| reached.contains(t)).collect();
+    let mut seen: HashSet<usize> = stack.iter().copied().collect();
+    while let Some(from) = stack.pop() {
+        for f in kept.imports(&req.names[from])? {
+            let to = id(&mut req.names, f);
+            req.edges.push((from, to));
+            if seen.insert(to) {
+                stack.push(to);
+            }
+        }
+    }
+    Ok(kept.read())
+}
+
+/// Answers one question. With the kept graph, `names` of the answer lists the files its numbers mean and `reached` those the
+/// change reaches; a test that is neither asked about nor reached keeps the proof the caller has for it.
+pub fn select(mut req: SelectRequest) -> Value {
+    let n = req.names.len();
+    let valid = |i: usize| i < n;
+    if let Some(at) = req.kept.take() {
+        if !req.seeds.iter().map(|s| s.node).chain(req.tests.iter().map(|t| t.node)).chain(req.links.iter().flat_map(|l| l.1.iter().copied())).chain(req.hidden.iter().flat_map(|h| [h.0, h.1])).all(valid) {
+            return error("graph", "a file is not one of the names");
+        }
+        if !req.edges.is_empty() {
+            return error("bad-request", "either edges or the kept graph");
+        }
+        let read = match expand(&mut req, &at) {
+            Ok(n) => n,
+            Err(m) => return error("graph", m),
+        };
+        let mut answer = decide(&req);
+        if answer["ok"] == json!(true) {
+            answer["names"] = json!(req.names);
+            answer["shardsRead"] = json!(read);
+        }
+        return answer;
+    }
+    decide(&req)
+}
+
+fn decide(req: &SelectRequest) -> Value {
     let n = req.names.len();
     let nodes = req.edges.iter().flat_map(|e| [e.0, e.1])
         .chain(req.links.iter().flat_map(|l| l.1.iter().copied()))
@@ -332,6 +403,10 @@ pub fn select(req: &SelectRequest) -> Value {
             fwd[from].push(to);
             rev[to].push(from);
         }
+    }
+    // The way shown for a test does not depend on the order in which the edges came.
+    for list in fwd.iter_mut().chain(rev.iter_mut()) {
+        list.sort_by(|a, b| text_order(&req.names[*a], &req.names[*b]));
     }
     let mut hidden: HashMap<usize, Vec<(usize, usize)>> = HashMap::new();
     for &(from, to, relation) in &req.hidden {
@@ -438,7 +513,7 @@ pub fn select(req: &SelectRequest) -> Value {
         };
         answers.push(row);
     }
-    json!({ "ok": true, "protocol": PROTOCOL_VERSION, "runner": runner, "via": via, "tests": answers })
+    json!({ "ok": true, "protocol": PROTOCOL_VERSION, "runner": runner, "via": via, "reached": queue, "tests": answers })
 }
 
 #[cfg(test)]
@@ -451,7 +526,7 @@ mod tests {
         for (k, v) in extra.as_object().unwrap() {
             r[k] = v.clone();
         }
-        select(&serde_json::from_value(r).unwrap())
+        select(serde_json::from_value(r).unwrap())
     }
     fn classes(v: &Value) -> Vec<String> {
         v["tests"].as_array().unwrap().iter().map(|t| format!("{}:{}", t["class"].as_str().unwrap(), t["why"].as_str().unwrap())).collect()

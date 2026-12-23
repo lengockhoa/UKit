@@ -149,7 +149,7 @@ export function declaredNeeds(root, config = readJson(path.join(root, '.ukit', '
 }
 export const needsOf = (needs, test) => needs.filter((n) => inPaths(n.tests, test));
 
-const POLICY_FILES = ['uve.mjs', 'uve-evidence-inputs.mjs', 'uve-candidate.mjs', 'uve-worker-protocol.mjs', 'uve-resources.mjs', 'uve-test-index.mjs', 'test-batches.mjs', 'test-batches-adapters.mjs', 'test-batches-junit.mjs', 'test-batches-playwright.mjs', 'lib/batch-kit.mjs'];
+const POLICY_FILES = ['uve.mjs', 'uve-graph-store.mjs', 'uve-evidence-inputs.mjs', 'uve-candidate.mjs', 'uve-worker-protocol.mjs', 'uve-resources.mjs', 'uve-test-index.mjs', 'test-batches.mjs', 'test-batches-adapters.mjs', 'test-batches-junit.mjs', 'test-batches-playwright.mjs', 'lib/batch-kit.mjs'];
 let policyMemo = null;
 /** Digest of the shipped code that selects, runs and judges tests: evidence made under other rules is not comparable. */
 export const policyFingerprint = () => (policyMemo ??= sha(POLICY_FILES.map((f) => { try { return `${f}:${sha(fs.readFileSync(path.join(HERE, f)))}`; } catch { return `${f}:missing`; } }).join('\n')));

@@ -2288,6 +2288,19 @@ items:
     packs:
       - core
 
+  - id: ukit-index-uve-graph-store
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-graph-store.mjs
+    targetPath: .claude/ukit/index/uve-graph-store.mjs
+    requires:
+      - ukit-index-kit-lib
+      - ukit-index-impact-lib
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-uve-test-index
     type: config
     sourceTemplate: .claude/ukit/index/uve-test-index.mjs

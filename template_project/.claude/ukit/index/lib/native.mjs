@@ -523,5 +523,6 @@ export async function nativeImpact(request, { candidateId = 'adhoc', ...options 
       }
     }
   } catch { /* fall through to JS */ }
+  if (request.kept) return { ok: false, backend: null, reason: 'kept-graph-needs-native' }; // the JS twin reads whole lists: the caller sends them
   return { ...computeImpact(request), backend: 'js' };
 }

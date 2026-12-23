@@ -21,6 +21,7 @@ pub mod grep;
 pub mod hash;
 pub mod impact;
 pub mod judge;
+pub mod kept;
 pub mod protocol;
 pub mod schedule;
 pub mod select;

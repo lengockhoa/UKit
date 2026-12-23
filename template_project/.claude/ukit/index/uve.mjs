@@ -15,13 +15,14 @@ import { isBuiltin } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { RANK_MODEL, rank } from './uve-rank.mjs';
+import { dropGraph, keepGraph, meanings, storedPath } from './uve-graph-store.mjs';
 import { WAIT_MS, askTogether, askTogetherSync, questionKey, untouchedSince } from './uve-inflight.mjs';
 import { nativeImpact, resolveNativeBackend, runNativeOpSync } from './lib/native.mjs';
 import { isJvmFile } from './lib/batch-kit.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
 import { GENERATED_RE, projectFiles } from './uve-candidate.mjs';
 import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, inPaths, isRunnerInput, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
-import { packageNameOf, readJson, readText, realOf, sha256, toPosix } from './lib/kit.mjs';
+import { packageNameOf, readJson, readText, realOf, sha256, toPosix, writeAtomic } from './lib/kit.mjs';
 export { sha256 };
 
 export const UVE_SCHEMA = 1;
@@ -184,6 +185,13 @@ export function buildGraph(root, index) {
   const packages = new Map(); // file -> its non-relative import specifiers
   const add = (m, k, v) => { let s = m.get(k); if (!s) m.set(k, s = new Set()); s.add(v); };
   const memo = new Map();
+  // Where the file system answers a path in another way than the kept graph's rule (the first of its meanings the index knows).
+  // Null when one stored path has two answers (`./dir` and `./dir/`): then that graph cannot stand for this one.
+  let overrides = new Map(); const answers = new Map();
+  const compare = (base, hit) => {
+    const at = storedPath(base); if (answers.has(at)) { if (answers.get(at) !== hit) overrides = null; return; } answers.set(at, hit);
+    if (hit !== at && (known.has(at) || hit !== `${at}.js`) && hit !== (meanings(at).find((c) => known.has(c)) ?? null)) overrides?.set(at, hit);
+  };
   const resolve = (from, spec) => {
     const key = `${path.posix.dirname(from)}\0${spec}`;
     if (memo.has(key)) return memo.get(key);
@@ -191,6 +199,7 @@ export function buildGraph(root, index) {
     let hit = null;
     if (!base.startsWith('..')) {
       for (const c of [base, ...RESOLVE_EXT.map((e) => base + e), ...RESOLVE_EXT.map((e) => `${base}/index${e}`)]) if ((hit = fileAt(c))) break;
+      compare(base, hit);
     }
     memo.set(key, hit);
     return hit;
@@ -221,7 +230,7 @@ export function buildGraph(root, index) {
   };
   const mapped = new Set((index.testsMap ?? []).flatMap((m) => m.tests ?? [])); // tied to their sources by the tests map
   const indexedSha = new Map(index.files.map((f) => [f.filePath, f.sha256]));
-  const graph = { fwd, rev, unresolved, nodes, known, packages, indexedSha, reader, mapped, ...projectSpecifiers(root, index, packages) };
+  const graph = { fwd, rev, overrides, unresolved, nodes, known, packages, indexedSha, reader, mapped, ...projectSpecifiers(root, index, packages) };
   let support = null;
   Object.defineProperty(graph, 'support', { enumerable: false, get: () => (support ??= runnerSupport(root, graph, resolve)) });
   return graph;
@@ -530,18 +539,20 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
   const needed = needsOf(shared.needs ?? [], testFile); const loose = needed.find((n) => !n.version); // a named version is the project's word that the same version gives the same answer
   if (loose) reason ??= `needs ${loose.kind} "${loose.name}", whose version is not declared`;
   const { contracts, needs, common, envValues, ...rest } = shared; // eslint-disable-line no-unused-vars
-  const env = Object.fromEntries([...new Set([...Object.keys(envValues ?? {}), ...ext.env, ...run.env])].sort().map((n) => [n, process.env[n] === undefined ? null : sha256(`${n}\0${process.env[n]}`)]));
+  const env = Object.fromEntries([...new Set([...Object.keys(envValues ?? {}), ...ext.env, ...run.env])].sort().map((n) => [n, valueDigest(n)]));
   const sources = { ...ext.sources, ...files };
   const key = sha256(canonical({ test: testFile, own, sources, support: run.files, packages: ext.packages, inputs: ext.inputs, contract, ...(needed.length ? { needed } : {}), env, common, shared: rest }));
   const secret = readIntegrityKey();
   const short = (v) => sha256(canonical(v ?? null)).slice(0, 16);
   const each = (label, m) => Object.fromEntries(Object.entries(m ?? {}).map(([k, v]) => [`${label} ${k}`, short(v)]));
   const parts = { ...each('source', sources), ...each('runner file', run.files), ...each('package', ext.packages), ...each('declared input', ext.inputs), 'external contract': short(contract), ...each('needed service', Object.fromEntries(needed.map((n) => [`${n.kind} ${n.name}`, n]))),
-    ...(secret ? Object.fromEntries(Object.entries(env).map(([n, v]) => [`environment ${n}`, v === null ? 'unset' : crypto.createHmac('sha256', secret).update(v).digest('hex').slice(0, 16)])) : {}),
+    ...(secret ? Object.fromEntries(Object.keys(env).map((n) => [`environment ${n}`, keyedValue(secret, n) ?? 'unset'])) : {}),
     ...each('config', common?.config), ...each('dependency manifest', common?.manifests), 'shared fixtures': short([common?.fixtures, rest.fixtures]), 'generated data': short(common?.generated),
     ...each('toolchain', common?.toolchain), platform: short([common?.platform, rest.target, rest.env]), 'verification policy': short(common?.policy), runner: short(rest.runner) };
-  return { key, reason, parts, env: secret ? crypto.createHmac('sha256', secret).update(canonical(env)).digest('hex') : null };
+  return { key, reason, parts, env: secret ? Object.fromEntries(Object.keys(env).map((n) => [n, keyedValue(secret, n)])) : null };
 }
+const valueDigest = (name) => (process.env[name] === undefined ? null : sha256(`${name}\0${process.env[name]}`));
+const keyedValue = (secret, name) => { const v = valueDigest(name); return v && crypto.createHmac('sha256', secret).update(v).digest('hex').slice(0, 16); };
 export const evidenceKey = (testFile, graph, hasher, shared) => evidenceFingerprint(testFile, graph, hasher, shared).key;
 
 // ---------------------------------------------------------------- content-addressed evidence store
@@ -598,23 +609,44 @@ export function stateDirSafe(root, dir) {
 }
 
 // Whole-file replacement: a reader sees the old text or the new one, and an interrupted write leaves only a temp file.
-function writeAtomic(target, text) {
-  const tmp = `${target}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  try { fs.writeFileSync(tmp, text); fs.renameSync(tmp, target); } catch (e) { try { fs.rmSync(tmp, { force: true }); } catch { /* swept later */ } throw e; }
-}
-
 // Last recorded pass per test file. Explains a miss ("these inputs changed"); it is never a reason to reuse anything.
 const latestDir = (root) => path.join(root, '.ukit', 'storage', 'uve', 'latest');
 const latestPath = (root, testFile) => path.join(latestDir(root), `${sha256(testFile).slice(0, 32)}.json`);
-// The environment of the last pass of a test, whether or not that pass can be used again. The native op compares files only.
-const envPath = (root, testFile) => latestPath(root, testFile).replace(/json$/, 'env');
-const sameEnv = (root, testFile, env) => Boolean(env) && stateDirSafe(root, latestDir(root)) && readText(envPath(root, testFile))?.trim() === env;
-const keepEnv = (root, testFile, env) => { if (!stateDirSafe(root, latestDir(root))) return true; try { fs.mkdirSync(latestDir(root), { recursive: true }); writeAtomic(envPath(root, testFile), `${env}\n`); return true; } catch { return false; } };
+// The environment of the last pass of every test, whether or not that pass can be used again: the native op compares files only.
+// One signed file, tests with equal environments in one group. A name in it stands with a keyed digest of its value.
+const environmentsPath = (root) => path.join(latestDir(root), 'environments.json');
+const contractOf = (shared, f) => sha256(canonical(shared.contracts?.[f] ?? null)).slice(0, 16);
+function readEnvironments(root, shared) {
+  const text = stateDirSafe(root, latestDir(root)) ? readText(environmentsPath(root)) : null; const cut = text?.indexOf('\n') ?? -1; if (cut < 0) return null;
+  const body = text.slice(cut + 1); if (!integrityValid({ environments: sha256(body), integrity: text.slice(0, cut) })) return null;
+  try { const kept = JSON.parse(body); return kept.policy === (shared.common?.policy ?? null) ? kept : null; } catch { return null; }
+}
+/** (test) => the recorded environment of its last pass is the present one. `names`: variables that count for every test now. */
+function sameEnvironment(root, shared, names) {
+  const kept = readEnvironments(root, shared); const secret = readIntegrityKey(); if (!kept || !secret) return () => false;
+  const now = kept.groups.map((g) => names.every((n) => n in g.env) && Object.entries(g.env).every(([n, v]) => keyedValue(secret, n) === v));
+  return (f) => { const g = Object.hasOwn(kept.tests, f) ? kept.tests[f] : -1; return now[g] === true && kept.groups[g].contract === contractOf(shared, f); };
+}
+/** Notes `envs` (test -> environment). False: it could not be stored, and no state may be called verified. */
+function keepEnvironments(root, shared, envs) {
+  const dir = latestDir(root); if (!envs.size) return true; if (!stateDirSafe(root, dir)) return false;
+  let lock = null;
+  try {
+    fs.mkdirSync(dir, { recursive: true }); lock = acquireOwnerLock(path.join(dir, 'environments.lock')); if (!lock) return false;
+    const had = readEnvironments(root, shared); const groups = []; const ids = new Map(); const tests = {};
+    const put = (f, g) => { const k = canonical(g); if (!ids.has(k)) ids.set(k, groups.push(g) - 1); tests[f] = ids.get(k); };
+    for (const [f, g] of Object.entries(had?.tests ?? {})) if (!envs.has(f)) put(f, had.groups[g]);
+    for (const [f, env] of envs) put(f, { contract: contractOf(shared, f), env });
+    const body = JSON.stringify({ policy: shared.common?.policy ?? null, groups, tests });
+    writeAtomic(environmentsPath(root), `${integrityOf({ environments: sha256(body) })}\n${body}`); return true;
+  } catch { return false; } finally { if (lock) releaseLock(lock.lp, lock.body); }
+}
 /** Note the present environment as that of the last pass of these tests: a pass used again belongs to it too. False: not all could be noted. */
 export function recordEnvironment(root, files, { runner = {}, index = loadIndex(root) } = {}) {
   if (!files.length) return true; if (!index.ok) return false;
   const graph = buildGraph(root, index); const hasher = createHasher(root); const shared = sharedInputs(root, hasher, runner); try { ensureIntegrityKey(); } catch { return false; }
-  return files.filter((f) => { const { env } = evidenceFingerprint(f, graph, hasher, shared); return !env || !keepEnv(root, f, env); }).length === 0;
+  const envs = new Map(files.map((f) => [f, evidenceFingerprint(f, graph, hasher, shared).env]));
+  return [...envs.values()].every(Boolean) && keepEnvironments(root, shared, envs);
 }
 
 /** Why a test has no reusable evidence: the inputs that changed since its last recorded pass, or what is wrong with the evidence. */
@@ -1036,34 +1068,50 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   Object.defineProperty(plan, 'checkpointBehind', { value: Boolean(impact?.cold) || Object.values(impact?.changes ?? {}).some((v) => v?.length > 0), enumerable: false });
   const cost = { analysisMs: 0, cachingMs: 0, modelMs: 0, rankingMs: 0 }; Object.defineProperty(plan, 'cost', { value: cost, enumerable: false }); // where planning time went; not part of the answer
   let planIdx = null; let planGraph = null;
-  let sharedOnce = null; let indexed = new Set();
+  let sharedOnce = null; let indexed = new Set(); let environmentSame = null;
   // The native `select` op decides what happens to each test; this function collects the facts and applies the answer.
   // Without an answer nothing may be skipped or reused: every test runs.
   const decide = ({ seeds = [], relations = [], support = [], guards = () => false, edited = () => false, hidden = [], links = [] }) => {
     const t0 = performance.now(); const shared = sharedOnce ??= sharedInputs(root, hasher, runner);
-    const names = []; const at = new Map(); const id = (f) => { let i = at.get(f); if (i === undefined) { i = names.length; at.set(f, i); names.push(f); } return i; };
-    const prints = new Map(); const edges = [];
-    const tests = universe.map((f) => {
-      const indexedTest = indexed.has(f); const own = edited(f);
-      if (indexedTest && !own) prints.set(f, evidenceFingerprint(f, planGraph, hasher, shared));
-      const print = prints.get(f);
-      return { node: id(f), indexed: indexedTest, edited: own, guard: guards(f), key: print?.key ?? null, reusable: Boolean(print?.key && !print.reason) };
-    });
-    for (const [to, froms] of planGraph.rev) for (const from of froms) edges.push([id(from), id(to)]);
-    const request = { names, edges, links: links.map(([dir, users]) => [dir, [...users].map(id)]), hidden: hidden.map(([from, to, r]) => [id(from), id(to), r]), relations,
-      seeds: seeds.map((s) => ({ node: id(s.file), changed: s.changed, covered: s.covered })), support: support.map(id), tests, certain: auth.native && !auth.uncertain, proven: [...auth.proven].filter((f) => U.has(f)).map(id),
-      store: { root: path.resolve(root), others: otherWorktrees(root), keyFile: integrityKeyPath(), schema: UVE_SCHEMA, projectId: projectId(root), now: Date.now(), maxAgeMs: EVIDENCE_MAX_AGE_MS } };
-    const env = nativeEnv(root); const { now: asOf, ...asked } = request.store; // the moment differs between two sessions, the question does not
-    const { value: r, joined } = nativeIsOurs({ env }) ? askTogetherSync(together(root, 'select', { env }, { ...request, store: { ...asked, rules: rulesHash() } }, [asked.keyFile, ...[root, ...asked.others].map(evidenceDir)].map((f) => [f, ['.']])), () => runNativeOpSync('select', { ...request, store: { ...asked, now: asOf } }, { timeoutMs: 20_000, env })) : { value: { ok: false, reason: NOT_OURS } };
+    const certain = auth.native && !auth.uncertain; const env = nativeEnv(root);
+    const store = { root: path.resolve(root), others: otherWorktrees(root), keyFile: integrityKeyPath(), schema: UVE_SCHEMA, projectId: projectId(root), now: Date.now(), maxAgeMs: EVIDENCE_MAX_AGE_MS };
+    const prints = new Map(); const printOf = (f) => { if (!prints.has(f)) prints.set(f, evidenceFingerprint(f, planGraph, hasher, shared)); return prints.get(f); };
+    const ask = (asked, kept) => {
+      const names = []; const at = new Map(); const id = (f) => { let i = at.get(f); if (i === undefined) { i = names.length; at.set(f, i); names.push(f); } return i; };
+      const tests = asked.map((f) => {
+        const indexedTest = indexed.has(f); const own = edited(f); const print = indexedTest && !own ? printOf(f) : null;
+        return { node: id(f), indexed: indexedTest, edited: own, guard: guards(f), key: print?.key ?? null, reusable: Boolean(print?.key && !print.reason) };
+      });
+      const edges = []; if (!kept) for (const [to, froms] of planGraph.rev) for (const from of froms) edges.push([id(from), id(to)]);
+      const request = { names, ...(kept ? { kept } : { edges }), links: links.map(([dir, users]) => [dir, [...users].map(id)]), hidden: hidden.map(([from, to, r]) => [id(from), id(to), r]), relations,
+        seeds: seeds.map((s) => ({ node: id(s.file), changed: s.changed, covered: s.covered })), support: support.map(id), tests, certain, proven: asked.filter((f) => auth.proven.has(f)).map(id), store };
+      const { now: asOf, ...where } = store; // the moment differs between two sessions, the question does not
+      const { value: r, joined } = nativeIsOurs({ env }) ? askTogetherSync(together(root, 'select', { env }, { ...request, store: { ...where, rules: rulesHash() } }, [where.keyFile, ...[root, ...where.others].map(evidenceDir)].map((f) => [f, ['.']])), () => runNativeOpSync('select', { ...request, store: { ...where, now: asOf } }, { timeoutMs: 20_000, env })) : { value: { ok: false, reason: NOT_OURS } };
+      return { r, joined, asked, names: r.value?.names ?? names };
+    };
+    // With the kept graph only the tests without a proof and those the change reaches are asked about; the op says which those are.
+    // Everything else keeps the proof of the impact op, exactly as it would in the answer to the whole list.
+    let answer = null; const graphKept = planGraph.overrides && KEPT.get(planIdx);
+    if (graphKept && nativeIsOurs({ env })) {
+      const kept = { ...graphKept, overrides: [...planGraph.overrides] }; const open = new Set(universe.filter((f) => !certain || !auth.proven.has(f) || !indexed.has(f) || edited(f) || guards(f)));
+      const usable = (a) => a.r.ok && Array.isArray(a.r.value.names) && Array.isArray(a.r.value.reached); // an older program does not know the kept graph
+      answer = ask([...open], kept);
+      if (usable(answer) && answer.r.value.runner == null) { const more = answer.r.value.reached.map((n) => answer.names[n]).filter((f) => U.has(f) && !open.has(f)); if (more.length) answer = ask([...open, ...more], kept); }
+      if (!usable(answer)) { if (!answer.r.ok) dropGraph(graphKept.dir); answer = null; }
+    }
+    answer ??= ask(universe, null); const { r, joined, names } = answer;
     plan.selector = r.ok ? { backend: 'native', reason: null, ...(joined ? { sharedWith: 'another session' } : {}) } : { backend: null, reason: r.reason };
+    Object.defineProperty(plan, 'asked', { value: { tests: answer.asked.length, shardsRead: r.value?.shardsRead ?? null }, configurable: true, enumerable: false });
     cost.cachingMs += performance.now() - t0;
     if (!r.ok) return null;
-    const rows = new Map(universe.map((f, i) => {
+    environmentSame ??= sameEnvironment(root, shared, [...Object.keys(shared.envValues ?? {}), ...(hasher.runner ??= runnerInputs(planGraph, hasher)).env]);
+    const rows = new Map(universe.map((f) => [f, { class: 'unaffected', why: 'proven' }]));
+    for (const [i, f] of answer.asked.entries()) {
       const row = r.value.tests[i]; const print = prints.get(f);
       if (row.evidence && row.evidence !== 'absent') evidenceLog.push({ key: print.key, reason: row.evidence });
       if (row.class === 'cached' && !row.run.store) { const file = path.join(evidenceDir(root), `${print.key}.json`); try { const now = new Date(); fs.utimesSync(file, now, now); } catch { /* LRU touch is best effort */ } }
-      return [f, { ...row, print, chain: row.chain?.map((n) => names[n]), at: row.at == null ? null : names[row.at], from: row.from == null ? null : names[row.from] }];
-    }));
+      rows.set(f, { ...row, print, chain: row.chain?.map((n) => names[n]), at: row.at == null ? null : names[row.at], from: row.from == null ? null : names[row.from] });
+    }
     return { rows, runner: r.value.runner == null ? null : names[r.value.runner], via: new Map(r.value.via.map(([n, relation]) => [names[n], relation])) };
   };
   const NOT_INDEXED = 'not-in-index (discovered by runner, unknown to the index)';
@@ -1072,18 +1120,18 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   // Tests the change does not reach. Only the native impact op may prove one unaffected.
   const outside = (f, row, why) => {
     if (row.class === 'cached') return hit(row, why);
-    if (row.class === 'unaffected' && !sameEnv(root, f, row.print?.env)) return { status: 'required', reasons: ['environment-changed', 'no pass of it is recorded with the present values of the environment variables it reads', why], jsHint: 'unaffected', ...(row.print ? { key: row.print.key } : {}) };
+    if (row.class === 'unaffected' && !environmentSame(f)) return { status: 'required', reasons: ['environment-changed', 'no pass of it is recorded with the present values of the environment variables it reads', why], jsHint: 'unaffected', ...(row.print ? { key: row.print.key } : {}) };
     if (row.class === 'unaffected') return { status: 'unaffected', reasons: [`native-impact proven unaffected (producer ${auth.producerVersion ?? 'unknown'})`, why], jsHint: 'unaffected', evidence: `nothing it depends on differs from checkpoint revision ${impact?.state?.graphRevision ?? 'unknown'}, stored after a complete passing run` };
     return { status: 'required', reasons: [auth.why === 'native-unavailable' ? 'native-unavailable' : 'uncertain', row.why === 'not-proven' ? 'not proven unaffected by native-impact' : (auth.detail ?? 'native impact cannot prove it'), why], jsHint: 'unaffected', ...(row.print ? { key: row.print.key } : {}) };
   };
   const finish = (files, forced = null) => {
     const t0 = performance.now();
-    if (planIdx?.ok) {
-      // Freeze the planned evidence key of everything that may run: recordEvidence re-hashes at record time and compares.
-      const hasher2 = createHasher(root);
-      const shared2 = sharedInputs(root, hasher2, runner);
-      for (const f of Object.keys(files)) if (files[f].key === undefined) files[f].key = evidenceKey(f, planGraph ?? (planGraph = buildGraph(root, planIdx)), hasher2, shared2);
-    }
+    // Freeze the evidence key of everything that may run: recordEvidence hashes again and compares. A test proven unaffected gets its
+    // key when it is chosen to run after all (selectExecution).
+    let frozen = null;
+    const freeze = (list) => { if (!planIdx?.ok || !list.length) return; frozen ??= [planGraph ?? (planGraph = buildGraph(root, planIdx)), createHasher(root)]; const with_ = sharedInputs(root, frozen[1], runner); for (const f of list) if (files[f].key === undefined) files[f].key = evidenceKey(f, ...frozen, with_); };
+    freeze(Object.keys(files).filter((f) => files[f].status !== 'unaffected'));
+    Object.defineProperty(plan, 'freezeKeys', { value: (list) => { frozen = null; freeze(list.filter((f) => files[f] && files[f].key === undefined)); }, enumerable: false });
     cost.cachingMs += performance.now() - t0; plan.keysFrozen = Boolean(planIdx?.ok);
     const { needs } = declaredNeeds(root); for (const f of Object.keys(files)) { const n = needsOf(needs, f); if (n.length) files[f].needs = n.map((x) => `${x.kind} ${x.name}`); }
     plan.files = files; plan.forcedAll = forced; plan.counts = assertInvariant(universe, files);
@@ -1287,8 +1335,29 @@ function together(root, op, options, request, reads) {
 function impactReads(q) {
   const pointer = path.join(q.stateDir, 'cache', `checkpoint-${q.projectId}.json`);
   const stored = readJson(path.join(q.stateDir, 'cache', 'segments', `${readJson(pointer)?.segmentSha256}.json`))?.entries ?? {};
-  const files = new Set([...q.files, ...q.changed, ...q.edges.map((e) => e.from), ...q.testsMap.flatMap((t) => [t.sourceFile, ...(t.tests ?? [])]), ...Object.keys(stored).map((k) => k.slice(q.projectId.length + 1))]);
+  const files = new Set([...q.files, ...q.changed, ...(q.edges ?? []).map((e) => e.from), ...(q.testsMap ?? []).flatMap((t) => [t.sourceFile, ...(t.tests ?? [])]), ...Object.keys(stored).map((k) => k.slice(q.projectId.length + 1))]);
   return [[q.root, [...files]], [path.dirname(pointer), [path.basename(pointer)]]];
+}
+
+// index -> its kept graph (uve-graph-store.mjs) as the native ops read it; null when it cannot be kept. Set by resolveImpact.
+const KEPT = new WeakMap();
+export const KEPT_RULE = { minImports: 0 };
+function keptGraph(root, index) {
+  if (KEPT.has(index)) return KEPT.get(index);
+  let kept = null; const dir = path.join(root, '.ukit', 'storage', 'uve', 'graph');
+  if (index.imports.length >= KEPT_RULE.minImports && stateDirSafe(root, dir)) try { const { shards, dynamic, spawn } = keepGraph(dir, index); kept = { dir, shards, dynamic, spawn }; } catch { /* the whole list is sent */ }
+  KEPT.set(index, kept); return kept;
+}
+/** The impact question with the kept graph in place of the edges and the tests map. `files` has to name every file they name. */
+function keptRequest(kept, index, { edges, testsMap, ...rest }) {
+  const mapped = index.testsMap.flatMap((m) => m.tests ?? []); const declared = testsMap.slice(index.testsMap.length);
+  const files = new Set([...rest.files, ...declared.map((d) => d.sourceFile), ...index.testsMap.map((m) => m.sourceFile), ...mapped]); for (const e of edges) files.add(e.from);
+  return { ...rest, files: [...files], testsMap: declared.filter((d) => !isTestPath(d.sourceFile)), oddTests: [...new Set(mapped)].filter((f) => !isTestPath(f)), kept };
+}
+/** The tests the kept form of the answer proves: it names only those that are affected or gone. */
+function provenOf(r, testsMap) {
+  if (r.uncertain !== false || r.plan?.fullRequired !== false) return [];
+  const not = new Set([...(r.affectedTests ?? []), ...(r.absent ?? [])]); return [...new Set(testsMap.flatMap((m) => m.tests ?? []))].filter((f) => !not.has(f)).sort();
 }
 
 /** Ask the native impact op (protocol v2). Never throws; resolves a classifyImpact-compatible object. */
@@ -1303,15 +1372,21 @@ export async function resolveImpact({ root, changed, index, universe = [], nativ
     const testsMap = [...index.testsMap, ...universe.map(toPosix).filter((f) => indexed.has(f) && !mapped.has(f)).map((f) => ({ sourceFile: f, tests: [f] }))];
     const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap, files: index.files.map((f) => f.filePath).filter((f) => !isGeneratedPath(f)), persist, snapshotId: index.meta.generatedAt,
       parserVersion: `index-${index.meta.schemaVersion}`, policyVersion: rulesHash().slice(0, 16) };
+    const kept = nativeImpactImpl === nativeImpact ? keptGraph(root, index) : null; const sent = kept ? keptRequest(kept, index, request) : request;
     const ask = async () => {
-      const r = await nativeImpactImpl(request, { candidateId: 'uve-plan', ...options });
+      let r = await nativeImpactImpl(sent, { candidateId: 'uve-plan', ...options });
+      // Anything but a plain answer from the kept graph (an older program ignores it): ask with the whole lists.
+      if (kept && !['cancelled', 'timeout'].includes(r?.status) && !(r?.backend === 'native' && r.ok !== false && typeof r.shardsRead === 'number' && r.provenUnaffected === null)) {
+        if (r?.reason === 'graph') dropGraph(kept.dir); KEPT.set(index, null); r = await nativeImpactImpl(request, { candidateId: 'uve-plan', ...options });
+      }
       if (r?.backend !== 'native' || r.ok === false) return r;
       const { runNativeOp } = await import('./lib/native.mjs');
       const hs = await runNativeOp('handshake', {}, { timeoutMs: 5_000, ...options });
       return { ...r, producerVersion: hs?.value?.version ?? null, protocol: 2 };
     };
     if (nativeImpactImpl !== nativeImpact || persist) return { ...await ask(), request }; // storing a checkpoint is an act, not a question
-    const { value, joined } = await askTogether(together(root, 'impact', options, request, () => impactReads(request)), ask);
+    const { value, joined } = await askTogether(together(root, 'impact', options, sent, () => impactReads(sent)), ask);
+    if (typeof value?.shardsRead === 'number') { value.provenUnaffected = provenOf(value, testsMap); Object.defineProperty(request, 'inKeptForm', { value: sent, enumerable: false }); }
     return { ...value, request, ...(joined ? { joined: true } : {}) };
   } catch (e) { return { ok: false, backend: null, reason: String(e?.message ?? e) }; }
 }
@@ -1329,7 +1404,8 @@ export function planStillCurrent(root, plan) {
 export async function commitImpactCheckpoint(plan, { nativeImpactImpl = nativeImpact, options = {} } = {}) {
   const request = plan?.impactRequest;
   if (!request || plan.native.backend !== 'native') return { committed: false, reason: 'no-native-plan' };
-  try { const r = await nativeImpactImpl({ ...request, persist: true, gc: true }, { candidateId: plan.candidate, ...options }); return { committed: Boolean(r?.persisted), reason: r?.commit ?? r?.reason ?? null }; } catch (e) { return { committed: false, reason: String(e?.message ?? e) }; }
+  const store = (q) => nativeImpactImpl({ ...q, persist: true, gc: true }, { candidateId: plan.candidate, ...options });
+  try { let r = request.inKeptForm ? await store(request.inKeptForm) : null; if (!r?.persisted && !['cancelled', 'timeout'].includes(r?.status) && typeof r?.shardsRead !== 'number') r = await store(request); return { committed: Boolean(r?.persisted), reason: r?.commit ?? r?.reason ?? null }; } catch (e) { return { committed: false, reason: String(e?.message ?? e) }; }
 }
 
 /**
@@ -1439,6 +1515,7 @@ export function selectExecution(plan, gate) {
   const cached = Object.keys(plan.files).filter((f) => plan.files[f].status === 'cached');
   // Gate closed (default): the full set runs (required + cached + unaffected); the plan only reports what it WOULD have skipped.
   const execute = gate.open ? required : [...required, ...[...cached, ...unaffected].sort()];
+  plan.freezeKeys?.(execute);
   return { execute, wouldSkip: unaffected, cached, gateOpen: gate.open, gateReason: gate.reason, skipped: gate.open ? unaffected : [] };
 }
 
@@ -1478,7 +1555,7 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
   const pid = keepProjectId(root);
   try { ensureIntegrityKey(); } catch { /* an unwritable home records nothing below */ }
   let written = 0;
-  const invalidated = [];
+  const invalidated = []; const passes = [];
   for (const f of passedFiles) {
     const fr = summary.fileResults?.[f];
     if (!fileOk(fr)) continue; // only a complete, passing, non-empty result is ever evidence
@@ -1488,7 +1565,11 @@ export function recordEvidence(root, plan, summary, passedFiles, { runner = {}, 
     const planned = plan?.files?.[f]?.key;
     if (planned !== undefined && planned !== key) { invalidated.push(f); continue; }
     if (plan?.keysFrozen && planned === undefined && plan.files?.[f]) { invalidated.push(f); continue; }
-    if (env && !keepEnv(root, f, env)) { invalidated.push(f); continue; } // no new checkpoint with the environment of an older one
+    passes.push({ f, fr, key, parts, reason, env });
+  }
+  // No new checkpoint with the environment of an older one.
+  if (!keepEnvironments(root, shared, new Map(passes.filter((p) => p.env).map((p) => [p.f, p.env])))) invalidated.push(...passes.splice(0).map((p) => p.f));
+  for (const { f, fr, key, parts, reason } of passes) {
     if (reason) continue; // a pass that proves nothing about the next run is not evidence
     try {
       writeEvidence(root, { schema: UVE_SCHEMA, key, testFile: f, result: 'pass', durationMs: fr.durationMs ?? null, candidate: plan?.candidate ?? null, createdAt: new Date().toISOString(),
