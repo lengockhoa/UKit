@@ -1,6 +1,6 @@
 # UVE semantic test suggestions (M3) - EXPERIMENTAL
 
-Status: **EXPERIMENTAL, add-only. Not production-ready until an independent eval exists** (owner req 740).
+Status: **EXPERIMENTAL, add-only. Not production-ready until an independent eval exists** (owner req 740). The label comes from `semanticReadiness`: it changes only with a record in `docs/release/uve-evidence/semantic-evaluation.json` that names an evaluator other than the author, covers exactly the current module and at least 20 hidden dependencies from real changes, and lost no required test. No such record exists.
 
 Module: `template_project/.claude/ukit/index/uve-semantic.mjs`.
 

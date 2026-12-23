@@ -1006,6 +1006,26 @@ export function makeContext(args, root) {
   };
 }
 
+/**
+ * What an update finds in the verification stores of a project, each against the version this product reads and writes:
+ * `current`, `absent`, `other-version` (left where it is; its reader ignores it, so the next run starts cold there) or `unreadable`.
+ */
+export async function checkVerificationStores(root) {
+  const { CHECKPOINT_SCHEMA } = await import('./lib/impact.mjs'); const { TEST_INDEX_SCHEMA } = await import('./uve-test-index.mjs');
+  const uveDir = path.join(root, '.ukit', 'storage', 'uve'); const batches = path.join(root, '.ukit', 'storage', 'test-batches');
+  const under = (dir, re) => { try { return fs.readdirSync(dir).filter((n) => re.test(n)).map((n) => path.join(dir, n)); } catch { return []; } };
+  const stores = [
+    ['environment', [uve.uveStatePath(root)], uve.UVE_STATE_SCHEMA], ['history', [path.join(batches, 'history.json')], HISTORY_SCHEMA],
+    ['test index', under(batches, /^test-index-.+\.json$/), TEST_INDEX_SCHEMA], ['coverage map', [path.join(root, cov.COVERAGE_MAP_REL)], 1],
+    ['impact checkpoint', under(path.join(uveDir, 'impact', 'cache'), /^checkpoint-.+\.json$/), CHECKPOINT_SCHEMA], ['evidence', under(uve.evidenceDir(root), /\.json$/), uve.UVE_SCHEMA],
+  ];
+  return stores.map(([store, files, expected]) => {
+    const found = files.filter((f) => fs.existsSync(f)).map((f) => { try { const v = JSON.parse(fs.readFileSync(f, 'utf8')); return v.schema ?? v.version ?? (store === 'history' ? HISTORY_SCHEMA : null); } catch { return 'unreadable'; } });
+    const odd = found.filter((v) => v !== expected);
+    return { store, expected, files: found.length, incompatible: odd.length, status: !found.length ? 'absent' : !odd.length ? 'current' : odd.every((v) => v === 'unreadable') ? 'unreadable' : 'other-version' };
+  });
+}
+
 export function readHistory(storage) {
   try {
     const h = JSON.parse(fs.readFileSync(path.join(storage, 'history.json'), 'utf8'));

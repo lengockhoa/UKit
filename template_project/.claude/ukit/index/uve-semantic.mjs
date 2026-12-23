@@ -15,6 +15,24 @@ const MAX_SNIPPET = 2000;
 const MAX_CANDIDATES = 8;
 const MAX_STORED = 200; // newest answers kept; the store is a cache, never evidence
 
+/**
+ * What this lane may be called. It is `experimental` until docs/release/uve-evidence/semantic-evaluation.json holds an evaluation of
+ * exactly this module, made by someone other than its author, over enough hidden dependencies taken from real changes, in which no
+ * required test was lost and nothing outside the candidates came in. A record that is missing, old or incomplete promotes nothing.
+ */
+export const SEMANTIC_EVALUATION = 'docs/release/uve-evidence/semantic-evaluation.json';
+export const MIN_EVALUATED_CASES = 20;
+export function semanticReadiness(record, moduleSha = sha256(fs.readFileSync(new URL(import.meta.url), 'utf8'))) {
+  const name = (v) => (typeof v === 'string' ? v.trim().toLowerCase() : '');
+  const why = !record || typeof record !== 'object' ? 'no independent evaluation is recorded'
+    : !name(record.evaluator) || !name(record.author) || name(record.evaluator) === name(record.author) ? 'the evaluator is not named or is the author'
+      : record.moduleSha256 !== moduleSha ? 'the evaluation is of another version of this module'
+        : !(record.realHiddenDependencyCases >= MIN_EVALUATED_CASES) ? `fewer than ${MIN_EVALUATED_CASES} hidden dependencies from real changes`
+          : record.requiredTestsLost !== 0 || record.idsOutsideCandidates !== 0 ? 'a required test was lost, an unknown test came in, or neither was counted' : null;
+  return { maturity: why ? 'experimental' : 'production', reason: why };
+}
+export const recordedReadiness = (root) => { let r = null; try { r = JSON.parse(fs.readFileSync(path.join(root, SEMANTIC_EVALUATION), 'utf8')); } catch { /* none */ } return semanticReadiness(r); };
+
 const TRIGGERS = [
   ['contract', /(^|\/)(contracts?|protocol|interfaces?)(\/|\.|$)|\.d\.ts$|\.proto$|openapi|swagger/i],
   ['schema-migration', /(^|\/)(schemas?|migrations?|prisma|db)(\/|$)|\.sql$|schema\.[a-z]+$/i],

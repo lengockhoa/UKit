@@ -1153,7 +1153,7 @@ export async function applySemanticLane(plan, { root, universe, decide, enabled,
     const r = await sem.suggestAdditionalTests({ change: ch, universe: asked, decide: dec, root, contentKey: plan.candidate, storePath: stateDirSafe(root, store) ? path.join(store, 'semantic.json') : null, ...(now ? { now } : {}),
       provenUnaffected: Object.keys(plan.files).filter((f) => plan.files[f].status === 'unaffected'),
       selected: Object.keys(plan.files).filter((f) => plan.files[f].status === 'required') });
-    const meta = { modelId: r.modelId ?? null, contextDigest: r.contextDigest ?? null, cached: r.cached === true, asked, reasons: gate.reasons };
+    const meta = { maturity: sem.recordedReadiness(root).maturity, modelId: r.modelId ?? null, contextDigest: r.contextDigest ?? null, cached: r.cached === true, asked, reasons: gate.reasons };
     if (r.status !== 'ok') { plan.semantic = { status: r.status === 'skipped' ? 'skipped' : 'unavailable', ...meta }; return plan; }
     applyRanker(plan, { add: r.added, source: 'model proposal' });
     plan.semantic = { status: 'applied', added: r.added.filter((f) => plan.ranker.added.includes(f)), ...meta };
@@ -1288,6 +1288,7 @@ export function renderPlan(plan, selection = null, { explain = null } = {}) {
   const unknownRequired = Object.values(plan.files).filter((v) => v.status === 'required' && v.reasons.some((r) => /^(index-unavailable|environment-changed|shared-input|high-impact|runner-configuration|changed-not-in|non-literal|not-in-index|changed-file-deleted|index-)/.test(r))).length;
   const L = [];
   L.push(`Verification candidate: ${plan.candidate}${plan.head ? ` (HEAD ${plan.head.slice(0, 9)}, ${plan.changed.length} changed file(s) vs ${plan.base})` : ''}`);
+  if (plan.semantic?.status === 'applied') L.push(`Model suggestions (${plan.semantic.maturity}): ${plan.semantic.added.length} test(s) added`);
   const opinion = opinionLine(plan.semantic?.impact); if (opinion) L.push(opinion);
   L.push(`Discovered tests: ${plan.universe}`);
   L.push(`Required fresh execution: ${c.required + c.executed}`);
