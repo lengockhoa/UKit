@@ -38,6 +38,10 @@ const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   // leaves its .antigravity/ links dangling forever, since nothing else ever revisits
   // them. Only paths UKit itself recorded in install.json are considered here.
   '.antigravity/',
+  // A worker preset that a newer version ships under another file name would stay beside its
+  // successor and both would declare the same agent. Hash-gated like every entry here.
+  '.claude/agents/',
+  '.omp/agents/',
 ];
 
 const AUTO_PRUNE_OBSOLETE_PATHS = new Set([
