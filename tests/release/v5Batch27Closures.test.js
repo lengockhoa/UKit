@@ -15,8 +15,12 @@ const closedLater = new Set();
 for (const f of ['docs/release/evidence/v5-batch28-closures.json', 'docs/release/evidence/v5-batch29-closures.json', 'docs/release/evidence/v5-batch30-closures.json']) {
   for (const e of JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')).entries.filter((x) => x.outcome === 'accepted')) closedLater.add(e.item);
 }
-// Reproved in batch 48 by a unit test outside tests/trace: the gate stays closed while an inventory does not add up.
-const REPROVED = { 'UVE:748': 'test:tests/index/uve/uveGateEvaluate.test.js#untrusted inventory (accounting mismatch)' };
+// Reproved in batch 48 by tests outside tests/trace: the gate stays closed while an inventory does not add up; an older
+// installation gets the packaged engine from an ordinary update and verifies through it.
+const REPROVED = {
+  'UVE:748': 'test:tests/index/uve/uveGateEvaluate.test.js#untrusted inventory (accounting mismatch)',
+  'UVE:449': 'test:tests/release/uveMigration.test.js#UVE:449 a changed file is verified through the engine by the runner and by the advice after an edit',
+};
 const rows = new Map();
 const rowOf = (item) => {
   const row = item.split(':')[0];

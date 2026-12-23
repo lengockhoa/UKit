@@ -1,0 +1,213 @@
+{
+ "schema": 1,
+ "measured": "planWithUve of the shipped uve.mjs, one edited file, a new process for every plan; the index update is not included",
+ "date": "2026-12-23",
+ "before": "328b03709",
+ "after": "721fc349a70df2f5f78eff17ab71f864472320e3",
+ "keptFrom": {
+  "before": null,
+  "after": null
+ },
+ "machine": {
+  "cpus": 10,
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v22.22.1",
+  "loadAverage": [
+   64.14794921875,
+   83.0712890625
+  ],
+  "note": null
+ },
+ "sizes": [
+  {
+   "cases": 1000,
+   "testFiles": 55,
+   "imports": 401,
+   "edits": {
+    "one small region": {
+     "file": "src/zone/rate.js",
+     "required": 5,
+     "sameAnswer": true,
+     "native": true,
+     "beforeMs": [
+      193,
+      227,
+      183,
+      283,
+      189,
+      179,
+      269
+     ],
+     "afterMs": [
+      239,
+      155,
+      170,
+      181,
+      157,
+      218,
+      201
+     ],
+     "median": {
+      "before": 193,
+      "after": 181
+     }
+    },
+    "shared core": {
+     "file": "src/core/util0.js",
+     "required": 50,
+     "sameAnswer": true,
+     "native": true,
+     "beforeMs": [
+      244,
+      213,
+      148,
+      193,
+      205,
+      201,
+      186
+     ],
+     "afterMs": [
+      188,
+      218,
+      144,
+      162,
+      665,
+      214,
+      175
+     ],
+     "median": {
+      "before": 201,
+      "after": 188
+     }
+    }
+   }
+  },
+  {
+   "cases": 10000,
+   "testFiles": 505,
+   "imports": 3424,
+   "edits": {
+    "one small region": {
+     "file": "src/zone/rate.js",
+     "required": 5,
+     "sameAnswer": true,
+     "native": true,
+     "beforeMs": [
+      1355,
+      1870,
+      1223,
+      1644,
+      1381,
+      1708,
+      1471
+     ],
+     "afterMs": [
+      222,
+      554,
+      381,
+      419,
+      370,
+      508,
+      605
+     ],
+     "median": {
+      "before": 1471,
+      "after": 419
+     }
+    },
+    "shared core": {
+     "file": "src/core/util0.js",
+     "required": 497,
+     "sameAnswer": true,
+     "native": true,
+     "beforeMs": [
+      858,
+      510,
+      619,
+      717,
+      877,
+      701,
+      839
+     ],
+     "afterMs": [
+      1215,
+      736,
+      511,
+      590,
+      1035,
+      949,
+      787
+     ],
+     "median": {
+      "before": 717,
+      "after": 787
+     }
+    }
+   }
+  },
+  {
+   "cases": 50000,
+   "testFiles": 2505,
+   "imports": 17076,
+   "edits": {
+    "one small region": {
+     "file": "src/zone/rate.js",
+     "required": 5,
+     "sameAnswer": true,
+     "native": true,
+     "beforeMs": [
+      3884,
+      3995,
+      3795,
+      4553,
+      6547,
+      4690,
+      3599
+     ],
+     "afterMs": [
+      983,
+      1178,
+      698,
+      553,
+      841,
+      628,
+      573
+     ],
+     "median": {
+      "before": 3995,
+      "after": 698
+     }
+    },
+    "shared core": {
+     "file": "src/core/util0.js",
+     "required": 2499,
+     "sameAnswer": true,
+     "native": true,
+     "beforeMs": [
+      2186,
+      3102,
+      2718,
+      2769,
+      2596,
+      2530,
+      2433
+     ],
+     "afterMs": [
+      3360,
+      2264,
+      2736,
+      3049,
+      3120,
+      2763,
+      2488
+     ],
+     "median": {
+      "before": 2596,
+      "after": 2763
+     }
+    }
+   }
+  }
+ ]
+}
