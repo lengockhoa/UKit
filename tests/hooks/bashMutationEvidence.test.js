@@ -165,6 +165,32 @@ describe('Bash mutation evidence (verifiable workspace change only)', () => {
     expect(evaluateCompletion({ state: STATE, ledger, cwd: root }).complete).toBe(true);
   });
 
+  it.each([
+    ["node -e '\nconst fs=require(\"fs\");fs.writeFileSync(\"app.js\",\"x\")' && npm test"],
+    ["python3 - <<'EOF'\nfrom pathlib import Path\nPath('app.js').write_text('x')\nEOF\nnpm test"],
+    ["python3 -c \"open('app.js', 'w').write('x')\"; npm test"],
+    ["cat > app.js <<'EOF'\nx\nEOF\nnpm test"],
+  ])('credits an inline script that writes a file and then runs the tests: %s', async (command) => {
+    await read();
+    await bash(command); // tree not moved: no credit from the command text alone
+    expect((await readExecutionLedger(root, PAYLOAD)).writeAttempted).toBe(false);
+    fs.writeFileSync(path.join(root, 'app.js'), 'export const a = 14;\n');
+    await bash(command);
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect([ledger.writeSucceeded, ledger.inferredWrite, Boolean(ledger.directWrite)]).toEqual([true, true, false]);
+  });
+
+  it.each([
+    ["node -e 'console.log(require(\"fs\").readFileSync(\"app.js\",\"utf8\"))' && npm test"],
+    ["python3 -c \"print(open('app.js', 'r').read())\"; npm test"],
+    ['cat app.js; npm test'],
+  ])('does not credit an inline script that only reads before the tests: %s', async (command) => {
+    await read();
+    fs.writeFileSync(path.join(root, 'app.js'), 'export const a = 15;\n'); // external
+    await bash(command);
+    expect((await readExecutionLedger(root, PAYLOAD)).writeAttempted).toBe(false);
+  });
+
   it('credits nothing to an edit-and-test command that left the tree unchanged', async () => {
     await read();
     await bash("sed -i '' 's/zzz/y/' app.js && npm test");

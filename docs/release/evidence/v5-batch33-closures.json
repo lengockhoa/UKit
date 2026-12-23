@@ -803,45 +803,46 @@
           "impact-parity-warm"
         ],
         "fingerprint": {
-          "baseline": "2ec50ee99cadff12520f391a6c7322171ab9a2b7b0e614c737028eaaf5989dd9",
-          "candidate": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+          "baseline": "55150ff1bcdc256254c9aa565e9597e7012affab027d3dfac4f4cd469e419f41",
+          "candidate": "c16ab80a48492c28c90fa47729c40c1e08edef600ec1a1452ef47f2c899399c6"
         },
         "warmSamplesMs": {
           "baseline": [
-            111.02949999999964,
-            111.07070799999974,
-            108.48529199999984
+            220.87362500000017,
+            268.94087500000023,
+            404.1074580000004
           ],
           "candidate": [
-            128.9100000000003,
-            127.98333400000001,
-            127.23595799999975
+            230.44670899999983,
+            222.2483339999999,
+            198.83358300000145
           ]
         },
         "totalsMs": {
-          "baseline": 111.02949999999964,
-          "candidate": 127.98333400000001
+          "baseline": 268.94087500000023,
+          "candidate": 222.2483339999999
         },
-        "decision": "slower",
+        "decision": "faster",
         "verifier": {
           "verifier": "release:verify",
           "verdict": "PASS",
           "checks": {
             "phase 1: Test design audit (files changed since last tag)": "pass",
-            "phase 2: Dead-code check (no orphan src modules)": "pass",
-            "phase 3: Rendered instructions up to date (fix: yarn docs:render)": "pass",
-            "phase 4: Live documentation preflight (headers, budgets, current status)": "pass",
-            "phase 5: Skill audit (template skills: frontmatter, names, triggers, references)": "pass",
-            "phase 6: Consistency suite (template<->active sync, watchdog coverage, render parity)": "pass",
-            "phase 7: Artifact smoke": "pass",
-            "phase 8: Doc contracts": "pass",
-            "phase 9: Handoff isolated lane": "pass",
-            "phase 10: Core test suite (lane 1/5)": "pass",
-            "phase 11: Core test suite (lane 2/5)": "pass",
-            "phase 12: Core test suite (lane 3/5)": "pass",
-            "phase 13: Core test suite (lane 4/5)": "pass",
-            "phase 14: Core test suite (lane 5/5)": "pass",
-            "phase 15: Local package dry-run": "pass"
+            "phase 2: Security check (advisories of shipped dependencies, credentials in packed files)": "pass",
+            "phase 3: Dead-code check (no orphan src modules)": "pass",
+            "phase 4: Rendered instructions up to date (fix: yarn docs:render)": "pass",
+            "phase 5: Live documentation preflight (headers, budgets, current status)": "pass",
+            "phase 6: Skill audit (template skills: frontmatter, names, triggers, references)": "pass",
+            "phase 7: Consistency suite (template<->active sync, watchdog coverage, render parity)": "pass",
+            "phase 8: Artifact smoke": "pass",
+            "phase 9: Doc contracts": "pass",
+            "phase 10: Handoff isolated lane": "pass",
+            "phase 11: Core test suite (lane 1/5)": "pass",
+            "phase 12: Core test suite (lane 2/5)": "pass",
+            "phase 13: Core test suite (lane 3/5)": "pass",
+            "phase 14: Core test suite (lane 4/5)": "pass",
+            "phase 15: Core test suite (lane 5/5)": "pass",
+            "phase 16: Local package dry-run": "pass"
           }
         }
       }
@@ -874,45 +875,46 @@
           "impact-parity-warm"
         ],
         "fingerprint": {
-          "baseline": "2ec50ee99cadff12520f391a6c7322171ab9a2b7b0e614c737028eaaf5989dd9",
-          "candidate": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+          "baseline": "55150ff1bcdc256254c9aa565e9597e7012affab027d3dfac4f4cd469e419f41",
+          "candidate": "c16ab80a48492c28c90fa47729c40c1e08edef600ec1a1452ef47f2c899399c6"
         },
         "warmSamplesMs": {
           "baseline": [
-            111.02949999999964,
-            111.07070799999974,
-            108.48529199999984
+            220.87362500000017,
+            268.94087500000023,
+            404.1074580000004
           ],
           "candidate": [
-            128.9100000000003,
-            127.98333400000001,
-            127.23595799999975
+            230.44670899999983,
+            222.2483339999999,
+            198.83358300000145
           ]
         },
         "totalsMs": {
-          "baseline": 111.02949999999964,
-          "candidate": 127.98333400000001
+          "baseline": 268.94087500000023,
+          "candidate": 222.2483339999999
         },
-        "decision": "slower",
+        "decision": "faster",
         "verifier": {
           "verifier": "release:verify",
           "verdict": "PASS",
           "checks": {
             "phase 1: Test design audit (files changed since last tag)": "pass",
-            "phase 2: Dead-code check (no orphan src modules)": "pass",
-            "phase 3: Rendered instructions up to date (fix: yarn docs:render)": "pass",
-            "phase 4: Live documentation preflight (headers, budgets, current status)": "pass",
-            "phase 5: Skill audit (template skills: frontmatter, names, triggers, references)": "pass",
-            "phase 6: Consistency suite (template<->active sync, watchdog coverage, render parity)": "pass",
-            "phase 7: Artifact smoke": "pass",
-            "phase 8: Doc contracts": "pass",
-            "phase 9: Handoff isolated lane": "pass",
-            "phase 10: Core test suite (lane 1/5)": "pass",
-            "phase 11: Core test suite (lane 2/5)": "pass",
-            "phase 12: Core test suite (lane 3/5)": "pass",
-            "phase 13: Core test suite (lane 4/5)": "pass",
-            "phase 14: Core test suite (lane 5/5)": "pass",
-            "phase 15: Local package dry-run": "pass"
+            "phase 2: Security check (advisories of shipped dependencies, credentials in packed files)": "pass",
+            "phase 3: Dead-code check (no orphan src modules)": "pass",
+            "phase 4: Rendered instructions up to date (fix: yarn docs:render)": "pass",
+            "phase 5: Live documentation preflight (headers, budgets, current status)": "pass",
+            "phase 6: Skill audit (template skills: frontmatter, names, triggers, references)": "pass",
+            "phase 7: Consistency suite (template<->active sync, watchdog coverage, render parity)": "pass",
+            "phase 8: Artifact smoke": "pass",
+            "phase 9: Doc contracts": "pass",
+            "phase 10: Handoff isolated lane": "pass",
+            "phase 11: Core test suite (lane 1/5)": "pass",
+            "phase 12: Core test suite (lane 2/5)": "pass",
+            "phase 13: Core test suite (lane 3/5)": "pass",
+            "phase 14: Core test suite (lane 4/5)": "pass",
+            "phase 15: Core test suite (lane 5/5)": "pass",
+            "phase 16: Local package dry-run": "pass"
           }
         }
       }
@@ -945,45 +947,46 @@
           "impact-parity-warm"
         ],
         "fingerprint": {
-          "baseline": "2ec50ee99cadff12520f391a6c7322171ab9a2b7b0e614c737028eaaf5989dd9",
-          "candidate": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+          "baseline": "55150ff1bcdc256254c9aa565e9597e7012affab027d3dfac4f4cd469e419f41",
+          "candidate": "c16ab80a48492c28c90fa47729c40c1e08edef600ec1a1452ef47f2c899399c6"
         },
         "warmSamplesMs": {
           "baseline": [
-            111.02949999999964,
-            111.07070799999974,
-            108.48529199999984
+            220.87362500000017,
+            268.94087500000023,
+            404.1074580000004
           ],
           "candidate": [
-            128.9100000000003,
-            127.98333400000001,
-            127.23595799999975
+            230.44670899999983,
+            222.2483339999999,
+            198.83358300000145
           ]
         },
         "totalsMs": {
-          "baseline": 111.02949999999964,
-          "candidate": 127.98333400000001
+          "baseline": 268.94087500000023,
+          "candidate": 222.2483339999999
         },
-        "decision": "slower",
+        "decision": "faster",
         "verifier": {
           "verifier": "release:verify",
           "verdict": "PASS",
           "checks": {
             "phase 1: Test design audit (files changed since last tag)": "pass",
-            "phase 2: Dead-code check (no orphan src modules)": "pass",
-            "phase 3: Rendered instructions up to date (fix: yarn docs:render)": "pass",
-            "phase 4: Live documentation preflight (headers, budgets, current status)": "pass",
-            "phase 5: Skill audit (template skills: frontmatter, names, triggers, references)": "pass",
-            "phase 6: Consistency suite (template<->active sync, watchdog coverage, render parity)": "pass",
-            "phase 7: Artifact smoke": "pass",
-            "phase 8: Doc contracts": "pass",
-            "phase 9: Handoff isolated lane": "pass",
-            "phase 10: Core test suite (lane 1/5)": "pass",
-            "phase 11: Core test suite (lane 2/5)": "pass",
-            "phase 12: Core test suite (lane 3/5)": "pass",
-            "phase 13: Core test suite (lane 4/5)": "pass",
-            "phase 14: Core test suite (lane 5/5)": "pass",
-            "phase 15: Local package dry-run": "pass"
+            "phase 2: Security check (advisories of shipped dependencies, credentials in packed files)": "pass",
+            "phase 3: Dead-code check (no orphan src modules)": "pass",
+            "phase 4: Rendered instructions up to date (fix: yarn docs:render)": "pass",
+            "phase 5: Live documentation preflight (headers, budgets, current status)": "pass",
+            "phase 6: Skill audit (template skills: frontmatter, names, triggers, references)": "pass",
+            "phase 7: Consistency suite (template<->active sync, watchdog coverage, render parity)": "pass",
+            "phase 8: Artifact smoke": "pass",
+            "phase 9: Doc contracts": "pass",
+            "phase 10: Handoff isolated lane": "pass",
+            "phase 11: Core test suite (lane 1/5)": "pass",
+            "phase 12: Core test suite (lane 2/5)": "pass",
+            "phase 13: Core test suite (lane 3/5)": "pass",
+            "phase 14: Core test suite (lane 4/5)": "pass",
+            "phase 15: Core test suite (lane 5/5)": "pass",
+            "phase 16: Local package dry-run": "pass"
           }
         }
       }
@@ -1016,45 +1019,46 @@
           "impact-parity-warm"
         ],
         "fingerprint": {
-          "baseline": "2ec50ee99cadff12520f391a6c7322171ab9a2b7b0e614c737028eaaf5989dd9",
-          "candidate": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+          "baseline": "55150ff1bcdc256254c9aa565e9597e7012affab027d3dfac4f4cd469e419f41",
+          "candidate": "c16ab80a48492c28c90fa47729c40c1e08edef600ec1a1452ef47f2c899399c6"
         },
         "warmSamplesMs": {
           "baseline": [
-            111.02949999999964,
-            111.07070799999974,
-            108.48529199999984
+            220.87362500000017,
+            268.94087500000023,
+            404.1074580000004
           ],
           "candidate": [
-            128.9100000000003,
-            127.98333400000001,
-            127.23595799999975
+            230.44670899999983,
+            222.2483339999999,
+            198.83358300000145
           ]
         },
         "totalsMs": {
-          "baseline": 111.02949999999964,
-          "candidate": 127.98333400000001
+          "baseline": 268.94087500000023,
+          "candidate": 222.2483339999999
         },
-        "decision": "slower",
+        "decision": "faster",
         "verifier": {
           "verifier": "release:verify",
           "verdict": "PASS",
           "checks": {
             "phase 1: Test design audit (files changed since last tag)": "pass",
-            "phase 2: Dead-code check (no orphan src modules)": "pass",
-            "phase 3: Rendered instructions up to date (fix: yarn docs:render)": "pass",
-            "phase 4: Live documentation preflight (headers, budgets, current status)": "pass",
-            "phase 5: Skill audit (template skills: frontmatter, names, triggers, references)": "pass",
-            "phase 6: Consistency suite (template<->active sync, watchdog coverage, render parity)": "pass",
-            "phase 7: Artifact smoke": "pass",
-            "phase 8: Doc contracts": "pass",
-            "phase 9: Handoff isolated lane": "pass",
-            "phase 10: Core test suite (lane 1/5)": "pass",
-            "phase 11: Core test suite (lane 2/5)": "pass",
-            "phase 12: Core test suite (lane 3/5)": "pass",
-            "phase 13: Core test suite (lane 4/5)": "pass",
-            "phase 14: Core test suite (lane 5/5)": "pass",
-            "phase 15: Local package dry-run": "pass"
+            "phase 2: Security check (advisories of shipped dependencies, credentials in packed files)": "pass",
+            "phase 3: Dead-code check (no orphan src modules)": "pass",
+            "phase 4: Rendered instructions up to date (fix: yarn docs:render)": "pass",
+            "phase 5: Live documentation preflight (headers, budgets, current status)": "pass",
+            "phase 6: Skill audit (template skills: frontmatter, names, triggers, references)": "pass",
+            "phase 7: Consistency suite (template<->active sync, watchdog coverage, render parity)": "pass",
+            "phase 8: Artifact smoke": "pass",
+            "phase 9: Doc contracts": "pass",
+            "phase 10: Handoff isolated lane": "pass",
+            "phase 11: Core test suite (lane 1/5)": "pass",
+            "phase 12: Core test suite (lane 2/5)": "pass",
+            "phase 13: Core test suite (lane 3/5)": "pass",
+            "phase 14: Core test suite (lane 4/5)": "pass",
+            "phase 15: Core test suite (lane 5/5)": "pass",
+            "phase 16: Local package dry-run": "pass"
           }
         }
       }
@@ -1087,45 +1091,46 @@
           "impact-parity-warm"
         ],
         "fingerprint": {
-          "baseline": "2ec50ee99cadff12520f391a6c7322171ab9a2b7b0e614c737028eaaf5989dd9",
-          "candidate": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+          "baseline": "55150ff1bcdc256254c9aa565e9597e7012affab027d3dfac4f4cd469e419f41",
+          "candidate": "c16ab80a48492c28c90fa47729c40c1e08edef600ec1a1452ef47f2c899399c6"
         },
         "warmSamplesMs": {
           "baseline": [
-            111.02949999999964,
-            111.07070799999974,
-            108.48529199999984
+            220.87362500000017,
+            268.94087500000023,
+            404.1074580000004
           ],
           "candidate": [
-            128.9100000000003,
-            127.98333400000001,
-            127.23595799999975
+            230.44670899999983,
+            222.2483339999999,
+            198.83358300000145
           ]
         },
         "totalsMs": {
-          "baseline": 111.02949999999964,
-          "candidate": 127.98333400000001
+          "baseline": 268.94087500000023,
+          "candidate": 222.2483339999999
         },
-        "decision": "slower",
+        "decision": "faster",
         "verifier": {
           "verifier": "release:verify",
           "verdict": "PASS",
           "checks": {
             "phase 1: Test design audit (files changed since last tag)": "pass",
-            "phase 2: Dead-code check (no orphan src modules)": "pass",
-            "phase 3: Rendered instructions up to date (fix: yarn docs:render)": "pass",
-            "phase 4: Live documentation preflight (headers, budgets, current status)": "pass",
-            "phase 5: Skill audit (template skills: frontmatter, names, triggers, references)": "pass",
-            "phase 6: Consistency suite (template<->active sync, watchdog coverage, render parity)": "pass",
-            "phase 7: Artifact smoke": "pass",
-            "phase 8: Doc contracts": "pass",
-            "phase 9: Handoff isolated lane": "pass",
-            "phase 10: Core test suite (lane 1/5)": "pass",
-            "phase 11: Core test suite (lane 2/5)": "pass",
-            "phase 12: Core test suite (lane 3/5)": "pass",
-            "phase 13: Core test suite (lane 4/5)": "pass",
-            "phase 14: Core test suite (lane 5/5)": "pass",
-            "phase 15: Local package dry-run": "pass"
+            "phase 2: Security check (advisories of shipped dependencies, credentials in packed files)": "pass",
+            "phase 3: Dead-code check (no orphan src modules)": "pass",
+            "phase 4: Rendered instructions up to date (fix: yarn docs:render)": "pass",
+            "phase 5: Live documentation preflight (headers, budgets, current status)": "pass",
+            "phase 6: Skill audit (template skills: frontmatter, names, triggers, references)": "pass",
+            "phase 7: Consistency suite (template<->active sync, watchdog coverage, render parity)": "pass",
+            "phase 8: Artifact smoke": "pass",
+            "phase 9: Doc contracts": "pass",
+            "phase 10: Handoff isolated lane": "pass",
+            "phase 11: Core test suite (lane 1/5)": "pass",
+            "phase 12: Core test suite (lane 2/5)": "pass",
+            "phase 13: Core test suite (lane 3/5)": "pass",
+            "phase 14: Core test suite (lane 4/5)": "pass",
+            "phase 15: Core test suite (lane 5/5)": "pass",
+            "phase 16: Local package dry-run": "pass"
           }
         }
       }

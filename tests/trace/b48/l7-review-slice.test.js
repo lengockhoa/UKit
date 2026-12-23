@@ -35,12 +35,17 @@ describe('V5-07 slice record', () => {
   });
 
   it('V5-07:045 V5-07:051 V5-07:052 V5-07:112 V5-07:113 V5-07:173 V5-07:234 V5-07:235 small changes since 5.2.83, the same callers, no second reviewer', () => {
-    const files = Object.values(s.parts); const since = git('log', '--no-merges', '--format=%H', `v${s.baselineRelease}..HEAD`, '--', ...files).split('\n').reverse(); expect(since).toEqual([...new Set(s.changes.map((x) => x.commit))]);
+    const files = Object.values(s.parts); const since = git('log', '--no-merges', '--format=%H', `v${s.baselineRelease}..HEAD`, '--', ...files).split('\n').reverse();
+    // later changes of the review path belong to the V5-01 slice and are listed, with their tests, in its record
+    const mine = [...new Set(s.changes.map((x) => x.commit))]; const v501 = JSON.parse(text('docs/release/evidence/v5-b48-l5-admission-slice.json')).changes.filter((x) => files.includes(x.file) && !mine.includes(x.commit)); for (const x of v501) expect(text(x.file)).toContain(x.adds);
+    expect([...since].sort()).toEqual([...new Set([...mine, ...v501.map((x) => x.commit)])].sort());
     for (const x of s.changes) {
       const diff = git('show', '--format=', x.commit, '--', x.file).split('\n'); const added = diff.filter((l) => /^\+(?!\+)/.test(l));
       expect(added.length, x.commit).toBeLessThanOrEqual(20); expect(added.join('\n')).toContain(x.adds); expect(text(x.file)).toContain(x.adds); expect(added.join('\n')).not.toMatch(/\bfrom ['"](?!node:|\.\/)|spawn\(|process\.env/); expect(text(x.test)).toMatch(/^\s*it\(/m);
     }
-    const importers = [...walk('src'), ...walk('bin'), ...walk('template_project/.claude')].filter((f) => f !== s.parts.runner && /(?:from|import\() ?['"][^'"]*sol-review\.mjs|'sol-review\.mjs'\)/.test(text(f))); expect(importers.sort()).toEqual(Object.keys(s.callers).sort());
+    const importers = [...walk('src'), ...walk('bin'), ...walk('template_project/.claude')].filter((f) => f !== s.parts.runner && f !== s.parts.advisor && /(?:from|import\() ?['"][^'"]*sol-review\.mjs|'sol-review\.mjs'\)/.test(text(f))); expect(importers.sort()).toEqual(Object.keys(s.callers).sort());
+    // the advisor, itself a part of the review, takes one thing from the runner: the read-only view of a session's state
+    expect([...text(s.parts.advisor).matchAll(/const \{ ([^}]*) \} = await import\([^\n]*sol-review\.mjs/g)].map((m) => m[1])).toEqual(['readSolState']);
     // only the review runner and the single-question advisor start the reviewer process
     expect([...walk('src'), ...walk('template_project/.claude')].filter((f) => /function spawnCodex\(/.test(text(f))).sort()).toEqual([s.parts.advisor, s.parts.runner].sort()); expect(s.scope).toMatchObject({ newReviewer: false, newDependency: false, newConfiguration: false });
   });

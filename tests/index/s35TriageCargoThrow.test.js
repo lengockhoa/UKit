@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-// V5-16 S35 audit: the CLI triage (src/bug/triageBug.js) must keep the index-core contract — a throw from the cargo
+// V5-16 S35 audit: the CLI triage (src/bug/triageBug.js) runs the triage of index-core — a throw from the cargo
 // command helper falls back to the package-manager command instead of failing `ukit index triage`.
-vi.mock('../../src/index/verificationPlan.js', async (importOriginal) => ({
+vi.mock('../../template_project/.claude/ukit/index/verification-plan.mjs', async (importOriginal) => ({
   ...(await importOriginal()),
   cargoTestCommandFor: async () => { throw new Error('cargo plan exploded'); },
 }));

@@ -1,8 +1,7 @@
 // verification-map.mjs — verification-map table + recipe resolution
 // (C85 TASK-014, BL-014 / SPEC FR-002 / ARCH §Verification Map).
 //
-// Installed mirror of src/index/verificationMap.js. The map is DATA:
-// template_user/playbooks/verification-map.json carries one
+// The map is DATA: template_user/playbooks/verification-map.json carries one
 // launch/doctor/drive/expected/evidence/cleanup row per playbook work group
 // (verbatim from ARCH §Verification Map) plus a per-artifact-class recipe table
 // (ui|cli|docs|config). This module is the single query surface for both shell
@@ -17,21 +16,20 @@
 // shadow a valid lower tier. Every miss/malformed case fails closed to
 // map=null — consumers fall back to pre-map behavior, never fabricated checks.
 //
-// Parity is locked by tests/consistency/verificationMapParity.test.js.
+// The one implementation: src/index/verificationMap.js only hands it to the ukit command.
 
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isPlainObject } from './lib/kit.mjs';
 
 const MAP_FILENAME = 'verification-map.json';
-// The mirror is four dirs below the project root — '../../../..' lands on
-// the checkout root so the repo resolves the same template_user tree; on a
-// real installed project the walk lands outside the project (no
-// template_user dir), ENOENT skips the tier, and the ~/.ukit seed is the
-// effective builtin. The canonical twin (src/index/) walks two dirs.
-// Install-aware callers may pass `builtinPath` explicitly.
+// Four dirs up is the package root in the checkout and in the npm package, where
+// template_user/ lies. In an installed project the walk ends where there is no
+// template_user: ENOENT skips the tier and the ~/.ukit seed is the effective
+// builtin. Callers may pass `builtinPath`.
 const PACKAGE_BUILTIN_MAP_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..', '..', '..', '..',
@@ -122,10 +120,6 @@ export function verificationMapCandidatePaths({ projectRoot = null, homeDir = nu
   }
   candidates.push({ path: builtinPath ?? PACKAGE_BUILTIN_MAP_PATH, source: 'builtin' });
   return candidates;
-}
-
-function isPlainObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 /**
@@ -244,13 +238,13 @@ export async function recipeForArtifact({
   if (!cls) return null;
   const map = mapOption !== undefined ? mapOption : await loadVerificationMap(projectRoot);
   if (!isPlainObject(map)) return null;
-  const classRow = map.artifactClasses?.[cls];
+  const classRow = isPlainObject(map.artifactClasses) && Object.hasOwn(map.artifactClasses, cls) ? map.artifactClasses[cls] : null;
   if (!isPlainObject(classRow)) return null;
 
   const playbookRow = (() => {
     const id = String(playbookId || '').trim();
     if (!id) return null;
-    const row = map.playbooks?.[id];
+    const row = isPlainObject(map.playbooks) && Object.hasOwn(map.playbooks, id) ? map.playbooks[id] : null;
     if (!isPlainObject(row)) return null;
     const shaped = {};
     for (const key of PLAYBOOK_ROW_KEYS) {

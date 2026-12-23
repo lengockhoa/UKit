@@ -75,6 +75,7 @@ async function installSafePatchRuntime() {
     '.claude/ukit/runtime/async-lock.mjs',
     // V5-15 A25: safe-patch-core imports the worktree claim helpers.
     '.claude/ukit/runtime/mission/worktree-binding.mjs',
+    '.claude/ukit/index/lib/kit.mjs', // the helpers these scripts share
     '.claude/ukit/index/stale-spec-check.mjs',
     '.claude/ukit/index/anchor-search.mjs',
     '.claude/ukit/index/safe-patch.mjs',

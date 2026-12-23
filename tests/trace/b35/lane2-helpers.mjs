@@ -9,7 +9,7 @@
 //           keep partial per pool-plan risk note 1) · 471 ×2  V5-01,16 · 452 ×1  V5-16 · 450 ×1  V5-16
 //
 // The real driving entry points:
-//   scripts/release/delivery-scope-determination.mjs — the SHIPPED generator (npm pack lists it),
+//   scripts/release/delivery-scope-determination.mjs — the repository generator,
 //     driven as a REAL subprocess against the ALREADY-PUBLISHED 5.2.78 candidate
 //     (--version 5.2.78 --candidate b3409efe…, the candidate recorded in
 //     docs/release/evidence/release-records/5.2.78/publish-5.2.78.json). The 461/462 rows are TWO-PHASE gated: the

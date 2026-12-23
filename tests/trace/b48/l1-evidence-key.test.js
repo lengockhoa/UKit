@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { buildGraph, buildPlan, evidenceDir, evidenceFingerprint, createHasher, sharedInputs, recordEvidence, EVIDENCE_MAX_AGE_MS, integrityOf } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { makeProject, nativeProvesAll, universeOf } from '../../helpers/uveFixture.mjs';
+import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
 
 const open = []; const undo = [];
 let home;
@@ -79,17 +80,18 @@ describe('fingerprint inputs', () => {
     expect(plan(p).files[T].evidence).toBe('inputs changed since run run-1: toolchain node');
   });
   it.skipIf(process.platform === 'win32')('UVE:245 the compiler of a Rust project and the interpreter of a Python project are inputs', () => {
+    const latest = (at) => { const dir = path.join(at.root, '.ukit/storage/uve/latest'); return JSON.parse(fs.readFileSync(path.join(dir, fs.readdirSync(dir).find((n) => n.endsWith('.json'))), 'utf8')); };
     const p = mk({ 'Cargo.toml': '[package]\nname = "x"\n', 'pyproject.toml': '[project]\nname = "x"\n' });
     const bin = path.join(p.root, 'node_modules', '.bin'); fs.mkdirSync(bin, { recursive: true });
     const tool = (n, v) => { fs.writeFileSync(path.join(bin, n), `#!/bin/sh\necho "${n} ${v}"\n`, { mode: 0o755 }); };
     tool('rustc', '1.0.0'); tool('python3', '3.1.0');
     setEnv('PATH', `${bin}${path.delimiter}${process.env.PATH}`);
     pass(p);
-    const last = JSON.parse(fs.readFileSync(path.join(p.root, '.ukit/storage/uve/latest', fs.readdirSync(path.join(p.root, '.ukit/storage/uve/latest'))[0]), 'utf8'));
+    const last = latest(p);
     expect(Object.keys(last.parts)).toEqual(expect.arrayContaining(['toolchain rustc', 'toolchain python']));
     const q = mk({ 'Cargo.toml': '[package]\nname = "x"\n', 'pyproject.toml': '[project]\nname = "x"\n' });
     tool('rustc', '1.0.1'); pass(q);
-    const other = JSON.parse(fs.readFileSync(path.join(q.root, '.ukit/storage/uve/latest', fs.readdirSync(path.join(q.root, '.ukit/storage/uve/latest'))[0]), 'utf8'));
+    const other = latest(q);
     expect(Object.keys(last.parts).filter((k) => last.parts[k] !== other.parts[k])).toEqual(['toolchain rustc']);
   });
   it('UVE:247 the environment a test reads and the platform it ran on are inputs; unrelated variables are not', () => {
@@ -102,6 +104,7 @@ describe('fingerprint inputs', () => {
   });
   it('UVE:252 a pass is not reused on another operating system, architecture or native ABI', () => {
     const p = mk(); expect(pass(p).written).toBe(1); expect(plan(p).files[T].status).toBe('cached');
+    setEnv('UKIT_NATIVE_BIN', resolveHostBinary()); // every platform has its own program; here this one answers for all of them
     for (const [k, v] of [['platform', process.platform === 'linux' ? 'darwin' : 'linux'], ['arch', process.arch === 'x64' ? 'arm64' : 'x64'], ['versions', { ...process.versions, modules: '1' }]]) {
       const d = Object.getOwnPropertyDescriptor(process, k);
       Object.defineProperty(process, k, { ...d, value: v });

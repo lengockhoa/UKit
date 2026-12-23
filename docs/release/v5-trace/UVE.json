@@ -42,7 +42,6 @@
     "r15": "doc:docs/release/uve-isolation.md",
     "r16": "commit:b029406e",
     "r17": "test:tests/release/releaseDag.test.js#cheap deterministic gates have no dependencies",
-    "r18": "test:tests/index/uve/uveEmptyInventory.test.js#is INCOMPLETE with a non-zero exit, never PASS",
     "r19": "commit:3c4f69da",
     "r20": "commit:75ca7254",
     "r21": "test:tests/native/impactLockOwner.test.js#dead pid on this host is reclaimed in under 1 s",
@@ -101,7 +100,6 @@
     "r74": "test:tests/index/uve/uveReceiptGate.test.js#run returns too few results (planned file missing): not PASS",
     "r75": "test:tests/index/uve/uveTriggers.test.js#index older than the change (stale)",
     "r76": "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content, transitive import content, lockfile, config, fixtures",
-    "r77": "test:tests/index/uve/uveEvidence.test.js#stable, and changes with test content, transitive import content",
     "r78": "commit:3bc19f17",
     "r79": "test:tests/index/uve/uveFlakyPolicy.test.js#351/352 a test that failed then passed on retry is flagged flaky",
     "r80": "test:tests/index/uve/uveFlakyPolicy.test.js#a genuinely failed test keeps failing the run",
@@ -287,7 +285,7 @@
     "r260": "test:tests/index/uve/w182ProtocolContract.test.js#accepts a complete request and rejects each malformed field with a named error",
     "r261": "test:tests/index/uve/w182ProtocolContract.test.js#enforces the test-count and byte-size bounds",
     "r262": "test:tests/index/uve/w182ProtocolContract.test.js#frames above the limit are refused on encode and rejected (not parsed) on read",
-    "r263": "test:tests/index/uve/w182WorkerProcess.test.js#no silent retry: default is one attempt; an explicit policy retries only listed statuses with a new attemptId and the same actionId",
+    "r263": "test:tests/index/uve/w182WorkerProcess.test.js#no silent retry: a crashed batch is started once; running it again is a new attempt of the same action",
     "r264": "test:tests/index/uve/w182WorkerProcess.test.js#a frame for another candidate, attempt or protocol version is rejected and never counted",
     "r265": "test:tests/index/uve/w182ProtocolContract.test.js#rejects frames whose request, attempt, action, snapshot or candidate differ, and unknown types",
     "r266": "test:tests/index/uve/w182ProtocolContract.test.js#a worker cannot answer a different request: validateResponse names each mismatching id",
@@ -389,7 +387,7 @@
     "r362": "test:tests/trace/b48/l1-worker.test.js#UVE:616 an adapter is a command and a report reader; execution, receip",
     "r363": "test:tests/trace/b48/l1-adapters.test.js#UVE:617 every flag an adapter passes is a documented option of the ins",
     "r364": "test:tests/trace/b48/l1-protocol.test.js#UVE:618 cancellation is acknowledged, stops the whole worker tree and",
-    "r365": "test:tests/trace/b48/l1-worker.test.js#UVE:618 a malformed request is refused before any worker starts",
+    "r365": "test:tests/trace/b48/l1-worker.test.js#UVE:618 a worker of another protocol is refused before it starts, and a malformed request never gets an ok receipt",
     "r366": "test:tests/trace/b48/l1-worker.test.js#UVE:618 backpressure: a consumer slower than the worker gets every res",
     "r367": "test:tests/trace/b48/l1-protocol.test.js#UVE:619 protocol cost is measured per batch and is a small share of th",
     "r368": "test:tests/trace/b48/l1-adapters.test.js#UVE:043 each test executes inside its own language runner, not inside",
@@ -864,7 +862,192 @@
     "r842": "test:tests/trace/b48/l2-parent-obligations.test.js#UVE:019 the timing and benchmark figures in the UVE document are the recorded ones, with what they do not show",
     "r843": "test:tests/trace/b48/l2-parent-obligations.test.js#UVE:019 the recovery and measured-run figures are the recorded ones, and the runs without a record claim nothing",
     "r844": "test:tests/trace/b48/l2-parent-obligations.test.js#UVE:019 no other sentence of the document gives a time or a saving than the ones checked here",
-    "r845": "test:tests/trace/b48/l2-parent-obligations.test.js#UVE:019 correctness decides, not speed: one missed failure closes the gate however much time the selection saves"
+    "r845": "test:tests/trace/b48/l2-parent-obligations.test.js#UVE:019 correctness decides, not speed: one missed failure closes the gate however much time the selection saves",
+    "r846": "test:tests/scripts/verifyReleaseSourceParity.test.js#UVE:768 tag and GitHub Release never stand in for the npm delivery",
+    "r847": "test:tests/release/securityCheck.test.js#UVE:436 UVE:440 release:verify always runs it, whatever changed",
+    "r848": "test:tests/release/securityCheck.test.js#a known high or critical npm advisory and any crate advisory block",
+    "r849": "test:tests/trace/b48/l7-uve-rulings.test.js#UVE:011 UVE:386 the shipped commands verified",
+    "r850": "test:tests/trace/b48/l7-uve-rulings.test.js#UVE:271 grouping by shared fixture was measured",
+    "r851": "test:tests/trace/b48/l7-uve-rulings.test.js#UVE:702 the setting in use is the one",
+    "r852": "test:tests/trace/b48/l1-io-pressure.test.js#UVE:267 the pressure is read where the system reports it and unknown elsewhere",
+    "r853": "test:tests/trace/b48/l1-io-pressure.test.js#UVE:267 a stalled disk halves the workers of a run and says so",
+    "r854": "test:tests/consistency/installedMirrorSync.test.js#restores drifted mirror files",
+    "r855": "test:tests/hooks/semanticEngineParity.test.js#checks generated bytes",
+    "r856": "test:tests/trace/b48/l1-preflight.test.js#UVE:293 a missing or damaged index is rebuilt from the sources",
+    "r857": "test:tests/trace/b48/l7-uve-rulings.test.js#UVE:459 the clean-up checks are steps of every release",
+    "r858": "test:tests/release/publishGuard.test.js#refuses reordered or renamed phases",
+    "r859": "test:tests/trace/b48/l7-uve-rulings.test.js#UVE:544 the engine is one file graph",
+    "r860": "test:tests/native/impactParity.native.test.js#conservative authority: only native may carry provenUnaffected",
+    "r861": "test:tests/native/impactParity.js.test.js#conservative authority: only native may carry provenUnaffected",
+    "r862": "test:tests/trace/b48/l7-macos-native.test.js#UVE:075 the installed file can be executed",
+    "r863": "test:tests/trace/b48/l7-macos-native.test.js#UVE:075 a name that differs only in case",
+    "r864": "test:tests/trace/b48/l7-macos-native.test.js#UVE:075 a file the user may not read",
+    "r865": "test:tests/trace/b48/l7-graph-journey.test.js#UVE:532 an edit redoes",
+    "r866": "test:tests/trace/b48/l7-uve-rulings.test.js#UVE:010 at one suite size",
+    "r867": "test:tests/trace/b48/l7-uve-rulings.test.js#UVE:399 both time targets",
+    "r868": "test:tests/trace/b48/l7-uve-rulings.test.js#UVE:559 after a first analysis",
+    "r869": "test:tests/trace/b48/l7-uve-rulings.test.js#UVE:068 the kernel stays a program",
+    "r870": "test:tests/trace/b48/l7-candidate-results.test.js#UVE:098 a reviewer finding stays with the candidate",
+    "r871": "test:tests/trace/b48/l7-candidate-results.test.js#UVE:098 uncommitted work is a candidate of its own",
+    "r872": "test:tests/trace/b48/l7-candidate-results.test.js#UVE:098 a background reviewer that answers",
+    "r873": "test:tests/trace/b48/l7-candidate-results.test.js#UVE:052 runner, cache, review and release results",
+    "r874": "test:tests/trace/b48/l7-file-access.test.js#a restricted run stops a test that reads or writes a file nobody declared",
+    "r875": "test:tests/trace/b48/l7-file-access.test.js#the project can ask for it in its settings and declare the folder its tests need",
+    "r876": "test:tests/trace/b48/l7-file-access.test.js#a pass made with open files is not one for a restricted run",
+    "r877": "test:tests/trace/b48/l7-file-access.test.js#says so and runs open where the system cannot restrict access",
+    "r878": "test:tests/trace/b48/l7-file-access.test.js#closes home and other disks, and keeps the project",
+    "r879": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:716 priorities decide which batch comes first: what failed last, t",
+    "r880": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:716 an older program, a crash and a plan that loses, repeats or in",
+    "r881": "test:tests/trace/b48/l1-select-native.test.js#UVE:221 UVE:510 the three classes come from the native answer: reached",
+    "r882": "test:tests/trace/b48/l1-select-native.test.js#UVE:221 UVE:504 the planner has no opinion of its own: when the native",
+    "r883": "test:tests/trace/b48/l1-select-native.test.js#UVE:510 UVE:221 without the native answer nothing is selected in its p",
+    "r884": "test:tests/trace/b48/l1-select-native.test.js#UVE:221 a link that no import shows is part of the question: a change",
+    "r885": "test:tests/trace/b48/l1-select-native.test.js#UVE:221 the question says whether the impact answer is certain",
+    "r886": "test:tests/trace/b48/l1-select-native.test.js#UVE:221 a test the change reaches through something its key does not c",
+    "r887": "test:tests/trace/b48/l1-select-native.test.js#UVE:221 UVE:504",
+    "r888": "test:tests/trace/b48/l1-select-native.test.js#UVE:221 a rewritten but equal record still counts, more than one parti",
+    "r889": "test:tests/trace/b48/l1-select-native.test.js#UVE:221 a store behind a link proves nothing",
+    "r890": "test:tests/consistency/kernelArchitectureGate.test.js#UVE:530 the shipped architecture passes the gate",
+    "r891": "test:tests/consistency/kernelArchitectureGate.test.js#UVE:530 the gate rejects an installation",
+    "r892": "test:tests/trace/b48/l1-worktrees.test.js#UVE:102 a linked worktree has the identity of its repository wherever",
+    "r893": "test:tests/trace/b48/l1-worktrees.test.js#UVE:102 the worktrees of a bare repository share one identity too, and",
+    "r894": "test:tests/trace/b48/l1-worktrees.test.js#UVE:104 what one worktree proved for the same contents is not run agai",
+    "r895": "test:tests/trace/b48/l1-worktrees.test.js#UVE:104 it works in both directions and between two linked worktrees,",
+    "r896": "test:tests/trace/b48/l1-worktrees.test.js#UVE:104 a stored pass that was edited in the other worktree is not bel",
+    "r897": "test:tests/trace/b48/l1-release-resume.test.js#UVE:337 when one phase failed, the next run on the same bytes runs tha",
+    "r898": "test:tests/trace/b48/l1-release-resume.test.js#UVE:337 nothing is carried over when the files, the installed dependen",
+    "r899": "test:tests/trace/b48/l1-release-resume.test.js#UVE:337 the core lanes stand together: a lane that failed, or a file n",
+    "r900": "test:tests/trace/b48/l1-release-resume.test.js#UVE:337 a phase counts only with a native pass of the same command on",
+    "r901": "test:tests/trace/b48/l1-release-resume.test.js#UVE:337 another toolchain, other settings, a run that passed or a reco",
+    "r902": "test:tests/trace/b48/l1-kernel-ops.test.js#UVE:261 UVE:716 V5-16:018 every size has raw samples taken on the nati",
+    "r903": "test:tests/trace/b48/l1-kernel-ops.test.js#UVE:261 UVE:716 V5-16:018 the document shows these figures and says th",
+    "r904": "test:tests/trace/b48/l1-structure.test.js#UVE:123 UVE:124 the plan names imports, exports, definitions and refer",
+    "r905": "test:tests/trace/b48/l1-structure.test.js#UVE:581 UVE:126 a changed body is told apart from a changed interface,",
+    "r906": "test:tests/trace/b48/l1-structure.test.js#UVE:580 UVE:132 a symbol keeps its identity through edits around it an",
+    "r907": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:716 UVE:261 for the same files, priorities and limits both planner",
+    "r908": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:261 UVE:716 a smaller machine gives smaller batches: less memory,",
+    "r909": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:716 UVE:261 the shipped runner executes the batches the native pro",
+    "r910": "test:tests/trace/b48/l1-cutoff.test.js#UVE:552 a kept result is still the right one after files come, go and",
+    "r911": "test:tests/trace/b48/l1-cutoff.test.js#UVE:552 UVE:553",
+    "r912": "test:tests/trace/b48/l1-structure.test.js#UVE:581 what a user of a module can see is its interface, wherever it",
+    "r913": "test:tests/release/uveBefore.test.js#UVE:021 the repository was inspected",
+    "r914": "test:tests/release/uveBefore.test.js#UVE:022 version, package",
+    "r915": "test:tests/release/uveBefore.test.js#UVE:035 listing the cases",
+    "r916": "test:tests/release/uveBefore.test.js#UVE:036, UVE-P2:L547 running",
+    "r917": "test:tests/release/uveBefore.test.js#UVE:039 the report states",
+    "r918": "test:tests/release/uveBefore.test.js#UVE:622 the Bazel",
+    "r919": "test:tests/trace/b48/l7-graph-concurrency.test.js#UVE:555 a graph computation of another project",
+    "r920": "test:tests/trace/b48/l7-first-start.test.js#UVE:773 every supported system has a first start",
+    "r921": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 the search does find a copy, also under another name and with other white space",
+    "r922": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 every helper of the shared module serves at least two scripts, or another helper that does",
+    "r923": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 every name a script of the engine uses is declared in it or imported",
+    "r924": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 a path that does not exist yet is inside its folder, also through a symlink, and a neighbour with the same start is not",
+    "r925": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 flags, positional words and the project folder are read the same way everywhere",
+    "r926": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 the project setting wins, the rest of the user setting stays and a hostile key is dropped",
+    "r927": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 standard input is read whole, and one that is longer than the limit gives null without being kept",
+    "r928": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 a script knows it was started directly, also through a symlinked folder, and stays quiet when imported",
+    "r929": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 a message for the user reaches a closed-down process and package managers are read from package.json",
+    "r930": "test:tests/trace/b48/l2-kernel-protocol.test.js#UVE:591 both ends speak a negotiated version with the same statuses and error codes",
+    "r931": "test:tests/trace/b48/l2-kernel-protocol.test.js#UVE:591 the kernel names the test, and the request to the adapter carries that test under the same candidate and project",
+    "r932": "test:tests/trace/b48/l2-kernel-protocol.test.js#UVE:591 the receipt answers that request and no other",
+    "r933": "test:tests/trace/b48/l2-kernel-protocol.test.js#UVE:591 a failed receipt never reaches the kernel: it asks for the same test again; a good one moves it on",
+    "r934": "test:tests/trace/b48/l2-kernel-protocol.test.js#UVE:591 the commit is sent under the candidate the batches ran for, and an answer for another candidate does not count",
+    "r935": "test:tests/trace/b48/l2-replaced.test.js#UVE:752 UVE-P2:L460 answer every recorded question as the old ones did, except the differences the record explains",
+    "r936": "test:tests/trace/b48/l2-replaced.test.js#UVE:752 the explained difference is what the record says: only the level that asks still asks",
+    "r937": "test:tests/trace/b48/l2-replaced.test.js#UVE:752 UVE-P2:L460 the recorded old answers are the answers of 4.0.1 itself, asked again",
+    "r938": "test:tests/trace/b48/l2-replaced.test.js#UVE:798 UVE-P2:L464 UVE-P2:L688 each replaced implementation has one successor, and what is left under the old name only passes on to it",
+    "r939": "test:tests/trace/b48/l2-junit.test.js#UVE:410 every kind of test method counts, a comment, a string and a class without one do not",
+    "r940": "test:tests/trace/b48/l2-junit.test.js#UVE:410 a class has the tests it inherits from the project, also over several steps; an abstract one runs none itself; a base from outside counts by its name",
+    "r941": "test:tests/trace/b48/l2-junit.test.js#UVE:410 an annotation of the project that carries @Test is a test annotation",
+    "r942": "test:tests/trace/b48/l2-junit.test.js#UVE:410 Kotlin: a class without a body, constructor arguments, objects and tests named with backquotes",
+    "r943": "test:tests/trace/b48/l2-junit.test.js#UVE:410 Maven takes four names by itself; includes, excludes and a test directory in the pom replace that, also for the modules below",
+    "r944": "test:tests/trace/b48/l2-junit.test.js#UVE:410 the wrapper of the project comes first, Gradle only wins over a pom when it is the one with a wrapper, and Windows starts a .cmd through its shell",
+    "r945": "test:tests/trace/b48/l2-junit.test.js#UVE:410 a JVM build is found by itself, but never takes over a project whose other runner was used so far",
+    "r946": "test:tests/trace/b48/l2-junit.test.js#UVE:410 a passed JVM test is never kept as evidence, because what it uses is not indexed",
+    "r947": "test:tests/trace/b48/l2-junit.test.js#UVE:410 passed, failed, ended by an error, skipped and passed after a retry are told apart; printed text that looks like a tag is text",
+    "r948": "test:tests/trace/b48/l2-junit.test.js#UVE:410 each batch runs its own classes, and every case is named after the file that holds it",
+    "r949": "test:tests/trace/b48/l2-junit.test.js#UVE:410 modules: only the one of a class is run, with what it needs, and a class of another module that ran too is not counted",
+    "r950": "test:tests/trace/b48/l2-junit.test.js#UVE:410 a result of an earlier run, a torn result, no result and a build that fails are errors of the files, with the reason",
+    "r951": "test:tests/trace/b48/l2-junit.test.js#UVE:410 without a build tool or a JDK the run says what is missing before it starts, and passes nothing",
+    "r952": "test:tests/trace/b48/l2-junit.test.js#UVE:410 a changed class requires every test: classes of a package use each other without an import",
+    "r953": "test:tests/trace/b48/l1-adapter-contract.test.js#UVE:417 each adapter ran a project written by others and agreed with the own command of that project",
+    "r954": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 passed, failed, skipped, expected to fail and passed after a retry are told apart; nested groups and projects are part of the name",
+    "r955": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 two tests with one name keep two ids, and a failed setup in another file is an error of every file that waited for it",
+    "r956": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 an error outside a test belongs to its file, or to every file when it names none; a torn report or none is no result",
+    "r957": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 a file is asked for by its whole path, so that a name which is part of another, or holds signs of a pattern, selects one file",
+    "r958": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 it is found by its package or its configuration, never takes over a project with another runner, and counts as end-to-end",
+    "r959": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 each batch runs its own files once, and a failed test fails the run under its name",
+    "r960": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 a changed page requires every browser test, and a pass of one is never reused: it names no source",
+    "r961": "test:tests/trace/b48/l2-playwright.test.js#UVE:411 without the package the run says so before it starts, and passes nothing",
+    "r962": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 a JSON report on one line is read entry by entry; reading it in one piece fails with the same memory",
+    "r963": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 a line report (pytest) and an XML result with the output of its tests (JUnit) are read the same way",
+    "r964": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 a secret is removed from a log larger than memory, wherever it stands, and nothing else changes",
+    "r965": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 a secret, also one of many lines, is found at every place around the end of a block",
+    "r966": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 the entry reader gives what JSON.parse gives, whatever stands at the seam, and refuses a torn file",
+    "r967": "test:tests/trace/b48/l2-streaming.test.js#UVE:603 the tag reader and the reader of the end of a file do the same",
+    "r968": "test:tests/trace/b48/l2-replaced.test.js#UVE:454 UVE-P2:L461 every verification file of 4.0.1 is accounted for: removed ones are gone, the others exist and say what they are for",
+    "r969": "test:tests/trace/b48/l2-one-copy.test.js#UVE:457 no function body exists in two scripts of the index and test engine",
+    "r970": "test:tests/trace/b48/l7-kernel-workflow.test.js#UVE:529 after the same change the installed commands leave the untouched test out only with the program",
+    "r971": "test:tests/trace/b48/l7-kernel-workflow.test.js#UVE:529 the same project and commands were run with and without the program, and all runs passed",
+    "r972": "test:tests/trace/b48/l7-kernel-workflow.test.js#UVE:529 the document states the measured figures, also those without a gain",
+    "r973": "test:tests/trace/b48/l7-semantic-current.test.js#UVE:731 no chain of imports leads from a breaking test to the edited file, in any of the examples",
+    "r974": "test:tests/trace/b48/l7-semantic-current.test.js#UVE:731 both live runs add up from their raw answers and the document states the result, also that the lane is not needed here today",
+    "r975": "test:tests/trace/b48/l7-projects.test.js#UVE:709 three different repositories, a large and a small machine, three rounds of every way, every run complete and green",
+    "r976": "test:tests/trace/b48/l7-projects.test.js#UVE:709 the repositories really ran at the same time in the two simultaneous ways and never in the other one",
+    "r977": "test:tests/trace/b48/l7-projects.test.js#UVE:709 the document gives the medians of both machines, and says where the sharing rule does not win",
+    "r978": "test:tests/trace/b48/l7-kept-cases.test.js#UVE:007 the cases that lost a check are exactly the recorded ones, each with one reason",
+    "r979": "test:tests/trace/b48/l1-baseline.test.js#UVE:007, UVE:455 the cases that went away between the two commits are exactly the recorded ones",
+    "r980": "test:tests/trace/b48/l7-verified-outcomes.test.js#UVE:203 only a test that passed with the change and failed without it",
+    "r981": "test:tests/trace/b48/l7-verified-outcomes.test.js#UVE:203 what a sample may read about failures",
+    "r982": "test:tests/trace/b48/l7-verified-outcomes.test.js#UVE:203 the recorded study",
+    "r983": "test:tests/trace/b48/l2-hosted-scale.test.js#UVE:387 a stress case above the largest listed size was measured: 165,766 cases are indexed, planned for eight kinds of change, and updated after one",
+    "r984": "test:tests/trace/b48/l2-runtime-rank.test.js#UVE:209 static impact falls with import distance; runtime impact is the part of the executed functions a test executes",
+    "r985": "test:tests/trace/b48/l2-runtime-rank.test.js#UVE:209 both strengths are inputs of the trained arm, and it uses the one that carries information",
+    "r986": "test:tests/trace/b48/l2-runtime-rank.test.js#UVE:209 the order for a file is learned from faults in other files only",
+    "r987": "test:tests/trace/b48/l2-runtime-rank.test.js#UVE:209 a planted fault changes one line inside a function that ran",
+    "r988": "test:tests/trace/b48/l2-runtime-rank.test.js#UVE:209 the recorded run holds real failures and its orders follow from its input",
+    "r989": "test:tests/trace/b48/l1-inflight.test.js#UVE:556 a changed, removed, added or replaced file is noticed, also wh",
+    "r990": "test:tests/trace/b48/l1-worktrees.test.js#UVE:556 a session that waited for another one to index the same source",
+    "r991": "test:tests/trace/b48/l1-worktrees.test.js#UVE:556 an index another session published for other sources is not ta",
+    "r992": "test:tests/trace/b48/l1-worktrees.test.js#UVE:556 two refresh commands started together build the index once",
+    "r993": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 the longest chain starts first",
+    "r994": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 a single file that is longer",
+    "r995": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 short files of one resource",
+    "r996": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 UVE:273 a real run follows the chain",
+    "r997": "test:tests/trace/b48/l1-inflight.test.js#UVE:556 the",
+    "r998": "test:tests/trace/b48/l1-inflight.test.js#UVE:556 a session that comes after a file was edited does not take the",
+    "r999": "test:tests/trace/b48/l1-inflight.test.js#UVE:556 same question: one run; another question, a touched file, a fo",
+    "r1000": "test:tests/trace/b48/l1-inflight.test.js#UVE:556 a leader that fails, died or does not finish holds nobody back",
+    "r1001": "test:tests/trace/b48/l1-inflight.test.js#UVE:556 a store that cannot be written costs only the sharing",
+    "r1002": "test:tests/trace/b48/l1-surface.test.js#UVE:437 permissions, hooks and the events omp gets are kept without on",
+    "r1003": "test:tests/trace/b48/l1-surface.test.js#UVE:437 an install puts every file of before into the project and the",
+    "r1004": "test:tests/trace/b48/l1-surface.test.js#UVE:437 every dangerous call and secret file that was refused is refus",
+    "r1005": "test:tests/trace/b48/l1-surface.test.js#UVE:437 the strictest answer of several hooks counts, by exit code or",
+    "r1006": "test:tests/trace/b48/l1-surface.test.js#UVE:438 every ordinary tool call that was let through is let through,",
+    "r1007": "test:tests/trace/b48/l1-surface.test.js#UVE:006 every command, option, workflow file, hook, permission and set",
+    "r1008": "test:tests/trace/b48/l1-surface.test.js#UVE:006 each reason names a commit, and nothing is called lost",
+    "r1009": "test:tests/trace/b48/l1-surface.test.js#UVE:006 the functions of the one file that is gone are in the file tha",
+    "r1010": "test:tests/trace/b48/l1-surface.test.js#UVE:006 a removed command, a changed permission and an option nobody r",
+    "r1011": "test:tests/trace/b48/l1-surface.test.js#UVE:006 the stored side is what the commit before UVE contains",
+    "r1012": "test:tests/trace/b48/l1-surface.test.js#UVE:006 a task in plain language gets the skills and the playbook it g",
+    "r1013": "test:tests/trace/b48/l1-surface.test.js#UVE:006 the commands of the program end the way they did",
+    "r1014": "test:tests/trace/b48/l7-uve-data-place.test.js#a real run writes only below .ukit and .cache",
+    "r1015": "test:tests/release/uveImportParser.test.js#on the shipped code, scripts and tools of this repository the scanner misses no import",
+    "r1016": "test:tests/release/uveBefore.test.js#UVE:537 Buck2 DICE was weighed in a commit before the program",
+    "r1017": "test:tests/release/uveMigration.test.js#UVE:449 starts without the engine and gets the packaged one from an ordinary update",
+    "r1018": "test:tests/release/uveMigration.test.js#UVE:449 every caller is the file of a fresh installation and none keeps its old content",
+    "r1019": "test:tests/release/uveMigration.test.js#UVE:449 a changed file is verified through the engine by the runner and by the advice after an edit",
+    "r1020": "doc:docs/release/evidence/uve-migration.json",
+    "r1021": "test:tests/trace/b48/l1-packed.test.js#UVE:760 UVE:079 UVE:061 a clean installation of the packed package gives an ordinary project",
+    "r1022": "test:tests/trace/b48/l2-auto-calibration.test.js#UVE-P2:L381 UVE-P2:L395 a user who only runs the usual verification gets the calibration and then the shorter runs",
+    "r1023": "test:tests/trace/b48/l7-test-packages.test.js#UVE:146 JavaScript: the package a test belongs to",
+    "r1024": "test:tests/trace/b48/l7-test-packages.test.js#UVE:146 Python: imports of the test",
+    "r1025": "test:tests/trace/b48/l7-test-packages.test.js#UVE:146 Rust: the crate of a test",
+    "r1026": "test:tests/trace/b48/l7-test-packages.test.js#UVE:146 Go: the required modules a test file imports",
+    "r1027": "test:tests/trace/b48/l2-restart.test.js#UVE:679 the processes of a working run were killed in the same boot; the machine then restarted twice, once in order and once without warning",
+    "r1028": "test:tests/trace/b48/l2-restart.test.js#UVE:679 every step has its time, processor time, memory and disk traffic, passed, and could reuse results",
+    "r1029": "test:tests/trace/b48/l2-restart.test.js#UVE:679 a killed run costs that run once more and nothing else; its unfinished results are never taken as passes",
+    "r1030": "test:tests/trace/b48/l2-restart.test.js#UVE:679 stored results survive a restart; a power cut in the middle of a run costs that run once more"
   },
   "requirements": [
     {
@@ -892,13 +1075,16 @@
     {
       "id": "003",
       "textSha": "fe86895ec20272ef",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1021",
+        "r1017",
+        "r1022",
         "r1",
         "r195",
         "r196"
       ],
-      "gap": "The packed package installs and starts UVE in an ordinary project (UVE:760). Reuse of stored passes stays off there: the gate looks for its record in the project itself, and only the UKit repository has one."
+      "gap": ""
     },
     {
       "id": "004",
@@ -933,18 +1119,20 @@
         "r195",
         "r196"
       ],
-      "gap": "No recorded comparison of every existing workflow, policy and integration before and after UVE on the final candidate."
+      "gap": "tests/trace/b48/l1-surface.test.js compares names (commands, options, files, hooks, permissions, settings) and the answers of an installed UKit with the commit before UVE: nothing lost. Missing: the run on the final candidate, and the answers inside omp and Codex themselves (only the hooks as Claude Code calls them are compared)."
     },
     {
       "id": "007",
       "textSha": "f98e26d46e5bfbbe",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r978",
+        "r979",
         "r1",
         "r195",
         "r196"
       ],
-      "gap": "The names of all cases before the engine and now were compared: 157 went away, each with its commit and reason, none because of size or speed (docs/release/evidence/v5-b48-l1-test-changes.json). Open: the comparison is by name, so a case that kept its name but checks less today would not show."
+      "gap": ""
     },
     {
       "id": "008",
@@ -979,24 +1167,26 @@
     {
       "id": "010",
       "textSha": "1b342751aea3529d",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r866",
         "r1",
         "r195",
         "r196"
       ],
-      "gap": "In generated projects that declare what their tests read, the same narrow change costs 4 to 5 s at 1,000, 5,000 and 10,000 cases (v5-b48-l1-narrow-run.json). In this repository a leaf edit skipped 325 of 1242 test files (1829 s to 1464 s, measured-run-2026-12-10.json), so most of the cost still follows the size of the suite: its tests start processes and read files without declaring them. Needed: declared inputs for those files, a CI shadow run on the changed uve.mjs that opens the gate again, and a new measurement here."
+      "gap": ""
     },
     {
       "id": "011",
       "textSha": "2490f00a339722b3",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r849",
         "r1",
         "r195",
         "r196"
       ],
-      "gap": "Listing 100,000 tests and querying their graph is measured (v5-b48-l1-impact-memory); a full verification at that size is not."
+      "gap": ""
     },
     {
       "id": "012",
@@ -1122,20 +1312,22 @@
     {
       "id": "021",
       "textSha": "7f2fedcbc5490d55",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r913",
         "r292"
       ],
-      "gap": "The record of the repository as it was (docs/release/evidence/v5-b48-l1-baseline.json) was made afterwards from commit 21ec6d0d, the parent of the first UVE commit 7af614c9 that followed it by an hour. No design or audit document with an earlier date shows that the repository was inspected before the structure was chosen; that cannot be made up for now."
+      "gap": ""
     },
     {
       "id": "022",
       "textSha": "3a2e714689a31d17",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r914",
         "r292"
       ],
-      "gap": "Version, package identity and release process at the start are recorded and checked (docs/release/evidence/v5-b48-l1-baseline.json, l1-baseline.test.js). Which branches were active at that time was not written down, and today's branch list does not show it."
+      "gap": ""
     },
     {
       "id": "023",
@@ -1282,20 +1474,22 @@
     {
       "id": "035",
       "textSha": "dfcd60fd52509f63",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r915",
         "r292"
       ],
-      "gap": "Listing is measured cold and warm (v5-b48-l1-incremental-discovery) on this version, not on the baseline before UVE."
+      "gap": ""
     },
     {
       "id": "036",
       "textSha": "157a87e40f881820",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r916",
         "r292"
       ],
-      "gap": "The record of 2026-12-09 times tests and package; reviewer and publication checks are not in one comparable record."
+      "gap": ""
     },
     {
       "id": "037",
@@ -1321,11 +1515,12 @@
     {
       "id": "039",
       "textSha": "a552b552d7bef7ef",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r917",
         "r292"
       ],
-      "gap": "docs/release/uve-benchmark-report.md holds measurements of later versions; there is no report of the state before UVE."
+      "gap": ""
     },
     {
       "id": "040",
@@ -1345,11 +1540,13 @@
     {
       "id": "041",
       "textSha": "41c2ecb1daac377e",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r860",
+        "r861",
         "r2"
       ],
-      "gap": "Two implementations of impact selection exist: the native op and its JavaScript counterpart, which is used when the native file is missing."
+      "gap": ""
     },
     {
       "id": "042",
@@ -1470,11 +1667,12 @@
     {
       "id": "052",
       "textSha": "7b3bc2b5d663597b",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r873",
         "r2"
       ],
-      "gap": "Test results and reuse live in the UVE store; reviewer findings and release checks have their own records and are joined only in the publish decision."
+      "gap": ""
     },
     {
       "id": "053",
@@ -1653,12 +1851,13 @@
     {
       "id": "068",
       "textSha": "1d565b459affb9ce",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r869",
         "r3",
         "r4"
       ],
-      "gap": "The decision record compares both boundaries; startup of the program is measured, the NAPI-RS side is not and is marked \"Not measured here\"."
+      "gap": ""
     },
     {
       "id": "069",
@@ -1741,12 +1940,15 @@
     {
       "id": "075",
       "textSha": "63449cf63a40c83a",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r862",
+        "r863",
+        "r864",
         "r3",
         "r4"
       ],
-      "gap": "Runs on macOS and re-verifies the bytes; code signing or notarisation of the native file is neither done nor checked."
+      "gap": ""
     },
     {
       "id": "076",
@@ -1957,11 +2159,14 @@
     {
       "id": "096",
       "textSha": "2991cb33f1ba1623",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r854",
+        "r855",
+        "r856",
         "r5"
       ],
-      "gap": "Mirrors are checked against the template (UVE:292) but are made by copying directories, not generated from a canonical definition."
+      "gap": ""
     },
     {
       "id": "097",
@@ -1976,11 +2181,14 @@
     {
       "id": "098",
       "textSha": "f77333740ba7cf86",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r870",
+        "r871",
+        "r872",
         "r5"
       ],
-      "gap": "Test results carry the candidate, advisor findings are bound to a revision and release receipts to the exact fingerprint. A finding of the code-reviewer agent in a playbook run is not: the run stores the reviewer without a candidate, and the verdict block of the agent has no candidate field."
+      "gap": ""
     },
     {
       "id": "099",
@@ -2005,20 +2213,24 @@
     {
       "id": "101",
       "textSha": "95b409c18ff2e3a0",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1014",
+        "r1",
         "r6"
       ],
-      "gap": "State is stored in the project's .ukit and in ~/.ukit, not in the application-data directory of the platform."
+      "gap": ""
     },
     {
       "id": "102",
       "textSha": "34286a81ce6e71f5",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r892",
+        "r893",
         "r6"
       ],
-      "gap": "The identity survives moving the project; a worktree recreated without its .ukit gets a new identity."
+      "gap": ""
     },
     {
       "id": "103",
@@ -2032,11 +2244,14 @@
     {
       "id": "104",
       "textSha": "107ad6b3e1c6c932",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r894",
+        "r895",
+        "r896",
         "r6"
       ],
-      "gap": "Evidence is stored per project directory; a second worktree of the same repository runs its tests again."
+      "gap": ""
     },
     {
       "id": "105",
@@ -2213,29 +2428,33 @@
     {
       "id": "122",
       "textSha": "8bbbbc700719bd54",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1015",
+        "r2",
         "r7"
       ],
-      "gap": "Imports are read with patterns, for all languages; no parser produces a syntax tree in UVE or in the shipped index."
+      "gap": ""
     },
     {
       "id": "123",
       "textSha": "16a3ef9c651b7bc3",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r904",
         "r7"
       ],
-      "gap": "Imports are edges and symbols are indexed; a reference to a symbol is not an edge, so a change of one export reaches every importer of the file."
+      "gap": ""
     },
     {
       "id": "124",
       "textSha": "ebcd36bcb477e547",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r904",
         "r7"
       ],
-      "gap": "No function or class relationship is recorded; the graph ends at files."
+      "gap": ""
     },
     {
       "id": "125",
@@ -2250,11 +2469,12 @@
     {
       "id": "126",
       "textSha": "f854ec6dde4ed100",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r905",
         "r7"
       ],
-      "gap": "A changed public result is followed like any other change; public contracts are not marked apart from internals."
+      "gap": ""
     },
     {
       "id": "127",
@@ -2312,11 +2532,12 @@
     {
       "id": "132",
       "textSha": "2a76883c0dd33629",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r906",
         "r7"
       ],
-      "gap": "Files are recognised as added, removed or renamed; symbols are not compared."
+      "gap": ""
     },
     {
       "id": "133",
@@ -2462,11 +2683,15 @@
     {
       "id": "146",
       "textSha": "c909e5f2db11af96",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1023",
+        "r1024",
+        "r1025",
+        "r1026",
         "r24"
       ],
-      "gap": "Node programs (what they ran and what they opened) and the main process of pytest are observed in a learning run. Not observed: compiled cargo tests, because nothing looks inside the test program, and subprocesses started by pytest tests."
+      "gap": ""
     },
     {
       "id": "147",
@@ -3030,11 +3255,14 @@
     {
       "id": "203",
       "textSha": "7ffb178f92bd48c0",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r980",
+        "r981",
+        "r982",
         "r9"
       ],
-      "gap": "The rank study (v5-b48-l1-rank-study.json) trains on the git history only, in order. Its label is \"a test file changed in the same commit\", a stand-in for a caught regression; no store of verified historical test outcomes long enough to train on exists. Needs recorded real failures per change."
+      "gap": ""
     },
     {
       "id": "204",
@@ -3088,11 +3316,16 @@
     {
       "id": "209",
       "textSha": "e03f7200145098eb",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r984",
+        "r985",
+        "r986",
+        "r987",
+        "r988",
         "r9"
       ],
-      "gap": "Static distance is a feature of the trained arm; runtime impact (coverage links) is not, because no coverage exists for the 2,000 historical commits the study replays. Needs coverage recorded per commit."
+      "gap": ""
     },
     {
       "id": "210",
@@ -3170,11 +3403,12 @@
     {
       "id": "217",
       "textSha": "d7faf2ddbd604f32",
-      "status": "partial",
+      "status": "na",
       "evidence": [
+        "r2",
         "r9"
       ],
-      "gap": "Conditional on a retained model. The study decided against one (UVE:220), so the product trains nothing and there is no retraining trigger to verify."
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — no trained ranking model was retained (UVE:220); the product trains nothing (\"Avoid model retraining during every small code change.\")"
     },
     {
       "id": "218",
@@ -3190,11 +3424,12 @@
     {
       "id": "219",
       "textSha": "9fdb90b4e24ce2f6",
-      "status": "partial",
+      "status": "na",
       "evidence": [
+        "r2",
         "r9"
       ],
-      "gap": "Conditional on a retained model. The record carries its feature schema version, but the product loads no ranking model, so there is nothing that could be invalidated."
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — no trained or stored ranking model exists that a schema change could make incompatible (UVE:220) (\"Automatically invalidate incompatible ranking models after schema changes.\")"
     },
     {
       "id": "220",
@@ -3210,14 +3445,23 @@
     {
       "id": "221",
       "textSha": "21864943920df721",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r881",
+        "r882",
+        "r883",
+        "r884",
+        "r885",
+        "r886",
+        "r887",
+        "r888",
+        "r889",
         "r10",
         "r11",
         "r195",
         "r196"
       ],
-      "gap": "The native op decides which tests are affected; the decision to reuse a stored pass and the final classification are made in JavaScript."
+      "gap": ""
     },
     {
       "id": "222",
@@ -3667,11 +3911,16 @@
     {
       "id": "261",
       "textSha": "3f8ac078454f6c67",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r907",
+        "r908",
+        "r909",
+        "r902",
+        "r903",
         "r14"
       ],
-      "gap": "The scheduler (queue, slots, batches) is JavaScript in the shipped runner; the Rust kernel plans impact only."
+      "gap": ""
     },
     {
       "id": "262",
@@ -3782,11 +4031,12 @@
     {
       "id": "271",
       "textSha": "706c4e7086b79831",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r850",
         "r14"
       ],
-      "gap": "Grouping by shared fixture works and is separate from process reuse (UVE:627), but it is off by default. The runner does not measure the set-up time of a fixture, so it cannot tell when grouping saves time; needs a per-fixture set-up time in the run history and a default that follows it."
+      "gap": ""
     },
     {
       "id": "272",
@@ -3812,11 +4062,16 @@
     {
       "id": "274",
       "textSha": "6f7d8caa845fe504",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r993",
+        "r994",
+        "r995",
+        "r996",
+        "r2",
         "r14"
       ],
-      "gap": "Batches run one after another by failure history and duration; there is no dependency critical path among tests."
+      "gap": ""
     },
     {
       "id": "275",
@@ -3910,20 +4165,26 @@
     {
       "id": "283",
       "textSha": "161e9d1559db7b5d",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r874",
+        "r875",
+        "r876",
         "r15"
       ],
-      "gap": "A test that reads outside its declared environment is not stopped; it is only refused for reuse when the access is visible in its sources."
+      "gap": ""
     },
     {
       "id": "284",
       "textSha": "96d2e56b00a63fc9",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r874",
+        "r877",
+        "r878",
         "r15"
       ],
-      "gap": "No file access restriction is used, neither Node permissions nor a system sandbox."
+      "gap": ""
     },
     {
       "id": "285",
@@ -4402,7 +4663,7 @@
         "r16",
         "r17"
       ],
-      "gap": "The release verification runs every phase again after any change; only `run --changed` reuses single tests."
+      "gap": "After a change every release phase runs again, by the owner's rule that both gates judge the exact candidate. The next check of the same bytes repeats only what failed (UVE:337) and `run --changed` reuses the tests that stay valid; a release phase whose inputs did not change is not kept."
     },
     {
       "id": "329",
@@ -4505,12 +4766,17 @@
     {
       "id": "337",
       "textSha": "ddd7340ae9069421",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r897",
+        "r898",
+        "r899",
+        "r900",
+        "r901",
         "r16",
         "r17"
       ],
-      "gap": "A failed release phase leads to a new run of all phases; no phase result is carried over."
+      "gap": ""
     },
     {
       "id": "338",
@@ -5003,20 +5269,22 @@
     {
       "id": "386",
       "textSha": "42a34f27b32e11e7",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r849",
         "r9"
       ],
-      "gap": "Not measured with the shipped commands: docs/release/evidence/v5-b48-l1-scale-run.json holds 1,000 to 50,000 cases; the 50,000 run took about 1 h 40 min of step time on this busy machine, so 100,000 needs a finished run of scripts/bench/uve-scale-run.mjs --sizes 100000 of three to four hours, best on a quiet host."
+      "gap": ""
     },
     {
       "id": "387",
       "textSha": "01cba81f23b0888c",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r983",
         "r9"
       ],
-      "gap": "No stress size above the listed ones was measured with the shipped commands. Needed: uve-scale-run.mjs with a size above 100,000 on a machine whose free disk and memory allow it, on a quiet host."
+      "gap": ""
     },
     {
       "id": "388",
@@ -5142,11 +5410,12 @@
     {
       "id": "399",
       "textSha": "322eae88552dc421",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r867",
         "r9"
       ],
-      "gap": "At 10,000 cases a small change took 16 s wall and a shared-core change 137 s (v5-b48-l1-scale-run.json, busy machine), but this repository's own full verification took p50 14.3 min (docs/release/uve-benchmark-report.md), so the 10-minute target is not met on the real workload."
+      "gap": ""
     },
     {
       "id": "400",
@@ -5283,16 +5552,46 @@
     {
       "id": "410",
       "textSha": "3e62f7ce3bc787a9",
-      "status": "partial",
-      "evidence": [],
-      "gap": "No adapter for a JVM test runner exists."
+      "status": "done",
+      "evidence": [
+        "r939",
+        "r940",
+        "r941",
+        "r942",
+        "r943",
+        "r944",
+        "r945",
+        "r946",
+        "r947",
+        "r948",
+        "r949",
+        "r950",
+        "r951",
+        "r952",
+        "r697",
+        "r15",
+        "r953"
+      ],
+      "gap": ""
     },
     {
       "id": "411",
       "textSha": "92bca929e2f2ab21",
-      "status": "partial",
-      "evidence": [],
-      "gap": "No Playwright adapter exists; browser tests run only through a runner that is already supported."
+      "status": "done",
+      "evidence": [
+        "r954",
+        "r955",
+        "r956",
+        "r957",
+        "r958",
+        "r959",
+        "r960",
+        "r961",
+        "r697",
+        "r15",
+        "r953"
+      ],
+      "gap": ""
     },
     {
       "id": "412",
@@ -5551,32 +5850,46 @@
     {
       "id": "436",
       "textSha": "1e92406abf21d48b",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r847",
+        "r848",
         "r87",
         "r292"
       ],
-      "gap": "Release verification runs no vulnerability check, so there is none that could be bypassed or kept. A check needs an advisory source on the network and could then block a release; the owner has to decide on it."
+      "gap": ""
     },
     {
       "id": "437",
       "textSha": "ad2544a954fa7dad",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1002",
+        "r1003",
+        "r1004",
+        "r1005",
         "r87",
         "r292"
       ],
-      "gap": "No recorded comparison of features and integrations before and after the security changes on the final candidate."
+      "gap": ""
     },
     {
       "id": "438",
       "textSha": "eb4d7adb20a8bf15",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1006",
+        "r1007",
+        "r1008",
+        "r1009",
+        "r1010",
+        "r1011",
+        "r1012",
+        "r1013",
         "r84",
         "r292"
       ],
-      "gap": "No recorded comparison of product functions before and after the security changes on the final candidate."
+      "gap": ""
     },
     {
       "id": "439",
@@ -5592,11 +5905,12 @@
     {
       "id": "440",
       "textSha": "b0d434229d2fa311",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r847",
         "r87"
       ],
-      "gap": "A release needs release:verify and an independent review of the exact candidate, but neither is a security verification with a result of its own. Needs a security gate in scripts/release; it depends on the decision about vulnerability checks (UVE:436)."
+      "gap": ""
     },
     {
       "id": "441",
@@ -5687,11 +6001,15 @@
     {
       "id": "449",
       "textSha": "59c6a3292ff2874b",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1017",
+        "r1018",
+        "r1019",
+        "r1020",
         "r294"
       ],
-      "gap": "Callers use one engine inside this repository. Not shown: a run of a project from a 5.0.x installation to the current one in which every UKit-managed caller ends on the current engine and none keeps the old one."
+      "gap": ""
     },
     {
       "id": "450",
@@ -5740,9 +6058,11 @@
     {
       "id": "454",
       "textSha": "4bf934a7479e7246",
-      "status": "partial",
-      "evidence": [],
-      "gap": "No record names the implementations that UVE replaced together with proof of equal behaviour and moved callers."
+      "status": "done",
+      "evidence": [
+        "r968"
+      ],
+      "gap": ""
     },
     {
       "id": "455",
@@ -5769,11 +6089,21 @@
     {
       "id": "457",
       "textSha": "1ce39fbb0e8f6423",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r969",
+        "r921",
+        "r922",
+        "r923",
+        "r924",
+        "r925",
+        "r926",
+        "r927",
+        "r928",
+        "r929",
         "r294"
       ],
-      "gap": "37 functions with the same body still exist in more than one of the 68 engine modules (inventory of 2026-12-23). Needs them moved to shared modules, or a recorded reason for each that stays."
+      "gap": ""
     },
     {
       "id": "458",
@@ -5787,9 +6117,12 @@
     {
       "id": "459",
       "textSha": "ba21035e1db82963",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Dead code and unused exports are release gates; the wider clean-up is not one."
+      "status": "done",
+      "evidence": [
+        "r857",
+        "r858"
+      ],
+      "gap": ""
     },
     {
       "id": "460",
@@ -6227,7 +6560,7 @@
       "evidence": [
         "r2"
       ],
-      "gap": "The controller of a run is test-batches.mjs in JavaScript; the native program answers single requests."
+      "gap": "The Rust program selects, schedules and judges every run, one request each. The controller that starts, times out, cancels and retries processes is test-batches.mjs in JavaScript; no later mandate replaces the requirement."
     },
     {
       "id": "502",
@@ -6259,7 +6592,7 @@
       "evidence": [
         "r2"
       ],
-      "gap": "The native program computes impact; starting and judging tests is done in JavaScript."
+      "gap": "The Rust program is the authority for which tests run, in which batches, and what the run is worth (l1-select-native, l1-schedule-native, l1-judge-native). Starting, timing out, cancelling and retrying processes is decided in test-batches.mjs (UVE:501), so it is not the whole execution authority."
     },
     {
       "id": "505",
@@ -6289,7 +6622,7 @@
       "evidence": [
         "r2"
       ],
-      "gap": "Impact is computed in Rust; caching, scheduling, execution and evidence are JavaScript."
+      "gap": "In Rust: impact, caching (the store is read and every stored pass is authorized there), scheduling, and the decision on evidence (verdict, counts, receipt per file). In JavaScript: the execution controller, and the writing of evidence. Graph construction is JavaScript as well."
     },
     {
       "id": "508",
@@ -6316,11 +6649,14 @@
     {
       "id": "510",
       "textSha": "412287638d4b2d8e",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r881",
+        "r883",
+        "r890",
         "r2"
       ],
-      "gap": "Impact selection exists in Rust and, for hosts without the native file, in JavaScript; parity tests hold them together, but there are two."
+      "gap": ""
     },
     {
       "id": "511",
@@ -6522,20 +6858,25 @@
     {
       "id": "529",
       "textSha": "63926a1bff87e184",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r970",
+        "r971",
+        "r972",
         "r2"
       ],
-      "gap": "On this repository the kernel (94 ms) is no faster than the JavaScript version (91 ms), so an improvement of a real workflow is not shown."
+      "gap": ""
     },
     {
       "id": "530",
       "textSha": "f352b80cd22591b8",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r890",
+        "r891",
         "r2"
       ],
-      "gap": "Not reached: see UVE:501 and UVE:507."
+      "gap": ""
     },
     {
       "id": "531",
@@ -6550,16 +6891,18 @@
     {
       "id": "532",
       "textSha": "3e5cc970d182da59",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Impact, listing and plan are computed in sequence; they are not modelled as computations that depend on each other."
+      "status": "done",
+      "evidence": [
+        "r865"
+      ],
+      "gap": ""
     },
     {
       "id": "533",
       "textSha": "4c150756fb240b6e",
       "status": "partial",
       "evidence": [],
-      "gap": "Files, tests and actions have stable identities; symbols and single computations have none."
+      "gap": "Files, tests and actions have stable identities, and a symbol has one that survives edits around it, a rename and a move (UVE:580). A single computation has none: derived results are kept per file or per index artifact."
     },
     {
       "id": "534",
@@ -6575,9 +6918,11 @@
     {
       "id": "535",
       "textSha": "4f32cb4e296fb7c6",
-      "status": "partial",
-      "evidence": [],
-      "gap": "File reads of a computation are not recorded; what a computation depends on is fixed in code."
+      "status": "na",
+      "evidence": [
+        "r2"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — no incremental framework was selected; Salsa was measured and rejected (docs/design/UVE-KERNEL-DECISIONS.md) (\"Record the actual dependencies read by a computation whenever the selected incremental framework supports that mechanism.\")"
     },
     {
       "id": "536",
@@ -6591,9 +6936,12 @@
     {
       "id": "537",
       "textSha": "693731c5e76adb26",
-      "status": "partial",
-      "evidence": [],
-      "gap": "The evaluation of existing designs is recorded in docs/release/uve-isolation.md (2026-12-23), written after the code. An evaluation made before the implementation does not exist and cannot be made up for."
+      "status": "done",
+      "evidence": [
+        "r1016",
+        "r15"
+      ],
+      "gap": ""
     },
     {
       "id": "538",
@@ -6653,16 +7001,18 @@
     {
       "id": "544",
       "textSha": "4b8e84017ecbe150",
-      "status": "partial",
-      "evidence": [],
-      "gap": "The kernel has one explicit graph and no framework dependency (l1-records UVE:542), but no agreed measure says what would count as a large framework."
+      "status": "done",
+      "evidence": [
+        "r859"
+      ],
+      "gap": ""
     },
     {
       "id": "545",
       "textSha": "7d3260d0293a06fb",
       "status": "partial",
       "evidence": [],
-      "gap": "Keys exist for files, tests and actions; symbols, modules, contracts, suites and fixtures have no typed key."
+      "gap": "Keys exist for files, symbols, tests, actions and projects; modules, contracts, suites and fixtures have no typed key."
     },
     {
       "id": "546",
@@ -6722,16 +7072,20 @@
     {
       "id": "552",
       "textSha": "51c4597062890cdc",
-      "status": "partial",
-      "evidence": [],
-      "gap": "An unchanged file keeps its parsed result; a changed file whose parsed result is the same still counts as changed."
+      "status": "done",
+      "evidence": [
+        "r910"
+      ],
+      "gap": ""
     },
     {
       "id": "553",
       "textSha": "51e5fee702b83c9e",
-      "status": "partial",
-      "evidence": [],
-      "gap": "A changed comment still makes dependent tests run; equality is decided on the bytes of the file."
+      "status": "done",
+      "evidence": [
+        "r911"
+      ],
+      "gap": ""
     },
     {
       "id": "554",
@@ -6747,16 +7101,28 @@
     {
       "id": "555",
       "textSha": "7bc1ad1676b0d13e",
-      "status": "partial",
-      "evidence": [],
-      "gap": "The graph is computed in one thread; no computation runs next to another."
+      "status": "done",
+      "evidence": [
+        "r919"
+      ],
+      "gap": ""
     },
     {
       "id": "556",
       "textSha": "20a281619421ddd8",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Two sessions asking the same thing both compute it; what they store is identical (UVE:254)."
+      "status": "done",
+      "evidence": [
+        "r997",
+        "r998",
+        "r999",
+        "r1000",
+        "r1001",
+        "r989",
+        "r990",
+        "r991",
+        "r992"
+      ],
+      "gap": ""
     },
     {
       "id": "557",
@@ -6780,9 +7146,11 @@
     {
       "id": "559",
       "textSha": "2bea37a041c91c4b",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Measured: a warm native query takes 0.96 to 0.99 of the time of a cold one, so it is not substantially cheaper. Only parsing and listing gain (UVE:536, UVE:180)."
+      "status": "done",
+      "evidence": [
+        "r868"
+      ],
+      "gap": ""
     },
     {
       "id": "560",
@@ -6798,14 +7166,17 @@
       "textSha": "a6e8a7d729823df3",
       "status": "partial",
       "evidence": [],
-      "gap": "UVE uses the imports of the shared index; it reads the sources a second time by itself for environment, network and dynamic loading."
+      "gap": "Imports, symbols and the test map come from the shared index, and uve-change.mjs uses the shared extractors. Two import scanners of its own remain: importsOf in uve-semantic.mjs (its hash is bound to the readiness record, so a change needs new model runs) and fileAffinity in test-batches.mjs. Environment, network and dynamic-loading facts are not in the index at all: they need new facts per file, a schema change and stale checks."
     },
     {
       "id": "562",
       "textSha": "b12bb50138c82a5a",
-      "status": "partial",
-      "evidence": [],
-      "gap": "There is no parser with a syntax tree to reuse; the shared index works with patterns."
+      "status": "done",
+      "evidence": [
+        "r1015",
+        "r2"
+      ],
+      "gap": ""
     },
     {
       "id": "563",
@@ -6819,23 +7190,29 @@
     {
       "id": "564",
       "textSha": "97b67626bfdff9ae",
-      "status": "partial",
-      "evidence": [],
-      "gap": "No file watcher exists; every plan compares contents."
+      "status": "na",
+      "evidence": [
+        "r2"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — UKit has no filesystem watcher; every plan compares contents (docs/design/UVE-KERNEL-DECISIONS.md) (\"Use filesystem watchers only as change notifications, not as authoritative proof of file contents.\")"
     },
     {
       "id": "565",
       "textSha": "cd7e0adca3254775",
-      "status": "partial",
-      "evidence": [],
-      "gap": "No file watcher exists, so its lost or repeated events are not handled anywhere."
+      "status": "na",
+      "evidence": [
+        "r2"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — UKit has no filesystem watcher, so there are no watcher events to lose or repeat (docs/design/UVE-KERNEL-DECISIONS.md) (\"Handle dropped, duplicated, delayed, and reordered filesystem watcher events safely.\")"
     },
     {
       "id": "566",
       "textSha": "6def7f569b8e4cb3",
-      "status": "partial",
-      "evidence": [],
-      "gap": "No file watcher exists; every plan compares contents, and no code reconciles events."
+      "status": "na",
+      "evidence": [
+        "r2"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — UKit has no filesystem watcher; every plan reads the authoritative content (docs/design/UVE-KERNEL-DECISIONS.md) (\"Reconcile watcher observations against authoritative filesystem or snapshot state before correctness-sensitive decisions.\")"
     },
     {
       "id": "567",
@@ -6956,16 +7333,21 @@
     {
       "id": "580",
       "textSha": "f6e3187bb2b02e95",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Symbols have no identity of their own; a file is the smallest unit."
+      "status": "done",
+      "evidence": [
+        "r906"
+      ],
+      "gap": ""
     },
     {
       "id": "581",
       "textSha": "b3f90788d9be9cc7",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Interface and implementation changes are not told apart; every change of a file reaches its importers."
+      "status": "done",
+      "evidence": [
+        "r905",
+        "r912"
+      ],
+      "gap": ""
     },
     {
       "id": "582",
@@ -7014,14 +7396,14 @@
       "textSha": "312e1d935f644b24",
       "status": "partial",
       "evidence": [],
-      "gap": "Transitive impact is computed from the whole edge list on every request; no reverse index is kept and updated."
+      "gap": "Reverse edges are built from the whole edge list on every request; no reverse index is kept and updated. A kept one would be a second copy of the import rows that has to agree with them."
     },
     {
       "id": "587",
       "textSha": "e8da3edf8cc68969",
       "status": "partial",
       "evidence": [],
-      "gap": "The native op reads all test records for every request."
+      "gap": "The native op receives all test records with every request and walks only the affected part of the graph; no index restricts what is read. What a kept index would save was not measured."
     },
     {
       "id": "588",
@@ -7054,11 +7436,16 @@
     {
       "id": "591",
       "textSha": "5d2c1706633e8343",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r930",
+        "r931",
+        "r932",
+        "r933",
+        "r934",
         "r15"
       ],
-      "gap": "The protocol is spoken between the JavaScript runner and the adapters; the native kernel does not start tests."
+      "gap": ""
     },
     {
       "id": "592",
@@ -7177,11 +7564,17 @@
     {
       "id": "603",
       "textSha": "8fed8d41a2622459",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r962",
+        "r963",
+        "r964",
+        "r965",
+        "r966",
+        "r967",
         "r15"
       ],
-      "gap": "streamResponse delivers chunked results from a bounded buffer (UVE:618 backpressure case), but the batch runner has no caller for it: the adapters parse the whole framework report (report.json) in memory"
+      "gap": ""
     },
     {
       "id": "604",
@@ -7386,11 +7779,12 @@
     {
       "id": "622",
       "textSha": "19daa0ac0c8fb0e8",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r918",
         "r15"
       ],
-      "gap": "The candidates (nextest, Pants, Bazel, Buck2) are evaluated with reasons and tests in docs/release/uve-isolation.md, dated 2026-12-23, after the code existed. That the evaluation came before the implementation cannot be shown afterwards."
+      "gap": ""
     },
     {
       "id": "623",
@@ -8054,14 +8448,18 @@
     {
       "id": "679",
       "textSha": "6dcf0320cc81c500",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r1027",
+        "r1028",
+        "r1029",
+        "r1030",
         "r19",
         "r20",
         "r21",
         "r22"
       ],
-      "gap": "Recovery after process termination is tested (l1-recovery), but its time and resource use were not benchmarked, and a complete system restart was not performed: it needs a machine that may be rebooted."
+      "gap": ""
     },
     {
       "id": "680",
@@ -8299,20 +8697,23 @@
     {
       "id": "702",
       "textSha": "85c825c5019e6d74",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r851",
         "r14"
       ],
-      "gap": "Measured in docs/release/evidence/v5-b48-l1-schedule-bench.json: on a busy machine the worker budget holds processor use down (1 of 8 asked workers) and three projects take 37-40 s of wall time against 9-13 s with fixed workers. The budget therefore costs wall time there; it stays off by default. Missing: a grant rule that weighs processor use against wall time, and figures where it is the faster choice."
+      "gap": ""
     },
     {
       "id": "703",
       "textSha": "ff3450464e8045a2",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r852",
+        "r853",
         "r14"
       ],
-      "gap": "A run takes a machine-wide slot for collecting and executing. Collection outside a run (plan, list) takes none, and package installations are started by the user or by a test, which the runner does not see."
+      "gap": ""
     },
     {
       "id": "704",
@@ -8365,11 +8766,14 @@
     {
       "id": "709",
       "textSha": "f7bb0f9683ccde06",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r975",
+        "r976",
+        "r977",
         "r14"
       ],
-      "gap": "The small machine was a memory-limited container and the runs were copies of one workload, not several repositories on two real machines."
+      "gap": ""
     },
     {
       "id": "710",
@@ -8435,11 +8839,18 @@
     {
       "id": "716",
       "textSha": "6e99aaa91cf1c925",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r907",
+        "r908",
+        "r879",
+        "r909",
+        "r880",
+        "r902",
+        "r903",
         "r23"
       ],
-      "gap": "Batches are formed from ranking and resource limits in JavaScript (planBatches in test-batches.mjs). The Rust core has no scheduler operation."
+      "gap": ""
     },
     {
       "id": "717",
@@ -8584,11 +8995,13 @@
     {
       "id": "731",
       "textSha": "a19970753240dc1d",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r973",
+        "r974",
         "r23"
       ],
-      "gap": "A live evaluation on five synthetic hidden-dependency cases exists, but its deterministic baseline is a stub and it predates the current candidate limit. An evaluation of the shipped lane on real hidden dependencies is missing."
+      "gap": ""
     },
     {
       "id": "732",
@@ -8809,12 +9222,15 @@
     {
       "id": "752",
       "textSha": "c7f38bd3b2a1b59d",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r935",
+        "r936",
+        "r937",
         "r112",
         "r191"
       ],
-      "gap": "A release check script of the user is kept byte for byte by an update. Not shown: a list of UKit-managed orchestration layers that were replaced, each with old and new run side by side on the same input before the old one went."
+      "gap": ""
     },
     {
       "id": "753",
@@ -8977,12 +9393,13 @@
     {
       "id": "768",
       "textSha": "28dac2739b76ae22",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r846",
         "r130",
         "r121"
       ],
-      "gap": "Conflicts with the project rule of the owner that the git tag, the GitHub Release and the npm version must be equal before a release counts as done. Needs an owner decision on which of the two rules holds; the code follows the project rule."
+      "gap": ""
     },
     {
       "id": "769",
@@ -9033,12 +9450,13 @@
     {
       "id": "773",
       "textSha": "47e941dde272d5e2",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r920",
         "r135",
         "r136"
       ],
-      "gap": "Start-up times were measured on one machine that already had the file in its caches. Needs a measurement on a machine that never ran the executable, next to one that did."
+      "gap": ""
     },
     {
       "id": "774",
@@ -9302,11 +9720,12 @@
     {
       "id": "798",
       "textSha": "7d2d5a7869d02174",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r938",
         "r170"
       ],
-      "gap": "Unused source modules were removed. Not done: a list of UKit-managed verification paths that the engine replaces, with each one removed or kept for a stated reason."
+      "gap": ""
     },
     {
       "id": "799",

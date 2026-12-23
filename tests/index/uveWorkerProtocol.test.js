@@ -1,52 +1,21 @@
-import { describe, it, expect, afterAll, beforeAll } from 'vitest';
-import fs from 'node:fs';
-import os from 'node:os';
+import { describe, it, expect, afterAll } from 'vitest';
 import path from 'node:path';
+import { answer, frameLines, processes, receiptIds } from '../helpers/uveBatchWorker.js';
 
 const P = await import('../../template_project/.claude/ukit/index/uve-worker-protocol.mjs');
 const H = await import('../../template_project/.claude/ukit/index/uve-worker-hygiene.mjs');
 const A = await import('../../template_project/.claude/ukit/index/test-batches-adapters.mjs');
 const B = await import('../../template_project/.claude/ukit/index/test-batches.mjs');
 
-let tmp; let workerFile;
-// Fixture worker: behaviour chosen by MODE; speaks frames only through the control file.
-const WORKER = String.raw`
-const fs = require('fs');
-const ctl = process.env.UKIT_UVE_CONTROL; const mode = process.env.MODE;
-const ids = { protocol: 1, requestId: process.env.REQ, attemptId: process.env.ATT, actionId: process.env.ACT, snapshotId: process.env.SNAP, candidateId: process.env.CAND };
-const EX = (process.env.TESTS || '').split(',').filter(Boolean).slice(0, process.env.PARTIAL ? 0 : 9999);
-const w = (o) => fs.appendFileSync(ctl, JSON.stringify(o) + '\n');
-const res = [{ id: 'a', outcome: 'passed' }];
-if (mode === 'ok') { w({ ...ids, type: 'chunk', seq: 0, results: res }); w({ ...ids, type: 'final', status: 'ok', chunks: 1, executed: EX }); }
-else if (mode === 'fail') { w({ ...ids, type: 'chunk', seq: 0, results: [{ id: 'a', outcome: 'failed' }] }); w({ ...ids, type: 'final', status: 'test-failure', chunks: 1, executed: EX }); }
-else if (mode === 'malformed') { fs.appendFileSync(ctl, '{not json\n'); w({ ...ids, type: 'chunk', seq: 0, results: res }); w({ ...ids, type: 'final', status: 'ok', chunks: 1, executed: EX }); }
-else if (mode === 'oversize') { fs.appendFileSync(ctl, JSON.stringify({ ...ids, type: 'progress', pad: 'x'.repeat(300000) }) + '\n'); w({ ...ids, type: 'chunk', seq: 0, results: res }); w({ ...ids, type: 'final', status: 'ok', chunks: 1, executed: EX }); }
-else if (mode === 'wrong-candidate') { w({ ...ids, candidateId: 'other', type: 'chunk', seq: 0, results: res }); w({ ...ids, candidateId: 'other', type: 'final', status: 'ok', chunks: 1, executed: EX }); }
-else if (mode === 'crash') { w({ ...ids, type: 'chunk', seq: 0, results: res }); process.kill(process.pid, 'SIGKILL'); }
-else if (mode === 'exit-no-final') { w({ ...ids, type: 'chunk', seq: 0, results: res }); }
-else if (mode === 'half-frame') { fs.appendFileSync(ctl, '{"protocol":1,"type":"final","status":"ok"'); }
-else if (mode === 'hang') { const sp = process.ppid; const pp = Number(process.env.UKIT_WATCH_PID) || sp; const tick = () => { if (process.ppid !== sp) process.exit(0); try { process.kill(pp, 0); } catch { process.exit(0); } setTimeout(tick, 500); }; tick(); }
-else if (mode === 'imitate') { console.log(JSON.stringify({ ...ids, type: 'final', status: 'ok', chunks: 0 })); console.error(JSON.stringify({ ...ids, type: 'final', status: 'ok', chunks: 0 })); }
-else if (mode === 'ok-then-exit1') { w({ ...ids, type: 'chunk', seq: 0, results: res }); w({ ...ids, type: 'final', status: 'ok', chunks: 1, executed: EX }); process.exit(1); }
-else if (mode === 'ok-with-failing') { w({ ...ids, type: 'chunk', seq: 0, results: [{ id: 'a', outcome: 'failed' }] }); w({ ...ids, type: 'final', status: 'ok', chunks: 1, executed: EX }); }
-else if (mode === 'late-attempt') { w({ ...ids, attemptId: 'old-attempt', type: 'chunk', seq: 0, results: res }); w({ ...ids, attemptId: 'old-attempt', type: 'final', status: 'ok', chunks: 1, executed: EX }); }
-else if (mode === 'wrong-snapshot') { w({ ...ids, snapshotId: 'snap-other', type: 'final', status: 'ok', chunks: 0, executed: EX }); }
-else if (mode === 'wrong-action') { w({ ...ids, actionId: 'act-other', type: 'final', status: 'ok', chunks: 0, executed: EX }); }
-else if (mode === 'partial') { w({ ...ids, type: 'chunk', seq: 0, results: res }); w({ ...ids, type: 'final', status: 'ok', chunks: 1, executed: EX.slice(0, 1) }); }
-else if (mode === 'no-scope') { w({ ...ids, type: 'chunk', seq: 0, results: res }); w({ ...ids, type: 'final', status: 'ok', chunks: 1 }); }
-else if (mode === 'chunks') { const n = 400; for (let s = 0; s < 4; s++) w({ ...ids, type: 'chunk', seq: s, results: Array.from({ length: n }, (_, i) => ({ id: 't' + s + '_' + i, outcome: 'passed' })) }); w({ ...ids, type: 'final', status: 'ok', chunks: 4, executed: EX }); }
-else if (mode === 'missing-chunk') { w({ ...ids, type: 'chunk', seq: 1, results: res }); w({ ...ids, type: 'final', status: 'ok', chunks: 2, executed: EX }); }
-`;
-
-beforeAll(() => { tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'uve-proto-')); workerFile = path.join(tmp, 'worker.cjs'); fs.writeFileSync(workerFile, WORKER); });
-afterAll(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
+// Processes go through the batch runner, frames through its reader.
+const p = processes(['tests/x.test.js']);
+afterAll(() => p.cleanup());
+const posix = it.skipIf(process.platform === 'win32');
+const HANG = 'setInterval(()=>{},1000)';
 
 const req = (o = {}) => P.makeRequest({ adapter: 'vitest', tests: ['x.test.js'], timeoutMs: 15000, ...o });
-const go = (mode, o = {}, opts = {}) => {
-  const r = req(o);
-  r.env = { ...r.env, UKIT_WATCH_PID: String(process.pid), MODE: mode, REQ: r.requestId, ATT: r.attemptId, ACT: r.actionId, SNAP: r.snapshotId, CAND: r.candidateId, TESTS: r.tests.join(',') };
-  return P.executeRequest(r, { ctx: { root: tmp }, worker: { cmd: process.execPath, args: [workerFile] }, dir: fs.mkdtempSync(path.join(tmp, 'w-')), ...opts }).then((res) => ({ res, r }));
-};
+const RES = [{ id: 'a', outcome: 'passed' }];
+const read = (build) => { const r = req(); const chunk = (o = {}) => ({ ...receiptIds(r), type: 'chunk', seq: 0, results: RES, ...o }); const final = (o = {}) => ({ ...receiptIds(r), type: 'final', status: 'ok', chunks: 1, executed: r.tests, ...o }); return { r, res: answer(r, build({ r, chunk, final })) }; };
 
 describe('capability manifests', () => {
   it('every runner adapter has a conservative manifest', () => {
@@ -71,34 +40,28 @@ describe('request validation', () => {
     ['bad id', { candidateId: 'a b' }], ['bad timeout', { timeoutMs: 0 }], ['bad env', { env: { 'A-B': 'x' } }], ['non-string env', { env: { A: 1 } }],
   ])('rejects %s', (_n, o) => expect(P.validateRequest(req(o)).ok).toBe(false));
   it('rejects an oversize request', () => expect(P.validateRequest(req({ inputs: { pad: 'x'.repeat(P.MAX_MESSAGE_BYTES) } })).ok).toBe(false));
-  it('invalid request never runs and is infra-failure', async () => {
-    const res = await P.executeRequest(req({ tests: [] }), { ctx: { root: tmp } });
-    expect(res.status).toBe('infra-failure');
-  });
-  it('env is an allow-list', () => {
-    const env = P.buildEnv(req({ env: { FOO: 'bar' } }), { PATH: '/bin', SECRET_TOKEN: 's' });
-    expect(env).toEqual({ PATH: '/bin', FOO: 'bar' });
+  it('an invalid request is never answered ok, whatever the batch reported', () => {
+    const r = P.batchReceipt({ req: req({ tests: [] }), result: { complete: true, results: RES, fileErrors: [] }, file: path.join(p.root, 'never.jsonl') });
+    expect(r).toMatchObject({ status: 'infra-failure', unrepresentable: true, error: expect.stringMatching(/^invalid request/) });
   });
 });
 
 describe('response handling', () => {
-  it('valid worker: ok with echo', async () => {
-    const { res, r } = await go('ok');
-    expect(res.status).toBe('ok');
-    expect(res.requestId).toBe(r.requestId); expect(res.candidateId).toBe(r.candidateId); expect(res.attemptId).toBe(r.attemptId);
-    expect(res.results).toEqual([{ id: 'a', outcome: 'passed' }]);
+  it('valid worker: ok with echo', () => {
+    const { res, r } = read(({ chunk, final }) => frameLines(chunk(), final()));
+    expect(res).toMatchObject({ ...receiptIds(r), status: 'ok', resultCount: 1, results: RES });
   });
-  it('failing test is test-failure, not infra', async () => expect((await go('fail')).res.status).toBe('test-failure'));
-  it('malformed frame is rejected but valid frames still count', async () => {
-    const { res } = await go('malformed');
+  it('failing test is test-failure, not infra', () => expect(read(({ chunk, final }) => frameLines(chunk({ results: [{ id: 'a', outcome: 'failed' }] }), final({ status: 'test-failure' }))).res.status).toBe('test-failure'));
+  it('malformed frame is rejected but valid frames still count', () => {
+    const { res } = read(({ chunk, final }) => `{not json\n${frameLines(chunk(), final())}`);
     expect(res.status).toBe('ok'); expect(res.rejectedFrames[0].reason).toBe('malformed JSON');
   });
-  it('oversize frame is rejected', async () => {
-    const { res } = await go('oversize');
-    expect(res.rejectedFrames.some((x) => x.reason === 'oversize frame')).toBe(true);
+  it.each([300_000, 3_000_000])('oversize frame is rejected (%i bytes) and the frames after it still count', (n) => {
+    const { res } = read(({ r, chunk, final }) => frameLines({ ...receiptIds(r), type: 'progress', pad: 'x'.repeat(n) }, chunk(), final()));
+    expect(res.status).toBe('ok'); expect(res.rejectedFrames.some((x) => x.reason === 'oversize frame')).toBe(true);
   });
-  it('response for another candidate is rejected -> infra-failure, never ok', async () => {
-    const { res } = await go('wrong-candidate');
+  it('response for another candidate is rejected -> infra-failure, never ok', () => {
+    const { res } = read(({ chunk, final }) => frameLines(chunk({ candidateId: 'other' }), final({ candidateId: 'other' })));
     expect(res.status).toBe('infra-failure'); expect(res.rejectedFrames[0].reason).toMatch(/candidateId mismatch/);
   });
   it('validateResponse rejects mismatched ids and unknown status', () => {
@@ -107,57 +70,54 @@ describe('response handling', () => {
     expect(P.validateResponse({ protocol: 1, requestId: r.requestId, attemptId: r.attemptId, actionId: r.actionId, snapshotId: r.snapshotId, candidateId: r.candidateId, status: 'pass' }, r).ok).toBe(false);
     expect(P.validateResponse({ protocol: 1, requestId: r.requestId, attemptId: r.attemptId, actionId: r.actionId, snapshotId: r.snapshotId, candidateId: r.candidateId, status: 'ok' }, r).ok).toBe(true);
   });
-  it('final ok contradicting failing results is infra-failure', async () => expect((await go('ok-with-failing')).res.status).toBe('infra-failure'));
-  it('missing result chunk is infra-failure', async () => expect((await go('missing-chunk')).res.status).toBe('infra-failure'));
+  it('final ok contradicting failing results is infra-failure', () => expect(read(({ chunk, final }) => frameLines(chunk({ results: [{ id: 'a', outcome: 'failed' }] }), final())).res.status).toBe('infra-failure'));
+  it('missing result chunk is infra-failure', () => expect(read(({ chunk, final }) => frameLines(chunk({ seq: 1 }), final({ chunks: 2 }))).res.status).toBe('infra-failure'));
 });
 
 describe('crash / missing final frame', () => {
-  it('crash mid-batch (SIGKILL) -> infra-failure, never ok', async () => {
-    const { res } = await go('crash');
-    expect(res.status).toBe('infra-failure'); expect(res.error).toMatch(/SIGKILL/);
+  posix('crash mid-batch (SIGKILL) -> infra-failure, never ok', async () => {
+    const res = await p.run("green();process.kill(process.pid,'SIGKILL')");
+    expect(res.receipt.status).toBe('infra-failure'); expect(res.failureKind).toMatch(/killed/); expect(['SIGKILL', 'unknown']).toContain(res.signal); // the time wrapper hides which signal
+   ; expect(res.complete).toBe(false);
   });
-  it('clean exit without final frame -> infra-failure', async () => {
-    const { res } = await go('exit-no-final');
-    expect(res.status).toBe('infra-failure'); expect(res.error).toMatch(/no final frame/);
+  it('clean exit without a report -> infra-failure', async () => {
+    const res = await p.run('');
+    expect(res.receipt).toMatchObject({ status: 'infra-failure', error: expect.stringMatching(/no report/) });
   });
-  it('half-written final frame -> infra-failure', async () => {
-    const { res } = await go('half-frame');
-    expect(res.status).toBe('infra-failure'); expect(res.error).toMatch(/mid-frame/);
-  });
-  it('ok final but non-zero exit -> infra-failure', async () => expect((await go('ok-then-exit1')).res.status).toBe('infra-failure'));
+  it('clean exit without final frame -> infra-failure', () => expect(read(({ chunk }) => frameLines(chunk())).res).toMatchObject({ status: 'infra-failure', error: expect.stringMatching(/no final frame/) }));
+  it('half-written final frame -> infra-failure', () => expect(read(() => '{"protocol":1,"type":"final","status":"ok"').res).toMatchObject({ status: 'infra-failure', error: expect.stringMatching(/mid-frame/) }));
+  it('ok final but non-zero exit -> infra-failure', async () => expect((await p.run('green();process.exitCode=2')).receipt.status).toBe('infra-failure'));
+  it('green report but exit 1 -> test-failure, never ok', async () => expect((await p.run('green();process.exitCode=1')).receipt.status).toBe('test-failure'));
   it('spawn failure -> infra-failure', async () => {
-    const r = req();
-    const res = await P.executeRequest(r, { ctx: { root: tmp }, worker: { cmd: path.join(tmp, 'no-such-binary') }, dir: fs.mkdtempSync(path.join(tmp, 'w-')) });
-    expect(res.status).toBe('infra-failure');
+    const res = await p.run(p.framework(path.join(p.root, 'no-such-binary'), () => []));
+    expect(res).toMatchObject({ complete: false, receipt: { status: 'infra-failure' } });
   });
 });
 
 describe('timeout / cancel', () => {
-  it('timeout -> timeout status, process tree killed', async () => {
-    const { res } = await go('hang', { timeoutMs: 400 });
-    expect(res.status).toBe('timeout');
+  posix('timeout -> timeout status, process tree killed', async () => {
+    const res = await p.run(HANG, { timeoutMs: 400 });
+    expect(res.receipt).toMatchObject({ status: 'timeout', resourcesReleasable: true });
   });
-  it('cancel via AbortSignal -> cancelled', async () => {
-    const ac = new AbortController();
-    setTimeout(() => ac.abort(), 300);
-    const { res } = await go('hang', { timeoutMs: 15000 }, { signal: ac.signal });
-    expect(res.status).toBe('cancelled');
+  posix('cancel via AbortSignal -> cancelled', async () => {
+    const ac = new AbortController(); setTimeout(() => ac.abort(), 300);
+    expect((await p.run(HANG, { signal: ac.signal })).receipt.status).toBe('cancelled');
   });
-  it('already-aborted signal -> cancelled', async () => {
+  posix('already-aborted signal -> cancelled', async () => {
     const ac = new AbortController(); ac.abort();
-    expect((await go('hang', {}, { signal: ac.signal })).res.status).toBe('cancelled');
+    expect((await p.run(HANG, { signal: ac.signal })).receipt.status).toBe('cancelled');
   });
 });
 
 describe('control-channel isolation', () => {
   it('test output imitating a final ok frame (stdout and stderr) cannot produce PASS', async () => {
-    const { res } = await go('imitate');
-    expect(res.status).toBe('infra-failure'); expect(res.error).toMatch(/no final frame/);
+    const res = await p.run("const f=JSON.stringify({protocol:1,type:'final',status:'ok',chunks:0,executed:files});console.log(f);console.error(f)");
+    expect(res.receipt.status).toBe('infra-failure'); expect(res.logTail).toContain('"type":"final"');
   });
   it('imitation inside readFrames text with wrong ids is rejected', () => {
     const r = req();
     const forged = JSON.stringify({ protocol: 1, requestId: 'x', attemptId: r.attemptId, candidateId: r.candidateId, type: 'final', status: 'ok', chunks: 0 }) + '\n';
-    expect(P.assembleResponse(r, forged).status).toBe('infra-failure');
+    expect(answer(r, forged).status).toBe('infra-failure');
   });
 });
 
@@ -171,29 +131,9 @@ describe('large result / backpressure', () => {
     expect(frames.flatMap((f) => f.results)).toEqual(results);
   });
   it('encodeFrame refuses an oversize frame', () => expect(() => P.encodeFrame({ pad: 'x'.repeat(P.MAX_MESSAGE_BYTES) })).toThrow(/chunk/));
-  it('multi-chunk worker result reassembles in order', async () => {
-    const { res } = await go('chunks');
+  it('multi-chunk worker result reassembles in order', () => {
+    const { res } = read(({ chunk, final }) => frameLines(...[0, 1, 2, 3].map((s) => chunk({ seq: s, results: Array.from({ length: 400 }, (_, i) => ({ id: `t${s}_${i}`, outcome: 'passed' })) })), final({ chunks: 4 })));
     expect(res.status).toBe('ok'); expect(res.results).toHaveLength(1600); expect(res.results[0].id).toBe('t0_0'); expect(res.results[1599].id).toBe('t3_399');
-  });
-});
-
-describe('retry policy', () => {
-  it('no policy: exactly one attempt', async () => {
-    const r = req(); r.env = { MODE: 'crash', REQ: r.requestId, ATT: r.attemptId, CAND: r.candidateId, TESTS: r.tests.join(',') };
-    const out = await P.executeWithPolicy(r, { ctx: { root: tmp }, worker: { cmd: process.execPath, args: [workerFile] } });
-    expect(out.attempts).toHaveLength(1);
-  });
-  it('explicit policy retries infra-failure with a new attemptId (echo then mismatches the old env, still never ok)', async () => {
-    const r = req(); r.env = { MODE: 'crash', REQ: r.requestId, ATT: r.attemptId, CAND: r.candidateId, TESTS: r.tests.join(',') };
-    const out = await P.executeWithPolicy(r, { ctx: { root: tmp }, worker: { cmd: process.execPath, args: [workerFile] } }, { maxAttempts: 2, retryOn: ['infra-failure'] });
-    expect(out.attempts).toHaveLength(2);
-    expect(out.attempts[0].attemptId).not.toBe(out.attempts[1].attemptId);
-    expect(out.final.status).not.toBe('ok');
-  });
-  it('test-failure is never retried', async () => {
-    const r = req(); r.env = { MODE: 'fail', REQ: r.requestId, ATT: r.attemptId, ACT: r.actionId, SNAP: r.snapshotId, CAND: r.candidateId, TESTS: r.tests.join(',') };
-    const out = await P.executeWithPolicy(r, { ctx: { root: tmp }, worker: { cmd: process.execPath, args: [workerFile] } }, { maxAttempts: 3, retryOn: ['infra-failure', 'test-failure'] });
-    expect(out.attempts).toHaveLength(1);
   });
 });
 

@@ -10,13 +10,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as uve from './uve.mjs';
 import { externalStateOf } from './uve-evidence-inputs.mjs';
+import { readJson, readText, toPosix } from './lib/kit.mjs';
+import { redactSaved, safeJson } from './lib/saved-text.mjs';
 
 export const TEST_INDEX_SCHEMA = 1;
 const RETIRED_MAX = 5000; // records of deleted tests kept so one that comes back, or moves, keeps its history
 const SCOPED_MAX = 400; // above this many files one full listing is cheaper than a command line of names
-const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
-const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 const short = (x) => uve.sha256(x).slice(0, 16);
 
 export const testIndexPath = (storage, framework) => path.join(storage, `test-index-${framework}.json`);
@@ -26,7 +25,7 @@ export function readTestIndex(storage, framework) {
 }
 function writeTestIndex(storage, index) {
   const file = testIndexPath(storage, index.framework); const tmp = `${file}.${process.pid}.tmp`;
-  fs.mkdirSync(storage, { recursive: true }); fs.writeFileSync(tmp, JSON.stringify(index)); fs.renameSync(tmp, file);
+  fs.mkdirSync(storage, { recursive: true }); fs.writeFileSync(tmp, safeJson(index)); fs.renameSync(tmp, file);
 }
 
 /** Have the cases of these files listed again, keeping the history of each case. */
@@ -37,21 +36,24 @@ export function forgetCases(storage, framework, files) {
 }
 
 const nameOf = (id) => id.replace(/^.*?(?: > |::)/, '');
-const slot = (t) => `${nameOf(t.id)}\0${t.nth ?? 1}`;
+const slot = (t) => `${t.shown ?? nameOf(t.id)}\0${t.nth ?? 1}`;
 const seal = (tests) => short(tests.map((t) => `${t.id}\0${t.sid}`).join('\n'));
 
-/** Records for the listed cases of a file. Two cases with one title are told apart by their order. */
+/**
+ * Records for the listed cases of a file. Two cases with one title are told apart by their order. A title that holds a secret value
+ * is saved without it (`shown`); such a file is listed again every time, because the saved titles are not the ones the framework reports.
+ */
 function records(file, listed) {
-  const seen = new Map();
+  const seen = new Map(); const titles = listed.map((t) => t.id).join('\n'); const hide = redactSaved(titles) !== titles;
   return listed.map((t) => {
     const n = (seen.get(t.id) ?? 0) + 1; seen.set(t.id, n);
-    return { id: t.id, sid: short(`${file}\0${nameOf(t.id)}\0${n}`), ...(n > 1 ? { nth: n } : {}), ...(t.line ? { line: t.line } : {}), ...(t.fixtures?.length ? { fixtures: t.fixtures } : {}), ...(t.instanceOf ? { instanceOf: t.instanceOf } : {}) };
+    return { id: t.id, sid: short(`${file}\0${nameOf(t.id)}\0${n}`), ...(n > 1 ? { nth: n } : {}), ...(hide ? { shown: redactSaved(nameOf(t.id)) } : {}), ...(t.line ? { line: t.line } : {}), ...(t.fixtures?.length ? { fixtures: t.fixtures } : {}), ...(t.instanceOf ? { instanceOf: t.instanceOf } : {}) };
   });
 }
 
 const MODULE_SHA = uve.sha256(readText(fileURLToPath(import.meta.url)) ?? '');
 const HISTORY = ['sid', 'ms', 'runs', 'outcome', 'failures', 'regressions', 'seenAt', 'was'];
-const inherit = (next, prev) => ({ ...next, ...Object.fromEntries(HISTORY.filter((k) => prev[k] !== undefined).map((k) => [k, prev[k]])), ...(prev.id === next.id ? {} : { was: [...(prev.was ?? []), prev.id].slice(-5) }) });
+const inherit = (next, prev) => ({ ...next, ...Object.fromEntries(HISTORY.filter((k) => prev[k] !== undefined).map((k) => [k, prev[k]])), ...(prev.id === next.id || next.shown ? {} : { was: [...(prev.was ?? []), prev.id].slice(-5) }) });
 /**
  * Identity and history from the previous records of a file: by title, then the one case renamed in place, then a case deleted
  * earlier that is back. `taken` holds every id in use, so a new case never receives the id of one that was renamed away from it.
@@ -174,6 +176,28 @@ function collectionInputs(root, projectRoot, runner, extra) {
   } };
 }
 
+// Packages a non-JS file and the project files it loads import. Python: a module no project file provides. Rust and Go: what the
+// nearest manifest declares, so a local module of the same spelling is not taken for one.
+const manifestAbove = (hasher, file, name) => { for (let d = path.posix.dirname(file); ; d = path.posix.dirname(d)) { const t = hasher.text(path.posix.join(d, name)); if (t != null || d === '.' || d === '/') return t ?? ''; } };
+const IMPORTED = {
+  '.py'(text, hasher) {
+    const own = new Set(hasher.list().filter((f) => f.endsWith('.py')).flatMap((f) => f.split('/')).map((x) => x.replace(/\.py$/, '')));
+    return [...text.matchAll(/^[ \t]*(?:from[ \t]+(\w+)[\w.]*[ \t]+import\b|import[ \t]+([\w., \t]+))/gm)].flatMap((m) => (m[1] ?? m[2]).split(',').map((x) => x.trim().split(/[.\s]/)[0])).filter((n) => n && !own.has(n));
+  },
+  '.rs'(text, hasher, file) {
+    const declared = manifestAbove(hasher, file, 'Cargo.toml').split(/^\s*\[/m).flatMap((part) => { const head = /^(?:[^\]]*\.)?(?:dev-|build-)?dependencies(?:\.([\w-]+))?\]/.exec(part); return !head ? [] : head[1] ? [head[1]] : [...part.matchAll(/^\s*([\w-]+)(?:\.\w+)?\s*=/gm)].map((m) => m[1]); });
+    return declared.filter((n) => new RegExp(`\\b${n.replaceAll('-', '_')}\\b\\s*(?:::|;|\\bas\\b)`).test(text));
+  },
+  '.go'(text, hasher, file) {
+    const required = [...manifestAbove(hasher, file, 'go.mod').matchAll(/^\s*(?:require\s+)?([\w.-]+\.[\w.-]+\/\S+)\s+v\d/gm)].map((m) => m[1]);
+    return required.filter((n) => text.includes(`"${n}"`) || text.includes(`"${n}/`));
+  },
+};
+function importedPackages(file, closure, hasher) {
+  const ext = path.posix.extname(file); const read = IMPORTED[ext]; if (!read) return [];
+  return [...new Set([...closure].filter((f) => f.endsWith(ext)).flatMap((f) => read(hasher.text(f) ?? '', hasher, f)))];
+}
+
 function ownerRules(root) {
   const text = ['.github/CODEOWNERS', 'CODEOWNERS', 'docs/CODEOWNERS'].map((f) => readText(path.join(root, f))).find((t) => t != null) ?? '';
   return text.split(/\r?\n/).map((l) => l.replace(/(^|\s)#.*$/, '').trim().split(/\s+/)).filter((p) => p[0]).map(([pat, ...owners]) => {
@@ -182,7 +206,16 @@ function ownerRules(root) {
     return [new RegExp(`${anchored ? '^' : '(?:^|/)'}${body}${pat.endsWith('/*') ? '$' : '(?:/|$)'}`), owners];
   });
 }
-const packageOf = (root, file) => { for (let d = path.posix.dirname(file); ; d = path.posix.dirname(d)) { const n = readJson(path.join(root, d, 'package.json'))?.name ?? /^\s*name\s*=\s*"([^"]+)"/m.exec(readText(path.join(root, d, 'pyproject.toml')) ?? readText(path.join(root, d, 'Cargo.toml')) ?? '')?.[1]; if (n) return n; if (d === '.' || d === '/') return null; } };
+// The package a file belongs to: the nearest manifest of its own language, else the nearest one of any.
+const NAMED = { '.py': ['pyproject.toml', /^\s*name\s*=\s*["']([^"']+)["']/m], '.rs': ['Cargo.toml', /^\s*name\s*=\s*"([^"]+)"/m], '.go': ['go.mod', /^module\s+(\S+)/m], js: ['package.json', null] };
+const packageOf = (root, file) => {
+  const own = NAMED[path.posix.extname(file)] ?? NAMED.js;
+  for (const set of [[own], Object.values(NAMED)]) for (let d = path.posix.dirname(file); ; d = path.posix.dirname(d)) {
+    for (const [name, re] of set) { const at = path.join(root, d, name); const n = re ? re.exec(readText(at) ?? '')?.[1] : readJson(at)?.name; if (n) return n; }
+    if (d === '.' || d === '/') break;
+  }
+  return null;
+};
 const FIXTURE_FILE = /(?:^|\/)(?:fixtures?|__fixtures__|__mocks__|helpers?|support)(?:\/|\.)|(?:^|\/)conftest\.py$/i;
 const SETUP_CALL = /\b(beforeAll|beforeEach|afterAll|afterEach|setup_module|setup_class|setup_method|teardown_module|teardown_method|setUp|setUpClass|tearDown)\b/g;
 const TRAIT = { network: 'external-resources', filesystem: 'stateful', process: 'non-hermetic', environment: 'non-hermetic', host: 'non-hermetic', clock: 'non-deterministic', randomness: 'non-deterministic' };
@@ -198,7 +231,7 @@ function describeFile(root, file, inputs, { hasher, config, runner, contract, re
   const level = Object.entries(config.criticality ?? {}).find(([, at]) => [at].flat().some((p) => typeof p === 'string' && file.startsWith(p)));
   return { owner: rule?.[1].join(' ') || null, package: packageOf(root, file), suite: suiteOf?.(file) ?? null, runner: `${runner.name}@${runner.version ?? 'unknown'}`,
     contract: { env: contract ?? null, exclusiveResources: uses, isolation: isolation ?? null },
-    dependencies: { direct: inputs.direct.sort(), indirect: [...inputs.closure].filter((f) => f !== file && !inputs.direct.includes(f)).sort(), packages: [...inputs.packages].sort() },
+    dependencies: { direct: inputs.direct.sort(), indirect: [...inputs.closure].filter((f) => f !== file && !inputs.direct.includes(f)).sort(), packages: [...new Set([...inputs.packages, ...importedPackages(file, inputs.closure, hasher)])].sort() },
     fixtures: [...inputs.closure].filter((f) => f !== file && FIXTURE_FILE.test(f)).sort(), setup: [...new Set(text.match(SETUP_CALL) ?? [])].sort(),
     criticality: level?.[0] ?? null, // only what .ukit/storage/test-batches.json "criticality" declares
     traits: traits.length ? traits : inputs.reason && /import|changed after|dynamic load|code index/.test(inputs.reason) ? ['unknown'] : ['deterministic'], states: Object.fromEntries(states) };
@@ -238,7 +271,7 @@ export function discoverIndexed(ctx, adapter, { only = null, config = {}, resour
   const listing = universe.listsCases !== false; const why = {};
   const stale = wanted.filter((f) => {
     const e = index.files[f]; const i = known.get(f);
-    const reason = !e ? 'new' : e.sum !== seal(e.tests ?? []) ? 'record incomplete' : listing && e.source !== 'listed' ? 'cases never listed' : i.reason && !(i.literal != null && i.literal === e.tests.length) ? i.reason : e.key !== i.key ? 'changed' : null;
+    const reason = !e ? 'new' : e.sum !== seal(e.tests ?? []) ? 'record incomplete' : listing && e.source !== 'listed' ? 'cases never listed' : e.tests.some((t) => t.shown) ? 'a title holds a secret value' : i.reason && !(i.literal != null && i.literal === e.tests.length) ? i.reason : e.key !== i.key ? 'changed' : null;
     if (reason) why[f] = reason;
     return reason;
   });
@@ -305,9 +338,9 @@ export function recordObservations(storage, framework, batchResults, { candidate
       const e = index.files[toPosix(file)]; if (!e) continue;
       // A framework that cannot list cases (jest, cargo) names them in its report: a whole-file report is the listing.
       if (e.source !== 'listed' && !b.split && !b.selectors) { const next = records(toPosix(file), results); const base = e.tests.length ? e.tests : movedCases(next, index.retired); e.tests = carry(next, base, index.retired, idsInUse(index.files, toPosix(file))); }
-      const known = new Map(); for (const t of e.tests) known.set(t.id, [...(known.get(t.id) ?? []), t]);
+      const hidden = e.tests.some((t) => t.shown); const known = new Map(); for (const t of e.tests) known.set(t.id, [...(known.get(t.id) ?? []), t]);
       for (const r of results) {
-        const same = known.get(r.id); const t = same?.length > 1 ? same.shift() : same?.[0];
+        const same = known.get(r.id) ?? (hidden ? known.get(redactSaved(r.id)) : undefined); const t = same?.length > 1 ? same.shift() : same?.[0];
         if (!t) continue; // a skipped case is reported but not listed
         const bad = r.outcome === 'failed' || r.outcome === 'error'; const wasBad = t.outcome === 'failed' || t.outcome === 'error'; seen += 1;
         if (bad) t.failures = [...(t.failures ?? []), { at, candidate }].slice(-5);

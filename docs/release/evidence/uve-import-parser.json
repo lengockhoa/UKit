@@ -1,0 +1,105 @@
+{
+ "schema": 1,
+ "date": "2026-12-23",
+ "node": "v22.22.1",
+ "typescript": "6.0.3",
+ "projects": [
+  {
+   "name": "@ngockhoale/ukit",
+   "commit": "445444c100e68d724c20f12c9ca33111b904142d",
+   "syntaxTree": {
+    "files": 4015,
+    "unparsed": 1,
+    "imports": 23489,
+    "missing": [],
+    "extra": 325,
+    "scannerMs": 2623,
+    "parserMs": 2684
+   },
+   "typescript": {
+    "files": 4017,
+    "unparsed": 0,
+    "imports": 23490,
+    "missing": [
+     [
+      "tests/trace/b46/helpers-lane5.js",
+      "node:url"
+     ],
+     [
+      "tests/trace/b48/l1-evidence-key.test.js",
+      "kit"
+     ]
+    ],
+    "extra": 326,
+    "scannerMs": 2517,
+    "parserMs": 904
+   }
+  },
+  {
+   "name": "ufo",
+   "commit": "f06c800d0c59f2a4a1b9ba65eb6cb61a84419be6",
+   "syntaxTree": {
+    "files": 1,
+    "unparsed": 0,
+    "imports": 1,
+    "missing": [],
+    "extra": 0,
+    "scannerMs": 0,
+    "parserMs": 0
+   },
+   "typescript": {
+    "files": 22,
+    "unparsed": 0,
+    "imports": 47,
+    "missing": [],
+    "extra": 0,
+    "scannerMs": 1,
+    "parserMs": 1
+   }
+  },
+  {
+   "name": "defu",
+   "commit": "82632b66f5914e9946edce300e10633a3d5c0cb7",
+   "syntaxTree": {
+    "files": 1,
+    "unparsed": 0,
+    "imports": 1,
+    "missing": [],
+    "extra": 0,
+    "scannerMs": 0,
+    "parserMs": 0
+   },
+   "typescript": {
+    "files": 8,
+    "unparsed": 0,
+    "imports": 11,
+    "missing": [],
+    "extra": 0,
+    "scannerMs": 0,
+    "parserMs": 1
+   }
+  },
+  {
+   "name": "commander",
+   "commit": "395cf7145fe28122f5a69026b310e02df114f907",
+   "syntaxTree": {
+    "files": 170,
+    "unparsed": 0,
+    "imports": 200,
+    "missing": [],
+    "extra": 0,
+    "scannerMs": 10,
+    "parserMs": 23
+   },
+   "typescript": {
+    "files": 173,
+    "unparsed": 0,
+    "imports": 203,
+    "missing": [],
+    "extra": 0,
+    "scannerMs": 14,
+    "parserMs": 11
+   }
+  }
+ ]
+}

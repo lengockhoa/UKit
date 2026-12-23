@@ -523,7 +523,7 @@ export const verifyContextDrive = memo(async () => {
   const idxDir = path.join(root, '.claude/ukit/index');
   fs.mkdirSync(path.join(idxDir, 'lib'), { recursive: true });
   fs.cpSync(srcRun, path.join(root, '.claude/ukit/runtime'), { recursive: true });
-  for (const f of ['verify-context.mjs', 'cache-utils.mjs', 'verification-plan.mjs']) {
+  for (const f of ['verify-context.mjs', 'cache-utils.mjs', 'verification-plan.mjs', 'lib/kit.mjs', 'lib/context-cli.mjs']) {
     fs.copyFileSync(path.join(srcIdx, f), path.join(idxDir, f));
   }
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'demo-project', packageManager: 'yarn@1.22.22', scripts: { test: 'vitest run', lint: 'eslint .' } }, null, 2));

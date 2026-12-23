@@ -1826,6 +1826,8 @@ const READ_ONLY_BASH = new Set([
 // One command that edits in place and then runs the tests is a verification receipt; its own edit still counts as a
 // write when the tree moved, also when the test part failed.
 const IN_PLACE_EDIT = /(?:^|[;&|\n]\s*)(?:g?sed|perl|ruby)\s+(?:-\S+\s+)*(?:-[a-zA-Z]*i|--in-place)|(?:^|[;&|\n]\s*)(?:git\s+apply|patch)\s/;
+// The same for an inline script that writes a file (node -e / python heredoc) and for `cat > file <<`.
+const INLINE_SCRIPT_EDIT = /(?:^|[;&|\n]\s*)(?:(?:node|bun|python3?)\s+(?:-\S+\s+)*(?:-[ec]|-|<<)[\s\S]*?(?:\b(?:writeFile|appendFile)(?:Sync)?\(|\.write_(?:text|bytes)\(|\bopen\([^()\n]*,\s*(?:mode\s*=\s*)?["'][wax])|cat\s+>{1,2}\s*[^\s&|;<]+\s*<<)/;
 const READ_ONLY_GIT = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'blame', 'describe', 'merge-base']);
 
 function isReadOnlyBashCommand(command) {
@@ -4362,7 +4364,7 @@ export async function recordExecutionReceipt({
       if (Number.isFinite(ct) && ct > 0) receipt.workspaceHeadTs = ct * 1000;
     }
     if (toolName === 'Bash' && isReadOnlyBashCommand(toolInput.command)) receipt.bashReadOnly = true;
-    if (toolName === 'Bash' && IN_PLACE_EDIT.test(String(toolInput.command || ''))) receipt.bashEdits = true;
+    if (toolName === 'Bash' && [IN_PLACE_EDIT, INLINE_SCRIPT_EDIT].some((edit) => edit.test(String(toolInput.command || '')))) receipt.bashEdits = true;
   }
   if (evidence) {
     receipt.evidence = evidence;
@@ -4701,7 +4703,7 @@ function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
 
 // ─── Receipt-class satisfaction (TASK-C85-014 fix round) ────────────────────
 // Semantics identical to receiptEvidenceSatisfied in
-// ukit/index/verification-map.mjs (canonical: src/index/verificationMap.js).
+// ukit/index/verification-map.mjs.
 // A shared leaf is impossible — runtime/ must not static-import index/
 // (partial installs break: the ledger runs with the reader absent) — so parity
 // is enforced by tests/consistency/receiptSatisfactionParity.test.js instead.
@@ -4757,6 +4759,9 @@ export function receiptEvidenceSatisfied(requiredClass, ledger = {}) {
   return findingStatus === 'satisfied';
 }
 
+/** The user reads the last message only: after a continuation it has to stand alone, not answer the gate. */
+export const CLOSING_MESSAGE = 'Your next final message replaces the previous one: give the user the whole result in plain words (what was wrong, what changed, what was checked, what is left) and do not mention this gate, receipts or the ledger.';
+
 function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { cwd } = {}) {
   let instruction = null;
   // TASK-009 (BL-011): bug-fix floor instructions take precedence — the fix
@@ -4767,9 +4772,9 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
     && (missingEvidence.includes('repro-before') || missingEvidence.includes('repro-after') || missingEvidence.includes('root-cause'))) {
     instruction = `UNSUPPORTED_EVIDENCE: omp job ${lastRun.backgroundTaskId} has no exit status, so it is neither the failing repro nor the passing re-run. Run the original command once in the foreground (async:false, long enough timeout) for a native exit; do not poll, relaunch, or write docs. The bug-fix obligations are unchanged.`;
   } else if (missingEvidence.includes('repro-before')) {
-    instruction = 'Reproduce the original failure verbatim on the defect surface and record it as the repro-before receipt (failing run). No fix evidence counts before the failure is proven.';
+    instruction = 'Reproduce the original failure verbatim on the defect surface and record it as the repro-before receipt (failing run). No fix evidence counts before the failure is proven. Run it as one plain command (no `&&`, `;` or pipe): the run after the fix must be the same text.';
   } else if (missingEvidence.includes('repro-after')) {
-    instruction = 'Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof.';
+    instruction = 'Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof. Use the exact text of the failing run, as one plain command.';
   } else if (missingEvidence.includes('root-cause')) {
     instruction = 'Record the root cause: attest the named mechanism (UKIT_EVIDENCE root-cause/instrumentation/behavioral-check with claim) — the rejected hypotheses and the surviving mechanism, one line each.';
   }
@@ -5703,6 +5708,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
       `UKit completion gate: missing ${missingEvidence.join(', ')}.`,
       instruction,
       finalAttempt ? 'Final automatic recovery attempt: finish now or report a concrete blocker with its evidence.' : null,
+      CLOSING_MESSAGE,
       vibecode ? 'Continuous (vibecode) execution is active: keep working until the requested result is complete; UKit stops only on completion evidence, a genuine blocker, or a dangerous-command decision.' : null,
     ].filter(Boolean).join(' '),
   };

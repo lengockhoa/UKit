@@ -4,7 +4,14 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9525 điều kiện đạt và 79 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9697 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+
+### V5-01 Tiếp nhận yêu cầu
+
+- Lời chỉnh thêm chỉ thay đúng quy tắc nó nêu, vẫn trong cùng một Goal; worker đang chạy theo bản cũ bị đánh dấu là đã lỗi thời.
+- Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy.
+- Một lỗi mà Sol tìm ra chỉ được đóng khi bản sửa đã nằm trong mã nguồn cuối cùng.
+- Mỗi yêu cầu chỉ đóng bằng bằng chứng của chính nó; biên nhận thuộc bản khác hoặc ghi UNKNOWN đều bị từ chối.
 
 ### V5-02 Goal và tự nối tiếp
 
@@ -18,10 +25,12 @@ Trong 10000 điều kiện có 9525 điều kiện đạt và 79 điều kiện 
 - Mỗi phiên có một agent chính và tối đa tám agent phụ; agent phụ thứ chín bị từ chối kèm lý do ngắn.
 - Tín hiệu kết thúc bị lặp chỉ trả lại đúng một chỗ; tín hiệu bị mất thì chỗ vẫn được giữ, nên không bao giờ cấp dư.
 - Trong lần chạy thật, chia việc song song rút ngắn thời gian tới kết quả đã tích hợp so với chạy lần lượt.
+- Việc đọc đi làn nhẹ, việc viết mã đi làn chính, việc rủi ro đi làn mạnh; mô hình thật sự chạy được ghi lại lúc kết thúc.
 - Mỗi nhánh giữ đúng mốc xuất phát, bản nháp đang dở của chủ dự án không bị đụng tới.
 - Hợp đồng dùng chung chỉ được sửa một lần, các module phụ thuộc làm tiếp trên bản cuối đó rồi mới kiểm tra chung.
 - Còn bảy chỗ trống cũng không mở thêm bộ test đầy đủ thứ hai khi bộ đầu đang chạy.
 - Khi RAM bị giới hạn, đúng những ca test bắt buộc đó vẫn được lên lịch, và ca hỏng vẫn bị báo hỏng.
+- Tín hiệu kết thúc trễ hoặc lặp chỉ tính một lần; STOP không làm việc khác bị dừng theo.
 - Cùng một khối lượng việc, cả hai lượt chạy với mức trần tám worker đều cho kết quả đã tích hợp sớm hơn mọi lượt chạy một worker; mức bốn worker chưa tách biệt rõ nên không kết luận.
 
 ### V5-05 Vai trò và model
@@ -30,6 +39,7 @@ Trong 10000 điều kiện có 9525 điều kiện đạt và 79 điều kiện 
 - Mức suy luận mặc định là trung bình; mức cao chỉ dùng cho việc rủi ro và có ghi lý do.
 - Chỉ những vai trò cần thiết mới chạy; agent điều phối là nơi tích hợp kết quả.
 - Khi model của một vai trò không dùng được, UKit chọn vai trò thay thế hợp lệ mà không đổi agent điều phối hay quyền hạn.
+- Sau khi cập nhật, cấu hình vai trò của người dùng còn nguyên, và đường chạy thật được quan sát khớp với cấu hình.
 
 ### V5-06 Skill và quy tắc
 
@@ -96,7 +106,10 @@ Trong 10000 điều kiện có 9525 điều kiện đạt và 79 điều kiện 
 
 ### V5-13 Gọn mã nguồn và bộ test
 
+- Nơi đang dùng và nơi sở hữu được liệt kê đủ trước khi dọn; module còn được gọi qua chuỗi không bị coi là thừa.
+- Sau khi cập nhật bình thường chỉ còn một nơi sở hữu đang hoạt động, phần cũ được gỡ.
 - Mỗi ca test bị bỏ đều được một ca khác có tên trong cây hiện tại giữ lại đúng điều kiểm tra.
+- Sau khi cập nhật không còn bản sao cũ nào hoạt động; cây file của từng agent khớp với bản phát hành.
 - Mã nguồn `template_project/.claude/ukit/index/test-batches-adapters.mjs`, được gọi từ `template_project/.claude/ukit/index/test-batches.mjs` qua lệnh chạy bộ test theo lượt.
 - Giữ nguyên (nội dung của chủ dự án): Cấu hình của người dùng được khôi phục đúng từng byte.
 - Giữ nguyên (tương thích): Đường tương thích còn được dùng thì được giữ.
@@ -116,13 +129,23 @@ Trong 10000 điều kiện có 9525 điều kiện đạt và 79 điều kiện 
 
 ### V5-15 Tốc độ và phạm vi
 
+- Cùng một đoạn mã nhưng việc ở kho UKit và việc ở dự án khác được giữ tách biệt, đúng nguồn và đúng yêu cầu.
+- Phương án nhanh hơn chỉ được dùng khi hợp lệ, và biên nhận ghi rõ câu trả lời lấy từ đâu.
 - Một thay đổi nhỏ đi trọn qua các công cụ bình thường của từng agent, không cần đường riêng.
+- Phần tăng tốc chỉ dùng máy hiện tại, và một việc khác chạy bên cạnh vẫn cho kết quả đúng.
 - Bản vá theo mốc văn bản giữ nguyên BOM, CRLF và chữ có dấu; mốc cũ hoặc mơ hồ thì bị từ chối.
+- Trong khi quyền cho một mốc còn chờ, bước kế tiếp là phần độc lập khác.
+- Yêu cầu chỉ sửa mã được đóng mà không đòi phát hành; yêu cầu có phát hành thì gói đóng riêng chưa đủ.
+- Lựa chọn về tốc độ dựa trên phép đo có kỳ vọng ghi trước và cùng tiêu chí kết quả.
 
 ### V5-16 Rust và native
 
+- Crate sở hữu file và các crate phụ thuộc được tìm đúng trong crate đơn, workspace và dự án nhiều ngôn ngữ.
 - Lệnh Cargo ngắn cho phản hồi sớm, còn mỗi lần chạy trong kế hoạch bắt đúng lỗi mà chỉ nó thấy được.
 - Điểm nghẽn được đo trên cả luồng thật từ đầu đến cuối, không phải trên một đoạn mã tách riêng.
+- Phần native chỉ nhận việc hợp lệ, cho ra từng byte giống JavaScript; khi chương trình hỏng thì JavaScript vẫn trả lời.
+- Sau khi cập nhật bình thường chỉ có một đường native đang hoạt động và đã được kiểm tra.
+- Hệ máy không có chương trình phù hợp nhận được lý do rõ ràng, không lặng lẽ dùng nhầm bản của hệ khác.
 
 ### V5-17 Ghi nhớ
 
@@ -191,7 +214,7 @@ Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 | A08 Hành động cần quyền vẫn bị chặn ở đúng cửa quyền | 2 bản cài đặt, 2 tình huống phát lại |  |
 | A09 Tám việc độc lập chạy song song | 2 phiên AI thật, 1 tình huống phát lại |  |
 | A10 Việc chồng file và test nặng được xếp thứ tự | 5 bản cài đặt |  |
-| A11 Model và mức suy luận khớp từng loại việc | 1 phiên AI thật, 4 tình huống phát lại | việc tăng mức sau nhiều lần hỏng mới thấy ở tình huống phát lại, chưa thấy trong phiên AI thật |
+| A11 Model và mức suy luận khớp từng loại việc | 2 phiên AI thật, 4 tình huống phát lại |  |
 | A12 Preset đã lưu hoạt động trên từng host | 1 phiên AI thật, 4 bản cài đặt |  |
 | A13 Playbook được kích hoạt đúng việc | 1 phiên AI thật, 1 bản cài đặt, 3 tình huống phát lại | phiên AI thật chỉ chạy các Playbook đại diện |
 | A14 Sol nhận đúng yêu cầu gốc và đúng diff | 2 bản cài đặt, 1 tình huống phát lại |  |
@@ -220,7 +243,7 @@ Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 | A37 Yêu cầu tiếng Việt giữ bản gốc và chuẩn hóa một lần | 3 bản cài đặt, 2 tình huống phát lại |  |
 | A38 Kết luận cuối khớp số lượng và bằng chứng | 5 tình huống phát lại |  |
 
-Trạng thái phát hành: bản 5.2.84 đã có trên npm, khớp với mã nguồn đã kiểm tra và duyệt.
+Trạng thái phát hành: bản 5.2.85 chưa phát hành; bản mới nhất trên npm là 5.2.84.
 
 Số đo trước và sau:
 
@@ -254,16 +277,9 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 396 điều kiện chưa đủ bằng chứng.
-- V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 241, 247, 253, 254, 255, 258, 259, 260.
-- V5-01: chưa kết luận được câu "Lời chỉnh thêm chỉ thay đúng quy tắc nó nêu, vẫn trong cùng một Goal; worker đang chạy theo bản cũ bị đánh dấu là đã lỗi thời." vì còn điều kiện mở: 368, 378, 174.
-- V5-01: chưa kết luận được câu "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy." vì còn điều kiện mở: 381, 382, 387, 388, 193.
-- V5-01: chưa kết luận được câu "Một lỗi mà Sol tìm ra chỉ được đóng khi bản sửa đã nằm trong mã nguồn cuối cùng." vì còn điều kiện mở: 401, 411, 412, 413, 417, 214, 216.
-- V5-01: chưa kết luận được câu "Mỗi yêu cầu chỉ đóng bằng bằng chứng của chính nó; biên nhận thuộc bản khác hoặc ghi UNKNOWN đều bị từ chối." vì còn điều kiện mở: 421, 422, 427, 434, 437, 235.
-- V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421, 422.
-- V5-04: chưa kết luận được câu "Việc đọc đi làn nhẹ, việc viết mã đi làn chính, việc rủi ro đi làn mạnh; mô hình thật sự chạy được ghi lại lúc kết thúc." vì còn điều kiện mở: 301, 308, 312.
-- V5-04: chưa kết luận được câu "Tín hiệu kết thúc trễ hoặc lặp chỉ tính một lần; STOP không làm việc khác bị dừng theo." vì còn điều kiện mở: 202, 207, 216.
-- V5-05: chưa kết luận được câu "Sau khi cập nhật, cấu hình vai trò của người dùng còn nguyên, và đường chạy thật được quan sát khớp với cấu hình." vì còn điều kiện mở: 422.
+- Còn 223 điều kiện chưa đủ bằng chứng.
+- V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 255.
+- V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421.
 - V5-07: chưa kết luận được câu "Sol tìm ra yêu cầu trong phụ lục mà bộ test xanh vẫn bỏ sót; bản không đổi thì không bị soát lại." vì còn điều kiện mở: 422, 224.
 - V5-09: chưa kết luận được câu "Chữ "stop" nằm trong nội dung công việc không còn chặn nhầm, còn những gì 5.2.83 từ chối đúng thì vẫn bị từ chối." vì còn điều kiện mở: 422.
 - V5-10: chưa kết luận được câu "Mỗi yêu cầu được báo là đạt đều nối tới đúng lần kiểm tra đã chứng minh nó; mục chưa đạt được liệt kê riêng." vì còn điều kiện mở: 407.
@@ -271,28 +287,15 @@ Số đo trước và sau:
 - V5-11: chưa kết luận được câu "Bản đã phát hành có lần kiểm tra đạt và phê duyệt độc lập trên đúng những byte đó." vì còn điều kiện mở: 167.
 - V5-11: chưa kết luận được câu "Lần phát hành bị mất phản hồi được tra lại từ npm ở lần chạy sau, không phát hành lần thứ hai." vì còn điều kiện mở: 194.
 - V5-11: chưa kết luận được câu "Đã đóng gói, đã gửi, đã có trên npm và dùng được là bốn trạng thái riêng, thiếu cái nào thì nêu cái đó." vì còn điều kiện mở: 429, 222, 225.
-- V5-13: chưa kết luận được câu "Nơi đang dùng và nơi sở hữu được liệt kê đủ trước khi dọn; module còn được gọi qua chuỗi không bị coi là thừa." vì còn điều kiện mở: 259, 260.
-- V5-13: chưa kết luận được câu "Sau khi cập nhật bình thường chỉ còn một nơi sở hữu đang hoạt động, phần cũ được gỡ." vì còn điều kiện mở: 319.
 - V5-13: chưa kết luận được câu "Bộ test đầy đủ chạy theo lượt với mỗi file nằm trong đúng một lượt, nên giảm tài nguyên mà không mất ca nào." vì còn điều kiện mở: 341, 349, 354, 360.
-- V5-13: chưa kết luận được câu "Bản native được đo trên máy cài thật với đầu vào thường và đầu vào khó, kết quả giống bản JavaScript." vì còn điều kiện mở: 361, 162, 164, 167, 171, 172, 173, 174.
-- V5-13: chưa kết luận được câu "Sau khi cập nhật không còn bản sao cũ nào hoạt động; cây file của từng agent khớp với bản phát hành." vì còn điều kiện mở: 387, 388, 193.
-- V5-13: chưa kết luận được câu "Phép so sánh bộ test có kỳ vọng ghi trước khi đo; cùng file, cùng ca, cùng kết quả ở mọi lượt." vì còn điều kiện mở: 202, 203, 208, 210, 216, 218.
-- V5-13: chưa kết luận được câu "Module ít dùng nhưng còn nơi gọi và ca test cũ duy nhất đều được giữ; bỏ đi một ca như vậy thì bị nêu tên." vì còn điều kiện mở: 421, 426, 427, 434, 225, 227.
+- V5-13: chưa kết luận được câu "Bản native được đo trên máy cài thật với đầu vào thường và đầu vào khó, kết quả giống bản JavaScript." vì còn điều kiện mở: 174.
+- V5-13: chưa kết luận được câu "Phép so sánh bộ test có kỳ vọng ghi trước khi đo; cùng file, cùng ca, cùng kết quả ở mọi lượt." vì còn điều kiện mở: 202.
+- V5-13: chưa kết luận được câu "Module ít dùng nhưng còn nơi gọi và ca test cũ duy nhất đều được giữ; bỏ đi một ca như vậy thì bị nêu tên." vì còn điều kiện mở: 421, 426, 427, 225, 227.
 - V5-14: chưa kết luận được câu "Bốn trường hợp A06, A07, A08 và A25 chạy trên bản cài, kỳ vọng được ghi trước bước đầu tiên." vì còn điều kiện mở: 227.
-- V5-15: chưa kết luận được câu "Cùng một đoạn mã nhưng việc ở kho UKit và việc ở dự án khác được giữ tách biệt, đúng nguồn và đúng yêu cầu." vì còn điều kiện mở: 259, 260.
-- V5-15: chưa kết luận được câu "Phương án nhanh hơn chỉ được dùng khi hợp lệ, và biên nhận ghi rõ câu trả lời lấy từ đâu." vì còn điều kiện mở: 278.
-- V5-15: chưa kết luận được câu "Phần tăng tốc chỉ dùng máy hiện tại, và một việc khác chạy bên cạnh vẫn cho kết quả đúng." vì còn điều kiện mở: 340.
-- V5-15: chưa kết luận được câu "Trong khi quyền cho một mốc còn chờ, bước kế tiếp là phần độc lập khác." vì còn điều kiện mở: 368.
-- V5-15: chưa kết luận được câu "Yêu cầu chỉ sửa mã được đóng mà không đòi phát hành; yêu cầu có phát hành thì gói đóng riêng chưa đủ." vì còn điều kiện mở: 388, 393.
-- V5-15: chưa kết luận được câu "Lựa chọn về tốc độ dựa trên phép đo có kỳ vọng ghi trước và cùng tiêu chí kết quả." vì còn điều kiện mở: 405, 202, 203, 205, 208.
-- V5-15: chưa kết luận được câu "Việc không được đóng khi chỉ còn thiếu một yêu cầu trong phụ lục, và lời từ chối nêu đúng yêu cầu đó." vì còn điều kiện mở: 421, 423, 435, 436, 221, 222, 227.
-- V5-16: chưa kết luận được câu "Crate sở hữu file và các crate phụ thuộc được tìm đúng trong crate đơn, workspace và dự án nhiều ngôn ngữ." vì còn điều kiện mở: 259.
-- V5-16: chưa kết luận được câu "Phần native chỉ nhận việc hợp lệ, cho ra từng byte giống JavaScript; khi chương trình hỏng thì JavaScript vẫn trả lời." vì còn điều kiện mở: 321, 322.
-- V5-16: chưa kết luận được câu "Sau khi cập nhật bình thường chỉ có một đường native đang hoạt động và đã được kiểm tra." vì còn điều kiện mở: 349, 355.
-- V5-16: chưa kết luận được câu "Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ." vì còn điều kiện mở: 379, 161, 163, 173, 174, 175.
-- V5-16: chưa kết luận được câu "Hệ máy không có chương trình phù hợp nhận được lý do rõ ràng, không lặng lẽ dùng nhầm bản của hệ khác." vì còn điều kiện mở: 389, 193.
+- V5-15: chưa kết luận được câu "Việc không được đóng khi chỉ còn thiếu một yêu cầu trong phụ lục, và lời từ chối nêu đúng yêu cầu đó." vì còn điều kiện mở: 421, 227.
+- V5-16: chưa kết luận được câu "Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ." vì còn điều kiện mở: 362, 379.
 - V5-16: chưa kết luận được câu "Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên." vì còn điều kiện mở: 405.
-- V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 425, 426, 427, 434, 227, 234.
+- V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 425, 426, 223, 227.
 - V5-17: chưa kết luận được câu "Mỗi mục ghi nhớ quan trọng mang theo phạm vi và nguồn gốc truy được." vì còn điều kiện mở: 254.
 - V5-17: chưa kết luận được câu "Dự án chuyển chỗ vẫn giữ quy tắc của nó; bản sao và bản clone không nhận được gì." vì còn điều kiện mở: 277.
 - V5-17: chưa kết luận được câu "Ghi nhớ mới nhất còn hiệu lực của chủ dự án trả lời ở cả tìm kiếm, giải thích và định tuyến; bản bị thay thế không còn hiện ra." vì còn điều kiện mở: 300.

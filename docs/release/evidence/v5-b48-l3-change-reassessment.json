@@ -51,7 +51,7 @@
     "src/cli/commands/mission.js": "process.env.CLAUDE_CODE_SESSION_ID"
    },
    "widened": {
-    "callers": "none; the value is local to `mission verify`",
+    "callers": "none for this change; the value is local to `mission verify`. Later (91f085ed9) the CLI entry passes the calling session under the same name so that jobs, dispatches and the lease of a session belong to it; verify keeps its own reading",
     "behavior": "evidence recorded inside a Claude Code session without --session names that session as its owner",
     "authority": "none; a named --session wins, Codex and omp keep the default key"
    },
@@ -64,7 +64,8 @@
     "removed": 1
    },
    "callers": [
-    "src/cli/commands/mission.js"
+    "src/cli/commands/mission.js",
+    "src/cli/index.js"
    ]
   },
   {
@@ -173,7 +174,6 @@
    "commit": "5f275c36",
    "symbol": "loadCustomSkillEntries",
    "marks": {
-    "src/index/routeCatalog.js": "function derivedSkillSignals(id, head)",
     "template_project/.claude/ukit/index/route-catalog.mjs": "function derivedSkillSignals(id, head)"
    },
    "widened": {
@@ -198,7 +198,6 @@
     "removed": 32
    },
    "callers": [
-    "src/index/routeCatalog.js",
     "template_project/.claude/ukit/index/route-catalog.mjs",
     "template_project/.claude/ukit/index/route-task.mjs",
     "template_project/.claude/ukit/runtime/skill-router-core.mjs"

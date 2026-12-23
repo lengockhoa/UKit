@@ -159,7 +159,7 @@
    "date": "2026-12-23",
    "platform": "darwin-arm64",
    "adapter": "jest",
-   "adapterHash": "dea0a05d585a7b93012be71dfa2885cabce56f61da5cc35120c152286050d4be",
+   "adapterHash": "b0a2303e5b5aac2273f86be1ab6f366dc425704c972fbba64f1f165d0c82d438",
    "frameworkVersion": "30.5.2",
    "facts": {
     "discovered": true,
@@ -196,7 +196,7 @@
    "date": "2026-12-23",
    "platform": "darwin-arm64",
    "adapter": "vitest",
-   "adapterHash": "50e23be1695b3c9337c91e7a64391dc8892e1a6ce61795ab086f0193368bf5cb",
+   "adapterHash": "5c3af4aaa20515203500c6d767cf1b28cfddb530d1a9c277ef5a8bc70a041b5e",
    "frameworkVersion": "2.1.9",
    "facts": {
     "discovered": true,
@@ -233,7 +233,7 @@
    "date": "2026-12-23",
    "platform": "darwin-arm64",
    "adapter": "pytest",
-   "adapterHash": "c4cab94cf1e72130bac59d3d3235ba4798246bc99cf8096c6d3557a288db9602",
+   "adapterHash": "a9a19e2f468b48fa49662eb2f5338af098311673f64d9d533536d477579bf7c0",
    "frameworkVersion": "9.1.1",
    "facts": {
     "discovered": true,
@@ -270,7 +270,7 @@
    "date": "2026-12-23",
    "platform": "darwin-arm64",
    "adapter": "cargo",
-   "adapterHash": "24e4a2eec9bf134c2d0853150eeffb182ce3f59bf9c56be1938f117d415130a4",
+   "adapterHash": "b89b339e1dfa68137166bf40c0b4d2367c3c20bb171eca1d4f963119e282ed7f",
    "frameworkVersion": "1.100.1",
    "facts": {
     "discovered": true,
@@ -307,13 +307,87 @@
    "date": "2026-12-23",
    "platform": "darwin-arm64",
    "adapter": "go",
-   "adapterHash": "d6f408f30d824fca3f3149f63e21b2168f967e62daae68e5d3ce921069f70755",
+   "adapterHash": "ecf2329b8dc066a89fe25965fe532f4094a9c182acb07c83e7429762503479ba",
    "frameworkVersion": "1.27.1",
    "facts": {
     "discovered": true,
     "ranFiles": [
      "tests/bad_test.go",
      "tests/good_test.go"
+    ],
+    "mixed": {
+     "exit": 1,
+     "verdict": "FAIL",
+     "passed": 2,
+     "failed": 1,
+     "skipped": 1,
+     "named": true
+    },
+    "broken": {
+     "passes": false
+    },
+    "hang": {
+     "verdict": "INCOMPLETE",
+     "exitZero": false,
+     "timeouts": 1,
+     "left": 0
+    },
+    "good": {
+     "exit": 0,
+     "verdict": "PASS",
+     "passed": 2
+    },
+    "protocol": true
+   }
+  },
+  "playwright": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "adapter": "playwright",
+   "adapterHash": "402f0ba9c8f17124f7d54b1ae62db8c1889fd90cec2ac72b3c271935f7eb15a6",
+   "frameworkVersion": "1.63.0",
+   "facts": {
+    "discovered": true,
+    "ranFiles": [
+     "tests/bad.spec.js",
+     "tests/good.spec.js"
+    ],
+    "mixed": {
+     "exit": 1,
+     "verdict": "FAIL",
+     "passed": 2,
+     "failed": 1,
+     "skipped": 1,
+     "named": true
+    },
+    "broken": {
+     "passes": false
+    },
+    "hang": {
+     "verdict": "INCOMPLETE",
+     "exitZero": false,
+     "timeouts": 1,
+     "left": 0
+    },
+    "good": {
+     "exit": 0,
+     "verdict": "PASS",
+     "passed": 2
+    },
+    "protocol": true
+   }
+  },
+  "junit": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "adapter": "junit",
+   "adapterHash": "a7e8b7baa5bb0e154049181056ed006923db6a68784b49c5632b9cec38bf7609",
+   "frameworkVersion": "3.9.9",
+   "facts": {
+    "discovered": true,
+    "ranFiles": [
+     "src/test/java/bad/BadTest.java",
+     "src/test/java/good/GoodTest.java"
     ],
     "mixed": {
      "exit": 1,
@@ -348,7 +422,7 @@
    "repository": "https://github.com/tj/commander.js",
    "commit": "395cf7145fe28122f5a69026b310e02df114f907",
    "frameworkVersion": "29.7.0",
-   "adapterHash": "dea0a05d585a7b93012be71dfa2885cabce56f61da5cc35120c152286050d4be",
+   "adapterHash": "b0a2303e5b5aac2273f86be1ab6f366dc425704c972fbba64f1f165d0c82d438",
    "adapter": "jest",
    "command": "npx jest",
    "own": {
@@ -380,7 +454,7 @@
    "repository": "https://github.com/tj/commander.js",
    "commit": "395cf7145fe28122f5a69026b310e02df114f907",
    "frameworkVersion": "29.7.0",
-   "adapterHash": "dea0a05d585a7b93012be71dfa2885cabce56f61da5cc35120c152286050d4be",
+   "adapterHash": "b0a2303e5b5aac2273f86be1ab6f366dc425704c972fbba64f1f165d0c82d438",
    "adapter": "jest",
    "command": "npx jest",
    "own": {
@@ -412,7 +486,7 @@
    "repository": "https://github.com/unjs/ufo",
    "commit": "f06c800d0c59f2a4a1b9ba65eb6cb61a84419be6",
    "frameworkVersion": "4.1.5",
-   "adapterHash": "50e23be1695b3c9337c91e7a64391dc8892e1a6ce61795ab086f0193368bf5cb",
+   "adapterHash": "5c3af4aaa20515203500c6d767cf1b28cfddb530d1a9c277ef5a8bc70a041b5e",
    "adapter": "vitest",
    "command": "npx vitest run",
    "own": {
@@ -444,7 +518,7 @@
    "repository": "https://github.com/pallets/itsdangerous",
    "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
    "frameworkVersion": "9.2.0",
-   "adapterHash": "c4cab94cf1e72130bac59d3d3235ba4798246bc99cf8096c6d3557a288db9602",
+   "adapterHash": "a9a19e2f468b48fa49662eb2f5338af098311673f64d9d533536d477579bf7c0",
    "adapter": "pytest",
    "command": "python3 -m pytest -q",
    "own": {
@@ -475,7 +549,7 @@
    "repository": "https://github.com/dtolnay/semver",
    "commit": "9e60e4c214ce1d6df47e0db031eb5bf9453789d4",
    "frameworkVersion": "1.100.1",
-   "adapterHash": "24e4a2eec9bf134c2d0853150eeffb182ce3f59bf9c56be1938f117d415130a4",
+   "adapterHash": "b89b339e1dfa68137166bf40c0b4d2367c3c20bb171eca1d4f963119e282ed7f",
    "adapter": "cargo",
    "command": "cargo test --tests",
    "own": {
@@ -506,7 +580,7 @@
    "repository": "https://github.com/Masterminds/semver",
    "commit": "dd2b995c61c39ddd668b23ac919b04d607be35ab",
    "frameworkVersion": "1.27.1",
-   "adapterHash": "d6f408f30d824fca3f3149f63e21b2168f967e62daae68e5d3ce921069f70755",
+   "adapterHash": "ecf2329b8dc066a89fe25965fe532f4094a9c182acb07c83e7429762503479ba",
    "adapter": "go",
    "command": "go test -count=1 -v ./...",
    "own": {
@@ -526,6 +600,74 @@
      0
     ],
     "batches": 1,
+    "workers": 1,
+    "problems": []
+   },
+   "sourcesUntouched": true
+  },
+  "jsemver": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "repository": "https://github.com/zafarkhaja/jsemver.git",
+   "commit": "75b5abe97ca55c4569ea84e09330db22a0df2db7",
+   "frameworkVersion": "3.9.9",
+   "adapterHash": "a7e8b7baa5bb0e154049181056ed006923db6a68784b49c5632b9cec38bf7609",
+   "adapter": "junit",
+   "command": "mvn -B test",
+   "own": {
+    "exit": 0,
+    "counts": [
+     334,
+     0,
+     0
+    ]
+   },
+   "ukit": {
+    "exit": 0,
+    "verdict": "PASS",
+    "counts": [
+     334,
+     0,
+     0
+    ],
+    "batches": 2,
+    "workers": 1,
+    "problems": []
+   },
+   "sourcesUntouched": true
+  },
+  "msw for Playwright": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "repository": "https://github.com/mswjs/playwright.git",
+   "commit": "6aecabf5570cce063963326691b29b8ac7a2f121",
+   "frameworkVersion": "1.63.0",
+   "adapterHash": "402f0ba9c8f17124f7d54b1ae62db8c1889fd90cec2ac72b3c271935f7eb15a6",
+   "adapter": "playwright",
+   "command": "npx playwright test --workers=1",
+   "own": {
+    "exit": 1,
+    "counts": [
+     34,
+     1,
+     0
+    ],
+    "failing": [
+     "prints a warning on an unhandled WebSocket connection"
+    ]
+   },
+   "ukit": {
+    "failing": [
+     "prints a warning on an unhandled WebSocket connection"
+    ],
+    "exit": 1,
+    "verdict": "FAIL",
+    "counts": [
+     34,
+     1,
+     0
+    ],
+    "batches": 9,
     "workers": 1,
     "problems": []
    },

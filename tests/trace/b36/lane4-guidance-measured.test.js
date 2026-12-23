@@ -103,7 +103,7 @@ describe('b36 lane 4 — V5-06 measured guidance rows', () => {
       const indexCore = await import(pathToFileURL(INDEX_CORE_MJS).href);
       const live = native.describeNativeCapability();
       expect(live).toEqual({ backend: 'js-fallback', reason: 'not-installed', ops: [], handshake: false });
-      expect(indexCore.INDEX_SCHEMA_VERSION).toBe(14);
+      expect(indexCore.INDEX_SCHEMA_VERSION).toBe(15);
       const tmp = tracker.tmp('l4-187-idx-');
       expect(indexCore.getIndexDir(tmp)).toBe(path.join(tmp, '.cache', 'index'));
 

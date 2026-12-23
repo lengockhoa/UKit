@@ -3,12 +3,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { recordEnvironment } from '../../template_project/.claude/ukit/index/uve.mjs';
 
 export function makeProject(files, { generatedAhead = 5000 } = {}) {
   const root = fs.mkdtempSync(path.join(process.env.UKIT_TEST_TMPDIR || os.tmpdir(), 'uve-'));
   const write = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
   for (const [rel, text] of Object.entries(files)) write(rel, text);
-  return { root, write, cleanup: () => fs.rmSync(root, { recursive: true, force: true }), index: () => buildIndex(root, generatedAhead) };
+  // The checkpoint a native answer speaks of was stored after a passing run in this environment, so that run left its record.
+  const index = () => { const idx = buildIndex(root, generatedAhead); recordEnvironment(root, universeOf(root), { index: idx }); return idx; };
+  return { root, write, cleanup: () => fs.rmSync(root, { recursive: true, force: true }), index };
 }
 
 function walk(root, dir = '', out = []) {

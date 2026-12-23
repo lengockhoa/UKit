@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/index
-<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=c5e59da461127aff13737f965b953c785349eafc files=72 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=e87345cf1f78c49b2b9098746b4f7b566d171a4e files=77 -->
 
-Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 2026-12-21). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/index` (77 files, built 2026-12-23). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/index/test-batches.mjs`: Memory-safe test execution + test-design audit (UKit testing standard). node .claude/ukit/index/test-batches.mjs plan [opts] discover + print the batch plan (runs nothing)
@@ -10,7 +10,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 20
 
 ## Key files
 - `template_project/.claude/ukit/index/route-task.mjs` exports DEFAULT_ROUTE_DEADLINE_MS, DEFAULT_ROUTE_IO_BUDGET, ROUTE_CONTRACT_VERSION, ROUTE_EFFORTS, ROUTE_EXECUTION_MODES, ROUTE_INTENT_KINDS; imported by 5+ file(s)
-- `template_project/.claude/ukit/index/test-batches.mjs` exports ADAPTERS, adapterManifest, aggregate, analyzeSeries, auditFileText, auditProject; imported by 5+ file(s)
+- `template_project/.claude/ukit/index/test-batches.mjs` exports ADAPTERS, adapterManifest, aggregate, analyzeSeries, artifactIntegrity, auditFileText; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/uve.mjs` exports applyRanker, applySemanticLane, assertInvariant, buildGraph, buildPlan, canonical; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/lib/index-core.mjs` exports IndexBuildLockTimeoutError, IndexCancelledError, IndexDiscoveryTimeoutError, areSourceFingerprintsEqual, boundedDamerauDistance, boundedSourceSearch; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/route-resolver.mjs` exports ROUTE_EFFORTS, applyTaskSemantics, buildCompletionState, buildExecutionContract, buildExecutionPlan, buildResolvedRouteFields; imported by 5+ file(s)
@@ -18,17 +18,17 @@ Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 20
 - `template_project/.claude/ukit/index/ci-check.mjs` exports StateCorruptError, assertManualOnly, budgetGuard, buildReport, defaultDeps, failureEvidence; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/project-intel.mjs` exports STATUS_MODEL_VERSION, collect, compareDocs, deriveComponents, extractDependencies, extractRefs; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/uve-resources.mjs` exports acquireLease, budgetOf, cgroupCpuQuota, cgroupMemMaxMb, coordinatorEnabled, countCpuList; imported by 5+ file(s)
+- `template_project/.claude/ukit/index/edit-graph.mjs` exports buildEditGraph, coChangeFor, createCoChange, ensureEditGraph, findTwinGroups, gitHead; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/uve-slots.mjs` exports acquireSlot, cancelQueued, cgroupAvailableMb, isPidDead, maxSlots, memoryAdmits; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/publication-intent.mjs` exports analyzeTaskIntent, applyTaskSemantics, classifyOwnerControl, classifyTaskSemantics, compareSemanticContracts, declaredReadOnly; imported by 5+ file(s)
+- `template_project/.claude/ukit/index/uve-coverage.mjs` exports applyCoverage, applyFailureHistory, applyHiddenLinks, applyMandatory, collectCoverage, coverageSeeds; imported by 5+ file(s)
 - `template_project/.claude/ukit/index/lib/native.mjs` exports describeNativeCapability, getLastNativeStatus, getNativeCapabilities, nativeGrepFiles, nativeHashFiles, nativeImpact; imported by 5+ file(s)
-- `template_project/.claude/ukit/index/uve-worker-protocol.mjs` exports assembleResponse, buildEnv, chunkResults, encodeFrame, executeRequest, executeWithPolicy; imported by 5+ file(s)
-- `template_project/.claude/ukit/index/fix-loop-escalation.mjs` exports applyFixLoopEscalation, buildFixLoopStatePacket, consumeEscalationLease, deterministicEscalatedLane, expireEscalationLease, grantEscalationLease; imported by 5+ file(s)
-- ... 57 more file(s) under `template_project/.claude/ukit/index`.
+- ... 62 more file(s) under `template_project/.claude/ukit/index`.
 
 ## Entry points (imported from outside the module)
 - `template_project/.claude/ukit/index/route-task.mjs` used by `src/index/taskRouting.js`, `tests/consistency/executionContractSync.test.js`, `tests/consistency/memoryFlagsParity.test.js` (+2)
-- `template_project/.claude/ukit/index/test-batches.mjs` used by `tests/ci/w91ResourceBoundaries.test.js`, `tests/index/round4Bugs.test.js`, `tests/index/testBatchesAffinity.test.js` (+1)
-- `template_project/.claude/ukit/index/uve.mjs` used by `tests/helpers/uveGateLedger.mjs`, `tests/index/importsPolyglot.test.js`, `tests/index/uve/uveAdversarial.test.js`
+- `template_project/.claude/ukit/index/test-batches.mjs` used by `scripts/bench/uve-order-arms.mjs`, `template_project/.claude/ukit/runtime/mission/hooks.mjs`, `tests/ci/w91ResourceBoundaries.test.js` (+1)
+- `template_project/.claude/ukit/index/uve.mjs` used by `scripts/bench/uve-boundary.mjs`, `scripts/bench/uve-history-replay.mjs`, `scripts/bench/uve-order-arms.mjs` (+2)
 - `template_project/.claude/ukit/index/lib/index-core.mjs` used by `src/index/buildIndex.js`, `src/index/queryIndex.js`
 - `template_project/.claude/ukit/index/route-resolver.mjs` used by `src/index/routeResolver.js`
 - `template_project/.claude/ukit/index/ci-check.mjs` used by `tests/ci/ciCheck.test.js`, `tests/ci/ciCheckCli.test.js`, `tests/ci/w67ManualCiCompute.test.js` (+2)
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 20
 - mirror: `template_project/.claude/ukit/index/lib/semantic-lane.mjs` -> `src/index/semanticLane.js`
 - mirror: `template_project/.claude/ukit/index/route-catalog.mjs` -> `src/index/routeCatalog.js`
 - mirror: `template_project/.claude/ukit/index/route-task.mjs` -> `src/index/taskRouting.js`
-- tests (259): `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/handoffContracts.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testSpeedAuditPortable.test.js`, `tests/audit/uveUnusedExports.test.js`, `tests/audit/w133LeanDeletionProof.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, ...
+- tests (277): `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/handoffContracts.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testSpeedAuditPortable.test.js`, `tests/audit/uveUnusedExports.test.js`, `tests/audit/w133LeanDeletionProof.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:15] [2026-11-15] Index vector lane 3.5.6: src/index/semanticLane.js has a byte-identical mirror template_project/.claude/ukit/index/lib/semantic-lane.mjs; opt-in by UKIT_INDEX_EMBED_URL, built only by embed-index.mjs, reached only ...
@@ -54,7 +54,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (72 files, built 20
 - [docs/memory/memory-system.md:8] [2026-11-15] Index ranking and note validity 3.5.3: the scoring functions in src/index/queryIndex.js and template_project/.claude/ukit/index/lib/index-core.mjs must stay equivalent and are judged only on scripts/bench/index-gol...
 
 ## Evidence
-- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 72 file(s) under `template_project/.claude/ukit/index`
+- built from: .cache/index/edit-graph.json, .cache/index/symbols.json, 77 file(s) under `template_project/.claude/ukit/index`
 - notes: docs/MEMORY.md:15, docs/MEMORY.md:20, docs/MEMORY.md:21, docs/memory/memory-system.md:5, docs/memory/memory-system.md:7, docs/memory/memory-system.md:8
 
 ## Agent notes (fill in; kept across rebuilds)

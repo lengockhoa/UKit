@@ -372,6 +372,16 @@
    "line": "9793f029f466974c",
    "starts": "- New repo-only harness `scripts/e2e/v5-director-playbook-live.mjs` (not shipped",
    "reason": "a list of tests or records"
+  },
+  {
+   "line": "d66b6e246d531e0e",
+   "starts": "- **No temp garbage**: every session gets its own temp folder (`TMPDIR`/`TEMP`",
+   "reason": "behaviour of the product for the temp folder of a session, not a test that fails in some environment"
+  },
+  {
+   "line": "23a36a41bfcb4656",
+   "starts": "- **Deleting temp garbage is not blocked**: the dangerous-command guard lets `",
+   "reason": "behaviour of the command guard, not a test that fails in some environment"
   }
  ]
 }

@@ -116,6 +116,7 @@ absolute paths (no `cd … &&`/`;` prefix, loops or compound writes).
 
 VERDICT: APPROVED | APPROVED-WITH-MINOR | CHANGES-REQUESTED | CRITICAL
 REVIEW_KIND: product | integration-evidence | status-only
+CANDIDATE: [`git rev-parse HEAD` you reviewed, plus `+ uncommitted changes` when the diff is not committed]
 REVIEWER_MODEL: [model name actually used]
 EXECUTOR_MODEL: [from executor report]
 PANEL_MEMBER: [panel tier — `smart`/`code`/`lite`, or `solo` when the panel degenerates; `-` outside panel runs]

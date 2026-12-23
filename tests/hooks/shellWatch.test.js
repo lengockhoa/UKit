@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +15,7 @@ afterEach(() => { fs.rmSync(root, { recursive: true, force: true }); });
 
 const run = (rows, extra = {}) => runShellWatch({
   projectRoot: root, config: {}, readPs: async () => rows.join('\n'), uid: UID, selfPid: 999999,
-  taskDirs: [], useCache: false, killer: () => {}, ...extra,
+  readCwds: async (pids) => new Map(pids.map((p) => [p, root])), taskDirs: [], useCache: false, killer: () => {}, ...extra,
 });
 const LOOP = 'zsh -c source /Users/x/.claude/shell-snapshots/snapshot-zsh-1.sh && eval \'until ! pgrep -f "vitest run"; do sleep 5; done\'';
 
@@ -102,7 +104,7 @@ describe('shell-watch', () => {
   it('caches for ~60s', async () => {
     let calls = 0;
     const readPs = async () => { calls += 1; return row(50, 1, '03:00:00', LOOP); };
-    const base = { projectRoot: root, config: { shellWatch: { autoKillSelfMatchingLoops: false } }, readPs, uid: UID, selfPid: 999999, taskDirs: [] };
+    const base = { projectRoot: root, config: { shellWatch: { autoKillSelfMatchingLoops: false } }, readPs, readCwds: async () => new Map([[50, root]]), uid: UID, selfPid: 999999, taskDirs: [] };
     const a = await runShellWatch({ ...base, now: 1_000_000 });
     const b = await runShellWatch({ ...base, now: 1_030_000 });
     expect(calls).toBe(1);
@@ -122,6 +124,30 @@ describe('shell-watch', () => {
     expect(r.code).toBe(0);
     expect(parseEtimeMinutes('1-02:03:04')).toBeCloseTo(26 * 60 + 3 + 4 / 60);
   });
+
+describe('shell-watch leaves the work of other projects alone', () => {
+  const rows = [row(70, 1, '02:00:00', 'node /p/node_modules/.bin/vitest run'), row(71, 1, '02:00:00', LOOP)];
+  it('neither reports nor kills an orphaned runner or wait loop that works in another project, or whose directory cannot be read', async () => {
+    const kills = []; const other = fs.mkdtempSync(path.join(os.tmpdir(), 'shell-watch-other-')); const sibling = `${root}-copy`; fs.mkdirSync(sibling);
+    try {
+      for (const cwd of [other, sibling, path.dirname(root), null]) {
+        expect(await run(rows, { killer: (p) => kills.push(p), readCwds: async (pids) => new Map(cwd ? pids.map((p) => [p, cwd]) : []) }), String(cwd)).toBe('');
+      }
+    } finally { for (const d of [other, sibling]) fs.rmSync(d, { recursive: true, force: true }); }
+    expect(kills).toEqual([]);
+  });
+  it('still reports and cleans up what works in a folder of this project', async () => {
+    const kills = []; const sub = path.join(root, 'packages', 'a'); fs.mkdirSync(sub, { recursive: true });
+    const out = await run(rows, { killer: (p) => kills.push(p), readCwds: async (pids) => new Map(pids.map((p) => [p, sub])) });
+    expect(kills).toEqual([71]); expect(out).toContain('runner pid 70 (2h00m)');
+  });
+  it.runIf(process.platform !== 'win32')('reads the working directory of a real process', async () => {
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { cwd: root, stdio: 'ignore' }); await once(child, 'spawn');
+    const seen = (projectRoot) => runShellWatch({ projectRoot, config: {}, readPs: async () => row(child.pid, 1, '02:00:00', 'node /p/node_modules/.bin/vitest run'), uid: UID, selfPid: 999999, taskDirs: [], useCache: false });
+    const other = fs.mkdtempSync(path.join(os.tmpdir(), 'shell-watch-other-'));
+    try { expect(await seen(root)).toContain(`runner pid ${child.pid} `); expect(await seen(other)).toBe(''); } finally { child.kill('SIGKILL'); fs.rmSync(other, { recursive: true, force: true }); }
+  });
+});
 
 describe('shell-watch cross-session safety (R5-8)', () => {
   it('skips (no kill, no report) a loop whose ancestor is another live claude host', async () => {

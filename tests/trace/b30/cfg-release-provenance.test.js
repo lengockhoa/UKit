@@ -54,6 +54,7 @@ const ENTRIES_VERIFY = ['scripts/release/verify-release.mjs'];
 const VERIFY_SITE_FILES = [
   'template_project/.claude/ukit/index/edit-graph.mjs', // this one, index-core and token-utils: reached through uve-change.mjs, loaded for `plan --json|--explain` only
   'template_project/.claude/ukit/index/lib/index-core.mjs',
+  'template_project/.claude/ukit/index/lib/kit.mjs', // the shared reader of the project configuration over the one in the home directory
   'template_project/.claude/ukit/index/lib/semantic-lane.mjs',
   'template_project/.claude/ukit/index/unic-decision.mjs',
   'template_project/.claude/ukit/index/uve-preflight.mjs',

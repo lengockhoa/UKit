@@ -34,15 +34,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-
-function isDirectRun() {
-  try {
-    return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
+import { isDirectRun } from './lib/kit.mjs';
 
 const BEGIN_MARKER = '<!-- BEGIN VERBATIM SOURCE — every byte below this line is the unmodified original -->';
 const DEFAULT_OUTPUT = path.join('docs', 'AI_HANDOFF', 'SOURCE.md');
@@ -152,7 +144,7 @@ function checkSnapshot(snapshotArg, originalArg) {
 
 // Main guard: the CLI dispatch only runs when executed directly, so tests can import
 // the exported helpers without triggering a write.
-const isMain = isDirectRun();
+const isMain = isDirectRun(import.meta.url);
 
 if (isMain) {
   const [, , first, second, third] = process.argv;

@@ -2,6 +2,7 @@
 // Maintainer tool, not shipped and never run by the test suite: takes the shipped test runner to frameworks and projects that are
 // no dependency of this repository. Nothing is downloaded here; the caller prepares the folders.
 //   contract --framework jest --modules <node_modules>       the contract every adapter must pass, with the real framework
+//   contract --framework junit --maven <local repository>   the same with JUnit; mvn on PATH, nothing is downloaded
 //   project  --framework <name> --root <clone> --native "<command>" [--workers n]  the project's own command next to the shipped runner
 //   testmon  --python <interpreter with pytest-testmon>       which kinds of change testmon notices, next to the shipped plan
 //   nextest  --root <cargo workspace> --bin <cargo-nextest> [--rounds 3]   cargo test and nextest in turns, built beforehand
@@ -11,12 +12,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
-import { adapterHash, runContract } from '../../tests/trace/b48/l1-adapter-contract.js';
+import { adapterHash, mavenEnv, runContract } from '../../tests/trace/b48/l1-adapter-contract.js';
 import { resolveHostBinary } from '../../tests/native/helpers/hostBinary.js';
 import { project } from '../../tests/trace/b48/l1-kit.js';
 
 const CLI = path.resolve(import.meta.dirname, '../../template_project/.claude/ukit/index/test-batches.mjs');
-const { positionals: [what], values: o } = parseArgs({ allowPositionals: true, options: Object.fromEntries(['framework', 'modules', 'root', 'native', 'python', 'bin', 'rounds', 'out', 'name', 'workers'].map((k) => [k, { type: 'string' }])) });
+const { positionals: [what], values: o } = parseArgs({ allowPositionals: true, options: Object.fromEntries(['framework', 'modules', 'root', 'native', 'python', 'bin', 'rounds', 'out', 'name', 'workers', 'maven'].map((k) => [k, { type: 'string' }])) });
 const BIG = 256 * 1024 * 1024;
 const sh = (cmd, args, opts = {}) => { const t0 = performance.now(); const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 1_800_000, maxBuffer: BIG, ...opts }); return { status: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}`, stdout: r.stdout ?? '', ms: Math.round(performance.now() - t0) }; };
 const plain = (s) => s.replace(/\u001b\[[0-9;]*m/g, '');
@@ -28,7 +29,12 @@ const COUNT = {
   pytest: (s) => { const l = s.trim().split('\n').pop(); return [total(l, /(\d+) passed/g), total(l, /(\d+) (?:failed|errors?)/g), total(l, /(\d+) skipped/g)]; },
   cargo: (s) => ['passed', 'failed', 'ignored'].map((k) => total(s, new RegExp(`(\\d+) ${k};`, 'g'))),
   go: (s) => ['PASS', 'FAIL', 'SKIP'].map((k) => (s.match(new RegExp(`^\\s*--- ${k}: `, 'gm')) ?? []).length), // subtests are cases
+  junit: (s) => { const l = s.match(/^\[(?:INFO|WARNING|ERROR)\] Tests run: \d+, Failures: \d+, Errors: \d+, Skipped: \d+$/gm) ?? []; const n = (k) => total(l.join('\n'), new RegExp(`${k}: (\\d+)`, 'g')); const bad = n('Failures') + n('Errors'); return [n('Tests run') - bad - n('Skipped'), bad, n('Skipped')]; }, // one total per module
+  playwright: (s) => ['passed', 'failed', 'skipped'].map((k) => total(s, new RegExp(`^\\s*(\\d+) ${k}\\b`, 'gm'))),
 };
+
+/** Playwright lists the failed tests as `[project] › file:line:col › title`. */
+const failedTitles = (s) => [...new Set([...s.matchAll(/^\s+\[\w+\] › \S+:\d+:\d+ › (.+?)\s*─*$/gm)].map((m) => m[1]))].sort();
 
 async function realProject() {
   const root = path.resolve(o.root); const git = (...a) => sh('git', a, { cwd: root }).stdout.trim(); const before = git('status', '--porcelain', '--', '.', ':!.ukit');
@@ -37,7 +43,7 @@ async function realProject() {
   // Two cases of one file with the same name are one id for the runner (the worse outcome counts); Jest and vitest report both.
   const reported = !['jest', 'vitest'].includes(o.framework) ? null : body.batchDetail.reduce((n, b) => n + JSON.parse(fs.readFileSync(path.join(root, body.runDir, `batch-${String(b.index).padStart(3, '0')}`, 'report.json'), 'utf8')).testResults.reduce((m, t) => m + t.assertionResults.length, 0), 0);
   return { repository: git('remote', 'get-url', 'origin'), commit: git('rev-parse', 'HEAD'), frameworkVersion: body.frameworkVersion, adapterHash: adapterHash(o.framework), adapter: o.framework, command: o.native,
-    own: { exit: own.status, counts: COUNT[o.framework](plain(own.out)) }, ukit: { exit: ours.status, verdict: body.verdict, counts: [c.passed, c.failed + c.error, c.skipped + (c.xfailed ?? 0)], ...(reported === null ? {} : { reported }), batches: body.batchDetail.length, workers: Number(o.workers ?? 1), problems: body.problems.map((p) => `${p.code}: ${p.detail}`) }, sourcesUntouched: git('status', '--porcelain', '--', '.', ':!.ukit') === before };
+    own: { exit: own.status, counts: COUNT[o.framework](plain(own.out)), ...(own.status ? { failing: failedTitles(plain(own.out)) } : {}) }, ukit: { ...(ours.status ? { failing: body.failedIds.map((x) => x.split(' > ').pop().replace(/^\[[^\]]+\] /, '')).sort() } : {}), exit: ours.status, verdict: body.verdict, counts: [c.passed, c.failed + c.error, c.skipped + (c.xfailed ?? 0)], ...(reported === null ? {} : { reported }), batches: body.batchDetail.length, workers: Number(o.workers ?? 1), problems: body.problems.map((p) => `${p.code}: ${p.detail}`) }, sourcesUntouched: git('status', '--porcelain', '--', '.', ':!.ukit') === before };
 }
 
 // One test per way a test can depend on something; each edit changes the result of exactly that test.
@@ -77,7 +83,7 @@ function nextest() {
   return { cargo: sh('cargo', ['--version']).stdout.trim(), nextest: sh(bin, ['nextest', '--version']).stdout.split('\n')[0], cpus: os.cpus().length, rounds };
 }
 
-const JOB = { contract: () => runContract(o.framework, { modules: o.modules ? path.resolve(o.modules) : null }), project: realProject, testmon, nextest };
+const JOB = { contract: () => runContract(o.framework, { modules: o.modules ? path.resolve(o.modules) : null, env: o.maven ? mavenEnv(o.maven) : {} }), project: realProject, testmon, nextest };
 if (!JOB[what] || !o.out) { console.error('usage: uve-adapter-lab.mjs contract|project|testmon|nextest … --out <record.json>'); process.exit(2); }
 const result = { date: new Date().toISOString().slice(0, 10), platform: `${process.platform}-${process.arch}`, ...(await JOB[what]()) };
 let record = {}; try { record = JSON.parse(fs.readFileSync(o.out, 'utf8')); } catch { /* a new record */ }

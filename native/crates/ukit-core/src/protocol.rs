@@ -7,14 +7,17 @@ use crate::discover::{discover, DiscoverRequest};
 use crate::grep::{grep, GrepRequest};
 use crate::hash::{hash, HashRequest};
 use crate::impact::{impact, Ctx, ImpactRequest};
+use crate::judge::{judge, JudgeRequest};
 use crate::mentions::{mentions, MentionsRequest};
+use crate::schedule::{schedule, ScheduleRequest};
+use crate::select::{select, SelectRequest};
 use crate::strip::{strip, StripRequest};
 
 /// Bumped on any incompatible request/response change. The JS loader refuses
 /// an artifact whose handshake reports a different protocol.
 pub const PROTOCOL_VERSION: u32 = 1;
 
-pub const CAPABILITIES: &[&str] = &["discover", "hash", "grep", "strip", "impact", "mentions"];
+pub const CAPABILITIES: &[&str] = &["discover", "hash", "grep", "strip", "impact", "schedule", "select", "judge", "mentions"];
 /// Protocol versions this binary can speak. `protocol` in the handshake stays
 /// 1 (legacy loaders compare it for equality); v2 clients read `protocols`.
 pub const SUPPORTED_PROTOCOLS: &[u32] = &[1, 2];
@@ -199,6 +202,18 @@ fn handle_v1(raw: &[u8], ctx: &Ctx) -> Value {
         "strip" => match serde_json::from_slice::<StripRequest>(raw) {
             Ok(req) => strip(&req),
             Err(e) => error("bad-request", format!("invalid strip request: {e}")),
+        },
+        "schedule" => match serde_json::from_slice::<ScheduleRequest>(raw) {
+            Ok(req) => schedule(&req),
+            Err(e) => error("bad-request", format!("invalid schedule request: {e}")),
+        },
+        "select" => match serde_json::from_slice::<SelectRequest>(raw) {
+            Ok(req) => select(&req),
+            Err(e) => error("bad-request", format!("invalid select request: {e}")),
+        },
+        "judge" => match serde_json::from_slice::<JudgeRequest>(raw) {
+            Ok(req) => judge(&req),
+            Err(e) => error("bad-request", format!("invalid judge request: {e}")),
         },
         other => error("unknown-op", format!("unsupported op: {other}")),
     }

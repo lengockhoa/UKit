@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { getDeclaredPackageManager, isTestLikeFile, unique } from './lib/kit.mjs';
 
 
 // Single source of truth for deriveVerificationPlan (V5-13). Dependency-free ESM:
@@ -14,15 +15,6 @@ const PACKAGE_MANAGER_LOCKFILES = [
   ['bun.lock', 'bun'],
   ['package-lock.json', 'npm'],
 ];
-
-function getDeclaredPackageManager(pkg = null) {
-  const declared = String(pkg?.packageManager ?? '').toLowerCase();
-  if (declared.startsWith('pnpm')) return 'pnpm';
-  if (declared.startsWith('yarn')) return 'yarn';
-  if (declared.startsWith('bun')) return 'bun';
-  if (declared.startsWith('npm')) return 'npm';
-  return null;
-}
 
 function detectPackageManagerFromFingerprint({ fingerprintEntries = [], pkg = null } = {}) {
   const declared = getDeclaredPackageManager(pkg);
@@ -118,7 +110,10 @@ export async function deriveVerificationPlan({
     // Test selection comes from the canonical UVE plan (native-impact authority, dependency-distance order).
     // Only when no index exists (no plan possible) do the context-declared tests stand in, and that is recorded.
     const uveSel = await selectTestsViaUve({ rootDir: absoluteRoot, changed: [...primaryTargets], uvePlan });
-    const relatedTests = uveSel.ok
+    // Without the native program the plan may require every test for safety, which names none as related to the change:
+    // then the tests the index context links to it stand in.
+    const traced = uveSel.ok && !(uveSel.tests.length === 0 && uveSel.authority === 'conservative-fallback');
+    const relatedTests = traced
       ? uveSel.tests
       : unique([
         ...(context.relatedTests ?? []),
@@ -130,7 +125,7 @@ export async function deriveVerificationPlan({
     const notes = [];
     const docsOnly = primaryTargets.length > 0
       && primaryTargets.every((filePath) => filePath.startsWith('docs/'));
-    const impactTests = uveSel.ok ? [] : unique(impactContext?.recommendedTestFiles ?? []);
+    const impactTests = traced ? [] : unique(impactContext?.recommendedTestFiles ?? []);
     const impactRisk = Boolean(
       impactContext?.requiresImpactCheck
       || (impactContext?.riskLabels ?? []).length > 0,
@@ -569,6 +564,22 @@ function dependsOn(m, name, wsPath) {
   const inherit = wsPath ? `|^\\s*${esc}\\s*=\\s*\\{[^}\\n]*workspace\\s*=\\s*true|^\\s*${esc}\\.workspace\\s*=\\s*true` : '';
   return new RegExp(`^\\s*${esc}\\s*=\\s*\\{[^}\\n]*path\\s*=|^\\s*${esc}\\.path\\s*=|package\\s*=\\s*["']${esc}["'][^}\\n]*path\\s*=|path\\s*=[^}\\n]*package\\s*=\\s*["']${esc}["']${inherit}`, 'm').test(m[1]);
 }
+// A dependent crate without a single test still has to compile against the change, but `cargo test` on it executes nothing
+// and is refused as evidence. Unreadable, source-less or very large crates count as tested.
+async function hasNoTests(dir) {
+  let seen = 0;
+  const testFree = async (at) => {
+    let entries; try { entries = await fs.readdir(at, { withFileTypes: true }); } catch { return false; }
+    for (const e of entries) {
+      const file = path.join(at, e.name);
+      if (e.isDirectory()) { if (e.name !== 'target' && !e.name.startsWith('.') && !await testFree(file)) return false; continue; }
+      if (!e.name.endsWith('.rs')) continue;
+      if ((seen += 1) > 200 || /#!?\[[^\]]*test|proptest!|^\s*\/\/[\/!].*```/m.test((await readText(file)) ?? '#[test]')) return false;
+    }
+    return true;
+  };
+  return await testFree(dir) && seen > 0;
+}
 async function findCrateDependents(rootDir, crate) {
   const out = [];
   const wsPath = workspacePathDep((await readText(path.join(rootDir, 'Cargo.toml'))) ?? '', crate.name);
@@ -653,7 +664,7 @@ export async function deriveCargoCommands({ rootDir, targets = [], risky = false
         if (rootManifest && !workspaceOwns(rootToml, relCrate(dep.dir))) continue;
         const p = await cargoPolicy(rootDir, dep.dir);
         const m = rootManifest ? '' : ` --manifest-path ${relManifest(rootDir, dep.dir)}`;
-        dependentCommands.push(`${p.cargo} test -p ${dep.name}${m}${p.locked}`);
+        dependentCommands.push(`${p.cargo} ${await hasNoTests(dep.dir) ? 'check --all-targets' : 'test'} -p ${dep.name}${m}${p.locked}`);
       }
     }
   }
@@ -816,11 +827,3 @@ function setRecentCacheEntry(cache, key, value, maxEntries) {
   }
 }
 
-function unique(values) {
-  return [...new Set(values.filter(Boolean))];
-}
-
-function isTestLikeFile(filePath) {
-  return /\.(test|spec)\.[a-z0-9]+$/i.test(filePath)
-    || /(^|\/)(?:__tests__|tests?|specs?)\//i.test(filePath);
-}

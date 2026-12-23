@@ -229,6 +229,7 @@ export const ARTIFACT_029_OBJECTIVE = 'b33 lane P pre-registered expected result
 export const ARTIFACT_029_MISSION_ID = 'm-b33-p029-record';
 
 const ledgerCache = new Map();
+export const ledgerRefs = (ws) => JSON.parse(fs.readFileSync(path.join(ROOT, TRACE_DIR, `${ws}.json`), 'utf8')).refs;
 export const ledgerRow = (ws, id) => {
   if (!ledgerCache.has(ws)) ledgerCache.set(ws, JSON.parse(fs.readFileSync(path.join(ROOT, TRACE_DIR, `${ws}.json`), 'utf8')));
   const req = ledgerCache.get(ws).requirements.find((r) => r.id === id);

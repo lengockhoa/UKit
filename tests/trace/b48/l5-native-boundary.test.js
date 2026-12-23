@@ -14,7 +14,8 @@ const OPS = 'node tools/ops.mjs';
 const OPS_JS = `import fs from 'node:fs';import path from 'node:path';
 const lib = '../.claude/ukit/index/lib/'; const n = await import(lib + 'native.mjs'); const core = await import(lib + 'index-core.mjs'); const { computeImpact } = await import(lib + 'impact.mjs');
 const root = process.cwd(); const files = fs.readdirSync('edge').sort().map((f) => 'edge/' + f); const text = (f) => fs.readFileSync(f, 'utf8');
-const js = async (fn) => { process.env.UKIT_NATIVE = '0'; n.resetNativeBackendCache(); try { return await fn(); } finally { process.env.UKIT_NATIVE = ''; n.resetNativeBackendCache(); } };
+const js = async (fn) => { process.env.UKIT_NATIVE = '0'; n.resetNativeBackendCache(); try { return await fn(); } finally { process.env.UKIT_NATIVE = '1'; n.resetNativeBackendCache(); } };
+process.env.UKIT_NATIVE = '1'; // the seven edge files are below the native size of discover; parity asks for native
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b); const maxBytes = 1 << 20; const out = {};
 const put = (op, cases, bad) => { out[op] = { cases, bad }; };
 const found = async () => (await core.discoverProjectFiles(root)).map((f) => [path.relative(root, f.absolutePath), f.sha256]).sort();
@@ -27,6 +28,30 @@ const found = async () => (await core.discoverProjectFiles(root)).map((f) => [pa
   const both = async (name) => { const r = await n.runNativeOpV2('impact', req('in'), { candidateId: 'c', projectId: 'p' }); const j = computeImpact(req('ij')); seen.push([name, r.ok && eq(Object.entries(r.payload.changes).sort(), Object.entries(j.changes).sort()) && eq(r.payload.plan.affectedTests, j.plan.affectedTests)]); };
   try { await both('cold'); await both('warm'); fs.writeFileSync(files[0], keep + '\\n//x'); await both('changed'); } finally { fs.writeFileSync(files[0], keep); }
   put('impact', seen.map((s) => s[0]), seen.filter((s) => !s[1]).map((s) => s[0])); }
+// batches of one run: the planner used where no native file runs answers the same request
+const canon = (v) => JSON.stringify(v, (k, x) => (x === undefined ? null : x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([p], [q]) => (p < q ? -1 : 1))) : x));
+{ const tb = await import('../.claude/ukit/index/test-batches.mjs'); const { fileResultsOf, reconcileReceipt } = await import('../.claude/ukit/index/uve.mjs');
+  const history = { files: Object.fromEntries(files.map((f, i) => [f, { isolatedPeakMb: 200 + 100 * i, ms: 2000, failed: i === 4 }])) }; const inv = { files, ids: null, caseCounts: new Map(files.map((f, i) => [f, i + 1])) }; const seen = [];
+  for (const [name, o, held] of [['slots', { batchFiles: 2 }, (b) => b.every((x) => x.files.length <= 2)], ['memory', { targetBatchMb: 1700, history }, (b) => b.length > 1], ['cases', { batchCases: 7 }, (b) => b.every((x) => x.files.length === 1 || x.cases <= 7)], ['workers', { workers: 3, history }, (b) => b.some((x) => x.workers > 1)], ['shared', { workers: 3, config: { exclusiveResources: ['port:1'] } }, (b) => b.every((x) => x.workers === 1)], ['failed-first', { batchFiles: 1, history }, (b) => b[0].files[0] === files[4]]]) {
+    const a = await tb.scheduleBatches(inv, o); const b = await js(() => tb.scheduleBatches(inv, o)); const all = a.batches.flatMap((x) => x.files).sort();
+    seen.push([name, a.planner.backend === 'native' && b.planner.backend === 'js' && canon(a.batches) === canon(b.batches) && eq(all, files) && held(a.batches)]); }
+  put('schedule', seen.map((s) => s[0]), seen.filter((s) => !s[1]).map((s) => s[0]));
+  // the verdict of one run: the runner counts for itself where no native file runs
+  const ran = (f, i, outcome = 'passed') => ({ index: i + 1, files: [f], complete: true, exitCode: outcome === 'passed' ? 0 : 1, fileErrors: [], results: [{ id: f + '::1', file: f, outcome }] }); const plan = files.map((f, i) => ({ index: i + 1, files: [f] })); const good = files.map((f, i) => ran(f, i)); const got = [];
+  for (const [name, results, verdict] of [['clean', good, 'PASS'], ['failed', good.with(2, ran(files[2], 2, 'failed')), 'FAIL'], ['cut-off', good.with(3, { ...good[3], complete: false }), 'INCOMPLETE'], ['not-run', good.slice(1), 'INCOMPLETE'], ['lost-test', good.with(1, { ...good[1], results: [] }), 'INCOMPLETE'], ['nothing', [], 'INCOMPLETE']]) {
+    const inventory = { files, ids: files.map((f) => f + '::1'), duplicates: 0 }; const args = { inventory, batches: plan, batchResults: results, expected: files };
+    const judged = async () => { const sum = tb.aggregate({ ...args, framework: 'node' }); const done = new Set(results.map((b) => b.index)); sum.fileResults = fileResultsOf(results, plan.filter((b) => !done.has(b.index)).flatMap((b) => b.files)); await tb.judgeRun(sum, args); const { judge, fileResults, ...rest } = sum; return { by: judge.backend, rest, receipt: reconcileReceipt(files, sum) }; };
+    const a = await judged(); const b = await js(judged); got.push([name, a.by === 'native' && b.by === 'js' && a.rest.verdict === verdict && canon([a.rest, a.receipt]) === canon([b.rest, b.receipt])]); }
+  put('judge', got.map((s) => s[0]), got.filter((s) => !s[1]).map((s) => s[0])); }
+// which tests may be left out. JavaScript never decides this (without a native answer every test runs), so the native answer
+// is held against the definition, worked out here test by test: only a proven test that reaches no changed file may be left out
+{ const names = ['t0', 't1', 't2', 't3', 'lib', 'deep', 'other', 'setup']; const base = { names, edges: [[0, 4], [4, 5], [1, 6], [2, 4], [6, 6]], seeds: [{ node: 5, changed: true }], tests: [0, 1, 2, 3].map((node) => ({ node, indexed: true })), certain: true, proven: [0, 1, 2, 3] }; const seen = [];
+  const reaches = (q, from) => { const at = new Set([from]); for (const f of at) for (const [a, b] of q.edges) if (a === f) at.add(b); return q.seeds.some((s) => at.has(s.node)); };
+  const wanted = (q) => q.tests.map((t) => ((q.support ?? []).some((f) => reaches(q, f)) || !t.indexed || reaches(q, t.node) || !q.certain || !q.proven.includes(t.node) ? 'required' : 'unaffected'));
+  for (const [name, q, left] of [['reached', {}, 2], ['other-file', { seeds: [{ node: 6, changed: true }] }, 3], ['uncertain', { certain: false }, 0], ['not-proven', { proven: [0, 1] }, 1], ['not-indexed', { tests: [{ node: 1, indexed: false }, { node: 3, indexed: true }] }, 1], ['setup-file', { edges: [[7, 5]], support: [7] }, 0]]) {
+    const ask = { ...base, ...q }; const r = await n.runNativeOp('select', ask); const a = r.ok ? r.value.tests.map((t) => t.class) : null; const off = await js(() => n.runNativeOp('select', ask));
+    seen.push([name, eq(a, wanted(ask)) && a.filter((c) => c === 'unaffected').length === left && off.ok === false]); }
+  put('select', seen.map((s) => s[0]), seen.filter((s) => !s[1]).map((s) => s[0])); }
 const missing = n.NATIVE_OPS.filter((op) => !out[op]?.cases.length); const wrong = n.NATIVE_OPS.filter((op) => out[op]?.bad.length);
 fs.mkdirSync('.cache', { recursive: true }); fs.writeFileSync('.cache/ops.json', JSON.stringify(out));
 console.log([...n.NATIVE_OPS.map((op) => op + ' ' + (out[op]?.cases.length ?? 0)), 'missing ' + missing.join('+'), 'wrong ' + wrong.join('+')].join(', ')); process.exit(missing.length || wrong.length ? 1 : 0);
@@ -68,8 +93,9 @@ describe.skipIf(!available)('b48 l5: native boundary', () => {
     const p = start({ ...EDGE, 'tools/ops.mjs': OPS_JS }, TASK); const report = () => JSON.parse(fs.readFileSync(path.join(p.root, '.cache/ops.json'), 'utf8'));
     const all = Object.keys(EDGE).sort();
     const first = p.prove(OPS); expect(first.code, `${first.out}${JSON.stringify(p.runs())}`).toBe(0);
-    expect(report()).toEqual({ ...Object.fromEntries(['discover', 'hash', 'grep', 'strip'].map((op) => [op, { cases: all, bad: [] }])), impact: { cases: ['cold', 'warm', 'changed'], bad: [] } });
-    expect(p.runs().at(-1).observed.output).toContain('discover 7, hash 7, grep 7, strip 7, impact 3, missing , wrong');
+    expect(report()).toEqual({ ...Object.fromEntries(['discover', 'hash', 'grep', 'strip'].map((op) => [op, { cases: all, bad: [] }])), impact: { cases: ['cold', 'warm', 'changed'], bad: [] },
+      schedule: { cases: ['slots', 'memory', 'cases', 'workers', 'shared', 'failed-first'], bad: [] }, judge: { cases: ['clean', 'failed', 'cut-off', 'not-run', 'lost-test', 'nothing'], bad: [] }, select: { cases: ['reached', 'other-file', 'uncertain', 'not-proven', 'not-indexed', 'setup-file'], bad: [] } });
+    expect(p.runs().at(-1).observed.output).toContain('discover 7, hash 7, grep 7, strip 7, impact 3, schedule 6, select 6, judge 6, missing , wrong');
     expect(p.close().verdict).toBe('closable');
     // a run that selected nothing for an operation is not parity
     edit(p.root, 'tools/ops.mjs', ["put('impact', seen.map((s) => s[0])", "put('impact', []"]);
@@ -86,9 +112,10 @@ describe.skipIf(!available)('b48 l5: native boundary', () => {
     const files = {}; const walk = (d) => { for (const e of fs.readdirSync(path.join(REPO, d), { withFileTypes: true })) { if (e.name === 'target') continue; const rel = `${d}/${e.name}`; if (e.isDirectory()) walk(rel); else files[rel] = fs.readFileSync(path.join(REPO, rel), 'utf8'); } };
     walk('native'); const p = start(files, TASK);
     const rs = (c) => Object.keys(files).filter((f) => f.startsWith(`native/crates/${c}/src/`) && /\/(strip|main)\.rs$/.test(f))[0];
-    const owners = (f) => [...new Set(planFor(p.root, f, 'change the native index').commands.flatMap((c) => [...c.matchAll(/ -p (\S+)/g)].map((x) => x[1])))];
-    // the library is owned by ukit-core and used by the binary crate; the binary crate has no Rust dependents
-    expect({ core: owners(rs('ukit-core')), native: owners(rs('ukit-native')) }).toEqual({ core: ['ukit-core', 'ukit-native'], native: ['ukit-native'] });
+    const owners = (f) => [...new Set(planFor(p.root, f, 'change the native index').commands.flatMap((c) => [...c.matchAll(/ -p (\S+)/g)].map((x) => x[1])))].sort();
+    // the library is owned by ukit-core and used by the binary crate and by the Node-API trial, a crate of its own outside the
+    // shipped workspace; the binary crate has no Rust dependents
+    expect({ core: owners(rs('ukit-core')), native: owners(rs('ukit-native')) }).toEqual({ core: ['ukit-boundary-napi', 'ukit-core', 'ukit-native'], native: ['ukit-native'] });
     const meta = JSON.parse(spawnSync(TOPOLOGY, { cwd: p.root, shell: true, encoding: 'utf8' }).stdout);
     expect(meta.packages.map((x) => [x.name, x.publish, x.targets.map((t) => t.kind[0]).filter((k) => k !== 'test')]).sort()).toEqual([['ukit-core', [], ['lib']], ['ukit-native', [], ['bin']]]);
     // the interface every caller uses: what the binary answers is what the installed loader offers

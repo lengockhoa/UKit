@@ -148,13 +148,19 @@ async function originResolves(projectRoot, missionId, origin, store, planMod, wb
 
 const lastLines = (text) => String(text).trim().split('\n').slice(-3).join(' | ');
 // The kept tail must still say what passed and failed when a runner prints notes after its counts.
+const FAILED_LINE = /^\s*(?:FAIL(?:ED)?|not ok|[✖×✗])\s+\S/;
+// Cargo ends with a doc-test line of "0 passed": a line that counted something is the better witness.
 const COUNTS_LINE = /\b\d+ (?:passed|failed)\b|\b(?:passed|failed) \d+/i;
+const COUNTED = /\b[1-9]\d* (?:passed|failed)\b|\b(?:passed|failed) [1-9]\d*/i;
 export function outputTail(text, max = 240) {
   const tail = lastLines(text);
   const kept = tail.slice(-max);
-  if (COUNTS_LINE.test(kept)) return kept;
-  const counts = String(text).trim().split('\n').findLast((l) => COUNTS_LINE.test(l))?.trim().slice(0, 120);
-  return counts ? `${counts} | … ${tail.slice(-(max - counts.length - 5))}` : kept;
+  if (COUNTED.test(kept)) return kept;
+  const lines = String(text).trim().split('\n');
+  const counts = (lines.findLast((l) => COUNTED.test(l)) ?? (COUNTS_LINE.test(kept) ? null : lines.findLast((l) => COUNTS_LINE.test(l))))?.trim().slice(0, 90);
+  const failed = lines.find((l) => FAILED_LINE.test(l))?.trim().slice(0, 90); // and which one failed
+  const head = [counts, failed].filter(Boolean).join(' | ');
+  return head ? `${head} | … ${tail.slice(-(max - head.length - 5))}` : kept;
 }
 function runVerificationCommand(projectRoot, ref) {
   const startedAt = Date.now();
@@ -172,6 +178,7 @@ export function printMissionHelp(log = console.log) {
   log('  recall <q>  search mission memory (progressive disclosure index)');
   log('  detail <id> show one requirement/task/AC/prompt/decision');
   log('  raw <P-n>   print the exact journaled original of one prompt (the restore Recall line names it)');
+  log('  results [--json]  every test run, reused result, review and release of the task, grouped by the exact candidate it is about');
   log('  maintain    re-chunk oversized journal/event segments (order and bytes preserved; also runs on restore)');
   log('  restore     print the verified restoration text');
   log('  checkpoint  write a semantic checkpoint now');
@@ -473,7 +480,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
   const fail = (msg) => { log(`[UKit] mission: ${msg}`); process.exitCode = 1; };
   // An unknown subcommand is a usage error even before any mission exists — a typo such as
   // `ukit mission captur "<prompt>"` used to print "none active" and exit 0, silently dropping the prompt.
-  if (!['status', 'recall', 'detail', 'raw', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'handoff-context', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller', 'guard', 'goal'].includes(sub)) {
+  if (!['status', 'recall', 'detail', 'raw', 'results', 'restore', 'checkpoint', 'capture', 'plan', 'normalize', 'close-check', 'verify', 'reply-check', 'dispatch', 'job', 'maintain', 'handoff-context', 'delay', 'diagnosis', 'metrics', 'schedule-report', 'worktree', 'reconcile-codex', 'controller', 'guard', 'goal'].includes(sub)) {
     printMissionHelp(log);
     process.exitCode = 1;
     return;
@@ -736,7 +743,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const rows = rest[0] === 'reconcile' ? await gm.reconcileJobs({ projectRoot, missionId, sessionKey }) : (gm.taskJobs ?? gm.jobLiveness)({ projectRoot, missionId, sessionKey, ended: true });
         if (!rows.length) log('[UKit] mission: no goal jobs.');
         const short = (x) => (x ? `${x.promptId} (${x.sha256.slice(0, 12)})` : 'none');
-        for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId}${r.session ? ` (started by session ${String(r.session).slice(0, 40)})` : ''} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.stillAlive ? ' STILL ALIVE after owner STOP - kill it, then `job end <id> killed`' : ''}${r.masterMoved ? ` started under master ${short(r.masterMoved.from)}, accepted now: ${short(r.masterMoved.to)} - check its result against the new text` : ''}${r.settled ? ' -> settled failed' : ''}`));
+        for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId}${r.session ? ` (started by session ${String(r.session).slice(0, 40)})` : ''} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.stillAlive ? ' STILL ALIVE after owner STOP - kill it, then `job end <id> killed`' : r.mayStillRun ? ' MAY STILL RUN after owner STOP - check whether that pid is this job; if so kill it, then `job end <id> killed`' : ''}${r.masterMoved ? ` started under master ${short(r.masterMoved.from)}, accepted now: ${short(r.masterMoved.to)} - check its result against the new text` : ''}${r.settled ? ' -> settled failed' : ''}`));
         return;
       }
       const pidFlag = flag(rest, '--pid');
@@ -953,6 +960,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
           // V5-10: exit 0 with every test filtered out or skipped proves nothing.
           const executed = (await load(projectRoot, 'test-selection.mjs'))?.executedTests(run.raw) ?? null;
           const nothingRan = run.exitCode === 0 && executed === 0;
+          const reused = (await load(projectRoot, 'test-selection.mjs'))?.reusedTests?.(run.raw) || 0;
           // V5-10 #446: every executed evaluator run (pass AND fail) is recorded in the mission journal with its
           // environment, invocation, expected result, observed result and terminal status. A record is never evidence.
           try {
@@ -971,7 +979,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
                 ...(workOf(store, projectRoot, missionId, sessionKey)),
                 ownerStop,
                 expected: ids.slice(0, 20).map((id) => ({ ac: id, text: safe(g0.acText(st0.acs[id])).slice(0, 200) })),
-                observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha, output: safe(run.output), startedAt: run.startedAt, durationMs: run.durationMs, ...(executed === null ? {} : { executedTests: executed }) },
+                observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha, output: safe(run.output), startedAt: run.startedAt, durationMs: run.durationMs, ...(executed === null ? {} : { executedTests: executed }), ...(reused ? { reusedFiles: reused } : {}) },
                 status: run.exitCode === 0 && !nothingRan ? 'passed' : 'failed', ...(nothingRan ? { reason: 'no-test-executed' } : {}),
               },
             });
@@ -1092,6 +1100,13 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!r || r.text == null) { fail(`prompt ${pid} not found.`); return; }
       log(safe(r.text));
       if (!r.complete) { log(`[UKit] mission: ${pid} original is incomplete (side file missing or changed); the text above is the stored ${journal.getPrompt?.(projectRoot, missionId, pid)?.truncated === false ? 'text, which no longer matches the hash taken when it was captured' : 'prefix'}.`); process.exitCode = 1; }
+      return;
+    }
+    if (sub === 'results') {
+      const rl = await load(projectRoot, 'review-log.mjs');
+      if (!rl?.candidateResults || !missionId) { fail('results: no active mission.'); return; }
+      const groups = rl.candidateResults(projectRoot, missionId);
+      log(safe(argv.includes('--json') ? JSON.stringify(groups, null, 2) : rl.renderResults(groups) || '[UKit] mission results: nothing recorded yet.'));
       return;
     }
     if (sub === 'recall' || sub === 'detail') {

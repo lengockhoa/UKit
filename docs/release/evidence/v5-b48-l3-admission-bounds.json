@@ -1,0 +1,262 @@
+{
+ "kind": "admission-bounds-on-the-real-host",
+ "date": "2026-12-23T14:34:44.068Z",
+ "commit": "bd95ace97b95d8538597e3b7317d70962d8576d6",
+ "platform": "darwin-arm64",
+ "provider": "local server on 127.0.0.1 with scripted answers",
+ "scenes": {
+  "open": {
+   "install": 0,
+   "exit": 0,
+   "version": "2.1.332",
+   "asked": 2,
+   "refusedByProvider": 0,
+   "answers": {
+    "toolu_a": {
+     "error": false,
+     "text": "Async agent launched successfully. (This tool result is internal metadata — never quote or paste any part of it, including the agentId below, into a user-facing reply.)\nagentId: a154ccec428f98f7a (internal ID - do not mention to user. Use SendMessage with to: 'a154ccec428f98f7a', summary: '<5-10 word recap>' to continue this agent.)\nThe agent is working in the background. You will be notified auto"
+    },
+    "toolu_b": {
+     "error": false,
+     "text": "Async agent launched successfully. (This tool result is internal metadata — never quote or paste any part of it, including the agentId below, into a user-facing reply.)\nagentId: a6dc77a8ca307194b (internal ID - do not mention to user. Use SendMessage with to: 'a6dc77a8ca307194b', summary: '<5-10 word recap>' to continue this agent.)\nThe agent is working in the background. You will be notified auto"
+    }
+   },
+   "starts": [
+    {
+     "engine": "claude",
+     "toolUseId": "toolu_a",
+     "cap": 8,
+     "capBound": "max",
+     "tier": "code"
+    },
+    {
+     "engine": "claude",
+     "toolUseId": "toolu_b",
+     "cap": 8,
+     "capBound": "max",
+     "tier": "code"
+    }
+   ],
+   "ends": [
+    {
+     "toolUseId": "toolu_a",
+     "status": "completed"
+    },
+    {
+     "toolUseId": "toolu_b",
+     "status": "completed"
+    }
+   ],
+   "route": []
+  },
+  "host": {
+   "install": 0,
+   "exit": 0,
+   "version": "2.1.332",
+   "asked": 2,
+   "refusedByProvider": 0,
+   "answers": {
+    "toolu_a": {
+     "error": false,
+     "text": "Async agent launched successfully. (This tool result is internal metadata — never quote or paste any part of it, including the agentId below, into a user-facing reply.)\nagentId: abf1116d126902cb3 (internal ID - do not mention to user. Use SendMessage with to: 'abf1116d126902cb3', summary: '<5-10 word recap>' to continue this agent.)\nThe agent is working in the background. You will be notified auto"
+    },
+    "toolu_b": {
+     "error": true,
+     "text": "PreToolUse:Agent hook error: 1 subagents already running for this task (claude host limit); wait for one to finish or run it inline."
+    }
+   },
+   "starts": [
+    {
+     "engine": "claude",
+     "toolUseId": "toolu_a",
+     "cap": 1,
+     "capBound": "host:claude",
+     "hostLimit": {
+      "limit": 1,
+      "source": "env"
+     },
+     "tier": "code"
+    },
+    {
+     "engine": "claude",
+     "toolUseId": "toolu_b",
+     "cap": 1,
+     "capBound": "host:claude",
+     "hostLimit": {
+      "limit": 1,
+      "source": "env"
+     },
+     "tier": "code"
+    }
+   ],
+   "ends": [
+    {
+     "toolUseId": "toolu_b",
+     "status": "killed",
+     "reason": "over-cap"
+    },
+    {
+     "toolUseId": "toolu_a",
+     "status": "completed"
+    }
+   ],
+   "route": []
+  },
+  "provider": {
+   "install": 0,
+   "exit": 0,
+   "version": "2.1.332",
+   "asked": 2,
+   "refusedByProvider": 1,
+   "answers": {
+    "toolu_a": {
+     "error": true,
+     "text": "Agent terminated early due to an API error: API Error: Request rejected (429) · rate limit reached for this model (error type rate_limit, HTTP 429, model sent to the API: unic-opus)"
+    },
+    "toolu_b": {
+     "error": false,
+     "text": "Async agent launched successfully. (This tool result is internal metadata — never quote or paste any part of it, including the agentId below, into a user-facing reply.)\nagentId: ad261b580fd888f23 (internal ID - do not mention to user. Use SendMessage with to: 'ad261b580fd888f23', summary: '<5-10 word recap>' to continue this agent.)\nThe agent is working in the background. You will be notified auto"
+    }
+   },
+   "starts": [
+    {
+     "engine": "claude",
+     "toolUseId": "toolu_a",
+     "cap": 8,
+     "capBound": "max",
+     "tier": "code"
+    },
+    {
+     "engine": "claude",
+     "toolUseId": "toolu_b",
+     "cap": 8,
+     "capBound": "max",
+     "tier": "smart",
+     "routeFallback": {
+      "from": "code",
+      "to": "smart",
+      "reason": "capacity"
+     }
+    }
+   ],
+   "ends": [
+    {
+     "toolUseId": "toolu_a",
+     "status": "failed"
+    },
+    {
+     "toolUseId": "toolu_b",
+     "status": "completed"
+    }
+   ],
+   "route": [
+    {
+     "kind": "route.unavailable",
+     "tier": "code",
+     "reason": "capacity",
+     "until": 1798037349412
+    }
+   ]
+  },
+  "task": {
+   "install": 0,
+   "exit": 0,
+   "version": "2.1.332",
+   "asked": 2,
+   "refusedByProvider": 0,
+   "answers": {
+    "toolu_a": {
+     "error": false,
+     "text": "Async agent launched successfully. (This tool result is internal metadata — never quote or paste any part of it, including the agentId below, into a user-facing reply.)\nagentId: a3faab1a11ec0c6df (internal ID - do not mention to user. Use SendMessage with to: 'a3faab1a11ec0c6df', summary: '<5-10 word recap>' to continue this agent.)\nThe agent is working in the background. You will be notified auto"
+    },
+    "toolu_b": {
+     "error": true,
+     "text": "PreToolUse:Agent hook error: File src/shared.js is being written by running dispatch toolu_a; wait for it to finish (edits to one file are serialized) or assign disjoint files."
+    }
+   },
+   "starts": [
+    {
+     "engine": "claude",
+     "toolUseId": "toolu_a",
+     "cap": 8,
+     "capBound": "max",
+     "tier": "code",
+     "files": [
+      "src/shared.js"
+     ]
+    },
+    {
+     "engine": "claude",
+     "toolUseId": "toolu_b",
+     "cap": 8,
+     "capBound": "max",
+     "tier": "code",
+     "files": [
+      "src/shared.js"
+     ]
+    }
+   ],
+   "ends": [
+    {
+     "toolUseId": "toolu_b",
+     "status": "killed",
+     "reason": "file-conflict",
+     "owner": "toolu_a",
+     "file": "src/shared.js"
+    },
+    {
+     "toolUseId": "toolu_a",
+     "status": "completed"
+    }
+   ],
+   "route": []
+  },
+  "resource": {
+   "install": 0,
+   "exit": 0,
+   "version": "2.1.332",
+   "asked": 2,
+   "refusedByProvider": 0,
+   "answers": {
+    "toolu_a": {
+     "error": false,
+     "text": "Async agent launched successfully. (This tool result is internal metadata — never quote or paste any part of it, including the agentId below, into a user-facing reply.)\nagentId: a9e20cccaa599cc35 (internal ID - do not mention to user. Use SendMessage with to: 'a9e20cccaa599cc35', summary: '<5-10 word recap>' to continue this agent.)\nThe agent is working in the background. You will be notified auto"
+    },
+    "toolu_b": {
+     "error": true,
+     "text": "PreToolUse:Agent hook error: Memory is low (12187 MB available, limit 1000000000 MB) and 1 job(s) are running: only one runs at a time until memory recovers. Wait for one to finish, then start this again with a new id, or do it inline. No owner action is needed."
+    }
+   },
+   "starts": [
+    {
+     "engine": "claude",
+     "toolUseId": "toolu_a",
+     "cap": 8,
+     "capBound": "max",
+     "tier": "code"
+    },
+    {
+     "engine": "claude",
+     "toolUseId": "toolu_b",
+     "cap": 8,
+     "capBound": "max",
+     "tier": "code"
+    }
+   ],
+   "ends": [
+    {
+     "toolUseId": "toolu_b",
+     "status": "killed",
+     "reason": "memory-pressure",
+     "availableMb": 12187,
+     "criticalFreeMb": 1000000000
+    },
+    {
+     "toolUseId": "toolu_a",
+     "status": "completed"
+    }
+   ],
+   "route": []
+  }
+ }
+}

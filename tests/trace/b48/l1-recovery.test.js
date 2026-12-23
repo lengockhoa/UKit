@@ -78,7 +78,7 @@ describe('recovery from processes that died', () => {
     const forms = [`${src('v')}`, `import { w } from './w.js';\nexport const v = w;\n`]; const seen = [];
     for (const [i, at] of ['files.json', 'symbols.json', 'imports.json', 'tests-map.json', 'meta.json'].entries()) {
       p.write('src/v.js', forms[(i + 1) % 2]);
-      p.write(`src/n${i}.js`, src(`n${i}`)); p.write(`tests/n${i}.test.js`, test(`n${i}`)); // every file of the index has something new to say
+      p.write(`src/n${i}.js`, `${src(`n${i}`)}export function f${i}() { return String(${i}); }\n`); p.write(`tests/n${i}.test.js`, test(`n${i}`)); // every file of the index has something new to say (one that says the same is not written again)
       const dead = await p.node(['--import', pathToFileURL(kill).href, REFRESH, '--root', p.root], { KILL_AT: at });
       expect([at, dead.signal]).toEqual([at, 'SIGKILL']);
       const plan = (await p.plan()).plan;
@@ -170,7 +170,8 @@ describe('recovery from processes that died', () => {
     p.write('src/v.js', src('v', 'edited twice')); await p.refresh();
     const run = p.start(['run', '--changed']); const during = [];
     for (let live = true; live;) { during.push(await p.plan()); live = run.child.exitCode === null; }
-    expect((await run.done).body.uveImpactCheckpoint.committed).toBe(true); expect(during.length).toBeGreaterThanOrEqual(2);
+    const end = (await run.done).body; // it failed once on a loaded machine without saying why: name the reason
+    expect(end.uveImpactCheckpoint?.committed, JSON.stringify({ ...end, plan: undefined })).toBe(true); expect(during.length).toBeGreaterThanOrEqual(2);
     for (const a of during) { expect(['executed', 'cached', 'selected', 'required']).toContain(status(a)[A]); expect(a.plan.native.reasons).toEqual([]); }
   }, 300_000);
 

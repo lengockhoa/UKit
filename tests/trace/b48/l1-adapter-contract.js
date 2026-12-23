@@ -10,7 +10,9 @@ import { validateRequest, validateResponse } from '../../../template_project/.cl
 import { project } from './l1-kit.js';
 
 // From the file, not from the functions: a test runner may rewrite a loaded module.
-const SOURCE = fs.readFileSync(path.resolve(import.meta.dirname, '../../../template_project/.claude/ukit/index/test-batches-adapters.mjs'), 'utf8').replace(/\r\n/g, '\n');
+const source = (f) => fs.readFileSync(path.resolve(import.meta.dirname, '../../../template_project/.claude/ukit/index', f), 'utf8').replace(/\r\n/g, '\n');
+const SOURCE = source('test-batches-adapters.mjs'); const KIT = source('lib/kit.mjs');
+const SHARED = source('lib/batch-kit.mjs') + ['readText', 'realOf', 'toPosix'].map((n) => new RegExp(`^export const ${n} = (.+);$`, 'm').exec(KIT)[1]).join('\n');
 const js = (head, tests) => `${head}${tests}`;
 const VI = "import { it, expect } from 'vitest';\n"; const HANG = "it('hangs', () => { for (;;); });\n";
 const jsFiles = (head, ext) => ({
@@ -19,6 +21,13 @@ const jsFiles = (head, ext) => ({
 });
 const crate = { 'Cargo.toml': '[package]\nname = "fx"\nversion = "0.1.0"\nedition = "2021"\n', 'src/lib.rs': 'pub fn one() -> i32 { 1 }\n' };
 const GO = 'package tests\n\nimport (\n\t"testing"\n\n\t"fx"\n)\n\n';
+const PW = "const { test, expect } = require('@playwright/test');\n"; const JAVA = 'src/test/java/';
+const java = (pkg, name, body) => `package ${pkg};\nimport org.junit.jupiter.api.*;\nimport static org.junit.jupiter.api.Assertions.*;\nclass ${name} {\n  ${body}\n}\n`;
+const POM = `<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>fx</groupId><artifactId>fx</artifactId><version>1</version>
+<properties><maven.compiler.release>17</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+<dependencies><dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.11.3</version><scope>test</scope></dependency></dependencies>
+<build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version></plugin></plugins></build></project>
+`;
 /** Per adapter: the files that run, one that cannot be loaded, one that never ends, and the test that fails. */
 export const KITS = {
   vitest: { files: jsFiles(VI, 'js'), broken: { 'tests/broken.test.js': "import './nowhere.js';\n" }, hang: { 'tests/hang.test.js': VI + HANG }, wrong: 'tests/bad.test.js > wrong' },
@@ -30,15 +39,25 @@ export const KITS = {
   // One package: a file that does not build takes the others with it. `.gotmp` keeps the built test program in the project, where a left one is seen.
   go: { files: { 'go.mod': 'module fx\n\ngo 1.21\n', 'fx.go': 'package fx\n\nfunc One() int { return 1 }\n', '.gotmp/keep': '', 'tests/good_test.go': `${GO}func TestOne(t *testing.T) {\n\tif fx.One() != 1 {\n\t\tt.Fatal("one")\n\t}\n}\nfunc TestTwo(t *testing.T) {}\n`, 'tests/bad_test.go': `${GO}func TestWrong(t *testing.T) {\n\tif fx.One() != 2 {\n\t\tt.Fatal("two")\n\t}\n}\nfunc TestLater(t *testing.T) { t.Skip("later") }\n` },
     broken: { 'tests/broken_test.go': 'package tests\n\nimport "fx/nowhere"\n\nvar _ = nowhere.X\n\nfunc TestBroken(t *testing.T) {}\n' }, hang: { 'tests/hang_test.go': 'package tests\n\nimport "testing"\n\nfunc TestHangs(t *testing.T) {\n\tfor {\n\t}\n}\n' }, wrong: 'tests/bad_test.go::TestWrong' },
+  // One module: here too a class that does not compile takes the others with it.
+  junit: { files: { 'pom.xml': POM, 'src/main/java/fx/One.java': 'package fx;\npublic class One { public static int one() { return 1; } }\n', [`${JAVA}good/GoodTest.java`]: java('good', 'GoodTest', '@Test void one() { assertEquals(1, fx.One.one()); }\n  @Test void two() { }'), [`${JAVA}bad/BadTest.java`]: java('bad', 'BadTest', '@Test void wrong() { assertEquals(2, fx.One.one()); }\n  @Test @Disabled void later() { }') },
+    broken: { [`${JAVA}broken/BrokenTest.java`]: java('broken', 'BrokenTest', '@Test void x() { nowhere.X.y(); }') }, hang: { [`${JAVA}hang/HangTest.java`]: java('hang', 'HangTest', '@Test void hangs() { while (fx.One.one() == 1) { } }') }, wrong: `${JAVA}bad/BadTest.java::wrong` },
+  // No page is opened, so the contract needs no browser.
+  playwright: { files: { 'package.json': '{"name":"fx","private":true}\n', 'playwright.config.js': "module.exports = { testDir: 'tests' };\n", 'tests/good.spec.js': `${PW}test('one', () => { expect(1).toBe(1); });\ntest('two', () => { expect(2).toBe(2); });\n`, 'tests/bad.spec.js': `${PW}test('wrong', () => { expect(1).toBe(2); });\ntest.skip('later', () => {});\n` },
+    broken: { 'tests/broken.spec.js': "require('./nowhere.js');\n" }, hang: { 'tests/hang.spec.js': `${PW}test('hangs', () => { for (;;); });\n` }, wrong: 'tests/bad.spec.js > wrong' },
 };
-const testsOf = (o) => Object.keys(o).filter((f) => f.startsWith('tests/')).sort();
+const isTest = (f) => /^(?:tests|src\/test)\//.test(f); const testsOf = (o) => Object.keys(o).filter(isTest).sort();
 
 /** Changes when the code of one adapter changes; a record made with other code no longer counts. */
 export function adapterHash(name) {
+  if (['junit', 'playwright'].includes(name)) return crypto.createHash('sha256').update(source(`test-batches-${name}.mjs`) + SHARED).digest('hex');
   const cut = (from, to) => { const i = SOURCE.indexOf(from); const j = SOURCE.indexOf(to, i); if (i < 0 || j < 0) throw new Error(`not in the adapter module: ${from}`); return SOURCE.slice(i, j); };
   const parts = [cut(`\nconst ${name} = {`, '\n};'), ...(['vitest', 'jest'].includes(name) ? [cut('\nexport function parseJestLikeReport', '\n}')] : []), ...(name === 'jest' ? [cut('\nconst JEST_START', "join(' ')")] : []), ...(name === 'pytest' ? [cut('\nexport const PYTEST_PLUGIN', '\n`;'), cut('\nexport const PYTEST_COLLECT_PLUGIN', '\n`;')] : []), ...(name === 'go' ? [cut('\nconst GO_SKIP_DIRS', '\nconst go = {')] : [])];
-  return crypto.createHash('sha256').update(parts.join('\n')).digest('hex');
+  return crypto.createHash('sha256').update([...parts, SHARED].join('\n')).digest('hex');
 }
+
+/** The contract runs with an empty home, so Maven is told where its repository is and never asks the network. */
+export const mavenEnv = (repo) => ({ MAVEN_OPTS: `-Dmaven.repo.local=${path.resolve(repo)}`, MAVEN_ARGS: '--offline' });
 
 /** Runs the contract and returns what was seen. `modules` = a node_modules directory that holds the framework. */
 export async function runContract(name, { modules = null, env = {} } = {}) {
@@ -64,7 +83,7 @@ export async function runContract(name, { modules = null, env = {} } = {}) {
     return {
       adapter: name, adapterHash: adapterHash(name), frameworkVersion: mixed.body.frameworkVersion ?? null,
       facts: {
-        discovered: plan.files === testsOf(kit.files).length || (Array.isArray(plan.files) && plan.files.length === testsOf(kit.files).length) || plan.files, ranFiles: [...new Set(mixed.wire.flatMap((q) => q.tests))].filter((f) => f.startsWith('tests/')).sort(),
+        discovered: plan.files === testsOf(kit.files).length || (Array.isArray(plan.files) && plan.files.length === testsOf(kit.files).length) || plan.files, ranFiles: [...new Set(mixed.wire.flatMap((q) => q.tests))].filter(isTest).sort(),
         mixed: { exit: mixed.exit, verdict: mixed.verdict, passed: mixed.counts?.passed, failed: mixed.counts?.failed, skipped: mixed.counts?.skipped, named: mixed.failedIds?.length === 1 && (kit.wrong instanceof RegExp ? kit.wrong.test(mixed.failedIds[0]) : mixed.failedIds[0] === kit.wrong) },
         broken: { passes: broken.verdict === 'PASS' || broken.exit === 0 }, hang: { verdict: hang.verdict, exitZero: hang.exit === 0, timeouts: hang.receipts.filter((r) => r?.status === 'timeout').length, left: left.length },
         good: { exit: good.exit, verdict: good.verdict, passed: good.counts?.passed }, protocol: answers.length > 1 && answers.every(Boolean),

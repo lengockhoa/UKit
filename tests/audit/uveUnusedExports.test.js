@@ -6,7 +6,6 @@ const ALLOW = {
   'uve-preflight.mjs:environmentFailures': 'failing-checks view of checkVerifyEnvironment, covered by uvePreflight.test.js',
   'uve-slots.mjs:cancelQueued': 'queued-work cancel contract, covered by uveCoordinator.test.js',
   'uve-worker-hygiene.mjs:checkAction': 'leak-detection contract, covered by uveWorkerProtocol.test.js',
-  'uve-worker-protocol.mjs:executeWithPolicy': 'no-silent-retry / new attemptId contract',
 };
 
 describe('uve unreferenced exports guard', () => {

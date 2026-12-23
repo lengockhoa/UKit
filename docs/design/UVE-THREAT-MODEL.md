@@ -9,7 +9,7 @@ Scope: the Universal Verification Engine (`template_project/.claude/ukit/index/u
 | A1 Evidence records (`.ukit/storage/uve/evidence/<key>.json`) | A forged pass lets a test be reported `cached` without running. |
 | A2 Selection gate (`docs/release/uve-evidence/gate.json`) | Opens the ability to skip `unaffected`/`cached` tests; wrong open = missed regressions. |
 | A3 Impact checkpoint/state dir (`.ukit/storage/uve/impact/cache/`) | Last verified content identities; a poisoned checkpoint hides changes. |
-| A4 Worker control channel (`UKIT_UVE_CONTROL` JSONL file) | Carries the verdict of a test run. |
+| A4 Worker control channel (`<batch>/control.jsonl`) | Carries the verdict of a test run. |
 | A5 Semantic prompt inputs (paths, snippets, symbols sent to the decision service) | Leaking secrets/out-of-root files; steering selection. |
 | A6 The verdict itself | A green result must mean every discovered test file ran or is proven safe. |
 
@@ -44,9 +44,9 @@ Scope: the Universal Verification Engine (`template_project/.claude/ukit/index/u
 
 ### B4 Worker control channel (`uve-worker-protocol.mjs`)
 - Threat: forged/replayed frames (other request/attempt/candidate), duplicate final, partial scope claimed as ok, ok contradicting failed results, forged cancelled/timeout status, oversize/malformed/unknown-type frames, stdout imitating frames, truncated tail.
-- Mitigation: control channel is a private file path passed by env, never stdout; every frame must echo `requestId, attemptId, actionId, snapshotId, candidateId`; protocol v1; size cap 256 KiB; exactly one final; gapless chunks; executed set must equal the requested ids; ok with failing result is infra-failure; any doubt is `infra-failure` and never silently retried (`readFrames`, `assembleResponse`, `validateResponse`).
+- Mitigation: the runner writes the channel itself after the test process has ended, replacing whatever lies there, and never reads stdout for it; every frame must echo `requestId, attemptId, actionId, snapshotId, candidateId`; protocol v1; size cap 256 KiB; exactly one final; gapless chunks; executed set must equal the requested ids; ok with failing result is infra-failure; any doubt is `infra-failure` and never silently retried (`readFrames`, `streamResponse`, `validateResponse`).
 - Tests: control (accepted), wrong candidate, replayed request, second final, short executed, ok-vs-failed, timeout final, chunk gap, unknown type / protocol 2 / malformed / oversize.
-- Residual: test code runs as the same user and can read the control file path from env and append frames carrying the correct ids. Ids are not secret from the child. Mitigated only by the completeness rules (it cannot make a failing run look complete without also claiming every id), not by authentication. A per-request nonce unreadable by the child is not possible with a plain file channel.
+- Residual: test code runs as the same user and can write the framework's report file, from which the frames are made. Mitigated by the exit code and the completeness rules, not by authentication; a detached process that survives the batch could still touch the run folder.
 
 ### B5 Semantic prompt inputs (`uve-semantic.mjs`)
 - Threat: absolute / `..` / sensitive paths or secret-bearing snippets sent to the remote decision service; model output removing tests or inventing ids.

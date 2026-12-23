@@ -24,10 +24,10 @@ describe('owner turns and work without progress, installed', () => {
     expect(o.evidence[0]).toMatchObject({ command: 'node ok.js', status: 'passed', files: ['a.js'] }); expect(o.evidence[0].evidenceOwner).toBeTruthy(); expect(o.failed.exit).toBe(1); expect(o.failed.out).toMatch(/`node bad\.js` exited 1 \(total is 3, wanted 6\); no evidence recorded/); expect(o.afterFailed.audit[0]).toMatchObject({ outcome: 'unverified', results: [] }); expect(o.waits.intervals.find((x) => x.id === 'w1')).toMatchObject({ reason: 'approval' });
   });
   it('V5-12:376 a receipt counts only while the result and the requested scope still match it', () => {
-    const r1 = (c) => c.audit.find((x) => x.id === 'R-1').outcome; expect(r1(o.afterPassed)).toBe('satisfied'); expect(r1(o.fileMoved)).toBe('stale'); expect(o.fileMoved.requirements.satisfied).toBe(0); expect(r1(o.fileBack)).toBe('satisfied'); expect(o.afterPassed.verdict).toBe('not-closable'); expect(open(o.afterPassed)).toEqual(['R-2']); expect(r1(o.added)).toBe('unverified');
+    const r1 = (c) => c.audit.find((x) => x.id === 'R-1').outcome; expect(r1(o.afterPassed)).toBe('satisfied'); expect(r1(o.fileMoved)).toBe('stale'); expect(o.fileMoved.requirements.satisfied).toBe(0); expect(r1(o.fileBack)).toBe('satisfied'); expect(o.afterPassed.verdict).toBe('not-closable'); expect(open(o.afterPassed)).toEqual(['R-2', 'R-3']); expect(r1(o.added)).toBe('unverified');
   });
   it('V5-12:378 the check shows which case proves which request before it says closable', () => {
-    expect(o.first.audit).toEqual([{ id: 'R-1', promptId: 'P-1', outcome: 'unverified', results: [] }]); expect(o.afterPassed.audit).toEqual([{ id: 'R-1', promptId: 'P-1', outcome: 'satisfied', results: [{ acId: 'AC-1', kind: 'test', ref: 'node ok.js', taskRevision: 1 }] }, { id: 'R-2', promptId: 'P-3', outcome: 'unverified', results: [] }]);
+    expect(o.first.audit).toEqual([{ id: 'R-1', promptId: 'P-1', outcome: 'unverified', results: [] }]); expect(o.afterPassed.audit).toEqual([{ id: 'R-1', promptId: 'P-1', outcome: 'satisfied', results: [{ acId: 'AC-1', kind: 'test', ref: 'node ok.js', taskRevision: 1 }] }, { id: 'R-2', promptId: 'P-3', outcome: 'unverified', results: [] }, { id: 'R-3', promptId: 'P-4', outcome: 'unverified', results: [] }]); // P-4: the same words from a second session are its own request and never revise T-1
   });
   it('V5-12:173 a decision is put up for a new decision when the request it served grows or is replaced', () => {
     expect(o.decided.staleDecisions).toBeUndefined(); expect(o.added.staleDecisions).toEqual([{ id: 'D1', valid: false, reasons: ['task-revised'] }]); expect(o.replaced.staleDecisions).toEqual([{ id: 'D1', valid: false, reasons: ['requirement-not-live'] }]);
@@ -39,6 +39,6 @@ describe('owner turns and work without progress, installed', () => {
     expect(o.historic.releaseScope).toMatchObject({ applicable: false, reason: 'historic-release-mention' }); expect(open(o.historic)).toContain(o.historic.releaseScope.requirement); expect(o.first.releaseScope).toBeUndefined();
   });
   it('an added request never retires the earlier one, in English or Vietnamese, and a real replacement still does', () => {
-    expect(open(o.added)).toEqual(['R-1', 'R-2', 'R-3']); expect(open(o.addedVi)).toEqual(['R-1', 'R-2', 'R-3', 'R-4']); expect(o.r1).toMatchObject({ status: 'superseded', supersededBy: 'R-5' }); expect(open(o.replaced)).not.toContain('R-1');
+    expect(open(o.added)).toEqual(['R-1', 'R-2', 'R-3', 'R-4']); expect(open(o.addedVi)).toEqual(['R-1', 'R-2', 'R-3', 'R-4', 'R-5']); expect(o.r1).toMatchObject({ status: 'superseded', supersededBy: 'R-6' }); expect(open(o.replaced)).not.toContain('R-1'); expect(open(o.replaced)).toContain('R-3');
   });
 });

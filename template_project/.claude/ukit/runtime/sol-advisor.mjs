@@ -194,6 +194,20 @@ export function sensitivePath(rel) {
 const scrub = (text) => (scanText(text).hasSecret ? null : text);
 const safe = (text, label) => (text && !scrub(text) ? `[${label} withheld: sensitive content detected]` : text);
 
+// Sessions whose open Sol task this session took over (sol-review adoptOpenTask), nearest first; [] for any other session.
+async function takenOverFrom(projectRoot, sessionId) {
+  const out = [];
+  try {
+    const { readSolState } = await import(pathToFileURL(path.join(HERE, 'sol-review.mjs')).href);
+    for (let sid = sessionId; out.length < 8;) {
+      const st = readSolState(projectRoot, sid); const from = st?.tasks?.[st.activeTaskId]?.adoptedFrom?.sessionId;
+      if (!from || from === sessionId || out.includes(from)) break;
+      out.push(from); sid = from;
+    }
+  } catch { /* no Sol state */ }
+  return out;
+}
+
 async function missionContext(projectRoot, sessionId, { verified = true, engine = 'claude' } = {}) {
   const out = { missionId: null, prompts: [], restore: '', ownerStop: false };
   try {
@@ -223,6 +237,12 @@ async function missionContext(projectRoot, sessionId, { verified = true, engine 
     // A missing id ('default' is the CLI's placeholder) is not an identity: the shared 'default' bucket is never 'this session'.
     const noId = !verified || !sessionId || sessionId === 'default';
     if (noId) mine = [];
+    // A session that took over the open Sol task works on the owner's earlier words too: what the sessions before it were told
+    // up to the takeover (verified id hash, same mission). Later words of an earlier session are not this session's.
+    if (mine.length && engine === 'claude') {
+      const hashes = (await takenOverFrom(projectRoot, sessionId)).map((s) => crypto.createHash('sha256').update(s).digest('hex'));
+      if (hashes.length) mine = [...all.filter((p) => hashes.includes(p.sessionIdHash) && sameEngine(p) && (p.seq || 0) < (mine[0].seq || 0)), ...mine];
+    }
     // No identity = no session history: even a journal holding one session cannot prove that session is the
     // caller, so sid-less callers never adopt any bucket (no sid-less adoption path exists).
     // Never show or obey another session's prompts/STOP.
@@ -409,11 +429,13 @@ export function ownerAnswers(projectRoot, sessionId, { budget = 6000 } = {}) {
   } catch { return ''; }
 }
 
-// Full text of this session's original prompt when the journal had to clip it (hash-verified, redacted, scrubbed).
+// Full text of this session's original prompt when it is longer than the render cap; one the journal had to clip is read
+// back hash-verified, redacted and scrubbed.
 async function originalText(projectRoot, m) {
   try {
     const p = m.prompts[0];
-    if (!p?.truncated || !m.missionId) return null;
+    if (!p || !m.missionId) return null;
+    if (!p.truncated) return Buffer.byteLength(String(p.text || '')) > CAP.firstPrompt ? String(p.text) : null; // whole in the journal, yet over the render cap
     const journal = await import(pathToFileURL(path.join(HERE, 'mission', 'journal.mjs')).href);
     const r = journal.readPromptText(projectRoot, m.missionId, p);
     return r.complete && r.text && scrub(r.text) ? r.text : null;
@@ -630,6 +652,22 @@ export function markFindingsScoped(root, sid, taskKey, ids, status, note = '') {
   }, null);
   return r || { ...empty, locked: true };
 }
+// The advisor findings the sessions before a takeover left open come along once, as copies: this session can settle them, the
+// earlier ledger stays as it was.
+async function carryOpenFindings(root, sid, taskKey, sessionId) {
+  const from = await takenOverFrom(root, sessionId);
+  if (!from.length || readAdvisorLedger(root, sid, taskKey)?.carriedFrom) return;
+  const missionId = (await missionContext(root, sessionId)).missionId;
+  const open = from.flatMap((src) => Object.values(readAdvisorState(root, src)?.advisor || {}).filter((l) => missionId && l?.missionId === missionId)
+    .flatMap((l) => l.findings || []).filter((f) => f.status === 'open').map((f) => ({ ...f, carriedFrom: src })));
+  if (!open.length) return;
+  tryMutate(root, sid, (st) => {
+    const l = st.advisor[taskKey] || (st.advisor[taskKey] = { findings: [], calls: [], missionId });
+    const known = new Set(l.findings.map((f) => f.id));
+    for (const f of open) if (!known.has(f.id)) { known.add(f.id); l.findings.push(f); }
+    l.carriedFrom = from;
+  }, null);
+}
 // One line naming the scope of a disposition request; null when every requested id was updated.
 export function dispositionReason(d) {
   if (!d) return null;
@@ -711,6 +749,7 @@ async function runAdviseInner({
   if (!verified && (resolve.length || dismiss.length)) return { taskKey, status: 'usage', reason: 'session-unverified: --resolve/--dismiss need the host session id (another session\'s findings are never changed)' };
   // A dismissal is a disposition with its reason: without --note it is refused and nothing (resolve included) changes.
   if (dismiss.length && !String(note || '').trim()) return { taskKey, status: 'usage', reason: `dismiss-note-required: --dismiss ${dismiss.join(',')} needs --note "<why>" — a dismissal without its reason is not recorded; nothing was changed` };
+  if (verified && engine === 'claude') await carryOpenFindings(projectRoot, sid, taskKey, sessionId);
   const marks = [
     ...(resolve.length ? [markFindingsScoped(projectRoot, sid, taskKey, resolve, 'resolved', note)] : []),
     ...(dismiss.length ? [markFindingsScoped(projectRoot, sid, taskKey, dismiss, 'dismissed', note)] : []),

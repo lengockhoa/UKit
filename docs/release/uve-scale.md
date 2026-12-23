@@ -69,3 +69,134 @@ Findings:
 - A smaller, repeatable penalty **was** reproduced: passing the selected files as argv costs +6% (25k), +9% (50k), +14-18% (100k) wall versus full, with only ~1-3% more CPU. It grows with list length, consistent with vitest matching each discovered file against every filter argument (O(files x filters)). One tests/ pattern selecting the same files removes it entirely (50k: 65.8-67.7 s vs 66.3-67.1 s full). Chunking the list does not help (slower, extra startup per chunk).
 - Root cause location: the bench harness (and any caller) that hands vitest a huge filter list. UVE's shipped code (`template_project/.claude/ukit/index/uve*.mjs`) never invokes vitest with a file list, so no product code was changed. Caller guidance: when the selection covers most files (shared-core), run the full suite with accounting or a single directory/pattern filter instead of an enumerated list.
 - Limitations: single machine; 100k only 2 reps and no pattern/chunked variants at 100k; 25k/50k pattern variant only at 50k; the cause of the 2026-12-07 slow state is not identified.
+
+## Where a small change is cheap today, and where it is not (2026-12-23)
+
+Raw data: `docs/release/evidence/v5-b48-l2-scale.json` (shipped commands, generated projects) and `docs/release/evidence/uve-analysis-cost.json` (this repository).
+
+- Generated projects whose tests only import what they test: the same narrow change runs 5 test files at 1,121 and at 110,516 cases (2 to 12 s). At one size, 5,541 cases, a narrow change takes 7 s, one inside a module 59 s, one in the shared core 162 s.
+- UKit repository itself: a change to one source file still selects nearly every test file. 513 of them start processes and 427 list folders, so what they read cannot be named beforehand, and a full run takes 12.8 to 14.3 minutes. A project whose tests do the same gets the same answer: correct, but not faster.
+
+## Starting the native program on a new machine
+
+Six hosted machines were created for the measurement and started the program before anything else of this repository
+(`v5-b48-l7-first-start.json`, `scripts/bench/uve-first-start.mjs`). Times in milliseconds: the first start ever on that machine,
+the median of the fifty starts that follow, the first start of a fresh copy of the file, and the median start of a plain system
+program for comparison.
+
+| System | First start | Later starts | Fresh copy | System program |
+|---|---|---|---|---|
+| darwin-x64 | 4.1 | 4.73 | 4.33 | 6.08 |
+| darwin-arm64 | 3.95 | 4.84 | 7.65 | 5.52 |
+| linux-arm64-gnu | 1.05 | 0.94 | 1.01 | 1.02 |
+| linux-x64-gnu | 1.6 | 1.49 | 1.57 | 1.72 |
+| win32-arm64 | 21.61 | 8.53 | 28.33 | 18.27 |
+| win32-x64 | 11 | 6.29 | 22.14 | 13.37 |
+
+On macOS and Linux a first start costs about as much as any later one. On Windows it is slower than later starts (22 against
+9 ms on arm64, 11 against 6 ms on x64); a fresh copy costs more there because the system checks a file it has not seen.
+
+## What the native program changes in a working day
+
+One project of 5,541 cases in 255 files went through the same shipped commands twice, once with the native program and once with
+`UKIT_NATIVE=0` (`v5-b48-l7-kernel-workflow.json`). Wall time of the test run that follows each change, in seconds, with the number of
+test files that ran:
+
+| Situation | With the program | Without it |
+|---|---|---|
+| First run of everything | 106.0 (255) | 99.0 (255) |
+| Nothing changed | 1.6 (0) | 82.7 (255) |
+| Change of an isolated file | 5.5 (5) | 76.4 (255) |
+| Change of one file of a module | 4.9 (5) | 94.7 (255) |
+| Change of a file many modules use | 23.4 (57) | 94.2 (255) |
+| Change of the shared core | 102.6 (249) | 106.4 (255) |
+
+The gain does not come from faster arithmetic: a single impact query takes 94 ms in Rust and 91 ms in a warm JavaScript process on this
+repository. It comes from what the engine allows: only the native program may decide that a test can be left out or an earlier pass be
+used again. Without it every change runs every test. A first run and a change of the shared core gain nothing. The machine was busier
+during the runs with the program (load 88) than during the runs without it (load 37), so the difference is not made by the load.
+
+## Ranking on observed failures (offline, 2026-12-23)
+
+The study above used a stand-in label. This one runs the tests. For each commit of commander.js that changed code and tests, all tests
+ran on the code of the commit and again on the code before it; a test file that passed on the first and failed on the second is an
+observed failure. Of 700 commits, 94 commits gave one. A model for a commit is fitted only on earlier commits.
+
+| order | mean APFD |
+|---|---|
+| alphabetical | 0.62 |
+| the order UKit ships | 0.66 |
+| learned (two features) | 0.74 |
+
+The gain is 0.08 (95 % interval 0.03 to 0.14); the learned order was better on 44 commits and worse on 39. Limits: one repository,
+small test files, and failures that the commit itself repaired. The product does not use the learned order.
+Raw data: `docs/release/evidence/v5-b48-l7-verified-outcomes.json`; script: `scripts/bench/uve-verified-outcomes.mjs`.
+
+## Large projects on hosted runners
+
+Raw data: `docs/release/evidence/v5-b48-l2-scale-hosted.json` (CI run 51343498030, `scripts/bench/uve-scale-shipped.mjs`). Hosted Linux
+machines with 4 cores and 16 GB that did nothing else. Seconds from the edit to the verdict, index update included, one run per cell:
+
+| Cases | First run of everything | Nothing changed | Change of an isolated file | Change inside a module | Change of the shared core |
+|---|---|---|---|---|---|
+| 27,641 | 6.8 min | 2.3 | 5.7 | 8.8 | 6.8 min |
+| 55,266 | 14.5 min | 4.7 | 9.2 | 32.0 | 14.5 min |
+| 110,516 | 22.7 min | 6.7 | 12.1 | 12.0 | planned only |
+
+Larger stress case: 165,766 cases in 7,505 files, planned only. A full index takes 12.1 s, an update after one edit at most 1.9 s (10.4 s
+when a test file is added), a plan 5.3 to 6.4 s with at most 594 MB. It had no earlier run, so every test stayed required.
+
+## Speed targets
+
+These are engineering targets, not guarantees. How long a change takes depends on how many tests it really affects, on what the tests do
+and on the machine. No target is reached by leaving out a required test.
+
+| Target | Measured | Met |
+|---|---|---|
+| Narrow change, warm project: 15 to 60 seconds | 2.5 to 19.9 s at six sizes from 1,121 to 110,516 cases | yes |
+| Change inside a module: 1 to 3 minutes | 9.0 to 59.7 s up to 11,066 cases, 8.8 to 32.0 s from 27,641 to 110,516 | yes |
+| Broader change: 3 to 10 minutes where the hardware allows it | shared core, nearly every test: 28.8 s to 4.3 min up to 11,066 cases, 6.8 min at 27,641 | yes, up to 27,641 cases |
+| The same at 55,266 cases | 14.5 min on 4 cores; the tests alone need 40.4 minutes of processor time, so 4 cores cannot finish them in 10 | no |
+| Release verification of UKit: under 10 minutes | not measured here; it is timed at the final release candidate | open |
+
+In UKit's own repository a change to one source file still selects nearly every test, so the first three rows do not describe it.
+
+## Static and runtime impact as inputs of a trained order
+
+`scripts/bench/uve-runtime-rank-study.mjs`, record `docs/release/evidence/v5-b48-l2-runtime-rank.json`. In 48 small tests of this repository
+40 single-line faults were planted in 30 source files, in functions that at least one of the tests executes, and the tests were run each
+time. 108 other faults were tried and not used: no test failed, or more than half did. Static impact is the import distance; runtime impact
+is the share of a file's executed functions that a test executes. For each file the model is trained on faults in other files only.
+
+| Order | Mean APFD |
+|---|---|
+| Shortest first | 0.507 |
+| Static impact | 0.955 |
+| Runtime impact | 0.974 |
+| Trained, static only | 0.951 |
+| Trained, runtime only | 0.974 |
+| Trained, both | 0.973 |
+
+The trained order is not kept: it is no better than runtime impact alone (difference -0.002, 95% interval -0.007 to 0.003). Runtime impact
+orders slightly better than static distance here, but it needs a coverage run of every test first, and the faults were chosen in executed
+code, which favours it. The shipped order stays the simple one.
+
+## After killed processes and after a restart of the machine
+
+Raw data: `docs/release/evidence/v5-b48-l2-restart.json` (CI run 51376687909, `scripts/bench/uve-restart-vm.sh`). A virtual Linux machine
+with 4 cores, 100 test files with 2,000 cases, one run per step. Index refresh and verification are added up; memory is the peak of the
+whole process tree. "Shared change" adds an export to a module that 96 of the 100 files depend on.
+
+| Step | Files run | Time | CPU | Memory | Read from disk |
+|---|---|---|---|---|---|
+| First verification | 100 | 33.7 s | 90 s | 452 MB | 0 MB |
+| Nothing changed | 0 | 0.9 s | 1.1 s | 138 MB | 0 MB |
+| Shared change, run killed halfway, started again | 96 | 32.6 s | 88 s | 469 MB | 0 MB |
+| Nothing changed | 0 | 0.9 s | 1.1 s | 136 MB | 0 MB |
+| Orderly restart, nothing changed | 0 | 1.1 s | 1.2 s | 166 MB | 27 MB |
+| Shared change | 96 | 32.2 s | 87 s | 454 MB | 9 MB |
+| Shared change, power cut halfway, started again | 96 | 32.5 s | 88 s | 455 MB | 37 MB |
+| Nothing changed | 0 | 0.9 s | 1.1 s | 134 MB | 0 MB |
+
+Stored results survive the restart: the first verification after it runs nothing and takes 0.2 s longer. A killed run or a power cut costs the
+interrupted run once more, because its unfinished results are not used; there is no repair step and nothing to clean up by hand.

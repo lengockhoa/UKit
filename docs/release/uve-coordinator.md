@@ -55,3 +55,42 @@ Setup: `docker run --platform linux/arm64 --memory 2500m --memory-swap 2500m --c
 - **Fix:** the memory term only throttles while another UKit lease is held; with no lease held the queue head is admitted (waiting cannot free memory UKit owns). OS `critical` pressure still blocks. Regression test: `tests/index/uveSlots.test.js` ("memory term never starves the only job").
 - **Measured after the fix (N=4, 3 reps, median [min-max]):** coordinated makespan 31.5 s [30.5-34.1] vs uncontrolled 39.9 s [34.9-42.3]; per-project p50 16.1 s vs 39.7 s; peak RSS sum 782 MB vs 2341 MB; minimum free memory 2085 MB vs 1344 MB (uncontrolled worst rep 147 MB of a 2.5 GB limit); 0 failures, 0 timeouts in both modes; no OOM kill. Under a real memory limit, coordination kept about 2 GB headroom and finished sooner; uncontrolled runs came within 147 MB of the limit but were not killed, so OOM prevention itself is still not observed (only headroom).
 - Limits: one host (OrbStack, linux/arm64 VM), synthetic 6000-case projects, 3 reps; Windows not measured.
+
+### Hosted Linux runner, seven ways, three rounds (2026-12-23)
+
+4 cores, nothing else running, 65 test files, one regression and one test that passes at its second attempt
+(`docs/release/evidence/v5-b48-l2-scheduling-rounds.json`, commit `1cb66ec4e`, CI run 51343498030). Medians:
+
+| way | wall s | CPU s | peak memory MB (all processes) | first regression s | written to disk MB |
+|---|---|---|---|---|---|
+| one worker | 17.4 | 24.7 | 287 | 1.7 | 7.5 |
+| runner's own parallelism | 7.6 | 21.7 | 366 | 7.6 | 1.5 |
+| four workers | 8.9 | 22.7 | 448 | 2.9 | 4.1 |
+| sharing rule (two workers asked) | 17.1 | 24.5 | 288 | 1.7 | 7.4 |
+| two sessions at once, four workers each | 14.6 | - | 1055 | - | - |
+| two sessions at once, sharing rule | 23.0 | - | 586 | - | - |
+
+- Two sessions under the sharing rule ended after 23 s, against about 35 s one after the other, with 55% of the memory of four workers each.
+- The sharing rule is not the fastest way. It looks at the load average of the last minute, which still contains the previous run, so
+  a session that starts right after another one gets one worker for a while even when the machine is free again. That happened in two of three rounds.
+- Nothing was read from the disk (the files were still in memory). Writing grows with the number of processes started, not with parallelism.
+- The unstable test got exactly two attempts in every way of running and never changed the verdict.
+
+### Three different repositories at once, on a large and a small machine (2026-12-23)
+
+ufo and defu (Vitest) and commander.js (Jest) at fixed commits, 1,873 cases together, three rounds per way; every run passed with the
+same case counts (`docs/release/evidence/v5-b48-l7-projects.json`; Linux: CI run 51349601157). Medians:
+
+| machine | way | wall s | CPU s | peak memory MB (all processes) | processes at once |
+|---|---|---|---|---|---|
+| 10 cores, 24 GB (Mac, other work running) | one after the other, one worker | 21.3 | 24.8 | 627 | 13 |
+| 10 cores, 24 GB (Mac, other work running) | at once, eight workers each | 5.6 | 24.2 | 1920 | 25 |
+| 10 cores, 24 GB (Mac, other work running) | at once, sharing rule | 16.5 | 27.5 | 835 | 17 |
+| 4 cores, 16 GB (hosted Linux) | one after the other, one worker | 19.8 | 28.3 | 433 | 7 |
+| 4 cores, 16 GB (hosted Linux) | at once, eight workers each | 9.0 | 30.8 | 1734 | 24 |
+| 4 cores, 16 GB (hosted Linux) | at once, sharing rule | 15.3 | 26.1 | 765 | 10 |
+
+- With these small suites eight workers each is the fastest way on both machines, also on the one with four cores. The sharing rule ends
+  sooner than one after the other and needs about half the memory of eight workers each; it does not win on time.
+- Memory was never short (at least 11 GB free on the Mac, 13 GB on the runner), so these runs say nothing about a machine without free memory;
+  the memory-limited container above does.

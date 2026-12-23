@@ -10,7 +10,7 @@ import { engageFreeze } from './freeze.mjs';
 import { npmCacheDir, releaseSteps } from './release-steps.mjs';
 import { runTmpPreflight } from './tmp-preflight.mjs';
 import { foldPending, undoneChunks } from './core-plan.mjs';
-import { adaptiveHeavyCap, buildEdges, defaultConcurrency, heavyConcurrency, runDag } from './release-dag.mjs';
+import { adaptiveHeavyCap, buildEdges, carriedPhases, defaultConcurrency, heavyConcurrency, runDag } from './release-dag.mjs';
 
 const rootDir = process.cwd();
 
@@ -21,6 +21,9 @@ const PACK_TIMEOUT_MS = Number(process.env.UKIT_VERIFY_PACK_TIMEOUT_MS) || 3 * 6
 const postPublish = process.argv.includes('--post-publish');
 // Collect-all: run every phase to completion and report ALL failures (default: first failure aborts siblings).
 const collectAll = process.argv.includes('--collect-all') || process.env.UKIT_VERIFY_COLLECT_ALL === '1';
+
+// The result.json of an earlier run on the same bytes that did not finish: only what it leaves open runs.
+const resumeFile = process.argv.includes('--resume') ? process.argv[process.argv.indexOf('--resume') + 1] ?? '' : null;
 
 if (postPublish) {
   const localVersion = JSON.parse(readFileSync(path.join(rootDir, 'package.json'), 'utf8')).version;
@@ -129,17 +132,27 @@ const candidate = candidateFingerprint(rootDir);
 function gitHeadOrNull() {
   try { return execFileSync('git', ['-C', rootDir, 'rev-parse', 'HEAD'], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null; } catch { return null; }
 }
+function fileShaOrNull(rel) {
+  try { return crypto.createHash('sha256').update(readFileSync(path.join(rootDir, rel))).digest('hex'); } catch { return null; }
+}
 const invocation = {
   argv: process.argv.slice(2), cwd: rootDir, node: process.version, platform: process.platform, arch: process.arch,
   osRelease: os.release(), cpus: os.cpus().length, totalMemMb: Math.round(os.totalmem() / 1048576), gitHead: gitHeadOrNull(),
-  collectAll, config: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^UKIT_VERIFY_/.test(k)).sort()),
+  installed: fileShaOrNull('yarn.lock') && fileShaOrNull('node_modules/.yarn-integrity'), collectAll, config: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^UKIT_VERIFY_/.test(k)).sort()),
 };
 const run = { pid: process.pid, candidate, invocation, startedAt: new Date().toISOString(), phase: null, result: 'running', exitCode: null, expectedPhases: steps.length, phases: [] };
 const persistRun = () => writeFileSync(path.join(runDirectory, 'result.json'), `${JSON.stringify(run, null, 2)}\n`);
 persistRun();
+const none = () => steps.map(() => null);
+const earlier = resumeFile === null ? { phases: none(), reason: null } : (() => {
+  let previous; try { previous = JSON.parse(readFileSync(resumeFile, 'utf8')); } catch { return { phases: none(), reason: 'the earlier result.json cannot be read' }; }
+  return carriedPhases({ steps, previous, candidate, invocation, coreDone: (from) => undoneChunks(path.join(path.dirname(path.resolve(from ?? resumeFile)), 'core-queue'))?.length === 0 });
+})();
+if (resumeFile !== null) run.resumed = { from: path.resolve(resumeFile), carried: earlier.phases.filter(Boolean).map((p) => p.label), reason: earlier.reason };
 const thaw = engageFreeze(rootDir, { candidate });
 process.on('exit', thaw);
 console.log(`[release:verify] Candidate ${candidate}; run evidence ${runDirectory}`);
+if (resumeFile !== null) console.log(`[release:verify] Resume: ${run.resumed.carried.length} of ${steps.length} phases carried over${earlier.reason ? ` (${earlier.reason})` : ''}`);
 process.on('exit', (code) => {
   run.exitCode = code;
   if (run.result === 'running') run.result = 'failed';
@@ -185,6 +198,12 @@ const livePhase = () => { if (firstFailure !== null) return; run.phase = [...run
 async function executeStep(index, signal) {
   const step = steps[index];
   if (candidateDrifted()) return false; // never start a phase on changed bytes; running siblings still get recorded
+  if (earlier.phases[index]) {
+    results[index] = { ...earlier.phases[index], carriedFrom: earlier.phases[index].carriedFrom ?? path.resolve(resumeFile) };
+    run.phases = results.filter(Boolean); persistRun();
+    console.log(`[release:verify] CARRIED [${index + 1}/${steps.length}] ${step.label} (passed on these exact bytes at ${results[index].finishedAt})`);
+    return true;
+  }
   const logFile = path.join(runDirectory, `phase-${index}.log`);
   const env = { ...step.env, ...(isCoreLane(step) ? { UKIT_CORE_QUEUE_DIR: coreQueueDir } : {}), UKIT_RELEASE_VERIFY: '1', UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${index}-progress.json`) };
   // Only this run's core lanes may see a queue dir: an inherited one (verifier nested inside an outer lane) must not leak.
@@ -236,10 +255,11 @@ if (dag.failed !== null) {
   run.gate = { decision: 'refuse', reason: `phase failed: ${steps[dag.failed].label}` };
   persistRun();
   console.error(`[release:verify] FAILED at step: ${steps[dag.failed].label}${skippedLabels.length ? `; not run: ${skippedLabels.length} phase(s)` : ''}`);
+  console.error(`[release:verify] Same files again, only what is still open: yarn release:verify --resume ${path.join(runDirectory, 'result.json')}`);
   process.exit(results[dag.failed]?.nativeExitCode || 1);
 }
 assertCandidate();
-if (steps.some(isCoreLane)) {
+if (steps.some((s, i) => isCoreLane(s) && !earlier.phases[i])) { // carried lanes: checked against the queue of the run they come from
   const undone = undoneChunks(coreQueueDir);
   if (undone === null || undone.length) {
     console.error(`[release:verify] FAILED: core work queue ${undone === null ? 'was never published' : `has ${undone.length} chunk(s) without a pass marker (${undone.map((i) => i + 1).join(', ')})`}; refusing PASS.`);

@@ -10,6 +10,7 @@
 // 'review-policy' receipt. Export surface: tests/consistency/reviewPolicyParity.test.js.
 
 import { resolveCrossCheckDepth } from './cross-check-matrix.mjs';
+import { isPlainObject } from './lib/kit.mjs';
 
 // Exactly five actions — the closed enum consumers may switch on.
 export const REVIEW_POLICY_ACTIONS = Object.freeze([
@@ -110,10 +111,6 @@ const DEPTH_MIN_ACTION = Object.freeze({
   'review-round': 'independent-review',
   escalate: 'escalate',
 });
-
-function isPlainObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function clampInt(value, fallback, min = 0, max = 99) {
   const n = Number(value);

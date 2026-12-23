@@ -9,7 +9,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildCodeIndex } from '../../../src/index/buildIndex.js';
 import { buildEditGraph, isTestSource, tokenCounts } from '../../../template_project/.claude/ukit/index/edit-graph.mjs';
-import { nativeMentionCounts, resetNativeBackendCache } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
+import { getNativeChoices, nativeMentionCounts, resetNativeBackendCache } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
 import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
 
 const bin = resolveHostBinary(); const caps = bin ? JSON.parse(spawnSync(bin, [], { input: '{"op":"handshake"}\n', encoding: 'utf8' }).stdout).capabilities : [];
@@ -49,8 +49,8 @@ describe.skipIf(!has)('b48 l4: a program that has the operation', () => {
 
   it('V5-13:174 the index build asks for the operation once, and the index is the same as without a program', async () => {
     sample(); const f = program(`'${bin}' < "$t"`, `'${bin}' < "$t"`); const read = () => JSON.parse(fs.readFileSync(path.join(dir, '.cache/index/edit-graph.json'), 'utf8')).files;
-    env('1', f); await buildCodeIndex({ rootDir: dir }); expect(log().filter((op) => op === 'mentions')).toHaveLength(1); const native = read(); fs.rmSync(path.join(dir, '.cache'), { recursive: true });
-    env('0'); await buildCodeIndex({ rootDir: dir }); expect(log().filter((op) => op === 'mentions')).toHaveLength(1); expect(read()).toEqual(native); expect(native['src/pay-flow.js'].t).toEqual(TESTS.filter((t) => 'ae'.includes(t[6])));
+    env('1', f); await buildCodeIndex({ rootDir: dir }); expect(log().filter((op) => op === 'mentions')).toHaveLength(1); const native = read(); const bytes = TESTS.reduce((n, t) => n + fs.statSync(path.join(dir, t)).size, 0); expect(getNativeChoices().mentions).toEqual({ native: true, reason: 'override', files: 5, bytes }); fs.rmSync(path.join(dir, '.cache'), { recursive: true });
+    env('0'); await buildCodeIndex({ rootDir: dir }); expect(log().filter((op) => op === 'mentions')).toHaveLength(1); expect(read()).toEqual(native); fs.rmSync(path.join(dir, '.cache'), { recursive: true }); env(''); await buildCodeIndex({ rootDir: dir }); expect(getNativeChoices().mentions).toEqual({ native: false, reason: 'below-native-size', files: 5, bytes }); expect(read()).toEqual(native); expect(native['src/pay-flow.js'].t).toEqual(TESTS.filter((t) => 'ae'.includes(t[6])));
   });
 });
 

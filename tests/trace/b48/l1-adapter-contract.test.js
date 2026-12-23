@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { ADAPTERS } from '../../../template_project/.claude/ukit/index/test-batches.mjs';
-import { EXPECTED, KITS, adapterHash, runContract } from './l1-adapter-contract.js';
+import { EXPECTED, KITS, adapterHash, mavenEnv, runContract } from './l1-adapter-contract.js';
 import { project } from './l1-kit.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -14,7 +14,7 @@ const lab = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/release/evidence/v5
 const doc = fs.readFileSync(path.join(ROOT, 'docs/release/uve-isolation.md'), 'utf8').split('\n## Adapters: what ran, and where\n')[1].split('\n## ')[0];
 const has = (cmd, args) => spawnSync(cmd, args, { stdio: 'ignore' }).status === 0;
 const REAL = { vitest: true, pytest: has('python3', ['-m', 'pytest', '--version']), cargo: has('cargo', ['--version']), go: has('go', ['version']) };
-const JEST = process.env.UKIT_TEST_JEST_MODULES;
+const { UKIT_TEST_JEST_MODULES: JEST, UKIT_TEST_PLAYWRIGHT_MODULES: PLAYWRIGHT, UKIT_TEST_MAVEN_REPO: MAVEN } = process.env;
 
 describe('the contract, live', () => {
   for (const name of Object.keys(REAL)) {
@@ -22,6 +22,9 @@ describe('the contract, live', () => {
       const r = await runContract(name); expect(r.facts).toEqual(EXPECTED(name)); expect(r.frameworkVersion).toMatch(/\d/);
     }, 240_000);
   }
+  // Neither is a dependency of this repository: a folder with the package, a Maven repository with JUnit in it (and mvn on PATH).
+  it.skipIf(!PLAYWRIGHT)('UVE:411 UVE:418 UVE:620 Playwright passes the same contract', async () => { expect((await runContract('playwright', { modules: PLAYWRIGHT })).facts).toEqual(EXPECTED('playwright')); }, 240_000);
+  it.skipIf(!MAVEN)('UVE:410 UVE:418 UVE:620 JUnit under Maven passes the same contract', async () => { expect((await runContract('junit', { env: mavenEnv(MAVEN) })).facts).toEqual(EXPECTED('junit')); }, 240_000);
   it.skipIf(!JEST)('UVE:407 UVE:418 UVE:620 jest passes the same contract', async () => { expect((await runContract('jest', { modules: JEST })).facts).toEqual(EXPECTED('jest')); }, 240_000);
 });
 
@@ -35,9 +38,11 @@ describe('the contract, recorded', () => {
     const all = Object.values(lab.project); expect([...new Set(all.map((r) => r.adapter))].sort()).toEqual(Object.keys(ADAPTERS).sort());
     for (const r of all) {
       expect(r.repository).toMatch(/^https:\/\/github\.com\//); expect(r.commit).toMatch(/^[0-9a-f]{40}$/); expect(r.adapterHash, `${r.repository}: run it again`).toBe(adapterHash(r.adapter));
-      expect([r.own.exit, r.ukit.exit, r.ukit.verdict, r.ukit.problems, r.sourcesUntouched]).toEqual([0, 0, 'PASS', [], true]);
-      expect(r.own.counts[0]).toBeGreaterThan(30); expect(r.own.counts.slice(1)).toEqual([0, 0]);
-      expect(r.ukit.reported ?? r.ukit.counts[0]).toBe(r.own.counts[0]); expect(r.ukit.counts.slice(1)).toEqual([0, 0]); // two cases with one name are one id
+      // One test of the Playwright project fails under its own command too when one worker runs all tests; the runner has to say the same.
+      const bad = r.adapter === 'playwright' ? 1 : 0; expect([r.own.exit, r.ukit.exit, r.ukit.verdict, r.ukit.problems, r.sourcesUntouched]).toEqual([bad, bad, bad ? 'FAIL' : 'PASS', [], true]);
+      if (bad) { expect(r.own.failing).toHaveLength(1); expect(r.ukit.failing).toEqual(r.own.failing); }
+      expect(r.own.counts[0]).toBeGreaterThan(30); expect(r.own.counts.slice(1)).toEqual([bad, 0]);
+      expect(r.ukit.reported ?? r.ukit.counts[0]).toBe(r.own.counts[0]); expect(r.ukit.counts.slice(1)).toEqual([bad, 0]); // two cases with one name are one id
     }
   });
 

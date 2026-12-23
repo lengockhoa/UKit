@@ -45,6 +45,7 @@ import { fileURLToPath } from 'node:url';
 
 import { requestBatch, parseBatchResponse } from './unic-decision.mjs';
 import { appendDecisionReceipt } from '../runtime/execution-ledger.mjs';
+import { isPlainObject, printResult, readFlagValue, readMergedConfig } from './lib/kit.mjs';
 
 // ---------------------------------------------------------------------------
 // Review-verdict logic — this file is the single implementation (the former
@@ -85,10 +86,6 @@ const BUCKET_INSTRUCTION =
   + '"Consider" = an optional improvement or refactor suggestion; '
   + '"Noted" = cosmetic or wording only (typo, formatting, style), no behaviour impact; '
   + '"Dismissed" = the claim is wrong or already handled.';
-
-function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 function collapseWhitespace(text) {
   return String(text).replace(/\s+/g, ' ').trim();
@@ -343,37 +340,6 @@ export function resolveReviewStage(config = null) {
 // Runtime config — same merged view (project over user) as unic-decision.mjs.
 // ---------------------------------------------------------------------------
 
-function safeReadJson(filePath) {
-  try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
-function mergeConfigObjects(base, override) {
-  if (!isPlainObject(base)) return isPlainObject(override) ? { ...override } : {};
-  if (!isPlainObject(override)) return { ...base };
-  const out = { ...base };
-  for (const [key, value] of Object.entries(override)) {
-    if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
-    out[key] = isPlainObject(value) && isPlainObject(base[key])
-      ? mergeConfigObjects(base[key], value)
-      : value;
-  }
-  return out;
-}
-
-function readMergedConfig(rootDir, homeDir) {
-  const projectRaw = rootDir
-    ? safeReadJson(path.join(rootDir, '.ukit', 'storage', 'config.json'))
-    : null;
-  const userRaw = safeReadJson(
-    path.join(homeDir ?? os.homedir(), '.ukit', 'storage', 'config.json'),
-  );
-  return mergeConfigObjects(userRaw ?? {}, projectRaw ?? {});
-}
-
 // ---------------------------------------------------------------------------
 // Verdict run — shared by the CLI paths and tests.
 // ---------------------------------------------------------------------------
@@ -599,13 +565,6 @@ export function runFixture(fixture) {
 // CLI
 // ---------------------------------------------------------------------------
 
-function readFlagValue(argv, flag) {
-  const index = argv.indexOf(flag);
-  if (index === -1) return null;
-  const value = argv[index + 1];
-  return value && !value.startsWith('--') ? value : null;
-}
-
 // stdin is bounded (W3-UD6): findings input is a review artifact, never
 // megabytes — unbounded reads let a poisoned/miswired pipe pin the process.
 const MAX_STDIN_BYTES = 8 * 1024 * 1024;
@@ -638,10 +597,6 @@ function readStdin() {
     });
     process.stdin.on('error', fail);
   });
-}
-
-function printResult(result) {
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
 }
 
 // Findings input accepts a bare array or {findings:[...]}; anything else

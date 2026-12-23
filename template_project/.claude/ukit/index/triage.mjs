@@ -1,18 +1,16 @@
 #!/usr/bin/env node
 import path from 'node:path';
-import crypto from 'node:crypto';
 import * as indexCore from './lib/index-core.mjs';
 import {
   DEFAULT_RECENT_CACHE_MAX_ENTRIES,
   readRecentCacheEntry,
   writeRecentCacheEntry,
 } from './cache-utils.mjs';
+import { buildCompactMachineKey, collectPositionalArgs, getRootDir } from './lib/kit.mjs';
+import { ensureFreshIndex } from './lib/context-cli.mjs';
 
 const {
   triageBug,
-  buildCodeIndex,
-  DEFAULT_INDEX_CACHE_MAX_AGE_MS,
-  getIndexArtifactGeneratedAt,
 } = indexCore;
 
 const args = process.argv.slice(2);
@@ -63,30 +61,6 @@ catch (error) {
   process.exit(1);
 }
 
-async function ensureFreshIndex({ rootDir, logPrefix }) {
-  if (typeof indexCore.ensureIndexFresh === 'function') {
-    return indexCore.ensureIndexFresh({ rootDir, logPrefix });
-  }
-  const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
-  const stale = lastRefreshMs === null
-    ? true
-    : typeof indexCore.isIndexStale === 'function'
-      ? await indexCore.isIndexStale({
-          rootDir,
-          maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS,
-          now: Date.now(),
-          generatedAtMs: lastRefreshMs,
-        })
-      : (Date.now() - lastRefreshMs) > DEFAULT_INDEX_CACHE_MAX_AGE_MS;
-  if (!stale) return lastRefreshMs;
-  const summary = await buildCodeIndex({ rootDir });
-  // Prefer the build's own generatedAtMs; only re-read when the stubbed
-  // build didn't report one (keeps generatedAt call count at 1).
-  return Number.isFinite(summary?.generatedAtMs)
-    ? summary.generatedAtMs
-    : getIndexArtifactGeneratedAt({ rootDir });
-}
-
 function buildTriageRequestKey({
   indexGeneratedAtMs = null,
   signature = '',
@@ -97,43 +71,3 @@ function buildTriageRequestKey({
   });
 }
 
-function buildCompactMachineKey(prefix, payload) {
-  return `${prefix}:${stableMachineDigest(payload)}`;
-}
-
-function stableMachineDigest(payload) {
-  return crypto
-    .createHash('sha256')
-    .update(JSON.stringify(payload))
-    .digest('base64url');
-}
-
-function getRootDir(argv) {
-  const value = readFlagValue(argv, '--root');
-  return value ? path.resolve(value) : process.cwd();
-}
-
-function readFlagValue(argv, flag) {
-  const exact = argv.indexOf(flag);
-  if (exact >= 0 && argv[exact + 1] && !argv[exact + 1].startsWith('--')) return argv[exact + 1];
-  const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
-  return withEquals ? withEquals.slice(flag.length + 1) : null;
-}
-
-function collectPositionalArgs(argv, flagsWithValues = []) {
-  return argv
-    .filter((arg, index) => !isFlagOrValue(argv, index, flagsWithValues))
-    .join(' ')
-    .trim();
-}
-
-function isFlagOrValue(argv, index, flagsWithValues = []) {
-  const arg = argv[index];
-  if (!arg.startsWith('--')) {
-    const prev = argv[index - 1];
-    return Boolean(prev && flagsWithValues.includes(prev));
-  }
-  // An error signature may itself start with `--` (e.g. "--max-old-space-size
-  // exceeded"); a real flag is `--name` or `--name=value`, nothing else.
-  return /^--[\w-]*(=|$)/.test(arg);
-}

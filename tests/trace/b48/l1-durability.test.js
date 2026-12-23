@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { evaluateGate, pruneEvidence } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { goodResults, writeShadow } from '../../helpers/uveGateLedger.mjs';
-import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
+import { deliverBinary, resolveHostBinary } from '../../native/helpers/hostBinary.js';
 import { REPO, sh } from '../b27/_uve-fixture.js';
 import { project, texts } from './l1-kit.js';
 
@@ -73,7 +73,7 @@ describe('durable verification state', () => {
 
   it('UVE:657 UVE:675 UVE:676 an upgrade that keeps the rules recomputes only what changed; one that changes them starts over', async () => {
     const p = await gated(); await p.run();
-    const copy = path.join(p.home, 'ukit'); fs.cpSync(path.dirname(INDEX), copy, { recursive: true });
+    const copy = path.join(p.home, 'ukit'); fs.cpSync(path.dirname(INDEX), copy, { recursive: true }); deliverBinary(copy);
     const cli = path.join(copy, 'index', 'test-batches.mjs'); const plan = () => p.at(p.root, ['plan', '--changed'], cli);
     const touch = async (f, fn) => { const at = path.join(copy, 'index', f); const text = fs.readFileSync(at, 'utf8'); fs.writeFileSync(at, `${text}\n// next version\n`); try { return await fn(); } finally { fs.writeFileSync(at, text); } };
     p.write('src/v.js', src('v', 'edited again')); await p.refresh('src/v.js');

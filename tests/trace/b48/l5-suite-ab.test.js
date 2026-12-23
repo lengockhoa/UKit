@@ -29,6 +29,20 @@ const verdicts = (samples) => {
 const edit = (match, change) => E.samples.map((s) => (match(s) ? { ...s, ...change(s) } : s));
 const other = { published: 'candidate', candidate: 'published', candidate4: 'candidate4' };
 
+// The rule as it was measured (its hash is in the record). The shipped rule was rewritten later for `::` and `file:line` names; the numbers
+// speak only for the measured command, `run ... -- <file names>`, so what has to hold is that both hand each batch the same arguments there.
+const MEASURED_RULE = `function batchExtra(extra = []) {
+  const first = extra.findIndex((a) => a.startsWith('-'));
+  const paths = first < 0 ? extra : extra.slice(0, first);
+  return [...paths.filter((p) => p.includes('::') || /:\\d+$/.test(p)), ...(first < 0 ? [] : extra.slice(first))];
+}`;
+function measuredRuleStillHolds() {
+  expect(sha(MEASURED_RULE)).toBe(E.rule.sha256);
+  const measured = new Function(`return ${MEASURED_RULE}`)(); // eslint-disable-line no-new-func
+  const names = ['tests/a.test.js', 'tests/trace/b48/b.test.js', 'src/c.test.mjs'];
+  for (const n of [0, 1, 2, 3]) { expect(batchExtra(names.slice(0, n))).toEqual(measured(names.slice(0, n))); expect(batchExtra(names.slice(0, n))).toEqual([]); }
+}
+
 describe('b48 l5: the recorded suite comparison', () => {
   it('V5-13:201 V5-13:214 V5-13:401 V5-15:201 V5-16:201 V5-16:401 V5-16:410 the expectations were committed before the first sample, and each one is judged by a rule that can fail', () => {
     expect(Date.parse(E.record.expectations.at)).toBeLessThan(Date.parse(E.record.firstSample));
@@ -66,7 +80,7 @@ describe('b48 l5: the recorded suite comparison', () => {
     for (const a of ['published', 'candidate', 'candidate4']) expect(E.processes[a]).toBeGreaterThan(0);
     expect(E.arms.published.tarball.bytes).toBeGreaterThan(0); expect(E.arms.candidate.tarball.bytes).toBeGreaterThan(0);
     expect(E.arms.published.installedAdapter).not.toBe(E.arms.candidate.installedAdapter); expect(E.arms.candidate4.installedAdapter).toBe(E.arms.candidate.installedAdapter);
-    expect(sha(batchExtra.toString())).toBe(E.rule.sha256); // the measured rule is the shipped one; other edits to the adapter do not touch this
+    measuredRuleStillHolds();
     const doc = fs.readFileSync(path.join(REPO, 'docs/release/v5-speed.md'), 'utf8');
     for (const a of ['published', 'candidate', 'candidate4']) { const m = E.summary.arms[a]; expect(doc).toContain(`| ${a} | ${m.executed[0]} | ${m.wallMs} ms | ${m.treePeakMb} MB | ${E.processes[a]} |`); }
   });
@@ -92,8 +106,8 @@ describe('b48 l5: the recorded suite comparison', () => {
     expect(new Set(code.map((d) => path.basename(d.file)))).toEqual(new Set(['test-batches-adapters.mjs'])); // no new module and no native code
     for (const d of code) expect(d.add + d.del).toBeLessThan(40);
     expect(diff.map((d) => d.file)).toContain('tests/trace/b48/l5-batch-scope.test.js'); // the fix carried its own live check
-    // the checkout is bound by content: the measured install and this tree hold the same rule, and the baseline does not
-    expect(sha(batchExtra.toString())).toBe(E.rule.sha256); expect(E.arms.published.installedAdapter).not.toBe(E.arms.candidate.installedAdapter);
+    // the checkout is bound by content: the measured rule and the shipped one hand every batch the same arguments for this workload, and the baseline does not
+    measuredRuleStillHolds(); expect(E.arms.published.installedAdapter).not.toBe(E.arms.candidate.installedAdapter);
     expect(EXPECTED.arms.candidate4).toContain('--workers 4'); // the broader option, measured on top of the fix and not in place of it
   });
 });

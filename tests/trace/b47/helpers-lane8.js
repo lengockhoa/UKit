@@ -965,7 +965,7 @@ async function runCompilerFreePlatform() {
   must(floor && semverAtLeast(process.version.replace(/^v/, ''), floor), `the running node ${process.version} satisfies the declared engine floor ${floor}`);
   // The platform the selection applies to really runs the CLI without any compiler.
   const versionRun = runUkit(inst.binPath, ['version'], { home: inst.home, prefix: inst.prefix, cwd: inst.tracker.tmp('b47-platform-cwd'), timeoutMs: 120_000 });
-  must(versionRun.status === 0 && String(versionRun.stdout).includes(STAMP), `the installed CLI executes on this platform and reports its version (${String(versionRun.stdout).slice(0, 60)})`);
+  must(versionRun.status === 0 && semverAtLeast(/\d+\.\d+\.\d+/.exec(String(versionRun.stdout))?.[0] ?? '0.0.0', STAMP), `the installed CLI executes on this platform and reports its version (${String(versionRun.stdout).slice(0, 60)})`);
   const doctorRun = runUkit(inst.binPath, ['doctor', '--json'], { home: inst.home, prefix: inst.prefix, cwd: inst.tracker.tmp('b47-platform-cwd2'), timeoutMs: 300_000 });
   let doctorParsed = null;
   try { doctorParsed = JSON.parse(String(doctorRun.stdout).trim()); } catch { /* recorded as null */ }

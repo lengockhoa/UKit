@@ -9,14 +9,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import crypto from 'node:crypto';
 import { isBuiltin } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { isJvmFile } from './lib/batch-kit.mjs';
 import { DISCOVERY_RE, FIXTURE_RE, GENERATED_RE, isManifestPath, toolchainOf } from './uve-candidate.mjs';
+import { readJson, sha256 as sha } from './lib/kit.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const sha = (x) => crypto.createHash('sha256').update(x).digest('hex');
-const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 
 const PROCESS_PKG = /^(?:child_process|worker_threads|cluster|execa|cross-spawn|node-pty|zx)$/;
 const NETWORK_PKG = /^(?:net|tls|dns|dns\/promises|http|https|http2|dgram|axios|undici|node-fetch|got|ky|superagent|supertest|ws|socket\.io-client|pg|mysql2?|redis|ioredis|mongodb|mongoose|kafkajs|amqplib|nodemailer|@prisma\/client|@aws-sdk\/.+|playwright|@playwright\/test|puppeteer)$/;
@@ -69,6 +68,14 @@ export function externalStateOf(rel, text, packages = [], named = false) {
     if (/\bimport\.meta\.glob\b|\bnew\s+URL\s*\([^)]*import\.meta\.url/.test(named ? text.replace(NAMED_READ_RE, '') : text)) states.set('filesystem', states.get('filesystem') ?? 'loads files relative to import.meta.url');
   }
   return { states: [...states], envNames: [...envNames].sort() };
+}
+
+// What a text says never changes while one hasher holds it, and most tests share most of their files: each fact is worked out once per
+// plan, not once per test that reaches the file.
+export function once(hasher, key, make) {
+  const facts = hasher.facts ??= new Map();
+  if (!facts.has(key)) facts.set(key, make());
+  return facts.get(key);
 }
 
 const splitPackage = (spec) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]);
@@ -142,7 +149,7 @@ export function declaredNeeds(root, config = readJson(path.join(root, '.ukit', '
 }
 export const needsOf = (needs, test) => needs.filter((n) => inPaths(n.tests, test));
 
-const POLICY_FILES = ['uve.mjs', 'uve-evidence-inputs.mjs', 'uve-candidate.mjs', 'uve-worker-protocol.mjs', 'uve-resources.mjs', 'uve-test-index.mjs', 'test-batches.mjs', 'test-batches-adapters.mjs'];
+const POLICY_FILES = ['uve.mjs', 'uve-evidence-inputs.mjs', 'uve-candidate.mjs', 'uve-worker-protocol.mjs', 'uve-resources.mjs', 'uve-test-index.mjs', 'test-batches.mjs', 'test-batches-adapters.mjs', 'test-batches-junit.mjs', 'test-batches-playwright.mjs', 'lib/batch-kit.mjs'];
 let policyMemo = null;
 /** Digest of the shipped code that selects, runs and judges tests: evidence made under other rules is not comparable. */
 export const policyFingerprint = () => (policyMemo ??= sha(POLICY_FILES.map((f) => { try { return `${f}:${sha(fs.readFileSync(path.join(HERE, f)))}`; } catch { return `${f}:missing`; } }).join('\n')));
@@ -192,6 +199,7 @@ export function externalInputs(root, testFile, closure, { hasher, packages = new
   const refuse = (reason) => { if (out.ok) Object.assign(out, { ok: false, reason }); }; // the first reason is reported; hashing still completes
   const lang = langOf(testFile);
   if (testFile.endsWith('.go')) refuse('the inputs of a Go package are not indexed');
+  if (isJvmFile(testFile)) refuse('the classes a JVM test uses are not indexed');
   const scan = new Set(closure);
   // Python and Rust imports are module paths the index does not turn into file edges: every source file of the language counts.
   if (lang === 'py' || lang === 'rs') for (const f of hasher.list()) if (langOf(f) === lang) { scan.add(f); out.sources[f] = hasher.file(f); }
@@ -199,12 +207,12 @@ export function externalInputs(root, testFile, closure, { hasher, packages = new
   for (const f of [...scan].sort()) {
     if (OPAQUE_RE.test(f)) refuse(`${f} is a component file whose own imports are not indexed`);
     const specs = [...(packages.get(f) ?? [])];
-    const s = externalStateOf(f, hasher.text(f), specs, Boolean(reader?.(f)?.reads));
+    const named = Boolean(reader?.(f)?.reads); const s = once(hasher, `state ${named} ${f}\0${specs.join('\0')}`, () => externalStateOf(f, hasher.text(f), specs, named));
     for (const [cls, what] of s.states) if (!states.has(cls)) states.set(cls, `${what} in ${f}`);
     for (const n of s.envNames) env.add(n);
     if (langOf(f) !== 'js') continue;
     for (const spec of specs) {
-      const p = packageInput(root, spec);
+      const p = once(hasher, `package ${root}\0${spec}`, () => packageInput(root, spec));
       if (!p.ok) refuse(`${p.reason} (${f})`);
       if (p.name) out.packages[p.name] = p.version;
     }

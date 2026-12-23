@@ -24,7 +24,9 @@ import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles, isReadOnlyBrief, withoutWriteBan } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
-import { goalStatus, reconcileNote, dispatchStart, dispatchEnd, dispatchAsync, resolveEffectiveCap, resolveCriticalFreeMb, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
+import { agentHostProcess, observedHostLimit } from './hostproc.mjs';
+import { recordWorkerReview } from './review-log.mjs';
+import { goalStatus, reconcileNote, dispatchStart, dispatchEnd, dispatchAsync, settleEndedHosts, resolveEffectiveCap, resolveCriticalFreeMb, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop, readPlan, standingOwnerStop } from './plan.mjs';
 import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, planEffortApplication, dispatchConfigProblems, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
@@ -199,7 +201,10 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const whole = readPromptText(projectRoot, r.missionId, r.prompt);
     // A later capture of the same master file is a revision of it: its unchanged requirements keep their record and evidence.
     const earlier = r.prompt.masterFile ? listPrompts(projectRoot, r.missionId, { origin: 'user' }).filter((p) => p.masterFile === r.prompt.masterFile && p.promptId !== r.prompt.promptId).map((p) => p.promptId) : [];
-    const { graph: g, value: applied } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt, { revisionOf: earlier }));
+    // The same words from another session are that owner task's own request, not a repeat of this one (V5-01 #263).
+    const peers = listPrompts(projectRoot, r.missionId, { origin: 'user' }).filter((p) => p.sessionKey !== r.prompt.sessionKey); const peerPrompts = peers.map((p) => p.promptId);
+    const otherTask = peers.filter((p) => p.textSha256 === r.prompt.textSha256).map((p) => p.promptId);
+    const { graph: g, value: applied } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt, { revisionOf: earlier, otherTask, peerPrompts }));
     const rev = applied?.masterRevision;
     const revLine = rev ? clip(`[mission] ${r.prompt.masterFile} revised: ${rev.added.length} new requirement(s)${rev.added.length ? ` (${rev.added.join(', ')})` : ''}, ${rev.kept.length} unchanged${rev.gone.length ? `; no longer in the file but still open until the owner drops them: ${rev.gone.join(', ')}` : ''}.`, 400) : '';
     const scope = Object.values(g.state.reqs).filter((q) => q.promptId === r.prompt.promptId && q.kind !== 'question').map((q) => q.id); // a plain "continue" keeps the earlier scope
@@ -454,11 +459,12 @@ export function assignmentDepthCues(text) {
   return { ambiguity: AMBIGUITY_CUE_RE.test(t) && !SETTLED_CUE_RE.test(t), crossModule: CROSS_MODULE_CUE_RE.test(t) };
 }
 const WRITE_LANES = new Set(['tiny-fix', 'local-fix', 'local-build', 'shared-edit']);
-// The role bounds the lane: a reviewer reviews, an implementer builds or fixes, a debugger looks for a cause and the
+// The role bounds the lane: a reviewer reviews, an implementer builds or fixes, a debugger looks for a cause, a
+// small-chores worker does chores and the
 // read-only explorer never writes, whatever error, fix or build words the brief quotes. Only the lane moves; risk and
 // depth still set tier and effort.
 // Codex has no agent field: its dispatch note opens with the role ("feature-implementer: Fix add()").
-function namedRole(text) { return /^\s*(code-reviewer|feature-implementer|bug-debugger|Explore)\s*:/.exec(text)?.[1] || ''; }
+function namedRole(text) { return /^\s*(code-reviewer|feature-implementer|bug-debugger|ukit-small-task-maintainer|Explore)\s*:/.exec(text)?.[1] || ''; }
 function roleLane(subagentType, mode, text) {
   if (subagentType === 'code-reviewer') return 'review-release';
   if (subagentType === 'feature-implementer' && ['find-cause', 'local-fix', 'informational'].includes(mode)) {
@@ -467,6 +473,8 @@ function roleLane(subagentType, mode, text) {
     return fix.test(text) ? 'local-fix' : 'local-build';
   }
   if (subagentType === 'bug-debugger' && mode === 'informational') return 'find-cause';
+  // "Audit which entries are done" sent to the small-chores worker is a chore, not a code review or a root-cause hunt.
+  if (subagentType === 'ukit-small-task-maintainer' && ['review-release', 'find-cause'].includes(mode)) return isReadOnlyBrief(text) ? 'informational' : 'tiny-fix';
   if (subagentType === 'Explore' && WRITE_LANES.has(mode)) return 'map-impact';
   return mode;
 }
@@ -586,11 +594,11 @@ export function englishBriefAdvisory(projectRoot, missionId, sessionKey = null) 
 }
 
 // Text of a failed dispatch result (host error field / tool response) for capacity classification.
-function failureText(payload, r) {
+function failureText(payload, r, max = 4000) {
   const parts = [payload?.error, payload?.error_message, typeof r === 'string' ? r : null, r?.error, r?.message, r?.result];
   if (Array.isArray(r?.content)) for (const c of r.content) parts.push(c?.text);
   else if (typeof r?.content === 'string') parts.push(r.content);
-  return parts.filter((x) => typeof x === 'string').join('\n').slice(0, 4000);
+  return parts.filter((x) => typeof x === 'string').join('\n').slice(0, max);
 }
 
 // V5-02 #082/#102: the host's native Goal state is read before the goal is attached (lazily: only on activation).
@@ -711,10 +719,15 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       if (isAsyncLaunch(r)) { for (const id of ids) last = await dispatchAsync({ projectRoot, missionId, toolUseId: id, sessionKey }); return last; }
       const resultText = endStatus === 'failed' ? failureText(payload, r) : '';
       for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel, resultText, cooldownMs: routeCooldownMs(cfg) }).then((x) => { const n = reconcileNote(id, x?.reconcile); if (n) notes.push(n); return x; });
+      if (endStatus === 'completed') for (const id of ids) await recordWorkerReview({ projectRoot, missionId, sessionKey, toolUseId: id, text: failureText(payload, r, 60_000) });
       return notes.length ? { ...last, note: notes.join('\n') } : last;
     }
     if (engine === 'claude') await settleEndedWorkers({ projectRoot, missionId, sessionKey, payload });
-    const { cap, bound: capBound } = resolveEffectiveCap(cfg, engine);
+    // Codex is left out: its worker may be a process of its own that outlives the turn, and it is ended by an explicit command.
+    const hostProc = engine === 'codex' ? null : agentHostProcess();
+    await settleEndedHosts({ projectRoot, missionId, current: hostProc });
+    const hostLimit = observedHostLimit(engine, { projectRoot });
+    const { cap, bound: capBound } = resolveEffectiveCap(cfg, engine, hostLimit);
     const parts = shape.items.map((it) => it.raw);
     const started = [];
     const badConfig = routeConfigProblems(projectRoot, cfg);
@@ -767,7 +780,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const agentRule = payload.hook_event_name === 'PreToolUse' ? agentPermissionRule(projectRoot, managedSettings) : 'ask';
       const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1 }) : null;
       const effortPlan = wr.blocked ? null : planEffortApplication({ engine, effort: l?.effort, callerEffort: str(p.effort || input.effort), subagentType: str(input.subagent_type), hostVersion: engine === 'claude' && l?.effort === 'high' ? claudeHostVersion(payload) : '', permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1 });
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), criticalFreeMb: resolveCriticalFreeMb(cfg), memoryProbe: availableMemory, files: dFiles, worktree: launchDir(payload), isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }) || (dFiles.length ? namedWorktreeOf({ projectRoot, sessionKey, text: it.text }) : null), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, effortApplied: effortPlan, modelFrom: await modelOrigin({ projectRoot, engine, agent: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : '', explicit: model, plan, config: cfg }), nativeGoal: nativeGoalProbe(engine, payload), invalidConfig: badConfig.length ? badConfig : null, packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, hostProc, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), criticalFreeMb: resolveCriticalFreeMb(cfg), memoryProbe: availableMemory, files: dFiles, worktree: launchDir(payload), hostLimit, isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }) || (dFiles.length ? namedWorktreeOf({ projectRoot, sessionKey, text: it.text }) : null), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, effortApplied: effortPlan, modelFrom: await modelOrigin({ projectRoot, engine, agent: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : '', explicit: model, plan, config: cfg }), nativeGoal: nativeGoalProbe(engine, payload), invalidConfig: badConfig.length ? badConfig : null, packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
       if (res?.ok && res.pathProblems?.length) {
         const msg = `[paths] declared write target(s) outside the project or escaping it through a symlink: ${res.pathProblems.map((x) => `${x.file} (${x.problem})`).join(', ')}. They are not owned by this worker's project scope; confirm them with the owner before writing.`;
         advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${msg}` : msg };
@@ -1105,6 +1118,7 @@ async function notificationStep({ projectRoot, sessionKey, text }) {
       const toolUseId = b[1].match(/<tool-use-id>([^<>]+)<\/tool-use-id>/)?.[1]?.trim();
       const status = b[1].match(/<status>(completed|failed|killed|stopped)<\/status>/)?.[1]?.replace('stopped', 'killed');
       const taskId = b[1].match(/<task-id>([^<>]+)<\/task-id>/)?.[1]?.trim();
+      if (toolUseId && status === 'completed') await recordWorkerReview({ projectRoot, missionId, sessionKey, toolUseId, text: b[1] });
       if (toolUseId && status) {
         const r = noted(toolUseId, await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true }));
         if (r?.reason === 'unknown-dispatch' || r?.reason === 'foreign-dispatch') { // omp batch: ids are toolUseId:index (a bare id may belong to another session)
@@ -1230,6 +1244,7 @@ export async function sessionRestoreStep({ projectRoot, payload, rescue = '', co
       const mid = existingMissionId(projectRoot, sessionKey);
       if (mid) {
         const git = gitInfo(projectRoot);
+        const ended = payload?.source === 'compact' ? [] : await settleEndedHosts({ projectRoot, missionId: mid });
         const r = await withMissionLock(projectRoot, mid, async () => {
           const out = await renderRestore({ projectRoot, missionId: mid, sessionKey, git, maxChars: MISSION_RESTORE_CAP });
           recordInjection(out.text.length, { projectRoot, missionId: mid, hash: out.hash, deduped: out.deduped });
@@ -1237,6 +1252,7 @@ export async function sessionRestoreStep({ projectRoot, payload, rescue = '', co
         }, { deadlineMs: 800 });
         if (r.ok && r.value?.text) {
           mission = r.value.text;
+          if (ended.length) mission = `${`[mission] host ended: ${ended.length} worker(s) stopped with the earlier host process and will not report; slot and files are free again. Check what is on disk, then redo what is missing: ${ended.slice(0, 4).map((d) => `${d.toolUseId} ${clip(d.description, 60)}${d.files.length ? ` (${d.files.slice(0, 3).join(', ')})` : ''}`).join('; ')}`.slice(0, 600)}\n${mission}`;
           await emitEvent(projectRoot, 'SESSION_RESTORED', { missionId: mid, chars: mission.length, deduped: r.value.deduped === true });
         }
       }

@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolveNativeBackend } from './lib/native.mjs';
 import { declaredNeeds, needsOf } from './uve-evidence-inputs.mjs';
+import { buildTool } from './test-batches-junit.mjs';
+import { readJson as parse } from './lib/kit.mjs';
 
 // Managed instructions AND managed configuration (settings.json, config.yml, ...) can carry unrendered tokens.
 const MANAGED_TEXT_RE = /\.(md|json|ya?ml|toml)$/;
@@ -99,7 +101,6 @@ export const ENVIRONMENT_FAILURES = Object.freeze([
 ]);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const parse = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
 const same = (a, b) => { try { return fs.readFileSync(a).equals(fs.readFileSync(b)); } catch { return false; } };
 const names = (xs) => `${xs.slice(0, 5).join(', ')}${xs.length > 5 ? ` and ${xs.length - 5} more` : ''}`;
 
@@ -219,15 +220,20 @@ function lockfileDrift(root) {
   return null; // nothing recorded what was installed
 }
 
-const PACKAGE_RUNNERS = { vitest: 'vitest', jest: 'jest' };
+const PACKAGE_RUNNERS = { vitest: 'vitest', jest: 'jest', playwright: '@playwright/test' };
 function runnerProblem(root, framework, { python, env }) {
   if (PACKAGE_RUNNERS[framework]) {
     const name = PACKAGE_RUNNERS[framework];
     for (let d = root; ; d = path.dirname(d)) { if (fs.existsSync(path.join(d, 'node_modules', name, 'package.json')) || fs.existsSync(path.join(d, '.pnp.cjs'))) return null; if (d === path.dirname(d)) break; }
-    return onPath(name, env) ? null : { detail: `${name} is not installed in this tree or on PATH`, remedy: 'install the project dependencies, then run again' };
+    return onPath(framework, env) ? null : { detail: `${name} is not installed in this tree or on PATH`, remedy: 'install the project dependencies, then run again' };
   }
   if (framework === 'cargo') return onPath('cargo', env) ? null : { detail: 'cargo is not on PATH', remedy: 'install a Rust toolchain or put cargo on PATH' };
   if (framework === 'go') return onPath('go', env) ? null : { detail: 'go is not on PATH', remedy: 'install Go or put go on PATH' };
+  if (framework === 'junit') {
+    const tool = buildTool(root); if (!tool) return { detail: 'no pom.xml, build.gradle or settings.gradle in this tree', remedy: 'run in the directory of the Maven or Gradle build' };
+    if (!tool.wrapped && !onPath(tool.name, env)) return { detail: `${tool.name} is not on PATH and the project has no wrapper`, remedy: `install ${tool.name} or add its wrapper to the project` };
+    return env.JAVA_HOME || onPath('java', env) ? null : { detail: 'no JDK: java is not on PATH and JAVA_HOME is not set', remedy: 'install a JDK or set JAVA_HOME' };
+  }
   if (framework === 'pytest') {
     const r = spawnSync(python, ['-c', 'import pytest'], { cwd: root, encoding: 'utf8', timeout: 30_000, windowsHide: true });
     if (r.error?.code === 'ENOENT') return { detail: `${python} was not found`, remedy: 'install Python or pass --python <interpreter>' };
@@ -259,7 +265,7 @@ export function runPreflight(rootDir, { framework = null, purpose = 'daily', ind
   if (fs.existsSync(at('.claude', 'settings.json')) && parse(at('.claude', 'settings.json')) == null) report('config-incomplete', '.claude/settings.json is not valid JSON', 'fix the JSON or rerun `ukit install`');
 
   const token = (f) => { try { return PLACEHOLDER_RE.test(fs.readFileSync(f, 'utf8')); } catch { return false; } };
-  const runnerConfigs = fs.readdirSync(root).filter((f) => /^(?:(?:vitest|vite|jest)\.config\.[cm]?[jt]s|pytest\.ini|pyproject\.toml|setup\.cfg|tox\.ini|Cargo\.toml)$/.test(f));
+  const runnerConfigs = fs.readdirSync(root).filter((f) => /^(?:(?:vitest|vite|jest)\.config\.[cm]?[jt]s|pytest\.ini|pyproject\.toml|setup\.cfg|tox\.ini|Cargo\.toml|playwright\.config\.[cm]?[jt]s)$/.test(f));
   const managed = walkManaged(at('.claude')).map((f) => path.relative(root, f).split(path.sep).join('/')).concat(['CLAUDE.md', 'AGENTS.md']).filter((f) => token(at(f)));
   const inConfig = [...new Set([...configs, ...runnerConfigs])].filter((f) => token(at(f)));
   if (inConfig.length) report('config-placeholder', `unresolved ${PLACEHOLDER_TEXT} in ${names(inConfig)}`, 'render the configuration again (`ukit install`)');

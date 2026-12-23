@@ -104,6 +104,49 @@ export function pickFaults({ root, files, universe, index, limit }) {
 
 const failing = (j) => [...new Set([...(j.failedIds ?? []).map((id) => String(id).split(/ > |::/)[0]), ...(j.fileErrors ?? []).map((e) => e.file)])].sort();
 
+/**
+ * Opt-in (`"autoCalibrate": true` or `{ "minutes": 90 }` in .ukit/storage/test-batches.json): after a green run whose gate is closed the
+ * calibration starts by itself, detached, at the lowest priority and without a run slot, so no run waits for it. Once per
+ * commit and rule set, never twice at a time, never on CI or for a release, and only when it can end within the allowed time.
+ */
+export function autoCalibrate(root, { setting, suiteMs, framework = null, limit = 24, env = process.env, start = spawn }) {
+  const minutes = Number(setting?.minutes) > 0 ? Number(setting.minutes) : 60;
+  const no = (reason) => ({ started: false, reason });
+  if (env.UKIT_UVE_AUTO) return no('this run belongs to a calibration');
+  if (env.CI || uve.purposeFromEnv(env) === 'release') return no('not started on CI or for a release');
+  if (uve.ledgerLinked(root)) return no(uve.LINKED_LEDGER);
+  const rules = uve.rulesHash();
+  if (uve.readLedger(root).some((e) => e.rec.rulesHash === rules && e.rec.platform === uve.prebuildKey())) return no('a calibration of these rules is already recorded; its result stands');
+  const expected = Math.ceil(((limit + 1) * suiteMs) / 60_000);
+  if (expected > minutes) return no(`it would take about ${expected} min and ${minutes} min are allowed (autoCalibrate.minutes)`);
+  const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: 20_000 }).stdout?.trim();
+  if (!head) return no('not a git repository with a commit');
+  const dir = path.join(root, '.ukit', 'storage', 'uve'); const file = path.join(dir, 'auto-calibrate.json');
+  if (!uve.stateDirSafe(root, dir)) return no('the state directory is a link or leaves the project');
+  let last = null; try { last = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* first time */ }
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+  if (last?.pid && Date.now() - last.at < last.minutes * 60_000 && alive(last.pid)) return no('a calibration is running');
+  if (last?.rules === rules && last.head === head) return no('already tried for this commit');
+  try {
+    fs.mkdirSync(dir, { recursive: true }); fs.rmSync(file, { force: true });
+    const rec = { rules, head, minutes, at: Date.now() };
+    fs.writeFileSync(file, JSON.stringify(rec), { flag: 'wx' }); // two runs that end together: one of them starts it
+    const logFile = path.join(dir, 'auto-calibrate.log'); fs.rmSync(logFile, { force: true }); const log = fs.openSync(logFile, 'wx');
+    const child = start(process.execPath, [path.join(HERE, 'test-batches.mjs'), 'uve', 'shadow', '--root', root, '--limit', String(limit), ...(framework ? ['--framework', framework] : [])],
+      { cwd: root, detached: true, windowsHide: true, stdio: ['ignore', log, log], env: { ...env, UKIT_UVE_AUTO: String(minutes), UKIT_UVE_SLOTS: '0' } });
+    child.on('error', () => {}); child.unref(); fs.closeSync(log);
+    fs.writeFileSync(file, JSON.stringify({ ...rec, pid: child.pid }));
+    return { started: true, reason: `started in the background for at most ${minutes} min; no run waits for it, and later runs skip proven work once it passes` };
+  } catch (e) { return no(`could not be started: ${e.code ?? e.message}`); }
+}
+
+/** In the process started by autoCalibrate: lowest priority, and the same clean stop as Ctrl-C when the time is over. */
+export function boundAuto(env = process.env) {
+  const minutes = Number(env.UKIT_UVE_AUTO); if (!(minutes > 0)) return;
+  try { os.setPriority(os.constants.priority.PRIORITY_LOW); } catch { /* it still ends in time */ }
+  setTimeout(() => { process.stderr.write('[uve shadow] time is over; stopped, the gate stays closed\n'); if (!process.emit('SIGTERM')) process.exit(130); }, minutes * 60_000).unref();
+}
+
 export async function runShadow(root, { limit = 24, framework = null, out = null, log = () => {} } = {}) {
   const git = (cwd, ...a) => spawnSync('git', ['-c', 'core.quotepath=false', ...a], { cwd, encoding: 'utf8', timeout: 600_000, maxBuffer: 64 * 1024 * 1024 });
   const fail = (error) => ({ ok: false, error });

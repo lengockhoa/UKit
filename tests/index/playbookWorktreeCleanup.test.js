@@ -143,7 +143,7 @@ describe('case 6 (regression): manifest coverage for the sweep script', () => {
     expect(item.type).toBe('config');
     expect(item.sourceTemplate).toBe('.claude/ukit/index/worktree-sweep.mjs');
     expect(item.targetPath).toBe('.claude/ukit/index/worktree-sweep.mjs');
-    expect(item.requires).toEqual(['ukit-runtime-scripts']);
+    expect(item.requires).toEqual(['ukit-runtime-scripts', 'ukit-index-kit-lib']);
     expect(item.mergeStrategy).toBe('overwrite_with_backup');
     expect(item.packs).toEqual(['core']);
 

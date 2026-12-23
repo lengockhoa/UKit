@@ -1418,6 +1418,9 @@ function sessionMismatch(o) {
   return host && o.session && o.session !== host ? { status: 'usage', reason: `session-mismatch: --session ${o.session} is not this session (${host})` } : null;
 }
 
+// The state of the checkout a review starts on (the record names it even when files move while Sol reads).
+async function candidateNow(root) { try { return (await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'mission', 'evidence.mjs')).href)).candidateOf(root); } catch { return null; } }
+
 // V5-02: a finished Sol call is goal work. Best effort: only for a host-verified session with an existing goal.
 async function noteGoalWork(root, sid, work) {
   try {
@@ -1425,7 +1428,7 @@ async function noteGoalWork(root, sid, work) {
     const mission = (f) => import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'mission', f)).href);
     // V5-10: the task record keeps the command, who ran it and how it ended, with or without a goal.
     const { recordReviewRun } = await mission('review-log.mjs');
-    await recordReviewRun({ projectRoot: root, sessionKey: sid, command: `sol-review.mjs ${['plan', 'final'].includes(work.stage) ? work.stage : `advise --stage ${work.stage}`}`, status: work.status, outcome: work.outcome, open: work.open, ref: work.ref });
+    await recordReviewRun({ projectRoot: root, sessionKey: sid, command: `sol-review.mjs ${['plan', 'final'].includes(work.stage) ? work.stage : `advise --stage ${work.stage}`}`, status: work.status, outcome: work.outcome, open: work.open, ref: work.ref, candidate: work.candidate ?? null });
     const { recordGoalWork } = await mission('goal.mjs');
     await recordGoalWork({ projectRoot: root, sessionKey: sid, work });
   } catch { /* goal bookkeeping never affects a Sol result */ }
@@ -1444,10 +1447,11 @@ async function advise(o, root, out) {
   const evidenceText = readOpt(o['evidence-file']); const planText = (() => { const t = readOpt(o['plan-file']); return typeof t === 'string' ? t.replace(/^\uFEFF/, '') : t; })();
   if (evidenceText === null || planText === null) return out({ status: 'usage', usage: ADVISE_USAGE, reason: 'unreadable --evidence-file/--plan-file' }, 2);
   const ids = (v) => String(v || '').split(',').map((x) => x.trim()).filter((x) => /^F-[0-9a-f]{8}$/.test(x));
+  const candidate = verified ? await candidateNow(root) : null;
   const r = await runAdvise({ projectRoot: root, sessionId: sid, stage: o.stage || 'implementation', question: o.question || '',
     files: o.file.filter(Boolean), evidenceText, planText, resolve: ids(o.resolve), dismiss: ids(o.dismiss), note: o.note || '', verified, engine: ident?.engine || null });
   const code = r.status === 'done' || r.status === 'recorded' ? 0 : r.status === 'usage' ? 2 : r.status === 'cancelled' ? 4 : 3;
-  if (verified && ['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: o.stage || 'implementation', status: r.status, open: (r.items || []).length, outcome: r.status === 'done' ? (r.assessment || 'done') : r.status, counts: countBy(r.items, 'kind'), ref: r.callId ? `advise:${r.callId}` : '' });
+  if (verified && ['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: o.stage || 'implementation', status: r.status, open: (r.items || []).length, outcome: r.status === 'done' ? (r.assessment || 'done') : r.status, counts: countBy(r.items, 'kind'), ref: r.callId ? `advise:${r.callId}` : '', candidate });
   if (r.status === 'usage') return out({ ...r, usage: ADVISE_USAGE }, 2);
   if (o.json) return out(r, code);
   process.stdout.write(`${r.status === 'recorded' ? `Recorded (${r.reason}).` : r.status === 'unmatched' ? `Not recorded (${r.reason}).` : renderAdvice(r)}\n`);
@@ -1565,8 +1569,9 @@ async function main(argv) {
   if (o['evidence-file']) {
     try { evidenceText = fs.readFileSync(path.resolve(o['evidence-file']), 'utf8').replace(/^\uFEFF/, ''); } catch { return out({ status: 'usage', usage: '--evidence-file must be a readable file (test/command output)' }, 2); }
   }
+  const candidate = await candidateNow(root);
   const r = await runReview({ projectRoot: root, sessionId: sid, phase: cmd, planText, fingerprint: o.fingerprint || null, counter, question: typeof o.question === 'string' ? o.question : '', evidenceText });
-  if (['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: cmd, status: r.status, open: (r.findings || []).filter((f) => OPEN_S.includes(f.status)).length, outcome: r.status === 'done' ? (r.outcome || r.verdict || 'done') : r.status, counts: countBy(r.findings, 'severity') });
+  if (['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: cmd, status: r.status, open: (r.findings || []).filter((f) => OPEN_S.includes(f.status)).length, outcome: r.status === 'done' ? (r.outcome || r.verdict || 'done') : r.status, counts: countBy(r.findings, 'severity'), candidate });
   if (r.reason === 'not-bound') r.nextAction = 'The route of this session is not written yet. Go on with the work and run this command again after the next edit or prompt; an open question can go to `advise` now. Do not ask the owner to retype anything.';
   out(r, r.status === 'done' ? 0 : r.status === 'cancelled' ? 4 : r.status === 'usage' ? 2 : 3);
 }

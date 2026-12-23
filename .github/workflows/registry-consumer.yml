@@ -4,6 +4,8 @@
 # Dispatch:  gh workflow run registry-consumer.yml --ref main [-f from=<version>]
 #            gh workflow run registry-consumer.yml --ref <branch> -f mode=candidate   (before publishing: the checked-out tree is
 #            packed, installed by npm into an isolated prefix and driven through its installed files on every supported platform)
+#            gh workflow run registry-consumer.yml --ref <branch> -f mode=bench       (measurements of the verification engine that
+#            need another machine: a first start, large projects, several projects at once, a restarted system)
 name: registry-consumer
 
 on:
@@ -14,9 +16,9 @@ on:
         required: false
         default: ''
       mode:
-        description: 'registry = the published package; candidate = the package of this branch'
+        description: 'registry = the published package; candidate = the package of this branch; bench = measurements'
         type: choice
-        options: [registry, candidate]
+        options: [registry, candidate, bench]
         default: registry
 
 permissions:
@@ -28,7 +30,7 @@ concurrency:
 
 jobs:
   consumer:
-    if: inputs.mode != 'candidate'
+    if: inputs.mode == 'registry'
     name: registry consumer ${{ matrix.os }} (${{ matrix.layout }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -98,6 +100,7 @@ jobs:
             tests/trace/b48/l1-graph-change.test.js \
             tests/trace/b48/l1-io-pressure.test.js \
             tests/mission/registryDestinationUnknown.test.js \
+            tests/index/provisionWorktreeNonAsciiPath.test.js \
             --reporter=default --reporter=json --outputFile.json="platform-tests-${{ matrix.os }}.json"
 
       - uses: actions/upload-artifact@v4
@@ -107,4 +110,99 @@ jobs:
           path: |
             platform-${{ matrix.os }}.json
             platform-tests-${{ matrix.os }}.json
+          if-no-files-found: warn
+
+  # Nothing before the measurement may start or install anything of this repository.
+  bench-first-start:
+    if: inputs.mode == 'bench'
+    name: first start ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Pin LF checkout and long paths
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Start the native program for the first time, then again
+        run: mkdir out && node scripts/bench/uve-first-start.mjs --again 50 --out out/first-start.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-first-start-${{ matrix.os }}
+          path: out/
+          if-no-files-found: warn
+
+  bench-engine:
+    if: inputs.mode == 'bench'
+    name: engine ${{ matrix.what }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [size-25k-50k, size-100k, size-150k, arms, projects, restart]
+    defaults:
+      run:
+        shell: bash
+    env:
+      WHAT: ${{ matrix.what }}
+    steps:
+      - name: Pin LF checkout and long paths
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      - name: Measure
+        run: |
+          mkdir out
+          scale() { node scripts/bench/uve-scale-shipped.mjs --workers 4 --out out/scale.json "$@"; }
+          case "$WHAT" in
+            size-25k-50k) scale --sizes 25000,50000 --full-max 50000 --shared-max 50000 ;;
+            size-100k) scale --sizes 100000 --full-max 100000 --shared-max 0 ;;
+            size-150k) scale --sizes 150000 --full-max 0 --run-max 100000 ;;
+            arms) node scripts/bench/uve-order-arms.mjs --arms-only --rounds 3 --out out/arms.json ;;
+            projects)
+              mkdir "$RUNNER_TEMP/real" && cd "$RUNNER_TEMP/real"
+              get() { git init -q "$1" && git -C "$1" fetch -q --depth 1 "https://github.com/$2" "$3" && git -C "$1" checkout -q FETCH_HEAD && (cd "$1" && npm install --ignore-scripts --legacy-peer-deps --no-audit --no-fund --loglevel=error); }
+              get ufo unjs/ufo f06c800d0c59f2a4a1b9ba65eb6cb61a84419be6
+              get commander tj/commander.js 395cf7145fe28122f5a69026b310e02df114f907
+              get defu unjs/defu 82632b66f5914e9946edce300e10633a3d5c0cb7
+              cd "$GITHUB_WORKSPACE"
+              node scripts/bench/uve-schedule-bench.mjs --reps 3 --scratch "$RUNNER_TEMP/s" --out out/projects.json --real "$RUNNER_TEMP/real/ufo,$RUNNER_TEMP/real/commander,$RUNNER_TEMP/real/defu" ;;
+            restart)
+              sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 qemu-utils cloud-image-utils > /dev/null
+              sudo chmod 666 /dev/kvm
+              bash scripts/bench/uve-restart-vm.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/vm" out/restart.json 2000 ;;
+          esac
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-${{ matrix.what }}
+          path: out/
           if-no-files-found: warn

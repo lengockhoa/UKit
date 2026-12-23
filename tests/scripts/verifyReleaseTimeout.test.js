@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
+import { EARLY_STEPS, failedStep } from '../helpers/releaseStepName.mjs';
 const REPO_ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // TASK-067 — BUG-C22-20: verify-release.mjs spawned children with no timeout —
@@ -127,7 +128,7 @@ describe('verify-release.mjs single-instance guard', () => {
     });
     expect(stale.status).toBe(1); // reached the (failing) first step instead of exit 3
     // The DAG starts several independent phases at once; whichever fails first is reported.
-    expect(`${stale.stdout}${stale.stderr}`).toMatch(/FAILED at step: /);
+    expect(EARLY_STEPS).toContain(failedStep(`${stale.stdout}${stale.stderr}`));
     expect(fs.existsSync(lock)).toBe(false); // released on exit
   });
 });

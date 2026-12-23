@@ -38,11 +38,11 @@ export function missionDir(projectRoot, mid) {
 function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
 }
-function writeJsonAtomic(file, obj) {
+function writeJsonAtomic(file, obj, { sync = true } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
   const fd = fs.openSync(tmp, 'w');
-  try { fs.writeSync(fd, JSON.stringify(obj)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  try { fs.writeSync(fd, JSON.stringify(obj)); if (sync) fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   fs.renameSync(tmp, file);
 }
 
@@ -605,4 +605,5 @@ export function writeSnapshot(projectRoot, mid, obj) {
 
 // Additive (WP3): shared JSON helpers for working/checkpoint/recall/restore/metrics.
 export function readJsonFile(file, fallback = null) { return readJson(file, fallback); }
-export function writeJsonAtomicFile(file, obj) { writeJsonAtomic(file, obj); }
+// sync:false only for a file that is rebuilt from the event log when it is missing, torn or stale.
+export function writeJsonAtomicFile(file, obj, opts) { writeJsonAtomic(file, obj, opts); }

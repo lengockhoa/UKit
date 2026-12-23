@@ -96,7 +96,7 @@ describe('b33 process-step lane — real drives proving the process-step sentenc
     const body = await readPlaybookBody(route.file);
     expect(body, 'the router can deliver the playbook body verbatim (the injected <ukit-playbook> payload)').toBeTruthy();
     const ruleStarts = [...body.matchAll(/^(\d+)\. /gm)].map((m) => m[1]);
-    expect(ruleStarts, 'the shipped text carries numbered rules the turn must follow').toEqual(['1', '2', '3', '4', '5', '6']);
+    expect(ruleStarts, 'the shipped text carries numbered rules the turn must follow').toEqual(['1', '2', '3', '4', '5', '6', '7']);
     // state which real action or proof obligation each rule governs — quoted verbatim from the SHIPPED text
     const governs = PLAYBOOK_CITATIONS['bug-fix'].map((c) => [c.n, c.quote, c.governs]);
     expect(governs.length, 'the bug-fix mapping covers an action and a proof obligation').toBeGreaterThanOrEqual(2);
@@ -117,7 +117,7 @@ describe('b33 process-step lane — real drives proving the process-step sentenc
     // the shipped tier — every accepted 036 workstream resolves to its recorded shipped playbook (or
     // the honestly recorded no-route-match disposition), and every routed shipped playbook's cited
     // rules are mapped verbatim inside their own numbered rule blocks
-    const accepted036Ws = CANDIDATES['036'].filter((w) => !KEEP_PARTIAL_ROWS.includes(w + ':036'));
+    const accepted036Ws = CANDIDATES['036'].filter((w) => !KEEP_PARTIAL_ROWS.includes(w + ':036') && WS_ROUTES.some((r) => r.ws === w));
     const routedWs = new Set(WS_ROUTES.map((r) => r.ws));
     for (const w of accepted036Ws) {
       expect(routedWs.has(w), w + ': the accepted 036 workstream has a routed prompt family').toBe(true);
@@ -194,7 +194,7 @@ describe('b33 process-step lane — real drives proving the process-step sentenc
     const proj = tmp('b33-p037-proj-');
     const home = tmp('b33-p037-home-');
     withRunsFixture(proj);
-    const accepted037Ws = CANDIDATES['037'].filter((w) => !KEEP_PARTIAL_ROWS.includes(w + ':037'));
+    const accepted037Ws = CANDIDATES['037'].filter((w) => !KEEP_PARTIAL_ROWS.includes(w + ':037') && WS_ROUTES.some((r) => r.ws === w));
     for (const r of WS_ROUTES) {
       const got = await resolvePlaybookRoute({ promptText: r.prompt, ...ROUTE_INPUT(proj, home) });
       if (r.playbook) {

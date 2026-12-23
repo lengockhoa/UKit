@@ -22,6 +22,14 @@ export const releaseSteps = [
     env: process.env,
   },
   {
+    // Known advisories of everything that ships (npm production tree, crates of the native engine) and credentials in
+    // packed files. Exit 3 (a source could not be reached) fails the phase like a finding: unchecked is not clean.
+    label: 'Security check (advisories of shipped dependencies, credentials in packed files)',
+    command: 'yarn',
+    args: ['security:check'],
+    env: process.env,
+  },
+  {
     // Repo-wide cheap gate: src/ modules with no importer anywhere (--strict exits 1 on orphans).
     label: 'Dead-code check (no orphan src modules)',
     command: 'yarn',

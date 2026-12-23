@@ -57,6 +57,8 @@ const ENTRIES = [
 const LEDGER_SITE_FILES = [
   'template_project/.claude/ukit/index/edit-graph.mjs',
   'template_project/.claude/ukit/index/lib/index-core.mjs',
+  // the shared reader of the project configuration over the one in the home directory; the proofs below still show no read on this path
+  'template_project/.claude/ukit/index/lib/kit.mjs',
   'template_project/.claude/ukit/index/lib/semantic-lane.mjs',
   'template_project/.claude/ukit/index/unic-decision.mjs',
   'template_project/.claude/ukit/index/uve.mjs',

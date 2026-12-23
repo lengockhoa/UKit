@@ -8,23 +8,25 @@ import { renderInstructionsFromDisk } from '../../src/render/instructionRenderer
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const REPO_OVERLAY = 'template_project/instructions/overlays/repo.md';
+const SOURCES = 'template_project/instructions/';
 
 describe('repo-only overlay stays out of the npm tarball', () => {
-  it('package.json files excludes the repo overlay', () => {
+  it('package.json files excludes the instruction sources, repo overlay included', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
-    expect(pkg.files).toContain(`!${REPO_OVERLAY}`);
+    expect(pkg.files).toContain(`!${SOURCES}**`);
   });
 
-  it('npm pack --dry-run does not list the repo overlay but keeps the other overlays', () => {
+  it('npm pack --dry-run lists the rendered instruction files but none of their sources', () => {
     const out = npmExecSync(['pack', '--dry-run', '--json', '--ignore-scripts'], {
       cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 120_000,
     });
     const paths = JSON.parse(out)[0].files.map((f) => f.path);
-    expect(paths).not.toContain(REPO_OVERLAY);
-    expect(paths).toContain('template_project/instructions/overlays/claude.md');
+    expect(fs.existsSync(path.join(repoRoot, REPO_OVERLAY))).toBe(true);
+    expect(paths.filter((p) => p.startsWith(SOURCES))).toEqual([]);
+    expect(paths).toEqual(expect.arrayContaining(['template_project/CLAUDE.md', 'template_project/AGENTS.md', 'template_project/.omp/RULES.md']));
   });
 
-  it('renderer skips the overlay when repo.md is absent (packed layout)', async () => {
+  it('renderer skips the overlay when repo.md is absent', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-no-repo-overlay-'));
     try {
       fs.cpSync(path.join(repoRoot, 'template_project/instructions'), path.join(root, 'template_project/instructions'), {

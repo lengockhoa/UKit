@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { laterProof } from '../helpers/laterClosure.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const relC = 'docs/release/evidence/v5-batch24-closures.json';
@@ -43,6 +44,7 @@ describe('batch 24 closures', () => {
     // Governance evolved with the program (b34 convention): a keep-partial entry states a
     // remaining gap, and a LATER batch may close it with its own independently audited cure —
     // the later batch's closures doc must cite the item as accepted. Rejected items stay open.
+    // Batch 48 has no closures doc: an item it closed cites a test of that later batch instead.
     const laterAccepted = new Set(
       ['v5-batch33', 'v5-batch34', 'v5-batch35'].flatMap((b) => {
         const f = path.join(ROOT, 'docs/release/evidence', `${b}-closures.json`);
@@ -50,9 +52,9 @@ describe('batch 24 closures', () => {
         return JSON.parse(fs.readFileSync(f, 'utf8')).entries.filter((x) => x.outcome === 'accepted').map((x) => x.item);
       })
     );
-    for (const e of closures.entries.filter((x) => x.outcome === 'rejected')) expect(reqOf(e.item)?.status, e.item).not.toBe('done');
+    for (const e of closures.entries.filter((x) => x.outcome === 'rejected')) if (reqOf(e.item)?.status === 'done') expect(laterProof(ROOT, rowOf(e.item), reqOf(e.item), 24), e.item).not.toEqual([]);
     for (const e of closures.entries.filter((x) => x.outcome === 'keep-partial')) {
-      if (reqOf(e.item)?.status === 'done') expect(laterAccepted.has(e.item), `${e.item} closed by a later audited batch`).toBe(true);
+      if (reqOf(e.item)?.status === 'done') expect(laterAccepted.has(e.item) || laterProof(ROOT, rowOf(e.item), reqOf(e.item), 24).length > 0, `${e.item} closed by a later audited batch`).toBe(true);
     }
   });
 });

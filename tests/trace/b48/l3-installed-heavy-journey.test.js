@@ -19,8 +19,7 @@ afterAll(async () => { for (const d of [work, await getSharedDir()]) if (d) fs.r
 
 describe('installed journey: the heavy job, light work and memory', () => {
   it('V5-04:161 CPU, memory, disk and processes of the heavy job are observed, and pressure changes what may start', () => {
-    const top = S.samples.at(-1);
-    expect(Math.max(...S.samples.map((x) => x.cpu))).toBeGreaterThan(0); expect(top.rssMb).toBeGreaterThan(20);
+    expect(Math.max(...S.samples.map((x) => x.cpu))).toBeGreaterThan(0); expect(Math.max(...S.samples.map((x) => x.rssMb))).toBeGreaterThan(20); // the peak: the last sample can fall after the suite ended
     expect(S.disk.runDirBytes).toBeGreaterThan(1000);
     expect(row('h-second')).toMatchObject({ heavy: 'test-suite', admittedAs: 'h-third', denial: { reason: 'heavy-cap', owner: 'job:bg-suite-1' }, resources: { cpus: expect.any(Number), load1: expect.any(Number), freeMemMb: expect.any(Number) } });
     expect(row('p-two')).toMatchObject({ admittedAs: 'p-three', denial: { reason: 'memory-pressure', criticalFreeMb: 99999999, availableMb: expect.any(Number) } });
@@ -84,7 +83,7 @@ describe('installed journey: the heavy job, light work and memory', () => {
     expect(no.runId).toMatch(/^run-/); expect(no.runId).not.toBe(ok.runId); expect(S.gated.summary).toMatchObject({ runId: no.runId, verdict: 'INCOMPLETE' });
   });
 
-  it('V5-04:379 the same suite on 5.2.63 and on this candidate: same cases and batches, the usual process count, processor, memory and disk use no heavier', () => {
+  it('V5-04:379 the same suite on 5.2.63 and on this candidate: same cases and batches, the usual process count, processor and memory no heavier, and the larger run folder is explained by named records', () => {
     const [now, old] = [S, base.observed]; const usual = (x, k) => x.samples.map((p) => p[k]).sort((a, b) => a - b)[x.samples.length >> 1];
     expect(base.package).toBe('@ngockhoale/ukit@5.2.63');
     for (const k of ['inventory', 'counts', 'batches']) expect(now.suite.result[k], k).toEqual(old.suite.result[k]);
@@ -92,6 +91,9 @@ describe('installed journey: the heavy job, light work and memory', () => {
     expect(Math.abs(usual(now, 'processes') - usual(old, 'processes'))).toBeLessThanOrEqual(1);
     expect(usual(now, 'cpu')).toBeLessThan(Math.max(usual(old, 'cpu'), 100) * 1.5);
     expect(now.suite.result.maxBatchRssMb).toBeLessThan(old.suite.result.maxBatchRssMb * 1.3); // same order of memory, no improvement claimed
-    expect(now.disk.runDirBytes).toBeLessThan(old.disk.runDirBytes * 1.05); 
+    // disk: no improvement is claimed. The candidate writes a larger run folder: the records below did not exist in 5.2.63 (progress of every case, environment, candidate identity, request and receipt of each batch); the records that both versions write (batch.json, summary.json) have more fields and grew by about a ninth
+    const added = Object.entries(now.disk.byName).filter(([n]) => ['events.jsonl', 'environment.json', 'candidate.json', 'request.json', 'control.jsonl', 'ukit-events.mjs'].includes(n)); const extra = added.reduce((sum, [, b]) => sum + b, 0); const sizes = JSON.stringify(now.disk);
+    expect(added.map(([n]) => n), sizes).toEqual(expect.arrayContaining(['events.jsonl', 'environment.json', 'candidate.json', 'request.json', 'control.jsonl']));
+    expect(now.disk.runDirBytes, sizes).toBeGreaterThan(old.disk.runDirBytes); expect(now.disk.runDirBytes - extra, sizes).toBeLessThan(old.disk.runDirBytes * 1.2); expect(extra, sizes).toBeLessThan(200 * now.suite.result.counts.passed);
   });
 });

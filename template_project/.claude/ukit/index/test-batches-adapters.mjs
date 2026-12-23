@@ -15,26 +15,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
-
-const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
-const rel = (root, p) => toPosix(path.isAbsolute(p) ? path.relative(root, p) : p);
-const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
-const workersOf = (ctx) => (Number.isInteger(ctx.workers) && ctx.workers > 1 ? ctx.workers : 1);
-// `-- <files> [flags]`: the leading paths choose what discovery lists. A batch already names its own files, and test runners add
-// up every path they get, so repeating them would run the whole selection again in each batch. A path that selects INSIDE a file
-// (`a.py::case`, `a.test.ts:12`) stays, and so does everything from the first bare option on: a word after it may be its value.
-export function batchExtra(extra = []) {
-  const bare = extra.findIndex((a) => /^-[^=]*$/.test(a));
-  const cut = bare < 0 ? extra.length : bare;
-  return [...extra.slice(0, cut).filter((a) => a.startsWith('-') || a.includes('::') || /:\d+$/.test(a)), ...extra.slice(cut)];
-}
-const tail = (s, n = 1500) => String(s ?? '').slice(-n);
-
-function run(cmd, args, { cwd, env, timeoutMs = 10 * 60 * 1000 } = {}) {
-  const res = spawnSync(cmd, args, { cwd, env: { ...process.env, ...(env ?? {}) }, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 256 * 1024 * 1024, windowsHide: true });
-  return { code: res.status, signal: res.signal, stdout: res.stdout ?? '', stderr: res.stderr ?? '', error: res.error };
-}
+import { batchExtra, itemsOf, linesOf, missingHint, nodeBin, readText, rel, run, tail, toPosix, workersOf } from './lib/batch-kit.mjs';
+import { junit } from './test-batches-junit.mjs';
+import { playwright } from './test-batches-playwright.mjs';
 
 // ------------------------------------------------------------------ pytest
 
@@ -284,6 +267,17 @@ def pytest_collection_finish(session):
         json.dump(out, f)
 `;
 
+// PYTEST_ADDOPTS reaches listing and run alike, so a test it leaves out would be missing without a trace. Options that choose
+// tests are taken from the command line (after `--`) and from the configuration only; a variable that carries one is not used.
+const CHOOSES = /^(?:-[a-zA-Z]*[kmxco](?:$|[^a-z])|-[kmco].|--(?:deselect|ignore|ignore-glob|lf|last-failed|ff|sw|stepwise|collect-only|co|maxfail|exitfirst|noconftest|confcutdir|rootdir|override-ini|config-file|pyargs|setup-only|setup-plan|fixtures|markers|version|help)(?:$|=|-))/;
+let said = false;
+export function pytestOptions(root, env = process.env) {
+  const words = (env.PYTEST_ADDOPTS ?? '').match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? []; const bad = words.map((w) => w.replace(/^["']|["']$/g, '')).find((w) => CHOOSES.test(w) || (!w.startsWith('-') && fs.existsSync(path.resolve(root, w.split('::')[0]))));
+  if (!bad) return {};
+  if (!said) { said = true; process.stderr.write('[test-batches] PYTEST_ADDOPTS is not used: it holds an option that chooses which tests run; pass that after -- instead\n'); }
+  return { PYTEST_ADDOPTS: '' };
+}
+
 const pytest = {
   name: 'pytest',
   // Node ids select single cases, so an oversized file may be split into id chunks (opt-in --split-oversized).
@@ -293,7 +287,7 @@ const pytest = {
     const dir = fs.mkdtempSync(path.join(ctx.tmpDir ?? os.tmpdir(), 'collect-')); const report = path.join(dir, 'collected.json');
     try {
       fs.writeFileSync(path.join(dir, 'ukit_collect.py'), PYTEST_COLLECT_PLUGIN);
-      const res = run(py, ['-m', 'pytest', '--collect-only', '-q', '-p', 'no:cacheprovider', '-p', 'ukit_collect', ...ctx.extra, ...(ctx.collectFiles ?? [])], { cwd: ctx.root, env: { UKIT_COLLECT_REPORT: report, UKIT_COLLECT_FILES_ONLY: ctx.filesOnly ? '1' : '', PYTHONPATH: [dir, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter), PYTHONDONTWRITEBYTECODE: '1' } });
+      const res = run(py, ['-m', 'pytest', '--collect-only', '-q', '-p', 'no:cacheprovider', '-p', 'ukit_collect', ...ctx.extra, ...(ctx.collectFiles ?? [])], { cwd: ctx.root, env: { ...pytestOptions(ctx.root), UKIT_COLLECT_REPORT: report, UKIT_COLLECT_FILES_ONLY: ctx.filesOnly ? '1' : '', PYTHONPATH: [dir, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter), PYTHONDONTWRITEBYTECODE: '1' } });
       if (res.error) return { ok: false, error: `pytest discovery could not start: ${res.error.message}` };
       let got = null; try { got = JSON.parse(fs.readFileSync(report, 'utf8')); } catch { /* collection stopped before the end */ }
       if ((res.code !== 0 && res.code !== 5) || !Array.isArray(got?.tests)) return { ok: false, version: got?.version ?? null, error: `pytest collection failed (exit ${res.code}) — collection errors must be fixed before a full run:\n${tail(res.stdout + res.stderr)}` };
@@ -307,14 +301,13 @@ const pytest = {
     if (ctx.resourceWarnings) args.push('-W', 'error::ResourceWarning');
     args.push(...batchExtra(ctx.extra), ...files);
     const pp = [ctx.pluginDir, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter);
-    return { cmd: pythonCmd(ctx), args, env: { UKIT_BATCH_REPORT: report, PYTHONPATH: pp, PYTHONDONTWRITEBYTECODE: '1' } };
+    return { cmd: pythonCmd(ctx), args, env: { ...pytestOptions(ctx.root), UKIT_BATCH_REPORT: report, PYTHONPATH: pp, PYTHONDONTWRITEBYTECODE: '1' } };
   },
   parseReport(ctx, files, report) {
-    const text = readText(report);
-    if (text == null) return { ok: false, results: [], fileErrors: [], error: 'no result file written (process died before the first test finished?)' };
+    if (!fs.existsSync(report)) return { ok: false, results: [], fileErrors: [], error: 'no result file written (process died before the first test finished?)' };
     const results = [];
     let session = null;
-    for (const line of text.split('\n')) {
+    for (const line of linesOf(report)) {
       if (!line.trim()) continue;
       let row; try { row = JSON.parse(line); } catch { continue; }
       if (row.session) { session = row; continue; }
@@ -343,13 +336,13 @@ export function parseCargoPackageName(toml) {
 
 // Result lines of libtest. A `Running <kind> <path> (...)` header (also `Doc-tests <crate>`) names the target the
 // following `test <name> ... <status>` rows belong to; `test result: ok. N passed; M failed; ...` closes it.
-export function parseCargoTestOutput(stdout) {
+export function parseCargoTestOutput(stdout) { // the text, or its lines one by one
   const results = [];
   const summaries = [];
   const fileErrors = [];
   let file = null;
   const map = { ok: 'passed', FAILED: 'failed', ignored: 'skipped' };
-  for (const raw of String(stdout).split(/\r?\n/)) {
+  for (const raw of typeof stdout === 'string' ? stdout.split('\n') : stdout) {
     const line = raw.trim();
     const run = /^Running\s+(?:unittests\s+)?(\S+\.rs)\b/.exec(line);
     if (run) { file = toPosix(run[1]); continue; }
@@ -426,21 +419,26 @@ const cargoTargets = (ctx, files) => {
 // Cargo has no report file: this wrapper runs it, tees stdout into the report path and maps the libtest
 // failure exit (101) onto 1 so test failures stay "complete" while build errors / signals do not.
 const CARGO_WRAPPER = `const { spawnSync } = require('child_process');
-const fs = require('fs');
+const fs = require('fs'); const os = require('os'); const path = require('path'); const readline = require('readline');
 const [report, ...argv] = process.argv.slice(1);
-const r = spawnSync('cargo', argv, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
-const err = r.stderr || '';
-process.stderr.write(err);
+const dir = fs.mkdtempSync(path.join(process.env.UKIT_TEST_TMPDIR || os.tmpdir(), 'cargo-')); const files = ['out', 'err'].map((n) => path.join(dir, n));
+const fds = files.map((f) => fs.openSync(f, 'w'));
+const r = spawnSync('cargo', argv, { stdio: ['ignore', ...fds] });
+fds.forEach((fd) => fs.closeSync(fd));
+const each = async (file, on) => { for await (const line of readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity })) on(line); };
+(async () => {
 // Cargo prints each target header ("Running <path>", "Doc-tests <crate>") on stderr and libtest prints that
 // target's "running N tests" block on stdout, in the same order: re-attach the k-th header to the k-th block so
-// every result row keeps its target. Stderr error lines (compile/toolchain) are kept for the diagnosis.
-const headers = err.split(/\\r?\\n/).map((l) => l.trim()).filter((l) => /^(Running|Doc-tests)\\s/.test(l));
-const errors = err.split(/\\r?\\n/).map((l) => l.trim()).filter((l) => /^error(\\[E\\d+\\])?:/.test(l));
-let k = 0;
-const merged = (r.stdout || '').split('\\n').map((l) => (/^running \\d+ tests?$/.test(l.trim()) && k < headers.length ? headers[k++] + '\\n' + l : l)).join('\\n');
-fs.writeFileSync(report, merged + (errors.length ? '\\n' + errors.join('\\n') + '\\n' : '') + (r.error ? '\\nerror: ' + r.error.message + '\\n' : ''));
-process.stdout.write(r.stdout || '');
-process.exit(r.error ? 127 : r.status === 101 ? 1 : (r.status ?? 2));
+// every result row keeps its target. Stderr error lines (compile/toolchain) are kept for the diagnosis. Both are read line by line.
+const headers = []; const errors = []; let k = 0;
+await each(files[1], (line) => { process.stderr.write(line + '\\n'); const l = line.trim(); if (/^(Running|Doc-tests)\\s/.test(l)) headers.push(l); else if (/^error(\\[E\\d+\\])?:/.test(l)) errors.push(l); });
+const out = fs.openSync(report, 'w');
+await each(files[0], (line) => { process.stdout.write(line + '\\n'); fs.writeSync(out, (/^running \\d+ tests?$/.test(line.trim()) && k < headers.length ? headers[k++] + '\\n' : '') + line + '\\n'); });
+if (errors.length) fs.writeSync(out, errors.join('\\n') + '\\n');
+if (r.error) fs.writeSync(out, 'error: ' + r.error.message + '\\n');
+fs.closeSync(out); fs.rmSync(dir, { recursive: true, force: true });
+process.exitCode = r.error ? 127 : r.status === 101 ? 1 : (r.status ?? 2);
+})();
 `;
 
 const cargo = {
@@ -468,15 +466,20 @@ const cargo = {
     return { cmd: process.execPath, args: ['-e', CARGO_WRAPPER, report, ...args], env: {} };
   },
   parseReport(ctx, files, report) {
-    const text = readText(report);
-    if (text == null) return { ok: false, results: [], fileErrors: [], error: 'no result file written (cargo died before finishing?)' };
+    if (!fs.existsSync(report)) return { ok: false, results: [], fileErrors: [], error: 'no result file written (cargo died before finishing?)' };
     // V5-16 L287: an unavailable cargo/rustup toolchain is reported as such, never as a run with zero failures.
-    const missing = /error: spawn(?:Sync)? cargo (ENOENT|EACCES)/.exec(text);
-    const rustup = /error: (?:no override and no default toolchain|rustup could not choose a version of cargo|toolchain '[^']+' is not installed)[^\n]*/.exec(text);
+    let missing = null; let rustup = null;
+    const lines = function* lines() {
+      for (const line of linesOf(report)) {
+        missing ??= /error: spawn(?:Sync)? cargo (ENOENT|EACCES)/.exec(line);
+        rustup ??= /error: (?:no override and no default toolchain|rustup could not choose a version of cargo|toolchain '[^']+' is not installed).*/.exec(line);
+        yield line;
+      }
+    };
+    const parsed = parseCargoTestOutput(lines());
     if (missing || rustup) {
       return { ok: false, results: [], fileErrors: [], error: missing ? `cargo toolchain unavailable (${missing[1]}): install Rust via rustup and make cargo reachable on PATH` : `cargo toolchain unavailable: ${rustup[0].replace(/^error:\s*/, '')}; run rustup default stable or install the pinned toolchain` };
     }
-    const parsed = parseCargoTestOutput(text);
     if (!parsed.results.length && !parsed.summaries.length && parsed.fileErrors.length) {
       return { ok: false, results: [], fileErrors: parsed.fileErrors, error: `cargo test did not run any test: ${parsed.fileErrors[0].message}` };
     }
@@ -544,10 +547,10 @@ process.exit(code);
 `;
 
 /** Events of `go test -json`; the first line of the report names the packages and their files. A package that fails without a failed test is an error of its files. */
-export function parseGoEvents(text, wanted) {
+export function parseGoEvents(text, wanted) { // the text, or its lines one by one
   const packages = {}; const cases = new Map(); const output = new Map(); const ended = new Map(); let spawnError = null;
   const END = { pass: 'passed', fail: 'failed', skip: 'skipped' };
-  for (const line of String(text).split(/\r?\n/)) {
+  for (const line of typeof text === 'string' ? text.split('\n') : text) {
     if (!line.startsWith('{')) continue;
     let e; try { e = JSON.parse(line); } catch { continue; }
     if (e.packages) Object.assign(packages, e.packages);
@@ -598,32 +601,14 @@ const go = {
     return { cmd: process.execPath, args: ['-e', GO_WRAPPER, report, JSON.stringify({ runs, packages })], env: {} };
   },
   parseReport(ctx, files, report) {
-    const text = readText(report);
-    if (text == null) return { ok: false, results: [], fileErrors: [], error: 'no result file written (go died before finishing?)' };
-    const { results, fileErrors, spawnError } = parseGoEvents(text, files);
+    if (!fs.existsSync(report)) return { ok: false, results: [], fileErrors: [], error: 'no result file written (go died before finishing?)' };
+    const { results, fileErrors, spawnError } = parseGoEvents(linesOf(report), files);
     if (spawnError) return { ok: false, results: [], fileErrors: [], error: `go toolchain unavailable (${spawnError}): install Go and make go reachable on PATH` };
     return { ok: true, results, fileErrors };
   },
 };
 
 // ------------------------------------------------------------------ vitest / jest (shared JSON report shape)
-
-// Explains the common "framework not installed locally" failure instead of a bare npx error.
-function missingHint(ctx, name) {
-  return fs.existsSync(path.join(ctx.root, 'node_modules', name)) ? '' : ` — ${name} is not installed locally (no node_modules/${name}); install project dependencies first`;
-}
-
-// win32: Node >= 18.20.2/20.12.2 refuses to spawn a .cmd/.bat without a shell (EINVAL, CVE-2024-27980), so `npx.cmd`
-// can never start there. Run npm's own npx-cli.js (shipped next to node.exe on Windows) with this node instead.
-export function nodeBin(ctx, name, entry, { platform = process.platform, execPath = process.execPath, exists = fs.existsSync } = {}) {
-  const local = path.join(ctx.root, 'node_modules', name, entry);
-  if (exists(local)) return { cmd: execPath, pre: [local] };
-  if (platform === 'win32') {
-    const npxCli = path.join(path.dirname(execPath), 'node_modules', 'npm', 'bin', 'npx-cli.js');
-    if (exists(npxCli)) return { cmd: execPath, pre: [npxCli, '--no-install', name] };
-  }
-  return { cmd: platform === 'win32' ? 'npx.cmd' : 'npx', pre: ['--no-install', name] };
-}
 
 // Jest-compatible JSON (vitest --reporter=json mirrors it): testResults[].name = file, assertionResults[].
 export function parseJestLikeReport(root, files, json) {
@@ -680,6 +665,14 @@ export default class {
 }
 `;
 
+/** Major version of the runner that will start: vitest 4 dropped `--minWorkers` and `--poolOptions` and refuses to start with them. */
+const vitestMajor = (root) => {
+  for (let dir = path.resolve(root); ; dir = path.dirname(dir)) { // a workspace may keep it in a folder above
+    try { return Number.parseInt(JSON.parse(fs.readFileSync(path.join(dir, 'node_modules', 'vitest', 'package.json'), 'utf8')).version, 10) || 0; } catch { /* look above */ }
+    if (path.dirname(dir) === dir) return 0;
+  }
+};
+
 const vitest = {
   name: 'vitest',
   discover(ctx) {
@@ -705,17 +698,16 @@ const vitest = {
     return { ok: true, version, files, tests };
   },
   batchCommand(ctx, files, report) {
-    const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
-    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--disableConsoleIntercept', '--reporter=json', ...(ctx.reporterFile ? [`--reporter=${ctx.reporterFile}`] : []), `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...(ctx.reuse ? this.reuseArgs : []), ...batchExtra(ctx.extra)], env: {} };
+    const bin = nodeBin(ctx, 'vitest', 'vitest.mjs'); const v4 = vitestMajor(ctx.root) >= 4;
+    const workers = workersOf(ctx) > 1 && !(ctx.reuse && v4) ? [`--maxWorkers=${workersOf(ctx)}`, ...(v4 ? [] : ['--minWorkers=1'])] : ['--no-file-parallelism'];
+    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--disableConsoleIntercept', '--reporter=json', ...(ctx.reporterFile ? [`--reporter=${ctx.reporterFile}`] : []), `--outputFile=${report}`, ...workers, '--passWithNoTests', ...(ctx.reuse ? (v4 ? ['--pool=forks', '--no-isolate'] : this.reuseArgs) : []), ...batchExtra(ctx.extra)], env: {} };
   },
   // Persistent worker: ONE forked worker runs every file of the batch with module/global state shared (no isolate).
   // Only used for batches the planner marked `reuse`; the runner verifies hygiene and falls back to a fresh process.
   reuseArgs: ['--pool=forks', '--poolOptions.forks.singleFork', '--poolOptions.forks.isolate=false'],
   parseReport(ctx, files, report) {
-    const text = readText(report);
-    if (text == null) return { ok: false, results: [], fileErrors: [], error: 'no JSON report written' };
-    let json; try { json = JSON.parse(text); } catch (e) { return { ok: false, results: [], fileErrors: [], error: `unreadable JSON report: ${e.message}` }; }
-    return { ok: true, ...parseJestLikeReport(ctx.root, files, json) };
+    if (!fs.existsSync(report)) return { ok: false, results: [], fileErrors: [], error: 'no JSON report written' };
+    try { return { ok: true, ...parseJestLikeReport(ctx.root, files, { testResults: itemsOf(report, 'testResults') }) }; } catch (e) { return { ok: false, results: [], fileErrors: [], error: `unreadable JSON report: ${e.message}` }; }
   },
   leakCommand(ctx, file, samples) {
     const cmd = this.batchCommand(ctx, [file], path.join(ctx.tmpDir, 'leak-report.json'));
@@ -776,7 +768,8 @@ if (out) {
 }
 `;
 
-export const ADAPTERS = Object.freeze({ pytest, vitest, jest, cargo, go });
+export { batchExtra, nodeBin };
+export const ADAPTERS = Object.freeze({ pytest, vitest, jest, cargo, go, junit, playwright });
 
 // ------------------------------------------------------------------ capability manifests (UVE worker protocol v1)
 //
@@ -821,6 +814,20 @@ export const ADAPTER_MANIFESTS = Object.freeze({
     isolation: { default: 'process-per-batch', fileIsolation: 'none', reuseSafe: false, reason: 'go test builds one program per package; its cases share that process' },
     instrumentation: { coverage: 'go test -cover (opt-in via ctx.extra)', learning: false, dependencyGraph: 'go list -deps (not wired)' },
     control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'test2json' },
+  }),
+  junit: manifest({
+    discovery: { granularity: 'file', cost: 'static' },
+    execution: { granularity: 'file', selectsIds: false },
+    isolation: { default: 'process-per-batch', fileIsolation: 'none', reuseSafe: false, reason: 'the build tool decides how many test classes share one Java process' },
+    instrumentation: { coverage: 'jacoco (the setup of the project)', learning: false, dependencyGraph: false },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'junit-xml' },
+  }),
+  playwright: manifest({
+    discovery: { granularity: 'case', cost: 'imports-files' },
+    execution: { granularity: 'file', selectsIds: false },
+    isolation: { default: 'process-per-batch', fileIsolation: 'none', reuseSafe: false, reason: 'one worker runs several files; servers and stored logins of the configuration are shared' },
+    instrumentation: { coverage: false, learning: false, dependencyGraph: false },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'json-report' },
   }),
   // Detectable but without a runner adapter: manifest only, so a future adapter starts from conservative facts.
   'node:test': manifest({

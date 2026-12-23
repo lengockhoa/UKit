@@ -53,5 +53,7 @@ for (const [p, f] of a) {
   if (!g || rest(f) !== rest(g) || !(drift <= 1)) mismatches += 1;
   else if (drift === 1) mtimeRoundingOnly += 1;
 }
+// A side whose files did not all reach the comparison was not compared: that is unknown, not zero differences.
+if (a.size !== js.files || b.size !== nat.files) mismatches = null;
 delete js.last; delete nat.last;
 console.log(JSON.stringify({ root, runs, mismatches, mtimeRoundingOnly, js, native: nat, speedup: +(js.medianMs / nat.medianMs).toFixed(2) }, null, 2));

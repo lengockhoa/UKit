@@ -134,7 +134,7 @@ describe('b48 l5: installed batch runner, observed', () => {
     const p = project(base, 'none', { 'package.json': '{"name":"none","scripts":{"test":"node t.js"}}', 't.js': "require('fs').writeFileSync('ran','1')\n" }, prefix);
     const r = batches(p, ['run', '--json'], env);
     expect(r.code).toBe(2);
-    expect(r.json).toMatchObject({ verdict: 'INCOMPLETE', exitCode: 2, timing: { executionMs: 0 }, error: expect.stringContaining('no supported test framework detected (pytest, vitest, jest, cargo, go)') });
+    expect(r.json).toMatchObject({ verdict: 'INCOMPLETE', exitCode: 2, timing: { executionMs: 0 }, error: expect.stringContaining('no supported test framework detected (pytest, vitest, jest, cargo, go, junit, playwright)') });
     expect(fs.existsSync(path.join(p, 'ran'))).toBe(false);
     // the condition is the scope: the same project becomes applicable once it declares a supported framework
     write(p, 'package.json', '{"name":"none","type":"module","devDependencies":{"vitest":"^2"}}');

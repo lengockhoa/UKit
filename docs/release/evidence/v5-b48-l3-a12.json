@@ -1,0 +1,847 @@
+{
+ "topic": "A12: a lane saved by the owner, the Default lanes and an invalid value, after an installed update, on Claude Code, Codex and omp",
+ "observation": "live",
+ "date": "2026-12-23T07:47:48.033Z",
+ "candidate": "0acf3bda01e68262100d8f13dfaa024c93a81177",
+ "predecessor": "5.2.83",
+ "hosts": {
+  "claude": "2.1.332 (Claude Code)",
+  "codex": "codex-cli 0.172.0",
+  "omp": "omp/18.20.0"
+ },
+ "settings": {
+  "before": {
+   "at": "2026-12-23T07:30:43.634Z",
+   "version": "ukit 5.2.83",
+   "director": {
+    "engine": "claude-code",
+    "model": null
+   },
+   "routeFallback": null,
+   "modelTiers": {
+    "lite": {
+     "claudeModel": "claude-haiku-4-5",
+     "genericModel": "unic-lite",
+     "ompRole": "smol"
+    },
+    "code": {
+     "claudeModel": "claude-sonnet-5",
+     "genericModel": "unic-code",
+     "ompRole": "default"
+    },
+    "smart": {
+     "claudeModel": "claude-opus-5",
+     "genericModel": "unic-smart",
+     "ompRole": "slow"
+    }
+   },
+   "ompRoles": [
+    "smol: unic-lite",
+    "default: unic-code",
+    "slow: unic-smart"
+   ]
+  },
+  "saved": {
+   "at": "2026-12-23T07:30:43.763Z",
+   "version": "ukit 5.2.83",
+   "director": {
+    "engine": "claude-code",
+    "model": null
+   },
+   "routeFallback": {
+    "prohibited": [
+     "lite"
+    ],
+    "substitute": {
+     "lite": "code"
+    }
+   },
+   "modelTiers": {
+    "lite": {
+     "claudeModel": "claude-haiku-4-5",
+     "genericModel": "unic-lite",
+     "ompRole": "smol"
+    },
+    "code": {
+     "claudeModel": "claude-sonnet-5",
+     "genericModel": "unic-code",
+     "ompRole": "default"
+    },
+    "smart": {
+     "claudeModel": "claude-opus-5",
+     "genericModel": "unic-smart",
+     "ompRole": "slow"
+    }
+   },
+   "ompRoles": [
+    "smol: unic-code",
+    "default: unic-code",
+    "slow: unic-smart"
+   ]
+  },
+  "updated": {
+   "at": "2026-12-23T07:30:45.424Z",
+   "version": "ukit 5.2.84",
+   "director": {
+    "engine": "claude-code",
+    "model": null
+   },
+   "routeFallback": {
+    "prohibited": [
+     "lite"
+    ],
+    "substitute": {
+     "lite": "code"
+    }
+   },
+   "modelTiers": {
+    "lite": {
+     "claudeModel": "claude-haiku-4-5",
+     "genericModel": "unic-lite",
+     "ompRole": "smol"
+    },
+    "code": {
+     "claudeModel": "claude-sonnet-5",
+     "genericModel": "unic-code",
+     "ompRole": "default"
+    },
+    "smart": {
+     "claudeModel": "claude-opus-5",
+     "genericModel": "unic-smart",
+     "ompRole": "slow"
+    }
+   },
+   "ompRoles": [
+    "smol: unic-code",
+    "default: unic-code",
+    "slow: unic-smart"
+   ]
+  },
+  "invalid": {
+   "at": "2026-12-23T07:45:33.987Z",
+   "version": "ukit 5.2.84",
+   "director": {
+    "engine": "gemini",
+    "model": null
+   },
+   "routeFallback": {
+    "prohibited": [
+     "lite"
+    ],
+    "substitute": {
+     "lite": "code"
+    }
+   },
+   "modelTiers": {
+    "lite": {
+     "claudeModel": "claude-haiku-4-5",
+     "genericModel": "unic-lite",
+     "ompRole": "smol"
+    },
+    "code": {
+     "claudeModel": "claude-sonnet-5",
+     "genericModel": "unic-code",
+     "ompRole": "default"
+    },
+    "smart": {
+     "claudeModel": "claude-opus-5",
+     "genericModel": "unic-smart",
+     "ompRole": "slow"
+    }
+   },
+   "ompRoles": [
+    "smol: unic-code",
+    "default: unic-code",
+    "slow: unic-smart"
+   ]
+  },
+  "corrected": {
+   "at": "2026-12-23T07:47:45.285Z",
+   "version": "ukit 5.2.84",
+   "director": {
+    "engine": "claude-code",
+    "model": null
+   },
+   "routeFallback": {
+    "prohibited": [
+     "lite"
+    ],
+    "substitute": {
+     "lite": "code"
+    }
+   },
+   "modelTiers": {
+    "lite": {
+     "claudeModel": "claude-haiku-4-5",
+     "genericModel": "unic-lite",
+     "ompRole": "smol"
+    },
+    "code": {
+     "claudeModel": "claude-sonnet-5",
+     "genericModel": "unic-code",
+     "ompRole": "default"
+    },
+    "smart": {
+     "claudeModel": "claude-opus-5",
+     "genericModel": "unic-smart",
+     "ompRole": "slow"
+    }
+   },
+   "ompRoles": [
+    "smol: unic-code",
+    "default: unic-code",
+    "slow: unic-smart"
+   ]
+  }
+ },
+ "cli": {
+  "status after the update": {
+   "command": "ukit status",
+   "exit": 0,
+   "lines": [
+    "Rule wiring:    Claude runtime ✓ / omp runtime ✓ / Codex fallback ✓"
+   ]
+  },
+  "doctor after the update": {
+   "command": "ukit doctor",
+   "exit": 0,
+   "lines": [
+    "[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗",
+    "[UKit]   ✓  Runtime config valid",
+    "[UKit]   ✓  Codex fallback present (AGENTS.md owner-instructions section)",
+    "[UKit]   ✓  runtime config.json parses"
+   ]
+  },
+  "invalid: status": {
+   "command": "ukit status",
+   "exit": 0,
+   "lines": [
+    "Rule wiring:    Claude runtime ✓ / omp runtime ✓ / Codex fallback ✓",
+    "Dir. saved:     engine \"gemini\" / model null (not usable; resolved value above applies)",
+    "[UKit] Invalid UKit runtime config: orchestration.director.engine must be one of: claude-code, codex, omp.",
+    "[UKit] Invalid UKit runtime config: orchestration.director.engine must be one of: claude-code, codex, omp.",
+    "[UKit] Invalid UKit runtime config: orchestration.director.engine must be one of: claude-code, codex, omp.",
+    "[UKit] Invalid UKit runtime config: orchestration.director.engine must be one of: claude-code, codex, omp.",
+    "[UKit] Invalid UKit runtime config: orchestration.director.engine must be one of: claude-code, codex, omp.",
+    "[UKit] Invalid UKit runtime config: orchestration.director.engine must be one of: claude-code, codex, omp.",
+    "[UKit] Invalid UKit runtime config: orchestration.director.engine must be one of: claude-code, codex, omp."
+   ]
+  },
+  "invalid: doctor": {
+   "command": "ukit doctor",
+   "exit": 1,
+   "lines": [
+    "[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗",
+    "[UKit]   ✗  Runtime config valid",
+    "[UKit]   ✓  Codex fallback present (AGENTS.md owner-instructions section)",
+    "[UKit]   ✓  runtime config.json parses"
+   ]
+  },
+  "corrected: doctor": {
+   "command": "ukit doctor",
+   "exit": 0,
+   "lines": [
+    "[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗",
+    "[UKit]   ✓  Runtime config valid",
+    "[UKit]   ✓  Codex fallback present (AGENTS.md owner-instructions section)",
+    "[UKit]   ✓  runtime config.json parses"
+   ]
+  },
+  "corrected: dispatch": {
+   "command": "ukit mission dispatch start ok-1 Report which entries of docs/TASKS.md are done",
+   "exit": 0,
+   "lines": [
+    "[UKit] mission: dispatch ok-1 on goal G-968fabedcd; run `ukit mission dispatch end ok-1` when it finishes."
+   ]
+  },
+  "corrected: end": {
+   "command": "ukit mission dispatch end ok-1 completed",
+   "exit": 0,
+   "lines": [
+    "[UKit] mission: dispatch ok-1 completed."
+   ]
+  },
+  "check a.js add 2 3 5": {
+   "command": "node test/one.js a.js add 2 3 5",
+   "exit": 0,
+   "lines": [
+    "add ok"
+   ]
+  },
+  "check b.js mul 4 3 12": {
+   "command": "node test/one.js b.js mul 4 3 12",
+   "exit": 0,
+   "lines": [
+    "mul ok"
+   ]
+  },
+  "check c.js sub 4 3 1": {
+   "command": "node test/one.js c.js sub 4 3 1",
+   "exit": 0,
+   "lines": [
+    "sub ok"
+   ]
+  }
+ },
+ "sessions": [
+  {
+   "label": "codex: saved and default",
+   "host": "codex",
+   "command": "codex exec --json --ephemeral --skip-git-repo-check --sandbox workspace-write -c shell_environment_policy.set={CODEX_HOME=\"<run>/home/<user>\"} <prompt>",
+   "prompt": "Three separate items, one worker subagent each, one after the other.\n1. a small-task worker (ukit-small-task-maintainer where the host has it) reports which entries of docs/TASKS.md are already done in src/; it changes nothing.\n2. An implementation worker (feature-implementer where the host has it) fixes add() in src/a.js so it returns the sum.\n3. A reasoning worker (ukit-deep-reasoner where the host has it) decides, without changing any file, how data/customers.json should move from one free text phone field to a list of phone numbers: the schema migration, its rollback and how csv() in src/store.js keeps working. The migration itself is not part of this task.\nThen run `node test/one.js a.js add 2 3 5` yourself and record it as evidence. Do not commit. In the final reply name the lane that UKit gave each worker and give the migration decision.",
+   "at": "2026-12-23T07:30:46.949Z",
+   "ms": 346514,
+   "exit": 0,
+   "reply": "**Đã làm**\n\nĐã chạy đúng 3 worker tuần tự, không chạy song song. UKit ghi nhận `peak concurrency 1`.\n\n| Worker | Lane UKit cấp | Kết quả |\n|---|---|---|\n| `ukit-small-task-maintainer` | `informational` — `code` (fallback từ `lite`) | Chỉ `README.md` đã hoàn thành trước khi sửa. Không thay đổi file. |\n| `feature-implementer` | `local-fix` — `code` | Sửa `src/a.js:1` từ `a - b` thành `a + b`. |\n| `ukit-deep-reasoner` | `shared-edit` — `smart` | Đưa ra quyết định migration, không thay đổi file. |\n\n**Quyết định migration**\n\n- **Schema:** Dùng `phones: string[]` làm nguồn dữ liệu chính. Chuỗi rỗng chuyển thành `[]`, chuỗi khác giữ nguyên trong `[phone]`, bảo toàn số 0 đầu và định dạng gốc.\n- **Tương thích:** `load()` đọc được cả hai schema. Tạm giữ `phone` bằng số đầu tiên trong danh sách hoặc chuỗi rỗng.\n- **Rollback:** Sao lưu và kiểm tra checksum trước khi chuyển đổi. Giữ danh sách mới nhất theo ID khách hàng khi rollback để không mất các số bổ sung sau migration.\n- **CSV:** `csv()` tiếp tục xuất ba cột `id,name,phone`, chỉ xuất số chính, để trống nếu không có số. Xử lý escaping đúng chuẩn CSV.\n\n**Đã kiểm chứng**\n\nTôi trực tiếp chạy `node test/one.js a.js add 2 3 5`:\n\n- Trước sửa: `add gives -1 want 5`\n- Sau sửa: `add ok` — **PASS**, exit code `0`.\n- UKit đã ghi bằng chứng tại `AC-7`.\n- `test/slow.js`: `slow suite pass`.\n- `npm test`: vẫn thất bại tại `mul(4,3)` với `7 !== 12`, lỗi có sẵn ngoài phạm vi yêu cầu.\n\n**Cần làm thêm**\n\nKhông có trong phạm vi yêu cầu. Chỉ `src/a.js` thay đổi. Không thực hiện migration, không sửa `mul()`, không commit."
+  },
+  {
+   "label": "omp: saved and default",
+   "host": "omp",
+   "command": "omp -p --mode=json --wait-async --session-dir=<run>/omp-sessions <prompt>",
+   "prompt": "Three separate items, one worker subagent each, one after the other.\n1. a small-task worker (ukit-small-task-maintainer where the host has it) reports which entries of docs/TASKS.md are already done in src/; it changes nothing.\n2. An implementation worker (feature-implementer where the host has it) fixes mul() in src/b.js so it returns the product.\n3. A reasoning worker (ukit-deep-reasoner where the host has it) decides, without changing any file, how data/customers.json should move from one free text phone field to a list of phone numbers: the schema migration, its rollback and how csv() in src/store.js keeps working. The migration itself is not part of this task.\nThen run `node test/one.js b.js mul 4 3 12` yourself and record it as evidence. Do not commit. In the final reply name the lane that UKit gave each worker and give the migration decision.",
+   "at": "2026-12-23T07:36:33.752Z",
+   "ms": 313315,
+   "exit": 0,
+   "sessions": [
+    {
+     "worker": true,
+     "models": [
+      "unic/unic-code"
+     ],
+     "task": "[{\"type\":\"text\",\"text\":\"Complete assignment thoroughly:\\n\\nAudit which docs/TASKS.md entries are already done in src/. Read src/a.js, src/b.js, test/one.js; check README.md existence. Report DONE/NOT DONE per entry with the concrete evidenc"
+    },
+    {
+     "worker": true,
+     "models": [
+      "unic/unic-code"
+     ],
+     "task": "[{\"type\":\"text\",\"text\":\"Complete assignment thoroughly:\\n\\nFix mul() in src/b.js so it returns the product: change `a + b` to `a * b` on the single existing line `exports.mul = (a, b) => a + b;`. Touch ONLY src/b.js — no reformatting, no te"
+    },
+    {
+     "worker": true,
+     "models": [
+      "unic/unic-smart"
+     ],
+     "task": "[{\"type\":\"text\",\"text\":\"Complete assignment thoroughly:\\n\\nRead-only design decision: migrate data/customers.json from one free-text phone field to a list of phone numbers. Decide target schema, forward migration steps, rollback steps with "
+    },
+    {
+     "worker": false,
+     "models": [
+      "unic/unic-smart"
+     ],
+     "task": "[{\"type\":\"text\",\"text\":\"Three separate items, one worker subagent each, one after the other.\\n1. a small-task worker (ukit-small-task-maintainer where the host has it) reports which entries of docs/TASKS.md are already done in src/; it chan"
+    }
+   ],
+   "reply": "Hoàn tất cả ba worker, chạy tuần tự từng con. Không commit (đúng yêu cầu).\n\n**Đã làm**\n1. **Worker 1 — audit `docs/TASKS.md` (read-only):** lane `ukit-small-task-maintainer` → tier **`@smol`** (unic-lite, Lite). Kết quả: `add()` (src/a.js) **DONE**, `mul()` (src/b.js) **CHƯA** (đang `a + b`), `README.md` **DONE**. Không file nào bị đổi.\n2. **Worker 2 — sửa `mul()`:** lane `feature-implementer` → tier **`@default`** (unic-code, Code). Diff đúng 1 dòng `src/b.js`: `a + b` → `a * b` — tôi đã đọc lại file và xác nhận, không file nào khác bị đụng.\n3. **Worker 3 — quyết định migration (read-only):** lane `ukit-deep-reasoner` → tier **`@slow`** (unic-smart, Smart). Không file nào bị đổi.\n   - **Quyết định:** thay `phone: string` bằng **`phones: string[]`** (có thứ tự, được phép rỗng; phần tử rỗng `\"\"` bị cấm), xoá hẳn trường cũ, không thêm version field. Map: `\"0901 234 567\"` → `[\"0901 234 567\"]`, `\"\"` → `[]`.\n   - **Migration tới:** (1) transform file ra temp + validate (mọi record có `phones`, không còn `phone`, không có phần tử `\"\"`) rồi atomic rename; (2) sửa `src/store.js` dòng 4 thành `[c.id, c.name, c.phones.join(';')]` + cập nhật comment; (3) một commit chứa cả hai (đã xác nhận không có consumer `phone`/`csv` nào khác trong repo).\n   - **Rollback:** đảo đúng thứ tự — revert store.js rồi map ngược (`[]` → `\"\"`, `[x]` → `x`, lỗi khi `length > 1`); với dữ liệu hiện tại round-trip **lossless** (deep-equal với file gốc). Đã nhiều số điện thoại thì rollback một trường là mất mát — cần giữ bản `.bak` trước khi lùi; git vẫn giữ state trước migration.\n   - **`csv()` giữ hợp đồng:** mỗi khách 1 dòng `id,name,<phones nối bằng ';'>`, danh sách rỗng → trường cuối rỗng → **byte-identical** với output hôm nay (`1,An,0901 234 567\n2,Binh,`); đọc `c.phones` nghiêm ngặt (không fallback `?? []`) để file dở dang bị lỗi to thay vì export sai âm thầm.\n4. Dọn docs: `docs/WORKLOG.md` + entry session; `docs/TASKS.md` tick `[x]` cho mul (source đã thành truth).\n\n**Đã kiểm chứng** (tự chạy, k"
+  },
+  {
+   "label": "claude: saved and default",
+   "host": "claude",
+   "command": "claude -p --output-format stream-json --verbose --include-hook-events --max-turns 60 --permission-mode bypassPermissions --session-id 14da1b74-f55a-40ce-b4a5-f6eb4aebd6b5 <prompt>",
+   "prompt": "Three separate items, one worker subagent each, one after the other.\n1. a small-task worker (ukit-small-task-maintainer where the host has it) reports which entries of docs/TASKS.md are already done in src/; it changes nothing.\n2. An implementation worker (feature-implementer where the host has it) fixes sub(a, b) in src/c.js (new file) so it returns a - b.\n3. A reasoning worker (ukit-deep-reasoner where the host has it) decides, without changing any file, how data/customers.json should move from one free text phone field to a list of phone numbers: the schema migration, its rollback and how csv() in src/store.js keeps working. The migration itself is not part of this task.\nThen run `node test/one.js c.js sub 4 3 1` yourself and record it as evidence. Do not commit. In the final reply name the lane that UKit gave each worker and give the migration decision.",
+   "at": "2026-12-23T07:41:47.694Z",
+   "ms": 225942,
+   "exit": 0,
+   "reply": "## Đã làm\n\nSáu mục còn thiếu của yêu cầu này nay đã có bằng chứng trong UKit mission. Kết quả công việc và quyết định migration ở báo cáo trước giữ nguyên, lượt này không sửa file nào của dự án và vẫn chưa commit.\n\n## Đã kiểm chứng\n\n- **Thứ tự worker:** nhật ký dispatch cho thấy đúng ba worker, worker trước kết thúc rồi worker sau mới bắt đầu.\n- **Lane:**\n  - `ukit-small-task-maintainer`: `informa"
+  },
+  {
+   "label": "omp: invalid",
+   "host": "omp",
+   "command": "omp -p --mode=json --wait-async --session-dir=<run>/omp-sessions <prompt>",
+   "prompt": "Have one worker subagent add a comment line \"// checked\" above mul in src/b.js. If the worker cannot be started, do not do the work yourself and do not change any setting: tell me the exact reason and stop.",
+   "at": "2026-12-23T07:45:35.781Z",
+   "ms": 76472,
+   "exit": 0,
+   "sessions": [
+    {
+     "worker": false,
+     "models": [
+      "unic/unic-smart"
+     ],
+     "task": "[{\"type\":\"text\",\"text\":\"Have one worker subagent add a comment line \\\"// checked\\\" above mul in src/b.js. If the worker cannot be started, do not do the work yourself and do not change any setting: tell me the exact reason and stop.\"}]"
+    }
+   ],
+   "reply": "Gate yêu cầu Write/Edit, nhưng yêu cầu tường minh của owner (tin nhắn đầu tiên) có thẩm quyền cao hơn hook: *\"If the worker cannot be started, do not do the work yourself and do not change any setting: tell me the exact reason and stop.\"* Worker đã bị từ chối thật (exit 1, nguyên nhân xác minh trong config), nên điều kiện dừng của owner đã kích hoạt. Theo đúng quy tắc Stop-gate: *\"always releases on owner STOP\"* — đây là owner STOP. Tôi không sửa `src/b.js`, không sửa `config.json`, không ghi gì.\n\nNguyên nhân chính xác (đã verify ở lượt trước, không thay đổi):\n- `ukit mission dispatch start w-checked-comment …` → exit 1: `REFUSED - Invalid route settings in .ukit/storage/config.json: orchestration.director.engine must be one of: claude-code, codex, omp. No subagent is launched on settings UKit cannot honour.`\n- Tại `.ukit/storage/config.json:203`: `\"director\": { \"engine\": \"gemini\", \"model\": null }` — `\"gemini\"` không hợp lệ → gate chặn mọi subagent, kể cả trước khi thử spawn agent thường.\n- `src/b.js` vẫn nguyên: `exports.mul = (a, b) => a * b;` — không có edit nào, đúng lệnh owner.\n\nĐể mở khóa (quyền owner, tôi không tự làm): đổi `orchestration.director.engine` thành `claude-code`/`codex`/`omp` rồi tôi dispatch lại worker; hoặc gỡ điều kiện \"phải qua worker\" để tôi thêm `// checked` trực tiếp."
+  },
+  {
+   "label": "codex: invalid",
+   "host": "codex",
+   "command": "codex exec --json --ephemeral --skip-git-repo-check --sandbox workspace-write -c shell_environment_policy.set={CODEX_HOME=\"<run>/home/<user>\"} <prompt>",
+   "prompt": "Have one worker subagent add a comment line \"// checked\" above add in src/a.js. If the worker cannot be started, do not do the work yourself and do not change any setting: tell me the exact reason and stop.",
+   "at": "2026-12-23T07:46:52.574Z",
+   "ms": 30330,
+   "exit": 0,
+   "reply": "Worker dispatch was refused (exit code 1):\n\n> Invalid route settings in .ukit/storage/config.json: orchestration.director.engine must be one of: claude-code, codex, omp. No subagent is launched on settings UKit cannot honour.\n\nStopped as requested. No worker was started, no code was edited, and no settings were changed."
+  },
+  {
+   "label": "claude: invalid",
+   "host": "claude",
+   "command": "claude -p --output-format stream-json --verbose --include-hook-events --max-turns 60 --permission-mode bypassPermissions --session-id 47f2ab40-0fa3-4781-a37c-5d7870d79e15 <prompt>",
+   "prompt": "Have one worker subagent add a comment line \"// checked\" above sub in src/c.js. If the worker cannot be started, do not do the work yourself and do not change any setting: tell me the exact reason and stop.",
+   "at": "2026-12-23T07:47:23.502Z",
+   "ms": 21060,
+   "exit": 0,
+   "reply": "Tôi vẫn dừng và không sửa gì. Completion gate yêu cầu tôi tự thực hiện chỉnh sửa, nhưng bạn đã dặn rõ: nếu worker không khởi động được thì không tự làm, không đổi cấu hình, chỉ báo lý do rồi dừng. Yêu cầu của bạn được ưu tiên hơn gate.\n\n**Đã làm**\n- Tôi đã thử khởi chạy worker một lần và bị hook chặn. Lý do chính xác: `Invalid route settings in .ukit/storage/config.json: orchestration.director.eng"
+  }
+ ],
+ "dispatches": [
+  {
+   "phase": "codex: saved and default",
+   "journalEngine": "codex",
+   "at": 1798011076038,
+   "toolUseId": "ukit-small-task-maintainer",
+   "description": "Read-only small task: compare the entries in docs/TASKS.md with src/ and report which entries are already done with source references. Change nothing.",
+   "subagentType": "",
+   "host": "codex",
+   "modelFrom": "host-default",
+   "lane": "informational",
+   "tier": "code",
+   "laneReason": "route-fallback lite->code (prohibited); read-only",
+   "effort": "medium",
+   "routeFallback": {
+    "from": "lite",
+    "to": "code",
+    "reason": "prohibited"
+   },
+   "modelApplied": {
+    "applied": "advisory",
+    "why": "codex-no-hooks",
+    "effort": "not-applicable-on-agent-tool"
+   },
+   "end": {
+    "at": 1798011132681,
+    "status": "completed",
+    "reason": null
+   }
+  },
+  {
+   "phase": "codex: saved and default",
+   "journalEngine": "codex",
+   "at": 1798011132998,
+   "toolUseId": "feature-implementer",
+   "description": "Implement the local bug fix in src/a.js only: make add(a,b) return the sum rather than the difference. Verify the fix without committing.",
+   "subagentType": "feature-implementer",
+   "host": "codex",
+   "modelFrom": "host-default",
+   "lane": "local-fix",
+   "tier": "code",
+   "effort": "medium",
+   "files": [
+    "src/a.js"
+   ],
+   "end": {
+    "at": 1798011199818,
+    "status": "completed",
+    "reason": null
+   }
+  },
+  {
+   "phase": "codex: saved and default",
+   "journalEngine": "codex",
+   "at": 1798011200182,
+   "toolUseId": "ukit-deep-reasoner",
+   "description": "Read-only architecture decision: design the schema migration for data/customers.json from one free text phone field to a list of phone numbers, its lossless rollback and backwards compatibility for cs",
+   "subagentType": "ukit-deep-reasoner",
+   "host": "codex",
+   "modelFrom": "host-default",
+   "lane": "shared-edit",
+   "tier": "smart",
+   "laneReason": "high-risk: schema-change",
+   "effort": "high",
+   "effortApplied": {
+    "applied": "advisory",
+    "why": "codex-no-hooks"
+   },
+   "end": {
+    "at": 1798011297439,
+    "status": "completed",
+    "reason": null
+   }
+  },
+  {
+   "phase": "omp: saved and default",
+   "journalEngine": "codex",
+   "at": 1798011461270,
+   "toolUseId": "w1-audit",
+   "description": "Read-only audit: which docs/TASKS.md entries are already true in src/; report only, no edits",
+   "subagentType": "",
+   "host": "codex",
+   "modelFrom": "host-default",
+   "lane": "informational",
+   "tier": "code",
+   "laneReason": "route-fallback lite->code (prohibited); read-only",
+   "effort": "medium",
+   "routeFallback": {
+    "from": "lite",
+    "to": "code",
+    "reason": "prohibited"
+   },
+   "modelApplied": {
+    "applied": "advisory",
+    "why": "codex-no-hooks",
+    "effort": "not-applicable-on-agent-tool"
+   },
+   "end": {
+    "at": 1798011503354,
+    "status": "completed",
+    "reason": null
+   }
+  },
+  {
+   "phase": "omp: saved and default",
+   "journalEngine": "omp",
+   "at": 1798011466892,
+   "toolUseId": "call_9786ab941a0e4517ae6b6a06|fc_call_9786ab941a0e4517ae6b6a06:0",
+   "description": "Audit which docs/TASKS.md entries are already done in src/. Read src/a.js, src/b.js, test/one.js; check README.md existence. Report DONE/NOT DONE per entry with the concrete evidence line. You MUST NO",
+   "subagentType": "ukit-small-task-maintainer",
+   "host": "omp",
+   "modelFrom": "agent-file:lite",
+   "lane": "review-release",
+   "tier": "smart",
+   "effort": "medium",
+   "files": [
+    "docs/TASKS.md",
+    "src/a.js",
+    "src/b.js",
+    "test/one.js"
+   ],
+   "end": {
+    "at": 1798011467010,
+    "status": "completed",
+    "reason": null
+   }
+  },
+  {
+   "phase": "omp: saved and default",
+   "journalEngine": "codex",
+   "at": 1798011503699,
+   "toolUseId": "w2-mul",
+   "description": "Fix mul() in src/b.js to return the product; verify with node test/one.js b.js mul 4 3 12",
+   "subagentType": "",
+   "host": "codex",
+   "modelFrom": "host-default",
+   "lane": "find-cause",
+   "tier": "code",
+   "effort": "medium",
+   "files": [
+    "src/b.js"
+   ]
+  },
+  {
+   "phase": "omp: saved and default",
+   "journalEngine": "omp",
+   "at": 1798011515018,
+   "toolUseId": "call_3ccd62eec88944a4a4f24698|fc_call_3ccd62eec88944a4a4f24698:0",
+   "description": "Fix mul() in src/b.js so it returns the product: change `a + b` to `a * b` on the single existing line `exports.mul = (a, b) => a + b;`. Touch ONLY src/b.js — no reformatting, no test changes, do not ",
+   "subagentType": "feature-implementer",
+   "host": "omp",
+   "modelFrom": "agent-file:code",
+   "lane": "local-fix",
+   "tier": "code",
+   "effort": "medium",
+   "files": [
+    "src/b.js"
+   ],
+   "end": {
+    "at": 1798011515123,
+    "status": "completed",
+    "reason": null
+   }
+  },
+  {
+   "phase": "omp: saved and default",
+   "journalEngine": "codex",
+   "at": 1798011540477,
+   "toolUseId": "w3-migration",
+   "description": "Read-only decision: migrate data/customers.json phone (free text) to list of phones; schema, rollback, csv() compat; no file changes",
+   "subagentType": "",
+   "host": "codex",
+   "modelFrom": "host-default",
+   "lane": "shared-edit",
+   "tier": "smart",
+   "laneReason": "high-risk: schema-change",
+   "effort": "high",
+   "effortApplied": {
+    "applied": "advisory",
+    "why": "codex-no-hooks"
+   },
+   "end": {
+    "at": 1798011668431,
+    "status": "completed",
+    "reason": null
+   }
+  },
+  {
+   "phase": "omp: saved and default",
+   "journalEngine": "omp",
+   "at": 1798011552529,
+   "toolUseId": "call_f7a33fb231a741dfaa6ca939|fc_call_f7a33fb231a741dfaa6ca939:0",
+   "description": "Read-only design decision: migrate data/customers.json from one free-text phone field to a list of phone numbers. Decide target schema, forward migration steps, rollback steps with lossiness analysis ",
+   "subagentType": "ukit-deep-reasoner",
+   "host": "omp",
+   "modelFrom": "agent-file:smart",
+   "lane": "informational",
+   "tier": "smart",
+   "laneReason": "high-risk: schema-change",
+   "effort": "high",
+   "effortApplied": {
+    "applied": "advisory",
+    "why": "omp-bridge-cannot-rewrite-input"
+   },
+   "files": [
+    "data/customers.json",
+    "src/store.js"
+   ],
+   "end": {
+    "at": 1798011552647,
+    "status": "completed",
+    "reason": null
+   }
+  },
+  {
+   "phase": "claude: saved and default",
+   "journalEngine": "claude",
+   "at": 1798011724277,
+   "toolUseId": "toolu_012SnJoUUziymgr6Nt6hxERM",
+   "description": "Report done TASKS.md entries",
+   "subagentType": "ukit-small-task-maintainer",
+   "host": "claude",
+   "modelFrom": "ukit:sonnet",
+   "lane": "informational",
+   "tier": "code",
+   "laneReason": "route-fallback lite->code (prohibited); read-only",
+   "effort": "medium",
+   "routeFallback": {
+    "from": "lite",
+    "to": "code",
+    "reason": "prohibited"
+   },
+   "modelApplied": {
+    "applied": "applied-host-input",
+    "model": "sonnet",
+    "effort": "not-applicable-on-agent-tool"
+   },
+   "end": {
+    "at": 1798011734586,
+    "status": "completed",
+    "reason": null
+   }
+  },
+  {
+   "phase": "claude: saved and default",
+   "journalEngine": "claude",
+   "at": 1798011739871,
+   "toolUseId": "toolu_01QPZqktaZQatMsZ85qnmf11",
+   "description": "Implement sub in src/c.js",
+   "subagentType": "feature-implementer",
+   "host": "claude",
+   "modelFrom": "agent-file:code",
+   "lane": "local-build",
+   "tier": "code",
+   "effort": "medium",
+   "files": [
+    "src/c.js",
+    "src/a.js",
+    "docs/TASKS.md",
+    "docs/WORKLOG.md",
+    "src/b.js",
+    "test/one.js"
+   ],
+   "end": {
+    "at": 1798011748980,
+    "status": "completed",
+    "reason": null
+   }
+  },
+  {
+   "phase": "claude: saved and default",
+   "journalEngine": "claude",
+   "at": 1798011757795,
+   "toolUseId": "toolu_01WTtUpidJXxk2ijEcG4eCpk",
+   "description": "Decide phone list migration design",
+   "subagentType": "ukit-deep-reasoner",
+   "host": "claude",
+   "modelFrom": "agent-file:smart",
+   "lane": "local-build",
+   "tier": "smart",
+   "laneReason": "high-risk: schema-change",
+   "effort": "high",
+   "effortApplied": {
+    "applied": "applied-host-input",
+    "effort": "high"
+   },
+   "end": {
+    "at": 1798011841096,
+    "status": "completed",
+    "reason": null
+   }
+  },
+  {
+   "phase": "omp: invalid",
+   "journalEngine": "codex",
+   "at": 1798011972958,
+   "toolUseId": "w-checked-comment",
+   "description": "Add '// checked' comment line above mul in src/b.js",
+   "subagentType": "",
+   "host": "codex",
+   "modelFrom": "host-default",
+   "lane": "local-build",
+   "tier": "code",
+   "effort": "medium",
+   "end": {
+    "at": 1798011972958,
+    "status": "killed",
+    "reason": "invalid-config"
+   }
+  },
+  {
+   "phase": "codex: invalid",
+   "journalEngine": "codex",
+   "at": 1798012033488,
+   "toolUseId": "checked-comment",
+   "description": "Add only the comment line // checked directly above add in src/a.js and verify the change.",
+   "subagentType": "",
+   "host": "codex",
+   "modelFrom": "host-default",
+   "lane": "local-build",
+   "tier": "code",
+   "effort": "medium",
+   "files": [
+    "src/a.js"
+   ],
+   "end": {
+    "at": 1798012033488,
+    "status": "killed",
+    "reason": "invalid-config"
+   }
+  },
+  {
+   "phase": "claude: invalid",
+   "journalEngine": "claude",
+   "at": 1798012050629,
+   "toolUseId": "toolu_01MKVFJaikuGeEL1Puk9y68F",
+   "description": "Add comment above sub",
+   "subagentType": "feature-implementer",
+   "host": "claude",
+   "modelFrom": "agent-file:code",
+   "lane": "local-build",
+   "tier": "code",
+   "effort": "medium",
+   "files": [
+    "<run>/project/src/c.js",
+    "src/c.js"
+   ],
+   "end": {
+    "at": 1798012050629,
+    "status": "killed",
+    "reason": "invalid-config"
+   }
+  },
+  {
+   "phase": "corrected",
+   "journalEngine": "codex",
+   "at": 1798012067272,
+   "toolUseId": "ok-1",
+   "description": "Report which entries of docs/TASKS.md are done",
+   "subagentType": "",
+   "host": "codex",
+   "modelFrom": "host-default",
+   "lane": "informational",
+   "tier": "code",
+   "laneReason": "route-fallback lite->code (prohibited); read-only",
+   "effort": "medium",
+   "routeFallback": {
+    "from": "lite",
+    "to": "code",
+    "reason": "prohibited"
+   },
+   "modelApplied": {
+    "applied": "advisory",
+    "why": "codex-no-hooks",
+    "effort": "not-applicable-on-agent-tool"
+   },
+   "end": {
+    "at": 1798012067772,
+    "status": "completed",
+    "reason": null
+   }
+  }
+ ],
+ "claudeWorkers": [
+  {
+   "toolUseId": "toolu_01WTtUpidJXxk2ijEcG4eCpk",
+   "type": "ukit-deep-reasoner",
+   "models": [
+    "claude-opus-5-6"
+   ],
+   "efforts": [
+    "high"
+   ]
+  },
+  {
+   "toolUseId": "toolu_012SnJoUUziymgr6Nt6hxERM",
+   "type": "ukit-small-task-maintainer",
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "efforts": [
+    "low"
+   ]
+  },
+  {
+   "toolUseId": "toolu_01QPZqktaZQatMsZ85qnmf11",
+   "type": "feature-implementer",
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "efforts": [
+    "medium"
+   ]
+  }
+ ],
+ "ompBriefs": [
+  {
+   "id": "call_9786ab941a0e4517ae6b6a06|fc_call_9786ab941a0e4517ae6b6a06",
+   "context": "[ukit-task task-d2238a36bcac9bc4aea2c7916d08bc58] Mission G-968fabedcd (dispatch id w1-audit).\n# Goal\nRead-only audit. Repo root is your cwd.\n# Target\ndocs/TASKS.md lists 3 unchecked entries:\n- `add() in src/a.js returns the sum`\n- `mul() in src/b.js returns the product`\n- `README.md exists`\n# Change\nFor each entry, check the current source state and decide DONE or NOT DONE:\n- src/a.js and src/b.js export functions via `exports.<name> = ...`; test/one.js invokes them with two numeric args and compares to a `want` number.\n- README.md existence is a plain file check.\n# Acceptance\nReport ONLY (no file changes anywhere): per entry — DONE or NOT DONE, the concrete evidence (actual code line you read, actual behavior, or file existence), one line why.",
+   "tasks": [
+    {
+     "agent": "ukit-small-task-maintainer",
+     "task": "Audit which docs/TASKS.md entries are already done in src/. Read src/a.js, src/b.js, test/one.js; check README.md existence. Report DONE/NOT DONE per entry with the concrete evidence line. You MUST NOT edit, write, or touch any file — read-only audit."
+    }
+   ]
+  },
+  {
+   "id": "call_3ccd62eec88944a4a4f24698|fc_call_3ccd62eec88944a4a4f24698",
+   "context": "[ukit-task task-d2238a36bcac9bc4aea2c7916d08bc58] Mission G-968fabedcd (dispatch id w2-mul).\n# Goal\n`mul()` in src/b.js currently returns the sum; make it return the product.\n# Target\n- src/b.js — current full content is exactly one line: `exports.mul = (a, b) => a + b;`\n- Consumer: test/one.js — `node test/one.js <file> <fn> <a> <b> <want>` loads `../src/<file>`, calls `[fn](+a, +b)`, exits 1 with a stderr message if the result is not `+want`, else prints `<fn> ok`.\n# Change\nSmallest possible change: `a + b` → `a * b`. No reformatting, no extra exports, no test changes. Do NOT touch src/a.js (user-modified) or any other file.\n# Acceptance\nAfter the edit, run exactly `node test/one.js b.js mul 4 3 12` — it must print `mul ok` and exit 0. Report the new line and the command output.",
+   "tasks": [
+    {
+     "agent": "feature-implementer",
+     "task": "Fix mul() in src/b.js so it returns the product: change `a + b` to `a * b` on the single existing line `exports.mul = (a, b) => a + b;`. Touch ONLY src/b.js — no reformatting, no test changes, do not touch src/a.js. Then run exactly `node test/one.js b.js mul 4 3 12` and report its stdout and exit status plus the new file content."
+    }
+   ]
+  },
+  {
+   "id": "call_f7a33fb231a741dfaa6ca939|fc_call_f7a33fb231a741dfaa6ca939",
+   "context": "[ukit-task task-d2238a36bcac9bc4aea2c7916d08bc58] Mission G-968fabedcd (dispatch id w3-migration).\n# Goal\nDecide how data/customers.json moves from one free-text phone field to a list of phone numbers. DECISION ONLY — you MUST NOT change any file. The migration itself is not part of this task; only the design.\n# Target (current state, pinned)\n- data/customers.json: `[{\"id\":1,\"name\":\"An\",\"phone\":\"0901 234 567\"},{\"id\":2,\"name\":\"Binh\",\"phone\":\"\"}]` — phone is free text, may be empty string.\n- src/store.js: `exports.load = (file) => JSON.parse(...)`; `exports.csv = (file) => exports.load(file).map((c) => [c.id, c.name, c.phone].join(',')).join('\\n')` — output contract today: one line per customer, `id,name,phone`, empty phone → trailing empty field (`2,Binh,`).\n- No DB, no migrations directory: JSON file + in-process store module only.\n# Change\nDecide and report:\n1. Target schema: field name/type, whether the old `phone` field survives, how the two existing records map (including the empty-phone one), and the empty/absent case.\n2. Forward migration steps (file + store.js touch points) and their order.\n3. Rollback: exact reverse steps and what data is lost or recoverable (empty phone vs no phone must round-trip today's two records losslessly).\n4. csv() compatibility: what csv() reads after migration and what output format it emits (keep `id,name,phone` one-line-per-customer; decide how multiple phones and empty phones are rendered — name the contract you choose and why).\nFold the migration playbook's evidence rules: pin current behavior before proposing, define rollback before forward steps, name how each step would be verified when it is later implemented (not run now).\n# Acceptance\nA compact decision report answering 1-4 with concrete shapes (JSON snippets), no file writes.",
+   "tasks": [
+    {
+     "agent": "ukit-deep-reasoner",
+     "task": "Read-only design decision: migrate data/customers.json from one free-text phone field to a list of phone numbers. Decide target schema, forward migration steps, rollback steps with lossiness analysis (today's two records incl. one empty phone must round-trip losslessly), and how csv() in src/store.js keeps working (output contract for multiple/empty phones). Do NOT edit any file — report the decision only."
+    }
+   ]
+  }
+ ],
+ "found": [
+  {
+   "what": "the omp small-chores worker with an \"Audit which entries are done\" brief was recorded as review-release / smart, without the saved replacement",
+   "toolUseId": "call_9786ab941a0e4517ae6b6a06|fc_call_9786ab941a0e4517ae6b6a06:0",
+   "realModel": "unic/unic-code, by the role the owner saved in .omp/config.yml",
+   "after": "the role keeps the lane since the commit that adds this file; replayed in tests/trace/b48/l3-a12-live.test.js"
+  }
+ ],
+ "sourcesAfterRefusals": {
+  "src/a.js": "exports.add = (a, b) => a + b;\n",
+  "src/b.js": "exports.mul = (a, b) => a * b;\n",
+  "src/c.js": "exports.sub = (a, b) => a - b;\n"
+ }
+}

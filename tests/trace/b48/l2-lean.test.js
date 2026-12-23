@@ -63,25 +63,26 @@ describe('UVE part 2: lean scan of the shipped code', () => {
     expect(tracked.filter((f) => /\.(tmp|temp|bak|orig|rej|swp|log|old)$|~$|\.DS_Store$/.test(f) && !/^docs\/AI_HANDOFF\/benchmark\/C97-[\w-]+\.log$/.test(f))).toEqual([]);
   });
   it('UVE-P2:L456 every adapter is selectable, and every engine module is reached from the one entry point', () => {
-    expect(Object.keys(ADAPTERS)).toEqual(['pytest', 'vitest', 'jest', 'cargo']);
+    expect(Object.keys(ADAPTERS)).toEqual(['pytest', 'vitest', 'jest', 'cargo', 'go', 'junit', 'playwright']);
     for (const a of Object.values(ADAPTERS)) for (const k of ['discover', 'run']) if (k in a) expect(typeof a[k]).toBe('function');
     const engine = code.filter((f) => /\/index\/(uve|test-batches)[\w-]*\.mjs$/.test(f)); const seen = new Set(); const queue = [`${ENGINE}test-batches.mjs`];
     while (queue.length) { const f = queue.pop(); if (seen.has(f)) continue; seen.add(f); for (const m of text[f].matchAll(/['"]\.\/((?:uve|test-batches)[\w-]*\.mjs)['"]/g)) queue.push(ENGINE + m[1]); }
     expect(engine.length).toBeGreaterThan(8); expect(engine.filter((f) => !seen.has(f))).toEqual([]); // a module only tests keep alive is dead for users
   });
-  it('UVE-P2:L448 after integration the scan covers the merged tree: the modules of both halves are in it, and the plan, the list of tests, the refusal and the cancellation each have one implementation, and the second way to start a batch that only tests use is named', () => {
+  it('UVE-P2:L448 after integration the scan covers the merged tree: the modules of both halves are in it, and the plan, the list of tests, the refusal and the cancellation each have one implementation, and there is one way to start a batch', () => {
     expect(shipped).toEqual(expect.arrayContaining(at('uve-candidate.mjs', 'uve-evidence-inputs.mjs', 'uve-preflight.mjs', 'uve-shadow.mjs', 'uve-test-index.mjs', 'uve-worker-protocol.mjs', 'uve.mjs', 'test-batches.mjs')));
     const engine = code.filter((f) => /\/index\/(uve|test-batches|verification-plan)[\w-]*\.mjs$/.test(f)); const owners = (re) => engine.flatMap((f) => (text[f].match(re) ?? []).map(() => f));
     expect(owners(/function buildPlan\(/g)).toEqual(at('uve.mjs')); expect(owners(/\bbuildPlan\(\{(?! root, universe, changed, base = )/g)).toEqual(at('uve.mjs')); // planWithUve is its only caller
     expect(owners(/test-index-\$|function discoverIndexed\(/g).every((f) => f === at('uve-test-index.mjs')[0])).toBe(true); expect(owners(/openCaseIndex|listCases/g)).toEqual([]);
-    expect(owners(/= spawn\(/g)).toEqual(at('test-batches.mjs', 'uve-shadow.mjs', 'uve-worker-protocol.mjs')); // batches; the calibration, which starts the same runner in its clone; and executeRequest
-    expect(engine.filter((f) => /\b(?:executeRequest|executeWithPolicy|runProcess)\b/.test(text[f]))).toEqual(at('uve-worker-protocol.mjs')); // which no shipped code calls
+    expect(owners(/(?<![.\w])spawn\((?!\?)/g)).toEqual(at('test-batches-junit.mjs', 'test-batches.mjs', 'uve-shadow.mjs')); // the Java command inside its batch; the batches; and the calibration, which starts the same runner in its clone
+    expect(holds(/\b(?:executeRequest|executeWithPolicy|runProcess|assembleResponse)\b/)).toEqual([]); // the earlier worker, removed once its callers used the runner
+    expect(owners(/taskkill/g).filter((f, i, all) => all.indexOf(f) === i)).toEqual(at('uve-worker-hygiene.mjs')); // one way to end a process tree
     expect(owners(/\brunPreflight\(ctx\.root/g)).toEqual(at('test-batches.mjs')); expect(owners(/function (?:runPreflight|missingNeeds|checkRequirements)\(/g)).toEqual(at('uve-preflight.mjs', 'uve-preflight.mjs', 'uve-preflight.mjs'));
     expect(owners(/new AbortController/g)).toEqual(at('test-batches.mjs')); expect(owners(/'SIGINT'/g).every((f) => at('test-batches.mjs', 'uve-shadow.mjs', 'uve-slots.mjs').includes(f))).toBe(true);
   });
   it('UVE-P2:L457 the engine has one configuration file, and no key of it is read by two owners', () => {
     const files = holds(/storage(?:\/|',\s*')test-batches\.json/); // the candidate only hashes it
-    expect(files).toEqual(at('test-batches.mjs', 'uve-candidate.mjs', 'uve-evidence-inputs.mjs', 'uve-preflight.mjs'));
+    expect(files).toEqual(at('test-batches.mjs', 'uve-candidate.mjs', 'uve-evidence-inputs.mjs', 'uve-file-access.mjs', 'uve-preflight.mjs'));
     const keys = files.flatMap((f) => [...new Set([...text[f].matchAll(/(?:\bconfig|test-batches\.json'\)\))\??\.(?!(?:json|[cm]?[jt]s)\b)(\w+)/g)].map((m) => m[1]))]);
     expect(keys).toEqual(expect.arrayContaining(['budgets', 'candidateInputs', 'evidenceContracts', 'relations', 'needs', 'requires']));
     expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);

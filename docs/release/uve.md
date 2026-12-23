@@ -7,6 +7,27 @@ Single engine: `template_project/.claude/ukit/index/uve.mjs` (dependency-free ES
 Every test file the runner lists gets exactly one status: `executed`, `cached`, `unaffected` or `required`. `assertInvariant` throws if the sum differs from
 the universe or a file is dropped/unknown. A ranker can only add `required`; removals are ignored and recorded.
 
+## Where verification data is stored
+
+Everything stays on this machine. UVE keeps data in the project and in one folder of the user:
+
+| Data | Place | Why there |
+|---|---|---|
+| Stored passes, run history, coverage, reports | `.ukit/storage/` of the project | They describe this checkout. They go away with it and git ignores them. |
+| Source index | `.cache/` of the project | Can be built again at any time. |
+| Signing key of stored passes, machine profile, worker slots | `.ukit` in the user's home folder | They belong to the user and the machine, not to one project. |
+| Copy of the tree while a run checks a snapshot | The system's temporary folder | Needed during the run only. |
+
+The home folder is `$HOME` on macOS and Linux and `%USERPROFILE%` on Windows. A dot-folder there is the application-data place that the
+tools UKit works with use on all three systems (`.claude`, `.codex`, `.omp`, `.npm`, `.cargo`). Reasons for not using
+`~/Library/Application Support`, `$XDG_DATA_HOME` and `%LOCALAPPDATA%`:
+
+- Existing installations already hold their key and profile in `~/.ukit`; a second place would leave two sources of truth.
+- One path per user works the same in all three supported agents and in containers that only set `HOME`.
+- What those folders give is kept: per user, local, no roaming copy (`%USERPROFILE%\.ukit` is outside `AppData\Roaming`), the key readable by the user only.
+
+`ukit uninstall` leaves `~/.ukit`, because other projects of the user may use it.
+
 ## Impact model
 Changed files = git (staged + unstaged + untracked) vs `--since`/HEAD, minus UKit-generated paths (`docs/memory/topics/**`, `.cache/**`,
 `.ukit/storage/**` except `config.json`). Reverse import closure over `.cache/index/imports.json` selects affected tests.
@@ -15,6 +36,8 @@ All tests become `required` when: index missing/inconsistent/older than a change
 deleted; package.json, lockfiles, vitest/jest config, test setup, `tests/helpers|fixtures`, `.env*`, `native/`, `prebuilds/`, claude settings, node-version
 pins; non-literal `import()`/`require()` in a changed file; node/platform change since the last UVE run. Files with a non-literal dynamic load, an unresolved
 import, or a textual reference to a changed file's basename are treated as extra seeds. A test the runner lists but the index lacks is `required`.
+Sessions of one worktree that ask the same impact or select question at the same moment share one run of the native program; a session takes the
+shared answer only if it is signed and nothing the program reads changed since it was asked, otherwise it asks for itself (`uve-inflight.mjs`).
 
 ## Evidence and gate
 `.ukit/storage/uve/evidence/<sha256>.json`, key = test content + transitive closure hashes + runner/version + config + lockfile + fixtures + node/platform + schema.
@@ -75,18 +98,33 @@ in the 5000-file kill run none was left. An orphan `.tmp` is not cleaned by reco
 **What "full system restart" is here: simulated.** SIGKILL of every writer process group (no flush/atexit) followed by a brand-new recovery process.
 The OS file cache was NOT dropped on this host (`sudo -n purge` needs a password; recorded as `fsCache.dropped=false`), so recovery numbers are warm-page-cache.
 Not simulated: reboot, power loss / lost un-fsynced writes, disk errors, other OSes (Windows/Linux unverified). Single machine, single run.
+A real restart and a power cut were measured later on a virtual Linux machine: [uve-scale.md](uve-scale.md#after-killed-processes-and-after-a-restart-of-the-machine).
 Lock-owner tests: `tests/native/impactLockOwner.test.js` (5 cases: dead pid < 1 s, live owner not stolen, no token / other host / legacy fall back, pid-reuse token mismatch).
 Regression tests: `tests/native/impactRecovery.test.js` (14 cases: corruption kinds, cache deletion, dead-owner lock, no pass/fail evidence, racing/killed writers; both engines).
 
-## Open gaps
-(Dated note, 2026-12-09: this paragraph is from the first 2026-12-07 run. A gate record now exists, `uve-evidence/gate.json`, and it is CLOSED on every platform; see "Gate production" below.)
-No gate written; larger seeded set needed. Index must be refreshed after each edit or everything is `required` (by design). Python/cargo adapters use the
-file universe but the import graph is JS/TS only, so non-JS projects fall to all-required. Plain `run` records receipts only, not a UVE plan.
+## What a project gets, and from when
+Every project with a supported UKit installation has the engine after `ukit install` or `ukit update`; there is nothing to switch on.
+- **At once:** the test index, the impact plan of a change, `run --changed` with its reasons, the advice after an edit, and the machine-wide slots.
+- **After its own calibration:** reuse of stored passes. It starts when the project's gate record is open: `uve shadow` followed by
+  `uve gate --evaluate`, or `autoCalibrate` below. Until then every selected test runs. UKit's own gate record is not passed on: it says
+  nothing about the tests of another project.
+- **Without the native program** (a platform without a prebuilt one, or `UKIT_NATIVE=0`): the index and the advice work, no test is skipped.
+
+The limits that remain are in `uve-scale.md`.
+
+## Calibration without a request: `autoCalibrate`
+The gate opens only after `uve shadow` (planted faults in a private clone, selection against the full suite). `"autoCalibrate": true` in
+`.ukit/storage/test-batches.json` lets a green `run --changed` with a closed gate start it by itself; `{ "minutes": 90 }` changes the time
+limit (60). It is off by default because it runs the whole suite about 25 times. Bounds: a detached process at the lowest priority that takes
+no run slot, so no run waits for it; once per commit and rule set and never two at a time; nothing on CI or for a release; nothing when
+25 times the measured run is longer than the limit; it stops itself when the time is over and removes its clone. A recorded result of the
+same rules stands, open or closed. State and output: `.ukit/storage/uve/auto-calibrate.json` and `.log`. The criteria of the gate are the same.
 
 ## Project policy: mandatory tests and required environment
 `.ukit/storage/test-batches.json` may hold `"mandatory": ["tests/smoke/**"]` (always selected by `--changed`, add-only) and
 `"requires": {"env": ["DATABASE_URL", "TZ=UTC"], "services": ["127.0.0.1:5432"]}`. `test-batches.mjs run` checks `requires` before discovery;
 if one does not hold, or a declared check cannot be performed, the run is INCOMPLETE (exit 2), names the cause and starts no test. Values are never printed.
+`"fileAccess": "restricted"` closes files outside the project to the tests (macOS, Linux with bubblewrap); see `uve-isolation.md`, "Files outside the project".
 `plan --changed --explain` lists the changed symbols, dependency edges and export contracts. Tests: `tests/trace/b48/l2-preflight.test.js`, `l2-change.test.js`.
 
 ## Runtime coverage lane (5.2.15, requirements 141-160)
@@ -117,7 +155,7 @@ Failing files seen before: 14 distinct; after: 13 distinct (the verify-release s
 
 Mechanics: `scripts/release/core-plan.mjs` (LPT balance by recorded per-file ms in `.cache/release-core/timing.json`;
 failed-last-run, then changed-since-last-tag or content-hash-drifted files first; hashing via the Rust `hash` op with JS
-fallback). The Rust kernel has no schedule op (`schedule` is only an error code), so planning is JS. Cheap gates (test
+fallback). The phases of the release check are planned in JS; the kernel's `schedule` op plans the batches of a test run. Cheap gates (test
 design audit, dead-code, render, doc preflight, skill audit, doc contracts, consistency) start first. `--collect-all`
 (or `UKIT_VERIFY_COLLECT_ALL=1`) runs every phase and lists all failures; result.json stays `failed`.
 
