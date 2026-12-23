@@ -88,11 +88,21 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
           cache = {
             runs: evs.filter((e) => e.kind === 'verify.run' && e.data?.status === 'passed' && sameCand(e.data.candidate)),
             dispatches: new Set(evs.filter((e) => e.kind === 'dispatch' && e.data?.toolUseId).map((e) => String(e.data.toolUseId))),
+            // work the controller gave to one named task proves that task only (an unnamed launch is bound to the active task as a guess)
+            named: new Map(evs.filter((e) => e.kind === 'dispatch' && e.data?.toolUseId && e.data?.taskNamed && e.data?.taskId).flatMap((e) => [[String(e.data.toolUseId), e.data.taskId], [`dispatch-${e.data.toolUseId}`, e.data.taskId]])),
             worktrees: new Set([
               ...evs.filter((e) => e.kind === 'dispatch' && e.data?.worktree).map((e) => String(e.data.worktree)),
               ...Object.keys(claimOwners(projectRoot)),
             ]),
             mutations: (plan?.mutations || []).filter((m) => m.status === 'success'),
+            // V5-08 (A16/A17): work whose recorded end is a failure, a timeout or a cancellation proves nothing, whatever a receipt
+            // written while it still ran says. Work that ended well at any point keeps its provenance.
+            failed: (() => {
+              const ends = evs.filter((e) => /^(job|goal\.job|dispatch)\.end$/.test(e.kind))
+                .map((e) => [String(e.data?.jobId || e.data?.taskId || e.data?.toolUseId || ''), /^(success|completed)$/.test(String(e.data?.outcome || e.data?.status || ''))]);
+              const good = new Set(ends.filter(([, ok]) => ok).map(([id]) => id));
+              return new Set(ends.filter(([id, ok]) => id && !ok && !good.has(id)).map(([id]) => id));
+            })(),
             planJobs: new Set([
               ...evs.filter((e) => e.kind === 'job.start' && e.data?.jobId).flatMap((e) => [String(e.data.jobId), String(e.data.hostId || e.data.jobId)]), // recorded jobs by either id, plan or not
               ...(plan?.jobs || []).map((j) => String(j.jobId || '')),
@@ -107,7 +117,8 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
           return journal().runs.find((e) => normCmd(e.data?.command || e.data?.invocation) === want
             || (e.data?.observed?.sha256 && String(ref).includes(e.data.observed.sha256))) || null;
         },
-        jobOf: (ref) => (journal().dispatches.has(String(ref)) || journal().planJobs.has(String(ref)) ? ref : null),
+        jobOf: (ref, taskId) => ((journal().dispatches.has(String(ref)) || journal().planJobs.has(String(ref))) && !journal().failed.has(String(ref))
+          && (!taskId || !journal().named.has(String(ref)) || journal().named.get(String(ref)) === taskId) ? ref : null),
         worktreeOf: (wt) => {
           const w = String(wt ?? '');
           if (journal().worktrees.has(w)) return w;
@@ -119,9 +130,9 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     const receiptBound = (e) => Boolean(
       (e.runBound && e.runBound.exitCode === 0)
       || (Array.isArray(e.files) && e.files.length > 0 && e.hashes)
-      || (e.jobId && receiptProvenance.jobOf(e.jobId))
+      || (e.jobId && receiptProvenance.jobOf(e.jobId, e.taskId))
       || (e.worktree && receiptProvenance.worktreeOf(e.worktree))
-      || receiptProvenance.runOf(e.ref) || receiptProvenance.jobOf(e.ref) || receiptProvenance.mutationOf(e.ref),
+      || receiptProvenance.runOf(e.ref) || receiptProvenance.jobOf(e.ref, e.taskId) || receiptProvenance.mutationOf(e.ref),
     );
     // A requirement whose verified ACs rest only on unbound receipts does not satisfy the audit: the acceptance
     // decision would rest on free-text claims instead of preserved relevant behavior (V5-09:438 / V5-10:415).

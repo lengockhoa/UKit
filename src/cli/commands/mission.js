@@ -63,15 +63,22 @@ async function findLedgerRunProof(projectRoot, ref, { now = Date.now() } = {}) {
   }
   dated.sort((a, b) => b.t - a.t);
   const want = normCmd(ref);
+  // V5-08 (A17): a background run is received long after it was launched, so its receipt is new while the source it tested may be old.
+  // It proves the current candidate only while the tree recorded at its launch is still the current one.
+  const led = await load(projectRoot, path.join('..', 'execution-ledger.mjs'));
+  // Claude Code and omp attach no exit code to a clean foreground result; the ledger marks it `host-contract` (the host reports a
+  // failing command as a failure). That mark counts like exit 0, for the tree it ran on.
+  const hostClean = (r) => r.exitProof === 'host-contract' && !Number.isFinite(r.exitCode) && /^(test-verified|check-only)$/.test(String(r.verdict?.kind));
+  const testedCurrentTree = (r) => (!r.backgroundCompletion && r.exitProof !== 'host-contract') || (Boolean(r.verdict) && led?.verdictCurrent?.(r.verdict, { cwd: projectRoot }).current === true);
   for (const { n } of dated.slice(0, 20)) {
     try {
       const raw = await fsp.readFile(path.join(dir, n), 'utf8');
       if (raw.length > 8_000_000) continue;
       const ledger = JSON.parse(raw);
       for (const r of [...(ledger.receipts || [])].reverse()) {
-        if (r?.kind === 'verification' && r.success === true && r.exitCode === 0 && !r.exitStatusUnproven
+        if (r?.kind === 'verification' && r.success === true && (r.exitCode === 0 || hostClean(r)) && !r.exitStatusUnproven
           && Number.isFinite(r.ts) && r.ts >= notBefore && r.ts <= now + 60_000
-          && normCmd(r.command) === want) return { exitCode: 0, source: `ledger:${n.replace(/\.json$/, '').slice(0, 24)}` };
+          && normCmd(r.command) === want && testedCurrentTree(r)) return { exitCode: 0, source: `ledger:${n.replace(/\.json$/, '').slice(0, 24)}` };
       }
     } catch { /* unreadable ledger: not proof */ }
   }

@@ -660,7 +660,7 @@
     "r657": "doc:docs/release/evidence/v5-b48-l4-speed-report.json",
     "r658": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:035 who may write is written down and was kept, nothing outside was changed, and each lasting effect has one controller in the shipped code",
     "r659": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:227 baseline, final value, memory and processes, and the change behind them are in the Vietnamese report",
-    "r660": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:482 A10, A22, A23, A24 and A27 each point to an existing case; A09 and the missing part of A24 say what is open",
+    "r660": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:482 A09, A10, A22, A23, A24 and A27 each point to an existing case",
     "r661": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:487 the baseline is named, was repeated with the same cases and the same verdict, and the report says under which conditions",
     "r662": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:488 the largest sinks are named operations: tools and model in the live fix, one expression in the index build",
     "r663": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:489 the elapsed time at one, four and eight jobs is given only for tasks that all passed",
@@ -670,7 +670,8 @@
     "r667": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:493 V5-12:495 the other parts of the proof have their cases, and before and after are stated with workload and conditions that compare",
     "r668": "test:tests/trace/b48/l4-reply-language.test.js#V5-12:017 live sessions: every finished candidate reply is Vietnamese for both request languages",
     "r669": "test:tests/trace/b48/l4-reply-language.test.js#V5-12:017 a stop that the completion gate continues also asks for the bound language, and only for it",
-    "r670": "test:tests/trace/b48/l4-owner-turns-b.test.js#V5-12:162 grants, preferences and routine confirmations are counted apart"
+    "r670": "test:tests/trace/b48/l4-owner-turns-b.test.js#V5-12:162 grants, preferences and routine confirmations are counted apart",
+    "r671": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:482 A09 eight real agents with one test file each overlapped, and with fewer slots the next one started when a slot opened"
   },
   "requirements": [
     {
@@ -5503,6 +5504,7 @@
       "status": "done",
       "evidence": [
         "r660",
+        "r671",
         "r657"
       ],
       "gap": ""
