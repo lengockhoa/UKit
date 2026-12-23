@@ -61,6 +61,7 @@ export async function recordPrompt(input = {}) {
       lang: detectLanguage(original).lang, text, textSha256: crypto.createHash('sha256').update(original).digest('hex'), truncated, ...(full || {}), redactions,
       origin: origin === 'system' ? 'system' : 'user', ownerStop: Boolean(ownerStop),
       ...(input.answers?.id ? { answers: { confirmationId: String(input.answers.id), kind: String(input.answers.kind || 'generic') } } : {}),
+      ...(input.asked?.length ? { asked: input.asked.map(String) } : {}), // effects the question a bare "ok" answers was about
       ...(typeof input.masterFile === 'string' && input.masterFile ? { masterFile: input.masterFile.split(path.sep).join('/') } : {}),
     };
     const base = path.join(missionDir(projectRoot, mid), 'journal');

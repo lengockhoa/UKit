@@ -2,6 +2,7 @@
 // that still answers signal 0. The retry must take the project lock over at once instead of waiting for a run that is over.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,6 +36,25 @@ describe('the project lock of a killed update', () => {
       expect(JSON.parse(fs.readFileSync(path.join(dir, 'install.lock'), 'utf8')).pid).toBe(holder.pid);
       vi.mocked(fs.readFileSync).mockRestore(); Object.defineProperty(process, 'platform', { value: real });
     }
+  });
+
+  it('two runs that find the same dead lock never change the project at the same time', async () => {
+    for (let round = 0; round < 10; round += 1) {
+      lock(2 ** 30);
+      let inside = 0; let most = 0;
+      const job = async () => { inside += 1; most = Math.max(most, inside); await new Promise((r) => { setTimeout(r, 5); }); inside -= 1; };
+      await Promise.all(Array.from({ length: 6 }, (_, i) => withInstallLock(meta(), { id: `i-${i}` }, job, { waitMs: 20_000, pollMs: 2 })));
+      expect(most).toBe(1);
+      expect(fs.readdirSync(dir)).toEqual([]);
+    }
+  });
+
+  it('a lock taken over between looking and clearing is kept', async () => {
+    lock(2 ** 30);
+    const write = fsp.writeFile.bind(fsp);
+    vi.spyOn(fsp, 'writeFile').mockImplementation(async (f, ...a) => { if (String(f).endsWith('.clearing')) lock(holder.pid); return write(f, ...a); });
+    await expect(attempt()).rejects.toMatchObject({ exitCode: INSTALL_BUSY_EXIT });
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'install.lock'), 'utf8')).pid).toBe(holder.pid);
   });
 
   it.runIf(real === 'linux')('V5-16:425 the same with a really uncollected process', async () => {

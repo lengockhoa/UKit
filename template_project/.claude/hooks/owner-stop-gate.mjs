@@ -4,6 +4,9 @@
 // edit, MCP call or subagent may start for that session or for a subagent it delegated. Matching is by the shared
 // dispatch point (every tool name), not a tool list, so a new or renamed tool cannot slip past it.
 //
+// The same step keeps the owner's narrower word: after "do not commit / push / tag / publish" a shell command that would
+// do it is refused until a later owner message asks for it (mission/effect-ban.mjs). Any other command goes through.
+//
 // Scope, stated honestly:
 //   * It prevents NEW starts. It cannot cancel an operation that is already running — that is the host's `session_stop`.
 //   * The one exception ends work: the host's stop call for a job THIS session launched (owner-stop-cancel.mjs).
@@ -48,6 +51,12 @@ function stopStateMayExist(root, ids) {
   return false;
 }
 
+const deny = (env, reason) => ({
+  code: env.UKIT_HOOK_CHAIN_RUNNER ? 2 : 0,
+  stdout: `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } })}\n`,
+  stderr: `BLOCKED: ${reason}\n`,
+});
+
 export async function runHook(ctx) {
   try {
     const payload = ctx?.payload || {};
@@ -70,17 +79,18 @@ export async function runHook(ctx) {
     if (stopped === TIMED_OUT) stopped = stopStateMayExist(root, ids);
     // Single truth: a STOP recorded in the mission journal also blocks (OR with the route-state marker, fail-open).
     if (!stopped) {
-      try { stopped = (await import('../ukit/runtime/mission/plan.mjs')).missionOwnerStopFor(root, ids); } catch { stopped = false; }
+      try {
+        const plan = await import('../ukit/runtime/mission/plan.mjs');
+        stopped = plan.missionOwnerStopFor(root, ids);
+        const command = payload.tool_input?.command;
+        const said = !stopped && typeof command === 'string' ? plan.ownerProhibits(root, ids, command, { transcriptPath: payload.transcript_path ?? payload.transcriptPath }) : null;
+        if (said) return deny(env, said);
+      } catch { stopped = false; }
     }
     if (!stopped) return { code: 0, stdout: '', stderr: '' };
     if (stopsOwnJob({ toolName: payload.tool_name, toolInput: payload.tool_input, transcriptPath: payload.transcript_path ?? payload.transcriptPath,
       delegated: Boolean(payload.agent_id || payload.ukit_parent_session_id) })) return { code: 0, stdout: '', stderr: '' };
-    const inChain = Boolean(env.UKIT_HOOK_CHAIN_RUNNER);
-    return {
-      code: inChain ? 2 : 0,
-      stdout: `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: OWNER_STOP_REASON } })}\n`,
-      stderr: `BLOCKED: ${OWNER_STOP_REASON}\n`,
-    };
+    return deny(env, OWNER_STOP_REASON);
   } catch {
     return { code: 0, stdout: '', stderr: '' };
   }

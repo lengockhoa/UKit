@@ -72,7 +72,7 @@ import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, readScopeRef, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts, readPromptText } from './journal.mjs';
-import { bannedEffect, commandEffects, standingEffectBans } from './effect-ban.mjs';
+import { bannedEffect, buttonAnswers, commandEffects, standingEffectBans } from './effect-ban.mjs';
 import { classifyKind } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
@@ -459,10 +459,39 @@ function lastOwnerStop(projectRoot, missionId) {
 }
 
 /** Effects (commit/push/tag/publish) the owner's own prompts still forbid in this mission: effect-ban.mjs. Fail-open. */
-export function ownerEffectBans(projectRoot, missionId) {
+export function ownerEffectBans(projectRoot, missionId, answers = []) {
   try {
-    return standingEffectBans(listPrompts(projectRoot, missionId).map((p) => (p.truncated ? { ...p, text: readPromptText(projectRoot, missionId, p).text } : p)));
+    const said = listPrompts(projectRoot, missionId).map((p) => (p.truncated ? { ...p, text: readPromptText(projectRoot, missionId, p).text } : p));
+    return standingEffectBans(answers.length ? [...said, ...answers].sort((a, b) => +new Date(a.ts ?? 0) - +new Date(b.ts ?? 0)) : said);
   } catch { return {}; }
+}
+/**
+ * Before a shell command runs (owner-stop-gate.mjs, omp bridge): the reason it may not, or null. Only a command that would
+ * commit, push, tag or publish reads the journal; the transcript is read only when it is about to be refused. Fail-open.
+ */
+export function ownerProhibits(projectRoot, sessionIds, command, { transcriptPath = null } = {}) {
+  try {
+    const effects = commandEffects(command);
+    if (!effects.length) return null;
+    const sessions = readActive(projectRoot)?.sessions;
+    for (const raw of sessionIds) {
+      if (typeof raw !== 'string' || !raw.trim()) continue;
+      const mid = sessions?.[raw.trim().replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80)]?.missionId;
+      let said = mid && bannedEffect(ownerEffectBans(projectRoot, mid), effects);
+      if (said && transcriptPath) said = bannedEffect(ownerEffectBans(projectRoot, mid, buttonAnswers(fileTail(transcriptPath), +new Date(said.ts ?? 0))), effects);
+      if (said) return `The owner said "${said.text}" (${said.promptId}), so "${said.effect}" may not run until a later owner message asks for it in plain words or says yes to your question about it. Do not retry or work around it: finish the rest and say in the reply that this step waits for the owner.`;
+    }
+  } catch { /* fail-open */ }
+  return null;
+}
+function fileTail(file, max = 8 * 1024 * 1024) {
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const { size } = fs.fstatSync(fd);
+    const buf = Buffer.alloc(Math.min(size, max));
+    return buf.toString('utf8', 0, fs.readSync(fd, buf, 0, buf.length, size - buf.length));
+  } catch { return ''; } finally { if (fd !== undefined) fs.closeSync(fd); }
 }
 
 // Bounded expansion list: only undecided/declined entries are evicted (oldest first); an accepted one backs its x-<id> milestone.
@@ -889,7 +918,9 @@ export function publishChannel(command, configChannel = null) {
 export function guardCommand(command, { st = null, stop = false, configChannel = null, bans = null } = {}) {
   const text = String(command ?? '');
   const hit = SIDE_EFFECT.find(([re]) => re.test(text));
-  if (!hit) return { allowed: true, kind: null };
+  const said = bannedEffect(bans, commandEffects(text));
+  const prohibited = said && { allowed: false, kind: hit?.[1] ?? 'git', reason: 'owner-prohibited', effect: said.effect, promptId: said.promptId, detail: said.text };
+  if (!hit) return prohibited || { allowed: true, kind: null };
   if (stop || st?.ownerStop) return { allowed: false, kind: hit[1], reason: 'owner-stop' };
   { // every side effect in a compound command is checked against the plan's own exclusions and authorized effects
     for (const [re, kind] of SIDE_EFFECT) for (const m of text.matchAll(new RegExp(re.source, 'g'))) {
@@ -897,8 +928,7 @@ export function guardCommand(command, { st = null, stop = false, configChannel =
       if (!scope.ok) return { allowed: false, kind, reason: scope.reason, effect: scope.effect, detail: scope.detail };
     }
   }
-  const said = bannedEffect(bans, commandEffects(text));
-  if (said) return { allowed: false, kind: hit[1], reason: 'owner-prohibited', effect: said.effect, promptId: said.promptId, detail: said.text };
+  if (prohibited) return prohibited;
   if (hit[1] === 'publish') {
     const ch = publishChannel(text, configChannel);
     if (st && !st.implicit) {

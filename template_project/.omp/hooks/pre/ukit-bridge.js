@@ -318,6 +318,19 @@ export async function ownerStopBlocksStart(projectRoot, event = {}, context = {}
   }
 }
 
+// "Do not commit / push / tag / publish" from the owner, before the shell command that would do it: the reason, or null.
+async function ownerProhibitsCommand(projectRoot, event = {}, context = {}) {
+  try {
+    const command = (event.input ?? event.toolInput ?? event.args)?.command;
+    if (typeof command !== 'string') return null;
+    const meta = runtimeMetadata(event, context);
+    return (await import('../../../.claude/ukit/runtime/mission/plan.mjs')).ownerProhibits(projectRoot,
+      [meta.sessionId, context?.sessionManager?.getSessionId?.(), meta.parentSessionId], command, { transcriptPath: meta.transcriptPath });
+  } catch {
+    return null;
+  }
+}
+
 // The one call a standing STOP lets through: omp's own cancel (write proc://<id>/kill) for a job this session launched.
 async function ownerStopAllowsCancel(event = {}, context = {}) {
   try {
@@ -1033,6 +1046,8 @@ export async function runToolCall(pi, event, { projectRoot, context: extensionCo
   if (await ownerStopBlocksStart(projectRoot, event, extensionContext) && !(await ownerStopAllowsCancel(event, extensionContext))) {
     return { block: true, toolName: null, invoked: [], context: [], reason: OWNER_STOP_START_REASON };
   }
+  const prohibited = await ownerProhibitsCommand(projectRoot, event, extensionContext);
+  if (prohibited) return { block: true, toolName: null, invoked: [], context: [], reason: prohibited };
   const rawToolName = event.toolName ?? event.tool;
   if (String(rawToolName ?? '').trim().toLowerCase() === 'eval') {
     const allowed = allowUnsafeEval ?? await readAllowUnsafeEval(projectRoot);

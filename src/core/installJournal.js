@@ -52,6 +52,7 @@ export async function withInstallLock(installMetaPath, operation, fn, { waitMs =
   let vanished = 0;
   let told = false;
   let unreadable = 0;
+  let stuck = 0;
   for (;;) {
     try {
       made = (await fs.mkdir(path.dirname(file), { recursive: true })) ?? made;
@@ -64,12 +65,24 @@ export async function withInstallLock(installMetaPath, operation, fn, { waitMs =
       if (error?.code !== 'EEXIST') break;
     }
     let holder = null;
-    try { holder = JSON.parse(await fs.readFile(file, 'utf8')); } catch { /* being written or torn */ }
+    const text = await fs.readFile(file, 'utf8').catch(() => null);
+    try { holder = JSON.parse(text); } catch { /* being written or torn */ }
     // An unreadable lock is given time to be written before it counts as abandoned.
     if (holder ? !pidAlive(holder.pid) : (unreadable += 1) > 10) {
-      await fs.rm(file, { force: true }).catch(() => {});
       unreadable = 0;
-      if (fsSync.existsSync(file)) break;
+      // One waiter at a time clears it, and only while it is still the dead one: another may already have taken it over.
+      const clearing = `${file}.clearing`;
+      try {
+        await fs.writeFile(clearing, '', { flag: 'wx' });
+        try {
+          if (await fs.readFile(file, 'utf8').catch(() => null) === text) await fs.rm(file, { force: true });
+        } finally { await fs.rm(clearing, { force: true }); }
+      } catch (error) {
+        if (error?.code !== 'EEXIST' && (stuck += 1) > 5) break;
+        const age = await fs.stat(clearing).then((s) => Date.now() - s.mtimeMs, () => 0);
+        if (age > 10_000) await fs.rm(clearing, { force: true }).catch(() => {});
+        await new Promise((resolve) => { setTimeout(resolve, pollMs); });
+      }
       continue;
     }
     if (Date.now() >= deadline) {

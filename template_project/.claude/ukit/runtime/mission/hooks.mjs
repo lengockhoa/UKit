@@ -39,6 +39,7 @@ import { launchedJobs } from '../owner-stop-cancel.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
 import { extractRequirements, isBareGoOn, otherSessionReqs, isRestrictionReq as isRestriction, isTurnLimit } from './classify.mjs';
 import { bareAnswerOf } from '../pending-confirmation.mjs';
+import { askedEffects, isBareYes } from './effect-ban.mjs';
 import { detectMaterials, refreshMaterials } from './materials.mjs';
 import { bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
 
@@ -185,7 +186,8 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const ownerStop = system ? false : await ownerStopOf(payload, text);
     const rawSid = [payload?.session_id, payload?.sessionId].find((v) => typeof v === 'string' && v) || null;
     const landed = system && /<task-notification>/.test(text) ? await notificationStep({ projectRoot, sessionKey, text }) : '';
-    const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop, masterFile: payload?.ukit_master_file, answers: system || ownerStop ? null : bareAnswerOf({ projectRoot, sessionId: rawSid, reply: text }) });
+    const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop, masterFile: payload?.ukit_master_file, answers: system || ownerStop ? null : bareAnswerOf({ projectRoot, sessionId: rawSid, reply: text }),
+      asked: !system && isBareYes(text) && payload?.transcript_path ? askedEffects(lastAssistantText(payload.transcript_path)) : null });
     if (!r?.ok || system) return landed || '';
     if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
