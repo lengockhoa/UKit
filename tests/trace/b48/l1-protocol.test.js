@@ -212,7 +212,7 @@ describe('UVE protocol validation in the batch runner', () => {
   it('UVE:597 the manifest states coverage and dependency instrumentation, and the runner instruments exactly where it says so', () => {
     const c = ctx({ learnCoverage: true }); const dir = path.join(p.home, 'cov');
     const wired = Object.keys(ADAPTERS).filter((n) => coverageEnv(c, ADAPTERS[n], batch(), dir).dir);
-    expect(wired).toEqual(Object.keys(ADAPTERS).filter((n) => /v8/.test(adapterManifest(n).instrumentation.coverage)));
-    for (const n of Object.keys(ADAPTERS)) expect(adapterManifest(n).instrumentation).toHaveProperty('dependencyGraph');
+    expect(wired).toEqual(Object.keys(ADAPTERS).filter((n) => adapterManifest(n).instrumentation.learning));
+    for (const n of Object.keys(ADAPTERS)) for (const k of ['coverage', 'learning', 'dependencyGraph']) expect(adapterManifest(n).instrumentation).toHaveProperty(k);
   });
 });

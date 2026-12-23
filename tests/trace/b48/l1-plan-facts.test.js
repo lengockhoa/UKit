@@ -67,12 +67,12 @@ describe('changes that widen the plan', () => {
 });
 
 describe('where the time goes', () => {
-  it('UVE:397 discovery, dependency analysis, model, ranking and scheduling are timed apart and shown in the summary', async () => {
+  it('UVE:397 UVE:486 discovery, dependency analysis, result caching, model, ranking and scheduling are timed apart and shown in the summary', async () => {
     const p = await passed({ [A]: t("import { v } from '../src/v.js';", 'v') }); await p.edit({ 'src/v.js': 'export const v = 2;\n' });
-    const { timing: m } = (await p.json(['run', '--changed'])).body; const parts = ['preflightMs', 'collectionMs', 'analysisMs', 'modelMs', 'rankingMs', 'schedulingMs', 'executionMs', 'otherMs'];
-    for (const k of ['collectionMs', 'analysisMs', 'rankingMs', 'schedulingMs', 'executionMs']) expect(m[k], k).toBeGreaterThan(0);
+    const { timing: m } = (await p.json(['run', '--changed'])).body; const parts = ['preflightMs', 'collectionMs', 'analysisMs', 'cachingMs', 'modelMs', 'rankingMs', 'schedulingMs', 'executionMs', 'otherMs'];
+    for (const k of ['collectionMs', 'analysisMs', 'cachingMs', 'rankingMs', 'schedulingMs', 'executionMs']) expect(m[k], k).toBeGreaterThan(0);
     expect(m.analysisMs).toBeGreaterThan(m.rankingMs); expect(Math.abs(parts.reduce((n, k) => n + m[k], 0) - m.wallMs)).toBeLessThan(5); // the parts make up the wall time
     await p.edit({ 'src/v.js': 'export const v = 3;\n' });
-    expect((await p.cli(['run', '--changed'])).stdout).toMatch(/finding dependencies [\d.]+ ?s, asking the model [\d.]+ ?s, ordering [\d.]+ ?s, making batches [\d.]+ ?s/);
+    expect((await p.cli(['run', '--changed'])).stdout).toMatch(/finding dependencies [\d.]+ ?s, looking up and storing results [\d.]+ ?s, asking the model [\d.]+ ?s, ordering [\d.]+ ?s, making batches [\d.]+ ?s/);
   }, 240_000);
 });

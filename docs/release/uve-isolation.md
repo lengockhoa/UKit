@@ -50,10 +50,26 @@ only showed absence of observed dependence, not independence. So the default sta
 `isolationPolicy('vitest', { evidence })` would only switch once a manifest is flipped on broader evidence. Persistent
 reuse is NOT wired into `runSuite` execution; only the decision and diagnostics are.
 
-## Principles borrowed
-- Bazel persistent workers: reuse a process only for hermetic actions, with a protocol, cancellation and recycle limits.
-- cargo-nextest: process-per-test gives the strongest isolation and clean timeouts; cost is startup.
-- Pants `batch_compatibility_tag`: batch only actions that are declared compatible; unknown means not batched together.
+## Designs of other systems: what was taken over and what was not
+Evaluated on 2026-12-23, after the code was written, against the public documentation: nexte.st (how it works, why process per test),
+pantsbuild.org (Python test goal), bazel.build (persistent workers), buck2.build (modern DICE). No code and no component of them is
+used. "Held by" names the test that fails when the statement stops being true.
+
+| Design | Principle there | In UVE | Why | Held by |
+|---|---|---|---|---|
+| nextest | every test has its own process, so global state and environment never cross | partly: a new process per batch, and one of its own for a file that left state changed | start-up: see the measurement below and the batch benchmark above; only what was seen leaking pays for it | l1-events#UVE:631 the report names the file |
+| nextest | a crash or a timeout ends one test, not its neighbours | partly: it ends the batch; files without a result are never passed | same cost; safety comes from accounting, not from the process | l1-adapter-contract#UVE:407 |
+| nextest | list first, then run exactly what was listed | taken | a runner that skips something must be noticed | l1-adapter-contract#UVE:407 |
+| nextest | sharing in-process locks between tests stops working, so limits belong to the runner | taken: exclusive resources are declared and held by the runner, across projects | a port or database is shared by processes, too | l1-cancel#UVE:272 only runs that need |
+| Pants | one file is one process and one cache entry | partly: one file is one unit of selection and evidence, not of processes | a framework start per file is the largest cost of small files | l1-protocol#UVE:613 |
+| Pants | files share a process only when both carry the same `batch_compatibility_tag` | not taken as a tag: the runner compares state before and after each file and repeats the later files in a new process when it changed | nobody has to know the tag; a changed plain variable in a module is not seen, a tag would cover it | l1-events#UVE:625 the files after one |
+| Pants | unknown compatibility means not together | taken for reused processes: other fixtures, other configuration or an unknown runner get a new one | reuse is an optimisation, never needed | l1-reuse#UVE:636 |
+| Pants | a batch is cached as a whole, so a small batch is worth more later | not taken: results are stored per file, also from a shared process | a change of one file costs one file; a file that passes only thanks to an earlier one is found by the state check or by the next full run, not by the key | l1-records#UVE:637 |
+| Bazel | a worker answers framed requests on a channel of its own; anything else written there is an error | taken | test output must not look like a result | l1-worker#UVE:618 a malformed |
+| Bazel | workers keep warm state and may carry it over; sandboxing is optional | not taken by default: no process is reused unless asked for and proven | measured gain too small and one lost report, see above | l1-reuse#UVE:626 |
+| Buck2 DICE | typed keys; the dependencies read by a computation are recorded while it runs | partly: files, tests and actions have keys; dependencies come from the index and, in a learning run, from observation | a computation graph of our own is not justified by the measured share of graph time | l1-reads#UVE:144 vitest |
+| Buck2 DICE | a recomputed value that is equal stops the invalidation | not taken: equality is decided on the bytes of a file | an equal parse result does not prove equal behaviour | l1-graph-change#UVE:548 |
+| Buck2 DICE | one owner process, one transaction per command, requests in flight shared | not taken: every command is a short process; writes are made safe by content names and compare-and-swap | a warm process saves nothing here, see UVE-KERNEL-DECISIONS.md | l1-evidence#UVE:254 |
 
 ## Persistent reuse + fixture affinity in the batch runner (requirements 779-780, 787)
 Code: `test-batches.mjs` (`fileAffinity`, `buildAffinity`, `planBatches({affinity, persistent})`, `runWithReuseGate`),

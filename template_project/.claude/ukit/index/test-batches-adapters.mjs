@@ -33,7 +33,7 @@ function run(cmd, args, { cwd, env, timeoutMs = 10 * 60 * 1000 } = {}) {
 // Written into the run directory and loaded with `-p ukit_batch_report`. Records one JSON line per test
 // (final outcome after teardown) plus an RSS sample, and a session-end line listing live threads/children.
 // ru_maxrss units: bytes on macOS, KiB on Linux; the resource module does not exist on Windows (→ null).
-export const PYTEST_PLUGIN = String.raw`import gc, io, json, os, sys, threading, time
+export const PYTEST_PLUGIN = String.raw`import gc, io, json, os, pathlib, sys, threading, time
 import pytest
 try:
     import resource
@@ -43,6 +43,15 @@ except ImportError:
 _OUT = os.environ.get("UKIT_BATCH_REPORT")
 _EVENTS = os.environ.get("UKIT_BATCH_EVENTS")
 _FILES = bool(os.environ.get("UKIT_LEAK_SAMPLES"))  # open files are looked at by detect-leaks only
+_COV = os.environ.get("UKIT_UVE_COV_DIR")  # learning run: which project files are opened for reading, names only
+_reads = set()
+if _COV:
+    def _on_open(event, args):
+        if event == "open" and isinstance(args[0], (str, bytes)):
+            mode, flags = args[1], args[2] or 0
+            if ("r" in mode or "+" in mode) if isinstance(mode, str) else (flags & 3) != 1:
+                _reads.add(os.path.abspath(os.fsdecode(args[0])))
+    sys.addaudithook(_on_open)
 _state = {}
 _ms = {}
 _RANK = {"passed": 0, "skipped": 1, "xfailed": 1, "xpassed": 2, "failed": 3, "error": 4}
@@ -195,8 +204,18 @@ def pytest_runtest_logreport(report):
         peak, cur = _rss()
         _write({"id": report.nodeid, "outcome": _state.pop(report.nodeid, "passed"), "ms": round(_ms.pop(report.nodeid, 0), 2), "peakRss": peak, "rss": cur})
 
+def _learned():
+    reads = sorted(_reads)
+    files = sorted({os.path.abspath(m.__file__) for m in list(sys.modules.values()) if isinstance(getattr(m, "__file__", None), str)})
+    ran = [{"url": pathlib.Path(f).as_uri(), "functions": [{"ranges": [{"count": 1}]}]} for f in files]
+    for name, body in (("cov", {"result": ran}), ("reads", reads)):
+        with open(os.path.join(_COV, "%s-%d.json" % (name, os.getpid())), "w", encoding="utf-8") as f:
+            json.dump(body, f)
+
 def pytest_sessionfinish(session, exitstatus):
     _file_end()
+    if _COV:
+        _learned()
     names = [t.name for t in threading.enumerate() if t is not threading.main_thread() and t.is_alive()]
     kids = []
     try:
@@ -639,28 +658,28 @@ export const ADAPTER_MANIFESTS = Object.freeze({
     discovery: { granularity: 'case', cost: 'imports-files' },
     execution: { granularity: 'file', selectsIds: false },
     isolation: { default: 'process-per-batch', fileIsolation: 'worker-per-file', reuseSafe: false, reason: 'module/global state may leak when pools or isolate are relaxed' },
-    instrumentation: { coverage: 'v8/istanbul (opt-in via ctx.extra)', dependencyGraph: false },
+    instrumentation: { coverage: 'v8/istanbul (opt-in via ctx.extra)', learning: 'files run and files opened (opt-in learning run)', dependencyGraph: false },
     control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: 'jsonl-events', structuredResult: 'json-report' },
   }),
   jest: manifest({
     discovery: { granularity: 'file', cost: 'static' },
     execution: { granularity: 'file', selectsIds: false },
     isolation: { default: 'process-per-batch', fileIsolation: 'module-registry-per-file', reuseSafe: false, reason: 'globals and native handles survive module registry resets' },
-    instrumentation: { coverage: 'babel/v8 (opt-in via ctx.extra)', dependencyGraph: 'jest --findRelatedTests (not wired)' },
+    instrumentation: { coverage: 'babel/v8 (opt-in via ctx.extra)', learning: 'files run and files opened (opt-in learning run)', dependencyGraph: 'jest --findRelatedTests (not wired)' },
     control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'json-report' },
   }),
   pytest: manifest({
     discovery: { granularity: 'case', cost: 'imports-files' },
     execution: { granularity: 'case', selectsIds: true },
     isolation: { default: 'process-per-batch', fileIsolation: 'none', reuseSafe: false, reason: 'one interpreter shares sys.modules, fixtures and threads across files' },
-    instrumentation: { coverage: 'coverage.py (opt-in via ctx.extra)', dependencyGraph: false },
+    instrumentation: { coverage: 'coverage.py (opt-in via ctx.extra)', learning: 'modules loaded and files opened, main process (opt-in learning run)', dependencyGraph: false },
     control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: 'jsonl-events', structuredResult: 'jsonl-plugin' },
   }),
   cargo: manifest({
     discovery: { granularity: 'file', cost: 'static' },
     execution: { granularity: 'file', selectsIds: false },
     isolation: { default: 'process-per-batch', fileIsolation: 'process-per-test-binary', reuseSafe: false, reason: 'libtest runs cases as threads of one binary; nextest-style process-per-test is not used' },
-    instrumentation: { coverage: 'llvm-cov (not wired)', dependencyGraph: 'cargo metadata (not wired)' },
+    instrumentation: { coverage: 'llvm-cov (not wired)', learning: false, dependencyGraph: 'cargo metadata (not wired)' },
     control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'stdout-scrape' },
   }),
   // Detectable but without a runner adapter: manifest only, so a future adapter starts from conservative facts.
@@ -669,7 +688,7 @@ export const ADAPTER_MANIFESTS = Object.freeze({
     discovery: { granularity: 'file', cost: 'static' },
     execution: { granularity: 'file', selectsIds: false },
     isolation: { default: 'process-per-file', fileIsolation: 'process-per-file', reuseSafe: false, reason: 'node --test already spawns one process per file' },
-    instrumentation: { coverage: 'NODE_V8_COVERAGE', dependencyGraph: false },
+    instrumentation: { coverage: 'NODE_V8_COVERAGE', learning: false, dependencyGraph: false },
     control: { ...NO_CONTROL, structuredResult: 'tap/spec reporter' },
   }),
   go: manifest({
@@ -677,7 +696,7 @@ export const ADAPTER_MANIFESTS = Object.freeze({
     discovery: { granularity: 'case', cost: 'compiles' },
     execution: { granularity: 'case', selectsIds: true },
     isolation: { default: 'process-per-package', fileIsolation: 'process-per-package', reuseSafe: false, reason: 'go test builds one binary per package; cases share its process' },
-    instrumentation: { coverage: 'go test -cover', dependencyGraph: 'go list -deps' },
+    instrumentation: { coverage: 'go test -cover', learning: false, dependencyGraph: 'go list -deps' },
     control: { ...NO_CONTROL, structuredResult: 'test2json' },
   }),
 });

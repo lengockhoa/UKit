@@ -853,33 +853,36 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   if (impact?.request) Object.defineProperty(plan, 'impactRequest', { value: impact.request, enumerable: false });
   // True when the stored checkpoint is not this tree: there is none, or a file moved since.
   Object.defineProperty(plan, 'checkpointBehind', { value: Boolean(impact?.cold) || Object.values(impact?.changes ?? {}).some((v) => v?.length > 0), enumerable: false });
-  const cost = { analysisMs: 0, modelMs: 0, rankingMs: 0 }; Object.defineProperty(plan, 'cost', { value: cost, enumerable: false }); // where planning time went; not part of the answer
+  const cost = { analysisMs: 0, cachingMs: 0, modelMs: 0, rankingMs: 0 }; Object.defineProperty(plan, 'cost', { value: cost, enumerable: false }); // where planning time went; not part of the answer
   let planIdx = null; let planGraph = null;
   let sharedOnce = null;
   // The op only knows tests that carry the name of a source file. Any other one may still have a pass with exactly these inputs.
   // With a certain answer that is enough: links the key cannot see were followed for everything that moved since that run.
   const reused = (f, why) => {
     if (!auth.native || auth.uncertain) return null;
+    const t0 = performance.now(); try {
     const print = evidenceFingerprint(f, planGraph, hasher, sharedOnce ??= sharedInputs(root, hasher, runner));
     const ev = print.key && !print.reason ? readEvidence(root, print.key, { log: evidenceLog }) : null;
     return ev?.ok ? { status: 'cached', reasons: [`valid evidence ${print.key.slice(0, 12)} (run ${ev.record.receipt.runId})`, why], key: print.key, evidence: explainHit(ev.record, print.parts) } : null;
+    } finally { cost.cachingMs += performance.now() - t0; }
   };
   // Only the native op may prove a test unaffected. The JS closure result is kept as an advisory jsHint.
   const unaffected = (f, why) => (auth.native && !auth.uncertain && auth.proven.has(f)
     ? { status: 'unaffected', reasons: [`native-impact proven unaffected (producer ${auth.producerVersion ?? 'unknown'})`, why], jsHint: 'unaffected', evidence: `nothing it depends on differs from checkpoint revision ${impact?.state?.graphRevision ?? 'unknown'}, stored after a complete passing run` }
     : reused(f, why) ?? { status: 'required', reasons: [auth.why === 'native-unavailable' ? 'native-unavailable' : 'uncertain', auth.native && !auth.uncertain ? 'not proven unaffected by native-impact' : (auth.detail ?? 'native impact cannot prove it'), why], jsHint: 'unaffected' });
   const finish = (files, forced = null) => {
+    const t0 = performance.now();
     if (planIdx?.ok) {
       // Freeze the planned evidence key of everything that may run: recordEvidence re-hashes at record time and compares.
       const hasher2 = createHasher(root);
       const shared2 = sharedInputs(root, hasher2, runner);
       for (const f of Object.keys(files)) if (files[f].key === undefined) files[f].key = evidenceKey(f, planGraph ?? (planGraph = buildGraph(root, planIdx)), hasher2, shared2);
     }
-    plan.keysFrozen = Boolean(planIdx?.ok);
+    cost.cachingMs += performance.now() - t0; plan.keysFrozen = Boolean(planIdx?.ok);
     const { needs } = declaredNeeds(root); for (const f of Object.keys(files)) { const n = needsOf(needs, f); if (n.length) files[f].needs = n.map((x) => `${x.kind} ${x.name}`); }
     plan.files = files; plan.forcedAll = forced; plan.counts = assertInvariant(universe, files);
-    const g = planIdx?.ok ? (planGraph ?? (planGraph = buildGraph(root, planIdx))) : null; const t0 = performance.now();
-    orderRequired(plan, g, history, now); cost.rankingMs = performance.now() - t0;
+    const g = planIdx?.ok ? (planGraph ?? (planGraph = buildGraph(root, planIdx))) : null; const t1 = performance.now();
+    orderRequired(plan, g, history, now); cost.rankingMs = performance.now() - t1;
     return plan;
   };
   const all = (...reasons) => finish(forceAll(universe, reasons), reasons);
@@ -1103,7 +1106,7 @@ export async function planWithUve({ root, universe, changed, base, head, runner,
   const clean = [...new Set((changed ?? []).map(toPosix))].filter((f) => !isGeneratedPath(f));
   const imp = impact !== undefined ? impact : (clean.length ? await resolveImpact({ root, changed: clean, index: idx, nativeImpactImpl, options: nativeOptions }) : await resolveImpact({ root, changed: [], index: idx, nativeImpactImpl, options: nativeOptions }));
   const plan = buildPlan({ root, universe, changed: changed ?? [], base, head, runner, index: idx, lastEnv, evidenceLog, impact: imp, history: readJson(path.join(root, '.ukit', 'storage', 'test-batches', 'history.json')) });
-  plan.cost.analysisMs = performance.now() - t0 - plan.cost.rankingMs; const t1 = performance.now();
+  plan.cost.analysisMs = performance.now() - t0 - plan.cost.rankingMs - plan.cost.cachingMs; const t1 = performance.now();
   await applySemanticLane(plan, { root, universe, decide, enabled: semanticEnabled, config, change: semanticChange, now, index: idx });
   plan.cost.modelMs = performance.now() - t1;
   return plan;

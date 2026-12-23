@@ -233,7 +233,7 @@
    "date": "2026-12-23",
    "platform": "darwin-arm64",
    "adapter": "pytest",
-   "adapterHash": "6c81abc29c4dbd41dbbd5efcafe52cef456ac40d169a6d6f25407d7cc5175b4e",
+   "adapterHash": "c4cab94cf1e72130bac59d3d3235ba4798246bc99cf8096c6d3557a288db9602",
    "frameworkVersion": "9.1.1",
    "facts": {
     "discovered": true,
@@ -407,7 +407,7 @@
    "repository": "https://github.com/pallets/itsdangerous",
    "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
    "frameworkVersion": "9.2.0",
-   "adapterHash": "6c81abc29c4dbd41dbbd5efcafe52cef456ac40d169a6d6f25407d7cc5175b4e",
+   "adapterHash": "c4cab94cf1e72130bac59d3d3235ba4798246bc99cf8096c6d3557a288db9602",
    "adapter": "pytest",
    "command": "python3 -m pytest -q",
    "own": {

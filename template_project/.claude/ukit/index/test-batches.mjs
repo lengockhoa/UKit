@@ -3,8 +3,8 @@
 //
 //   node .claude/ukit/index/test-batches.mjs plan   [opts]   discover + print the batch plan (runs nothing)
 //   node .claude/ukit/index/test-batches.mjs run    [opts]   run the FULL suite: sequential fresh-process batches
-//     run --learn-coverage   (vitest/jest) one file per batch + inspector coverage -> .ukit/storage/uve/coverage.json; the
-//                            `--changed` plan then promotes tests whose recorded run executed a changed file (add-only)
+//     run --learn-coverage   (vitest/jest/pytest) one file per batch; what each ran and read -> .ukit/storage/uve/coverage.json; the
+//                            `--changed` plan then promotes tests whose recorded run executed or read a changed file (add-only)
 //   node .claude/ukit/index/test-batches.mjs audit  [opts]   design-time audit: case budgets, fixture teardown, real paths
 //   node .claude/ukit/index/test-batches.mjs detect-leaks --file <test file> [opts]   in-process memory growth evidence
 //
@@ -827,8 +827,8 @@ export function compileCacheEnv(ctx, adapter, env = process.env) {
   return { NODE_COMPILE_CACHE: path.join(ctx.root, '.ukit', 'storage', 'cache', 'node-compile') };
 }
 
-// Learning batches only (ctx.learnCoverage, node adapters): preload the inspector-coverage hook via NODE_OPTIONS so the
-// runner, its workers and any child the test spawns report what they executed into <batch>/cov.
+// Learning batches only (ctx.learnCoverage): Node processes get the coverage hook through NODE_OPTIONS, so the runner, its workers and
+// any Node child of a test report what they executed and read into <batch>/cov; for pytest its report plugin does the same.
 function runnerVersion(root, name) {
   try { return JSON.parse(fs.readFileSync(path.join(root, 'node_modules', name, 'package.json'), 'utf8')).version ?? null; } catch { return null; }
 }
@@ -982,7 +982,7 @@ export function makeContext(args, root) {
   fs.writeFileSync(reporterFile, VITEST_EVENTS);
   return {
     reporterFile, root, config, storage, runId, runDir, pluginDir, samplerFile, tmpDir: pluginDir,
-    clock: { preflightMs: 0, collectionMs: 0, analysisMs: 0, modelMs: 0, rankingMs: 0, schedulingMs: 0, executionMs: 0 }, cliFilter: args.extra.length > 0,
+    clock: { preflightMs: 0, collectionMs: 0, analysisMs: 0, cachingMs: 0, modelMs: 0, rankingMs: 0, schedulingMs: 0, executionMs: 0 }, cliFilter: args.extra.length > 0,
     extra: args.extra.length ? args.extra : (config.extraArgs ?? []),
     python: args.python ?? config.python ?? null,
     resourceWarnings: args.resourceWarnings || config.resourceWarnings === true,
@@ -1647,7 +1647,7 @@ export function renderVietnamese(s) {
 export function renderSummary(s) {
   const e = s.environment ?? {};
   const t = s.timing; const c = s.collection; const sec = (ms) => `${(ms / 1000).toFixed(1)} s`;
-  const spent = t && s.verdict !== 'PLANNED' ? [`  time ${sec(t.wallMs)}: finding tests ${sec(t.collectionMs)}${c ? ` (cases listed again for ${c.listed} of ${c.wanted} files)` : ''}, finding dependencies ${sec(t.analysisMs)}, asking the model ${sec(t.modelMs)}, ordering ${sec(t.rankingMs)}, making batches ${sec(t.schedulingMs)}, running ${sec(t.executionMs)}, checks ${sec(t.preflightMs)}, other ${sec(t.otherMs)}`] : [];
+  const spent = t && s.verdict !== 'PLANNED' ? [`  time ${sec(t.wallMs)}: finding tests ${sec(t.collectionMs)}${c ? ` (cases listed again for ${c.listed} of ${c.wanted} files)` : ''}, finding dependencies ${sec(t.analysisMs)}, looking up and storing results ${sec(t.cachingMs)}, asking the model ${sec(t.modelMs)}, ordering ${sec(t.rankingMs)}, making batches ${sec(t.schedulingMs)}, running ${sec(t.executionMs)}, checks ${sec(t.preflightMs)}, other ${sec(t.otherMs)}`] : [];
   return [renderResult(s), ...spent, ...(e.failures ?? []).map((f) => `  ENVIRONMENT ${f.id}: ${f.detail} - ${f.remedy}`), ...(e.regenerated?.length ? [`  environment: rebuilt ${e.regenerated.join(', ')}`] : []), ...(e.warnings ?? []).map((f) => `  warn environment ${f.id}: ${f.detail} - ${f.remedy}`)].join('\n');
 }
 function renderResult(s) {
@@ -1762,11 +1762,13 @@ export async function uveChanged(ctx, args, framework, root) {
   for (const f of selection.execute) plan.files[f] = { ...plan.files[f], status: 'executed' };
   plan.counts = uve.assertInvariant(universe, plan.files);
   // Never record pass evidence from an UNSAFE run (guarded path changed), same rule as the full run.
+  const stored = performance.now();
   if (rec.verdict !== 'UNSAFE') out.uveEvidence = uve.recordEvidence(root, plan, summary, rec.passed.filter((f) => evidenceOk(summary.fileResults[f])), { runner });
   // Warm the native checkpoint ("last verified state") only after a clean PASS on a tree that did not move during the run.
   // planStillCurrent re-hashes only the planned changed set; a file edited mid-run outside that set (whose dependents were
   // skipped/cached) would be persisted as verified by the commit's whole-tree hash, so the changed-file set must also match.
   if (rec.verdict === 'PASS' && !out.uveEvidence?.invalidated?.length && uve.planStillCurrent(root, plan) && changedSetStable(root, args, plan)) out.uveImpactCheckpoint = await uve.commitImpactCheckpoint(plan);
+  if (ctx.clock) ctx.clock.cachingMs += performance.now() - stored;
   return { ...out, runId: summary.runId, runDir: '', candidate: summary.candidate, batchDetail: summary.batchDetail, ...(summary.collection ? { collection: summary.collection } : {}), ...(summary.warnings?.length ? { warnings: summary.warnings } : {}), counts: summary.counts, failedIds: summary.failedIds, ...(summary.cancelled ? { cancelled: summary.cancelled } : {}), verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText: uve.renderPlan(plan, selection, { explain: args.explain }) };
 }
 

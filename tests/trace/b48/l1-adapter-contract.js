@@ -32,7 +32,7 @@ const testsOf = (o) => Object.keys(o).filter((f) => f.startsWith('tests/')).sort
 /** Changes when the code of one adapter changes; a record made with other code no longer counts. */
 export function adapterHash(name) {
   const cut = (from, to) => { const i = SOURCE.indexOf(from); const j = SOURCE.indexOf(to, i); if (i < 0 || j < 0) throw new Error(`not in the adapter module: ${from}`); return SOURCE.slice(i, j); };
-  const parts = [cut(`\nconst ${name} = {`, '\n};'), ...(['vitest', 'jest'].includes(name) ? [cut('\nexport function parseJestLikeReport', '\n}')] : []), ...(name === 'jest' ? [cut('\nconst JEST_START', "join(' ')")] : [])];
+  const parts = [cut(`\nconst ${name} = {`, '\n};'), ...(['vitest', 'jest'].includes(name) ? [cut('\nexport function parseJestLikeReport', '\n}')] : []), ...(name === 'jest' ? [cut('\nconst JEST_START', "join(' ')")] : []), ...(name === 'pytest' ? [cut('\nexport const PYTEST_PLUGIN', '\n`;'), cut('\nexport const PYTEST_COLLECT_PLUGIN', '\n`;')] : [])];
   return crypto.createHash('sha256').update(parts.join('\n')).digest('hex');
 }
 

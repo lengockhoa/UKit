@@ -86,10 +86,10 @@ file universe but the import graph is JS/TS only, so non-JS projects fall to all
 
 ## Runtime coverage lane (5.2.15, requirements 141-160)
 Opt-in learning run: `test-batches.mjs run --learn-coverage` (or `learnCoverage: true` in `.ukit/storage/test-batches.json`). It runs one test file per
-fresh process (vitest/jest only) with an inspector precise-coverage preload passed through `NODE_OPTIONS --import`, so it also covers workers and spawned
+fresh process (vitest, jest and pytest) with an inspector precise-coverage preload passed through `NODE_OPTIONS --import`, so it also covers workers and spawned
 Node children. Only complete, passing, single-file runs that observed the test file are recorded; the map `.ukit/storage/uve/coverage.json` stores content
-hashes and the instrument identity (`inspector-precise-v1`, Node major). A map from another instrument is ignored until relearned.
-`plan --changed` and verification-plan merge it **add-only**: an unaffected/cached test that executed a changed file becomes `required`
+hashes and the instrument identity (`inspector-precise-v2`, Node major). A map from another instrument is ignored until relearned.
+`plan --changed` and verification-plan merge it **add-only**: an unaffected/cached test that executed or read a changed file becomes `required`
 (reason `runtime coverage: <test> executed <file> (was <status>)`); nothing is ever demoted. Edges seen only at runtime are listed in `plan.coverage.missingEdges`.
 Not covered: file/config reads, DB/queue/service dependencies, non-Node runtimes (pytest/cargo), sampled profiling. Tests: `tests/index/uve/uveCoverageLane.test.js`.
 
