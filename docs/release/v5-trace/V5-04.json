@@ -299,7 +299,7 @@
     "r284": "test:tests/mission/w81PlanStatesA.test.js#keeps active, failed, waiting, blocked and verified",
     "r285": "test:tests/mission/w54Readiness.test.js#independent eligible verification continues while a job gating",
     "r286": "test:tests/e2e/journeys/w81InstalledConsumerD.test.js#removing it disables the hook path",
-    "r287": "test:tests/e2e/journeys/w81InstalledConsumerE.test.js#corrupt config keeps the installed hook",
+    "r287": "test:tests/e2e/journeys/w81InstalledConsumerE.test.js#failure, compatibility and migration coverage: a corrupt config is refused by name",
     "r288": "test:tests/mission/w81PlanStatesA.test.js#gives the exact next safe condition in the rendered next step",
     "r289": "test:tests/mission/w103PlanReadiness.test.js#existing grant is reused",
     "r290": "test:tests/mission/w103PlanReadiness.test.js#grant recorded for another version",
