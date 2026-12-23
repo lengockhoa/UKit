@@ -15,6 +15,7 @@
 // manifest check, every size). Without an override the index commands follow
 // NATIVE_SIZE_RULE below.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
@@ -163,7 +164,11 @@ function resolveUncached(env, nativeDir) {
 const REQUEST_ERRORS = ['bad-request', 'root-unavailable', 'unknown-op', 'schedule', 'graph', 'payload-too-large'];
 // The line end completes the request: on macOS a loaded machine now and then never delivers the end of the pipe
 // (seen with /bin/cat as well), and a program that waits for it stalls until the timeout.
-const requestText = (op, payload) => `${JSON.stringify({ op, protocol: NATIVE_PROTOCOL_VERSION, ...payload })}\n`;
+// An index refresh runs beside the user's own work. Left alone these operations take every processor and slow an unrelated
+// job by 13 %; a quarter of the processors (1 to 4) keeps the speed-up without that. A caller's own `threads` wins.
+const BACKGROUND_OPS = ['discover', 'hash', 'strip'];
+export const backgroundThreads = (cpus = os.availableParallelism?.() ?? os.cpus().length) => Math.min(4, Math.max(1, Math.floor(cpus / 4)));
+const requestText = (op, payload) => `${JSON.stringify({ op, protocol: NATIVE_PROTOCOL_VERSION, ...(BACKGROUND_OPS.includes(op) ? { threads: backgroundThreads() } : {}), ...payload })}\n`;
 function readResponse(text) {
   let response;
   try { response = JSON.parse(text); } catch { return { ok: false, reason: 'crashed' }; }

@@ -394,9 +394,10 @@ export function otherSessionReqs({ prompts, reqs, sid }) {
   const ownPrompts = prompts.filter((p) => keyOf(p) === sid);
   if (!ownPrompts.length || ownPrompts.some((p) => CONTINUES_EARLIER_WORK.test(foldIntent(String(p.text || '')).trim()))) return { foreign: new Set(), ownPrompts };
   const own = new Set(ownPrompts.map((p) => p.promptId));
-  // The same request asked again in this session is kept once, under the prompt that came first: it is this session's work too.
-  const asked = new Set(ownPrompts.map((p) => String(p.text || '').trim()).filter(Boolean));
-  const others = new Set(prompts.filter((p) => p.sessionKey && p.sessionKey !== 'default' && !own.has(p.promptId) && !asked.has(String(p.text || '').trim())).map((p) => p.promptId));
   const askedBy = (r) => [r.promptId, ...(r.revisions || []).map((v) => v.promptId)].filter(Boolean);
+  // A repeated request that was kept once, under the prompt that came first, is this session's work too; one that got a requirement of its own is not.
+  const kept = new Set(Object.values(reqs).flatMap(askedBy));
+  const asked = new Set(ownPrompts.filter((p) => !kept.has(p.promptId)).map((p) => String(p.text || '').trim()).filter(Boolean));
+  const others = new Set(prompts.filter((p) => p.sessionKey && p.sessionKey !== 'default' && !own.has(p.promptId) && !asked.has(String(p.text || '').trim())).map((p) => p.promptId));
   return { foreign: new Set(Object.values(reqs).filter((r) => { const by = askedBy(r); return by.length > 0 && by.every((id) => others.has(id)); }).map((r) => r.id)), ownPrompts };
 }
