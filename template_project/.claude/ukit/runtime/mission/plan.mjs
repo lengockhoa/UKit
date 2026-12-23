@@ -71,7 +71,7 @@ import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts } from './journal.mjs';
-import { classifyKind, asksOnly } from './classify.mjs';
+import { classifyKind } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
 import { selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
@@ -386,7 +386,7 @@ export function isBareAcknowledgement(text) {
 export function keepsOwnerStop(text) {
   if (isBareAcknowledgement(text)) return true;
   const k = classifyKind(text);
-  return k === 'question' || k === 'prohibition' || asksOnly(text);
+  return k === 'question' || k === 'prohibition';
 }
 // Journal view for the PreToolUse gate: does this session (or its parent) hold a standing STOP? Sync, fail-open.
 export function missionOwnerStopFor(projectRoot, sessionIds = []) {

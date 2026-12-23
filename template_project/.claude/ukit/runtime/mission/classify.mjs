@@ -248,8 +248,6 @@ export const isBareGoOn = (text) => { const t = String(text ?? '').trim(); retur
 // "…? Use `ls src` to answer." tells how to answer the question beside it; it is no work of its own to verify.
 const HOW_TO_ANSWER = /\b(?:(?:de|roi|va) (?:tra loi|kiem tra roi tra loi)|(?:to|and|then) answer)\b/;
 const answersQuestion = (seg) => { const f = foldIntent(seg); return HOW_TO_ANSWER.test(f) && !RE.imperative.test(f); };
-/** The prompt asks a question and at most says how to answer it: no order in it. */
-export function asksOnly(text) { const kinds = extractRequirements(text).requirements.map((r) => r.kind); return kinds.length > 1 && kinds.every((k) => k === 'question'); }
 
 export function extractRequirements(text) {
   try {
