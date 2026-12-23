@@ -1,11 +1,57 @@
-import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, it, expect } from 'vitest';
 import { buildInventory, planBatches, verifyPlan, parseArgs, renderSummary, aggregate, updateHistory } from '../../template_project/.claude/ukit/index/test-batches.mjs';
 import { ADAPTERS, parseJestLikeReport } from '../../template_project/.claude/ukit/index/test-batches-adapters.mjs';
 
 const inv = (n) => buildInventory({ files: Array.from({ length: n }, (_, i) => `tests/unit/f${String(i).padStart(3, '0')}.test.js`), tests: null });
 const ctx = (workers) => ({ root: '/nonexistent', extra: [], tmpDir: '/tmp', ...(workers ? { workers } : {}) });
 
+const RUNNER = fileURLToPath(new URL('../../template_project/.claude/ukit/index/test-batches.mjs', import.meta.url));
+const made = [];
+afterEach(() => { while (made.length) fs.rmSync(made.pop(), { recursive: true, force: true }); });
+/** A project whose vitest is of the given version and, like the real one, stops at an option it does not know. */
+function withVitest(version) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-vitest-major-')); made.push(root);
+  const put = (f, text) => { fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), text); };
+  put('package.json', '{"name":"p","version":"1.0.0","devDependencies":{"vitest":"*"},"scripts":{"test":"vitest run"}}');
+  put('a.test.js', ''); put('b.test.js', '');
+  put('node_modules/vitest/package.json', JSON.stringify({ name: 'vitest', version }));
+  put('node_modules/vitest/vitest.mjs', `import fs from 'node:fs'; import path from 'node:path';
+const a = process.argv.slice(2); const files = ['a.test.js', 'b.test.js'].map((f) => path.resolve(f));
+if (a[0] === '--version') { console.log('vitest/${version}'); process.exit(0); }
+const out = (n) => a.find((x) => x.startsWith(n + '='))?.slice(n.length + 1);
+if (a[0] === 'list') { fs.writeFileSync(out('--json'), JSON.stringify(files.map((file) => (a.includes('--filesOnly') ? { file } : { file, name: 'ok' })))); process.exit(0); }
+const gone = a.find((x) => /^--(${Number(version.split('.')[0]) >= 4 ? 'minWorkers|poolOptions' : 'no-such'})/.test(x));
+if (gone) { console.error('CACError: Unknown option \`' + gone.split('=')[0] + '\`'); process.exit(1); }
+fs.writeFileSync('args.json', JSON.stringify(a));
+fs.writeFileSync(out('--outputFile'), JSON.stringify({ testResults: files.filter((f) => a.some((x) => path.resolve(x) === f)).map((name) => ({ name, status: 'passed', assertionResults: [{ fullName: 'ok', title: 'ok', ancestorTitles: [], status: 'passed', duration: 1 }] })) }));
+`);
+  return { root, run: (...more) => { const r = spawnSync(process.execPath, [RUNNER, 'run', '--json', '--root', root, '--workers', '2', ...more], { cwd: root, encoding: 'utf8', timeout: 60_000 }); try { return JSON.parse(r.stdout); } catch { throw new Error(r.stdout + r.stderr); } } };
+}
+
 describe('test-batches workers', () => {
+  it('vitest 4 lost --minWorkers and --poolOptions: a run with two workers starts there, and older versions keep them', () => {
+    for (const [version, min] of [['4.1.12', false], ['3.2.0', true]]) {
+      const p = withVitest(version); expect(p.run().verdict, version).toBe('PASS');
+      const args = JSON.parse(fs.readFileSync(path.join(p.root, 'args.json'), 'utf8'));
+      expect(args).toContain('--maxWorkers=2'); expect(args.includes('--minWorkers=1'), version).toBe(min);
+      const reuse = ADAPTERS.vitest.batchCommand({ ...ctx(2), root: p.root, reuse: true }, ['a.test.js'], 'r.json').args;
+      if (min) expect(reuse).toEqual(expect.arrayContaining(ADAPTERS.vitest.reuseArgs));
+      else { expect(reuse).toEqual(expect.arrayContaining(['--no-file-parallelism', '--pool=forks', '--no-isolate'])); expect(reuse.join(' ')).not.toMatch(/poolOptions|Workers/); }
+    }
+  }, 60_000);
+
+  it('a runner that refuses to start is reported with its own words', () => {
+    const p = withVitest('4.1.12'); const f = path.join(p.root, 'node_modules/vitest/vitest.mjs');
+    fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('minWorkers|', 'maxWorkers|'));
+    const r = p.run(); expect(r.verdict).toBe('INCOMPLETE');
+    expect(r.infraFailures[0].error).toBe('no JSON report written; the runner said: CACError: Unknown option `--maxWorkers`');
+  }, 60_000);
+
   it('vitest adapter: workers 1 keeps --no-file-parallelism, workers 3 uses maxWorkers', () => {
     const a1 = ADAPTERS.vitest.batchCommand(ctx(1), ['a.js'], 'r.json').args;
     expect(a1).toContain('--no-file-parallelism');

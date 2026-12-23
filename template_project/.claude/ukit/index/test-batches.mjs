@@ -989,7 +989,7 @@ export async function runBatch(ctx, adapter, batch, { wrap = (usableWrap ??= { v
   const detached = detachedLeftovers(tmp);
   const result = {
     index: batch.index, files: batch.files, cases: batch.cases, ...(batch.split ? { split: batch.split } : {}), durationMs, exitCode: proc.code, signal: proc.signal,
-    timedOut: proc.timedOut, complete: !crashed, failureKind: crashed ? classifyFailure(proc, parsed) : null, ...(proc.cancelled ? { cancelled: true } : {}), ...(proc.acks ? { acks: proc.acks } : {}), error: crashed ? (proc.cancelled ? `cancelled by ${ctx.signal?.reason ?? 'the caller'}` : proc.error ?? (proc.overdue ? `${proc.overdue.file ? named(proc.overdue).file : 'a test file that was still loading'} ran for more than ${ctx.fileTimeoutMs} ms, the limit for one file` : proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : redactSaved(parsed.error) ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
+    timedOut: proc.timedOut, complete: !crashed, failureKind: crashed ? classifyFailure(proc, parsed) : null, ...(proc.cancelled ? { cancelled: true } : {}), ...(proc.acks ? { acks: proc.acks } : {}), error: crashed ? (proc.cancelled ? `cancelled by ${ctx.signal?.reason ?? 'the caller'}` : proc.error ?? (proc.overdue ? `${proc.overdue.file ? named(proc.overdue).file : 'a test file that was still loading'} ran for more than ${ctx.fileTimeoutMs} ms, the limit for one file` : proc.timedOut ? `timed out after ${ctx.timeoutMs} ms` : (parsed.error ? redactSaved(`${parsed.error}${firstError(log)}`) : null) ?? `exit ${proc.code}${proc.signal ? ` signal ${proc.signal}` : ''}`)) : null,
     peakRss, peakRssSource: timeRss != null ? `${wrap.cmd} ${wrap.flag}` : pluginRss != null ? 'in-process ru_maxrss' : 'unknown',
     results: parsed.results ?? [], fileErrors: parsed.fileErrors ?? [], fileMs: parsed.fileMs ?? null,
     liveThreads: parsed.session?.liveThreads ?? [], liveChildren: [...(parsed.session?.liveChildren ?? []), ...detached.map((d) => `${d.command} (pid ${d.pid}, detached)`)],
@@ -1318,6 +1318,8 @@ export function batchProgress(b, n, language = null) {
     : `${tag} batch ${b.index}/${n}: ${b.results.length} results, ${toMb(b.peakRss) ?? '?'} MB, ${sec} s${b.complete ? '' : ` INCOMPLETE (${b.error})`}`,
   ...bad.slice(0, 10).map((x) => `${tag}   ${vi ? 'HỎNG' : 'FAILED'} ${x}`), ...(more > 0 ? [`${tag}   ${vi ? `… còn ${more} kiểm thử hỏng nữa trong nhóm này` : `… ${more} more failed in this batch`}`] : [])].map((l) => `${l}\n`).join('');
 }
+/** A runner that ended without a report has said why (an option it does not know, a broken config): its first error line. */
+const firstError = (log) => { const l = log.replace(/\x1b\[[0-9;]*m/g, '').split('\n').find((x) => /error/i.test(x)); return l ? `; the runner said: ${l.trim().slice(0, 200)}` : ''; };
 export async function runWithReuseGate(ctx, adapter, batch, worker, deps = {}) {
   const run = deps.runBatch ?? runBatch;
   const decl = reuseDeclaration((deps.manifestFor ?? adapterManifest)(adapter.name));
