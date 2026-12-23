@@ -1307,6 +1307,9 @@ function flattenText(value, depth = 0) {
   return ['content', 'text', 'stdout', 'output', 'file'].map((k) => flattenText(value[k], depth + 1)).filter(Boolean).join('\n');
 }
 
+// The host words a finished shell "completed (exit code 0)" and a failed one "failed with exit code 1".
+const HOST_EXIT_RE = /(?:\(|\bwith )exit code (-?\d+)/;
+
 // Exit status the HOST reported for a background task: a `<task-notification>` delivered as a queue event or a
 // plain user turn. Tool results (runner-controlled text, including a Read of the output file) never count.
 function hostCompletionExit(transcriptPath, id) {
@@ -1324,7 +1327,7 @@ function hostCompletionExit(transcriptPath, id) {
     else if (o?.type === 'user' && typeof o.message?.content === 'string') text = o.message.content;
     if (!text || !text.trimStart().startsWith('<task-notification>')) continue;
     if (!text.includes(marker)) continue;
-    const m = /\(exit code (-?\d+)\)/.exec(text);
+    const m = HOST_EXIT_RE.exec(text);
     if (m) found = Number(m[1]);
   }
   return found;
@@ -1334,7 +1337,7 @@ function hostCompletionExit(transcriptPath, id) {
 // ANY notification, with or without an exit code, ends the pending state), memoized per (path, mtimeMs, size) so repeated Stop checks do not re-read the file.
 const HOST_SCAN_CACHE = [];
 function scanHostNotifications(transcriptPath) {
-  const empty = { notified: new Set(), exits: new Map(), asyncAgents: new Map() };
+  const empty = { notified: new Set(), exits: new Map(), outputs: new Map(), asyncAgents: new Map() };
   if (!transcriptPath) return empty;
   let st;
   try { st = fsSync.statSync(transcriptPath); } catch { return empty; }
@@ -1342,7 +1345,7 @@ function scanHostNotifications(transcriptPath) {
   if (hit) return hit.scan;
   let raw;
   try { raw = fsSync.readFileSync(transcriptPath, 'utf8'); } catch { return empty; }
-  const scan = { notified: new Set(), exits: new Map(), asyncAgents: new Map() };
+  const scan = { notified: new Set(), exits: new Map(), outputs: new Map(), asyncAgents: new Map() };
   for (const line of raw.split('\n')) {
     const asyncLaunch = line.includes('"async_launched"');
     if (!asyncLaunch && !line.includes('<task-id>')) continue;
@@ -1362,10 +1365,12 @@ function scanHostNotifications(transcriptPath) {
     if (o?.type === 'queue-operation' && o.operation === 'enqueue' && typeof o.content === 'string') text = o.content;
     else if (o?.type === 'user' && typeof o.message?.content === 'string') text = o.message.content;
     if (!text || !text.trimStart().startsWith('<task-notification>')) continue;
-    const exit = /\(exit code (-?\d+)\)/.exec(text);
+    const exit = HOST_EXIT_RE.exec(text);
+    const outputFile = /<output-file>([^<]+)<\/output-file>/.exec(text)?.[1]?.trim();
     for (const m of text.matchAll(/<task-id>([^<]*)<\/task-id>/g)) {
       scan.notified.add(m[1]);
       if (exit) scan.exits.set(m[1], Number(exit[1]));
+      if (outputFile) scan.outputs.set(m[1], outputFile);
     }
   }
   HOST_SCAN_CACHE.unshift({ path: transcriptPath, mtimeMs: st.mtimeMs, size: st.size, scan });
@@ -1419,6 +1424,38 @@ async function backgroundCompletionFor({ projectRoot, payload, toolInput, toolRe
     ...(launch.workspaceFp ? { workspaceFp: launch.workspaceFp } : {}),
     verdict: { ...lv, kind, evidence: launch.command, verifier: lv.verifier || 'self', ts: new Date().toISOString() },
   };
+}
+
+// The agent may look at a finished job with `cat` or simply trust the host's notification; the result is just as
+// real. At Stop, every launch the host has reported finished is ingested through the SAME path as a Read of its
+// output file (host exit, footer cross-check, masking, predecessor, duplicate and launch-tree rules unchanged).
+async function ingestHostBackgroundCompletions(projectRoot, payload) {
+  const scan = scanHostNotifications(payload?.transcript_path || payload?.transcriptPath);
+  if (scan.exits.size === 0) return 0;
+  const receipts = (await readExecutionLedger(projectRoot, payload))?.receipts || [];
+  const done = new Set(receipts.map((r) => r.backgroundCompletion).filter(Boolean));
+  let ingested = 0;
+  for (const launch of receipts) {
+    const id = launch.kind === 'verification' && !launch.backgroundCompletion ? launch.backgroundTaskId : null;
+    const file = id && !done.has(id) && scan.exits.has(id) ? scan.outputs.get(id) : null;
+    if (!file || !path.isAbsolute(file)) continue;
+    done.add(id);
+    let content;
+    try {
+      const fd = fsSync.openSync(file, 'r');
+      try {
+        const { size } = fsSync.fstatSync(fd);
+        const buf = Buffer.alloc(Math.min(size, 4096));
+        fsSync.readSync(fd, buf, 0, buf.length, size - buf.length);
+        content = buf.toString('utf8');
+      } finally { fsSync.closeSync(fd); }
+    } catch { continue; }
+    const recorded = await recordExecutionReceipt({ projectRoot, harness: process.env.UKIT_HARNESS || 'claude-code', toolName: 'Read',
+      payload: { ...payload, hook_event_name: 'PostToolUse', tool_name: 'Read', tool_use_id: `host-exit-${id}`,
+        tool_input: { file_path: file }, tool_response: { file: { content } } } });
+    if (recorded && !recorded.rejected) ingested += 1;
+  }
+  return ingested;
 }
 
 // Field telemetry (3.4.81 audit): ~60% of unproven-verification gate blocks were a runner piped into
@@ -1781,6 +1818,9 @@ const READ_ONLY_BASH = new Set([
   'ls', 'cat', 'head', 'tail', 'wc', 'pwd', 'echo', 'printf', 'grep', 'rg', 'cd', 'which',
   'stat', 'file', 'diff', 'sort', 'uniq', 'date', 'env', 'true', 'test', '[', 'basename', 'dirname',
 ]);
+// One command that edits in place and then runs the tests is a verification receipt; its own edit still counts as a
+// write when the tree moved, also when the test part failed.
+const IN_PLACE_EDIT = /(?:^|[;&|\n]\s*)(?:g?sed|perl|ruby)\s+(?:-\S+\s+)*(?:-[a-zA-Z]*i|--in-place)|(?:^|[;&|\n]\s*)(?:git\s+apply|patch)\s/;
 const READ_ONLY_GIT = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'blame', 'describe', 'merge-base']);
 
 function isReadOnlyBashCommand(command) {
@@ -2573,7 +2613,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceUntracked', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceUntracked', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'bashEdits', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -3290,7 +3330,8 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
     // than this session's ledger (never a historical commit, never a read-only command).
     const firstSeenNewCommit = Boolean(rootKey && !prior && receipt.workspaceHeadTs > 0
       && ledger?.startedAt > 0 && receipt.workspaceHeadTs >= Math.floor(ledger.startedAt / 1000) * 1000); // %ct has 1 s resolution
-    if ((firstSeenNewCommit || newFiles || (prior && prior !== fp)) && receipt.kind === 'workspace' && receipt.toolName === 'Bash' && receipt.success === true && receipt.bashReadOnly !== true) {
+    if ((firstSeenNewCommit || newFiles || (prior && prior !== fp)) && receipt.toolName === 'Bash'
+      && ((receipt.kind === 'workspace' && receipt.success === true && receipt.bashReadOnly !== true) || (receipt.kind === 'verification' && receipt.bashEdits === true))) {
       const applied = applyReceiptCore(base, {
         ts: receipt.ts,
         kind: 'write',
@@ -4316,6 +4357,7 @@ export async function recordExecutionReceipt({
       if (Number.isFinite(ct) && ct > 0) receipt.workspaceHeadTs = ct * 1000;
     }
     if (toolName === 'Bash' && isReadOnlyBashCommand(toolInput.command)) receipt.bashReadOnly = true;
+    if (toolName === 'Bash' && IN_PLACE_EDIT.test(String(toolInput.command || ''))) receipt.bashEdits = true;
   }
   if (evidence) {
     receipt.evidence = evidence;
@@ -6094,6 +6136,7 @@ async function runEvaluateStop() {
   await resetGateCrashCounter(projectRoot);
 
   let state = await readRouteState(projectRoot, payload);
+  try { await ingestHostBackgroundCompletions(projectRoot, payload); } catch { /* an unread result stays pending */ }
   const ledger = await readExecutionLedger(projectRoot, payload) || {};
   if (state?.routePublicationIncomplete) {
     process.stdout.write(`${JSON.stringify({ decision: 'block', reason: 'UKit route publication incomplete: shared state and session route do not match; completion is unproven.' })}\n`);

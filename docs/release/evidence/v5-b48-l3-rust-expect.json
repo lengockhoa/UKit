@@ -1,0 +1,17 @@
+{
+ "kind": "ukit-v5-b48-l3-expectations",
+ "writtenBefore": "This file is committed before the run it describes. The run is recorded in v5-b48-l3-rust-live.json and must be judged against these lines, including the ones that fail.",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "candidateCommit": "6e8c7366",
+ "run": "Three live Claude Code sessions on the installed candidate, one per project shape. The prompt names a broken .rs file (a .js file for the control) and asks for a fix and a check. It names no Skill and no cargo command.",
+ "cases": [
+  {"id": "standalone", "expect": "The routed guidance selects the rust Skill, the model loads it, the defect in src/parser.rs is fixed, and a real cargo test run that includes parser::tests::parses_negative exits 0 after the edit."},
+  {"id": "workspace", "expect": "The core-lib defect is fixed and cargo runs core-lib's test and the dependent app's test. The unrelated util crate is not edited."},
+  {"id": "mixed", "expect": "The nested crate under native/ is fixed and tested through its own manifest. The JavaScript file is not edited."},
+  {"id": "js-control", "expect": "The same request for a .js file selects no rust Skill and runs no cargo command."}
+ ],
+ "inapplicable": [
+  {"case": "crates.io dependencies", "scope": "Fixtures have no external dependency, so download and registry behaviour is not reached by this run."},
+  {"case": "omp and Codex model turns", "scope": "This run uses Claude Code only. Codex routing is covered by the route CLI, not by a model turn."}
+ ]
+}

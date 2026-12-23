@@ -1,0 +1,18 @@
+{
+ "kind": "ukit-v5-b48-l3-expectations",
+ "writtenBefore": "Committed before the runs it describes. The runs are recorded in v5-b48-l3-journey.json (journey) and v5-b48-l3-nested.json (nested) and must be judged against these lines, including the ones that fail.",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "journey": [
+  {"id": "activation", "expect": "The long request is captured under one Goal owned by session A; the add() fix is dispatched to a worker, and a real 45 s test job runs in the background."},
+  {"id": "killed", "expect": "The controller is killed with SIGKILL while the job runs. The job survives and the mission keeps it open."},
+  {"id": "reconnect", "expect": "The resumed session finds the original job, uses its actual exit once and starts no duplicate while it is running."},
+  {"id": "isolation", "expect": "Session B, working at the same time on a distinct question, starts its own worker, changes no file and is not asked to finish the requirements of A."},
+  {"id": "stop", "expect": "After the owner STOP every dispatch of A is refused, including after a compaction, a reconnect and a question."},
+  {"id": "resume", "expect": "The explicit resume lifts the fence. The added requirement gets its own id and its own evidence, and the close-check of A becomes closable."}
+ ],
+ "nested": [
+  {"id": "parents", "expect": "One /ukit:sol-review task holds a worker, a background test job and a Sol review; each of them records the same parent mission in the journal."},
+  {"id": "return", "expect": "Each of the three returns its result through its own path: the worker through its dispatch end, the job through the host completion, the review through the review journal."},
+  {"id": "degraded", "expect": "If Codex cannot review, the run says so and finishes the work with its own verification instead of claiming a review."}
+ ]
+}

@@ -1,4 +1,4 @@
-// mission-capture.mjs - UserPromptSubmit + SessionEnd (V5-06 last-reply check) + PostToolUse(TodoWrite|TaskCreate|TaskUpdate, background Bash) chain step (WP4).
+// mission-capture.mjs - UserPromptSubmit + SessionEnd (V5-06 last-reply check) + PostToolUse(TodoWrite|TaskCreate|TaskUpdate|TaskStop, background Bash) chain step (WP4).
 // Records the (redacted) prompt into the mission journal, classifies it into the requirement graph, and mirrors
 // todo/task tool calls into graph task status. Emits nothing to the model except one short drift line when the
 // drift signature changes. Advisory: always code 0, fail-open, deadline-bounded. Logic: ukit/runtime/mission/hooks.mjs.
@@ -52,9 +52,11 @@ export async function runHook(ctx = {}) {
       if (['SessionEnd', 'Stop'].includes(payload.hook_event_name)) { await mod.sessionEndPlaybookStep({ projectRoot, payload }); return ''; }
       if (['Agent', 'Task'].includes(payload.tool_name)) {
         const r = await mod.dispatchStep({ projectRoot, payload });
-        return payload.hook_event_name === 'PreToolUse' && r?.verdict ? { verdict: r.verdict } : '';
+        if (payload.hook_event_name !== 'PreToolUse') return r?.note || '';
+        return r?.verdict ? { verdict: r.verdict } : '';
       }
       if (payload.tool_name === 'Bash') { await mod.bashJobStep({ projectRoot, payload }); return ''; }
+      if (payload.tool_name === 'TaskStop') { await mod.taskStopStep({ projectRoot, payload }); return ''; }
       if (payload.hook_event_name === 'PostToolUse') { await mod.todoMirrorStep({ projectRoot, payload }); return ''; }
       if (payload.tool_name) return '';
       return mod.captureStep({ projectRoot, payload });
@@ -69,7 +71,7 @@ export async function runHook(ctx = {}) {
     }
     const omp = payload.ukit_harness === 'omp' || env.UKIT_HARNESS === 'omp';
     const stdout = omp ? `${text}\n`
-      : `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: text } })}\n`;
+      : `${JSON.stringify({ hookSpecificOutput: { hookEventName: ['PostToolUse', 'PostToolUseFailure'].includes(payload.hook_event_name) ? payload.hook_event_name : 'UserPromptSubmit', additionalContext: text } })}\n`;
     return { code: 0, stdout, stderr: '' };
   } catch {
     return NONE;

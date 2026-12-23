@@ -191,3 +191,26 @@ export function planModelApplication({ engine = 'claude', tier = null, fromTier 
   if (askCovered || permissionRule === 'ask') return { applied: 'advisory', why: 'ask-rule-would-be-skipped' };
   return { applied: 'applied-host-input', model: TIER_ALIAS[tier] };
 }
+
+// V5-05 #361: a High effort that the lane justified reaches the worker through the Agent tool's own `effort` input. Only High is
+// ever applied (Medium/Low stay with the agent file), the caller's own effort wins, and the guards are those of the model.
+// The input is only sent to a host version on which it was seen to work: an older host may refuse an input it does not know.
+export const EFFORT_INPUT_SINCE = [2, 1, 332];
+export function hostHasEffortInput(version) {
+  const v = String(version ?? '').match(/^(\d+)\.(\d+)\.(\d+)/)?.slice(1).map(Number);
+  if (!v) return false;
+  for (let i = 0; i < 3; i++) if (v[i] !== EFFORT_INPUT_SINCE[i]) return v[i] > EFFORT_INPUT_SINCE[i];
+  return true;
+}
+export function planEffortApplication({ engine = 'claude', effort = null, callerEffort = '', subagentType = '', hostVersion = '', permissionMode = '', permissionRule = null, batch = false } = {}) {
+  if (effort !== 'high') return null;
+  if (engine !== 'claude') return { applied: 'advisory', why: engine === 'omp' ? 'omp-bridge-cannot-rewrite-input' : 'codex-no-hooks' };
+  if (callerEffort) return { applied: 'advisory', why: 'explicit-effort' };
+  if (batch) return { applied: 'advisory', why: 'unsupported-shape' };
+  if (subagentType === 'fork') return { applied: 'advisory', why: 'fork-runs-at-parent-effort' };
+  if (!hostHasEffortInput(hostVersion)) return { applied: 'advisory', why: 'host-effort-input-not-verified' };
+  if (!SAFE_MODES.has(permissionMode)) return { applied: 'advisory', why: 'permission-mode-unknown-or-plan' };
+  if (permissionRule === 'deny') return { applied: 'advisory', why: 'deny-rule-would-be-skipped' };
+  if (permissionRule === 'ask') return { applied: 'advisory', why: 'ask-rule-would-be-skipped' };
+  return { applied: 'applied-host-input', effort: 'high' };
+}

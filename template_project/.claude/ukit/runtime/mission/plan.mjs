@@ -9,6 +9,7 @@
 //   updateMilestone({..., id, status, note?, evidenceRefs?})       status: pending|in_progress|partial|done|unknown|blocked
 //   setCandidate({..., id, version?, ref?})                          changing it marks candidate-bound evidence/jobs stale
 //   addEvidence({..., kind, ref, ok=true, summary?, candidate?})     candidate defaults to the current candidate ('' = unbound)
+//   addRoleEvidence({..., role, scope, kind, ref, ok?, summary?})     a role's scoped evidence -> st.roleEvidence only (never Director state)
 //   startJob({..., jobId, kind, candidate?, key?, hostId?, blocks?, deadlineMs?, owner?, now?}) -> {ok, reason?, attempt}
 //        jobs are identified by kind+candidate+key (key separates independent jobs of one kind). Refuses while owner
 //        STOP is active, a job with that identity is running, or one timed out without an endJob (the deadline is
@@ -74,7 +75,7 @@ import { listPrompts } from './journal.mjs';
 import { classifyKind } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
-import { selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
+import { ROLES, selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
 import { loadGraph, taskRevision } from './graph.mjs';
 
 export const PLAN_VERSION = 1;
@@ -86,7 +87,7 @@ const MUTATION_OUTCOMES = new Set(['success', 'failure', 'absent']);
 const DEFAULT_RELEASE_GATES = ['release-verify', 'review'];
 const TRACE_RESULTS = new Set(['ok', 'fail']);
 const TRACE_CAP = 20;
-const PLAN_KIND_LIST = ['plan.set', 'milestone.update', 'candidate.set', 'evidence.add', 'job.start', 'job.end', 'release.record', 'next.set', 'planblocker.set', 'planblocker.clear', 'mutation.intent', 'mutation.receipt', 'job.conflict', 'decision.record', 'plan.suspend', 'expansion.propose', 'expansion.decide'];
+const PLAN_KIND_LIST = ['plan.set', 'milestone.update', 'candidate.set', 'evidence.add', 'job.start', 'job.end', 'release.record', 'next.set', 'planblocker.set', 'planblocker.clear', 'mutation.intent', 'mutation.receipt', 'job.conflict', 'decision.record', 'plan.suspend', 'expansion.propose', 'expansion.decide', 'evidence.role'];
 const clean = (s, n = 300) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const nonce = () => `${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
 
@@ -98,9 +99,12 @@ async function planFence(a = {}) {
   return gate.ok ? null : { ok: false, reason: gate.reason, controllerHeld: true, ...(gate.holder ? { holder: gate.holder } : {}) };
 }
 
+// Written only by an explicit command, never inside a hook deadline: they wait out other sessions' writes instead of
+// reporting a failure for a record that is then applied later from the spool.
+const COMMAND_KINDS = new Set(['plan.set', 'milestone.update', 'candidate.set', 'mutation.intent', 'mutation.receipt']);
 async function emit(projectRoot, missionId, kind, data) {
   if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
-  const r = await appendEvent(projectRoot, missionId, { kind, dedupeKey: `${kind}:${nonce()}`, data });
+  const r = await appendEvent(projectRoot, missionId, { kind, dedupeKey: `${kind}:${nonce()}`, data }, COMMAND_KINDS.has(kind) ? { deadlineMs: 5000 } : {});
   return { ok: Boolean(r?.ok), reason: r?.reason };
 }
 
@@ -137,25 +141,36 @@ export async function updateMilestone({ projectRoot, missionId, id, status, note
   }
   return emit(projectRoot, missionId, 'milestone.update', { id: clean(id, 40), status, note: clean(note || '', 300), evidenceRefs: (evidenceRefs || []).slice(0, 8).map((r) => clean(r, 200)) });
 }
-export async function setCandidate({ projectRoot, missionId, id, version = '', ref = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function setCandidate({ projectRoot, missionId, id, version = '', ref = '', sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id) return { ok: false, reason: 'invalid' };
   // `by` names the session that set the candidate (its evidence owner), like evidence/intent/receipt records.
-  return emit(projectRoot, missionId, 'candidate.set', { id: clean(id, 80), version: clean(version, 40), ref: clean(ref, 200), ...byOf(projectRoot, missionId, sessionKey) });
+  return emit(projectRoot, missionId, 'candidate.set', { id: clean(id, 80), version: clean(version, 40), ref: clean(ref, 200), ...byOf(projectRoot, missionId, sessionKey, actor) });
 }
-export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', command = '', candidate, sessionKey = null, controllerGeneration = null } = {}) {
+export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', command = '', candidate, sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!kind || !ref) return { ok: false, reason: 'invalid' };
   // V5-08: evidence written by a session keeps its producer (session + controller generation when a lease is held), so
   // results of a prior controller stay distinguishable from the current one's after a takeover.
   const lease = sessionKey ? controllerStatus(projectRoot, missionId) : null;
-  const by = sessionKey ? { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
+  const by = sessionKey ? { session: clean(actor || sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
   return emit(projectRoot, missionId, 'evidence.add', { kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), ...(command ? { command: clean(command, 160) } : {}), candidate: candidate === undefined ? null : clean(candidate, 80), ...(by ? { by } : {}) });
+}
+// V5-05 #190: a team role (BA/Tester/Implement/QC) contributes evidence for its own scope. It lands in st.roleEvidence only:
+// the plan evidence, milestones, candidate, gates and next action stay the Director's, who adopts a contribution with
+// addEvidence after integration. Not fenced by the controller lease, because it changes nothing the lease protects.
+export async function addRoleEvidence({ projectRoot, missionId, role, scope = '', kind, ref, ok = true, summary = '', sessionKey = null } = {}) {
+  const r = ROLES.find((x) => x.toLowerCase() === String(role || '').toLowerCase());
+  if (!r) return { ok: false, reason: `unknown-role (${ROLES.join(', ')})` };
+  if (!kind || !ref || !String(scope || '').trim()) return { ok: false, reason: 'role evidence needs kind, ref and --scope' };
+  const st = projectRoot && missionId ? readPlan(projectRoot, missionId) : null;
+  if (!st) return { ok: false, reason: 'no-plan' };
+  return emit(projectRoot, missionId, 'evidence.role', { role: r, scope: clean(scope, 200), kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), candidate: st.candidate?.id || '', ...(sessionKey ? { by: { session: clean(sessionKey, 80) } } : {}) });
 }
 // V5-09: a STOP stands on the journal whether or not a plan exists (a plan-less mission, e.g. a Codex CLI intent, must refuse too).
 const stopStands = (projectRoot, missionId, st) => Boolean(st ? st.ownerStop : (projectRoot && missionId && lastOwnerStop(projectRoot, missionId)));
 const sameJob = (j, kind, cand, key) => j.kind === kind && j.candidate === cand && (j.key || '') === key;
-export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', scope = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', command = '', now = Date.now(), sessionKey = null, controllerGeneration = null } = {}) {
+export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', scope = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', command = '', now = Date.now(), sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!jobId || !kind) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId, { now });
@@ -172,7 +187,7 @@ export async function startJob({ projectRoot, missionId, jobId, kind, candidate,
   // V5-07 #151: a job started by a session keeps its producing session and controller generation, so in-flight work stays
   // attributable to the controller that launched it after a takeover or a candidate change.
   const lease = sessionKey ? controllerStatus(projectRoot, missionId) : null;
-  const by = sessionKey ? { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
+  const by = sessionKey ? { session: clean(actor || sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
   // A job id is started at most once: the start is keyed on the job id so racing replays that all passed the checks above
   // collapse in the store's locked dedupe (one job.start); the losers see duplicate-job-id like a sequential replay would.
   const r0 = await appendEvent(projectRoot, missionId, { kind: 'job.start', dedupeKey: `job.start:${clean(jobId, 80)}`, data: { jobId: clean(jobId, 80), kind: clean(kind, 40), key: k, candidate: cand, hostId: clean(hostId, 80), blocks: clean(blocks, 200), ...(scope ? { scope: clean(scope, 200) } : {}), startedAt: now, deadlineAt: now + Math.max(1000, deadlineMs), owner: clean(owner, 80), ...(command ? { command: clean(command, 160) } : {}), attempt, ...(by ? { by } : {}) } });
@@ -239,7 +254,7 @@ export async function recordRelease({ projectRoot, missionId, version, tag = 'la
   if (prev && (prev.verifiedRef || !verifiedRef) && (prev.consumerRef || !consumerRef)) return { ok: true, duplicate: true };
   return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), gitTags: (Array.isArray(gitTags) && gitTags.length ? gitTags : (prev?.gitTags || [])).map((t) => clean(t, 80)).filter(Boolean).slice(0, 8), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef || prev?.verifiedRef || '', 200), consumerRef: clean(consumerRef || prev?.consumerRef || '', 200), ...(prev?.scopeRef ? { scopeRef: prev.scopeRef } : scopeOf(projectRoot, missionId, sessionKey)) });
 }
-export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '', sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !action) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId);
@@ -252,7 +267,7 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
   // (one intent, never two replays); it names the candidate it was made on and the session/controller that owns it.
   const mid = clean(id, 80);
   const attempt = (Number(prev?.attempt) || (prev ? 1 : 0)) + 1;
-  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.intent', dedupeKey: `mutation.intent:${mid}:${attempt}`, data: { id: mid, action: clean(action, 200), target: clean(target, 200), head: clean(head, 64), attempt, candidate: st?.candidate?.id || '', ...scopeOf(projectRoot, missionId, sessionKey), ...byOf(projectRoot, missionId, sessionKey) } });
+  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.intent', dedupeKey: `mutation.intent:${mid}:${attempt}`, data: { id: mid, action: clean(action, 200), target: clean(target, 200), head: clean(head, 64), attempt, candidate: st?.candidate?.id || '', ...scopeOf(projectRoot, missionId, sessionKey), ...byOf(projectRoot, missionId, sessionKey, actor) } });
   if (r?.duplicate) return { ok: false, reason: 'unreconciled-intent' };
   return { ok: Boolean(r?.ok), reason: r?.reason, attempt };
 }
@@ -263,12 +278,13 @@ function scopeOf(projectRoot, missionId, sessionKey) {
   return s?.missionId === missionId ? { scopeRef: { promptId: s.promptId, requirements: s.requirements || [], tasks: s.tasks || [] } } : {};
 }
 // Producer attribution for plan writes made by a session: session + controller generation when it holds the lease.
-function byOf(projectRoot, missionId, sessionKey) {
+// `actor` is the host session behind a call that addressed no session (Claude Code exports its id to the shell).
+function byOf(projectRoot, missionId, sessionKey, actor = null) {
   if (!sessionKey) return {};
   const lease = controllerStatus(projectRoot, missionId);
-  return { by: { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } };
+  return { by: { session: clean(actor || sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } };
 }
-export async function confirmMutation({ projectRoot, missionId, id, outcome, ref = '', sessionKey = null, controllerGeneration = null } = {}) {
+export async function confirmMutation({ projectRoot, missionId, id, outcome, ref = '', sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !MUTATION_OUTCOMES.has(outcome)) return { ok: false, reason: 'invalid' };
   // A receipt confirms a recorded intent. No intent → explicit error (never a fabricated success event); an
@@ -280,7 +296,7 @@ export async function confirmMutation({ projectRoot, missionId, id, outcome, ref
     return prev.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${prev.status}` };
   }
   // Keyed on id+attempt: of two racing receipts for one intent exactly one is applied; the loser sees the settled status.
-  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.receipt', dedupeKey: `mutation.receipt:${prev.id}:${Number(prev.attempt) || 1}`, data: { id: prev.id, outcome, ref: clean(ref, 200), ...scopeOf(projectRoot, missionId, sessionKey), ...byOf(projectRoot, missionId, sessionKey) } });
+  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.receipt', dedupeKey: `mutation.receipt:${prev.id}:${Number(prev.attempt) || 1}`, data: { id: prev.id, outcome, ref: clean(ref, 200), ...scopeOf(projectRoot, missionId, sessionKey), ...byOf(projectRoot, missionId, sessionKey, actor) } });
   if (r?.duplicate) {
     const now = readPlan(projectRoot, missionId)?.mutations.find((m) => m.id === prev.id);
     return now?.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${now?.status || 'unknown'}` };
@@ -449,11 +465,13 @@ function applyPlanEvents(st, events) {
         releaseGates: d.releaseGates || prev?.releaseGates || DEFAULT_RELEASE_GATES, mutations: prev?.mutations || [], decisions: prev?.decisions || {}, suspended: null, roleFlow: d.roleFlow || prev?.roleFlow || null,
         exclusions: d.exclusions || prev?.exclusions || [], effects: d.effects || prev?.effects || null,
         candidate: prev?.candidate || null, candidates: prev?.candidates || [], evidence: prev?.evidence || [], jobs: prev?.jobs || [],
-        releases: prev?.releases || [], expansions: prev?.expansions || [], next: prev?.next || null, lastVerified: prev?.lastVerified || null, trace: prev?.trace || [], blockers: prev?.blockers || {}, updatedAt: e.ts,
+        releases: prev?.releases || [], expansions: prev?.expansions || [], roleEvidence: prev?.roleEvidence || [], next: prev?.next || null, lastVerified: prev?.lastVerified || null, trace: prev?.trace || [], blockers: prev?.blockers || {}, updatedAt: e.ts,
       };
       continue;
     }
     if (!st) continue;
+    // A role contribution is folded on its own list and touches no Director-owned field (not even suspended/updatedAt).
+    if (e.kind === 'evidence.role') { st.roleEvidence = [...(st.roleEvidence || []), { ...d, ts: e.ts }].slice(-20); continue; }
     st.updatedAt = e.ts;
     if (!st.expansions) st.expansions = []; // fold snapshots written before 5.2.14
     if (!st.trace) st.trace = []; // fold snapshots written before 5.2.33
@@ -540,6 +558,7 @@ function finalizePlan(raw, now) {
   const st = { ...raw };
   const cur = st.candidate?.id || '';
   st.evidence = st.evidence.map((x) => ({ ...x, stale: Boolean(x.candidate) && x.candidate !== cur }));
+  st.roleEvidence = (st.roleEvidence || []).map((x) => ({ ...x, stale: Boolean(x.candidate) && x.candidate !== cur }));
   st.jobs = st.jobs.map((j) => {
     const stale = Boolean(j.candidate) && j.candidate !== cur;
     if (j.status === 'running' && Number.isFinite(j.deadlineAt) && now > j.deadlineAt) return { ...j, status: 'timeout', derived: 'deadline-passed', stale };
@@ -1009,6 +1028,8 @@ export function renderPlan(st, maxChars = 900) {
   const rfl = renderRoleFlow(st.roleFlow);
   if (rfl) L.push(rfl);
   if (st.exclusions?.length || st.effects) L.push(`- scope: excluded ${st.exclusions?.join(', ') || 'none'}; authorized effects ${st.effects ? st.effects.join(', ') || 'none' : 'undeclared'}`.slice(0, 260));
+  const re = (st.roleEvidence || []).slice(-3);
+  if (re.length) L.push(`- role evidence (scoped; Director adopts): ${re.map((x) => `${x.role} ${x.ok ? 'ok' : 'FAILED'} ${x.kind} ${x.ref.slice(0, 40)} [${x.scope.slice(0, 40)}]${x.stale ? ' (older candidate)' : ''}`).join('; ')}`.slice(0, 300));
   if (st.candidate) L.push(`- candidate ${st.candidate.id.slice(0, 16)}${st.candidate.version ? ` (${st.candidate.version})` : ''}`);
   const rel = st.releases[st.releases.length - 1];
   if (rel) L.push(`- last release ${rel.version}@${rel.tag}${rel.gitHead ? ` ${rel.gitHead.slice(0, 8)}` : ''}${rel.gitTags?.length ? ` [${rel.gitTags.join(', ')}]` : ''}${rel.verifiedRef ? ' (post-publish verified)' : ' (post-publish UNVERIFIED)'} — intermediate unless all milestones are done`);

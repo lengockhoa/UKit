@@ -29,3 +29,7 @@ if (process.env.UKIT_VERIFY_PROGRESS_FILE) {
   // Suite teardown remains separately distinguishable from the reporter's file result.
   afterAll(() => persist('afterAll'));
 }
+
+// A suite started from a Claude Code shell inherits that session id; the mission CLI records it as the actor.
+// Tests that need a host session set their own.
+delete process.env.CLAUDE_CODE_SESSION_ID;

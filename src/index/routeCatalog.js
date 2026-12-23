@@ -403,7 +403,19 @@ export async function listCustomSkillIds(projectRoot, catalogIds = []) {
     .slice(0, MAX_CUSTOM_SKILLS);
 }
 
-// Route entries (same shape as ROUTE_CATALOG) for custom skills that declare triggers.
+// An owner skill without `triggers:` still routes, but only on evidence that names it: its compound id (as written or
+// with every word of it in the prompt) or a file path its description mentions. Loose description words never route.
+function derivedSkillSignals(id, head) {
+  const signals = [];
+  const words = id.toLowerCase().split(/[-_.]+/).filter((w) => w.length >= 3);
+  if (words.length >= 2) signals.push({ type: 'prompt', regex: new RegExp(`^${words.map((w) => `(?=[\\s\\S]*(?<![\\p{L}\\d])${escapeRe(w)}(?![\\p{L}\\d]))`).join('')}`, 'iu'), score: 6 });
+  const description = /^description\s*:([\s\S]*?)(?=^[\w-]+\s*:|^---)/m.exec(head)?.[1] ?? '';
+  const files = [...new Set(description.match(/[\w@.-]+(?:\/[\w@.-]+)+\.\w{1,8}\b/g) ?? [])].slice(0, MAX_TRIGGERS);
+  if (files.length) signals.push({ type: 'prompt', regex: new RegExp(`(?<![\\w/-])(?:${files.map((f) => escapeRe(f.toLowerCase())).join('|')})(?![\\w-])`, 'i'), score: 6 });
+  return signals;
+}
+
+// Route entries (same shape as ROUTE_CATALOG) for custom skills: declared triggers, else the name/file signals above.
 export async function loadCustomSkillEntries(projectRoot, catalogIds = []) {
   const ids = await listCustomSkillIds(projectRoot, catalogIds);
   const entries = [];
@@ -423,7 +435,11 @@ export async function loadCustomSkillEntries(projectRoot, catalogIds = []) {
       continue;
     }
     const triggers = parseSkillTriggers(head);
-    if (triggers.length === 0) continue;
+    if (triggers.length === 0) {
+      const signals = derivedSkillSignals(id, head);
+      if (signals.length) entries.push({ id, path: rel, order: 100 + entries.length, contextMode: 'indexed', custom: true, signals });
+      continue;
+    }
     // Declared triggers route; the bare directory id joins them only when it is a compound name (a-b / a_b):
     // a short single-word id like `api` would fire on any prose that mentions the word.
     const phrases = [...new Set([...(/[-_]/.test(id) ? [id] : []), ...triggers])]

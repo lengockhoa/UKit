@@ -103,6 +103,30 @@ export function isolatedWorktreeOf({ projectRoot, sessionKey, cwd, platform = pr
   } catch { return null; }
 }
 
+/** V5-04: a host whose subagents start in the main checkout names the worktree in the brief. Exactly one linked worktree of this
+ *  repository named there, not claimed by another session and with no main-tree file named beside it, is the tree it writes. */
+export function namedWorktreeOf({ projectRoot, sessionKey, text }) {
+  try {
+    const root = real(projectRoot);
+    const named = String(text || '').match(/(?<![\w.@/\\-])(?:[A-Za-z]:[\\/]|\/|\.\.?[\\/])[^\s"'`,;()<>[\]]+/g);
+    if (!root || !named) return null;
+    const trees = listedWorktrees(root).filter((wt) => wt !== root);
+    if (!trees.length) return null;
+    const inside = (dir, p) => { const rel = path.relative(dir, p); return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel); };
+    const found = new Set();
+    for (const n of named) {
+      if (n.startsWith('./')) continue; // relative to wherever the worker is
+      const at = real(path.resolve(root, n.replace(/[.:!?]+$/, ''))) || path.resolve(root, n.replace(/[.:!?]+$/, ''));
+      const wt = trees.find((t) => inside(t, at));
+      if (wt) found.add(wt);
+      else if (inside(root, at) && path.extname(at)) return null;
+    }
+    if (found.size !== 1) return null;
+    const [wt] = found; const claim = read(root).claims[wt];
+    return claim && claim.sessionKey !== sessionKey ? null : wt;
+  } catch { return null; }
+}
+
 /** The session's own claimed worktrees: exactly one provable = bound; several = ambiguous; none = unbound. */
 export function bindSessionWorktree({ projectRoot, sessionKey }) {
   try {

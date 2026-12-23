@@ -5,7 +5,8 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, feed, setup } from '../../mission/_wp3-helpers.js';
-import { dispatchStep, workerGuidanceStep, WORKER_GUIDANCE_CAP } from '../../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { goalStatus } from '../../../template_project/.claude/ukit/runtime/mission/goal.mjs';
+import { dispatchStep, playbookStep, workerGuidanceStep, WORKER_GUIDANCE_CAP } from '../../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 afterEach(cleanRoots);
@@ -64,5 +65,32 @@ describe('worker guidance', () => {
     const rulesOnly = run();
     expect(rulesOnly).toContain('Owner rule: ship to npm.');
     expect(rulesOnly).not.toContain('ZETA-MARK');
+  });
+  it('V5-04:105 the assignment carries the effective revision, source anchors, Playbook, own worktree, write scope and required proof', async () => {
+    const c = await captured();
+    const wt = path.join(path.dirname(c.projectRoot), `${path.basename(c.projectRoot)}-wt`);
+    try {
+      spawnSync('git', ['init', '-q'], { cwd: c.projectRoot });
+      fs.writeFileSync(path.join(c.projectRoot, 'x.txt'), 'x');
+      const git = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: c.projectRoot, encoding: 'utf8' });
+      git('add', 'x.txt'); git('commit', '-qm', 'base'); expect(git('worktree', 'add', '-q', '-b', 'w1', wt).status).toBe(0);
+      await playbookStep({ projectRoot: c.projectRoot, payload: { hook_event_name: 'UserPromptSubmit', session_id: c.sessionKey, prompt: PROMPT }, playbookId: 'bug-fix', playbookFile: path.join(ROOT, 'template_user/playbooks/bug-fix.md') });
+      await dispatchStep({ projectRoot: c.projectRoot, payload: { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: 'w1', session_id: c.sessionKey, tool_input: { subagent_type: 'feature-implementer', description: 'fix add', prompt: `[ukit-task T-1] Worktree: ${wt}\nFiles: src/a.js\nFix add().` } } });
+      const d = goalStatus(c.projectRoot, c.missionId, c.sessionKey).dispatches.find((x) => x.toolUseId === 'w1');
+      const g = await guide(c, 'feature-implementer');
+      expect(d.status).toBe('running');
+      expect(g).toMatch(/T-1 r\d+/); expect(g).toContain(`T-1 r${d.taskRevision}`);
+      expect(d.packet.anchors.length).toBeGreaterThan(0); expect(g).toMatch(/R-1 \(P-1 \d+-\d+\)/);
+      expect(d.packet.playbook).toBe('bug-fix'); expect(g).toContain('governing Playbook: bug-fix');
+      expect(d.isolated).toBeTruthy(); expect(g).toContain(`own worktree: ${d.isolated}`);
+      expect(d.files).toEqual(['src/a.js']); expect(g).toContain('write scope: src/a.js');
+      expect(g).toContain(`return proof: ${d.packet.proof}`);
+    } finally { fs.rmSync(wt, { recursive: true, force: true }); }
+  });
+  it('V5-04:105 a worker without an own worktree is not told it has one', async () => {
+    const c = await captured();
+    await start(c, 'p1', 'bug-debugger', 'T-1');
+    const g = await guide(c, 'bug-debugger');
+    expect(g).toContain('return proof'); expect(g).not.toMatch(/own worktree|write scope/);
   });
 });

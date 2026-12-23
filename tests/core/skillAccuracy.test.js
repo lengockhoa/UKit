@@ -131,6 +131,18 @@ describe('collectSkillAccuracy', () => {
     });
   });
 
+  it('a report-only route that wrote nothing is no miss; a write route without a write still is', async () => {
+    await writeAudit(['k1', 'k2'].flatMap((k) => [
+      auditEntry({ requestKey: `route-v3:r-${k}`, skillIds: ['review'], taskKind: 'READ_ONLY' }),
+      auditEntry({ requestKey: `route-v3:w-${k}`, skillIds: ['fix'], taskKind: 'CODE_IMPLEMENTATION' }),
+    ]));
+    for (const k of ['r-k1', 'r-k2', 'w-k1', 'w-k2']) await writeLedger(`${k}.json`, { requestKey: `route-v3:${k}`, writeSucceeded: false });
+    const { skills, lowAccuracy } = await collectSkillAccuracy(tmpDir);
+    expect(skills.review).toMatchObject({ joined: 2, writeFail: 0, reportOnly: 2, accuracy: null });
+    expect(skills.fix).toMatchObject({ joined: 2, writeFail: 2, accuracy: 0 });
+    expect(lowAccuracy.map((x) => x.id)).toEqual(['fix']);
+  });
+
   it('dedupes ring vs segment rows sharing requestKey — counted once', async () => {
     await writeAudit([
       auditEntry({ requestKey: 'route-v3:k1', skillIds: ['x'] }),

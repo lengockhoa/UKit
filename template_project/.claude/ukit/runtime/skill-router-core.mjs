@@ -388,7 +388,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     try {
       const mod = await import(pathToFileURL(routeCatalogPath).href);
       const base = Array.isArray(mod.ROUTE_CATALOG) ? mod.ROUTE_CATALOG : [];
-      // User-authored skills that declare frontmatter `triggers:` are routable (opt-in, bounded read budget).
+      // User-authored skills are routable by their frontmatter `triggers:`, else by their own name or a file they cover.
       const custom = typeof mod.loadCustomSkillEntries === 'function'
         ? await mod.loadCustomSkillEntries(projectRoot, base.map((entry) => entry.id)).catch(() => [])
         : [];
@@ -588,6 +588,11 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   // from a "read playbooks/<id>.md" cue (relative path absent in projects).
   // Ambiguous routes list the candidates so the agent picks one instead of the
   // playbook silently vanishing. Prompt turns only; fail-open.
+  async function writeProjectPlaybookNote(skip) {
+    const registry = await loadPlaybookRegistry();
+    const note = typeof registry?.projectPlaybookNote === 'function' ? await registry.projectPlaybookNote({ projectRoot, skip }) : '';
+    if (note) process.stdout.write(`[ukit-skill-router] ${note}\n`);
+  }
   async function writePlaybookLines(summary) {
     try {
       // V5-06: record the injected playbook id on the mission and surface the previous turn's Reply-contract note.
@@ -609,6 +614,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
           : null;
         if (body) {
           process.stdout.write(`[ukit-skill-router] Playbook: ${summary.playbookId} — copy its numbered steps verbatim as your first todos; a step you skip stays with "skip: <reason>", a step that does not apply stays with "n/a: <reason>"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id="${summary.playbookId}">\n${body}\n</ukit-playbook>\n`);
+          await writeProjectPlaybookNote(summary.playbookId);
           return;
         }
       }
@@ -618,6 +624,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       if (!summary?.playbookId && summary?.playbookReason === 'ambiguous-route' && candidates.length > 1) {
         const dir = path.join(os.homedir(), '.ukit', 'playbooks');
         process.stdout.write(`[ukit-skill-router] Playbook candidates: ${candidates.join(', ')} — this prompt spans several intents: the one matching the primary intent drives; Read ${dir}/<id>.md for each and fold the others' check/test/evidence steps into one todo list, verified once after the last edit (or note "playbook: none — <reason>").\n`);
+        await writeProjectPlaybookNote(null);
       }
     } catch {
       // delivery is advisory — never break routing

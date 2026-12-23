@@ -6,9 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setup, cleanRoots } from './_wp3-helpers.js';
-import { dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
+import { claudeHostVersion, dispatchStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
-import { planModelApplication } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
+import { hostHasEffortInput, planEffortApplication, planModelApplication } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
 
 let home; let oldHome;
 beforeEach(() => { oldHome = process.env.HOME; home = fs.mkdtempSync(path.join(os.tmpdir(), 'wpa-home-')); process.env.HOME = home; });
@@ -126,5 +126,60 @@ describe('dispatch applies a fallback tier to the Claude Agent call (C3)', () =>
     const d = dispatchOf(c, 'a6');
     expect(d).toMatchObject({ tier: 'smart', requestedTier: 'lite' });
     expect(d.modelApplied).toMatchObject({ applied: 'advisory', why: 'model-below-lane' });
+  });
+});
+
+describe('dispatch applies a justified high effort to the Claude Agent call (V5-05 #361)', () => {
+  const DECIDE = { prompt: 'Decide the architecture for the module boundaries; ambiguous trade-offs; compare options.' };
+  const transcript = (version, extra = []) => {
+    const f = path.join(home, `t-${version}.jsonl`);
+    fs.writeFileSync(f, [{ type: 'user', version }, ...extra].map((l) => JSON.stringify(l)).join('\n') + '\n');
+    return f;
+  };
+  const run = async (id, { version = '2.1.332', extra = {}, input = {}, config = {}, managed = [] } = {}) => {
+    const c = await setup();
+    const p = payload(c, id, { transcript_path: transcript(version), ...extra }, { ...DECIDE, ...input });
+    const r = await dispatchStep({ projectRoot: c.projectRoot, config, payload: p, managedSettings: managed });
+    return { r, d: dispatchOf(c, id) };
+  };
+
+  it('sends effort high for the uncertain assignment only, and keeps every other input', async () => {
+    const { r, d } = await run('e1');
+    expect(d.effort).toBe('high');
+    expect(d.effortApplied).toEqual({ applied: 'applied-host-input', effort: 'high' });
+    expect(r.verdict).toMatchObject({ permissionDecision: 'allow', updatedInput: { effort: 'high', description: 'fix', prompt: DECIDE.prompt } });
+    expect(r.verdict.updatedInput.model).toBeUndefined();
+    expect(r.verdict.permissionDecisionReason).toContain('high effort');
+    const plain = await run('e2', { input: { prompt: 'Fix the crash in `parseRow` in src/parser.js' } });
+    expect(plain.d.effort).toBe('medium');
+    expect(plain.d.effortApplied).toBeUndefined();
+    expect(plain.r.verdict?.updatedInput).toBeUndefined();
+  });
+
+  it('stays advisory with the exact reason when it cannot be applied safely', async () => {
+    const ask = path.join(home, 'managed.json');
+    fs.writeFileSync(ask, JSON.stringify({ permissions: { ask: ['Agent'] } }));
+    for (const [id, opts, why] of [
+      ['n1', { version: '2.1.331' }, 'host-effort-input-not-verified'],
+      ['n2', { extra: { transcript_path: undefined } }, 'host-effort-input-not-verified'],
+      ['n3', { input: { effort: 'low' } }, 'explicit-effort'],
+      ['n8', { input: { subagent_type: 'fork' } }, 'fork-runs-at-parent-effort'],
+      ['n4', { extra: { permission_mode: 'plan' } }, 'permission-mode-unknown-or-plan'],
+      ['n5', { managed: [ask] }, 'ask-rule-would-be-skipped'],
+      ['n6', { extra: { ukit_harness: 'omp' } }, 'omp-bridge-cannot-rewrite-input'],
+      ['n7', { extra: { ukit_harness: 'codex' } }, 'codex-no-hooks'],
+    ]) {
+      const { r, d } = await run(id, opts);
+      expect(d.effort, id).toBe('high');
+      expect(d.effortApplied, id).toEqual({ applied: 'advisory', why });
+      expect(r.verdict?.updatedInput, id).toBeUndefined();
+    }
+  });
+
+  it('reads the host version from the transcript line itself, not from text a tool printed', () => {
+    const f = transcript('2.1.300', [{ type: 'user', message: { content: '{"version":"9.9.9"}' }, toolUseResult: { version: '9.9.9' } }]);
+    expect(claudeHostVersion({ transcript_path: f })).toBe('2.1.300');
+    expect(['2.1.331', '2.1.332', '2.2.0', '3.0.0', '', 'x'].map(hostHasEffortInput)).toEqual([false, true, true, true, false, false]);
+    expect(planEffortApplication({ effort: 'medium', hostVersion: '2.1.332', permissionMode: 'default' })).toBeNull();
   });
 });

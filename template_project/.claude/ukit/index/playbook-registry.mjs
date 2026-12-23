@@ -825,6 +825,19 @@ export async function readPlaybookBody(filePath, { maxChars = PLAYBOOK_BODY_MAX_
   return `${cut.trimEnd()}\n[…truncated — full text: ${filePath}]${tail}`;
 }
 
+// A project's own Playbook file outranks the ~/.ukit copy. Every line that sends an agent to read a Playbook by path
+// carries this note, so the owner's version is the one that gets read. '' when the project has none (or on any failure).
+export async function projectPlaybookNote({ projectRoot = null, skip = null } = {}) {
+  if (!projectRoot) return '';
+  try {
+    const own = (await loadRegistry({ projectRoot, homeDir: null, builtinDir: '' }))
+      .filter((r) => r.frontmatterValid && r.playbookId !== skip && r.playbookId !== (PLAYBOOK_ID_ALIASES[skip] ?? skip)).slice(0, 6);
+    return own.length ? `This project has its own Playbook file; read it instead of the ~/.ukit copy: ${own.map((r) => `${r.playbookId} → ${r.file}`).join(' · ')}` : '';
+  } catch {
+    return '';
+  }
+}
+
 function findRegistryRecord(records, playbookId) {
   const direct = records.find((r) => r.frontmatterValid && r.playbookId === playbookId);
   if (direct) return direct;

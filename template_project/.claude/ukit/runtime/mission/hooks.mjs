@@ -22,19 +22,20 @@ import { appendEvent, readEvents, readEventsOfKinds, readKeyedEvents, readActive
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
-import { classifyHeavy, resolveHeavyCap, declaredFiles } from './schedule.mjs';
+import { classifyHeavy, resolveHeavyCap, declaredFiles, isReadOnlyBrief, withoutWriteBan } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
-import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveEffectiveCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
+import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resultMismatch, resolveEffectiveCap, resolveCriticalFreeMb, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
-import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, dispatchConfigProblems, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
+import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, planEffortApplication, dispatchConfigProblems, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
 import { redactText } from './redact.mjs';
 import { addEvidence } from './plan.mjs';
-import { recordSessionBase, claimWorktree, worktreeAddPath, isolatedWorktreeOf } from './worktree-binding.mjs';
+import { recordSessionBase, claimWorktree, worktreeAddPath, isolatedWorktreeOf, namedWorktreeOf } from './worktree-binding.mjs';
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
+import { launchedJobs } from '../owner-stop-cancel.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
-import { extractRequirements, isRestrictionReq as isRestriction } from './classify.mjs';
+import { extractRequirements, otherSessionReqs, isRestrictionReq as isRestriction, isTurnLimit } from './classify.mjs';
 import { bareAnswerOf } from '../pending-confirmation.mjs';
 import { detectMaterials, refreshMaterials } from './materials.mjs';
 import { bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
@@ -93,7 +94,7 @@ function driftSignature(findings) {
 }
 
 // V5-09: owner STOP -> trusted checkpoint, goal stopped, running dispatches stop-requested and named to the agent.
-async function stopStep({ projectRoot, missionId, sessionKey }) {
+async function stopStep({ projectRoot, missionId, sessionKey, transcriptPath = null }) {
   let running = [];
   let seq = null;
   try {
@@ -103,8 +104,10 @@ async function stopStep({ projectRoot, missionId, sessionKey }) {
   const s = await stopGoal({ projectRoot, missionId, sessionKey, checkpoint: seq });
   running = s.running || [];
   const alive = (s.jobs || []).map((j) => `job ${j.taskId}${j.pid ? ` pid ${j.pid}` : ''}`).join(', ');
-  const list = running.map((x) => `${x.toolUseId}${x.description ? ` (${clip(x.description, 60)})` : ''}`).join(', ');
-  return clip(`[owner STOP] state saved${seq ? ` (checkpoint #${seq})` : ''}; no new work starts until the owner explicitly resumes.${running.length ? ` Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): ${list}.` : ''}${alive ? ` Background shells still running (UKit cannot kill them; stop them, then \`ukit mission job end <id> killed\`): ${alive}.` : ''}`, 900);
+  // The host's stop tool takes its own task id, not the tool_use id UKit keys dispatches by.
+  const hostIds = new Map([...launchedJobs(transcriptPath)].map(([id, use]) => [use, id]));
+  const list = running.map((x) => `${hostIds.get(x.toolUseId) || x.toolUseId}${x.description ? ` (${clip(x.description, 60)})` : ''}`).join(', ');
+  return clip(`[owner STOP] state saved${seq ? ` (checkpoint #${seq})` : ''}; no new work starts until the owner explicitly resumes.${running.length ? ` Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): ${list} (omp: write proc://<id>/kill).` : ''}${alive ? ` Background shells still running (UKit cannot kill them; stop them the same way; UKit settles a dead job itself, or record it with \`ukit mission job end <id> killed\` after the owner resumes): ${alive}.` : ''}`, 900);
 }
 
 // V5-01: master file reference (--master <path> | @path) -> text. Confined to the project root (realpath), regular file, <= 4 MB.
@@ -133,30 +136,51 @@ export function readMasterFile(projectRoot, ref) {
   } catch (e) { return { ok: false, reason: e.code || 'unreadable' }; }
 }
 
+// V5-05 (277): a revision of an accepted master that arrived (another session, or `mission capture --master`) after this
+// session's previous prompt is named once, so a resumed session does not keep working on the rules it read earlier.
+function newerMasters(projectRoot, missionId, prompt) {
+  if (prompt.masterFile) return '';
+  const before = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.seq < prompt.seq);
+  const last = before.filter((p) => p.sessionKey === prompt.sessionKey && !p.masterFile).at(-1);
+  if (!last) return '';
+  const out = new Map();
+  for (const p of before.filter((x) => x.masterFile)) {
+    const known = before.filter((x) => x.masterFile === p.masterFile && x.seq < last.seq).at(-1);
+    if (p.seq > last.seq && known && known.textSha256 !== p.textSha256) out.set(p.masterFile, p.promptId);
+  }
+  return clip([...out].map(([ref, id]) => `[mission] ${ref} has a newer accepted revision (${id}) than the one this session last worked with; read the file again before you use or pass on its rules.`).join('\n'), 600);
+}
+
 export async function captureStep({ projectRoot, payload, config } = {}) {
   try {
     if (!missionEnabled(config ?? readConfig(projectRoot))) return '';
     const text = [payload?.prompt, payload?.user_prompt].find((v) => typeof v === 'string') || '';
     if (!text.trim()) return '';
+    // omp opens a session for each worker: its first prompt is the Director's brief, not an owner request (it would add
+    // requirements and could lift an owner STOP). The dispatch record already holds it.
+    // Claude Code marks a hook call made inside a worker with agent_id.
+    if ([true, 'true'].includes(payload?.ukit_subagent_session) || payload?.agent_id) return '';
     const sessionKey = sessionKeyOf(payload);
     const engine = ['omp', 'codex'].includes(payload?.ukit_harness) ? payload.ukit_harness : 'claude';
     const system = payload?.ukit_prompt_origin === 'system' || SYSTEM_PROMPT_RE.test(text);
     const ownerStop = system ? false : await ownerStopOf(payload, text);
     const rawSid = [payload?.session_id, payload?.sessionId].find((v) => typeof v === 'string' && v) || null;
-    if (system && /<task-notification>/.test(text)) await notificationStep({ projectRoot, sessionKey, text });
+    const resultNote = system && /<task-notification>/.test(text) ? await notificationStep({ projectRoot, sessionKey, text }) : '';
     const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop, masterFile: payload?.ukit_master_file, answers: system || ownerStop ? null : bareAnswerOf({ projectRoot, sessionId: rawSid, reply: text }) });
-    if (!r?.ok || system) return '';
+    if (!r?.ok || system) return resultNote || '';
     if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
-    if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey });
+    if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey, transcriptPath: payload?.transcript_path });
     if (!keepsOwnerStop(text)) await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
     // A bare reply to the question this session was asked settles that question; it is journaled, not new work to verify.
     if (r.prompt.answers) return playbookNote || '';
     // Requirements are extracted from the whole prompt: a long master keeps its tail requirements (V5-01).
     const whole = readPromptText(projectRoot, r.missionId, r.prompt);
-    const { graph: g } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => {
-      gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt);
-    });
+    // A later capture of the same master file is a revision of it: its unchanged requirements keep their record and evidence.
+    const earlier = r.prompt.masterFile ? listPrompts(projectRoot, r.missionId, { origin: 'user' }).filter((p) => p.masterFile === r.prompt.masterFile && p.promptId !== r.prompt.promptId).map((p) => p.promptId) : [];
+    const { graph: g, value: applied } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt, { revisionOf: earlier }));
+    const rev = applied?.masterRevision;
+    const revLine = rev ? clip(`[mission] ${r.prompt.masterFile} revised: ${rev.added.length} new requirement(s)${rev.added.length ? ` (${rev.added.join(', ')})` : ''}, ${rev.kept.length} unchanged${rev.gone.length ? `; no longer in the file but still open until the owner drops them: ${rev.gone.join(', ')}` : ''}.`, 400) : '';
     const scope = Object.values(g.state.reqs).filter((q) => q.promptId === r.prompt.promptId && q.kind !== 'question').map((q) => q.id); // a plain "continue" keeps the earlier scope
     if (scope.length) writeScopeRef(projectRoot, { missionId: r.missionId, sessionKey, promptId: r.prompt.promptId, requirements: scope, tasks: scope.flatMap((id) => g.tasksForReq(id).map((t) => t.id)) });
     // V5-01: appendix referenced by the master but unreadable now -> recorded on this mission; one that has since appeared joins it.
@@ -196,7 +220,9 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
       const b = bindDelivery({ projectRoot, missionId: r.missionId, config: config ?? readConfig(projectRoot) });
       lang = languageInstruction({ lang: r.prompt.lang, cached: Boolean(getNormalized(projectRoot, r.missionId, r.prompt.textSha256)), promptId: r.prompt.promptId, delivery: b.delivery, short: whole.complete && isShortPrompt(whole.text) });
     } catch { /* advisory */ }
-    return [playbookNote, driftLine, lang].filter(Boolean).join('\n');
+    let newer = '';
+    try { newer = newerMasters(projectRoot, r.missionId, r.prompt); } catch { /* advisory */ }
+    return [playbookNote, revLine, newer, driftLine, lang].filter(Boolean).join('\n');
   } catch { return ''; }
 }
 
@@ -330,8 +356,8 @@ export function assignmentKey(text) {
 // V5-05: lane for ONE assignment, from the existing router + contract map (no new classifier). Fail-open: null.
 // failures = earlier dispatches of this goal that ended failed on the same key; at orchestration.escalation.debugLoopThreshold the
 // tier rises exactly one rung (cap smart) via the router's own computeEscalation, with the recorded reason.
-async function assignmentLane(projectRoot, text, requestedModel, config, failures = 0) {
-  const l = await baseAssignmentLane(projectRoot, text, requestedModel, config);
+async function assignmentLane(projectRoot, text, requestedModel, config, failures = 0, subagentType = '') {
+  const l = await baseAssignmentLane(projectRoot, text, requestedModel, config, subagentType);
   if (!l || !failures) return l;
   try {
     const { computeEscalation } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-task.mjs')).href);
@@ -376,14 +402,25 @@ async function applyRouteEscalation(projectRoot, payload, config, l) {
 }
 // V5-05 (144/363): deterministic text cues. An assignment whose own text says the target is ambiguous
 // (or asks for an architecture/design decision) needs Tier 3 judgment; a defect that spans modules is
-// concrete complexity evidence, so it raises effort (never tier) to High. Narrow phrases only.
-const AMBIGUITY_CUE_RE = /\b(?:ambiguous|ambiguity|underspecified|unclear\s+(?:which|what|whether|how|requirements?|scope)|not\s+(?:sure|clear)\s+(?:which|what|whether|how)|several\s+(?:possible\s+)?interpretations|architecture\s+(?:decision|trade-?off|choice))\b/i;
+// concrete complexity evidence; both raise effort to High, only ambiguity also raises the tier. Narrow phrases only.
+const AMBIGUITY_CUE_RE = /\b(?:ambiguous|ambiguity|underspecified|unclear\s+(?:which|what|whether|how|requirements?|scope)|not\s+(?:sure|clear)\s+(?:which|what|whether|how)|several\s+(?:possible\s+)?interpretations|read\s+(?:in\s+)?(?:more\s+than\s+one|two|several|different)\s+ways?|(?:which|plausible|possible|competing)\s+(?:readings?|interpretations?)|architecture\s+(?:decision|trade-?off|choice))\b/i;
+// A brief that hands over a settled decision is not ambiguous, even when it quotes the text that was.
+const SETTLED_CUE_RE = /\b(?:already\s+(?:decided|settled)|do\s+not\s+(?:reopen|re-open|revisit)|don'?t\s+(?:reopen|re-open|revisit))\b/i;
 const CROSS_MODULE_CUE_RE = /\b(?:cross-?module|across\s+(?:\d+|two|three|several|multiple|many)?\s*modules|spans?\s+(?:\d+|two|three|several|multiple)\s+modules|between\s+(?:the\s+)?\w[\w./-]*\s+and\s+(?:the\s+)?\w[\w./-]*\s+modules)\b/i;
 export function assignmentDepthCues(text) {
   const t = String(text || '');
-  return { ambiguity: AMBIGUITY_CUE_RE.test(t), crossModule: CROSS_MODULE_CUE_RE.test(t) };
+  return { ambiguity: AMBIGUITY_CUE_RE.test(t) && !SETTLED_CUE_RE.test(t), crossModule: CROSS_MODULE_CUE_RE.test(t) };
 }
-async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
+const WRITE_LANES = new Set(['tiny-fix', 'local-fix', 'local-build', 'shared-edit']);
+// The role bounds the lane: a reviewer reviews, an implementer builds or fixes and the read-only explorer never writes, whatever
+// error, fix or build words the brief quotes. Only the lane moves; risk and depth still set tier and effort.
+function roleLane(subagentType, mode, text) {
+  if (subagentType === 'code-reviewer') return 'review-release';
+  if (subagentType === 'feature-implementer' && mode === 'find-cause') return /\b(?:fix(?:es|ed|ing)?|repair|bug)\b/i.test(text) ? 'local-fix' : 'local-build';
+  if (subagentType === 'Explore' && WRITE_LANES.has(mode)) return 'map-impact';
+  return mode;
+}
+async function baseAssignmentLane(projectRoot, text, requestedModel, config, subagentType = '') {
   try {
     if (!text) return null;
     const { routeTask } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-task.mjs')).href);
@@ -391,15 +428,17 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
     const { classifyModelTier } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'tier-lane.mjs')).href);
     const cache = { read: () => null, write: () => false };
     const r = await routeTask({ rootDir: projectRoot, promptText: text.slice(0, 1500), modeOnly: true }, { deadlineMs: 1200, cache });
-    const mode = r?.routeSummary?.executionMode;
-    if (!mode) return null;
+    if (!r?.routeSummary?.executionMode) return null;
+    const mode = roleLane(subagentType, r.routeSummary.executionMode, text);
     // The router omits riskFloor on degraded paths (no index yet) — derive it from the same rule on this text.
-    let riskFloor = r?.routeSummary?.riskFloor;
+    // A read-only brief is judged without its own ban: "do not delete any file" is not a destructive action.
+    const banned = isReadOnlyBrief(text);
+    let riskFloor = banned ? null : r?.routeSummary?.riskFloor;
     if (!riskFloor) {
       const { deriveRiskFloor, resolveRouteStage } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-resolver.mjs')).href);
       // Same inputs the full router passes when a risk stage is on (it then supplies the active skill ids).
       const stageOn = ['rigor', 'fastPath', 'escalation'].some((k) => resolveRouteStage(config, k) !== 'off');
-      riskFloor = deriveRiskFloor({ promptText: text.slice(0, 1500), executionMode: mode, ...(stageOn ? { activeSkillIds: r.routeSummary.activeSkillIds || [] } : {}) });
+      riskFloor = deriveRiskFloor({ promptText: (banned ? withoutWriteBan(text) : text).slice(0, 1500), executionMode: mode, ...(stageOn ? { activeSkillIds: r.routeSummary.activeSkillIds || [] } : {}) });
     }
     const requestedTier = classifyModelTier(requestedModel, config);
     // Assignment policy (V5-05): bounded reads/evidence → lite; high-risk floor (security, schema, shared impact)
@@ -409,13 +448,15 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
     if (riskFloor?.floor === 'high-risk' && textRisk.length) {
       return { lane: mode, tier: 'smart', effort: 'high', reason: `high-risk: ${textRisk.join(',')}`, requestedTier };
     }
-    if (mode === 'informational') return { lane: mode, tier: 'lite', effort: 'medium', reason: 'read-only', requestedTier };
     const cues = assignmentDepthCues(text);
+    // A brief that forbids every write is a read, whatever build or fix words it quotes; a real ambiguity keeps its depth.
+    if (mode === 'informational' || (banned && !cues.ambiguity && WRITE_LANES.has(mode))) return { lane: 'informational', tier: 'lite', effort: 'medium', reason: 'read-only', requestedTier };
     const { tier: baseTier, effort } = resolveModelTier({ executionMode: mode, riskFloor, complexityEvidence: cues.crossModule });
     if (!baseTier) return null;
     const tier = cues.ambiguity ? 'smart' : baseTier;
+    // Uncertain evidence is a stated reason for High, like risk and complexity.
     const why = [cues.ambiguity ? 'ambiguity' : '', cues.crossModule ? 'cross-module' : ''].filter(Boolean).join(',');
-    return { lane: mode, tier, effort, ...(why ? { reason: `depth: ${why}` } : {}), requestedTier };
+    return { lane: mode, tier, effort: cues.ambiguity ? 'high' : effort, ...(why ? { reason: `depth: ${why}` } : {}), requestedTier };
   } catch { return null; }
 }
 
@@ -499,6 +540,25 @@ function nativeGoalProbe(engine, payload) {
   return pre && typeof pre === 'object' && pre.host === 'codex' ? () => toNativeSupport(pre) : null;
 }
 
+// Claude Code writes its version on each transcript line; the hook payload has none. Only a top-level `version` of a parsed line
+// counts, never text a tool printed. Unreadable -> '' (the caller then treats the host as unverified).
+export function claudeHostVersion(payload) {
+  const file = payload?.transcript_path ?? payload?.transcriptPath;
+  if (typeof file !== 'string' || !file) return '';
+  let fd;
+  try {
+    fd = fs.openSync(file, 'r');
+    const { size } = fs.fstatSync(fd);
+    const buf = Buffer.alloc(Math.min(size, 256 * 1024));
+    fs.readSync(fd, buf, 0, buf.length, size - buf.length);
+    for (const line of buf.toString('utf8').split('\n').reverse()) {
+      if (!line.includes('"version"')) continue;
+      try { const v = JSON.parse(line)?.version; if (typeof v === 'string' && v) return v; } catch { /* cut line */ }
+    }
+  } catch { /* unreadable */ } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* closed */ } }
+  return '';
+}
+
 // Managed-policy settings locations (Claude Code); highest-precedence layer, never writable by the project.
 export function managedSettingsFiles(platform = process.platform) {
   if (platform === 'darwin') return ['/Library/Application Support/ClaudeCode/managed-settings.json'];
@@ -525,6 +585,9 @@ function agentPermissionRule(projectRoot, managed = managedSettingsFiles()) {
   return found;
 }
 
+async function availableMemory() {
+  try { return (await import('../../index/test-batches.mjs')).availableMemoryMb(); } catch { return null; }
+}
 export async function dispatchStep({ projectRoot, payload, config, managedSettings } = {}) {
   try {
     const cfg = config ?? readConfig(projectRoot);
@@ -549,8 +612,11 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       if (isAsyncLaunch(r)) { for (const id of ids) last = await dispatchAsync({ projectRoot, missionId, toolUseId: id, sessionKey }); return last; }
       const resultText = endStatus === 'failed' ? failureText(payload, r) : '';
       for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel, resultText, cooldownMs: routeCooldownMs(cfg) });
-      return last;
+      const graph = last?.ok && !last.skipped ? await loadGraph({ projectRoot, missionId }) : null;
+      const note = graph ? ids.map((id) => resultMismatch({ projectRoot, missionId, sessionKey, toolUseId: id, graph })).filter(Boolean).join('\n') : '';
+      return note ? { ...last, note } : last;
     }
+    if (engine === 'claude') await settleEndedWorkers({ projectRoot, missionId, sessionKey, payload });
     const { cap, bound: capBound } = resolveEffectiveCap(cfg, engine);
     const parts = shape.items.map((it) => it.raw);
     const started = [];
@@ -573,7 +639,8 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
         }
         // Claude Code's Agent tool has no task field: a brief that starts with `[ukit-task T-n]` names its task instead.
         const named = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id || str(text).match(/^\s*\[ukit-task (T-\d+)\]/m)?.[1]];
-        const t = named || activeTaskOf(gr);
+        // Sessions share one mission: an unnamed worker is bound to its own session's work, never to another session's task.
+        const t = named || activeTaskOf(gr, otherSessionReqs({ prompts: listPrompts(projectRoot, missionId, { origin: 'user' }), reqs: gr.state.reqs, sid: sessionKey }).foreign);
         if (t) { bound = { taskId: t.id, taskRevision: taskRevision(t), taskNamed: Boolean(named) }; derived = deriveAssignmentPacket(projectRoot, missionId, gr, t); }
         // V5-01 (145): a worker bound to an explicit task gets the exact applicable excerpts plus the resolver for more.
         const ex = named ? taskExcerpts(gr, named) : '';
@@ -581,7 +648,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
         const enx = named ? englishExcerpts(projectRoot, missionId, gr, named) : '';
         if (enx) advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${enx}` : enx };
       } catch { /* dispatch is recorded without a task binding */ }
-      let l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures));
+      let l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures, it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : ''));
       // V5-05 runtime fallback: worker route only (the Director is never rerouted); provenance goes on the dispatch event.
       let observed = null;
       try { observed = observedUnavailable(readEventsOfKinds(projectRoot, missionId, ['route.unavailable', 'route.available'])); } catch { /* static config only */ }
@@ -591,9 +658,11 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       else if (wr.substituted) { routeFallback = wr.fallback; l = { ...l, tier: wr.tier, reason: `route-fallback ${wr.fallback.from}->${wr.tier} (${wr.fallback.reason})${l.reason ? `; ${l.reason}` : ''}` }; }
       // C3: an escalated/fallback tier is applied to the host call on Claude Code only; a caller model below the lane tier is recorded as an explicit advisory (see planModelApplication for the contract).
       const fromTier = l?.escalatedFrom || routeFallback?.from || null;
-      const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), permissionRule: payload.hook_event_name === 'PreToolUse' ? agentPermissionRule(projectRoot, managedSettings) : 'ask', batch: Boolean(batch) || parts.length !== 1 }) : null;
+      const agentRule = payload.hook_event_name === 'PreToolUse' ? agentPermissionRule(projectRoot, managedSettings) : 'ask';
+      const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1 }) : null;
+      const effortPlan = wr.blocked ? null : planEffortApplication({ engine, effort: l?.effort, callerEffort: str(p.effort || input.effort), subagentType: str(input.subagent_type), hostVersion: engine === 'claude' && l?.effort === 'high' ? claudeHostVersion(payload) : '', permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1 });
       const dFiles = declaredFiles(batch ? p : input, it.text);
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, nativeGoal: nativeGoalProbe(engine, payload), invalidConfig: badConfig.length ? badConfig : null, packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), criticalFreeMb: resolveCriticalFreeMb(cfg), memoryProbe: availableMemory, files: dFiles, worktree: launchDir(payload), isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }) || (dFiles.length ? namedWorktreeOf({ projectRoot, sessionKey, text: it.text }) : null), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, effortApplied: effortPlan, nativeGoal: nativeGoalProbe(engine, payload), invalidConfig: badConfig.length ? badConfig : null, packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
       if (res?.ok && res.pathProblems?.length) {
         const msg = `[paths] declared write target(s) outside the project or escaping it through a symlink: ${res.pathProblems.map((x) => `${x.file} (${x.problem})`).join(', ')}. They are not owned by this worker's project scope; confirm them with the owner before writing.`;
         advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${msg}` : msg };
@@ -604,7 +673,8 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
         return res;
       }
       started.push(ids[i]);
-      if (plan?.applied === 'applied-host-input') applyInput = { model: plan.model, reason: `UKit applied the ${l.tier}-tier model (${plan.model}) to this dispatch: ${l.reason || 'tier change'}.` };
+      if (plan?.applied === 'applied-host-input') applyInput = { set: { model: plan.model }, reason: `UKit applied the ${l.tier}-tier model (${plan.model}) to this dispatch: ${l.reason || 'tier change'}.` };
+      if (effortPlan?.applied === 'applied-host-input') applyInput = { set: { ...applyInput?.set, effort: effortPlan.effort }, reason: `${applyInput ? `${applyInput.reason} ` : ''}UKit applied high effort to this dispatch: ${l.reason || 'high-effort lane'}.` };
       if (res?.ownerStop) {
         for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait.' };
@@ -625,6 +695,11 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: res.heavyDenied
           ? `${res.heavyRunning} heavy job(s) already running (heavyJobCap ${res.heavyCap}${res.owner ? `, owner dispatch ${res.owner}` : ''}); wait for it to finish before starting another full suite/build/release verify, or run it inline later.`
           : `File ${res.file} is being written by running dispatch ${res.owner}; wait for it to finish (edits to one file are serialized) or assign disjoint files.` };
+        return res;
+      }
+      if (res?.memoryPressure) {
+        for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
+        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: `Memory is low (${res.availableMb} MB available, limit ${res.criticalFreeMb} MB) and ${res.running} job(s) are running: only one runs at a time until memory recovers. Wait for one to finish, then start this again with a new id, or do it inline. No owner action is needed.` };
         return res;
       }
       if (res?.overCap) {
@@ -648,7 +723,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
     }
     if (applyInput && res && payload.hook_event_name === 'PreToolUse') {
       // Claude Code requires permissionDecision alongside updatedInput; 'allow' was gated in planModelApplication (no prompt skipped).
-      res.verdict = { ...(advisory || {}), permissionDecision: 'allow', permissionDecisionReason: applyInput.reason, updatedInput: { ...input, model: applyInput.model } };
+      res.verdict = { ...(advisory || {}), permissionDecision: 'allow', permissionDecisionReason: applyInput.reason, updatedInput: { ...input, ...applyInput.set } };
       return res;
     }
     if (advisory) res.verdict = advisory;
@@ -661,6 +736,8 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
 // here, bounded. The host payload names only the agent type: task-specific guidance needs the running dispatches of that type
 // to agree on one explicitly named task (an unnamed dispatch is only assumed to serve the active task), otherwise only the owner's standing limits and constraints (they bind every worker) are handed over.
 export const WORKER_GUIDANCE_CAP = 2400;
+// The project's own Playbook file outranks the ~/.ukit copy (same order as playbook-registry.mjs).
+const playbookPath = (root, id) => (fs.existsSync(path.join(root, '.ukit', 'playbooks', `${id}.md`)) ? `.ukit/playbooks/${id}.md in this project` : `~/.ukit/playbooks/${id}.md`);
 export async function workerGuidanceStep({ projectRoot, payload, config } = {}) {
   try {
     if (!missionEnabled(config ?? readConfig(projectRoot))) return '';
@@ -675,12 +752,17 @@ export async function workerGuidanceStep({ projectRoot, payload, config } = {}) 
     const graph = await loadGraph({ projectRoot, missionId });
     const task = d?.taskNamed ? graph.state.tasks[d.taskId] : null;
     const own = new Set(task?.reqIds || []);
-    const rules = Object.values(graph.state.reqs).filter((r) => r.status === 'active' && !own.has(r.id) && (r.kind === 'constraint' || isRestriction(r.kind, r.text))).slice(-4)
+    // The mission is shared by every session of the project: "answer only, no subagent" said elsewhere does not bind this worker.
+    const foreign = new Set(listPrompts(projectRoot, missionId).filter((p) => p.sessionKey && p.sessionKey !== sessionKey).map((p) => p.promptId));
+    const rules = Object.values(graph.state.reqs).filter((r) => r.status === 'active' && !own.has(r.id) && !(foreign.has(r.promptId) && isTurnLimit(r.text)) && (r.kind === 'constraint' || isRestriction(r.kind, r.text))).slice(-4)
       .map((r) => `- ${r.id}: ${String(r.text).replace(/\s+/g, ' ').slice(0, 240)}`);
     if (!task && !rules.length) return '';
     const parts = [task ? taskExcerpts(graph, task) : '', task ? englishExcerpts(projectRoot, missionId, graph, task) : '',
       rules.length ? `[mission] owner limits and constraints in force:\n${rules.join('\n')}` : '',
-      d?.packet?.playbook ? `[mission] governing Playbook: ${d.packet.playbook} (~/.ukit/playbooks/${d.packet.playbook}.md); apply its rules to your part only.` : '',
+      // V5-04 #105: the boundary the start was admitted for. The launch directory alone is not proof of an own worktree.
+      d?.isolated ? `[mission] own worktree: ${d.isolated}` : '',
+      d?.files?.length ? `[mission] write scope: ${d.files.join(', ')}` : '',
+      d?.packet?.playbook ? `[mission] governing Playbook: ${d.packet.playbook} (${playbookPath(projectRoot, d.packet.playbook)}); apply its rules to your part only.` : '',
       d?.packet?.proof ? `[mission] return proof: ${d.packet.proof}` : ''].filter(Boolean);
     return parts.length ? redactText(`<ukit-worker-guidance${task ? ` task="${task.id}"` : ''}>\n${parts.join('\n')}`).text.slice(0, WORKER_GUIDANCE_CAP) + '\n</ukit-worker-guidance>' : '';
   } catch { return ''; }
@@ -889,24 +971,64 @@ export async function approvalDelayStep({ projectRoot, payload, config } = {}) {
   } catch { return { ok: false }; }
 }
 
+// Claude Code queues a worker's end notice in the session transcript the moment the worker ends, but delivers it only when the
+// Director's turn has room. Until then the worker would keep a slot (and its files) it no longer uses, so the ends already
+// queued are settled before a new worker is admitted. Only host-written queue records of this session count: a worker's text
+// or a tool result quoting a notice is never at that place. The later delivery of the same notice is then a duplicate.
+async function settleEndedWorkers({ projectRoot, missionId, sessionKey, payload }) {
+  try {
+    const transcriptPath = str(payload?.transcript_path);
+    if (!transcriptPath) return;
+    const g = goalStatus(projectRoot, missionId, sessionKey);
+    const open = new Set([...(g?.dispatches || []).filter((d) => d.status === 'running' && d.background).map((d) => d.toolUseId), ...(g?.jobs || []).filter((j) => j.status === 'running').map((j) => j.taskId)]);
+    if (!open.size) return;
+    const { scanTranscriptTail } = await import('../transcript-tail.mjs');
+    const { entries } = await scanTranscriptTail(transcriptPath, { signal: AbortSignal.timeout(800) });
+    const notices = entries.filter((e) => e?.type === 'queue-operation' && e.operation === 'enqueue' && String(e.sessionId || '') === String(payload.session_id || '')
+      && typeof e.content === 'string' && e.content.startsWith('<task-notification>') && [...open].some((id) => e.content.includes(`>${id}<`)));
+    // One notice per record: anything after its first closing tag is the worker's own text.
+    if (notices.length) await notificationStep({ projectRoot, sessionKey, text: notices.map((e) => `${e.content.split('<result>')[0].replace('</task-notification>', '')}</task-notification>`).join('\n') });
+  } catch { /* the delivered notice still settles it */ }
+}
+
 async function notificationStep({ projectRoot, sessionKey, text }) {
   try {
     const missionId = existingMissionId(projectRoot, sessionKey);
-    if (!missionId) return;
+    if (!missionId) return '';
+    const ended = [];
     for (const b of text.matchAll(/<task-notification>([\s\S]*?)<\/task-notification>/g)) {
       const toolUseId = b[1].match(/<tool-use-id>([^<>]+)<\/tool-use-id>/)?.[1]?.trim();
-      const status = b[1].match(/<status>(completed|failed|killed)<\/status>/)?.[1];
+      const status = b[1].match(/<status>(completed|failed|killed|stopped)<\/status>/)?.[1]?.replace('stopped', 'killed');
       const taskId = b[1].match(/<task-id>([^<>]+)<\/task-id>/)?.[1]?.trim();
       if (toolUseId && status) {
         const r = await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true });
         if (r?.reason === 'unknown-dispatch' || r?.reason === 'foreign-dispatch') { // omp batch: ids are toolUseId:index (a bare id may belong to another session)
           const ids = new Set(readKeyedEvents(projectRoot, missionId, `${toolUseId}:`, { prefix: true, kinds: /^dispatch$/ }).map((e) => e.data.toolUseId));
           for (const id of ids) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true });
-        }
+          ended.push(...ids);
+        } else ended.push(toolUseId);
       }
       if (taskId && status) await jobEnd({ projectRoot, missionId, sessionKey, taskId, status });
     }
-  } catch { /* advisory */ }
+    if (!ended.length) return '';
+    const graph = await loadGraph({ projectRoot, missionId });
+    return ended.map((id) => resultMismatch({ projectRoot, missionId, sessionKey, toolUseId: id, graph })).filter(Boolean).join('\n');
+  } catch { return ''; /* advisory */ }
+}
+
+// Claude Code sends no <task-notification> for a background shell the agent itself stops, so the TaskStop result is the only
+// evidence that the job ended: without it a job stopped on the owner's STOP stays open and blocks the close for good.
+export async function taskStopStep({ projectRoot, payload, config } = {}) {
+  try {
+    if (!missionEnabled(config ?? readConfig(projectRoot)) || payload?.tool_name !== 'TaskStop' || payload.hook_event_name !== 'PostToolUse') return { ok: true, skipped: true };
+    const r = payload.tool_response ?? payload.tool_result;
+    if (r?.is_error === true || r?.isError === true) return { ok: true, skipped: 'stop-failed' };
+    const sessionKey = sessionKeyOf(payload);
+    const missionId = existingMissionId(projectRoot, sessionKey);
+    const taskId = str(r?.task_id) || str(payload.tool_input?.task_id) || str(payload.tool_input?.shell_id);
+    if (!missionId || !taskId) return { ok: true, skipped: 'no-target' };
+    return await jobEnd({ projectRoot, missionId, sessionKey, taskId, status: 'killed' });
+  } catch { return { ok: false }; }
 }
 
 const TODO_STATUS = { pending: 'pending', in_progress: 'in_progress', completed: 'done_unverified', deleted: 'cancelled', cancelled: 'cancelled' };

@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { runHook } from '../../template_project/.claude/hooks/owner-stop-gate.mjs';
-import { parentSessionIdOf, ownerStopBlocksStart } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
+import { launchedJobs } from '../../template_project/.claude/ukit/runtime/owner-stop-cancel.mjs';
+import { parentSessionIdOf, ownerStopBlocksStart, runToolCall } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
 let root;
 const writeState = (id, extra = {}) => {
@@ -50,6 +51,46 @@ describe('owner STOP blocks new tool starts', () => {
     expect((await call('Bash', 'P')).code).toBe(2);
     writeState('P');
     expect((await call('Bash', 'P')).code).toBe(0);
+  });
+});
+
+// 2026-12-22: the STOP text tells the agent to stop its own running jobs with the host's stop tool, yet the gate denied
+// that very call, so the owner's STOP left them running. Ending work is not starting it: exactly one stop call for a job
+// this session launched (per the host transcript) passes. The bare TaskStop above, with no owned job, stays denied.
+describe('owner STOP lets a session end its own jobs, and nothing else', () => {
+  let transcript;
+  const launched = () => [
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_1' }] }, toolUseResult: { backgroundTaskId: 'bash1' } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'toolu_2' }] }, toolUseResult: { isAsync: true, status: 'async_launched', agentId: 'agent1' } },
+    { type: 'user', message: { content: [{ type: 'tool_result', content: '{"backgroundTaskId":"claimed"}' }] } },
+    { type: 'message', message: { role: 'toolResult', toolCallId: 'c1', details: { async: { state: 'running', jobId: 'bg_1' } } } },
+  ].map((x) => JSON.stringify(x)).join('\n');
+  beforeEach(() => { transcript = path.join(root, 't.jsonl'); fs.writeFileSync(transcript, launched()); });
+  const stopCall = (tool_name, tool_input, extra = {}) => call(tool_name, 'P', { tool_input, transcript_path: transcript, ...extra }, 'claude-code');
+
+  it.each([['TaskStop', { task_id: 'bash1' }], ['TaskStop', { task_id: 'agent1' }], ['KillShell', { shell_id: 'bash1' }],
+    ['ToolSearch', { query: 'select:TaskStop' }]])('allows %s %o', async (tool, input) => {
+    expect((await stopCall(tool, input)).code).toBe(0);
+  });
+  it.each([['TaskStop', { task_id: 'someone-elses' }], ['TaskStop', { task_id: 'claimed' }], ['TaskStop', {}],
+    ['ToolSearch', { query: 'select:TaskStop,Bash' }], ['ToolSearch', { query: 'stop' }], ['Bash', { command: 'kill 1; ukit mission job end bash1 killed' }],
+    ['Write', { file_path: 'proc://bash1/kill', content: 'x' }], ['Edit', { file_path: 'a.txt' }]])('still denies %s %o', async (tool, input) => {
+    expect((await stopCall(tool, input)).code).toBe(2);
+  });
+  it('denies the stop call without a transcript, and from a subagent', async () => {
+    expect((await stopCall('TaskStop', { task_id: 'bash1' }, { transcript_path: undefined })).code).toBe(2);
+    expect((await stopCall('TaskStop', { task_id: 'bash1' }, { agent_id: 'agent1' })).code).toBe(2);
+  });
+  it('omp: write proc://<own job>/kill passes the bridge; another id, other content or another tool does not', async () => {
+    const context = { sessionManager: { getSessionId: () => 'P', getHeader: () => ({}), getSessionFile: () => transcript } };
+    const run = async (toolName, input) => (await runToolCall({}, { toolName, input }, { projectRoot: root, context }))?.reason ?? '';
+    expect(await run('write', { path: 'proc://bg_1/kill' })).not.toMatch(/Owner STOP/);
+    expect(await run('write', { path: 'proc://bg_2/kill' })).toMatch(/Owner STOP/);
+    expect(await run('write', { path: 'proc://bg_1/stdin', content: 'go' })).toMatch(/Owner STOP/);
+    expect(await run('bash', { command: 'ls' })).toMatch(/Owner STOP/);
+  });
+  it('the STOP text names the host task id, which is what the stop tool accepts', () => {
+    expect(launchedJobs(transcript)).toEqual(new Map([['bash1', 'toolu_1'], ['agent1', 'toolu_2'], ['bg_1', 'c1']]));
   });
 });
 

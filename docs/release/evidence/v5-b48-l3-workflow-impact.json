@@ -1,0 +1,365 @@
+{
+  "date": "2026-12-22",
+  "candidate": {
+    "commit": "081aa165f678c5eb47d3a1e1409737cfb9a5fdad",
+    "package": "@ngockhoale/ukit 5.2.84 (npm pack of that commit, installed in an isolated prefix and HOME)"
+  },
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v22.22.1",
+    "cores": 10,
+    "loadAverage": [
+      64.7,
+      66.5,
+      62.7
+    ],
+    "note": "the machine was shared with other work, so command times are noisy; shares compare times from the same command"
+  },
+  "command": "node impact.mjs <checkout> 9 17",
+  "method": "Each action is a hook command registered by the installed settings.json, or an installed CLI call. commandMs is that command as the host would run it, without a profiler. scopedMs is the time that a second, profiled run of the same action spends in the listed functions and everything they call. A cache, setting or abstraction can save at most scopedMs.",
+  "rule": {
+    "minShare": 0.1,
+    "minMs": 100,
+    "text": "Add a cache, setting or abstraction only when the median scoped time is at least 10% of the median command time and at least 100 ms. The 10% share was set before the measurement; the 100 ms floor was set after the first run was seen."
+  },
+  "workload": {
+    "missionEvents": 126,
+    "prompts": 13,
+    "finishedWorkers": 12,
+    "samplesPerAction": 9
+  },
+  "scopes": [
+    {
+      "item": "V5-06:071",
+      "scope": "deterministic activation",
+      "actions": [
+        {
+          "label": "activation",
+          "action": "an owner prompt (UserPromptSubmit)",
+          "functions": [
+            "loadCustomSkillEntries",
+            "loadRegistry",
+            "listCustomSkillIds"
+          ],
+          "commandMs": [
+            3591.9,
+            2486.9,
+            2370,
+            2121.7,
+            2336.4,
+            1439.3,
+            1914.6,
+            1756.6,
+            2589.9
+          ],
+          "scopedMs": [
+            21.5,
+            33,
+            63.6,
+            20,
+            24.9,
+            36.9,
+            33.8,
+            146.1,
+            17.2
+          ]
+        }
+      ],
+      "decision": "no cache",
+      "reason": "The Skill list and catalog are read again on every prompt."
+    },
+    {
+      "item": "V5-05:071",
+      "scope": "adapter role and provider semantics",
+      "actions": [
+        {
+          "label": "roles",
+          "action": "a worker launch (PreToolUse Agent)",
+          "functions": [
+            "resolveWorkerRoute",
+            "dispatchConfigProblems",
+            "planModelApplication",
+            "planEffortApplication",
+            "agentPermissionRule",
+            "observedUnavailable",
+            "resolveDirectorBinding"
+          ],
+          "commandMs": [
+            1321.7,
+            1262.1,
+            947,
+            1177.6,
+            1123.7,
+            1129.4,
+            792.2,
+            1421.7,
+            1341.4
+          ],
+          "scopedMs": [
+            0.3,
+            2.3,
+            0.6,
+            0,
+            0.3,
+            1,
+            0.8,
+            0.3,
+            0.7
+          ]
+        }
+      ],
+      "decision": "no cache",
+      "reason": "Tier, provider and permission rules are read again on every launch."
+    },
+    {
+      "item": "V5-02:132",
+      "scope": "nested work inheritance",
+      "actions": [
+        {
+          "label": "inheritance",
+          "action": "a worker start (SubagentStart)",
+          "functions": [
+            "workerGuidanceStep",
+            "deriveAssignmentPacket",
+            "taskExcerpts"
+          ],
+          "commandMs": [
+            91.3,
+            96.8,
+            174.9,
+            91.6,
+            93,
+            90.2,
+            78.6,
+            163.7,
+            78.5
+          ],
+          "scopedMs": [
+            8.5,
+            13.9,
+            28.1,
+            9.5,
+            14.4,
+            12.8,
+            157.6,
+            13,
+            11.3
+          ]
+        }
+      ],
+      "decision": "no cache",
+      "reason": "The share is above 10% but the time is far below 100 ms, once per worker."
+    },
+    {
+      "item": "V5-06:132",
+      "scope": "executable actions and evidence",
+      "actions": [
+        {
+          "label": "evidence-add",
+          "action": "recording a check (mission verify --run)",
+          "functions": [
+            "closureCheck",
+            "loadGraph"
+          ],
+          "commandMs": [
+            1799.1,
+            1272.7,
+            1426.7,
+            1030,
+            1074.1,
+            1157.9,
+            1405,
+            1224.8,
+            1100
+          ],
+          "scopedMs": [
+            10.9,
+            8.1,
+            14,
+            17.4,
+            10.3,
+            9.2,
+            8.1,
+            10.3,
+            7.9
+          ]
+        },
+        {
+          "label": "evidence-close",
+          "action": "the closure check (mission close-check)",
+          "functions": [
+            "closureCheck",
+            "loadGraph"
+          ],
+          "commandMs": [
+            648,
+            755.4,
+            785.3,
+            929.6,
+            828.4,
+            1189.3,
+            888.1,
+            896.4,
+            1621.2
+          ],
+          "scopedMs": [
+            65.6,
+            178,
+            185.9,
+            71.7,
+            55.3,
+            67.6,
+            158,
+            307,
+            62
+          ]
+        },
+        {
+          "label": "evidence-close-recheck",
+          "action": "the same closure check, only its look at Git and at the bound files",
+          "functions": [
+            "candidateOf",
+            "hashFile",
+            "evidenceStale"
+          ],
+          "commandMs": [
+            813.5,
+            936.1,
+            882.6,
+            896.4,
+            1232.4,
+            862.1,
+            801.1,
+            1217.6,
+            763.5
+          ],
+          "scopedMs": [
+            233.4,
+            62.8,
+            42.7,
+            256.5,
+            65.9,
+            158.3,
+            286.5,
+            142.3,
+            34.1
+          ]
+        }
+      ],
+      "decision": "no cache",
+      "reason": "Recording and closing are below the rule. Only the look at Git and at the bound files is above it (about 16%, 142 ms, once per closure check). It is not cached: that look is how a changed file is found, so a cache would have to look again before it could be trusted."
+    },
+    {
+      "item": "V5-02:193",
+      "scope": "STOP and explicit resume",
+      "actions": [
+        {
+          "label": "stop",
+          "action": "a worker launch refused after STOP (PreToolUse Agent)",
+          "functions": [
+            "readPlan",
+            "lastOwnerStop",
+            "stopStands",
+            "keepsOwnerStop"
+          ],
+          "commandMs": [
+            1191.8,
+            999.4,
+            1110.6,
+            1036.5,
+            949,
+            1487.2,
+            1283.5,
+            1930.4,
+            1479.7
+          ],
+          "scopedMs": [
+            9.8,
+            53.5,
+            0.3,
+            12,
+            15.4,
+            15.7,
+            17.5,
+            17.7,
+            9.3
+          ]
+        },
+        {
+          "label": "resume",
+          "action": "the prompt that resumes (UserPromptSubmit)",
+          "functions": [
+            "readPlan",
+            "lastOwnerStop",
+            "stopStands",
+            "keepsOwnerStop"
+          ],
+          "commandMs": [
+            2624.5,
+            1676.4,
+            2148.4,
+            3360.5,
+            2902,
+            3012.1,
+            2381.1,
+            3046.7,
+            2166.2
+          ],
+          "scopedMs": [
+            1.8,
+            4.4,
+            2.3,
+            3.8,
+            3.9,
+            9.7,
+            3,
+            2.3,
+            3
+          ]
+        }
+      ],
+      "decision": "no cache",
+      "reason": "The STOP state is read again on every launch and prompt."
+    }
+  ],
+  "rust": {
+    "item": "V5-06:193",
+    "scope": "Rust workflows and deterministic tools",
+    "action": "verify-context.mjs crates/a/src/lib.rs in a two-crate workspace",
+    "afterManifestChangeMs": [
+      442.3,
+      587.7,
+      139.6,
+      425.1,
+      418.5,
+      461.1,
+      167.5,
+      339,
+      373.9
+    ],
+    "unchangedMs": [
+      110.4,
+      125.7,
+      168.3,
+      217.3,
+      173.4,
+      157.8,
+      131.6,
+      129.6,
+      371.8
+    ],
+    "cargoDerivationMs": [
+      9.9,
+      10.3,
+      8.7,
+      12.3,
+      4.8,
+      10.8,
+      10.9,
+      8.2,
+      16.4
+    ],
+    "reason": "The plan cache that already ships is kept, keyed by the content of every Cargo.toml. No second cache for the Cargo derivation itself. The two ranges overlap: one of the nine pairs was slower with the cached plan, on a loaded machine."
+  }
+}

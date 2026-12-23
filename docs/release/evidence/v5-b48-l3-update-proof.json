@@ -1,0 +1,443 @@
+{
+ "kind": "ukit-v5-b48-l3-update-proof",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "date": "2026-12-22T16:13:02.058Z",
+ "candidateCommit": "00d936e9cf15b1940dd0b38ff7c363a104bd370a",
+ "predecessor": "ukit 5.2.63 as published on npm",
+ "platform": "darwin arm64",
+ "node": "v22.22.1",
+ "mode": "installed ukit commands and the registered hook commands on one disposable project; no model turn",
+ "drive": "tests/trace/b48/_l3-baseline-drive.js upgrade()",
+ "steps": [
+  {
+   "label": "install",
+   "command": "ukit install",
+   "exit": 0,
+   "out": "[UKit] Project: fx\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=502, update=0, unchanged=0, skip=0 (user files, not overwritten)\n[UKit] User layer: seeded=23 kept=0 (<work>/home/<user>\n[UKit] Codex advisor: skill installed at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <work>/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Custom gateway detected (environment: https://anthropic.unicjsc.com). Writing resilience env defaults to project .claude/settings.json.\n[UKit]   - CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK = \"0\" (applied)\n[UKit]   - CLAUDE_STREAM_IDLE_TIMEOUT_MS = \"120000\" (applied)\n[UKit] Backup: .claude/settings.json.ukit-backup\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] gatewayDecision.json: added UKIT_EMBEDDING_MODEL, UKIT_EMBEDDING_DIMENSION, UKIT_EMBEDDING_REVISION\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=23, symbols=0, cache=<work"
+  },
+  {
+   "label": "verify before update",
+   "command": "ukit mission --session U verify all test npm test --run",
+   "exit": 0,
+   "out": "[UKit] mission: verified AC-1 by test npm test\n"
+  },
+  {
+   "label": "closed before update",
+   "command": "ukit mission --session U close-check --json",
+   "verdict": "closable",
+   "items": [],
+   "audit": [
+    {
+     "id": "R-1",
+     "promptId": "P-1",
+     "outcome": "satisfied",
+     "results": [
+      {
+       "acId": "AC-1",
+       "kind": "test",
+       "ref": "npm test",
+       "taskRevision": 1
+      }
+     ]
+    }
+   ],
+   "stale": []
+  },
+  {
+   "label": "version",
+   "command": "ukit --version",
+   "exit": 0,
+   "out": "ukit 5.2.84\n"
+  },
+  {
+   "label": "diff before update",
+   "command": "ukit diff",
+   "exit": 0,
+   "out": "[UKit] Diff preview:\n[UKit] Manifest: ukit-full-platform\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Detected packs: core\n- [skip] gitignore-root -> .gitignore\n- [skip] runtime-cache -> .ukit/storage/cache/compact-pressure.json\n- [skip] user-gateway-decision -> <work>/home/<user>/storage/gatewayDecision.json\n[UKit] Summary: create=3, update=62, unchanged=438, skip=2\n[UKit] Providers: unic=true, all=true\n"
+  },
+  {
+   "label": "update",
+   "command": "ukit install",
+   "exit": 0,
+   "out": "[UKit] Project: fx\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=3, update=62, unchanged=438, skip=2 (user files, not overwritten)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: .ukit/storage/config.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).\n[UKit] Updated managed file(s) you had not edited, previous content kept in backups: CLAUDE.md, AGENTS.md, .claude/skills/discover-security/SKILL.md, .claude/skills/discover-security/references/remediation-patterns.md, .claude/ukit/index/publication-intent.mjs, .claude/ukit/runtime/execution-ledger.mjs, .claude/ukit/runtime/hook-span.mjs, .claude/ukit/runtime/loop-state.mjs, .claude/ukit/runtime/memory-lanes.mjs, .claude/ukit/runtime/memory-recall.mjs, .claude/ukit/runtime/mission/checkpoint.mjs, .claude/ukit/runtime/mission/classify.mjs (+49 more) — backups under .claude/ukit/.ukit/backups/\n[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill updated at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <work>/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Custom gateway detected (environment: https://anthropic"
+  },
+  {
+   "label": "diff after update",
+   "command": "ukit diff",
+   "exit": 0,
+   "out": "[UKit] Diff preview:\n[UKit] Manifest: ukit-full-platform\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Detected packs: core\n- [skip] gitignore-root -> .gitignore\n- [skip] runtime-cache -> .ukit/storage/cache/compact-pressure.json\n- [skip] user-gateway-decision -> <work>/home/<user>/storage/gatewayDecision.json\n[UKit] Summary: create=0, update=0, unchanged=503, skip=2\n[UKit] Providers: unic=true, all=true\n"
+  },
+  {
+   "label": "read after update",
+   "command": "ukit mission --session U close-check --json",
+   "verdict": "closable",
+   "items": [],
+   "audit": [
+    {
+     "id": "R-1",
+     "promptId": "P-1",
+     "outcome": "satisfied",
+     "results": [
+      {
+       "acId": "AC-1",
+       "kind": "test",
+       "ref": "npm test",
+       "taskRevision": 1
+      }
+     ]
+    }
+   ],
+   "stale": []
+  },
+  {
+   "label": "plan",
+   "command": "ukit mission --session U plan set <work>/op48/lanes/tmp3/l3-up-OqlbaI/plan.json",
+   "exit": 0,
+   "out": "[UKit] mission plan: set.\n"
+  },
+  {
+   "label": "candidate",
+   "command": "ukit mission --session U plan candidate c1 9.9.9",
+   "exit": 0,
+   "out": "[UKit] mission plan: candidate c1.\n"
+  },
+  {
+   "label": "failing diagnostic",
+   "command": "ukit mission verify all test node absent-check.js --run",
+   "exit": 1,
+   "out": "[UKit] mission: refused - `node absent-check.js` exited 1 (} |  | Node.js v22.22.1); no evidence recorded (the failed run is logged).\n"
+  },
+  {
+   "label": "after failing diagnostic",
+   "command": "ukit mission --session U close-check --json",
+   "verdict": "not-closable",
+   "items": [
+    "R-2: no verified AC evidence"
+   ],
+   "audit": [
+    {
+     "id": "R-1",
+     "promptId": "P-1",
+     "outcome": "satisfied",
+     "results": [
+      {
+       "acId": "AC-1",
+       "kind": "test",
+       "ref": "npm test",
+       "taskRevision": 1
+      }
+     ]
+    },
+    {
+     "id": "R-2",
+     "promptId": "P-2",
+     "outcome": "unverified",
+     "results": []
+    }
+   ],
+   "stale": []
+  },
+  {
+   "label": "proof",
+   "command": "ukit mission verify all test ukit install --run",
+   "exit": 0,
+   "out": "[UKit] mission: verified AC-2 by test ukit install\n"
+  },
+  {
+   "label": "after proof",
+   "command": "ukit mission --session U close-check --json",
+   "verdict": "closable",
+   "items": [],
+   "audit": [
+    {
+     "id": "R-1",
+     "promptId": "P-1",
+     "outcome": "satisfied",
+     "results": [
+      {
+       "acId": "AC-1",
+       "kind": "test",
+       "ref": "npm test",
+       "taskRevision": 1
+      }
+     ]
+    },
+    {
+     "id": "R-2",
+     "promptId": "P-2",
+     "outcome": "satisfied",
+     "results": [
+      {
+       "acId": "AC-2",
+       "kind": "test",
+       "ref": "ukit install",
+       "taskRevision": 1
+      }
+     ]
+    }
+   ],
+   "stale": []
+  },
+  {
+   "label": "gate release-verify",
+   "command": "ukit mission --session U plan evidence release-verify npm test exit 0; ukit diff create=0 update=0",
+   "exit": 0,
+   "out": "[UKit] mission plan: evidence release-verify.\n"
+  },
+  {
+   "label": "gate review",
+   "command": "ukit mission --session U plan evidence review installed files equal the package",
+   "exit": 0,
+   "out": "[UKit] mission plan: evidence review.\n"
+  },
+  {
+   "label": "reconcile c1",
+   "command": "ukit mission --session U plan reconcile --candidate c1 --version 9.9.9",
+   "exit": 0,
+   "out": "[UKit] mission plan: reconciled, no mismatch.\n[UKit] mission plan publish: eligible\n"
+  },
+  {
+   "label": "guard on c1",
+   "command": "ukit mission --session U guard npm publish",
+   "exit": 0,
+   "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met).\n"
+  },
+  {
+   "label": "reconcile other candidate",
+   "command": "ukit mission --session U plan reconcile --candidate c2 --version 9.9.9",
+   "exit": 0,
+   "out": "[UKit] mission plan mismatch: candidate changed (c1 -> c2) -> setCandidate: evidence and jobs bound to the old candidate become stale; rerun required verification/review\n[UKit] mission plan publish: eligible\n"
+  },
+  {
+   "label": "candidate c2",
+   "command": "ukit mission --session U plan candidate c2 9.9.9",
+   "exit": 0,
+   "out": "[UKit] mission plan: candidate c2.\n"
+  },
+  {
+   "label": "reconcile c1 results on c2",
+   "command": "ukit mission --session U plan reconcile --candidate c2 --version 9.9.9",
+   "exit": 0,
+   "out": "[UKit] mission plan: reconciled, no mismatch.\n[UKit] mission plan publish: not-eligible\n"
+  },
+  {
+   "label": "guard with c1 results on c2",
+   "command": "ukit mission --session U guard npm publish",
+   "exit": 1,
+   "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review). Do not publish.\n"
+  },
+  {
+   "label": "gate release-verify on c2",
+   "command": "ukit mission --session U plan evidence release-verify npm test exit 0; ukit diff create=0 update=0 on c2",
+   "exit": 0,
+   "out": "[UKit] mission plan: evidence release-verify.\n"
+  },
+  {
+   "label": "gate review on c2",
+   "command": "ukit mission --session U plan evidence review installed files equal the package on c2",
+   "exit": 0,
+   "out": "[UKit] mission plan: evidence review.\n"
+  },
+  {
+   "label": "reconcile c2",
+   "command": "ukit mission --session U plan reconcile --candidate c2 --version 9.9.9",
+   "exit": 0,
+   "out": "[UKit] mission plan: reconciled, no mismatch.\n[UKit] mission plan publish: eligible\n"
+  },
+  {
+   "label": "guard on c2",
+   "command": "ukit mission --session U guard npm publish",
+   "exit": 0,
+   "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met).\n"
+  },
+  {
+   "label": "metrics",
+   "command": "ukit mission --session U metrics",
+   "exit": 0,
+   "out": "[UKit] mission M-mxywjgoy110e: 2 turn(s); not closed in journal\n[UKit]   continuation latency: no measured gaps\n[UKit]   duplicate work: 0 dispatch(es), 0 verification(s)\n"
+  },
+  {
+   "label": "status",
+   "command": "ukit status",
+   "exit": 0,
+   "out": "UKit v5.2.84 — Status\n─────────────────────\nProject:        fx\nProject rules:  ready / 346 of 6,000 code points\nRule wiring:    Claude runtime ✓ / omp runtime ✓ / Codex fallback ✓\nAdapters:       Claude Code, OpenAI Codex, Oh My Pi (omp)\nMemory items:   0 project / 0 session / 0 user\nLast compact:   never\nToken savings:  n/a\nCompact lanes:  n/a\nCtx pressure:   18091 est / soft 150000 / hard 240000 (monitor)\nThreshold cmp:  0 runs (soft 0 / hard 0)\nLocal p-cache:  0 entries / 0 hits\nProvider cache: unknown (host telemetry unavailable)\nCache lanes:    n/a\nOutput comp.:   0 entries / n/a\nOutput lanes:   n/a\nRouter model:   claude-sonnet-5 (router setting; not the Director model)\nDirector:       claude-code / model host default (settings.json: opus)\nWorker lanes:   lite claude-haiku-4-5|unic-lite|smol / code owner-code-model|unic-code|default / smart claude-opus-5|unic-smart|slow\n"
+  },
+  {
+   "label": "doctor",
+   "command": "ukit doctor",
+   "exit": 0,
+   "out": "[UKit] Doctor report\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗\n[UKit] Providers: unic=✓, all=✓\n[UKit] Checks:\n[UKit]   ✓  Manifest loaded\n[UKit]   ✓  Templates directory\n[UKit]   ✓  UKit state directory\n[UKit]   ✓  .ukit/\n[UKit]   ✓  .ukit/README.md\n[UKit]   ✓  .ukit/storage/config.json\n[UKit]   ✓  Runtime config valid\n[UKit]   ✓  .ukit/storage/cache/prompt-cache.json\n[UKit]   ✓  .ukit/storage/cache/compact-history.json\n[UKit]   ✓  .ukit/storage/cache/compact-pressure.json\n[UKit]   ✓  .ukit/storage/cache/output-history.json\n[UKit]   ✓  .ukit/storage/memory/user.json\n[UKit]   ✓  .ukit/storage/memory/projects/\n[UKit]   ✓  .ukit/storage/memory/sessions/\n[UKit]   ✓  docs/PROJECT.md\n[UKit]   ✓  docs/MEMORY.md\n[UKit]   ✓  docs/AI_HANDOFF/\n[UKit]   ✓  docs/WORKLOG.md\n[UKit]   ✓  docs/WORKLOG.md under budget (21/600 lines)\n[UKit]   ✓  .codex/README.md\n[UKit]   ✓  .codex/settings.json\n[UKit]   ✓  .codex/settings.local.json\n[UKit]   ✓  All providers configured\n[UKit] User layer: present (<work>/home/<user> | config: ok | playbooks: 19 | memory records: 0\n[UKit] Flight recorder: stage: default | seams: recorder=default analytics=default projector=default evaluation=default\n[UKit]   segments: active=1 sealed=0 bytes=3354\n[UKit]   queue: depth=unknown dropped=unknown\n[UKit]   last_projection: unknown\n[UKit]   crashes: 0\n[UKit] Project rules checks:\n[UKit]   ✓  PROJECT_IMPORTANT.md exists\n[UKit]   ✓  PROJECT_IMPORTANT.md is a "
+  }
+ ],
+ "before": {
+  "meta": {
+   "tool": "ukit",
+   "schemaVersion": 2,
+   "version": "5.2.63",
+   "manifest": {
+    "name": "ukit-full-platform",
+    "version": 1
+   },
+   "files": 479
+  },
+  "source": [
+   {
+    "file": ".claude/ukit/runtime/mission/closure.mjs",
+    "package": "3cba10e52cff4d91",
+    "installed": "3cba10e52cff4d91"
+   },
+   {
+    "file": ".claude/ukit/runtime/mission/goal.mjs",
+    "package": "4af19d87f94e8f18",
+    "installed": "4af19d87f94e8f18"
+   },
+   {
+    "file": ".claude/ukit/index/route-catalog.mjs",
+    "package": "5467a9b8f1a64f2b",
+    "installed": "5467a9b8f1a64f2b"
+   },
+   {
+    "file": ".claude/ukit/runtime/hook-chain-runner.mjs",
+    "package": "61ba3cb859b0cfa7",
+    "installed": "61ba3cb859b0cfa7"
+   }
+  ]
+ },
+ "after": {
+  "meta": {
+   "tool": "ukit",
+   "schemaVersion": 2,
+   "version": "5.2.84",
+   "manifest": {
+    "name": "ukit-full-platform",
+    "version": 1
+   },
+   "files": 482
+  },
+  "source": [
+   {
+    "file": ".claude/ukit/runtime/mission/closure.mjs",
+    "package": "674f006a105151f6",
+    "installed": "674f006a105151f6"
+   },
+   {
+    "file": ".claude/ukit/runtime/mission/goal.mjs",
+    "package": "44ccae3b49496aaf",
+    "installed": "44ccae3b49496aaf"
+   },
+   {
+    "file": ".claude/ukit/index/route-catalog.mjs",
+    "package": "a7807a5b92ee5790",
+    "installed": "a7807a5b92ee5790"
+   },
+   {
+    "file": ".claude/ukit/runtime/hook-chain-runner.mjs",
+    "package": "61ba3cb859b0cfa7",
+    "installed": "61ba3cb859b0cfa7"
+   }
+  ],
+  "hooks": [
+   {
+    "event": "PreToolUse",
+    "matcher": ".*",
+    "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner-stop-gate.mjs\":5"
+   },
+   {
+    "event": "PreToolUse",
+    "matcher": "Read|Grep|Glob",
+    "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/sensitive-data-guard.mjs\":8"
+   },
+   {
+    "event": "PreToolUse",
+    "matcher": "Edit|Write",
+    "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/sol-review-gate.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/security-batch-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/stale-spec-guard.mjs\":11 \"$CLAUDE_PROJECT_DIR/.claude/hooks/pre-edit-backup.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-router.sh\":20 \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegation-gate.mjs\":10 \"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff-model-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-hardcap-gate.mjs\":8"
+   },
+   {
+    "event": "PreToolUse",
+    "matcher": "Skill",
+    "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-router.sh\":20"
+   },
+   {
+    "event": "PreToolUse",
+    "matcher": "MultiEdit|NotebookEdit|Agent|Task",
+    "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/sol-review-gate.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/security-batch-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegation-gate.mjs\":10 \"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff-model-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8"
+   },
+   {
+    "event": "PreToolUse",
+    "matcher": "Bash",
+    "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/auto-allow-bash.mjs\":15 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-dangerous.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-files.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/sensitive-data-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/delegation-gate.mjs\":10 \"$CLAUDE_PROJECT_DIR/.claude/hooks/handoff-model-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-hardcap-gate.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/verification-guard.mjs\":8"
+   },
+   {
+    "event": "UserPromptSubmit",
+    "matcher": null,
+    "command": "node \"$CLAUDE_PROJECT_DIR/.claude/ukit/runtime/hook-chain-runner.mjs\" --emit-verdict - \"$CLAUDE_PROJECT_DIR/.claude/hooks/sensitive-data-guard.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/record-execution.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/sol-review-gate.mjs\":30 \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill-router.sh\":20 \"$CLAUDE_PROJECT_DIR/.claude/hooks/vision-router.sh\":12 \"$CLAUDE_PROJECT_DIR/.claude/hooks/context-window-guard.sh\":10 \"$CLAUDE_PROJECT_DIR/.claude/hooks/mission-capture.mjs\":8 \"$CLAUDE_PROJECT_DIR/.claude/hooks/shell-watch.mjs\":8"
+   }
+  ]
+ },
+ "data": {
+  "ownerModel": "owner-code-model",
+  "ownerNote": "keep me",
+  "ownerSkill": true,
+  "sameMission": true,
+  "dispatches": [
+   1,
+   1
+  ]
+ },
+ "runs": [
+  {
+   "command": "node absent-check.js",
+   "status": "failed",
+   "exitCode": 1,
+   "evidenceOwner": "a25513c7e0f6",
+   "producer": {
+    "engine": "unknown",
+    "session": "a25513c7e0f6"
+   }
+  },
+  {
+   "command": "ukit install",
+   "status": "passed",
+   "exitCode": 0,
+   "evidenceOwner": "a25513c7e0f6",
+   "producer": {
+    "engine": "unknown",
+    "session": "a25513c7e0f6"
+   }
+  }
+ ],
+ "last": {
+  "meta": {
+   "tool": "ukit",
+   "schemaVersion": 2,
+   "version": "5.2.84",
+   "manifest": {
+    "name": "ukit-full-platform",
+    "version": 1
+   },
+   "files": 482
+  },
+  "source": [
+   {
+    "file": ".claude/ukit/runtime/mission/closure.mjs",
+    "package": "674f006a105151f6",
+    "installed": "674f006a105151f6"
+   },
+   {
+    "file": ".claude/ukit/runtime/mission/goal.mjs",
+    "package": "44ccae3b49496aaf",
+    "installed": "44ccae3b49496aaf"
+   },
+   {
+    "file": ".claude/ukit/index/route-catalog.mjs",
+    "package": "a7807a5b92ee5790",
+    "installed": "a7807a5b92ee5790"
+   },
+   {
+    "file": ".claude/ukit/runtime/hook-chain-runner.mjs",
+    "package": "61ba3cb859b0cfa7",
+    "installed": "61ba3cb859b0cfa7"
+   }
+  ]
+ }
+}

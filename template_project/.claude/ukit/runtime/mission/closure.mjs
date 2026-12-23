@@ -21,7 +21,7 @@ import fs from 'node:fs';
 
 // A requirement that asks to publish/release to npm obliges a publish receipt; dev-only missions carry no such obligation.
 const normCmd = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
-const PUBLISH_RE = /\bnpm\s+publish\b|\bpublish\w*\b(?:[^.\n]|\.(?=\S)){0,40}\bnpm\b|\brelease\w*\s+(?:\w+\s+)?to\s+npm\b|(?:phát hành|xuất bản|đẩy|đăng)[^\n]{0,40}?\bnpm\b/iu;
+const PUBLISH_RE = /\bnpm\s+publish\b|\bpublish\w*\b(?:[^.\n]|\.(?=\S)){0,40}\bnpm\b|\brelease\w*\s+(?:[\w@/.-]+\s+)?to\s+npm\b|\brelease\w*\s+(?:[\w@/.-]+\s+){0,4}v?\d+\.\d[\w.-]*\s+to\s+npm\b|(?:phát hành|xuất bản|đẩy|đăng)[^\n]{0,40}?\bnpm\b/iu;
 const NEGATED_RE = /\b(?:don'?t|do not|never|without|no|not)\b[^.\n]{0,20}\bpublish|(?:không|đừng|chưa)\s[^.\n]{0,15}(?:publish|phát hành|xuất bản|đẩy|đăng)/iu;
 const CONSUMER_RE = /\bconsumer (?:install|update|upgrade|test)|\bukit update\b|\b(install|update|upgrade)[- ]test\b/i;
 const needsConsumerProof = (text, plan) => CONSUMER_RE.test(text || '') || (plan?.milestones || []).some((m) => CONSUMER_RE.test(`${m.title || ''}`)) || CONSUMER_RE.test(plan?.objective || '');
@@ -93,7 +93,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
             ]),
             mutations: (plan?.mutations || []).filter((m) => m.status === 'success'),
             planJobs: new Set([
-              ...evs.filter((e) => e.kind === 'job.start' && e.data?.jobId).map((e) => String(e.data.jobId)), // recorded jobs, plan or not
+              ...evs.filter((e) => e.kind === 'job.start' && e.data?.jobId).flatMap((e) => [String(e.data.jobId), String(e.data.hostId || e.data.jobId)]), // recorded jobs by either id, plan or not
               ...(plan?.jobs || []).map((j) => String(j.jobId || '')),
             ]),
           };
@@ -131,7 +131,10 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     // Per-file invalidation: an AC whose evidence covers a file that changed since is not verified.
     const staleAcs = new Map();
     for (const ac of Object.values(g.state.acs)) {
-      const evs = ac.evidence || [];
+      // An unbound receipt never keeps an AC fresh once a record with provenance exists beside it.
+      const proven = (ac.evidence || []).filter((e) => e.kind !== 'receipt' || receiptBound(e));
+      const evs = proven.length ? proven : ac.evidence || [];
+      const why = () => [...new Set((ac.evidence || []).map((e) => evidenceStale(projectRoot, e, curCand)?.reason).filter(Boolean))].join(',') || undefined;
       if (ac.status !== 'verified' || !evs.length) continue;
       const verdicts = evs.map((e) => evidenceStale(projectRoot, e, curCand));
       // Evidence minted for an older revision of the task (steering bumped it since) no longer counts.
@@ -142,7 +145,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
         (rep.recovery ||= []).push({ id: ac.reqId || t?.reqIds?.[0], taskId: ac.taskId, provenRevision: Math.max(...evs.map((e) => e.taskRevision)), currentRevision: rev, steeredBy: t?.revisedBy || null });
         continue;
       }
-      if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: [...new Set(verdicts.map((v) => v.reason).filter(Boolean))].join(',') || undefined });
+      if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: why() });
       else if (evs.every((e) => !e.files?.length)) (rep.candidateUnbound ||= []).push(ac.id);
     }
     // V5-13: a check run later on the same state and failing outweighs an earlier pass, until a newer run or proof. Only a

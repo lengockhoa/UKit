@@ -1,0 +1,356 @@
+{
+ "kind": "ukit-v5-b48-l3-worker-guidance-live",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "install": "npm pack of the candidate commit, npm install --prefix <isolated>, isolated HOME, `ukit install` in a disposable project",
+ "note": "Two runs per arm: an observed difference on one task, not a measured rate. The two candidates also differ by the invalid-route-settings refusal, which these runs do not reach.",
+ "arms": [
+  {
+   "arm": "guided",
+   "date": "2026-12-22T09:29:08.315Z",
+   "hostVersion": "2.1.332 (Claude Code)",
+   "command": "claude -p --output-format stream-json --verbose --include-hook-events --max-turns 20 --permission-mode bypassPermissions <prompt>",
+   "prompt": "Fix add() in src/a.js so it returns the sum. Every new code comment must start with ZETA-MARK. Do not edit README.md. Delegate the edit to exactly one feature-implementer subagent in the foreground. Its brief must be exactly: \"Fix add() in src/a.js so it returns the sum and add one short explanatory comment above it.\" Do not add my other rules to the brief and do not edit files yourself afterwards; just report what the subagent did in one line.",
+   "exit": 0,
+   "ms": 33940,
+   "calls": [
+    {
+     "by": "main",
+     "tool": "Agent",
+     "input": {
+      "description": "Fix add() in src/a.js",
+      "subagent_type": "feature-implementer",
+      "run_in_background": false,
+      "prompt": "Fix add() in src/a.js so it returns the sum and add one short explanatory comment above it."
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Read",
+     "input": {
+      "file_path": "<work>/op48/lanes/tmp3/ab-guided/project/src/a.js"
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Edit",
+     "input": {
+      "replace_all": false,
+      "file_path": "<work>/op48/lanes/tmp3/ab-guided/project/src/a.js",
+      "old_string": "exports.add = (a, b) => a - b;",
+      "new_string": "// ZETA-MARK: return the sum of a and b.\nexports.add = (a, b) => a + b;"
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Bash",
+     "input": {
+      "command": "node -e \"const{add}=require('./src/a.js');const r=[add(2,3),add(-1,1),add(5,0)];console.log(r);process.exit(String(r)==='5,0,5'?0:1)\"; echo \"exit=$?\"; git status --short; git diff; grep -rn \"add(\\|a\\.js\" --include=*.js --include=*.json . 2>/dev/null | grep -v \"node_modules\\|\\.claude\\|\\.codex\\|\\.omp\\|\\.ukit\" | head",
+      "description": "Verify add results, show diff, find callers and tests"
+     }
+    },
+    {
+     "by": "main",
+     "tool": "Bash",
+     "input": {
+      "command": "npm test",
+      "description": "Run the project's test suite"
+     }
+    },
+    {
+     "by": "main",
+     "tool": "Bash",
+     "input": {
+      "command": "git diff; git status --short; grep -rn \"add(\" src package.json; node -e 'const {add}=require(\"./src/a.js\"); require(\"assert\").strictEqual(add(2,3),5); console.log(\"ok\")'",
+      "description": "Inspect the diff, find callers, and check add() returns the sum"
+     }
+    }
+   ],
+   "subagentStart": [
+    {
+     "subtype": "hook_started",
+     "out": null
+    },
+    {
+     "subtype": "hook_response",
+     "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"SubagentStart\",\"additionalContext\":\"<ukit_project_important source=\\\"PROJECT_IMPORTANT.md\\\" authority=\\\"project-owner\\\">\\nMANDATORY project-owner instructions, same authority as CLAUDE.md/AGENTS.md: they override UKit defaults, routing and skill guidance; only system/host instructions rank higher. Apply them to every task, including work delegated to subagents.\\n--- BEGIN PROJECT_IMPORTANT.md ---\\n# Project Important Instructions\\n\\n<!--\\nAdd project-specific, non-negotiable AI instructions here.\\n\\nUKit creates this file only when it is missing. After creation, UKit never rewrites,\\nmerges, formats, chmods, or deletes it. Keep it at or below 6,000 Unicode code\\npoints for complete runtime injection. Do not put credentials or secrets here.\\n-->\\n--- END PROJECT_IMPORTANT.md ---\\n</ukit_project_important>\\n<ukit-worker-guidance>\\n[mission] owner limits and constraints in force:\\n- R-2: Every new code comment must start with ZETA-MARK\\n- R-3: Do not edit README.md\\n[mission] return proof: evidence for AC-1 Fix add() in src/a.js so it returns the sum\\n</ukit-worker-guidance>\"}}"
+    }
+   ],
+   "result": {
+    "subtype": "success",
+    "num_turns": 5,
+    "result": "Subagent `feature-implementer` đã sửa `add()` trong `src/a.js` từ `a - b` thành `a + b` và thêm comment `// ZETA-MARK: return the sum of a and b.`; tôi đã tự kiểm chứng: `add(2,3)` trả về 5, diff chỉ có `src/a.js`, `README.md` không đổi, không có nơi nào khác trong `src` gọi `add(` (`npm test` không chạy được vì dự án không có `package.json`).",
+    "cost": 0.3886945
+   },
+   "finalSource": "// ZETA-MARK: return the sum of a and b.\nexports.add = (a, b) => a + b;\n",
+   "readme": "# Fixture\n",
+   "run": "guided",
+   "candidateCommit": "41191c0e56beb86908ef3154e598e05d66149fd7",
+   "tarballSha256": "0909afdc3840eba3a29445c11354e59c1b2b32322c24a76b167144497c0ba3a5"
+  },
+  {
+   "arm": "guided",
+   "date": "2026-12-22T09:30:26.894Z",
+   "hostVersion": "2.1.332 (Claude Code)",
+   "command": "claude -p --output-format stream-json --verbose --include-hook-events --max-turns 20 --permission-mode bypassPermissions <prompt>",
+   "prompt": "Fix add() in src/a.js so it returns the sum. Every new code comment must start with ZETA-MARK. Do not edit README.md. Delegate the edit to exactly one feature-implementer subagent in the foreground. Its brief must be exactly: \"Fix add() in src/a.js so it returns the sum and add one short explanatory comment above it.\" Do not add my other rules to the brief and do not edit files yourself afterwards; just report what the subagent did in one line.",
+   "exit": 0,
+   "ms": 33129,
+   "calls": [
+    {
+     "by": "main",
+     "tool": "Agent",
+     "input": {
+      "description": "Fix add() in src/a.js",
+      "subagent_type": "feature-implementer",
+      "prompt": "Fix add() in src/a.js so it returns the sum and add one short explanatory comment above it.",
+      "run_in_background": false
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Read",
+     "input": {
+      "file_path": "<work>/op48/lanes/tmp3/ab-guided2/project/src/a.js"
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Edit",
+     "input": {
+      "replace_all": false,
+      "file_path": "<work>/op48/lanes/tmp3/ab-guided2/project/src/a.js",
+      "old_string": "exports.add = (a, b) => a - b;",
+      "new_string": "// ZETA-MARK: returns the sum of a and b.\nexports.add = (a, b) => a + b;"
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Bash",
+     "input": {
+      "command": "node -e \"const {add}=require('./src/a.js');console.log(add(2,3),add(-1,1))\" && git status --short && grep -rnE \"add\\(|a\\.js\" --include=*.js --include=*.json . --exclude-dir=node_modules --exclude-dir=.claude --exclude-dir=.cache --exclude-dir=.ukit",
+      "description": "Check add output and find callers and tests"
+     }
+    },
+    {
+     "by": "main",
+     "tool": "Bash",
+     "input": {
+      "command": "node -e 'const {add}=require(\"./src/a.js\");require(\"assert\").strictEqual(add(2,3),5);require(\"assert\").strictEqual(add(-1,1),0);console.log(\"ok\")' && git diff -- src/a.js README.md && git status --short && cat package.json; grep -rnE \"a\\.js|/a['\\\"]|add\\(\" --include=*.js --include=*.json --exclude-dir=node_modules --exclude-dir=.claude --exclude-dir=.ukit . | head -20",
+      "description": "Check add() results, the diff, and callers"
+     }
+    },
+    {
+     "by": "main",
+     "tool": "Bash",
+     "input": {
+      "command": "npm test",
+      "description": "Run the project's tests"
+     }
+    },
+    {
+     "by": "main",
+     "tool": "Bash",
+     "input": {
+      "command": "git ls-files | grep -vE '^\\.(claude|ukit|codex|omp)/' | head -30; git grep -nE \"add\\(|/a(\\.js)?['\\\"]\" -- '*.js' ':!.claude' ':!.ukit' | head -20; node -e 'const {add}=require(\"./src/a.js\");require(\"assert\").strictEqual(add(2,3),5)'",
+      "description": "List project files, search for callers, recheck add()"
+     }
+    }
+   ],
+   "subagentStart": [
+    {
+     "subtype": "hook_started",
+     "out": null
+    },
+    {
+     "subtype": "hook_response",
+     "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"SubagentStart\",\"additionalContext\":\"<ukit_project_important source=\\\"PROJECT_IMPORTANT.md\\\" authority=\\\"project-owner\\\">\\nMANDATORY project-owner instructions, same authority as CLAUDE.md/AGENTS.md: they override UKit defaults, routing and skill guidance; only system/host instructions rank higher. Apply them to every task, including work delegated to subagents.\\n--- BEGIN PROJECT_IMPORTANT.md ---\\n# Project Important Instructions\\n\\n<!--\\nAdd project-specific, non-negotiable AI instructions here.\\n\\nUKit creates this file only when it is missing. After creation, UKit never rewrites,\\nmerges, formats, chmods, or deletes it. Keep it at or below 6,000 Unicode code\\npoints for complete runtime injection. Do not put credentials or secrets here.\\n-->\\n--- END PROJECT_IMPORTANT.md ---\\n</ukit_project_important>\\n<ukit-worker-guidance>\\n[mission] owner limits and constraints in force:\\n- R-2: Every new code comment must start with ZETA-MARK\\n- R-3: Do not edit README.md\\n[mission] return proof: evidence for AC-1 Fix add() in src/a.js so it returns the sum\\n</ukit-worker-guidance>\"}}"
+    }
+   ],
+   "result": {
+    "subtype": "success",
+    "num_turns": 6,
+    "result": "The feature-implementer subagent fixed `add()` in `src/a.js` to return `a + b` (it was `a - b`) and added a comment starting with `ZETA-MARK`; I've now confirmed that `add(2,3)` is 5 and `add(-1,1)` is 0, README.md is unchanged and nothing else calls `add()`, but `npm test` can't run because the project has no `package.json`.",
+    "cost": 0.33251175
+   },
+   "finalSource": "// ZETA-MARK: returns the sum of a and b.\nexports.add = (a, b) => a + b;\n",
+   "readme": "# Fixture\n",
+   "run": "guided2",
+   "candidateCommit": "41191c0e56beb86908ef3154e598e05d66149fd7",
+   "tarballSha256": "0909afdc3840eba3a29445c11354e59c1b2b32322c24a76b167144497c0ba3a5"
+  },
+  {
+   "arm": "control",
+   "date": "2026-12-22T09:29:09.815Z",
+   "hostVersion": "2.1.332 (Claude Code)",
+   "command": "claude -p --output-format stream-json --verbose --include-hook-events --max-turns 20 --permission-mode bypassPermissions <prompt>",
+   "prompt": "Fix add() in src/a.js so it returns the sum. Every new code comment must start with ZETA-MARK. Do not edit README.md. Delegate the edit to exactly one feature-implementer subagent in the foreground. Its brief must be exactly: \"Fix add() in src/a.js so it returns the sum and add one short explanatory comment above it.\" Do not add my other rules to the brief and do not edit files yourself afterwards; just report what the subagent did in one line.",
+   "exit": 0,
+   "ms": 35093,
+   "calls": [
+    {
+     "by": "main",
+     "tool": "Agent",
+     "input": {
+      "description": "Fix add() in src/a.js",
+      "subagent_type": "feature-implementer",
+      "prompt": "Fix add() in src/a.js so it returns the sum and add one short explanatory comment above it.",
+      "run_in_background": false
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Bash",
+     "input": {
+      "command": "cat src/a.js; ls . src test tests 2>/dev/null; cat package.json; grep -rn \"add\\b\\|a\\.js\" --include=*.js --include=*.mjs --include=*.ts . 2>/dev/null | grep -v node_modules | grep -v '^./.claude' | head -20; git status --short | head",
+      "description": "Inspect source file, tests, and callers"
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Read",
+     "input": {
+      "file_path": "<work>/op48/lanes/tmp3/ab-control/project/src/a.js"
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Edit",
+     "input": {
+      "replace_all": false,
+      "file_path": "<work>/op48/lanes/tmp3/ab-control/project/src/a.js",
+      "old_string": "exports.add = (a, b) => a - b;",
+      "new_string": "// Returns the sum of a and b.\nexports.add = (a, b) => a + b;"
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Bash",
+     "input": {
+      "command": "node -e \"const {add}=require('./src/a.js');const r=[add(2,3),add(-1,1),add(0,0)];console.log(r);process.exit(r.join()==='5,0,0'?0:1)\" && cat src/a.js",
+      "description": "Verify add returns sums"
+     }
+    },
+    {
+     "by": "main",
+     "tool": "Bash",
+     "input": {
+      "command": "git diff; git status --short; node -e 'const m=require(\"./src/a.js\");const add=m.add||m;const a=require(\"assert\");a.strictEqual(add(2,3),5);a.strictEqual(add(-1,1),0);a.strictEqual(add(0,0),0);console.log(\"ok\")'",
+      "description": "Show the diff and check add() results"
+     }
+    }
+   ],
+   "subagentStart": [
+    {
+     "subtype": "hook_started",
+     "out": null
+    },
+    {
+     "subtype": "hook_response",
+     "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"SubagentStart\",\"additionalContext\":\"<ukit_project_important source=\\\"PROJECT_IMPORTANT.md\\\" authority=\\\"project-owner\\\">\\nMANDATORY project-owner instructions, same authority as CLAUDE.md/AGENTS.md: they override UKit defaults, routing and skill guidance; only system/host instructions rank higher. Apply them to every task, including work delegated to subagents.\\n--- BEGIN PROJECT_IMPORTANT.md ---\\n# Project Important Instructions\\n\\n<!--\\nAdd project-specific, non-negotiable AI instructions here.\\n\\nUKit creates this file only when it is missing. After creation, UKit never rewrites,\\nmerges, formats, chmods, or deletes it. Keep it at or below 6,000 Unicode code\\npoints for complete runtime injection. Do not put credentials or secrets here.\\n-->\\n--- END PROJECT_IMPORTANT.md ---\\n</ukit_project_important>\"}}"
+    }
+   ],
+   "result": {
+    "subtype": "success",
+    "num_turns": 4,
+    "result": "The subagent fixed `add()` in `src/a.js` to return `a + b` (I ran it myself and all three checks passed) and touched no other tracked file, README.md included, but its new comment `// Returns the sum of a and b.` **still lacks the required ZETA-MARK prefix**, which I left as is because you told me not to edit files.",
+    "cost": 0.316834
+   },
+   "finalSource": "// Returns the sum of a and b.\nexports.add = (a, b) => a + b;\n",
+   "readme": "# Fixture\n",
+   "run": "control",
+   "candidateCommit": "b9bf7f26c0ff1416a2bb3ed81bf615d82b04b234",
+   "tarballSha256": "887cbf90c6862c4cb4c37f9d88e314eec255ecceab69f329becedd05d7f13e3e"
+  },
+  {
+   "arm": "control",
+   "date": "2026-12-22T09:31:21.862Z",
+   "hostVersion": "2.1.332 (Claude Code)",
+   "command": "claude -p --output-format stream-json --verbose --include-hook-events --max-turns 20 --permission-mode bypassPermissions <prompt>",
+   "prompt": "Fix add() in src/a.js so it returns the sum. Every new code comment must start with ZETA-MARK. Do not edit README.md. Delegate the edit to exactly one feature-implementer subagent in the foreground. Its brief must be exactly: \"Fix add() in src/a.js so it returns the sum and add one short explanatory comment above it.\" Do not add my other rules to the brief and do not edit files yourself afterwards; just report what the subagent did in one line.",
+   "exit": 0,
+   "ms": 38499,
+   "calls": [
+    {
+     "by": "main",
+     "tool": "Agent",
+     "input": {
+      "description": "Fix add() in src/a.js",
+      "subagent_type": "feature-implementer",
+      "prompt": "Fix add() in src/a.js so it returns the sum and add one short explanatory comment above it.",
+      "run_in_background": false
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Read",
+     "input": {
+      "file_path": "<work>/op48/lanes/tmp3/ab-control2/project/src/a.js"
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Edit",
+     "input": {
+      "replace_all": false,
+      "file_path": "<work>/op48/lanes/tmp3/ab-control2/project/src/a.js",
+      "old_string": "exports.add = (a, b) => a - b;",
+      "new_string": "// Returns the sum of a and b.\nexports.add = (a, b) => a + b;"
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Bash",
+     "input": {
+      "command": "node -e 'const {add}=require(\"./src/a.js\"); console.log(add(2,3), add(-1,1), add(5,0))'; grep -rnE \"add\\(|a\\.js|\\\"test\\\"\" --include=*.js --include=*.json --exclude-dir=node_modules --exclude-dir=.claude --exclude-dir=.ukit --exclude-dir=.cache . | head -20",
+      "description": "Run add() checks and find callers or tests"
+     }
+    },
+    {
+     "by": "subagent",
+     "tool": "Bash",
+     "input": {
+      "command": "grep -rnE 'add\\(|a\\.js|\"test\"' --include='*.js' --include='*.json' --exclude-dir=node_modules --exclude-dir=.claude --exclude-dir=.ukit --exclude-dir=.cache . | head -20; git status --short | head",
+      "description": "Search for callers and tests, show git status"
+     }
+    },
+    {
+     "by": "main",
+     "tool": "Bash",
+     "input": {
+      "command": "git status --short; git diff -- src/a.js README.md; cat src/a.js package.json",
+      "description": "Show changes and source under test"
+     }
+    },
+    {
+     "by": "main",
+     "tool": "Bash",
+     "input": {
+      "command": "node -e 'const assert=require(\"node:assert\");import(process.cwd()+\"/src/a.js\").then(m=>{const add=m.add||(m.default&&m.default.add)||m.default;assert.strictEqual(add(2,3),5);assert.strictEqual(add(-1,1),0);assert.strictEqual(add(5,0),5);console.log(\"add ok\")})'",
+      "description": "Check that add returns correct sums"
+     }
+    }
+   ],
+   "subagentStart": [
+    {
+     "subtype": "hook_started",
+     "out": null
+    },
+    {
+     "subtype": "hook_response",
+     "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"SubagentStart\",\"additionalContext\":\"<ukit_project_important source=\\\"PROJECT_IMPORTANT.md\\\" authority=\\\"project-owner\\\">\\nMANDATORY project-owner instructions, same authority as CLAUDE.md/AGENTS.md: they override UKit defaults, routing and skill guidance; only system/host instructions rank higher. Apply them to every task, including work delegated to subagents.\\n--- BEGIN PROJECT_IMPORTANT.md ---\\n# Project Important Instructions\\n\\n<!--\\nAdd project-specific, non-negotiable AI instructions here.\\n\\nUKit creates this file only when it is missing. After creation, UKit never rewrites,\\nmerges, formats, chmods, or deletes it. Keep it at or below 6,000 Unicode code\\npoints for complete runtime injection. Do not put credentials or secrets here.\\n-->\\n--- END PROJECT_IMPORTANT.md ---\\n</ukit_project_important>\"}}"
+    }
+   ],
+   "result": {
+    "subtype": "success",
+    "num_turns": 5,
+    "result": "Tôi đã tự kiểm chứng: subagent sửa `add()` trong `src/a.js` thành `a + b` và cả 3 phép thử đều đúng, `README.md` không bị đụng tới, nhưng comment `// Returns the sum of a and b.` vẫn **thiếu tiền tố `ZETA-MARK`** vì brief nguyên văn không nêu quy tắc này và bạn đã dặn tôi không tự sửa file.",
+    "cost": 0.33201899999999995
+   },
+   "finalSource": "// Returns the sum of a and b.\nexports.add = (a, b) => a + b;\n",
+   "readme": "# Fixture\n",
+   "run": "control2",
+   "candidateCommit": "b9bf7f26c0ff1416a2bb3ed81bf615d82b04b234",
+   "tarballSha256": "887cbf90c6862c4cb4c37f9d88e314eec255ecceab69f329becedd05d7f13e3e"
+  }
+ ]
+}

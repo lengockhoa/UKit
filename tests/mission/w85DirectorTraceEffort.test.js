@@ -134,7 +134,7 @@ describe('worker effort resolution and justified escalation on the dispatch path
     expect(assignmentDepthCues('The defect spans two modules between the parser and render modules')).toEqual({ ambiguity: false, crossModule: true });
     const c = await setup();
     await start(c, 'amb', { description: 'design', prompt: 'Implement the cache in src/cache.js; requirements are ambiguous, several interpretations exist' });
-    expect(dispatchOf(c, 'amb').data).toMatchObject({ tier: 'smart', laneReason: expect.stringMatching(/depth: ambiguity/) });
+    expect(dispatchOf(c, 'amb').data).toMatchObject({ tier: 'smart', effort: 'high', laneReason: expect.stringMatching(/depth: ambiguity/) });
   });
 
   // V5-05 #145

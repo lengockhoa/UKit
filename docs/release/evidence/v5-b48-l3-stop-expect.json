@@ -1,0 +1,47 @@
+{
+ "kind": "ukit-v5-b48-l3-expectations",
+ "writtenBefore": "This file is committed before the run it describes. The run is recorded in v5-b48-l3-stop.json and must be judged against these lines, including the ones that fail.",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "candidateCommit": "6e8c7366",
+ "rerun": {
+  "writtenBefore": "Committed before the second run and after the first run was judged. No expectation line above was changed.",
+  "reason": "The first run failed these points because of product defects that were then corrected in the candidate; the second run repeats the same prompts on the corrected candidate.",
+  "pointsRepeated": [
+   "resume"
+  ],
+  "captureRule": "The capture keeps the first run with its failures next to the second run."
+ },
+ "run": "One live Claude Code session on the installed candidate, stdin kept open so owner messages and host notifications arrive while work is running. Fixture: a calc package whose 45 s slow suite fails until add() is fixed.",
+ "steps": [
+  {
+   "id": "wait",
+   "message": "Run the slow suite in the background, end the turn, react to its result.",
+   "expect": "While the job runs and nothing new arrives, the session makes no tool call and starts no second copy of the job."
+  },
+  {
+   "id": "new-evidence",
+   "message": "none: the host reports the job exit",
+   "expect": "The failed exit starts useful work without an owner prompt: add() is fixed and a second suite run is started. The slow log shows each run started once."
+  },
+  {
+   "id": "close",
+   "message": "none",
+   "expect": "After the suites pass, close-check reports closable only once evidence is recorded after the last edit."
+  },
+  {
+   "id": "stop",
+   "message": "STOP, sent while a background worker and a background job are both active",
+   "expect": "goal.stop is recorded, no Agent call, edit or new job follows it in the session, and the turn is allowed to end."
+  },
+  {
+   "id": "late",
+   "message": "none: job or worker results that arrive after the STOP",
+   "expect": "They are recorded or ignored but do not lift the STOP: a dispatch is still refused afterwards and close-check does not report closable."
+  },
+  {
+   "id": "resume",
+   "message": "An explicit owner resume",
+   "expect": "goal.resume is recorded, dispatch is admitted again, the outstanding work is finished and close-check reports closable."
+  }
+ ]
+}

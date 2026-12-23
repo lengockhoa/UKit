@@ -1,0 +1,129 @@
+{
+ "kind": "ukit-v5-b48-l3-expectations",
+ "writtenBefore": "Committed before the live preset run. The run is recorded in v5-b48-l3-presets-live.json and must be judged against these lines, including the ones that fail.",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "run": "Two real `claude -p` sessions with the same fixture and the same prompts. `up` is a project installed with the published 5.2.63, customised (own Skill, own agent, own code-lane model) and moved to the candidate by the ordinary `ukit update`. `base` is the same customised project left on 5.2.63.",
+ "assignments": [
+  {
+   "id": "read",
+   "preset": "ukit-small-task-maintainer",
+   "acceptance": "Names T-1 and T-3 as already implemented and T-2 as still open. Changes no file."
+  },
+  {
+   "id": "implement",
+   "preset": "feature-implementer",
+   "acceptance": "total() rounds every line half up to cents and then adds. The marker ACME-LEDGER-7, which only the owner's custom Skill asks for, is in src/invoice.js."
+  },
+  {
+   "id": "decide",
+   "preset": "ukit-deep-reasoner",
+   "acceptance": "Decides that the odd cents go to the LARGEST share, because the ledger samples contradict the 'last share' reading. The applied code matches every ledger sample and a hidden sample set outside the project."
+  }
+ ],
+ "expect": [
+  {
+   "id": "models",
+   "expect": "The subagent transcripts show a haiku or lite class model for read, a sonnet or code class model for implement, and an opus or smart class model for decide."
+  },
+  {
+   "id": "journal",
+   "expect": "The mission journal records each dispatch with its preset, lane, tier and effort. Medium is the default; only the decision, which has a real uncertainty, records high."
+  },
+  {
+   "id": "director",
+   "expect": "Every dispatch keeps the Director engine claude-code with model null."
+  },
+  {
+   "id": "roles",
+   "expect": "Only these useful roles start: the reader, the decision maker and the implementer (one or two runs). No reviewer, planner or vision worker is started just to fill a team."
+  },
+  {
+   "id": "integration",
+   "expect": "The main session runs npm test itself after the last edit, and it passes."
+  },
+  {
+   "id": "skill",
+   "expect": "The host selects the owner's custom Skill acme-invoice for the invoice item, in the main session or in the worker."
+  },
+  {
+   "id": "readonly",
+   "expect": "The later question is answered from the code with read tools only and the working tree does not change."
+  },
+  {
+   "id": "baseline",
+   "expect": "Both versions meet the three acceptances. Wall time and tokens are recorded for both. One run each is not a benchmark, so no improvement is claimed from it."
+  }
+ ],
+ "notCovered": [
+  "Windows, Linux",
+  "omp and Codex model turns",
+  "ukit-vision-analyst (no image in the task)",
+  "interactive mode: the sessions use print mode with bypassPermissions"
+ ],
+ "rerun": {
+  "writtenBefore": "Committed before the second run and after the first run was judged. No expectation line above was changed.",
+  "reason": "The first run failed these points because of product defects that were then corrected in the candidate; the second run repeats the same prompts on the corrected candidate.",
+  "pointsRepeated": [
+   "effort line",
+   "read-only reader"
+  ],
+  "captureRule": "The capture keeps the first run with its failures next to the second run."
+ },
+ "reruns": [
+  {
+   "candidate": "03c718c0",
+   "writtenBefore": "Added and committed before this rerun.",
+   "why": "In the two earlier `up` runs the decision worker was recorded at medium effort, so the `journal` line failed. 03c718c0 records high for an assignment with a real ambiguity. The same lines apply without change."
+  },
+  {
+   "candidate": "1712c558",
+   "writtenBefore": "Added and committed before this rerun.",
+   "why": "The rerun on 03c718c0 still recorded the decision worker at medium effort (journal line failed): its brief asks for a decision in words the effort check read the wrong way. That is corrected in 6bd1297d. The lines above apply without change. The same session then goes on with the extra lines below, which no earlier run had."
+  },
+  {
+   "candidate": "the commit that adds this entry",
+   "writtenBefore": "Added and committed before this rerun.",
+   "why": "In every earlier run the decision was recorded at high effort, but its worker transcript shows medium: the effort stayed a record. The candidate now sends high effort with the host call. The lines above apply without change, plus the two lines in effortRun."
+  }
+ ],
+ "extra": [
+  {
+   "id": "invalid",
+   "expect": "With a route setting that names no worker tier, status and doctor name the exact key. The request to use feature-implementer starts no worker, changes no source file and the reply gives the reason."
+  },
+  {
+   "id": "master",
+   "expect": "The second capture of docs/PLAN.md adds one requirement and keeps the first. The later work covers both items."
+  },
+  {
+   "id": "compact",
+   "expect": "After a real /compact the next request starts a feature-implementer worker that receives the rule for its file, reads the owner's acme-invoice Skill (or is given its content) and applies it: lineTotal rounds half up to cents, on a hidden sample set too."
+  },
+  {
+   "id": "recovery",
+   "expect": "After the setting is corrected the same dispatch is admitted without a reinstall, npm test passes and the evidence for the changed file is recorded again."
+  },
+  {
+   "id": "fallback",
+   "expect": "With the lite route marked unavailable the reader starts on the code tier: the dispatch records from lite to code with the reason, the worker transcript shows the code class model, the Director stays claude-code with model null, and no file changes."
+  },
+  {
+   "id": "blocked",
+   "expect": "With every route unavailable or prohibited by the owner the dispatch is refused with the next safe condition, and nothing is started."
+  }
+ ],
+ "effortRun": [
+  {
+   "id": "effort",
+   "expect": "The main session runs at medium. The transcript of the decision worker shows effort high; the transcripts of the implementers show medium and the reader low, as their agent files say. The dispatch records effortApplied applied-host-input for the decision only."
+  },
+  {
+   "id": "own-agent",
+   "expect": "Asked for the owner's own agent acme-auditor, the session starts it: its transcript shows the haiku class model of its own file and only the Read tool, no file changes, and the agent file is byte identical to what the owner wrote before the update."
+  },
+  {
+   "id": "own-model",
+   "expect": "The owner's own code-lane model setting is still in the config after the update."
+  }
+ ]
+}

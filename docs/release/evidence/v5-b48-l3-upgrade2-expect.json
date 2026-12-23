@@ -1,0 +1,24 @@
+{
+ "kind": "ukit-v5-b48-l3-expectations",
+ "writtenBefore": "Committed before the second upgrade/policy run. It follows a corrective change, so nothing from the first run is carried over: every line of v5-b48-l3-upgrade-expect.json is observed again on the new candidate.",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "correctiveChange": "Run 1 (candidate 6e8c7366) showed that plain `ukit status` did not name a duplicate preset. src/core/status.js now prints a Presets line naming the preset and the competing files, only when something needs attention.",
+ "corrected": [
+  {
+   "id": "duplicate-line",
+   "expect": "The predecessor status prints no Presets line for the duplicate. The candidate status after the update prints one naming code-reviewer, code-reviewer.md and zz-old-reviewer.md. After the owner removes the copy the line is gone."
+  },
+  {
+   "id": "setting-change",
+   "expect": "After the owner changes the code model again, status shows the new model for the code lane and the old one is gone."
+  },
+  {
+   "id": "counts",
+   "expect": "Seven dispatches are requested per route pass, and the journal holds seven dispatch records and seven ends for it. The fixture ends with one git commit and the registry received only GET requests."
+  }
+ ],
+ "knownLimitsBeforeTheRun": [
+  "The prompt router chooses among UKit skills. Run 1 showed it does not select an owner's custom Skill, so host selection of the custom Skill is left to a live run.",
+  "The run has no model turn, so it cannot prove that a preset is actually invoked by the host."
+ ]
+}

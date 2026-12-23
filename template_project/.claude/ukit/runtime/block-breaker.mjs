@@ -54,6 +54,10 @@ function readConfig(projectRoot) {
   }
 }
 
+// A dispatch refused only because a running one holds the place, the file or the memory: it ends by itself, so it is a wait,
+// never an exhausted obligation and never an owner decision.
+const CAPACITY_WAIT = /subagents already running for this task; wait|is being written by running dispatch|heavy job\(s\) already running|only one runs at a time until memory recovers/;
+
 // Same rule/refusal with a different path/id/number must hash identically.
 export function normalizeBlockReason(reason) {
   return String(reason || '')
@@ -160,7 +164,8 @@ export function adviseOnBlock({ projectRoot, payload = {}, reason, now = Date.no
     // Pinned at the FIRST threshold crossing: from here the obligation is exhausted —
     // the stop-coordinator may reconcile against it truthfully. (>= guards against a
     // lowered threshold skipping the exact-equality crossing.)
-    if (entry.count >= cfg.threshold && !entry.exhaustedAt) entry.exhaustedAt = now;
+    const waits = CAPACITY_WAIT.test(String(reason));
+    if (entry.count >= cfg.threshold && !entry.exhaustedAt && !waits) entry.exhaustedAt = now;
     const agent = payload.agent_id || payload.agent_type;
     if (agent && !entry.agents.includes(String(agent)) && entry.agents.length < 50) entry.agents.push(String(agent));
 
@@ -179,6 +184,7 @@ export function adviseOnBlock({ projectRoot, payload = {}, reason, now = Date.no
     fs.renameSync(tmp, file);
 
     if (entry.count < cfg.threshold) return '';
+    if (waits) return `\nUKIT: this ${tool} start has waited ${entry.count} times. Do not start it again until a running subagent or job has finished; do other ready work or wait for that completion, then start it and continue. This is a normal wait: no owner decision is needed, do not end the task for it.\n`;
     const minutes = Math.max(1, Math.round((now - entry.first) / 60_000));
     const agents = entry.agents.length > 1 ? ` across ${entry.agents.length} distinct agents` : '';
     return [

@@ -77,7 +77,7 @@ export function repeatedInjection({ projectRoot, missionId } = {}) {
   } catch { return { repeated: false, count: 0, bytes: 0 }; }
 }
 
-const REFUSED = new Set(['over-cap', 'heavy-cap', 'file-conflict', 'owner-stop', 'route-blocked']);
+const REFUSED = new Set(['over-cap', 'heavy-cap', 'file-conflict', 'owner-stop', 'route-blocked', 'memory-pressure']);
 const median = (xs) => { if (!xs.length) return null; const a = [...xs].sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : Math.round((a[m - 1] + a[m]) / 2); };
 
 export function continuationEfficiency({ projectRoot, missionId } = {}) {

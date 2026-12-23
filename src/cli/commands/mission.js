@@ -124,7 +124,7 @@ async function originResolves(projectRoot, missionId, origin, store, planMod, wb
     try { jobs = planMod?.readPlan(projectRoot, missionId)?.jobs || []; } catch { /* unrecorded */ }
     const jid = String(origin.jobId);
     out.job = events.some((e) => e.kind === 'dispatch' && String(e.data?.toolUseId || '') === jid)
-      || events.some((e) => e.kind === 'job.start' && String(e.data?.jobId || '') === jid)
+      || events.some((e) => e.kind === 'job.start' && [e.data?.jobId, e.data?.hostId].some((x) => String(x || '') === jid)) // the host's own job id too
       || jobs.some((x) => String(x.jobId || '') === jid);
   }
   if (origin.worktree) {
@@ -180,7 +180,7 @@ export function printMissionHelp(log = console.log) {
   log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
-  log('  plan evidence <kind> <ref> [--fail] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--scope s] [--deadline-min N] | job end <id> <outcome> [ref] [--reported <outcome>] [--scope executed] [--candidate <ran-on>]');
+  log('  plan evidence <kind> <ref> [--fail] [--role BA|Tester|Implement|QC --scope "<files/part>"] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--scope s] [--deadline-min N] | job end <id> <outcome> [ref] [--reported <outcome>] [--scope executed] [--candidate <ran-on>]');
   log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"] [--result ok|fail] | trace');
   log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected] [--task T] [--req R]');
   log('  plan grant <version> [--action publish] [--by owner] [--channel next]  V5-14 grant bound to the current candidate and channel (default latest; needed when releaseGates name release-grant)');
@@ -224,9 +224,9 @@ function gitTagsAt(cwd, head) {
 /** V5-09: a refusal by the controller lease names the holder and its generation. */
 const heldBy = (r) => (r?.holder ? `; held by session ${r.holder.owner}, generation ${r.holder.generation}` : '');
 
-async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, sessionKey = null }) {
+async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, sessionKey = null, actor = null }) {
   const sub = (args.shift() || 'show').toLowerCase();
-  const ctx = { projectRoot, missionId, sessionKey };
+  const ctx = { projectRoot, missionId, sessionKey, actor };
   const done = (r, what) => {
     if (r?.ok) { log(`[UKit] mission plan: ${what}.`); return; }
     // V5-09 (Codex has no PreToolUse gate): a standing owner STOP refuses new jobs and side-effect intents here.
@@ -253,6 +253,12 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'candidate') { done(await plan.setCandidate({ ...ctx, id: args[0], version: args[1] || '' }), `candidate ${String(args[0] || '').slice(0, 12)}`); return; }
   if (sub === 'evidence') {
     const failed = flag(args, '--fail') === true;
+    const role = flag(args, '--role'); const roleScope = flag(args, '--scope');
+    if (role !== undefined) {
+      if (!plan.addRoleEvidence) { fail('role evidence runtime unavailable (run `ukit install`).'); return; }
+      done(await plan.addRoleEvidence({ ...ctx, role, scope: typeof roleScope === 'string' ? roleScope : '', kind: args[0], ref: args[1], ok: !failed, summary: args.slice(2).join(' ') }), `${role} evidence ${args[0]} (scoped; plan state unchanged)`);
+      return;
+    }
     done(await plan.addEvidence({ ...ctx, kind: args[0], ref: args[1], ok: !failed, summary: args.slice(2).join(' '), command: `ukit mission plan evidence ${args[0]}${failed ? ' --fail' : ''}` }), `evidence ${args[0]}`);
     return;
   }
@@ -366,7 +372,9 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     const r = plan.reconcile(st, opts);
     if (!r.mismatches.length) log('[UKit] mission plan: reconciled, no mismatch.');
     for (let i = 0; i < r.mismatches.length; i += 1) log(safe(`[UKit] mission plan mismatch: ${r.mismatches[i]} -> ${r.actions[i] || ''}`));
-    if (opts.version) log(`[UKit] mission plan publish: ${plan.publishDecision(st, opts).decision}`);
+    // Results bound to another candidate are reconciled first: "eligible" would be read as a decision for the asked one.
+    const other = typeof opts.candidate === 'string' && st?.candidate?.id && st.candidate.id !== opts.candidate;
+    if (opts.version) log(`[UKit] mission plan publish: ${((d) => (other && d === 'eligible' ? 'not-eligible (evidence belongs to another candidate)' : d))(plan.publishDecision(st, opts).decision)}`);
     return;
   }
   fail(`unknown plan subcommand: ${sub}`);
@@ -406,6 +414,20 @@ export async function runMission(opts = {}) {
       }
     } catch { /* the receipt is advisory */ }
   }
+}
+
+// `verify all` credits only the calling session's own requirements. The caller is the named session, else the CLI's
+// default key and/or the host session id Claude Code exports; when both have prompts here, only work foreign to both is
+// left out. Unknown caller: nothing is foreign (previous behaviour).
+async function foreignReqs({ projectRoot, missionId, sessionKey, explicit, graphMod }) {
+  try {
+    const [cm, jm] = [await load(projectRoot, 'classify.mjs'), await load(projectRoot, 'journal.mjs')];
+    const prompts = jm.listPrompts(projectRoot, missionId, { origin: 'user' });
+    const { reqs } = (await graphMod.loadGraph({ projectRoot, missionId })).state;
+    const keys = [sessionKey, ...(explicit ? [] : [process.env.CLAUDE_CODE_SESSION_ID])].filter(Boolean);
+    const scopes = keys.map((k) => cm.otherSessionReqs({ prompts, reqs, sid: String(k).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) })).filter((s) => s.ownPrompts.length);
+    return scopes.length ? new Set([...scopes[0].foreign].filter((id) => scopes.every((s) => s.foreign.has(id)))) : new Set();
+  } catch { return new Set(); }
 }
 
 // `--session <key>` addresses another session's goal/mission (default: the Codex session).
@@ -699,6 +721,9 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         if (r?.reason === 'foreign-dispatch') { fail(`${sub} ${id} end refused (foreign-dispatch): it belongs to session ${r.ownerSession}; only that session may end it.`); return; }
         if (!r?.ok) { fail(`${sub} ${id} end failed (${r?.reason || 'error'}).`); return; }
         log(`[UKit] mission: ${sub} ${id} ${r.skipped ? `not open (${r.skipped})` : r.duplicate ? 'already ended' : status}.`);
+        const graphMod = sub === 'dispatch' && !r.skipped ? await load(projectRoot, 'graph.mjs') : null;
+        const note = graphMod ? goalMod.resultMismatch?.({ projectRoot, missionId, sessionKey, toolUseId: id, graph: await graphMod.loadGraph({ projectRoot, missionId }) }) : '';
+        if (note) log(safe(note));
         return;
       }
       const text = words.join(' ').trim();
@@ -738,8 +763,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (argv.includes('--evidence') && sm.scheduleEvidence) {
         const ev = sm.scheduleEvidence({ projectRoot, missionId });
         if (argv.includes('--json')) { log(safe(JSON.stringify(ev, null, 2))); return; }
-        log(`[UKit] mission ${ev.missionId}: schedule evidence - ${ev.dispatches} dispatch(es), peak concurrency ${ev.peak.concurrency}, heavy-cap hits ${ev.heavyCapHits.length}, same-file denials ${ev.sameFileConflictsDenied.length}, idle gaps ${ev.idleGaps.length}`);
-        for (const d of ev.dispatchRows) log(safe(`[UKit]   ${d.toolUseId} lane=${d.lane} tier=${d.tier} heavy=${d.heavy} files=${d.declaredFiles.join(',') || '-'} start=${d.startedAt} end=${d.endedAt} outcome=${d.outcome}${d.denial ? ` (${d.denial.reason})` : ''}`));
+        log(`[UKit] mission ${ev.missionId}: schedule evidence - ${ev.dispatches} dispatch(es), peak concurrency ${ev.peak.concurrency}, heavy-cap hits ${ev.heavyCapHits.length}, same-file denials ${ev.sameFileConflictsDenied.length}, idle gaps ${ev.idleGaps.length}${ev.states ? `; now ${Object.entries(ev.states).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''}`);
+        for (const d of ev.dispatchRows) log(safe(`[UKit]   ${d.toolUseId} lane=${d.lane} tier=${d.tier} heavy=${d.heavy} files=${d.declaredFiles.join(',') || '-'} start=${d.startedAt} end=${d.endedAt} state=${d.state} outcome=${d.outcome}${d.denial ? ` (${d.denial.reason})` : ''}`));
         for (const u of ev.unknown) log(safe(`[UKit]   UNKNOWN: ${u}`));
         return;
       }
@@ -849,6 +874,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (!KINDS.includes(kind)) { fail(`unknown evidence kind ${kind} (expected ${KINDS.join('|')}).`); return; }
       if (runIt && kind !== 'test') { fail('--run only applies to kind test (it executes <ref> and records its exit code).'); return; }
       if (!missionId) { fail('verify needs an active mission (nothing captured yet).'); return; }
+      const foreign = target === 'all' ? await foreignReqs({ projectRoot, missionId, sessionKey, explicit: rawArgv.includes('--session'), graphMod }) : new Set();
+      const mine = (a) => !foreign.has(a.reqId);
       const ctl = await load(projectRoot, 'controller.mjs');
       const gate = ctl ? await ctl.guardController({ projectRoot, missionId, sessionKey }) : { ok: true };
       if (!gate.ok) { fail(`refused (${gate.reason}): another session holds the controller lease for this mission; only the controller may record evidence.`); return; }
@@ -857,7 +884,9 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const evMod = await load(projectRoot, 'evidence.mjs');
       const lease = ctl?.controllerStatus ? ctl.controllerStatus(projectRoot, missionId) : null;
       const gen = lease?.active && lease.owner === sessionKey && Number.isInteger(lease.generation) ? lease.generation : null;
-      const producer = evMod?.producerOf ? evMod.producerOf({ sessionKey, controllerGeneration: gen }) : null;
+      // Inside a Claude Code session the CLI's default key names no session: the host session id is the owner of the evidence.
+      const hostSession = rawArgv.includes('--session') || ['codex', 'omp'].includes(evMod?.engineOf?.()) ? '' : String(process.env.CLAUDE_CODE_SESSION_ID || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
+      const producer = evMod?.producerOf ? evMod.producerOf({ sessionKey: hostSession || sessionKey, controllerGeneration: gen }) : null;
       const evidenceOwner = producer?.session || null;
       let ownerStop = null;
       try {
@@ -892,7 +921,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
             const evRun = evMod;
             const g0 = await graphMod.loadGraph({ projectRoot, missionId });
             const st0 = g0.state;
-            const ids = target === 'all' ? Object.keys(st0.acs) : st0.acs[target] ? [target] : [...(st0.tasks[target]?.acIds || [])];
+            const ids = target === 'all' ? Object.values(st0.acs).filter(mine).map((a) => a.id) : st0.acs[target] ? [target] : [...(st0.tasks[target]?.acIds || [])];
             await store.appendEvent(projectRoot, missionId, {
               kind: 'verify.run', dedupeKey: `verify.run:${Date.now()}:${run.sha}:${Math.random()}`, sessionKey,
               data: {
@@ -927,7 +956,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
           runBound = { exitCode: 0, via: proof.source, ts: Date.now() };
         }
       }
-      let ok = []; let refused = []; let unknown = false;
+      let ok = []; let refused = []; let unknown = false; let left = 0;
       // V5-10: `all` also re-targets verified ACs whose every evidence record went stale (changed file/candidate or older
       // task revision), so re-verification after a corrective change records fresh proof instead of being skipped.
       // candidateOf shells out to git (2 spawns, 700ms cap each) — resolve it lazily: only the `all` path's
@@ -946,7 +975,10 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const st = g.state;
         let ids;
         ok = []; refused = []; unknown = false;
-        if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified' || staleAc(a, st) || (kind !== 'receipt' && claimOnly(a))).map((a) => a.id);
+        if (target === 'all') {
+          const due = Object.values(st.acs).filter((a) => a.status !== 'verified' || staleAc(a, st) || (kind !== 'receipt' && claimOnly(a)));
+          ids = due.filter(mine).map((a) => a.id); left = due.length - ids.length;
+        }
         else if (st.acs[target]) ids = [target];
         else if (st.tasks[target]) ids = [...(st.tasks[target].acIds || [])];
         else { unknown = true; return false; }
@@ -962,6 +994,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         return true;
       }, { shouldPersist: (v) => v });
       if (unknown) { fail(`unknown target ${target} (expected AC-n, T-n or all).`); return; }
+      if (left) log(`[UKit] mission: ${left} acceptance criterion(s) belong to another session's request and were left to it (name one, \`verify AC-n ...\`, if this evidence really covers it).`);
       if (m.value === false) { log('[UKit] mission: nothing to verify.'); return; }
       const r = m.persisted || { ok: true };
       if (!r?.ok) { fail(`evidence not persisted: ${String(r?.error || 'unknown error').slice(0, 120)}`); return; }
@@ -992,7 +1025,11 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const driftMod = await load(projectRoot, 'drift.mjs');
       const drift = driftMod ? driftMod.detectDrift(g).filter((f) => f.severity === 'warn') : [];
       log(`[UKit] mission ${missionId}: ${Object.keys(s.reqs).length} requirement(s), ${Object.keys(s.tasks).length} task(s), ${Object.keys(s.acs).length} AC(s)`);
-      log(`[UKit] mission complete: ${c.complete ? 'yes (all ACs verified)' : `no (unverified: ${c.missing.slice(0, 5).join(', ')})`}`);
+      // Verified criteria whose proven files changed since are not complete; close-check says the same.
+      const closureMod = c.complete ? await load(projectRoot, 'closure.mjs') : null;
+      const stale = closureMod ? (await closureMod.closureCheck({ projectRoot, missionId, sessionKey }))?.stale || [] : [];
+      const open = stale.length ? `no (stale evidence: ${stale.slice(0, 5).map((x) => `${x.id} ${safe((x.files || []).slice(0, 3).join(', '))}`.trim()).join('; ')})` : `no (unverified: ${c.missing.slice(0, 5).join(', ')})`;
+      log(`[UKit] mission complete: ${c.complete && !stale.length ? 'yes (all ACs verified)' : open}`);
       log(`[UKit] mission ready: ${g.readySet().slice(0, 3).map((t) => `${t.id} ${safe(t.title).slice(0, 60)}`).join('; ') || 'none'}`);
       const goalMod = await load(projectRoot, 'goal.mjs');
       const goalLine = goalMod ? goalMod.renderGoal(goalMod.goalStatus(projectRoot, missionId, sessionKey)) : '';
@@ -1091,7 +1128,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
     if (sub === 'plan') {
       const plan = await load(projectRoot, 'plan.mjs');
       if (!plan) { fail('plan runtime unavailable (run `ukit install`).'); return; }
-      await runPlan({ projectRoot, missionId, args: argv.slice(1), log, fail, plan, safe, sessionKey });
+      await runPlan({ projectRoot, missionId, args: argv.slice(1), log, fail, plan, safe, sessionKey, actor: rawArgv.includes('--session') ? null : String(process.env.CLAUDE_CODE_SESSION_ID || '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80) || null });
       return;
     }
     if (sub === 'checkpoint') {
