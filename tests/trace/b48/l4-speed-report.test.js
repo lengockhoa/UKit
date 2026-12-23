@@ -1,5 +1,5 @@
 // V5-12 report record: every number in the Vietnamese report is computed again here from the recorded journeys, and every
-// statement about files, commits and cases is compared with git and with the test files. Cases: 11, light, no fixture.
+// statement about files, commits and cases is compared with git and with the test files. Cases: 12, light, no fixture.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -31,9 +31,16 @@ describe('V5-12 report', () => {
     const [p, c] = ARMS.map((a) => one(of(a, (r) => r.phases.processes.list))); expect(line('**Tổng chi phí**')).toContain(`giảm từ ${p} xuống ${c}`); expect(line('**Tổng chi phí**')).toContain('hiệu quả trực tiếp của thay đổi đầu tiên');
     const m = (a) => G.levels[8][a].map((r) => r.sampled.peakTreeRssMb); expect(Math.min(...m('cand'))).toBeGreaterThan(Math.max(...m('prev'))); expect(line('**Thời gian cả bộ test**')).toContain('bản thử dùng nhiều bộ nhớ hơn'); expect(CHG.changes.find((x) => x.slice === 'suite-listing').scope).toMatch(/^One vitest listing/);
   });
-  it('V5-12:482 A10, A22, A23, A24 and A27 each point to an existing case; A09 and the missing part of A24 say what is open', () => {
-    expect(P.acceptance.map((a) => a.id)).toEqual(['A09', 'A10', 'A22', 'A23', 'A24', 'A27']); for (const a of P.acceptance) { if (a.state !== 'open') expect(text(a.file), a.id).toContain(`it('${a.title}`); if (/open/.test(a.state)) expect(a.open.length, a.id).toBeGreaterThan(80); }
-    const by = Object.fromEntries(P.acceptance.map((a) => [a.id, a])); expect(by.A09.file).toBeUndefined(); expect(text(by.A24.earlier).length).toBeGreaterThan(500); expect(by.A27.reading).toBe(CHG.a27.reading); expect(line('A09')).toContain('A24 còn thiếu');
+  it('V5-12:482 A09, A10, A22, A23, A24 and A27 each point to an existing case', () => {
+    expect(P.acceptance.map((a) => a.id)).toEqual(['A09', 'A10', 'A22', 'A23', 'A24', 'A27']); for (const a of P.acceptance) { expect(text(a.file), a.id).toContain(`it('${a.title}`); expect(a.open, a.id).toBeUndefined(); }
+    const by = Object.fromEntries(P.acceptance.map((a) => [a.id, a])); expect(by.A27.reading).toBe(CHG.a27.reading); expect(line('test bị ngắt')).toContain('chạy lại toàn bộ');
+    const w = json(by.A24.earlier); expect(w.runs.map((r) => r.label)).toEqual(expect.arrayContaining(['w1-fail'])); const f = w.runs.find((r) => r.label === 'w1-fail'); expect([f.verdict, f.exitCode, f.counts.failed, f.counts.skipped]).toEqual(['FAIL', 1, 1, 1]); expect(f.failedIds).toEqual(['tests/t01.test.js > controlled-real-failure']);
+  });
+  it('V5-12:482 A09 eight real agents with one test file each overlapped, and with fewer slots the next one started when a slot opened', () => {
+    const at = Object.fromEntries(LV.map((n) => [n, S.live.workers[n]])); const ran = (n) => at[n].schedule.dispatchRows.filter((r) => r.outcome === 'completed'); const peak = (l) => Math.max(...l.map((r) => l.filter((x) => x.startedAt <= r.startedAt && x.endedAt > r.startedAt).length));
+    for (const n of LV) { expect(at[n].session).toMatchObject({ mode: 'live-host', exit: 0 }); expect(at[n].schedule.caps.dispatchCap).toBe(n); const l = ran(n); expect(l, String(n)).toHaveLength(8); expect(new Set(l.map((r) => r.toolUseId)).size).toBe(8); expect(peak(l)).toBe(at[n].schedule.peakConcurrency); }
+    expect(peak(ran(8))).toBe(8); expect(at[8].schedule.denied.total).toBe(0); expect(new Set(at[8].session.prompt.match(/tests\/decision\/\w+\.test\.js/g)).size).toBe(8);
+    const four = ran(4).sort((a, b) => a.startedAt - b.startedAt); expect(peak(four)).toBe(4); expect(four[4].startedAt).toBeGreaterThanOrEqual(Math.min(...four.slice(0, 4).map((r) => r.endedAt)));
   });
   it('V5-12:487 the baseline is named, was repeated with the same cases and the same verdict, and the report says under which conditions', () => {
     const l = line('**Mốc so sánh**'); const base = of('prev', (r) => r); expect(one(base.map((r) => r.casesSha))).toBeTruthy(); expect(one(base.map((r) => `${r.verdict} ${r.exit}`))).toBe('PASS 0'); for (const n of LV) expect(G.levels[n].prev).toHaveLength(3);

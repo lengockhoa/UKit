@@ -600,7 +600,9 @@
     "r591": "test:tests/trace/b48/l4-registry-journey-b.test.js#V5-11:450 proof of an unaffected part is reused; a change of its own file asks for a new run",
     "r592": "test:tests/trace/b48/l4-registry-journey-b.test.js#V5-11:470 preparation and verification go on while the approval of the release is still missing",
     "r593": "test:tests/trace/b48/l4-release-guard.test.js#V5-11:158 a review that arrives later reuses the unchanged verification with its candidate; its provenance is kept, not remade",
-    "r594": "test:tests/trace/b48/l4-release-guard.test.js#V5-11:360 after a change the old result is refused and only a new verification of the integrated candidate is accepted"
+    "r594": "test:tests/trace/b48/l4-release-guard.test.js#V5-11:360 after a change the old result is refused and only a new verification of the integrated candidate is accepted",
+    "r595": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-11:422 A12 the lane an owner saved and the default lanes route after the update as before it, on Claude Code, Codex and omp",
+    "r596": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-11:422 A12 a setting that is not valid is kept, named with its valid values and never used, until the owner corrects it"
   },
   "requirements": [
     {"id":"001","textSha":"5a2c122713e54b1c","status":"partial","evidence":["r171"],"gap":"Title sentence of the workstream: it follows from the other V5-11 rows, of which the release of the final version and the Windows and Linux runs are open."},
@@ -1024,7 +1026,7 @@
     {"id":"419","textSha":"07c934385c4520eb","status":"done","evidence":["r550"],"gap":""},
     {"id":"420","textSha":"0bf411f77f5df969","status":"done","evidence":["r565"],"gap":""},
     {"id":"421","textSha":"1f6c3d3ca35e8084","status":"done","evidence":["r571","r121"],"gap":""},
-    {"id":"422","textSha":"746fb9bc7325ad99","status":"partial","evidence":[],"gap":"A33 is run (update journey). A12 has no definition anywhere in this repository, so no run can be matched to it. Needs the definition from the owner."},
+    {"id":"422","textSha":"746fb9bc7325ad99","status":"done","evidence":["r595","r596","r509"],"gap":""},
     {"id":"423","textSha":"aeb4212c55a9d26f","status":"done","evidence":["r551"],"gap":""},
     {"id":"424","textSha":"816614cc3bf9fd82","status":"done","evidence":["r576"],"gap":""},
     {"id":"425","textSha":"205f040cf25c114c","status":"done","evidence":["r97","r128"],"gap":""},

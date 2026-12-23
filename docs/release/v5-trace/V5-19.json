@@ -579,7 +579,12 @@
     "r564": "test:tests/trace/b48/l4-telemetry-bounds.test.js#V5-19:219 the digest answers twice from the same store with the same bytes and leaves every file as it was",
     "r565": "test:tests/trace/b48/l4-telemetry-bounds.test.js#V5-19:188 V5-19:018 the fold reads only what is new, gives the view of the full fold, and is faster on a journal of thousands of events",
     "r566": "test:tests/trace/b48/l4-telemetry-bounds.test.js#V5-19:396 a capability the store does not have changes the observation, not the owner events",
-    "r567": "test:tests/trace/b48/l4-telemetry-journey-d.test.js#V5-19:460"
+    "r567": "test:tests/trace/b48/l4-telemetry-journey-d.test.js#V5-19:460",
+    "r568": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-08:422 V5-19:422 A16 the resumed and a second session follow the same running job, and nothing counts as its result before it ends",
+    "r569": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-08:422 V5-19:422 A16 the real exit is recorded once for the right task and candidate, however often the notice and the output come again",
+    "r570": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-08:422 V5-19:422 A16 a job that failed closes nothing, also not through a success that was claimed while it still ran",
+    "r571": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-08:422 V5-19:422 A17 a late success of the older source leaves the new candidate open until it is tested itself",
+    "r572": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-08:422 V5-19:422 A17 a success of another task does not close this one, and still counts for its own"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":["r173"],"gap":"Title sentence of the workstream: it follows from the other V5-19 rows. Open among them: 020, 254, 277, 422, 429, 447 and the report rows."},
@@ -1003,7 +1008,7 @@
     {"id":"419","textSha":"c00c080ec1068a4d","status":"done","evidence":["r490"],"gap":""},
     {"id":"420","textSha":"8120f8307b0cc574","status":"done","evidence":["r438"],"gap":""},
     {"id":"421","textSha":"12b5c8225483f658","status":"done","evidence":["r523"],"gap":""},
-    {"id":"422","textSha":"0ec6151707a73cbb","status":"partial","evidence":[],"gap":"A16 and A17 have no definition anywhere in this repository, so no run can be matched to them. Needs the owner to supply the two scenario definitions."},
+    {"id":"422","textSha":"0ec6151707a73cbb","status":"done","evidence":["r568","r569","r570","r571","r572"],"gap":""},
     {"id":"423","textSha":"590c1fde920e83dc","status":"done","evidence":["r524"],"gap":""},
     {"id":"424","textSha":"c2e6326a3930066e","status":"done","evidence":["r443"],"gap":""},
     {"id":"425","textSha":"893a861f52953820","status":"done","evidence":["r557"],"gap":""},
@@ -1078,7 +1083,7 @@
     {"id":"494","textSha":"176209907f52d32d","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Needs the final commit; host limit to state: one macOS host."},
     {"id":"495","textSha":"fc402dd25a6efc52","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. The evidence it can cite is docs/release/evidence/v5-b48-l4-telemetry-journey.json with its limits in docs/release/evidence/v5-b48-l4-telemetry-method.json."},
     {"id":"496","textSha":"7c53b91410342dd9","status":"done","evidence":["r151","r152"],"gap":""},
-    {"id":"497","textSha":"b700dd260704c180","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Open conditions to name: the definitions of A16, A17 and A19, and the rerun on the integrated commit."},
+    {"id":"497","textSha":"b700dd260704c180","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite A16 and A17 (tests/trace/b48/l4-acceptance-cases.test.js); still to name: A19 and the rerun on the integrated commit."},
     {"id":"498","textSha":"50c93dbe703774a0","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. The evidence it can cite is docs/release/evidence/v5-b48-l4-telemetry-journey.json with its limits in docs/release/evidence/v5-b48-l4-telemetry-method.json."},
     {"id":"499","textSha":"260f2489cd3e8c56","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can be claimed only when no recoverable V5-19 work is left at the time of the report."},
     {"id":"500","textSha":"52189136da2aa3fe","status":"partial","evidence":[],"gap":"Start instruction. The stalled task was reproduced and the existing owners were identified before the change (diagnosis scenario and docs/release/evidence/v5-b48-l4-telemetry-method.json); that repeats V5-19:021 and V5-19:034. Kept open because the \"Start now\" clause itself has no observable outcome."}

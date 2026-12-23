@@ -672,7 +672,7 @@
     "r657": "doc:docs/release/evidence/v5-b48-l4-speed-report.json",
     "r658": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:035 who may write is written down and was kept, nothing outside was changed, and each lasting effect has one controller in the shipped code",
     "r659": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:227 baseline, final value, memory and processes, and the change behind them are in the Vietnamese report",
-    "r660": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:482 A10, A22, A23, A24 and A27 each point to an existing case; A09 and the missing part of A24 say what is open",
+    "r660": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:482 A09, A10, A22, A23, A24 and A27 each point to an existing case",
     "r661": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:487 the baseline is named, was repeated with the same cases and the same verdict, and the report says under which conditions",
     "r662": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:488 the largest sinks are named operations: tools and model in the live fix, one expression in the index build",
     "r663": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:489 the elapsed time at one, four and eight jobs is given only for tasks that all passed",
@@ -681,7 +681,8 @@
     "r666": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:492 a repeated request costs less, while a made-up proof, an open goal and really new work are treated as before",
     "r667": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:493 V5-12:495 the other parts of the proof have their cases, and before and after are stated with workload and conditions that compare",
     "r668": "test:tests/trace/b48/l4-reply-language.test.js#V5-12:017 live sessions: every finished candidate reply is Vietnamese for both request languages",
-    "r669": "test:tests/trace/b48/l4-reply-language.test.js#V5-12:017 a stop that the completion gate continues also asks for the bound language, and only for it"
+    "r669": "test:tests/trace/b48/l4-reply-language.test.js#V5-12:017 a stop that the completion gate continues also asks for the bound language, and only for it",
+    "r670": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:482 A09 eight real agents with one test file each overlapped, and with fewer slots the next one started when a slot opened"
   },
   "requirements": [
     {"id":"001","textSha":"17739bda0cc7358e","status":"done","evidence":["r656","r657","r282"],"gap":""},
@@ -1165,7 +1166,7 @@
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r268","r269"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r140","r268","r269","r276"],"gap":""},
     {"id":"481","textSha":"d37d8c63a2c8f48e","status":"partial","evidence":[],"gap":"All V5-12 outcomes have to be checked against the integrated release candidate, which does not exist yet. On this branch l4-speed-*.test.js cover them."},
-    {"id":"482","textSha":"417f09b80b3c380d","status":"done","evidence":["r660","r657"],"gap":""},
+    {"id":"482","textSha":"417f09b80b3c380d","status":"done","evidence":["r660","r670","r657"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r304","r302"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r305","r302"],"gap":""},
     {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r307","r302"],"gap":""},

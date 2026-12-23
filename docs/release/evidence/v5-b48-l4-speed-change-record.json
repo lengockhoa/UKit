@@ -212,7 +212,7 @@
  "a27": {
   "item": "V5-12:347",
   "textSha": "3e12129c877993d2",
-  "reading": "The master text does not define A27; the rows that name it (V5-13:424, V5-16:423, V5-17:425) use it for a selected native implementation.",
+  "reading": "A27 asks for one native hot path compared with a prior implementation on realistic and edge inputs. The index refresh gives the same result as the JavaScript path and uses less processor time; the elapsed times overlap, so no gain in elapsed time is claimed. Measured on darwin-arm64 only.",
   "changedCaller": {
    "file": "template_project/.claude/ukit/index/lib/index-core.mjs",
    "function": "nativeHashFiles",

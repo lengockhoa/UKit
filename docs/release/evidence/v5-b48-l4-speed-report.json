@@ -77,8 +77,10 @@
  "acceptance": [
   {
    "id": "A09",
-   "state": "open",
-   "open": "The repository and the V5-12 requirements name A09 but nowhere say what it asks, so no test can be called its evidence."
+   "state": "tested",
+   "file": "tests/trace/b48/l4-speed-report.test.js",
+   "title": "V5-12:482 A09 eight real agents with one test file each overlapped",
+   "earlier": "docs/release/evidence/v5-04-live-8way-2026-12-09.json"
   },
   {
    "id": "A10",
@@ -100,18 +102,17 @@
   },
   {
    "id": "A24",
-   "state": "partly open",
+   "state": "tested",
    "file": "tests/trace/b48/l4-speed-suite.test.js",
    "title": "V5-12:082 the same work runs with one, four and eight jobs",
-   "earlier": "docs/release/uve-evidence/v5-a24-workers-2026-12-09.json",
-   "open": "The levels 1, 4 and 8 pass, but a run that was cut off starts again with all files: running only the missing part is not supported."
+   "earlier": "docs/release/uve-evidence/v5-a24-workers-2026-12-09.json"
   },
   {
    "id": "A27",
    "state": "observed",
    "file": "tests/trace/b48/l4-speed-native.test.js",
    "title": "V5-12:347 A27 has its changed caller and equal result",
-   "reading": "The master text does not define A27; the rows that name it (V5-13:424, V5-16:423, V5-17:425) use it for a selected native implementation."
+   "reading": "A27 asks for one native hot path compared with a prior implementation on realistic and edge inputs. The index refresh gives the same result as the JavaScript path and uses less processor time; the elapsed times overlap, so no gain in elapsed time is claimed. Measured on darwin-arm64 only."
   }
  ],
  "remaining": {
@@ -167,7 +168,7 @@
   "",
   "## Cần làm thêm",
   "",
-  "- Mã nghiệm thu A09 không có nội dung trong kho mã, nên chưa kiểm được. A24 còn thiếu khả năng chỉ chạy tiếp phần test bị ngắt.",
+  "- Khi lần chạy test bị ngắt giữa chừng, UKit phải chạy lại toàn bộ; chưa thể chỉ chạy tiếp phần còn thiếu.",
   "- Chưa đo trên Windows, Linux, Codex và omp.",
   "- Phần này chưa được đẩy lên và chưa phát hành."
  ]

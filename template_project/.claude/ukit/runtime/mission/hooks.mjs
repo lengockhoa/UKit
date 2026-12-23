@@ -586,7 +586,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
         }
         const named = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id];
         const t = named || activeTaskOf(gr);
-        if (t) { bound = { taskId: t.id, taskRevision: taskRevision(t) }; derived = deriveAssignmentPacket(projectRoot, missionId, gr, t); }
+        if (t) { bound = { taskId: t.id, taskRevision: taskRevision(t), ...(named ? { taskNamed: true } : {}) }; derived = deriveAssignmentPacket(projectRoot, missionId, gr, t); }
         // V5-01 (145): a worker bound to an explicit task gets the exact applicable excerpts plus the resolver for more.
         const ex = named ? taskExcerpts(gr, named) : '';
         if (ex) advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${ex}` : ex };
