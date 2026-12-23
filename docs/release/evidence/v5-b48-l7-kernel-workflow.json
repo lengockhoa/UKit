@@ -1,0 +1,158 @@
+{
+ "schema": 1,
+ "kind": "uve-kernel-workflow",
+ "date": "2026-12-23",
+ "what": "the same project of 5,541 cases, the same shipped commands and the same five situations, once with the native program and once with UKIT_NATIVE=0",
+ "command": "node scripts/bench/uve-scale-shipped.mjs --sizes 5000 --out <file>   |   UKIT_NATIVE=0 node scripts/bench/uve-scale-shipped.mjs --sizes 5000 --out <file>",
+ "native": {
+  "commit": "501214caffb3437c322b7b213220528c70d365b8",
+  "node": "v22.22.1",
+  "platform": "darwin-arm64",
+  "loadAvgStart": [
+   88,
+   73,
+   55.5
+  ],
+  "gate": {
+   "open": true,
+   "comparisons": 35,
+   "misses": 0,
+   "reasons": []
+  },
+  "cases": 5541,
+  "testFiles": 255,
+  "runs": {
+   "coldRun": {
+    "wallMs": 106003,
+    "cpuS": 136.4,
+    "exitCode": 0,
+    "verdict": "PASS",
+    "required": 255,
+    "cached": 0,
+    "unaffected": 0
+   },
+   "warmUnchanged": {
+    "wallMs": 1624,
+    "cpuS": 0.99,
+    "exitCode": 0,
+    "verdict": "PASS",
+    "required": 0,
+    "cached": 0,
+    "unaffected": 255
+   },
+   "isolatedRun": {
+    "wallMs": 5492,
+    "cpuS": 4.55,
+    "exitCode": 0,
+    "verdict": "PASS",
+    "required": 5,
+    "cached": 0,
+    "unaffected": 250
+   },
+   "localizedRun": {
+    "wallMs": 4948,
+    "cpuS": 6.06,
+    "exitCode": 0,
+    "verdict": "PASS",
+    "required": 5,
+    "cached": 87,
+    "unaffected": 163
+   },
+   "moduleRun": {
+    "wallMs": 23359,
+    "cpuS": 34.6,
+    "exitCode": 0,
+    "verdict": "PASS",
+    "required": 57,
+    "cached": 157,
+    "unaffected": 41
+   },
+   "sharedRun": {
+    "wallMs": 102628,
+    "cpuS": 135.56,
+    "exitCode": 0,
+    "verdict": "PASS",
+    "required": 249,
+    "cached": 1,
+    "unaffected": 5
+   }
+  }
+ },
+ "without": {
+  "commit": "4b37e0219e9cac80306c7cdd6f82596f7fdfeac3",
+  "node": "v22.22.1",
+  "platform": "darwin-arm64",
+  "loadAvgStart": [
+   36.8,
+   43.2,
+   48.1
+  ],
+  "gate": {
+   "open": false,
+   "comparisons": 35,
+   "misses": 0,
+   "reasons": [
+    "a comparison was not planned under native impact authority",
+    "native impact authority unavailable now (protocol v2 impact op)"
+   ]
+  },
+  "cases": 5541,
+  "testFiles": 255,
+  "runs": {
+   "coldRun": {
+    "wallMs": 98986,
+    "cpuS": 134.44,
+    "exitCode": 0,
+    "verdict": "PASS",
+    "required": 255,
+    "cached": 0,
+    "unaffected": 0
+   },
+   "warmUnchanged": {
+    "wallMs": 82653,
+    "cpuS": 84.91,
+    "exitCode": 0,
+    "verdict": "PASS",
+    "required": 255,
+    "cached": 0,
+    "unaffected": 0
+   },
+   "isolatedRun": {
+    "wallMs": 76366,
+    "cpuS": 81.96,
+    "exitCode": 0,
+    "verdict": "PASS",
+    "required": 255,
+    "cached": 0,
+    "unaffected": 0
+   },
+   "localizedRun": {
+    "wallMs": 94709,
+    "cpuS": 82.01,
+    "exitCode": 0,
+    "verdict": "PASS",
+    "required": 255,
+    "cached": 0,
+    "unaffected": 0
+   },
+   "moduleRun": {
+    "wallMs": 94197,
+    "cpuS": 103.03,
+    "exitCode": 0,
+    "verdict": "PASS",
+    "required": 255,
+    "cached": 0,
+    "unaffected": 0
+   },
+   "sharedRun": {
+    "wallMs": 106367,
+    "cpuS": 135.72,
+    "exitCode": 0,
+    "verdict": "PASS",
+    "required": 255,
+    "cached": 0,
+    "unaffected": 0
+   }
+  }
+ }
+}

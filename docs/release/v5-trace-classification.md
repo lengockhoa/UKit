@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **387** (partial 387, open 0).
+Tổng mục chưa xong: **386** (partial 386, open 0).
 
 ## Nhóm
 
@@ -13,7 +13,7 @@ Tổng mục chưa xong: **387** (partial 387, open 0).
 | owner | 3 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
 | report | 117 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
-| test | 13 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
+| test | 12 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
 | live | 113 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 29 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
@@ -23,7 +23,7 @@ Tổng mục chưa xong: **387** (partial 387, open 0).
 
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| UVE | 2 | 0 | 0 | 5 | 12 | 11 | 0 | 21 | 51 |
+| UVE | 2 | 0 | 0 | 4 | 12 | 11 | 0 | 21 | 50 |
 | UVE-P2 | 0 | 22 | 0 | 1 | 19 | 7 | 0 | 37 | 86 |
 | V5-01 | 0 | 1 | 0 | 0 | 27 | 0 | 0 | 4 | 32 |
 | V5-02 | 0 | 0 | 0 | 0 | 2 | 3 | 0 | 2 | 7 |
@@ -75,7 +75,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-11 · Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the cost scenario of docs/release
 - … 19 lý do khác, 19 mục
 
-### test — 13 mục, 13 lý do khác nhau
+### test — 12 mục, 12 lý do khác nhau
 
 - 1 · UVE · Callers use one engine inside this repository. Not shown: a run of a project from a N.N.x installation to the current one in which every UKi
 - 1 · V5-04 · config cap resolved; actual host/provider limits and resource bounds not resolved at admission
@@ -85,7 +85,6 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-15 · no test body demonstrating this behaviour: 'Prove intended result delivered with traceable constraints and verified benefit at the actual su
 - 1 · V5-09 · no test exercises AN-AN equivalent scopes together; scenarios exist in aNScenario and vNJourney
 - 1 · V5-10 · no test records AN/AN without inventing approval or policy
-- 1 · UVE · On this repository the kernel (N ms) is no faster than the JavaScript version (N ms), so an improvement of a real workflow is not shown.
 - 1 · UVE-P2 · The environment check reports and rebuilds single parts on request; rebuilding a whole release environment without manual steps is not shown
 - 1 · UVE · The evaluation of existing designs is recorded in docs/release/uve-isolation.md (N-N-N), written after the code it judges. Only the native s
 - 1 · UVE · The kernel fills the lanes with the longest file first and keeps priorities and limits (UVE:N). No test depends on another test, so there is
