@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9699 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9704 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -150,6 +150,9 @@ Trong 10000 điều kiện có 9699 điều kiện đạt và 80 điều kiện 
 
 ### V5-17 Ghi nhớ
 
+- Mỗi mục ghi nhớ quan trọng mang theo phạm vi và nguồn gốc truy được.
+- Dự án chuyển chỗ vẫn giữ quy tắc của nó; bản sao và bản clone không nhận được gì.
+- Ghi nhớ mới nhất còn hiệu lực của chủ dự án trả lời ở cả tìm kiếm, giải thích và định tuyến; bản bị thay thế không còn hiện ra.
 - Khi có ghi nhớ đã duyệt, phiên làm việc trả lời từ đó và cần ít lần gọi công cụ hơn.
 - Mục đã quên biến mất khỏi mọi đường tra cứu thông thường.
 - Trên kho ghi nhớ lớn, lần tra đầu dùng ít bộ nhớ và CPU hơn 5.2.83, kết quả tra không đổi.
@@ -175,6 +178,8 @@ Trong 10000 điều kiện có 9699 điều kiện đạt và 80 điều kiện 
 
 ### V5-19 Chẩn đoán
 
+- Khi chẩn đoán, UKit đi từ quan sát tới nơi giữ trạng thái thật và kết quả thật; bản cũ thiếu dữ kiện nào được ghi rõ.
+- Công việc, hai lượt giao việc, hai việc nền và hai kết quả cùng mang một mã Goal và hiện trên cùng một dòng thời gian.
 - Vị trí được báo luôn khớp với kế hoạch tại thời điểm đó: đang làm, đang chờ, bị chặn hay đã phục hồi.
 - Kết quả mang sai mã việc bị từ chối, rồi mã đúng được ghi cho đúng việc; sự kiện lặp chỉ có một tác dụng.
 - Thiếu số liệu sử dụng thì tổng để trống, kèm cái đã quan sát được và việc cần làm tiếp.
@@ -288,7 +293,7 @@ Giới hạn và phần chưa đo:
 ## Cần làm thêm
 
 - Chờ chủ dự án chọn: Thư mục `.ukit/storage/mission-backup` trong kho UKit là bản sao cũ khoảng 4 GB, không chương trình nào còn đọc. UKit giữ nguyên; xóa hay không là lựa chọn của chủ dự án.
-- Còn 221 điều kiện chưa đủ bằng chứng.
+- Còn 216 điều kiện chưa đủ bằng chứng.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421.
 - V5-07: chưa kết luận được câu "Sol tìm ra yêu cầu trong phụ lục mà bộ test xanh vẫn bỏ sót; bản không đổi thì không bị soát lại." vì còn điều kiện mở: 422, 224.
 - V5-09: chưa kết luận được câu "Chữ "stop" nằm trong nội dung công việc không còn chặn nhầm, còn những gì 5.2.83 từ chối đúng thì vẫn bị từ chối." vì còn điều kiện mở: 422.
@@ -306,11 +311,6 @@ Giới hạn và phần chưa đo:
 - V5-16: chưa kết luận được câu "Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ." vì còn điều kiện mở: 362, 379.
 - V5-16: chưa kết luận được câu "Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên." vì còn điều kiện mở: 405.
 - V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 425, 426, 223, 227.
-- V5-17: chưa kết luận được câu "Mỗi mục ghi nhớ quan trọng mang theo phạm vi và nguồn gốc truy được." vì còn điều kiện mở: 254.
-- V5-17: chưa kết luận được câu "Dự án chuyển chỗ vẫn giữ quy tắc của nó; bản sao và bản clone không nhận được gì." vì còn điều kiện mở: 277.
-- V5-17: chưa kết luận được câu "Ghi nhớ mới nhất còn hiệu lực của chủ dự án trả lời ở cả tìm kiếm, giải thích và định tuyến; bản bị thay thế không còn hiện ra." vì còn điều kiện mở: 300.
 - V5-17: chưa kết luận được câu "Kết luận "sẵn sàng" chỉ có khi mọi yêu cầu về ghi nhớ có lần chạy đạt trên file hiện tại." vì còn điều kiện mở: 427, 226, 227.
 - V5-18: chưa kết luận được câu "Tra cứu, từ chối kết quả cũ, sửa đúng phạm vi và làm mới chỉ mục chạy nối tiếp trên một mục tiêu thật." vì còn điều kiện mở: 226.
-- V5-19: chưa kết luận được câu "Khi chẩn đoán, UKit đi từ quan sát tới nơi giữ trạng thái thật và kết quả thật; bản cũ thiếu dữ kiện nào được ghi rõ." vì còn điều kiện mở: 254.
-- V5-19: chưa kết luận được câu "Công việc, hai lượt giao việc, hai việc nền và hai kết quả cùng mang một mã Goal và hiện trên cùng một dòng thời gian." vì còn điều kiện mở: 277.
 - V5-19: chưa kết luận được câu "Kết quả của hook như nhau khi việc ghi nhật ký bật, hỏng hoặc bị chậm; con số chưa biết để là chưa biết." vì còn điều kiện mở: 429, 226.
