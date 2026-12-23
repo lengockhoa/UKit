@@ -66,7 +66,9 @@ export function fileConflict(files, running, isolated = null) {
   return null;
 }
 
-const DENY_REASONS = new Set(['over-cap', 'heavy-cap', 'file-conflict', 'owner-stop', 'route-blocked']);
+const DENY_REASONS = new Set(['over-cap', 'heavy-cap', 'file-conflict', 'owner-stop', 'route-blocked', 'memory-pressure']);
+// A refusal for one of these ends by itself: the assignment is waiting, not rejected.
+const WAIT_REASONS = new Set(['over-cap', 'heavy-cap', 'file-conflict', 'memory-pressure']);
 export function scheduleReport({ projectRoot, missionId } = {}) {
   const evs = readEventsOfKinds(projectRoot, missionId, ['dispatch', 'dispatch.end']);
   const starts = new Map(); const ends = new Map();
@@ -105,13 +107,31 @@ export function scheduleReport({ projectRoot, missionId } = {}) {
 const UNK = 'UNKNOWN';
 export function scheduleEvidence({ projectRoot, missionId } = {}) {
   const base = scheduleReport({ projectRoot, missionId });
-  const evs = readEventsOfKinds(projectRoot, missionId, ['dispatch', 'dispatch.end']);
-  const starts = new Map(); const ends = new Map();
+  const evs = readEventsOfKinds(projectRoot, missionId, ['dispatch', 'dispatch.end', 'dispatch.async', 'goal.stop', 'goal.close']);
+  const starts = new Map(); const ends = new Map(); const acked = new Set(); const stops = []; const closes = [];
   for (const e of evs) {
     const k = `${e.sessionKey}|${e.data.toolUseId}`;
     if (e.kind === 'dispatch' && !starts.has(k)) starts.set(k, e);
     else if (e.kind === 'dispatch.end' && !ends.has(k)) ends.set(k, e);
+    else if (e.kind === 'dispatch.async') acked.add(k);
+    else if (e.kind === 'goal.stop') stops.push(e);
+    else if (e.kind === 'goal.close') closes.push(e);
   }
+  // V5-04 #45: where each assignment is now. queued = refused for a condition that clears by itself and not started since (same
+  // session, same assignment key); reserved = holds a slot, host launch not confirmed yet; cancelling = STOP asked, end not seen.
+  const refused = (e) => WAIT_REASONS.has(ends.get(`${e.sessionKey}|${e.data.toolUseId}`)?.data.reason);
+  const settled = (e) => DENY_REASONS.has(ends.get(`${e.sessionKey}|${e.data.toolUseId}`)?.data.reason);
+  const after = (list, s, ts) => list.some((e) => e.sessionKey === s.sessionKey && e.data.goalId === s.data.goalId && e.ts >= ts);
+  const placeOf = (s, end, startMs) => {
+    if (end && refused(s)) {
+      const next = s.data.key ? [...starts.values()].find((e) => e.sessionKey === s.sessionKey && e.data.key === s.data.key && e.seq > s.seq && !settled(e)) : null;
+      const queuedMs = next ? Math.max(0, (Number(next.data.startedAt) || next.ts) - startMs) : UNK;
+      return next ? { state: 'terminal', admittedAs: next.data.toolUseId, queuedMs } : after(closes, s, startMs) ? { state: 'terminal' } : { state: 'queued' };
+    }
+    if (end) return { state: 'terminal' };
+    if (after(stops, s, startMs)) return { state: 'cancelling' };
+    return { state: s.data.background && !acked.has(`${s.sessionKey}|${s.data.toolUseId}`) ? 'reserved' : 'active' };
+  };
   const rows = []; const marks = [];
   for (const [k, s] of starts) {
     const d = s.data; const end = ends.get(k);
@@ -129,8 +149,9 @@ export function scheduleEvidence({ projectRoot, missionId } = {}) {
       startedAt: startMs,
       endedAt: end ? end.ts : UNK,
       durationMs: end ? Math.max(0, end.ts - startMs) : UNK,
+      ...placeOf(s, end, startMs),
       outcome: denied ? 'denied' : end ? (end.data.status || UNK) : 'running-or-unrecorded-end',
-      denial: denied ? { reason: denied, owner: end.data.owner ?? null, file: end.data.file ?? null } : null,
+      denial: denied ? { reason: denied, owner: end.data.owner ?? null, file: end.data.file ?? null, ...(Number.isFinite(end.data.availableMb) ? { availableMb: end.data.availableMb, criticalFreeMb: end.data.criticalFreeMb } : {}) } : null,
     });
     if (!denied) { marks.push([startMs, 1, d.resources ?? UNK]); if (end) marks.push([end.ts, -1]); }
   }
@@ -153,8 +174,11 @@ export function scheduleEvidence({ projectRoot, missionId } = {}) {
   const lastOf = (f) => { for (const s of [...starts.values()].reverse()) if (Number.isFinite(s.data[f])) return s.data[f]; return UNK; };
   const caps = { dispatchCap: lastOf('cap'), heavyJobCap: lastOf('heavyCap') };
   if (caps.dispatchCap === UNK || caps.heavyJobCap === UNK) unknown.push('heavyJobCap and dispatch cap values in force (not recorded in the journal)');
+  const states = { queued: 0, reserved: 0, active: 0, cancelling: 0, terminal: 0 };
+  for (const r of rows) states[r.state] += 1;
   return {
     ...base,
+    states,
     schema: 'ukit.schedule-evidence.v1',
     dispatchRows: rows,
     caps,

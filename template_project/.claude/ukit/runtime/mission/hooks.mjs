@@ -24,7 +24,7 @@ import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles, isReadOnlyBrief, withoutWriteBan } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
-import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resultMismatch, resolveEffectiveCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
+import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resultMismatch, resolveEffectiveCap, resolveCriticalFreeMb, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop } from './plan.mjs';
 import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, planEffortApplication, dispatchConfigProblems, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
@@ -572,6 +572,9 @@ function agentPermissionRule(projectRoot, managed = managedSettingsFiles()) {
   return found;
 }
 
+async function availableMemory() {
+  try { return (await import('../../index/test-batches.mjs')).availableMemoryMb(); } catch { return null; }
+}
 export async function dispatchStep({ projectRoot, payload, config, managedSettings } = {}) {
   try {
     const cfg = config ?? readConfig(projectRoot);
@@ -645,7 +648,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1 }) : null;
       const effortPlan = wr.blocked ? null : planEffortApplication({ engine, effort: l?.effort, callerEffort: str(p.effort || input.effort), subagentType: str(input.subagent_type), hostVersion: engine === 'claude' && l?.effort === 'high' ? claudeHostVersion(payload) : '', permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1 });
       const dFiles = declaredFiles(batch ? p : input, it.text);
-      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), files: dFiles, worktree: launchDir(payload), isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, effortApplied: effortPlan, nativeGoal: nativeGoalProbe(engine, payload), invalidConfig: badConfig.length ? badConfig : null, packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
+      res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), criticalFreeMb: resolveCriticalFreeMb(cfg), memoryProbe: availableMemory, files: dFiles, worktree: launchDir(payload), isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, effortApplied: effortPlan, nativeGoal: nativeGoalProbe(engine, payload), invalidConfig: badConfig.length ? badConfig : null, packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
       if (res?.ok && res.pathProblems?.length) {
         const msg = `[paths] declared write target(s) outside the project or escaping it through a symlink: ${res.pathProblems.map((x) => `${x.file} (${x.problem})`).join(', ')}. They are not owned by this worker's project scope; confirm them with the owner before writing.`;
         advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${msg}` : msg };
@@ -678,6 +681,11 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
         res.verdict = { permissionDecision: 'deny', permissionDecisionReason: res.heavyDenied
           ? `${res.heavyRunning} heavy job(s) already running (heavyJobCap ${res.heavyCap}${res.owner ? `, owner dispatch ${res.owner}` : ''}); wait for it to finish before starting another full suite/build/release verify, or run it inline later.`
           : `File ${res.file} is being written by running dispatch ${res.owner}; wait for it to finish (edits to one file are serialized) or assign disjoint files.` };
+        return res;
+      }
+      if (res?.memoryPressure) {
+        for (const id of started.slice(0, -1)) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
+        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: `Memory is low (${res.availableMb} MB available, limit ${res.criticalFreeMb} MB) and ${res.running} job(s) are running: only one runs at a time until memory recovers. Wait for one to finish, then start this again with a new id, or do it inline. No owner action is needed.` };
         return res;
       }
       if (res?.overCap) {

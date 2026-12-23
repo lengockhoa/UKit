@@ -1210,6 +1210,10 @@ export function validateRuntimeConfig(config) {
     if (heavyCap !== undefined && !(Number.isInteger(heavyCap) && heavyCap >= 1 && heavyCap <= 8)) {
       errors.push('orchestration.heavyJobCap must be an integer between 1 and 8.');
     }
+    const criticalFree = config.orchestration.criticalFreeMb;
+    if (criticalFree !== undefined && !(Number.isInteger(criticalFree) && criticalFree >= 0)) {
+      errors.push('orchestration.criticalFreeMb must be an integer of 0 or more (0 = off).');
+    }
     if (config.orchestration.allowUnsafeEval !== undefined) {
       pushBooleanError(errors, config.orchestration.allowUnsafeEval, 'orchestration.allowUnsafeEval');
     }

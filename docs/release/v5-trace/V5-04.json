@@ -505,7 +505,13 @@
     "r491": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:365'",
     "r492": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:382'",
     "r493": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:386'",
-    "r494": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:421'"
+    "r494": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:421'",
+    "r495": "test:tests/trace/b48/l3-dispatch-states.test.js#V5-04:045 a foreground worker is active",
+    "r496": "test:tests/trace/b48/l3-dispatch-states.test.js#V5-04:045 an assignment refused for a full cap",
+    "r497": "test:tests/trace/b48/l3-dispatch-states.test.js#V5-04:045 an owner STOP turns",
+    "r498": "test:tests/trace/b48/l3-dispatch-states.test.js#V5-04:166 low memory narrows",
+    "r499": "test:tests/trace/b48/l3-dispatch-states.test.js#V5-04:166 the real machine reading",
+    "r500": "test:tests/trace/b48/l3-dispatch-states.test.js#V5-04:166 a lowered host limit"
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -552,7 +558,7 @@
     {"id":"042","textSha":"996684c0b5ac008d","status":"partial","evidence":["r11"],"gap":"config cap resolved; actual host/provider limits and resource bounds not resolved at admission"},
     {"id":"043","textSha":"cceec83814ec7a33","status":"done","evidence":["r1","r18"],"gap":""},
     {"id":"044","textSha":"60f4a44293daf236","status":"done","evidence":["r1"],"gap":""},
-    {"id":"045","textSha":"e30f445d521eed97","status":"partial","evidence":["r19","r20","r320"],"gap":"Batch 24 kept partial — remaining gap: \"Product tracks only running/ended(terminal) dispatch states; there is no queued, reserved or cancelling state (the 9th dispatch over the cap is denied, not queued), so the sentence cannot be proven without a product change.\""},
+    {"id":"045","textSha":"e30f445d521eed97","status":"done","evidence":["r495","r496","r497","r19","r20","r320"],"gap":""},
     {"id":"046","textSha":"fe78c65d096409e1","status":"partial","evidence":[],"gap":"nested launches from inside a subagent never exercised (live Explore agents had no Agent tool); aggregate nested accounting unproven"},
     {"id":"047","textSha":"b16688e834ba4cab","status":"done","evidence":["r21","r22"],"gap":""},
     {"id":"048","textSha":"08ad0ad0d54c597c","status":"done","evidence":["r23"],"gap":""},
@@ -673,7 +679,7 @@
     {"id":"163","textSha":"ea40b1fa73ff92df","status":"done","evidence":["r9","r485","r486"],"gap":""},
     {"id":"164","textSha":"5f9fb3a4e562234a","status":"partial","evidence":["r318","r330"],"gap":"Batch 25 kept partial — remaining gap: \"The cited test only checks other test titles (source-text grep); no product entry point preserving device/service/CI/compute policy is driven in one proof.\""},
     {"id":"165","textSha":"e8834efa2b98c671","status":"done","evidence":["r9"],"gap":""},
-    {"id":"166","textSha":"6d9ebe87e7d9d308","status":"partial","evidence":["r106","r107","r487","r486"],"gap":"Strict re-audit (b48) reopened: PRODUCT: subagent admission does not react to measured memory pressure or changed capacity; prove admission counts change."},
+    {"id":"166","textSha":"6d9ebe87e7d9d308","status":"done","evidence":["r498","r499","r500","r106","r107","r487","r486"],"gap":""},
     {"id":"167","textSha":"b5b15cb64daae443","status":"done","evidence":["r9","r8"],"gap":""},
     {"id":"168","textSha":"f703d6b1697cffc6","status":"done","evidence":["r108"],"gap":""},
     {"id":"169","textSha":"cf1448c7ee1468c9","status":"done","evidence":["r109"],"gap":""},

@@ -7,6 +7,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+// A refused start never ran, whatever the reason (same list as mission/schedule.mjs).
+const REFUSED = new Set(['over-cap', 'heavy-cap', 'file-conflict', 'owner-stop', 'route-blocked', 'memory-pressure', 'invalid-config']);
+
 export function readDispatchEvents(missionDir) {
   const out = [];
   for (const f of fs.readdirSync(missionDir).filter((n) => /^events.*\.jsonl$/.test(n)).sort()) {
@@ -52,7 +55,7 @@ export function measureOverlap(events, { since = 0, until = Infinity, session = 
   }
   const points = [];
   for (const iv of intervals) {
-    if (iv.status === 'over-cap') continue; // denied before it ever ran
+    if (REFUSED.has(iv.status)) continue; // denied before it ever ran
     points.push([iv.start, 1]);
     if (iv.end != null) points.push([iv.end, -1]);
   }
@@ -67,7 +70,7 @@ export function measureOverlap(events, { since = 0, until = Infinity, session = 
   }
   return {
     dispatches: intervals.length,
-    completed: intervals.filter((i) => i.end != null && i.status !== 'over-cap').length,
+    completed: intervals.filter((i) => i.end != null && !REFUSED.has(i.status)).length,
     stillOpen: intervals.filter((i) => i.end == null).length,
     overCapDenied: denied.length,
     peakConcurrent: peak,

@@ -47,6 +47,12 @@ export function resolveEffectiveCap(config = null, engine = null) {
   const configured = Number.isFinite(Math.floor(Number(config?.orchestration?.maxConcurrentSubagents)));
   return { cap, bound: configured && cap < MAX_SUBAGENTS ? 'config' : 'max' };
 }
+// V5-04 #166: below this many MB of available memory only one worker runs at a time (orchestration.criticalFreeMb; 0 = off).
+// Same default and probe as the test runner's memory gate.
+export function resolveCriticalFreeMb(config = null) {
+  const n = config?.orchestration?.criticalFreeMb;
+  return Number.isInteger(n) && n >= 0 ? n : 200;
+}
 export function resolveParallelDefault(config = null) {
   const n = Math.floor(Number(config?.handoff?.maxParallelAgents));
   return Math.min(resolveSubagentCap(config), Number.isFinite(n) && n >= 1 ? n : 2);
@@ -289,7 +295,7 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, taskNamed = false, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, isolated = null, parentAgent = null, capBound = null, packet = null, userOwnedDirty = null, pathProblems = null, nativeGoal = null, resources = null, director = null, modelApplied = null, effortApplied = null, invalidConfig = null, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, taskNamed = false, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, isolated = null, parentAgent = null, capBound = null, packet = null, userOwnedDirty = null, pathProblems = null, nativeGoal = null, resources = null, director = null, modelApplied = null, effortApplied = null, invalidConfig = null, criticalFreeMb = null, memoryProbe = null, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     // Session-level controller lease (opt-in via `ukit mission controller acquire`): only the lease holder may dispatch.
@@ -333,10 +339,14 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const heavyJobs = view.jobs.filter((x) => x.status === 'running' && x.heavy && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS);
       const heavyRunning = live.filter((x) => x.heavy).length + heavyJobs.length;
       const packetRec = packetOf(packet);
+      // V5-04 #166: measured memory pressure narrows admission to one worker at a time. Probed only while other work is live, so a
+      // start never waits for memory on an idle mission and an unknown reading never refuses.
+      const availableMb = !replay && criticalFreeMb > 0 && memoryProbe && running + heavyJobs.length > 0 ? await memoryProbe() : null;
+      const pressure = Number.isFinite(availableMb) && availableMb < criticalFreeMb;
       const extra = { ...(director ? { director: { engine: clean(director.engine, 20), model: director.model ? clean(director.model, 60) : null } } : {}), ...(modelApplied ? { modelApplied: { applied: clean(modelApplied.applied, 30), ...(modelApplied.model ? { model: clean(modelApplied.model, 20) } : {}), ...(modelApplied.why ? { why: clean(modelApplied.why, 60) } : {}), effort: 'not-applicable-on-agent-tool' } } : {}), ...(effortApplied ? { effortApplied: { applied: clean(effortApplied.applied, 30), ...(effortApplied.effort ? { effort: clean(effortApplied.effort, 20) } : {}), ...(effortApplied.why ? { why: clean(effortApplied.why, 60) } : {}) } } : {}), ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision, ...(taskNamed ? { taskNamed: true } : {}) } : {}), ...(packetRec ? { packet: packetRec } : {}), ...(resources ? { resources: resourceState(resources) } : {}), ...(Array.isArray(pathProblems) && pathProblems.length ? { pathProblems: pathProblems.map((x) => ({ file: clean(x.file, 200), problem: clean(x.problem, 30) })).slice(0, 20) } : {}), ...(Array.isArray(userOwnedDirty) && userOwnedDirty.length ? { userOwnedDirty: userOwnedDirty.map((f) => clean(f, 200)).slice(0, 20) } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40), ...(Number.isFinite(routeBlocked.retryAt) ? { retryAt: routeBlocked.retryAt } : {}) } } : {}) };
       batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(cap) && capBound ? { capBound: clean(capBound, 20) } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...(generation !== null ? { controllerGeneration: generation } : {}), ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(engine ? { host: clean(engine, 20) } : {}), ...(isolated ? { isolated: clean(isolated, 240) } : {}), ...(worktree ? { worktree: clean(worktree, 240) } : {}), ...(parentAgent ? { parentAgent: clean(parentAgent, 80) } : {}), ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated, ...(extra.pathProblems ? { pathProblems: extra.pathProblems } : {}) };
-      const endEv = (why, more = {}) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why, ...(more.owner ? { owner: clean(more.owner, 80) } : {}), ...(more.file ? { file: clean(more.file, 200) } : {}) } });
+      const endEv = (why, more = {}) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why, ...(more.owner ? { owner: clean(more.owner, 80) } : {}), ...(more.file ? { file: clean(more.file, 200) } : {}), ...(Number.isFinite(more.availableMb) ? { availableMb: more.availableMb, criticalFreeMb: more.criticalFreeMb } : {}) } });
       if (!replay && stopNow) {
         // V5-09: a standing owner STOP refuses every new start; record it closed so it never holds a slot.
         out.ownerStop = true;
@@ -362,6 +372,9 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
         // The call is denied and never runs: record it, but close it at once so it holds no slot.
         Object.assign(out, { overCap: true, running, cap, ...(capBound ? { capBound: clean(capBound, 20) } : {}) });
         batch.push(endEv('over-cap'));
+      } else if (pressure) {
+        Object.assign(out, { memoryPressure: true, running: running + heavyJobs.length, availableMb, criticalFreeMb });
+        batch.push(endEv('memory-pressure', { availableMb, criticalFreeMb }));
       }
       const res = appendEventsLocked(projectRoot, missionId, batch);
       if (activated) { const ev = res[0]; if (!ev.ok) return { ok: false, reason: ev.reason }; activated = !ev.duplicate; out.activated = activated; }
@@ -375,6 +388,7 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
     else if (out.overCap) { out.jobStarted = false; out.jobReason = 'over-cap'; }
     else if (out.heavyDenied) { out.jobStarted = false; out.jobReason = 'heavy-cap'; }
     else if (out.fileConflict) { out.jobStarted = false; out.jobReason = 'file-conflict'; }
+    else if (out.memoryPressure) { out.jobStarted = false; out.jobReason = 'memory-pressure'; }
     else if (background) {
       const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(description, 80), owner: out.goalId });
       out.jobStarted = Boolean(j?.ok); if (!j?.ok) out.jobReason = j?.reason;
@@ -400,8 +414,10 @@ export async function dispatchAsync({ projectRoot, missionId, toolUseId, session
     const disp = evs.find((e) => e.kind === 'dispatch');
     if (!disp) return foreignDispatch(all, sessionKey);
     if (evs.some((e) => e.kind === 'dispatch.end')) return { ok: true, skipped: 'ended' };
-    if (disp.data.background || evs.some((e) => e.kind === 'dispatch.async')) return { ok: true, skipped: 'background-launch-ack' };
+    if (evs.some((e) => e.kind === 'dispatch.async')) return { ok: true, skipped: 'background-launch-ack' };
     const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.async', dedupeKey: `dispatch.async:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid } });
+    // Requested as background: its job exists since the start; the ack only turns the reserved slot into confirmed active work.
+    if (disp.data.background) return { ok: true, skipped: 'background-launch-ack' };
     const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(disp.data.description, 80), owner: disp.data.goalId });
     return { ok: Boolean(r.ok), async: true, jobStarted: Boolean(j?.ok), ...(j?.ok ? {} : { jobReason: j?.reason }) };
   } catch { return { ok: false, reason: 'error' }; }

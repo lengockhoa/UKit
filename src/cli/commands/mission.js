@@ -710,8 +710,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (argv.includes('--evidence') && sm.scheduleEvidence) {
         const ev = sm.scheduleEvidence({ projectRoot, missionId });
         if (argv.includes('--json')) { log(safe(JSON.stringify(ev, null, 2))); return; }
-        log(`[UKit] mission ${ev.missionId}: schedule evidence - ${ev.dispatches} dispatch(es), peak concurrency ${ev.peak.concurrency}, heavy-cap hits ${ev.heavyCapHits.length}, same-file denials ${ev.sameFileConflictsDenied.length}, idle gaps ${ev.idleGaps.length}`);
-        for (const d of ev.dispatchRows) log(safe(`[UKit]   ${d.toolUseId} lane=${d.lane} tier=${d.tier} heavy=${d.heavy} files=${d.declaredFiles.join(',') || '-'} start=${d.startedAt} end=${d.endedAt} outcome=${d.outcome}${d.denial ? ` (${d.denial.reason})` : ''}`));
+        log(`[UKit] mission ${ev.missionId}: schedule evidence - ${ev.dispatches} dispatch(es), peak concurrency ${ev.peak.concurrency}, heavy-cap hits ${ev.heavyCapHits.length}, same-file denials ${ev.sameFileConflictsDenied.length}, idle gaps ${ev.idleGaps.length}${ev.states ? `; now ${Object.entries(ev.states).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ')}` : ''}`);
+        for (const d of ev.dispatchRows) log(safe(`[UKit]   ${d.toolUseId} lane=${d.lane} tier=${d.tier} heavy=${d.heavy} files=${d.declaredFiles.join(',') || '-'} start=${d.startedAt} end=${d.endedAt} state=${d.state} outcome=${d.outcome}${d.denial ? ` (${d.denial.reason})` : ''}`));
         for (const u of ev.unknown) log(safe(`[UKit]   UNKNOWN: ${u}`));
         return;
       }
