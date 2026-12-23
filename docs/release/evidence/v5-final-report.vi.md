@@ -275,8 +275,18 @@ Số đo trước và sau:
 - V5-18: dựng mới chỉ mục nguồn trên bản cài; ba lượt mỗi bên bằng bộ dựng native, máy đang tải nặng; các khoảng chồng lên nhau nên không kết luận bên nào nhanh hơn.
 - V5-01, V5-02, V5-05, V5-06, V5-08: không tuyên bố nhanh hơn; phần so sánh với bản trước là so sánh hành vi.
 
+Giới hạn và phần chưa đo:
+
+- V5-11 Cập nhật và phát hành: Cập nhật và đối chiếu với npm được đo thời gian trên một máy macOS chip Apple; dựng chỉ mục bằng native lúc cài không cho lợi thời gian đo được.
+- V5-13 Gọn mã nguồn và bộ test: Mức giảm thời gian test đo trên một nhóm file test, không phải trên cả bộ test.
+- V5-16 Rust và native: Mức lợi của native phụ thuộc cỡ kho; kho nhỏ có thể không thấy khác biệt, và số đo lấy trên macOS chip Apple.
+- V5-17 Ghi nhớ: Chưa đo thời gian tra ghi nhớ trên Windows và Linux, chưa đo lượng token của phiên Codex và omp; với kho 200 ghi nhớ bản mới dùng nhiều hơn 3 đến 5 MB.
+- V5-18 Tìm và sửa mã nguồn: Đường tìm và sửa được đo bằng phiên Claude Code trên macOS chip Apple, chưa có phiên Codex hay omp; ngôn ngữ chưa có bộ phân tích chỉ tìm được bằng chữ.
+- V5-19 Chẩn đoán: Trạng thái Goal gốc của Claude Code không đọc được nên ghi là chưa rõ; khi thiếu số liệu token thì để trống, không suy đoán.
+
 ## Cần làm thêm
 
+- Chờ chủ dự án chọn: Thư mục `.ukit/storage/mission-backup` trong kho UKit là bản sao cũ khoảng 4 GB, không chương trình nào còn đọc. UKit giữ nguyên; xóa hay không là lựa chọn của chủ dự án.
 - Còn 223 điều kiện chưa đủ bằng chứng.
 - V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 255.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421.

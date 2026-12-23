@@ -1,5 +1,40 @@
 {
  "kind": "ukit-v5-final-report",
+ "limits": [
+  {
+   "ws": "11",
+   "record": "docs/release/evidence/v5-b48-l4-registry-method.json",
+   "vi": "Cập nhật và đối chiếu với npm được đo thời gian trên một máy macOS chip Apple; dựng chỉ mục bằng native lúc cài không cho lợi thời gian đo được."
+  },
+  {
+   "ws": "13",
+   "record": "docs/release/evidence/v5-b48-l5-suite-ab.json",
+   "vi": "Mức giảm thời gian test đo trên một nhóm file test, không phải trên cả bộ test."
+  },
+  {
+   "ws": "16",
+   "record": "docs/release/evidence/v5-b48-l5-rust-replacement.json",
+   "vi": "Mức lợi của native phụ thuộc cỡ kho; kho nhỏ có thể không thấy khác biệt, và số đo lấy trên macOS chip Apple."
+  },
+  {
+   "ws": "17",
+   "record": "docs/release/evidence/v5-b48-l4-memory-method.json",
+   "vi": "Chưa đo thời gian tra ghi nhớ trên Windows và Linux, chưa đo lượng token của phiên Codex và omp; với kho 200 ghi nhớ bản mới dùng nhiều hơn 3 đến 5 MB."
+  },
+  {
+   "ws": "18",
+   "record": "docs/release/evidence/v5-b48-l4-speed-source-change-record.json",
+   "vi": "Đường tìm và sửa được đo bằng phiên Claude Code trên macOS chip Apple, chưa có phiên Codex hay omp; ngôn ngữ chưa có bộ phân tích chỉ tìm được bằng chữ."
+  },
+  {
+   "ws": "19",
+   "record": "docs/release/evidence/v5-b48-l4-telemetry-journey.json",
+   "vi": "Trạng thái Goal gốc của Claude Code không đọc được nên ghi là chưa rõ; khi thiếu số liệu token thì để trống, không suy đoán."
+  }
+ ],
+ "choices": [
+  "Thư mục `.ukit/storage/mission-backup` trong kho UKit là bản sao cũ khoảng 4 GB, không chương trình nào còn đọc. UKit giữ nguyên; xóa hay không là lựa chọn của chủ dự án."
+ ],
  "claims": [
   {
    "ws": "01",

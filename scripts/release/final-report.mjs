@@ -117,10 +117,13 @@ export function render(root, state = load(root)) {
   out.push('', 'Điều kiện của từng phép đo:', '');
   for (const m of record.measurements) out.push(`- ${m.ws.map((w) => `V5-${w}`).join(', ')}: ${m.workload}; ${m.conditions}.`);
   out.push(`- ${record.noTiming.map((n) => `V5-${n.ws}`).join(', ')}: không tuyên bố nhanh hơn; phần so sánh với bản trước là so sánh hành vi.`);
+  out.push('', 'Giới hạn và phần chưa đo:', '');
+  for (const l of record.limits) out.push(`- V5-${l.ws} ${NAMES[l.ws]}: ${l.vi}`);
   out.push('', '## Cần làm thêm', '');
+  for (const c of record.choices) out.push(`- Chờ chủ dự án chọn: ${c}`);
   if (left) out.push(`- Còn ${left} điều kiện chưa đủ bằng chứng.`);
   for (const c of waiting) out.push(`- V5-${c.ws}: chưa kết luận được câu "${c.vi}" vì còn điều kiện mở: ${openRows(ledger, c).join(', ')}.`);
-  if (!left) out.push('Không cần làm thêm việc gì cho 20 nhóm này.');
+  if (!left) out.push('- Mọi điều kiện của 20 nhóm đã đóng.');
   return `${out.join('\n')}\n`;
 }
 
@@ -144,6 +147,7 @@ export function check(root, state = load(root)) {
     else if (Boolean(row.limit) !== Boolean(c.open)) bad.push(`${c.id}: the limit in the map and in the report differ`);
     for (const t of caseTests(c)) if (!LEVELS[t.level] || !resolve(`test:${t.file}#${t.title}`).ok) bad.push(`${c.id}: evidence does not resolve: ${t.file} ${t.title}`);
   }
+  for (const l of record.limits) if (!existsSync(path.join(root, l.record))) bad.push(`V5-${l.ws}: missing ${l.record}`);
   for (const s of record.sources) {
     const files = [s.source, s.caller].filter((f) => !existsSync(path.join(root, f)));
     if (files.length) bad.push(`V5-${s.ws}: missing ${files.join(', ')}`);
