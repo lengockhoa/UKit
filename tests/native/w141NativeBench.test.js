@@ -1,6 +1,7 @@
 // @test-size medium
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { NATIVE_OPS, runNativeOp, resetNativeBackendCache, getLastNativeStatus } from '../../template_project/.claude/ukit/index/lib/native.mjs';
 import { discoverProjectFiles } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
 import { resolveHostBinary } from './helpers/hostBinary.js';
@@ -22,7 +23,9 @@ describe.skipIf(!hostBin || process.platform === 'win32')('V5-16 hotspot profili
   it('every migrated batch op except impact has a bench that measures a speedup against the JS reference with zero mismatches', () => {
     const root = makeFixtureRepo(tmps);
     const benched = NATIVE_OPS.filter((op) => op !== 'impact');
-    expect(benched).toEqual(['discover', 'hash', 'grep', 'strip']);
+    expect(benched).toEqual(['discover', 'hash', 'grep', 'strip', 'mentions']);
+    // `mentions` counts source names in test files; the fixture has none.
+    for (let i = 0; i < 40; i += 1) fs.writeFileSync(path.join(root, `greet${i}.test.js`), 'typed greet malformed-syntax\n'.repeat(200)); spawnSync('git', ['add', '-A'], { cwd: root });
     for (const op of benched) {
       const r = runBench(op, [root, '--runs', '1'], { UKIT_NATIVE_BIN: hostBin });
       expect([op, r.status]).toEqual([op, 0]);

@@ -46,13 +46,26 @@ export function tokenCounts(content) {
   return m;
 }
 
-// {testPath: count} for a non-generic source stem; tokens: Map<testPath, Map<token,count>>.
+const hasMentionStem = (stem) => !GENERIC.has(stem) && stem.length >= 5;
+
+// Map<stem, {testPath: count}> for the given stems; tokens: Map<testPath, Map<token,count>>.
+function mentionsByStem(stems, tokens) {
+  const wanted = new Set(stems);
+  const out = new Map();
+  for (const [t, m] of tokens) {
+    for (const stem of m.size < wanted.size ? m.keys() : wanted) {
+      if (!wanted.has(stem) || !m.has(stem)) continue;
+      if (!out.has(stem)) out.set(stem, {});
+      out.get(stem)[t] = m.get(stem);
+    }
+  }
+  return out;
+}
+
+// {testPath: count} for a non-generic source stem.
 export function mentionCountsFor(source, tokens) {
   const stem = stemOf(norm(source));
-  const out = {};
-  if (GENERIC.has(stem) || stem.length < 5) return out;
-  for (const [t, m] of tokens) if (m.has(stem)) out[t] = m.get(stem);
-  return out;
+  return (hasMentionStem(stem) && mentionsByStem([stem], tokens).get(stem)) || {};
 }
 
 export function findTwinGroups(entries) {
@@ -237,7 +250,7 @@ async function pool(items, limit, worker, signal) {
 
 export async function buildEditGraph({
   rootDir, files = [], imports = [], declaredMirrors = [], previousGraph = null,
-  indexDigest = null, readFile = (p) => fs.readFile(p), signal = null,
+  indexDigest = null, readFile = (p) => fs.readFile(p), countMentions = null, signal = null,
 } = {}) {
   const root = path.resolve(rootDir ?? '.');
   const hints = await readHints(root, readFile);
@@ -306,27 +319,30 @@ export async function buildEditGraph({
   // Tests per source: stem match, importing tests, then whole-token mentions
   // (same evidence the history bench replays).
   const testPaths = [...sizes.keys()].filter((p) => isTestSource(p) && sizes.get(p) <= MAX_HASH).sort(cmp);
-  const tokens = new Map();
-  await pool(testPaths, 16, async (p) => {
+  const sources = [...sizes.keys()].filter((p) => !isTestPath(p) && SRC_RE.test(p)).sort(cmp);
+  const stems = uniq(sources.map(stemOf)).filter(hasMentionStem);
+  // `countMentions` (the native batch) runs while git answers; it may leave files out, or everything (null): those are counted here.
+  const mining = mineCoChange(root, { signal });
+  const tokens = (await countMentions?.(root, testPaths, stems, { maxBytes: MAX_HASH, signal })) ?? new Map();
+  await pool(testPaths.filter((p) => !tokens.has(p)), 16, async (p) => {
     try { tokens.set(p, tokenCounts(await readFile(path.join(root, p)))); } catch { /* unreadable */ }
   }, signal);
-  if (signal?.aborted) throw new Error('edit-graph build aborted');
+  const mentions = mentionsByStem(stems, tokens);
   const byStem = new Map();
   for (const t of testPaths) byStem.set(stemOf(t), [...(byStem.get(stemOf(t)) ?? []), t]);
   // Co-change from bounded git history (async, abortable; null outside git or on any
   // git failure, in which case the graph is the name/import graph only).
-  const mined = await mineCoChange(root, { signal });
+  const mined = await mining;
   if (signal?.aborted) throw new Error('edit-graph build aborted');
   const model = createCoChange();
   for (const files of mined?.commits ?? []) model.add(files);
-  for (const src of [...sizes.keys()].sort(cmp)) {
-    if (isTestPath(src) || !SRC_RE.test(src)) continue;
+  for (const src of sources) {
     const co = coChangeFor(model, src, { exists: (p) => sizes.has(p) });
     const ranked = rankTestsForSource({
       source: src,
       stemMatches: byStem.get(stemOf(src)) ?? [],
       importingTests: [...(acc.get(src)?.i ?? [])].filter(isTestPath),
-      mentionCounts: mentionCountsFor(src, tokens),
+      mentionCounts: mentions.get(stemOf(src)) ?? {},
       coTests: co.tests,
     }).slice(0, CAP);
     if (ranked.length) slot(src).t = ranked;

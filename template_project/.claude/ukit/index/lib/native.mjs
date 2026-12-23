@@ -215,7 +215,7 @@ export async function getNativeCapabilities(options = {}) {
   return list;
 }
 
-export const NATIVE_OPS = Object.freeze(['discover', 'hash', 'grep', 'strip', 'impact']);
+export const NATIVE_OPS = Object.freeze(['discover', 'hash', 'grep', 'strip', 'impact', 'mentions']);
 
 /**
  * Sync, spawn-free description of native capability for the ExecutionPlan.
@@ -315,6 +315,32 @@ export async function nativeStripFiles(root, relPaths, { maxBytes, timeoutMs = 3
     const out = new Map();
     files.forEach((file, i) => {
       if (file?.path === relPaths[i] && file.reason === undefined && typeof file.stripped === 'string') out.set(file.path, file.stripped);
+    });
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Count whole-token mentions of `words` in many files in ONE native request (edit-graph.mjs `tokenCounts`,
+ * lower-cased the same way). Resolves a Map of path -> Map(word -> count) for every file native answered; any
+ * other file is left out so the caller's JS reference decides it. Resolves null when the backend/capability
+ * is unavailable or the call fails.
+ */
+export async function nativeMentionCounts(root, relPaths, words, { maxBytes, timeoutMs = 30_000, signal = null, env = process.env, nativeDir = DEFAULT_NATIVE_DIR } = {}) {
+  if (!Array.isArray(relPaths) || relPaths.length === 0 || !Array.isArray(words) || words.length === 0) return null;
+  const options = { env, nativeDir };
+  try {
+    if (!(await getNativeCapabilities(options)).includes('mentions')) return null;
+    const result = await runNativeOp('mentions', { root, files: relPaths, words, maxBytes }, { timeoutMs, signal, ...options });
+    const files = result.ok ? result.value?.files : null;
+    if (!Array.isArray(files) || files.length !== relPaths.length) return null;
+    const out = new Map();
+    files.forEach((file, i) => {
+      if (file?.path !== relPaths[i] || file.reason !== undefined || !Array.isArray(file.counts)) return;
+      if (!file.counts.every((c) => Array.isArray(c) && words[c[0]] !== undefined && Number.isSafeInteger(c[1]) && c[1] > 0)) return;
+      out.set(file.path, new Map(file.counts.map(([word, count]) => [words[word], count])));
     });
     return out;
   } catch {

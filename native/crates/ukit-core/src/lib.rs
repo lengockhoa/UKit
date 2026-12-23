@@ -9,6 +9,7 @@
 //! - `grep`: find the lines holding every literal needle in an explicit file list.
 //! - `impact` (v1 flat or v2 envelope): candidate-bound impact plan over the
 //!   import graph with a persisted content-identity checkpoint.
+//! - `mentions`: how often given words occur as whole tokens in given files.
 //! - `strip`: read an explicit file list and return each with comments removed
 //!   (string/template/regex literals kept) for the import extractor.
 
@@ -16,6 +17,7 @@ pub mod discover;
 pub mod grep;
 pub mod hash;
 pub mod impact;
+pub mod mentions;
 pub mod protocol;
 pub mod strip;
 

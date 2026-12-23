@@ -13,8 +13,9 @@ let runNativeOp = () => ({ ok: false, reason: 'not-installed' });
 let nativeHashFiles = async () => null;
 let nativeGrepFiles = async () => null;
 let nativeStripFiles = async () => null;
+let nativeMentionCounts = async () => null;
 try {
-  ({ runNativeOp, nativeHashFiles, nativeGrepFiles, nativeStripFiles } = await import('./native.mjs'));
+  ({ runNativeOp, nativeHashFiles, nativeGrepFiles, nativeStripFiles, nativeMentionCounts } = await import('./native.mjs'));
 } catch {
   // keep the JS fallback
 }
@@ -4131,6 +4132,7 @@ async function refreshEditGraph(rootDir, indexDigest, fileRecords, codeFiles, im
       files: fileRecords,
       imports: buildResolvedImportMap(rootDir, imports, new Set(codeFiles.map((f) => f.filePath)), aliasContext),
       declaredMirrors: IMPACT_MIRROR_PAIRS,
+      countMentions: nativeMentionCounts,
     }),
   });
 }
