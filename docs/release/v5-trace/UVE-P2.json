@@ -454,7 +454,8 @@
     "r440": "test:tests/trace/b48/l2-update-from-v4.test.js#UVE-P2:L428 no kind of state is discarded: every file is still there byte for byte, a record in an older format is converted with its content, and changed settings keep the owner",
     "r441": "test:tests/trace/b48/l2-update-from-v4.test.js#UVE-P2:L428 the managed index is rebuilt by the new version, never left missing or with a lost edge",
     "r442": "test:tests/trace/b22/uveUpdatePreservesState.test.js#the update refresh keeps UVE/UKit state (UVE-P2 §20)",
-    "r443": "test:tests/trace/b48/l2-release-rehearsal.test.js#UVE-P2:L591 the pipeline itself verifies: with its real gate on, the package is published only with a complete verification run and an approving review of that very candidate, then installed, run and promoted"
+    "r443": "test:tests/trace/b48/l2-release-rehearsal.test.js#UVE-P2:L591 the pipeline itself verifies: with its real gate on, the package is published only with a complete verification run and an approving review of that very candidate, then installed, run and promoted",
+    "r444": "test:tests/trace/b48/l2-scale.test.js#UVE-P2:L173 the benchmark scales by one number: the same generator builds every size, each a larger project of the same shape"
   },
   "requirements": [
     {"id":"L001","textSha":"260a98bfd8226521","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — Section heading; no obligation of its own. (\"# UKit V5 — CAPABILITY 21\")"},
@@ -629,7 +630,7 @@
     {"id":"L170","textSha":"7c506e0f2f785705","status":"done","evidence":["r284","r1"],"gap":""},
     {"id":"L171","textSha":"6189798d5a847374","status":"done","evidence":["r285","r1"],"gap":""},
     {"id":"L172","textSha":"108909e2cac425f8","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — Section heading; no obligation of its own. (\"### 7. SCALE BENCHMARKS\")"},
-    {"id":"L173","textSha":"4ed6bc17aaf730f4","status":"partial","evidence":["r1"],"gap":"Theme-level UVE coverage only; no line-specific proof recorded for this entry."},
+    {"id":"L173","textSha":"4ed6bc17aaf730f4","status":"done","evidence":["r444","r1"],"gap":""},
     {"id":"L174","textSha":"66dbae68e4f498ba","status":"done","evidence":["r421","r422","r401","r1"],"gap":""},
     {"id":"L175","textSha":"b2008c37ee3a7cf7","status":"done","evidence":["r423","r422","r401","r1"],"gap":""},
     {"id":"L176","textSha":"28ec039832f5bc96","status":"done","evidence":["r424","r422","r401","r1"],"gap":""},
