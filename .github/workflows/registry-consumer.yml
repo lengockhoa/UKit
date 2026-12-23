@@ -2,6 +2,8 @@
 # npm install -g @ngockhoale/ukit@<previous> -> ukit install --tools=all -> doctor -> user setting -> ukit update (registry) -> setting still read -> doctor.
 # MANUAL ONLY: workflow_dispatch is the sole trigger. Standard GitHub-hosted runners, no secrets, read-only token.
 # Dispatch:  gh workflow run registry-consumer.yml --ref main [-f from=<version>]
+#            gh workflow run registry-consumer.yml --ref <branch> -f mode=candidate   (before publishing: the checked-out tree is
+#            packed, installed by npm into an isolated prefix and driven through its installed files on every supported platform)
 name: registry-consumer
 
 on:
@@ -11,6 +13,11 @@ on:
         description: 'Published version to start from (default: the one before latest)'
         required: false
         default: ''
+      mode:
+        description: 'registry = the published package; candidate = the package of this branch'
+        type: choice
+        options: [registry, candidate]
+        default: registry
 
 permissions:
   contents: read
@@ -21,6 +28,7 @@ concurrency:
 
 jobs:
   consumer:
+    if: inputs.mode != 'candidate'
     name: registry consumer ${{ matrix.os }} (${{ matrix.layout }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -50,3 +58,53 @@ jobs:
           name: registry-consumer-${{ matrix.os }}-${{ matrix.layout }}
           path: registry-consumer-${{ matrix.os }}-${{ matrix.layout }}.json
           if-no-files-found: ignore
+
+  candidate:
+    if: inputs.mode == 'candidate'
+    name: installed candidate ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Pin LF checkout and long paths
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.longpaths true
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      # A test file that ends without one executed test, or with a skipped one, is not proof for this platform.
+      - name: Installed candidate and platform behaviour
+        env:
+          UKIT_L2_RECORD: ${{ github.workspace }}/platform-${{ matrix.os }}.json
+        run: |
+          yarn vitest run \
+            tests/trace/b48/l2-platform.test.js \
+            tests/trace/b48/l3-binding.test.js \
+            tests/trace/b48/l1-graph-change.test.js \
+            tests/trace/b48/l1-io-pressure.test.js \
+            tests/mission/registryDestinationUnknown.test.js \
+            --reporter=default --reporter=json --outputFile.json="platform-tests-${{ matrix.os }}.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-candidate-${{ matrix.os }}
+          path: |
+            platform-${{ matrix.os }}.json
+            platform-tests-${{ matrix.os }}.json
+          if-no-files-found: warn

@@ -512,44 +512,6 @@ export const postEditDrive = memoizeAsync(async () => {
   return out;
 });
 
-// --- pack drive: real packed-tarball installed-consumer flow over a temp HOME -------------------
-export const packDrive = memoizeAsync(async () => {
-  const t = tmpTracker();
-  const dir = t.root('pack');
-  const ext = path.join(dir, 'ext');
-  const consumer = path.join(dir, 'consumer');
-  const home = path.join(dir, 'home');
-  fs.mkdirSync(ext, { recursive: true }); fs.mkdirSync(consumer, { recursive: true }); fs.mkdirSync(home, { recursive: true });
-  const pk = spawnSync('npm', ['pack', '--pack-destination', dir, ROOT], { encoding: 'utf8', cwd: dir, timeout: 240_000 });
-  must(pk.status === 0, `npm pack must succeed: ${tail(pk.stderr)}`);
-  const tgzName = String(pk.stdout).trim().split('\n').filter(Boolean).pop();
-  const tgzPath = path.join(dir, tgzName);
-  must(fs.existsSync(tgzPath) && /\.tgz$/.test(tgzName), `the packed tarball must exist (${tgzName})`);
-  const tgzSha = sha256FileSync(tgzPath);
-  const tar = spawnSync('tar', ['-xzf', tgzName, '-C', 'ext'], { encoding: 'utf8', cwd: dir, timeout: 120_000 });
-  must(tar.status === 0, `the packed tarball must extract: ${tail(tar.stderr)}`);
-  const pkgDir = path.join(ext, 'package');
-  const srcGate = path.join(ROOT, 'scripts', 'bench', 'speed-compare.mjs');
-  const instGate = path.join(pkgDir, 'scripts', 'bench', 'speed-compare.mjs');
-  const bytesEqual = fs.readFileSync(srcGate).equals(fs.readFileSync(instGate));
-  const shippedEntries = { gate: fs.existsSync(path.join(pkgDir, 'scripts', 'bench', 'speed-compare.mjs')), prebuilds: fs.existsSync(path.join(pkgDir, 'src', 'native', 'prebuilds.js')) };
-  const inst = spawnSync('npm', ['install', '--no-audit', '--no-fund', '--loglevel', 'error', tgzPath], { encoding: 'utf8', cwd: consumer, env: { ...process.env, HOME: home }, timeout: 300_000 });
-  must(inst.status === 0, `the packed package must really install into the temp consumer: ${tail(inst.stderr)}`);
-  const instPkg = JSON.parse(fs.readFileSync(path.join(consumer, 'node_modules', '@ngockhoale', 'ukit', 'package.json'), 'utf8'));
-  const srcVersion = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
-  const instGateAbs = path.join(consumer, 'node_modules', '@ngockhoale', 'ukit', 'scripts', 'bench', 'speed-compare.mjs');
-  const run = runNode(`
-import * as sc from ${JSON.stringify(instGateAbs)};
-const v = sc.variability([10, 12, 11]);
-const row = sc.comparisonRow({ metric: 'installed gate drive', baseline: null, candidate: null });
-console.log('B44_JSON:' + JSON.stringify({ n: v.n, status: v.status, rowStatus: row.status }));
-`, {}, 60_000);
-  must(run.status === 0 && run.json, `the INSTALLED gate module must really run (status ${run.status}) ${tail(run.stderr)}`);
-  const out = { tgzName, tgzSha, bytesEqual, shippedEntries, install: { exit: inst.status, version: instPkg.version, sourceVersion: srcVersion }, installedGateRun: run.json };
-  t.clear();
-  return out;
-});
-
 // --- platform drive: real native prebuild target coverage --------------------------------------
 export const platformDrive = memoizeAsync(async () => {
   const p = await pre();

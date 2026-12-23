@@ -557,6 +557,34 @@ export function attachTask(projectRoot, { sessionId, fromTaskId, toTaskId }) {
   }));
 }
 
+// A new host session goes on with the same mission (crash, closed terminal) and the owner only said "go on": the Sol task the
+// earlier session left open comes along as this session's pending activation, with its goals, plan and open findings; the router
+// binds it to the route it commits. The earlier record stays as it is. Null (nothing changes) when the prompt says more than that,
+// this session has its own open task, or the earlier task was stopped, cancelled, closed or still has a review running.
+export async function adoptOpenTask(projectRoot, { sessionId, prompt }) {
+  const { isBareGoOn } = await import('./mission/classify.mjs');
+  if (!sessionId || !isBareGoOn(prompt) || !fs.existsSync(storageDir(projectRoot))) return null;
+  const own = readSolState(projectRoot, sessionId);
+  if (isSolTaskOpen(own?.tasks?.[own.activeTaskId])) return null;
+  const { readActive } = await import('./mission/store.mjs');
+  const active = readActive(projectRoot);
+  if (!active?.activeMissionId) return null;
+  const left = Object.entries(active.sessions || {}).filter(([sid, s]) => sid !== sessionId && s?.missionId === active.activeMissionId)
+    .map(([sid]) => { const s = readSolState(projectRoot, sid); return { sid, id: s?.activeTaskId, t: s?.tasks?.[s.activeTaskId] }; })
+    .filter((x) => x.t).sort((a, b) => String(b.t.adoptedAt || b.t.activatedAt).localeCompare(String(a.t.adoptedAt || a.t.activatedAt)))[0];
+  if (!left || !isSolTaskOpen(left.t) || ownerStopSince(projectRoot, left.sid, Date.parse(left.t.activatedAt || '') || 0)) return null;
+  if ((left.t.jobs || []).some((j) => j.status === 'running' && (!j.pid || pidAlive(j.pid)))) return null;
+  const { carriedFrom: _c, claimSeq: _q, ...rest } = left.t;
+  const task = { ...rest, goals: taskGoals(left.t), adoptedFrom: { sessionId: left.sid, taskId: left.id }, adoptedAt: new Date().toISOString() };
+  return mutate(projectRoot, sessionId, (s) => {
+    if (isSolTaskOpen(s.tasks[s.activeTaskId])) return NOWRITE;
+    s.tasks.pending = task; s.activeTaskId = 'pending';
+    return task;
+  }) || null;
+}
+/** Ids of the findings a Sol task still has open, over its plan and final review. */
+export const openReviewFindings = (t) => Object.values(t?.review || {}).flatMap((ph) => ph?.findings || []).filter((f) => !DONE_S.includes(f.status)).map((f) => f.id);
+
 // ---------- per-turn activation marker + auto-retry intent (UserPromptSubmit activation) ----------
 // The gate (UserPromptSubmit, before skill-router) activates Sol review for a plain-words request or a retried
 // activation and leaves a one-shot marker bound to this session + this exact prompt; the router consumes it to bind

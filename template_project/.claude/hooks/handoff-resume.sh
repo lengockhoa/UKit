@@ -175,7 +175,7 @@ async function emitOrdinaryResume(payload, source) {
 const TASK_SCOPE_FULL_BUDGET = 12;
 const TASK_SCOPE_MAX_SHOWN = 24;
 
-// Cycle identity — the same shape handoff-queue.mjs parseRunCursor reads.
+// Cycle identity — the same shape stop-coordinator.mjs parseRunCursor reads.
 function normalizeScopeCycle(value) {
   const m = String(value ?? '').trim().match(/^(?:cycle-)?(\d+)$/i);
   return m ? `cycle-${m[1].padStart(2, '0')}` : null;

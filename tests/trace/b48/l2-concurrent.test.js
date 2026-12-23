@@ -76,6 +76,7 @@ fs.readFileSync(0); fs.writeFileSync(a[a.indexOf('-o') + 1], JSON.stringify({ ve
     const gate3 = path.join(base, 'gate3'); const third = verify(w3, gate3);
     await until(() => fs.existsSync(`${gate3}.started`) && third.file());
     third.child.kill('SIGTERM'); s.code3 = await third.done; s.rec3 = third.record(); s.file3 = third.file();
+    s.openAfterCancel = c.child.exitCode === null && c.record().result === 'running';
     fs.writeFileSync(gate3, ''); // lets orphaned stand-ins end
     s.mainStatus = git(main, 'status', '--porcelain');
     s.fpEnd = await sol.currentFingerprint(w1); s.fpMain = await sol.currentFingerprint(main);
@@ -125,6 +126,13 @@ fs.readFileSync(0); fs.writeFileSync(a[a.indexOf('-o') + 1], JSON.stringify({ ve
   it('UVE-P2:L295 a superseded candidate’s PASS does not carry over to the new one', () => {
     expect(guard(s.w2, s.file1)).toMatch(/^1 [\s\S]*candidate drift/);
     expect(guard(s.w2, s.file2)).toMatch(/^1 [\s\S]*review receipt not found/); // its own PASS is accepted; only the review is still owed
+  });
+  it('UVE-P2:L287 all of these happened at the same time: every other operation began and ended while the first verification was running', () => {
+    expect([s.stillRunning, s.reviewedWhileVerifying, s.firstOpenWhileSecondFinished, s.openAfterCancel]).toEqual([true, true, true, true]);
+    const [a, z] = [s.rec1.phases.map((x) => Date.parse(x.startedAt)), s.rec1.phases.map((x) => Date.parse(x.finishedAt))].map((l, i) => (i ? Math.max(...l) : Math.min(...l)));
+    for (const rec of [s.rec2, s.rec3]) for (const x of rec.phases.filter((y) => y.startedAt && y.finishedAt)) { expect(Date.parse(x.startedAt)).toBeGreaterThan(a); expect(Date.parse(x.finishedAt)).toBeLessThan(z); }
+    expect(s.rec2.phases.length).toBeGreaterThan(5);
+    expect([s.rec1.result, s.rec2.result, s.rec3.result]).toEqual(['passed', 'passed', 'failed']);
   });
   it('UVE-P2:L303 nothing has to be repaired by hand: the cancelled worktree verifies again and the main one keeps its work', () => {
     expect([s.code3b, s.rec3b.result, s.rec3b.candidate]).toEqual([0, 'passed', s.fp1]);

@@ -67,6 +67,25 @@ describe('the benchmark itself', () => {
     expect(tree('a')).toEqual(tree('b')); expect(tree('a').length).toBeGreaterThan(50);
     expect(JSON.parse(JSON.stringify(r.small))).toEqual(r.small);
   });
+  it('UVE-P2:L173 the benchmark scales by one number: the same generator builds every size, each a larger project of the same shape', () => {
+    const kinds = (d) => [...new Set(tree(d).map(([f]) => f.split(path.sep).join('/').replace(/\d+/g, 'N')))].sort();
+    expect(kinds('b')).toEqual(kinds('a')); expect(tree('l').length).toBeGreaterThan(tree('s').length); expect(r.large.testFiles).toBeGreaterThanOrEqual(3 * r.small.testFiles);
+    const shape = (d) => kinds(d).filter((f) => /^(src|tests)\//.test(f)); expect(shape('l')).toEqual(expect.arrayContaining(shape('a').filter((f) => f.startsWith('src/'))));
+    expect(Object.keys(r.large.scenarios)).toEqual(Object.keys(r.small.scenarios));
+    const { sizes, command } = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/release/evidence/v5-b48-l2-scale.json'), 'utf8')).current;
+    expect(command).toContain('uve-scale-shipped.mjs'); expect(sizes).toHaveLength(6); expect(sizes.at(-1).cases).toBeGreaterThan(90 * sizes[0].cases);
+    for (const [i, s] of sizes.entries()) if (i) for (const k of ['cases', 'testFiles', 'modules', 'importEdges']) expect(s[k], `${s.cases} ${k}`).toBeGreaterThan(sizes[i - 1][k]);
+  });
+  it('UVE-P2:L182 the synthetic tests carry real overhead at every size: no file is an empty assertion, and running them costs far more than planning them', () => {
+    for (const d of ['s', 'l']) {
+      const files = fs.readdirSync(path.join(tmp, d, 'tests')).filter((f) => f.endsWith('.test.js')); expect(files.length).toBeGreaterThanOrEqual(10);
+      for (const t of files) { const s = read(d, `tests/${t}`); expect(s, t).toMatch(/from '\.\.\/src\//); expect(s, t).toContain('new DatabaseSync('); expect(s, t).toContain('beforeAll('); expect(s, t).toContain('expect('); }
+      expect(files.filter((t) => read(d, `tests/${t}`).includes('readFileSync(')).length, d).toBeGreaterThanOrEqual(files.length - 5); // all but the five of the small region
+    }
+    for (const x of [r.small, r.large]) { expect(x.scenarios.coldRun.cpuS).toBeGreaterThan(x.scenarios.coldPlan.cpuS); expect(x.scenarios.coldRun.verdict).toBe('PASS'); }
+    const { sizes } = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/release/evidence/v5-b48-l2-scale.json'), 'utf8')).current;
+    for (const s of sizes) expect(s.scenarios.coldRun.cpuS / s.testFiles, String(s.cases)).toBeGreaterThan(0.2); // starting a framework per file, importing, preparing a database
+  });
   it('UVE-P2:L218 a small change in a fixed region selects the same tests whatever the size of the project', () => {
     expect(r.large.testFiles).toBeGreaterThanOrEqual(3 * r.small.testFiles);
     expect(r.small.scenarios.isolatedPlan.required).toBe(5); expect(r.large.scenarios.isolatedPlan.required).toBe(5);

@@ -31,7 +31,7 @@ export const SURFACES = {
   testBatches: path.join(ROOT, '.claude', 'ukit', 'index', 'test-batches.mjs'),
   testBatchesAdapters: path.join(ROOT, '.claude', 'ukit', 'index', 'test-batches-adapters.mjs'),
   shippedClaude: path.join(ROOT, 'template_project', 'CLAUDE.md'),
-  shippedAgents: path.join(ROOT, 'AGENTS.md'),
+  shippedAgents: path.join(ROOT, 'template_project/AGENTS.md'),
   playbookDir: path.join(ROOT, 'template_user', 'playbooks'),
 };
 

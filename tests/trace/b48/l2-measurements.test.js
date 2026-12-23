@@ -33,6 +33,19 @@ describe('UVE part 2: measurements', () => {
     for (const s of now.sizes) for (const k of ['coldRun', 'configPlan', 'dependencyPlan']) expect(s.scenarios[k].required, `${s.cases} ${k}`).toBe(s.testFiles);
     for (const s of before.sizes) { const a = s.scenarios.isolatedRun; const b = now.sizes.find((x) => x.cases === s.cases).scenarios.isolatedRun; expect(b.required).toBe(a.required); expect(b.cpuS).toBeLessThan(a.cpuS); }
   });
+  it('UVE-P2:L196 at least five scenarios are measured at every size, and at the sizes up to 10,000 all six kinds of change were really run', () => {
+    for (const s of now.sizes) { const run = Object.entries(s.scenarios).filter(([, x]) => x.wallMs > 0 && x.cpuS > 0); expect(run.length, String(s.cases)).toBeGreaterThanOrEqual(5); }
+    const RUNS = ['coldRun', 'warmUnchanged', 'isolatedRun', 'localizedRun', 'moduleRun', 'sharedRun'];
+    const all = now.sizes.filter((s) => RUNS.every((k) => s.scenarios[k]?.verdict === 'PASS')); expect(all.map((s) => s.cases)).toEqual(now.sizes.slice(0, 3).map((s) => s.cases)); expect(all.at(-1).cases).toBeGreaterThan(10_000);
+    for (const s of now.sizes.slice(3)) for (const k of ['coldRun', 'warmUnchanged', 'isolatedRun', 'localizedPlan', 'sharedPlan', 'configPlan', 'dependencyPlan', 'discoveryPlan']) expect(s.scenarios[k]?.exitCode, `${s.cases} ${k}`).toBe(0);
+  });
+  it('UVE-P2:L217 the cost of a small change does not grow in line with the project: over every step it grows less than the number of cases, and a hundred times the cases cost under five times as much', () => {
+    const cost = (s) => s.scenarios.isolatedRun.cpuS + s.scenarios.isolatedPlan.indexUpdate.cpuS; const { sizes } = now;
+    expect(new Set(sizes.map((s) => s.scenarios.isolatedRun.required)).size).toBe(1); // the same change with the same impact
+    for (const [i, s] of sizes.entries()) if (i) expect(cost(s) / cost(sizes[i - 1]), String(s.cases)).toBeLessThan(0.85 * (s.cases / sizes[i - 1].cases));
+    expect(big.cases / small.cases).toBeGreaterThan(95); expect(cost(big) / cost(small)).toBeLessThan(5);
+    expect(big.scenarios.coldRun.cpuS / small.scenarios.coldRun.cpuS).toBeGreaterThan(90); // running everything does grow with it
+  });
   it('UVE-P2:L219 UVE-P2:L536 UVE-P2:L643 UVE-P2:L645 from 1,000 and 10,000 to 100,000 cases a small change costs far less extra CPU than the full run', () => {
     for (const from of [small, at(now, 10_000)]) {
       const full = big.scenarios.coldRun.cpuS - from.scenarios.coldRun.cpuS; const tiny = big.scenarios.isolatedRun.cpuS - from.scenarios.isolatedRun.cpuS;
