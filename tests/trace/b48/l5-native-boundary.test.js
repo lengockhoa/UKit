@@ -52,6 +52,14 @@ const canon = (v) => JSON.stringify(v, (k, x) => (x === undefined ? null : x && 
     const ask = { ...base, ...q }; const r = await n.runNativeOp('select', ask); const a = r.ok ? r.value.tests.map((t) => t.class) : null; const off = await js(() => n.runNativeOp('select', ask));
     seen.push([name, eq(a, wanted(ask)) && a.filter((c) => c === 'unaffected').length === left && off.ok === false]); }
   put('select', seen.map((s) => s[0]), seen.filter((s) => !s[1]).map((s) => s[0])); }
+// a run of batches, through the installed command: the native program starts them, or the runner does where none runs
+{ const { spawnSync } = await import('node:child_process'); const seen = [];
+  const run = (off, files, more) => { const r = spawnSync(process.execPath, ['.claude/ukit/index/test-batches.mjs', 'run', '--json', '--root', 'jvm', '--batch-files', '1', ...more, '--', ...files.map((f) => 'src/test/java/' + f + 'Test.java')], { encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, UKIT_NATIVE: off ? '0' : '1' } });
+    if (!r.stdout?.startsWith('{')) { console.log('no result: ' + (r.error ?? r.status + r.stderr.slice(-600))); process.exit(3); }
+    const s = JSON.parse(r.stdout); return { by: s.execution?.backend, code: r.status, said: { verdict: s.verdict, counts: s.counts, failed: s.failedIds, notRun: s.batches.notRun, batches: s.batchDetail.map((b) => [b.index, b.files, b.reported, b.complete, b.error, b.receipt?.status, b.receipt?.resourcesReleasable]) } }; };
+  for (const [name, files, more, code] of [['passes', ['Ok', 'Fine'], [], 0], ['fails', ['Ok', 'Bad'], [], 1], ['first-failure', ['Bad', 'Ok'], ['--fail-fast', '--focus', 'src/test/java/BadTest.java'], 1], ['no-report', ['Gone'], [], 1], ['over-time', ['Slow'], ['--timeout-ms', '3000'], 2]]) {
+    const a = run(false, files, more); const b = run(true, files, more); seen.push([name, a.by === 'native' && b.by === 'js' && a.code === code && b.code === code && eq(a.said, b.said) && a.said.batches.length > 0]); }
+  put('execute', seen.map((s) => s[0]), seen.filter((s) => !s[1]).map((s) => s[0])); }
 const missing = n.NATIVE_OPS.filter((op) => !out[op]?.cases.length); const wrong = n.NATIVE_OPS.filter((op) => out[op]?.bad.length);
 fs.mkdirSync('.cache', { recursive: true }); fs.writeFileSync('.cache/ops.json', JSON.stringify(out));
 console.log([...n.NATIVE_OPS.map((op) => op + ' ' + (out[op]?.cases.length ?? 0)), 'missing ' + missing.join('+'), 'wrong ' + wrong.join('+')].join(', ')); process.exit(missing.length || wrong.length ? 1 : 0);
@@ -61,6 +69,14 @@ const EDGE = {
   'edge/crlf.js': 'a // keep\r\nb /* x\r\n y */ c\r\n', 'edge/empty.js': '', 'edge/quotes.js': "const s = '// not a comment'; const u = `a ${b /* c */} // keep`;\n",
   'edge/unicode.js': "// lỗi\nconst a = 'xin chào 😀'; /* İ */ const KEEP = 1; // c\n", 'edge/open.js': "const a = 'abc\n// still open?\n",
 };
+// a build whose tool is a script of the project: it writes the result file of a Maven run, or fails to
+const MVN = `const fs = require('fs'); const a = process.argv.slice(2); if (a.includes('--version')) { console.log('Apache Maven 3.9.9'); process.exit(0); }
+const name = a.find((x) => x.startsWith('-Dtest=')).slice(7); fs.mkdirSync('target/surefire-reports', { recursive: true });
+if (name === 'SlowTest') setTimeout(() => {}, 60000); else if (name === 'GoneTest') process.exit(3); else {
+  const bad = name === 'BadTest'; fs.writeFileSync('target/surefire-reports/TEST-' + name + '.xml', '<testsuite name="' + name + '"><testcase classname="' + name + '" name="x" time="0.01">' + (bad ? '<failure message="no"/>' : '') + '</testcase></testsuite>'); process.exit(bad ? 1 : 0); }
+`;
+const JVM = { 'jvm/pom.xml': '<project><modelVersion>4.0.0</modelVersion><artifactId>a</artifactId></project>', 'jvm/mvnw.cjs': MVN, 'jvm/mvnw': '#!/bin/sh\nexec node "$(dirname "$0")/mvnw.cjs" "$@"\n', 'jvm/mvnw.cmd': '@node "%~dp0mvnw.cjs" %*\r\n',
+  ...Object.fromEntries(['Ok', 'Fine', 'Bad', 'Gone', 'Slow'].map((c) => [`jvm/src/test/java/${c}Test.java`, `class ${c}Test { @Test void x() {} }\n`])) };
 const TASK = 'Show that every native index operation in this project returns the same result as the JavaScript one.';
 // what the three parts of the boundary are, each asked of the project itself
 const TOPOLOGY = 'cargo metadata --no-deps --offline --format-version 1 --manifest-path native/Cargo.toml';
@@ -90,12 +106,13 @@ describe.skipIf(!available)('b48 l5: native boundary', () => {
   };
 
   it('V5-16:332 V5-16:337 native parity counts only with real cases for every operation, and a changed input or binary needs a new result', () => {
-    const p = start({ ...EDGE, 'tools/ops.mjs': OPS_JS }, TASK); const report = () => JSON.parse(fs.readFileSync(path.join(p.root, '.cache/ops.json'), 'utf8'));
+    const p = start({ ...EDGE, ...JVM, 'tools/ops.mjs': OPS_JS }, TASK); const report = () => JSON.parse(fs.readFileSync(path.join(p.root, '.cache/ops.json'), 'utf8'));
     const all = Object.keys(EDGE).sort();
     const first = p.prove(OPS); expect(first.code, `${first.out}${JSON.stringify(p.runs())}`).toBe(0);
     expect(report()).toEqual({ ...Object.fromEntries(['discover', 'hash', 'grep', 'strip'].map((op) => [op, { cases: all, bad: [] }])), impact: { cases: ['cold', 'warm', 'changed'], bad: [] },
-      schedule: { cases: ['slots', 'memory', 'cases', 'workers', 'shared', 'failed-first'], bad: [] }, judge: { cases: ['clean', 'failed', 'cut-off', 'not-run', 'lost-test', 'nothing'], bad: [] }, select: { cases: ['reached', 'other-file', 'uncertain', 'not-proven', 'not-indexed', 'setup-file'], bad: [] } });
-    expect(p.runs().at(-1).observed.output).toContain('discover 7, hash 7, grep 7, strip 7, impact 3, schedule 6, select 6, judge 6, missing , wrong');
+      schedule: { cases: ['slots', 'memory', 'cases', 'workers', 'shared', 'failed-first'], bad: [] }, judge: { cases: ['clean', 'failed', 'cut-off', 'not-run', 'lost-test', 'nothing'], bad: [] }, select: { cases: ['reached', 'other-file', 'uncertain', 'not-proven', 'not-indexed', 'setup-file'], bad: [] },
+      execute: { cases: ['passes', 'fails', 'first-failure', 'no-report', 'over-time'], bad: [] } });
+    expect(p.runs().at(-1).observed.output).toContain('discover 7, hash 7, grep 7, strip 7, impact 3, schedule 6, select 6, judge 6, execute 5, missing , wrong');
     expect(p.close().verdict).toBe('closable');
     // a run that selected nothing for an operation is not parity
     edit(p.root, 'tools/ops.mjs', ["put('impact', seen.map((s) => s[0])", "put('impact', []"]);

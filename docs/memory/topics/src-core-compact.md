@@ -1,20 +1,20 @@
 # Topic: src/core/compact
-<!-- ukit-topic dir=src/core/compact fingerprint=c449c9f60329b9d2dd7b6e3858809da6c7fcda23 files=3 -->
+<!-- ukit-topic dir=src/core/compact fingerprint=aac1e73c40c493668a8f155db56224514bb41fa9 files=3 -->
 
-Generated skeleton for `src/core/compact` (3 files, built 2026-12-05). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/compact`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/core/compact` (3 files, built 2026-12-23). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/core/compact`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
-- No header comments found in the key files.
+- `src/core/compact/threshold.js`: Re-export only: the one implementation is the runtime file delivered to projects. Add no logic here.
 
 ## Key files
-- `src/core/compact/threshold.js` exports buildCompactPressureState, buildCompactThresholds, buildThresholdCompactPlan, readCompactPressureState, registerOutputPressure, registerPromptPressure; imported by 5+ file(s)
 - `src/core/compact/index.js` exports appendCompactHistory, compactContextBlock, readCompactHistory, recordCompaction; imported by 5+ file(s)
 - `src/core/compact/contextBudget.js` exports deriveAutoCompactWindow, deriveCompactBudget, loadShippedCompactBudget; imported by 5+ file(s)
+- `src/core/compact/threshold.js`; imported by 5+ file(s)
 
 ## Entry points (imported from outside the module)
-- `src/core/compact/threshold.js` used by `src/core/memory/retrieval.js`, `src/core/status.js`, `tests/core/compactRuntimeParity.test.js` (+2)
-- `src/core/compact/index.js` used by `src/core/memory/retrieval.js`, `src/core/output/index.js`, `tests/audit/handoffContracts.test.js` (+1)
+- `src/core/compact/index.js` used by `src/core/memory/retrieval.js`, `tests/audit/handoffContracts.test.js`, `tests/core/autoCompactWindow.test.js` (+2)
 - `src/core/compact/contextBudget.js` used by `src/core/runtimeConfig.js`, `src/render/buildVariables.js`, `tests/audit/handoffContracts.test.js` (+2)
+- `src/core/compact/threshold.js` used by `src/core/memory/retrieval.js`, `src/core/status.js`, `tests/core/compactRuntimeParity.test.js` (+2)
 
 ## Mirrors and tests
 - mirror: `src/core/compact/threshold.js` -> `template_project/.claude/ukit/runtime/compact-threshold.mjs`

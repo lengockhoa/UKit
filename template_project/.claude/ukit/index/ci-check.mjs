@@ -516,17 +516,20 @@ const osOf = (jobName) => {
   const fam = (jobName.match(/^(ubuntu|windows|macos)/i) || [])[1]?.toLowerCase();
   return fam ? { family: fam, label: OS_LABEL[fam] } : null;
 };
-const stripAnsi = (s) => s.replace(/\u001b\[[0-9;]*m/g, '');
+// gh prints an escape byte of the log as the two characters "^[".
+const stripAnsi = (s) => s.replace(/(?:\u001b|\^\[)\[[0-9;]*m/g, '');
+// `gh run view --log` starts every line with "<job>\t<step>\t<timestamp> "; the job name itself holds spaces.
+const logText = (s) => stripAnsi(s).replace(/^(?:[^\t\n]*\t[^\t\n]*\t)?\uFEFF?\d{4}-\d\d-\d\dT[\d:.]+Z ?/gm, '');
 
 // The workflow runs vitest several times per job: sum EVERY "Tests ..." summary, never just the first.
 export function parseTestCounts(log) {
-  const all = [...stripAnsi(log).matchAll(/^\S*\s*Tests\s+([^\n(]*?)\s*\((\d+)\)/gm)];
+  const all = [...logText(log).matchAll(/^\s*Tests\s+([^\n(]*?)\s*\((\d+)\)/gm)];
   if (!all.length) return null;
   const n = (m, k) => Number((m[1].match(new RegExp(`(\\d+)\\s+${k}`)) || [0, 0])[1]);
   return all.reduce((t, m) => ({ passed: t.passed + n(m, 'passed'), failed: t.failed + n(m, 'failed'), skipped: t.skipped + n(m, 'skipped'), total: t.total + Number(m[2]) }), { passed: 0, failed: 0, skipped: 0, total: 0 });
 }
 export function skippedTestNames(log) {
-  return [...stripAnsi(log).matchAll(/(?:↓|SKIPPED|skipped)[:\s]+(.+)/g)].map((m) => m[1].trim()).filter((s) => s.length < 200).slice(0, 20);
+  return [...stripAnsi(log).matchAll(/(?:↓|SKIPPED|skipped)[:\s]+(.+)/g)].map((m) => m[1].trim()).filter((s) => s.length < 200 && !s.startsWith('(')).slice(0, 20);
 }
 export function failureEvidence(log) {
   return stripAnsi(log).split('\n').map((l) => l.replace(/^.*?\d{4}-\d\d-\d\dT[\d:.]+Z\s?/, '').trim())

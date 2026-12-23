@@ -159,6 +159,12 @@ fallback). The phases of the release check are planned in JS; the kernel's `sche
 design audit, dead-code, render, doc preflight, skill audit, doc contracts, consistency) start first. `--collect-all`
 (or `UKIT_VERIFY_COLLECT_ALL=1`) runs every phase and lists all failures; result.json stays `failed`.
 
+What is not run again: after a change, `run --changed` starts the tests whose inputs changed and keeps the other passes. A release check
+that failed can go on with `--resume <result.json>`: on the same bytes only the phases that did not pass run again (the test design audit
+and the security check always do). After any change to the files the release check runs all its phases again. Both release gates judge the
+exact candidate, so a phase that passed on other bytes is not a valid result for this one, and the publish guard refuses such a phase by
+name. A release check therefore does not get cheaper after a small change. Tests: `tests/trace/b48/l2-valid-actions.test.js`.
+
 ## Gate production (5.1.x)
 `node template_project/.claude/ukit/index/test-batches.mjs uve gate --evaluate` reads `docs/release/uve-evidence/shadow-*.json` (schema 2: immutable snapshot head/tree + rules hash) and writes
 `gate.json` with evidence ids, snapshot ids and producing version. Criteria (`GATE_CRITERIA` in `uve.mjs`): >= 20 comparisons, >= 5 with a real failing test, 0 confirmed misses, kinds shared-core /

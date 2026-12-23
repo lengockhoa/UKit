@@ -407,6 +407,13 @@ describe('bugs found during integration review (regressions)', () => {
     expect(parseTestCounts(log)).toEqual({ passed: 43, failed: 2, skipped: 1, total: 46 });
     expect(parseTestCounts('no summary')).toBeNull();
   });
+  it('counts the tests of a real `gh run view --log` line, whose job name holds spaces', () => {
+    const at = 'ubuntu-latest / node 22 / py 3.12\tUNKNOWN STEP\t2026-12-23T17:10:29.8584879Z ';
+    const line = `${at}\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m546 passed\u001b[39m\u001b[22m\u001b[2m | \u001b[22m\u001b[33m5 skipped\u001b[39m\u001b[90m (551)\u001b[39m`;
+    const other = `${at}\u001b[2m      Tests \u001b[22m \u001b[1m\u001b[32m25 passed\u001b[39m\u001b[22m\u001b[90m (25)\u001b[39m`;
+    expect(parseTestCounts(`${other}\n${line}\n`)).toEqual({ passed: 571, failed: 0, skipped: 5, total: 576 });
+    expect(parseTestCounts(`${other}\n${line}\n`.replaceAll('\u001b', '^['))).toEqual({ passed: 571, failed: 0, skipped: 5, total: 576 });
+  });
   it('BUG-02: status with an unauthenticated/unreachable gh reports GH_ERROR (non-zero path), not NO_TRACKED_RUN', async () => {
     env.deps.gh = () => ({ code: 1, stdout: '', stderr: 'gh auth login' });
     const r = await statusCheck({ root: env.tmp, args: A(['status']), deps: env.deps });

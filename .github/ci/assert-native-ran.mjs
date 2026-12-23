@@ -26,6 +26,9 @@ required.push('native strip parity with stripCommentsStringAware');
 required.push('cold state is uncertain (conservative); after a committed checkpoint the op proves unaffected tests');
 required.push('8 concurrent writers: generation advances only by committed writers');
 required.push('v2 ok result echoes requestId/candidateId/projectId');
+// The native program runs the batches itself; the end of its caller must end every process (process group / job object).
+required.push('a program gets its arguments as they are, without a shell');
+required.push('when the calling process is killed, the native program ends every process');
 for (const r of required) {
   const hit = tests.filter((t) => t.title.includes(r));
   if (!hit.length || hit.some((t) => t.status !== 'passed')) {

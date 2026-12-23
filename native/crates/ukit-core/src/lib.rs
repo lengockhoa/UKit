@@ -13,18 +13,22 @@
 //! - `select`: what happens to each test of a plan (runs, a stored pass stands
 //!   for it, or unaffected), from the import graph and the evidence store.
 //! - `judge`: the counts and the verdict of a finished run.
+//! - `execute`: runs the planned batches: starts, limits, cancels and repeats
+//!   their processes, in a two-way session with the caller (v2 only).
 //! - `strip`: read an explicit file list and return each with comments removed
 //!   (string/template/regex literals kept) for the import extractor.
 
 pub mod discover;
+pub mod execute;
 pub mod grep;
 pub mod hash;
 pub mod impact;
 pub mod judge;
 pub mod kept;
+pub mod process;
 pub mod protocol;
 pub mod schedule;
 pub mod select;
 pub mod strip;
 
-pub use protocol::{handle_request, handle_request_ctx, PROTOCOL_VERSION};
+pub use protocol::{handle_request, handle_request_ctx, handle_session, PROTOCOL_VERSION};

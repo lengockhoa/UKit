@@ -12,7 +12,10 @@
 //
 // Contract (never relaxed):
 //   * Every discovered test file runs. Memory/time thresholds only FLAG; they never skip, filter or kill tests.
-//   * One batch at a time, one fresh OS process per batch, in-batch workers only via the `workers` setting (default 1 = serial).
+//   * One fresh OS process per batch, in-batch workers only via the `workers` setting (default 1 = serial). One batch at a time,
+//     unless the project sets `parallelBatches`: then the native program runs that many side by side, fewer when memory or an
+//     enclosing job says so, and never two that name the same exclusive resource.
+//   * The native `execute` op starts, limits, cancels and repeats the processes; the JavaScript loop is the fallback without it.
 //   * Node adapters (vitest/jest) get NODE_COMPILE_CACHE under .ukit/storage/cache/node-compile unless the user set it (cache only).
 //   * Batches are whole files (native file paths, never name regexes) so module/file fixtures keep their lifecycle.
 //   * Verdict: PASS only when every inventory test is accounted for, no failure/error, every batch completed and no
@@ -33,6 +36,7 @@ import * as cov from './uve-coverage.mjs';
 import { DEFAULT_RECYCLE, killProcessTree, shouldRecycle } from './uve-worker-hygiene.mjs';
 import { redactFile, redactSaved, safeJson } from './lib/saved-text.mjs';
 import { describeAccess, fileAccess } from './uve-file-access.mjs';
+import { execute, executorReady } from './uve-execute.mjs';
 import { batchReceipt, batchRequest, confirmGone, negotiateProtocol, processTreeGone } from './uve-worker-protocol.mjs';
 import { ENVIRONMENT_FAILURES, environmentRecord, missingNeeds, runPreflight } from './uve-preflight.mjs';
 import { declaredNeeds } from './uve-evidence-inputs.mjs';
@@ -40,6 +44,7 @@ import { discoverIndexed, filesStamp, forgetCases, recordObservations } from './
 import { candidateDrift, candidateIntact, candidateManifest, createSnapshot, writeCandidate } from './uve-candidate.mjs';
 import { factsOf, langOf } from './lib/file-facts.mjs';
 import { extractImports, extractScriptContent } from './lib/index-core.mjs';
+import { workerMbFromHistory } from './uve-resources.mjs';
 import { isDirectRun, readJson, toPosix } from './lib/kit.mjs';
 
 export { ADAPTERS, adapterManifest };
@@ -713,7 +718,7 @@ export function aggregate({ inventory, batches, batchResults, guard = null, heav
 
 /** The native program counts the results and gives the verdict of the run; `aggregate` answers where it cannot run. */
 export async function judgeRun(summary, { inventory, batches, batchResults, changed = false, deferred = null, failFast = false, expected = [] }, { run = null, env = process.env } = {}) {
-  const request = { files: inventory.files, ids: inventory.ids ?? null, planned: batches.map((b) => ({ index: b.index, files: b.files })), changed, deferred: Boolean(deferred), failFast, expected,
+  const request = { files: inventory.files, ids: inventory.ids ?? null, planned: batches.map((b) => ({ index: b.index, files: b.files })), changed, deferred: Boolean(deferred), failFast, expected, flaky: [...new Set((summary.flaky ?? []).map((x) => x.file))],
     batches: batchResults.map((b) => ({ index: b.index, complete: b.complete === true, exit: Number.isInteger(b.exitCode) ? b.exitCode : null, files: b.files, fileErrors: (b.fileErrors ?? []).map((e) => e.file ?? null), results: (b.results ?? []).map((r) => [r.id, r.file ?? null, String(r.outcome)]) })) };
   let r;
   try { r = run || uve.nativeIsOurs({ env }) ? await (run ?? (await import('./lib/native.mjs')).runNativeOp)('judge', request, { timeoutMs: 20_000, env }) : { ok: false, reason: uve.NOT_OURS }; } catch (e) { r = { ok: false, reason: String(e?.message ?? e).slice(0, 200) }; }
@@ -722,6 +727,7 @@ export async function judgeRun(summary, { inventory, batches, batchResults, chan
   Object.assign(summary, { counts: Object.fromEntries([...new Set([...Object.keys(summary.counts), ...Object.keys(v.counts)])].map((o) => [o, v.counts[o] ?? 0])), reported: v.reported, failedIds: v.failedIds, unaccounted: v.unaccounted, unaccountedFiles: v.unaccountedFiles, verdict: v.verdict, exitCode: EXIT[v.verdict], judge: { backend: 'native', reason: null } });
   summary.batches.incomplete = v.incomplete; summary.batches.notRun = v.notRun;
   Object.defineProperty(summary.judge, 'receipt', { value: { ...v.receipt, expected }, enumerable: false }); // for reconcileReceipt; the files are in the plan already
+  if (Array.isArray(v.evidence)) Object.defineProperty(summary.judge, 'evidence', { value: new Set(v.evidence), enumerable: false });
   return summary;
 }
 
@@ -985,8 +991,16 @@ export function coverageEnv(ctx, adapter, batch, dir) {
 // Evidence gate used by this runner: UVE's fileOk plus "no test needed a retry". Retries never become a cached pass.
 // Critical tests are never auto-quarantined: there is no quarantine feature, a flaky test stays in the universe and is reported.
 export const evidenceOk = (r) => uve.fileOk(r) && !r?.flaky && !r?.snapshotMutated;
+// Which passes may be stored is the native judge's answer; the rule above stands in where no native program judged the run.
+const storable = (summary) => (f) => { const r = summary.fileResults?.[f]; return summary.judge?.evidence ? summary.judge.evidence.has(f) && !r?.snapshotMutated : evidenceOk(r); };
 
-export async function runBatch(ctx, adapter, batch, { wrap = (usableWrap ??= { value: usableTimeWrapper() }).value } = {}) {
+export async function runBatch(ctx, adapter, batch, options = {}) {
+  const p = prepareBatch(ctx, adapter, batch, options);
+  return p.result ?? p.finish(await spawnBatch(p.spec));
+}
+// Everything about one process of a batch except running it: its command, and what its report says once it has ended. Both the
+// native program and spawnBatch run it.
+function prepareBatch(ctx, adapter, batch, { wrap = (usableWrap ??= { value: usableTimeWrapper() }).value } = {}) {
   const dir = path.join(ctx.runDir, `batch-${String(batch.index).padStart(3, '0')}`);
   fs.mkdirSync(dir, { recursive: true });
   const report = path.join(dir, 'report.json'); fs.rmSync(report, { force: true }); // a second process of the same batch must not add to the first one's report
@@ -997,7 +1011,7 @@ export async function runBatch(ctx, adapter, batch, { wrap = (usableWrap ??= { v
   const agreed = negotiateProtocol(adapter.protocols ?? [adapterManifest(adapter.name)?.protocol ?? 1]);
   if (!agreed.ok) {
     fs.rmSync(tmp, { recursive: true, force: true });
-    return { index: batch.index, files: batch.files, cases: batch.cases, durationMs: 0, exitCode: null, signal: null, timedOut: false, complete: false, failureKind: 'protocol-mismatch', error: agreed.error, peakRss: null, peakRssSource: 'unknown', results: [], fileErrors: [], fileMs: null, liveThreads: [], liveChildren: [], msPerTest: null, silentFiles: [...batch.files] };
+    return { result: { index: batch.index, files: batch.files, cases: batch.cases, durationMs: 0, exitCode: null, signal: null, timedOut: false, complete: false, failureKind: 'protocol-mismatch', error: agreed.error, peakRss: null, peakRssSource: 'unknown', results: [], fileErrors: [], fileMs: null, liveThreads: [], liveChildren: [], msPerTest: null, silentFiles: [...batch.files] } };
   }
   const command = adapter.batchCommand(batch.workers != null ? { ...ctx, workers: batch.workers } : ctx, batch.selectors ?? batch.files, report);
   const covEnv = coverageEnv(ctx, adapter, batch, dir);
@@ -1008,7 +1022,10 @@ export async function runBatch(ctx, adapter, batch, { wrap = (usableWrap ??= { v
   const t0 = Date.now();
   const req = batchRequest({ framework: adapter.name, files: batch.files, file: path.join(dir, 'request.json'), projectId: uve.projectId(ctx.projectRoot ?? ctx.root), snapshotId: ctx.snapshotId ?? ctx.runId, candidateId: ctx.candidateId ?? ctx.runId, actionId: `batch-${batch.index}`, timeoutMs: ctx.timeoutMs,
     inputs: { files: ctx.candidateFiles ?? [], fixtures: ctx.candidateFixtures ?? [], ...(batch.selectors ? { selectors: batch.selectors } : {}), runtime: { node: process.versions.node, workers: batch.workers ?? ctx.workers ?? 1, reuse: ctx.reuse === true }, expectedOutputs: [/^json/.test(String(adapterManifest(adapter.name)?.control.structuredResult)) ? 'report.json' : 'output.log'] } });
-  let proc = await spawnBatch({ ...command, signal: ctx.signal, env: { UKIT_UVE_COV_DIR: '', ...compileCacheEnv(ctx, adapter), ...command.env, ...covEnv.env, UKIT_TEST_TMPDIR: tmp, ...(eventsFile ? { UKIT_BATCH_EVENTS: eventsFile } : {}) }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap, guard: ctx.fileAccess?.prefix, scratch: tmp, eventsFile, fileTimeoutMs: ctx.fileTimeoutMs, onEvents: ctx.onEvent ? (list) => { for (const e of list) if (e.event === 'file-start' || e.event === 'file-end') { const { stateChanged, ...rest } = named(e); ctx.onEvent({ ...rest, batch: batch.index }); } } : null });
+  const spec = { ...command, signal: ctx.signal, env: { UKIT_UVE_COV_DIR: '', ...compileCacheEnv(ctx, adapter), ...command.env, ...covEnv.env, UKIT_TEST_TMPDIR: tmp, ...(eventsFile ? { UKIT_BATCH_EVENTS: eventsFile } : {}) }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap, guard: ctx.fileAccess?.prefix, scratch: tmp, eventsFile, fileTimeoutMs: ctx.fileTimeoutMs, onEvents: ctx.onEvent ? (list) => { for (const e of list) if (e.event === 'file-start' || e.event === 'file-end') { const { stateChanged, ...rest } = named(e); ctx.onEvent({ ...rest, batch: batch.index }); } } : null };
+  return { spec, finish: (proc) => finishBatch(ctx, adapter, batch, { dir, report, logFile, tmp, wrap, covEnv, req, named, t0 }, proc) };
+}
+function finishBatch(ctx, adapter, batch, { dir, report, logFile, tmp, wrap, covEnv, req, named, t0 }, proc) {
   const durationMs = Date.now() - t0;
   const log = tailOf(logFile) ?? ''; // what the time wrapper adds stands at the end; the rest stays on disk, whatever its size
   const parsed = adapter.parseReport(ctx, batch.files, report);
@@ -1147,6 +1164,8 @@ export function makeContext(args, root) {
     batchCases: args.batchCases ?? config.batchCases ?? null,
     workers: learn ? 1 : (() => { const w = args.workers ?? config.workers ?? 1; return Number.isInteger(w) && w >= 1 ? w : 1; })(),
     criticalFreeMb: args.criticalFreeMb ?? config.criticalFreeMb ?? DEFAULTS.criticalFreeMb,
+    // Batches side by side (native program only; the JavaScript path runs them one after another with the same verdict).
+    parallelBatches: !learn && Number.isInteger(config.parallelBatches) && config.parallelBatches > 1 ? config.parallelBatches : 1,
     // How long a batch waits for memory before the run is deferred (INCOMPLETE); a project may shorten or extend it.
     lowMemWaitMs: Number.isFinite(config.lowMemWaitMs) && config.lowMemWaitMs >= 0 ? config.lowMemWaitMs : DEFAULTS.lowMemWaitMs,
     persistentWorkers: learn ? false : args.persistentWorkers ?? (typeof config.persistentWorkers === 'boolean' ? config.persistentWorkers : DEFAULTS.persistentWorkers),
@@ -1338,7 +1357,7 @@ export async function runSuite(ctx, framework, deps = {}) {
   const exclusiveResources = Object.keys(resourceMap(ctx.config)).sort();
   // A release verification goes ahead of ordinary runs; UKIT_UVE_PRIORITY=urgent marks one urgent run. Both only a bounded number of times in a row.
   const priority = uve.purposeFromEnv() === 'release' ? 'release' : process.env.UKIT_UVE_PRIORITY ?? 'normal'; // an unknown name counts as normal
-  const slot = await (deps.acquireSlot ?? acquireSlot)({ project: ctx.root, priority, exclusiveResources, memEstimateMb: predictMemMb(rssKey), timeoutMs: Number(process.env.UKIT_UVE_SLOT_TIMEOUT_MS) || 600_000, ...(ctx.signal ? { signal: ctx.signal, installHandlers: false } : {}) });
+  const slot = await (deps.acquireSlot ?? acquireSlot)({ project: ctx.root, priority, exclusiveResources, memEstimateMb: predictMemMb(rssKey) * (ctx.parallelBatches ?? 1), timeoutMs: Number(process.env.UKIT_UVE_SLOT_TIMEOUT_MS) || 600_000, ...(ctx.signal ? { signal: ctx.signal, installHandlers: false } : {}) });
   if (!slot.ok) {
     return { runId: ctx.runId, framework, verdict: 'INCOMPLETE', exitCode: EXIT.INCOMPLETE, error: slot.detail, ...(slot.cancelled ? { cancelled: { signal: ctx.signal?.reason ?? null, beforeBatch: 1 } } : { busy: true }) };
   }
@@ -1392,14 +1411,19 @@ export async function runWithReuseGate(ctx, adapter, batch, worker, deps = {}) {
 export async function runInCleanState(ctx, adapter, batch, worker, deps = {}, again = false) {
   const first = await runWithReuseGate(ctx, adapter, batch, worker, deps);
   const from = first.complete && first.dirty ? first.ran.indexOf(first.dirty[0].file) : -1; const later = from < 0 ? [] : first.ran.slice(from + 1).filter((f) => f !== first.dirty[0].file);
-  if (!later.length || ctx.signal?.aborted) return first;
-  const redo = new Set(later); const own = (x) => !redo.has(x.file);
-  const part = (files) => runInCleanState(ctx, adapter, { ...batch, files, ...(batch.selectors ? { selectors: batch.selectors.filter((id) => files.includes(id.split('::')[0])) } : {}) }, worker, deps, true);
+  if (!later.length) return first;
+  if (ctx.signal?.aborted) return unfinished(first, ctx);
+    const part = (files) => runInCleanState(ctx, adapter, { ...batch, files, ...(batch.selectors ? { selectors: batch.selectors.filter((id) => files.includes(id.split('::')[0])) } : {}) }, worker, deps, true);
   // Once together; when that leaves changes as well, one process per file, so the work stays linear in the number of files.
   let second = null; for (const files of again ? later.map((f) => [f]) : [later]) { const next = await part(files); second = second ? joinResults(second, next) : next; if (!next.complete) break; }
-  const kept = { ...first, results: first.results.filter(own), fileErrors: first.fileErrors.filter(own), silentFiles: first.silentFiles.filter((f) => !redo.has(f)), dirty: [first.dirty[0]], rerun: [{ files: later, after: first.dirty[0].file, changed: first.dirty[0].changed }] };
-  return joinResults(kept, second);
+  return joinResults(withoutFiles(first, later), second);
 }
+const withoutFiles = (r, files) => {
+  const redo = new Set(files); const own = (x) => !redo.has(x.file);
+  return { ...r, results: r.results.filter(own), fileErrors: r.fileErrors.filter(own), silentFiles: r.silentFiles.filter((f) => !redo.has(f)), dirty: [r.dirty[0]], rerun: [{ files, after: r.dirty[0].file, changed: r.dirty[0].changed }] };
+};
+// Cancelled before the process whose result was to count: what is known so far proves nothing.
+const unfinished = (r, ctx) => ({ ...r, complete: false, cancelled: true, failureKind: 'cancelled', error: `cancelled by ${ctx.signal?.reason ?? 'the caller'}` });
 // Two processes that answer for one batch: the later one decides how it ended, everything measured is kept.
 function joinResults(a, b) {
   const most = (k) => (a[k] == null && b[k] == null ? null : Math.max(a[k] ?? 0, b[k] ?? 0)); const both = (k) => [...(a[k] ?? []), ...(b[k] ?? [])];
@@ -1412,7 +1436,7 @@ async function runSuiteLeased(ctx, framework, deps = {}) {
   const lease = (deps.leaseWorkers ?? (await import('./uve-resources.mjs')).leaseWorkers)(ctx);
   if (!lease) return runSuiteInner(ctx, framework, deps);
   try {
-    const out = await runSuiteInner({ ...ctx, workers: lease.slots }, framework, deps);
+    const out = await runSuiteInner({ ...ctx, workers: lease.slots, parallelBatches: 1 }, framework, deps); // the lease covers one batch's workers
     return { ...out, workerLease: { slots: lease.slots, budget: lease.budget, holders: lease.holders, reason: lease.reason } };
   } finally { lease.release(); }
 }
@@ -1463,6 +1487,62 @@ function finishCandidate(ctx, out) {
   return out;
 }
 
+// What the native program needs to know about a finished process to decide what happens next.
+const reportOf = (r) => ({
+  complete: r.complete, cancelled: r.cancelled === true, failures: [...r.results.filter((x) => x.outcome === 'failed' || x.outcome === 'error'), ...r.fileErrors].map((x) => x.file ?? null),
+  silent: r.silentFiles, dirtyFile: r.dirty?.[0]?.file ?? null, ran: r.ran ?? [], peakMb: toMb(r.peakRss),
+});
+// The batches of one run, executed by the native program. `native: false` = it cannot (or an executor was passed in): the loop in
+// runCandidate runs them with the same rules. Once a process was started the run is never repeated the other way.
+async function runNatively(ctx, adapter, batches, worker, deps) {
+  const js = (reason) => ({ native: false, execution: { backend: 'js', reason } });
+  if (deps.runBatch || deps.waitForMemory) return js('executor passed in');
+  if (ctx.signal?.aborted) return js('cancelled');
+  const ready = await executorReady({ ours: uve.nativeIsOurs({ env: process.env }) });
+  if (!ready.native) return js(ready.reason);
+  const uses = Object.entries(resourceMap(ctx.config)); const byIndex = new Map(batches.map((b) => [b.index, b]));
+  const workers = Math.max(ctx.workers ?? 1, ...batches.map((b) => b.workers ?? 1)); const decl = reuseDeclaration((deps.manifestFor ?? adapterManifest)(adapter.name));
+  const policy = ctx.recyclePolicy ?? DEFAULT_RECYCLE; const answers = new Map(); const results = new Map(); const open = new Set();
+  const request = {
+    batches: batches.map((b) => ({ index: b.index, files: b.files, reuse: b.reuse === true, exclusive: uses.filter(([, at]) => b.files.some((f) => at.some((x) => f.startsWith(x)))).map(([name]) => name) })),
+    failFast: ctx.failFast === true, parallel: ctx.parallelBatches ?? 1, workers, workerMb: workerMbFromHistory(ctx.storage),
+    memory: { criticalFreeMb: ctx.criticalFreeMb ?? 0, maxWaitMs: ctx.lowMemWaitMs ?? DEFAULTS.lowMemWaitMs, pollMs: DEFAULTS.lowMemPollMs },
+    reuse: ctx.persistentWorkers && adapter.reuseArgs ? { refused: decl.declared ? null : decl.reason, maxActions: policy.maxActions, maxRssMb: policy.maxRssMb } : null,
+  };
+  const close = (index, runs, complete) => {
+    let result = null;
+    for (const { id, without } of runs) { const r = without.length ? withoutFiles(answers.get(id), without) : answers.get(id); result = result ? joinResults(result, r) : r; answers.delete(id); }
+    if (!complete && result.complete) result = unfinished(result, ctx);
+    open.delete(index); results.set(index, result);
+    ctx.onEvent?.({ event: 'batch-end', batch: index, complete: result.complete, reported: result.results.length, failed: failCount(result), durationMs: result.durationMs });
+    deps.onBatch?.(result, batches.length);
+  };
+  const lastOf = new Map(); // batch → the process that answered last
+  const out = await execute(request, {
+    signal: ctx.signal, candidateId: ctx.candidateId ?? ctx.runId,
+    prepare: (need) => {
+      const whole = byIndex.get(need.batch); const part = need.files.length === whole.files.length ? whole : { ...whole, files: need.files, ...(whole.selectors ? { selectors: whole.selectors.filter((id) => need.files.includes(id.split('::')[0])) } : {}) };
+      const batch = need.workers < (part.workers ?? ctx.workers ?? 1) ? { ...part, workers: need.workers } : part;
+      const keep = (r) => { answers.set(need.id, r); lastOf.set(need.batch, need.id); return reportOf(r); };
+      const p = prepareBatch(need.reuse ? { ...ctx, reuse: true } : ctx, adapter, batch);
+      return p.result ? { report: keep(p.result) } : { spec: p.spec, finish: (proc) => keep(p.finish(proc)) };
+    },
+    onFrame: (f) => {
+      if (f.event === 'batch-start') { open.add(f.batch); ctx.onEvent?.({ event: 'batch-start', batch: f.batch, of: batches.length, files: f.files }); }
+      if (f.event === 'batch-end') close(f.batch, f.runs, f.complete);
+    },
+  });
+  if (!out.ok && !out.started) return js(`native: ${out.reason}`);
+  if (!out.ok) for (const index of [...open]) if (lastOf.has(index)) close(index, [{ id: lastOf.get(index), without: [] }], false);
+  const { stopped = null, reuse = null } = out; const first = batches.find((b) => !results.has(b.index))?.index; let deferred = null;
+  if (!out.ok) deferred = first == null ? null : `the native program ended (${out.reason}) before batch ${first}; remaining batches not started`;
+  else if (stopped?.reason === 'cancelled') deferred = `cancelled by ${ctx.signal?.reason ?? 'the caller'} before batch ${stopped.batch}; remaining batches not started`;
+  else if (stopped?.reason === 'memory') deferred = lowMemory({ freeMb: stopped.freeMb, waitedMs: stopped.waitedMs }, ctx, stopped.batch);
+  if (reuse) Object.assign(worker, { reusedBatches: reuse.reusedBatches, fallbacks: reuse.fallbacks, dirty: reuse.retired, ...(reuse.recycled ? { recycleReason: reuse.recycled } : {}) });
+  return { native: true, results: batches.map((b) => results.get(b.index)).filter(Boolean), deferred, failFastStopped: stopped?.reason === 'fail-fast' ? stopped.batch : null, execution: { backend: 'native', reason: out.ok ? null : out.reason, ...out.limits } };
+}
+const lowMemory = (mem, ctx, index) => `available memory ${mem.freeMb} MB stayed below ${ctx.criticalFreeMb} MB for ${Math.round(mem.waitedMs / 1000)} s before batch ${index}; remaining batches not started — free memory and rerun`;
+
 async function runCandidate(ctx, framework, deps = {}) {
   const adapter = ADAPTERS[framework];
   const startedAt = new Date().toISOString();
@@ -1481,10 +1561,13 @@ async function runCandidate(ctx, framework, deps = {}) {
   const worker = { actions: 0, dirty: false, fallbacks: [], reusedBatches: 0 };
   let deferred = null;
   let failFastStopped = null;
-  for (const batch of batches) {
+  const ran = await runNatively(ctx, adapter, batches, worker, deps);
+  if (ran.native) ({ deferred, failFastStopped } = ran);
+  if (ran.native) batchResults.push(...ran.results);
+  else for (const batch of batches) {
     if (ctx.signal?.aborted) { deferred = `cancelled by ${ctx.signal.reason} before batch ${batch.index}; remaining batches not started`; break; }
     const mem = await (deps.waitForMemory ?? waitForMemory)({ criticalFreeMb: ctx.criticalFreeMb, maxWaitMs: ctx.lowMemWaitMs ?? DEFAULTS.lowMemWaitMs, pollMs: DEFAULTS.lowMemPollMs, signal: ctx.signal });
-    if (!mem.ok) { deferred = `available memory ${mem.freeMb} MB stayed below ${ctx.criticalFreeMb} MB for ${Math.round(mem.waitedMs / 1000)} s before batch ${batch.index}; remaining batches not started — free memory and rerun`; break; }
+    if (!mem.ok) { deferred = lowMemory(mem, ctx, batch.index); break; }
     ctx.onEvent?.({ event: 'batch-start', batch: batch.index, of: batches.length, files: batch.files.length });
     const result = await runInCleanState(ctx, adapter, batch, worker, deps);
     ctx.onEvent?.({ event: 'batch-end', batch: batch.index, complete: result.complete, reported: result.results.length, failed: failCount(result), durationMs: result.durationMs });
@@ -1500,7 +1583,7 @@ async function runCandidate(ctx, framework, deps = {}) {
   summary.oversized = planned.oversized;
   if (planned.collection) summary.collection = { ...planned.collection, recollected };
   if (planned.failFirst) summary.failFirst = planned.failFirst;
-  summary.isolationPolicy = policy; summary.planner = planned.planner;
+  summary.isolationPolicy = policy; summary.planner = planned.planner; summary.execution = ran.execution;
   if (ctx.fileAccess.mode === 'restricted') { const { prefix, ...access } = ctx.fileAccess; summary.fileAccess = access; } // eslint-disable-line no-unused-vars
   if (ctx.persistentWorkers) summary.persistentWorkers = { reusedBatches: worker.reusedBatches, fallbacks: worker.fallbacks, retired: worker.dirty, ...(worker.recycleReason ? { recycled: worker.recycleReason } : {}) };
   summary.fileResults = uve.fileResultsOf(batchResults, batches.filter((b) => summary.batches.notRun.includes(b.index)).flatMap((b) => b.files));
@@ -1508,7 +1591,7 @@ async function runCandidate(ctx, framework, deps = {}) {
   for (const x of summary.flaky) if (summary.fileResults[x.file]) summary.fileResults[x.file].flaky = (summary.fileResults[x.file].flaky ?? 0) + 1;
   if (ctx.learnCoverage) {
     try {
-      summary.coverageLearning = cov.learnFromBatches({ root: ctx.root, batches: batchResults, fileOk: (f) => evidenceOk(summary.fileResults[f]), isSafeDir: (d) => uve.stateDirSafe(ctx.root, d), exclude: [ctx.runDir, ctx.pluginDir], provenance: { runner: framework, runnerVersion: runnerVersion(ctx.root, framework), node: process.versions.node, runId: ctx.runId } });
+      summary.coverageLearning = cov.learnFromBatches({ root: ctx.root, batches: batchResults, fileOk: storable(summary), isSafeDir: (d) => uve.stateDirSafe(ctx.root, d), exclude: [ctx.runDir, ctx.pluginDir], provenance: { runner: framework, runnerVersion: runnerVersion(ctx.root, framework), node: process.versions.node, runId: ctx.runId } });
     } catch (e) { summary.coverageLearning = { recorded: 0, error: String(e?.message ?? e).slice(0, 200) }; }
     for (const b of batchResults) if (b.covDir) fs.rmSync(b.covDir, { recursive: true, force: true });
   }
@@ -1793,6 +1876,15 @@ export function analyzeSeries(values) {
   return { samples: v.length, pass1GrowthMb: mb(growth1), pass2GrowthMb: mb(growth2), perTestPass2Mb: mb(perStep2), verdict };
 }
 
+// One process outside a test run, held to the same limits by the same executor.
+async function runAlone(ctx, spec) {
+  if (ctx.signal?.aborted || !(await executorReady({ ours: uve.nativeIsOurs({ env: process.env }) })).native) return spawnBatch(spec);
+  let proc = null;
+  const out = await execute({ batches: [{ index: 1, files: [] }] }, { signal: ctx.signal, prepare: () => ({ spec, finish: (p) => { proc = p; return { complete: true }; } }) });
+  if (!proc && !out.ok && !out.started) return spawnBatch(spec);
+  return proc ?? { code: null, signal: null, error: out.reason ?? 'cancelled before it started', timedOut: false, events: [], ...(ctx.signal?.aborted ? { cancelled: true } : {}) };
+}
+
 export async function detectLeaks(ctx, framework, file) {
   const adapter = ADAPTERS[framework];
   if (!adapter.leakCommand) return { verdict: 'UNSUPPORTED', exitCode: EXIT.INCOMPLETE, error: `${framework} adapter has no leak sampler` };
@@ -1800,7 +1892,7 @@ export async function detectLeaks(ctx, framework, file) {
   const cmd = adapter.leakCommand(ctx, toPosix(file), samples);
   const logFile = path.join(ctx.runDir, 'leak.log');
   const eventsFile = path.join(ctx.runDir, 'leak-events.jsonl');
-  const proc = await spawnBatch({ ...cmd, signal: ctx.signal, env: { ...cmd.env, UKIT_LEAK_SAMPLES: samples, UKIT_BATCH_EVENTS: eventsFile }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap: null, eventsFile });
+  const proc = await runAlone(ctx, { ...cmd, signal: ctx.signal, env: { ...cmd.env, UKIT_LEAK_SAMPLES: samples, UKIT_BATCH_EVENTS: eventsFile }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap: null, eventsFile });
   let rows = [];
   try { rows = fs.readFileSync(samples, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch { rows = []; }
   let series; let resourceFindings = [];
@@ -2122,7 +2214,7 @@ export async function uveChanged(ctx, args, framework, root) {
   plan.counts = uve.assertInvariant(universe, plan.files);
   // Never record pass evidence from an UNSAFE run (guarded path changed), same rule as the full run.
   const stored = performance.now();
-  if (rec.verdict !== 'UNSAFE') out.uveEvidence = uve.recordEvidence(root, plan, summary, rec.passed.filter((f) => evidenceOk(summary.fileResults[f])), { runner });
+  if (rec.verdict !== 'UNSAFE') out.uveEvidence = uve.recordEvidence(root, plan, summary, rec.passed.filter(storable(summary)), { runner });
   const stable = uve.planStillCurrent(root, plan) && changedSetStable(root, args, plan);
   // Warm the native checkpoint ("last verified state") only after a clean PASS on a tree that did not move during the run.
   // planStillCurrent re-hashes only the planned changed set; a file edited mid-run outside that set (whose dependents were
@@ -2244,7 +2336,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
       result.runDir = toPosix(path.relative(root, ctx.runDir));
       // Never record pass evidence from an UNSAFE run (review F3).
       if (result.fileResults && result.verdict !== 'UNSAFE') {
-        const passed = Object.keys(result.fileResults).filter((f) => evidenceOk(result.fileResults[f]));
+        const passed = Object.keys(result.fileResults).filter(storable(result));
         const runner = { name: chosen.framework, version: frozen?.runner.version ?? result.frameworkVersion };
         if (result.verdict === 'PASS' && !args.extra.length && !args.focus.length && !args.learnCoverage) writeFullBaseline(root, { framework: chosen.framework, files: Object.keys(result.fileResults).length, durationMs: Math.round(performance.now() - started) }); // the whole command, as for `run --changed`
         result.uveEvidence = uve.recordEvidence(root, frozen?.plan ?? null, result, passed, { runner });

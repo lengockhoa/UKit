@@ -1197,7 +1197,7 @@
     {"id":"L680","textSha":"245387834e165aa6","status":"done","evidence":["r16","r7","r364","r1"],"gap":""},
     {"id":"L681","textSha":"478225f264c0d51b","status":"done","evidence":["r365","r366","r151","r1"],"gap":""},
     {"id":"L682","textSha":"2b7d3f13bbab2f76","status":"done","evidence":["r471","r1"],"gap":""},
-    {"id":"L683","textSha":"b912b2c95ad78208","status":"partial","evidence":["r1"],"gap":"Impact propagation, test selection, batch planning, run verdicts, file discovery and hashing in batches from 250 files run in Rust. Parsing imports into the graph and writing the index are JavaScript; the Rust program receives the graph as input."},
+    {"id":"L683","textSha":"b912b2c95ad78208","status":"partial","evidence":["r1"],"gap":"Impact propagation, test selection, batch planning, the execution of batches, run verdicts, file discovery and hashing in batches from 250 files run in Rust. Parsing imports into the graph and writing the index are JavaScript; the Rust program receives the graph as input."},
     {"id":"L684","textSha":"749062c2ede6d707","status":"done","evidence":["r367","r368","r369","r1"],"gap":""},
     {"id":"L685","textSha":"728330d677928c4e","status":"done","evidence":["r466","r468","r469","r1"],"gap":""},
     {"id":"L686","textSha":"83f59b81e075f7eb","status":"done","evidence":["r370","r371","r372","r1"],"gap":""},

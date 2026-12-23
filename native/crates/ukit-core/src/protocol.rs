@@ -1,9 +1,11 @@
 use std::sync::atomic::AtomicBool;
+use std::sync::mpsc::Receiver;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::discover::{discover, DiscoverRequest};
+use crate::execute::{execute, ExecuteRequest};
 use crate::grep::{grep, GrepRequest};
 use crate::hash::{hash, HashRequest};
 use crate::impact::{impact, Ctx, ImpactRequest};
@@ -16,7 +18,7 @@ use crate::strip::{strip, StripRequest};
 /// an artifact whose handshake reports a different protocol.
 pub const PROTOCOL_VERSION: u32 = 1;
 
-pub const CAPABILITIES: &[&str] = &["discover", "hash", "grep", "strip", "impact", "schedule", "select", "judge"];
+pub const CAPABILITIES: &[&str] = &["discover", "hash", "grep", "strip", "impact", "schedule", "select", "judge", "execute"];
 /// Protocol versions this binary can speak. `protocol` in the handshake stays
 /// 1 (legacy loaders compare it for equality); v2 clients read `protocols`.
 pub const SUPPORTED_PROTOCOLS: &[u32] = &[1, 2];
@@ -87,15 +89,20 @@ pub fn handle_request(raw: &[u8]) -> Value {
 /// Full entry point: v2 envelopes (`"v":2`) get the v2 response frame, with
 /// optional progress frames through `ctx.emit`; everything else is v1.
 pub fn handle_request_ctx(raw: &[u8], ctx: &Ctx) -> Value {
+    handle_session(raw, ctx, None)
+}
+
+/// The same for a transport that keeps its input open: `inbox` carries the lines after the request.
+pub fn handle_session(raw: &[u8], ctx: &Ctx, inbox: Option<&Receiver<Value>>) -> Value {
     if raw.len() > MAX_REQUEST_BYTES {
         return error("payload-too-large", format!("request {} > {MAX_REQUEST_BYTES} bytes", raw.len()));
     }
     if let Ok(v) = serde_json::from_slice::<Value>(raw) {
         if v.get("v").and_then(|x| x.as_u64()).is_some() {
-            return handle_v2(&v, ctx);
+            return handle_v2(&v, ctx, inbox);
         }
     }
-    handle_v1(raw, ctx)
+    handle_v1(raw, ctx, None)
 }
 
 fn v2_frame(req: &Value, status: &str, ok: bool, payload: Value, err: Option<(&str, String)>) -> Value {
@@ -113,7 +120,7 @@ fn v2_frame(req: &Value, status: &str, ok: bool, payload: Value, err: Option<(&s
     f
 }
 
-fn handle_v2(req: &Value, ctx: &Ctx) -> Value {
+fn handle_v2(req: &Value, ctx: &Ctx, inbox: Option<&Receiver<Value>>) -> Value {
     let v = req.get("v").and_then(|x| x.as_u64()).unwrap_or(0);
     if v != 2 {
         return v2_frame(req, "infra-failure", false, Value::Null, Some(("version-mismatch", format!("request v{v}, native speaks 2"))));
@@ -140,7 +147,7 @@ fn handle_v2(req: &Value, ctx: &Ctx) -> Value {
     obj.insert("op".into(), json!(op));
     let raw = serde_json::to_vec(&payload).unwrap_or_default();
     let started = std::time::Instant::now();
-    let out = handle_v1(&raw, ctx);
+    let out = handle_v1(&raw, ctx, inbox);
     if out.get("cancelled").and_then(|x| x.as_bool()) == Some(true) {
         return v2_frame(req, "cancelled", false, Value::Null, None);
     }
@@ -163,7 +170,7 @@ fn handle_v2(req: &Value, ctx: &Ctx) -> Value {
     bad(code, msg)
 }
 
-fn handle_v1(raw: &[u8], ctx: &Ctx) -> Value {
+fn handle_v1(raw: &[u8], ctx: &Ctx, inbox: Option<&Receiver<Value>>) -> Value {
     let envelope: Envelope = match serde_json::from_slice(raw) {
         Ok(v) => v,
         Err(e) => return error("bad-request", format!("invalid request envelope: {e}")),
@@ -209,6 +216,10 @@ fn handle_v1(raw: &[u8], ctx: &Ctx) -> Value {
         "judge" => match serde_json::from_slice::<JudgeRequest>(raw) {
             Ok(req) => judge(&req),
             Err(e) => error("bad-request", format!("invalid judge request: {e}")),
+        },
+        "execute" => match serde_json::from_slice::<ExecuteRequest>(raw) {
+            Ok(req) => execute(&req, ctx, inbox),
+            Err(e) => error("bad-request", format!("invalid execute request: {e}")),
         },
         other => error("unknown-op", format!("unsupported op: {other}")),
     }

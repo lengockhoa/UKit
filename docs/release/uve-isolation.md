@@ -43,6 +43,8 @@ changes (`checkAction` / `detectLeaks`, uses `process.getActiveResourcesInfo` / 
 reports what it could not observe). A dirty worker is retired. Recycling (`shouldRecycle`) is by action count (50) or RSS
 (1024 MB) and never while an action is in flight. Tree kill: POSIX process group; Windows `taskkill /pid N /T /F`
 (unit-tested by injection only; not executed on Windows).
+The batch processes of `test-batches.mjs run` are started and stopped by the native `execute` op when the program is present:
+a process group on Unix, a job object that closes with the program on Windows (`native/crates/ukit-core/src/process.rs`).
 
 ## Benchmark (real tests: the 20 smallest of `tests/index`, 267 cases, vitest 2.1.9, node 22, 10 CPUs, darwin)
 | mode | wall ms | notes |
