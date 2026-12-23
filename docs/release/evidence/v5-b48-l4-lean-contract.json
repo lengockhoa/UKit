@@ -1,0 +1,394 @@
+{
+ "purpose": "What the lean change of V5-13/V5-15 must do, written and committed before the change and before its comparison ran. tests/trace/b48/l4-lean-*.test.js read this file, the git history and the captures.",
+ "writtenOn": "2026-12-23",
+ "baseCommit": "e156c55a4a7ca0328820748685bd55abb13aa889",
+ "master": {
+  "V5-13": {
+   "sources": [
+    {
+     "ref": "UKit-v5-ALL-PROMPTS.txt#L6063-6562",
+     "sha256": "5098556b6cf6dd2422006502ac38f9ddf9d1ea52d9c9e0dca14404a3f1b1d34e",
+     "bytes": 58223,
+     "requirements": 500
+    }
+   ],
+   "title": "001. [UKit v5 | V5-13 | Apply Lean Code with verified cleanup and preserved coverage] Implement and "
+  },
+  "V5-15": {
+   "sources": [
+    {
+     "ref": "UKit-v5-ALL-PROMPTS.txt#L7069-7568",
+     "sha256": "ac24a14f50751e9325132c9dd8411e33cb354fb38ee6b55699a7462b5c605d52",
+     "bytes": 57319,
+     "requirements": 500
+    }
+   ],
+   "title": "001. [UKit v5 | V5-15 | Control scope and prioritize verified developer speed] Implement and verify "
+  }
+ },
+ "acceptance": {
+  "source": "docs/release/v5-acceptance-cases.md",
+  "cases": [
+   "A33",
+   "A34"
+  ],
+  "conditions": [
+   "User state and permissions survive an update; retired managed files are removed and owner files are kept.",
+   "The packed product runs on a supported platform without a compiler.",
+   "Every distinct supported caller keeps its result.",
+   "No valid test case is lost."
+  ]
+ },
+ "slice": [
+  {
+   "item": "V5-13:002",
+   "textSha": "fdf5007f2c96ff37"
+  },
+  {
+   "item": "V5-13:024",
+   "textSha": "7c5302ebe54c2a9b"
+  },
+  {
+   "item": "V5-13:029",
+   "textSha": "23719e0a8250ad7d"
+  },
+  {
+   "item": "V5-13:037",
+   "textSha": "d3d7b8100609a745"
+  },
+  {
+   "item": "V5-13:065",
+   "textSha": "179b2b23455ed79a"
+  },
+  {
+   "item": "V5-13:071",
+   "textSha": "16f07e52f31c2f3a"
+  },
+  {
+   "item": "V5-13:094",
+   "textSha": "db555730e6f4d52d"
+  },
+  {
+   "item": "V5-13:125",
+   "textSha": "60013ba48b894a84"
+  },
+  {
+   "item": "V5-13:132",
+   "textSha": "d680a417489d3f80"
+  },
+  {
+   "item": "V5-13:193",
+   "textSha": "24d048dea270e7b0"
+  },
+  {
+   "item": "V5-13:203",
+   "textSha": "b078a7c4cfca855e"
+  },
+  {
+   "item": "V5-13:208",
+   "textSha": "4da9dbc05a6d2b26"
+  },
+  {
+   "item": "V5-13:210",
+   "textSha": "09d049985d5258dc"
+  },
+  {
+   "item": "V5-13:216",
+   "textSha": "7ae95ddc7b4d167d"
+  },
+  {
+   "item": "V5-13:218",
+   "textSha": "885914193d9c2d6e"
+  },
+  {
+   "item": "V5-13:260",
+   "textSha": "b811ee28399d253d"
+  },
+  {
+   "item": "V5-13:434",
+   "textSha": "ce2719c8324f73d3"
+  },
+  {
+   "item": "V5-13:441",
+   "textSha": "71ee8ab1a4c63eab"
+  },
+  {
+   "item": "V5-13:460",
+   "textSha": "3bd76d7ec4e31dcd"
+  },
+  {
+   "item": "V5-15:002",
+   "textSha": "cda88ca59acfc4e9"
+  },
+  {
+   "item": "V5-15:031",
+   "textSha": "cf8cedf4d23c5fd9"
+  },
+  {
+   "item": "V5-15:066",
+   "textSha": "fdccd241c477710d"
+  },
+  {
+   "item": "V5-15:094",
+   "textSha": "541535b1485b0420"
+  },
+  {
+   "item": "V5-15:135",
+   "textSha": "76dac370f40f5dca"
+  },
+  {
+   "item": "V5-15:202",
+   "textSha": "ce0f258913a27da1"
+  },
+  {
+   "item": "V5-15:203",
+   "textSha": "063998f833fa119a"
+  },
+  {
+   "item": "V5-15:205",
+   "textSha": "f92bd685f8ab4542"
+  },
+  {
+   "item": "V5-15:208",
+   "textSha": "83bcfcbd90df4e0a"
+  },
+  {
+   "item": "V5-15:221",
+   "textSha": "7af4a314ab2a7422"
+  },
+  {
+   "item": "V5-15:222",
+   "textSha": "e6b0773a048b3df4"
+  },
+  {
+   "item": "V5-15:260",
+   "textSha": "0e726f0013dd03f3"
+  },
+  {
+   "item": "V5-15:368",
+   "textSha": "dd2ef8601af889ad"
+  },
+  {
+   "item": "V5-15:393",
+   "textSha": "314b06c1a65d506a"
+  },
+  {
+   "item": "V5-15:405",
+   "textSha": "c162c158f0e53fa4"
+  },
+  {
+   "item": "V5-15:435",
+   "textSha": "18e25cba03485187"
+  },
+  {
+   "item": "V5-15:436",
+   "textSha": "5cd3fc5b0b78ae21"
+  },
+  {
+   "item": "V5-15:441",
+   "textSha": "ab8196cb521c76b2"
+  }
+ ],
+ "baseline": {
+  "observedOn": "2026-12-23",
+  "duplicate": {
+   "functions": 26,
+   "sameBytes": 21478,
+   "copies": [
+    {
+     "file": "template_project/.claude/ukit/runtime/handoff-queue.mjs",
+     "bytes": 30690,
+     "sha256": "c703d6586b58d40f5a87ed94b38371c754735725e001bd382a961645fd259926"
+    },
+    {
+     "file": "template_project/.claude/ukit/runtime/stop-coordinator.mjs",
+     "bytes": 217324,
+     "sha256": "58971769546b6ffd16b4ea9d92569bb27de5db3c5bcdcf33473d573ca367d12f"
+    }
+   ]
+  },
+  "shippedCallers": {
+   "stop-coordinator.mjs": [
+    "hooks/completion-gate.sh",
+    "hooks/task-watchdog.sh",
+    "ukit/runtime/resumable-run.mjs (queue-status)",
+    ".omp/hooks/pre/ukit-bridge.js"
+   ],
+   "handoff-queue.mjs": []
+  },
+  "finding": "handoff-queue.mjs is shipped but nothing shipped imports it. Six test files import it, so they prove the unused copy and not the code that runs.",
+  "profileMs": {
+   "load1m": 35,
+   "resumable-run queue-status": [
+    265,
+    164,
+    128,
+    276,
+    147,
+    298,
+    422,
+    109,
+    110
+   ],
+   "empty node process": [
+    54,
+    53,
+    134,
+    74,
+    57,
+    79,
+    85,
+    89,
+    74
+   ],
+   "import stop-coordinator.mjs": [
+    160,
+    86,
+    83,
+    309,
+    82,
+    193,
+    153,
+    183,
+    68
+   ],
+   "import handoff-queue.mjs": [
+    50,
+    58,
+    82,
+    59,
+    58,
+    54,
+    59,
+    104,
+    101
+   ]
+  },
+  "tests": {
+   "tests/handoff/claimCycleFencing.test.mjs": 13,
+   "tests/handoff/queueLifecycleAcceptance.test.mjs": 9,
+   "tests/handoff/queueLifecycleRepro.test.mjs": 56,
+   "tests/handoff/scopeQueueRuntime.test.mjs": 1
+  },
+  "fixtures": {
+   "sameFirstLines": 147,
+   "files": [
+    {
+     "file": "tests/hooks/autoPermissionHooks.test.js",
+     "bytes": 33035,
+     "sha256": "62ba8dfa9203fb5484d5ab7232fad4fa098cb8c101a7916438327534b815a350"
+    },
+    {
+     "file": "tests/hooks/autoPermissionHooks.prune.test.js",
+     "bytes": 10156,
+     "sha256": "4d4b999d0cf21d1f7cd43764535b1e19179e0684bb50b52734be18e1d26ad00c"
+    },
+    {
+     "file": "tests/hooks/autoPermissionHooks.reset.test.js",
+     "bytes": 8474,
+     "sha256": "3651718a6ca9d47c31fd5050253560f245986bc54b0f6625ee17a35da5a28b35"
+    },
+    {
+     "file": "tests/hooks/autoPermissionHooks.verification.test.js",
+     "bytes": 45580,
+     "sha256": "d32589f3019b866f2acd335a2a8895ad75375823d090280d833a8f9f50a76665"
+    }
+   ],
+   "repeatedCase": "tests/handoff/claimCycleFencing.test.mjs has the same classifyTaskStatus case twice, byte for byte"
+  }
+ },
+ "options": {
+  "delete": "Remove handoff-queue.mjs; stop-coordinator.mjs stays as it is; the six test files import stop-coordinator.mjs.",
+  "owner": "handoff-queue.mjs becomes the one definition; stop-coordinator.mjs imports and re-exports it and loses its 26 copies; resumable-run queue-status imports handoff-queue.mjs.",
+  "broader": "Also merge the prompt and memory helpers that route-task.mjs shares with skill-router-core.mjs and reinject-context.mjs, and the four ensureFreshIndex copies. Assessed only, by counting shared bytes; not part of this change."
+ },
+ "rule": "Both options must give byte-equal queue-status answers and equal Stop hook answers to the base. Of the options that do, `owner` is chosen only when its best queue-status time is at least 20% below the best time of `delete` in the same alternating run; otherwise `delete` is chosen, because it is the smaller change.",
+ "scope": {
+  "shipped": [
+   "template_project/.claude/ukit/runtime/handoff-queue.mjs",
+   "template_project/.claude/ukit/runtime/stop-coordinator.mjs",
+   "template_project/.claude/ukit/runtime/resumable-run.mjs",
+   "template_project/.claude/hooks/handoff-resume.sh (one comment)"
+  ],
+  "tests": [
+   "the six importing test files",
+   "tests/hooks/autoPermissionHooks*.test.js and one shared helper",
+   "line pins that name stop-coordinator.mjs"
+  ],
+  "docs": [
+   "docs/release/v4-stop-replacement.md"
+  ],
+  "outside": [
+   "src",
+   "bin",
+   "native",
+   "prebuilds",
+   "template_project/.omp",
+   "template_project/.codex",
+   ".claude/settings.json",
+   "every other hook and runtime module"
+  ]
+ },
+ "limits": {
+  "project": "only this repository and disposable projects made for the check",
+  "owner": "no question to the owner, no permission change, no push, no publish",
+  "operation": "targeted tests only, at most two test workers, at most two model sessions"
+ },
+ "expected": {
+  "important": [
+   {
+    "case": "queue-status over six queue states",
+    "before": "an answer from stop-coordinator.mjs",
+    "after": "the same bytes and the same exit code"
+   },
+   {
+    "case": "Stop hook on an open run and on a finished run",
+    "before": "exit 0",
+    "after": "same exit code and same decision"
+   },
+   {
+    "case": "fresh install and update from the base",
+    "before": "two definitions of 26 functions",
+    "after": "one definition of each; the retired file (if any) is gone after an update, an owner edit of a kept file and owner settings stay"
+   },
+   {
+    "case": "the shipped classifyTaskStatus is broken (done is no longer delivered)",
+    "before": "the queue and status tests stay green",
+    "after": "the same tests fail"
+   },
+   {
+    "case": "cases of the changed test files",
+    "before": "78 distinct cases in the four node test files",
+    "after": "the same distinct titles; only the byte-identical repetition is gone"
+   },
+   {
+    "case": "auto-permission test files",
+    "before": "the first 147 lines are the same in four files",
+    "after": "one shared harness, the same case ids and the same results; a fault put in the shipped hook fails the same cases"
+   }
+  ],
+  "time": "No gain is promised for the Stop hook or for the installed journey. Ranges are reported.",
+  "size": "The unpacked runtime gets at least 20,000 bytes smaller."
+ },
+ "caching": {
+  "characterization": "The characterization tests run through the installed test-batches.mjs with and without its compile cache, in alternating order. The cache is kept for this workflow only if benchReuseDecision of the installed runner accepts it.",
+  "audit": "test-batches.mjs audit runs with and without a compile cache, in alternating order. A cache is added to audit only if benchReuseDecision accepts it.",
+  "packaged": "The parity check of the packed files runs with and without a compile cache, same rule."
+ },
+ "waits": [
+  {
+   "id": "denied-edit",
+   "action": "an edit of a file another task owns",
+   "expect": "the shipped guard denies it before the file changes",
+   "alternative": "the same task edits its own file and that edit is allowed",
+   "status": "the refusal stays readable; it is not a question to the owner"
+  },
+  {
+   "id": "job-wait",
+   "action": "the goal waits for a real process of its own",
+   "expect": "close-check does not close the goal while the process runs and names it",
+   "alternative": "independent work is still ready",
+   "status": "after the process ended the same check can close"
+  }
+ ]
+}

@@ -9,7 +9,7 @@ import { goalStatus, jobStart, jobLiveness, reconcileJobs, stopGoal } from '../.
 import { processIdentity } from '../../template_project/.claude/ukit/runtime/mission/hostproc.mjs';
 import { setPlan, setCandidate, intendMutation, confirmMutation, readPlan, nextStep, recordDecision } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { renderRestore } from '../../template_project/.claude/ukit/runtime/mission/restore.mjs';
-import { classifyTaskStatus } from '../../template_project/.claude/ukit/runtime/handoff-queue.mjs';
+import { classifyTaskStatus } from '../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
 
 afterEach(cleanRoots);
 const A = (c, x = {}) => ({ projectRoot: c.projectRoot, missionId: c.missionId, ...x });
