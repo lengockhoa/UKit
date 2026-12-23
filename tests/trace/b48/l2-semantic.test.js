@@ -33,15 +33,16 @@ FILES['src/portal.js'] = "export const menu = (send) => send('src/permission', '
 FILES[PORTAL] = "import { it, expect } from 'vitest';\nimport { menu } from '../src/portal.js';\nit('asks for the menu', () => { expect(menu((...x) => x.length)).toBe(2); });\n";
 
 beforeAll(() => {
-  shop = makeShop(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'l2-sem-'))));
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-sem-home-'));
   fs.mkdirSync(path.join(home, '.ukit/storage'), { recursive: true });
   // the owner's key lives only in the home file, as `ukit` stores it
   fs.writeFileSync(path.join(home, '.ukit/storage/gatewayDecision.json'), JSON.stringify({ UKIT_DECISION_API_KEY: KEY, UKIT_DECISION_BASE_URL: 'https://gateway.invalid' }));
-  fs.mkdirSync(path.join(shop.root, '.ukit/storage'), { recursive: true });
-  fs.writeFileSync(path.join(shop.root, '.ukit/storage/config.json'), JSON.stringify({ uve: { semantic: { enabled: true } } }));
   vi.stubEnv('HOME', home); vi.stubEnv('USERPROFILE', home); vi.stubEnv('UKIT_DECISION_API_KEY', ''); vi.stubEnv('UKIT_DECISION_BASE_URL', '');
   if (NATIVE) vi.stubEnv('UKIT_NATIVE_BIN', NATIVE);
+  // after the environment is set: the first run and the later plans belong to one user and one environment
+  shop = makeShop(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'l2-sem-'))));
+  fs.mkdirSync(path.join(shop.root, '.ukit/storage'), { recursive: true });
+  fs.writeFileSync(path.join(shop.root, '.ukit/storage/config.json'), JSON.stringify({ uve: { semantic: { enabled: true } } }));
   vi.stubGlobal('fetch', async (url, init) => { const body = JSON.parse(init.body); requests.push({ url: String(url), headers: init.headers, body }); return new Response(JSON.stringify(reply(body)), { status: httpStatus, headers: { 'content-type': 'application/json' } }); });
 }, 60_000);
 afterAll(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); for (const d of [shop?.root, home]) if (d) fs.rmSync(d, { recursive: true, force: true }); });
