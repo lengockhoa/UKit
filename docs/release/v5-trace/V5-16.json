@@ -532,7 +532,7 @@
     "r517": "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:241 V5-16:255 the owning crate and its dependents are found and verified i",
     "r518": "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:258 a log, a plan or a guess never stands in for the ownership t",
     "r519": "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:299 the Rust support the installed router and planner select is ",
-    "r520": "test:tests/trace/b48/l5-delivery-scope.test.js#${ws}:461 the published slice",
+    "r520": "test:tests/trace/b48/l5-delivery-scope.test.js#V5-16:461 the published slice",
     "r521": "doc:docs/release/evidence/v5-b48-l5-delivery-scope.json",
     "r522": "test:tests/trace/b48/l5-authority.test.js#V5-16:471 a source, package-version or channel change",
     "r523": "test:tests/trace/b48/l5-native-delivery.test.js#V5-16:361 V5-16:377 V5-16:376 a real npm install of the packed candidate puts the matching",

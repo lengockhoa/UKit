@@ -426,7 +426,7 @@
     "r411": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:432'",
     "r412": "test:tests/trace/b48/l5-authority.test.js#it('V5-15:045",
     "r413": "test:tests/trace/b48/l5-batches-limits.test.js#V5-15:125 workers are capped to the machine budget and the concurrency",
-    "r414": "test:tests/trace/b48/l5-delivery-scope.test.js#${ws}:461 the published slice",
+    "r414": "test:tests/trace/b48/l5-delivery-scope.test.js#V5-15:461 the published slice",
     "r415": "doc:docs/release/evidence/v5-b48-l5-delivery-scope.json",
     "r416": "test:tests/trace/b48/l5-delivery-scope.test.js#V5-15:462 while related rows are open",
     "r417": "test:tests/trace/b48/l5-owner-roles.test.js#V5-13:160 V5-13:151 V5-15:129 the running controller keeps its slot and its record; a seco",
