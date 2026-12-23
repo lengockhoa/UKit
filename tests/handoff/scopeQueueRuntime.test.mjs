@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const coord = await import(pathToFileURL(path.join(ROOT, 'template_project/.claude/ukit/runtime/handoff-queue.mjs')).href);
+const coord = await import(pathToFileURL(path.join(ROOT, 'template_project/.claude/ukit/runtime/stop-coordinator.mjs')).href);
 
 const HEADER = '# Handoff Task Index\n\n| ID | Title | Priority | Size | Status | Owner | Reviewer | File |\n|----|-------|----------|------|--------|-------|----------|------|\n';
 const AI = (d) => path.join(d, 'docs', 'AI_HANDOFF');

@@ -144,21 +144,7 @@ test('a same-cycle live different-owner claim is never displaced, archive or not
 
 // ── status taxonomy: the same vocabulary must not answer every question ─────────────────────
 test('classifyTaskStatus separates delivered / review-obligation / cancelled / unresolved / history', async () => {
-  const c = await import(pathToFileURL(path.join(ROOT, 'template_project/.claude/ukit/runtime/handoff-queue.mjs')).href);
-  const k = (s) => c.classifyTaskStatus(s, 'TASK-001');
-  assert.equal(k('done'), 'delivered');
-  for (const s of ['approved', 'approved_minor', 'approved_with_minor', 'pending_review']) assert.equal(k(s), 'review-obligation', s);
-  assert.equal(k('cancelled_superseded'), 'cancelled-grounded');
-  assert.equal(k('cancelled'), 'unresolved');
-  assert.equal(k('archived'), 'history');
-  assert.equal(k('blocked'), 'blocked');
-  for (const s of ['ready', 'in_progress', 'changes_requested', 'critical_block', 'merge_conflict', 'queued_blueprint', 'whatever']) assert.equal(k(s), 'dispatchable', s);
-  // FS-04: needs_breakdown is planner-gated work — its own class, never executor-dispatchable.
-  assert.equal(k('needs_breakdown'), 'needs-planning');
-});
-// ── status taxonomy: the same vocabulary must not answer every question ─────────────────────
-test('classifyTaskStatus separates delivered / review-obligation / cancelled / unresolved / history', async () => {
-  const c = await import(pathToFileURL(path.join(ROOT, 'template_project/.claude/ukit/runtime/handoff-queue.mjs')).href);
+  const c = await import(pathToFileURL(path.join(ROOT, 'template_project/.claude/ukit/runtime/stop-coordinator.mjs')).href);
   const k = (s) => c.classifyTaskStatus(s, 'TASK-001');
   assert.equal(k('done'), 'delivered');
   for (const s of ['approved', 'approved_minor', 'approved_with_minor', 'pending_review']) assert.equal(k(s), 'review-obligation', s);
