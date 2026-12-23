@@ -25,6 +25,7 @@ import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles, isReadOnlyBrief, withoutWriteBan } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
 import { agentHostProcess } from './hostproc.mjs';
+import { recordWorkerReview } from './review-log.mjs';
 import { goalStatus, reconcileNote, dispatchStart, dispatchEnd, dispatchAsync, settleEndedHosts, resolveEffectiveCap, resolveCriticalFreeMb, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop, readPlan, standingOwnerStop } from './plan.mjs';
 import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, planEffortApplication, dispatchConfigProblems, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
@@ -587,11 +588,11 @@ export function englishBriefAdvisory(projectRoot, missionId, sessionKey = null) 
 }
 
 // Text of a failed dispatch result (host error field / tool response) for capacity classification.
-function failureText(payload, r) {
+function failureText(payload, r, max = 4000) {
   const parts = [payload?.error, payload?.error_message, typeof r === 'string' ? r : null, r?.error, r?.message, r?.result];
   if (Array.isArray(r?.content)) for (const c of r.content) parts.push(c?.text);
   else if (typeof r?.content === 'string') parts.push(r.content);
-  return parts.filter((x) => typeof x === 'string').join('\n').slice(0, 4000);
+  return parts.filter((x) => typeof x === 'string').join('\n').slice(0, max);
 }
 
 // V5-02 #082/#102: the host's native Goal state is read before the goal is attached (lazily: only on activation).
@@ -712,6 +713,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       if (isAsyncLaunch(r)) { for (const id of ids) last = await dispatchAsync({ projectRoot, missionId, toolUseId: id, sessionKey }); return last; }
       const resultText = endStatus === 'failed' ? failureText(payload, r) : '';
       for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel, resultText, cooldownMs: routeCooldownMs(cfg) }).then((x) => { const n = reconcileNote(id, x?.reconcile); if (n) notes.push(n); return x; });
+      if (endStatus === 'completed') for (const id of ids) await recordWorkerReview({ projectRoot, missionId, sessionKey, toolUseId: id, text: failureText(payload, r, 60_000) });
       return notes.length ? { ...last, note: notes.join('\n') } : last;
     }
     if (engine === 'claude') await settleEndedWorkers({ projectRoot, missionId, sessionKey, payload });
@@ -1109,6 +1111,7 @@ async function notificationStep({ projectRoot, sessionKey, text }) {
       const toolUseId = b[1].match(/<tool-use-id>([^<>]+)<\/tool-use-id>/)?.[1]?.trim();
       const status = b[1].match(/<status>(completed|failed|killed|stopped)<\/status>/)?.[1]?.replace('stopped', 'killed');
       const taskId = b[1].match(/<task-id>([^<>]+)<\/task-id>/)?.[1]?.trim();
+      if (toolUseId && status === 'completed') await recordWorkerReview({ projectRoot, missionId, sessionKey, toolUseId, text: b[1] });
       if (toolUseId && status) {
         const r = noted(toolUseId, await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true }));
         if (r?.reason === 'unknown-dispatch' || r?.reason === 'foreign-dispatch') { // omp batch: ids are toolUseId:index (a bare id may belong to another session)

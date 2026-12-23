@@ -31,6 +31,7 @@ import * as uve from './uve.mjs';
 import * as cov from './uve-coverage.mjs';
 import { DEFAULT_RECYCLE, killProcessTree, shouldRecycle } from './uve-worker-hygiene.mjs';
 import { redactText } from '../runtime/sensitive-value-scanner.mjs';
+import { describeAccess, fileAccess } from './uve-file-access.mjs';
 import { batchReceipt, batchRequest, confirmGone, negotiateProtocol, processTreeGone } from './uve-worker-protocol.mjs';
 import { ENVIRONMENT_FAILURES, environmentRecord, missingNeeds, runPreflight } from './uve-preflight.mjs';
 import { declaredNeeds } from './uve-evidence-inputs.mjs';
@@ -828,10 +829,9 @@ export function overdueFile(events, now, limitMs) {
   return last && !open.size && now - last.at > limitMs ? { file: null, ms: now - last.at } : null;
 }
 
-function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap, signal: abort = null, eventsFile = null, onEvents = null, fileTimeoutMs = null, scratch = null }) {
+function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap, signal: abort = null, eventsFile = null, onEvents = null, fileTimeoutMs = null, scratch = null, guard = [] }) {
   return new Promise((resolve) => {
-    const finalCmd = wrap ? wrap.cmd : cmd;
-    const finalArgs = wrap ? [wrap.flag, cmd, ...args] : args;
+    const [finalCmd, ...finalArgs] = [...(wrap ? [wrap.cmd, wrap.flag] : []), ...guard, cmd, ...args];
     const log = fs.openSync(logFile, 'w');
     let child;
     try {
@@ -930,7 +930,7 @@ export async function runBatch(ctx, adapter, batch, { wrap = (usableWrap ??= { v
   const t0 = Date.now();
   const req = batchRequest({ framework: adapter.name, files: batch.files, file: path.join(dir, 'request.json'), projectId: uve.projectId(ctx.projectRoot ?? ctx.root), snapshotId: ctx.snapshotId ?? ctx.runId, candidateId: ctx.candidateId ?? ctx.runId, actionId: `batch-${batch.index}`, timeoutMs: ctx.timeoutMs,
     inputs: { files: ctx.candidateFiles ?? [], fixtures: ctx.candidateFixtures ?? [], ...(batch.selectors ? { selectors: batch.selectors } : {}), runtime: { node: process.versions.node, workers: batch.workers ?? ctx.workers ?? 1, reuse: ctx.reuse === true }, expectedOutputs: [/^json/.test(String(adapterManifest(adapter.name)?.control.structuredResult)) ? 'report.json' : 'output.log'] } });
-  let proc = await spawnBatch({ ...command, signal: ctx.signal, env: { ...compileCacheEnv(ctx, adapter), ...command.env, ...covEnv.env, UKIT_TEST_TMPDIR: tmp, ...(eventsFile ? { UKIT_BATCH_EVENTS: eventsFile } : {}) }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap, scratch: tmp, eventsFile, fileTimeoutMs: ctx.fileTimeoutMs, onEvents: ctx.onEvent ? (list) => { for (const e of list) if (e.event === 'file-start' || e.event === 'file-end') { const { stateChanged, ...rest } = named(e); ctx.onEvent({ ...rest, batch: batch.index }); } } : null });
+  let proc = await spawnBatch({ ...command, signal: ctx.signal, env: { ...compileCacheEnv(ctx, adapter), ...command.env, ...covEnv.env, UKIT_TEST_TMPDIR: tmp, ...(eventsFile ? { UKIT_BATCH_EVENTS: eventsFile } : {}) }, cwd: ctx.root, logFile, timeoutMs: ctx.timeoutMs, wrap, guard: ctx.fileAccess?.prefix, scratch: tmp, eventsFile, fileTimeoutMs: ctx.fileTimeoutMs, onEvents: ctx.onEvent ? (list) => { for (const e of list) if (e.event === 'file-start' || e.event === 'file-end') { const { stateChanged, ...rest } = named(e); ctx.onEvent({ ...rest, batch: batch.index }); } } : null });
   const durationMs = Date.now() - t0;
   const log = (() => { try { return fs.readFileSync(logFile, 'utf8'); } catch { return ''; } })();
   const parsed = adapter.parseReport(ctx, batch.files, report);
@@ -1390,6 +1390,7 @@ async function runCandidate(ctx, framework, deps = {}) {
   const lacking = missingNeeds(ctx.root, inventory.files.map(toPosix)).filter((f) => !ctx.config?.preflight?.ignore?.includes?.(f.id));
   if (lacking.length) return { frameworkVersion: planned.version ?? null, ...environmentRefusal(ctx, framework, { ok: false, failures: lacking, warnings: [], regenerated: [], checked: ['need-missing'] }) };
   const policy = isolationPolicy(framework, { persistent: Boolean(ctx.persistentWorkers) });
+  ctx.fileAccess ??= fileAccess(ctx.root, { extra: [ctx.runDir] });
   fs.writeFileSync(path.join(ctx.runDir, 'manifest.json'), `${JSON.stringify({ framework, isolationPolicy: policy, workers: ctx.workers, files: inventory.files, ids: inventory.ids, batches: batches.map((b) => ({ index: b.index, files: b.files, cases: b.cases, ...(b.selectors ? { selectors: b.selectors, split: b.split } : {}), ...(b.workers != null ? { workers: b.workers } : {}) })) }, null, 2)}\n`);
   const guard = ctx.guard.length ? createGuard(ctx.root, ctx.guard) : null;
   const batchResults = [];
@@ -1414,6 +1415,7 @@ async function runCandidate(ctx, framework, deps = {}) {
   if (planned.collection) summary.collection = { ...planned.collection, recollected };
   if (planned.failFirst) summary.failFirst = planned.failFirst;
   summary.isolationPolicy = policy;
+  if (ctx.fileAccess.mode === 'restricted') { const { prefix, ...access } = ctx.fileAccess; summary.fileAccess = access; } // eslint-disable-line no-unused-vars
   if (ctx.persistentWorkers) summary.persistentWorkers = { reusedBatches: worker.reusedBatches, fallbacks: worker.fallbacks, retired: worker.dirty, ...(worker.recycleReason ? { recycled: worker.recycleReason } : {}) };
   summary.fileResults = uve.fileResultsOf(batchResults);
   // Flaky (passed only on retry) files are never clean evidence: fileOk() alone would accept them, evidenceOk() does not.
@@ -1821,6 +1823,7 @@ function renderResult(s) {
   if (s.failFast) L.push(`  fail-fast: stopped after batch ${s.failFast.stoppedAfterBatch}; ${s.failFast.notRunFiles.length} file(s) not run (fail-fast) - rerun without --fail-fast to confirm the rest`);
   L.push(`  passed ${c.passed} · failed ${c.failed} · error ${c.error} · skipped ${c.skipped} · xfailed ${c.xfailed} · xpassed ${c.xpassed}`);
   L.push(`  workers ${s.workers ?? 1}`);
+  if (s.fileAccess) L.push(`  ${describeAccess(s.fileAccess)}`);
   if (s.failFirst) L.push(`  ${s.failFirst}`);
   L.push(`  duration ${Math.round((s.durationMs ?? 0) / 1000)} s · max batch RSS ${s.maxBatchRssMb ?? 'unknown'} MB`);
   if (s.flaky?.length) L.push(`  FLAKY (passed only on retry, not cached as evidence): ${s.flaky.length}`);

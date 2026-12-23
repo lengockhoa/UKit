@@ -4490,7 +4490,7 @@ function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, search
   // One-character parts are not search tokens ('fn_7_3' -> 'fn'), so the compact form of such a name is
   // too short or shared with its siblings; the name typed literally is still an exact hit, ahead of them.
   const literalQuery = rawQuery.trim();
-  const lossyQuery = literalQuery.length >= 3 && literalQuery.replace(/[^\p{L}\p{N}]/gu, '').length > queryDescriptor.compact.length;
+  const lossyQuery = literalQuery.length >= 3 && /(?<![\p{L}\p{N}])[\p{L}\p{N}](?![\p{L}\p{N}])|(?<=[\p{Ll}\p{N}])\p{Lu}(?!\p{Ll})/u.test(literalQuery) && literalQuery.replace(/[^\p{L}\p{N}]/gu, '').length > queryDescriptor.compact.length;
 
   const symbolHits = [];
   for (const symbolDescriptor of searchDescriptor.symbols) {
