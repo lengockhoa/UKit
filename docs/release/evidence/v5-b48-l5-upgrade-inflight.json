@@ -1,0 +1,1852 @@
+{
+ "kind": "ukit-v5-b48-upgrade-in-flight",
+ "cases": [
+  "A33",
+  "A34 (update half)"
+ ],
+ "candidateCommit": "43b20c4e4486bfbfd268aad599c12a80a56a6ef1",
+ "commands": [
+  "npm pack --ignore-scripts (candidate commit) and npm pack @ngockhoale/ukit@<predecessor>",
+  "node tests/trace/b48/l5-upgrade-inflight.mjs --cand <candidate.tgz> --old <predecessor.tgz> --out <run.json>",
+  "Linux: the same command in node:22-bookworm and node:22-alpine (apk add git bash), --platform linux/arm64, repository mounted read-only"
+ ],
+ "predecessors": [
+  "5.2.83",
+  "4.0.0-rc.3"
+ ],
+ "notCovered": [
+  "Windows: no update of this candidate was run there; the only Windows record is an install from a packed tarball at 81cdce9c (docs/release/evidence/w21-windows-native-ci.json).",
+  "Public registry: the candidate is unpublished, so npm resolved both versions from a registry on localhost, not by a registry download from npmjs.",
+  "x64: the update was run on arm64 only; x64 has install records, no update record."
+ ],
+ "runs": [
+  {
+   "host": "darwin-arm64",
+   "os": "15.2",
+   "node": "v22.22.1",
+   "recordedAt": "2026-12-23T12:01:24.306Z",
+   "candidateTarballSha256": "a41e6aadab3541ba707e6e65791169ada185f2816d2bc68bc436895e048dfd65",
+   "oldTarballSha256": "9ad9068a9159c4aab70efb7702c47dc4df24097b6079b67ba622b8bcbbe32325",
+   "from": "5.2.83",
+   "to": "5.2.84",
+   "compilers": [],
+   "retired": [
+    ".claude/ukit/runtime/handoff-queue.mjs"
+   ],
+   "edited": null,
+   "missions": {
+    "stopped": "M-my0305i7d351",
+    "active": "M-my0306bu615f"
+   },
+   "oldKnowsPid": true,
+   "pid": 40022,
+   "jobStart": [
+    {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 started on goal G-f91d66dd6c.\n"
+    },
+    {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 started on goal G-63efe26411.\n"
+    }
+   ],
+   "startKnown": true,
+   "before": {
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": null
+    },
+    "binary": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+   },
+   "sawRefresh": true,
+   "killed": {
+    "code": null,
+    "sig": "SIGKILL",
+    "phase": "apply",
+    "claimedComplete": false
+   },
+   "atKill": {
+    "version": "5.2.83",
+    "journal": true,
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": null
+    },
+    "jobAlive": true
+   },
+   "retry": {
+    "exit": 0,
+    "resumed": true,
+    "told": [
+     "[UKit] Note: a previous install/update was interrupted (phase: apply). Resuming safely — owner files are never re-deleted.",
+     "[UKit] Replaced managed file(s) you edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md, .claude/skills/next-step/SKILL.md, .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).",
+     "[UKit] Pruned 1 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.",
+     "[UKit] Update complete — UKit 5.2.84 installed and project refreshed."
+    ]
+   },
+   "after": {
+    "global": "5.2.84",
+    "project": "5.2.84",
+    "journal": null,
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": null
+    },
+    "jobAlive": true,
+    "starts": [
+     40022
+    ]
+   },
+   "again": {
+    "exits": [
+     0,
+     0
+    ],
+    "changed": [],
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": null
+    },
+    "duplicates": 0
+   },
+   "retirement": {
+    "stale": [],
+    "removed": [
+     ".claude/ukit/runtime/handoff-queue.mjs"
+    ],
+    "kept": [],
+    "proven": true,
+    "told": null
+   },
+   "liveEdit": {
+    "inPlace": false,
+    "copies": [
+     ".claude/ukit/.ukit/backups/.claude/skills/next-step/SKILL.md.<time>.edited.bak",
+     ".claude/ukit/.ukit/update-snapshots/<time>/files/.claude/skills/next-step/SKILL.md",
+     ".claude/ukit/.ukit/update-snapshots/<time>/files/.claude/skills/next-step/SKILL.md"
+    ]
+   },
+   "tasks": {
+    "activeKept": true,
+    "session": true,
+    "activeRestore": "[mission M-my0306bu615f] objective P-1: Add input checks to src/m3.js and prove them with a test.\nrepo main@baaf4cb | checkpoint none | graph rev 4\ngoal G-f91d66dd6c (from P-1): 1 dispatch(es), 1 running, 1 open job(s)\n- open job j1\nCHILDREN (1):\n- d1 [running] T-1 r1: check the inputs -> await its result (do not relaunch)\nACTIVE PLAYBOOK small-feature: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; re-read <work>/inflight/home/<user>/playbooks/small-feature.md.\nACTIVE TASK T-1 [pending]: Add input checks to src/m3.js and prove them with a test (paths: src/m3.js)\n- AC-1 unverified: Verified: Add input checks to src/m3.js and prove them with a test\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] Add input checks to src/m3.js and prove them with a test\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct\nNEXT: Start T-1: Add input checks to src/m3.js and prove them with a test\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n"
+   },
+   "halted": {
+    "exit": 0,
+    "version": "5.2.84",
+    "kept": true,
+    "session": true,
+    "alive": true,
+    "close": {
+     "verdict": "not-closable",
+     "status": "stopped",
+     "missionId": "M-my0305i7d351",
+     "requirements": {
+      "total": 1,
+      "satisfied": 0
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      }
+     ],
+     "refused": [],
+     "warnings": [],
+     "openJobs": [
+      {
+       "id": "j1",
+       "kind": "bash",
+       "description": ""
+      }
+     ],
+     "ownerStop": {
+      "promptId": "P-2"
+     },
+     "goalStopped": null,
+     "blockers": [],
+     "items": [
+      "R-1: no verified AC evidence",
+      "open job j1",
+      "standing owner STOP (P-2)"
+     ],
+     "stale": [],
+     "deferred": [],
+     "cancelled": [],
+     "superseded": [],
+     "dropped": [],
+     "restrictions": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      }
+     ],
+     "producers": [],
+     "releaseBasis": [],
+     "openIntents": [],
+     "materials": [],
+     "masters": [],
+     "goalClosed": false
+    },
+    "guard": {
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+    },
+    "start": {
+     "exit": 0,
+     "out": "[UKit] mission: job late not attached (goal-stopped; a goal starts at the first dispatch).\n"
+    },
+    "restore": "[mission M-my0305i7d351] objective P-1: Rename the helper in src/m2.js and update its callers.\nrepo ?@? | checkpoint #1 (owner-stop) | graph rev 4\nOWNER STOP / BLOCKERS (context refresh does not re-authorize):\n- owner STOP in P-2: wait for a new owner prompt\ngoal G-63efe26411 (from P-1): 1 dispatch(es), 1 running, 1 open job(s) [STOPPED]\n- STILL ALIVE after owner STOP: job j1 pid 40027 — kill it (UKit cannot) then `ukit mission job end j1 killed`\n- open job j1\nCHILDREN (1):\n- d1 [running] T-1 r1: check the inputs -> stop requested: confirm it ended\nACTIVE TASK T-1 [pending]: Rename the helper in src/m2.js and update its callers (paths: src/m2.js)\n- AC-1 unverified: Verified: Rename the helper in src/m2.js and update its callers\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] Rename the helper in src/m2.js and update its callers\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct\nNEXT: Start T-1: Rename the helper in src/m2.js and update its callers\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n",
+    "jobs": {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 running pid=40027 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`\n"
+    },
+    "resumed": {
+     "ownerStop": null,
+     "alive": true,
+     "starts": 1,
+     "result": true,
+     "after": {
+      "exit": 0,
+      "out": "[UKit] mission: job j1 running pid=40027 liveness=dead -> settled failed\n"
+     }
+    }
+   },
+   "job": {
+    "running": {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 running pid=40022 liveness=alive\n"
+    },
+    "open": {
+     "exit": 1,
+     "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-my0306bu615f\",\n  \"requirements\": {\n    \"total\": 1,\n    \"satisfied\": 0\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [\n    {\n      \"id\": \"j1\",\n      \"kind\": \"bash\",\n      \"description\": \"\"\n    }\n  ],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\",\n    \"open job j1\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"restrictions\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    }\n  ],\n  \"producers\": [],\n  \"releaseBasis\": [],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"masters\": [],\n  \"goalClosed\": false\n}\n"
+    },
+    "result": "ok 40022",
+    "ended": {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 completed.\n"
+    },
+    "verify": {
+     "exit": 0,
+     "out": "[UKit] mission: verified AC-1 by test node tests/m3.test.mjs\n"
+    },
+    "closed": {
+     "exit": 0,
+     "out": "{\n  \"verdict\": \"closable\",\n  \"status\": \"ok\",\n  \"missionId\": \"M-my0306bu615f\",\n  \"requirements\": {\n    \"total\": 1,\n    \"satisfied\": 1\n  },\n  \"unverified\": [],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"restrictions\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-1\",\n          \"kind\": \"test\",\n          \"ref\": \"node tests/m3.test.mjs\",\n          \"taskRevision\": 1\n        }\n      ]\n    }\n  ],\n  \"producers\": [\n    {\n      \"acId\": \"AC-1\",\n      \"kind\": \"test\",\n      \"ref\": \"node tests/m3.test.mjs\",\n      \"session\": \"96879611650f\"\n    }\n  ],\n  \"releaseBasis\": [],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"masters\": [],\n  \"goalClosed\": false\n}\n"
+    },
+    "starts": 1
+   },
+   "native": {
+    "key": "darwin-arm64",
+    "binary": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "packaged": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "replaced": false,
+    "ops": [
+     "discover",
+     "handshake",
+     "strip"
+    ],
+    "sameIndex": true,
+    "doctor": {
+     "exit": 0,
+     "native": ""
+    },
+    "damaged": {
+     "ops": [],
+     "sameIndex": true,
+     "doctor": {
+      "exit": 1,
+      "native": "[UKit]   ✗  Native binary matches its recorded digest (checksum-mismatch: it is not used, the JavaScript fallback runs)"
+     }
+    },
+    "brokenPackage": {
+     "exit": 0,
+     "says": "[UKit] native backend: skipped (checksum-mismatch, darwin-arm64); JavaScript fallback in use.",
+     "projectBinary": "kept",
+     "sameIndex": true,
+     "repaired": [
+      0,
+      "",
+      true
+     ]
+    }
+   },
+   "cli": {
+    "version": "5.2.84",
+    "fetched": [
+     "5.2.84",
+     "5.2.83",
+     "5.2.84"
+    ]
+   }
+  },
+  {
+   "host": "darwin-arm64",
+   "os": "15.2",
+   "node": "v22.22.1",
+   "recordedAt": "2026-12-23T12:02:00.630Z",
+   "candidateTarballSha256": "a41e6aadab3541ba707e6e65791169ada185f2816d2bc68bc436895e048dfd65",
+   "oldTarballSha256": "bd0c362603e699a3598c6d0a9b4963987ff9ee0bf8a0c45c36cabe03a7bec8cd",
+   "from": "4.0.0-rc.3",
+   "to": "5.2.84",
+   "compilers": [],
+   "retired": [
+    ".claude/hooks/auto-allow-bash.sh",
+    ".claude/hooks/block-dangerous.sh",
+    ".claude/hooks/context-hardcap-gate.sh",
+    ".claude/hooks/pre-edit-backup.sh",
+    ".claude/hooks/protect-files.sh",
+    ".claude/hooks/stale-spec-guard.sh",
+    ".claude/hooks/verification-guard.sh",
+    ".claude/ukit/runtime/handoff-queue.mjs"
+   ],
+   "edited": ".claude/hooks/auto-allow-bash.sh",
+   "missions": {
+    "stopped": "M-my030z5m8798",
+    "active": "M-my03104t8bfd"
+   },
+   "oldKnowsPid": false,
+   "pid": 62902,
+   "jobStart": [
+    {
+     "exit": 0,
+     "out": "[UKit] mission plan: job j1 started (attempt 1).\n"
+    },
+    {
+     "exit": 0,
+     "out": "[UKit] mission plan: job j1 started (attempt 1).\n"
+    }
+   ],
+   "startKnown": null,
+   "before": {
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": true
+    },
+    "binary": "ccce9221a71b211d78a845827dfdb79347c9cfafcf9d1ad29e05e3712e045a4d"
+   },
+   "sawRefresh": true,
+   "killed": {
+    "code": null,
+    "sig": "SIGKILL",
+    "phase": "apply",
+    "claimedComplete": false
+   },
+   "atKill": {
+    "version": "4.0.0-rc.3",
+    "journal": true,
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": true
+    },
+    "jobAlive": true
+   },
+   "retry": {
+    "exit": 0,
+    "resumed": true,
+    "told": [
+     "[UKit] Note: a previous install/update was interrupted (phase: apply). Resuming safely — owner files are never re-deleted.",
+     "[UKit] Note: kept obsolete path .claude/hooks/auto-allow-bash.sh — it was modified since UKit wrote it. Delete it manually if intended.",
+     "[UKit] Replaced managed file(s) you edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md, .claude/skills/next-step/SKILL.md, .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).",
+     "[UKit] Pruned 7 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.",
+     "[UKit] Update complete — UKit 5.2.84 installed and project refreshed."
+    ]
+   },
+   "after": {
+    "global": "5.2.84",
+    "project": "5.2.84",
+    "journal": null,
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": true
+    },
+    "jobAlive": true,
+    "starts": [
+     62902
+    ]
+   },
+   "again": {
+    "exits": [
+     0,
+     0
+    ],
+    "changed": [],
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": true
+    },
+    "duplicates": 0
+   },
+   "retirement": {
+    "stale": [],
+    "removed": [
+     ".claude/hooks/block-dangerous.sh",
+     ".claude/hooks/context-hardcap-gate.sh",
+     ".claude/hooks/pre-edit-backup.sh",
+     ".claude/hooks/protect-files.sh",
+     ".claude/hooks/stale-spec-guard.sh",
+     ".claude/hooks/verification-guard.sh",
+     ".claude/ukit/runtime/handoff-queue.mjs"
+    ],
+    "kept": [
+     ".claude/hooks/auto-allow-bash.sh"
+    ],
+    "proven": true,
+    "told": true
+   },
+   "liveEdit": {
+    "inPlace": false,
+    "copies": [
+     ".claude/ukit/.ukit/backups/.claude/skills/next-step/SKILL.md.<time>.edited.bak",
+     ".claude/ukit/.ukit/update-snapshots/<time>/files/.claude/skills/next-step/SKILL.md",
+     ".claude/ukit/.ukit/update-snapshots/<time>/files/.claude/skills/next-step/SKILL.md"
+    ]
+   },
+   "tasks": {
+    "activeKept": true,
+    "session": true,
+    "activeRestore": "[mission M-my03104t8bfd] objective P-1: Add input checks to src/m3.js and prove them with a test.\nrepo main@18782d1 | checkpoint none | graph rev 4\nACTIVE TASK T-1 [pending]: Add input checks to src/m3.js and prove them with a test (paths: src/m3.js)\n- AC-1 unverified: Verified: Add input checks to src/m3.js and prove them with a test\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] Add input checks to src/m3.js and prove them with a test\nLANGUAGE: operating en / delivery vi; normalization calls 0; P-1 en direct\nNEXT: Start T-1: Add input checks to src/m3.js and prove them with a test\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n"
+   },
+   "halted": {
+    "exit": 0,
+    "version": "5.2.84",
+    "kept": true,
+    "session": true,
+    "alive": true,
+    "close": {
+     "verdict": "not-closable",
+     "status": "stopped",
+     "missionId": "M-my030z5m8798",
+     "requirements": {
+      "total": 2,
+      "satisfied": 0
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      }
+     ],
+     "refused": [],
+     "warnings": [],
+     "openJobs": [],
+     "ownerStop": {
+      "promptId": "P-2"
+     },
+     "goalStopped": null,
+     "blockers": [],
+     "items": [
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence",
+      "standing owner STOP (P-2)"
+     ],
+     "stale": [],
+     "deferred": [],
+     "cancelled": [],
+     "superseded": [],
+     "dropped": [],
+     "restrictions": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-2",
+       "outcome": "unverified",
+       "results": []
+      }
+     ],
+     "producers": [],
+     "releaseBasis": [],
+     "openIntents": [],
+     "materials": [],
+     "masters": [],
+     "goalClosed": false
+    },
+    "guard": {
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+    },
+    "start": {
+     "exit": 0,
+     "out": "[UKit] mission: job late not attached (no-goal; a goal starts at the first dispatch).\n"
+    },
+    "restore": "[mission M-my030z5m8798] objective P-1: Rename the helper in src/m2.js and update its callers.\nrepo ?@? | checkpoint none | graph rev 8\nOWNER STOP / BLOCKERS (context refresh does not re-authorize):\n- owner STOP in P-2: wait for a new owner prompt\nACTIVE TASK T-1 [pending]: Rename the helper in src/m2.js and update its callers (paths: src/m2.js)\n- AC-1 unverified: Verified: Rename the helper in src/m2.js and update its callers\nACTIVE REQUIREMENTS (2):\n- R-1 (P-1) [active] Rename the helper in src/m2.js and update its callers\n- R-2 (P-2) [active] STOP\nPENDING (2 open tasks):\n- T-2 pending: STOP\nLANGUAGE: operating en / delivery vi; normalization calls 0; P-1 en direct; P-2 en direct\nNEXT: Start T-1: Rename the helper in src/m2.js and update its callers\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n",
+    "jobs": {
+     "exit": 0,
+     "out": "[UKit] mission: no goal jobs.\n"
+    },
+    "resumed": {
+     "ownerStop": null,
+     "alive": true,
+     "starts": 1,
+     "result": true,
+     "after": {
+      "exit": 0,
+      "out": "[UKit] mission: no goal jobs.\n"
+     }
+    }
+   },
+   "job": {
+    "running": {
+     "exit": 0,
+     "out": "[UKit] mission plan: reconciled, no mismatch.\n"
+    },
+    "open": {
+     "exit": 1,
+     "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-my03104t8bfd\",\n  \"requirements\": {\n    \"total\": 1,\n    \"satisfied\": 0\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"restrictions\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    }\n  ],\n  \"producers\": [],\n  \"releaseBasis\": [],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"masters\": [],\n  \"goalClosed\": false\n}\n"
+    },
+    "result": "ok 62902",
+    "ended": {
+     "exit": 0,
+     "out": "[UKit] mission plan: job j1 success.\n"
+    },
+    "verify": {
+     "exit": 0,
+     "out": "[UKit] mission: verified AC-1 by test node tests/m3.test.mjs\n"
+    },
+    "closed": {
+     "exit": 0,
+     "out": "{\n  \"verdict\": \"closable\",\n  \"status\": \"ok\",\n  \"missionId\": \"M-my03104t8bfd\",\n  \"requirements\": {\n    \"total\": 1,\n    \"satisfied\": 1\n  },\n  \"unverified\": [],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"restrictions\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-1\",\n          \"kind\": \"test\",\n          \"ref\": \"node tests/m3.test.mjs\",\n          \"taskRevision\": 1\n        }\n      ]\n    }\n  ],\n  \"producers\": [\n    {\n      \"acId\": \"AC-1\",\n      \"kind\": \"test\",\n      \"ref\": \"node tests/m3.test.mjs\",\n      \"session\": \"96879611650f\"\n    }\n  ],\n  \"releaseBasis\": [],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"masters\": [],\n  \"goalClosed\": false\n}\n"
+    },
+    "starts": 1
+   },
+   "native": {
+    "key": "darwin-arm64",
+    "binary": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "packaged": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "replaced": true,
+    "ops": [
+     "discover",
+     "handshake",
+     "strip"
+    ],
+    "sameIndex": true,
+    "doctor": {
+     "exit": 0,
+     "native": ""
+    },
+    "damaged": {
+     "ops": [],
+     "sameIndex": true,
+     "doctor": {
+      "exit": 1,
+      "native": "[UKit]   ✗  Native binary matches its recorded digest (checksum-mismatch: it is not used, the JavaScript fallback runs)"
+     }
+    },
+    "brokenPackage": {
+     "exit": 0,
+     "says": "[UKit] native backend: skipped (checksum-mismatch, darwin-arm64); JavaScript fallback in use.",
+     "projectBinary": "kept",
+     "sameIndex": true,
+     "repaired": [
+      0,
+      "",
+      true
+     ]
+    }
+   },
+   "cli": {
+    "version": "5.2.84",
+    "fetched": [
+     "5.2.84",
+     "4.0.0-rc.3",
+     "5.2.84"
+    ]
+   }
+  },
+  {
+   "host": "linux-arm64",
+   "os": "Debian GNU/Linux 12 (bookworm)",
+   "node": "v22.23.5",
+   "recordedAt": "2026-12-23T12:02:51.254Z",
+   "candidateTarballSha256": "a41e6aadab3541ba707e6e65791169ada185f2816d2bc68bc436895e048dfd65",
+   "oldTarballSha256": "9ad9068a9159c4aab70efb7702c47dc4df24097b6079b67ba622b8bcbbe32325",
+   "from": "5.2.83",
+   "to": "5.2.84",
+   "compilers": [],
+   "retired": [
+    ".claude/ukit/runtime/handoff-queue.mjs"
+   ],
+   "edited": null,
+   "missions": {
+    "stopped": "M-my031w1i0c6b",
+    "active": "M-my031x727046"
+   },
+   "oldKnowsPid": true,
+   "pid": 396,
+   "jobStart": [
+    {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 started on goal G-0717562b77.\n"
+    },
+    {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 started on goal G-806df6f73d.\n"
+    }
+   ],
+   "startKnown": true,
+   "before": {
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": null
+    },
+    "binary": "166a306afbf9eb7118c9b49ff67d247ac3370a97e7d5b19d8ebfeceb455aaf59"
+   },
+   "sawRefresh": true,
+   "killed": {
+    "code": null,
+    "sig": "SIGKILL",
+    "phase": "apply",
+    "claimedComplete": false
+   },
+   "atKill": {
+    "version": "5.2.83",
+    "journal": true,
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": null
+    },
+    "jobAlive": true
+   },
+   "retry": {
+    "exit": 0,
+    "resumed": true,
+    "told": [
+     "[UKit] Note: a previous install/update was interrupted (phase: apply). Resuming safely — owner files are never re-deleted.",
+     "[UKit] Replaced managed file(s) you edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md, .claude/skills/next-step/SKILL.md, .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).",
+     "[UKit] Pruned 1 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.",
+     "[UKit] Update complete — UKit 5.2.84 installed and project refreshed."
+    ]
+   },
+   "after": {
+    "global": "5.2.84",
+    "project": "5.2.84",
+    "journal": null,
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": null
+    },
+    "jobAlive": true,
+    "starts": [
+     396
+    ]
+   },
+   "again": {
+    "exits": [
+     0,
+     0
+    ],
+    "changed": [],
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": null
+    },
+    "duplicates": 0
+   },
+   "retirement": {
+    "stale": [],
+    "removed": [
+     ".claude/ukit/runtime/handoff-queue.mjs"
+    ],
+    "kept": [],
+    "proven": true,
+    "told": null
+   },
+   "liveEdit": {
+    "inPlace": false,
+    "copies": [
+     ".claude/ukit/.ukit/backups/.claude/skills/next-step/SKILL.md.<time>.edited.bak",
+     ".claude/ukit/.ukit/update-snapshots/<time>/files/.claude/skills/next-step/SKILL.md"
+    ]
+   },
+   "tasks": {
+    "activeKept": true,
+    "session": true,
+    "activeRestore": "[mission M-my031x727046] objective P-1: Add input checks to src/m3.js and prove them with a test.\nrepo master@20272a8 | checkpoint none | graph rev 4\ngoal G-0717562b77 (from P-1): 1 dispatch(es), 1 running, 1 open job(s)\n- open job j1\nCHILDREN (1):\n- d1 [running] T-1 r1: check the inputs -> await its result (do not relaunch)\nACTIVE PLAYBOOK small-feature: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; re-read <work>/inflight/home/<user>/playbooks/small-feature.md.\nACTIVE TASK T-1 [pending]: Add input checks to src/m3.js and prove them with a test (paths: src/m3.js)\n- AC-1 unverified: Verified: Add input checks to src/m3.js and prove them with a test\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] Add input checks to src/m3.js and prove them with a test\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct\nNEXT: Start T-1: Add input checks to src/m3.js and prove them with a test\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n"
+   },
+   "halted": {
+    "exit": 0,
+    "version": "5.2.84",
+    "kept": true,
+    "session": true,
+    "alive": true,
+    "close": {
+     "verdict": "not-closable",
+     "status": "stopped",
+     "missionId": "M-my031w1i0c6b",
+     "requirements": {
+      "total": 1,
+      "satisfied": 0
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      }
+     ],
+     "refused": [],
+     "warnings": [],
+     "openJobs": [
+      {
+       "id": "j1",
+       "kind": "bash",
+       "description": ""
+      }
+     ],
+     "ownerStop": {
+      "promptId": "P-2"
+     },
+     "goalStopped": null,
+     "blockers": [],
+     "items": [
+      "R-1: no verified AC evidence",
+      "open job j1",
+      "standing owner STOP (P-2)"
+     ],
+     "stale": [],
+     "deferred": [],
+     "cancelled": [],
+     "superseded": [],
+     "dropped": [],
+     "restrictions": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      }
+     ],
+     "producers": [],
+     "releaseBasis": [],
+     "openIntents": [],
+     "materials": [],
+     "masters": [],
+     "goalClosed": false
+    },
+    "guard": {
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+    },
+    "start": {
+     "exit": 0,
+     "out": "[UKit] mission: job late not attached (goal-stopped; a goal starts at the first dispatch).\n"
+    },
+    "restore": "[mission M-my031w1i0c6b] objective P-1: Rename the helper in src/m2.js and update its callers.\nrepo ?@? | checkpoint #1 (owner-stop) | graph rev 4\nOWNER STOP / BLOCKERS (context refresh does not re-authorize):\n- owner STOP in P-2: wait for a new owner prompt\ngoal G-806df6f73d (from P-1): 1 dispatch(es), 1 running, 1 open job(s) [STOPPED]\n- STILL ALIVE after owner STOP: job j1 pid 403 — kill it (UKit cannot) then `ukit mission job end j1 killed`\n- open job j1\nCHILDREN (1):\n- d1 [running] T-1 r1: check the inputs -> stop requested: confirm it ended\nACTIVE TASK T-1 [pending]: Rename the helper in src/m2.js and update its callers (paths: src/m2.js)\n- AC-1 unverified: Verified: Rename the helper in src/m2.js and update its callers\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] Rename the helper in src/m2.js and update its callers\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct\nNEXT: Start T-1: Rename the helper in src/m2.js and update its callers\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n",
+    "jobs": {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 running pid=403 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`\n"
+    },
+    "resumed": {
+     "ownerStop": null,
+     "alive": true,
+     "starts": 1,
+     "result": true,
+     "after": {
+      "exit": 0,
+      "out": "[UKit] mission: job j1 running pid=403 liveness=dead -> settled failed\n"
+     }
+    }
+   },
+   "job": {
+    "running": {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 running pid=396 liveness=alive\n"
+    },
+    "open": {
+     "exit": 1,
+     "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-my031x727046\",\n  \"requirements\": {\n    \"total\": 1,\n    \"satisfied\": 0\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [\n    {\n      \"id\": \"j1\",\n      \"kind\": \"bash\",\n      \"description\": \"\"\n    }\n  ],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\",\n    \"open job j1\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"restrictions\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    }\n  ],\n  \"producers\": [],\n  \"releaseBasis\": [],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"masters\": [],\n  \"goalClosed\": false\n}\n"
+    },
+    "result": "ok 396",
+    "ended": {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 completed.\n"
+    },
+    "verify": {
+     "exit": 0,
+     "out": "[UKit] mission: verified AC-1 by test node tests/m3.test.mjs\n"
+    },
+    "closed": {
+     "exit": 0,
+     "out": "{\n  \"verdict\": \"closable\",\n  \"status\": \"ok\",\n  \"missionId\": \"M-my031x727046\",\n  \"requirements\": {\n    \"total\": 1,\n    \"satisfied\": 1\n  },\n  \"unverified\": [],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"restrictions\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-1\",\n          \"kind\": \"test\",\n          \"ref\": \"node tests/m3.test.mjs\",\n          \"taskRevision\": 1\n        }\n      ]\n    }\n  ],\n  \"producers\": [\n    {\n      \"acId\": \"AC-1\",\n      \"kind\": \"test\",\n      \"ref\": \"node tests/m3.test.mjs\",\n      \"session\": \"96879611650f\"\n    }\n  ],\n  \"releaseBasis\": [],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"masters\": [],\n  \"goalClosed\": false\n}\n"
+    },
+    "starts": 1
+   },
+   "native": {
+    "key": "linux-arm64-gnu",
+    "binary": "166a306afbf9eb7118c9b49ff67d247ac3370a97e7d5b19d8ebfeceb455aaf59",
+    "packaged": "166a306afbf9eb7118c9b49ff67d247ac3370a97e7d5b19d8ebfeceb455aaf59",
+    "replaced": false,
+    "ops": [
+     "discover",
+     "handshake",
+     "strip"
+    ],
+    "sameIndex": true,
+    "doctor": {
+     "exit": 0,
+     "native": ""
+    },
+    "damaged": {
+     "ops": [],
+     "sameIndex": true,
+     "doctor": {
+      "exit": 1,
+      "native": "[UKit]   ✗  Native binary matches its recorded digest (checksum-mismatch: it is not used, the JavaScript fallback runs)"
+     }
+    },
+    "brokenPackage": {
+     "exit": 0,
+     "says": "[UKit] native backend: skipped (checksum-mismatch, linux-arm64-gnu); JavaScript fallback in use.",
+     "projectBinary": "kept",
+     "sameIndex": true,
+     "repaired": [
+      0,
+      "",
+      true
+     ]
+    }
+   },
+   "cli": {
+    "version": "5.2.84",
+    "fetched": [
+     "5.2.84",
+     "5.2.83",
+     "5.2.84"
+    ]
+   }
+  },
+  {
+   "host": "linux-arm64",
+   "os": "Debian GNU/Linux 12 (bookworm)",
+   "node": "v22.23.5",
+   "recordedAt": "2026-12-23T12:03:39.179Z",
+   "candidateTarballSha256": "a41e6aadab3541ba707e6e65791169ada185f2816d2bc68bc436895e048dfd65",
+   "oldTarballSha256": "bd0c362603e699a3598c6d0a9b4963987ff9ee0bf8a0c45c36cabe03a7bec8cd",
+   "from": "4.0.0-rc.3",
+   "to": "5.2.84",
+   "compilers": [],
+   "retired": [
+    ".claude/hooks/auto-allow-bash.sh",
+    ".claude/hooks/block-dangerous.sh",
+    ".claude/hooks/context-hardcap-gate.sh",
+    ".claude/hooks/pre-edit-backup.sh",
+    ".claude/hooks/protect-files.sh",
+    ".claude/hooks/stale-spec-guard.sh",
+    ".claude/hooks/verification-guard.sh",
+    ".claude/ukit/runtime/handoff-queue.mjs"
+   ],
+   "edited": ".claude/hooks/auto-allow-bash.sh",
+   "missions": {
+    "stopped": "M-my032xn6ef39",
+    "active": "M-my032ynz34fb"
+   },
+   "oldKnowsPid": false,
+   "pid": 366,
+   "jobStart": [
+    {
+     "exit": 0,
+     "out": "[UKit] mission plan: job j1 started (attempt 1).\n"
+    },
+    {
+     "exit": 0,
+     "out": "[UKit] mission plan: job j1 started (attempt 1).\n"
+    }
+   ],
+   "startKnown": null,
+   "before": {
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": true
+    },
+    "binary": "9470c451ccc5f6b9d757c9fd9d3f9976b3b6a918b2f6bf82f2cf2799daf00694"
+   },
+   "sawRefresh": true,
+   "killed": {
+    "code": null,
+    "sig": "SIGKILL",
+    "phase": "apply",
+    "claimedComplete": false
+   },
+   "atKill": {
+    "version": "4.0.0-rc.3",
+    "journal": true,
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": true
+    },
+    "jobAlive": true
+   },
+   "retry": {
+    "exit": 0,
+    "resumed": true,
+    "told": [
+     "[UKit] Note: a previous install/update was interrupted (phase: apply). Resuming safely — owner files are never re-deleted.",
+     "[UKit] Note: kept obsolete path .claude/hooks/auto-allow-bash.sh — it was modified since UKit wrote it. Delete it manually if intended.",
+     "[UKit] Replaced managed file(s) you edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md, .claude/skills/next-step/SKILL.md, .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).",
+     "[UKit] Pruned 7 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.",
+     "[UKit] Update complete — UKit 5.2.84 installed and project refreshed."
+    ]
+   },
+   "after": {
+    "global": "5.2.84",
+    "project": "5.2.84",
+    "journal": null,
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": true
+    },
+    "jobAlive": true,
+    "starts": [
+     366
+    ]
+   },
+   "again": {
+    "exits": [
+     0,
+     0
+    ],
+    "changed": [],
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": true
+    },
+    "duplicates": 0
+   },
+   "retirement": {
+    "stale": [],
+    "removed": [
+     ".claude/hooks/block-dangerous.sh",
+     ".claude/hooks/context-hardcap-gate.sh",
+     ".claude/hooks/pre-edit-backup.sh",
+     ".claude/hooks/protect-files.sh",
+     ".claude/hooks/stale-spec-guard.sh",
+     ".claude/hooks/verification-guard.sh",
+     ".claude/ukit/runtime/handoff-queue.mjs"
+    ],
+    "kept": [
+     ".claude/hooks/auto-allow-bash.sh"
+    ],
+    "proven": true,
+    "told": true
+   },
+   "liveEdit": {
+    "inPlace": false,
+    "copies": [
+     ".claude/ukit/.ukit/backups/.claude/skills/next-step/SKILL.md.<time>.edited.bak",
+     ".claude/ukit/.ukit/update-snapshots/<time>/files/.claude/skills/next-step/SKILL.md",
+     ".claude/ukit/.ukit/update-snapshots/<time>/files/.claude/skills/next-step/SKILL.md"
+    ]
+   },
+   "tasks": {
+    "activeKept": true,
+    "session": true,
+    "activeRestore": "[mission M-my032ynz34fb] objective P-1: Add input checks to src/m3.js and prove them with a test.\nrepo master@61e0166 | checkpoint none | graph rev 4\nACTIVE TASK T-1 [pending]: Add input checks to src/m3.js and prove them with a test (paths: src/m3.js)\n- AC-1 unverified: Verified: Add input checks to src/m3.js and prove them with a test\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] Add input checks to src/m3.js and prove them with a test\nLANGUAGE: operating en / delivery vi; normalization calls 0; P-1 en direct\nNEXT: Start T-1: Add input checks to src/m3.js and prove them with a test\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n"
+   },
+   "halted": {
+    "exit": 0,
+    "version": "5.2.84",
+    "kept": true,
+    "session": true,
+    "alive": true,
+    "close": {
+     "verdict": "not-closable",
+     "status": "stopped",
+     "missionId": "M-my032xn6ef39",
+     "requirements": {
+      "total": 2,
+      "satisfied": 0
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      }
+     ],
+     "refused": [],
+     "warnings": [],
+     "openJobs": [],
+     "ownerStop": {
+      "promptId": "P-2"
+     },
+     "goalStopped": null,
+     "blockers": [],
+     "items": [
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence",
+      "standing owner STOP (P-2)"
+     ],
+     "stale": [],
+     "deferred": [],
+     "cancelled": [],
+     "superseded": [],
+     "dropped": [],
+     "restrictions": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-2",
+       "outcome": "unverified",
+       "results": []
+      }
+     ],
+     "producers": [],
+     "releaseBasis": [],
+     "openIntents": [],
+     "materials": [],
+     "masters": [],
+     "goalClosed": false
+    },
+    "guard": {
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+    },
+    "start": {
+     "exit": 0,
+     "out": "[UKit] mission: job late not attached (no-goal; a goal starts at the first dispatch).\n"
+    },
+    "restore": "[mission M-my032xn6ef39] objective P-1: Rename the helper in src/m2.js and update its callers.\nrepo ?@? | checkpoint none | graph rev 8\nOWNER STOP / BLOCKERS (context refresh does not re-authorize):\n- owner STOP in P-2: wait for a new owner prompt\nACTIVE TASK T-1 [pending]: Rename the helper in src/m2.js and update its callers (paths: src/m2.js)\n- AC-1 unverified: Verified: Rename the helper in src/m2.js and update its callers\nACTIVE REQUIREMENTS (2):\n- R-1 (P-1) [active] Rename the helper in src/m2.js and update its callers\n- R-2 (P-2) [active] STOP\nPENDING (2 open tasks):\n- T-2 pending: STOP\nLANGUAGE: operating en / delivery vi; normalization calls 0; P-1 en direct; P-2 en direct\nNEXT: Start T-1: Rename the helper in src/m2.js and update its callers\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n",
+    "jobs": {
+     "exit": 0,
+     "out": "[UKit] mission: no goal jobs.\n"
+    },
+    "resumed": {
+     "ownerStop": null,
+     "alive": true,
+     "starts": 1,
+     "result": true,
+     "after": {
+      "exit": 0,
+      "out": "[UKit] mission: no goal jobs.\n"
+     }
+    }
+   },
+   "job": {
+    "running": {
+     "exit": 0,
+     "out": "[UKit] mission plan: reconciled, no mismatch.\n"
+    },
+    "open": {
+     "exit": 1,
+     "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-my032ynz34fb\",\n  \"requirements\": {\n    \"total\": 1,\n    \"satisfied\": 0\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"restrictions\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    }\n  ],\n  \"producers\": [],\n  \"releaseBasis\": [],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"masters\": [],\n  \"goalClosed\": false\n}\n"
+    },
+    "result": "ok 366",
+    "ended": {
+     "exit": 0,
+     "out": "[UKit] mission plan: job j1 success.\n"
+    },
+    "verify": {
+     "exit": 0,
+     "out": "[UKit] mission: verified AC-1 by test node tests/m3.test.mjs\n"
+    },
+    "closed": {
+     "exit": 0,
+     "out": "{\n  \"verdict\": \"closable\",\n  \"status\": \"ok\",\n  \"missionId\": \"M-my032ynz34fb\",\n  \"requirements\": {\n    \"total\": 1,\n    \"satisfied\": 1\n  },\n  \"unverified\": [],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"restrictions\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-1\",\n          \"kind\": \"test\",\n          \"ref\": \"node tests/m3.test.mjs\",\n          \"taskRevision\": 1\n        }\n      ]\n    }\n  ],\n  \"producers\": [\n    {\n      \"acId\": \"AC-1\",\n      \"kind\": \"test\",\n      \"ref\": \"node tests/m3.test.mjs\",\n      \"session\": \"96879611650f\"\n    }\n  ],\n  \"releaseBasis\": [],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"masters\": [],\n  \"goalClosed\": false\n}\n"
+    },
+    "starts": 1
+   },
+   "native": {
+    "key": "linux-arm64-gnu",
+    "binary": "166a306afbf9eb7118c9b49ff67d247ac3370a97e7d5b19d8ebfeceb455aaf59",
+    "packaged": "166a306afbf9eb7118c9b49ff67d247ac3370a97e7d5b19d8ebfeceb455aaf59",
+    "replaced": true,
+    "ops": [
+     "discover",
+     "handshake",
+     "strip"
+    ],
+    "sameIndex": true,
+    "doctor": {
+     "exit": 0,
+     "native": ""
+    },
+    "damaged": {
+     "ops": [],
+     "sameIndex": true,
+     "doctor": {
+      "exit": 1,
+      "native": "[UKit]   ✗  Native binary matches its recorded digest (checksum-mismatch: it is not used, the JavaScript fallback runs)"
+     }
+    },
+    "brokenPackage": {
+     "exit": 0,
+     "says": "[UKit] native backend: skipped (checksum-mismatch, linux-arm64-gnu); JavaScript fallback in use.",
+     "projectBinary": "kept",
+     "sameIndex": true,
+     "repaired": [
+      0,
+      "",
+      true
+     ]
+    }
+   },
+   "cli": {
+    "version": "5.2.84",
+    "fetched": [
+     "5.2.84",
+     "4.0.0-rc.3",
+     "5.2.84"
+    ]
+   }
+  },
+  {
+   "host": "linux-arm64",
+   "os": "Alpine Linux v3.25",
+   "node": "v22.23.5",
+   "recordedAt": "2026-12-23T12:04:34.228Z",
+   "candidateTarballSha256": "a41e6aadab3541ba707e6e65791169ada185f2816d2bc68bc436895e048dfd65",
+   "oldTarballSha256": "9ad9068a9159c4aab70efb7702c47dc4df24097b6079b67ba622b8bcbbe32325",
+   "from": "5.2.83",
+   "to": "5.2.84",
+   "compilers": [],
+   "retired": [
+    ".claude/ukit/runtime/handoff-queue.mjs"
+   ],
+   "edited": null,
+   "missions": {
+    "stopped": "M-my033ym1ad06",
+    "active": "M-my033zfv8635"
+   },
+   "oldKnowsPid": true,
+   "pid": 398,
+   "jobStart": [
+    {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 started on goal G-1764702032.\n"
+    },
+    {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 started on goal G-ac1996b84f.\n"
+    }
+   ],
+   "startKnown": false,
+   "before": {
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": null
+    },
+    "binary": "0b3025b71cb3e4c29ee4e5c25da2ac5da98b88be0a89ab1b237a7919768bea29"
+   },
+   "sawRefresh": true,
+   "killed": {
+    "code": null,
+    "sig": "SIGKILL",
+    "phase": "apply",
+    "claimedComplete": false
+   },
+   "atKill": {
+    "version": "5.2.83",
+    "journal": true,
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": null
+    },
+    "jobAlive": true
+   },
+   "retry": {
+    "exit": 0,
+    "resumed": true,
+    "told": [
+     "[UKit] Note: a previous install/update was interrupted (phase: apply). Resuming safely — owner files are never re-deleted.",
+     "[UKit] Replaced managed file(s) you edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md, .claude/skills/next-step/SKILL.md, .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).",
+     "[UKit] Pruned 1 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.",
+     "[UKit] Update complete — UKit 5.2.84 installed and project refreshed."
+    ]
+   },
+   "after": {
+    "global": "5.2.84",
+    "project": "5.2.84",
+    "journal": null,
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": null
+    },
+    "jobAlive": true,
+    "starts": [
+     398
+    ]
+   },
+   "again": {
+    "exits": [
+     0,
+     0
+    ],
+    "changed": [],
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": null
+    },
+    "duplicates": 0
+   },
+   "retirement": {
+    "stale": [],
+    "removed": [
+     ".claude/ukit/runtime/handoff-queue.mjs"
+    ],
+    "kept": [],
+    "proven": true,
+    "told": null
+   },
+   "liveEdit": {
+    "inPlace": false,
+    "copies": [
+     ".claude/ukit/.ukit/backups/.claude/skills/next-step/SKILL.md.<time>.edited.bak",
+     ".claude/ukit/.ukit/update-snapshots/<time>/files/.claude/skills/next-step/SKILL.md"
+    ]
+   },
+   "tasks": {
+    "activeKept": true,
+    "session": true,
+    "activeRestore": "[mission M-my033zfv8635] objective P-1: Add input checks to src/m3.js and prove them with a test.\nrepo master@b4c9c0b | checkpoint none | graph rev 4\ngoal G-1764702032 (from P-1): 1 dispatch(es), 1 running, 1 open job(s)\n- open job j1\nCHILDREN (1):\n- d1 [running] T-1 r1: check the inputs -> await its result (do not relaunch)\nACTIVE PLAYBOOK small-feature: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; re-read <work>/inflight/home/<user>/playbooks/small-feature.md.\nACTIVE TASK T-1 [pending]: Add input checks to src/m3.js and prove them with a test (paths: src/m3.js)\n- AC-1 unverified: Verified: Add input checks to src/m3.js and prove them with a test\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] Add input checks to src/m3.js and prove them with a test\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct\nNEXT: Start T-1: Add input checks to src/m3.js and prove them with a test\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n"
+   },
+   "halted": {
+    "exit": 0,
+    "version": "5.2.84",
+    "kept": true,
+    "session": true,
+    "alive": true,
+    "close": {
+     "verdict": "not-closable",
+     "status": "stopped",
+     "missionId": "M-my033ym1ad06",
+     "requirements": {
+      "total": 1,
+      "satisfied": 0
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      }
+     ],
+     "refused": [],
+     "warnings": [],
+     "openJobs": [
+      {
+       "id": "j1",
+       "kind": "bash",
+       "description": ""
+      }
+     ],
+     "ownerStop": {
+      "promptId": "P-2"
+     },
+     "goalStopped": null,
+     "blockers": [],
+     "items": [
+      "R-1: no verified AC evidence",
+      "open job j1",
+      "standing owner STOP (P-2)"
+     ],
+     "stale": [],
+     "deferred": [],
+     "cancelled": [],
+     "superseded": [],
+     "dropped": [],
+     "restrictions": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      }
+     ],
+     "producers": [],
+     "releaseBasis": [],
+     "openIntents": [],
+     "materials": [],
+     "masters": [],
+     "goalClosed": false
+    },
+    "guard": {
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+    },
+    "start": {
+     "exit": 0,
+     "out": "[UKit] mission: job late not attached (goal-stopped; a goal starts at the first dispatch).\n"
+    },
+    "restore": "[mission M-my033ym1ad06] objective P-1: Rename the helper in src/m2.js and update its callers.\nrepo ?@? | checkpoint #1 (owner-stop) | graph rev 4\nOWNER STOP / BLOCKERS (context refresh does not re-authorize):\n- owner STOP in P-2: wait for a new owner prompt\ngoal G-ac1996b84f (from P-1): 1 dispatch(es), 1 running, 1 open job(s) [STOPPED]\n- MAY STILL RUN after owner STOP: job j1 pid 405 (UKit cannot tell whether that pid is still this job) — check what it is; if it is the job, kill it, then `ukit mission job end j1 killed`\n- open job j1\nCHILDREN (1):\n- d1 [running] T-1 r1: check the inputs -> stop requested: confirm it ended\nACTIVE TASK T-1 [pending]: Rename the helper in src/m2.js and update its callers (paths: src/m2.js)\n- AC-1 unverified: Verified: Rename the helper in src/m2.js and update its callers\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] Rename the helper in src/m2.js and update its callers\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct\nNEXT: Start T-1: Rename the helper in src/m2.js and update its callers\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n",
+    "jobs": {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 running pid=405 liveness=unknown MAY STILL RUN after owner STOP - check whether that pid is this job; if so kill it, then `job end <id> killed`\n"
+    },
+    "resumed": {
+     "ownerStop": null,
+     "alive": true,
+     "starts": 1,
+     "result": true,
+     "after": {
+      "exit": 0,
+      "out": "[UKit] mission: job j1 running pid=405 liveness=unknown MAY STILL RUN after owner STOP - check whether that pid is this job; if so kill it, then `job end <id> killed`\n"
+     }
+    }
+   },
+   "job": {
+    "running": {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 running pid=398 liveness=unknown\n"
+    },
+    "open": {
+     "exit": 1,
+     "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-my033zfv8635\",\n  \"requirements\": {\n    \"total\": 1,\n    \"satisfied\": 0\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [\n    {\n      \"id\": \"j1\",\n      \"kind\": \"bash\",\n      \"description\": \"\"\n    }\n  ],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\",\n    \"open job j1\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"restrictions\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    }\n  ],\n  \"producers\": [],\n  \"releaseBasis\": [],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"masters\": [],\n  \"goalClosed\": false\n}\n"
+    },
+    "result": "ok 398",
+    "ended": {
+     "exit": 0,
+     "out": "[UKit] mission: job j1 completed.\n"
+    },
+    "verify": {
+     "exit": 0,
+     "out": "[UKit] mission: verified AC-1 by test node tests/m3.test.mjs\n"
+    },
+    "closed": {
+     "exit": 0,
+     "out": "{\n  \"verdict\": \"closable\",\n  \"status\": \"ok\",\n  \"missionId\": \"M-my033zfv8635\",\n  \"requirements\": {\n    \"total\": 1,\n    \"satisfied\": 1\n  },\n  \"unverified\": [],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"restrictions\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-1\",\n          \"kind\": \"test\",\n          \"ref\": \"node tests/m3.test.mjs\",\n          \"taskRevision\": 1\n        }\n      ]\n    }\n  ],\n  \"producers\": [\n    {\n      \"acId\": \"AC-1\",\n      \"kind\": \"test\",\n      \"ref\": \"node tests/m3.test.mjs\",\n      \"session\": \"96879611650f\"\n    }\n  ],\n  \"releaseBasis\": [],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"masters\": [],\n  \"goalClosed\": false\n}\n"
+    },
+    "starts": 1
+   },
+   "native": {
+    "key": "linux-arm64-musl",
+    "binary": "0b3025b71cb3e4c29ee4e5c25da2ac5da98b88be0a89ab1b237a7919768bea29",
+    "packaged": "0b3025b71cb3e4c29ee4e5c25da2ac5da98b88be0a89ab1b237a7919768bea29",
+    "replaced": false,
+    "ops": [
+     "discover",
+     "handshake",
+     "strip"
+    ],
+    "sameIndex": true,
+    "doctor": {
+     "exit": 0,
+     "native": ""
+    },
+    "damaged": {
+     "ops": [],
+     "sameIndex": true,
+     "doctor": {
+      "exit": 1,
+      "native": "[UKit]   ✗  Native binary matches its recorded digest (checksum-mismatch: it is not used, the JavaScript fallback runs)"
+     }
+    },
+    "brokenPackage": {
+     "exit": 0,
+     "says": "[UKit] native backend: skipped (checksum-mismatch, linux-arm64-musl); JavaScript fallback in use.",
+     "projectBinary": "kept",
+     "sameIndex": true,
+     "repaired": [
+      0,
+      "",
+      true
+     ]
+    }
+   },
+   "cli": {
+    "version": "5.2.84",
+    "fetched": [
+     "5.2.84",
+     "5.2.83",
+     "5.2.84"
+    ]
+   }
+  },
+  {
+   "host": "linux-arm64",
+   "os": "Alpine Linux v3.25",
+   "node": "v22.23.5",
+   "recordedAt": "2026-12-23T12:08:47.342Z",
+   "candidateTarballSha256": "a41e6aadab3541ba707e6e65791169ada185f2816d2bc68bc436895e048dfd65",
+   "oldTarballSha256": "bd0c362603e699a3598c6d0a9b4963987ff9ee0bf8a0c45c36cabe03a7bec8cd",
+   "from": "4.0.0-rc.3",
+   "to": "5.2.84",
+   "compilers": [],
+   "retired": [
+    ".claude/hooks/auto-allow-bash.sh",
+    ".claude/hooks/block-dangerous.sh",
+    ".claude/hooks/context-hardcap-gate.sh",
+    ".claude/hooks/pre-edit-backup.sh",
+    ".claude/hooks/protect-files.sh",
+    ".claude/hooks/stale-spec-guard.sh",
+    ".claude/hooks/verification-guard.sh",
+    ".claude/ukit/runtime/handoff-queue.mjs"
+   ],
+   "edited": ".claude/hooks/auto-allow-bash.sh",
+   "missions": {
+    "stopped": "M-my035s6nfa4c",
+    "active": "M-my035tdqa2c9"
+   },
+   "oldKnowsPid": false,
+   "pid": 367,
+   "jobStart": [
+    {
+     "exit": 0,
+     "out": "[UKit] mission plan: job j1 started (attempt 1).\n"
+    },
+    {
+     "exit": 0,
+     "out": "[UKit] mission plan: job j1 started (attempt 1).\n"
+    }
+   ],
+   "startKnown": null,
+   "before": {
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": true
+    },
+    "binary": "139219ddbdb780c34cb5f674368caafb132231c657077f8b606fc78218bae458"
+   },
+   "sawRefresh": true,
+   "killed": {
+    "code": null,
+    "sig": "SIGKILL",
+    "phase": "apply",
+    "claimedComplete": false
+   },
+   "atKill": {
+    "version": "4.0.0-rc.3",
+    "journal": true,
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": true
+    },
+    "jobAlive": true
+   },
+   "retry": {
+    "exit": 0,
+    "resumed": true,
+    "told": [
+     "[UKit] Note: a previous install/update was interrupted (phase: apply). Resuming safely — owner files are never re-deleted.",
+     "[UKit] Note: kept obsolete path .claude/hooks/auto-allow-bash.sh — it was modified since UKit wrote it. Delete it manually if intended.",
+     "[UKit] Replaced managed file(s) you edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md, .claude/skills/next-step/SKILL.md, .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).",
+     "[UKit] Pruned 7 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.",
+     "[UKit] Update complete — UKit 5.2.84 installed and project refreshed."
+    ]
+   },
+   "after": {
+    "global": "5.2.84",
+    "project": "5.2.84",
+    "journal": null,
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": true
+    },
+    "jobAlive": true,
+    "starts": [
+     367
+    ]
+   },
+   "again": {
+    "exits": [
+     0,
+     0
+    ],
+    "changed": [],
+    "owner": {
+     "skill": "---\nname: owner-notes\ndescription: mine\n---\nMine.\n",
+     "hook": "#!/bin/sh\nexit 0\n",
+     "deny": true,
+     "allow": true,
+     "concurrency": 2,
+     "dirty": true,
+     "staged": "src/m6.js",
+     "untracked": "export const fresh = 1;\n",
+     "claudeMd": true,
+     "retired": true
+    },
+    "duplicates": 0
+   },
+   "retirement": {
+    "stale": [],
+    "removed": [
+     ".claude/hooks/block-dangerous.sh",
+     ".claude/hooks/context-hardcap-gate.sh",
+     ".claude/hooks/pre-edit-backup.sh",
+     ".claude/hooks/protect-files.sh",
+     ".claude/hooks/stale-spec-guard.sh",
+     ".claude/hooks/verification-guard.sh",
+     ".claude/ukit/runtime/handoff-queue.mjs"
+    ],
+    "kept": [
+     ".claude/hooks/auto-allow-bash.sh"
+    ],
+    "proven": true,
+    "told": true
+   },
+   "liveEdit": {
+    "inPlace": false,
+    "copies": [
+     ".claude/ukit/.ukit/backups/.claude/skills/next-step/SKILL.md.<time>.edited.bak",
+     ".claude/ukit/.ukit/update-snapshots/<time>/files/.claude/skills/next-step/SKILL.md",
+     ".claude/ukit/.ukit/update-snapshots/<time>/files/.claude/skills/next-step/SKILL.md"
+    ]
+   },
+   "tasks": {
+    "activeKept": true,
+    "session": true,
+    "activeRestore": "[mission M-my035tdqa2c9] objective P-1: Add input checks to src/m3.js and prove them with a test.\nrepo master@38c5d01 | checkpoint none | graph rev 4\nACTIVE TASK T-1 [pending]: Add input checks to src/m3.js and prove them with a test (paths: src/m3.js)\n- AC-1 unverified: Verified: Add input checks to src/m3.js and prove them with a test\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] Add input checks to src/m3.js and prove them with a test\nLANGUAGE: operating en / delivery vi; normalization calls 0; P-1 en direct\nNEXT: Start T-1: Add input checks to src/m3.js and prove them with a test\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n"
+   },
+   "halted": {
+    "exit": 0,
+    "version": "5.2.84",
+    "kept": true,
+    "session": true,
+    "alive": true,
+    "close": {
+     "verdict": "not-closable",
+     "status": "stopped",
+     "missionId": "M-my035s6nfa4c",
+     "requirements": {
+      "total": 2,
+      "satisfied": 0
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      }
+     ],
+     "refused": [],
+     "warnings": [],
+     "openJobs": [],
+     "ownerStop": {
+      "promptId": "P-2"
+     },
+     "goalStopped": null,
+     "blockers": [],
+     "items": [
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence",
+      "standing owner STOP (P-2)"
+     ],
+     "stale": [],
+     "deferred": [],
+     "cancelled": [],
+     "superseded": [],
+     "dropped": [],
+     "restrictions": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-2",
+       "outcome": "unverified",
+       "results": []
+      }
+     ],
+     "producers": [],
+     "releaseBasis": [],
+     "openIntents": [],
+     "materials": [],
+     "masters": [],
+     "goalClosed": false
+    },
+    "guard": {
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+    },
+    "start": {
+     "exit": 0,
+     "out": "[UKit] mission: job late not attached (no-goal; a goal starts at the first dispatch).\n"
+    },
+    "restore": "[mission M-my035s6nfa4c] objective P-1: Rename the helper in src/m2.js and update its callers.\nrepo ?@? | checkpoint none | graph rev 8\nOWNER STOP / BLOCKERS (context refresh does not re-authorize):\n- owner STOP in P-2: wait for a new owner prompt\nACTIVE TASK T-1 [pending]: Rename the helper in src/m2.js and update its callers (paths: src/m2.js)\n- AC-1 unverified: Verified: Rename the helper in src/m2.js and update its callers\nACTIVE REQUIREMENTS (2):\n- R-1 (P-1) [active] Rename the helper in src/m2.js and update its callers\n- R-2 (P-2) [active] STOP\nPENDING (2 open tasks):\n- T-2 pending: STOP\nLANGUAGE: operating en / delivery vi; normalization calls 0; P-1 en direct; P-2 en direct\nNEXT: Start T-1: Rename the helper in src/m2.js and update its callers\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n",
+    "jobs": {
+     "exit": 0,
+     "out": "[UKit] mission: no goal jobs.\n"
+    },
+    "resumed": {
+     "ownerStop": null,
+     "alive": true,
+     "starts": 1,
+     "result": true,
+     "after": {
+      "exit": 0,
+      "out": "[UKit] mission: no goal jobs.\n"
+     }
+    }
+   },
+   "job": {
+    "running": {
+     "exit": 0,
+     "out": "[UKit] mission plan: reconciled, no mismatch.\n"
+    },
+    "open": {
+     "exit": 1,
+     "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-my035tdqa2c9\",\n  \"requirements\": {\n    \"total\": 1,\n    \"satisfied\": 0\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"restrictions\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    }\n  ],\n  \"producers\": [],\n  \"releaseBasis\": [],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"masters\": [],\n  \"goalClosed\": false\n}\n"
+    },
+    "result": "ok 367",
+    "ended": {
+     "exit": 0,
+     "out": "[UKit] mission plan: job j1 success.\n"
+    },
+    "verify": {
+     "exit": 0,
+     "out": "[UKit] mission: verified AC-1 by test node tests/m3.test.mjs\n"
+    },
+    "closed": {
+     "exit": 0,
+     "out": "{\n  \"verdict\": \"closable\",\n  \"status\": \"ok\",\n  \"missionId\": \"M-my035tdqa2c9\",\n  \"requirements\": {\n    \"total\": 1,\n    \"satisfied\": 1\n  },\n  \"unverified\": [],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"restrictions\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-1\",\n          \"kind\": \"test\",\n          \"ref\": \"node tests/m3.test.mjs\",\n          \"taskRevision\": 1\n        }\n      ]\n    }\n  ],\n  \"producers\": [\n    {\n      \"acId\": \"AC-1\",\n      \"kind\": \"test\",\n      \"ref\": \"node tests/m3.test.mjs\",\n      \"session\": \"96879611650f\"\n    }\n  ],\n  \"releaseBasis\": [],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"masters\": [],\n  \"goalClosed\": false\n}\n"
+    },
+    "starts": 1
+   },
+   "native": {
+    "key": "linux-arm64-musl",
+    "binary": "0b3025b71cb3e4c29ee4e5c25da2ac5da98b88be0a89ab1b237a7919768bea29",
+    "packaged": "0b3025b71cb3e4c29ee4e5c25da2ac5da98b88be0a89ab1b237a7919768bea29",
+    "replaced": true,
+    "ops": [
+     "discover",
+     "handshake",
+     "strip"
+    ],
+    "sameIndex": true,
+    "doctor": {
+     "exit": 0,
+     "native": ""
+    },
+    "damaged": {
+     "ops": [],
+     "sameIndex": true,
+     "doctor": {
+      "exit": 1,
+      "native": "[UKit]   ✗  Native binary matches its recorded digest (checksum-mismatch: it is not used, the JavaScript fallback runs)"
+     }
+    },
+    "brokenPackage": {
+     "exit": 0,
+     "says": "[UKit] native backend: skipped (checksum-mismatch, linux-arm64-musl); JavaScript fallback in use.",
+     "projectBinary": "kept",
+     "sameIndex": true,
+     "repaired": [
+      0,
+      "",
+      true
+     ]
+    }
+   },
+   "cli": {
+    "version": "5.2.84",
+    "fetched": [
+     "5.2.84",
+     "4.0.0-rc.3",
+     "5.2.84"
+    ]
+   }
+  }
+ ]
+}
