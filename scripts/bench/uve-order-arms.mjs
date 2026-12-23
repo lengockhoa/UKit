@@ -5,12 +5,15 @@
 //             fresh vitest process per file, until the first failure. Faults are replayed in time: hist/combined only ever see the
 //             failures of EARLIER faults.
 // scheduling: seven ways to run one suite that contains a regression, each through the shipped CLI (naive = the framework's default).
+//             The suite has one test that needs a second attempt, so every arm shows what it does with a retry. --rounds <n> repeats
+//             the arms, every other round backwards. macOS: disk traffic from proc_pid_rusage, sampled every 250 ms.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { makeProject } from './uve-scale-shipped.mjs';
+import { SAMPLER } from './uve-scale-run.mjs';
 import { rank, reverseDepths } from '../../template_project/.claude/ukit/index/uve-rank.mjs';
 import { pickFaults } from '../../template_project/.claude/ukit/index/uve-shadow.mjs';
 import * as uve from '../../template_project/.claude/ukit/index/uve.mjs';
@@ -39,14 +42,15 @@ export async function observe(cwd, env, args) {
   const t0 = performance.now(); const startedAt = Date.now();
   const c = spawn(mac ? '/usr/bin/time' : process.execPath, mac ? ['-l', process.execPath, ...args] : args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let so = ''; let se = ''; c.stdout.on('data', (d) => { so += d; }); c.stderr.on('data', (d) => { se = (se + d).slice(-20_000); });
+  const disk = mac ? spawn('python3', ['-I', '-c', SAMPLER, String(c.pid)], { stdio: ['ignore', 'pipe', 'ignore'] }) : null; let sampled = ''; disk?.stdout.on('data', (d) => { sampled += d; }); const diskDone = disk ? new Promise((res) => { disk.on('close', res); disk.on('error', res); }) : null;
   let peakMb = 0; let peakProcs = 0; const seen = new Set(); let minFree = availableMemoryMb() ?? null;
   const tick = () => { const t = tree(c.pid); peakMb = Math.max(peakMb, t.mb); peakProcs = Math.max(peakProcs, t.pids.length); t.pids.forEach((p) => seen.add(p)); };
   const timer = setInterval(tick, 200); const free = setInterval(() => { const f = availableMemoryMb(); if (f != null) minFree = minFree == null ? f : Math.min(minFree, f); }, 1000);
-  const status = await new Promise((res) => c.on('close', res)); clearInterval(timer); clearInterval(free);
+  const status = await new Promise((res) => c.on('close', res)); clearInterval(timer); clearInterval(free); await diskDone; let io = {}; try { io = JSON.parse(sampled); } catch { /* no figure */ }
   const n = (re) => { const m = re.exec(se); return m ? Number(m[1]) : null; };
   const user = n(/([\d.]+)\s+user/); const sys = n(/([\d.]+)\s+sys/);
   let json = null; try { json = JSON.parse(so); } catch { /* framework output */ }
-  return { status, startedAt, json, stdout: so, stderr: se, cost: { wallMs: Math.round(performance.now() - t0), cpuS: user == null ? null : r2(user + sys), peakTreeRssMb: Math.round(peakMb), minAvailableMb: minFree, blockIn: n(/(\d+)\s+block input operations/), blockOut: n(/(\d+)\s+block output operations/), peakProcesses: peakProcs, processesSeen: seen.size } };
+  return { status, startedAt, json, stdout: so, stderr: se, cost: { wallMs: Math.round(performance.now() - t0), cpuS: user == null ? null : r2(user + sys), peakTreeRssMb: Math.round(peakMb), minAvailableMb: minFree, blockIn: n(/(\d+)\s+block input operations/), blockOut: n(/(\d+)\s+block output operations/), peakProcesses: peakProcs, processesSeen: seen.size, diskReadMB: io.diskReadMB ?? null, diskWrittenMB: io.diskWrittenMB ?? null } };
 }
 
 export async function prepare(dir, cases) {
@@ -147,7 +151,9 @@ function firstRegressionMs(r, dir) {
   return bad.length ? Math.round(Math.min(...bad) - r.startedAt) : null;
 }
 
-export async function schedulingBench(p, { log = () => {}, workers = 4 } = {}) {
+export async function schedulingBench(p, { log = () => {}, workers = 4, rounds = 1 } = {}) {
+  const attempts = path.join(p.dir, '.ukit', 'attempts.log'); fs.mkdirSync(path.dirname(attempts), { recursive: true });
+  fs.writeFileSync(path.join(p.dir, 'tests/settles.test.js'), `import fs from 'node:fs';\nimport { expect, it } from 'vitest';\nlet n = 0;\nit('settles on the second attempt', { retry: 2 }, () => { n += 1; fs.appendFileSync(${JSON.stringify(attempts)}, 'x'); expect(n).toBeGreaterThan(1); });\n`);
   // a green baseline gives the scheduler real durations; then one regression that a few files detect
   const cold = await p.cli(['run', '--batch-files', '1']); const hist = path.join(p.dir, '.ukit/storage/test-batches/history.json'); const saved = fs.readFileSync(hist, 'utf8');
   let fault = null;
@@ -160,20 +166,25 @@ export async function schedulingBench(p, { log = () => {}, workers = 4 } = {}) {
     ['resourceAware', () => p.cli(['run', ...B], { UKIT_UVE_RESOURCE_COORDINATOR: '1' }), false], ['fixtureAffinity', () => p.cli(['run', ...B, '--workers', W, '--fixture-affinity']), false],
     ['historicalDuration', () => p.cli(['run', ...B, '--workers', W]), true], ['predictivePriority', () => p.cli(['run', ...B, '--workers', W, '--focus', near.join(',')]), true],
   ];
-  const out = {};
+  const all = [];
   const record = (r, dir) => { const j = r.json; return { ...r.cost, verdict: j?.verdict ?? (r.status === 0 ? 'PASS' : 'FAIL'), failing: j ? failingFiles(j) : null, workers: j?.workers ?? null, workerLease: j?.workerLease ?? null, retries: j ? (j.flaky ?? []).length : null, workerCrashes: j ? (j.batchDetail ?? []).filter((b) => !b.complete).length : null, batches: j?.batchDetail?.length ?? 1, timeToFirstRegressionMs: j ? firstRegressionMs(r, dir) : null }; };
   try {
-    for (const [name, run, warm] of arms) {
+    for (let round = 1; round <= rounds; round += 1) {
+    const out = {};
+    for (const [name, run, warm] of round % 2 ? arms : [...arms].reverse()) {
+      fs.rmSync(attempts, { force: true }); const loadBefore = r2(os.loadavg()[0]);
       if (warm) fs.writeFileSync(hist, saved); else fs.rmSync(hist, { force: true });
       if (run) out[name] = record(await run(), p.dir);
       else { const rep = path.join(p.dir, '.ukit', 'naive.json'); const r = await observe(p.dir, p.env, [VITEST, 'run', '--reporter=json', `--outputFile=${rep}`]); const j = JSON.parse(fs.readFileSync(rep, 'utf8')); out[name] = { ...record(r, p.dir), workers: `framework default (${os.cpus().length} cores)`, retries: 0, workerCrashes: 0, failing: j.testResults.filter((x) => x.status === 'failed').map((x) => path.relative(fs.realpathSync(p.dir), x.name).replace(/\\/g, '/')).sort(), timeToFirstRegressionMs: r.cost.wallMs }; }
-      log(`${name} ${out[name].wallMs} ms, first regression ${out[name].timeToFirstRegressionMs} ms, rss ${out[name].peakTreeRssMb} MB`);
+      Object.assign(out[name], { attemptsOfUnstableTest: fs.readFileSync(attempts, 'utf8').length, loadBefore });
+      log(`${round} ${name} ${out[name].wallMs} ms, first regression ${out[name].timeToFirstRegressionMs} ms, rss ${out[name].peakTreeRssMb} MB`);
     }
     // two sessions at once: uncoordinated fixed workers against the shared machine budget
     const pair = async (args, extra) => { const [a, b] = await Promise.all([p.cli(args, extra), new Promise((r) => setTimeout(r, 1500)).then(() => p.cli(args, extra))]); return { wallMs: Math.max(a.cost.wallMs, b.cost.wallMs), peakTreeRssMb: a.cost.peakTreeRssMb + b.cost.peakTreeRssMb, runs: [record(a, p.dir), record(b, p.dir)] }; };
-    out.twoSessions = { fixedWorkers: await pair(['run', ...B, '--workers', String(os.cpus().length)], {}), resourceAware: await pair(['run', ...B], { UKIT_UVE_RESOURCE_COORDINATOR: '1' }) };
+    out.twoSessions = { fixedWorkers: await pair(['run', ...B, '--workers', String(os.cpus().length)], {}), resourceAware: await pair(['run', ...B], { UKIT_UVE_RESOURCE_COORDINATOR: '1' }) }; all.push(out);
+    }
   } finally { fs.writeFileSync(fault.abs, fault.orig); }
-  return { suiteFiles: p.universe.length, coldBaselineMs: cold.cost.wallMs, fault: { file: fault.file, line: fault.line, failing: fault.failing }, arms: out };
+  return { suiteFiles: p.universe.length, coldBaselineMs: cold.cost.wallMs, fault: { file: fault.file, line: fault.line, failing: fault.failing }, arms: all[0], rounds: all };
 }
 
 async function main() {
@@ -184,7 +195,7 @@ async function main() {
   try {
     const p = await prepare(path.join(tmp, 'p'), Number(arg('--cases', '1200')));
     if (process.argv.includes('--totals-only')) { out.totals = await totalsBench(p, { log }); return; }
-    if (!process.argv.includes('--rank-only')) { out.scheduling = await schedulingBench(p, { log }); fs.writeFileSync(outFile, `${JSON.stringify(out, null, 1)}\n`); }
+    if (!process.argv.includes('--rank-only')) { out.scheduling = await schedulingBench(p, { log, rounds: Number(arg('--rounds', '1')) }); fs.writeFileSync(outFile, `${JSON.stringify(out, null, 1)}\n`); }
     if (!process.argv.includes('--arms-only')) out.ranking = await rankingBench(p, { limit: Number(arg('--faults', '12')), maxShare: Number(arg('--max-share', '1')), log });
     out.loadAvgEnd = load(); fs.writeFileSync(outFile, `${JSON.stringify(out, null, 1)}\n`);
   } finally { if (out.totals) { out.loadAvgEnd = load(); fs.writeFileSync(outFile, `${JSON.stringify(out, null, 1)}\n`); } fs.rmSync(tmp, { recursive: true, force: true }); }

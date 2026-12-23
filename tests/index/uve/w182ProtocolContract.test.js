@@ -1,10 +1,11 @@
 // @test-size small
-// UVE worker protocol batch 9, pure contract: no spawn, no fs, no clock.
-// Plan: unit, 8 cases, nothing to tear down.
+// UVE worker protocol batch 9, the contract without processes: requests, frames and the reader of a control file.
+// Plan: unit, 8 cases, every control file is removed by its reader.
 import { describe, it, expect } from 'vitest';
 import {
-  validateRequest, validateResponse, encodeFrame, chunkResults, readFrames, assembleResponse, makeRequest, MAX_MESSAGE_BYTES, MAX_TESTS,
+  validateRequest, validateResponse, encodeFrame, chunkResults, readFrames, makeRequest, MAX_MESSAGE_BYTES, MAX_TESTS,
 } from '../../../template_project/.claude/ukit/index/uve-worker-protocol.mjs';
+import { answer } from '../../helpers/uveBatchWorker.js';
 import { ADAPTER_MANIFESTS, adapterManifest } from '../../../template_project/.claude/ukit/index/test-batches-adapters.mjs';
 
 const req = (o = {}) => makeRequest({ adapter: 'vitest', tests: ['a.test.js', 'b.test.js'], timeoutMs: 1000, ...o });
@@ -56,7 +57,7 @@ describe('request schema and size bounds', () => {
     for (const f of frames) expect(Buffer.byteLength(encodeFrame(f))).toBeLessThanOrEqual(2048);
     expect(frames.map((f) => f.seq)).toEqual(frames.map((_, i) => i));
     const text = lines(...frames, { ...ids(r), type: 'final', status: 'ok', chunks: frames.length, executed: r.tests });
-    const res = assembleResponse(r, text);
+    const res = answer(r, text);
     expect(res.status).toBe('ok');
     expect(res.results).toEqual(results);
     expect(() => chunkResults(ids(r), [{ id: 'y'.repeat(5000), outcome: 'passed' }], { maxBytes: 2048 })).toThrow(/single result/);
@@ -90,15 +91,15 @@ describe('response integrity', () => {
   it('incomplete or ambiguous channels are infra-failure: missing/duplicate final, chunk gap, duplicate or extra executed ids', () => {
     const r = req();
     const fin = { ...ids(r), type: 'final', status: 'ok', chunks: 0, executed: r.tests };
-    expect(assembleResponse(r, '').error).toMatch(/no final frame/);
-    expect(assembleResponse(r, lines(fin, fin)).error).toMatch(/more than one final/);
+    expect(answer(r, '').error).toMatch(/no final frame/);
+    expect(answer(r, lines(fin, fin)).error).toMatch(/more than one final/);
     const chunk = (seq) => ({ ...ids(r), type: 'chunk', seq, results: [{ id: 'a', outcome: 'passed' }] });
-    expect(assembleResponse(r, lines(chunk(0), chunk(2), { ...fin, chunks: 2 })).error).toMatch(/chunks incomplete/);
-    expect(assembleResponse(r, lines(chunk(0), fin)).error).toMatch(/chunks incomplete/); // chunk the final did not declare
-    expect(assembleResponse(r, lines({ ...fin, executed: ['a.test.js', 'a.test.js'] })).incomplete).toBe(true);
-    expect(assembleResponse(r, lines({ ...fin, executed: [...r.tests, 'extra.test.js'] })).incomplete).toBe(true);
-    expect(assembleResponse(r, lines({ ...fin, status: 'timeout' })).error).toMatch(/invalid final status/);
-    expect(assembleResponse(r, lines(fin)).status).toBe('ok'); // control: the same frame set with the exact scope passes
+    expect(answer(r, lines(chunk(0), chunk(2), { ...fin, chunks: 2 })).error).toMatch(/chunks incomplete/);
+    expect(answer(r, lines(chunk(0), fin)).error).toMatch(/chunks incomplete/); // chunk the final did not declare
+    expect(answer(r, lines({ ...fin, executed: ['a.test.js', 'a.test.js'] })).incomplete).toBe(true);
+    expect(answer(r, lines({ ...fin, executed: [...r.tests, 'extra.test.js'] })).incomplete).toBe(true);
+    expect(answer(r, lines({ ...fin, status: 'timeout' })).error).toMatch(/invalid final status/);
+    expect(answer(r, lines(fin)).status).toBe('ok'); // control: the same frame set with the exact scope passes
   });
 });
 
