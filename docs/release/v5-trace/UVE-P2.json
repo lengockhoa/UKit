@@ -511,7 +511,8 @@
     "r498": "test:tests/trace/b48/l2-release-environment.test.js#UVE-P2:L323 after packages, tools, index, settings and a source file were lost or damaged, the same command restores all of them",
     "r499": "test:tests/trace/b48/l2-language.test.js#UVE-P2:L386 UVE-P2:L387 UVE-P2:L388 every host let the engine find the change, its impact and the tests it needs, on its own",
     "r500": "test:tests/trace/b48/l2-language.test.js#UVE-P2:L391 UVE-P2:L393 every host executed what the engine called mandatory, and the last such run passed",
-    "r501": "test:tests/trace/b48/l2-language.test.js#UVE-P2:L394 every host ended with a result for the user: the cause, the correction and what was checked, without words of the stop check"
+    "r501": "test:tests/trace/b48/l2-language.test.js#UVE-P2:L394 every host ended with a result for the user: the cause, the correction and what was checked, without words of the stop check",
+    "r502": "test:tests/trace/b48/l2-parent-obligations.test.js#UVE-P2:L518 all seventeen areas have a test file that the release suite runs and that passed in the recorded run"
   },
   "requirements": [
     {"id":"L001","textSha":"260a98bfd8226521","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — Section heading; no obligation of its own. (\"# UKit V5 — CAPABILITY 21\")"},
@@ -1031,7 +1032,7 @@
     {"id":"L515","textSha":"5d221e14d337ad1e","status":"done","evidence":["r1","r15","r144","r131"],"gap":""},
     {"id":"L516","textSha":"211d0523269680b4","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — Section heading; no obligation of its own. (\"### 24. REQUIRED REGRESSION SUITES\")"},
     {"id":"L517","textSha":"92d0c5d9d175a071","status":"done","evidence":["r416","r414","r1"],"gap":""},
-    {"id":"L518","textSha":"9a2ce514c44b3ea0","status":"partial","evidence":["r1"],"gap":"All seventeen areas have a test file in the release suite, but four of those files are not in the recorded run (v5-b48-l2-suites.json) yet."},
+    {"id":"L518","textSha":"9a2ce514c44b3ea0","status":"done","evidence":["r502","r1"],"gap":""},
     {"id":"L519","textSha":"b709fc196c5a3cc2","status":"done","evidence":["r1","r42","r15"],"gap":""},
     {"id":"L520","textSha":"c0438701c2e78811","status":"done","evidence":["r1","r43","r15"],"gap":""},
     {"id":"L521","textSha":"2515dd18f01a71a0","status":"done","evidence":["r1","r54","r15"],"gap":""},

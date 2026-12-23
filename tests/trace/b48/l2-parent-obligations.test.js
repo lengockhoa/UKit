@@ -1,6 +1,6 @@
 // @test-size large
-// The obligations a heading of UVE part 2 carries itself: the invariant, the full list of environment failures, the threat model
-// and the published speed figures. 8 cases, one small project, no network beyond a closed local port.
+// The obligations a heading of UVE part 2 carries itself: the invariant, the full list of environment failures, the threat model,
+// the areas that must have tests, and the published speed figures. 9 cases, one small project, no network beyond a closed local port.
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -9,6 +9,7 @@ import { assertInvariant, buildPlan, evaluateGate, readGate, STATUSES } from '..
 import { missingNeeds, runPreflight } from '../../../template_project/.claude/ukit/index/uve-preflight.mjs';
 import { nativePlatformKey, resolveNativeBackend } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
 import { selectPrunable, TMP_MIN_AGE_MS } from '../../../scripts/release/tmp-preflight.mjs';
+import { listCoreFiles } from '../../../scripts/release/run-core-batch.mjs';
 import { BASIC, makeProject, nativeProvesAll, universeOf } from '../../helpers/uveFixture.mjs';
 import { goodResults, writeShadow } from '../../helpers/uveGateLedger.mjs';
 import { REPO } from './l2-project.mjs';
@@ -76,6 +77,20 @@ describe('UVE part 2: environment failures, threats and areas', () => {
       expect(at.length, `${id} ${title}`).toBe(1); expect(at[0], id).not.toMatch(/\bit\.(?:skip|todo)\b/); expect(remains.length, id).toBeGreaterThan(0);
     }
   });
+
+  const AREAS = {
+    'graph construction': 'tests/trace/b22/uveStatusAuthority.test.js', 'graph invalidation': 'tests/native/impactParity.js.test.js', 'cache identity': 'tests/index/uve/uveEvidence.test.js',
+    'cache corruption': 'tests/index/uve/w191Selection.test.js', 'test classification': 'tests/index/uve/w181Classification.test.js', 'semantic impact validation': 'tests/index/uve/w191Selection.test.js',
+    'LLM unavailability': 'tests/index/uve/w191Selection.test.js', 'predictive ranking fallback': 'tests/index/uve/w181RankFeatures.test.js', 'scheduler fairness': 'tests/trace/b23/laneBSlotScheduler.test.js',
+    'resource budgets': 'tests/index/uve/uveResources.test.js', 'snapshot isolation': 'tests/index/uve/uveFullRunFrozenKeys.test.js', 'multi-agent concurrency': 'tests/index/uve/uveConcurrentRuns.test.js',
+    'release DAG': 'tests/release/releaseDag.test.js', 'evidence invalidation': 'tests/index/uve/w55EvidenceReuse.test.js', 'npm package verification': 'tests/integration/w34PackedFidelity.test.js',
+    'upgrade migration': 'tests/release/nativeImpactActivation.test.js', 'security boundaries': 'tests/index/uve/uveTrust.test.js',
+  };
+  it('UVE-P2:L518 all seventeen areas have a test file that the release suite runs and that passed in the recorded run', () => {
+    expect(Object.keys(AREAS)).toHaveLength(17); const core = new Set(listCoreFiles(REPO)); expect(core.size).toBeGreaterThan(1000);
+    const { files } = data('evidence', 'v5-b48-l2-suites.json');
+    for (const [area, f] of Object.entries(AREAS)) { expect(core.has(f), `${area}: ${f}`).toBe(true); expect(files[f], `${area}: ${f}`).toMatchObject({ status: 'passed', failed: 0 }); expect(files[f].passed, area).toBeGreaterThan(0); }
+  }, 150_000);
 });
 
 describe('UVE part 2: correctness before speed, and no figure without a record', () => {
