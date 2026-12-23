@@ -8,8 +8,8 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 | Row | Master | Id scheme | Requirements | done | partial | open | n/a |
 |---|---|---|---:|---:|---:|---:|---:|
 | G22 | UKit-v5-ALL-PROMPTS.txt#L11055-11541 | checklist (G22-NNN, G22-HNNN) | 298 | 293 | 0 | 0 | 5 |
-| UVE-P2 | transcript-line-21513 | line-numbered (LNNN, non-blank line ordinal) | 691 | 489 | 111 | 0 | 91 |
-| UVE | P-1351, transcript-line-21858, transcript-line-22023 | numbered (NNN) | 800 | 727 | 67 | 0 | 6 |
+| UVE-P2 | transcript-line-21513 | line-numbered (LNNN, non-blank line ordinal) | 691 | 490 | 110 | 0 | 91 |
+| UVE | P-1351, transcript-line-21858, transcript-line-22023 | numbered (NNN) | 800 | 733 | 61 | 0 | 6 |
 | V5-01 | UKit-v5-ALL-PROMPTS.txt#L27-526 | numbered (NNN) | 500 | 465 | 32 | 0 | 3 |
 | V5-02 | UKit-v5-ALL-PROMPTS.txt#L530-1029 | numbered (NNN) | 500 | 485 | 10 | 0 | 5 |
 | V5-03 | UKit-v5-ALL-PROMPTS.txt#L1033-1532 | numbered (NNN) | 500 | 495 | 3 | 0 | 2 |
@@ -30,7 +30,7 @@ or a named test that exists in its file; `node scripts/release/trace-master.mjs 
 | V5-18 | UKit-v5-ALL-PROMPTS.txt#L8578-9077 | numbered (NNN) | 500 | 479 | 18 | 0 | 3 |
 | V5-19 | UKit-v5-ALL-PROMPTS.txt#L9081-9580 | numbered (NNN) | 500 | 472 | 25 | 0 | 3 |
 | V5-20 | UKit-v5-ALL-PROMPTS.txt#L9584-10083 | numbered (NNN) | 500 | 490 | 6 | 0 | 4 |
-| **Total** | | | 11789 | 11152 | 455 | 0 | 182 |
+| **Total** | | | 11789 | 11159 | 448 | 0 | 182 |
 
 UVE-P2 carry no printed requirement numbers; their ids are non-blank line ordinals.
 

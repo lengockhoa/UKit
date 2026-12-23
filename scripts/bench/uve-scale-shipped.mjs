@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { costed } from './process-cost.mjs';
 import { generate } from './uve-scale.mjs';
 import { repoPrebuiltBin } from '../../template_project/.claude/ukit/index/uve.mjs';
 
@@ -54,9 +55,8 @@ export function makeProject(dir, cases) {
 export function timed(cwd, home, args) {
   const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), UKIT_UVE_SLOTS: '0', UKIT_NATIVE_BIN: repoPrebuiltBin(ROOT) ?? '' };
   for (const k of ['VITEST', 'NODE_ENV', 'UKIT_RELEASE_VERIFY']) delete env[k];
-  const mac = process.platform === 'darwin';
   const t0 = performance.now();
-  const r = spawnSync(mac ? '/usr/bin/time' : process.execPath, mac ? ['-l', process.execPath, ...args] : args, { cwd, env, encoding: 'utf8', maxBuffer: 1 << 29, timeout: 150 * 60 * 1000 });
+  const r = spawnSync(...costed(args), { cwd, env, encoding: 'utf8', maxBuffer: 1 << 29, timeout: 150 * 60 * 1000 });
   const wallMs = Math.round(performance.now() - t0);
   const n = (re) => { const m = re.exec(r.stderr ?? ''); return m ? Number(m[1]) : null; };
   const user = n(/([\d.]+)\s+user/); const sys = n(/([\d.]+)\s+sys/); const rss = n(/(\d+)\s+maximum resident set size/);

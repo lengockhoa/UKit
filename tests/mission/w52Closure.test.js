@@ -119,6 +119,18 @@ describe('intermediate observations are not closure', () => {
 
 describe('exactly one root closure', () => {
   // V5-02 #327 #46 #245
+  it('a task done without any worker is recorded as completed, once, and only with its proof', async () => {
+    const c = await setup(); const { acIds } = await req(c, 'Fix the label of the save button.');
+    const json = async () => JSON.parse(await cli(c, 'close-check', '--close', '--json'));
+    expect(await json()).toMatchObject({ verdict: 'not-closable', goalClosed: false });
+    expect(kinds(c, 'goal.close')).toHaveLength(0); expect(continuationEfficiency(lib(c)).completion.closed).toBe(false);
+    await record(c, acIds[0], { kind: 'test', ref: 'tests/a.test.js', exitCode: 0 });
+    expect(await json()).toMatchObject({ verdict: 'closable', goalClosed: true });
+    expect(await json()).toMatchObject({ verdict: 'closable', goalClosed: false });
+    expect(kinds(c, 'goal.close').map((e) => e.data)).toEqual([{ goalId: null, reason: 'closure-verified' }]);
+    expect(continuationEfficiency(lib(c)).completion).toMatchObject({ closed: true, turnsToCompletion: 1 });
+  });
+
   it('a short eligible request closes its Goal once, in one turn, when its evidence is complete', async () => {
     const c = await setup('codex');
     const one = await req(c, 'Fix the typo in the README title.');
