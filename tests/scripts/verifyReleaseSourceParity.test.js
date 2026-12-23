@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 
 // PROJECT_IMPORTANT §4.3 / V5 delivery 464: `verify-release --post-publish --source-parity` also proves the git tag
 // v<version> exists locally and on origin at the same commit and that GitHub's Latest release is that tag.
-// Fake npm/git/gh on PATH; no network. 9 cases.
+// Fake npm/git/gh on PATH; no network. 10 cases.
 const SCRIPT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'scripts/release/verify-release.mjs');
 const SHA = 'a'.repeat(40);
 const dirs = [];
@@ -18,15 +18,15 @@ const stub = (bin, name, lines) => {
   fs.chmodSync(path.join(bin, name), 0o755);
 };
 
-function run({ localSha = SHA, remoteSha = SHA, releases = [{ tagName: 'v9.9.9', isLatest: true, isDraft: false, isPrerelease: false }], ghFails = false, flag = true, headSha = localSha, status = '', statusExit = 0 } = {}) {
+function run({ localSha = SHA, remoteSha = SHA, releases = [{ tagName: 'v9.9.9', isLatest: true, isDraft: false, isPrerelease: false }], ghFails = false, flag = true, headSha = localSha, status = '', statusExit = 0, npm = '9.9.9' } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-srcpar-'));
   dirs.push(dir);
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@ngockhoale/ukit', version: '9.9.9' }));
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
-  const view = JSON.stringify({ 'dist-tags': { latest: '9.9.9' }, 'dist.integrity': 'sha512-AAA' });
+  const view = JSON.stringify({ 'dist-tags': { latest: npm }, 'dist.integrity': 'sha512-AAA' });
   const pack = JSON.stringify([{ version: '9.9.9', integrity: 'sha512-AAA', files: [{ path: 'package.json' }, { path: 'bin/ukit' }] }]);
-  stub(bin, 'npm', ['case "$1 $3" in', `  "view version") echo '9.9.9' ;;`, `  "view dist-tags") echo '${view}' ;;`, `  "pack --json") echo '${pack}' ;;`, '  *) exit 2 ;;', 'esac']);
+  stub(bin, 'npm', ['case "$1 $3" in', npm ? `  "view version") echo '${npm}' ;;` : '  "view version") echo "npm error code E404" >&2; exit 1 ;;', `  "view dist-tags") echo '${view}' ;;`, `  "pack --json") echo '${pack}' ;;`, '  *) exit 2 ;;', 'esac']);
   stub(bin, 'git', [
     'case "$1" in',
     headSha ? `  rev-parse) case "$4" in HEAD*) echo '${headSha}' ;; *) ${localSha ? `echo '${localSha}'` : 'exit 1'} ;; esac ;;` : '  rev-parse) exit 1 ;;',
@@ -101,5 +101,19 @@ describe.skipIf(process.platform === 'win32')('verify-release --post-publish --s
     const r = run({ localSha: null, ghFails: true, flag: false });
     expect(r.status).toBe(0);
     expect(r.out).not.toContain('git tag local');
+  });
+  it('UVE:768 tag and GitHub Release never stand in for the npm delivery, nor npm for them: each is its own check', () => {
+    // GitHub side complete, npm without the version or with another one as latest: not delivered, and the npm check says so
+    for (const npm of [null, '9.9.8']) {
+      const r = run({ npm });
+      expect(r.status, r.out).not.toBe(0);
+      expect(r.out).toMatch(/npm/i);
+      expect(r.out).not.toContain('git tag/GitHub Release parity does not match');
+    }
+    // npm delivered, GitHub side missing: the npm check passes on its own, the source check refuses
+    const gh = run({ releases: [] });
+    expect(gh.status).toBe(1);
+    expect(gh.out).toContain('FAILED: git tag/GitHub Release parity does not match v9.9.9');
+    expect(run({ releases: [], localSha: null, flag: false }).status).toBe(0);
   });
 });

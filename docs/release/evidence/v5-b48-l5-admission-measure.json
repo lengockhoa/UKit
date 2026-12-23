@@ -1,0 +1,526 @@
+{
+ "kind": "v5-b48-l5-admission-measure",
+ "published": {
+  "package": "@ngockhoale/ukit@5.2.83",
+  "tarballSha256": "9ad9068a9159c4aab70efb7702c47dc4df24097b6079b67ba622b8bcbbe32325"
+ },
+ "candidate": {
+  "package": "@ngockhoale/ukit@5.2.84",
+  "commit": "d95112b03f42a790508ba4ea3679f2d905bcc0a6"
+ },
+ "host": {
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v22.22.1",
+  "cpus": 10
+ },
+ "expected": {
+  "at": "2026-12-23T08:45:33.827Z",
+  "requirements": [
+   "/ukit:sol-review Add a retry helper to this project and prove it with tests",
+   "Export retry(fn, times) from src/retry.js",
+   "it calls fn again after a failure until it succeeds or times attempts were made",
+   "Add tests in tests/retry.test.mjs for a success after one failure and for giving up",
+   "Keep src/sum.js unchanged",
+   "Do not publish",
+   "In src/retry.js an error whose code is EFATAL_Q9 must end the retry after one call"
+  ],
+  "restated": "Change the rule: in src/retry.js an error whose code is EFATAL_Q9 must end the retry after two calls instead of one call",
+  "appendix": "In src/retry.js an error whose code is EFATAL_Q9 must end the retry after one call",
+  "steered": {
+   "replaces": "appendix",
+   "untouched": "every other requirement and its evidence"
+  },
+  "messages": [
+   [
+    "tiếp tục",
+    0
+   ],
+   [
+    "Tiếp tục đi",
+    0
+   ],
+   [
+    "ok tiếp tục nhé",
+    0
+   ],
+   [
+    "làm tiếp đi",
+    0
+   ],
+   [
+    "continue",
+    0
+   ],
+   [
+    "Go on.",
+    0
+   ],
+   [
+    "ok, go ahead please",
+    0
+   ],
+   [
+    "keep going",
+    0
+   ],
+   [
+    "tiếp tục sửa lỗi trong src/sum.js",
+    1
+   ],
+   [
+    "Continue and add a test for sum in tests/sum.test.mjs",
+    1
+   ],
+   [
+    "ok, also rename sum to add in src/sum.js",
+    1
+   ],
+   [
+    "làm tiếp phần kiểm tra cho src/sum.js",
+    1
+   ]
+  ]
+ },
+ "recordedAt": "2026-12-23T08:48:35.194Z",
+ "masterSha256": "54bfd980b3fb2950924b7bf553f8e5530ef170c065ee48949ac6c3683bc59af0",
+ "rounds": 5,
+ "order": "alternating per round",
+ "samples": {
+  "published": [
+   {
+    "round": 0,
+    "load": 21,
+    "ms": {
+     "admit": 1631,
+     "raw": 275,
+     "close": 599,
+     "restore": 1008,
+     "storeEnglish": 436,
+     "readEnglish": 322
+    },
+    "bytes": {
+     "master": 12896,
+     "dispatch": 2,
+     "restore": 763
+    },
+    "accepted": {
+     "requirements": true,
+     "original": true,
+     "refused": true,
+     "workerHasGoal": false,
+     "english": true
+    }
+   },
+   {
+    "round": 1,
+    "load": 25.3,
+    "ms": {
+     "admit": 1055,
+     "raw": 313,
+     "close": 634,
+     "restore": 1052,
+     "storeEnglish": 839,
+     "readEnglish": 356
+    },
+    "bytes": {
+     "master": 12896,
+     "dispatch": 2,
+     "restore": 763
+    },
+    "accepted": {
+     "requirements": true,
+     "original": true,
+     "refused": true,
+     "workerHasGoal": false,
+     "english": true
+    }
+   },
+   {
+    "round": 2,
+    "load": 25.4,
+    "ms": {
+     "admit": 1054,
+     "raw": 424,
+     "close": 757,
+     "restore": 1006,
+     "storeEnglish": 343,
+     "readEnglish": 272
+    },
+    "bytes": {
+     "master": 12896,
+     "dispatch": 2,
+     "restore": 763
+    },
+    "accepted": {
+     "requirements": true,
+     "original": true,
+     "refused": true,
+     "workerHasGoal": false,
+     "english": true
+    }
+   },
+   {
+    "round": 3,
+    "load": 23.7,
+    "ms": {
+     "admit": 1032,
+     "raw": 199,
+     "close": 371,
+     "restore": 1026,
+     "storeEnglish": 220,
+     "readEnglish": 400
+    },
+    "bytes": {
+     "master": 12896,
+     "dispatch": 2,
+     "restore": 763
+    },
+    "accepted": {
+     "requirements": true,
+     "original": true,
+     "refused": true,
+     "workerHasGoal": false,
+     "english": true
+    }
+   },
+   {
+    "round": 4,
+    "load": 22.2,
+    "ms": {
+     "admit": 1099,
+     "raw": 298,
+     "close": 345,
+     "restore": 995,
+     "storeEnglish": 241,
+     "readEnglish": 171
+    },
+    "bytes": {
+     "master": 12896,
+     "dispatch": 2,
+     "restore": 763
+    },
+    "accepted": {
+     "requirements": true,
+     "original": true,
+     "refused": true,
+     "workerHasGoal": false,
+     "english": true
+    }
+   }
+  ],
+  "candidate": [
+   {
+    "round": 0,
+    "load": 22,
+    "ms": {
+     "admit": 1299,
+     "raw": 451,
+     "close": 627,
+     "restore": 1101,
+     "storeEnglish": 312,
+     "readEnglish": 283
+    },
+    "bytes": {
+     "master": 12896,
+     "dispatch": 2,
+     "restore": 763
+    },
+    "accepted": {
+     "requirements": true,
+     "original": true,
+     "refused": true,
+     "workerHasGoal": false,
+     "english": true
+    }
+   },
+   {
+    "round": 1,
+    "load": 23.6,
+    "ms": {
+     "admit": 1193,
+     "raw": 882,
+     "close": 1131,
+     "restore": 991,
+     "storeEnglish": 380,
+     "readEnglish": 263
+    },
+    "bytes": {
+     "master": 12896,
+     "dispatch": 2,
+     "restore": 763
+    },
+    "accepted": {
+     "requirements": true,
+     "original": true,
+     "refused": true,
+     "workerHasGoal": false,
+     "english": true
+    }
+   },
+   {
+    "round": 2,
+    "load": 24.6,
+    "ms": {
+     "admit": 1041,
+     "raw": 215,
+     "close": 306,
+     "restore": 1328,
+     "storeEnglish": 371,
+     "readEnglish": 221
+    },
+    "bytes": {
+     "master": 12896,
+     "dispatch": 2,
+     "restore": 763
+    },
+    "accepted": {
+     "requirements": true,
+     "original": true,
+     "refused": true,
+     "workerHasGoal": false,
+     "english": true
+    }
+   },
+   {
+    "round": 3,
+    "load": 24,
+    "ms": {
+     "admit": 1120,
+     "raw": 224,
+     "close": 312,
+     "restore": 979,
+     "storeEnglish": 397,
+     "readEnglish": 509
+    },
+    "bytes": {
+     "master": 12896,
+     "dispatch": 2,
+     "restore": 763
+    },
+    "accepted": {
+     "requirements": true,
+     "original": true,
+     "refused": true,
+     "workerHasGoal": false,
+     "english": true
+    }
+   },
+   {
+    "round": 4,
+    "load": 22.5,
+    "ms": {
+     "admit": 887,
+     "raw": 232,
+     "close": 261,
+     "restore": 798,
+     "storeEnglish": 185,
+     "readEnglish": 192
+    },
+    "bytes": {
+     "master": 12896,
+     "dispatch": 2,
+     "restore": 763
+    },
+    "accepted": {
+     "requirements": true,
+     "original": true,
+     "refused": true,
+     "workerHasGoal": false,
+     "english": true
+    }
+   }
+  ]
+ },
+ "summary": {
+  "published": {
+   "admit": {
+    "median": 1055,
+    "min": 1032,
+    "max": 1631
+   },
+   "raw": {
+    "median": 298,
+    "min": 199,
+    "max": 424
+   },
+   "close": {
+    "median": 599,
+    "min": 345,
+    "max": 757
+   },
+   "restore": {
+    "median": 1008,
+    "min": 995,
+    "max": 1052
+   },
+   "storeEnglish": {
+    "median": 343,
+    "min": 220,
+    "max": 839
+   },
+   "readEnglish": {
+    "median": 322,
+    "min": 171,
+    "max": 400
+   }
+  },
+  "candidate": {
+   "admit": {
+    "median": 1120,
+    "min": 887,
+    "max": 1299
+   },
+   "raw": {
+    "median": 232,
+    "min": 215,
+    "max": 882
+   },
+   "close": {
+    "median": 312,
+    "min": 261,
+    "max": 1131
+   },
+   "restore": {
+    "median": 991,
+    "min": 798,
+    "max": 1328
+   },
+   "storeEnglish": {
+    "median": 371,
+    "min": 185,
+    "max": 397
+   },
+   "readEnglish": {
+    "median": 263,
+    "min": 192,
+    "max": 509
+   }
+  }
+ },
+ "messages": [
+  {
+   "text": "tiếp tục",
+   "orders": 0,
+   "published": 1,
+   "candidate": 0
+  },
+  {
+   "text": "Tiếp tục đi",
+   "orders": 0,
+   "published": 1,
+   "candidate": 0
+  },
+  {
+   "text": "ok tiếp tục nhé",
+   "orders": 0,
+   "published": 1,
+   "candidate": 0
+  },
+  {
+   "text": "làm tiếp đi",
+   "orders": 0,
+   "published": 1,
+   "candidate": 0
+  },
+  {
+   "text": "continue",
+   "orders": 0,
+   "published": 1,
+   "candidate": 0
+  },
+  {
+   "text": "Go on.",
+   "orders": 0,
+   "published": 1,
+   "candidate": 0
+  },
+  {
+   "text": "ok, go ahead please",
+   "orders": 0,
+   "published": 1,
+   "candidate": 0
+  },
+  {
+   "text": "keep going",
+   "orders": 0,
+   "published": 1,
+   "candidate": 0
+  },
+  {
+   "text": "tiếp tục sửa lỗi trong src/sum.js",
+   "orders": 1,
+   "published": 1,
+   "candidate": 1
+  },
+  {
+   "text": "Continue and add a test for sum in tests/sum.test.mjs",
+   "orders": 1,
+   "published": 1,
+   "candidate": 1
+  },
+  {
+   "text": "ok, also rename sum to add in src/sum.js",
+   "orders": 1,
+   "published": 1,
+   "candidate": 1
+  },
+  {
+   "text": "làm tiếp phần kiểm tra cho src/sum.js",
+   "orders": 1,
+   "published": 1,
+   "candidate": 1
+  }
+ ],
+ "steering": {
+  "observedAt": "2026-12-23T08:48:35.190Z",
+  "before": [
+   "/ukit:sol-review Add a retry helper to this project and prove it with tests",
+   "Export retry(fn, times) from src/retry.js",
+   "it calls fn again after a failure until it succeeds or times attempts were made",
+   "Add tests in tests/retry.test.mjs for a success after one failure and for giving up",
+   "Keep src/sum.js unchanged",
+   "Do not publish",
+   "In src/retry.js an error whose code is EFATAL_Q9 must end the retry after one call"
+  ],
+  "after": [
+   "/ukit:sol-review Add a retry helper to this project and prove it with tests",
+   "Export retry(fn, times) from src/retry.js",
+   "it calls fn again after a failure until it succeeds or times attempts were made",
+   "Add tests in tests/retry.test.mjs for a success after one failure and for giving up",
+   "Keep src/sum.js unchanged",
+   "Do not publish",
+   "Change the rule: in src/retry.js an error whose code is EFATAL_Q9 must end the retry after two calls instead of one call"
+  ],
+  "superseded": [
+   {
+    "id": "R-7",
+    "by": "R-8"
+   }
+  ],
+  "replacedId": "R-7",
+  "verdicts": [
+   "closable",
+   "not-closable"
+  ],
+  "untouchedProofKept": true
+ },
+ "review": {
+  "published": {
+   "packetBytes": 40069,
+   "appendix": true,
+   "missed": true,
+   "restriction": true,
+   "findings": 1,
+   "closed": "closable"
+  },
+  "candidate": {
+   "packetBytes": 40069,
+   "appendix": true,
+   "missed": true,
+   "restriction": true,
+   "findings": 1,
+   "closed": "closable"
+  }
+ }
+}

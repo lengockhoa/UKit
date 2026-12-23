@@ -1,0 +1,428 @@
+{
+ "kind": "ukit-v5-b48-l4-native-scope",
+ "command": "node tests/trace/b48/l4-native-scope.mjs 7 <out>",
+ "commit": "dd29e6a3c6681c7b016059dc99d9df129d4ac28d",
+ "host": {
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "cpus": 10
+ },
+ "startedAt": "2026-12-23T11:16:31.686Z",
+ "profiles": {
+  "js": {
+   "takenAt": "2026-12-23T11:17:01.244Z",
+   "wallMs": 8271,
+   "load": 25,
+   "functions": [
+    {
+     "name": "extractImports index-core.mjs",
+     "share": 0.247,
+     "self": 0.05
+    },
+    {
+     "name": "stripCommentsStringAware index-core.mjs",
+     "share": 0.179,
+     "self": 0.036
+    },
+    {
+     "name": "extractSymbols index-core.mjs",
+     "share": 0.161,
+     "self": 0.003
+    },
+    {
+     "name": "isRegexLiteralStart index-core.mjs",
+     "share": 0.143,
+     "self": 0.001
+    },
+    {
+     "name": "buildCodeIndexInner index-core.mjs",
+     "share": 0.118,
+     "self": 0.001
+    },
+    {
+     "name": "addMatches index-core.mjs",
+     "share": 0.109,
+     "self": 0.004
+    },
+    {
+     "name": "tokenCounts edit-graph.mjs",
+     "share": 0.095,
+     "self": 0.078
+    },
+    {
+     "name": "(garbage collector) ",
+     "share": 0.092,
+     "self": 0.092
+    },
+    {
+     "name": "buildEditGraph edit-graph.mjs",
+     "share": 0.067,
+     "self": 0.002
+    },
+    {
+     "name": "mentionCountsFor edit-graph.mjs",
+     "share": 0.051,
+     "self": 0.051
+    },
+    {
+     "name": "extractFunctionCalls index-core.mjs",
+     "share": 0.05,
+     "self": 0.002
+    },
+    {
+     "name": "buildAnalogs index-core.mjs",
+     "share": 0.049,
+     "self": 0.001
+    },
+    {
+     "name": "(idle) ",
+     "share": 0.043,
+     "self": 0.043
+    },
+    {
+     "name": "buildTestsMap index-core.mjs",
+     "share": 0.037,
+     "self": 0.001
+    },
+    {
+     "name": "extractFunctionBlocks index-core.mjs",
+     "share": 0.034,
+     "self": 0.003
+    },
+    {
+     "name": "scoreTestMatch index-core.mjs",
+     "share": 0.024,
+     "self": 0.024
+    },
+    {
+     "name": "(program) ",
+     "share": 0.018,
+     "self": 0.018
+    },
+    {
+     "name": "accumulateAnalogCandidates index-core.mjs",
+     "share": 0.016,
+     "self": 0.011
+    },
+    {
+     "name": "findParenArrowDeclarations index-core.mjs",
+     "share": 0.015,
+     "self": 0.001
+    },
+    {
+     "name": "writeArtifact index-core.mjs",
+     "share": 0.015,
+     "self": 0.011
+    },
+    {
+     "name": "runWorker index-core.mjs",
+     "share": 0.014,
+     "self": 0
+    },
+    {
+     "name": "buildResolvedImportMap index-core.mjs",
+     "share": 0.014,
+     "self": 0.001
+    },
+    {
+     "name": "resolveImportSpecifier index-core.mjs",
+     "share": 0.013,
+     "self": 0.002
+    },
+    {
+     "name": "addSymbol index-core.mjs",
+     "share": 0.01,
+     "self": 0.007
+    },
+    {
+     "name": "rankTestsForSource edit-graph.mjs",
+     "share": 0.01,
+     "self": 0.004
+    }
+   ]
+  },
+  "strip": {
+   "takenAt": "2026-12-23T11:17:06.116Z",
+   "wallMs": 4662,
+   "load": 23.2,
+   "functions": [
+    {
+     "name": "extractSymbols index-core.mjs",
+     "share": 0.238,
+     "self": 0.002
+    },
+    {
+     "name": "buildCodeIndexInner index-core.mjs",
+     "share": 0.183,
+     "self": 0.001
+    },
+    {
+     "name": "addMatches index-core.mjs",
+     "share": 0.172,
+     "self": 0.01
+    },
+    {
+     "name": "(garbage collector) ",
+     "share": 0.112,
+     "self": 0.112
+    },
+    {
+     "name": "(idle) ",
+     "share": 0.099,
+     "self": 0.099
+    },
+    {
+     "name": "tokenCounts edit-graph.mjs",
+     "share": 0.079,
+     "self": 0.054
+    },
+    {
+     "name": "extractFunctionCalls index-core.mjs",
+     "share": 0.074,
+     "self": 0.002
+    },
+    {
+     "name": "buildEditGraph edit-graph.mjs",
+     "share": 0.069,
+     "self": 0.003
+    },
+    {
+     "name": "buildAnalogs index-core.mjs",
+     "share": 0.068,
+     "self": 0.001
+    },
+    {
+     "name": "buildTestsMap index-core.mjs",
+     "share": 0.053,
+     "self": 0
+    },
+    {
+     "name": "mentionCountsFor edit-graph.mjs",
+     "share": 0.05,
+     "self": 0.05
+    },
+    {
+     "name": "extractFunctionBlocks index-core.mjs",
+     "share": 0.046,
+     "self": 0.003
+    },
+    {
+     "name": "extractImports index-core.mjs",
+     "share": 0.035,
+     "self": 0.002
+    },
+    {
+     "name": "scoreTestMatch index-core.mjs",
+     "share": 0.035,
+     "self": 0.035
+    },
+    {
+     "name": "buildResolvedImportMap index-core.mjs",
+     "share": 0.027,
+     "self": 0
+    },
+    {
+     "name": "accumulateAnalogCandidates index-core.mjs",
+     "share": 0.027,
+     "self": 0.015
+    },
+    {
+     "name": "resolveImportSpecifier index-core.mjs",
+     "share": 0.026,
+     "self": 0.005
+    },
+    {
+     "name": "writeArtifact index-core.mjs",
+     "share": 0.025,
+     "self": 0.018
+    },
+    {
+     "name": "findParenArrowDeclarations index-core.mjs",
+     "share": 0.022,
+     "self": 0.002
+    },
+    {
+     "name": "(program) ",
+     "share": 0.017,
+     "self": 0.017
+    },
+    {
+     "name": "resolveCandidateBase index-core.mjs",
+     "share": 0.017,
+     "self": 0.014
+    },
+    {
+     "name": "rankTestsForSource edit-graph.mjs",
+     "share": 0.012,
+     "self": 0.007
+    },
+    {
+     "name": "computeLineStarts index-core.mjs",
+     "share": 0.011,
+     "self": 0.011
+    },
+    {
+     "name": "runWorker index-core.mjs",
+     "share": 0.009,
+     "self": 0.001
+    },
+    {
+     "name": "formatAnalogReasons index-core.mjs",
+     "share": 0.009,
+     "self": 0.009
+    }
+   ]
+  }
+ },
+ "samples": [
+  {
+   "round": 0,
+   "arm": "js",
+   "wallMs": 6353,
+   "load": 21.5,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 0,
+   "arm": "discover",
+   "wallMs": 6500,
+   "load": 24.4,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 0,
+   "arm": "strip",
+   "wallMs": 5438,
+   "load": 23.1,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 1,
+   "arm": "discover",
+   "wallMs": 6792,
+   "load": 22.4,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 1,
+   "arm": "strip",
+   "wallMs": 5676,
+   "load": 20.7,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 1,
+   "arm": "js",
+   "wallMs": 7848,
+   "load": 20,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 2,
+   "arm": "strip",
+   "wallMs": 4675,
+   "load": 18.3,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 2,
+   "arm": "js",
+   "wallMs": 7816,
+   "load": 19.2,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 2,
+   "arm": "discover",
+   "wallMs": 7462,
+   "load": 19,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 3,
+   "arm": "js",
+   "wallMs": 6937,
+   "load": 17.5,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 3,
+   "arm": "discover",
+   "wallMs": 6532,
+   "load": 21.9,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 3,
+   "arm": "strip",
+   "wallMs": 4722,
+   "load": 19.8,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 4,
+   "arm": "discover",
+   "wallMs": 6809,
+   "load": 19.3,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 4,
+   "arm": "strip",
+   "wallMs": 4584,
+   "load": 19.8,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 4,
+   "arm": "js",
+   "wallMs": 5645,
+   "load": 19,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 5,
+   "arm": "strip",
+   "wallMs": 4505,
+   "load": 17.9,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 5,
+   "arm": "js",
+   "wallMs": 5829,
+   "load": 17.5,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 5,
+   "arm": "discover",
+   "wallMs": 5535,
+   "load": 16.7,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 6,
+   "arm": "js",
+   "wallMs": 6176,
+   "load": 15.6,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 6,
+   "arm": "discover",
+   "wallMs": 7329,
+   "load": 15.1,
+   "index": "9459fe33bbadd190"
+  },
+  {
+   "round": 6,
+   "arm": "strip",
+   "wallMs": 4777,
+   "load": 15.8,
+   "index": "9459fe33bbadd190"
+  }
+ ],
+ "files": 6473,
+ "finishedAt": "2026-12-23T11:19:19.001Z"
+}

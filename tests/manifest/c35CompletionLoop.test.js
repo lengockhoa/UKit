@@ -8,8 +8,8 @@ import { dirname, resolve } from 'node:path';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const CORE = resolve(repoRoot, 'template_project/instructions/core.md');
-const CLAUDE = resolve(repoRoot, 'CLAUDE.md');
-const AGENTS = resolve(repoRoot, 'AGENTS.md');
+const CLAUDE = resolve(repoRoot, 'template_project/CLAUDE.md');
+const AGENTS = resolve(repoRoot, 'template_project/AGENTS.md');
 
 const read = (path) => readFileSync(path, 'utf8');
 

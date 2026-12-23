@@ -155,7 +155,7 @@
     "r140": "test:tests/core/w96RustInstalledSkill.test.js#restores the missing managed skill",
     "r141": "test:tests/core/w96RustInstalledSkill.test.js#with the installed skill removed",
     "r142": "test:tests/index/w58CargoEntry.test.js#feature declared in a member manifest",
-    "r143": "test:tests/native/nativeStrip.test.js#buildCodeIndex imports are identical with native and UKIT_NATIVE=0",
+    "r143": "test:tests/native/nativeAdoptionParity.test.js#full build: artifacts identical and native op was used",
     "r144": "test:tests/native/nativeGrep.test.js#queryCodeIndex content lane ranks identically with native and JS backends",
     "r145": "test:tests/index/w84CargoDiscovery.test.js#a batch whose report file was never written is a failed batch with an ",
     "r146": "test:tests/index/w96InstalledIndexWorkload.test.js#corrective edit the earlier indexed symbol is dropped",

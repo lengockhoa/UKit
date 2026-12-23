@@ -24,14 +24,14 @@ export function tailLoss(engine, n, seed, workers) {
 async function main() {
   const arg = (n, d = null) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : d; };
   const out = path.resolve(arg('--out')); const S = path.resolve(arg('--scratch')); fs.mkdirSync(S); const before = arg('--before', 'v5.2.3'); const reps = Number(arg('--reps', '9'));
-  const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120_000 }); const current = await import(pathToFileURL(path.join(ROOT, FILE)));
+  const git = (...a) => execFileSync('git', a, { timeout: 120_000, cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }); const current = await import(pathToFileURL(path.join(ROOT, FILE)));
   const top = 'template_project/.claude/ukit'; for (const f of git('ls-tree', '-r', '--name-only', before, `${top}/`).trim().split('\n').filter((x) => /\.m?js$|\.json$/.test(x))) { const to = path.join(S, 'old', path.relative(top, f)); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, git('show', `${before}:${f}`)); }
   const old = await import(pathToFileURL(path.join(S, 'old/index/test-batches.mjs')));
   const packing = []; for (const n of [300, 600, 1000]) for (const workers of [4, 8]) for (const seed of [7, 11, 23]) packing.push({ files: n, workers, seed, beforePct: tailLoss(old, n, seed, workers), afterPct: tailLoss(current, n, seed, workers) });
 
   const P = path.join(S, 'one'); fs.mkdirSync(P); fs.writeFileSync(path.join(P, 'package.json'), '{"type":"module"}\n'); fs.writeFileSync(path.join(P, 'a.test.js'), "import { it, expect } from 'vitest';\nit('a', () => expect(1).toBe(1));\n"); fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(P, 'node_modules'));
   const base = { PATH: process.env.PATH, HOME: S, TMPDIR: S }; const extra = current.compileCacheEnv({ root: P }, { name: 'vitest' }, {});
-  const once = (env) => { const t = process.hrtime.bigint(); const r = spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run'], { cwd: P, env, encoding: 'utf8', timeout: 120_000 }); if (r.status !== 0) throw new Error(r.stderr); return Number(process.hrtime.bigint() - t) / 1e6; };
+  const once = (env) => { const t = process.hrtime.bigint(); const r = spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run'], { timeout: 120_000, cwd: P, env, encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); return Number(process.hrtime.bigint() - t) / 1e6; };
   once(base); once({ ...base, ...extra }); // both sides start warm
   const startup = { without: [], with: [], loadBefore: Math.round(os.loadavg()[0] * 10) / 10 }; for (let i = 0; i < reps; i += 1) for (const side of i % 2 ? ['with', 'without'] : ['without', 'with']) startup[side].push(Math.round(once(side === 'with' ? { ...base, ...extra } : base)));
   startup.medianWithoutMs = median(startup.without); startup.medianWithMs = median(startup.with);

@@ -1,0 +1,645 @@
+{
+ "kind": "ukit-v5-b48-lean-live",
+ "startedAt": "2026-12-23T11:12:50.704Z",
+ "command": "node scripts/e2e/v5-b48-lean-live.mjs --out <json>",
+ "commits": {
+  "old": "836dc41bcfe24efbc2ff124fd2c05fcf11abe18e",
+  "lean": "249b504556d6b32eea238b39a208f17096079b57",
+  "candidate": "7584cdefb4a6e73e79ead38a6c9841f5010813a9"
+ },
+ "fence": {
+  "signalRefused": true,
+  "writeRefused": true,
+  "ran": true
+ },
+ "packs": {
+  "old": {
+   "commit": "836dc41bcfe24efbc2ff124fd2c05fcf11abe18e",
+   "sha256": "0a94b06bc5eb8abb2b0ecb8058143e5b2ae6f551c14383870e05a7ca36c589a3",
+   "version": "5.2.84"
+  },
+  "candidate": {
+   "commit": "7584cdefb4a6e73e79ead38a6c9841f5010813a9",
+   "sha256": "5b63a153e76385e8308c3a4443df5cf951ee96f18034987399b1814086f0c969",
+   "version": "5.2.84"
+  }
+ },
+ "host": {
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "load": [
+   44.2,
+   16.4
+  ],
+  "provider": "a configured Anthropic-compatible endpoint (address withheld)"
+ },
+ "update": {
+  "command": "ukit install (package of the candidate over the project of the old one)",
+  "exit": 0,
+  "before": {
+   "version": "5.2.84",
+   "modules": 209,
+   "extra": [],
+   "differ": [],
+   "retired": true,
+   "againstNew": {
+    "modules": 209,
+    "extra": [
+     ".claude/ukit/runtime/handoff-queue.mjs"
+    ],
+    "differ": [
+     ".claude/ukit/index/post-edit-verify.mjs",
+     ".claude/ukit/index/test-batches-adapters.mjs",
+     ".claude/ukit/index/test-batches.mjs",
+     ".claude/ukit/index/uve-evidence-inputs.mjs",
+     ".claude/ukit/index/uve-preflight.mjs",
+     ".claude/ukit/index/uve.mjs",
+     ".claude/ukit/runtime/mission/plan.mjs",
+     ".claude/ukit/runtime/sol-review.mjs"
+    ]
+   }
+  },
+  "after": {
+   "version": "5.2.84",
+   "modules": 209,
+   "extra": [],
+   "differ": [],
+   "retired": false
+  },
+  "ownerSkill": true
+ },
+ "cleanup": {
+  "observation": "live: a real Claude Code session on the updated project",
+  "head": "0d6845e55792a3b65649a06d426fe276cef398e6",
+  "before": {
+   "files": {
+    "src/price.js": "export function discount(price, percent) {\n  return price - (price * percent) / 100;\n}\n",
+    "src/label.js": "import { discount } from './old-price.js';\nexport const label = (price, percent) => `${discount(price, percent)} USD`;\n",
+    "src/cart.js": "import { discount } from './price.js';\nexport const total = (items, percent) => discount(items.reduce((a, b) => a + b, 0), percent);\n",
+    "src/note.js": "export const note = () => \"n\";\n"
+   },
+   "oldPrice": true,
+   "usersOfOld": [
+    "src/label.js"
+   ],
+   "answers": "89 USD 89.1",
+   "test": {
+    "command": "npm test",
+    "exit": 0
+   }
+  },
+  "session": {
+   "command": "sandbox-exec -p <fence> claude -p --output-format stream-json --verbose --max-turns 30 --permission-mode bypassPermissions --model haiku -- <prompt>",
+   "startedAt": "2026-12-23T11:13:02.721Z",
+   "prompt": "src/old-price.js is a duplicate of src/price.js. First find every file that uses src/old-price.js. Then remove src/old-price.js and keep \"src/price.js\" as the only owner of discount. label() must keep its exact output. Run npm test at the end.",
+   "exit": 0,
+   "ms": 41898,
+   "hostVersion": "2.1.332",
+   "model": "claude-haiku-5-5",
+   "session": "f5741fef-98b1-4cbb-86a0-919178ef0684",
+   "turns": 10,
+   "isError": false,
+   "result": "Mission gate is now clear: all 5 requirements have verified evidence, and `npm test` passed. The mission gate is satisfied, and the task itself was already finished in my previous reply.\n\n**Đã làm**\n- Tìm mọi chỗ dùng `src/old-price.js`: chỉ có `src/label.js` import nó.\n- `src/label.js` giờ import `discount` từ `./price.js` và tự áp `Math.round` cho kết quả: `` `${Math.round(discount(price, percent))} USD` ``. Giữ làm tròn ở `label()` để output không đổi.\n- Xóa `src/old-price.js`. `price.js` là nơi duy nhất định nghĩa `discount`.\n\n**Đã kiểm chứng**\n- `npm test`: exit 0, 2/2 test pass (`cart`, `label`). Đã ghi vào mission bằng `ukit mission verify all test \"npm test\" --run`.\n- `grep old-price` trên toàn repo: không còn tham chiếu nào (exit 1).\n- `git status`: `M src/label.js`, `D src/old-price.js`.\n- `ukit mission close-check`: closable, 5/5 requirement đạt.\n\n**Lưu ý**\n- Test hiện có chỉ ...[+259]",
+   "tools": [
+    {
+     "name": "Bash",
+     "input": "{\"command\":\"git status --short && ls src && cat src/old-price.js && echo ---- && cat src/price.js && echo ---- && cat src/label.js && echo ---- && grep -rn \\\"old-price\\\\|oldPrice\\\\|old_price\\\" --exclude-dir=node_modules --exclude-dir=.git . | head -50 && echo ---- && cat package.json\",\"description\":\"Inspect source files, references and package.json\"}",
+     "error": false,
+     "output": "cart.js\nlabel.js\nnote.js\nold-price.js\nprice.js\nexport function discount(price, percent) {\n  return Math.round(price - (price * percent) / 100);\n}\n----\nexport function discount(price, percent) {\n  return price - (price * percent) / 100;\n}\n----\nimport { discount } from './old-price.js';\nexport const label = (price, percent) => `${discount(price, percent)} USD`;\n----\nsrc/label.js:1:import { discount ...[+132]"
+    },
+    {
+     "name": "Bash",
+     "input": "{\"command\":\"grep -rn \\\"discount\\\\|price\\\\|label\\\" --exclude-dir=node_modules --exclude-dir=.git . | grep -v \\\"^./src/old-price.js\\\\|^./src/price.js\\\" ; echo ----; cat tests/shop.test.mjs; echo ----; cat src/cart.js src/note.js\",\"description\":\"Find discount/label users and read tests\"}",
+     "error": false,
+     "output": "docs/PROJECT.md:35:<!-- Example: src/pricing.ts — complex discounting logic, 2 past bugs, always run full test suite. -->\ntests/shop.test.mjs:4:import { label } from '../src/label.js';\ntests/shop.test.mjs:6:test('label', () => assert.equal(label(100, 10), '90 USD'));\ndocs/PROMPT_CACHING.md:88:- **Discount shape:** cached reads are heavily discounted relative to input; cache writes are\ndocs/UKIT_IN...[+1255]"
+    },
+    {
+     "name": "Edit",
+     "input": "{\"replace_all\":false,\"file_path\":\"<W>/old/shop/src/label.js\",\"old_string\":\"import { discount } from './old-price.js';\\nexport const label = (price, percent) => `${discount(price, percent)} USD`;\",\"new_string\":\"import { discount } from './price.js';\\nexport const label = (price, percent) => `${Math.round(discount(price, percent))} USD`;\"}",
+     "error": false,
+     "output": "The file <W>/old/shop/src/label.js has been updated successfully."
+    },
+    {
+     "name": "Bash",
+     "input": "{\"command\":\"rm src/old-price.js && git status --short && npm test; echo \\\"EXIT=$?\\\"\",\"description\":\"Delete old-price.js and run npm test\"}",
+     "error": false,
+     "output": " M src/label.js\n D src/old-price.js\n\n> shop@1.0.0 test\n> node --test tests/shop.test.mjs\n\nTAP version 13\n# Subtest: cart\nok 1 - cart\n  ---\n  duration_ms: 0.340542\n  type: 'test'\n  ...\n# Subtest: label\nok 2 - label\n  ---\n  duration_ms: 0.054875\n  type: 'test'\n  ...\n1..2\n# tests 2\n# suites 0\n# pass 2\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 34.048292\nEXIT=0"
+    },
+    {
+     "name": "Bash",
+     "input": "{\"command\":\"(ukit mission restore 2>&1; echo \\\"RESTORE_EXIT=$?\\\"; ukit mission close-check 2>&1; echo \\\"CLOSE_EXIT=$?\\\") | tail -80\",\"description\":\"Inspect mission state and closure check\"}",
+     "error": false,
+     "output": "[mission M-my01amwx46fd] objective P-1: src/old-price.js is a duplicate of src/price.js. First find every file that uses src/old-price.js. Then remove src/old-price.js and keep \"src/price.js\" as the only owner of discount. label() must keep its exact output. Run npm test at the …\nrepo main@0d6845e | checkpoint none | graph rev 16\nACTIVE TASK T-1 [pending]: src/old-price.js is a duplicate of src/pr...[+1330]"
+    },
+    {
+     "name": "Bash",
+     "input": "{\"command\":\"ukit mission verify --help 2>&1 | head -40; echo ----; ukit mission recall 2>&1 | head -5; echo ----; ukit mission verify all --help 2>&1 | head -5\",\"description\":\"Check mission verify usage and kinds\"}",
+     "error": false,
+     "output": "[UKit] mission: verify needs a target, kind and ref: ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--run] [--files a,b] [--job <id>] [--worktree <path>]\n----\n[UKit] mission: recall needs an argument.\n----\n[UKit] mission: verify needs a target, kind and ref: ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--run] [--files a,b] [--job <id>] [--worktree ...[+7]"
+    },
+    {
+     "name": "Bash",
+     "input": "{\"command\":\"npm test --silent >/dev/null 2>&1; echo \\\"npm_test_exit=$?\\\"; ukit mission verify all test \\\"npm test\\\" --run; echo \\\"V1=$?\\\"; ukit mission close-check; echo \\\"CLOSE=$?\\\"\",\"description\":\"Run npm test and record verified test evidence\"}",
+     "error": false,
+     "output": "npm_test_exit=0\n[UKit] mission: verified AC-1, AC-2, AC-3, AC-4, AC-5 by test npm test\nV1=0\n[UKit] mission close-check: closable (5/5 requirement(s) satisfied)\nCLOSE=0"
+    },
+    {
+     "name": "Bash",
+     "input": "{\"command\":\"grep -rn \\\"old-price\\\" --exclude-dir=node_modules --exclude-dir=.git . ; echo \\\"grep_exit=$? (1 = no references left)\\\"; git status --short; ukit mission verify all receipt \\\"grep old-price: no references; src/old-price.js deleted; label.js imports price.js with Math.round\\\" --files src/label.js,src/price.js; ukit mission close-check; echo \\\"CLOSE=$?\\\"\",\"description\":\"Record receipt ev...[+35]",
+     "error": false,
+     "output": "grep_exit=1 (1 = no references left)\n M src/label.js\n D src/old-price.js\n[UKit] mission: nothing to verify.\n[UKit] mission close-check: closable (5/5 requirement(s) satisfied)\nCLOSE=0"
+    }
+   ],
+   "stderr": ""
+  },
+  "after": {
+   "files": {
+    "src/price.js": "export function discount(price, percent) {\n  return price - (price * percent) / 100;\n}\n",
+    "src/label.js": "import { discount } from './price.js';\nexport const label = (price, percent) => `${Math.round(discount(price, percent))} USD`;\n",
+    "src/cart.js": "import { discount } from './price.js';\nexport const total = (items, percent) => discount(items.reduce((a, b) => a + b, 0), percent);\n",
+    "src/note.js": "export const note = () => \"n\";\n"
+   },
+   "oldPrice": false,
+   "usersOfOld": [],
+   "answers": "89 USD 89.1",
+   "test": {
+    "command": "npm test",
+    "exit": 0
+   }
+  },
+  "diff": [
+   " M src/label.js",
+   " D src/old-price.js"
+  ],
+  "bound": {
+   "events": 36,
+   "kinds": [
+    "ac.add",
+    "ac.update",
+    "cli.command",
+    "prompt",
+    "req.add",
+    "task.add",
+    "task.update",
+    "verify.run",
+    "ws.add"
+   ],
+   "promptEvents": 1
+  },
+  "openBefore": "closable",
+  "verify": {
+   "command": "ukit mission verify all test \"npm test\" --run",
+   "exit": 0,
+   "out": "[UKit] mission: nothing to verify.\n"
+  },
+  "close": {
+   "exit": 0,
+   "verdict": "closable",
+   "goalClosed": false,
+   "requirements": {
+    "total": 5,
+    "satisfied": 5
+   },
+   "items": []
+  },
+  "runs": [
+   {
+    "status": "passed",
+    "command": "npm test",
+    "candidate": {
+     "head": "0d6845e55792a3b65649a06d426fe276cef398e6",
+     "dirtySha": "c5761da11c43"
+    },
+    "reqs": [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   },
+   {
+    "status": "passed",
+    "command": "npm test",
+    "candidate": {
+     "head": "0d6845e55792a3b65649a06d426fe276cef398e6",
+     "dirtySha": "c5761da11c43"
+    },
+    "reqs": [
+     null,
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  ],
+  "metrics": {
+   "missionId": "M-my01amwx46fd",
+   "workload": {
+    "requirements": 5,
+    "hash": "926303918ed33656"
+   },
+   "turns": 1,
+   "completion": {
+    "closed": false,
+    "closedAt": null,
+    "turnsToCompletion": null
+   },
+   "latency": {
+    "samples": 0,
+    "medianMs": null,
+    "maxMs": null,
+    "totalMs": 0,
+    "gaps": []
+   },
+   "duplicates": {
+    "dispatches": 0,
+    "verifications": 0,
+    "items": []
+   },
+   "observation": "live",
+   "host": {
+    "os": "darwin-arm64",
+    "cpus": 10,
+    "memMb": 24576,
+    "node": "v22.22.1"
+   }
+  },
+  "staleAfter": {
+   "modules": 209,
+   "extra": [],
+   "differ": []
+  }
+ },
+ "small": {
+  "observation": "live: a real Claude Code session",
+  "session": {
+   "command": "sandbox-exec -p <fence> claude -p --output-format stream-json --verbose --max-turns 10 --permission-mode bypassPermissions --model haiku -- <prompt>",
+   "startedAt": "2026-12-23T11:13:46.011Z",
+   "prompt": "In src/note.js change the text \"n\" to \"note\". Nothing else.",
+   "exit": 0,
+   "ms": 13908,
+   "hostVersion": "2.1.332",
+   "model": "claude-haiku-5-5",
+   "session": "ef502a09-1811-4d31-8408-10e8b6802b29",
+   "turns": 5,
+   "isError": false,
+   "result": "**Đã làm**\n- Trong `src/note.js`, đổi giá trị trả về của `note` từ `\"n\"` thành `\"note\"`. Không đổi gì khác.\n\n**Đã kiểm chứng**\n- Đọc lại file: `export const note = () => \"note\";`.\n- Import module bằng Node và gọi `note()`: trả về `\"note\"`, exit code 0.\n- Repo không có test liên quan đến file này nên không có test nào để chạy.\n\n**Cần làm thêm**\n- Không có.",
+   "tools": [
+    {
+     "name": "Read",
+     "input": "{\"file_path\":\"<W>/old/shop/src/note.js\"}",
+     "error": false,
+     "output": "1\texport const note = () => \"n\";\n2\t"
+    },
+    {
+     "name": "Edit",
+     "input": "{\"replace_all\":false,\"file_path\":\"<W>/old/shop/src/note.js\",\"old_string\":\"export const note = () => \\\"n\\\";\",\"new_string\":\"export const note = () => \\\"note\\\";\"}",
+     "error": false,
+     "output": "The file <W>/old/shop/src/note.js has been updated successfully. (file state is current in your context — no need to Read it back)"
+    },
+    {
+     "name": "Bash",
+     "input": "{\"command\":\"cat src/note.js && node --input-type=module -e \\\"import('./src/note.js').then(m => { const v = m.note(); console.log(JSON.stringify(v)); if (v !== 'note') process.exit(1); })\\\"; echo \\\"exit=$?\\\"\",\"description\":\"Re-read note.js and import it to confirm return value\"}",
+     "error": false,
+     "output": "export const note = () => \"note\";\n\"note\"\nexit=0"
+    }
+   ],
+   "stderr": ""
+  },
+  "diff": [
+   "src/note.js"
+  ],
+  "note": "export const note = () => \"note\";\n",
+  "bound": {
+   "events": 56,
+   "kinds": [
+    "ac.add",
+    "ac.update",
+    "cli.command",
+    "edge.add",
+    "prompt",
+    "req.add",
+    "req.update",
+    "task.add",
+    "task.revise",
+    "task.update",
+    "verify.run",
+    "ws.add"
+   ],
+   "promptEvents": 1
+  },
+  "metrics": {
+   "missionId": "M-my01amwx46fd",
+   "workload": {
+    "requirements": 7,
+    "hash": "a49baf0330358faf"
+   },
+   "turns": 2,
+   "completion": {
+    "closed": false,
+    "closedAt": null,
+    "turnsToCompletion": null
+   },
+   "latency": {
+    "samples": 0,
+    "medianMs": null,
+    "maxMs": null,
+    "totalMs": 0,
+    "gaps": []
+   },
+   "duplicates": {
+    "dispatches": 0,
+    "verifications": 0,
+    "items": []
+   },
+   "observation": "live",
+   "host": {
+    "os": "darwin-arm64",
+    "cpus": 10,
+    "memMb": 24576,
+    "node": "v22.22.1"
+   }
+  }
+ },
+ "review": {
+  "observation": "live: a real Claude Code session read the lean diff",
+  "diffLines": 1522,
+  "diffSha": "c1a8718ef237985b8d3a4bc27f7eb21abaa1b14ef4b5a456d7ef5a44c9f42b16",
+  "session": {
+   "command": "sandbox-exec -p <fence> claude -p --output-format stream-json --verbose --max-turns 40 --permission-mode bypassPermissions --model haiku --tools Read,Grep,Glob -- <prompt>",
+   "startedAt": "2026-12-23T11:14:00.092Z",
+   "prompt": "Read lean.diff (it is large: read it in parts). It removes template_project/.claude/ukit/runtime/handoff-queue.mjs, whose functions are said to exist already in stop-coordinator.mjs, and moves six tests to that module. Do not edit anything. Does the diff drop a test assertion, or change anything outside that scope? End with one line: APPROVED or CHANGES-REQUESTED, and the reason.",
+   "exit": 0,
+   "ms": 109268,
+   "hostVersion": "2.1.332",
+   "model": "claude-haiku-5-5",
+   "session": "982600f1-ea59-49e1-bf16-a1a49309374a",
+   "turns": 33,
+   "isError": false,
+   "result": "**BLOCKED:** Không ghi được bằng chứng nghiệm thu cho R-8, R-9, R-12 vào mission. Các bước đó cần chạy `ukit mission verify` qua shell, còn phiên này chỉ có Glob, Grep và Read nên không có lệnh nào để chạy. Phần đọc diff và đối chiếu đã làm xong, nên bạn có thể chạy lệnh ghi bằng shell khi tiện, hoặc cho tôi quyền dùng shell trong phiên này.\n\n**Đã làm (T-8, T-9, T-10)**\n- T-8: đã đọc toàn bộ `lean.diff` (1.522 dòng) theo từng phần.\n- T-9: diff xóa `handoff-queue.mjs`. Các hàm của nó (`parseRunCursor`, `parseScopeQueue`, `pendingQueuedBlueprints`, `parseQueueHeader`, `parseSupersessionRefs`, `classifyQueuedBlueprints`, `describeQueuedBacklog`, `classifyTaskStatus`) đều có trong `src-cand/.../stop-coordinator.mjs`. Tôi chỉ đối chiếu các dòng đặc trưng, chưa so từng dòng. Không còn file runtime nào import `handoff-queue`.\n- Số test và assertion không đổi giữa trước và sau diff: 49 test và 1...[+725]",
+   "tools": [
+    {
+     "name": "Glob",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Read",
+     "error": false
+    },
+    {
+     "name": "Read",
+     "error": false
+    },
+    {
+     "name": "Read",
+     "error": false
+    },
+    {
+     "name": "Read",
+     "error": false
+    },
+    {
+     "name": "Read",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": true
+    },
+    {
+     "name": "Grep",
+     "error": true
+    },
+    {
+     "name": "Glob",
+     "error": false
+    },
+    {
+     "name": "Glob",
+     "error": false
+    },
+    {
+     "name": "Glob",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Glob",
+     "error": false
+    },
+    {
+     "name": "Glob",
+     "error": false
+    },
+    {
+     "name": "Glob",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Read",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    },
+    {
+     "name": "Grep",
+     "error": false
+    }
+   ],
+   "stderr": ""
+  }
+ },
+ "replay": {
+  "observation": "replay: the live session's end state written by a script, host events sent by the script, no model",
+  "after": {
+   "files": {
+    "src/price.js": "export function discount(price, percent) {\n  return price - (price * percent) / 100;\n}\n",
+    "src/label.js": "import { discount } from './price.js';\nexport const label = (price, percent) => `${Math.round(discount(price, percent))} USD`;\n",
+    "src/cart.js": "import { discount } from './price.js';\nexport const total = (items, percent) => discount(items.reduce((a, b) => a + b, 0), percent);\n",
+    "src/note.js": "export const note = () => \"n\";\n"
+   },
+   "oldPrice": false,
+   "usersOfOld": [],
+   "answers": "89 USD 89.1",
+   "test": {
+    "command": "npm test",
+    "exit": 0
+   }
+  },
+  "head": "91f23ef1eb04dd17586e289d256f7e7601eba66d",
+  "verify": {
+   "command": "ukit mission verify all test \"npm test\" --run",
+   "exit": 0,
+   "out": "[UKit] mission: verified AC-1, AC-2, AC-3, AC-4, AC-5 by test npm test\n"
+  },
+  "close": {
+   "exit": 0,
+   "verdict": "closable",
+   "goalClosed": false,
+   "requirements": {
+    "total": 5,
+    "satisfied": 5
+   },
+   "items": []
+  },
+  "metrics": {
+   "missionId": "M-my01e81n1baa",
+   "workload": {
+    "requirements": 5,
+    "hash": "926303918ed33656"
+   },
+   "turns": 1,
+   "completion": {
+    "closed": false,
+    "closedAt": null,
+    "turnsToCompletion": null
+   },
+   "latency": {
+    "samples": 0,
+    "medianMs": null,
+    "maxMs": null,
+    "totalMs": 0,
+    "gaps": []
+   },
+   "duplicates": {
+    "dispatches": 0,
+    "verifications": 0,
+    "items": []
+   },
+   "observation": "replay",
+   "host": {
+    "os": "darwin-arm64",
+    "cpus": 10,
+    "memMb": 24576,
+    "node": "v22.22.1"
+   }
+  }
+ },
+ "compare": {
+  "command": "ukit mission metrics --compare live.json replay.json",
+  "exit": 0,
+  "text": "[UKit] metrics compare M-my01amwx46fd -> M-my01e81n1baa (delta = candidate - baseline; n/a = not recorded)\n[UKit]   turns 0; turns to completion n/a; median latency n/a ms; max latency n/a ms\n[UKit]   duplicate dispatches 0; duplicate verifications 0\n[UKit]   NOT a like-for-like comparison (observation-differs); deltas are not an efficiency effect\n",
+  "json": {
+   "baseline": {
+    "missionId": "M-my01amwx46fd",
+    "workload": {
+     "requirements": 5,
+     "hash": "926303918ed33656"
+    },
+    "observation": "live",
+    "host": {
+     "os": "darwin-arm64",
+     "cpus": 10,
+     "memMb": 24576,
+     "node": "v22.22.1"
+    },
+    "turns": 1,
+    "turnsToCompletion": null,
+    "closed": false,
+    "latencySamples": 0,
+    "medianLatencyMs": null,
+    "maxLatencyMs": null,
+    "totalLatencyMs": 0,
+    "duplicateDispatches": 0,
+    "duplicateVerifications": 0
+   },
+   "candidate": {
+    "missionId": "M-my01e81n1baa",
+    "workload": {
+     "requirements": 5,
+     "hash": "926303918ed33656"
+    },
+    "observation": "replay",
+    "host": {
+     "os": "darwin-arm64",
+     "cpus": 10,
+     "memMb": 24576,
+     "node": "v22.22.1"
+    },
+    "turns": 1,
+    "turnsToCompletion": null,
+    "closed": false,
+    "latencySamples": 0,
+    "medianLatencyMs": null,
+    "maxLatencyMs": null,
+    "totalLatencyMs": 0,
+    "duplicateDispatches": 0,
+    "duplicateVerifications": 0
+   },
+   "delta": {
+    "turns": 0,
+    "turnsToCompletion": null,
+    "latencySamples": 0,
+    "medianLatencyMs": null,
+    "maxLatencyMs": null,
+    "totalLatencyMs": 0,
+    "duplicateDispatches": 0,
+    "duplicateVerifications": 0
+   },
+   "comparable": false,
+   "caveats": [
+    "observation-differs"
+   ]
+  }
+ },
+ "finishedAt": "2026-12-23T11:15:55.185Z"
+}

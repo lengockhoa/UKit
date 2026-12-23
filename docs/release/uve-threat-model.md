@@ -42,7 +42,7 @@ Tests: `tests/index/uve/uveTrust.test.js` (trust boundaries), `tests/index/uve/u
 | 433 | inconsistent native identity | `resolveNativeBackend` checks manifest protocol, platform, sha256 before use; prebuild key per target | uveAdversarial: native artifact identity; tests/native/prebuildsInstall.test.js; uvePrebuiltKey |
 | 434-438 | keep review/security checks and features | policy: UVE only adds/skips with proof; release purpose ignores the gate (`gateForPurpose`); mandatory security tests never counted unaffected | uveSemantic: mandatory tests; uveReceiptGate: release |
 | 439 | adversarial tests | forged evidence, malicious source instructions, corrupted cache | uveTrust + uveAdversarial |
-| 440 | security verification before production-ready | these suites are in the standard batch run and `yarn release:verify` | release verify |
+| 440 | security verification before production-ready | `yarn release:verify` has its own security phase (`scripts/release/security-check.mjs`): advisories for every shipped npm and Rust dependency, credentials in packed files. A blocking finding or an unreachable source refuses the release; there is no switch to skip it, whatever changed (also UVE:436) | `tests/release/securityCheck.test.js` |
 
 ## The thirteen threats of UVE part 2 (L469-L481)
 Each row names the code that stops the threat and the test that attacks it (`file#title`). `tests/trace/b48/l2-parent-obligations.test.js` checks that both exist.

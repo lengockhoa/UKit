@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { laterProof } from '../helpers/laterClosure.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const relC = 'docs/release/evidence/v5-batch26-closures.json';
@@ -40,6 +41,9 @@ describe('batch 26 closures', () => {
   });
 
   it('no rejected or keep-partial item is closed', () => {
-    for (const e of closures.entries.filter((x) => x.outcome !== 'accepted')) expect(reqOf(e.item)?.status, e.item).not.toBe('done');
+    // ... unless a later batch proved it with a test of its own
+    for (const e of closures.entries.filter((x) => x.outcome !== 'accepted')) {
+      if (reqOf(e.item)?.status === 'done') expect(laterProof(ROOT, rowOf(e.item), reqOf(e.item), 26), e.item).not.toEqual([]);
+    }
   });
 });

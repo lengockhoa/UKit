@@ -1,0 +1,11 @@
+{
+ "schema": 1,
+ "kind": "uve-platforms",
+ "platforms": {
+  "darwin-arm64": {
+   "status": "verified",
+   "vi": "cài gói vào nơi trống rồi chạy đủ các bước",
+   "source": "docs/release/evidence/v5-b48-l2-platform-darwin-arm64.json"
+  }
+ }
+}

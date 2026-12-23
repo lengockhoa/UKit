@@ -1020,13 +1020,23 @@ export function rssGrowthWarnings(batchResults) {
 
 const stamp = () => new Date().toISOString().replace(/[:.]/g, '-');
 
+// Two runs started in the same millisecond share a stamp: each claims a folder of its own, because the first one to finish
+// removes the reporter files from its folder and the other would then get no report.
+export function claimRunDir(parent, name, out = null) {
+  if (out) { fs.mkdirSync(out, { recursive: true }); return { runId: name, runDir: out }; }
+  fs.mkdirSync(parent, { recursive: true });
+  for (let n = 1; ; n += 1) {
+    const runId = n === 1 ? name : `${name}-${n}`;
+    const runDir = path.resolve(parent, runId);
+    try { fs.mkdirSync(runDir); return { runId, runDir }; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+}
+
 export function makeContext(args, root) {
   const config = loadProjectConfig(root);
   const learn = args.mode === 'run' && !args.changed && (args.learnCoverage === true || config.learnCoverage === true);
   const storage = path.join(root, '.ukit', 'storage', 'test-batches');
-  const runId = `${args.mode}-${stamp()}`;
-  const runDir = path.resolve(root, args.out ?? path.join(storage, 'runs', runId));
-  fs.mkdirSync(runDir, { recursive: true });
+  const { runId, runDir } = claimRunDir(path.join(storage, 'runs'), `${args.mode}-${stamp()}`, args.out ? path.resolve(root, args.out) : null);
   const pluginDir = path.join(runDir, '.plugin');
   fs.mkdirSync(pluginDir, { recursive: true });
   fs.writeFileSync(path.join(pluginDir, 'ukit_batch_report.py'), PYTEST_PLUGIN);

@@ -341,6 +341,20 @@ describe('safe patch protocol helpers', () => {
     expect(result.stderr).toContain(relativePath);
   });
 
+  it('two small edits far apart in a large shared-risk file are counted exactly and never blocked as a broad rewrite', async () => {
+    const relativePath = '.claude/ukit/index/route-task.mjs';
+    const lines = Array.from({ length: 4000 }, (_, index) => `const value${index} = ${index};`);
+    const { target, payload } = await prepareBackedUpSharedRiskFile(relativePath, `${lines.join('\n')}\n`);
+
+    // both edits lie inside 300 lines; the 4000 x 4000 comparison of the whole file would be over the cell budget
+    const after = lines.map((line, index) => (index === 1000 || index === 1300 ? `${line} // edited` : line));
+    await fs.writeFile(target, `${after.join('\n')}\n`, 'utf8');
+
+    const result = runNodeResult(POST_EDIT_VERIFY, ['--json'], { input: JSON.stringify(payload) });
+    expect([result.status, result.stderr]).toEqual([0, '']);
+    expect(JSON.parse(result.stdout).delta).toMatchObject({ changedLines: 4, hunkCount: 2, algorithm: 'lcs' });
+  });
+
   it('post-edit verifier uses bounded fallback instead of LCS matrix for very large diffs', async () => {
     const relativePath = '.claude/ukit/index/route-task.mjs';
     await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });

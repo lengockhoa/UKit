@@ -70,6 +70,14 @@ export function externalStateOf(rel, text, packages = [], named = false) {
   return { states: [...states], envNames: [...envNames].sort() };
 }
 
+// What a text says never changes while one hasher holds it, and most tests share most of their files: each fact is worked out once per
+// plan, not once per test that reaches the file.
+export function once(hasher, key, make) {
+  const facts = hasher.facts ??= new Map();
+  if (!facts.has(key)) facts.set(key, make());
+  return facts.get(key);
+}
+
 const splitPackage = (spec) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]);
 
 /** The installed identity of a non-relative import, or why it has none. */
@@ -199,12 +207,12 @@ export function externalInputs(root, testFile, closure, { hasher, packages = new
   for (const f of [...scan].sort()) {
     if (OPAQUE_RE.test(f)) refuse(`${f} is a component file whose own imports are not indexed`);
     const specs = [...(packages.get(f) ?? [])];
-    const s = externalStateOf(f, hasher.text(f), specs, Boolean(reader?.(f)?.reads));
+    const named = Boolean(reader?.(f)?.reads); const s = once(hasher, `state ${named} ${f}\0${specs.join('\0')}`, () => externalStateOf(f, hasher.text(f), specs, named));
     for (const [cls, what] of s.states) if (!states.has(cls)) states.set(cls, `${what} in ${f}`);
     for (const n of s.envNames) env.add(n);
     if (langOf(f) !== 'js') continue;
     for (const spec of specs) {
-      const p = packageInput(root, spec);
+      const p = once(hasher, `package ${root}\0${spec}`, () => packageInput(root, spec));
       if (!p.ok) refuse(`${p.reason} (${f})`);
       if (p.name) out.packages[p.name] = p.version;
     }

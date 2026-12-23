@@ -78,12 +78,25 @@ async function findLatestBackup(projectRoot, relativePath) {
   return null;
 }
 
+// Unchanged head and tail never take part in the comparison: the changed-line count is the same as over the whole file,
+// and a small edit in a large file stays an exact count instead of falling back to one coarse block.
 function diffLineStats(beforeText, afterText, { maxCells = 2_000_000 } = {}) {
-  const before = String(beforeText ?? '').split(/\n/);
-  const after = String(afterText ?? '').split(/\n/);
+  const allBefore = String(beforeText ?? '').split(/\n/);
+  const allAfter = String(afterText ?? '').split(/\n/);
+  let start = 0;
+  let beforeEnd = allBefore.length;
+  let afterEnd = allAfter.length;
+  while (start < beforeEnd && start < afterEnd && allBefore[start] === allAfter[start]) start += 1;
+  while (beforeEnd > start && afterEnd > start && allBefore[beforeEnd - 1] === allAfter[afterEnd - 1]) {
+    beforeEnd -= 1;
+    afterEnd -= 1;
+  }
+  const before = allBefore.slice(start, beforeEnd);
+  const after = allAfter.slice(start, afterEnd);
   const cellCount = (before.length + 1) * (after.length + 1);
   if (cellCount > Number(maxCells || 2_000_000)) {
-    return boundedDiffLineStats(before, after, cellCount);
+    const changedLines = before.length + after.length;
+    return { changedLines, hunkCount: 1, algorithm: 'bounded-fallback', cellCount };
   }
 
   const rows = before.length + 1;
@@ -122,30 +135,6 @@ function diffLineStats(beforeText, afterText, { maxCells = 2_000_000 } = {}) {
   }
 
   return { changedLines, hunkCount, algorithm: 'lcs', cellCount };
-}
-
-function boundedDiffLineStats(before, after, cellCount) {
-  let start = 0;
-  while (start < before.length && start < after.length && before[start] === after[start]) {
-    start += 1;
-  }
-
-  let beforeEnd = before.length - 1;
-  let afterEnd = after.length - 1;
-  while (beforeEnd >= start && afterEnd >= start && before[beforeEnd] === after[afterEnd]) {
-    beforeEnd -= 1;
-    afterEnd -= 1;
-  }
-
-  const removed = Math.max(0, beforeEnd - start + 1);
-  const added = Math.max(0, afterEnd - start + 1);
-  const changedLines = removed + added;
-  return {
-    changedLines,
-    hunkCount: changedLines > 0 ? 1 : 0,
-    algorithm: 'bounded-fallback',
-    cellCount,
-  };
 }
 
 async function appendPostEditEntry(manifestPath, entry) {

@@ -1,0 +1,399 @@
+{
+ "kind": "ukit-v5-01-admission-slice",
+ "recordedAt": "2026-12-23",
+ "slice": "V5-01 admission of an owner master to its closure",
+ "checkout": {
+  "repository": "@ngockhoale/ukit development checkout (git worktree)",
+  "branch": "opus/l5",
+  "baselineRelease": "5.2.83",
+  "baselineCommit": "883dc784836ce462b6ec64795a94aefeb4498eea",
+  "candidateVersion": "5.2.84",
+  "firstChangeAt": "2026-12-23T12:09:58+07:00"
+ },
+ "master": {
+  "row": "V5-01",
+  "source": "UKit-v5-ALL-PROMPTS.txt#L27-526",
+  "sha256": "d84aeae80f0af5d137f84a65df3ac430cd5c3f46c952493b800230405f8b86f8",
+  "requirements": 500
+ },
+ "commits": [
+  {
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "productFiles": [
+    "src/cli/commands/mission.js",
+    "template_project/.claude/ukit/runtime/mission/checkpoint.mjs",
+    "template_project/.claude/ukit/runtime/mission/classify.mjs",
+    "template_project/.claude/ukit/runtime/mission/closure.mjs",
+    "template_project/.claude/ukit/runtime/mission/goal.mjs",
+    "template_project/.claude/ukit/runtime/mission/graph.mjs",
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+    "template_project/.claude/ukit/runtime/mission/journal.mjs",
+    "template_project/.claude/ukit/runtime/mission/recall.mjs",
+    "template_project/.claude/ukit/runtime/mission/restore.mjs",
+    "template_project/.claude/ukit/runtime/sol-review.mjs"
+   ]
+  },
+  {
+   "commit": "314de990104a9c4383368da5c2433b8d049faa1c",
+   "productFiles": [
+    "src/cli/commands/mission.js",
+    "template_project/.claude/hooks/skill-router.sh",
+    "template_project/.claude/ukit/runtime/sol-review.mjs"
+   ]
+  },
+  {
+   "commit": "50e8ab6efd0a49610455a22a37e83d866a50c101",
+   "productFiles": [
+    "template_project/.claude/hooks/sol-review-gate.mjs",
+    "template_project/.claude/ukit/runtime/sol-review.mjs"
+   ]
+  },
+  {
+   "commit": "2c4953ae497eebcf8ebce7eb7463ea040de7a477",
+   "productFiles": [
+    "template_project/.claude/ukit/runtime/sol-advisor.mjs"
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "area": "installed admission",
+   "requirement": "V5-01:421",
+   "commit": "314de990104a9c4383368da5c2433b8d049faa1c",
+   "file": "template_project/.claude/hooks/skill-router.sh",
+   "adds": "UKIT_HOOK_DEADLINE_MS:-12000",
+   "what": "the hook that ties /ukit:sol-review to its task gets the time its chain allows; on a busy machine the short limit left the command unbound",
+   "test": "tests/trace/b48/l5-expansion-deadline.test.js",
+   "mutation": "expansion12",
+   "result": "KILLED"
+  },
+  {
+   "area": "installed admission",
+   "requirement": "V5-01:421",
+   "commit": "314de990104a9c4383368da5c2433b8d049faa1c",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "if (r.reason === 'not-bound') r.nextAction",
+   "what": "a review asked for before the route exists names the next step",
+   "test": "tests/trace/b48/l5-expansion-deadline.test.js",
+   "mutation": "nextAction",
+   "result": "KILLED"
+  },
+  {
+   "area": "installed admission",
+   "requirement": "V5-01:046",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/recall.mjs",
+   "adds": "hostTransformations: 'not-observable'",
+   "what": "the diagnostic says what UKit received and that earlier host changes cannot be seen",
+   "test": "tests/trace/b48/l5-admission-authority.test.js",
+   "mutation": "observed046",
+   "result": "KILLED"
+  },
+  {
+   "area": "installed admission",
+   "requirement": "V5-01:053",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/recall.mjs",
+   "adds": "receivedSha256: p.textSha256",
+   "what": "the diagnostic carries the hash of the received text",
+   "test": "tests/trace/b48/l5-admission-intake.test.js",
+   "mutation": "received053",
+   "result": "KILLED"
+  },
+  {
+   "area": "immutable master storage",
+   "requirement": "V5-01:261",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/journal.mjs",
+   "adds": "complete: !p.textSha256 ||",
+   "what": "a stored original that no longer matches its hash is named as altered",
+   "test": "tests/trace/b48/l5-admission-intake.test.js",
+   "mutation": "hash",
+   "result": "KILLED"
+  },
+  {
+   "area": "immutable master storage",
+   "requirement": "V5-01:261",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "src/cli/commands/mission.js",
+   "adds": "which no longer matches the hash taken when it was captured",
+   "what": "the command that prints the original says the same in words",
+   "test": "tests/trace/b48/l5-admission-intake.test.js",
+   "mutation": "hash",
+   "result": "KILLED"
+  },
+  {
+   "area": "requirement mapping and applicability",
+   "requirement": "V5-01:021",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/classify.mjs",
+   "adds": "export const isBareGoOn",
+   "what": "a message that is only \"go on\" is recognised",
+   "test": "tests/trace/b48/l5-admission-intake.test.js",
+   "mutation": "goon",
+   "result": "KILLED"
+  },
+  {
+   "area": "requirement mapping and applicability",
+   "requirement": "V5-01:021",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/graph.mjs",
+   "adds": "if (isBareGoOn(prompt.text)) return",
+   "what": "\"go on\" orders nothing new and adds no requirement that could never be proven",
+   "test": "tests/trace/b48/l5-admission-intake.test.js",
+   "mutation": "goon",
+   "result": "KILLED"
+  },
+  {
+   "area": "trust and partial intake",
+   "requirement": "V5-01:294",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+   "adds": "rep.restrictions.push(",
+   "what": "a restriction such as \"Do not publish\" is shown as one instead of being left out",
+   "test": "tests/trace/b48/l5-admission-intake.test.js",
+   "mutation": "restriction",
+   "result": "KILLED"
+  },
+  {
+   "area": "trust and partial intake",
+   "requirement": "V5-01:294",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "src/cli/commands/mission.js",
+   "adds": "restriction, no proof of its own",
+   "what": "the same in the text output",
+   "test": "tests/trace/b48/l5-admission-intake.test.js",
+   "mutation": "restriction",
+   "result": "KILLED"
+  },
+  {
+   "area": "english representation",
+   "requirement": "V5-01:129",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "src/cli/commands/mission.js",
+   "adds": "if (held && !cached) {",
+   "what": "while one session produces the English view another cannot put its text in its place",
+   "test": "tests/trace/b48/l5-admission-authority.test.js",
+   "mutation": "held129",
+   "result": "KILLED"
+  },
+  {
+   "area": "Goal handoff through the normal dispatcher",
+   "requirement": "V5-01:124",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+   "adds": "!isBareGoOn(p.text)) ? own : all).slice(-3)",
+   "what": "a session that only continued the task is pointed at the English view of the original prompt when it dispatches",
+   "test": "tests/trace/b48/l5-admission-authority.test.js",
+   "mutation": "advisory124",
+   "result": "KILLED"
+  },
+  {
+   "area": "owner steering",
+   "requirement": "V5-01:222",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+   "adds": "A replaced requirement leaves the live graph for the archive",
+   "what": "a replaced requirement stays visible with what replaced it",
+   "test": "tests/trace/b48/l5-admission-steering.test.js",
+   "mutation": "superseded",
+   "result": "KILLED"
+  },
+  {
+   "area": "owner steering",
+   "requirement": "V5-01:222",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "src/cli/commands/mission.js",
+   "adds": "[UKit]   replaced: ",
+   "what": "the same in the text output",
+   "test": "tests/trace/b48/l5-admission-steering.test.js",
+   "mutation": "superseded",
+   "result": "KILLED"
+  },
+  {
+   "area": "resume and durable recovery",
+   "requirement": "V5-01:293",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/checkpoint.mjs",
+   "adds": "activeReqCount: live.length",
+   "what": "the state kept for a new session has the real number of requirements",
+   "test": "tests/trace/b48/l5-long-master-restore.test.js",
+   "mutation": "count-bucket",
+   "result": "KILLED"
+  },
+  {
+   "area": "resume and durable recovery",
+   "requirement": "V5-01:293",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/restore.mjs",
+   "adds": "const total = b.activeReqCount ?? b.activeReqIds.length",
+   "what": "a long master is restored with its real count and the way to its full text",
+   "test": "tests/trace/b48/l5-long-master-restore.test.js",
+   "mutation": "count-total",
+   "result": "KILLED"
+  },
+  {
+   "area": "resume and durable recovery",
+   "requirement": "V5-08",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+   "adds": "export function taskJobs(",
+   "what": "a new session sees the job an earlier session left running",
+   "test": "tests/trace/b48/l5-recovery.test.js",
+   "mutation": "taskjobs",
+   "result": "KILLED"
+  },
+  {
+   "area": "resume and durable recovery",
+   "requirement": "V5-08",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+   "adds": "if (standingOwnerStop(listPrompts(projectRoot, missionId)))",
+   "what": "no job starts in one session after the owner said stop in another",
+   "test": "tests/trace/b48/l5-recovery-stop.test.js",
+   "mutation": "jobstop",
+   "result": "KILLED"
+  },
+  {
+   "area": "resume and durable recovery",
+   "requirement": "V5-08",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "src/cli/commands/mission.js",
+   "adds": "(jm && plan.standingOwnerStop(jm.listPrompts(",
+   "what": "the command guard reads the same STOP from every session",
+   "test": "tests/trace/b48/l5-guard-stop.test.js",
+   "mutation": "guard",
+   "result": "KILLED"
+  },
+  {
+   "area": "resume and durable recovery",
+   "requirement": "V5-01:381",
+   "commit": "50e8ab6efd0a49610455a22a37e83d866a50c101",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "export async function adoptOpenTask(",
+   "what": "a new session that is only told to go on takes the open Sol task along",
+   "test": "tests/trace/b48/l5-sol-next-session.test.js"
+  },
+  {
+   "area": "resume and durable recovery",
+   "requirement": "V5-01:381",
+   "commit": "50e8ab6efd0a49610455a22a37e83d866a50c101",
+   "file": "template_project/.claude/hooks/sol-review-gate.mjs",
+   "adds": "await adoptOpenTask(root,",
+   "what": "the prompt hook calls it",
+   "test": "tests/trace/b48/l5-sol-next-session.test.js"
+  },
+  {
+   "area": "sol and verification packets",
+   "requirement": "V5-01:411",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "export function observedReviewer(",
+   "what": "each round says whether a live reviewer session answered it",
+   "test": "tests/trace/b48/l5-admission-review.test.js",
+   "mutation": "live",
+   "result": "KILLED"
+  },
+  {
+   "area": "sol and verification packets",
+   "requirement": "V5-01:418",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "f.resolution = { round: snap.round",
+   "what": "a resolved finding keeps the round and the candidate that resolved it",
+   "test": "tests/trace/b48/l5-admission-review.test.js",
+   "mutation": "resolution",
+   "result": "KILLED"
+  },
+  {
+   "area": "sol and verification packets",
+   "requirement": "V5-01:401",
+   "commit": "2c4953ae497eebcf8ebce7eb7463ea040de7a477",
+   "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+   "adds": "carryOpenFindings(",
+   "what": "the findings of the first session are open for the advisor of the session that took over",
+   "test": "tests/trace/b48/l5-sol-takeover-context.test.js",
+   "mutation": "nocarry",
+   "result": "KILLED"
+  },
+  {
+   "area": "sol and verification packets",
+   "requirement": "V5-01:401",
+   "commit": "2c4953ae497eebcf8ebce7eb7463ea040de7a477",
+   "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+   "adds": "> CAP.firstPrompt ? String(p.text) : null;",
+   "what": "a master longer than the packet limit reaches the reviewer complete",
+   "test": "tests/trace/b48/l5-sol-takeover-context.test.js",
+   "mutation": "clip",
+   "result": "KILLED"
+  },
+  {
+   "area": "end-to-end closure",
+   "requirement": "V5-01:471",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+   "adds": "const counted = proof.length ? proof : evs;",
+   "what": "a sentence without a run behind it does not renew proof that is stale",
+   "test": "tests/trace/b48/l5-claim-proof.test.js",
+   "mutation": "unbound",
+   "result": "KILLED"
+  },
+  {
+   "area": "end-to-end closure",
+   "requirement": "V5-01:471",
+   "commit": "314de990104a9c4383368da5c2433b8d049faa1c",
+   "file": "src/cli/commands/mission.js",
+   "adds": "(proof.length ? proof : evs).every",
+   "what": "the command that records proof uses the same rule",
+   "test": "tests/trace/b48/l5-claim-proof.test.js",
+   "mutation": "all-claim",
+   "result": "KILLED"
+  },
+  {
+   "area": "end-to-end closure",
+   "requirement": "V5-01:236",
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+   "adds": "rep.producers =",
+   "what": "each result names the session that added it",
+   "test": "tests/trace/b48/l5-admission-steering.test.js",
+   "mutation": "producers",
+   "result": "KILLED"
+  }
+ ],
+ "reuse": [
+  {
+   "area": "requirement mapping and applicability",
+   "finding": "5.2.83 maps the master to its requirements one by one and keeps \"Do not publish\" as a restriction",
+   "record": "v5-b48-l5-admission-baseline-5.2.83.json",
+   "path": "facts.intake.requirements",
+   "file": "template_project/.claude/ukit/runtime/mission/classify.mjs",
+   "functions": {
+    "isProhibition": "21aa07499c8b4869d49f080a1848daf1ae653f187746b43249663c3151950744",
+    "isRestrictionReq": "8189bf7494e71fc51b21277dc0c9e8b1a5bebaab953fd7bc25a3ea9b8208ed02",
+    "classifyKind": "a5d4baa2d74a64f1ddae7fd4fb0bab4a8765381fe5f1c5d988892bae8b57b503"
+   }
+  },
+  {
+   "area": "requirement mapping and applicability",
+   "finding": "every counted requirement has one criterion; the restriction has none",
+   "record": "v5-b48-l5-admission-baseline-5.2.83.json",
+   "path": "facts.intake.criteria",
+   "file": "template_project/.claude/ukit/runtime/mission/graph.mjs",
+   "functions": {
+    "isRestriction": "ac4f1c6fe91128eef5410282a8d23fc5823085632eee0b7c106a0579aecc130d",
+    "isLiveReq": "e6ad28631943ee5b04c3abdcbe27370deb467ae1a93375deb08a8f381890194c"
+   }
+  },
+  {
+   "area": "Goal handoff through the normal dispatcher",
+   "finding": "the Goal condition is made from the owner original, in English, and UKit does not set it by itself",
+   "record": "v5-b48-l7-language-baseline-5.2.83.json",
+   "path": "replay.en.roles.goal",
+   "file": "template_project/.claude/ukit/runtime/mission/native-goal.mjs",
+   "functions": {
+    "buildGoalCondition": "11d047060ca7e4006892e4b618463124a6da5d1da715ca00d3a0e19c339e6283"
+   }
+  }
+ ]
+}

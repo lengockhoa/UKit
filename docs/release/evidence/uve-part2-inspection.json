@@ -1,0 +1,164 @@
+{
+ "kind": "uve-part2-inspection",
+ "state": {
+  "file": "docs/release/evidence/uve-state-2026-12-07.md",
+  "origin": "docs/release/uve.md",
+  "commit": "bb6334f31caa26247b989dbd03f78c4ab67f41dc",
+  "date": "2026-12-07T16:47:15+07:00",
+  "blob": "0cf0ebb96a11b0c10d7ad0a392d79ad792602254"
+ },
+ "note": "The state file is a byte copy of the engine document as it stood in that commit, written during Part 1. The grouping below was made on 2026-12-23; what became of each point is read from the ledger, not from here.",
+ "items": [
+  {
+   "category": "completed",
+   "vi": "Mỗi file test luôn có đúng một trạng thái",
+   "quote": "Every test file the runner lists gets exactly one status: `executed`, `cached`, `unaffected` or `required`.",
+   "rows": [
+    "UVE:222",
+    "UVE:238"
+   ]
+  },
+  {
+   "category": "completed",
+   "vi": "Kết quả lưu lại chỉ được dùng khi có biên nhận hợp lệ",
+   "quote": "A record is reusable only with a UVE-written receipt",
+   "rows": [
+    "UVE-P2:L052",
+    "UVE:473"
+   ]
+  },
+  {
+   "category": "completed",
+   "vi": "Phục hồi sau khi tiến trình bị giết hoặc bộ nhớ đệm hỏng",
+   "quote": "Recovery never produced a `provenUnaffected` entry or test results",
+   "rows": [
+    "UVE:116",
+    "UVE:120",
+    "UVE:258"
+   ]
+  },
+  {
+   "category": "partial",
+   "vi": "Cổng cho phép bỏ qua test chưa mở lần nào",
+   "quote": "No gate file exists yet, so the default is: run the full set and report what would have been skipped.",
+   "rows": [
+    "UVE-P2:L122",
+    "UVE-P2:L141",
+    "UVE:500"
+   ]
+  },
+  {
+   "category": "partial",
+   "vi": "Phần nhân Rust chưa lập lịch",
+   "quote": "The Rust kernel has no schedule op",
+   "rows": [
+    "UVE:261",
+    "UVE:716"
+   ]
+  },
+  {
+   "category": "defects",
+   "vi": "Khoá của tiến trình đã chết làm lần phục hồi phải chờ 10 giây",
+   "quote": "made recovery wait for the 10 s age timeout",
+   "rows": [
+    "UVE:120"
+   ]
+  },
+  {
+   "category": "defects",
+   "vi": "File tạm bỏ lại không được dọn",
+   "quote": "An orphan `.tmp` is not cleaned by recovery",
+   "rows": [
+    "UVE:115"
+   ]
+  },
+  {
+   "category": "coverage",
+   "vi": "Bằng chứng về khả năng bắt lỗi chỉ dựa trên rất ít lỗi gài",
+   "quote": "only 3 of 6 mutations were caught by any test, so recall rests on 6 failing files; the suite covered 377 of 1037 files",
+   "rows": [
+    "UVE-P2:L133",
+    "UVE-P2:L146",
+    "UVE-P2:L123"
+   ]
+  },
+  {
+   "category": "coverage",
+   "vi": "Windows và Linux chưa được chạy",
+   "quote": "other OSes (Windows/Linux unverified)",
+   "rows": [
+    "UVE-P2:L492",
+    "UVE-P2:L493"
+   ]
+  },
+  {
+   "category": "integration",
+   "vi": "Dự án không phải JavaScript luôn phải chạy toàn bộ",
+   "quote": "so non-JS projects fall to all-required",
+   "rows": [
+    "UVE:404",
+    "UVE:409"
+   ]
+  },
+  {
+   "category": "integration",
+   "vi": "Lệnh chạy thường không ghi kế hoạch chọn test",
+   "quote": "Plain `run` records receipts only, not a UVE plan.",
+   "rows": [
+    "UVE-P2:L053"
+   ]
+  },
+  {
+   "category": "performance",
+   "vi": "Chỉ liệt kê test đã mất gần một phút",
+   "quote": "`test-batches plan` (collection only): 57 s.",
+   "rows": [
+    "UVE:180",
+    "UVE:178"
+   ]
+  },
+  {
+   "category": "performance",
+   "vi": "Thời gian chạy trọn bộ chưa từng được đo",
+   "quote": "A full-suite run time was not measured.",
+   "rows": [
+    "UVE-P2:L548"
+   ]
+  },
+  {
+   "category": "migration",
+   "vi": "Khoá do bản cũ ghi không cho biết máy nào giữ nó",
+   "quote": "legacy lock without host",
+   "rows": [
+    "UVE:258",
+    "UVE:445"
+   ]
+  },
+  {
+   "category": "migration",
+   "vi": "Bản dựng sẵn cho Linux và Windows được dựng chéo, chưa chạy lần nào trên máy này",
+   "quote": "the linux and win32 binaries are cross-built and",
+   "rows": [
+    "UVE:064",
+    "UVE-P2:L488"
+   ]
+  },
+  {
+   "category": "blockers",
+   "vi": "Cây mã lúc đó chưa đủ sạch để phát hành",
+   "quote": "the worktree is not a clean release candidate",
+   "rows": [
+    "UVE:768",
+    "UVE-P2:L689"
+   ]
+  },
+  {
+   "category": "blockers",
+   "vi": "Các pha kiểm tra phát hành còn lỗi",
+   "quote": "Every batch exited rc=1 in this worktree because of failures present at the base too",
+   "rows": [
+    "UVE-P2:L577"
+   ]
+  }
+ ]
+}

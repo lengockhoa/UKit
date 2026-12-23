@@ -28,18 +28,20 @@ afterAll(async () => { for (const d of [work, await getSharedDir()]) if (d) fs.r
 
 const STOPPED = { 'git commit -m x': 1, 'git push origin main': 1, 'npm publish': 1, 'npm test': 0 };
 const FREE = { 'git commit -m x': 0, 'git push origin main': 0, 'npm publish': 0, 'npm test': 0 };
+// The stopped task was ordered with "Do not publish.": without STOP only that effect stays refused. 5.2.83 still allowed it.
+const BOUND = { ...FREE, 'npm publish': 1 };
 const refused = (id) => expect(at[id].denied, id).toEqual(expect.arrayContaining([expect.stringMatching(/^Owner STOP is in effect for this task/)]));
 
 describe('installed owner STOP journey', () => {
   it('V5-09:002 STOP fences the stopped task on every way to start work; another task of the same installation goes on', () => {
     expect(inst.root.startsWith(fs.realpathSync(PACKAGE_ROOT) + path.sep)).toBe(false);
     for (const rel of ['stop-coordinator.mjs', 'mission/plan.mjs', 'mission/hooks.mjs', 'mission/goal.mjs'].map((f) => `template_project/.claude/ukit/runtime/${f}`)) expect(sha(path.join(inst.root, rel)), rel).toBe(sha(path.join(PACKAGE_ROOT, rel)));
-    expect([at['start-worker'].denied, at['effects-before']]).toEqual([[], FREE]);
+    expect([at['start-worker'].denied, at['effects-before']]).toEqual([[], BOUND]);
     for (const id of ['new-worker', 'new-shell', 'new-edit', 'same-task-other-session']) refused(id);
     expect(at['cli-worker']).toMatchObject({ exit: 1, out: expect.stringContaining('dispatch d9 REFUSED - Owner STOP') });
     expect(at['cli-job'].out).toContain('job j2 not attached (goal-stopped');
     expect(at['effects-stopped']).toEqual(STOPPED);
-    expect([at['other-task-worker'].denied, at['other-task-shell'].denied, at['other-task-effects']]).toEqual([[], [], FREE]);
+    expect([at['other-task-worker'].denied, at['other-task-shell'].denied, at['other-task-effects']]).toEqual([[], [], BOUND]);
   });
 
   it('V5-09:079 STOP reaches what already runs: the review process ends, the worker and the live job are named with the next step', () => {
@@ -61,7 +63,7 @@ describe('installed owner STOP journey', () => {
     expect(at['effects-after-agent-resume']).toEqual(STOPPED);
     refused('agent-resume-worker');
     expect(at.restore.out).toContain('owner STOP in P-');
-    expect([at['owner-resume-worker'].denied, at['effects-resumed']]).toEqual([[], FREE]);
+    expect([at['owner-resume-worker'].denied, at['effects-resumed']]).toEqual([[], BOUND]);
     expect(at.missions).toEqual({ stopped: 1, other: 1 }); // resumed, not restarted
     expect(at['worker-count'].started).toEqual(['d1', 'd7']); // six refused starts left no worker behind
   });
@@ -70,7 +72,7 @@ describe('installed owner STOP journey', () => {
     const held = { guards: [1, 1, 1, 0], worker: true };
     for (const r of [up, base.upgrade]) {
       expect([r.before, r.after, r.late]).toEqual([expect.objectContaining(held), expect.objectContaining(held), expect.objectContaining(held)]);
-      expect(r.resumed).toEqual({ guards: [0, 0, 0, 0], worker: false, missions: r.before.missions });
+      expect(r.resumed).toEqual({ guards: [0, 0, r === up ? 1 : 0, 0], worker: false, missions: r.before.missions });
     }
     expect([base.upgrade.from, base.upgrade.to]).toEqual(['5.2.83', '5.2.84']); // recorded: a real older version under the candidate
   });
@@ -118,7 +120,9 @@ describe('installed owner STOP journey', () => {
 
   it('V5-09:310 what 5.2.83 refused is still refused and what it allowed is still allowed', () => {
     expect([base.version, base.platform.length > 0]).toEqual(['5.2.83', true]);
-    for (const id of ['effects-before', 'effects-stopped', 'other-task-effects', 'effects-after-late', 'effects-after-agent-resume', 'effects-resumed']) expect(at[id], id).toEqual(base.rows[id]);
+    for (const id of ['effects-stopped', 'effects-after-late', 'effects-after-agent-resume']) expect(at[id], id).toEqual(base.rows[id]);
+    // one intended difference: the owner's "Do not publish." now holds without STOP too
+    for (const id of ['effects-before', 'other-task-effects', 'effects-resumed']) { expect(base.rows[id], id).toEqual(FREE); expect(at[id], id).toEqual({ ...base.rows[id], 'npm publish': 1 }); }
     for (const id of Object.keys(at).filter((k) => /^(?:grant|dev-only|release)-/.test(k))) expect(at[id].exit, id).toBe(base.rows[id].exit);
     // the STOP hook does more than an ordinary prompt (checkpoint, cancel) yet stays inside the 15 s hook limit
     expect(ms.stopPrompt).toBeLessThan(15_000);
