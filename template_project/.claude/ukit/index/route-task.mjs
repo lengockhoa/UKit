@@ -27,7 +27,7 @@ export { buildTierLane, classifyModelTier, resolveMainTier };
 import { detectUnicGateway } from './unic-gateway.mjs';
 import { withAsyncLock } from '../runtime/async-lock.mjs';
 import { recordDispatchFromAudit } from '../runtime/dispatch-record.mjs';
-import { appendDecisionReceipt, recordLedgerEvent, rotateAppendLogSync } from '../runtime/execution-ledger.mjs';
+import { appendDecisionReceipt, readExecutionLedger, recordLedgerEvent, rotateAppendLogSync } from '../runtime/execution-ledger.mjs';
 import {
   RESUMABLE_RUN_SCHEMA_VERSION,
   readResumableRun,
@@ -1438,6 +1438,23 @@ export function reuseOrMintTaskInstanceId({ previousState = {}, promptText = '',
   return { id: `task-${crypto.randomBytes(16).toString('hex')}`, origin: null };
 }
 
+// V5-03: no host writes route markers into its transcript, so the real "same fix failed again" count comes from the
+// session's own verification receipts: the same check failing again on CHANGED content. The first failure is the
+// repro, a rerun without an edit is not a fix attempt, and a pass closes the loop.
+export function withLedgerFixLoop(signals, ledger) {
+  const last = new Map();
+  for (const r of Array.isArray(ledger?.receipts) ? ledger.receipts : []) {
+    if (r?.kind !== 'verification' || !r.command || r.exitStatusUnproven || r.taskInstanceId !== ledger.taskInstanceId) continue;
+    if (r.success) { last.delete(r.command); continue; }
+    const content = r.verdict?.contentFp ?? null;
+    const seen = last.get(r.command);
+    if (!seen) last.set(r.command, { content, failedFixes: 0 });
+    else if (content && content !== seen.content) last.set(r.command, { content, failedFixes: seen.failedFixes + 1 });
+  }
+  const count = Math.max(0, ...[...last.values()].map((v) => v.failedFixes));
+  return count > (signals?.fixLoopCount ?? 0) ? { ...signals, fixLoopCount: count } : signals;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const rootDir = getRootDir(args);
@@ -1607,14 +1624,19 @@ async function main() {
   const transcriptPath = readFlagValue(args, '--transcript')
     ?? process.env.UKIT_TRANSCRIPT_PATH
     ?? null;
-  const historySignals = await extractHistorySignalsAsync({
+  const historySignals = withLedgerFixLoop(await extractHistorySignalsAsync({
     transcriptPath,
     routeFingerprint: previousState?.requestKey === requestKey
       ? previousState?.fingerprint ?? null
       : null,
     requestKey,
-  });
-  const reusableState = reuseSharedRouteState({
+  }), sessionId ? await readExecutionLedger(rootDir, { session_id: sessionId }).catch(() => null) : null);
+  // V5-03: a fix that failed again since the stored route was written is new evidence — a verbatim reuse would
+  // hide the loop from the escalation below.
+  const priorSummary = previousState?.routeSummary;
+  const loopGrew = isFixLoopEscalationDue({ historySignals, config: escalationConfig })
+    && (!priorSummary?.escalatedLane || historySignals.fixLoopCount > (priorSummary.historySignals?.fixLoopCount ?? 0));
+  const reusableState = loopGrew ? null : reuseSharedRouteState({
     previousState,
     requestKey,
   });
@@ -2316,11 +2338,7 @@ async function appendPerQuestionShadowReceipts({
  * every failure degrades to a receipt with outcomeClass 'unavailable' —
  * never throws, never blocks the route.
  */
-// A spawnSync that hit its `timeout` was killed (error.code ETIMEDOUT, signal
-// SIGTERM): the adapter started but ran past its deadline. Label it with the
-// decision plane's own timeout code ('deadline-exceeded', same as client.js /
-// unic-decision.mjs) instead of claiming it could not start. Everything else
-// (spawn error, non-zero exit, empty stdout) stays 'adapter-spawn-failed'.
+// A spawnSync that hit its `timeout` ran past its deadline ('deadline-exceeded'); any other failure never started.
 function spawnFailureCode(spawned) {
   return spawned?.error?.code === 'ETIMEDOUT' ? 'deadline-exceeded' : 'adapter-spawn-failed';
 }
@@ -2605,14 +2623,8 @@ async function runtimeForensicsRegistered({ projectRoot = null } = {}) {
     return false;
   }
 }
-// BL-017 (SPEC FR-005, hook path): the detached shadow pass skill-router.sh
-// spawns per emitted route (`node route-task.mjs --decision-shadow --root R`).
-// It re-reads the persisted route state + merged config and replays the same
-// stage-gated adapter batch the helper path runs inline — receipts land via
-// appendDecisionReceipt; the deterministic route was already written by the
-// parent so nothing here can rewrite it. Fire-and-forget: swallows every
-// failure (typed fallback rows still land through runRouteDecisionShadow),
-// prints nothing, exits 0.
+// BL-017: the detached pass skill-router.sh spawns per emitted route. Replays the stage-gated adapter batch from the
+// persisted route state; receipts only, the deterministic route is never rewritten. Swallows every failure, exits 0.
 async function runHookPathDecisionShadow({
   rootDir,
   statePath,
@@ -3078,16 +3090,8 @@ async function finalizeTaskRoute({
     rootDir: absoluteRoot,
     sessionId,
   });
-  // BL-018 (SPEC FR-006): fix-loop escalation. historySignals.fixLoopCount is
-  // fingerprint-joined (same routeFingerprint/requestKey, never session-wide);
-  // at debugLoopThreshold the lane deepens via the laneDeepening/
-  // verificationDepth question, endpoint-down → deterministic fallback
-  // (fallback:tier-bump), deeper-lane exhaustion → BLOCKED. Runs after the
-  // tier-bump application so both fallback surfaces coexist honestly.
-  // Computed now — BEFORE the escalation writes its additive fields — so the
-  // stamped escalatedRouteFingerprint is exactly the fingerprint
-  // createSharedRouteState persists on this emission (the fingerprint payload
-  // excludes the escalation fields, so pre- and post-escalation agree).
+  // BL-018: fix-loop escalation, after the tier bump so both fallbacks coexist. The fingerprint is taken before the
+  // escalation adds its fields, so it equals the one createSharedRouteState persists.
   const routeFingerprint = buildRouteStateFingerprint({
     activeSkills,
     routingContext,
