@@ -295,6 +295,7 @@ function publishCandidateDirs() {
   const dirs = [];
   const add = (d) => { if (fs.existsSync(d) && !dirs.includes(d)) dirs.push(d); };
   add(path.join(ROOT, '.ukit/storage/release-guard'));
+  add(path.join(ROOT, 'docs/release/evidence/release-records/5.2.81')); // committed copy: a clean clone has no operator state
   let repoRoot = null;
   try {
     const out = spawnSync('git', ['-C', ROOT, 'rev-parse', '--git-common-dir'], { encoding: 'utf8', timeout: 15_000 });
@@ -669,7 +670,7 @@ export const concurrentReconcileDrive = () => {
 async function runConcurrentReconcile() {
   const { spawn } = await import('node:child_process');
   const record = await publishDecisionRecord();
-  const guardDir = path.join(ROOT, '.ukit/storage/release-guard');
+  const guardDir = path.dirname(record.file);
   const before = fs.existsSync(guardDir) ? fs.readdirSync(guardDir).sort() : [];
 
   const childScript = [

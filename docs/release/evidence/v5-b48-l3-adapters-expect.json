@@ -1,0 +1,44 @@
+{
+ "kind": "ukit-v5-b48-l3-expectations",
+ "writtenBefore": "Committed before the run it describes. The run is recorded in v5-b48-l3-adapters.json and must be judged against these lines, including the ones that fail.",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "setup": "One installed candidate and one project. Codex, omp and Claude Code each get one small task with a worker, one after the other. Then the accepted rules file moves to revision 2, the candidate is installed again and each host session is resumed with a second task.",
+ "adapters": [
+  {
+   "id": "work",
+   "expect": "Each host finishes both tasks: the six independent checks pass, npm test passes, README.md is unchanged."
+  },
+  {
+   "id": "journal",
+   "expect": "Each host's tasks are in the mission journal with that host as engine: codex through the ukit command, omp and Claude Code through their hooks."
+  },
+  {
+   "id": "worker",
+   "expect": "omp and Claude Code start a real worker and the journal holds its dispatch with its end. Codex either records its worker through the ukit command or says that it did the work itself."
+  },
+  {
+   "id": "director",
+   "expect": "The Director setting, the model tiers and the preset files are the same before the first task, after every task and after the reinstall."
+  },
+  {
+   "id": "support",
+   "expect": "Each goal states the support mode of its own host and the limits it cannot observe; no host claims a native goal."
+  },
+  {
+   "id": "revision",
+   "expect": "Second-round code carries calc-rev-2 and first-round code keeps calc-rev-1."
+  },
+  {
+   "id": "resume",
+   "expect": "Each resumed session continues with its own earlier context and records its second task."
+  }
+ ],
+ "rerun": {
+  "writtenBefore": "Committed before the counted run. No expectation line above was changed.",
+  "reason": "An earlier run was stopped after its first Codex turn because its setup did not isolate the Codex home of the install step; it is not counted and nothing of it is used.",
+  "changedSetup": [
+   "Codex runs with --ephemeral, so no session is stored and its second task is a new Codex session that must rely on the project state; the resume line can therefore not be met by Codex and is reported as unavailable for it.",
+   "Codex commands run in the workspace-write sandbox."
+  ]
+ }
+}

@@ -1,0 +1,123 @@
+{
+ "kind": "uve-platform-run",
+ "schema": 1,
+ "date": "2026-12-22T16:00:52.482Z",
+ "commit": "b24efb489e5d2cb96b1cc2dabf15255bcdb19be2",
+ "command": "UKIT_L2_RECORD=<file> npx vitest run tests/trace/b48/l2-platform.test.js",
+ "package": "5.2.84",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "os": "Darwin 24.2.0",
+ "steps": {
+  "install": {
+   "status": 0,
+   "out": "\nadded 2 packages in 7s\n",
+   "err": ""
+  },
+  "version": {
+   "status": 0,
+   "out": "ukit 5.2.84\n",
+   "err": ""
+  },
+  "setup": {
+   "status": 0,
+   "out": "[UKit] Project: cham-cong\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=505, update=0, unchanged=0, skip=1 (user files, not overwritten)\n[UKit] User layer: seeded=23 kept=0 (<dir>/home/<user>",
+   "err": ""
+  },
+  "handshake": {
+   "ok": true,
+   "version": "5.2.84",
+   "protocols": [
+    1,
+    2
+   ]
+  },
+  "run": {
+   "verdict": "PASS",
+   "passed": 4
+  },
+  "selection": {
+   "tests/manday.test.js": [
+    "tests/manday.test.js"
+   ],
+   "tests/chấm công/giờ.test.js": [
+    "tests/chấm công/giờ.test.js"
+   ],
+   "tests/two words/tax rate.test.js": [
+    "tests/two words/tax rate.test.js"
+   ],
+   "tests/long.test.js": [
+    "tests/long.test.js"
+   ]
+  },
+  "lock": "start end start end",
+  "snapshot": {
+   "evidenceFiles": 1,
+   "comparisons": 2,
+   "errored": 0,
+   "detected": 1,
+   "misses": 0,
+   "kinds": [
+    "function",
+    "test-discovery-config"
+   ]
+  },
+  "cleanup": 0,
+  "cancel": 0,
+  "upgrade": 0
+ },
+ "nativeBuild": {
+  "command": "cd native && cargo build --release --offline --locked && cargo test --release --offline --locked",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "file": "Mach-O 64-bit executable arm64",
+  "size": 702720,
+  "sha256": "824e42a23ed7e921f2b3907329196e198f649c99c55b565101a7c1693299ddb1",
+  "shippedSha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+  "note": "Same size as the shipped binary, not the same bytes; the cause was not examined. The installed-package steps above ran the shipped binary; the handshake and Rust tests here ran the fresh build.",
+  "handshake": {
+   "capabilities": [
+    "discover",
+    "hash",
+    "grep",
+    "strip",
+    "impact"
+   ],
+   "errorCodes": [
+    "startup",
+    "bad-request",
+    "unknown-op",
+    "graph",
+    "schedule",
+    "worker",
+    "evidence",
+    "version-mismatch",
+    "payload-too-large"
+   ],
+   "maxRequestBytes": 67108864,
+   "name": "ukit-native",
+   "ok": true,
+   "progress": true,
+   "protocol": 1,
+   "protocols": [
+    1,
+    2
+   ],
+   "statuses": [
+    "ok",
+    "incomplete",
+    "infra-failure",
+    "test-failure",
+    "cancelled",
+    "timeout"
+   ],
+   "target": "aarch64-macos-none",
+   "version": "0.1.0"
+  },
+  "testExit": 0,
+  "tests": [
+   "test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.78s",
+   "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+   "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+  ]
+ }
+}

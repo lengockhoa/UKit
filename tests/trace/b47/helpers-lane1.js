@@ -53,7 +53,7 @@ import { tokenize, parseMarkdownBullets } from '../../../src/core/memory/recallE
 import {
   withValidity, captureAnchors, loadAnchors, extractAnchors, anchorKey,
   STALE_MARKER, staleSuffix,
-} from '../../../.claude/ukit/runtime/memory-validity.mjs';
+} from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
 import { buildRuntimePaths } from '../../../src/core/runtimePaths.js';
 import { runMemory } from '../../../src/cli/commands/memory.js';
 

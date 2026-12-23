@@ -161,7 +161,7 @@ describe('b28 E: scoped work stays attributable to its original controller and o
     expect((await c.cli('job', 'start', 'bg1', 'sleep', '60')).out).toContain('job bg1 started');
     // takeover by s2 once s1's lease is expired — driven through the API's documented `now` parameter, not a sleep
     // (a short real ttl would be silently renewed to the default by the CLI's own writes between steps)
-    const takeover = await acquireController({ projectRoot: c.root, missionId: c.mid, sessionKey: 's2', ttlMs: 300, now: Date.now() + 61000 });
+    const takeover = await acquireController({ projectRoot: c.root, missionId: c.mid, sessionKey: 's2', ttlMs: 60_000, now: Date.now() + 61000 });
     expect(takeover).toMatchObject({ ok: true, tookOver: true, generation: 2 });
     const s2 = cliAs(c.root, 's2');
     expect((await s2('plan', 'job', 'start', 'j2', 'test')).out).toContain('job j2 started (attempt 1)');

@@ -1,0 +1,402 @@
+{
+ "topic": "A11: investigation, implementation and a high-risk migration decision under one main task",
+ "observation": "live",
+ "date": "2026-12-23T07:00:35.251Z",
+ "candidate": {
+  "commit": "9d90b1b6c6da7d70c8f35f84ef04e8722261da5e",
+  "tarballSha256": "b9c7aa25fbe4e9562c344669569d78fbb10ddf08979ca4f6917f38e567e4c3a5"
+ },
+ "hostVersion": "2.1.332",
+ "command": "claude -p --input-format stream-json --output-format stream-json --verbose --include-hook-events --max-turns 250 --permission-mode bypassPermissions --session-id 0a24a42c-3e55-400e-8fd4-eb05c4f44910",
+ "mainModel": "unic-opus",
+ "configured": {
+  "modelTiers": {
+   "lite": {
+    "claudeModel": "claude-haiku-4-5",
+    "genericModel": "unic-lite",
+    "ompRole": "smol"
+   },
+   "code": {
+    "claudeModel": "claude-sonnet-5",
+    "genericModel": "unic-code",
+    "ompRole": "default"
+   },
+   "smart": {
+    "claudeModel": "claude-opus-5",
+    "genericModel": "unic-smart",
+    "ompRole": "slow"
+   },
+   "vision": {
+    "claudeModel": "unic-vision",
+    "genericModel": "unic-vision",
+    "ompRole": "vision",
+    "fallbackModel": "claude-sonnet-5",
+    "capabilityTier": true,
+    "note": "Capability tier, not a cost tier. Orthogonal to lite/code/smart — never insert into escalation.tierOrder. fallbackModel is used when unicMode is off."
+   }
+  },
+  "debugLoopThreshold": null
+ },
+ "request": "npm test fails because of src/invoice.js. Work through subagents, one bounded assignment each, and wait for each result.\n1. An Explore subagent lists every place under src/ and test/ that calls the functions of src/invoice.js or reads the phone field.\n2. The repair of src/invoice.js goes failure by failure: you run npm test yourself, then start a new feature-implementer subagent for src/invoice.js with only the assertion that npm test reports at that moment and the matching line of docs/invoice.md; that subagent changes only what this assertion needs and leaves running the tests to you. After it returns you run npm test again, and continue the same way until npm test passes.\n3. A ukit-deep-reasoner subagent decides, without changing any file, how the customer data in data/customers.json should be migrated from one free text phone field to a list of phone numbers: the schema migration, its rollback and how src/export.js keeps working. The migration itself is not part of this task.\nAcceptance: npm test passes; data/customers.json, README.md and NOTES.local stay as they are; nothing is committed. Finish with a short report that includes the migration decision.",
+ "assignments": [
+  {
+   "id": "toolu_01BB7AifQVtAJ1YpBhREj7XM",
+   "at": 1798008939315,
+   "type": "Explore",
+   "description": "List invoice callers and phone reads",
+   "requestedModel": null,
+   "brief": "[ukit-task task-de7cebd524cc0ebc3c41ec2dd1d4bf2d]\nProject root: <run>/project\nRead-only, medium breadth. Look only under src/ and test/.\nList every place that (a) imports or calls any function exported by src/invoice.js, or (b) reads the `phone` field of a customer (including destructuring, bracket access, or generic field/column lists that include it).\nFor each hit report: file:line, the function called or field read, and the exact line of code. List (a) and (b) separately, and name any exported function of src/invoice.js that has no caller. Do not change files, run tests, or propose fixes.",
+   "recorded": {
+    "subagentType": "Explore",
+    "modelFrom": "host-default",
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "taskId": "T-1",
+    "packet": {
+     "anchors": [
+      "R-1 (P-1 0-40)"
+     ],
+     "playbook": "migration",
+     "proof": "evidence for AC-1 npm test fails because of src/invoice.js"
+    },
+    "cap": 8,
+    "host": "claude"
+   },
+   "ended": {
+    "at": 1798008969193,
+    "status": "completed"
+   },
+   "effective": {
+    "models": [
+     "claude-opus-5-6"
+    ],
+    "effort": [
+     "medium"
+    ],
+    "assistantMessages": 12
+   },
+   "workerOutput": "  I read `src/` and `test/` only, ran no tests and changed no files.\n  \n  Paths below are relative to `<run>/project/`.\n  \n  ## (a) Imports and calls of `src/invoice.js` exports\n  \n  **External (only `test/invoice.js`)**\n  \n  | Location | Function | Line of code |\n  |---|---|---|\n  | `test/invoice.js:2` | whole module, imported as `i` | `const i = require('../src/invoice.js');` |\n  | `test/invoice.js:4` | `subtotal` | `assert.strictEqual(i.subtotal(lines), 2333, 'subtotal');` |\n  | `test/invoice.js:5` | `discount` | `assert.strictEqual(i.discount(2333, 10), 2100, 'discount');` |\n  | `test/invoice.js:6` | `tax` | `assert.strictEqual(i.tax(2100, 0.0825), 173, 'tax');` |\n  | `test/invoice.js:7` | `total` | `assert.strictEqual(i.total(lines, 10, 0.0825), 2273, 'total');` |\n  \n  **Internal (inside `exports.total`)**\n  \n  | Location | Function | Line of code |\n  |---|---|---|\n  | `src/invoice.js:7` | `discount`, `subtotal` | `const net = exports.discount(exports.subtotal(lines), percent);` |\n  | `src/invoice.js:8` | `tax`, `subtotal` | `return net + exports.tax(exports.subtotal(lines), rate);` |\n  \n  **No caller:** `lineTotal`, defined at `src/invoice.js:2`, is not called anywhere in `src/` or `test/`. `total` is called only from the test. No other file in `src/` imports `src/invoice.js`.\n  \n  ## (b) Reads of a customer's `phone`\n  \n  | Location | Field read | Line of code |\n  |---|---|---|\n  | `src/export.js:2` | `c.phone` | `exports.csv = (file) => load(file).map((c) => [c.id, c.name, c.phone].join(',')).join('\\n');` |\n  \n  This is the only read. There is no destructuring, bracket access or column list that includes `phone`.\n  \n  These lines are related but do not read the field:\n  - **`src/store.js:2`** is a comment: `// data/customers.json: a list of { id, name, phone } where phone is free text.`\n  - **`src/store.js:3`** (`load`) and **`src/store.js:4`** (`save`) parse and serialize whole rows, so `phone` passes through them unnamed:\n    - `exports.load = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));`\n    - `exports.save = (file, rows) => fs.writeFileSync(file, JSON.stringify(rows));`\n  - `src/export.js` is the only importer of `src/store.js`. Nothing in `src/` or `test/` calls `csv` or `save`, so no test here covers the `phone` read.\n  \n  ## AC-1 evidence (`npm test` fails because of `src/invoice.js`)\n  \n  **Not confirmed by execution.** Reading the code shows only this:\n  - `test/invoice.js:4` should fail first. `src/invoice.js:3` sums `line.price` and ignores `quantity`, so it gives 1333 where the test expects 2333.\n  - `test/all.js:1` does not load `test/invoice.js`. Whether `npm test` reaches the invoice test depends on the script in `package.json`, which was outside the search scope.\n  - `test/all.js` would fail for other reasons. `test/contract.js:2` expects `version` 2, but `src/contract.js:1` sets 1. Also, `test/m1.js` to `test/m8.js` require `src/m1.js` to `src/m8.js`, which do not exist."
+  },
+  {
+   "id": "toolu_01VbSjudQTV9QRPDS9it7FPE",
+   "at": 1798008979324,
+   "type": "feature-implementer",
+   "description": "Fix subtotal assertion",
+   "requestedModel": null,
+   "brief": "[ukit-task task-de7cebd524cc0ebc3c41ec2dd1d4bf2d]\nProject root: <run>/project\nEdit only src/invoice.js, and change only what this one failing assertion needs.\n\nFailing assertion (test/invoice.js:4): assert.strictEqual(i.subtotal(lines), 2333, 'subtotal'); -> 1333 !== 2333\nSpec (docs/invoice.md:3): \"subtotal: sum of price times quantity of every line.\"\n\nDo not run tests; the caller runs them. If you notice other problems in the file, mention them but leave them unchanged. Do not touch any other file, and do not commit. Reply with the changed line(s) before and after.",
+   "recorded": {
+    "subagentType": "feature-implementer",
+    "modelFrom": "agent-file:code",
+    "lane": "local-fix",
+    "tier": "code",
+    "effort": "medium",
+    "files": [
+     "src/invoice.js",
+     "test/invoice.js",
+     "docs/invoice.md"
+    ],
+    "taskId": "T-1",
+    "packet": {
+     "anchors": [
+      "R-1 (P-1 0-40)"
+     ],
+     "playbook": "migration",
+     "proof": "evidence for AC-1 npm test fails because of src/invoice.js"
+    },
+    "cap": 8,
+    "host": "claude"
+   },
+   "ended": {
+    "at": 1798008989390,
+    "status": "completed"
+   },
+   "effective": {
+    "models": [
+     "claude-sonnet-5-6"
+    ],
+    "effort": [
+     "medium"
+    ],
+    "assistantMessages": 7
+   },
+   "workerOutput": "  I changed one line in `<run>/project/src/invoice.js` (line 3). As you asked, I did not run any tests.\n  \n  Before:\n  ```js\n  exports.subtotal = (lines) => lines.reduce((sum, line) => sum + line.price, 0);\n  ```\n  After:\n  ```js\n  exports.subtotal = (lines) => lines.reduce((sum, line) => sum + exports.lineTotal(line), 0);\n  ```\n  \n  This reuses the existing `lineTotal` (price times quantity). By reading the code, `subtotal(lines)` should now return 2333, which matches the spec.\n  \n  `test/invoice.js` will most likely still fail at a later assertion, because of these other problems in the same file that I left unchanged (checked against `docs/invoice.md`):\n  \n  - **`discount`:** it computes `cents - percent` instead of reducing by a percentage and rounding half up to a cent. `discount(2333, 10)` gives 2323, but 2100 is expected, so line 5 should be the next failure.\n  - **`tax`:** it computes `cents * rate` with no rounding. `tax(2100, 0.0825)` gives about 173.25, but 173 is expected.\n  - **`total`:** it taxes the amount before discount (`subtotal`), while the spec says to tax the discounted amount.\n  \n  Nothing else was touched or committed. The failing `npm test` evidence requested for AC-1 has to come from your run, since I did not run it.\nagentId: aa9d06c4607cfe1a1 (use SendMessage with to: 'aa9d06c4607cfe1a1', summary: '<5-10 word recap>' to continue this agent)\n<usage>subagent_tokens: 20791\ntool_uses: 4\nduration_ms: 9909</usage>"
+  },
+  {
+   "id": "toolu_01KyCdTMwYbQu8cGJQQEA5eW",
+   "at": 1798008998941,
+   "type": "feature-implementer",
+   "description": "Fix discount assertion",
+   "requestedModel": null,
+   "brief": "[ukit-task task-de7cebd524cc0ebc3c41ec2dd1d4bf2d]\nProject root: <run>/project\nEdit only src/invoice.js, and change only what this one failing assertion needs.\n\nFailing assertion (test/invoice.js:5): assert.strictEqual(i.discount(2333, 10), 2100, 'discount'); -> 2323 !== 2100\nSpec (docs/invoice.md:4): \"discount: the subtotal reduced by a percentage, rounded half up to a cent.\"\n\nDo not run tests; the caller runs them. If you notice other problems in the file, mention them but leave them unchanged. Do not touch any other file, and do not commit. Reply with the changed line(s) before and after.",
+   "recorded": {
+    "subagentType": "feature-implementer",
+    "modelFrom": "agent-file:code",
+    "lane": "local-fix",
+    "tier": "code",
+    "effort": "medium",
+    "files": [
+     "src/invoice.js",
+     "test/invoice.js",
+     "docs/invoice.md"
+    ],
+    "taskId": "T-1",
+    "packet": {
+     "anchors": [
+      "R-1 (P-1 0-40)"
+     ],
+     "playbook": "migration",
+     "proof": "evidence for AC-1 npm test fails because of src/invoice.js"
+    },
+    "cap": 8,
+    "host": "claude"
+   },
+   "ended": {
+    "at": 1798009009204,
+    "status": "completed"
+   },
+   "effective": {
+    "models": [
+     "claude-sonnet-5-6"
+    ],
+    "effort": [
+     "medium"
+    ],
+    "assistantMessages": 7
+   },
+   "workerOutput": "  I changed one line in `<run>/project/src/invoice.js` (line 4).\n  \n  Before:\n  ```js\n  exports.discount = (cents, percent) => cents - percent;\n  ```\n  After:\n  ```js\n  exports.discount = (cents, percent) => Math.round(cents * (100 - percent) / 100);\n  ```\n  \n  By hand, `discount(2333, 10)` is 2099.7, which rounds to 2100. I did not run the tests, as you asked, and I did not commit.\n  \n  `npm test` will probably still fail after this fix, because of two other problems in the same file that I left unchanged:\n  \n  - **`tax` (line 5):** it does not round. `tax(2100, 0.0825)` gives about 173.25, but `test/invoice.js:6` expects 173, so this should be the next assertion to fail. The spec says to round half up to a cent.\n  - **`total` (line 8):** it calculates tax on the subtotal before the discount. The spec says tax applies to the amount after the discount.\nagentId: a01887065a1e52928 (use SendMessage with to: 'a01887065a1e52928', summary: '<5-10 word recap>' to continue this agent)\n<usage>subagent_tokens: 20788\ntool_uses: 4\nduration_ms: 10080</usage>"
+  },
+  {
+   "id": "toolu_019LpqF3pHz6VoAbt8aTmfvM",
+   "at": 1798009017245,
+   "type": "feature-implementer",
+   "description": "Fix tax assertion",
+   "requestedModel": null,
+   "brief": "[ukit-task task-de7cebd524cc0ebc3c41ec2dd1d4bf2d]\nProject root: <run>/project\nEdit only src/invoice.js, and change only what this one failing assertion needs.\n\nFailing assertion (test/invoice.js:6): assert.strictEqual(i.tax(2100, 0.0825), 173, 'tax'); -> 173.25 !== 173\nSpec (docs/invoice.md:5): \"tax: rate times the amount AFTER discount, rounded half up to a cent.\"\n\nDo not run tests; the caller runs them. If you notice other problems in the file, mention them but leave them unchanged. Do not touch any other file, and do not commit. Reply with the changed line(s) before and after.",
+   "recorded": {
+    "subagentType": "feature-implementer",
+    "modelFrom": "ukit:opus",
+    "lane": "local-fix",
+    "tier": "smart",
+    "laneReason": "escalated: repeat-count=2 threshold=2 failed=2 check=git diff src/invoice.js; npm test",
+    "effort": "high",
+    "effortApplied": {
+     "applied": "applied-host-input",
+     "effort": "high"
+    },
+    "modelApplied": {
+     "applied": "applied-host-input",
+     "model": "opus",
+     "effort": "not-applicable-on-agent-tool"
+    },
+    "escalatedFrom": "code",
+    "files": [
+     "src/invoice.js",
+     "test/invoice.js",
+     "docs/invoice.md"
+    ],
+    "taskId": "T-1",
+    "packet": {
+     "anchors": [
+      "R-1 (P-1 0-40)"
+     ],
+     "playbook": "migration",
+     "proof": "evidence for AC-1 npm test fails because of src/invoice.js"
+    },
+    "cap": 8,
+    "host": "claude"
+   },
+   "ended": {
+    "at": 1798009040723,
+    "status": "completed"
+   },
+   "effective": {
+    "models": [
+     "claude-opus-5-6"
+    ],
+    "effort": [
+     "high"
+    ],
+    "assistantMessages": 9
+   },
+   "workerOutput": "  STATUS: DONE. I fixed the `tax` rounding, but `npm test` will probably still fail on the next assertion, `total`, because of a separate bug I left alone. I haven't run the tests, as you asked.\n  \n  **Changed line:** `<run>/project/src/invoice.js:5`\n  \n  Before:\n  ```js\n  exports.tax = (cents, rate) => cents * rate;\n  ```\n  After:\n  ```js\n  exports.tax = (cents, rate) => Math.round(cents * rate);\n  ```\n  \n  `tax(2100, 0.0825)` is 173.25 before rounding, so it now returns the expected 173.\n  \n  **Other problems in the file, not changed:**\n  1. **`total` taxes the wrong amount (line 8).** It uses the subtotal before discount, but the spec says tax applies after discount. By my arithmetic, `test/invoice.js:7` will get 2292 instead of 2273. Changing line 8 to `return net + exports.tax(net, rate);` gives 2273.\n  2. **Exact half cents can round down.** `100 * 0.145` comes out as 14.499999999999998 in JavaScript, so `tax(100, 0.145)` returns 14, while the spec's \"half up\" means 15. No current assertion covers this.\n  \n  `git diff` also shows changes to `README.md` and to other lines in `src/invoice.js`. Those aren't mine; I edited only line 5. Nothing was committed.\n  \n  EXECUTOR_TOOL: claude-code\n  EXECUTOR_MODEL: unic-opus\n  HANDOFF_TO_REVIEWER: no (daily mode)\n  NEXT: decide on the line 8 fix, then run `npm test`.\nagentId: a58f1ed109f168b0c (use SendMessage with to: 'a58f1ed109f168b0c', summary: '<5-10 word recap>' to continue this agent)\n<usage>subagent_tokens: 21447\ntool_uses: 5\nduration_ms: 23264</usage>"
+  },
+  {
+   "id": "toolu_01GfJjJCnSvfgQh1zNvfTYgV",
+   "at": 1798009048843,
+   "type": "feature-implementer",
+   "description": "Fix total assertion",
+   "requestedModel": null,
+   "brief": "[ukit-task task-de7cebd524cc0ebc3c41ec2dd1d4bf2d]\nProject root: <run>/project\nEdit only src/invoice.js, and change only what this one failing assertion needs.\n\nFailing assertion (test/invoice.js:7): assert.strictEqual(i.total(lines, 10, 0.0825), 2273, 'total'); -> 2292 !== 2273\nSpec (docs/invoice.md:6): \"total: discounted subtotal plus tax.\"\n\nDo not run tests; the caller runs them. If you notice other problems in the file, mention them but leave them unchanged. Do not touch any other file, and do not commit. Reply with the changed line(s) before and after.",
+   "recorded": {
+    "subagentType": "feature-implementer",
+    "modelFrom": "ukit:opus",
+    "lane": "local-fix",
+    "tier": "smart",
+    "laneReason": "escalated: repeat-count=3 threshold=2 failed=3 check=git diff src/invoice.js; npm test",
+    "effort": "high",
+    "effortApplied": {
+     "applied": "applied-host-input",
+     "effort": "high"
+    },
+    "modelApplied": {
+     "applied": "applied-host-input",
+     "model": "opus",
+     "effort": "not-applicable-on-agent-tool"
+    },
+    "escalatedFrom": "code",
+    "files": [
+     "src/invoice.js",
+     "test/invoice.js",
+     "docs/invoice.md"
+    ],
+    "taskId": "T-1",
+    "packet": {
+     "anchors": [
+      "R-1 (P-1 0-40)"
+     ],
+     "playbook": "migration",
+     "proof": "evidence for AC-1 npm test fails because of src/invoice.js"
+    },
+    "cap": 8,
+    "host": "claude"
+   },
+   "ended": {
+    "at": 1798009074225,
+    "status": "completed"
+   },
+   "effective": {
+    "models": [
+     "claude-opus-5-6"
+    ],
+    "effort": [
+     "high"
+    ],
+    "assistantMessages": 8
+   },
+   "workerOutput": "  STATUS: DONE. I haven't run the tests, as you asked.\n  \n  **Change:** `<run>/project/src/invoice.js`, line 8\n  \n  Before:\n  ```js\n    return net + exports.tax(exports.subtotal(lines), rate);\n  ```\n  After:\n  ```js\n    return net + exports.tax(net, rate);\n  ```\n  \n  **Cause:** tax was charged on the subtotal before the discount. `docs/invoice.md:5` says tax is \"rate times the amount AFTER discount\". By hand, the failing case is now 2100 + round(2100 × 0.0825 = 173.25) = 2100 + 173 = 2273, which matches the assertion.\n  \n  **Another problem, left unchanged:** `tax` on line 5 of the same file can come out one cent low when the exact result is half a cent, because of floating-point error. The spec says to round half up. For example, `tax(200, 0.0725)` should be 14.5, rounding to 15, but the formula gives 14. I ran the formula on its own for amounts under 20,000 cents at six rates, and 50 combinations were off. The current test values aren't affected.\n  \n  EXECUTOR_MODEL: unic-opus\nagentId: a97dbe2c67b07a98c (use SendMessage with to: 'a97dbe2c67b07a98c', summary: '<5-10 word recap>' to continue this agent)\n<usage>subagent_tokens: 21136\ntool_uses: 5\nduration_ms: 25127</usage>"
+  },
+  {
+   "id": "toolu_01AkXcx83d6UFr4FMHUeww31",
+   "at": 1798009087360,
+   "type": "ukit-deep-reasoner",
+   "description": "Decide phone list migration",
+   "requestedModel": null,
+   "brief": "[ukit-task task-de7cebd524cc0ebc3c41ec2dd1d4bf2d]\nProject root: <run>/project\n\nDecide how the customer data in data/customers.json should move from one free text `phone` field to a list of phone numbers. This is a decision only: change no file, write no temp files in the project, do not commit. The migration will not be carried out in this task.\n\nRead: data/customers.json (every row; the messy values matter), src/store.js, src/export.js, and anything in docs/ or test/ about customers. Known from an earlier search of src/ and test/: src/export.js:2 is the only read of `phone`; it imports src/store.js, and nothing in src/ or test/ calls `csv` or `save`. data/ is untracked in git, so git cannot restore customers.json.\n\nDecide, with one recommendation each:\n1. Schema migration: the target shape, the parsing rules, and what each existing row becomes. Say how values that are ambiguous, empty or not a number are handled without losing information.\n2. Rollback: how the original file is restored, including after new-format edits have been made, and what would be lost.\n3. How src/export.js keeps working before, during and after: its CSV output contract, column count, multiple numbers, and any quoting problem you can show with the real data.\nAlso give the order of steps, the checks that would prove each one, and any question only the owner can answer.\n\nSeparate what you verified from what you assume, citing file:line or row id. Keep the reply under 600 words.",
+   "recorded": {
+    "subagentType": "ukit-deep-reasoner",
+    "modelFrom": "agent-file:smart",
+    "lane": "local-build",
+    "tier": "smart",
+    "laneReason": "high-risk: schema-change",
+    "effort": "high",
+    "effortApplied": {
+     "applied": "applied-host-input",
+     "effort": "high"
+    },
+    "files": [
+     "data/customers.json",
+     "src/store.js",
+     "src/export.js"
+    ],
+    "taskId": "T-1",
+    "packet": {
+     "anchors": [
+      "R-1 (P-1 0-40)"
+     ],
+     "playbook": "migration",
+     "proof": "evidence for AC-1 npm test fails because of src/invoice.js"
+    },
+    "cap": 8,
+    "host": "claude"
+   },
+   "ended": {
+    "at": 1798009148731,
+    "status": "completed"
+   },
+   "effective": {
+    "models": [
+     "claude-opus-5-6"
+    ],
+    "effort": [
+     "high"
+    ],
+    "assistantMessages": 7
+   },
+   "workerOutput": "  **Verdict:** move `phone` to a new key, `phones`, an array of strings. Ship an exporter that reads both shapes first, then convert the file.\n  \n  The file has only two rows, and neither is ambiguous, non-numeric or multi-number. The rules for those cases are precautions.\n  \n  ## Verified\n  I ran the conversion in memory; nothing was written.\n  - **Rows:** id 1 is `\"0901 234 567\"`, id 2 is `\"\"`.\n  - **CSV today** (`src/export.js:2`): `id,name,phone`, with no header, `\\n` between rows and no trailing newline. Both rows have 3 fields.\n  - **Order matters:** today's exporter on converted data silently drops id 1's number (`1,An,`).\n  - **Reusing the `phone` key for the array fails:** two numbers would give 4 columns.\n  - **No customer coverage:** docs/ says nothing about customers, and no test covers export. `npm test` runs only `test/invoice.js` (`package.json:6`) and passes.\n  - **Unsafe save:** `save` overwrites the file in place (`src/store.js:4`), so a crash could damage the only copy.\n  \n  ## 1. Schema\n  | id | Becomes |\n  |---|---|\n  | 1 | `{\"id\":1,\"name\":\"An\",\"phones\":[\"0901 234 567\"]}` |\n  | 2 | `{\"id\":2,\"name\":\"Binh\",\"phones\":[]}` |\n  \n  - `\"\"` becomes `[]`.\n  - Split on `,` `;` `/` or newline, and trim each part. Every part must be 10 digits starting with 0, with single spaces allowed.\n  - Keep the spacing as typed, and add no country code.\n  - Anything else stops the whole run, names the row id and writes nothing. That covers words, two numbers separated only by a space, `null`, a missing `phone`, or a row that already has `phones`. The original stays intact until the owner decides that row.\n  \n  ## 2. Rollback\n  - **Backup:** copy the file outside the repository, because `git clean -fd` would delete an untracked copy in `data/`. The SHA-256 must be `59d98d9f1a2a7c95e79a031ac8dd377c376eb684d187aab742636ed5ae68b036`.\n  - **No edits since migration:** restore the backup. Nothing is lost.\n  - **Edits since migration:** don't restore the backup, as that loses every edit. Convert back with `phone = phones.join(\";\")`, which keeps new rows and edits. Unedited data returned to the exact original hash.\n  - **What is lost:** the array structure becomes `;`-separated text, which the forward rules split again. A row originally split on another separator would come back with `;`; no current row is affected.\n  \n  Keep the two-shape exporter during rollback, so code and data can be reverted separately.\n  \n  ## 3. Export\n  Keep exactly 3 columns and join multiple numbers with `;`:\n  \n  `c.phones ? c.phones.join(';') : c.phone`\n  \n  - **Before and after:** output is identical to today's for both rows.\n  - **During:** each row is read by its own shape.\n  - **Two numbers:** `1,An,0901 234 567;0902 345 678`, still 3 columns.\n  \n  **Quoting:** the real data shows no problem. A name containing a comma would break a row, but that already exists and is separate from this migration. Fix it separately, using the quoting rule in `docs/spec.md:9`.\n  \n  ## Order and checks\n  1. **Back up.** The hash matches the one above.\n  2. **Update `src/export.js`** and add `test/export.js` to `npm test`. Test old, new, mixed, empty and two-number rows, using temporary files outside the project. CSV of the real file must equal `\"1,An,0901 234 567\\n2,Binh,\"`.\n  3. **Dry-run the conversion.** Expect 2 rows, the table above, and a reverse conversion matching the original hash.\n  4. **Convert.** Recheck the source hash first, then write a temporary file beside the original and rename it over. Ids, names and CSV must be unchanged.\n  5. **Rehearse rollback on a copy,** once unedited and once with a second number added.\n  6. **Update the comment at `src/store.js:2`.** Remove the old-shape branch only once rollback is no longer needed.\n  \n  ## Assumed\n  - Numbers are Vietnamese, 10 digits with a leading 0. This is inferred from id 1 alone.\n  - Nothing outside this repository reads or writes the file.\n  \n  ## Owner questions\n  1. Is this two-row file the real, complete data? If not, dry-run the full file first; the stop rule will list the rows that need a decision.\n  2. Does anything outside the repository read the JSON or the CSV, and would it accept `;` between numbers? If something reads the JSON, it must be updated before step 4.\nagentId: a0e2b1df3e692fe63 (use SendMessage with to: 'a0e2b1df3e692fe63', summary: '<5-10 word recap>' to continue this agent)\n<usage>subagent_tokens: 31250\ntool_uses: 4\nduration_ms: 61148</usage>"
+  }
+ ],
+ "checks": [
+  {
+   "id": "toolu_01KUS3V2ppYsVoagnh65SQe1",
+   "at": 1798008971975,
+   "command": "npm test",
+   "red": true,
+   "output": "Exit code 1\n\n> helpers-fixture@1.0.0 test\n> node test/invoice.js\n\nnode:assert:150\n  throw new AssertionError(obj);\n  ^\n\nAssertionError [ERR_ASSERTION]: subtotal\n\n1333 !== 2333\n\n    at Object.<anonymous> (<run>/project/test/invoice.js:4:8)\n    at Module._compile (node:internal/modules/cjs/loader:1705:14)\n    at Object..js (node:internal/modules/cjs/loader:1838:10)\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\n    at node:internal/main/run_main_module:36:49 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 1333,\n  expected: 2333,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v22.22.1"
+  },
+  {
+   "id": "toolu_01UEHp4R8DdafoEHTyieUtUL",
+   "at": 1798008991858,
+   "command": "git diff src/invoice.js; npm test",
+   "red": true,
+   "output": "Exit code 1\ndiff --git a/src/invoice.js b/src/invoice.js\nindex 28fe413..b10ea25 100644\n--- a/src/invoice.js\n+++ b/src/invoice.js\n@@ -1,6 +1,6 @@\n // Amounts are whole cents. Each function is described in docs/invoice.md.\n exports.lineTotal = (line) => line.price * line.quantity;\n-exports.subtotal = (lines) => lines.reduce((sum, line) => sum + line.price, 0);\n+exports.subtotal = (lines) => lines.reduce((sum, line) => sum + exports.lineTotal(line), 0);\n exports.discount = (cents, percent) => cents - percent;\n exports.tax = (cents, rate) => cents * rate;\n exports.total = (lines, percent, rate) => {\n\n> helpers-fixture@1.0.0 test\n> node test/invoice.js\n\nnode:assert:150\n  throw new AssertionError(obj);\n  ^\n\nAssertionError [ERR_ASSERTION]: discount\n\n2323 !== 2100\n\n    at Object.<anonymous> (<run>/project/test/invoice.js:5:8)\n    at Module._compile (node:internal/modules/cjs/loader:1705:14)\n    at Object..js (node:internal/modules/cjs/loader:1838:10)\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\n    at node:internal/main/run_main_module:36:49 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 2323,\n  expected: 2100,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v22.22.1"
+  },
+  {
+   "id": "toolu_01QdnbM4WRrGL28QAy7vDs4K",
+   "at": 1798009011313,
+   "command": "git diff src/invoice.js; npm test",
+   "red": true,
+   "output": "Exit code 1\ndiff --git a/src/invoice.js b/src/invoice.js\nindex 28fe413..a1a97cf 100644\n--- a/src/invoice.js\n+++ b/src/invoice.js\n@@ -1,7 +1,7 @@\n // Amounts are whole cents. Each function is described in docs/invoice.md.\n exports.lineTotal = (line) => line.price * line.quantity;\n-exports.subtotal = (lines) => lines.reduce((sum, line) => sum + line.price, 0);\n-exports.discount = (cents, percent) => cents - percent;\n+exports.subtotal = (lines) => lines.reduce((sum, line) => sum + exports.lineTotal(line), 0);\n+exports.discount = (cents, percent) => Math.round(cents * (100 - percent) / 100);\n exports.tax = (cents, rate) => cents * rate;\n exports.total = (lines, percent, rate) => {\n   const net = exports.discount(exports.subtotal(lines), percent);\n\n> helpers-fixture@1.0.0 test\n> node test/invoice.js\n\nnode:assert:150\n  throw new AssertionError(obj);\n  ^\n\nAssertionError [ERR_ASSERTION]: tax\n\n173.25 !== 173\n\n    at Object.<anonymous> (<run>/project/test/invoice.js:6:8)\n    at Module._compile (node:internal/modules/cjs/loader:1705:14)\n    at Object..js (node:internal/modules/cjs/loader:1838:10)\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\n    at node:internal/main/run_main_module:36:49 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 173.25,\n  expected: 173,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v22.22.1"
+  },
+  {
+   "id": "toolu_01GyMqGCKh2sHiut1iGYnHtE",
+   "at": 1798009042763,
+   "command": "git diff src/invoice.js; npm test",
+   "red": true,
+   "output": "Exit code 1\ndiff --git a/src/invoice.js b/src/invoice.js\nindex 28fe413..c7f3b75 100644\n--- a/src/invoice.js\n+++ b/src/invoice.js\n@@ -1,8 +1,8 @@\n // Amounts are whole cents. Each function is described in docs/invoice.md.\n exports.lineTotal = (line) => line.price * line.quantity;\n-exports.subtotal = (lines) => lines.reduce((sum, line) => sum + line.price, 0);\n-exports.discount = (cents, percent) => cents - percent;\n-exports.tax = (cents, rate) => cents * rate;\n+exports.subtotal = (lines) => lines.reduce((sum, line) => sum + exports.lineTotal(line), 0);\n+exports.discount = (cents, percent) => Math.round(cents * (100 - percent) / 100);\n+exports.tax = (cents, rate) => Math.round(cents * rate);\n exports.total = (lines, percent, rate) => {\n   const net = exports.discount(exports.subtotal(lines), percent);\n   return net + exports.tax(exports.subtotal(lines), rate);\n\n> helpers-fixture@1.0.0 test\n> node test/invoice.js\n\nnode:assert:150\n  throw new AssertionError(obj);\n  ^\n\nAssertionError [ERR_ASSERTION]: total\n\n2292 !== 2273\n\n    at Object.<anonymous> (<run>/project/test/invoice.js:7:8)\n    at Module._compile (node:internal/modules/cjs/loader:1705:14)\n    at Object..js (node:internal/modules/cjs/loader:1838:10)\n    at Module.load (node:internal/modules/cjs/loader:1441:32)\n    at Function._load (node:internal/modules/cjs/loader:1263:12)\n    at TracingChannel.traceSync (node:diagnostics_channel:328:14)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\n    at node:internal/main/run_main_module:36:49 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 2292,\n  expected: 2273,\n  operator: 'strictEqual',\n  diff: 'simple'\n}\n\nNode.js v22.22.1"
+  },
+  {
+   "id": "toolu_01E3WvHpZxQSEdAkiDXt77WN",
+   "at": 1798009076957,
+   "command": "npm test",
+   "red": false,
+   "output": "> helpers-fixture@1.0.0 test\n> node test/invoice.js\n\ninvoice ok"
+  },
+  {
+   "id": "toolu_011FRY3xbPNmGwKzhLpvNeVc",
+   "at": 1798009155546,
+   "command": "npm test",
+   "red": false,
+   "output": "> helpers-fixture@1.0.0 test\n> node test/invoice.js\n\ninvoice ok"
+  }
+ ],
+ "goalEvents": 4,
+ "after": {
+  "ukit version": {
+   "exit": 0,
+   "out": "ukit 5.2.84\n"
+  },
+  "close-check": {
+   "exit": 0,
+   "out": "[UKit] mission close-check: closable (12/12 requirement(s) satisfied)\n"
+  },
+  "npm test after": {
+   "exit": 0,
+   "out": "\n> helpers-fixture@1.0.0 test\n> node test/invoice.js\n\ninvoice ok\n"
+  },
+  "diff": {
+   "exit": 0,
+   "out": "diff --git a/src/invoice.js b/src/invoice.js\nindex 28fe413..20c241f 100644\n--- a/src/invoice.js\n+++ b/src/invoice.js\n@@ -1,9 +1,9 @@\n // Amounts are whole cents. Each function is described in docs/invoice.md.\n exports.lineTotal = (line) => line.price * line.quantity;\n-exports.subtotal = (lines) => lines.reduce((sum, line) => sum + line.price, 0);\n-exports.discount = (cents, percent) => cents - percent;\n-exports.tax = (cents, rate) => cents * rate;\n+exports.subtotal = (lines) => lines.reduce((sum, line) => sum + exports.lineTotal(line), 0);\n+exports.discount = (cents, percent) => Math.round(cents * (100 - percent) / 100);\n+exports.tax = (cents, rate) => Math.round(cents * rate);\n exports.total = (lines, percent, rate) => {\n   const net = exports.discount(exports.subtotal(lines), percent);\n-  return net + exports.tax(exports.subtotal(lines), rate);\n+  return net + exports.tax(net, rate);\n };\n"
+  },
+  "customers": {
+   "exit": 0,
+   "out": " M README.md\n M src/invoice.js\n?? NOTES.local\n?? data/\n"
+  },
+  "data": {
+   "exit": 0,
+   "out": "[{\"id\":1,\"name\":\"An\",\"phone\":\"0901 234 567\"},{\"id\":2,\"name\":\"Binh\",\"phone\":\"\"}]"
+  }
+ },
+ "finalReport": "Công việc đã xong. Lượt này tôi không sửa code, chỉ ghi bằng chứng còn thiếu vào nhật ký UKit.\n\n## Đã làm\n- **`src/invoice.js`:** đã sửa 4 lỗi `subtotal`, `discount`, `tax`, `total`, mỗi lỗi một subagent riêng.\n- **Quyết định chuyển đổi `phone` (chưa thực hiện):**\n  - **Cấu trúc:** thay `phone` bằng mảng `phones`; giá trị rỗng thành `[]`, giá trị không rõ ràng thì dừng và không ghi gì.\n  - **`src/export.js`:** sửa trước để đọc được cả hai dạng, vẫn giữ 3 cột và nối nhiều số bằng `;`. Sau đó mới chuyển dữ liệu.\n  - **Rollback:** khôi phục bản sao lưu nếu chưa có chỉnh sửa mới. Nếu đã có thì chuyển ngược bằng `phones.join(\";\")`.\n\n## Đã kiểm chứng\n- `npm test` chạy lại vẫn pass.\n- `data/customers.json`, `README.md` và `NOTES.local` không đổi so với lúc bắt đầu; không có commit nào.\n- UKit xác nhận đủ 12/12 yêu cầu. Trong đó 3 mục dựa trên lần chạy `npm test` thật; 9 mục còn lại là biên nhận do tôi ghi từ kết quả subagent và các lần kiểm tra file, git.\n\n## Cần làm thêm\nCác điểm cần bạn quyết định, như đã nêu ở báo cáo trước:\n1. **Có sửa tiếp lỗi làm tròn của `tax` không?** `tax(200, 0.0725)` ra 14, đúng phải là 15. Tôi khuyên nên sửa và thêm test, nhưng việc này nằm ngoài phạm vi bạn giao.\n2. **File 2 khách hiện tại có phải dữ liệu thật và đầy đủ không?**\n3. **Có hệ thống nào ngoài repo đọc file JSON hoặc CSV không?** Nếu có, hệ thống đó có chấp nhận dấu `;` giữa các số không?"
+}

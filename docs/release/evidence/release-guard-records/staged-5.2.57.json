@@ -1,0 +1,26 @@
+{
+  "schema": "ukit-staged-release/1",
+  "pkg": "@ngockhoale/ukit",
+  "version": "5.2.57",
+  "steps": {
+    "publish-next": {
+      "intent": "2026-12-14T15:27:36.792Z",
+      "channel": "next",
+      "integrity": "sha512-7dyn96zLfNL9LfAXyWHy1RqrQvlraeX36+M2xtwlJlqzzGWf3vXHdDzQLgfA3xz7qC2iewhNfHHvIaQVLNZN8w==",
+      "receipt": "2026-12-14T15:27:46.058Z",
+      "failed": "dist-tag next is 4.0.0, expected 5.2.57"
+    },
+    "verify-next": {
+      "intent": "2026-12-14T15:34:18.210Z",
+      "receipt": "2026-12-14T15:34:19.836Z"
+    },
+    "promote-latest": {
+      "intent": "2026-12-14T15:34:19.836Z",
+      "receipt": "2026-12-14T15:34:21.343Z"
+    },
+    "verify-latest": {
+      "intent": "2026-12-14T15:34:45.668Z",
+      "receipt": "2026-12-14T15:34:50.872Z"
+    }
+  }
+}

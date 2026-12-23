@@ -32,12 +32,12 @@ afterEach(teardownSharedDrives);
 const drive455 = (ws) => {
   expectSentenceIdentity(ws, '455', SENTENCES['455']);
 
-  // --- world 1: REAL installed/destination behavior — the published 5.2.78 artifact in the real
+  // --- world 1: REAL installed/destination behavior — the published 5.2.79 artifact in the real
   //     registry and the real origin, driven through the real guard entry point ---
-  expect(versionAtLeast(liveNpmVersion(), VERSION), `${ws}:455 real installed behavior: the npm registry serves the steered version's channel (5.2.78 delivered; the channel only moves forward)`).toBe(true);
+  expect(versionAtLeast(liveNpmVersion(), VERSION), `${ws}:455 real installed behavior: the npm registry serves the steered version's channel (5.2.79 delivered; the channel only moves forward)`).toBe(true);
   const live = liveProvenance();
-  expect(live.status, `${ws}:455 real installed behavior: the real origin holds git tag + GitHub Release v5.2.78 (live PASS)`).toBe(0);
-  expect(live.stdout).toContain('PASS: remote provenance for v5.2.78');
+  expect(live.status, `${ws}:455 real installed behavior: the real origin holds git tag + GitHub Release v5.2.79 (live PASS)`).toBe(0);
+  expect(live.stdout).toContain('PASS: remote provenance for v5.2.79');
   const liveRefusal = liveProvenanceRefusal();
   expect(liveRefusal.status, `${ws}:455 real installed behavior: a never-published version is refused by the REAL remote state`).toBe(1);
   expect(liveRefusal.stderr, `${ws}:455 the real refusal names the missing remote tag`).toContain('remote tag missing');
@@ -71,14 +71,14 @@ const drive020 = (ws) => {
 
   // --- clause: the actual implementation — a real candidate commit carrying the work ---
   expect(DECISION.candidate, `${ws}:020 the implementation is carried as an exact candidate fingerprint`).toBe(CANDIDATE);
-  expect(localGitHeadCommit(), `${ws}:020 the implementation commit c38dc7a8… exists in this checkout`).toBe(GITHEAD);
+  expect(localGitHeadCommit(), `${ws}:020 the implementation commit b8c962ee… exists in this checkout`).toBe(GITHEAD);
   expect(localTagCommit(), `${ws}:020 the implementation commit is the tagged integration point`).toBe(GITHEAD);
-  expect(liveLsRemoteTag(), `${ws}:020 the implementation commit is carried to the origin (tag v5.2.78 on origin = c38dc7a8…)`).toContain(GITHEAD);
+  expect(liveLsRemoteTag(), `${ws}:020 the implementation commit is carried to the origin (tag v5.2.79 on origin = b8c962ee…)`).toContain(GITHEAD);
 
   // --- clause: integration — the tagged candidate is the integrated release head ---
-  expect(DECISION.source.tags, `${ws}:020 the integration is tagged v5.2.78 in the decision record`).toEqual(['v5.2.78']);
-  expect(versionAtLeast(pkgVersion(), VERSION), `${ws}:020 the tree never regressed below the carried candidate's version (exact 5.2.78 binding on the recorded gate artifacts)`).toBe(true);
-  expect(fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8'), `${ws}:020 the integrated result is recorded in the changelog §5.2.78`).toContain(`## ${VERSION} - 2026-12-19`);
+  expect(DECISION.source.tags, `${ws}:020 the integration is tagged v5.2.79 in the decision record`).toEqual(['v5.2.79']);
+  expect(versionAtLeast(pkgVersion(), VERSION), `${ws}:020 the tree never regressed below the carried candidate's version (exact 5.2.79 binding on the recorded gate artifacts)`).toBe(true);
+  expect(fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8'), `${ws}:020 the integrated result is recorded in the changelog §5.2.79`).toContain(`## ${VERSION} - 2026-12-19`);
 
   // --- clause: applicable verification — the full 15-phase release:verify run, sha256-bound ---
   expect(VERIFY_RESULT.result, `${ws}:020 the carried implementation PASSED its verification`).toBe('passed');
@@ -95,9 +95,9 @@ const drive020 = (ws) => {
   expect(DECISION.review.verdict, `${ws}:020 the delivery is backed by the APPROVED review`).toBe('APPROVED');
   expect(BINDINGS.receiptSha256, `${ws}:020 the review authority is bound to its receipt bytes`).toBe(DECISION.review.receiptSha256);
   expect(RECEIPT.verdict).toBe('APPROVED');
-  expect(versionAtLeast(liveNpmVersion(), VERSION), `${ws}:020 the delivery REALLY happened: npm registry serves the delivered 5.2.78 channel or a later release of the same program`).toBe(true);
-  expect(liveGhRelease().tagName, `${ws}:020 the delivery REALLY happened: the GitHub Release v5.2.78 exists on the real release`).toBe('v5.2.78');
-  expect(liveGhRelease().name, `${ws}:020 the GitHub Release name names the delivered version`).toContain('v5.2.78');
+  expect(versionAtLeast(liveNpmVersion(), VERSION), `${ws}:020 the delivery REALLY happened: npm registry serves the delivered 5.2.79 channel or a later release of the same program`).toBe(true);
+  expect(liveGhRelease().tagName, `${ws}:020 the delivery REALLY happened: the GitHub Release v5.2.79 exists on the real release`).toBe('v5.2.79');
+  expect(liveGhRelease().name, `${ws}:020 the GitHub Release name names the delivered version`).toContain('v5.2.79');
   expect(liveProvenance().status, `${ws}:020 the delivery parity holds through the real guard entry point`).toBe(0);
 
   // --- the carried slice: the real delivery-scope record ties THIS slice to the published candidate ---
@@ -112,14 +112,14 @@ const drive020 = (ws) => {
 };
 
 describe('b35 lane 1 part c — family 455: real installed behavior distinguished from deterministic fixtures and source-only inspection', () => {
-  it('[V5-05:455] Distinguish real installed behavior from deterministic fixtures and source-only inspection. — driven: the same publish-guard --check-remote entry point in three worlds (real origin: 5.2.78 PASS + never-published refuse; deterministic shims: fixture refuse + never-published fixture PASS; static import decides nothing), npm registry parity 5.2.78', () => drive455('V5-05'), 30_000);
-  it('[V5-06:455] Distinguish real installed behavior from deterministic fixtures and source-only inspection. — driven: the same publish-guard --check-remote entry point in three worlds (real origin: 5.2.78 PASS + never-published refuse; deterministic shims: fixture refuse + never-published fixture PASS; static import decides nothing), npm registry parity 5.2.78', () => drive455('V5-06'), 30_000);
+  it('[V5-05:455] Distinguish real installed behavior from deterministic fixtures and source-only inspection. — driven: the same publish-guard --check-remote entry point in three worlds (real origin: 5.2.79 PASS + never-published refuse; deterministic shims: fixture refuse + never-published fixture PASS; static import decides nothing), npm registry parity 5.2.79', () => drive455('V5-05'), 30_000);
+  it('[V5-06:455] Distinguish real installed behavior from deterministic fixtures and source-only inspection. — driven: the same publish-guard --check-remote entry point in three worlds (real origin: 5.2.79 PASS + never-published refuse; deterministic shims: fixture refuse + never-published fixture PASS; static import decides nothing), npm registry parity 5.2.79', () => drive455('V5-06'), 30_000);
 });
 
 describe('b35 lane 1 part c — family 020: the actual implementation carried through integration, applicable verification, and required authorized delivery', () => {
-  it('[V5-17:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.78: candidate commit c38dc7a8… = tag v5.2.78 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-17', () => drive020('V5-17'), 30_000);
-  it('[V5-18:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.78: candidate commit c38dc7a8… = tag v5.2.78 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-18', () => drive020('V5-18'), 30_000);
-  it('[V5-19:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.78: candidate commit c38dc7a8… = tag v5.2.78 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-19', () => drive020('V5-19'), 30_000);
-  it('[V5-20:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.78: candidate commit c38dc7a8… = tag v5.2.78 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-20', () => drive020('V5-20'), 30_000);
-  it('[V5-02:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.78: candidate commit c38dc7a8… = tag v5.2.78 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-02', () => drive020('V5-02'), 30_000);
+  it('[V5-17:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.79: candidate commit b8c962ee… = tag v5.2.79 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-17', () => drive020('V5-17'), 30_000);
+  it('[V5-18:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.79: candidate commit b8c962ee… = tag v5.2.79 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-18', () => drive020('V5-18'), 30_000);
+  it('[V5-19:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.79: candidate commit b8c962ee… = tag v5.2.79 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-19', () => drive020('V5-19'), 30_000);
+  it('[V5-20:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.79: candidate commit b8c962ee… = tag v5.2.79 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-20', () => drive020('V5-20'), 30_000);
+  it('[V5-02:020] Carry the actual implementation through integration, applicable verification, and required authorized delivery. — driven on 5.2.79: candidate commit b8c962ee… = tag v5.2.79 on origin, the sha256-bound 15-phase verification log, dryRun:false npm-publish decision with registry + GitHub Release parity, and the per-slice delivery-scope carry for V5-02', () => drive020('V5-02'), 30_000);
 });

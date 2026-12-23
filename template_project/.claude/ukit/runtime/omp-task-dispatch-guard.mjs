@@ -1,54 +1,16 @@
 // omp-task-dispatch-guard.mjs — block-only preflight for OMP `task` dispatches.
-//
-// Field evidence: an ordinary OMP agent dispatched with a `sourceSession` (or `model`)
-// field is rejected by OMP's embedded validator (18.12.5) even when the value is empty
-// (`''` / `[]` / `null`), and batch-root `sourceSession`/`model` are rejected outright.
-// The model's natural retry after that rejection re-sends the exact same invalid
-// payload, so one bad field can loop a dispatch indefinitely.
-//
-// What this guard does (host PreToolUse return supports BLOCK only — it cannot rewrite
-// the native input, so correction is always the caller's job):
-//
-// - `preflightOmpTaskDispatch()` is the only function a bridge needs to call, before
-//   the native validator sees the payload. Valid dispatches are returned as-is with
-//   `action: 'allow'` and NEVER touch disk. An invalid dispatch is never rewritten:
-//   the guard returns `action: 'block'` carrying `violations`, the exact
-//   `removeFields` paths and a `guidance` string, so the model can correct the
-//   payload itself; a corrected dispatch is a valid, different shape and is allowed
-//   without consuming any budget.
-// - `validateOmpTaskArgs()` checks exactly the confirmed ordinary restriction: batch
-//   root `sourceSession`/`model` are invalid, and a `tasks[]` item whose agent is not
-//   `seance` must not carry `sourceSession` or `model` at all — presence alone is the
-//   violation, any value included. Seance items are NOT validated here (missing
-//   `sourceSession`, custom tools, etc. remain the native validator's job); the guard
-//   never sanitizes a seance task and never switches an agent to seance. This is
-//   deliberately narrower than the full native validator, not a re-implementation.
-// - Repeat blocks are counted per (session, taskInstanceId, dispatch shape). The
-//   `taskInstanceId` is REQUIRED for a count: the bridge reads it from
-//   `readRouteState(projectRoot, { session_id })` (per-session sidecar, owner
-//   verified) and supplies it here. A missing session or task instance id means the
-//   budget cannot be scoped, so the dispatch is blocked WITHOUT recording or borrowing
-//   any count. Full session ids are hashed (no truncation), so distinct sessions that
-//   share a long prefix never collide.
-// - Once attempts reach `OMP_DISPATCH_MAX_RETRIES` identical invalid blocks for one
-//   task instance (two, by default), the guidance says STOP: the dispatch shape is
-//   provably stuck, and retrying unchanged only burns tokens. The count persists under
-//   `.ukit/storage/cache/omp-task-dispatch-guard.json` behind the shared async lock
-//   (`withAsyncLock`), so a compact or session reload does NOT reset it. Only hashed
-//   keys and counters are stored — never task prose, agent names, or raw session or
-//   task-instance ids.
-// - The fingerprint (`ompTaskDispatchFingerprint`) intentionally EXCLUDES task prose,
-//   name, read and status — a reworded prompt is the same stuck dispatch and must not
-//   reset the count — while preserving agent, the presence AND value of the offending
-//   fields, and tools/isolation/isolated, so a genuinely different branch (different
-//   agent, tools, isolation, or field value) keeps its own independent count and a new
-//   genuine task is never blocked by another task's failures.
-//
-// Failure posture: the guard is fail-CLOSED for invalid input it already understands —
-// a lock timeout or internal I/O error still BLOCKS the known-invalid dispatch
-// (reason: 'lock-unavailable' / 'internal-error') rather than letting a looping
-// payload through; the native validator would reject it anyway. Valid dispatches hit
-// no disk, so they are unaffected by any of this.
+// OMP's embedded validator (18.12.5) rejects an ordinary agent that carries `sourceSession` or `model` even when empty, and
+// both at the batch root; the model then re-sends the same payload, so one bad field can loop a dispatch.
+// - preflightOmpTaskDispatch() runs before the native validator. A valid dispatch is returned as-is and NEVER touches disk;
+//   an invalid one is blocked with `violations`, the `removeFields` paths and `guidance` (the host cannot rewrite input).
+// - validateOmpTaskArgs() checks only that confirmed restriction: presence alone is the violation. Seance items are left to
+//   the native validator, and an agent is never switched to seance.
+// - Repeat blocks are counted per (session, taskInstanceId, dispatch shape), full ids hashed. Without a session or task
+//   instance id the dispatch is blocked WITHOUT recording a count. At OMP_DISPATCH_MAX_RETRIES the guidance says STOP. The
+//   count sits behind the shared async lock and survives a compact or reload; only hashed keys and counters are stored.
+// - The fingerprint EXCLUDES task prose, name, read and status (a reworded prompt is the same stuck dispatch) and keeps
+//   agent, the offending fields with their values, tools and isolation, so a different branch has its own count.
+// Fail-CLOSED for input known to be invalid: a lock timeout or I/O error still BLOCKS ('lock-unavailable'/'internal-error').
 
 import fs from 'node:fs';
 import path from 'node:path';

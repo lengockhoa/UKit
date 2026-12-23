@@ -28,8 +28,9 @@ Clone/exact copy ("nhân bản X", "y chang", QAS→PRD) → list every source i
 first (files, migrations; DB tables/columns/indexes/functions/views, live when
 reachable), build all, diff vs source, close each gap before replying.
 Tests: plan category, case count, focused files within budget, fixture
-teardown, data isolated before import (testing-quality); full suite via
-test-batches.mjs run.
+teardown, data isolated before import (testing-quality); after the
+last edit `node .claude/ukit/index/test-batches.mjs run --changed` picks
+the affected tests; full suite: same command without --changed.
 Reply: what changed, the result the user gets (shown working), the evidence,
 what their goal still lacks → a concrete recommendation.
 Ask the human only for irreversible writes, a real preference call or a dead

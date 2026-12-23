@@ -1,0 +1,19 @@
+{
+ "batch": 48, "lane": 5, "topic": "suite-ab", "writtenAt": "2026-12-22",
+ "writtenBefore": "the runs in v5-b48-l5-suite-ab.json; this file was committed first",
+ "knownThen": "One probe of 23 files with the old runner took 173 s: 4 batches, and each batch report held all 321 cases. That probe led to the fix. Nothing had been run with the fixed runner on this selection, and no worker comparison had been made on it.",
+ "current": "`test-batches.mjs run -- <files>` splits the selection into batches, one fresh process at a time, one worker by default. In 5.2.83 every batch repeated the whole selection. Native (cargo) batches never repeat: cargo takes its targets, not file paths.",
+ "arms": {
+  "published": "5.2.83 from the npm registry, default settings",
+  "candidate": "this commit packed and installed, default settings",
+  "candidate4": "the same install with `--workers 4`"
+ },
+ "expectations": [
+  { "id": "work", "text": "published executes every selected case once per batch; candidate and candidate4 execute each selected case once" },
+  { "id": "outcome", "text": "every sample of every arm reports the same outcome for the same cases, skip included, and passes" },
+  { "id": "time", "text": "candidate has the lower median wall time and is faster than published in more than half of the rounds" },
+  { "id": "memory", "text": "the median peak memory of the candidate's process tree is at most 1.1 times that of published" },
+  { "id": "workers", "text": "candidate4 has a lower median wall time than candidate, at a higher peak memory; if the gain is under 20% the default of one worker is the better choice for this selection" },
+  { "id": "control", "text": "with one case made to fail, every arm ends FAIL, exit 1, and names exactly that case" }
+ ]
+}

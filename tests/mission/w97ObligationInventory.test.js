@@ -149,7 +149,7 @@ describe('missing observations, plans and logs', () => {
     expect(r).toMatchObject({ exit: 1 });
     expect(r.out).toContain('refused AC-1 (unavailable-evidence)');
     const rep = await closeJson(c);
-    expect(rep.items).toContain('R-1: no verified AC evidence');
+    expect(rep.items).toContainEqual(expect.stringMatching(/^R-1: no verified AC evidence/));
     expect(rep.audit.find((a) => a.id === 'R-1')).toEqual({ id: 'R-1', promptId: 'P-1', outcome: 'unverified', results: [] });
   });
 

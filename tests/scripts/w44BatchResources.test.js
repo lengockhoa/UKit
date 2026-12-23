@@ -129,9 +129,8 @@ describe('peak RSS, accumulation and terminal status are observed across the run
     const h2 = updateHistory(h1, [{ ...r1, fileMs: { a: 130, b: 360 } }]);
     expect(h2.files.a.msRuns).toEqual([120, 130]);
     expect(h2.files.a.isolatedPeakMb).toBeUndefined();
-    // `ms` is the time of the file itself, as in msRuns; the batch time with the start of the framework stands in only without a report.
-    expect(h2.files.c).toMatchObject({ isolatedPeakMb: 400, ms: 90, msRuns: [90] });
-    expect(updateHistory({ files: {} }, [{ ...r2, fileMs: {} }]).files.c).toMatchObject({ isolatedPeakMb: 400, ms: 1500 });
+    expect(h2.files.c).toMatchObject({ isolatedPeakMb: 400, ms: 90, msRuns: [90] }); // the file's own time, the same unit as in a shared batch
+    expect(updateHistory({ files: {} }, [{ ...r2, fileMs: undefined }]).files.c).toMatchObject({ isolatedPeakMb: 400, ms: 1500 }); // no per-file report: the batch time is all there is
   });
 
   // V5-13 #446

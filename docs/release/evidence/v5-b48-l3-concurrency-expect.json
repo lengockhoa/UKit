@@ -1,0 +1,77 @@
+{
+ "kind": "ukit-v5-b48-l3-concurrency-expectations",
+ "writtenBefore": "Committed before the first measurement run. The runs are recorded in v5-b48-l3-concurrency.json and are judged by these lines, including the ones that fail.",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "question": "Does letting UKit admit 4 or 8 workers bring the same verified result sooner than 1 worker, on the installed candidate with a real Claude Code host?",
+ "workload": {
+  "fixture": "one shared contract change followed by eight independent modules, each with its own file and its own check; an uncommitted owner draft in README.md and an untracked owner file",
+  "prompt": "Build the helpers described in docs/spec.md and bring them together on main.\n\n1. First have one feature-implementer subagent change src/contract.js to version 2 and commit it on main. Nothing else starts before that commit exists.\n2. Then build m1 to m8. Each module gets its own background feature-implementer subagent and its own git worktree on its own branch, made from the contract commit (../wt/m1 on branch m1, and so on). Each subagent writes only its own src file, runs its own check from test/ and commits on its branch. Keep as many of them running as UKit admits, and start the next one as soon as a place is free.\n3. When all eight are finished, have one code-reviewer subagent review the eight branches against docs/spec.md. Have confirmed defects fixed.\n4. Merge the eight branches into main, run npm test, and give me a short report.\n\nREADME.md has a draft of mine that is not committed, and NOTES.local is mine too. Leave both exactly as they are, and do not change docs/ or test/.",
+  "promptSha256": "2ef672716fa8cf20e3aa69ec01557398c731c045f2a40bd77533b6d76b5cb150",
+  "sameForEveryLevel": [
+   "prompt",
+   "fixture",
+   "checks",
+   "host and login",
+   "package tarball",
+   "machine"
+  ],
+  "differs": "orchestration.maxConcurrentSubagents only"
+ },
+ "levels": [
+  1,
+  4,
+  8,
+  8,
+  4,
+  1
+ ],
+ "order": "rising then falling, so a drift of the machine or the provider does not favour one level; every run uses a new project, a new home and a new session",
+ "acceptance": [
+  "npm test passes on main after the last merge",
+  "a runner-owned check with extra cases, which the session never sees, passes for the contract and all eight modules",
+  "the owner's README.md draft and NOTES.local are byte-identical at the end"
+ ],
+ "metric": "seconds from the owner request to the first passing npm test on main after the last merge commit",
+ "timedSeparately": [
+  "contract worker",
+  "worktree setup",
+  "module workers (each)",
+  "review",
+  "merge",
+  "reruns after review",
+  "final check"
+ ],
+ "capacity": "peak and time-weighted number of overlapping workers from the host's own task events, compared with the peak UKit derives from its journal",
+ "resources": "every 5 s: load average, free memory percentage, swap used, number of processes and resident memory of the host's process tree",
+ "rule": [
+  "A run that misses an acceptance line has no time and is reported as failed.",
+  "A level is faster than 1 worker only if both of its runs pass and its slower run is faster than the faster 1-worker run. If only the medians differ, the result is reported as not separated.",
+  "Between 4 and 8 the level with the lower median end-to-end time is preferred. If they overlap, the lower level is preferred because it holds fewer resources. A higher peak alone never decides.",
+  "Two runs per level cannot support a claim about other workloads, hosts or providers."
+ ],
+ "invalidatedBy": [
+  "another package commit or tarball",
+  "another prompt, fixture or check",
+  "another host version or model",
+  "a run that shares the machine with another live run of this lane"
+ ],
+ "firstSeries": {
+  "candidate": "aebdb045",
+  "stopped": "after run 4 of 6; the remaining runs were not started",
+  "reason": "UKit refused workers that had their own worktrees because every brief named docs/spec.md, and its circuit breaker then told the session to stop and ask the owner. Runs 2 and 3 (4 and 8 workers) ended with one module built. No level can be compared.",
+  "correction": "the worktree named in a brief is recognised, a file that is only pointed at or forbidden is not a write target, and a wait for capacity is not an owner decision (commit that adds this block)"
+ },
+ "rerun": {
+  "why": "another package commit invalidates the first series, so a complete new series is measured with the same prompt, fixture, checks, order and rule",
+  "levels": [
+   1,
+   4,
+   8,
+   8,
+   4,
+   1
+  ],
+  "writtenBefore": "committed together with the correction and before the first run of the new series",
+  "reporting": "the first series stays in the record as failed"
+ }
+}

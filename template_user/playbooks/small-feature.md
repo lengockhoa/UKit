@@ -22,8 +22,9 @@ If the user says "new task", re-route — do not treat the message as the next s
    a sibling already reaches (DB, API, UI column, export) so the goal works end
    to end — an FE field that must save needs BE + DB; no precedent → recommend.
 Tests: plan them before writing — expected cases (parametrize expanded), new cases
-in one focused file within budget, fixtures torn down. After the last edit run the
-tests of every path you touched (the budget limits where new tests go, not which
+in one focused file within budget, fixtures torn down. After the last edit run
+`node .claude/ukit/index/test-batches.mjs run --changed`: it picks the tests of
+every path you touched (the budget limits where new tests go, not which
 affected tests run); skip a rerun only when no edit since then can change it.
 Reply: what was added, where it is wired, the result the user gets (shown
 working), what their goal still lacks → a concrete recommendation.

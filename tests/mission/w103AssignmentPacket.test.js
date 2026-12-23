@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
+import { captureStep } from '../../template_project/.claude/ukit/runtime/mission/hooks.mjs';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { setPlan, setCandidate } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
@@ -46,5 +47,19 @@ describe('V5-04 assignment packet', () => {
     await pre(c, 'b1', { tasks: [{ id: 't1', assignment: 'edit one', ukit_playbook: 'refactor' }, { id: 't2', assignment: 'edit two', ukit_playbook: 'migration' }] }, { ukit_harness: 'omp', tool_name: 'Task' });
     const evs = readEvents(c.projectRoot, c.missionId).filter((e) => e.kind === 'dispatch');
     expect(evs.map((e) => e.data.packet?.playbook)).toEqual(['refactor', 'migration']);
+  });
+
+  // Two sessions share one mission: a worker of the second session must not be bound to the first session's task.
+  it('an unnamed worker is bound to the task of its own session', async () => {
+    const c = await setup();
+    const say = (sid, prompt) => captureStep({ projectRoot: c.projectRoot, payload: { prompt, session_id: sid, ukit_harness: 'codex' } });
+    await say('s1', 'Fix the rounding error in src/tax.js.');
+    await say('s2', 'Add a CSV export to the reports page.');
+    await pre({ ...c, sessionKey: 's2' }, 'w2'); await pre(c, 'w1');
+    expect([disp(c, 'w1').taskId, disp(c, 'w2').taskId]).toEqual(['T-1', 'T-2']);
+    expect(disp(c, 'w2').packet.anchors.map((a) => a.slice(0, 9))).toEqual(['R-2 (P-2 ']);
+    // A session whose owner asked it to continue the earlier work still takes over that task.
+    await say('s3', 'Continue the earlier work.'); await pre({ ...c, sessionKey: 's3' }, 'w3');
+    expect(disp(c, 'w3').taskId).toBe('T-1');
   });
 });

@@ -47,7 +47,9 @@ export async function scene(files = {}, { edit = { 'src/session.js': src('sessio
   p.edit = async (o) => { for (const [f, t] of Object.entries(o)) p.write(f, t); await p.refresh(); };
   // One passing run first: without a checkpoint the native op proves nothing.
   await p.edit({ 'src/session.js': src('session', 'seed') }); const seed = (await p.json(['run', '--changed'])).body; expect([seed.verdict, seed.uveImpactCheckpoint?.committed ?? false]).toEqual(['PASS', native]);
-  p.git('checkout', '-q', '--', 'src'); p.semantic(enabled); await p.edit(edit);
+  // A second one on the committed files: what that run leaves verified is the tree the edit starts from.
+  p.git('checkout', '-q', '--', 'src'); await p.refresh(); expect((await p.json(['run', '--changed'])).body.verdict).toBe('PASS');
+  p.semantic(enabled); await p.edit(edit);
   p.batches = (body) => JSON.parse(fs.readFileSync(path.join(p.runDir(body), 'manifest.json'), 'utf8')).batches.map((b) => b.files);
   p.store = path.join(p.root, '.ukit/storage/uve/semantic.json');
   p.plan = async (g, env = {}) => { const r = await p.json(['plan', '--changed'], { ...g?.env, ...env }); expect([r.status, r.body.verdict]).toEqual([0, 'PLANNED']); return r.body.plan; };

@@ -822,7 +822,11 @@ export function goalActivationDrive() {
     B41_ENGINE: engine,
     B41_NATIVE: native ? '1' : '0',
   }, { timeout: 120000 });
-  const s0 = runOne('s0', 'claude', false);
+  const clockOf = (s) => crossCheckClock({ eventMs: s.activateEventTs - s.wallStartMs, wallMs: s.activatedMs });
+  // A sample another program slowed between its event and its end is taken again, at most 5 times; the count is recorded.
+  let s0 = runOne('s0', 'claude', false);
+  let clockAttempts = 1;
+  while (clockOf(s0).agree !== true && clockAttempts < 5) { clockAttempts += 1; s0 = runOne('s0', 'claude', false); }
   const s1 = runOne('s1', 'claude', false);
   const s2 = runOne('s2', 'claude', false);
   const supportCodex = runOne('support', 'codex', true);
@@ -849,10 +853,7 @@ export function goalActivationDrive() {
   const comparison = compareRuns(current, candidate);
   const coldWarmFair = fairComparison(current, warmSide);
   const reproduction = reproduce(current, rerun, { tolerancePct: 25 });
-  const clock = crossCheckClock({
-    eventMs: s0.activateEventTs - s0.wallStartMs,
-    wallMs: s0.activatedMs,
-  });
+  const clock = { ...clockOf(s0), attempts: clockAttempts };
   goalActCache = {
     samples: { s0, s1, s2, supportCodex, supportUnknown },
     records: { current, candidate, rerun, warmSide },

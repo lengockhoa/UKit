@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
-import { migrateMarkerStore, STORE_REL } from '../../src/core/markerStoreMigration.js';
+import { liveProjectProcesses, migrateMarkerStore, STORE_REL } from '../../src/core/markerStoreMigration.js';
 
 const h = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const BIN = path.resolve('bin/ukit');
@@ -53,6 +53,13 @@ describe('marker store migration (isolated store)', () => {
     expect(Object.keys(after).sort()).toEqual([rel, blk.replace(/block$/, 'release')].sort());
     expect(await run(APPLY)).toMatchObject({ ok: true, status: 'already-migrated' });
     expect(dump(store)).toEqual(after);
+  });
+
+  it.runIf(process.platform === 'darwin')('a process list over 1 MB is read in full: the last process in it still counts', () => {
+    const bin = path.join(root, 'bin'); fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(bin, 'ps'), `#!${process.execPath}\nprocess.stdout.write('1 /sbin/other --flag\\n'.repeat(80000) + '4242 node ${root}/job.js\\n');\n`, { mode: 0o755 });
+    const was = process.env.PATH; process.env.PATH = `${bin}:${was}`;
+    try { expect(liveProjectProcesses(root)).toContain('4242'); } finally { process.env.PATH = was; }
   });
 
   it('refuses while a live process uses the project, and while the store keeps changing', async () => {

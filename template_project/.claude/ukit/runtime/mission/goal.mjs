@@ -16,7 +16,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { appendEvent, appendEventsLocked, drainSpool, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile, withMissionLock } from './store.mjs';
-import { listPrompts } from './journal.mjs';
+import { listPrompts, acceptedRevision, masterMoved } from './journal.mjs';
 import { startJob, endJob, standingOwnerStop, readPlan } from './plan.mjs';
 import { redactText } from './redact.mjs';
 import { startSpan } from '../hook-span.mjs';
@@ -24,6 +24,7 @@ import { classifyCapacityFailure, classifyRouteFailure, observedUnavailable, rou
 import { processIdentity, processLiveness } from './hostproc.mjs';
 import { autoDelayStart, autoDelayEnd } from './delay.mjs';
 import { guardController } from './controller.mjs';
+import { closedTask, loadGraph, taskRevision as revisionOf } from './graph.mjs';
 import { classifyModelTier } from '../../index/tier-lane.mjs';
 
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
@@ -46,6 +47,12 @@ export function resolveEffectiveCap(config = null, engine = null) {
   if (Number.isFinite(n) && n >= 1 && n < cap) return { cap: n, bound: `host:${host}` };
   const configured = Number.isFinite(Math.floor(Number(config?.orchestration?.maxConcurrentSubagents)));
   return { cap, bound: configured && cap < MAX_SUBAGENTS ? 'config' : 'max' };
+}
+// V5-04 #166: below this many MB of available memory only one worker runs at a time (orchestration.criticalFreeMb; 0 = off).
+// Same default and probe as the test runner's memory gate.
+export function resolveCriticalFreeMb(config = null) {
+  const n = config?.orchestration?.criticalFreeMb;
+  return Number.isInteger(n) && n >= 0 ? n : 200;
 }
 export function resolveParallelDefault(config = null) {
   const n = Math.floor(Number(config?.handoff?.maxParallelAgents));
@@ -129,6 +136,7 @@ function applyGoalEvent(st, e) {
       x.status = d.status; x.endedAt = e.ts;
       // V5-05 #453: a refused dispatch keeps WHY it never ran (route-blocked, over-cap, owner-stop, ...), distinct from a failure.
       if (d.reason) x.endReason = d.reason;
+      if (d.reconcile) x.reconcile = d.reconcile;
       // V5-05 #67: the effective route is what the host natively reported, not what was requested; a differing class means the host transformed the request.
       if (d.observedModel) { x.observedModel = d.observedModel; if (d.observedTier) { x.effectiveTier = d.observedTier; x.routeTransformed = Boolean(x.tier) && d.observedTier !== x.tier; } }
     }
@@ -152,7 +160,8 @@ const foldFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, m
 const thaw = (o) => ({ goal: o.goal, dispatches: new Map(o.dispatches), jobs: new Map(o.jobs), work: o.work || [], workTotal: o.workTotal || 0 });
 const freeze = (st) => ({ goal: st.goal, dispatches: [...st.dispatches], jobs: [...st.jobs], work: st.work, workTotal: st.workTotal });
 
-export function foldCached(projectRoot, missionId, sessionKey) {
+// persist:false answers without writing the snapshot (read-only callers such as the support digest).
+export function foldCached(projectRoot, missionId, sessionKey, { persist = true } = {}) {
   if (sessionKey == null) return fold(readEventsOfKinds(projectRoot, missionId, GOAL_KIND_LIST), null);
   const file = foldFile(projectRoot, missionId);
   let snap = null;
@@ -169,7 +178,7 @@ export function foldCached(projectRoot, missionId, sessionKey) {
     }
     seq = e.seq; anchorId = e.id;
   }
-  if (tail.events.length) {
+  if (persist && tail.events.length) {
     try { writeJsonAtomicFile(file, { v: FOLD_VERSION, seq, anchorId, sessions: Object.fromEntries([...states].map(([k, st]) => [k, freeze(st)])) }); } catch { /* cache is best effort */ }
   }
   return toView(states.get(sessionKey) || newState());
@@ -177,9 +186,9 @@ export function foldCached(projectRoot, missionId, sessionKey) {
 
 export const _foldFullForTest = fold;
 
-export function goalStatus(projectRoot, missionId, sessionKey) {
+export function goalStatus(projectRoot, missionId, sessionKey, { persist = true } = {}) {
   try {
-    const { goal, dispatches, jobs, work, workTotal } = foldCached(projectRoot, missionId, sessionKey);
+    const { goal, dispatches, jobs, work, workTotal } = foldCached(projectRoot, missionId, sessionKey, { persist });
     if (!goal) return null;
     return { goalId: goal.goalId, promptId: goal.promptId, support: goal.support || null, stopped: goal.stopped || null, dispatches, jobs, work, workTotal, openJobs: [...dispatches.filter((x) => x.background && x.status === 'running'), ...jobs.filter((x) => x.status === 'running')] };
   } catch { return null; }
@@ -187,11 +196,11 @@ export function goalStatus(projectRoot, missionId, sessionKey) {
 
 // V5-08: every session's own goal (per-session fold), open work first, then newest. A merged fold (sessionKey null) lets a
 // later goal.activate in one session hide another session's still-running children; a resuming session must see them all.
-export function predecessorGoals(projectRoot, missionId, { exclude = null } = {}) {
+export function predecessorGoals(projectRoot, missionId, { exclude = null, persist = true } = {}) {
   try {
     // newest-active session first (reverse event order), then sessions with open work ahead of idle ones (stable sort)
     const keys = [...new Set(readEventsOfKinds(projectRoot, missionId, GOAL_KIND_LIST).map((e) => e.sessionKey).filter((k) => k != null && k !== exclude).reverse())];
-    return keys.map((sessionKey) => ({ sessionKey, goal: goalStatus(projectRoot, missionId, sessionKey) })).filter((x) => x.goal)
+    return keys.map((sessionKey) => ({ sessionKey, goal: goalStatus(projectRoot, missionId, sessionKey, { persist }) })).filter((x) => x.goal)
       .sort((a, b) => Number(b.goal.openJobs.length > 0) - Number(a.goal.openJobs.length > 0));
   } catch { return []; }
 }
@@ -205,13 +214,16 @@ export async function jobStart({ projectRoot, missionId, sessionKey, engine = nu
     const tid = clean(taskId, 80);
     if (!projectRoot || !missionId || !sessionKey || !tid) return { ok: false, reason: 'invalid' };
     const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration, now });
-    if (!gate.ok) return { ok: false, reason: gate.reason };
+    if (!gate.ok) return { ok: false, reason: gate.reason, ...(gate.holder ? { holder: gate.holder } : {}) };
     const g = goalStatus(projectRoot, missionId, sessionKey);
     if (!g) return { ok: true, skipped: 'no-goal' };
     if (g.stopped) return { ok: true, skipped: 'goal-stopped' };
+    // V5-08: a STOP given in another session of this task also covers this one; its own goal record does not know about it.
+    if (standingOwnerStop(listPrompts(projectRoot, missionId))) return { ok: true, skipped: 'owner-stop' };
     if (g.jobs.some((x) => x.taskId === tid)) return { ok: true, duplicate: true, goalId: g.goalId };
-    const heavy = classifyHeavy(command);
-    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(heavy ? { heavy } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
+    const heavy = classifyHeavy(command); const accepted = acceptedRevision(projectRoot, missionId);
+    let candidate = ''; try { candidate = readPlan(projectRoot, missionId)?.candidate?.id || ''; } catch { /* no plan */ }
+    const ev = await appendEvent(projectRoot, missionId, { kind: 'goal.job', dedupeKey: `goal.job:${tid}`, sessionKey, engine, data: { goalId: g.goalId, taskId: tid, toolUseId: clean(toolUseId, 80), kind: 'bash', command: clean(command, 160), startedAt: now, ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(accepted ? { accepted } : {}), ...(heavy ? { heavy } : {}), ...(pid ? { proc: processIdentity(pid, probe ? { probe } : {}) } : {}) } });
     if (!ev.ok) return { ok: false, reason: ev.reason };
     // V5-08: a concurrent start of the same host task lost the dedupe race; the winner owns the plan job (no second one).
     if (ev.duplicate) return { ok: true, duplicate: true, goalId: g.goalId };
@@ -223,17 +235,26 @@ export async function jobStart({ projectRoot, missionId, sessionKey, engine = nu
 // Liveness of every goal job by its recorded process identity: alive | dead | reused | unknown (no verified pid).
 export function jobLiveness({ projectRoot, missionId, sessionKey, probe } = {}) {
   const g = goalStatus(projectRoot, missionId, sessionKey);
+  const now = acceptedRevision(projectRoot, missionId);
   return (g?.jobs || []).map((j) => {
     const liveness = j.status === 'running' ? processLiveness(j.proc, probe ? { probe } : {}) : 'ended';
     // V5-09: UKit cannot kill a host process; a job the owner STOP asked to stop whose pid is still alive is reported, never hidden.
-    return { taskId: j.taskId, status: j.status, pid: j.proc?.pid ?? null, liveness, stopRequested: j.stopRequested === true, stillAlive: j.stopRequested === true && liveness === 'alive' };
+    return { taskId: j.taskId, status: j.status, pid: j.proc?.pid ?? null, liveness, stopRequested: j.stopRequested === true, stillAlive: j.stopRequested === true && liveness === 'alive', ...(masterMoved(j.accepted, now) ? { masterMoved: { from: j.accepted.master ?? null, to: now?.master ?? null } } : {}) };
   });
+}
+
+// V5-08: the jobs of the whole owner task as this session sees them: its own, plus the ones an earlier session left running. A
+// resumed session has no goal of its own yet, so its own list alone would hide the job it has to recover.
+export function taskJobs({ projectRoot, missionId, sessionKey, probe, ended = false } = {}) {
+  const own = jobLiveness({ projectRoot, missionId, sessionKey, probe });
+  const left = predecessorGoals(projectRoot, missionId, { exclude: sessionKey }).flatMap((p) => jobLiveness({ projectRoot, missionId, sessionKey: p.sessionKey, probe }).filter((j) => ended || j.status === 'running').map((j) => ({ ...j, session: p.sessionKey })));
+  return [...own, ...left];
 }
 
 // Settle running jobs whose process is provably gone (dead, or the pid now belongs to another process) as failed. UNKNOWN is left running.
 export async function reconcileJobs({ projectRoot, missionId, sessionKey, probe } = {}) {
   const out = [];
-  for (const j of jobLiveness({ projectRoot, missionId, sessionKey, probe })) {
+  for (const j of taskJobs({ projectRoot, missionId, sessionKey, probe })) {
     if (j.liveness === 'dead' || j.liveness === 'reused') { const r = await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.taskId, status: 'failed' }); out.push({ ...j, settled: Boolean(r.ok) }); } else out.push({ ...j, settled: false });
   }
   return out;
@@ -260,7 +281,7 @@ export async function jobEnd({ projectRoot, missionId, sessionKey, taskId, statu
     if (!job) return { ok: true, skipped: 'unknown-job' };
     if (job.status !== 'running') return { ok: true, duplicate: true };
     const outcome = job.stopRequested ? 'cancelled' : OUTCOME[status];
-    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.job.end', dedupeKey: `goal.job.end:${tid}`, sessionKey: owner, data: { goalId: g.goalId, taskId: tid, status, ...(owner !== sessionKey ? { endedBy: clean(sessionKey, 80) } : {}) } });
+    const r = await appendEvent(projectRoot, missionId, { kind: 'goal.job.end', dedupeKey: `goal.job.end:${tid}`, sessionKey: owner, data: { goalId: g.goalId, taskId: tid, status, ...(masterMoved(job.accepted, acceptedRevision(projectRoot, missionId)) ? { masterMoved: true } : {}), ...(owner !== sessionKey ? { endedBy: clean(sessionKey, 80) } : {}) } });
     await endJob({ projectRoot, missionId, jobId: `bash-${tid}`, outcome, ref: tid, ...(job.stopRequested ? { reported: OUTCOME[status] } : {}) });
     return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
   } catch { return { ok: false, reason: 'error' }; }
@@ -289,12 +310,12 @@ function originPrompt(projectRoot, missionId, sessionKey, events) {
   return p?.promptId || null;
 }
 
-export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, isolated = null, parentAgent = null, capBound = null, packet = null, userOwnedDirty = null, pathProblems = null, nativeGoal = null, resources = null, director = null, modelApplied = null, now = Date.now() } = {}) {
+export async function dispatchStart({ projectRoot, missionId, sessionKey, engine = null, toolUseId, description = '', subagentType = '', model = '', background = false, cap = null, lane = null, tier = null, effort = null, reason = null, requestedTier = null, key = null, escalatedFrom = null, taskId = null, taskRevision = null, taskNamed = false, routeFallback = null, routeBlocked = null, heavy = null, heavyCap = null, files = null, controllerGeneration = null, worktree = null, isolated = null, parentAgent = null, capBound = null, packet = null, userOwnedDirty = null, pathProblems = null, nativeGoal = null, resources = null, director = null, modelApplied = null, effortApplied = null, modelFrom = null, invalidConfig = null, criticalFreeMb = null, memoryProbe = null, now = Date.now() } = {}) {
   try {
     if (!projectRoot || !missionId) return { ok: false, reason: 'invalid' };
     // Session-level controller lease (opt-in via `ukit mission controller acquire`): only the lease holder may dispatch.
     const gate = await guardController({ projectRoot, missionId, sessionKey, generation: controllerGeneration, now });
-    if (!gate.ok) return { ok: false, reason: gate.reason, controllerHeld: true };
+    if (!gate.ok) return { ok: false, reason: gate.reason, controllerHeld: true, ...(gate.holder ? { holder: gate.holder } : {}) };
     // V5-04: the slot record names the controller generation that admitted it, the plan candidate it works on, the host
     // engine that launched it, the worktree (working directory) it was launched from and, for a nested launch, its parent agent.
     const generation = gate.enforced === false ? null : (Number.isInteger(gate.generation) ? gate.generation : null);
@@ -311,7 +332,8 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const view = foldCached(projectRoot, missionId, sessionKey);
       // A goal still stopped (its resume was refused, e.g. under a foreign controller lease) stays fenced even when a later
       // prompt lifted the journal STOP: only a recorded goal.resume reopens it (V5-02 #386/#451).
-      const stopNow = Boolean(standingOwnerStop(listPrompts(projectRoot, missionId))) || Boolean(view.goal?.stopped);
+      const prompts = listPrompts(projectRoot, missionId); const accepted = acceptedRevision(projectRoot, missionId, prompts);
+      const stopNow = Boolean(standingOwnerStop(prompts)) || Boolean(view.goal?.stopped);
       let { goal } = view;
       let activated = false;
       // Every event of this start is decided from the pre-start view, so they land as ONE batch (one fsync + one meta write).
@@ -333,14 +355,22 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
       const heavyJobs = view.jobs.filter((x) => x.status === 'running' && x.heavy && now - Number(x.startedAt || x.ts || 0) < STALE_RUNNING_MS);
       const heavyRunning = live.filter((x) => x.heavy).length + heavyJobs.length;
       const packetRec = packetOf(packet);
-      const extra = { ...(director ? { director: { engine: clean(director.engine, 20), model: director.model ? clean(director.model, 60) : null } } : {}), ...(modelApplied ? { modelApplied: { applied: clean(modelApplied.applied, 30), ...(modelApplied.model ? { model: clean(modelApplied.model, 20) } : {}), ...(modelApplied.why ? { why: clean(modelApplied.why, 60) } : {}), effort: 'not-applicable-on-agent-tool' } } : {}), ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision } : {}), ...(packetRec ? { packet: packetRec } : {}), ...(resources ? { resources: resourceState(resources) } : {}), ...(Array.isArray(pathProblems) && pathProblems.length ? { pathProblems: pathProblems.map((x) => ({ file: clean(x.file, 200), problem: clean(x.problem, 30) })).slice(0, 20) } : {}), ...(Array.isArray(userOwnedDirty) && userOwnedDirty.length ? { userOwnedDirty: userOwnedDirty.map((f) => clean(f, 200)).slice(0, 20) } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40), ...(Number.isFinite(routeBlocked.retryAt) ? { retryAt: routeBlocked.retryAt } : {}) } } : {}) };
-      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(cap) && capBound ? { capBound: clean(capBound, 20) } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...(generation !== null ? { controllerGeneration: generation } : {}), ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(engine ? { host: clean(engine, 20) } : {}), ...(isolated ? { isolated: clean(isolated, 240) } : {}), ...(worktree ? { worktree: clean(worktree, 240) } : {}), ...(parentAgent ? { parentAgent: clean(parentAgent, 80) } : {}), ...extra } });
+      // V5-04 #166: measured memory pressure narrows admission to one worker at a time. Probed only while other work is live, so a
+      // start never waits for memory on an idle mission and an unknown reading never refuses.
+      const availableMb = !replay && criticalFreeMb > 0 && memoryProbe && running + heavyJobs.length > 0 ? await memoryProbe() : null;
+      const pressure = Number.isFinite(availableMb) && availableMb < criticalFreeMb;
+      const extra = { ...(director ? { director: { engine: clean(director.engine, 20), model: director.model ? clean(director.model, 60) : null } } : {}), ...(modelApplied ? { modelApplied: { applied: clean(modelApplied.applied, 30), ...(modelApplied.model ? { model: clean(modelApplied.model, 20) } : {}), ...(modelApplied.why ? { why: clean(modelApplied.why, 60) } : {}), effort: 'not-applicable-on-agent-tool' } } : {}), ...(effortApplied ? { effortApplied: { applied: clean(effortApplied.applied, 30), ...(effortApplied.effort ? { effort: clean(effortApplied.effort, 20) } : {}), ...(effortApplied.why ? { why: clean(effortApplied.why, 60) } : {}) } } : {}), ...(modelFrom ? { modelFrom: clean(modelFrom, 60) } : {}), ...(lane ? { lane: clean(lane, 40) } : {}), ...(tier ? { tier: clean(tier, 20) } : {}), ...(reason ? { laneReason: clean(reason, 120) } : {}), ...(effort ? { effort: clean(effort, 20) } : {}), ...(requestedTier ? { requestedTier: clean(requestedTier, 20) } : {}), ...(key ? { key: clean(key, 40) } : {}), ...(heavy ? { heavy: clean(heavy, 20) } : {}), ...(fileList.length ? { files: fileList } : {}), ...(escalatedFrom ? { escalatedFrom: clean(escalatedFrom, 20) } : {}), ...(taskId && Number.isInteger(taskRevision) ? { taskId: clean(taskId, 20), taskRevision, ...(taskNamed ? { taskNamed: true } : {}) } : {}), ...(packetRec ? { packet: packetRec } : {}), ...(resources ? { resources: resourceState(resources) } : {}), ...(Array.isArray(pathProblems) && pathProblems.length ? { pathProblems: pathProblems.map((x) => ({ file: clean(x.file, 200), problem: clean(x.problem, 30) })).slice(0, 20) } : {}), ...(Array.isArray(userOwnedDirty) && userOwnedDirty.length ? { userOwnedDirty: userOwnedDirty.map((f) => clean(f, 200)).slice(0, 20) } : {}), ...(routeFallback ? { routeFallback: { from: clean(routeFallback.from, 20), to: clean(routeFallback.to, 20), reason: clean(routeFallback.reason, 40) } } : {}), ...(routeBlocked ? { routeBlocked: { preferred: clean(routeBlocked.preferred, 20), reason: clean(routeBlocked.reason, 40), ...(Number.isFinite(routeBlocked.retryAt) ? { retryAt: routeBlocked.retryAt } : {}) } } : {}) };
+      batch.push({ kind: 'dispatch', dedupeKey: `dispatch:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, description: clean(description), subagentType: clean(subagentType, 60), model: clean(model, 60), background: Boolean(background), startedAt: now, ...(Number.isFinite(cap) ? { cap } : {}), ...(Number.isFinite(cap) && capBound ? { capBound: clean(capBound, 20) } : {}), ...(Number.isFinite(heavyCap) ? { heavyCap } : {}), ...(generation !== null ? { controllerGeneration: generation } : {}), ...(candidate ? { candidate: clean(candidate, 80) } : {}), ...(accepted ? { accepted } : {}), ...(engine ? { host: clean(engine, 20) } : {}), ...(isolated ? { isolated: clean(isolated, 240) } : {}), ...(worktree ? { worktree: clean(worktree, 240) } : {}), ...(parentAgent ? { parentAgent: clean(parentAgent, 80) } : {}), ...extra } });
       out = { ok: true, goalId: goal.goalId, promptId: goal.promptId, activated, ...(extra.pathProblems ? { pathProblems: extra.pathProblems } : {}) };
-      const endEv = (why, more = {}) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why, ...(more.owner ? { owner: clean(more.owner, 80) } : {}), ...(more.file ? { file: clean(more.file, 200) } : {}) } });
+      const endEv = (why, more = {}) => ({ kind: 'dispatch.end', dedupeKey: `dispatch.end:${sessionKey}:${tid}`, sessionKey, engine, data: { goalId: goal.goalId, toolUseId: tid, status: 'killed', reason: why, ...(more.owner ? { owner: clean(more.owner, 80) } : {}), ...(more.file ? { file: clean(more.file, 200) } : {}), ...(Number.isFinite(more.availableMb) ? { availableMb: more.availableMb, criticalFreeMb: more.criticalFreeMb } : {}) } });
       if (!replay && stopNow) {
         // V5-09: a standing owner STOP refuses every new start; record it closed so it never holds a slot.
         out.ownerStop = true;
         batch.push(endEv('owner-stop'));
+      } else if (invalidConfig && !replay) {
+        // V5-05 #321: the route settings cannot be honoured; the refused dispatch is recorded with that reason, never launched on defaults.
+        out.invalidConfig = true;
+        batch.push(endEv('invalid-config'));
       } else if (routeBlocked && !replay) {
         // V5-05: no eligible worker route; the dispatch is recorded with its reason and closed at once (no silent pick).
         out.routeBlocked = true;
@@ -358,6 +388,9 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
         // The call is denied and never runs: record it, but close it at once so it holds no slot.
         Object.assign(out, { overCap: true, running, cap, ...(capBound ? { capBound: clean(capBound, 20) } : {}) });
         batch.push(endEv('over-cap'));
+      } else if (pressure) {
+        Object.assign(out, { memoryPressure: true, running: running + heavyJobs.length, availableMb, criticalFreeMb });
+        batch.push(endEv('memory-pressure', { availableMb, criticalFreeMb }));
       }
       const res = appendEventsLocked(projectRoot, missionId, batch);
       if (activated) { const ev = res[0]; if (!ev.ok) return { ok: false, reason: ev.reason }; activated = !ev.duplicate; out.activated = activated; }
@@ -366,10 +399,12 @@ export async function dispatchStart({ projectRoot, missionId, sessionKey, engine
     if (!r.ok || !out) return { ok: false, reason: r.reason || 'lock' };
     // startJob only sees STOP through an existing plan; check the journal directly so a plan-less mission also refuses.
     if (out.ownerStop) { out.jobStarted = false; out.jobReason = 'owner-stop'; }
+    else if (out.invalidConfig) { out.jobStarted = false; out.jobReason = 'invalid-config'; }
     else if (out.routeBlocked) { out.jobStarted = false; out.jobReason = 'route-blocked'; }
     else if (out.overCap) { out.jobStarted = false; out.jobReason = 'over-cap'; }
     else if (out.heavyDenied) { out.jobStarted = false; out.jobReason = 'heavy-cap'; }
     else if (out.fileConflict) { out.jobStarted = false; out.jobReason = 'file-conflict'; }
+    else if (out.memoryPressure) { out.jobStarted = false; out.jobReason = 'memory-pressure'; }
     else if (background) {
       const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(description, 80), owner: out.goalId });
       out.jobStarted = Boolean(j?.ok); if (!j?.ok) out.jobReason = j?.reason;
@@ -395,12 +430,30 @@ export async function dispatchAsync({ projectRoot, missionId, toolUseId, session
     const disp = evs.find((e) => e.kind === 'dispatch');
     if (!disp) return foreignDispatch(all, sessionKey);
     if (evs.some((e) => e.kind === 'dispatch.end')) return { ok: true, skipped: 'ended' };
-    if (disp.data.background || evs.some((e) => e.kind === 'dispatch.async')) return { ok: true, skipped: 'background-launch-ack' };
+    if (evs.some((e) => e.kind === 'dispatch.async')) return { ok: true, skipped: 'background-launch-ack' };
     const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.async', dedupeKey: `dispatch.async:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid } });
+    // Requested as background: its job exists since the start; the ack only turns the reserved slot into confirmed active work.
+    if (disp.data.background) return { ok: true, skipped: 'background-launch-ack' };
     const j = await startJob({ projectRoot, missionId, jobId: jobIdOf(tid), kind: 'dispatch', key: tid, hostId: tid, blocks: clean(disp.data.description, 80), owner: disp.data.goalId });
     return { ok: Boolean(r.ok), async: true, jobStarted: Boolean(j?.ok), ...(j?.ok ? {} : { jobReason: j?.reason }) };
   } catch { return { ok: false, reason: 'error' }; }
 }
+
+// What the worker was launched for has moved while it ran: its task was revised, withdrawn, or the plan names another candidate.
+// Its result is still recorded; the entries tell the controller what to compare before using it.
+async function movedSince(projectRoot, missionId, d) {
+  const out = [];
+  try {
+    const now = clean(readPlan(projectRoot, missionId)?.candidate?.id || '', 80);
+    if (now !== (d.candidate || '')) out.push({ what: 'candidate', launched: d.candidate || 'not set', current: now || 'none' });
+    if (d.taskId && Number.isInteger(d.taskRevision)) {
+      const t = (await loadGraph({ projectRoot, missionId })).state.tasks[d.taskId] || closedTask(projectRoot, missionId, d.taskId);
+      if (t && (t.status === 'cancelled' || revisionOf(t) !== d.taskRevision)) out.push({ what: d.taskId, launched: `r${d.taskRevision}`, current: t.status === 'cancelled' ? 'cancelled' : `r${revisionOf(t)}` });
+    }
+  } catch { /* advisory */ }
+  return out;
+}
+export const reconcileNote = (toolUseId, moved) => (moved?.length ? `[mission] RECONCILE before using the result of dispatch ${clean(toolUseId, 80)}: ${moved.map((m) => `${m.what} was ${m.launched}, now ${m.current}`).join('; ')}. Compare it with the current requirement and candidate; redo only what no longer holds.` : '');
 
 export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 'completed', sessionKey = null, force = false, observedModel = '', resultText = '', cooldownMs = null } = {}) {
   try {
@@ -412,7 +465,8 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     if (!disp) return foreignDispatch(all, sessionKey);
     const bg = Boolean(disp.data.background) || evs.some((e) => e.kind === 'dispatch.async');
     if (bg && !force) return { ok: true, skipped: 'background-launch-ack' };
-    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null, ...(classifyModelTier(observedModel) ? { observedTier: classifyModelTier(observedModel) } : {}) } : {}) } });
+    const moved = status === 'completed' ? await movedSince(projectRoot, missionId, disp.data) : [];
+    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(masterMoved(disp.data.accepted, acceptedRevision(projectRoot, missionId)) ? { masterMoved: true } : {}), ...(moved.length ? { reconcile: moved } : {}), ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null, ...(classifyModelTier(observedModel) ? { observedTier: classifyModelTier(observedModel) } : {}) } : {}) } });
     // V5-05 observed availability: a quota/capacity failure marks the tier unavailable for a cooldown; a success on it clears.
     try {
       const tier = clean(disp.data.tier, 20);
@@ -447,7 +501,7 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
         await sp.end(status);
       }
     } catch { /* telemetry is advisory */ }
-    return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
+    return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate), ...(moved.length && !r.duplicate ? { reconcile: moved } : {}) };
   } catch { return { ok: false, reason: 'error' }; }
 }
 
@@ -465,17 +519,22 @@ export async function closeGoal({ projectRoot, missionId, sessionKey, reason = '
 export async function stopGoal({ projectRoot, missionId, sessionKey, checkpoint = null, probe } = {}) {
   try {
     const g = goalStatus(projectRoot, missionId, sessionKey);
-    if (!g) return { ok: true, goalId: null, running: [] };
+    // V5-08: a STOP given in a resumed session also reaches the job an earlier session left running.
+    const settle = async () => {
+      const jobs = [];
+      for (const j of taskJobs({ projectRoot, missionId, sessionKey, probe })) {
+        if (j.status !== 'running') continue;
+        if (j.liveness === 'dead' || j.liveness === 'reused') await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.taskId, status: 'killed' });
+        else jobs.push({ taskId: j.taskId, pid: j.pid, liveness: j.liveness, ...(j.session ? { session: j.session } : {}) });
+      }
+      return jobs;
+    };
+    if (!g) return { ok: true, goalId: null, running: [], jobs: await settle() };
     const running = g.dispatches.filter((x) => x.status === 'running').map((x) => ({ toolUseId: x.toolUseId, description: x.description || '', background: Boolean(x.background) }));
     // A repeated STOP while the goal is already stopped is one effect: no second goal.stop (resume reopens it; a later STOP is new).
     const r = g.stopped ? { ok: true, duplicate: true } : await appendEvent(projectRoot, missionId, { kind: 'goal.stop', sessionKey, data: { goalId: g.goalId, checkpoint, running: running.map((x) => x.toolUseId) } });
     // UKit cannot kill a host process: a job whose pid is provably gone is settled as killed now; one still alive is named so the agent stops it.
-    const jobs = [];
-    for (const j of jobLiveness({ projectRoot, missionId, sessionKey, probe })) {
-      if (j.status !== 'running') continue;
-      if (j.liveness === 'dead' || j.liveness === 'reused') await jobEnd({ projectRoot, missionId, sessionKey, taskId: j.taskId, status: 'killed' });
-      else jobs.push({ taskId: j.taskId, pid: j.pid, liveness: j.liveness });
-    }
+    const jobs = await settle();
     return { ok: Boolean(r.ok), goalId: g.goalId, running, jobs };
   } catch { return { ok: false, goalId: null, running: [] }; }
 }

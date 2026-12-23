@@ -156,9 +156,10 @@ If the user says "new task", re-route — do not treat the message as the next s
    Other cause met on the way, behaviour stated by code/tests/docs, local fix →
    fix + report it with its impact (crash, hang, wrong data); crash/hang with
    unstated output → smallest guard, named as an assumption; other product
-   choices or irreversible steps → report with options. No repo-wide scan. Rerun
-   repro + affected tests once, after the last edit — an in-scope failure
-   reopens the list; "not verified" on a reachable path = not done. Before
+   choices or irreversible steps → report with options. No repo-wide scan. After the
+   last edit: the repro, then \`node .claude/ukit/index/test-batches.mjs run --changed\`
+   (picks the affected tests) — an in-scope failure reopens the list;
+   "not verified" on a reachable path = not done. Before
    replying, do what you'd recommend and can safely do now (fix a test command
    you worked around); leave only owner-only items.
 6. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
@@ -195,8 +196,9 @@ Clone/exact copy ("nhân bản X", "y chang", QAS→PRD) → list every source i
 first (files, migrations; DB tables/columns/indexes/functions/views, live when
 reachable), build all, diff vs source, close each gap before replying.
 Tests: plan category, case count, focused files within budget, fixture
-teardown, data isolated before import (testing-quality); full suite via
-test-batches.mjs run.
+teardown, data isolated before import (testing-quality); after the
+last edit \`node .claude/ukit/index/test-batches.mjs run --changed\` picks
+the affected tests; full suite: same command without --changed.
 Reply: what changed, the result the user gets (shown working), the evidence,
 what their goal still lacks → a concrete recommendation.
 Ask the human only for irreversible writes, a real preference call or a dead
@@ -1022,6 +1024,7 @@ function isInformationalPrompt({
   // A leading creative/refinement imperative ("Design a landing page ...", "Improve the workspace ...") is an order even when
   // a modal elsewhere in the prompt ("it should feel premium") looks like a question. Three copies - keep identical.
   if (!strongQuestion && !consultShape && /^(?:please\s+)?(?:design|redesign|improve|restyle|polish|revamp|rework|enhance)\b/.test(raw)) return false;
+  if (!strongQuestion && !consultShape && /(?:^|[.!;\n]\s*)(?:please\s+)?(?:optimi[sz]e|speed\s+up|toi\s+uu|tang\s+toc)\b/.test(folded)) return false; // "… is slow. Optimize it.": the statement's "is" is no question
   if (implementWords && !consultShape) return false;
   const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
   if (investigationWords && !consultShape) return false;

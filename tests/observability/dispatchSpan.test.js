@@ -1,3 +1,4 @@
+// @test-serial: it asserts a wall-clock limit of a few hundred ms
 // V5-19 gaps: live startSpan caller (dispatchEnd), goalId from the real goal.mjs fold, fail-open, overhead.
 import fs from 'node:fs';
 import os from 'node:os';

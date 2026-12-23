@@ -19,6 +19,7 @@ const record = (file) => p.evidence().find((e) => e.rec.testFile === file);
 
 beforeAll(async () => {
   p = await project({ 'src/v.js': 'export const v = 1;\n', 'src/w.js': 'export const w = 1;\n', [A]: test('v'), [B]: test('w') }, { index: false });
+  fs.mkdirSync(path.join(p.root, 'docs/release/uve-evidence'), { recursive: true }); // a committed ledger: the cases below damage everything under .ukit/storage/uve
   writeShadow(p.root, goodResults());
   const had = [process.env.HOME, process.env.USERPROFILE]; Object.assign(process.env, p.env);
   try { await evaluateGate(p.root, { nativeProbe: async () => true }); } finally { for (const [i, k] of ['HOME', 'USERPROFILE'].entries()) if (had[i] === undefined) delete process.env[k]; else process.env[k] = had[i]; }

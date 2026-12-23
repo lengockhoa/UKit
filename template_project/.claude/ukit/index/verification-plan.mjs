@@ -294,6 +294,7 @@ export async function selectTestsViaUve({ rootDir, changed, uvePlan, timeoutMs =
       plan = await uve.planWithUve({ root: rootDir, universe, changed, index: idx, nativeOptions: { timeoutMs } });
       const cov = await import('./uve-coverage.mjs');
       cov.applyCoverage(plan, { root: rootDir, coverageMap: cov.readCoverageMap(rootDir) }); // add-only runtime-coverage lane
+      cov.applyHiddenLinks(plan, { root: rootDir, index: idx, graph: uve.buildGraph(rootDir, idx) }); // add-only alias/glob/spawn lane
       cov.applyFailureHistory(plan, cov.readFailureHistory(rootDir));
     }
     if (!plan?.files) return { ok: false };
@@ -533,6 +534,9 @@ export function gatedFeatures(source) {
   return [...out];
 }
 
+// `cargo test` builds the dev profile, where debug_assertions is on: code gated on it has a release branch no default run compiles.
+export const profileGated = (source) => /\bcfg(?:_attr)?!?\s*\([^\n]*\bdebug_assertions\b/.test(String(source ?? ''));
+
 async function cargoPolicy(rootDir, crateDir) {
   const lock = await findUp(rootDir, crateDir, ['Cargo.lock']);
   const toolchain = await findUp(rootDir, crateDir, ['rust-toolchain.toml', 'rust-toolchain']);
@@ -606,6 +610,7 @@ const relManifest = (rootDir, dir) => shq(path.relative(rootDir, path.join(dir, 
 export async function deriveCargoCommands({ rootDir, targets = [], risky = false, rootManifest = true } = {}) {
   const commands = [];
   const featureCommands = [];
+  const profileCommands = [];
   const nestedFallbacks = [];
   const dependentCommands = [];
   let rootPolicy = null;
@@ -639,8 +644,10 @@ export async function deriveCargoCommands({ rootDir, targets = [], risky = false
     }
     commands.push(base);
     const declared = parseCargoFeatures(await readText(path.join(found.dir, 'Cargo.toml')));
-    const gated = gatedFeatures(await readText(path.join(rootDir, target))).filter((f) => declared.includes(f)).sort();
+    const source = await readText(path.join(rootDir, target));
+    const gated = gatedFeatures(source).filter((f) => declared.includes(f)).sort();
     if (gated.length) featureCommands.push(base.replace(' test -p ', ` test --features ${gated.join(',')} -p `));
+    if (profileGated(source)) profileCommands.push(base.replace(' test -p ', ' test --release -p '));
     if (/^src\//.test(relToCrate) && !integration && !harness) {
       for (const dep of await findCrateDependents(rootDir, found)) {
         if (rootManifest && !workspaceOwns(rootToml, relCrate(dep.dir))) continue;
@@ -651,10 +658,10 @@ export async function deriveCargoCommands({ rootDir, targets = [], risky = false
     }
   }
   if (rootManifest) rootPolicy = await cargoPolicy(rootDir, rootDir);
-  // Default-feature runs first (bounded to 2), then at most one feature-gated run for the edited code.
+  // Default-feature runs first (bounded to 2), then at most one feature-gated and one release-profile run for the edited code.
   const unique_ = [...new Set(commands)].slice(0, 2);
   const depCmds = [...new Set(dependentCommands)].filter((c) => !unique_.includes(c));
-  const withFeatures = [...unique_, ...[...new Set(featureCommands)].slice(0, 1), ...depCmds.slice(0, 2)];
+  const withFeatures = [...unique_, ...[...new Set(featureCommands)].slice(0, 1), ...[...new Set(profileCommands)].slice(0, 1), ...depCmds.slice(0, 2)];
   // Dependents beyond the bound are named, never dropped silently.
   const omittedDependents = depCmds.slice(2).map((c) => (/ -p (\S+)/.exec(c) || [])[1]).filter(Boolean);
   const rootFallback = rootPolicy ? `${rootPolicy.cargo} test${rootPolicy.locked}` : 'cargo test';

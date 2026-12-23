@@ -1,0 +1,256 @@
+{
+ "schema": "ukit-b48-l5-suites/1",
+ "date": "2026-12-22",
+ "host": {
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v22.22.1"
+ },
+ "version": "5.2.83",
+ "commit": "883dc784836ce462b6ec64795a94aefeb4498eea",
+ "command": "npx vitest run --maxWorkers=2 --testTimeout=60000 --reporter=json <files below> (in an export of the commit)",
+ "exit": 0,
+ "suites": {
+  "regression": {
+   "tests/runtime/w45SafePatchBoundary.test.js": {
+    "sha256": "e5eaa616b13d3227439fbce91cebab6dd338f56d43f3565864fd1db675e6a96e",
+    "cases": {
+     "V5-15 other projects stay outside the write boundary refuses to write through a symlink that points into another project": "passed",
+     "V5-15 other projects stay outside the write boundary refuses when the target becomes a symlink to another project between the first check and the write": "passed",
+     "V5-15 other projects stay outside the write boundary refuses a symlinked directory that leads outside the project and leaves the external file byte identical": "passed",
+     "V5-15 other projects stay outside the write boundary still patches a symlink whose target stays inside the project": "passed",
+     "V5-15 other projects stay outside the write boundary refuses a dot dot path that leaves the project root": "passed",
+     "V5-15 candidate binding and receipt binds the patch to the candidate bytes via expectSha and refuses a different candidate": "passed",
+     "V5-15 candidate binding and receipt after a corrective change the earlier snapshot is no longer accepted": "passed",
+     "V5-15 candidate binding and receipt records the input file, anchor, before and after digests and text profile in the result": "passed",
+     "V5-15 candidate binding and receipt the receipt digest matches the real file and only the requested text changed": "passed",
+     "V5-15 candidate binding and receipt a failed precondition leaves the file untouched so the same patch can be retried after re-read": "passed",
+     "V5-15 unrelated work preserved keeps unrelated dirty edits in the same file and in sibling files": "passed",
+     "V5-15 unrelated work preserved touches no other file in the project tree": "passed",
+     "V5-15 material input variations keeps CRLF line endings when the caller passes LF text": "passed",
+     "V5-15 material input variations keeps a UTF-8 BOM and refuses non UTF-8 bytes": "passed",
+     "V5-15 material input variations the shipped CLI applies the same symlink refusal through the ordinary command path": "passed"
+    }
+   },
+   "tests/index/round4Bugs.test.js": {
+    "sha256": "6f74418b44d8504b97a3bd4a18dbddc5e96d1eece37be8fcd01a84ee82acff94",
+    "cases": {
+     "ready-gate: INDEX row id casing lowercase INDEX id matches the normalised task file id": "passed",
+     "ci-check budgetGuard matrix accounting inline flow matrix is not silently counted as one job": "passed",
+     "ci-check budgetGuard matrix accounting a matrix.os dimension not used by runs-on still multiplies jobs": "passed",
+     "ci-check buildReport multi-job platforms a failing job is not hidden by a later passing job on the same OS": "passed",
+     "test-batches estimateCases parametrize ids= kwarg does not inflate the count": "passed",
+     "test-batches estimateCases parametrize multi-line decorator is counted": "passed",
+     "test-batches estimateCases parametrize tuple of values is counted": "passed",
+     "cross-check overrides prototype keys mirror: model \"constructor\" does not shadow the bare bound": "passed",
+     "cross-check overrides prototype keys canonical: model \"constructor\" does not shadow the bare bound": "passed"
+    }
+   }
+  },
+  "integration": {
+   "tests/integration/ownerPreservation.test.js": {
+    "sha256": "089ac8ad31de719f670b9d64483857251b10d6888e02a17cc0cc74331d316305",
+    "cases": {
+     "owner-file preservation (mergeStrategy: skip) derives the skip matrix from manifest + registry, not hardcoded paths": "passed",
+     "owner-file preservation (mergeStrategy: skip) keeps pre-seeded sentinel bytes identical through install, update, and uninstall": "passed",
+     "owner-file preservation (mergeStrategy: skip) treats .gitignore as a managed-block file (not seed-once)": "passed",
+     "owner-file preservation (mergeStrategy: skip) preserves a UTF-8 BOM + CRLF + multibyte PROJECT_IMPORTANT.md byte-for-byte": "passed",
+     "owner-file preservation (mergeStrategy: skip) never writes through or replaces a symlinked owner file": "passed",
+     "owner-file preservation (mergeStrategy: skip) seeds every absent skip path once and never rewrites the seed": "passed",
+     "owner-file preservation (mergeStrategy: skip) never records a skip target in install.json tracking": "passed"
+    }
+   },
+   "tests/integration/rootInstructionMerge.test.js": {
+    "sha256": "1f83902c09d4ec78fa9da077c1f8ac0abd57565e9199e87d879c058b12976ac9",
+    "cases": {
+     "root CLAUDE.md / AGENTS.md section merge manifest declares both as managed_template": "passed",
+     "root CLAUDE.md / AGENTS.md section merge CLAUDE.md: untouched file stays byte-identical on update": "passed",
+     "root CLAUDE.md / AGENTS.md section merge AGENTS.md: untouched file stays byte-identical on update": "passed",
+     "root CLAUDE.md / AGENTS.md section merge CLAUDE.md: release bump refreshes the versioned heading once, no duplicate section": "passed",
+     "root CLAUDE.md / AGENTS.md section merge AGENTS.md: release bump refreshes the versioned heading once, no duplicate section": "passed",
+     "root CLAUDE.md / AGENTS.md section merge CLAUDE.md: owner section appended is kept verbatim and in place": "passed",
+     "root CLAUDE.md / AGENTS.md section merge AGENTS.md: owner section appended is kept verbatim and in place": "passed",
+     "root CLAUDE.md / AGENTS.md section merge CLAUDE.md: v3-style file (no baseline) keeps owner section, refreshes stale UKit section": "passed",
+     "root CLAUDE.md / AGENTS.md section merge AGENTS.md: v3-style file (no baseline) keeps owner section, refreshes stale UKit section": "passed",
+     "root CLAUDE.md / AGENTS.md section merge owner edit inside a UKit section with a recorded baseline is kept (documented behaviour)": "passed",
+     "root CLAUDE.md / AGENTS.md section merge a replaced v3-style file is backed up first": "passed",
+     "root CLAUDE.md / AGENTS.md section merge self-install (UKit repo) keeps the skip protection for existing root files": "passed"
+    }
+   }
+  },
+  "migration": {
+   "tests/release/migrationPreservation.test.js": {
+    "sha256": "060adc4de83235f1fa0acd4bad9a16951e53a96d10058dd50d8d8e9cf0cebc0b",
+    "cases": {
+     "ukit update preserves user-owned assets (UVE 742/743/751-756) update itself succeeds and refreshed the project": "passed",
+     "ukit update preserves user-owned assets (UVE 742/743/751-756) user test file and custom vitest.config are byte-identical (742, 751)": "passed",
+     "ukit update preserves user-owned assets (UVE 742/743/751-756) package.json is byte-identical incl. release check script (743, 752)": "passed",
+     "ukit update preserves user-owned assets (UVE 742/743/751-756) user-created scripts/ files are byte-identical (753)": "passed",
+     "ukit update preserves user-owned assets (UVE 742/743/751-756) owner policy PROJECT_IMPORTANT.md (STOP/security) is byte-identical (754)": "passed",
+     "ukit update preserves user-owned assets (UVE 742/743/751-756) owner docs/MEMORY.md decision is preserved (755)": "passed",
+     "ukit update preserves user-owned assets (UVE 742/743/751-756) install metadata records the new version and owner files are not claimed as managed (756)": "passed"
+    }
+   },
+   "tests/integration/mixedV3V4Update.test.js": {
+    "sha256": "67c7d8ef4e7d38e1d631fef8c8aee800b96e0cae050226e3d403cde13390da18",
+    "cases": {
+     "mixed v3/v4 project converges to v4 on update v4 install.json + leftover v3 Stop registration + leftover v3 hook file": "passed",
+     "mixed v3/v4 project converges to v4 on update v3 install.json (tracks the old gate) with some v4 files already present": "passed",
+     "mixed v3/v4 project converges to v4 on update a second update on the converged project is a no-op for settings": "passed"
+    }
+   }
+  },
+  "security": {
+   "tests/security/scanRouting.test.js": {
+    "sha256": "304af1f9622b93bbdb3b3078e9cec3cbbebf0ed8ed45871909287e9f4ff7d25a",
+    "cases": {
+     "scan request routing plain scan-the-project wording selects discover-security; unrelated scans do not": "passed"
+    }
+   },
+   "tests/security/protect.test.js": {
+    "sha256": "f6b072234b21b42f33e3c7b8694200f416336c18b8696e0b05209789b64fb1c2",
+    "cases": {
+     "registry + classify loads the registry and classifies by owner globs": "passed",
+     "registry + classify missing registry => everything uncertain (fail closed for writes)": "passed",
+     "registry + classify unlisted path is uncertain even with a registry": "passed",
+     "registry + classify corrupt or wrong-version registry is treated as missing": "passed",
+     "registry + classify always protected regardless of the unprotected glob: db/migrations/001.sql": "passed",
+     "registry + classify always protected regardless of the unprotected glob: prisma/schema.prisma": "passed",
+     "registry + classify always protected regardless of the unprotected glob: package-lock.json": "passed",
+     "registry + classify always protected regardless of the unprotected glob: yarn.lock": "passed",
+     "registry + classify always protected regardless of the unprotected glob: package.json": "passed",
+     "registry + classify always protected regardless of the unprotected glob: .github/workflows/ci.yml": "passed",
+     "registry + classify always protected regardless of the unprotected glob: .gitleaksignore": "passed",
+     "registry + classify always protected regardless of the unprotected glob: .trivyignore": "passed",
+     "registry + classify always protected regardless of the unprotected glob: osv-scanner.toml": "passed",
+     "registry + classify always protected regardless of the unprotected glob: tests/user.test.js": "passed",
+     "registry + classify always protected regardless of the unprotected glob: vendor/lib/a.js": "passed",
+     "registry + classify always protected regardless of the unprotected glob: src/routes/x.min.js": "passed",
+     "registry + classify always protected regardless of the unprotected glob: ../outside.js": "passed",
+     "registry + classify always protected regardless of the unprotected glob: /etc/passwd": "passed",
+     "registry + classify manifests/lockfiles unlock only with an explicit dep op; new test files only when listed": "passed",
+     "registry + classify symlink inside an unprotected dir pointing at a protected file is protected": "passed",
+     "registry + classify symlink escaping the root is protected": "passed",
+     "glob src/core/** vs src/core/a/b.js": "passed",
+     "glob src/*.js vs src/a/b.js": "passed",
+     "glob src/?.js vs src/a.js": "passed",
+     "glob **/*.sql vs a/b/c.sql": "passed",
+     "glob *.sql vs x/y.sql": "passed",
+     "glob src/core vs src/core/a.js": "passed",
+     "glob src/core vs src/corex/a.js": "passed",
+     "suggestCoreCandidates suggests but never writes a registry": "passed",
+     "signatures + suppressions js: param change alters the signature set": "passed",
+     "signatures + suppressions python/php/go/java extraction": "passed",
+     "signatures + suppressions detects suppression markers and only reports growth": "passed"
+    }
+   },
+   "tests/security/integrity.test.js": {
+    "sha256": "7408287d783d6c0e5a2f15d3ed48cb68abbb126c47cbe2c41d5908652c992196",
+    "cases": {
+     "feature-removal detection a legit minimal fix (eval -> JSON.parse, same signature) passes": "passed",
+     "feature-removal detection removing an exported function -> feature-removed": "passed",
+     "feature-removal detection removing a route -> endpoint-removed": "passed",
+     "feature-removal detection commenting out a handler -> feature-disabled": "passed",
+     "feature-removal detection early return and enabled:false additions -> feature-disabled": "passed",
+     "feature-removal detection .skip added to a test, and a deleted assertion -> test-weakened": "passed",
+     "feature-removal detection removing a dependency (package.json or requirements) -> integration-removed": "passed",
+     "feature-removal detection a declared dep op authorizes a version change, never removing that dependency": "passed",
+     "bounded snapshot a repo over the total hash budget is truncated and never certified": "passed",
+     "npm lockfile is checked against the approved dep op approved direct move passes; other direct moves, removals and new install scripts are rejected": "passed",
+     "complete requires functional evidence missing functional evidence -> UNVERIFIED; failing -> INVALID + functional-regression + rollback hint": "passed",
+     "complete requires functional evidence proposals carry an ownerBrief": "passed",
+     "gate integrity invalid batch -> FEATURE_INTEGRITY fails; no batch -> n/a and not fail": "passed",
+     "gate integrity mitigated stays open in strict and is labelled TEMPORARY_MITIGATION": "passed",
+     "gate integrity corporate: not-evaluated without imports, pending while imported are open, reconciled when closed": "passed",
+     "gate integrity a changed binding taskId marks evidence stale": "passed"
+    }
+   },
+   "tests/security/memorySecurity.test.js": {
+    "sha256": "fd113aad81ce354cf188734b9a94ebbb32ba6854c0fb52561b5b277ec7853dd9",
+    "cases": {
+     "case 1 — prompt injection stays data instruction-like record text is stored and rendered as a labeled snippet": "passed",
+     "case 2 — evidence locator escapes are never followed dot-dot escape resolves unknown and stats nothing outside projectRoot": "passed",
+     "case 2 — evidence locator escapes are never followed absolute locator outside projectRoot resolves unknown": "passed",
+     "case 2 — evidence locator escapes are never followed symlink inside projectRoot pointing outside is never followed": "passed",
+     "case 3 — receipts carry no raw bodies or secrets appendRolloutReceipt strips non-whitelisted fields": "passed",
+     "case 3 — receipts carry no raw bodies or secrets shadow writer receipt contains no record body": "passed",
+     "case 4 — negative retrieval fixtures stay denied cross-project, expired, archived, and candidate records are all denied": "passed",
+     "case 5 — export/backup stays in-boundary backup writes only inside .ukit/storage/memory; crafted ids cause no escape": "passed",
+     "case 5 — export/backup stays in-boundary restore never reads a manifest file entry that escapes backupDir": "passed",
+     "case 6 — purge is provably complete purged id is absent from store, index, restore reconciliation, and cached injection": "passed",
+     "case 7 — receipt/canary outputs are schema-bounded oversized and invalid receipt fields are stripped or banded": "passed"
+    }
+   }
+  },
+  "release": {
+   "tests/release/publishGuard.test.js": {
+    "sha256": "467ba0866c35a65273910d14b7e3840935877c17e4e26dd401893da705649fe8",
+    "cases": {
+     "release publish prerequisite guard (3.4.72) passes a verified, independently APPROVED candidate with no owner authorization and records a non-circular decision": "passed",
+     "release publish prerequisite guard (3.4.72) — verification evidence and candidate binding ignores a leftover authorization block in an old receipt (no owner prerequisite)": "passed",
+     "release publish prerequisite guard (3.4.72) — verification evidence and candidate binding fails closed with usage when publish runs without evidence paths": "passed",
+     "release publish prerequisite guard (3.4.72) — verification evidence and candidate binding accepts evidence paths from environment variables (prepublishOnly has no argv)": "passed",
+     "release publish prerequisite guard (3.4.72) — verification evidence and candidate binding refuses a missing verification result": "passed",
+     "release publish prerequisite guard (3.4.72) — verification evidence and candidate binding refuses a verification run that did not PASS end to end": "passed",
+     "release publish prerequisite guard (3.4.72) — verification evidence and candidate binding refuses a legacy result.json that lacks the per-phase evidence list": "passed",
+     "release publish prerequisite guard (3.4.72) — verification evidence and candidate binding refuses a self-declared step list (expectedPhases=0 with phases=[]) instead of trusting the run": "passed",
+     "release publish prerequisite guard (3.4.72) — verification evidence and candidate binding refuses a fabricated shorter phase list even when the run declares a matching count": "passed",
+     "release publish prerequisite guard (3.4.72) — verification evidence and candidate binding refuses reordered or renamed phases against the shared verifier step definition": "passed",
+     "release publish prerequisite guard (3.4.72) — verification evidence and candidate binding refuses any phase that did not end in native exit 0 (deadline or signal), even if the final phase passed": "passed",
+     "release publish prerequisite guard (3.4.72) — verification evidence and candidate binding refuses a candidate that changed during any phase (before/after mismatch)": "passed",
+     "release publish prerequisite guard (3.4.72) — verification evidence and candidate binding refuses candidate drift between the verified run and the current bytes": "passed"
+    }
+   },
+   "tests/release/releaseDag.test.js": {
+    "sha256": "8f7fdadd28eeda4a340741dbb346d49caabf67d010e7b968af33ddf257abfaf3",
+    "cases": {
+     "release DAG edges cheap deterministic gates have no dependencies": "passed",
+     "release DAG edges every heavy phase waits for the whole cheap stage": "passed",
+     "release DAG edges covers every official phase and never references itself": "passed",
+     "release DAG ordering and collect-all cheap repo-wide gates (test audit, dead-code) start before every heavy phase": "passed",
+     "release DAG ordering and collect-all the test design audit is off the heavy critical path but still a scheduled phase": "passed",
+     "release DAG ordering and collect-all a failing audit still fails the run and is reported (collect-all runs everything)": "passed",
+     "release DAG ordering and collect-all collect-all runs every phase, reports all failures, never reports a clean pass": "passed",
+     "release DAG ordering and collect-all default mode still stops scheduling after the first failure": "passed",
+     "release DAG concurrency cap uses min(cpu/2, mem/1500) clamped 1..4": "passed",
+     "release DAG concurrency cap honours UKIT_VERIFY_CONCURRENCY and ignores invalid values": "passed",
+     "release DAG concurrency cap never runs more than cap phases at once and respects edges": "passed",
+     "release DAG concurrency cap cap 1 is strictly sequential": "passed",
+     "release DAG concurrency cap defers starts while canStart is false (memory pressure) but keeps one phase going": "passed",
+     "release DAG heavy-phase cap defaults to min(2, cap); env override wins; 1 is serial": "passed",
+     "release DAG heavy-phase cap adaptive cap: 2 default, 3 on an idle big machine, 1 under load or low RAM, env wins": "passed",
+     "release DAG heavy-phase cap adaptive cap discounts the load of the verifier's own running heavy phases (no self-throttling)": "passed",
+     "release DAG heavy-phase cap a function cap that rises mid-run starts held phases without waiting for a finish": "passed",
+     "release DAG heavy-phase cap runDag passes the running heavy count to a function heavyCap": "passed",
+     "release DAG heavy-phase cap heavyCap may be a function re-evaluated at each start (step-down never kills running phases)": "passed",
+     "release DAG heavy-phase cap runs at most heavyCap heavy phases while cheap phases still use the full cap": "passed",
+     "release DAG failure handling stops scheduling after the first failure, aborts running phases and reports skipped ones": "passed",
+     "release DAG failure handling a thrown executor counts as failure": "passed",
+     "verify-release DAG run evidence runs phases concurrently, records canonical order with timestamps and per-phase logs": "passed",
+     "verify-release DAG run evidence publish-guard accepts the DAG result.json phase binding; a missing phase is refused": "passed",
+     "verify-release DAG run evidence refuses PASS when every lane exits 0 but a core chunk has no pass marker": "passed",
+     "verify-release DAG run evidence refuses PASS when the core lanes never published a queue": "passed",
+     "verify-release DAG run evidence first failure stops new phases, prints the failing log tail and never passes": "passed",
+     "verify-release DAG run evidence collect-all: every phase runs, all failures are listed, result.json is failed, exit non-zero": "passed",
+     "verify-release DAG run evidence a phase finishing after the run failed is discarded, never merged into phases": "passed",
+     "verify-release DAG run evidence refuses PASS and says why when the tree mutates mid-run": "passed"
+    }
+   },
+   "tests/release/stagedRelease.test.js": {
+    "sha256": "352bac9b6752591a4003b190ccaf6ac86dcc40a769af3d557da1f8a51c971424",
+    "cases": {
+     "staged release order publishes to next, verifies next, then promotes, then verifies latest, in order": "passed",
+     "staged release order never promotes when verification from next fails": "passed",
+     "staged release resume failed verify then re-run does not republish and continues": "passed",
+     "staged release resume completed ledger is a no-op": "passed",
+     "staged release resume crash after publish landed (intent, no receipt) adopts the registry version": "passed",
+     "staged release resume npm publish exits non-zero but the version landed: adopted, no second publish": "passed",
+     "staged release resume genuine publish failure stops without promoting": "passed",
+     "staged release resume refuses to publish over a version that exists with no ledger intent": "passed",
+     "staged release resume crash between promote intent and receipt: re-run sees latest set and does not re-tag": "passed",
+     "staged release resume refuses a ledger that belongs to another version": "passed"
+    }
+   }
+  }
+ }
+}

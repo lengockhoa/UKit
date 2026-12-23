@@ -1,38 +1,25 @@
-// block-breaker.mjs — respawn/retry circuit breaker for repeated hook BLOCKS.
+// block-breaker.mjs — circuit breaker for repeated hook BLOCKS.
 //
-// Field evidence (4vn, 2026-10-05): one handoff-planner subagent was respawned ~140 times
-// after the SAME PreToolUse refusal (~22M tokens re-read) because every refusal only said
-// "BLOCKED"; the model kept trying a new agent instead of reporting the wall to the user.
-// The chain runner calls `adviseOnBlock()` whenever it is about to emit a block. The Nth
-// identical block (same tool + same normalized reason, within a window) gets a directive
-// appended telling the model to STOP, not retry, and report the reason verbatim.
+// Why (2026-10-05): one subagent was respawned ~140 times after the SAME PreToolUse refusal (~22M tokens). The chain
+// runner calls `adviseOnBlock()` before it emits a block; the Nth identical block (same tool + normalized reason, within
+// a window) also tells the model to STOP, not retry, and report the reason verbatim.
 //
-// Contract: advisory only (never changes allow/deny), fail-open (any error → '' or a short
-// visible note), off-switch `.ukit/storage/config.json` → blockBreaker.enabled=false or
-// env UKIT_BLOCK_BREAKER=0. State: `.ukit/storage/cache/block-breaker.json` (bounded).
+// Contract: advisory only (never changes allow/deny), fail-open (error → '' or a short note), off-switch
+// `.ukit/storage/config.json` → blockBreaker.enabled=false or UKIT_BLOCK_BREAKER=0. State (bounded):
+// `.ukit/storage/cache/block-breaker.json`.
 //
-// Stop reconciliation (task-scoped): when a denial exhausts the threshold, the entry is
-// stamped `exhaustedAt` and scoped to the CURRENT per-session route task identity (the
-// route-state sidecar's taskInstanceId, owner-verified — the same contract as
-// execution-ledger.readSessionRouteState; with no sidecar the scope falls back to
-// `session:<sid>`, never to a global/shared key, so another session's route can never
-// leak in). `readActiveExhaustedBreaker()` lets the stop-coordinator end such a run
-// truthfully (BLOCKED_AND_STOP, never COMPLETE, and never a Stop block that re-asks the
-// denied action) while a changed owner task or an expired window reads as no active
-// denial — a stale breaker never wedges a later task.
+// Stop reconciliation: an exhausted denial is stamped `exhaustedAt` and scoped to the session's current route task
+// (owner-verified taskInstanceId from the sidecar, else `session:<sid>`, never a shared key).
+// `readActiveExhaustedBreaker()` lets the stop-coordinator end such a run as BLOCKED_AND_STOP: never COMPLETE, never a
+// block that re-asks the denied action. A changed task or expired window reads as no active denial.
 //
-// Release is conservative and structural — there is NO reset/delete API and no guard or
-// ledger is disabled by this module: an entry stops matching only when (a) the session's
-// route moves to a different task identity, (b) its window expires (conditions moved on),
-// (c) an authoritative success for the SAME denied condition (same tool + target, explicit
-// exit-0 / is_error:false proof) is recorded, or (d) the stop-coordinator releases a Stop
-// block whose PRIMARY reason carries this exhausted obligation's FULL normalized cause
-// (strict denialCauseMatchesStopReason — no token/path overlap), owned by a releasable
-// block owner (never fail-closed/infrastructure), with no other independent obligation in
-// the merge.
-// Unsupported remediation cases stay escalated: a denial that needs an owner decision
-// (permission, credential, external service) is never auto-released — the breaker stays
-// armed and the stop reports BLOCKED/ESCALATED verbatim.
+// Release is structural; there is NO reset/delete API and no guard or ledger is disabled here. An entry stops matching
+// only when (a) the route moves to another task, (b) its window expires, (c) a proven success (exit 0 / is_error:false)
+// for the same tool + target is recorded, or (d) the stop-coordinator releases a Stop block whose PRIMARY reason carries
+// this obligation's FULL normalized cause (strict denialCauseMatchesStopReason, no token/path overlap), owned by a
+// releasable owner (never fail-closed/infrastructure), with no other independent obligation in the merge.
+// A denial that needs the owner (permission, credential, external service) is never auto-released: the stop reports
+// BLOCKED/ESCALATED verbatim.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,6 +40,10 @@ function readConfig(projectRoot) {
     return { ...BLOCK_BREAKER_DEFAULTS };
   }
 }
+
+// A dispatch refused only because a running one holds the place, the file or the memory: it ends by itself, so it is a wait,
+// never an exhausted obligation and never an owner decision.
+const CAPACITY_WAIT = /subagents already running for this task; wait|is being written by running dispatch|heavy job\(s\) already running|only one runs at a time until memory recovers/;
 
 // Same rule/refusal with a different path/id/number must hash identically.
 export function normalizeBlockReason(reason) {
@@ -160,7 +151,8 @@ export function adviseOnBlock({ projectRoot, payload = {}, reason, now = Date.no
     // Pinned at the FIRST threshold crossing: from here the obligation is exhausted —
     // the stop-coordinator may reconcile against it truthfully. (>= guards against a
     // lowered threshold skipping the exact-equality crossing.)
-    if (entry.count >= cfg.threshold && !entry.exhaustedAt) entry.exhaustedAt = now;
+    const waits = CAPACITY_WAIT.test(String(reason));
+    if (entry.count >= cfg.threshold && !entry.exhaustedAt && !waits) entry.exhaustedAt = now;
     const agent = payload.agent_id || payload.agent_type;
     if (agent && !entry.agents.includes(String(agent)) && entry.agents.length < 50) entry.agents.push(String(agent));
 
@@ -179,6 +171,7 @@ export function adviseOnBlock({ projectRoot, payload = {}, reason, now = Date.no
     fs.renameSync(tmp, file);
 
     if (entry.count < cfg.threshold) return '';
+    if (waits) return `\nUKIT: this ${tool} start has waited ${entry.count} times. Do not start it again until a running subagent or job has finished; do other ready work or wait for that completion, then start it and continue. This is a normal wait: no owner decision is needed, do not end the task for it.\n`;
     const minutes = Math.max(1, Math.round((now - entry.first) / 60_000));
     const agents = entry.agents.length > 1 ? ` across ${entry.agents.length} distinct agents` : '';
     return [

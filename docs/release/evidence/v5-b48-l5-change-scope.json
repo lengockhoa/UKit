@@ -1,0 +1,873 @@
+{
+ "schema": "ukit-b48-l5-change-scope/1",
+ "date": "2026-12-22",
+ "command": "git show <commit> -U0 -- src bin template_project native package.json manifests",
+ "changes": {
+  "master-binding": [
+   {
+    "commit": "c09e033eba583091824253943f8d5f5f9547fbf9",
+    "date": "2026-12-22",
+    "subject": "feat(mission): bind a master to the file it came from; test(trace): managed guidance, package owners and Rust proof close 17 V5-13/15/16 rows",
+    "files": [
+     {
+      "status": "M",
+      "file": "src/cli/commands/mission.js"
+     },
+     {
+      "status": "M",
+      "file": "template_project/.claude/ukit/runtime/mission/closure.mjs"
+     },
+     {
+      "status": "M",
+      "file": "template_project/.claude/ukit/runtime/mission/hooks.mjs"
+     },
+     {
+      "status": "M",
+      "file": "template_project/.claude/ukit/runtime/mission/journal.mjs"
+     },
+     {
+      "status": "M",
+      "file": "template_project/.claude/ukit/runtime/mission/restore.mjs"
+     }
+    ],
+    "exportsBefore": {
+     "src/cli/commands/mission.js": [
+      "printMissionHelp",
+      "runMission"
+     ],
+     "template_project/.claude/ukit/runtime/mission/closure.mjs": [
+      "closureCheck",
+      "wantsPublish"
+     ],
+     "template_project/.claude/ukit/runtime/mission/hooks.mjs": [
+      "COMBINED_RESTORE_CAP",
+      "MASTER_FILE_MAX",
+      "approvalDelayStep",
+      "approvalMarker",
+      "assignmentDepthCues",
+      "assignmentKey",
+      "bashJobStep",
+      "captureStep",
+      "declaredPathProblems",
+      "deriveAssignmentPacket",
+      "dispatchStep",
+      "englishBriefAdvisory",
+      "englishExcerpts",
+      "hasApprovalMarker",
+      "isBackgroundBashResult",
+      "managedSettingsFiles",
+      "missionEnabled",
+      "ompAsyncInfo",
+      "ompJobNoticeStep",
+      "ompNoticeJobs",
+      "parseMasterRef",
+      "playbookStep",
+      "preCompactStep",
+      "readMasterFile",
+      "replyCheckStep",
+      "sessionEndPlaybookStep",
+      "sessionRestoreStep",
+      "taskExcerpts",
+      "todoMirrorStep",
+      "userDirtyFiles",
+      "worktreeClaimStep"
+     ],
+     "template_project/.claude/ukit/runtime/mission/journal.mjs": [
+      "PROMPT_TEXT_CAP",
+      "getPrompt",
+      "listPrompts",
+      "readPromptText",
+      "recordPrompt"
+     ],
+     "template_project/.claude/ukit/runtime/mission/restore.mjs": [
+      "renderRestore"
+     ]
+    },
+    "hunks": [
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "      let text; let masterFile;"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "        else { text = mf.text; masterFile = mf.rel; }"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "      // V5-15: repeating the capture of an unchanged master with nothing said since is the same admission, not a second one",
+       "      // (a second one would add the same requirements again, without their proof).",
+       "      const journal = masterFile && missionId ? await load(projectRoot, 'journal.mjs') : null;",
+       "      const last = journal?.masterBindings ? journal.listPrompts(projectRoot, missionId).filter((p) => p.origin === 'user').at(-1) : null;",
+       "      if (last?.masterFile && last.sessionKey === sessionKey && journal.masterBindings(projectRoot, missionId, [last])[0].state === 'bound' && last.masterFile === masterFile.split(path.sep).join('/')) {",
+       "        log(`[UKit] mission: ${last.masterFile} is already admitted as ${last.promptId}, unchanged; nothing captured.`);",
+       "        return;",
+       "      }",
+       "      const drift = await hooks.captureStep({ projectRoot, payload: { prompt: text, session_id: sessionKey, ukit_harness: 'codex', ...(masterFile ? { ukit_master_file: masterFile } : {}) } });"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+      "added": [
+       "import { getPrompt, listPrompts, masterBindings, readPromptText } from './journal.mjs';"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+      "added": [
+       "    // V5-15: a master file edited after it was captured is not the text these requirements came from.",
+       "    rep.masters = masterBindings(projectRoot, mid);",
+       "    for (const m of rep.masters) if (m.state === 'changed') rep.items.push(`master ${m.file} changed since ${m.promptId} was captured; admit the new text: ukit mission capture --master ${m.file}`);"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+      "added": [
+       "    const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop, masterFile: payload?.ukit_master_file });"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/journal.mjs",
+      "added": [
+       "      ...(typeof input.masterFile === 'string' && input.masterFile ? { masterFile: input.masterFile.split(path.sep).join('/') } : {}),"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/journal.mjs",
+      "added": [
+       "/**",
+       " * V5-15: the admitted master files of a mission. The newest capture of a file binds it by content hash: `bound` while the",
+       " * file on disk is still that text, `changed` once it is not (what was admitted is no longer what the file says), `missing`",
+       " * when it is gone (the journaled copy stays the admitted text).",
+       " */",
+       "export function masterBindings(projectRoot, missionId, prompts = listPrompts(projectRoot, missionId)) {",
+       "  const newest = new Map();",
+       "  for (const p of prompts) if (p.masterFile) newest.set(p.masterFile, p);",
+       "  return [...newest.values()].map((p) => {",
+       "    let state = 'missing';",
+       "    try { state = crypto.createHash('sha256').update(fs.readFileSync(path.join(projectRoot, p.masterFile), 'utf8')).digest('hex') === p.textSha256 ? 'bound' : 'changed'; } catch { /* gone */ }",
+       "    return { file: p.masterFile, promptId: p.promptId, sha256: p.textSha256, state };",
+       "  });",
+       "}",
+       ""
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/restore.mjs",
+      "added": [
+       "import { listPrompts, masterBindings } from './journal.mjs';"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/restore.mjs",
+      "added": [
+       "    for (const m of masterBindings(projectRoot, missionId, prompts).slice(-3)) L.push(`MASTER ${m.file} (${m.promptId}, sha256 ${m.sha256.slice(0, 12)}): ${m.state === 'bound' ? 'unchanged since capture' : m.state === 'changed' ? `CHANGED since capture; admit it first: ukit mission capture --master ${m.file}` : `file is gone; the admitted text is kept (ukit mission raw ${m.promptId})`}`);"
+      ],
+      "removed": 0
+     }
+    ]
+   }
+  ],
+  "later-failure": [
+   {
+    "commit": "ff2524b9e0fdfd8d0801fa9a7168b1251d96f086",
+    "date": "2026-12-22",
+    "subject": "fix(mission): a later failing check on the same state reopens the requirements it covers; installed Lean and Cargo missions close 13 V5-13/16 rows",
+    "files": [
+     {
+      "status": "M",
+      "file": "template_project/.claude/ukit/runtime/mission/closure.mjs"
+     }
+    ],
+    "exportsBefore": {
+     "template_project/.claude/ukit/runtime/mission/closure.mjs": [
+      "closureCheck",
+      "wantsPublish"
+     ]
+    },
+    "hunks": [
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+      "added": [
+       "import { readActive, readEvents, readEventsOfKinds } from './store.mjs';"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+      "added": [
+       "    // V5-13: a check run later on the same state and failing outweighs an earlier pass, until a newer run or proof.",
+       "    const lastRun = new Map();",
+       "    for (const e of readEventsOfKinds(projectRoot, mid, ['verify.run'])) for (const x of e.data?.expected || []) lastRun.set(x.ac, e);",
+       "    for (const [acId, e] of lastRun) {",
+       "      const ac = g.state.acs[acId];",
+       "      if (e.data.status !== 'failed' || ac?.status !== 'verified' || staleAcs.has(acId)) continue;",
+       "      if ((ac.evidence || []).some((ev) => Number(ev.ts) > Number(e.ts))) continue;",
+       "      if (!evidenceStale(projectRoot, { candidate: e.data.candidate, env: e.data.env }, curCand)) staleAcs.set(acId, { files: [], reason: 'later-run-failed' });",
+       "    }"
+      ],
+      "removed": 0
+     }
+    ]
+   },
+   {
+    "commit": "fc9c690d332ac21699fe88e925985d2d2d0c8ff9",
+    "date": "2026-12-22",
+    "subject": "fix(mission): only a contradicting failure reopens a verified requirement (same command or the integrated check)",
+    "files": [
+     {
+      "status": "M",
+      "file": "template_project/.claude/ukit/runtime/mission/closure.mjs"
+     }
+    ],
+    "exportsBefore": {
+     "template_project/.claude/ukit/runtime/mission/closure.mjs": [
+      "closureCheck",
+      "wantsPublish"
+     ]
+    },
+    "hunks": [
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+      "added": [
+       "    // V5-13: a check run later on the same state and failing outweighs an earlier pass, until a newer run or proof. Only a",
+       "    // run that contradicts the pass counts: the integrated `all` check, or the very command the pass rests on."
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+      "added": [
+       "    for (const e of readEventsOfKinds(projectRoot, mid, ['verify.run'])) for (const x of e.data?.expected || []) {",
+       "      const contradicts = e.data.target === 'all' || g.state.acs[x.ac]?.evidence?.some((ev) => String(ev.ref ?? '').slice(0, 400) === e.data.invocation);",
+       "      if (e.data.status !== 'failed' || contradicts) lastRun.set(x.ac, e);",
+       "    }"
+      ],
+      "removed": 1
+     }
+    ]
+   }
+  ],
+  "release-authority": [
+   {
+    "commit": "a3bc734ae9d23ef8a1793045d6aba9ff0bf05a4a",
+    "date": "2026-12-22",
+    "subject": "Bind mission authority reuse to exact release scope",
+    "files": [
+     {
+      "status": "M",
+      "file": "src/cli/commands/mission.js"
+     },
+     {
+      "status": "M",
+      "file": "template_project/.claude/ukit/runtime/mission/plan.mjs"
+     }
+    ],
+    "exportsBefore": {
+     "src/cli/commands/mission.js": [
+      "printMissionHelp",
+      "runMission"
+     ],
+     "template_project/.claude/ukit/runtime/mission/plan.mjs": [
+      "DEFAULT_JOB_DEADLINE_MS",
+      "DEFAULT_MAX_JOB_ATTEMPTS",
+      "PLAN_VERSION",
+      "_planFoldFile",
+      "addEvidence",
+      "clearPlanBlocker",
+      "confirmMutation",
+      "decideExpansion",
+      "decisionValidity",
+      "destinationFromProject",
+      "endJob",
+      "explainMissing",
+      "foldPlan",
+      "grantRelease",
+      "guardCommand",
+      "intendMutation",
+      "isBareAcknowledgement",
+      "jobRecovery",
+      "keepsOwnerStop",
+      "missionOwnerStopFor",
+      "nextStep",
+      "probeGitDestination",
+      "probeGitRemoteDestination",
+      "probeRegistryDestination",
+      "proposeExpansion",
+      "publishChannel",
+      "publishDecision",
+      "readPlan",
+      "reconcile",
+      "recordDecision",
+      "recordRelease",
+      "renderPlan",
+      "renderTrace",
+      "setCandidate",
+      "setNext",
+      "setPlan",
+      "setPlanBlocker",
+      "standingOwnerStop",
+      "startJob",
+      "suspend",
+      "updateMilestone"
+     ]
+    },
+    "hunks": [
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "  log('  plan authority <version> [--action publish] [--channel latest] [--candidate id]  does a recorded grant cover exactly this request? exit 0 = reuse it, 1 = names what differs');"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "    if (r?.reason === 'excluded' || r?.reason === 'effect-not-authorized') { fail(`refused (${r.reason}): this plan ${r.reason === 'excluded' ? `excludes ${r.detail}` : `authorizes only ${r.detail}`}; \"${r.effect}\" was not started. The owner widens it by updating the plan.`); return; }"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "    if (!file) { fail('plan set needs a JSON file {objective, scope?, revision?, milestones:[{id,title,acceptance?,status?,after?}], exclusions?, effects?}'); return; }"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "    const r = await plan.grantRelease({ ...ctx, version: args[0], action: typeof action === 'string' ? action : 'publish', by: typeof by === 'string' ? by : '', channel: typeof channel === 'string' ? channel : '' });",
+       "    done(r, `release grant ${args[0]}${typeof channel === 'string' && channel !== 'latest' ? ` (channel ${channel})` : ''} ${r?.reused ? 'already stands; reused' : 'recorded'}`);",
+       "    return;",
+       "  }",
+       "  if (sub === 'authority') {",
+       "    // V5-16:469: does a recorded grant already cover exactly this action, version, candidate and channel?",
+       "    const str = (v) => (typeof v === 'string' ? v : undefined);",
+       "    const action = str(flag(args, '--action')); const channel = str(flag(args, '--channel')); const candidate = str(flag(args, '--candidate'));",
+       "    if (!args[0]) { fail('plan authority needs a version: ukit mission plan authority <version> [--action publish] [--channel latest] [--candidate id]'); return; }",
+       "    const a = plan.releaseAuthority(plan.readPlan(projectRoot, missionId), { version: args[0], action, channel, candidate });",
+       "    const asked = `${a.action}@${a.version} channel ${a.channel} candidate ${a.candidate.slice(0, 16) || 'none'}`;",
+       "    if (a.reuse) { log(safe(`[UKit] mission plan authority: REUSE ${asked}; ${a.grant.summary || 'recorded grant'} (do not ask again).`)); return; }",
+       "    log(safe(`[UKit] mission plan authority: NOT COVERED ${asked}; ${a.grant ? `closest grant ${a.grant.ref} candidate ${String(a.grant.candidate).slice(0, 16)} differs in ${a.differs.join(', ')}` : a.differs.join(', ')}.`));",
+       "    process.exitCode = 1;"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "        : v.reason === 'excluded' || v.reason === 'effect-not-authorized' ? `[UKit] mission guard: REFUSED - ${v.reason}: \"${v.effect}\" (${v.reason === 'excluded' ? `plan excludes ${v.detail}` : `plan authorizes only ${v.detail}`}). Do not run it.`"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+      "added": [
+       "//        candidate never authorizes this one. An identical standing grant is reused ({ok, reused}), not recorded twice.",
+       "//   releaseAuthority(state, {action?, version, candidate?, channel?}) -> {reuse, grant, differs[]}   exact-match reuse",
+       "//   setPlan exclusions[]/effects[]   side effects the task must not / may cause; intendMutation and guardCommand refuse the rest"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+      "added": [
+       "export async function setPlan({ projectRoot, missionId, objective, scope = '', revision, milestones = [], maxJobAttempts, releaseGates, roleSignals, roleFlow, exclusions, effects, sessionKey = null, controllerGeneration = null } = {}) {"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+      "added": [
+       "    // V5-15:045: what the task must not touch, and the side effects it is authorized to cause (absent = undeclared = no limit).",
+       "    ...(Array.isArray(exclusions) ? { exclusions: exclusions.slice(0, 20).map((x) => clean(x, 160)).filter(Boolean) } : {}),",
+       "    ...(Array.isArray(effects) ? { effects: effects.slice(0, 12).map((x) => clean(x, 40).toLowerCase()).filter(Boolean) } : {}),"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+      "added": [
+       "  { const scope = effectAuthority(st, action, target); if (!scope.ok) return scope; }"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+      "added": [
+       "  // V5-16:469: the exact authority already stands -> reuse it, nothing new is recorded or asked for.",
+       "  const st = projectRoot && missionId ? readPlan(projectRoot, missionId) : null;",
+       "  const held = releaseAuthority(st, { action, version, channel: ch, ...(candidate === undefined ? {} : { candidate }) });",
+       "  if (held.reuse && held.candidate) return { ok: true, reused: true, grant: held.grant };"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+      "added": [
+       "        exclusions: d.exclusions || prev?.exclusions || [], effects: d.effects || prev?.effects || null,"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+      "added": [
+       "const grantRef = (version, channel, action = 'publish') => `${clean(action, 40)}@${clean(version, 40)}${channel && channel !== 'latest' ? `#${clean(channel, 40)}` : ''}`;",
+       "function parseGrant(x) {",
+       "  const m = /^([^@]*)@([^#]*)(?:#(.*))?$/.exec(String(x.ref || ''));",
+       "  return m ? { action: m[1], version: m[2], channel: m[3] || 'latest', candidate: x.candidate || '' } : null;",
+       "}",
+       "// V5-16:469 / V5-01:469: the one place that decides whether a recorded release authority covers a request. It is reused",
+       "// only when action, version, candidate and channel ALL match; otherwise `differs` names what the closest grant is bound to",
+       "// instead. A failed (revoked) record of the same scope that is newer than the grant withdraws it.",
+       "export function releaseAuthority(st, { action = 'publish', version, candidate, channel = 'latest' } = {}) {",
+       "  const want = { action: clean(action, 40), version: clean(version, 40), candidate: clean(candidate ?? st?.candidate?.id ?? '', 80), channel: clean(channel, 40) || 'latest' };",
+       "  let best = null; let revoked = false;",
+       "  for (const x of [...(st?.evidence || [])].reverse()) {",
+       "    if (x.kind !== 'release-grant') continue;",
+       "    const g = parseGrant(x);",
+       "    if (!g) continue;",
+       "    const differs = ['action', 'version', 'candidate', 'channel'].filter((k) => g[k] !== want[k]);",
+       "    if (!x.ok) { if (!differs.length && !best?.reuse) revoked = true; continue; }",
+       "    if (!differs.length && !revoked) return { reuse: true, ...want, grant: x, differs: [] };",
+       "    if (differs.length && (!best || differs.length < best.differs.length)) best = { grant: x, differs };",
+       "  }",
+       "  return { reuse: false, ...want, grant: best?.grant || null, differs: revoked ? ['revoked'] : best?.differs || ['none-recorded'] };",
+       "}",
+       "",
+       "// V5-15:045 / :035: a plan that declares exclusions or effects binds the side effects recorded or guarded under it. The",
+       "// effect is the git verb or 'publish' when the action is such a command, else the action's first word.",
+       "export function effectOf(action) {",
+       "  const text = String(action ?? '');",
+       "  const hit = SIDE_EFFECT.map(([re, kind]) => [re.exec(text), kind]).find(([m]) => m);",
+       "  return hit ? (hit[1] === 'git' ? hit[0][1] : 'publish') : clean(text, 200).split(/[\\s@:]/)[0].toLowerCase();",
+       "}",
+       "export function effectAuthority(st, action, target = '') {",
+       "  const effect = effectOf(action);",
+       "  const to = clean(target, 200);",
+       "  const hit = (st?.exclusions || []).find((x) => x.toLowerCase() === effect || (to && (to === x || to.startsWith(x.endsWith('/') ? x : `${x}/`))));",
+       "  if (hit) return { ok: false, reason: 'excluded', effect, detail: hit };",
+       "  if (st?.effects && !st.effects.includes(effect)) return { ok: false, reason: 'effect-not-authorized', effect, detail: st.effects.join(', ') || 'none' };",
+       "  return { ok: true, effect };",
+       "}",
+       ""
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+      "added": [
+       "  // A release grant authorizes one action on one version of one candidate (V5-14): releaseAuthority.",
+       "  const missing = requiredEvidence.filter((k) => (k === 'release-grant'",
+       "    ? !releaseAuthority(st, { version, channel }).reuse",
+       "    : !st.evidence.some((x) => x.kind === k && x.ok && !x.stale && x.candidate === cur)));"
+      ],
+      "removed": 4
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+      "added": [
+       "  { // every side effect in a compound command is checked against the plan's own exclusions and authorized effects",
+       "    for (const [re, kind] of SIDE_EFFECT) for (const m of text.matchAll(new RegExp(re.source, 'g'))) {",
+       "      const scope = effectAuthority(st, kind === 'git' ? `git ${m[1]}` : 'npm publish');",
+       "      if (!scope.ok) return { allowed: false, kind, reason: scope.reason, effect: scope.effect, detail: scope.detail };",
+       "    }",
+       "  }"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+      "added": [
+       "  if (st.exclusions?.length || st.effects) L.push(`- scope: excluded ${st.exclusions?.join(', ') || 'none'}; authorized effects ${st.effects ? st.effects.join(', ') || 'none' : 'undeclared'}`.slice(0, 260));"
+      ],
+      "removed": 0
+     }
+    ]
+   }
+  ],
+  "verification-record": [
+   {
+    "commit": "8ee2687f56d8ac56a21d9914bcbe1c0b4ff289cc",
+    "date": "2026-12-22",
+    "subject": "feat(cargo,mission): plan release-profile tests, keep run output in verification records; close 23 V5-16 rows",
+    "files": [
+     {
+      "status": "M",
+      "file": "src/cli/commands/mission.js"
+     },
+     {
+      "status": "M",
+      "file": "template_project/.claude/skills/rust/SKILL.md"
+     },
+     {
+      "status": "M",
+      "file": "template_project/.claude/ukit/index/verification-plan.mjs"
+     },
+     {
+      "status": "M",
+      "file": "template_project/.claude/ukit/index/verify-context.mjs"
+     }
+    ],
+    "exportsBefore": {
+     "src/cli/commands/mission.js": [
+      "printMissionHelp",
+      "runMission"
+     ],
+     "template_project/.claude/ukit/index/verification-plan.mjs": [
+      "cargoTestCommandFor",
+      "deriveCargoCommands",
+      "deriveVerificationPlan",
+      "gatedFeatures",
+      "nestedCargoFingerprintEntries",
+      "parseCargoFeatures",
+      "parseCargoPackageName",
+      "parseToolchainChannel",
+      "resetVerificationPlanCache",
+      "selectTestsViaUve",
+      "workspaceOwns"
+     ],
+     "template_project/.claude/ukit/index/verify-context.mjs": []
+    },
+    "hunks": [
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "const lastLines = (text) => String(text).trim().split('\\n').slice(-3).join(' | ');"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "  const startedAt = Date.now();"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "  const durationMs = Date.now() - startedAt;"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "  return { exitCode, timedOut, startedAt, durationMs, sha: createHash('sha256').update(out).digest('hex').slice(0, 12), tail: lastLines(out).slice(0, 240), output: lastLines(res.stdout || out).slice(-240) };"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "                observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha, output: safe(run.output), startedAt: run.startedAt, durationMs: run.durationMs },"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "      // An AC resting only on free-text receipts does not satisfy the closure audit: `all` proves it with the real run.",
+       "      const claimOnly = (a) => Boolean(a.evidence?.length) && a.evidence.every((e) => e.kind === 'receipt' && e.runBound?.exitCode !== 0 && !e.files?.length && !e.jobId && !e.worktree);"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/cli/commands/mission.js",
+      "added": [
+       "        if (target === 'all') ids = Object.values(st.acs).filter((a) => a.status !== 'verified' || staleAc(a, st) || (kind !== 'receipt' && claimOnly(a))).map((a) => a.id);"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/skills/rust/SKILL.md",
+      "added": [
+       "- Profile: `cargo test` runs the dev profile (`debug_assertions` on). Code gated by `cfg(debug_assertions)` also gets a `cargo test --release` run."
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verification-plan.mjs",
+      "added": [
+       "// `cargo test` builds the dev profile, where debug_assertions is on: code gated on it has a release branch no default run compiles.",
+       "export const profileGated = (source) => /\\bcfg(?:_attr)?!?\\s*\\([^\\n]*\\bdebug_assertions\\b/.test(String(source ?? ''));",
+       ""
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verification-plan.mjs",
+      "added": [
+       "  const profileCommands = [];"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verification-plan.mjs",
+      "added": [
+       "    const source = await readText(path.join(rootDir, target));",
+       "    const gated = gatedFeatures(source).filter((f) => declared.includes(f)).sort();"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verification-plan.mjs",
+      "added": [
+       "    if (profileGated(source)) profileCommands.push(base.replace(' test -p ', ' test --release -p '));"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verification-plan.mjs",
+      "added": [
+       "  // Default-feature runs first (bounded to 2), then at most one feature-gated and one release-profile run for the edited code."
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verification-plan.mjs",
+      "added": [
+       "  const withFeatures = [...unique_, ...[...new Set(featureCommands)].slice(0, 1), ...[...new Set(profileCommands)].slice(0, 1), ...depCmds.slice(0, 2)];"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "added": [
+       "  // The compact line hides commands past the limit; a Rust plan names them, since the dependent-crate run comes last.",
+       "  if (plan.reasons?.includes('cargoProject') && plan.commands.length > VERIFY_COMMAND_DISPLAY_LIMIT) {",
+       "    console.log(`moreCommands: ${plan.commands.slice(VERIFY_COMMAND_DISPLAY_LIMIT).join(' | ')}`);",
+       "  }"
+      ],
+      "removed": 0
+     }
+    ]
+   }
+  ],
+  "retirement": [
+   {
+    "commit": "f8adfabf6cb94449e656e7d04ccbb68d22603925",
+    "date": "2026-12-22",
+    "subject": "fix(update,uninstall): a failed update can be retried fully, uninstall keeps the owner's settings; close 23 rows (V5-13, V5-15)",
+    "files": [
+     {
+      "status": "M",
+      "file": "src/core/diffPlan.js"
+     },
+     {
+      "status": "M",
+      "file": "src/core/installJournal.js"
+     },
+     {
+      "status": "M",
+      "file": "src/core/uninstall.js"
+     },
+     {
+      "status": "M",
+      "file": "src/core/updateSafety.js"
+     }
+    ],
+    "exportsBefore": {
+     "src/core/diffPlan.js": [
+      "RETIRED_UKIT_HOOK_SCRIPTS",
+      "SETTINGS_DEFAULTS_MIGRATION_ID",
+      "SETTINGS_DEFAULTS_MIGRATION_V1_ID",
+      "SETTINGS_DEFAULTS_MIGRATION_V2_ID",
+      "diffInstallPlan",
+      "isUkitManagedHook",
+      "mergeSettingsJson",
+      "settingsDefaultsMigrationKeys"
+     ],
+     "src/core/installJournal.js": [
+      "InstallJournal",
+      "JOURNAL_SCHEMA_VERSION",
+      "describeInterruption",
+      "isDisposableConsumer",
+      "journalPathFor",
+      "readJournal",
+      "recordGlobalRollback"
+     ],
+     "src/core/uninstall.js": [
+      "uninstallUkit"
+     ],
+     "src/core/updateSafety.js": [
+      "SNAPSHOT_KEEP",
+      "createUpdateSnapshot",
+      "preflightUpdate",
+      "restoreUpdateSnapshot"
+     ]
+    },
+    "hunks": [
+     {
+      "file": "src/core/diffPlan.js",
+      "added": [
+       "// Uninstall view of the shared file: what is left once UKit's own entries are taken out (the reverse of the ownership",
+       "// model above). `null` = nothing of the owner's is in there, so the file can go. An unreadable file is kept as it is.",
+       "export function ownerSettingsRemainder(currentContent, templateContent, { gatewayDefaults = {}, shippedDefaults = null } = {}) {",
+       "  const current = parseSettingsJson(currentContent);",
+       "  const template = parseSettingsJson(templateContent);",
+       "  if (!current || !template) return currentContent;",
+       "  const same = (a, b) => JSON.stringify(canonicalize(a)) === JSON.stringify(canonicalize(b));",
+       "  const left = {};",
+       "  for (const [key, value] of Object.entries(current)) {",
+       "    if (BLOCKED_KEYS.has(key)) continue;",
+       "    if (key === 'hooks') {",
+       "      const names = renderedHookBasenames(template.hooks);",
+       "      const hooks = {};",
+       "      for (const [event, groups] of Object.entries(isPlainObject(value) ? value : {})) {",
+       "        const kept = (Array.isArray(groups) ? groups : [])",
+       "          .map((g) => ({ ...g, hooks: (Array.isArray(g?.hooks) ? g.hooks : []).filter((h) => !isUkitManagedHook(h, names)) }))",
+       "          .filter((g) => g.hooks.length > 0);",
+       "        if (kept.length > 0) hooks[event] = kept;",
+       "      }",
+       "      if (Object.keys(hooks).length > 0) left.hooks = hooks;",
+       "    } else if (key === 'env' && isPlainObject(value)) {",
+       "      const env = Object.fromEntries(Object.entries(value)",
+       "        .filter(([k, v]) => !(k in (template.env ?? {})) && !(k in gatewayDefaults && String(gatewayDefaults[k]) === String(v))));",
+       "      if (Object.keys(env).length > 0) left.env = env;",
+       "    } else if (key === 'permissions' && isPlainObject(value)) {",
+       "      const permissions = {};",
+       "      for (const [pKey, pValue] of Object.entries(value)) {",
+       "        const shipped = template.permissions?.[pKey];",
+       "        if (PERMISSION_LIST_KEYS.has(pKey) && Array.isArray(pValue)) {",
+       "          const own = pValue.filter((item) => !(Array.isArray(shipped) ? shipped : []).some((t) => same(t, item)));",
+       "          if (own.length > 0) permissions[pKey] = own;",
+       "        } else if (!same(pValue, shipped ?? null)) permissions[pKey] = pValue;",
+       "      }",
+       "      if (Object.keys(permissions).length > 0) left.permissions = permissions;",
+       "    } else if (!(key in template) || !(same(value, template[key]) || same(value, shippedDefaults?.[key] ?? null))) {",
+       "      left[key] = value;",
+       "    }",
+       "  }",
+       "  return Object.keys(left).length > 0 ? `${JSON.stringify(left, null, 2)}\\n` : null;",
+       "}",
+       ""
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/core/installJournal.js",
+      "added": [
+       "/**",
+       " * A rolled-back update put its deleted files back, so its prune records no longer describe the disk: left in place they",
+       " * would make the retry skip those retired files for good. Keep only the records that predate the update. Never throws.",
+       " */",
+       "export async function rewindJournalPrunes(installMetaPath, keepPaths = []) {",
+       "  try {",
+       "    const file = journalPathFor(installMetaPath);",
+       "    const data = await readJsonIfExists(file);",
+       "    if (!Array.isArray(data?.pruned) || data.pruned.length === 0) return false;",
+       "    const keep = new Set(keepPaths);",
+       "    await writeJson(file, { ...data, pruned: data.pruned.filter((e) => keep.has(e?.p)) });",
+       "    return true;",
+       "  } catch {",
+       "    return false;",
+       "  }",
+       "}",
+       ""
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/core/uninstall.js",
+      "added": [
+       "  writeFileAtomic,"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/core/uninstall.js",
+      "added": [
+       "import { ownerSettingsRemainder } from './diffPlan.js';",
+       "import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/core/uninstall.js",
+      "added": [
+       "  // .claude/settings.json is user-shared too: take out UKit's hooks and defaults, keep the owner's. An edit made after",
+       "  // the last install lands in preservedOwnerEdited; it gets the same treatment, or its hooks would call deleted scripts.",
+       "  const settingsAbs = path.join(projectRoot, '.claude', 'settings.json');",
+       "  let settingsRewrite = null;",
+       "  const settingsIdx = regularPaths.findIndex((p) => p.abs === settingsAbs);",
+       "  const settingsEdited = preservedOwnerEdited.indexOf(settingsAbs);",
+       "  if (settingsIdx !== -1 || settingsEdited !== -1) {",
+       "    const isFile = await fs.lstat(settingsAbs).then((st) => st.isFile(), () => false);",
+       "    const currentText = isFile ? await fs.readFile(settingsAbs, 'utf8').catch(() => null) : null;",
+       "    const template = await fs.readFile(path.join(PACKAGE_ROOT, 'template_project', '.claude', 'settings.json'), 'utf8').catch(() => null);",
+       "    if (currentText !== null) {",
+       "      const text = ownerSettingsRemainder(currentText, template, {",
+       "        gatewayDefaults: GATEWAY_RESILIENCE_ENV_DEFAULTS,",
+       "        shippedDefaults: installData.settingsShippedDefaults ?? null,",
+       "      });",
+       "      if (text === null && settingsEdited !== -1) {",
+       "        preservedOwnerEdited.splice(settingsEdited, 1);",
+       "        regularPaths.push({ abs: settingsAbs, recursive: false });",
+       "      } else if (text !== null) {",
+       "        if (settingsIdx !== -1) regularPaths.splice(settingsIdx, 1);",
+       "        if (settingsEdited === -1) preservedOwnerEdited.push(settingsAbs);",
+       "        if (text !== currentText) settingsRewrite = text;",
+       "      }",
+       "    }",
+       "  }",
+       ""
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/core/uninstall.js",
+      "added": [
+       "  if (settingsRewrite !== null && await hasSymlinkedParent(projectRoot, settingsAbs)) {",
+       "    console.warn('[UKit] Refusing to rewrite .claude/settings.json: a parent directory is a symlink.');",
+       "  } else if (settingsRewrite !== null) {",
+       "    await writeFileAtomic(settingsAbs, settingsRewrite);",
+       "  }"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/core/updateSafety.js",
+      "added": [
+       "import { readJournal, rewindJournalPrunes } from './installJournal.js';"
+      ],
+      "removed": 0
+     },
+     {
+      "file": "src/core/updateSafety.js",
+      "added": [
+       "  // Paths an earlier interrupted run already deleted: they stay deleted-once even if this update is rolled back.",
+       "  const journal = await readJournal(path.join(projectRoot, INSTALL_META_REL));",
+       "  const prunedBefore = (Array.isArray(journal?.pruned) ? journal.pruned : []).filter((e) => e?.done && typeof e.p === 'string').map((e) => e.p);",
+       "  const manifest = { version: 1, createdAt: new Date(now).toISOString(), previousGlobalVersion, files, prunedBefore };"
+      ],
+      "removed": 1
+     },
+     {
+      "file": "src/core/updateSafety.js",
+      "added": [
+       "  await rewindJournalPrunes(path.join(projectRoot, INSTALL_META_REL), manifest.prunedBefore ?? []);",
+       ""
+      ],
+      "removed": 0
+     }
+    ]
+   }
+  ]
+ }
+}

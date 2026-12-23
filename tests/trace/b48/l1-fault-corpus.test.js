@@ -125,7 +125,7 @@ describe('seeded faults', () => {
   }, 300_000);
 
   it('UVE:379 UVE:380 the corpus opens the gate and says what it does not prove; one missed failure in it closes the gate again', async () => {
-    const dir = path.join(p.root, 'docs/release/uve-evidence'); const at = (over) => writeShadow(p.root, over, { over: { universe: 13 } }); const probe = { nativeProbe: async () => true };
+    const dir = path.join(p.root, 'docs/release/uve-evidence'); fs.mkdirSync(dir, { recursive: true }); const at = (over) => writeShadow(p.root, over, { over: { universe: 13 } }); const probe = { nativeProbe: async () => true };
     at(results); const good = await evaluateGate(p.root, probe); expect([good.open, good.reasons]).toEqual([true, []]); expect(good.stats).toMatchObject({ comparisons: 20, detected: 18, misses: 0 }); expect(readGate(p.root)).toMatchObject({ open: true, reason: expect.stringMatching(/20 shadow comparisons, 0 confirmed misses; a miss in a change unlike these stays possible$/) });
     const lost = results.map((r) => (r.id === 1 ? { ...r, falseNegatives: [T('invoice')] } : r)); at(lost);
     expect(readGate(p.root).open).toBe(false); // the old approval does not outlive its evidence

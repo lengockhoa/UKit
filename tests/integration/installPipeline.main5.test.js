@@ -450,7 +450,7 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
 
     // A damaged artifact is noticed by its digest and rebuilt, so the question is answered instead of coming back empty.
     expect(stdout).toContain('[ukit:index:query] stale index refreshed');
-    expect(stdout).toContain('src/core/fileOps.js');
+    expect(stdout).toMatch(/1\. src\/core\/fileOps\.js /);
     expect(JSON.parse(await fs.readFile(path.join(currentDir(), '.cache', 'index', 'files.json'), 'utf8')).items.map((f) => f.filePath)).toContain('src/core/fileOps.js');
   });
 

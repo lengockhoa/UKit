@@ -76,7 +76,7 @@ export const ROUTE_CATALOG = [
     path: '.claude/skills/postgres/SKILL.md',
     order: 4.5,
     signals: [
-      { type: 'prompt', regex: /\b(sql|postgres|postgresql|migration|schema|trigger|stored (?:procedure|function)|materialized view|query plan|explain|(?:create|alter|drop|truncate) (?:or replace )?(?:table|view|index|function))\b/i, score: 5 },
+      { type: 'prompt', regex: /\b(sql|postgres|postgresql|migration|schema|trigger|stored (?:procedure|function)|materialized view|query plan|explain (?:analy[sz]e|verbose|select|plans?|output)|(?:create|alter|drop|truncate) (?:or replace )?(?:table|view|index|function))\b/i, score: 5 },
       { type: 'command', regex: /\b(psql|prisma|drizzle|knex|sequelize|typeorm)\b/i, score: 4 },
       { type: 'file', regex: /\.(?:sql|psql)$/i, score: 5 },
       { type: 'file', regex: /(?:^|\/)(?:SQL\/|sql\/|database\/|db\/|migrations?\/|prisma\/schema\.prisma$)/i, score: 4 },
@@ -100,7 +100,7 @@ export const ROUTE_CATALOG = [
     path: '.claude/skills/sql-optimization-patterns/SKILL.md',
     order: 16,
     signals: [
-      { type: 'prompt', regex: /\b(explain(?: analyze)?|query plan|seq scan|full table scan|table scan|n\+1|pg_stat_statements)\b/i, score: 7 },
+      { type: 'prompt', regex: /\b(explain (?:analy[sz]e|verbose|select|plans?|output)|query plan|seq scan|full table scan|table scan|n\+1|pg_stat_statements)\b/i, score: 7 },
       { type: 'prompt', regex: /\b(slow query|slow sql|query performance|index tuning|covering index|database latency|query latency|performance bottleneck)\b/i, score: 6 },
       { type: 'command', regex: /\bexplain(?: analyze)?\b|\bpg_stat_statements\b/i, score: 5 },
       { type: 'file', regex: /\.(?:sql|psql)$/i, score: 2 },
@@ -114,8 +114,9 @@ export const ROUTE_CATALOG = [
       { type: 'prompt', regex: /\b(auth|authorization|permission|secret|token|security|validation|sanitize|injection|xss|csrf)\b/i, score: 4 },
       { type: 'prompt', regex: /(\b(security (scan|audit|review)|vulnerabilit(y|ies)|cve-?\d*|pentest|penetration test|hacked|breach)\b|b[aả]o m[aậ]t|l[ỗo] h[ổo]ng|b[ịi] hack|qu[ée]t b[aả]o m[aậ]t)/i, score: 6 },
       // a plain "scan the project" request is a security scan ("scan cho tôi project", "quét dự án", "scan my repo"),
-      // unless it names another purpose ("scan the repo for unused files")
-      { type: 'prompt', regex: /(?!(?![^.!?\n]*(?:secur|vuln|cve|b[aả]o m[aậ]t|l[ỗo] h[ổo]ng))[^.!?\n]*\b(?:unused|dead[- ]code|todos?|fixme|performance|slow|typos?|duplicat\w*|large files?|coverage|lint|formatting|unreferenced|orphan\w*|c[oô]ng n[oợ]|tr[uù]ng l[aặ]p|d[uư] th[uừ]a|kh[oô]ng d[uù]ng)(?![\p{L}\p{N}]))(?:\bscan\b(?:\s+\S+){0,3}?\s+(?:project|repo|repository|codebase|source|d[ựu] [áa]n)\b|\bqu[ée]t\s+(?:cho\s+t[ôo]i\s+|gi[úu]p\s+(?:t[ôo]i\s+)?)?(?:project|repo|codebase|source|code|d[ựu] [áa]n))/iu, score: 6 },
+      // unless it names another purpose ("scan the repo for unused files");
+      // the look-ahead starts only at the verb and is bounded, so a long one-line prompt stays cheap
+      { type: 'prompt', regex: /(?=scan\b|qu[ée]t\s)(?!(?![^.!?\n]{0,300}(?:secur|vuln|cve|b[aả]o m[aậ]t|l[ỗo] h[ổo]ng))[^.!?\n]{0,300}\b(?:unused|dead[- ]code|todos?|fixme|performance|slow|typos?|duplicat\w*|large files?|coverage|lint|formatting|unreferenced|orphan\w*|c[oô]ng n[oợ]|tr[uù]ng l[aặ]p|d[uư] th[uừ]a|kh[oô]ng d[uù]ng)(?![\p{L}\p{N}]))(?:\bscan\b(?:\s+\S+){0,3}?\s+(?:project|repo|repository|codebase|source|d[ựu] [áa]n)\b|\bqu[ée]t\s+(?:cho\s+t[ôo]i\s+|gi[úu]p\s+(?:t[ôo]i\s+)?)?(?:project|repo|codebase|source|code|d[ựu] [áa]n))/iu, score: 6 },
       { type: 'command', regex: /\b(audit|npm audit|pnpm audit|yarn audit)\b/i, score: 3 },
       { type: 'file', regex: /\b(auth|security|secret|token|permission|credential|session)\b/i, score: 3 },
     ],
@@ -402,7 +403,19 @@ export async function listCustomSkillIds(projectRoot, catalogIds = []) {
     .slice(0, MAX_CUSTOM_SKILLS);
 }
 
-// Route entries (same shape as ROUTE_CATALOG) for custom skills that declare triggers.
+// An owner skill without `triggers:` still routes, but only on evidence that names it: its compound id (as written or
+// with every word of it in the prompt) or a file path its description mentions. Loose description words never route.
+function derivedSkillSignals(id, head) {
+  const signals = [];
+  const words = id.toLowerCase().split(/[-_.]+/).filter((w) => w.length >= 3);
+  if (words.length >= 2) signals.push({ type: 'prompt', regex: new RegExp(`^${words.map((w) => `(?=[\\s\\S]*(?<![\\p{L}\\d])${escapeRe(w)}(?![\\p{L}\\d]))`).join('')}`, 'iu'), score: 6 });
+  const description = /^description\s*:([\s\S]*?)(?=^[\w-]+\s*:|^---)/m.exec(head)?.[1] ?? '';
+  const files = [...new Set(description.match(/[\w@.-]+(?:\/[\w@.-]+)+\.\w{1,8}\b/g) ?? [])].slice(0, MAX_TRIGGERS);
+  if (files.length) signals.push({ type: 'prompt', regex: new RegExp(`(?<![\\w/-])(?:${files.map((f) => escapeRe(f.toLowerCase())).join('|')})(?![\\w-])`, 'i'), score: 6 });
+  return signals;
+}
+
+// Route entries (same shape as ROUTE_CATALOG) for custom skills: declared triggers, else the name/file signals above.
 export async function loadCustomSkillEntries(projectRoot, catalogIds = []) {
   const ids = await listCustomSkillIds(projectRoot, catalogIds);
   const entries = [];
@@ -422,7 +435,11 @@ export async function loadCustomSkillEntries(projectRoot, catalogIds = []) {
       continue;
     }
     const triggers = parseSkillTriggers(head);
-    if (triggers.length === 0) continue;
+    if (triggers.length === 0) {
+      const signals = derivedSkillSignals(id, head);
+      if (signals.length) entries.push({ id, path: rel, order: 100 + entries.length, contextMode: 'indexed', custom: true, signals });
+      continue;
+    }
     // Declared triggers route; the bare directory id joins them only when it is a compound name (a-b / a_b):
     // a short single-word id like `api` would fire on any prose that mentions the word.
     const phrases = [...new Set([...(/[-_]/.test(id) ? [id] : []), ...triggers])]

@@ -17,6 +17,10 @@ export function foldText(s) {
   return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/gi, 'd').toLowerCase();
 }
 
+// A bare "go on" / "tiếp tục" / "ok" asks for nothing new: it resumes the recorded work.
+const GO_ON = /^(?:(?:ok|okay|oke|yes|yeah|vang|co|dong y|duoc|please|continue|go on|go ahead|proceed|carry on|keep going|resume|(?:lam |chay )?tiep(?: tuc)?(?: lam)?|di|nhe|nha|thoi|nao)[\s,.!]*)+$/;
+export const isBareContinuation = (text) => String(text ?? '').length <= 60 && GO_ON.test(foldText(text).trim());
+
 // R8-5: tone-bearing words whose folded form collides with a command word (cảm/cấm, đúng/đừng,
 // thấy/thay, đối/đổi, dùng/dung, lắm/lam). Rename them on the accented NFC text BEFORE folding so
 // the intent regexes never see the colliding spelling; fully unaccented input is untouched.
@@ -58,11 +62,14 @@ const RE = {
   statusQuestion: /\b(?:da|xong|fix|sua|chay|lam|done)\b.*\bchua\s*[?!.]*$|\b(?:toi dau|den dau|the nao|ra sao|sao) roi\s*[?!.]*$|\btien do\b.*\b(?:roi|the nao|ra sao)\b|\broi sao\s*[?!.]*$|^(?:sao|tai sao) (?:van|lai|chua|khong|ko|con)\b|^(?:is it|are we|is this) (?:done|finished|ready)\b/,
   imperative: /\b(?:implement|add|fix|create|make|build|change|update|remove|delete|write|refactor|include|replace|rename|move|thay|doi|them|sua|xoa|tao|lam|cap nhat|viet)\b/,
   supersede: /\b(?:instead of|no longer|rather than|replace|replaced|switch from|change\b.+\bto|thay vi|khong con|doi\b.+\bsang|doi\b.+\bthanh|bo\b.+\bdung)\b/,
-  defect: /\b(?:fix|bug|bugs|broken|crash|crashes|regress\w*|fails?|failing|loi|hong|khong chay|sua loi)\b/,
+  // folded "trả lời" (answer) ends in the same letters as "lỗi" (error)
+  defect: /\b(?:fix|bug|bugs|broken|crash|crashes|regress\w*|fails?|failing|(?<!tra )loi|hong|khong chay|sua loi)\b/,
   extend: /\b(?:also|include|including|plus|additionally|as well|in addition|them|cung|bao gom|nua)\b/,
   edit: /\b(?:update|modify|change|edit|refine|improve|adjust|sua|cap nhat|chinh)\b/,
   priority: /\b(?:urgent|asap|critical|highest priority|high priority|top priority|priority|first|uu tien|gap|truoc tien)\b/,
-  prohibition: /\b(?:khong duoc|never|must not|mustn't|do not|don't|should not|shouldn't|cannot|can't|no\s+\w+\s+allowed)\b/,
+  prohibition: /\b(?:khong duoc|never|must not|mustn't|do not|don't|should not|shouldn't|cannot|can't|no\s+\w+\s+allowed)\b|\b(?:change|edit|modify|touch|write|create|delete)\s+(?:nothing|no\s+(?:files?|code|source))\b|\bno\s+(?:sub-?)?agents?\b|^(?:answer|reply|report|read)[ -]only[.!]?$|\bkhong (?:thay doi|sua|chinh sua|cham|tao|xoa)\s+(?!duoc\b)(?:[\w-]+\s+){0,3}(?:nao|gi)\b/,
+  // "What does add() return?" asks; its "add" is a name, not an order. "What about adding …" and "Can you add …" stay orders.
+  asks: /^(?:what(?! (?:about|if)\b)|which|who|whom|where|when|does|did|how (?:many|much|does|do|is|are|did)|why (?:is|are|does|did|was|were))\b[^?]*\?\s*$/,
   // V5-01: advisory wording. A suggestion stays context until the owner adopts it (a later imperative prompt).
   suggestion: /^(?:(?:you|we|i|one|it|ban)\s+)?(?:(?:could|might|may)\b(?!\s+(?:you|u|we|i)\b)|consider|optionally|alternatively|suggest\w*|for example|for instance|e\.?g\b|can ?nhac|goi y|co the (?:d?uung|dung|can nhac|thu)|phuong an (?:khac|thay the)|vi du)|\b(?:may|might) want to\b|\b(?:could|can) optionally\b|\bone (?:alternative|option|idea)\b|\b(?:alternative|option) (?:is|would be)\b|\b(?:we|i) (?:suggest|recommend)\b|\bnen can nhac\b|\bgoi y\b|\bphuong an (?:khac|thay the)\b/,
   decision: /^(?:(?:accepted |final )?decision|decided|agreed|(?:we|i) (?:have )?(?:decided|agreed)|it (?:is|was|has been) (?:decided|agreed)|da quyet dinh|quyet dinh|da thong nhat|thong nhat)\b/,
@@ -105,6 +112,7 @@ function isStatusQuestion(f) {
 function kindOf(segment) {
   const f = foldIntent(segment);
   if (isStatusQuestion(f)) return 'question';
+  if (RE.asks.test(f) && !f.split(CLAUSE_SPLIT).some((c) => IMPERATIVE_START.test(c.trim()))) return 'question';
   const raw = String(segment).normalize('NFC').toLowerCase();
   if ((RE.question.test(f) || RE.viQuestionTail.test(f)) && !RE.imperative.test(f)) return 'question';
   // R8-4: an accented tail particle ("... đã fix rồi chứ") is a question unless some clause STARTS with an order.
@@ -143,6 +151,14 @@ export function isRestrictionReq(kind, text) {
     // "…, but deploy") is a positive order, whatever its verb, so the requirement stays work.
     return clauses.length > 0 && clauses.every((c) => RE.prohibition.test(c) || isProhibition(c, c));
   } catch { return false; }
+}
+
+// Limits on how one request is answered ("answer only", "change nothing", "no subagent"). They bind the session they were
+// said in; another session of the same mission does not inherit them.
+const TURN_LIMIT = /^(?:answer|reply|report|read)[ -]only$|^(?:do not |don't |never )?(?:change|edit|modify|touch|write|create|delete)\s+(?:nothing|(?:no|any)\s+(?:files?|code|source)|anything)$|\b(?:no|not use(?: any| a)?|never use(?: any| a)?)\s+(?:sub-?)?agents?$/;
+export function isTurnLimit(text) {
+  const c = foldIntent(String(text ?? '')).split(RESTRICTION_SPLIT).map((x) => x.replace(/[.!\s]+$/, '').trim()).filter(Boolean);
+  return c.length > 0 && c.every((x) => TURN_LIMIT.test(x));
 }
 
 /** Current classifier verdict for one requirement text (used to re-check requirements stored by an older version). */
@@ -212,7 +228,10 @@ function splitSegments(text) {
     if (h && !headingIsOrder(h[1])) continue;
     const clean = (h ? h[1] : line).replace(/^\s*(?:>\s?)+/, '').replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '').trim();
     if (!clean) continue;
-    for (const s of clean.split(/(?<=[.!?;])\s+/)) {
+    // A command quoted in backticks is one unit: `tool . --flag` or `a; b` must not become two requirements.
+    const spans = [...clean.matchAll(/`[^`]*`/g)].map((m) => [m.index, m.index + m[0].length]);
+    const cuts = [...clean.matchAll(/(?<=[.!?;])\s+/g)].filter((m) => !spans.some(([from, to]) => m.index > from && m.index < to));
+    for (const s of [...cuts, { index: clean.length }].map((m, i) => clean.slice(i ? cuts[i - 1].index : 0, m.index))) {
       const t = s.trim().replace(/[.;]+$/, '').trim();
       if (t.length >= 3) out.push(t);
     }
@@ -239,10 +258,19 @@ export function advisoryClause(segment) {
   } catch { return null; }
 }
 
+// A prompt that is only "go on" or "ok" orders nothing new: as a requirement it could never be proven and would keep the
+// mission open. The words still reach the journal and the STOP rules, which read the prompt itself.
+const BARE_GO_ON = /^(?:(?:ok|oke|okay|yes|vang|da|roi|please|continue|go on|go ahead|carry on|keep going|proceed|resume|(?:chay |lam )?tiep(?: tuc)?)(?: (?:di|nhe|nha|luon|thoi|a|please|cho toi|cho anh|cho em))*[\s,.!]*)+$/;
+export const isBareGoOn = (text) => { const t = String(text ?? '').trim(); return t.length <= 80 && BARE_GO_ON.test(foldText(t)); }; // the length cap bounds backtracking
+
+// "…? Use `ls src` to answer." tells how to answer the question beside it; it is no work of its own to verify.
+const HOW_TO_ANSWER = /\b(?:(?:de|roi|va) (?:tra loi|kiem tra roi tra loi)|(?:to|and|then) answer)\b/;
+const answersQuestion = (seg) => { const f = foldIntent(seg); return HOW_TO_ANSWER.test(f) && !RE.imperative.test(f); };
+
 export function extractRequirements(text) {
   try {
     const src = String(text ?? '');
-    const requirements = splitSegments(src).map((seg) => ({
+    const requirements = (isBareGoOn(src) ? [] : splitSegments(src)).map((seg) => ({
       text: seg, kind: kindOf(seg),
       priority: RE.priority.test(foldText(seg)) ? 'high' : 'normal',
       files: cleanFiles(seg.match(FILE_RE)),
@@ -250,6 +278,7 @@ export function extractRequirements(text) {
       const adv = r.kind === 'suggestion' || r.kind === 'question' || r.kind === 'prohibition' ? null : advisoryClause(r.text);
       return adv ? { ...r, suggestions: [adv] } : r;
     });
+    if (requirements.some((r) => r.kind === 'question')) for (const r of requirements) if (r.kind !== 'question' && answersQuestion(r.text)) { r.kind = 'question'; delete r.suggestions; }
     return {
       requirements,
       constraints: requirements.filter((r) => r.kind === 'constraint').map((r) => r.text),
@@ -263,6 +292,9 @@ export function extractRequirements(text) {
   }
 }
 
+// "Also change b.js to …" adds work: only an explicit replacement cue may retire the earlier request then.
+const ADDITIVE = /^(?:(?:and|va)\s+)?(?:also|additionally|in addition|dong thoi|ngoai ra|them nua)\b/;
+const REPLACES = /\b(?:instead of|no longer|rather than|replaced?|thay vi|khong con)\b/;
 const SUPERSEDE_MIN = 0.4;
 const AMBIGUOUS_MIN = 0.15;
 const MAX_TIE_TARGETS = 5;
@@ -289,7 +321,8 @@ export function classifyPrompt({ text, requirements = [], origin = 'user' } = {}
 
     if (allQuestions || (!kinds.length && RE.question.test(f))) return mk('question', [], 1, 'question-no-imperative');
 
-    if (RE.supersede.test(f) && best && best.score >= AMBIGUOUS_MIN) {
+    const supersedes = RE.supersede.test(f) && (REPLACES.test(f) || !ADDITIVE.test(f.trim()));
+    if (supersedes && best && best.score >= AMBIGUOUS_MIN) {
       const second = ranked[1];
       const tie = second && best.score - second.score < 0.05;
       if (best.score >= SUPERSEDE_MIN && !tie) return mk('supersedes', [best.id], best.score, 'supersede-cue+overlap');
@@ -344,4 +377,24 @@ export async function reclassifyPrompt(input = {}) {
     } catch { /* hook failures never affect the deterministic result */ }
   }
   return result;
+}
+
+const CONTINUES_EARLIER_WORK = /^(?:please |hay |ok(?:ay)? |vay )*(?:continue|resume|carry on|keep going|go on|pick up|finish the (?:rest|remaining)|tiep tuc|lam tiep|lam not|chay tiep)(?![a-z0-9])/;
+
+/**
+ * Two sessions may share one project mission. Requirements another session's owner prompt asked for are that session's
+ * work: they must not be pushed into this session's stop, nor credited by its evidence. A session with no prompt of its own, or whose owner asked it
+ * to continue the earlier work, still sees the whole mission.
+ * @returns {{ foreign: Set<string>, ownPrompts: object[] }}
+ */
+export function otherSessionReqs({ prompts, reqs, sid }) {
+  const keyOf = (p) => String(p.sessionKey ?? '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
+  const ownPrompts = prompts.filter((p) => keyOf(p) === sid);
+  if (!ownPrompts.length || ownPrompts.some((p) => CONTINUES_EARLIER_WORK.test(foldIntent(String(p.text || '')).trim()))) return { foreign: new Set(), ownPrompts };
+  const own = new Set(ownPrompts.map((p) => p.promptId));
+  // The same request asked again in this session is kept once, under the prompt that came first: it is this session's work too.
+  const asked = new Set(ownPrompts.map((p) => String(p.text || '').trim()).filter(Boolean));
+  const others = new Set(prompts.filter((p) => p.sessionKey && p.sessionKey !== 'default' && !own.has(p.promptId) && !asked.has(String(p.text || '').trim())).map((p) => p.promptId));
+  const askedBy = (r) => [r.promptId, ...(r.revisions || []).map((v) => v.promptId)].filter(Boolean);
+  return { foreign: new Set(Object.values(reqs).filter((r) => { const by = askedBy(r); return by.length > 0 && by.every((id) => others.has(id)); }).map((r) => r.id)), ownPrompts };
 }

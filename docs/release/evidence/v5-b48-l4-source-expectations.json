@@ -1,0 +1,13 @@
+{
+ "purpose": "Outcomes expected of scripts/e2e/v5-b48-source-journey.mjs, written and committed before its first full run. tests/trace/b48/l4-source-*.test.js compare the capture with this file. No faster version or backend is predicted: every timing is reported as measured.",
+ "arms": { "comparator": "npmjs 5.2.83", "candidate": "npm pack of the committed tree", "workload": "a copy of UKit's own source plus a small labeled project with same-named symbols, an unparsed language and an owner file" },
+ "discovery": { "symbolOwner": "each labeled unique symbol resolves to the file and line that define it", "literal": "the first file of a literal query is one that contains the literal, and an absent literal names no file as an exact hit", "path": "an exact path query returns that path first" },
+ "worktree": { "sameSymbol": "each worktree answers with its own line for a symbol both define", "stale": "a result kept from one worktree is refused when it is applied in the other", "afterEdit": "the next query reports the moved line" },
+ "incremental": { "edit": "the new symbol is found and the old one is gone", "rename": "the new path is found and the old path is gone", "delete": "no entry of the file remains", "dependency": "a changed module still lists its dependents", "settings": "owner index settings are the same bytes and stay in force", "reuse": "unchanged files keep the same entries" },
+ "precision": { "duplicates": "a name defined in two files returns both, and asking with the owning file narrows it to one", "unparsed": "a file of an unsupported language is still found by its text" },
+ "edit": { "authorized": "a unique anchor on the current bytes is patched and nothing else changes", "staleSha": "refused, bytes unchanged", "ambiguous": "refused, bytes unchanged", "outside": "refused, bytes unchanged", "concurrent": "eight parallel patches all land", "crlf": "line endings and byte order mark are kept", "userEdit": "the owner's unsaved change elsewhere in the file is kept" },
+ "hooks": { "preEdit": "a backup of the bytes before the edit exists", "postEdit": "the affected test is selected and passes, and it fails when the edit is wrong" },
+ "native": { "parity": "native and JavaScript write the same index", "selection": "the project's own binary is chosen without an override", "memory": "neither backend grows past 1.5 GB on this workload" },
+ "update": { "from": "5.2.83", "settings": "kept", "lookupAndEdit": "both work after the update" },
+ "live": { "claim": "none in advance", "outcome": "the model is asked for the owner of a symbol and a one-line edit; the harness checks the file and the test itself" }
+}

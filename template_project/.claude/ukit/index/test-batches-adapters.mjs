@@ -21,6 +21,14 @@ const toPosix = (p) => String(p).split(path.sep).join('/').replace(/\\/g, '/');
 const rel = (root, p) => toPosix(path.isAbsolute(p) ? path.relative(root, p) : p);
 const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 const workersOf = (ctx) => (Number.isInteger(ctx.workers) && ctx.workers > 1 ? ctx.workers : 1);
+// `-- <files> [flags]`: the leading paths choose what discovery lists. A batch already names its own files, and test runners add
+// up every path they get, so repeating them would run the whole selection again in each batch. A path that selects INSIDE a file
+// (`a.py::case`, `a.test.ts:12`) stays, and so does everything from the first bare option on: a word after it may be its value.
+export function batchExtra(extra = []) {
+  const bare = extra.findIndex((a) => /^-[^=]*$/.test(a));
+  const cut = bare < 0 ? extra.length : bare;
+  return [...extra.slice(0, cut).filter((a) => a.startsWith('-') || a.includes('::') || /:\d+$/.test(a)), ...extra.slice(cut)];
+}
 const tail = (s, n = 1500) => String(s ?? '').slice(-n);
 
 function run(cmd, args, { cwd, env, timeoutMs = 10 * 60 * 1000 } = {}) {
@@ -297,7 +305,7 @@ const pytest = {
   batchCommand(ctx, files, report) {
     const args = ['-m', 'pytest', '-p', 'no:cacheprovider', '-p', 'ukit_batch_report', '-q', '-rN'];
     if (ctx.resourceWarnings) args.push('-W', 'error::ResourceWarning');
-    args.push(...ctx.extra, ...files);
+    args.push(...batchExtra(ctx.extra), ...files);
     const pp = [ctx.pluginDir, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter);
     return { cmd: pythonCmd(ctx), args, env: { UKIT_BATCH_REPORT: report, PYTHONPATH: pp, PYTHONDONTWRITEBYTECODE: '1' } };
   },
@@ -676,14 +684,17 @@ const vitest = {
   name: 'vitest',
   discover(ctx) {
     const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
-    const ver = run(bin.cmd, [...bin.pre, '--version'], { cwd: ctx.root });
-    const version = (`${ver.stdout}`.match(/(\d+\.\d+\.\d+)/) ?? [])[1] ?? null;
-    const filesOut = path.join(ctx.tmpDir, 'vitest-files.json');
-    const fr = run(bin.cmd, [...bin.pre, 'list', '--filesOnly', `--json=${filesOut}`, ...ctx.extra], { cwd: ctx.root });
-    let fileList = null;
-    try { fileList = JSON.parse(fs.readFileSync(filesOut, 'utf8')); } catch { /* handled below */ }
-    if (!Array.isArray(fileList)) return { ok: false, version, error: `vitest list --filesOnly failed (exit ${fr.code})${missingHint(ctx, 'vitest')}:\n${tail(fr.stdout + fr.stderr)}` };
-    const files = [...new Set(fileList.map((r) => rel(ctx.root, r.file)))].sort();
+    let { version, files } = ctx.universe ?? {}; // the caller already asked for the version and the file list in this run
+    if (!files) {
+      const ver = run(bin.cmd, [...bin.pre, '--version'], { cwd: ctx.root });
+      version = (`${ver.stdout}`.match(/(\d+\.\d+\.\d+)/) ?? [])[1] ?? null;
+      const filesOut = path.join(ctx.tmpDir, 'vitest-files.json');
+      const fr = run(bin.cmd, [...bin.pre, 'list', '--filesOnly', `--json=${filesOut}`, ...ctx.extra], { cwd: ctx.root });
+      let fileList = null;
+      try { fileList = JSON.parse(fs.readFileSync(filesOut, 'utf8')); } catch { /* handled below */ }
+      if (!Array.isArray(fileList)) return { ok: false, version, error: `vitest list --filesOnly failed (exit ${fr.code})${missingHint(ctx, 'vitest')}:\n${tail(fr.stdout + fr.stderr)}` };
+      files = [...new Set(fileList.map((r) => rel(ctx.root, r.file)))].sort();
+    }
     if (ctx.filesOnly) return { ok: true, version, files, tests: null, listsCases: true }; // UVE plan: the file universe is enough
     // Case ids: `vitest list` collects (imports) files; skipped/todo cases are not listed — they are reported, not lost.
     const listOut = path.join(ctx.tmpDir, 'vitest-list.json'); fs.rmSync(listOut, { force: true });
@@ -695,7 +706,7 @@ const vitest = {
   },
   batchCommand(ctx, files, report) {
     const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
-    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--disableConsoleIntercept', '--reporter=json', ...(ctx.reporterFile ? [`--reporter=${ctx.reporterFile}`] : []), `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...(ctx.reuse ? this.reuseArgs : []), ...ctx.extra], env: {} };
+    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--disableConsoleIntercept', '--reporter=json', ...(ctx.reporterFile ? [`--reporter=${ctx.reporterFile}`] : []), `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...(ctx.reuse ? this.reuseArgs : []), ...batchExtra(ctx.extra)], env: {} };
   },
   // Persistent worker: ONE forked worker runs every file of the batch with module/global state shared (no isolate).
   // Only used for batches the planner marked `reuse`; the runner verifies hygiene and falls back to a fresh process.
@@ -739,7 +750,7 @@ const jest = {
   batchCommand(ctx, files, report) {
     const bin = nodeBin(ctx, 'jest', path.join('bin', 'jest.js'));
     const pre = path.basename(bin.pre[0]) === 'jest.js' ? ['-e', JEST_START, ...bin.pre] : bin.pre;
-    return { cmd: bin.cmd, args: [...pre, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`] : ['--runInBand']), '--json', `--outputFile=${report}`, '--passWithNoTests', ...ctx.extra, '--runTestsByPath', ...files], env: {} };
+    return { cmd: bin.cmd, args: [...pre, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`] : ['--runInBand']), '--json', `--outputFile=${report}`, '--passWithNoTests', ...batchExtra(ctx.extra), '--runTestsByPath', ...files], env: {} };
   },
   parseReport: vitest.parseReport,
   leakCommand(ctx, file, samples) {

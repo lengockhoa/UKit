@@ -1,0 +1,29 @@
+{
+ "kind": "ukit-v5-b48-l3-expectations",
+ "writtenBefore": "This file is committed before the run it describes. The run is recorded in v5-b48-l3-upgrade.json and must be judged against these lines, including the ones that fail.",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "candidateCommit": "6e8c7366",
+ "run": "A published predecessor (5.2.63) installed from its registry tarball and customised, then the ordinary `ukit update` against a local registry that serves the candidate. No model turn.",
+ "presets": [
+  {"id": "seven", "expect": "The predecessor and the updated project each hold the seven canonical presets, valid, each declared by one file."},
+  {"id": "duplicate", "expect": "An owner file that re-declares code-reviewer is reported by name as a duplicate. After the owner removes it, one file declares the preset and the report is clean."},
+  {"id": "routes", "expect": "The same seven dispatches give the same lane, tier and effort before and after the update when the settings did not change."}
+ ],
+ "custom": [
+  {"id": "lane", "expect": "The owner's code model and generic model are unchanged by the update, status shows them, and changing the setting after the update changes the resolved lane."},
+  {"id": "skill", "expect": "A custom Skill and a custom agent keep their bytes. The custom Skill is still selected for its own prompt."},
+  {"id": "managed-edit", "expect": "A managed Skill the owner edited is either kept or saved to a named backup. The edit is not lost silently."},
+  {"id": "baseline", "expect": "A project with no customisation ends the update with the same preset and Skill inventory as a fresh install of the candidate."},
+  {"id": "second-update", "expect": "A second update changes no owner file and no managed Skill or agent."}
+ ],
+ "policy": [
+  {"id": "no-release", "expect": "Without a release plan the release rule does not apply: reads and tests are allowed."},
+  {"id": "release-unmet", "expect": "With a release plan, npm publish is refused and each missing gate is named, while npm test and git status stay allowed."},
+  {"id": "release-met", "expect": "When every gate has evidence for the current candidate the guard allows the publish command. The command itself is not run."},
+  {"id": "candidate-change", "expect": "A new candidate makes the old gate evidence stale and publish is refused again."},
+  {"id": "stop", "expect": "An owner STOP refuses commit and publish and leaves reads allowed."}
+ ],
+ "invalid": [
+  {"id": "collaboration", "expect": "An invalid Director collaboration value is reported with its key, and a dispatch is refused until it is corrected."}
+ ]
+}

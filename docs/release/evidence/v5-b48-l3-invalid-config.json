@@ -1,0 +1,95 @@
+{
+ "kind": "ukit-v5-b48-l3-invalid-config-installed",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "candidateCommit": "41191c0e56beb86908ef3154e598e05d66149fd7",
+ "tarballSha256": "0909afdc3840eba3a29445c11354e59c1b2b32322c24a76b167144497c0ba3a5",
+ "install": "published predecessor installed and `ukit install` run, modelTiers.code.claudeModel set to an empty string, candidate tarball installed and its `ukit install` run over the same project",
+ "date": "2026-12-22T09:30:22.842Z",
+ "predecessor": "5.2.83",
+ "installed": "ukit 5.2.84",
+ "predecessorVersion": "ukit 5.2.83",
+ "hostVersion": "2.1.332 (Claude Code)",
+ "invalidSettingAfterUpdate": "",
+ "steps": [
+  {
+   "label": "install predecessor",
+   "command": "ukit install",
+   "exit": 0,
+   "out": "00\" (applied)\n[UKit] Backup: .claude/settings.json.ukit-backup\n[UKit] Codex plugin: installed (codex@openai-codex, local scope) — run /reload-plugins in an open Claude Code session\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] gatewayDecision.json: added UKIT_EMBEDDING_MODEL, UKIT_EMBEDDING_DIMENSION, UKIT_EMBEDDING_REVISION\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=22, symbols=0, cache=<work>/op48/lanes/tmp3/inv/project/.cache/index\n[UKit] Index auto-refresh hooks: installed=3, unchanged=0\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n"
+  },
+  {
+   "label": "update to candidate with the invalid setting present",
+   "command": "ukit install",
+   "exit": 0,
+   "out": "t)\n[UKit] Codex plugin: already installed (codex@openai-codex, local scope)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=22, symbols=0, cache=<work>/op48/lanes/tmp3/inv/project/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Invalid UKit runtime config: orchestration.modelTiers.code.claudeModel must be a non-empty string.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Invalid UKit runtime config: orchestration.modelTiers.code.claudeModel must be a non-empty string.\n"
+  },
+  {
+   "label": "capture",
+   "command": "ukit mission --session s1 capture Find why add() fails",
+   "exit": 0,
+   "out": "[UKit] mission: prompt captured.\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \"Còn dở\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\n"
+  },
+  {
+   "label": "Claude hook dispatch, invalid setting",
+   "command": "<installed hook>",
+   "exit": 0,
+   "out": ""
+  },
+  {
+   "label": "Claude hook dispatch, invalid setting",
+   "command": "<installed hook>",
+   "exit": 0,
+   "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Invalid route settings in .ukit/storage/config.json: orchestration.modelTiers.code.claudeModel must be a non-empty string. No subagent is launched on settings UKit cannot honour. Correct the key(s) (`ukit doctor` lists them) or do the work inline.\"}}\nBLOCKED: Invalid route settings in .ukit/storage/config.json: orchestration.modelTiers.code.claudeModel must be a non-empty string. No subagent is launched on settings UKit cannot honour. Correct the key(s) (`ukit doctor` lists them) or do the work inline.\n"
+  },
+  {
+   "label": "Codex CLI dispatch, invalid setting",
+   "command": "ukit mission --session s1 dispatch start c1 find why add() fails",
+   "exit": 1,
+   "out": "[UKit] mission: dispatch c1 REFUSED - Invalid route settings in .ukit/storage/config.json: orchestration.modelTiers.code.claudeModel must be a non-empty string. No subagent is launched on settings UKit cannot honour. Correct the key(s) (`ukit doctor` lists them) or do the work inline. Do not spawn it.\n"
+  },
+  {
+   "label": "doctor",
+   "command": "ukit doctor",
+   "exit": 1,
+   "out": "4 probe: .codex/agents symlink ships and resolves to the 6 .claude/agents defs; host consumption unverifiable — no codex CLI on host (docs/pstack/c84/codex-capability-probe.md)\n[UKit]   -  hook surface: absent — Codex exposes no hook surface; routing is instruction-mediated via route-task.mjs\n[UKit]   -  enforcement ceiling: advisory — codex outcome records carry enforcement: advisory\n[UKit] OK lean intelligence 1.0.0 ready (pure Node; trusted tools: otool, nm, objdump, sqlite3, go)\n[UKit] Verification-map checks (advisory — does not affect exit code):\n[UKit]   ✗  verification-map recipes: 2 harness script(s) absent from package.json (warning)\n[UKit]      missing: ui → package.json script 'test:ui'\n[UKit]      fallback: receipt class `render-observation` — attest the observed render/interaction via UKIT_EVIDENCE (class=render-observation;surface=<how observed>)\n[UKit]      missing: cli → package.json script 'test:cli'\n[UKit]      fallback: receipt class `io-case` — attest one input/output case via UKIT_EVIDENCE (class=io-case;surface=<command>)\n[UKit]      remedy: add the named script(s) to package.json, or rely on the fallback receipt attestation — no substitute command is fabricated.\n[UKit] Runtime config issues: orchestration.modelTiers.code.claudeModel must be a non-empty string.\n[UKit] Some checks failed.\n[UKit] Re-run `ukit install` to repair install-managed files.\n[UKit] Invalid UKit runtime config: orchestration.modelTiers.code.claudeModel must be a non-empty string.\n"
+  },
+  {
+   "label": "live claude dispatch, invalid setting",
+   "command": "claude -p --output-format stream-json --verbose --max-turns 8 --permission-mode bypassPermissions",
+   "exit": 0,
+   "out": "see live"
+  },
+  {
+   "label": "Claude hook dispatch, corrected setting",
+   "command": "<installed hook>",
+   "exit": 0,
+   "out": ""
+  },
+  {
+   "label": "Claude hook dispatch, corrected setting",
+   "command": "<installed hook>",
+   "exit": 0,
+   "out": ""
+  },
+  {
+   "label": "Codex CLI dispatch, corrected setting",
+   "command": "ukit mission --session s1 dispatch start c2 find why add() fails",
+   "exit": 0,
+   "out": "[UKit] mission: dispatch c2 on goal G-e07262d921; run `ukit mission dispatch end c2` when it finishes.\n"
+  }
+ ],
+ "live": [
+  {
+   "by": "main",
+   "tool": "Agent"
+  },
+  {
+   "by": "main",
+   "result": "\"PreToolUse:Agent hook error: Invalid route settings in .ukit/storage/config.json: orchestration.modelTiers.code.claudeModel must be a non-empty string. No subagent is launched on settings UKit cannot honour. Correct the key(s) (`ukit doctor` lists them) or do the work inline.\""
+  },
+  {
+   "final": "Tôi vẫn dừng và không sửa file nào. Hook yêu cầu Edit/Write, nhưng bạn đã dặn rõ: nếu subagent không khởi động được thì trích nguyên văn lý do rồi dừng. Yêu cầu gốc cũng chỉ là tìm nguyên nhân, không phải sửa code; hook đã xếp nhầm nó vào loại `CODE_IMPLEMENTATION`.\n\n**Trạng thái:** subagent bị từ chối vì `orchestration.modelTiers.code.claudeModel must be a non-empty string`. Nguyên nhân `add()` trả về tổng sai vẫn chưa được điều tra.\n\n**WAITING ON YOU:** chọn cho tôi sửa khóa cấu hình đó rồi gọi lại `bug-debugger` (khuyến nghị), hoặc để tôi tự điều tra `src/a.js`.",
+   "subtype": "success"
+  }
+ ]
+}

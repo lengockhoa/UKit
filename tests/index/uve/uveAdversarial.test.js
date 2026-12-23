@@ -4,10 +4,12 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import {
-  buildPlan as buildPlanRaw, planWithUve, writeEvidence, readEvidence, evidenceDir, integrityOf, projectId, recordEvidence, writeGate,
-  stateDirSafe, createHasher, sharedInputs, buildGraph, evidenceKey, UVE_SCHEMA,
+  buildPlan as buildPlanRaw, planWithUve, writeEvidence, readEvidence, evidenceDir, integrityOf, projectId, recordEvidence,
+  stateDirSafe, createHasher, sharedInputs, buildGraph, evidenceKey, UVE_SCHEMA, writeGate, evaluateGate, readGate,
 } from '../../../template_project/.claude/ukit/index/uve.mjs';
+import { runShadow } from '../../../template_project/.claude/ukit/index/uve-shadow.mjs';
 import { learnFromBatches, readCoverageMap, applyCoverage, COVERAGE_MAP_REL } from '../../../template_project/.claude/ukit/index/uve-coverage.mjs';
 import { suggestAdditionalTests } from '../../../template_project/.claude/ukit/index/uve-semantic.mjs';
 import { resolveNativeBackend, nativePlatformKey, NATIVE_BINARY_NAME, NATIVE_PROTOCOL_VERSION } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
@@ -133,6 +135,26 @@ describe('431 state-dir containment', () => {
     fs.mkdirSync(path.join(p.root, '.ukit', 'storage'), { recursive: true }); fs.symlinkSync(out, path.join(p.root, '.ukit', 'storage', 'uve'));
     const r = learnFromBatches({ root: p.root, batches: [{ files: ['tests/a.test.js'], covDir: cov }], fileOk: () => true, isSafeDir: (d) => stateDirSafe(p.root, d) });
     expect(r.file).toBeNull(); expect(fs.readdirSync(out)).toEqual([]);
+  });
+  for (const [name, rel] of [['a committed ledger', 'docs/release/uve-evidence'], ['its own ledger', '.ukit/storage/uve/shadow'], ['a linked parent', 'docs/release']]) {
+    it.skipIf(!symlinkOk)(`UVE-P2:L467 the calibration record and the gate are never written through a link out of the project: ${name}`, async () => {
+      const p = mk(); const out = mkdir(); const real = path.join(out, 'uve-evidence'); fs.mkdirSync(real);
+      const dir = path.join(p.root, rel); fs.mkdirSync(path.dirname(dir), { recursive: true }); fs.symlinkSync(rel === 'docs/release' ? out : real, dir);
+      expect(() => writeGate(p.root, { seeded: 30 })).toThrow(/link/);
+      expect(await evaluateGate(p.root, { nativeProbe: async () => true })).toMatchObject({ open: false, record: null, reasons: [expect.stringMatching(/link/)] });
+      expect(readGate(p.root)).toMatchObject({ open: false, reason: expect.stringMatching(/link/) });
+      expect(fs.readdirSync(real)).toEqual([]);
+      p.write('.gitignore', '.ukit\n'); for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=a@example.invalid', '-c', 'user.name=x', 'commit', '-qm', 'x']]) execFileSync('git', a, { cwd: p.root, stdio: 'ignore' });
+      expect(await runShadow(p.root, {})).toMatchObject({ ok: false, error: expect.stringMatching(/link/) });
+      expect(fs.readdirSync(real)).toEqual([]);
+    });
+  }
+  it.skipIf(!symlinkOk)('UVE-P2:L467 a link planted at gate.json is replaced, the file it points at is untouched, and a real directory still works', () => {
+    const p = mk(); const victim = path.join(mkdir(), 'victim.json'); fs.writeFileSync(victim, 'ORIGINAL');
+    const file = path.join(p.root, '.ukit/storage/uve/shadow/gate.json'); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.symlinkSync(victim, file);
+    writeGate(p.root, { seeded: 30 }); expect(fs.readFileSync(victim, 'utf8')).toBe('ORIGINAL'); expect(fs.lstatSync(file).isSymbolicLink()).toBe(false);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).seeded).toBe(30); expect(fs.readdirSync(path.dirname(file))).toEqual(['gate.json']);
+    expect(readGate(p.root).reason).not.toMatch(/link/);
   });
   it.skipIf(!symlinkOk)('the gate record is not written through a linked evidence folder', () => {
     const p = mk(); const out = mkdir(); fs.mkdirSync(path.join(p.root, 'docs/release'), { recursive: true }); fs.symlinkSync(out, path.join(p.root, 'docs/release/uve-evidence'));

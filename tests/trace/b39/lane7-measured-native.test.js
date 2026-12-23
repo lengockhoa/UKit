@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium
 // b39 lane 7 — measured comparisons (native/deterministic workstream), V5-12 rows 348/349/350/351.
 // Every case drives the REAL measured comparison its ledger gap names: old (per-file JS reference)

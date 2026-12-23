@@ -6,6 +6,7 @@
 //
 // Scope, stated honestly:
 //   * It prevents NEW starts. It cannot cancel an operation that is already running — that is the host's `session_stop`.
+//   * The one exception ends work: the host's stop call for a job THIS session launched (owner-stop-cancel.mjs).
 //   * Task-scoped: the STOP fences the whole mission (task). A session of the same mission is fenced too, even if its own route record holds no STOP;
 //     a session outside the mission (an independent task in the same repo) has its own route record and is never affected.
 //   * The STOP never expires; only a genuine owner prompt (the router) lifts it. Quoted/hook-shaped text cannot.
@@ -22,10 +23,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ownerStopGovernsStart } from '../ukit/runtime/execution-ledger.mjs';
+import { stopsOwnJob } from '../ukit/runtime/owner-stop-cancel.mjs';
 
 export const hookFailClosed = false;
 
-export const OWNER_STOP_REASON = 'Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.';
+export const OWNER_STOP_REASON = 'Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request (only stopping a background job this session launched is allowed). Do not retry; report the stop and wait.';
 
 // Indeterminate read: deny only when a stop-state file exists and is a STOP or unreadable. Never throws.
 function stopStateMayExist(root, ids) {
@@ -71,6 +73,8 @@ export async function runHook(ctx) {
       try { stopped = (await import('../ukit/runtime/mission/plan.mjs')).missionOwnerStopFor(root, ids); } catch { stopped = false; }
     }
     if (!stopped) return { code: 0, stdout: '', stderr: '' };
+    if (stopsOwnJob({ toolName: payload.tool_name, toolInput: payload.tool_input, transcriptPath: payload.transcript_path ?? payload.transcriptPath,
+      delegated: Boolean(payload.agent_id || payload.ukit_parent_session_id) })) return { code: 0, stdout: '', stderr: '' };
     const inChain = Boolean(env.UKIT_HOOK_CHAIN_RUNNER);
     return {
       code: inChain ? 2 : 0,

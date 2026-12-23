@@ -1,4 +1,5 @@
 // @test-size medium
+// @test-serial compares real wall times: the release suite runs it alone (scripts/release/core-plan.mjs)
 // Batch-40 lane 7, file A — incremental-vs-full bounded overhead (087/299) and index-primitive
 // drives through the REAL computeImpact twin (094/155/269/276/278/349/351). Every driving case
 // reads its numbers from a real drive executed by tests/trace/b40/helpers-lane7.js.

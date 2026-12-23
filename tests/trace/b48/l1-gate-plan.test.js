@@ -58,11 +58,12 @@ describe('selection with an open gate', () => {
     }
   }, 240_000);
 
+  // The plan hands every discovered test to the op, so one not named after a source file is proven like any other.
   it('UVE:223 a test the op does not know by name keeps its pass while its inputs stay, on an untouched tree and next to other changes', async () => {
     const X = 'tests/odd.test.js'; const p = await passed({ ...V, [X]: uses('w') }); const got = async () => { const plan = await p.plan(); return [plan.files[X].status, plan.files[O].status]; };
-    expect(await got()).toEqual(['cached', 'unaffected']);
-    const { body } = await p.json(['run', '--changed']); expect([body.verdict, body.plan.files[X].status, body.selection.execute]).toEqual(['PASS', 'cached', 0]);
-    await p.edit({ 'src/v.js': one('v', 2) }); expect(await got()).toEqual(['cached', 'unaffected']); // someone else's change
+    expect(await got()).toEqual(['unaffected', 'unaffected']);
+    const { body } = await p.json(['run', '--changed']); expect([body.verdict, body.plan.files[X].status, body.selection.execute]).toEqual(['PASS', 'unaffected', 0]);
+    await p.edit({ 'src/v.js': one('v', 2) }); expect(await got()).toEqual(['unaffected', 'unaffected']); // someone else's change
     const blind = (await p.json(['plan', '--changed'], { UKIT_NATIVE_BIN: path.join(p.root, 'missing') })).body.plan;
     expect([A, X, O].map((f) => blind.files[f].status)).toEqual(['required', 'required', 'required']); // no certain answer about what moved: a pass is not reused on its own
     await p.edit({ 'src/w.js': one('w', 3) }); expect(await got()).toEqual(['required', 'unaffected']);

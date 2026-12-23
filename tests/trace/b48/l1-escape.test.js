@@ -60,7 +60,8 @@ describe.skipIf(!canLink)('UVE writes stay inside their folder', () => {
     const p = await project({ 'src/v.js': 'export const v = 1;\n' }); open.push(p);
     const outside = path.join(p.home, 'elsewhere'); fs.mkdirSync(outside); const dir = path.join(p.root, 'docs/release/uve-evidence'); fs.mkdirSync(path.dirname(dir), { recursive: true });
     fs.symlinkSync(outside, dir);
-    await expect(evaluateGate(p.root, { nativeProbe: () => false })).rejects.toThrow('nothing written'); expect(fs.readdirSync(outside)).toEqual([]);
+    const refused = await evaluateGate(p.root, { nativeProbe: () => true });
+    expect(refused).toMatchObject({ open: false, record: null }); expect(refused.reasons.join()).toContain('is a link or leaves the project'); expect(fs.readdirSync(outside)).toEqual([]);
     fs.unlinkSync(dir); fs.mkdirSync(dir); const victim = path.join(outside, 'victim.json'); fs.writeFileSync(victim, 'mine'); fs.symlinkSync(victim, path.join(dir, 'gate.json'));
     expect((await evaluateGate(p.root, { nativeProbe: () => false })).open).toBe(false);
     expect(fs.readFileSync(victim, 'utf8')).toBe('mine'); expect(fs.lstatSync(path.join(dir, 'gate.json')).isFile()).toBe(true);

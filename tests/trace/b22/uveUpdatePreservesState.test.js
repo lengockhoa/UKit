@@ -75,6 +75,7 @@ beforeAll(async () => {
   fs.mkdirSync(storage, { recursive: true });
   fs.writeFileSync(path.join(storage, 'history.json'), JSON.stringify(tb.updateHistory(tb.readHistory(storage), [{ files: ['tests/a.test.js'], complete: true, peakRss: 80 * 1048576, durationMs: 120, fileMs: { 'tests/a.test.js': 110 }, results: [] }])));
   // release records: shadow ledger + gate record
+  fs.mkdirSync(path.join(proj, 'docs/release/uve-evidence'), { recursive: true }); // committed-ledger layout
   fs.mkdirSync(uve.ledgerDir(proj), { recursive: true });
   const results = Array.from({ length: 4 }, (_, i) => ({ id: i + 1, category: 'x', kind: 'x-edit', file: `src/f${i}.js`, authority: 'native-impact', universe: 2, accountingEqual: true, selected: 1, detected: i % 2 === 0, failingTests: [], falseNegatives: [] }));
   fs.writeFileSync(path.join(uve.ledgerDir(proj), 'shadow-b22.json'), JSON.stringify({ schema: 2, kind: 'uve-shadow', platform: uve.prebuildKey(), rulesHash: uve.rulesHash(), missRule: uve.SHADOW_MISS_RULE, snapshot: { head: 'a'.repeat(40), tree: 'b'.repeat(40), clean: true }, universe: 2, results }));

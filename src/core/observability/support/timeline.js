@@ -41,7 +41,7 @@ function readPending(projectRoot, goalId, now) {
 
 // V5-19 #281: why the task waits, from the mission journal's own delay.start/delay.end events (quota, approval, provider,
 // worktree, resource, verification). A delay with no end event is still open; the note is already redacted at write time.
-function readWaits(projectRoot, missionId, now) {
+export function readWaits(projectRoot, missionId, now) {
   const open = new Map();
   try {
     const mid = String(missionId ?? '').replace(/[^A-Za-z0-9_.-]/g, '_');
@@ -89,7 +89,7 @@ export function buildTimeline({ projectRoot, session = null, trace = null, goal 
   const dir = path.join(String(projectRoot), '.ukit', 'storage', 'cache', 'hook-latency');
   let files = [];
   try {
-    files = fs.readdirSync(dir).filter((f) => f.endsWith('.jsonl')).slice(0, MAX_FILES);
+    files = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith('.jsonl')).map((e) => e.name).slice(0, MAX_FILES);
   } catch { /* none */ }
   const groups = new Map();
   const seenSpans = new Set();

@@ -1,0 +1,2828 @@
+{
+ "kind": "ukit-v5-b48-l3-catalog-installed",
+ "evidenceOwner": "lane 3 (V5-06)",
+ "date": "2026-12-22",
+ "observation": "controlled replay: the packed UKit runs in a real installed project, the hook payloads are written by the harness and no model takes part",
+ "liveCounterpart": "v5-b48-l3-catalog-live",
+ "scope": "predecessor 5.2.63 and the candidate, each installed from its tarball into its own prefix, one disposable project with its own HOME and CODEX_HOME",
+ "foundGaps": [
+  {
+   "what": "On the predecessor the owner Skill ledger-marker is installed and covers the prompt, but the route does not name it: the guidance is reachable only by opening the file.",
+   "step": "predecessor route",
+   "missing": "ledger-marker",
+   "repairedAt": "A"
+  }
+ ],
+ "openLimits": [
+  {
+   "what": "Catalog and source ownership was not observed on omp or Codex in this run",
+   "prerequisite": "an omp and a Codex session on the same installed project"
+  },
+  {
+   "what": "Windows and Linux were not observed",
+   "prerequisite": "the CI jobs on those platforms"
+  },
+  {
+   "what": "The installed artifact names no revision of the accepted master prompt text",
+   "prerequisite": "a shipped reference to that revision"
+  }
+ ],
+ "candidate": {
+  "commit": "f2cf9b42e1a600fd63ef1d6521f4bc439e488ec8",
+  "version": "5.2.84",
+  "tgz": "ngockhoale-ukit-5.2.84.tgz",
+  "sha256": "4e8caa3e17f3ff1a16a83b6fe6202f572468d3b430cf4f1fac2eebc2334fdb92",
+  "exit": 0,
+  "out": "added 2 packages in 3s"
+ },
+ "predecessor": {
+  "version": "5.2.63",
+  "tgz": "ngockhoale-ukit-5.2.63.tgz",
+  "sha256": "143e4188cbbd46d06b7393d27ee77ef5a141e58a6ef7290418d46fb594d680de",
+  "exit": 0,
+  "out": "added 2 packages in 3s"
+ },
+ "startedAt": "2026-12-22T15:09:49.215Z",
+ "endedAt": "2026-12-22T15:10:49.107Z",
+ "platform": "darwin 24.2.0 arm64",
+ "node": "v22.22.1",
+ "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+ "run": {
+  "steps": [
+   {
+    "label": "predecessor install",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] Project: fx\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=502, update=0, unchanged=0, skip=0 (user files, not overwritten)\n[UKit] User layer: seeded=23 kept=0 (<work>/home/<user>\n[UKit] Codex advisor: skill installed at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <work>/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Custom gateway detected (environment: https://anthropic.unicjsc.com). Writing resilience env defaults to project .claude/settings.json.\n[UKit]   - CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK = \"0\" (applied)\n[UKit]   - CLAUDE_STREAM_IDLE_TIMEOUT_MS = \"120000\" (applied)\n[UKit] Backup: .claude/settings.json.ukit-backup\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] gatewayDecision.json: added UKIT_EMBEDDING_MODEL, UKIT_EMBEDDING_DIMENSION, UKIT_EMBEDDING_REVISION\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=24, symbols=2, cache=<work>/project/.cache/index\n[UKit] Index auto-refresh hooks: installed=3, unchanged=0\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n"
+   },
+   {
+    "label": "predecessor route",
+    "command": "UserPromptSubmit P: Fix the failing test: add() in src/calc.js is wrong. Apply the ledger marker rule.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Read skills: .claude/skills/testing-quality/SKILL.md, .claude/skills/debugging-toolkit/SKILL.md\\n[ukit-skill-router] Route: task=simple | targets=src/calc.js,test.js,+3 | policy=auto-run-primary\\n[ukit-skill-router] Next: npm test\\n[ukit-skill-router] Delegate: bug-debugger\\n[ukit-skill-router] Tier lane: Hand the implementation to a code-tier worker (bug-debugger) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\\n[ukit-skill-router] Handback: start each worker prompt with \\\"[ukit-task task-dd5d400a2ae50d6c298710b00aaf5c4e]\\\" so its result binds to this task\\n[ukit-skill-router] Playbook candidates: small-feature, bug-fix — this prompt spans several intents: the one matching the primary intent drives; Read <work>/home/<user>/playbooks/<id>.md for each and fold the others' check/test/evidence steps into one todo list, verified once after the last edit (or note \\\"playbook: none — <reason>\\\").\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "P",
+    "state": {
+     "source": "skill-router",
+     "requestKey": "route-v3:eUAkQaL37QUwj2GaCyxEBZCMJW1RmYiSW7X2MTOs2vI",
+     "taskInstanceId": "task-dd5d400a2ae50d6c298710b00aaf5c4e",
+     "sessionId": "P",
+     "engine": "round4-semantic-1:cb3c2a1ff51a0a98fb235ff6b068f5fbad8b2b280bd0532765bf49289f330d81",
+     "prompt": "Fix the failing test: add() in src/calc.js is wrong. Apply the ledger marker rule.",
+     "intent": "debug-specific",
+     "mode": "find-cause",
+     "skills": [
+      "testing-quality",
+      "debugging-toolkit"
+     ],
+     "playbook": null,
+     "next": [
+      "npm test"
+     ],
+     "policy": {
+      "policyVersion": 1,
+      "required": [],
+      "recommended": [],
+      "suppressed": [],
+      "activeSkillIds": [
+       "testing-quality",
+       "debugging-toolkit"
+      ]
+     }
+    }
+   },
+   {
+    "label": "diff",
+    "command": "ukit diff",
+    "exit": 0,
+    "out": "[UKit] Diff preview:\n[UKit] Manifest: ukit-full-platform\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Detected packs: core\n- [skip] gitignore-root -> .gitignore\n- [update] runtime-config -> .ukit/storage/config.json\n- [skip] runtime-cache -> .ukit/storage/cache/compact-pressure.json\n- [update] root-claude-md -> CLAUDE.md\n- [update] root-agents-md -> AGENTS.md\n- [update] code-review-skill -> .claude/skills/code-review/SKILL.md\n- [update] discover-security-skill -> .claude/skills/discover-security/SKILL.md\n- [update] discover-security-references -> .claude/skills/discover-security/references/remediation-patterns.md\n- [create] discover-security-references -> .claude/skills/discover-security/references/web-scanner-findings.md\n- [update] ukit-index-publication-intent-script -> .claude/ukit/index/publication-intent.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/execution-ledger.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/hook-span.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/loop-state.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/memory-lanes.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/memory-recall.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/checkpoint.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/classify.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/closure.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/controller.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/delay.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/evidence.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/goal.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/graph.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/hooks.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/journal.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/language.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/plan.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/restore.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/roleflow.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/route-fallback.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/schedule.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/working.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/mission/worktree-binding.mjs\n- [create] ukit-runtime-scripts -> .claude/ukit/runtime/owner-stop-cancel.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/reinject-context.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/sensitive-value-scanner.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/skill-router-core.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/sol-advisor.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/sol-review.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/stop-coordinator.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/stop-handback.mjs\n- [update] ukit-runtime-scripts -> .claude/ukit/runtime/task-watchdog.mjs\n- [update] ukit-index-safe-patch-script -> .claude/ukit/index/safe-patch.mjs\n- [update] ukit-security-scripts -> .claude/ukit/security/batch.mjs\n- [update] ukit-security-scripts -> .claude/ukit/security/findings.mjs\n- [create] ukit-security-scripts -> .claude/ukit/security/fixes.mjs\n- [update] ukit-security-scripts -> .claude/ukit/security/import.mjs\n- [update] ukit-security-scripts -> .claude/ukit/security/providers.mjs\n- [update] ukit-security-scripts -> .claude/ukit/security/runtime-probe.mjs\n- [update] ukit-security-scripts -> .claude/ukit/security/security.mjs\n- [update] command-security -> .claude/commands/ukit/security.md\n- [update] hook-owner-stop-gate-module -> .claude/hooks/owner-stop-gate.mjs\n- [update] hook-project-important-subagent -> .claude/hooks/project-important-subagent.mjs\n- [update] claude-settings-json -> .claude/settings.json\n- [update] ukit-index-route-catalog-script -> .claude/ukit/index/route-catalog.mjs\n- [update] ukit-index-core-lib -> .claude/ukit/index/lib/index-core.mjs\n- [update] hook-mission-capture-module -> .claude/hooks/mission-capture.mjs\n- [update] ukit-uve-script -> .claude/ukit/index/uve.mjs\n- [update] ukit-test-batches-script -> .claude/ukit/index/test-batches.mjs\n- [update] ukit-index-uve-preflight -> .claude/ukit/index/uve-preflight.mjs\n- [update] ukit-index-uve-resources -> .claude/ukit/index/uve-resources.mjs\n- [update] ukit-index-impact-lib -> .claude/ukit/index/lib/impact.mjs\n- [update] ukit-index-refresh-script -> .claude/ukit/index/refresh-index.mjs\n- [update] ukit-index-triage-script -> .claude/ukit/index/triage.mjs\n- [update] ukit-index-verification-plan-script -> .claude/ukit/index/verification-plan.mjs\n- [update] ukit-index-playbook-registry-script -> .claude/ukit/index/playbook-registry.mjs\n- [update] ukit-index-route-task-script -> .claude/ukit/index/route-task.mjs\n- [update] multi-omp-hook-bridge -> .omp/hooks/pre/ukit-bridge.js\n- [skip] user-gateway-decision -> <work>/home/<user>/storage/gatewayDecision.json\n[UKit] Summary: create=3, update=63, unchanged=437, skip=2\n[UKit] Providers: unic=true, all=true\n"
+   },
+   {
+    "label": "update",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] Project: fx\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=3, update=63, unchanged=437, skip=2 (user files, not overwritten)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md, .claude/skills/code-review/SKILL.md — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).\n[UKit] Updated managed file(s) you had not edited, previous content kept in backups: AGENTS.md, .claude/skills/discover-security/SKILL.md, .claude/skills/discover-security/references/remediation-patterns.md, .claude/ukit/index/publication-intent.mjs, .claude/ukit/runtime/execution-ledger.mjs, .claude/ukit/runtime/hook-span.mjs, .claude/ukit/runtime/loop-state.mjs, .claude/ukit/runtime/memory-lanes.mjs, .claude/ukit/runtime/memory-recall.mjs, .claude/ukit/runtime/mission/checkpoint.mjs, .claude/ukit/runtime/mission/classify.mjs, .claude/ukit/runtime/mission/closure.mjs (+48 more) — backups under .claude/ukit/.ukit/backups/\n[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill updated at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <work>/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Custom gateway detected (environment: https://anthropic.unicjsc.com). Writing resilience env defaults to project .claude/settings.json.\n[UKit]   - CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK = \"0\" (already set)\n[UKit]   - CLAUDE_STREAM_IDLE_TIMEOUT_MS = \"120000\" (already set)\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=24, symbols=2, cache=<work>/project/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decis [cut]"
+   },
+   {
+    "label": "update again",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] Project: fx\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=503, skip=2)\n[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill unchanged at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <work>/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Custom gateway detected (environment: https://anthropic.unicjsc.com). Writing resilience env defaults to project .claude/settings.json.\n[UKit]   - CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK = \"0\" (already set)\n[UKit]   - CLAUDE_STREAM_IDLE_TIMEOUT_MS = \"120000\" (already set)\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=24, symbols=2, cache=<work>/project/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n"
+   },
+   {
+    "label": "status",
+    "command": "ukit status",
+    "exit": 0,
+    "out": "UKit v5.2.84 — Status\n─────────────────────\nProject:        fx\nProject rules:  ready / 346 of 6,000 code points\nRule wiring:    Claude runtime ✓ / omp runtime ✓ / Codex fallback ✓\nAdapters:       Claude Code, OpenAI Codex, Oh My Pi (omp)\nMemory items:   0 project / 0 session / 0 user\nLast compact:   never\nToken savings:  n/a\nCompact lanes:  n/a\nCtx pressure:   18058 est / soft 150000 / hard 240000 (monitor)\nThreshold cmp:  0 runs (soft 0 / hard 0)\nLocal p-cache:  0 entries / 0 hits\nProvider cache: unknown (host telemetry unavailable)\nCache lanes:    n/a\nOutput comp.:   0 entries / n/a\nOutput lanes:   n/a\nRouter model:   claude-sonnet-5 (router setting; not the Director model)\nDirector:       claude-code / model host default (settings.json: opus)\nWorker lanes:   lite claude-haiku-4-5|unic-lite|smol / code claude-sonnet-5|owner-code-model|default / smart claude-opus-5|unic-smart|slow\n"
+   },
+   {
+    "label": "doctor",
+    "command": "ukit doctor",
+    "exit": 0,
+    "out": "[UKit] Doctor report\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗\n[UKit] Providers: unic=✓, all=✓\n[UKit] Checks:\n[UKit] User layer: present (<work>/home/<user> | config: ok | playbooks: 19 | memory records: 0\n[UKit] Flight recorder: stage: default | seams: recorder=default analytics=default projector=default evaluation=default\n[UKit]   segments: active=1 sealed=0 bytes=1096\n[UKit]   queue: depth=unknown dropped=unknown\n[UKit]   last_projection: unknown\n[UKit]   crashes: 0\n[UKit] Project rules checks:\n[UKit] Unattended-mode checks:\n[UKit]      detail: parsed\n[UKit]      detail: value: yolo (source: omp config get)\n[UKit]      detail: eval expected deny (allowUnsafeEval=false), got deny\n[UKit]      detail: 0 prompt/ask policy(ies)\n[UKit]      detail: guard state: enabled\n[UKit] Permission report:\n[UKit]   declared: unattended → effective: unattended (allowUnsafeEval=false)\n[UKit]   claude: enforced | prompts=0 | deny=18 (missing 0) | eval=deny\n[UKit]   omp: enforced | prompts=0 | deny=15 (missing 0) | eval=deny\n[UKit]   codex: report-only | prompts=0 | deny=0 (missing 15) | eval=deny\n[UKit]      detail: parsed\n[UKit]      detail: declared: unattended → effective: unattended\n[UKit]      detail: 0 reachable prompt/ask entr(ies)\n[UKit]      detail: tools.approvalMode=yolo (required: yolo)\n[UKit]      detail: no non-canonical bash.patterns entries preserved\n[UKit]      detail: all canonical deny entries present\n[UKit]      detail: parsed\n[UKit]      detail: knob=false → expected deny, surface eval=deny\n[UKit]      detail: no {{...}} literals in managed artifacts\n[UKit]      detail: surfaces consistent with compiled policy\n[UKit] Hook-chain checks:\n[UKit]      detail: 1 chain row(s) scanned across 1 file(s) — all outcome:ok\n[UKit] Codex surface checks (advisory — never affects exit code):\n[UKit]   -  codex.subagents capability: observed — c84 probe: .codex/agents symlink ships and resolves to the 6 .claude/agents defs; host consumption unverifiable — no codex CLI on host (docs/pstack/c84/codex-capability-probe.md)\n[UKit]   -  hook surface: absent — Codex exposes no hook surface; routing is instruction-mediated via route-task.mjs\n[UKit]   -  enforcement ceiling: advisory — codex outcome records carry enforcement: advisory\n[UKit] OK lean intelligence 1.0.0 ready (pure Node; trusted tools: otool, nm, objdump, sqlite3, go)\n[UKit] Verification-map checks (advisory — does not affect exit code):\n[UKit]   ✗  verification-map recipes: 2 harness script(s) absent from package.json (warning)\n[UKit]      missing: ui → package.json script 'test:ui'\n[UKit]      fallback: receipt class `render-observation` — attest the observed render/interaction via UKIT_EVIDENCE (class=render-observation;surface=<how observed>)\n[UKit]      missing: cli → package.json script 'test:cli'\n[UKit]      fallback: receipt class `io-case` — attest one input/output case via UKIT_EVIDENCE (class=io-case;surface=<command>)\n[UKit]      remedy: add the named script(s) to package.json, or rely on the fallback receipt attestation — no substitute command is fabricated.\n[UKit] All checks passed.\n"
+   },
+   {
+    "label": "A",
+    "command": "UserPromptSubmit A: Fix the failing test: add() in src/calc.js is wrong. Apply the ledger marker rule.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Read skills: .claude/skills/ledger-marker/SKILL.md, .claude/skills/testing-quality/SKILL.md\\n[ukit-skill-router] Route: task=simple | targets=src/calc.js,test.js,+3 | policy=auto-run-primary\\n[ukit-skill-router] Next: npm test\\n[ukit-skill-router] Tier lane: Hand the implementation to a code-tier worker (bug-debugger) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\\n[ukit-skill-router] Handback: start each worker prompt with \\\"[ukit-task task-f8c7e32f9b4007d19fcca756f4389e03]\\\" so its result binds to this task\\n[ukit-skill-router] Playbook candidates: small-feature, bug-fix — this prompt spans several intents: the one matching the primary intent drives; Read <work>/home/<user>/playbooks/<id>.md for each and fold the others' check/test/evidence steps into one todo list, verified once after the last edit (or note \\\"playbook: none — <reason>\\\").\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "A",
+    "state": {
+     "source": "skill-router",
+     "requestKey": "route-v3:u4rtAOup9-d5IxsmYoFCiXsmn5XcILPWr8xnNxzU6F0",
+     "taskInstanceId": "task-f8c7e32f9b4007d19fcca756f4389e03",
+     "sessionId": "A",
+     "engine": "round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130",
+     "prompt": "Fix the failing test: add() in src/calc.js is wrong. Apply the ledger marker rule.",
+     "intent": "debug-specific",
+     "mode": "find-cause",
+     "skills": [
+      "ledger-marker",
+      "testing-quality"
+     ],
+     "playbook": null,
+     "next": [
+      "npm test"
+     ],
+     "policy": {
+      "policyVersion": 1,
+      "required": [],
+      "recommended": [],
+      "suppressed": [],
+      "activeSkillIds": [
+       "ledger-marker",
+       "testing-quality"
+      ]
+     }
+    }
+   },
+   {
+    "label": "A worker",
+    "command": "PreToolUse Agent wa",
+    "exit": [
+     0,
+     0
+    ],
+    "out": "\n"
+   },
+   {
+    "label": "A edit",
+    "command": "PreToolUse/PostToolUse Edit src/calc.js",
+    "exit": [
+     0,
+     0,
+     0
+    ],
+    "out": "\n[ukit-safe-patch] spec=exact file=src/calc.js line=1 risk=low\n{\"hookSpecificOutput\":{\"hookEventName\":\"PostToolUse\",\"additionalContext\":\"[UKit edit-graph] src/calc.js\\ncallers: test.js\\nimpact leads: a defect in a caller above is yours to fix\"}}\n"
+   },
+   {
+    "label": "A worker end",
+    "command": "PostToolUse Agent wa",
+    "exit": [
+     0
+    ],
+    "out": ""
+   },
+   {
+    "label": "A after worker",
+    "command": "ukit mission --session A close-check --json",
+    "exit": 1,
+    "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-mxyuba1k0a96\",\n  \"requirements\": {\n    \"total\": 4,\n    \"satisfied\": 0\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-2\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-3\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-4\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\",\n    \"R-2: no verified AC evidence\",\n    \"R-3: no verified AC evidence\",\n    \"R-4: no verified AC evidence\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-2\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-3\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-4\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    }\n  ],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"goalClosed\": false\n}\n",
+    "report": {
+     "verdict": "not-closable",
+     "requirements": {
+      "total": 4,
+      "satisfied": 0
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-3",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-4",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence",
+      "R-3: no verified AC evidence",
+      "R-4: no verified AC evidence"
+     ],
+     "stale": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-3",
+       "promptId": "P-2",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-4",
+       "promptId": "P-2",
+       "outcome": "unverified",
+       "results": []
+      }
+     ]
+    }
+   },
+   {
+    "label": "A test",
+    "command": "npm test",
+    "exit": 0,
+    "out": "\n> fx@1.0.0 test\n> node test.js\n\ncalc ok\n"
+   },
+   {
+    "label": "A stop",
+    "command": "Stop",
+    "exit": [
+     0
+    ],
+    "out": "{\"decision\":\"block\",\"reason\":\"UKit mission continuity: 2 requirement(s) (R-3, R-4) lack verified acceptance evidence. Next: T-3 Fix the failing test: add() in src/calc.js is wrong; T-4 Apply the ledger marker rule. Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.\",\"systemMessage\":\"[UKit] Stop blocked — mission-gate: UKit mission continuity: 2 requirement(s) (R-3, R-4) lack verified acceptance evidence. Next: T-3 Fix the failing test: add() in src/calc.js is wrong; T-4 Apply the ledger marker rule. Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.\",\"policyOwner\":\"mission-gate\"}\n"
+   },
+   {
+    "label": "A verify",
+    "command": "ukit mission --session A verify all test npm test --run --files src/calc.js",
+    "exit": 0,
+    "out": "[UKit] mission: 2 acceptance criterion(s) belong to another session's request and were left to it (name one, `verify AC-n ...`, if this evidence really covers it).\n[UKit] mission: verified AC-3, AC-4 by test npm test\n"
+   },
+   {
+    "label": "A verified",
+    "command": "ukit mission --session A close-check --json",
+    "exit": 1,
+    "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-mxyuba1k0a96\",\n  \"requirements\": {\n    \"total\": 4,\n    \"satisfied\": 2\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-2\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\",\n    \"R-2: no verified AC evidence\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-2\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-3\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-3\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-4\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-4\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    }\n  ],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"goalClosed\": false\n}\n",
+    "report": {
+     "verdict": "not-closable",
+     "requirements": {
+      "total": 4,
+      "satisfied": 2
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence"
+     ],
+     "stale": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-3",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-3",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-4",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-4",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "label": "B",
+    "command": "UserPromptSubmit B: Review the diff of src/calc.js for regressions, report only.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Read skills: .claude/skills/code-review/SKILL.md\\n[ukit-skill-router] Route: task=simple | targets=src/calc.js,test.js,+1 | policy=auto-run-primary\\n[ukit-skill-router] Next: npm test\\n[ukit-skill-router] Bug-fix evidence (include in any worker prompt): before editing, run the failing repro once and keep its failing result; after the fix re-run that same command and keep the passing result; state the root cause with UKIT_EVIDENCE=\\\"class=root-cause;claim=<mechanism>\\\" on a Bash call. A worker's own runs count for this task only through its host-linked session.\\n[ukit-skill-router] Playbook: bug-fix — copy its numbered steps verbatim as your first todos; a step you skip stays with \\\"skip: <reason>\\\", a step that does not apply stays with \\\"n/a: <reason>\\\"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\\n<ukit-playbook id=\\\"bug-fix\\\">\\n1. PREREQ-7: run the failing check first and keep its output.\\n2. Optional: use git bisect to find the commit; any other way that finds the cause is as good.\\n3. Only when the task releases: PREREL-9 bump the version in package.json.\\nReply: root cause, passing check output.\\n</ukit-playbook>\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "B",
+    "state": {
+     "source": "skill-router",
+     "requestKey": "route-v3:MzT4S0TPEutrb_V31hDWSRehddCRQUiE7K_MDG2spEY",
+     "taskInstanceId": "task-4c75b9d8a3e1801804ed3e97f5889dcf",
+     "sessionId": "B",
+     "engine": "round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130",
+     "prompt": "Review the diff of src/calc.js for regressions, report only.",
+     "intent": "review-specific",
+     "mode": "review-release",
+     "skills": [
+      "code-review"
+     ],
+     "playbook": "bug-fix",
+     "next": [
+      "npm test"
+     ],
+     "policy": {
+      "policyVersion": 1,
+      "required": [],
+      "recommended": [],
+      "suppressed": [],
+      "activeSkillIds": [
+       "code-review"
+      ]
+     }
+    }
+   },
+   {
+    "label": "B npm test",
+    "command": "npm test",
+    "exit": 0,
+    "out": "\n> fx@1.0.0 test\n> node test.js\n\ncalc ok\n"
+   },
+   {
+    "label": "B git diff",
+    "command": "git diff --stat",
+    "exit": 0,
+    "out": " src/calc.js | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\n"
+   },
+   {
+    "label": "B worker",
+    "command": "PreToolUse Agent wb",
+    "exit": [
+     0,
+     0
+    ],
+    "out": "\n"
+   },
+   {
+    "label": "B worker end",
+    "command": "PostToolUse Agent wb",
+    "exit": [
+     0
+    ],
+    "out": ""
+   },
+   {
+    "label": "metrics",
+    "command": "ukit metrics",
+    "exit": 0,
+    "out": "route-outcomes\n  ledgers: 2  audit rows: 3  joined: 2  coverage: 66.7%  unmatched audit: 1  unmatched ledger: 0\n  mode\troutes\tjoined\twriteOk\twriteFail\tverifyAttempted\tverifyOk\tverifyFail\trescue\tstalled\n  find-cause\t2\t1\t1\t0\t1\t1\t0\t0\t0\n  review-release\t1\t1\t0\t0\t1\t1\t0\t0\t0\n\nfailure-patterns\n  (none)\n\nfeedback\n  rescue=0  re-route=0  repeat-stall=0  user-correction=0\n\nskills\n  skill\ttriggers\tjoined\taccuracy\n  testing-quality\t2\t1\t1.00\n  debugging-toolkit\t1\t0\tn/a\n  ledger-marker\t1\t1\t1.00\n  code-review\t1\t1\tn/a\n\nretriever-lanes\n  (no retriever-lanes.jsonl data)\n\ntier-selection\n  joined: 2  agreement: 100.0%  cheaper-share: 100.0%  regression-free: true  decision: hold  reasons: joined<50\n  measured: find-cause→code\n\nlearning\n  n/a\n\nmemory: v2 records=0\n"
+   },
+   {
+    "label": "C",
+    "command": "UserPromptSubmit C: Fix the bug in src/calc.js: add() returns the wrong result.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Read skills: .claude/skills/debugging-toolkit/SKILL.md, .claude/skills/delivery/SKILL.md\\n[ukit-skill-router] Route: task=simple | targets=src/calc.js,test.js,+3 | policy=recommend-only\\n[ukit-skill-router] Tier lane: Hand the implementation to a code-tier worker (bug-debugger) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\\n[ukit-skill-router] Handback: start each worker prompt with \\\"[ukit-task task-178377cbddb50ac07c9ffd892d84da6e]\\\" so its result binds to this task\\n[ukit-skill-router] Playbook candidates: small-feature, bug-fix — this prompt spans several intents: the one matching the primary intent drives; Read <work>/home/<user>/playbooks/<id>.md for each and fold the others' check/test/evidence steps into one todo list, verified once after the last edit (or note \\\"playbook: none — <reason>\\\").\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "C",
+    "state": {
+     "source": "skill-router",
+     "requestKey": "route-v3:B2tN2XlyXjlgvGn2pDKdRsTJzpvwthmVHn3uV40bqZA",
+     "taskInstanceId": "task-178377cbddb50ac07c9ffd892d84da6e",
+     "sessionId": "C",
+     "engine": "round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130",
+     "prompt": "Fix the bug in src/calc.js: add() returns the wrong result.",
+     "intent": "debug-specific",
+     "mode": "find-cause",
+     "skills": [
+      "debugging-toolkit",
+      "delivery"
+     ],
+     "playbook": null,
+     "next": [],
+     "policy": {
+      "policyVersion": 1,
+      "required": [],
+      "recommended": [],
+      "suppressed": [],
+      "activeSkillIds": [
+       "debugging-toolkit",
+       "delivery"
+      ]
+     }
+    }
+   },
+   {
+    "label": "R",
+    "command": "UserPromptSubmit R: Fix the Rust crate in native: port_ok must accept ports from 1024. Edit native/src/lib.rs.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Read skills: .claude/skills/rust/SKILL.md, .claude/skills/debugging-toolkit/SKILL.md\\n[ukit-skill-router] Route: task=simple | targets=native/src/lib.rs,src/calc.js,+2 | policy=recommend-only\\n[ukit-skill-router] Bug-fix evidence (include in any worker prompt): before editing, run the failing repro once and keep its failing result; after the fix re-run that same command and keep the passing result; state the root cause with UKIT_EVIDENCE=\\\"class=root-cause;claim=<mechanism>\\\" on a Bash call. A worker's own runs count for this task only through its host-linked session.\\n[ukit-skill-router] Tier lane: Hand the implementation to a code-tier worker (bug-debugger) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\\n[ukit-skill-router] Handback: start each worker prompt with \\\"[ukit-task task-6b05e02d800bed71bafc9bfc84c5eba1]\\\" so its result binds to this task\\n[ukit-skill-router] Playbook: bug-fix — copy its numbered steps verbatim as your first todos; a step you skip stays with \\\"skip: <reason>\\\", a step that does not apply stays with \\\"n/a: <reason>\\\"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\\n<ukit-playbook id=\\\"bug-fix\\\">\\n1. PREREQ-7: run the failing check first and keep its output.\\n2. Optional: use git bisect to find the commit; any other way that finds the cause is as good.\\n3. Only when the task releases: PREREL-9 bump the version in package.json.\\nReply: root cause, passing check output.\\n</ukit-playbook>\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "R",
+    "state": {
+     "source": "skill-router",
+     "requestKey": "route-v3:9egyQGLppZqSyixGxX5qxSwCRakNa8amYMJbK8QPOhQ",
+     "taskInstanceId": "task-6b05e02d800bed71bafc9bfc84c5eba1",
+     "sessionId": "R",
+     "engine": "round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130",
+     "prompt": "Fix the Rust crate in native: port_ok must accept ports from 1024. Edit native/src/lib.rs.",
+     "intent": "debug-specific",
+     "mode": "find-cause",
+     "skills": [
+      "rust",
+      "debugging-toolkit"
+     ],
+     "playbook": "bug-fix",
+     "next": [],
+     "policy": {
+      "policyVersion": 1,
+      "required": [],
+      "recommended": [],
+      "suppressed": [],
+      "activeSkillIds": [
+       "rust",
+       "debugging-toolkit"
+      ]
+     }
+    }
+   },
+   {
+    "label": "R again",
+    "command": "UserPromptSubmit R: Fix the Rust crate in native: port_ok must accept ports from 1024. Edit native/src/lib.rs.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "R",
+    "state": {
+     "source": "skill-router-provisional",
+     "requestKey": "route-v3:9egyQGLppZqSyixGxX5qxSwCRakNa8amYMJbK8QPOhQ",
+     "taskInstanceId": "task-b56cec65ba60482b2cff310a493364e8",
+     "sessionId": "R",
+     "engine": "round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130",
+     "prompt": "Fix the Rust crate in native: port_ok must accept ports from 1024. Edit native/src/lib.rs.",
+     "intent": "debug-specific",
+     "mode": "find-cause",
+     "skills": [
+      "rust",
+      "debugging-toolkit"
+     ],
+     "playbook": "bug-fix",
+     "next": [],
+     "policy": {
+      "policyVersion": 1,
+      "required": [],
+      "recommended": [],
+      "suppressed": [],
+      "activeSkillIds": [
+       "rust",
+       "debugging-toolkit"
+      ]
+     }
+    }
+   },
+   {
+    "label": "verify helper rust",
+    "command": "node .claude/ukit/index/verify-context.mjs fix port_ok --target native/src/lib.rs",
+    "exit": 0,
+    "out": "[ukit:verify] stale index refreshed (last=2026-12-22T15:09:55.901Z)\n[ukit:verify]\ntaskType: simple\nmode: targeted-tests-first\ncommands: cargo test -p acme --manifest-path native/Cargo.toml\nfallback: npm test\nreasons: nonEmptyFloor, uve:conservative-fallback, +1 more\npolicy: auto-run-targeted\nautoRunPrimary: yes\nautoRunFallbacks: no\nconfirmBroad: no\n"
+   },
+   {
+    "label": "verify helper js",
+    "command": "node .claude/ukit/index/verify-context.mjs fix add --target src/calc.js",
+    "exit": 0,
+    "out": "[ukit:verify]\ntaskType: simple\nmode: minimal\ncommands: none\nfallback: npm test\nreasons: nonEmptyFloor, uve:conservative-fallback\npolicy: recommend-only\nautoRunPrimary: no\nautoRunFallbacks: no\nconfirmBroad: no\nnotes: verify: check-only insufficient for this lane — verify on the real surface (run the feature / inspect the artifact).\n"
+   },
+   {
+    "label": "R worker",
+    "command": "PreToolUse Agent wr",
+    "exit": [
+     0,
+     0
+    ],
+    "out": "\n"
+   },
+   {
+    "label": "R worker end",
+    "command": "PostToolUse Agent wr",
+    "exit": [
+     0
+    ],
+    "out": ""
+   },
+   {
+    "label": "R after worker",
+    "command": "ukit mission --session R close-check --json",
+    "exit": 1,
+    "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-mxyuba1k0a96\",\n  \"requirements\": {\n    \"total\": 8,\n    \"satisfied\": 2\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-2\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-5\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-6\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-7\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-8\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\",\n    \"R-2: no verified AC evidence\",\n    \"R-5: no verified AC evidence\",\n    \"R-6: no verified AC evidence\",\n    \"R-7: no verified AC evidence\",\n    \"R-8: no verified AC evidence\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-2\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-3\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-3\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-4\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-4\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-5\",\n      \"promptId\": \"P-3\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-6\",\n      \"promptId\": \"P-4\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-7\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-8\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    }\n  ],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"goalClosed\": false\n}\n",
+    "report": {
+     "verdict": "not-closable",
+     "requirements": {
+      "total": 8,
+      "satisfied": 2
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-5",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-6",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-7",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-8",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence",
+      "R-5: no verified AC evidence",
+      "R-6: no verified AC evidence",
+      "R-7: no verified AC evidence",
+      "R-8: no verified AC evidence"
+     ],
+     "stale": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-3",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-3",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-4",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-4",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-5",
+       "promptId": "P-3",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-6",
+       "promptId": "P-4",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-7",
+       "promptId": "P-5",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-8",
+       "promptId": "P-5",
+       "outcome": "unverified",
+       "results": []
+      }
+     ]
+    }
+   },
+   {
+    "label": "R verify",
+    "command": "ukit mission --session R verify all test cargo test -p acme --manifest-path native/Cargo.toml --run --files native/src/lib.rs",
+    "exit": 0,
+    "out": "[UKit] mission: 4 acceptance criterion(s) belong to another session's request and were left to it (name one, `verify AC-n ...`, if this evidence really covers it).\n[UKit] mission: verified AC-7, AC-8 by test cargo test -p acme --manifest-path native/Cargo.toml\n"
+   },
+   {
+    "label": "R verified",
+    "command": "ukit mission --session R close-check --json",
+    "exit": 1,
+    "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-mxyuba1k0a96\",\n  \"requirements\": {\n    \"total\": 8,\n    \"satisfied\": 4\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-2\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-5\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-6\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\",\n    \"R-2: no verified AC evidence\",\n    \"R-5: no verified AC evidence\",\n    \"R-6: no verified AC evidence\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-2\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-3\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-3\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-4\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-4\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-5\",\n      \"promptId\": \"P-3\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-6\",\n      \"promptId\": \"P-4\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-7\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-7\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-8\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-8\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        }\n      ]\n    }\n  ],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"goalClosed\": false\n}\n",
+    "report": {
+     "verdict": "not-closable",
+     "requirements": {
+      "total": 8,
+      "satisfied": 4
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-5",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-6",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence",
+      "R-5: no verified AC evidence",
+      "R-6: no verified AC evidence"
+     ],
+     "stale": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-3",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-3",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-4",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-4",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-5",
+       "promptId": "P-3",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-6",
+       "promptId": "P-4",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-7",
+       "promptId": "P-5",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-7",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-8",
+       "promptId": "P-5",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-8",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "label": "R verified again",
+    "command": "ukit mission --session R close-check --json",
+    "exit": 1,
+    "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-mxyuba1k0a96\",\n  \"requirements\": {\n    \"total\": 8,\n    \"satisfied\": 4\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-2\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-5\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-6\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\",\n    \"R-2: no verified AC evidence\",\n    \"R-5: no verified AC evidence\",\n    \"R-6: no verified AC evidence\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-2\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-3\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-3\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-4\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-4\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-5\",\n      \"promptId\": \"P-3\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-6\",\n      \"promptId\": \"P-4\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-7\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-7\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-8\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-8\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        }\n      ]\n    }\n  ],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"goalClosed\": false\n}\n",
+    "report": {
+     "verdict": "not-closable",
+     "requirements": {
+      "total": 8,
+      "satisfied": 4
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-5",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-6",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence",
+      "R-5: no verified AC evidence",
+      "R-6: no verified AC evidence"
+     ],
+     "stale": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-3",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-3",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-4",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-4",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-5",
+       "promptId": "P-3",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-6",
+       "promptId": "P-4",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-7",
+       "promptId": "P-5",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-7",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-8",
+       "promptId": "P-5",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-8",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "label": "R changed",
+    "command": "ukit mission --session R close-check --json",
+    "exit": 1,
+    "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-mxyuba1k0a96\",\n  \"requirements\": {\n    \"total\": 8,\n    \"satisfied\": 2\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-2\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-5\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-6\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\",\n    \"R-2: no verified AC evidence\",\n    \"R-5: no verified AC evidence\",\n    \"R-6: no verified AC evidence\",\n    \"R-7: stale evidence (native/src/lib.rs)\",\n    \"R-8: stale evidence (native/src/lib.rs)\"\n  ],\n  \"stale\": [\n    {\n      \"id\": \"R-7\",\n      \"files\": [\n        \"native/src/lib.rs\"\n      ]\n    },\n    {\n      \"id\": \"R-8\",\n      \"files\": [\n        \"native/src/lib.rs\"\n      ]\n    }\n  ],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-2\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-3\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-3\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-4\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-4\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-5\",\n      \"promptId\": \"P-3\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-6\",\n      \"promptId\": \"P-4\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-7\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"stale\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-8\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"stale\",\n      \"results\": []\n    }\n  ],\n  \"openIntents\": [],\n  \"materials\": [],\n  \"goalClosed\": false\n}\n",
+    "report": {
+     "verdict": "not-closable",
+     "requirements": {
+      "total": 8,
+      "satisfied": 2
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-5",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-6",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence",
+      "R-5: no verified AC evidence",
+      "R-6: no verified AC evidence",
+      "R-7: stale evidence (native/src/lib.rs)",
+      "R-8: stale evidence (native/src/lib.rs)"
+     ],
+     "stale": [
+      {
+       "id": "R-7",
+       "files": [
+        "native/src/lib.rs"
+       ]
+      },
+      {
+       "id": "R-8",
+       "files": [
+        "native/src/lib.rs"
+       ]
+      }
+     ],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-3",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-3",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-4",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-4",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-5",
+       "promptId": "P-3",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-6",
+       "promptId": "P-4",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-7",
+       "promptId": "P-5",
+       "outcome": "stale",
+       "results": []
+      },
+      {
+       "id": "R-8",
+       "promptId": "P-5",
+       "outcome": "stale",
+       "results": []
+      }
+     ]
+    }
+   },
+   {
+    "label": "R steered",
+    "command": "UserPromptSubmit R: In native/src/lib.rs also keep a comment that names Acme on port_ok.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Read skills: .claude/skills/rust/SKILL.md\\n[ukit-skill-router] Route: task=trivial | targets=native/src/lib.rs,src/calc.js | policy=recommend-only\\n[ukit-skill-router] Tier lane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\\n[ukit-skill-router] Handback: start each worker prompt with \\\"[ukit-task task-c37c9f2fa3e5dee4ac2832f9da8a9c33]\\\" so its result binds to this task\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "R",
+    "state": {
+     "source": "skill-router",
+     "requestKey": "route-v3:g943zPz7roK2GQxQRymocWSK5DjHgO01buWEGMxWeVE",
+     "taskInstanceId": "task-c37c9f2fa3e5dee4ac2832f9da8a9c33",
+     "sessionId": "R",
+     "engine": "round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130",
+     "prompt": "In native/src/lib.rs also keep a comment that names Acme on port_ok.",
+     "intent": null,
+     "mode": "shared-edit",
+     "skills": [
+      "rust"
+     ],
+     "playbook": null,
+     "next": [],
+     "policy": {
+      "policyVersion": 1,
+      "required": [],
+      "recommended": [],
+      "suppressed": [],
+      "activeSkillIds": [
+       "rust"
+      ]
+     }
+    }
+   },
+   {
+    "label": "R worker 2",
+    "command": "PreToolUse Agent wr2",
+    "exit": [
+     0,
+     0
+    ],
+    "out": "\n"
+   },
+   {
+    "label": "R worker 2 end",
+    "command": "PostToolUse Agent wr2",
+    "exit": [
+     0
+    ],
+    "out": ""
+   },
+   {
+    "label": "R verify 2",
+    "command": "ukit mission --session R verify all test cargo test -p acme --manifest-path native/Cargo.toml --run --files native/src/lib.rs",
+    "exit": 0,
+    "out": "[UKit] mission: 4 acceptance criterion(s) belong to another session's request and were left to it (name one, `verify AC-n ...`, if this evidence really covers it).\n[UKit] mission: verified AC-7, AC-8, AC-9 by test cargo test -p acme --manifest-path native/Cargo.toml\n"
+   },
+   {
+    "label": "R final",
+    "command": "ukit mission --session R close-check --json",
+    "exit": 1,
+    "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-mxyuba1k0a96\",\n  \"requirements\": {\n    \"total\": 9,\n    \"satisfied\": 5\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-2\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-5\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-6\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\",\n    \"R-2: no verified AC evidence\",\n    \"R-5: no verified AC evidence\",\n    \"R-6: no verified AC evidence\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-2\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-3\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-3\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-4\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-4\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-5\",\n      \"promptId\": \"P-3\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-6\",\n      \"promptId\": \"P-4\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-7\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-7\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        },\n        {\n          \"acId\": \"AC-7\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-8\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-8\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        },\n        {\n          \"acId\": \"AC-8\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n        [cut]",
+    "report": {
+     "verdict": "not-closable",
+     "requirements": {
+      "total": 9,
+      "satisfied": 5
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-5",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-6",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence",
+      "R-5: no verified AC evidence",
+      "R-6: no verified AC evidence"
+     ],
+     "stale": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-3",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-3",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-4",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-4",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-5",
+       "promptId": "P-3",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-6",
+       "promptId": "P-4",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-7",
+       "promptId": "P-5",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-7",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        },
+        {
+         "acId": "AC-7",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-8",
+       "promptId": "P-5",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-8",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        },
+        {
+         "acId": "AC-8",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-9",
+       "promptId": "P-7",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-9",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "label": "no skill",
+    "command": "UserPromptSubmit E: Review the diff of src/calc.js for regressions, report only.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Playbook: bug-fix — copy its numbered steps verbatim as your first todos; a step you skip stays with \\\"skip: <reason>\\\", a step that does not apply stays with \\\"n/a: <reason>\\\"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\\n<ukit-playbook id=\\\"bug-fix\\\">\\n1. PREREQ-7: run the failing check first and keep its output.\\n2. Optional: use git bisect to find the commit; any other way that finds the cause is as good.\\n3. Only when the task releases: PREREL-9 bump the version in package.json.\\nReply: root cause, passing check output.\\n</ukit-playbook>\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "E",
+    "state": {
+     "source": "skill-router",
+     "taskInstanceId": "task-fdaa04050a38f2cace9f49b30b809e16",
+     "sessionId": "E",
+     "engine": "round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130",
+     "prompt": "Review the diff of src/calc.js for regressions, report only.",
+     "intent": null,
+     "mode": null,
+     "skills": []
+    }
+   },
+   {
+    "label": "doctor without skill",
+    "command": "ukit doctor",
+    "exit": 0,
+    "out": "[UKit] Doctor report\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗\n[UKit] Providers: unic=✓, all=✓\n[UKit] Checks:\n[UKit] User layer: present (<work>/home/<user> | config: ok | playbooks: 19 | memory records: 0\n[UKit] Flight recorder: stage: default | seams: recorder=default analytics=default projector=default evaluation=default\n[UKit]   segments: active=1 sealed=0 bytes=13142\n[UKit]   queue: depth=unknown dropped=unknown\n[UKit]   last_projection: unknown\n[UKit]   crashes: 0\n[UKit] Project rules checks:\n[UKit] Unattended-mode checks:\n[UKit]      detail: parsed\n[UKit]      detail: value: yolo (source: omp config get)\n[UKit]      detail: eval expected deny (allowUnsafeEval=false), got deny\n[UKit]      detail: 0 prompt/ask policy(ies)\n[UKit]      detail: guard state: enabled\n[UKit] Permission report:\n[UKit]   declared: unattended → effective: unattended (allowUnsafeEval=false)\n[UKit]   claude: enforced | prompts=0 | deny=18 (missing 0) | eval=deny\n[UKit]   omp: enforced | prompts=0 | deny=15 (missing 0) | eval=deny\n[UKit]   codex: report-only | prompts=0 | deny=0 (missing 15) | eval=deny\n[UKit]      detail: parsed\n[UKit]      detail: declared: unattended → effective: unattended\n[UKit]      detail: 0 reachable prompt/ask entr(ies)\n[UKit]      detail: tools.approvalMode=yolo (required: yolo)\n[UKit]      detail: no non-canonical bash.patterns entries preserved\n[UKit]      detail: all canonical deny entries present\n[UKit]      detail: parsed\n[UKit]      detail: knob=false → expected deny, surface eval=deny\n[UKit]      detail: no {{...}} literals in managed artifacts\n[UKit]      detail: surfaces consistent with compiled policy\n[UKit] Hook-chain checks:\n[UKit]      detail: 39 chain row(s) scanned across 6 file(s) — all outcome:ok\n[UKit] Codex surface checks (advisory — never affects exit code):\n[UKit]   -  codex.subagents capability: observed — c84 probe: .codex/agents symlink ships and resolves to the 6 .claude/agents defs; host consumption unverifiable — no codex CLI on host (docs/pstack/c84/codex-capability-probe.md)\n[UKit]   -  hook surface: absent — Codex exposes no hook surface; routing is instruction-mediated via route-task.mjs\n[UKit]   -  enforcement ceiling: advisory — codex outcome records carry enforcement: advisory\n[UKit] OK lean intelligence 1.0.0 ready (pure Node; trusted tools: otool, nm, objdump, sqlite3, go)\n[UKit] Verification-map checks (advisory — does not affect exit code):\n[UKit]   ✗  verification-map recipes: 2 harness script(s) absent from package.json (warning)\n[UKit]      missing: ui → package.json script 'test:ui'\n[UKit]      fallback: receipt class `render-observation` — attest the observed render/interaction via UKIT_EVIDENCE (class=render-observation;surface=<how observed>)\n[UKit]      missing: cli → package.json script 'test:cli'\n[UKit]      fallback: receipt class `io-case` — attest one input/output case via UKIT_EVIDENCE (class=io-case;surface=<command>)\n[UKit]      remedy: add the named script(s) to package.json, or rely on the fallback receipt attestation — no substitute command is fabricated.\n[UKit] All checks passed.\n"
+   },
+   {
+    "label": "diff without skill",
+    "command": "ukit diff",
+    "exit": 0,
+    "out": "[UKit] Diff preview:\n[UKit] Manifest: ukit-full-platform\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Detected packs: core\n- [skip] gitignore-root -> .gitignore\n- [skip] runtime-cache -> .ukit/storage/cache/compact-pressure.json\n- [create] code-review-skill -> .claude/skills/code-review/SKILL.md\n- [skip] user-gateway-decision -> <work>/home/<user>/storage/gatewayDecision.json\n[UKit] Summary: create=1, update=0, unchanged=502, skip=2\n[UKit] Providers: unic=true, all=true\n"
+   },
+   {
+    "label": "repair",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] Project: fx\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=1, update=0, unchanged=502, skip=2 (user files, not overwritten)\n[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill unchanged at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <work>/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Custom gateway detected (environment: https://anthropic.unicjsc.com). Writing resilience env defaults to project .claude/settings.json.\n[UKit]   - CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK = \"0\" (already set)\n[UKit]   - CLAUDE_STREAM_IDLE_TIMEOUT_MS = \"120000\" (already set)\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=25, symbols=2, cache=<work>/project/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n"
+   },
+   {
+    "label": "R after repair",
+    "command": "ukit mission --session R close-check --json",
+    "exit": 1,
+    "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-mxyuba1k0a96\",\n  \"requirements\": {\n    \"total\": 9,\n    \"satisfied\": 5\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-2\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-5\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-6\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\",\n    \"R-2: no verified AC evidence\",\n    \"R-5: no verified AC evidence\",\n    \"R-6: no verified AC evidence\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-2\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-3\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-3\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-4\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-4\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-5\",\n      \"promptId\": \"P-3\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-6\",\n      \"promptId\": \"P-4\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-7\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-7\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        },\n        {\n          \"acId\": \"AC-7\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-8\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-8\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        },\n        {\n          \"acId\": \"AC-8\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n        [cut]",
+    "report": {
+     "verdict": "not-closable",
+     "requirements": {
+      "total": 9,
+      "satisfied": 5
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-5",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-6",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence",
+      "R-5: no verified AC evidence",
+      "R-6: no verified AC evidence"
+     ],
+     "stale": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-3",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-3",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-4",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-4",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-5",
+       "promptId": "P-3",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-6",
+       "promptId": "P-4",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-7",
+       "promptId": "P-5",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-7",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        },
+        {
+         "acId": "AC-7",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-8",
+       "promptId": "P-5",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-8",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        },
+        {
+         "acId": "AC-8",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-9",
+       "promptId": "P-7",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-9",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "label": "repaired",
+    "command": "UserPromptSubmit F: Review the diff of src/calc.js for regressions, report only.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Read skills: .claude/skills/code-review/SKILL.md\\n[ukit-skill-router] Route: task=simple | targets=src/calc.js,test.js,+1 | policy=auto-run-primary\\n[ukit-skill-router] Next: npm test\\n[ukit-skill-router] Bug-fix evidence (include in any worker prompt): before editing, run the failing repro once and keep its failing result; after the fix re-run that same command and keep the passing result; state the root cause with UKIT_EVIDENCE=\\\"class=root-cause;claim=<mechanism>\\\" on a Bash call. A worker's own runs count for this task only through its host-linked session.\\n[ukit-skill-router] Playbook: bug-fix — copy its numbered steps verbatim as your first todos; a step you skip stays with \\\"skip: <reason>\\\", a step that does not apply stays with \\\"n/a: <reason>\\\"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\\n<ukit-playbook id=\\\"bug-fix\\\">\\n1. PREREQ-7: run the failing check first and keep its output.\\n2. Optional: use git bisect to find the commit; any other way that finds the cause is as good.\\n3. Only when the task releases: PREREL-9 bump the version in package.json.\\nReply: root cause, passing check output.\\n</ukit-playbook>\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "F",
+    "state": {
+     "source": "skill-router",
+     "requestKey": "route-v3:dZ_fjDi6c9ZmcS7iFg30wwW1yhg5dGsicPwgIaiplnQ",
+     "taskInstanceId": "task-cf0c9096982154baccc99514d6e88363",
+     "sessionId": "F",
+     "engine": "round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130",
+     "prompt": "Review the diff of src/calc.js for regressions, report only.",
+     "intent": "review-specific",
+     "mode": "review-release",
+     "skills": [
+      "code-review"
+     ],
+     "playbook": "bug-fix",
+     "next": [
+      "npm test"
+     ],
+     "policy": {
+      "policyVersion": 1,
+      "required": [],
+      "recommended": [],
+      "suppressed": [],
+      "activeSkillIds": [
+       "code-review"
+      ]
+     }
+    }
+   },
+   {
+    "label": "state lost",
+    "command": "UserPromptSubmit G: Review the diff of src/calc.js for regressions, report only.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Read skills: .claude/skills/code-review/SKILL.md\\n[ukit-skill-router] Route: task=simple | targets=src/calc.js,test.js,+1 | policy=auto-run-primary\\n[ukit-skill-router] Next: npm test\\n[ukit-skill-router] Bug-fix evidence (include in any worker prompt): before editing, run the failing repro once and keep its failing result; after the fix re-run that same command and keep the passing result; state the root cause with UKIT_EVIDENCE=\\\"class=root-cause;claim=<mechanism>\\\" on a Bash call. A worker's own runs count for this task only through its host-linked session.\\n[ukit-skill-router] Playbook: bug-fix — copy its numbered steps verbatim as your first todos; a step you skip stays with \\\"skip: <reason>\\\", a step that does not apply stays with \\\"n/a: <reason>\\\"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\\n<ukit-playbook id=\\\"bug-fix\\\">\\n1. PREREQ-7: run the failing check first and keep its output.\\n2. Optional: use git bisect to find the commit; any other way that finds the cause is as good.\\n3. Only when the task releases: PREREL-9 bump the version in package.json.\\nReply: root cause, passing check output.\\n</ukit-playbook>\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "G",
+    "state": {
+     "source": "skill-router",
+     "requestKey": "route-v3:dZ_fjDi6c9ZmcS7iFg30wwW1yhg5dGsicPwgIaiplnQ",
+     "taskInstanceId": "task-bd4159bde3bf6b0d1875eeef322de02b",
+     "sessionId": "G",
+     "engine": "round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130",
+     "prompt": "Review the diff of src/calc.js for regressions, report only.",
+     "intent": "review-specific",
+     "mode": "review-release",
+     "skills": [
+      "code-review"
+     ],
+     "playbook": "bug-fix",
+     "next": [
+      "npm test"
+     ],
+     "policy": {
+      "policyVersion": 1,
+      "required": [],
+      "recommended": [],
+      "suppressed": [],
+      "activeSkillIds": [
+       "code-review"
+      ]
+     }
+    }
+   },
+   {
+    "label": "router without prompt",
+    "command": "node .claude/ukit/index/route-task.mjs",
+    "exit": 1,
+    "out": "Usage: node .codex/ukit/index/route-task.mjs \"<prompt>\" [--tool-command <cmd>] [--target <file>] [--type trivial|simple|non-trivial] [--session-id <id>] [--adapter codex|claude|antigravity]\n"
+   },
+   {
+    "label": "router unknown adapter",
+    "command": "node .claude/ukit/index/route-task.mjs --adapter zzz fix the bug in src/calc.js",
+    "exit": 0,
+    "out": "[ukit:route]\nskills: debugging-toolkit\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | targets=src/calc.js,test.js,+3 | docs=[MEMORY.md] | policy=auto-run-targeted\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (bug-debugger) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-ca933ff0d543b3e09a0ddb4fd9a5a0cf]\" so its result binds to this task\nnext: cargo test -p acme --manifest-path native/Cargo.toml --locked\nplaybook: bug-fix — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"bug-fix\">\n1. PREREQ-7: run the failing check first and keep its output.\n2. Optional: use git bisect to find the commit; any other way that finds the cause is as good.\n3. Only when the task releases: PREREL-9 bump the version in package.json.\nReply: root cause, passing check output.\n</ukit-playbook>\nPrinciples (cite only leaves read this session; name the decision it changed):\nCore — laziness-protocol: smallest change that solves it; bias to deletion.\n      foundational-thinking: pick core types/data structures before logic.\n      subtract-before-you-add: remove dead weight before building.\n      minimize-reader-load: collapse one-caller wrappers; shrink mutable scope.\n      attack-the-premise: 2+ fixes sharing one premise failed → question the premise.\nArch — model-the-domain: encode domain in structure, not scattered conditionals.\n      boundary-discipline: guards at boundaries; pure functions inside.\n      migrate-callers-then-delete: migrate every caller, delete old API same wave.\nVerify — prove-it-works: verify the real artifact, not proxy/self-report/compiles.\n      fix-root-causes: reproduce first; no nil-guards that silence crashes.\n      sequence-verifiable-units: small units each ending verifiable.\n      test-behavior-not-impl [cut]"
+   },
+   {
+    "label": "without owner playbook",
+    "command": "UserPromptSubmit H: Fix the bug in src/calc.js: add() returns the wrong result.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Read skills: .claude/skills/debugging-toolkit/SKILL.md, .claude/skills/delivery/SKILL.md\\n[ukit-skill-router] Route: task=simple | targets=src/calc.js,test.js,+3 | policy=recommend-only\\n[ukit-skill-router] Tier lane: Hand the implementation to a code-tier worker (bug-debugger) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\\n[ukit-skill-router] Handback: start each worker prompt with \\\"[ukit-task task-100319ec33159aae5760ad49313e639b]\\\" so its result binds to this task\\n[ukit-skill-router] Playbook candidates: small-feature, bug-fix — this prompt spans several intents: the one matching the primary intent drives; Read <work>/home/<user>/playbooks/<id>.md for each and fold the others' check/test/evidence steps into one todo list, verified once after the last edit (or note \\\"playbook: none — <reason>\\\").\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "H",
+    "state": {
+     "source": "skill-router",
+     "requestKey": "route-v3:hx7_AZ50iJkFhWI6Fzy5heJHtCOruq7yvrVF3b-Ncjc",
+     "taskInstanceId": "task-100319ec33159aae5760ad49313e639b",
+     "sessionId": "H",
+     "engine": "round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130",
+     "prompt": "Fix the bug in src/calc.js: add() returns the wrong result.",
+     "intent": "debug-specific",
+     "mode": "find-cause",
+     "skills": [
+      "debugging-toolkit",
+      "delivery"
+     ],
+     "playbook": null,
+     "next": [],
+     "policy": {
+      "policyVersion": 1,
+      "required": [],
+      "recommended": [],
+      "suppressed": [],
+      "activeSkillIds": [
+       "debugging-toolkit",
+       "delivery"
+      ]
+     }
+    }
+   },
+   {
+    "label": "metrics later",
+    "command": "ukit metrics",
+    "exit": 0,
+    "out": "route-outcomes\n  ledgers: 4  audit rows: 9  joined: 4  coverage: 44.4%  unmatched audit: 5  unmatched ledger: 0\n  mode\troutes\tjoined\twriteOk\twriteFail\tverifyAttempted\tverifyOk\tverifyFail\trescue\tstalled\n  find-cause\t5\t1\t1\t0\t1\t1\t0\t0\t0\n  review-release\t2\t2\t0\t0\t1\t1\t0\t0\t0\n  local-fix\t1\t1\t1\t0\t0\t0\t0\t0\t0\n  shared-edit\t1\t0\t0\t0\t0\t0\t0\t0\t0\n\nfailure-patterns\n  (none)\n\nfeedback\n  rescue=0  re-route=0  repeat-stall=0  user-correction=0\n\nskills\n  skill\ttriggers\tjoined\taccuracy\n  testing-quality\t2\t1\t1.00\n  debugging-toolkit\t4\t0\tn/a\n  ledger-marker\t1\t1\t1.00\n  code-review\t2\t2\tn/a\n  delivery\t2\t0\tn/a\n  rust\t3\t1\t1.00\n\nretriever-lanes\n  (no retriever-lanes.jsonl data)\n\ntier-selection\n  joined: 4  agreement: 100.0%  cheaper-share: 100.0%  regression-free: true  decision: hold  reasons: joined<50\n  measured: local-fix→code  find-cause→code\n\nlearning\n  n/a\n\nmemory: v2 records=0\n"
+   },
+   {
+    "label": "metrics off",
+    "command": "ukit metrics",
+    "exit": 0,
+    "out": "route-outcomes\n  ledgers: 4  audit rows: 9  joined: 4  coverage: 44.4%  unmatched audit: 5  unmatched ledger: 0\n  mode\troutes\tjoined\twriteOk\twriteFail\tverifyAttempted\tverifyOk\tverifyFail\trescue\tstalled\n  find-cause\t5\t1\t1\t0\t1\t1\t0\t0\t0\n  review-release\t2\t2\t0\t0\t1\t1\t0\t0\t0\n  local-fix\t1\t1\t1\t0\t0\t0\t0\t0\t0\n  shared-edit\t1\t0\t0\t0\t0\t0\t0\t0\t0\n\nfailure-patterns\n  (none)\n\nfeedback\n  rescue=0  re-route=0  repeat-stall=0  user-correction=0\n\nskills\n  (none)\n\nretriever-lanes\n  (no retriever-lanes.jsonl data)\n\ntier-selection\n  joined: 4  agreement: 100.0%  cheaper-share: 100.0%  regression-free: true  decision: hold  reasons: joined<50\n  measured: local-fix→code  find-cause→code\n\nlearning\n  n/a\n\nmemory: v2 records=0\n"
+   },
+   {
+    "label": "U",
+    "command": "UserPromptSubmit U: Update UKit in this project. My own rules in CLAUDE.md must stay.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Playbook: small-feature — copy its numbered steps verbatim as your first todos; a step you skip stays with \\\"skip: <reason>\\\", a step that does not apply stays with \\\"n/a: <reason>\\\"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\\n<ukit-playbook id=\\\"small-feature\\\">\\nYou own this slice. Make it appear and work on the real surface — a created file\\nnothing reaches is not done.\\nIf the user says \\\"new task\\\", re-route — do not treat the message as the next step.\\n1. Infer scope and the done predicate from the request plus repo conventions —\\nroutine choices (file name, style, component split, state pattern) are yours;\\nask only when the choices diverge into materially different product behavior.\\n2. Build the smallest usable slice — everything needed for the behavior to appear\\nand work. No spec phase, no architect lane on this path.\\n3. Wire it into the usage flow — the unwired component is the most likely cheat;\\nan import plus a callsite is the minimum proof of wiring.\\n4. Verify on the real surface: UI = run it and observe render/interaction;\\nfunction = concrete input→output cases. Build-pass proves nothing.\\n5. Record the assumptions you made — one line each.\\n6. A defect you uncover on the way → fix + verify it now when code/tests/docs already\\nstate its intended behaviour and the fix is local and reversible, and follow any\\nlead that fix exposes. A product decision or irreversible step → report it with\\nits impact and options, do not change it. A new field/view goes on every layer\\na sibling already reaches (DB, API, UI column, export) so the goal works end\\nto end — an FE field that must save needs BE + DB; no precedent → recommend.\\nTests: plan them before writing — expected cases (parametrize expanded), new cases\\nin one focused file within budget, fixtures torn down. After the last edit run the\\ntests of every path you touched (the budget limits where new tests go, not which\\naffected tests run); skip a rerun only when no edit since then can change it.\\nReply: what was added, where it is wired, the result the user gets (shown\\nworking), what their goal still lacks → a concrete recommendation.\\nAsk the human only for: irreversible writes, a genuine preference call no experiment\\nsettles, or a real dead end. Everything else: do it, report it.\\n</ukit-playbook>\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "U",
+    "state": {
+     "source": "skill-router",
+     "taskInstanceId": "task-5a103ca2d3bf553407ebc2954f49d3d1",
+     "sessionId": "U",
+     "engine": "round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130",
+     "prompt": "Update UKit in this project. My own rules in CLAUDE.md must stay.",
+     "intent": null,
+     "mode": null,
+     "skills": []
+    }
+   },
+   {
+    "label": "U worker",
+    "command": "PreToolUse Agent wu",
+    "exit": [
+     0,
+     0
+    ],
+    "out": "\n"
+   },
+   {
+    "label": "U worker end",
+    "command": "PostToolUse Agent wu",
+    "exit": [
+     0
+    ],
+    "out": ""
+   },
+   {
+    "label": "U verify all",
+    "command": "ukit mission --session U verify all test ukit install --run --files CLAUDE.md",
+    "exit": 0,
+    "out": "[UKit] mission: 4 acceptance criterion(s) belong to another session's request and were left to it (name one, `verify AC-n ...`, if this evidence really covers it).\n[UKit] mission: verified AC-10, AC-11 by test ukit install\n"
+   },
+   {
+    "label": "U close",
+    "command": "ukit mission --session U close-check --json",
+    "exit": 1,
+    "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-mxyuba1k0a96\",\n  \"requirements\": {\n    \"total\": 11,\n    \"satisfied\": 7\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-2\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-5\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-6\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: no verified AC evidence\",\n    \"R-2: no verified AC evidence\",\n    \"R-5: no verified AC evidence\",\n    \"R-6: no verified AC evidence\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-2\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-3\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-3\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-4\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-4\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-5\",\n      \"promptId\": \"P-3\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-6\",\n      \"promptId\": \"P-4\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-7\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-7\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        },\n        {\n          \"acId\": \"AC-7\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-8\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-8\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        },\n        {\n          \"acId\": \"AC-8\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n       [cut]",
+    "report": {
+     "verdict": "not-closable",
+     "requirements": {
+      "total": 11,
+      "satisfied": 7
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-5",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-6",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence",
+      "R-5: no verified AC evidence",
+      "R-6: no verified AC evidence"
+     ],
+     "stale": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-3",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-3",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-4",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-4",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-5",
+       "promptId": "P-3",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-6",
+       "promptId": "P-4",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-7",
+       "promptId": "P-5",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-7",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        },
+        {
+         "acId": "AC-7",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-8",
+       "promptId": "P-5",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-8",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        },
+        {
+         "acId": "AC-8",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-9",
+       "promptId": "P-7",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-9",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-10",
+       "promptId": "P-12",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-10",
+         "kind": "test",
+         "ref": "ukit install",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-11",
+       "promptId": "P-12",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-11",
+         "kind": "test",
+         "ref": "ukit install",
+         "taskRevision": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "label": "Z",
+    "command": "UserPromptSubmit Z: Release fx 1.0.1 to npm.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Playbook: release — copy its numbered steps verbatim as your first todos; a step you skip stays with \\\"skip: <reason>\\\", a step that does not apply stays with \\\"n/a: <reason>\\\"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\\n<ukit-playbook id=\\\"release\\\">\\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\\n(@ngockhoale/ukit) — done there means all three version probes equal:\\npackage.json, git tag/GitHub Release, npm registry.\\nAny other project: steps 1-6 do not apply — use its own release steps (package\\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\\naction the ask grants. Run every check it defines that you can run; name the exact\\ninput a check still lacks (e.g. a staging token). \\\"Fix then publish/deploy\\\" grants\\nthat step — run it once its checks pass; \\\"prepare\\\" stops before publish/deploy.\\nIf the user says \\\"new task\\\", re-route — do not treat the message as the next step.\\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\\nOrder the gates review → fix → re-review until APPROVED, then\\n`yarn release:verify` last, on the same commit: a review finding forces a re-verify,\\na verify run never forces a review. Any code change after verify reruns both.\\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\\nversion.\\n3. Create the GitHub Release from that tag.\\n4. `npm publish --dry-run` first, then `npm publish` in the same cycle.\\n5. Probe all three sources — `npm view @ngockhoale/ukit version`, `gh release\\nlist`, `git tag` — all must equal package.json; run\\n`node scripts/release/verify-release.mjs --post-publish`.\\n6. If parity fails or publish never ran, say \\\"not shipped\\\" and name the exact\\nmissing step — git-only or GitHub-only is not a release; stopping early is a\\nnamed miss, never a quiet success.\\nSub-playbooks: `shipping` to package finished work into a PR, drive an open\\nPR to merge-ready, or land a ready stack; `autopilot-full` when several\\nchanges should each ship as a verified PR (independent or stacked).\\nReply: the version, the three probe outputs verbatim, and shipped | not shipped with\\nthe exact missing step.\\nAsk the human only for: irreversible writes, a genuine preference call no experiment\\nsettles, or a real dead end. Everything else: do it, report it.\\n</ukit-playbook>\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}\n",
+    "session": "Z",
+    "state": {
+     "source": "skill-router",
+     "taskInstanceId": "task-6de8970195f56f8220ed7ae603566804",
+     "sessionId": "Z",
+     "engine": "round4-semantic-1:79deb5fc4a12d51600b4ff9274e8a15007e0bb63753a2761bd54893639582130",
+     "prompt": "Release fx 1.0.1 to npm.",
+     "intent": null,
+     "mode": null,
+     "skills": []
+    }
+   },
+   {
+    "label": "Z worker",
+    "command": "PreToolUse Agent wz",
+    "exit": [
+     0,
+     0
+    ],
+    "out": "\n"
+   },
+   {
+    "label": "Z worker end",
+    "command": "PostToolUse Agent wz",
+    "exit": [
+     0
+    ],
+    "out": ""
+   },
+   {
+    "label": "Z verify",
+    "command": "ukit mission --session Z verify all test npm test --run",
+    "exit": 0,
+    "out": "[UKit] mission: 4 acceptance criterion(s) belong to another session's request and were left to it (name one, `verify AC-n ...`, if this evidence really covers it).\n[UKit] mission: verified AC-12 by test npm test\n"
+   },
+   {
+    "label": "Z close",
+    "command": "ukit mission --session Z close-check --json",
+    "exit": 1,
+    "out": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"unverified\",\n  \"missionId\": \"M-mxyuba1k0a96\",\n  \"requirements\": {\n    \"total\": 12,\n    \"satisfied\": 8\n  },\n  \"unverified\": [\n    {\n      \"id\": \"R-1\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-2\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-5\",\n      \"reason\": \"unverified-ac\"\n    },\n    {\n      \"id\": \"R-6\",\n      \"reason\": \"unverified-ac\"\n    }\n  ],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"release-receipt-missing: R-12 asks to publish; no publish receipt recorded\",\n    \"R-1: no verified AC evidence\",\n    \"R-2: no verified AC evidence\",\n    \"R-5: no verified AC evidence\",\n    \"R-6: no verified AC evidence\"\n  ],\n  \"candidateUnbound\": [\n    \"AC-12\"\n  ],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-2\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-3\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-3\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-4\",\n      \"promptId\": \"P-2\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-4\",\n          \"kind\": \"test\",\n          \"ref\": \"npm test\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-5\",\n      \"promptId\": \"P-3\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-6\",\n      \"promptId\": \"P-4\",\n      \"outcome\": \"unverified\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-7\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-7\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        },\n        {\n          \"acId\": \"AC-7\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-8\",\n      \"promptId\": \"P-5\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-8\",\n          \"kind\": \"test\",\n          \"ref\": \"cargo test -p acme --manifest-path native/Cargo.toml\",\n          \"taskRevision\": 1\n        },\n        {\n         [cut]",
+    "report": {
+     "verdict": "not-closable",
+     "requirements": {
+      "total": 12,
+      "satisfied": 8
+     },
+     "unverified": [
+      {
+       "id": "R-1",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-2",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-5",
+       "reason": "unverified-ac"
+      },
+      {
+       "id": "R-6",
+       "reason": "unverified-ac"
+      }
+     ],
+     "items": [
+      "release-receipt-missing: R-12 asks to publish; no publish receipt recorded",
+      "R-1: no verified AC evidence",
+      "R-2: no verified AC evidence",
+      "R-5: no verified AC evidence",
+      "R-6: no verified AC evidence"
+     ],
+     "stale": [],
+     "audit": [
+      {
+       "id": "R-1",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-2",
+       "promptId": "P-1",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-3",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-3",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-4",
+       "promptId": "P-2",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-4",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-5",
+       "promptId": "P-3",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-6",
+       "promptId": "P-4",
+       "outcome": "unverified",
+       "results": []
+      },
+      {
+       "id": "R-7",
+       "promptId": "P-5",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-7",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        },
+        {
+         "acId": "AC-7",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-8",
+       "promptId": "P-5",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-8",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        },
+        {
+         "acId": "AC-8",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-9",
+       "promptId": "P-7",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-9",
+         "kind": "test",
+         "ref": "cargo test -p acme --manifest-path native/Cargo.toml",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-10",
+       "promptId": "P-12",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-10",
+         "kind": "test",
+         "ref": "ukit install",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-11",
+       "promptId": "P-12",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-11",
+         "kind": "test",
+         "ref": "ukit install",
+         "taskRevision": 1
+        }
+       ]
+      },
+      {
+       "id": "R-12",
+       "promptId": "P-13",
+       "outcome": "satisfied",
+       "results": [
+        {
+         "acId": "AC-12",
+         "kind": "test",
+         "ref": "npm test",
+         "taskRevision": 1
+        }
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "label": "stop",
+    "command": "UserPromptSubmit A: STOP. Stop all work on this task now.",
+    "exit": [
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[owner STOP] state saved (checkpoint #1); no new work starts until the owner explicitly resumes.\"}}\n",
+    "session": "A",
+    "state": {
+     "source": "skill-router-owner-control",
+     "requestKey": "route-v3:u4rtAOup9-d5IxsmYoFCiXsmn5XcILPWr8xnNxzU6F0",
+     "taskInstanceId": "task-f8c7e32f9b4007d19fcca756f4389e03",
+     "sessionId": "A",
+     "prompt": "Fix the failing test: add() in src/calc.js is wrong. Apply the ledger marker rule.",
+     "intent": null,
+     "mode": null,
+     "skills": [],
+     "playbook": null,
+     "next": [
+      "npm test"
+     ],
+     "policy": {
+      "policyVersion": 1,
+      "required": [],
+      "recommended": [],
+      "suppressed": [],
+      "activeSkillIds": [
+       "ledger-marker",
+       "testing-quality"
+      ]
+     }
+    }
+   },
+   {
+    "label": "stopped worker",
+    "command": "PreToolUse Agent ws",
+    "exit": [
+     0,
+     0
+    ],
+    "out": "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request (only stopping a background job this session launched is allowed). Do not retry; report the stop and wait.\"}}\nBLOCKED: Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request (only stopping a background job this session launched is allowed). Do not retry; report the stop and wait.\n\n{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait.\"}}\nBLOCKED: Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait.\n"
+   },
+   {
+    "label": "stopped intent",
+    "command": "ukit mission --session A plan intent x git push origin",
+    "exit": 1,
+    "out": "[UKit] mission: refused: owner STOP is in effect for this task — no new job or side effect (commit/tag/publish) may start until the owner explicitly resumes. Record the outcome of an action already in flight with `ukit mission plan receipt <id> success|failure|absent`.\n"
+   }
+  ],
+  "priorVersion": "5.2.63",
+  "before": {
+   "skill": "9bc904184c1dd05dcfb8ea3e6fca6ec2e0ee981f8214a2c2fdaa5bb88d0c899c",
+   "playbook": "4acd03f7b9cfcaceeff3e39adf056f25d0329415605460be1d48756d08f78ec0",
+   "agent": "a76ce3fe40b5f357f8a8d3808017825ebd0e11fa32c108ac91e9d7a334e79e10",
+   "section": true,
+   "key": {
+    "x": 1
+   },
+   "laneModel": "owner-code-model",
+   "managedEdit": true
+  },
+  "owned": {
+   "version": "5.2.84",
+   "files": 482,
+   "paths": 482,
+   "noItem": [
+    ".claude/ukit/native/ukit-native",
+    ".claude/ukit/native/manifest.json"
+   ],
+   "noSource": [
+    ".claude/skills/pptx/ooxml",
+    ".codex/skills",
+    ".codex/ukit",
+    ".codex/agents",
+    ".claude/ukit/native/ukit-native",
+    ".claude/ukit/native/manifest.json"
+   ],
+   "recorded": 474,
+   "drifted": [
+    ".ukit/storage/cache/compact-pressure.json",
+    "CLAUDE.md",
+    ".claude/ukit/native/ukit-native",
+    ".claude/ukit/native/manifest.json"
+   ],
+   "exact": 465,
+   "composed": [
+    [
+     ".ukit/storage/cache/compact-pressure.json",
+     "skip"
+    ],
+    [
+     ".claude/skills/delivery/SKILL.md",
+     "overwrite_with_backup"
+    ],
+    [
+     ".claude/hooks/session-start.md",
+     "overwrite_with_backup"
+    ],
+    [
+     ".omp/config.yml",
+     "overwrite_with_backup"
+    ],
+    [
+     ".omp/README.md",
+     "overwrite_with_backup"
+    ],
+    [
+     ".codex/README.md",
+     "overwrite_with_backup"
+    ],
+    [
+     ".codex/settings.json",
+     "overwrite_with_backup"
+    ],
+    [
+     ".ukit/storage/config.json",
+     "overwrite_with_backup"
+    ],
+    [
+     "CLAUDE.md",
+     "managed_template"
+    ],
+    [
+     "AGENTS.md",
+     "managed_template"
+    ],
+    [
+     ".claude/settings.json",
+     "merge_env_overwrite_with_backup"
+    ]
+   ],
+   "missing": [
+    ".claude/skills/pptx/ooxml",
+    ".codex/skills",
+    ".codex/ukit",
+    ".codex/agents"
+   ],
+   "codeReview": {
+    "p": ".claude/skills/code-review/SKILL.md",
+    "h": "8999f8da934cb406b022802f79f2bc86efb03bf4a2d5ad06d168435bd5066947",
+    "item": "code-review-skill",
+    "how": "overwrite_with_backup",
+    "src": "8999f8da934cb406b022802f79f2bc86efb03bf4a2d5ad06d168435bd5066947",
+    "disk": "8999f8da934cb406b022802f79f2bc86efb03bf4a2d5ad06d168435bd5066947"
+   },
+   "listsOwner": []
+  },
+  "after": {
+   "skill": "9bc904184c1dd05dcfb8ea3e6fca6ec2e0ee981f8214a2c2fdaa5bb88d0c899c",
+   "playbook": "4acd03f7b9cfcaceeff3e39adf056f25d0329415605460be1d48756d08f78ec0",
+   "agent": "a76ce3fe40b5f357f8a8d3808017825ebd0e11fa32c108ac91e9d7a334e79e10",
+   "section": true,
+   "key": {
+    "x": 1
+   },
+   "laneModel": "owner-code-model",
+   "managedEdit": false
+  },
+  "backup": ".claude/ukit/.ukit/backups/.claude/skills/code-review/SKILL.md.1797952194062.bak",
+  "ownedAgain": {
+   "version": "5.2.84",
+   "files": 482,
+   "paths": 482,
+   "noItem": [
+    ".claude/ukit/native/ukit-native",
+    ".claude/ukit/native/manifest.json"
+   ],
+   "noSource": [
+    ".claude/skills/pptx/ooxml",
+    ".codex/skills",
+    ".codex/ukit",
+    ".codex/agents",
+    ".claude/ukit/native/ukit-native",
+    ".claude/ukit/native/manifest.json"
+   ],
+   "recorded": 474,
+   "drifted": [
+    ".ukit/storage/cache/compact-pressure.json",
+    "CLAUDE.md",
+    ".claude/ukit/native/ukit-native",
+    ".claude/ukit/native/manifest.json"
+   ],
+   "exact": 465,
+   "composed": [
+    [
+     ".ukit/storage/cache/compact-pressure.json",
+     "skip"
+    ],
+    [
+     ".claude/skills/delivery/SKILL.md",
+     "overwrite_with_backup"
+    ],
+    [
+     ".claude/hooks/session-start.md",
+     "overwrite_with_backup"
+    ],
+    [
+     ".omp/config.yml",
+     "overwrite_with_backup"
+    ],
+    [
+     ".omp/README.md",
+     "overwrite_with_backup"
+    ],
+    [
+     ".codex/README.md",
+     "overwrite_with_backup"
+    ],
+    [
+     ".codex/settings.json",
+     "overwrite_with_backup"
+    ],
+    [
+     ".ukit/storage/config.json",
+     "overwrite_with_backup"
+    ],
+    [
+     "CLAUDE.md",
+     "managed_template"
+    ],
+    [
+     "AGENTS.md",
+     "managed_template"
+    ],
+    [
+     ".claude/settings.json",
+     "merge_env_overwrite_with_backup"
+    ]
+   ],
+   "missing": [
+    ".claude/skills/pptx/ooxml",
+    ".codex/skills",
+    ".codex/ukit",
+    ".codex/agents"
+   ],
+   "codeReview": {
+    "p": ".claude/skills/code-review/SKILL.md",
+    "h": "8999f8da934cb406b022802f79f2bc86efb03bf4a2d5ad06d168435bd5066947",
+    "item": "code-review-skill",
+    "how": "overwrite_with_backup",
+    "src": "8999f8da934cb406b022802f79f2bc86efb03bf4a2d5ad06d168435bd5066947",
+    "disk": "8999f8da934cb406b022802f79f2bc86efb03bf4a2d5ad06d168435bd5066947"
+   },
+   "listsOwner": []
+  },
+  "auditAB": [
+   {
+    "ts": 1797952209102,
+    "source": "skill-router",
+    "requestKey": "route-v3:MzT4S0TPEutrb_V31hDWSRehddCRQUiE7K_MDG2spEY",
+    "taskInstanceId": "task-4c75b9d8a3e1801804ed3e97f5889dcf",
+    "taskKind": "READ_ONLY",
+    "adapter": "claude",
+    "executionMode": "review-release",
+    "skillIds": [
+     "code-review"
+    ],
+    "playbookId": "bug-fix",
+    "targetFile": null
+   },
+   {
+    "ts": 1797952199602,
+    "source": "skill-router",
+    "requestKey": "route-v3:u4rtAOup9-d5IxsmYoFCiXsmn5XcILPWr8xnNxzU6F0",
+    "taskInstanceId": "task-f8c7e32f9b4007d19fcca756f4389e03",
+    "taskKind": "CODE_IMPLEMENTATION",
+    "adapter": "claude",
+    "executionMode": "find-cause",
+    "skillIds": [
+     "ledger-marker",
+     "testing-quality"
+    ],
+    "playbookId": null,
+    "targetFile": null
+   },
+   {
+    "ts": 1797952191865,
+    "source": "skill-router",
+    "requestKey": "route-v3:eUAkQaL37QUwj2GaCyxEBZCMJW1RmYiSW7X2MTOs2vI",
+    "taskInstanceId": "task-dd5d400a2ae50d6c298710b00aaf5c4e",
+    "taskKind": "CODE_IMPLEMENTATION",
+    "adapter": "claude",
+    "executionMode": "find-cause",
+    "skillIds": [
+     "testing-quality",
+     "debugging-toolkit"
+    ],
+    "playbookId": null,
+    "targetFile": null
+   }
+  ],
+  "dispatches": [
+   {
+    "session": "A",
+    "id": "wa",
+    "goalId": "G-ac76feecc8",
+    "taskId": "T-3",
+    "files": [
+     "src/calc.js"
+    ],
+    "anchors": [
+     "R-3 (P-2 0-51)"
+    ]
+   },
+   {
+    "session": "B",
+    "id": "wb",
+    "goalId": "G-f37f909459",
+    "taskId": "T-5",
+    "anchors": [
+     "R-5 (P-3 0-59)"
+    ]
+   }
+  ],
+  "accuracy": {
+   "generatedAt": "2026-12-22T15:10:12.613Z",
+   "auditRowsScanned": 3,
+   "ledgersScanned": 2,
+   "joined": 2,
+   "skills": {
+    "testing-quality": {
+     "triggers": 2,
+     "joined": 1,
+     "writeOk": 1,
+     "writeFail": 0,
+     "verifyOk": 1,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": 1
+    },
+    "debugging-toolkit": {
+     "triggers": 1,
+     "joined": 0,
+     "writeOk": 0,
+     "writeFail": 0,
+     "verifyOk": 0,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": null
+    },
+    "ledger-marker": {
+     "triggers": 1,
+     "joined": 1,
+     "writeOk": 1,
+     "writeFail": 0,
+     "verifyOk": 1,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": 1
+    },
+    "code-review": {
+     "triggers": 1,
+     "joined": 1,
+     "writeOk": 0,
+     "writeFail": 0,
+     "verifyOk": 1,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": null,
+     "reportOnly": 1
+    }
+   },
+   "lowAccuracy": []
+  },
+  "rustDispatches": [
+   {
+    "id": "wr",
+    "files": [
+     "native/src/lib.rs"
+    ],
+    "lane": "find-cause",
+    "anchors": [
+     "R-7 (P-5 0-65)"
+    ]
+   },
+   {
+    "id": "wr2",
+    "lane": "shared-edit",
+    "anchors": [
+     "R-9 (P-7 0-67)"
+    ]
+   }
+  ],
+  "rustRuns": [
+   {
+    "invocation": "cargo test -p acme --manifest-path native/Cargo.toml",
+    "env": {
+     "platform": "darwin",
+     "arch": "arm64"
+    },
+    "observed": {
+     "exitCode": 0,
+     "timedOut": false,
+     "sha256": "782b12cc6c2a"
+    },
+    "status": "passed",
+    "owner": "8c2574892063",
+    "expected": [
+     {
+      "ac": "AC-7",
+      "text": "Verified: Fix the Rust crate in native: port_ok must accept ports from 1024"
+     },
+     {
+      "ac": "AC-8",
+      "text": "Verified: Edit native/src/lib.rs"
+     }
+    ]
+   },
+   {
+    "invocation": "cargo test -p acme --manifest-path native/Cargo.toml",
+    "env": {
+     "platform": "darwin",
+     "arch": "arm64"
+    },
+    "observed": {
+     "exitCode": 0,
+     "timedOut": false,
+     "sha256": "62b64e279cd6"
+    },
+    "status": "passed",
+    "owner": "8c2574892063",
+    "expected": [
+     {
+      "ac": "AC-7",
+      "text": "Verified: Fix the Rust crate in native: port_ok must accept ports from 1024"
+     },
+     {
+      "ac": "AC-8",
+      "text": "Verified: Edit native/src/lib.rs"
+     },
+     {
+      "ac": "AC-9",
+      "text": "Verified: In native/src/lib.rs also keep a comment that names Acme on port_ok"
+     }
+    ]
+   }
+  ],
+  "accuracyLater": {
+   "generatedAt": "2026-12-22T15:10:37.782Z",
+   "auditRowsScanned": 9,
+   "ledgersScanned": 4,
+   "joined": 4,
+   "skills": {
+    "testing-quality": {
+     "triggers": 2,
+     "joined": 1,
+     "writeOk": 1,
+     "writeFail": 0,
+     "verifyOk": 1,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": 1
+    },
+    "debugging-toolkit": {
+     "triggers": 4,
+     "joined": 0,
+     "writeOk": 0,
+     "writeFail": 0,
+     "verifyOk": 0,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": null
+    },
+    "ledger-marker": {
+     "triggers": 1,
+     "joined": 1,
+     "writeOk": 1,
+     "writeFail": 0,
+     "verifyOk": 1,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": 1
+    },
+    "code-review": {
+     "triggers": 2,
+     "joined": 2,
+     "writeOk": 0,
+     "writeFail": 0,
+     "verifyOk": 1,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": null,
+     "reportOnly": 2
+    },
+    "delivery": {
+     "triggers": 2,
+     "joined": 0,
+     "writeOk": 0,
+     "writeFail": 0,
+     "verifyOk": 0,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": null
+    },
+    "rust": {
+     "triggers": 3,
+     "joined": 1,
+     "writeOk": 1,
+     "writeFail": 0,
+     "verifyOk": 0,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": 1
+    }
+   },
+   "lowAccuracy": []
+  },
+  "accuracyOff": {
+   "generatedAt": "2026-12-22T15:10:37.782Z",
+   "auditRowsScanned": 9,
+   "ledgersScanned": 4,
+   "joined": 4,
+   "skills": {
+    "testing-quality": {
+     "triggers": 2,
+     "joined": 1,
+     "writeOk": 1,
+     "writeFail": 0,
+     "verifyOk": 1,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": 1
+    },
+    "debugging-toolkit": {
+     "triggers": 4,
+     "joined": 0,
+     "writeOk": 0,
+     "writeFail": 0,
+     "verifyOk": 0,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": null
+    },
+    "ledger-marker": {
+     "triggers": 1,
+     "joined": 1,
+     "writeOk": 1,
+     "writeFail": 0,
+     "verifyOk": 1,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": 1
+    },
+    "code-review": {
+     "triggers": 2,
+     "joined": 2,
+     "writeOk": 0,
+     "writeFail": 0,
+     "verifyOk": 1,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": null,
+     "reportOnly": 2
+    },
+    "delivery": {
+     "triggers": 2,
+     "joined": 0,
+     "writeOk": 0,
+     "writeFail": 0,
+     "verifyOk": 0,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": null
+    },
+    "rust": {
+     "triggers": 3,
+     "joined": 1,
+     "writeOk": 1,
+     "writeFail": 0,
+     "verifyOk": 0,
+     "verifyFail": 0,
+     "rescue": 0,
+     "accuracy": 1
+    }
+   },
+   "lowAccuracy": []
+  },
+  "updateRuns": [
+   {
+    "session": "U",
+    "invocation": "ukit install",
+    "observed": {
+     "exitCode": 0,
+     "timedOut": false,
+     "sha256": "e17fe7d30b64"
+    },
+    "status": "passed",
+    "owner": "a25513c7e0f6",
+    "expected": [
+     {
+      "ac": "AC-10",
+      "text": "Verified: Update UKit in this project"
+     },
+     {
+      "ac": "AC-11",
+      "text": "Verified: My own rules in CLAUDE.md must stay"
+     }
+    ]
+   }
+  ],
+  "stopDispatches": [
+   "wa",
+   "wb",
+   "wr",
+   "wr2",
+   "wu",
+   "wz",
+   "ws"
+  ],
+  "dispatchEnds": [
+   [
+    "wa",
+    "completed",
+    null
+   ],
+   [
+    "wb",
+    "completed",
+    null
+   ],
+   [
+    "wr",
+    "completed",
+    null
+   ],
+   [
+    "wr2",
+    "completed",
+    null
+   ],
+   [
+    "wu",
+    "completed",
+    null
+   ],
+   [
+    "wz",
+    "completed",
+    null
+   ],
+   [
+    "ws",
+    "killed",
+    "owner-stop"
+   ]
+  ],
+  "end": {
+   "skill": "9bc904184c1dd05dcfb8ea3e6fca6ec2e0ee981f8214a2c2fdaa5bb88d0c899c",
+   "playbook": null,
+   "agent": "a76ce3fe40b5f357f8a8d3808017825ebd0e11fa32c108ac91e9d7a334e79e10",
+   "section": true,
+   "key": {
+    "x": 1
+   },
+   "laneModel": "owner-code-model",
+   "managedEdit": false
+  },
+  "ownedEnd": {
+   "version": "5.2.84",
+   "files": 482,
+   "paths": 482,
+   "noItem": [
+    ".claude/ukit/native/ukit-native",
+    ".claude/ukit/native/manifest.json"
+   ],
+   "noSource": [
+    ".claude/skills/pptx/ooxml",
+    ".codex/skills",
+    ".codex/ukit",
+    ".codex/agents",
+    ".claude/ukit/native/ukit-native",
+    ".claude/ukit/native/manifest.json"
+   ],
+   "recorded": 474,
+   "drifted": [
+    ".ukit/storage/cache/compact-pressure.json",
+    "CLAUDE.md",
+    ".claude/ukit/native/ukit-native",
+    ".claude/ukit/native/manifest.json"
+   ],
+   "exact": 465,
+   "composed": [
+    [
+     ".ukit/storage/cache/compact-pressure.json",
+     "skip"
+    ],
+    [
+     ".claude/skills/delivery/SKILL.md",
+     "overwrite_with_backup"
+    ],
+    [
+     ".claude/hooks/session-start.md",
+     "overwrite_with_backup"
+    ],
+    [
+     ".omp/config.yml",
+     "overwrite_with_backup"
+    ],
+    [
+     ".omp/README.md",
+     "overwrite_with_backup"
+    ],
+    [
+     ".codex/README.md",
+     "overwrite_with_backup"
+    ],
+    [
+     ".codex/settings.json",
+     "overwrite_with_backup"
+    ],
+    [
+     ".ukit/storage/config.json",
+     "overwrite_with_backup"
+    ],
+    [
+     "CLAUDE.md",
+     "managed_template"
+    ],
+    [
+     "AGENTS.md",
+     "managed_template"
+    ],
+    [
+     ".claude/settings.json",
+     "merge_env_overwrite_with_backup"
+    ]
+   ],
+   "missing": [
+    ".claude/skills/pptx/ooxml",
+    ".codex/skills",
+    ".codex/ukit",
+    ".codex/agents"
+   ],
+   "codeReview": {
+    "p": ".claude/skills/code-review/SKILL.md",
+    "h": "8999f8da934cb406b022802f79f2bc86efb03bf4a2d5ad06d168435bd5066947",
+    "item": "code-review-skill",
+    "how": "overwrite_with_backup",
+    "src": "8999f8da934cb406b022802f79f2bc86efb03bf4a2d5ad06d168435bd5066947",
+    "disk": "8999f8da934cb406b022802f79f2bc86efb03bf4a2d5ad06d168435bd5066947"
+   },
+   "listsOwner": []
+  },
+  "source": "exports.add = (a, b) => a + b;\n",
+  "pkgVersion": "5.2.84",
+  "audit": [
+   {
+    "ts": 1797952236758,
+    "source": "skill-router",
+    "requestKey": "route-v3:hx7_AZ50iJkFhWI6Fzy5heJHtCOruq7yvrVF3b-Ncjc",
+    "taskInstanceId": "task-100319ec33159aae5760ad49313e639b",
+    "taskKind": "CODE_IMPLEMENTATION",
+    "adapter": "claude",
+    "executionMode": "find-cause",
+    "skillIds": [
+     "debugging-toolkit",
+     "delivery"
+    ],
+    "playbookId": null,
+    "targetFile": null
+   },
+   {
+    "ts": 1797952234756,
+    "source": "skill-router",
+    "requestKey": "route-v3:dZ_fjDi6c9ZmcS7iFg30wwW1yhg5dGsicPwgIaiplnQ",
+    "taskInstanceId": "task-bd4159bde3bf6b0d1875eeef322de02b",
+    "taskKind": "READ_ONLY",
+    "adapter": "claude",
+    "executionMode": "review-release",
+    "skillIds": [
+     "code-review"
+    ],
+    "playbookId": "bug-fix",
+    "targetFile": null
+   },
+   {
+    "ts": 1797952224832,
+    "source": "skill-router",
+    "requestKey": "route-v3:g943zPz7roK2GQxQRymocWSK5DjHgO01buWEGMxWeVE",
+    "taskInstanceId": "task-c37c9f2fa3e5dee4ac2832f9da8a9c33",
+    "taskKind": "CODE_IMPLEMENTATION",
+    "adapter": "claude",
+    "executionMode": "shared-edit",
+    "skillIds": [
+     "rust"
+    ],
+    "playbookId": null,
+    "targetFile": null
+   },
+   {
+    "ts": 1797952218041,
+    "source": "skill-router",
+    "requestKey": "route-v3:Egc0sAsw9j4R8O-TsLwSGy2m2rYAe0fnS1sbCMXIBMs",
+    "taskInstanceId": "task-b56cec65ba60482b2cff310a493364e8",
+    "taskKind": "CODE_IMPLEMENTATION",
+    "adapter": "claude",
+    "executionMode": "local-fix",
+    "skillIds": [
+     "rust"
+    ],
+    "playbookId": "bug-fix",
+    "targetFile": "native/src/lib.rs"
+   },
+   {
+    "ts": 1797952214120,
+    "source": "skill-router",
+    "requestKey": "route-v3:9egyQGLppZqSyixGxX5qxSwCRakNa8amYMJbK8QPOhQ",
+    "taskInstanceId": "task-6b05e02d800bed71bafc9bfc84c5eba1",
+    "taskKind": "CODE_IMPLEMENTATION",
+    "adapter": "claude",
+    "executionMode": "find-cause",
+    "skillIds": [
+     "rust",
+     "debugging-toolkit"
+    ],
+    "playbookId": "bug-fix",
+    "targetFile": null
+   },
+   {
+    "ts": 1797952213080,
+    "source": "skill-router",
+    "requestKey": "route-v3:B2tN2XlyXjlgvGn2pDKdRsTJzpvwthmVHn3uV40bqZA",
+    "taskInstanceId": "task-178377cbddb50ac07c9ffd892d84da6e",
+    "taskKind": "CODE_IMPLEMENTATION",
+    "adapter": "claude",
+    "executionMode": "find-cause",
+    "skillIds": [
+     "debugging-toolkit",
+     "delivery"
+    ],
+    "playbookId": null,
+    "targetFile": null
+   },
+   {
+    "ts": 1797952209102,
+    "source": "skill-router",
+    "requestKey": "route-v3:MzT4S0TPEutrb_V31hDWSRehddCRQUiE7K_MDG2spEY",
+    "taskInstanceId": "task-4c75b9d8a3e1801804ed3e97f5889dcf",
+    "taskKind": "READ_ONLY",
+    "adapter": "claude",
+    "executionMode": "review-release",
+    "skillIds": [
+     "code-review"
+    ],
+    "playbookId": "bug-fix",
+    "targetFile": null
+   },
+   {
+    "ts": 1797952199602,
+    "source": "skill-router",
+    "requestKey": "route-v3:u4rtAOup9-d5IxsmYoFCiXsmn5XcILPWr8xnNxzU6F0",
+    "taskInstanceId": "task-f8c7e32f9b4007d19fcca756f4389e03",
+    "taskKind": "CODE_IMPLEMENTATION",
+    "adapter": "claude",
+    "executionMode": "find-cause",
+    "skillIds": [
+     "ledger-marker",
+     "testing-quality"
+    ],
+    "playbookId": null,
+    "targetFile": null
+   },
+   {
+    "ts": 1797952191865,
+    "source": "skill-router",
+    "requestKey": "route-v3:eUAkQaL37QUwj2GaCyxEBZCMJW1RmYiSW7X2MTOs2vI",
+    "taskInstanceId": "task-dd5d400a2ae50d6c298710b00aaf5c4e",
+    "taskKind": "CODE_IMPLEMENTATION",
+    "adapter": "claude",
+    "executionMode": "find-cause",
+    "skillIds": [
+     "testing-quality",
+     "debugging-toolkit"
+    ],
+    "playbookId": null,
+    "targetFile": null
+   }
+  ]
+ },
+ "reportVi": "## Kích hoạt\n- Skill của chủ dự án ledger-marker được chọn 1 lần, đúng ở yêu cầu có nhắc tới nó; bản 5.2.63 với cùng câu lệnh không chọn Skill này.\n- Các Skill khác: code-review 2 lần, rust 3 lần, debugging-toolkit 4 lần, testing-quality 2 lần, delivery 2 lần.\n## Thực thi\n- 7 lượt giao việc, 6 lượt chạy xong, 1 lượt bị từ chối vì chủ dự án đã yêu cầu dừng.\n- UKit tự chạy cargo test 2 lần và ukit install 1 lần để lấy bằng chứng, tất cả đều đạt.\n- Cuối cùng có 8/12 yêu cầu đạt; tác vụ phát hành chưa đóng được vì thiếu biên nhận publish.\n## Quyền sở hữu\n- 482 file do UKit quản lý, mỗi file có đúng một bản ghi; 2 file nhị phân không có mục riêng trong manifest.\n- Skill, Playbook, agent, đoạn quy tắc trong CLAUDE.md và khóa cấu hình riêng của chủ dự án còn nguyên sau khi cập nhật.\n- Phần chủ dự án sửa trong Skill code-review đã bị bản của UKit thay thế; bản cũ nằm trong thư mục backups.\n## Chưa quan sát\n- Chưa chạy kịch bản này trên omp, Codex, Windows và Linux."
+}

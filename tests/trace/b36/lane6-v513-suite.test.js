@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size large — honest resource profile: this file drives the REAL test-batches runner
 // (runSuite spawns real vitest subprocesses per batch, measured >10 s/file wall — b34
 // m-measured-* convention, integration-shaped, never unit)

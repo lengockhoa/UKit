@@ -1,56 +1,13 @@
 /**
- * anomalies.js (TASK-011, SPEC §5 DF2-FR11, §7) — deterministic anomaly
- * detection over TraceSummaries.
- *
- *   detectAnomalies(summaries, opts?) → AnomalyRecord[]
- *
- * Pure function. No IO, no clock, no randomness — the same summaries
- * always produce the same anomaly records. Output order is deterministic
- * (trace_id, then kind).
- *
- * Detectors:
- *   duration-outlier              — critical_path_ms > OUTLIER_FACTOR × the
- *                                   cohort p50 (cohort = structural
- *                                   fingerprint; requires ≥ MIN_COHORT
- *                                   measured members — the honest-sample
- *                                   rule, mirroring summary.js: below the
- *                                   floor the claim does not exist).
- *   retry-storm                   — ≥ RETRY_STORM_MIN spans with
- *                                   attempt_index > 1 against one operation.
- *   cache-miss-spike              — ≥ CACHE_MIN_LOOKUPS lookups AND
- *                                   misses > CACHE_MISS_FACTOR × hits.
- *   drop-rate-spike               — ≥ DROP_SPIKE_MIN telemetry.dropped
- *                                   events inside one trace.
- *   verification-failure-cluster  — ≥ FAILURE_CLUSTER_MIN failed spans
- *                                   inside one trace.
- *
- * Each hit emits ONE anomaly.detected derived record per trace per
- * detector:
- *   payload: { detector, kind, evidence_refs[],
- *              confidence: { type: 'STATISTICAL', value },
- *              cohort_key }
- *
- * Contract:
- *   - evidence_refs contain ONLY real record_ids. With evidence available
- *     inside the summary that means the pattern spans' start/end record
- *     ids; event-level detectors (cache/drop) can additionally cite the
- *     source records via opts.evidenceRecords (Map<trace_id, record[]>) —
- *     outside sources are resolved through the map and never invented.
- *     A hit that cannot cite any real record_id is never emitted.
- *   - cohort_key is the structural fingerprint hash of the summary's
- *     cohort (computeFingerprint) — the grouping identity, never a
- *     per-trace identity.
- *   - confidence.value ∈ (0, 1]: the measured signal ÷ the threshold that
- *     defines the anomaly, capped at 0.99 — detection is statistical
- *     evidence, never certainty.
- *   - The records are semantic-envelope SKELETONS: trace_id, origin.
- *     derived_from and payload are complete; boot_id/writer_id/sequence/
- *     wall_time_utc/monotonic_ns are deliberately absent — the emit lane
- *     stamps them on persistence (fillEnvelope). The records are
- *     deterministic and IO-free.
- *   - Malformed input violates the contract: non-array input or a
- *     summary missing the TraceSummary shape → TypeError. An EMPTY spans
- *     array is valid — summarizeTrace emits it for event-only traces.
+ * anomalies.js (TASK-011) — deterministic anomaly detection over TraceSummaries. Pure: no IO, clock or randomness;
+ * output ordered by trace_id, then kind. One record per trace per detector:
+ *   duration-outlier (critical path > OUTLIER_FACTOR × cohort p50, cohort ≥ MIN_COHORT) · retry-storm (≥ RETRY_STORM_MIN
+ *   retried spans on one operation) · cache-miss-spike (≥ CACHE_MIN_LOOKUPS and misses > CACHE_MISS_FACTOR × hits) ·
+ *   drop-rate-spike (≥ DROP_SPIKE_MIN telemetry.dropped) · verification-failure-cluster (≥ FAILURE_CLUSTER_MIN failed spans)
+ *   - evidence_refs contain ONLY real record_ids; a hit that cannot cite one is never emitted.
+ *   - cohort_key is the structural fingerprint, never a per-trace identity; confidence.value = signal ÷ threshold, ≤ 0.99.
+ *   - Records are envelope skeletons: the emit lane stamps boot/writer/sequence/time on persistence.
+ *   - Malformed input → TypeError; an EMPTY spans array is valid.
  */
 
 import crypto from 'node:crypto';

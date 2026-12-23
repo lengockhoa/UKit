@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium
 // Batch-41 lane 6, file A — native parser / index primitive / integration-boundary rows (V5-18:375
 // 376 377 378 379 380). Every driving case reads its numbers from a real drive executed by

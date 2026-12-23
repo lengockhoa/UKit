@@ -129,7 +129,8 @@ describe('durable verification state', () => {
     git('checkout', '-qb', 'topic'); git('commit', '-qam', 'topic'); const topic = git('rev-parse', 'HEAD');
     const plan = async () => { await p.refresh(); return (await p.json(['plan', '--changed', '--since', main])).body; };
     expect(status(await plan())).toMatchObject(REUSED); // now committed, on another branch: the same content
-    git('checkout', '-q', main); p.write('src/w.js', src('w', 'main')); p.write('README.md', 'x\n'); git('checkout', '-q', '--', 'src/w.js'); git('add', 'README.md'); git('commit', '-qm', 'main moves on');
+    git('checkout', '-q', main); p.write('src/w.js', src('w', 'main')); p.write('src/x.js', src('x')); git('checkout', '-q', '--', 'src/w.js'); git('add', 'src/x.js'); // a file outside the import graph would rightly require every test
+    git('commit', '-qm', 'main moves on');
     p.write('src/v.js', src('v', 'other')); await p.refresh();
     expect(status(await p.plan())[A]).toBe('required'); // same path, same title, other content
     git('checkout', '-q', '--', 'src/v.js'); git('checkout', '-q', 'topic'); git('rebase', '-q', main);

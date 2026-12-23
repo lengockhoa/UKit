@@ -1,4 +1,5 @@
 // Batch-45 lane 6, file A of 2 — mixed workstream rows 1-10 (V5-12 optimization choice 437-440 +
+// @test-serial
 // V5-12 measurement hygiene/repeatability 392-399): measured drives over the real speed-compare
 // gates (reproduce/variability/fairComparison/chooseApproach/optimizationGate), the real
 // native-parity bench child run TWICE on the same host/config with recorded inputs, real prebuild

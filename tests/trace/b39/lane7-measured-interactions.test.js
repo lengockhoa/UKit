@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium
 // b39 lane 7 — measured comparisons (owner turns / no-progress workstream), V5-12 rows
 // 361/364/368/369. Every case drives the REAL feedback lane (src/cli/commands/feedback.js

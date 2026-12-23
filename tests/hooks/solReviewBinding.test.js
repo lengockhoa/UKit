@@ -83,8 +83,9 @@ describe('/ukit:sol-review binds on every skill-router exit (E1)', () => {
     const goal = 'Fix the crash bug in src/a.js so a equals 2';
     typeSolReview(goal);
     const first = expectBound();
-    typeSolReview(goal); // same requestKey inside the debounce window → router exits right after the provisional persist
-    expect(JSON.parse(sidecarRaw()).source).toBe('skill-router-provisional'); // only the debounce exit leaves the provisional route final
+    const repeat = typeSolReview(goal); // same requestKey inside the debounce window → no second routing pass
+    expect(repeat).not.toMatch(/Route:/); // only the debounce exit prints no route
+    expect(JSON.parse(sidecarRaw()).source).toBe('skill-router'); // the finished route is carried forward, not left provisional
     const second = expectBound();
     expect(second).not.toBe(first);
     expect(sol.activeFor(tmp, SID, first)).toBeFalsy();

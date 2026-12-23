@@ -174,7 +174,7 @@ describe('b40 lane 4 (b/3) — sol-review admission recorded evidence artifacts 
     expect(lease).toMatchObject({ ok: true, generation: expect.any(Number) });
     const before = readPlan(root, MID).decisions.length;
     expect(await recordDecision({ projectRoot: root, missionId: MID, id: 'd-374-x', decision: 'steer from sB while sA holds the lease', sessionKey: 'sB' }))
-      .toEqual({ ok: false, reason: 'controller-held', controllerHeld: true });
+      .toEqual({ ok: false, reason: 'controller-held', controllerHeld: true, holder: expect.objectContaining({ owner: 'sA', generation: expect.any(Number) }) });
     expect(readPlan(root, MID).decisions, 'the refused steering recorded nothing').toHaveLength(before);
 
     // inapplicable case: a decision without a decision is invalid, never guessed

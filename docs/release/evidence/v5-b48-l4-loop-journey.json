@@ -1,0 +1,2400 @@
+{
+ "kind": "ukit-v5-b48-speed-journey",
+ "startedAt": "2026-12-23T03:47:54.870Z",
+ "scenarios": {
+  "loop": {
+   "startedAt": "2026-12-23T03:48:01.615Z",
+   "index": {
+    "prev": {
+     "exit": 0,
+     "ms": 118,
+     "out": "[ukit:index:refresh] skipped (cache fresh)\nlastRefresh: 2026-12-23T03:48:05.030Z\nroot: <W>/prev/loop\n"
+    },
+    "cand": {
+     "exit": 0,
+     "ms": 174,
+     "out": "[ukit:index:refresh] skipped (cache fresh)\nlastRefresh: 2026-12-23T03:48:08.862Z\nroot: <W>/cand/loop\n"
+    }
+   },
+   "leaf": {
+    "prev": [
+     {
+      "load": 11.6,
+      "kind": "leaf",
+      "file": "src/decision/lease.js",
+      "hooks": {
+       "pre": [
+        0,
+        0
+       ],
+       "post": [
+        0
+       ],
+       "preMs": 484,
+       "postMs": 557
+      },
+      "selection": {
+       "ok": true,
+       "tests": [
+        "tests/decision/lease.test.js",
+        "tests/decision/preflight.test.js",
+        "tests/decision/heldOutEval.test.js",
+        "tests/decision/reviewVerdict.test.js",
+        "tests/mission/declaredPathDotDotName.test.js",
+        "tests/mission/delay.test.js",
+        "tests/mission/dispatchCap.test.js",
+        "tests/mission/language.test.js",
+        "tests/mission/w54Readiness.test.js",
+        "tests/mission/w82LanguageRecovery.test.js",
+        "tests/mission/w82OwnerReport.test.js",
+        "tests/mission/w84LanguageIntake.test.js",
+        "tests/mission/w93FidelityChecks.test.js"
+       ],
+       "authority": "conservative-fallback",
+       "listed": 49
+      },
+      "refreshMs": 499,
+      "selectMs": 295,
+      "scoped": {
+       "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/preflight.test.js tests/decision/heldOutEval.test.js tests/decision/reviewVerdict.test.js tests/mission/declaredPathDotDotName.test.js tests/mission/delay.test.js tests/mission/dispatchCap.test.js tests/mission/language.test.js tests/mission/w54Readiness.test.js tests/mission/w82LanguageRecovery.test.js tests/mission/w82OwnerReport.test.js tests/mission/w84LanguageIntake.test.js tests/mission/w93FidelityChecks.test.js",
+       "mode": "live-cli",
+       "exit": 0,
+       "ms": 51171,
+       "load": [
+        11.2,
+        10.4
+       ],
+       "runId": "run-2026-12-23T03-49-31-051Z",
+       "verdict": "PASS",
+       "workers": 1,
+       "counts": {
+        "passed": 209,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+       },
+       "files": 13,
+       "tests": 209,
+       "batches": {
+        "planned": 3,
+        "completed": 3,
+        "incomplete": [],
+        "notRun": []
+       },
+       "failedIds": [],
+       "casesSha": "18eac8be803fcf6fdb52156bdbc4ff4c6658943ee76780636804882f2817e179",
+       "cases": 627,
+       "distinctCases": 209,
+       "fileErrors": [],
+       "failedCases": [],
+       "startedAt": "2026-12-23T03:49:31.521Z",
+       "finishedAt": "2026-12-23T03:50:22.056Z",
+       "runnerMs": 50535,
+       "maxBatchRssMb": 250,
+       "warnings": [],
+       "uve": null,
+       "sampled": {
+        "swapBeforeMb": 3154.94,
+        "swapPeakMb": 3154.94,
+        "swapAfterMb": 3154.94,
+        "peakTreeRssMb": 521,
+        "peakProcesses": 7,
+        "samples": 51
+       },
+       "phases": {
+        "beforeFirstListingMs": 116,
+        "listingMs": [
+         329,
+         268,
+         1632
+        ],
+        "batchProcessMs": [
+         13422,
+         16947,
+         18008
+        ],
+        "firstBatchStartMs": 2614,
+        "afterLastBatchMs": 125,
+        "processes": {
+         "runner": 1,
+         "version": 2,
+         "list": 3,
+         "run": 3
+        },
+        "cpuMs": 6873
+       }
+      },
+      "feedbackMs": 53021,
+      "toScopedPassMs": 53021,
+      "gate": {
+       "command": "node .claude/ukit/index/test-batches.mjs run --json ",
+       "mode": "live-cli",
+       "exit": 0,
+       "ms": 78828,
+       "load": [
+        10.4,
+        21.8
+       ],
+       "runId": "run-2026-12-23T03-50-22-216Z",
+       "verdict": "PASS",
+       "workers": 1,
+       "counts": {
+        "passed": 363,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+       },
+       "files": 23,
+       "tests": 363,
+       "batches": {
+        "planned": 5,
+        "completed": 5,
+        "incomplete": [],
+        "notRun": []
+       },
+       "failedIds": [],
+       "casesSha": "55bab6818ac41eaa02b35cba8a53c24a97af362143597384d9a3431891d8c1a6",
+       "cases": 363,
+       "distinctCases": 363,
+       "fileErrors": [],
+       "failedCases": [],
+       "startedAt": "2026-12-23T03:50:22.631Z",
+       "finishedAt": "2026-12-23T03:51:40.598Z",
+       "runnerMs": 77967,
+       "maxBatchRssMb": 265,
+       "warnings": [],
+       "uve": null,
+       "sampled": {
+        "swapBeforeMb": 3154.94,
+        "swapPeakMb": 3154.94,
+        "swapAfterMb": 3154.94,
+        "peakTreeRssMb": 542,
+        "peakProcesses": 6,
+        "samples": 78
+       },
+       "phases": {
+        "beforeFirstListingMs": 106,
+        "listingMs": [
+         266,
+         269,
+         2274
+        ],
+        "batchProcessMs": [
+         1963,
+         2818,
+         43528,
+         21089,
+         5636
+        ],
+        "firstBatchStartMs": 3167,
+        "afterLastBatchMs": 433,
+        "processes": {
+         "runner": 1,
+         "version": 2,
+         "list": 3,
+         "run": 5
+        },
+        "cpuMs": 8528
+       }
+      },
+      "gateMs": 78847
+     },
+     {
+      "load": 23.7,
+      "kind": "leaf",
+      "file": "src/decision/lease.js",
+      "hooks": {
+       "pre": [
+        0,
+        0
+       ],
+       "post": [
+        0
+       ],
+       "preMs": 274,
+       "postMs": 269
+      },
+      "selection": {
+       "ok": true,
+       "tests": [
+        "tests/decision/lease.test.js",
+        "tests/decision/preflight.test.js",
+        "tests/decision/heldOutEval.test.js",
+        "tests/decision/reviewVerdict.test.js",
+        "tests/mission/declaredPathDotDotName.test.js",
+        "tests/mission/delay.test.js",
+        "tests/mission/dispatchCap.test.js",
+        "tests/mission/language.test.js",
+        "tests/mission/w54Readiness.test.js",
+        "tests/mission/w82LanguageRecovery.test.js",
+        "tests/mission/w82OwnerReport.test.js",
+        "tests/mission/w84LanguageIntake.test.js",
+        "tests/mission/w93FidelityChecks.test.js"
+       ],
+       "authority": "conservative-fallback",
+       "listed": 49
+      },
+      "refreshMs": 343,
+      "selectMs": 188,
+      "scoped": {
+       "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/preflight.test.js tests/decision/heldOutEval.test.js tests/decision/reviewVerdict.test.js tests/mission/declaredPathDotDotName.test.js tests/mission/delay.test.js tests/mission/dispatchCap.test.js tests/mission/language.test.js tests/mission/w54Readiness.test.js tests/mission/w82LanguageRecovery.test.js tests/mission/w82OwnerReport.test.js tests/mission/w84LanguageIntake.test.js tests/mission/w93FidelityChecks.test.js",
+       "mode": "live-cli",
+       "exit": 0,
+       "ms": 36471,
+       "load": [
+        23.7,
+        21.5
+       ],
+       "runId": "run-2026-12-23T03-54-15-431Z",
+       "verdict": "PASS",
+       "workers": 1,
+       "counts": {
+        "passed": 209,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+       },
+       "files": 13,
+       "tests": 209,
+       "batches": {
+        "planned": 3,
+        "completed": 3,
+        "incomplete": [],
+        "notRun": []
+       },
+       "failedIds": [],
+       "casesSha": "18eac8be803fcf6fdb52156bdbc4ff4c6658943ee76780636804882f2817e179",
+       "cases": 627,
+       "distinctCases": 209,
+       "fileErrors": [],
+       "failedCases": [],
+       "startedAt": "2026-12-23T03:54:15.720Z",
+       "finishedAt": "2026-12-23T03:54:51.838Z",
+       "runnerMs": 36118,
+       "maxBatchRssMb": 258,
+       "warnings": [],
+       "uve": null,
+       "sampled": {
+        "swapBeforeMb": 3146.94,
+        "swapPeakMb": 3146.94,
+        "swapAfterMb": 3146.94,
+        "peakTreeRssMb": 531,
+        "peakProcesses": 6,
+        "samples": 36
+       },
+       "phases": {
+        "beforeFirstListingMs": 75,
+        "listingMs": [
+         197,
+         194,
+         1256
+        ],
+        "batchProcessMs": [
+         9997,
+         11750,
+         12706
+        ],
+        "firstBatchStartMs": 1918,
+        "afterLastBatchMs": 45,
+        "processes": {
+         "runner": 1,
+         "version": 2,
+         "list": 3,
+         "run": 3
+        },
+        "cpuMs": 6241
+       }
+      },
+      "feedbackMs": 37552,
+      "toScopedPassMs": 37552,
+      "gate": {
+       "command": "node .claude/ukit/index/test-batches.mjs run --json ",
+       "mode": "live-cli",
+       "exit": 0,
+       "ms": 34074,
+       "load": [
+        21.5,
+        24.1
+       ],
+       "runId": "run-2026-12-23T03-54-51-911Z",
+       "verdict": "PASS",
+       "workers": 1,
+       "counts": {
+        "passed": 363,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+       },
+       "files": 23,
+       "tests": 363,
+       "batches": {
+        "planned": 5,
+        "completed": 5,
+        "incomplete": [],
+        "notRun": []
+       },
+       "failedIds": [],
+       "casesSha": "55bab6818ac41eaa02b35cba8a53c24a97af362143597384d9a3431891d8c1a6",
+       "cases": 363,
+       "distinctCases": 363,
+       "fileErrors": [],
+       "failedCases": [],
+       "startedAt": "2026-12-23T03:54:52.357Z",
+       "finishedAt": "2026-12-23T03:55:25.871Z",
+       "runnerMs": 33514,
+       "maxBatchRssMb": 259,
+       "warnings": [],
+       "uve": null,
+       "sampled": {
+        "swapBeforeMb": 3146.94,
+        "swapPeakMb": 3146.94,
+        "swapAfterMb": 3146.94,
+        "peakTreeRssMb": 525,
+        "peakProcesses": 6,
+        "samples": 34
+       },
+       "phases": {
+        "beforeFirstListingMs": 83,
+        "listingMs": [
+         316,
+         300,
+         2283
+        ],
+        "batchProcessMs": [
+         1542,
+         1960,
+         14743,
+         9228,
+         3123
+        ],
+        "firstBatchStartMs": 3229,
+        "afterLastBatchMs": 106,
+        "processes": {
+         "runner": 1,
+         "version": 2,
+         "list": 3,
+         "run": 5
+        },
+        "cpuMs": 7935
+       }
+      },
+      "gateMs": 34088
+     },
+     {
+      "load": 24.1,
+      "kind": "leaf",
+      "file": "src/decision/lease.js",
+      "hooks": {
+       "pre": [
+        0,
+        0
+       ],
+       "post": [
+        0
+       ],
+       "preMs": 529,
+       "postMs": 854
+      },
+      "selection": {
+       "ok": true,
+       "tests": [
+        "tests/decision/lease.test.js",
+        "tests/decision/preflight.test.js",
+        "tests/decision/heldOutEval.test.js",
+        "tests/decision/reviewVerdict.test.js",
+        "tests/mission/declaredPathDotDotName.test.js",
+        "tests/mission/delay.test.js",
+        "tests/mission/dispatchCap.test.js",
+        "tests/mission/language.test.js",
+        "tests/mission/w54Readiness.test.js",
+        "tests/mission/w82LanguageRecovery.test.js",
+        "tests/mission/w82OwnerReport.test.js",
+        "tests/mission/w84LanguageIntake.test.js",
+        "tests/mission/w93FidelityChecks.test.js"
+       ],
+       "authority": "conservative-fallback",
+       "listed": 49
+      },
+      "refreshMs": 959,
+      "selectMs": 272,
+      "scoped": {
+       "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/preflight.test.js tests/decision/heldOutEval.test.js tests/decision/reviewVerdict.test.js tests/mission/declaredPathDotDotName.test.js tests/mission/delay.test.js tests/mission/dispatchCap.test.js tests/mission/language.test.js tests/mission/w54Readiness.test.js tests/mission/w82LanguageRecovery.test.js tests/mission/w82OwnerReport.test.js tests/mission/w84LanguageIntake.test.js tests/mission/w93FidelityChecks.test.js",
+       "mode": "live-cli",
+       "exit": 0,
+       "ms": 70933,
+       "load": [
+        24.1,
+        59.4
+       ],
+       "runId": "run-2026-12-23T03-55-28-631Z",
+       "verdict": "PASS",
+       "workers": 1,
+       "counts": {
+        "passed": 209,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+       },
+       "files": 13,
+       "tests": 209,
+       "batches": {
+        "planned": 3,
+        "completed": 3,
+        "incomplete": [],
+        "notRun": []
+       },
+       "failedIds": [],
+       "casesSha": "18eac8be803fcf6fdb52156bdbc4ff4c6658943ee76780636804882f2817e179",
+       "cases": 627,
+       "distinctCases": 209,
+       "fileErrors": [],
+       "failedCases": [],
+       "startedAt": "2026-12-23T03:55:29.133Z",
+       "finishedAt": "2026-12-23T03:56:39.198Z",
+       "runnerMs": 70065,
+       "maxBatchRssMb": 268,
+       "warnings": [],
+       "uve": null,
+       "sampled": {
+        "swapBeforeMb": 3146.94,
+        "swapPeakMb": 3146.94,
+        "swapAfterMb": 3146.94,
+        "peakTreeRssMb": 534,
+        "peakProcesses": 6,
+        "samples": 50
+       },
+       "phases": {
+        "beforeFirstListingMs": 127,
+        "listingMs": [
+         326,
+         297,
+         2168
+        ],
+        "batchProcessMs": [
+         18310,
+         19393,
+         29402
+        ],
+        "firstBatchStartMs": 3397,
+        "afterLastBatchMs": 346,
+        "processes": {
+         "runner": 1,
+         "version": 2,
+         "list": 3,
+         "run": 3
+        },
+        "cpuMs": 7990
+       }
+      },
+      "feedbackMs": 73564,
+      "toScopedPassMs": 73564,
+      "gate": {
+       "command": "node .claude/ukit/index/test-batches.mjs run --json ",
+       "mode": "live-cli",
+       "exit": 0,
+       "ms": 98234,
+       "load": [
+        59.4,
+        76.9
+       ],
+       "runId": "run-2026-12-23T03-56-39-593Z",
+       "verdict": "PASS",
+       "workers": 1,
+       "counts": {
+        "passed": 363,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+       },
+       "files": 23,
+       "tests": 363,
+       "batches": {
+        "planned": 5,
+        "completed": 5,
+        "incomplete": [],
+        "notRun": []
+       },
+       "failedIds": [],
+       "casesSha": "55bab6818ac41eaa02b35cba8a53c24a97af362143597384d9a3431891d8c1a6",
+       "cases": 363,
+       "distinctCases": 363,
+       "fileErrors": [],
+       "failedCases": [],
+       "startedAt": "2026-12-23T03:56:40.527Z",
+       "finishedAt": "2026-12-23T03:58:17.577Z",
+       "runnerMs": 97050,
+       "maxBatchRssMb": 259,
+       "warnings": [],
+       "uve": null,
+       "sampled": {
+        "swapBeforeMb": 3146.94,
+        "swapPeakMb": 3146.94,
+        "swapAfterMb": 3138.94,
+        "peakTreeRssMb": 566,
+        "peakProcesses": 6,
+        "samples": 46
+       },
+       "phases": {
+        "beforeFirstListingMs": 135,
+        "listingMs": [
+         718,
+         755,
+         5808
+        ],
+        "batchProcessMs": [
+         4436,
+         5969,
+         51041,
+         22423,
+         5961
+        ],
+        "firstBatchStartMs": 7852,
+        "afterLastBatchMs": 215,
+        "processes": {
+         "runner": 1,
+         "version": 2,
+         "list": 3,
+         "run": 5
+        },
+        "cpuMs": 8891
+       }
+      },
+      "gateMs": 98248
+     }
+    ],
+    "cand": [
+     {
+      "load": 21.8,
+      "kind": "leaf",
+      "file": "src/decision/lease.js",
+      "hooks": {
+       "pre": [
+        0,
+        0
+       ],
+       "post": [
+        0
+       ],
+       "preMs": 781,
+       "postMs": 1123
+      },
+      "selection": {
+       "ok": true,
+       "tests": [
+        "tests/decision/lease.test.js",
+        "tests/decision/preflight.test.js",
+        "tests/decision/heldOutEval.test.js",
+        "tests/decision/reviewVerdict.test.js",
+        "tests/mission/declaredPathDotDotName.test.js",
+        "tests/mission/delay.test.js",
+        "tests/mission/dispatchCap.test.js",
+        "tests/mission/language.test.js",
+        "tests/mission/w54Readiness.test.js",
+        "tests/mission/w82LanguageRecovery.test.js",
+        "tests/mission/w82OwnerReport.test.js",
+        "tests/mission/w84LanguageIntake.test.js",
+        "tests/mission/w93FidelityChecks.test.js"
+       ],
+       "authority": "conservative-fallback",
+       "listed": 49
+      },
+      "refreshMs": 772,
+      "selectMs": 376,
+      "scoped": {
+       "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/preflight.test.js tests/decision/heldOutEval.test.js tests/decision/reviewVerdict.test.js tests/mission/declaredPathDotDotName.test.js tests/mission/delay.test.js tests/mission/dispatchCap.test.js tests/mission/language.test.js tests/mission/w54Readiness.test.js tests/mission/w82LanguageRecovery.test.js tests/mission/w82OwnerReport.test.js tests/mission/w84LanguageIntake.test.js tests/mission/w93FidelityChecks.test.js",
+       "mode": "live-cli",
+       "exit": 0,
+       "ms": 38282,
+       "load": [
+        21.8,
+        28.3
+       ],
+       "runId": "run-2026-12-23T03-51-44-127Z",
+       "verdict": "PASS",
+       "workers": 1,
+       "counts": {
+        "passed": 209,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+       },
+       "files": 13,
+       "tests": 209,
+       "batches": {
+        "planned": 3,
+        "completed": 3,
+        "incomplete": [],
+        "notRun": []
+       },
+       "failedIds": [],
+       "casesSha": "18eac8be803fcf6fdb52156bdbc4ff4c6658943ee76780636804882f2817e179",
+       "cases": 209,
+       "distinctCases": 209,
+       "fileErrors": [],
+       "failedCases": [],
+       "startedAt": "2026-12-23T03:51:44.720Z",
+       "finishedAt": "2026-12-23T03:52:22.272Z",
+       "runnerMs": 37552,
+       "maxBatchRssMb": 268,
+       "warnings": [],
+       "uve": null,
+       "sampled": {
+        "swapBeforeMb": 3154.94,
+        "swapPeakMb": 3154.94,
+        "swapAfterMb": 3154.94,
+        "peakTreeRssMb": 545,
+        "peakProcesses": 7,
+        "samples": 38
+       },
+       "phases": {
+        "beforeFirstListingMs": 139,
+        "listingMs": [
+         403,
+         2819
+        ],
+        "batchProcessMs": [
+         8496,
+         21703,
+         4216
+        ],
+        "firstBatchStartMs": 3651,
+        "afterLastBatchMs": 110,
+        "processes": {
+         "runner": 1,
+         "version": 1,
+         "list": 2,
+         "run": 3
+        },
+        "cpuMs": 6417
+       }
+      },
+      "feedbackMs": 41351,
+      "toScopedPassMs": 41351,
+      "gate": {
+       "command": "node .claude/ukit/index/test-batches.mjs run --json ",
+       "mode": "live-cli",
+       "exit": 0,
+       "ms": 60698,
+       "load": [
+        28.3,
+        33.2
+       ],
+       "runId": "run-2026-12-23T03-52-22-444Z",
+       "verdict": "PASS",
+       "workers": 1,
+       "counts": {
+        "passed": 363,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+       },
+       "files": 23,
+       "tests": 363,
+       "batches": {
+        "planned": 5,
+        "completed": 5,
+        "incomplete": [],
+        "notRun": []
+       },
+       "failedIds": [],
+       "casesSha": "55bab6818ac41eaa02b35cba8a53c24a97af362143597384d9a3431891d8c1a6",
+       "cases": 363,
+       "distinctCases": 363,
+       "fileErrors": [],
+       "failedCases": [],
+       "startedAt": "2026-12-23T03:52:23.061Z",
+       "finishedAt": "2026-12-23T03:53:23.018Z",
+       "runnerMs": 59957,
+       "maxBatchRssMb": 262,
+       "warnings": [],
+       "uve": null,
+       "sampled": {
+        "swapBeforeMb": 3154.94,
+        "swapPeakMb": 3154.94,
+        "swapAfterMb": 3154.94,
+        "peakTreeRssMb": 563,
+        "peakProcesses": 6,
+        "samples": 60
+       },
+       "phases": {
+        "beforeFirstListingMs": 139,
+        "listingMs": [
+         429,
+         4048
+        ],
+        "batchProcessMs": [
+         3852,
+         5650,
+         33684,
+         9047,
+         3224
+        ],
+        "firstBatchStartMs": 4866,
+        "afterLastBatchMs": 79,
+        "processes": {
+         "runner": 1,
+         "version": 1,
+         "list": 2,
+         "run": 5
+        },
+        "cpuMs": 8367
+       }
+      },
+      "gateMs": 60717
+     },
+     {
+      "load": 33.2,
+      "kind": "leaf",
+      "file": "src/decision/lease.js",
+      "hooks": {
+       "pre": [
+        0,
+        0
+       ],
+       "post": [
+        0
+       ],
+       "preMs": 424,
+       "postMs": 327
+      },
+      "selection": {
+       "ok": true,
+       "tests": [
+        "tests/decision/lease.test.js",
+        "tests/decision/preflight.test.js",
+        "tests/decision/heldOutEval.test.js",
+        "tests/decision/reviewVerdict.test.js",
+        "tests/mission/declaredPathDotDotName.test.js",
+        "tests/mission/delay.test.js",
+        "tests/mission/dispatchCap.test.js",
+        "tests/mission/language.test.js",
+        "tests/mission/w54Readiness.test.js",
+        "tests/mission/w82LanguageRecovery.test.js",
+        "tests/mission/w82OwnerReport.test.js",
+        "tests/mission/w84LanguageIntake.test.js",
+        "tests/mission/w93FidelityChecks.test.js"
+       ],
+       "authority": "conservative-fallback",
+       "listed": 49
+      },
+      "refreshMs": 401,
+      "selectMs": 256,
+      "scoped": {
+       "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/preflight.test.js tests/decision/heldOutEval.test.js tests/decision/reviewVerdict.test.js tests/mission/declaredPathDotDotName.test.js tests/mission/delay.test.js tests/mission/dispatchCap.test.js tests/mission/language.test.js tests/mission/w54Readiness.test.js tests/mission/w82LanguageRecovery.test.js tests/mission/w82OwnerReport.test.js tests/mission/w84LanguageIntake.test.js tests/mission/w93FidelityChecks.test.js",
+       "mode": "live-cli",
+       "exit": 0,
+       "ms": 19287,
+       "load": [
+        33.2,
+        30.5
+       ],
+       "runId": "run-2026-12-23T03-53-24-545Z",
+       "verdict": "PASS",
+       "workers": 1,
+       "counts": {
+        "passed": 209,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+       },
+       "files": 13,
+       "tests": 209,
+       "batches": {
+        "planned": 3,
+        "completed": 3,
+        "incomplete": [],
+        "notRun": []
+       },
+       "failedIds": [],
+       "casesSha": "18eac8be803fcf6fdb52156bdbc4ff4c6658943ee76780636804882f2817e179",
+       "cases": 209,
+       "distinctCases": 209,
+       "fileErrors": [],
+       "failedCases": [],
+       "startedAt": "2026-12-23T03:53:24.977Z",
+       "finishedAt": "2026-12-23T03:53:43.738Z",
+       "runnerMs": 18761,
+       "maxBatchRssMb": 262,
+       "warnings": [],
+       "uve": null,
+       "sampled": {
+        "swapBeforeMb": 3154.94,
+        "swapPeakMb": 3154.94,
+        "swapAfterMb": 3146.94,
+        "peakTreeRssMb": 531,
+        "peakProcesses": 6,
+        "samples": 19
+       },
+       "phases": {
+        "beforeFirstListingMs": 101,
+        "listingMs": [
+         292,
+         1887
+        ],
+        "batchProcessMs": [
+         6050,
+         8332,
+         2224
+        ],
+        "firstBatchStartMs": 2524,
+        "afterLastBatchMs": 69,
+        "processes": {
+         "runner": 1,
+         "version": 1,
+         "list": 2,
+         "run": 3
+        },
+        "cpuMs": 5781
+       }
+      },
+      "feedbackMs": 20708,
+      "toScopedPassMs": 20708,
+      "gate": {
+       "command": "node .claude/ukit/index/test-batches.mjs run --json ",
+       "mode": "live-cli",
+       "exit": 0,
+       "ms": 30514,
+       "load": [
+        30.5,
+        23.7
+       ],
+       "runId": "run-2026-12-23T03-53-43-838Z",
+       "verdict": "PASS",
+       "workers": 1,
+       "counts": {
+        "passed": 363,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+       },
+       "files": 23,
+       "tests": 363,
+       "batches": {
+        "planned": 5,
+        "completed": 5,
+        "incomplete": [],
+        "notRun": []
+       },
+       "failedIds": [],
+       "casesSha": "55bab6818ac41eaa02b35cba8a53c24a97af362143597384d9a3431891d8c1a6",
+       "cases": 363,
+       "distinctCases": 363,
+       "fileErrors": [],
+       "failedCases": [],
+       "startedAt": "2026-12-23T03:53:44.185Z",
+       "finishedAt": "2026-12-23T03:54:14.277Z",
+       "runnerMs": 30092,
+       "maxBatchRssMb": 256,
+       "warnings": [],
+       "uve": null,
+       "sampled": {
+        "swapBeforeMb": 3146.94,
+        "swapPeakMb": 3146.94,
+        "swapAfterMb": 3146.94,
+        "peakTreeRssMb": 537,
+        "peakProcesses": 6,
+        "samples": 30
+       },
+       "phases": {
+        "beforeFirstListingMs": 95,
+        "listingMs": [
+         226,
+         2347
+        ],
+        "batchProcessMs": [
+         2650,
+         3161,
+         13125,
+         6537,
+         1970
+        ],
+        "firstBatchStartMs": 2850,
+        "afterLastBatchMs": 55,
+        "processes": {
+         "runner": 1,
+         "version": 1,
+         "list": 2,
+         "run": 5
+        },
+        "cpuMs": 7410
+       }
+      },
+      "gateMs": 30525
+     },
+     {
+      "load": 76.9,
+      "kind": "leaf",
+      "file": "src/decision/lease.js",
+      "hooks": {
+       "pre": [
+        0,
+        0
+       ],
+       "post": [
+        0
+       ],
+       "preMs": 584,
+       "postMs": 806
+      },
+      "selection": {
+       "ok": true,
+       "tests": [
+        "tests/decision/lease.test.js",
+        "tests/decision/preflight.test.js",
+        "tests/decision/heldOutEval.test.js",
+        "tests/decision/reviewVerdict.test.js",
+        "tests/mission/declaredPathDotDotName.test.js",
+        "tests/mission/delay.test.js",
+        "tests/mission/dispatchCap.test.js",
+        "tests/mission/language.test.js",
+        "tests/mission/w54Readiness.test.js",
+        "tests/mission/w82LanguageRecovery.test.js",
+        "tests/mission/w82OwnerReport.test.js",
+        "tests/mission/w84LanguageIntake.test.js",
+        "tests/mission/w93FidelityChecks.test.js"
+       ],
+       "authority": "conservative-fallback",
+       "listed": 49
+      },
+      "refreshMs": 1258,
+      "selectMs": 473,
+      "scoped": {
+       "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/preflight.test.js tests/decision/heldOutEval.test.js tests/decision/reviewVerdict.test.js tests/mission/declaredPathDotDotName.test.js tests/mission/delay.test.js tests/mission/dispatchCap.test.js tests/mission/language.test.js tests/mission/w54Readiness.test.js tests/mission/w82LanguageRecovery.test.js tests/mission/w82OwnerReport.test.js tests/mission/w84LanguageIntake.test.js tests/mission/w93FidelityChecks.test.js",
+       "mode": "live-cli",
+       "exit": 0,
+       "ms": 45736,
+       "load": [
+        78.4,
+        84.2
+       ],
+       "runId": "run-2026-12-23T03-58-20-958Z",
+       "verdict": "PASS",
+       "workers": 1,
+       "counts": {
+        "passed": 209,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+       },
+       "files": 13,
+       "tests": 209,
+       "batches": {
+        "planned": 3,
+        "completed": 3,
+        "incomplete": [],
+        "notRun": []
+       },
+       "failedIds": [],
+       "casesSha": "18eac8be803fcf6fdb52156bdbc4ff4c6658943ee76780636804882f2817e179",
+       "cases": 209,
+       "distinctCases": 209,
+       "fileErrors": [],
+       "failedCases": [],
+       "startedAt": "2026-12-23T03:58:21.824Z",
+       "finishedAt": "2026-12-23T03:59:04.260Z",
+       "runnerMs": 42436,
+       "maxBatchRssMb": 269,
+       "warnings": [],
+       "uve": null,
+       "sampled": {
+        "swapBeforeMb": 3138.94,
+        "swapPeakMb": 3138.94,
+        "swapAfterMb": 3130.94,
+        "peakTreeRssMb": 526,
+        "peakProcesses": 6,
+        "samples": 11
+       },
+       "phases": {
+        "beforeFirstListingMs": 132,
+        "listingMs": [
+         671,
+         3663
+        ],
+        "batchProcessMs": [
+         11227,
+         21818,
+         5429
+        ],
+        "firstBatchStartMs": 4743,
+        "afterLastBatchMs": 2407,
+        "processes": {
+         "runner": 1,
+         "version": 1,
+         "list": 2,
+         "run": 3
+        },
+        "cpuMs": 6212
+       }
+      },
+      "feedbackMs": 48870,
+      "toScopedPassMs": 48870,
+      "gate": {
+       "command": "node .claude/ukit/index/test-batches.mjs run --json ",
+       "mode": "live-cli",
+       "exit": 0,
+       "ms": 68815,
+       "load": [
+        84.2,
+        76.7
+       ],
+       "runId": "run-2026-12-23T03-59-06-693Z",
+       "verdict": "PASS",
+       "workers": 1,
+       "counts": {
+        "passed": 363,
+        "failed": 0,
+        "error": 0,
+        "skipped": 0,
+        "xfailed": 0,
+        "xpassed": 0
+       },
+       "files": 23,
+       "tests": 363,
+       "batches": {
+        "planned": 5,
+        "completed": 5,
+        "incomplete": [],
+        "notRun": []
+       },
+       "failedIds": [],
+       "casesSha": "55bab6818ac41eaa02b35cba8a53c24a97af362143597384d9a3431891d8c1a6",
+       "cases": 363,
+       "distinctCases": 363,
+       "fileErrors": [],
+       "failedCases": [],
+       "startedAt": "2026-12-23T03:59:07.834Z",
+       "finishedAt": "2026-12-23T04:00:15.365Z",
+       "runnerMs": 67531,
+       "maxBatchRssMb": 268,
+       "warnings": [],
+       "uve": null,
+       "sampled": {
+        "swapBeforeMb": 3130.94,
+        "swapPeakMb": 3130.94,
+        "swapAfterMb": 3130.94,
+        "peakTreeRssMb": 516,
+        "peakProcesses": 5,
+        "samples": 34
+       },
+       "phases": {
+        "beforeFirstListingMs": 120,
+        "listingMs": [
+         902,
+         4570
+        ],
+        "batchProcessMs": [
+         3625,
+         4237,
+         37972,
+         13117,
+         3648
+        ],
+        "firstBatchStartMs": 5903,
+        "afterLastBatchMs": 123,
+        "processes": {
+         "runner": 1,
+         "version": 1,
+         "list": 2,
+         "run": 5
+        },
+        "cpuMs": 8400
+       }
+      },
+      "gateMs": 68829
+     }
+    ]
+   },
+   "full": {
+    "prev": [],
+    "cand": []
+   },
+   "shared": {
+    "prev": {
+     "kind": "shared",
+     "file": "template_project/.claude/ukit/runtime/mission/store.mjs",
+     "hooks": {
+      "pre": [
+       0,
+       0
+      ],
+      "post": [
+       0
+      ],
+      "preMs": 1209,
+      "postMs": 487
+     },
+     "selection": {
+      "ok": true,
+      "tests": [
+       "tests/mission/a33Predecessor.test.js",
+       "tests/mission/dispatchCap.test.js",
+       "tests/mission/planFold.test.js",
+       "tests/mission/w54Readiness.test.js",
+       "tests/mission/w82LanguageRecovery.test.js",
+       "tests/mission/w82OwnerReport.test.js",
+       "tests/mission/w84LanguageIntake.test.js",
+       "tests/mission/w93FidelityChecks.test.js",
+       "tests/mission/classify.test.js",
+       "tests/mission/declaredPathDotDotName.test.js",
+       "tests/mission/delay.test.js",
+       "tests/mission/drift.test.js",
+       "tests/mission/language.test.js",
+       "tests/decision/heldOutEval.test.js",
+       "tests/decision/reviewVerdict.test.js"
+      ],
+      "authority": "conservative-fallback",
+      "listed": 52
+     },
+     "refreshMs": 1171,
+     "selectMs": 505,
+     "scoped": {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/mission/a33Predecessor.test.js tests/mission/dispatchCap.test.js tests/mission/planFold.test.js tests/mission/w54Readiness.test.js tests/mission/w82LanguageRecovery.test.js tests/mission/w82OwnerReport.test.js tests/mission/w84LanguageIntake.test.js tests/mission/w93FidelityChecks.test.js tests/mission/classify.test.js tests/mission/declaredPathDotDotName.test.js tests/mission/delay.test.js tests/mission/drift.test.js tests/mission/language.test.js tests/decision/heldOutEval.test.js tests/decision/reviewVerdict.test.js",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 216108,
+      "load": [
+       76.7,
+       77.9
+      ],
+      "runId": "run-2026-12-23T04-00-18-899Z",
+      "verdict": "PASS",
+      "workers": 1,
+      "counts": {
+       "passed": 270,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": 15,
+      "tests": 270,
+      "batches": {
+       "planned": 4,
+       "completed": 4,
+       "incomplete": [],
+       "notRun": []
+      },
+      "failedIds": [],
+      "casesSha": "334c06b5c30047a552269625cd9bcef733a329aad3a857ad1be59e3fc07e83f3",
+      "cases": 1080,
+      "distinctCases": 270,
+      "fileErrors": [],
+      "failedCases": [],
+      "startedAt": "2026-12-23T04:00:19.739Z",
+      "finishedAt": "2026-12-23T04:03:54.727Z",
+      "runnerMs": 214988,
+      "maxBatchRssMb": 259,
+      "warnings": [],
+      "uve": null,
+      "sampled": {
+       "swapBeforeMb": 3130.94,
+       "swapPeakMb": 3130.94,
+       "swapAfterMb": 3090.94,
+       "peakTreeRssMb": 542,
+       "peakProcesses": 6,
+       "samples": 215
+      },
+      "phases": {
+       "beforeFirstListingMs": 96,
+       "listingMs": [
+        699,
+        523,
+        4097
+       ],
+       "batchProcessMs": [
+        36640,
+        39098,
+        61367,
+        72812
+       ],
+       "firstBatchStartMs": 5808,
+       "afterLastBatchMs": 269,
+       "processes": {
+        "runner": 1,
+        "version": 2,
+        "list": 3,
+        "run": 4
+       },
+       "cpuMs": 10299
+      }
+     },
+     "feedbackMs": 219516,
+     "toScopedPassMs": 219516,
+     "gate": null,
+     "gateMs": null
+    },
+    "cand": {
+     "kind": "shared",
+     "file": "template_project/.claude/ukit/runtime/mission/store.mjs",
+     "hooks": {
+      "pre": [
+       0,
+       0
+      ],
+      "post": [
+       0
+      ],
+      "preMs": 926,
+      "postMs": 636
+     },
+     "selection": {
+      "ok": true,
+      "tests": [
+       "tests/mission/a33Predecessor.test.js",
+       "tests/mission/dispatchCap.test.js",
+       "tests/mission/planFold.test.js",
+       "tests/mission/w54Readiness.test.js",
+       "tests/mission/w82LanguageRecovery.test.js",
+       "tests/mission/w82OwnerReport.test.js",
+       "tests/mission/w84LanguageIntake.test.js",
+       "tests/mission/w93FidelityChecks.test.js",
+       "tests/mission/classify.test.js",
+       "tests/mission/declaredPathDotDotName.test.js",
+       "tests/mission/delay.test.js",
+       "tests/mission/drift.test.js",
+       "tests/mission/language.test.js",
+       "tests/decision/heldOutEval.test.js",
+       "tests/decision/reviewVerdict.test.js"
+      ],
+      "authority": "conservative-fallback",
+      "listed": 52
+     },
+     "refreshMs": 992,
+     "selectMs": 458,
+     "scoped": {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/mission/a33Predecessor.test.js tests/mission/dispatchCap.test.js tests/mission/planFold.test.js tests/mission/w54Readiness.test.js tests/mission/w82LanguageRecovery.test.js tests/mission/w82OwnerReport.test.js tests/mission/w84LanguageIntake.test.js tests/mission/w93FidelityChecks.test.js tests/mission/classify.test.js tests/mission/declaredPathDotDotName.test.js tests/mission/delay.test.js tests/mission/drift.test.js tests/mission/language.test.js tests/decision/heldOutEval.test.js tests/decision/reviewVerdict.test.js",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 69859,
+      "load": [
+       79.7,
+       64.7
+      ],
+      "runId": "run-2026-12-23T04-03-58-101Z",
+      "verdict": "PASS",
+      "workers": 1,
+      "counts": {
+       "passed": 270,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": 15,
+      "tests": 270,
+      "batches": {
+       "planned": 4,
+       "completed": 4,
+       "incomplete": [],
+       "notRun": []
+      },
+      "failedIds": [],
+      "casesSha": "334c06b5c30047a552269625cd9bcef733a329aad3a857ad1be59e3fc07e83f3",
+      "cases": 270,
+      "distinctCases": 270,
+      "fileErrors": [],
+      "failedCases": [],
+      "startedAt": "2026-12-23T04:03:58.781Z",
+      "finishedAt": "2026-12-23T04:05:07.774Z",
+      "runnerMs": 68993,
+      "maxBatchRssMb": 261,
+      "warnings": [],
+      "uve": null,
+      "sampled": {
+       "swapBeforeMb": 3090.94,
+       "swapPeakMb": 3090.94,
+       "swapAfterMb": 3090.94,
+       "peakTreeRssMb": 580,
+       "peakProcesses": 7,
+       "samples": 69
+      },
+      "phases": {
+       "beforeFirstListingMs": 154,
+       "listingMs": [
+        490,
+        3153
+       ],
+       "batchProcessMs": [
+        5077,
+        39556,
+        16369,
+        4442
+       ],
+       "firstBatchStartMs": 4123,
+       "afterLastBatchMs": 130,
+       "processes": {
+        "runner": 1,
+        "version": 1,
+        "list": 2,
+        "run": 4
+       },
+       "cpuMs": 7621
+      }
+     },
+     "feedbackMs": 72893,
+     "toScopedPassMs": 72893,
+     "gate": {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json ",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 69123,
+      "load": [
+       64.7,
+       67.3
+      ],
+      "runId": "run-2026-12-23T04-05-07-949Z",
+      "verdict": "PASS",
+      "workers": 1,
+      "counts": {
+       "passed": 363,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": 23,
+      "tests": 363,
+      "batches": {
+       "planned": 5,
+       "completed": 5,
+       "incomplete": [],
+       "notRun": []
+      },
+      "failedIds": [],
+      "casesSha": "55bab6818ac41eaa02b35cba8a53c24a97af362143597384d9a3431891d8c1a6",
+      "cases": 363,
+      "distinctCases": 363,
+      "fileErrors": [],
+      "failedCases": [],
+      "startedAt": "2026-12-23T04:05:08.672Z",
+      "finishedAt": "2026-12-23T04:06:16.858Z",
+      "runnerMs": 68186,
+      "maxBatchRssMb": 261,
+      "warnings": [],
+      "uve": null,
+      "sampled": {
+       "swapBeforeMb": 3090.94,
+       "swapPeakMb": 3090.94,
+       "swapAfterMb": 3090.94,
+       "peakTreeRssMb": 569,
+       "peakProcesses": 6,
+       "samples": 69
+      },
+      "phases": {
+       "beforeFirstListingMs": 147,
+       "listingMs": [
+        534,
+        4806
+       ],
+       "batchProcessMs": [
+        3110,
+        3900,
+        39562,
+        12265,
+        4177
+       ],
+       "firstBatchStartMs": 5743,
+       "afterLastBatchMs": 181,
+       "processes": {
+        "runner": 1,
+        "version": 1,
+        "list": 2,
+        "run": 5
+       },
+       "cpuMs": 8403
+      }
+     },
+     "gateMs": 69142
+    }
+   },
+   "docs": {
+    "prev": {
+     "kind": "docs",
+     "file": "README.md",
+     "hooks": {
+      "pre": [
+       0,
+       0
+      ],
+      "post": [
+       0
+      ],
+      "preMs": 548,
+      "postMs": 506
+     },
+     "selection": {
+      "ok": true,
+      "tests": [],
+      "authority": "conservative-fallback",
+      "listed": 0
+     },
+     "refreshMs": 467,
+     "selectMs": 281,
+     "scoped": null,
+     "feedbackMs": 1802,
+     "toScopedPassMs": 1802,
+     "gate": null,
+     "gateMs": null
+    },
+    "cand": {
+     "kind": "docs",
+     "file": "README.md",
+     "hooks": {
+      "pre": [
+       0,
+       0
+      ],
+      "post": [
+       0
+      ],
+      "preMs": 750,
+      "postMs": 447
+     },
+     "selection": {
+      "ok": true,
+      "tests": [],
+      "authority": "conservative-fallback",
+      "listed": 0
+     },
+     "refreshMs": 535,
+     "selectMs": 256,
+     "scoped": null,
+     "feedbackMs": 1988,
+     "toScopedPassMs": 1988,
+     "gate": null,
+     "gateMs": null
+    }
+   },
+   "broken": {
+    "prev": {
+     "kind": "broken",
+     "file": "src/decision/lease.js",
+     "hooks": {
+      "pre": [
+       0,
+       0
+      ],
+      "post": [
+       0
+      ],
+      "preMs": 436,
+      "postMs": 393
+     },
+     "selection": {
+      "ok": true,
+      "tests": [
+       "tests/decision/lease.test.js",
+       "tests/decision/preflight.test.js",
+       "tests/decision/heldOutEval.test.js",
+       "tests/decision/reviewVerdict.test.js",
+       "tests/mission/declaredPathDotDotName.test.js",
+       "tests/mission/delay.test.js",
+       "tests/mission/dispatchCap.test.js",
+       "tests/mission/language.test.js",
+       "tests/mission/w54Readiness.test.js",
+       "tests/mission/w82LanguageRecovery.test.js",
+       "tests/mission/w82OwnerReport.test.js",
+       "tests/mission/w84LanguageIntake.test.js",
+       "tests/mission/w93FidelityChecks.test.js"
+      ],
+      "authority": "conservative-fallback",
+      "listed": 49
+     },
+     "refreshMs": 626,
+     "selectMs": 276,
+     "scoped": {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/preflight.test.js tests/decision/heldOutEval.test.js tests/decision/reviewVerdict.test.js tests/mission/declaredPathDotDotName.test.js tests/mission/delay.test.js tests/mission/dispatchCap.test.js tests/mission/language.test.js tests/mission/w54Readiness.test.js tests/mission/w82LanguageRecovery.test.js tests/mission/w82OwnerReport.test.js tests/mission/w84LanguageIntake.test.js tests/mission/w93FidelityChecks.test.js",
+      "mode": "live-cli",
+      "exit": 1,
+      "ms": 70753,
+      "load": [
+       67.3,
+       85.3
+      ],
+      "runId": "run-2026-12-23T04-06-22-616Z",
+      "verdict": "FAIL",
+      "workers": 1,
+      "counts": {
+       "passed": 193,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": 13,
+      "tests": null,
+      "batches": {
+       "planned": 2,
+       "completed": 2,
+       "incomplete": [],
+       "notRun": []
+      },
+      "failedIds": [],
+      "casesSha": "80f42998acb3b7b32ffa2ff0e06f5031badb44693d9c988645d14588b66d946d",
+      "cases": 386,
+      "distinctCases": 193,
+      "fileErrors": [
+       "tests/decision/lease.test.js",
+       "tests/decision/preflight.test.js",
+       "tests/decision/lease.test.js",
+       "tests/decision/preflight.test.js"
+      ],
+      "failedCases": [],
+      "startedAt": "2026-12-23T04:06:23.201Z",
+      "finishedAt": "2026-12-23T04:07:29.044Z",
+      "runnerMs": 65843,
+      "maxBatchRssMb": 263,
+      "warnings": [],
+      "uve": null,
+      "sampled": {
+       "swapBeforeMb": 3090.94,
+       "swapPeakMb": 3090.94,
+       "swapAfterMb": 3090.94,
+       "peakTreeRssMb": 520,
+       "peakProcesses": 6,
+       "samples": 35
+      },
+      "phases": {
+       "beforeFirstListingMs": 128,
+       "listingMs": [
+        414,
+        301,
+        2956
+       ],
+       "batchProcessMs": [
+        29289,
+        32808
+       ],
+       "firstBatchStartMs": 4232,
+       "afterLastBatchMs": 4299,
+       "processes": {
+        "runner": 1,
+        "version": 2,
+        "list": 3,
+        "run": 2
+       },
+       "cpuMs": 6125
+      }
+     },
+     "feedbackMs": 72497,
+     "toScopedPassMs": 72497,
+     "gate": null,
+     "gateMs": null
+    },
+    "cand": {
+     "kind": "broken",
+     "file": "src/decision/lease.js",
+     "hooks": {
+      "pre": [
+       0,
+       0
+      ],
+      "post": [
+       0
+      ],
+      "preMs": 1114,
+      "postMs": 958
+     },
+     "selection": {
+      "ok": true,
+      "tests": [
+       "tests/decision/lease.test.js",
+       "tests/decision/preflight.test.js",
+       "tests/decision/heldOutEval.test.js",
+       "tests/decision/reviewVerdict.test.js",
+       "tests/mission/declaredPathDotDotName.test.js",
+       "tests/mission/delay.test.js",
+       "tests/mission/dispatchCap.test.js",
+       "tests/mission/language.test.js",
+       "tests/mission/w54Readiness.test.js",
+       "tests/mission/w82LanguageRecovery.test.js",
+       "tests/mission/w82OwnerReport.test.js",
+       "tests/mission/w84LanguageIntake.test.js",
+       "tests/mission/w93FidelityChecks.test.js"
+      ],
+      "authority": "conservative-fallback",
+      "listed": 49
+     },
+     "refreshMs": 1521,
+     "selectMs": 446,
+     "scoped": {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/preflight.test.js tests/decision/heldOutEval.test.js tests/decision/reviewVerdict.test.js tests/mission/declaredPathDotDotName.test.js tests/mission/delay.test.js tests/mission/dispatchCap.test.js tests/mission/language.test.js tests/mission/w54Readiness.test.js tests/mission/w82LanguageRecovery.test.js tests/mission/w82OwnerReport.test.js tests/mission/w84LanguageIntake.test.js tests/mission/w93FidelityChecks.test.js",
+      "mode": "live-cli",
+      "exit": 1,
+      "ms": 51955,
+      "load": [
+       83.9,
+       80.7
+      ],
+      "runId": "run-2026-12-23T04-07-37-413Z",
+      "verdict": "FAIL",
+      "workers": 1,
+      "counts": {
+       "passed": 193,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": 13,
+      "tests": null,
+      "batches": {
+       "planned": 2,
+       "completed": 2,
+       "incomplete": [],
+       "notRun": []
+      },
+      "failedIds": [],
+      "casesSha": "80f42998acb3b7b32ffa2ff0e06f5031badb44693d9c988645d14588b66d946d",
+      "cases": 193,
+      "distinctCases": 193,
+      "fileErrors": [
+       "tests/decision/lease.test.js",
+       "tests/decision/preflight.test.js"
+      ],
+      "failedCases": [],
+      "startedAt": "2026-12-23T04:07:38.543Z",
+      "finishedAt": "2026-12-23T04:08:29.245Z",
+      "runnerMs": 50702,
+      "maxBatchRssMb": 259,
+      "warnings": [],
+      "uve": null,
+      "sampled": {
+       "swapBeforeMb": 3090.94,
+       "swapPeakMb": 3090.94,
+       "swapAfterMb": 3090.94,
+       "peakTreeRssMb": 591,
+       "peakProcesses": 6,
+       "samples": 51
+      },
+      "phases": {
+       "beforeFirstListingMs": 107,
+       "listingMs": [
+        977,
+        5968,
+        1000
+       ],
+       "batchProcessMs": [
+        28236,
+        15148
+       ],
+       "firstBatchStartMs": 8386,
+       "afterLastBatchMs": 102,
+       "processes": {
+        "runner": 1,
+        "version": 2,
+        "list": 3,
+        "run": 2
+       },
+       "cpuMs": 5676
+      }
+     },
+     "feedbackMs": 56013,
+     "toScopedPassMs": 56013,
+     "gate": null,
+     "gateMs": null
+    }
+   },
+   "repairedAfterBroken": {
+    "kind": "leaf",
+    "file": "src/decision/lease.js",
+    "hooks": {
+     "pre": [
+      0,
+      0
+     ],
+     "post": [
+      0
+     ],
+     "preMs": 1469,
+     "postMs": 742
+    },
+    "selection": {
+     "ok": true,
+     "tests": [
+      "tests/decision/lease.test.js",
+      "tests/decision/preflight.test.js",
+      "tests/decision/heldOutEval.test.js",
+      "tests/decision/reviewVerdict.test.js",
+      "tests/mission/declaredPathDotDotName.test.js",
+      "tests/mission/delay.test.js",
+      "tests/mission/dispatchCap.test.js",
+      "tests/mission/language.test.js",
+      "tests/mission/w54Readiness.test.js",
+      "tests/mission/w82LanguageRecovery.test.js",
+      "tests/mission/w82OwnerReport.test.js",
+      "tests/mission/w84LanguageIntake.test.js",
+      "tests/mission/w93FidelityChecks.test.js"
+     ],
+     "authority": "conservative-fallback",
+     "listed": 49
+    },
+    "refreshMs": 2068,
+    "selectMs": 971,
+    "scoped": {
+     "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/preflight.test.js tests/decision/heldOutEval.test.js tests/decision/reviewVerdict.test.js tests/mission/declaredPathDotDotName.test.js tests/mission/delay.test.js tests/mission/dispatchCap.test.js tests/mission/language.test.js tests/mission/w54Readiness.test.js tests/mission/w82LanguageRecovery.test.js tests/mission/w82OwnerReport.test.js tests/mission/w84LanguageIntake.test.js tests/mission/w93FidelityChecks.test.js",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 54364,
+     "load": [
+      81,
+      75.8
+     ],
+     "runId": "run-2026-12-23T04-08-34-631Z",
+     "verdict": "PASS",
+     "workers": 1,
+     "counts": {
+      "passed": 209,
+      "failed": 0,
+      "error": 0,
+      "skipped": 0,
+      "xfailed": 0,
+      "xpassed": 0
+     },
+     "files": 13,
+     "tests": 209,
+     "batches": {
+      "planned": 3,
+      "completed": 3,
+      "incomplete": [],
+      "notRun": []
+     },
+     "failedIds": [],
+     "casesSha": "18eac8be803fcf6fdb52156bdbc4ff4c6658943ee76780636804882f2817e179",
+     "cases": 209,
+     "distinctCases": 209,
+     "fileErrors": [],
+     "failedCases": [],
+     "startedAt": "2026-12-23T04:08:36.136Z",
+     "finishedAt": "2026-12-23T04:09:28.735Z",
+     "runnerMs": 52599,
+     "maxBatchRssMb": 243,
+     "warnings": [],
+     "uve": null,
+     "sampled": {
+      "swapBeforeMb": 3090.94,
+      "swapPeakMb": 3090.94,
+      "swapAfterMb": 3090.94,
+      "peakTreeRssMb": 531,
+      "peakProcesses": 6,
+      "samples": 54
+     },
+     "phases": {
+      "beforeFirstListingMs": 115,
+      "listingMs": [
+       1329,
+       7209
+      ],
+      "batchProcessMs": [
+       18204,
+       22199,
+       4690
+      ],
+      "firstBatchStartMs": 8923,
+      "afterLastBatchMs": 243,
+      "processes": {
+       "runner": 1,
+       "version": 1,
+       "list": 2,
+       "run": 3
+      },
+      "cpuMs": 6529
+     }
+    },
+    "feedbackMs": 59633,
+    "toScopedPassMs": 59633,
+    "gate": null,
+    "gateMs": null
+   },
+   "noIndex": {
+    "kind": "leaf",
+    "file": "src/decision/lease.js",
+    "hooks": {
+     "pre": [
+      0,
+      0
+     ],
+     "post": [
+      0
+     ],
+     "preMs": 752,
+     "postMs": 512
+    },
+    "selection": {
+     "ok": true,
+     "tests": [
+      "tests/decision/lease.test.js",
+      "tests/decision/preflight.test.js",
+      "tests/decision/heldOutEval.test.js",
+      "tests/decision/reviewVerdict.test.js",
+      "tests/mission/declaredPathDotDotName.test.js",
+      "tests/mission/delay.test.js",
+      "tests/mission/dispatchCap.test.js",
+      "tests/mission/language.test.js",
+      "tests/mission/w54Readiness.test.js",
+      "tests/mission/w82LanguageRecovery.test.js",
+      "tests/mission/w82OwnerReport.test.js",
+      "tests/mission/w84LanguageIntake.test.js",
+      "tests/mission/w93FidelityChecks.test.js"
+     ],
+     "authority": "conservative-fallback",
+     "listed": 49
+    },
+    "refreshMs": 2708,
+    "selectMs": 303,
+    "scoped": {
+     "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/preflight.test.js tests/decision/heldOutEval.test.js tests/decision/reviewVerdict.test.js tests/mission/declaredPathDotDotName.test.js tests/mission/delay.test.js tests/mission/dispatchCap.test.js tests/mission/language.test.js tests/mission/w54Readiness.test.js tests/mission/w82LanguageRecovery.test.js tests/mission/w82OwnerReport.test.js tests/mission/w84LanguageIntake.test.js tests/mission/w93FidelityChecks.test.js",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 35558,
+     "load": [
+      76.8,
+      62.2
+     ],
+     "runId": "run-2026-12-23T04-09-33-316Z",
+     "verdict": "PASS",
+     "workers": 1,
+     "counts": {
+      "passed": 209,
+      "failed": 0,
+      "error": 0,
+      "skipped": 0,
+      "xfailed": 0,
+      "xpassed": 0
+     },
+     "files": 13,
+     "tests": 209,
+     "batches": {
+      "planned": 3,
+      "completed": 3,
+      "incomplete": [],
+      "notRun": []
+     },
+     "failedIds": [],
+     "casesSha": "18eac8be803fcf6fdb52156bdbc4ff4c6658943ee76780636804882f2817e179",
+     "cases": 209,
+     "distinctCases": 209,
+     "fileErrors": [],
+     "failedCases": [],
+     "startedAt": "2026-12-23T04:09:33.879Z",
+     "finishedAt": "2026-12-23T04:10:08.686Z",
+     "runnerMs": 34807,
+     "maxBatchRssMb": 275,
+     "warnings": [],
+     "uve": null,
+     "sampled": {
+      "swapBeforeMb": 3090.94,
+      "swapPeakMb": 3090.94,
+      "swapAfterMb": 3090.94,
+      "peakTreeRssMb": 548,
+      "peakProcesses": 6,
+      "samples": 35
+     },
+     "phases": {
+      "beforeFirstListingMs": 132,
+      "listingMs": [
+       358,
+       2378
+      ],
+      "batchProcessMs": [
+       7594,
+       20007,
+       4521
+      ],
+      "firstBatchStartMs": 3183,
+      "afterLastBatchMs": 142,
+      "processes": {
+       "runner": 1,
+       "version": 1,
+       "list": 2,
+       "run": 3
+      },
+      "cpuMs": 6236
+     }
+    },
+    "feedbackMs": 39844,
+    "toScopedPassMs": 39844,
+    "gate": null,
+    "gateMs": null
+   },
+   "compileCache": {
+    "on": [
+     {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/protocol.test.js",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 2893,
+      "load": [
+       60.4,
+       60.4
+      ],
+      "runId": "run-2026-12-23T04-10-12-122Z",
+      "verdict": "PASS",
+      "workers": 1,
+      "counts": {
+       "passed": 39,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": 2,
+      "tests": 39,
+      "batches": {
+       "planned": 1,
+       "completed": 1,
+       "incomplete": [],
+       "notRun": []
+      },
+      "failedIds": [],
+      "casesSha": "1cc3ae1a792e08c70f6335347bb6e9878e4843cee26299700fdbc0b0369b4a73",
+      "cases": 39,
+      "distinctCases": 39,
+      "fileErrors": [],
+      "failedCases": [],
+      "startedAt": "2026-12-23T04:10:12.659Z",
+      "finishedAt": "2026-12-23T04:10:14.899Z",
+      "runnerMs": 2240,
+      "maxBatchRssMb": 129,
+      "warnings": [],
+      "uve": null,
+      "sampled": {
+       "swapBeforeMb": 3090.94,
+       "swapPeakMb": 3090.94,
+       "swapAfterMb": 3090.94,
+       "peakTreeRssMb": 176,
+       "peakProcesses": 3,
+       "samples": 2
+      },
+      "phases": {
+       "beforeFirstListingMs": 99,
+       "listingMs": [
+        344,
+        1195
+       ],
+       "batchProcessMs": [
+        868
+       ],
+       "firstBatchStartMs": 1915,
+       "afterLastBatchMs": 110,
+       "processes": {
+        "runner": 1,
+        "version": 1,
+        "list": 2,
+        "run": 1
+       },
+       "cpuMs": 1651
+      }
+     },
+     {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/protocol.test.js",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 1795,
+      "load": [
+       60.4,
+       56.5
+      ],
+      "runId": "run-2026-12-23T04-10-15-039Z",
+      "verdict": "PASS",
+      "workers": 1,
+      "counts": {
+       "passed": 39,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": 2,
+      "tests": 39,
+      "batches": {
+       "planned": 1,
+       "completed": 1,
+       "incomplete": [],
+       "notRun": []
+      },
+      "failedIds": [],
+      "casesSha": "1cc3ae1a792e08c70f6335347bb6e9878e4843cee26299700fdbc0b0369b4a73",
+      "cases": 39,
+      "distinctCases": 39,
+      "fileErrors": [],
+      "failedCases": [],
+      "startedAt": "2026-12-23T04:10:15.459Z",
+      "finishedAt": "2026-12-23T04:10:16.750Z",
+      "runnerMs": 1291,
+      "maxBatchRssMb": 126,
+      "warnings": [],
+      "uve": null,
+      "sampled": {
+       "swapBeforeMb": 3090.94,
+       "swapPeakMb": 3090.94,
+       "swapAfterMb": 3090.94,
+       "peakTreeRssMb": 63,
+       "peakProcesses": 1,
+       "samples": 1
+      },
+      "phases": {
+       "beforeFirstListingMs": 123,
+       "listingMs": [
+        261,
+        470
+       ],
+       "batchProcessMs": [
+        661
+       ],
+       "firstBatchStartMs": 1083,
+       "afterLastBatchMs": 51,
+       "processes": {
+        "runner": 1,
+        "version": 1,
+        "list": 2,
+        "run": 1
+       },
+       "cpuMs": 1381
+      }
+     },
+     {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/protocol.test.js",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 2323,
+      "load": [
+       57.3,
+       57.3
+      ],
+      "runId": "run-2026-12-23T04-10-21-666Z",
+      "verdict": "PASS",
+      "workers": 1,
+      "counts": {
+       "passed": 39,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": 2,
+      "tests": 39,
+      "batches": {
+       "planned": 1,
+       "completed": 1,
+       "incomplete": [],
+       "notRun": []
+      },
+      "failedIds": [],
+      "casesSha": "1cc3ae1a792e08c70f6335347bb6e9878e4843cee26299700fdbc0b0369b4a73",
+      "cases": 39,
+      "distinctCases": 39,
+      "fileErrors": [],
+      "failedCases": [],
+      "startedAt": "2026-12-23T04:10:22.184Z",
+      "finishedAt": "2026-12-23T04:10:23.903Z",
+      "runnerMs": 1719,
+      "maxBatchRssMb": 127,
+      "warnings": [],
+      "uve": null,
+      "sampled": {
+       "swapBeforeMb": 3090.94,
+       "swapPeakMb": 3090.94,
+       "swapAfterMb": 3090.94,
+       "peakTreeRssMb": 336,
+       "peakProcesses": 5,
+       "samples": 2
+      },
+      "phases": {
+       "beforeFirstListingMs": 105,
+       "listingMs": [
+        318,
+        663
+       ],
+       "batchProcessMs": [
+        865
+       ],
+       "firstBatchStartMs": 1394,
+       "afterLastBatchMs": 64,
+       "processes": {
+        "runner": 1,
+        "version": 1,
+        "list": 2,
+        "run": 1
+       },
+       "cpuMs": 1579
+      }
+     }
+    ],
+    "off": [
+     {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/protocol.test.js",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 3251,
+      "load": [
+       62.2,
+       60.4
+      ],
+      "runId": "run-2026-12-23T04-10-08-879Z",
+      "verdict": "PASS",
+      "workers": 1,
+      "counts": {
+       "passed": 39,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": 2,
+      "tests": 39,
+      "batches": {
+       "planned": 1,
+       "completed": 1,
+       "incomplete": [],
+       "notRun": []
+      },
+      "failedIds": [],
+      "casesSha": "1cc3ae1a792e08c70f6335347bb6e9878e4843cee26299700fdbc0b0369b4a73",
+      "cases": 39,
+      "distinctCases": 39,
+      "fileErrors": [],
+      "failedCases": [],
+      "startedAt": "2026-12-23T04:10:09.688Z",
+      "finishedAt": "2026-12-23T04:10:11.998Z",
+      "runnerMs": 2310,
+      "maxBatchRssMb": 129,
+      "warnings": [],
+      "uve": null,
+      "sampled": {
+       "swapBeforeMb": 3090.94,
+       "swapPeakMb": 3090.94,
+       "swapAfterMb": 3090.94,
+       "peakTreeRssMb": 282,
+       "peakProcesses": 5,
+       "samples": 3
+      },
+      "phases": {
+       "beforeFirstListingMs": 144,
+       "listingMs": [
+        617,
+        774
+       ],
+       "batchProcessMs": [
+        1227
+       ],
+       "firstBatchStartMs": 1922,
+       "afterLastBatchMs": 102,
+       "processes": {
+        "runner": 1,
+        "version": 1,
+        "list": 2,
+        "run": 1
+       },
+       "cpuMs": 1752
+      }
+     },
+     {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/protocol.test.js",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 1806,
+      "load": [
+       56.5,
+       56.5
+      ],
+      "runId": "run-2026-12-23T04-10-16-863Z",
+      "verdict": "PASS",
+      "workers": 1,
+      "counts": {
+       "passed": 39,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": 2,
+      "tests": 39,
+      "batches": {
+       "planned": 1,
+       "completed": 1,
+       "incomplete": [],
+       "notRun": []
+      },
+      "failedIds": [],
+      "casesSha": "1cc3ae1a792e08c70f6335347bb6e9878e4843cee26299700fdbc0b0369b4a73",
+      "cases": 39,
+      "distinctCases": 39,
+      "fileErrors": [],
+      "failedCases": [],
+      "startedAt": "2026-12-23T04:10:17.301Z",
+      "finishedAt": "2026-12-23T04:10:18.569Z",
+      "runnerMs": 1268,
+      "maxBatchRssMb": 121,
+      "warnings": [],
+      "uve": null,
+      "sampled": {
+       "swapBeforeMb": 3090.94,
+       "swapPeakMb": 3090.94,
+       "swapAfterMb": 3090.94,
+       "peakTreeRssMb": 70,
+       "peakProcesses": 2,
+       "samples": 1
+      },
+      "phases": {
+       "beforeFirstListingMs": 113,
+       "listingMs": [
+        301,
+        457
+       ],
+       "batchProcessMs": [
+        644
+       ],
+       "firstBatchStartMs": 1100,
+       "afterLastBatchMs": 62,
+       "processes": {
+        "runner": 1,
+        "version": 1,
+        "list": 2,
+        "run": 1
+       },
+       "cpuMs": 1404
+      }
+     },
+     {
+      "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/decision/lease.test.js tests/decision/protocol.test.js",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 2997,
+      "load": [
+       56.5,
+       57.3
+      ],
+      "runId": "run-2026-12-23T04-10-18-652Z",
+      "verdict": "PASS",
+      "workers": 1,
+      "counts": {
+       "passed": 39,
+       "failed": 0,
+       "error": 0,
+       "skipped": 0,
+       "xfailed": 0,
+       "xpassed": 0
+      },
+      "files": 2,
+      "tests": 39,
+      "batches": {
+       "planned": 1,
+       "completed": 1,
+       "incomplete": [],
+       "notRun": []
+      },
+      "failedIds": [],
+      "casesSha": "1cc3ae1a792e08c70f6335347bb6e9878e4843cee26299700fdbc0b0369b4a73",
+      "cases": 39,
+      "distinctCases": 39,
+      "fileErrors": [],
+      "failedCases": [],
+      "startedAt": "2026-12-23T04:10:19.089Z",
+      "finishedAt": "2026-12-23T04:10:21.578Z",
+      "runnerMs": 2489,
+      "maxBatchRssMb": 127,
+      "warnings": [],
+      "uve": null,
+      "sampled": {
+       "swapBeforeMb": 3090.94,
+       "swapPeakMb": 3090.94,
+       "swapAfterMb": 3090.94,
+       "peakTreeRssMb": 173,
+       "peakProcesses": 3,
+       "samples": 2
+      },
+      "phases": {
+       "beforeFirstListingMs": 96,
+       "listingMs": [
+        299,
+        1226
+       ],
+       "batchProcessMs": [
+        1127
+       ],
+       "firstBatchStartMs": 1815,
+       "afterLastBatchMs": 55,
+       "processes": {
+        "runner": 1,
+        "version": 1,
+        "list": 2,
+        "run": 1
+       },
+       "cpuMs": 1635
+      }
+     }
+    ]
+   }
+  }
+ },
+ "candidate": {
+  "version": "5.2.84",
+  "commit": "bb5489bb516adcb7f61ea7cc1260170dbb0894b5",
+  "integrity": "sha512-ISi2F74YVKAg1/F3XGt9K15/GJbcLvv2jV4UbwZTcakYOHDTytpr7IuCUY4TtbkWC/BV6B9cGzwxmrRaLAAHcA==",
+  "sha256": "adf35f803ad448dd269e7055976140028adfac143b1854acdff50780720d0563",
+  "installedVersion": "5.2.84"
+ },
+ "comparator": {
+  "version": "5.2.83",
+  "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+  "sha256": "9ad9068a9159c4aab70efb7702c47dc4df24097b6079b67ba622b8bcbbe32325",
+  "installedVersion": "5.2.83"
+ },
+ "host": {
+  "os": "Darwin 24.2.0 arm64",
+  "node": "v22.22.1",
+  "cpus": 10,
+  "cpuModel": "Apple M4",
+  "ramMb": 24576,
+  "freeDiskGb": 568,
+  "swapUsedMb": 3178.94,
+  "load": [
+   12.8,
+   32.2,
+   44.6
+  ],
+  "provider": "a configured Anthropic-compatible endpoint (address withheld)",
+  "quota": "UNKNOWN: the endpoint reports no quota",
+  "allowedCompute": "this machine only, shared with other work; at most two model sessions at a time"
+ },
+ "boundaries": {
+  "platform": "darwin-arm64 only",
+  "hosts": "Claude Code sessions; Codex and omp sessions are not part of this run",
+  "workload": "23 of UKit's own test files, not the whole suite",
+  "load": "the machine runs other work at the same time, so ranges are reported and no version is called faster from this run alone"
+ },
+ "finishedAt": "2026-12-23T04:10:23.994Z"
+}

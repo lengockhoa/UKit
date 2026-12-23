@@ -59,6 +59,7 @@ export const HOOK_EVENT_MAP = {
       'delegation-gate.mjs',
       'handoff-model-guard.mjs',
       'context-hardcap-gate.mjs',
+      'tmp-clean.mjs',
     ],
     // Delegation + multi-file mutation tools. The file guard covers MultiEdit/NotebookEdit targets
     // (it passes Agent/Task, which carry no file target).
@@ -72,6 +73,7 @@ export const HOOK_EVENT_MAP = {
       'handoff-model-guard.mjs',
       'context-hardcap-gate.mjs',
       'verification-guard.mjs',
+      'tmp-clean.mjs',
     ],
   },
   tool_result: {
@@ -89,13 +91,13 @@ export const HOOK_EVENT_MAP = {
   // owns the mandate-first lead (TASK-042 contract); the emit is advisory,
   // <250ms, and writes the session's `execution.started` record after the
   // context-producing scripts.
-  session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh', 'reinject-context.sh', 'observability-emit.mjs', 'session-episode-start.mjs', 'sol-review-gate.mjs'],
+  session_start: ['project-important.sh', 'auto-prune-bash.sh', 'reset-compact-pressure.sh', 'handoff-resume.sh', 'reinject-context.sh', 'observability-emit.mjs', 'session-episode-start.mjs', 'sol-review-gate.mjs', 'tmp-clean.mjs'],
   // TASK-002 (cycle 45): omp emits `session_stop` (no `session_end`); the chain
   // runs only on RELEASED stops inside runSessionStop — never on blocked or
   // dedupe-skipped stops, since `ukit memory episode` dedupes on meta.ledgerKey
   // and a partial episode would suppress the real one.
   // V5-06: mission-capture checks the session's last reply against the active playbook's Reply contract (advisory).
-  session_stop: ['session-episode.sh', 'mission-capture.mjs'],
+  session_stop: ['session-episode.sh', 'mission-capture.mjs', 'tmp-clean.mjs'],
 };
 // V5-08 (observed live, omp 18.20.0): a background job's completion is a `message_end` custom message
 // (customType 'async-result'), never a tool_result. omp-only lane (no Claude settings.json counterpart, so it
@@ -177,6 +179,7 @@ export const FAIL_CLOSED_SCRIPTS = new Set([
 ]);
 
 export const ADVISORY_SCRIPTS = new Set([
+  'tmp-clean.mjs',
   'skill-router.sh',
   'verification-guard.mjs',
   'record-execution.sh',
@@ -297,7 +300,7 @@ export function parentSessionIdOf(context = {}) {
   }
 }
 
-const OWNER_STOP_START_REASON = 'Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.';
+const OWNER_STOP_START_REASON = 'Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request (only stopping a background job this session launched is allowed). Do not retry; report the stop and wait.';
 export async function ownerStopBlocksStart(projectRoot, event = {}, context = {}) {
   try {
     const meta = runtimeMetadata(event, context);
@@ -310,6 +313,18 @@ export async function ownerStopBlocksStart(projectRoot, event = {}, context = {}
     } catch {
       return false;
     }
+  } catch {
+    return false;
+  }
+}
+
+// The one call a standing STOP lets through: omp's own cancel (write proc://<id>/kill) for a job this session launched.
+async function ownerStopAllowsCancel(event = {}, context = {}) {
+  try {
+    const { stopsOwnJob } = await import('../../../.claude/ukit/runtime/owner-stop-cancel.mjs');
+    const meta = runtimeMetadata(event, context);
+    return stopsOwnJob({ toolName: event.toolName ?? event.tool, toolInput: event.input ?? event.toolInput ?? event.args,
+      transcriptPath: context?.sessionManager?.getSessionFile?.(), delegated: Boolean(meta.parentSessionId) });
   } catch {
     return false;
   }
@@ -1015,7 +1030,7 @@ async function readAllowUnsafeEval(projectRoot) {
 }
 
 export async function runToolCall(pi, event, { projectRoot, context: extensionContext = {}, allowUnsafeEval } = {}) {
-  if (await ownerStopBlocksStart(projectRoot, event, extensionContext)) {
+  if (await ownerStopBlocksStart(projectRoot, event, extensionContext) && !(await ownerStopAllowsCancel(event, extensionContext))) {
     return { block: true, toolName: null, invoked: [], context: [], reason: OWNER_STOP_START_REASON };
   }
   const rawToolName = event.toolName ?? event.tool;
@@ -1400,6 +1415,34 @@ export async function runSessionSwitch(pi, event, { projectRoot, context: extens
   return undefined;
 }
 
+// omp has no env file for its commands: its bash tool takes the process environment. The first session of the process
+// owns the temp root; subagent and switched sessions share it, and only that session's shutdown deletes it.
+const TMP_OWNER = Symbol.for('ukit.tmp-owner');
+const loadTmpClean = () => import('../../../.claude/ukit/runtime/tmp-clean.mjs');
+
+export async function useSessionTmp(sessionId, { projectRoot, env = process.env, holder = process } = {}) {
+  if (!sessionId || holder[TMP_OWNER]) return null;
+  const tmp = await loadTmpClean(); const cfg = tmp.resolveConfig(projectRoot);
+  if (!cfg.enabled || !cfg.sessionTmpdir) return null;
+  const root = tmp.ensureRoot(sessionId, env); if (!root) return null;
+  holder[TMP_OWNER] = { sessionId, before: { TMPDIR: env.TMPDIR, TMP: env.TMP, TEMP: env.TEMP } };
+  Object.assign(env, { TMPDIR: root, TMP: root, TEMP: root });
+  return root;
+}
+
+export async function runSessionShutdown(event, { projectRoot, context: extensionContext = {}, env = process.env, holder = process, startClean } = {}) {
+  try {
+    const own = holder[TMP_OWNER]; if (!own) return undefined;
+    const sid = runtimeMetadata(event, extensionContext).sessionId;
+    if (sid && sid !== own.sessionId) return undefined;
+    delete holder[TMP_OWNER];
+    for (const [k, v] of Object.entries(own.before)) { if (v === undefined) delete env[k]; else env[k] = v; }
+    const tmp = await loadTmpClean();
+    (startClean ?? tmp.startClean)({ projectRoot, env, end: own.sessionId, idleMinutes: tmp.resolveConfig(projectRoot).idleMinutes });
+  } catch { /* cleaning must never disturb the shutdown */ }
+  return undefined;
+}
+
 export async function runSessionStart(pi, event, { projectRoot, context: extensionContext = {} }) {
   try {
     await selectOrchestratorModel(pi, { projectRoot, context: extensionContext });
@@ -1407,6 +1450,7 @@ export async function runSessionStart(pi, event, { projectRoot, context: extensi
     // orchestrator selection must never block session start
   }
   const metadata = runtimeMetadata(event, extensionContext);
+  try { await useSessionTmp(metadata.sessionId, { projectRoot }); } catch { /* the session keeps the shared temp folder */ }
   const payload = buildHookPayload('SessionStart', metadata);
   const result = await runScriptChain(pi, HOOK_EVENT_MAP.session_start, payload, { projectRoot });
   sendContext(pi, result.context, 'nextTurn');
@@ -2308,6 +2352,7 @@ export default function hook(pi) {
   pi.on('before_agent_start', (event, context) => runBeforeAgentStart(pi, event, { projectRoot, context }));
   pi.on('session.compacting', (event, context) => runSessionCompacting(pi, event, { projectRoot, context }));
   pi.on('session_start', (event, context) => runSessionStart(pi, event, { projectRoot, context }));
+  pi.on('session_shutdown', (event, context) => runSessionShutdown(event, { projectRoot, context }));
   pi.on('session_switch', (event, context) => runSessionSwitch(pi, event, { projectRoot, context }));
   pi.on('session_compact', (event, context) => runSessionCompact(pi, event, { projectRoot, context }));
   pi.on('session_stop', (event, context) => runSessionStop(pi, event, { projectRoot, context }));

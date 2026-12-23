@@ -286,7 +286,7 @@ describe('V5-14 authentic effect authorization on the guard path', () => {
     await ready(c);
     const r = await cli(c, 'guard', 'npm', 'publish');
     expect(r.code).toBe(1);
-    expect(r.out).toBe('[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review). Do not publish.');
+    expect(r.out).toBe('[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review). Do not publish.\n  release-verify: none recorded\n  review: none recorded');
     expect((await cli(c, 'guard', 'ls')).out).toBe('[UKit] mission guard: allowed.');
   });
 

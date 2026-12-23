@@ -404,4 +404,18 @@ describe('Sol completeness — no drip-feeding', () => {
     const { items: kept } = adv.guardItems(items, []);
     expect(kept.length).toBe(8);
   });
+
+  it('a decision on a plan finding sent with the next final call lands on that finding', async () => {
+    script(V('ĐỒNG Ý', [F({ severity: 'minor', blocking: false })]), V('ĐẠT'));
+    await plan('plan one'); const [id] = ids();
+    fs.writeFileSync(path.join(tmp, '.gitignore'), 'fake\nbin\n.ukit\n'); // the fake reviewer's own files are not the candidate
+    fs.writeFileSync(path.join(tmp, 'a.txt'), 'y\n');
+    const fin = (counter) => sol.runReview({ projectRoot: tmp, sessionId: SID, phase: 'final', evidenceText: 'npm test exit 0', counter });
+    const bad = await fin(cn(['R-00000000']));
+    expect(bad).toMatchObject({ status: 'usage', reason: 'unknown finding id(s) in counter: R-00000000' });
+    expect(calls()).toBe(1);
+    expect(await fin(cn([id]))).toMatchObject({ status: 'done', verdict: 'ĐẠT' });
+    expect(task().review.plan.findings[0]).toMatchObject({ id, status: 'ACCEPTED', counter: { decision: 'ACCEPTED', action: 'act' } });
+    expect(task().review.final.findings).toEqual([]);
+  });
 });

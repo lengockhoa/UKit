@@ -1,0 +1,24 @@
+{
+  "schema": "ukit-release-review-receipt/1",
+  "version": "5.2.78",
+  "candidate": "b3409efeb2ff096740624ebe8582f9b0a3b3bd32a6b21b960bd6edf76ab1f547",
+  "verdict": "APPROVED",
+  "reviewer": {
+    "model": "glm-5.4",
+    "executorModel": "glm-5.3-flash"
+  },
+  "reviewedAt": "2026-12-19T04:20:46.186Z",
+  "findings": {
+    "required": []
+  },
+  "evidence": {
+    "transcript": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a8a4d754efae0ba21/.ukit/storage/release/review-5.2.78-transcript.txt",
+    "transcriptSha256": "90fa336339782fcb7b78e7d89bce5b72896ecdb67e3941f2a43a4631d12d613e",
+    "reviewSession": {
+      "host": "claude-code",
+      "transcript": "/Users/lenk/.claude/projects/-Volumes-KHOA-EXTENAL-WORKING-PROJECT-WORKING-UKit/5b7586f7-fd4f-4c8c-81bd-d111144b732c/subagents/agent-a6a544e4474d84c65.jsonl",
+      "messageUuid": "d6ed9600-ddd8-46b7-9585-4744ed5d8a7d",
+      "contentSha256": "90fa336339782fcb7b78e7d89bce5b72896ecdb67e3941f2a43a4631d12d613e"
+    }
+  }
+}

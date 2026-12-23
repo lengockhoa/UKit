@@ -345,7 +345,9 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   (new shipped handoff-provenance.mjs). No further increase authorized; no safety code removed to fit.
     // 2026-12-11 v3.9 Stop completion gate restored (owner decision): stop-coordinator + ledger evaluator
     //   (~+100 KB packed). Ceiling 3,500,000 -> 3,700,000; measured 3,600,805. No safety code removed to fit.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_700_000);
+    // 2026-12-22 temp-folder cleanup (owner request): tmp-clean runtime + hook. Measured 3,701,482; ceiling
+    //   3,700,000 -> 3,750,000. No safety code removed to fit.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_750_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -619,8 +621,13 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/e2e/v5-director-playbook-itemmap.json',
     // maintainer-only installed-project evidence harnesses (V5 S23-S36 records; isolated HOME, loopback registry)
     '!scripts/e2e/v5-*-installed.mjs',
+    // maintainer-only V5-11/V5-17/V5-19 journeys and the temporary world they share; no shipped file imports them
+    '!scripts/e2e/v5-*-journey.mjs',
+    '!scripts/e2e/lib/update-world.mjs',
     // maintainer-only predecessor->candidate migration check (V5-11; loopback registry, isolated HOME)
     '!scripts/release/migration-check.mjs',
+    // maintainer-only: reads the repo ledger (docs/release/v5-trace), which never ships; no shipped file names it
+    '!scripts/release/delivery-scope-determination.mjs',
     // batch-31 owner-report renderer: renders docs/release/v5-owner-summary-vi.md from committed
     // proof — a maintainer release artifact (the rendered docs ship, the renderer does not).
     // No shipped src/bin/runtime import; driven by repo tests (tests/trace/b31/vi-*) and the
@@ -662,6 +669,10 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/audit/field-telemetry.mjs',
     '!scripts/audit/field-replay.mjs',
     '!scripts/audit/test-speed-inventory.mjs',
+    // Read-only maintainer inventory of repeated verification work; no shipped importer.
+    '!scripts/audit/uve-lean-inventory.mjs',
+    // maintainer-only installed-project UVE observation (isolated HOME, loopback registry)
+    '!scripts/e2e/v5-uve-director-live.mjs',
     // 3.5.3: the repo-only Release Policy overlay (rendered into this checkout's own CLAUDE.md/AGENTS.md).
     // It must never reach installed projects; the renderer skips the overlay when the file is absent.
     '!template_project/instructions/overlays/repo.md',

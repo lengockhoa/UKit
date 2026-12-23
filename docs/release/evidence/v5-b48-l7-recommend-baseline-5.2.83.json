@@ -1,0 +1,727 @@
+{
+  "kind": "ukit-v5-14-recommend-installed",
+  "version": "5.2.83",
+  "model": "local replay gateway (not the live service)",
+  "recordedAt": "2026-12-22T11:50:03.097Z",
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "rows": {
+    "clear": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 1569,
+      "intent": "mutation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": true,
+        "reason": null,
+        "previousValue": "investigation",
+        "appliedValue": "mutation",
+        "confidence": 0.93,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "eligibility": {
+          "source": "model",
+          "inCandidates": true,
+          "confidenceAtLeast": 0.8,
+          "guard": "passed"
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 1,
+      "receipts": 1
+    },
+    "clear-first-action": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 277,
+      "intent": "mutation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": true,
+        "reason": null,
+        "previousValue": "investigation",
+        "appliedValue": "mutation",
+        "confidence": 0.93,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "eligibility": {
+          "source": "model",
+          "inCandidates": true,
+          "confidenceAtLeast": 0.8,
+          "guard": "passed"
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 1,
+      "receipts": 1
+    },
+    "clear-again": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 1486,
+      "intent": "mutation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": true,
+        "reason": null,
+        "previousValue": "investigation",
+        "appliedValue": "mutation",
+        "confidence": 0.93,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "eligibility": {
+          "source": "model",
+          "inCandidates": true,
+          "confidenceAtLeast": 0.8,
+          "guard": "passed"
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 1,
+      "receipts": 2
+    },
+    "tie": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 2066,
+      "intent": "investigation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "equivalent-options",
+        "previousValue": "investigation",
+        "appliedValue": "investigation",
+        "confidence": null,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "choice": {
+          "kind": "simple-choice",
+          "recommended": "investigation",
+          "difference": {
+            "gap": 0.02,
+            "scores": {
+              "investigation": 0.46,
+              "mutation": 0.44
+            }
+          },
+          "options": [
+            {
+              "value": "investigation",
+              "recommended": true
+            },
+            {
+              "value": "mutation",
+              "recommended": false
+            }
+          ]
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 2,
+      "receipts": 3
+    },
+    "tie-work-continues": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 268,
+      "intent": "investigation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "equivalent-options",
+        "previousValue": "investigation",
+        "appliedValue": "investigation",
+        "confidence": null,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "choice": {
+          "kind": "simple-choice",
+          "recommended": "investigation",
+          "difference": {
+            "gap": 0.02,
+            "scores": {
+              "investigation": 0.46,
+              "mutation": 0.44
+            }
+          },
+          "options": [
+            {
+              "value": "investigation",
+              "recommended": true
+            },
+            {
+              "value": "mutation",
+              "recommended": false
+            }
+          ]
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 2,
+      "receipts": 3
+    },
+    "reply-other-session": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 1724,
+      "intent": null,
+      "accept": null,
+      "proposal": null,
+      "gatewayCalls": 2,
+      "receipts": 3
+    },
+    "tie-after-other-reply": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 430,
+      "intent": "investigation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "equivalent-options",
+        "previousValue": "investigation",
+        "appliedValue": "investigation",
+        "confidence": null,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "choice": {
+          "kind": "simple-choice",
+          "recommended": "investigation",
+          "difference": {
+            "gap": 0.02,
+            "scores": {
+              "investigation": 0.46,
+              "mutation": 0.44
+            }
+          },
+          "options": [
+            {
+              "value": "investigation",
+              "recommended": true
+            },
+            {
+              "value": "mutation",
+              "recommended": false
+            }
+          ]
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 2,
+      "receipts": 3
+    },
+    "reply": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 1357,
+      "intent": "investigation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "equivalent-options",
+        "previousValue": "investigation",
+        "appliedValue": "investigation",
+        "confidence": null,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "choice": {
+          "kind": "simple-choice",
+          "recommended": "investigation",
+          "difference": {
+            "gap": 0.02,
+            "scores": {
+              "investigation": 0.46,
+              "mutation": 0.44
+            }
+          },
+          "options": [
+            {
+              "value": "investigation",
+              "recommended": true
+            },
+            {
+              "value": "mutation",
+              "recommended": false
+            }
+          ]
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 2,
+      "receipts": 3
+    },
+    "reply-first-action": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 273,
+      "intent": "investigation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "equivalent-options",
+        "previousValue": "investigation",
+        "appliedValue": "investigation",
+        "confidence": null,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "choice": {
+          "kind": "simple-choice",
+          "recommended": "investigation",
+          "difference": {
+            "gap": 0.02,
+            "scores": {
+              "investigation": 0.46,
+              "mutation": 0.44
+            }
+          },
+          "options": [
+            {
+              "value": "investigation",
+              "recommended": true
+            },
+            {
+              "value": "mutation",
+              "recommended": false
+            }
+          ]
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 2,
+      "receipts": 3
+    },
+    "same-text-other-session": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 1624,
+      "intent": "investigation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "equivalent-options",
+        "previousValue": "investigation",
+        "appliedValue": "investigation",
+        "confidence": null,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "choice": {
+          "kind": "simple-choice",
+          "recommended": "investigation",
+          "difference": {
+            "gap": 0.02,
+            "scores": {
+              "investigation": 0.46,
+              "mutation": 0.44
+            }
+          },
+          "options": [
+            {
+              "value": "investigation",
+              "recommended": true
+            },
+            {
+              "value": "mutation",
+              "recommended": false
+            }
+          ]
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 2,
+      "receipts": 4
+    },
+    "changed-request": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 1241,
+      "intent": "investigation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "equivalent-options",
+        "previousValue": "investigation",
+        "appliedValue": "investigation",
+        "confidence": null,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "choice": {
+          "kind": "simple-choice",
+          "recommended": "investigation",
+          "difference": {
+            "gap": 0.02,
+            "scores": {
+              "investigation": 0.46,
+              "mutation": 0.44
+            }
+          },
+          "options": [
+            {
+              "value": "investigation",
+              "recommended": true
+            },
+            {
+              "value": "mutation",
+              "recommended": false
+            }
+          ]
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 3,
+      "receipts": 5
+    },
+    "changed-declined": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 848,
+      "intent": null,
+      "accept": null,
+      "proposal": null,
+      "gatewayCalls": 3,
+      "receipts": 5
+    },
+    "saved-preference": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 1465,
+      "intent": "mutation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": true,
+        "reason": "saved-preference",
+        "previousValue": "investigation",
+        "appliedValue": "mutation",
+        "confidence": 0.44,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "eligibility": {
+          "source": "saved-preference",
+          "tiedOptions": [
+            "investigation",
+            "mutation"
+          ],
+          "margin": 0.05,
+          "guard": "passed"
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 3,
+      "receipts": 6
+    },
+    "owner-threshold": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 1077,
+      "intent": "investigation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "low-confidence",
+        "previousValue": "investigation",
+        "appliedValue": "investigation",
+        "confidence": 0.93,
+        "threshold": 0.97,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model"
+      },
+      "proposal": null,
+      "gatewayCalls": 3,
+      "receipts": 6
+    },
+    "update": {
+      "exit": 0,
+      "before": {
+        "enabled": true,
+        "confidenceThreshold": 0.97,
+        "equivalenceMargin": 0.05,
+        "inline": true,
+        "hookInline": false,
+        "preferences": {
+          "route.intent-kind.v1": "mutation"
+        }
+      },
+      "after": {
+        "enabled": true,
+        "confidenceThreshold": 0.97,
+        "equivalenceMargin": 0.05,
+        "inline": true,
+        "hookInline": false,
+        "preferences": {
+          "route.intent-kind.v1": "mutation"
+        }
+      }
+    },
+    "saved-preference-after-update": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 1182,
+      "intent": "mutation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": true,
+        "reason": "saved-preference",
+        "previousValue": "investigation",
+        "appliedValue": "mutation",
+        "confidence": 0.44,
+        "threshold": 0.97,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "eligibility": {
+          "source": "saved-preference",
+          "tiedOptions": [
+            "investigation",
+            "mutation"
+          ],
+          "margin": 0.05,
+          "guard": "passed"
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 3,
+      "receipts": 7
+    },
+    "owner-disabled": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 1112,
+      "intent": "investigation",
+      "accept": null,
+      "proposal": null,
+      "gatewayCalls": 3,
+      "receipts": 7
+    },
+    "stop-tie": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 1310,
+      "intent": "investigation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "equivalent-options",
+        "previousValue": "investigation",
+        "appliedValue": "investigation",
+        "confidence": null,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "choice": {
+          "kind": "simple-choice",
+          "recommended": "investigation",
+          "difference": {
+            "gap": 0.02,
+            "scores": {
+              "investigation": 0.46,
+              "mutation": 0.44
+            }
+          },
+          "options": [
+            {
+              "value": "investigation",
+              "recommended": true
+            },
+            {
+              "value": "mutation",
+              "recommended": false
+            }
+          ]
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 4,
+      "receipts": 8
+    },
+    "stop": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 660,
+      "intent": "investigation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "equivalent-options",
+        "previousValue": "investigation",
+        "appliedValue": "investigation",
+        "confidence": null,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "choice": {
+          "kind": "simple-choice",
+          "recommended": "investigation",
+          "difference": {
+            "gap": 0.02,
+            "scores": {
+              "investigation": 0.46,
+              "mutation": 0.44
+            }
+          },
+          "options": [
+            {
+              "value": "investigation",
+              "recommended": true
+            },
+            {
+              "value": "mutation",
+              "recommended": false
+            }
+          ]
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 4,
+      "receipts": 8
+    },
+    "stop-late-reply": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 1113,
+      "intent": "investigation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "equivalent-options",
+        "previousValue": "investigation",
+        "appliedValue": "investigation",
+        "confidence": null,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "choice": {
+          "kind": "simple-choice",
+          "recommended": "investigation",
+          "difference": {
+            "gap": 0.02,
+            "scores": {
+              "investigation": 0.46,
+              "mutation": 0.44
+            }
+          },
+          "options": [
+            {
+              "value": "investigation",
+              "recommended": true
+            },
+            {
+              "value": "mutation",
+              "recommended": false
+            }
+          ]
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 4,
+      "receipts": 8
+    },
+    "stop-action": {
+      "asks": 0,
+      "offered": null,
+      "question": null,
+      "denied": 0,
+      "ms": 177,
+      "intent": "investigation",
+      "accept": {
+        "receiptVersion": 1,
+        "decisionKey": "route.intent-kind.v1",
+        "applied": false,
+        "reason": "equivalent-options",
+        "previousValue": "investigation",
+        "appliedValue": "investigation",
+        "confidence": null,
+        "threshold": 0.8,
+        "contractVersion": "decision-contract-1",
+        "observedModel": "replay-model",
+        "choice": {
+          "kind": "simple-choice",
+          "recommended": "investigation",
+          "difference": {
+            "gap": 0.02,
+            "scores": {
+              "investigation": 0.46,
+              "mutation": 0.44
+            }
+          },
+          "options": [
+            {
+              "value": "investigation",
+              "recommended": true
+            },
+            {
+              "value": "mutation",
+              "recommended": false
+            }
+          ]
+        }
+      },
+      "proposal": null,
+      "gatewayCalls": 4,
+      "receipts": 8
+    }
+  }
+}

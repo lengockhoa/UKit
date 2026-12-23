@@ -1,4 +1,5 @@
 // @test-size medium
+// @test-serial compares real wall times: the release suite runs it alone (scripts/release/core-plan.mjs)
 // Batch-41 lane 6, file C — installed-entry + final-report rows (V5-18:401 411 412 413 421 430
 // 433 434). Every driving case reads its numbers from a real drive executed by
 // tests/trace/b41/helpers-lane6.js: the npm-pack installed copy (real CLI + live-vs-replay +

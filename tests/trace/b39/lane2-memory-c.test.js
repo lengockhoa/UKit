@@ -26,8 +26,8 @@ import { createBackup, diagnoseStore, restoreBackup } from '../../../src/core/me
 import { runMemoryCheck } from '../../../src/core/memory/memoryCheckRun.js';
 import { fileFingerprint } from '../../../src/core/memory/memoryFreshness.js';
 import { loadMarkdownDocs, resetMarkdownCacheForTests } from '../../../src/core/memory/recallEngine.js';
-import { captureAnchors, withValidity } from '../../../.claude/ukit/runtime/memory-validity.mjs';
-import { resolveRecordFreshness as shippedFreshness } from '../../../.claude/ukit/runtime/memory-freshness.mjs';
+import { captureAnchors, withValidity } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
+import { resolveRecordFreshness as shippedFreshness } from '../../../template_project/.claude/ukit/runtime/memory-freshness.mjs';
 import { ensureMission } from '../../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { setPlan, setNext, addEvidence, setPlanBlocker, readPlan } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { recordPrompt, listPrompts, getPrompt } from '../../../template_project/.claude/ukit/runtime/mission/journal.mjs';

@@ -320,6 +320,10 @@ function printVerificationPlan(plan) {
   console.log(`taskType: ${plan.taskType}`);
   console.log(`mode: ${plan.mode}`);
   console.log(`commands: ${formatCompactCommandDisplayList(plan.commands, VERIFY_COMMAND_DISPLAY_LIMIT)}`);
+  // The compact line hides commands past the limit; a Rust plan names them, since the dependent-crate run comes last.
+  if (plan.reasons?.includes('cargoProject') && plan.commands.length > VERIFY_COMMAND_DISPLAY_LIMIT) {
+    console.log(`moreCommands: ${plan.commands.slice(VERIFY_COMMAND_DISPLAY_LIMIT).join(' | ')}`);
+  }
   console.log(`fallback: ${formatCompactCommandDisplayList(plan.fallbackCommands, VERIFY_COMMAND_DISPLAY_LIMIT)}`);
   console.log(`reasons: ${formatCompactDisplayList(plan.reasons, VERIFY_REASON_DISPLAY_LIMIT)}`);
   if (plan.executionPolicy) {

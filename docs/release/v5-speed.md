@@ -103,3 +103,24 @@ Same 5-file mission workload and command as above, `--levels 1,2,4,8`, host load
 
 n=4 scaling improved from 3.12x (5.0.x) to 2.66x, still worse than 4.0.1's 2.19x. At n=8 one of eight runs failed under
 8-way contention (the bench exits 1), so n=8 is not a clean result; the failing test was not isolated in this run.
+
+## Named test files run once (2026-12-22)
+
+`test-batches.mjs run -- <files>` in 5.2.83 handed the whole selection to every batch, so a selection split into four batches ran four times. The fix leaves the selected paths out of the per-batch command. Compared on 24 test files of UKit itself, 5 interleaved rounds plus one round with a case made to fail. Raw samples: `docs/release/evidence/v5-b48-l5-suite-ab.json`; expectations committed before the runs: `docs/release/evidence/v5-b48-l5-suite-ab-expected.json`.
+
+| Runner | Cases executed | Median time | Median peak memory (process tree) | Node processes |
+|---|---|---|---|---|
+| published | 1296 | 208577 ms | 811 MB | 354 |
+| candidate | 324 | 44110 ms | 782 MB | 114 |
+| candidate4 | 324 | 19650 ms | 1035 MB | 111 |
+
+- `published` is 5.2.83 from npm, `candidate` is 5.2.84 with default settings, `candidate4` is the same install with `--workers 4`. Processes were counted in a separate run. All arms gave the same result for the same 324 cases, and all three failed on exactly the case made to fail.
+- On this selection four workers took 55% less time than one and 32% more memory. The default stays at one worker because it is the setting with the lower memory use; `--workers` or the project setting raises it.
+- Conditions and limits (one host, one selection):
+  - Both projects are clones of one commit and hold the same tests, src and template_project; only the installed UKit differs.
+  - The learned run history was reset to one shared file before every sample, so both runners plan the same batches.
+  - One discarded warm-up run per project came first: every sample has a warm compile cache; a cold start was not compared.
+  - Other work on the machine was running all the time; arms alternate within each round, and the load at the start of every sample is recorded.
+  - Peak memory is the largest sum over the process tree seen once per second; a shorter spike can be missed.
+  - The gain depends on the number of batches: a selection that fits one batch has none, and a run without named files never had the repetition.
+- Not measured: the total time of the release verifier, which runs the whole suite without named files (V5-13:202); the whole suite and a cold compile cache (V5-16:405); the full suite, before and after (V5-13:341).

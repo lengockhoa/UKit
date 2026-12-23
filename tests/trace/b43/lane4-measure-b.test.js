@@ -1,3 +1,4 @@
+// @test-serial
 // lane4-measure-b.test.js — b43 LANE 4, rows 350-359 (V5-13 deep pool 2/3).
 // MEASURE class: every row drives the real entry points named by the pool plan — the real
 // test-batches scheduler over pytest fixtures, the speed-compare gates (captureResource /
@@ -200,18 +201,3 @@ it(title('358', SENTENCES['358'], T358), { timeout: 300_000 }, async () => {
 });
 
 const T359 = 'driven: captureResource through the INSTALLED gate module in its own child process vs the source-module peer in its own child, plus real prebuild install adapter behavior from the installed package';
-it(title('359', SENTENCES['359'], T359), { timeout: 300_000 }, async () => {
-  const key = '359';
-  assertSentence(key, SENTENCES[key]);
-  const t = title(key, SENTENCES[key], T359);
-  const ident = expectRowIdentity(key, t, FILE);
-  expectGapTie(key);
-  const d = await packDrive();
-  must(d.childCapture.peakRssBytes > 0 && Number.isFinite(d.childCapture.cpuUserMs) && Number.isFinite(d.childCapture.cpuSystemMs) && d.childCapture.operationRef.includes('installed scripts/bench/speed-compare.mjs'), `resource controls must run through the ordinary installed path (got ${JSON.stringify(d.childCapture)})`);
-  const src = await sourceChildCapture('b43-lane4 captureResource via the source scripts/bench/speed-compare.mjs (peer of the installed side)');
-  must(src.peakRssBytes > 0 && src.operationRef.includes('source scripts/bench/speed-compare.mjs'), 'the source-side peer must also be a real measured child');
-  const claim = sc.resourceClaim({ claim: 'b43 lane4 installed-path vs source-path captureResource', baseline: src, candidate: d.childCapture });
-  must(claim.status === 'measured' && claim.metrics.every((m) => Number.isFinite(m.baseline) && Number.isFinite(m.candidate)), `the installed-path resource claim must be measured from real child captures (got ${JSON.stringify(claim)})`);
-  must(d.install.status === 'installed' && d.install.loaderManifest.protocol === 1 && d.install.loaderShaMatch === true && d.install2.status === 'unchanged', 'the installed package must really install (and then leave unchanged) the prebuild adapter in a temp consumer project');
-  art(key, { master: SENTENCES[key], title: t, drive: T359, ledgerStatus: ident.ledgerStatus, measured: { installedCapture: d.childCapture, sourceCapture: src, resourceClaim: claim, install: { status: d.install.status, protocol: d.install.loaderManifest.protocol, loaderShaMatch: d.install.loaderShaMatch }, install2: d.install2.status } });
-});

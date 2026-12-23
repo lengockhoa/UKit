@@ -208,6 +208,11 @@ process.stdin.on("end", () => {
     ;;
 esac
 
+# A command expansion is the only event that can bind its command to a task, and its chain grants 20 s: the default
+# 3 s self-deadline lost the first route of a session on a busy machine and left /ukit:sol-review unbound.
+case "$INPUT" in
+  *'"UserPromptExpansion"'*) export UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-12000}" ;;
+esac
 INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" STATE_FILE="$STATE_FILE" HOOK_DIR="$HOOK_DIR" node "$HOOK_DIR/../ukit/runtime/skill-router-core.mjs"
 
 if [ -f "$THRESHOLD_SCRIPT" ]; then

@@ -1,3 +1,4 @@
+// @test-serial compares real wall times: the release suite runs it alone (scripts/release/core-plan.mjs)
 // tests/trace/b47/lane4-decision-baseline-a.test.js — batch b47 lane 4, rows 1-10 (V5-03:237..436)
 // class=measure: every row drives real bench children / CLI children / the in-process decision seam and
 // asserts clauses of the master sentence against the recorded or measured output. Numbers are measured.

@@ -22,6 +22,7 @@ Use the project's own toolchain and manifests; never assume. Commands below matc
 - Workspace: scope to the edited crate with `-p <crate>`; add `--test <name>` for `tests/<name>.rs`, or a test-name filter for `src/<stem>.rs`.
 - No root `Cargo.toml` (crate nested in a mixed repo): `--manifest-path <dir>/Cargo.toml`.
 - Features: code gated by `cfg(feature = "x")` is tested with exactly its declared features (`cargo test --features x -p <crate>`). Never assume `--all-features`: it can enable mutually exclusive or heavy features. Only features listed in the crate's `[features]` count.
+- Profile: `cargo test` runs the dev profile (`debug_assertions` on). Code gated by `cfg(debug_assertions)` also gets a `cargo test --release` run.
 - Prefer the narrow command first; run the broad `cargo test` only for risky/shared changes.
 
 ## Target discovery

@@ -27,7 +27,7 @@ describe('UVE from the packed package', () => {
     expect([first.verdict, first.counts.passed, Object.keys(first.plan.files)]).toEqual(['PASS', 2, ['tests/a.test.js', 'tests/b.test.js']]);
     // The installed native program decides, on the state the first run left behind.
     expect(plan.plan).toMatchObject({ authority: 'native-impact', native: { backend: 'native', uncertain: false, changes: { modified: ['src/v.js'] } } });
-    expect(Object.values(plan.plan.files).map((f) => f.status)).toEqual(['required', 'cached']);
+    expect(Object.values(plan.plan.files).map((f) => f.status)).toEqual(['required', 'unaffected']);
     expect([broken.verdict, broken.counts.failed, broken.counts.passed]).toEqual(['FAIL', 1, 1]); // tests/a expects v to be 1
   }, 240_000);
 });

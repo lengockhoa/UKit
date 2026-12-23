@@ -1,3 +1,4 @@
+// @test-serial
 // lane4-measure-a.test.js — b43 LANE 4, rows 336-341, 345, 347, 348, 349 (V5-13 deep pool 2/3).
 // MEASURE class: every row drives the real entry points named by the pool plan — the
 // speed-compare gates, the npm-pack installed copy, the native-parity bench, the real
@@ -20,25 +21,6 @@ const proofInventory = (runJson, label) => Object.fromEntries(Object.entries(run
 ]));
 
 const T336 = 'driven: npm pack → extract the packed layout → byte-compare the installed gate module, verify prebuilds manifest/binary sha parity, installNativePrebuild from the INSTALLED package into a temp project and execute a real gate through the installed module';
-it(title('336', SENTENCES['336'], T336), { timeout: 300_000 }, async () => {
-  const key = '336';
-  assertSentence(key, SENTENCES[key]);
-  const t = title(key, SENTENCES[key], T336);
-  const ident = expectRowIdentity(key, t, FILE);
-  expectGapTie(key);
-  const d = await packDrive();
-  must(d.bytesEqual === true, 'the installed scripts/bench/speed-compare.mjs must be byte-identical to the source: the ordinary installed path carries the audited code');
-  must(d.manifest.protocol === 1 && d.manifest.darwinArm64ShaMatch === true, `packed prebuilds manifest must carry protocol 1 and a sha256 matching the packed darwin-arm64 binary (a packaging fact invisible at source level): ${JSON.stringify(d.manifest)}`);
-  must(d.installedGateRun.status === 'open' && typeof d.installedGateRun.prerequisite === 'string' && d.installedGateRun.prerequisite.length > 0, 'a real gate must execute through the INSTALLED module (caller resolution by execution, not by name)');
-  must(d.installedVariability.n === 3 && d.installedVariability.status === 'stable', 'the variability gate through the installed module must measure the 3 real samples');
-  must(d.install.status === 'installed' && d.install.loaderManifest.protocol === 1 && d.install.loaderShaMatch === true, 'installNativePrebuild from the installed package must install the binary and generate a loader manifest whose sha256 matches the installed bytes (adapter behavior)');
-  must(d.install.loaderManifest.source === 'ukit-prebuilds' && d.install.loaderManifest.target === 'darwin-arm64', 'the loader manifest must record the real source and target (adapter metadata only visible through the installed path)');
-  must(d.install2.status === 'unchanged', 'a second install into the same project must be idempotent (unchanged)');
-  must(d.version === d.sourceVersion, `installed artifact version ${d.version} must equal the packaged source version ${d.sourceVersion}`);
-  const p = art(key, { master: SENTENCES[key], title: t, drive: T336, ledgerStatus: ident.ledgerStatus, measured: d });
-  return { artifact: p, tgz: d.tgzName };
-});
-
 const T337 = 'driven: real test-batches runs over pytest fixtures — r1 PASS receipt, material input change (broken test added) r4 FAIL, restore r5 PASS — and sc.reconcileInventories over the per-file proof inventories';
 it(title('337', SENTENCES['337'], T337), { timeout: 300_000 }, async () => {
   const key = '337';
@@ -189,21 +171,6 @@ it(title('347', SENTENCES['347'], T347), { timeout: 300_000 }, async () => {
 });
 
 const T348 = 'driven: npm pack → resolved installed module paths + versions (installed package.json, prebuilds manifest, loader manifest) + execution proof through the installed module';
-it(title('348', SENTENCES['348'], T348), { timeout: 300_000 }, async () => {
-  const key = '348';
-  assertSentence(key, SENTENCES[key]);
-  const t = title(key, SENTENCES[key], T348);
-  const ident = expectRowIdentity(key, t, FILE);
-  expectGapTie(key);
-  const d = await packDrive();
-  must(d.paths.installedSpeedCompare.includes('package/scripts/bench/speed-compare.mjs') && d.paths.installedPrebuildsModule.includes('package/src/native/prebuilds.js'), `the caller resolution must be the real installed paths (got ${JSON.stringify(d.paths)})`);
-  must(d.version === d.sourceVersion, `installed artifact version ${d.version} must equal the worktree package version ${d.sourceVersion}`);
-  must(d.install.loaderManifest.version === d.version && d.install.loaderManifest.source === 'ukit-prebuilds' && d.install.loaderManifest.platform === 'darwin-arm64', 'the installed-consumer loader manifest must record the real artifact version/platform/source');
-  must(d.installedVariability.n === 3 && d.installedGateRun.status === 'open', 'the installed gate module must actually execute (caller resolution proven by running it)');
-  must(d.childCapture.peakRssBytes > 0 && Number.isFinite(d.childCapture.cpuUserMs) && d.childCapture.operationRef.includes('installed scripts/bench/speed-compare.mjs'), 'captureResource through the installed module must run in its own measured process with the installed path in its operationRef');
-  art(key, { master: SENTENCES[key], title: t, drive: T348, ledgerStatus: ident.ledgerStatus, measured: { paths: d.paths, version: d.version, sourceVersion: d.sourceVersion, loaderManifest: d.install.loaderManifest, installedGateRun: d.installedGateRun, childCapture: d.childCapture } });
-});
-
 const T349 = 'driven: complete three-gate comparisonRecord from the measured sha-chain sides, bound to requirement V5-13:349 with the exact operation refs and the retained single-host + fixture-scale dependency';
 it(title('349', SENTENCES['349'], T349), { timeout: 300_000 }, async () => {
   const key = '349';

@@ -1,11 +1,11 @@
 // V5-03: accept-cache entries are bound to the session controller (lease generation/holder) observed at launch.
-// Stub data only; 7 cases (integration budget).
+// Stub data only; 8 cases (integration budget).
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  applyRouteDecisionAccept, writeAcceptCachedResult, ACCEPT_KEY,
+  applyRouteDecisionAccept, hasAcceptCachedResult, writeAcceptCachedResult, ACCEPT_KEY,
 } from '../../template_project/.claude/ukit/index/decision-accept-route.mjs';
 import { acquireController } from '../../template_project/.claude/ukit/runtime/mission/controller.mjs';
 
@@ -58,6 +58,19 @@ describe('accept entry fenced to the launch-time controller', () => {
     expect(r.outcome.reason).toBe('controller-changed');
     expect(r.rs.decisionPlane.accept.reason).toBe('controller-changed');
     expect(r.rs.intent.kind).toBe('mutation');
+  });
+
+  it('a refused answer is asked again: it stops counting as answered, and the new controller answer applies', async () => {
+    setActive();
+    await lease('A', 1000);
+    writeAcceptCachedResult(root, 'p', accepted());
+    expect(hasAcceptCachedResult(root, 'p')).toBe(true);
+    await lease('B', 5000);
+    expect(hasAcceptCachedResult(root, 'p')).toBe(false);
+    expect(hasAcceptCachedResult(root, 'p', { includeStale: true })).toBe(true); // the late path still records why
+    writeAcceptCachedResult(root, 'p', accepted('investigation'));
+    expect(hasAcceptCachedResult(root, 'p')).toBe(true);
+    expect((await apply('p')).rs.intent.kind).toBe('investigation');
   });
 
   it('launch observation (not write time) is what binds: takeover before a late write is still refused', async () => {

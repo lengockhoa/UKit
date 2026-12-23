@@ -84,6 +84,12 @@ Regression tests: `tests/native/impactRecovery.test.js` (14 cases: corruption ki
 No gate written; larger seeded set needed. Index must be refreshed after each edit or everything is `required` (by design). Python/cargo adapters use the
 file universe but the import graph is JS/TS only, so non-JS projects fall to all-required. Plain `run` records receipts only, not a UVE plan.
 
+## Project policy: mandatory tests and required environment
+`.ukit/storage/test-batches.json` may hold `"mandatory": ["tests/smoke/**"]` (always selected by `--changed`, add-only) and
+`"requires": {"env": ["DATABASE_URL", "TZ=UTC"], "services": ["127.0.0.1:5432"]}`. `test-batches.mjs run` checks `requires` before discovery;
+if one does not hold, or a declared check cannot be performed, the run is INCOMPLETE (exit 2), names the cause and starts no test. Values are never printed.
+`plan --changed --explain` lists the changed symbols, dependency edges and export contracts. Tests: `tests/trace/b48/l2-preflight.test.js`, `l2-change.test.js`.
+
 ## Runtime coverage lane (5.2.15, requirements 141-160)
 Opt-in learning run: `test-batches.mjs run --learn-coverage` (or `learnCoverage: true` in `.ukit/storage/test-batches.json`). It runs one test file per
 fresh process (vitest, jest and pytest) with an inspector precise-coverage preload passed through `NODE_OPTIONS --import`, so it also covers workers and spawned

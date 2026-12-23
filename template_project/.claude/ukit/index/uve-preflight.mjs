@@ -139,11 +139,17 @@ const brokenIndex = (root) => INDEX_FILES.filter((f) => parse(path.join(root, '.
 
 const onPath = (cmd, env) => (env.PATH ?? env.Path ?? '').split(path.delimiter).some((d) => d && ['', '.exe', '.cmd', '.bat'].some((x) => fs.existsSync(path.join(d, cmd + x))));
 
-const CONNECT = "const [h,p]=process.argv.slice(1);const s=require('net').connect(+p,h);const end=(c)=>process.exit(c);s.once('connect',()=>end(0));s.once('error',()=>end(1));setTimeout(end,3000,1)";
+const CONNECT = "const [ms,...at]=process.argv.slice(1);const net=require('net');let left=at.length;const out=at.map(()=>0);at.forEach((a,i)=>{const n=a.lastIndexOf(':');const s=net.connect(+a.slice(n+1),a.slice(0,n));let over=false;const done=(ok)=>{if(over)return;over=true;out[i]=ok;s.destroy();if(!--left)process.stdout.write(out.join(''),()=>process.exit(0))};s.once('connect',()=>done(1));s.once('error',()=>done(0));setTimeout(done,+ms,0)})";
+/** Which of these "host:port" accept a connection: all asked at once, by one child process. */
+function answering(ports, { env = process.env, timeoutMs = 3000 } = {}) {
+  if (!ports.length) return [];
+  const r = spawnSync(process.execPath, ['-e', CONNECT, String(timeoutMs), ...ports], { env, encoding: 'utf8', timeout: timeoutMs + 10_000, windowsHide: true });
+  return ports.map((_, i) => r.stdout?.[i] === '1');
+}
 const CHECK = {
   env: (v, { env }) => (env[v] ? null : `the environment variable ${v} is not set`),
   command: (v, { env }) => (onPath(v, env) ? null : `${v} is not on PATH`),
-  port: (v, { env }) => { const i = v.lastIndexOf(':'); const host = i > 0 ? v.slice(0, i) : '127.0.0.1'; return spawnSync(process.execPath, ['-e', CONNECT, host, v.slice(i + 1)], { env, timeout: 10_000, windowsHide: true }).status === 0 ? null : `nothing answers on ${host}:${v.slice(i + 1)}`; },
+  port: (v, { env }) => { const at = v.includes(':') ? v : `127.0.0.1:${v}`; return answering([at], { env })[0] ? null : `nothing answers on ${at}`; },
   container: (v, { env }) => {
     const tool = ['docker', 'podman'].find((c) => onPath(c, env)); if (!tool) return 'neither docker nor podman is on PATH';
     const r = spawnSync(tool, ['ps', '--quiet', '--filter', `name=^/?${v}$`], { env, encoding: 'utf8', timeout: 20_000, windowsHide: true });
@@ -157,6 +163,40 @@ export function missingNeeds(rootDir, tests, { env = process.env } = {}) {
     const why = Object.entries(n.check).map(([k, v]) => CHECK[k](v, { env })).filter(Boolean);
     return why.length ? [{ id: 'need-missing', class: 'environment', blocking: true, detail: `${n.kind} "${n.name}" for ${names(at)}: ${why.join('; ')}`, remedy: n.remedy ?? `start or install ${n.name}, then run again` }] : [];
   });
+}
+
+// ---------------------------------------------------------------- what the project says every run needs
+
+const REQUIRES_REMEDY = 'fix .ukit/storage/test-batches.json';
+/**
+ * `"requires": { "env": ["DATABASE_URL", "TZ=UTC"], "services": ["127.0.0.1:5432"] }` in .ukit/storage/test-batches.json: what does
+ * not hold, checked before the first test starts. `needs` says the same for single tests. An entry that cannot be checked (unknown
+ * kind, malformed) is a failure, never a pass. Values of environment variables are never put in the result.
+ */
+export function checkRequirements(rootDir, { env = process.env, timeoutMs = 1500 } = {}) {
+  const requires = parse(path.join(path.resolve(rootDir), '.ukit', 'storage', 'test-batches.json'))?.requires;
+  if (requires === undefined) return [];
+  const failed = []; const services = [];
+  const fail = (check, detail, remedy, id = 'need-missing') => failed.push({ id, check, class: 'environment', blocking: true, detail, remedy });
+  const notRun = (check, why) => fail(check, `required check was not performed: ${why}`, REQUIRES_REMEDY, 'needs-invalid');
+  if (!requires || typeof requires !== 'object' || Array.isArray(requires)) { notRun('requires', '"requires" is not an object'); return failed; }
+  for (const [kind, list] of Object.entries(requires)) {
+    if (!['env', 'services'].includes(kind) || !Array.isArray(list)) { notRun(`requires.${kind}`, 'unknown kind or not a list (known: env, services)'); continue; }
+    for (const entry of list) {
+      if (kind === 'env') {
+        const [, name, want] = /^([A-Za-z_][A-Za-z0-9_]*)(?:=(.*))?$/s.exec(String(entry)) ?? [];
+        if (!name) notRun('env:?', 'an env entry is "NAME" or "NAME=value"');
+        else if (!env[name]) fail(`env:${name}`, `environment variable ${name} is not set`, `set ${name} before running the tests`);
+        else if (want !== undefined && env[name] !== want) fail(`env:${name}`, `environment variable ${name} differs from the value this project declares`, `set ${name} to the value in .ukit/storage/test-batches.json`);
+      } else {
+        const [, host, port] = /^(?:\[?([^\]\s]+?)\]?):(\d{1,5})$/.exec(String(entry)) ?? [];
+        if (!host || Number(port) < 1 || Number(port) > 65535) notRun('service:?', 'a service entry is "host:port"'); else services.push(`${host}:${port}`);
+      }
+    }
+  }
+  const up = answering(services, { timeoutMs });
+  services.forEach((at, i) => { if (!up[i]) fail(`service:${at}`, `nothing answers on ${at}`, 'start the service, then run again'); });
+  return failed;
 }
 
 const DRIFT_REMEDY = { 'package-lock.json': 'run `npm ci`', 'yarn.lock': 'run `yarn install --frozen-lockfile`', 'pnpm-lock.yaml': 'run `pnpm install --frozen-lockfile`' };
@@ -235,6 +275,7 @@ export function runPreflight(rootDir, { framework = null, purpose = 'daily', ind
 
   if (framework) { const p = runnerProblem(root, framework, { python, env }); if (p) report('runner-missing', p.detail, p.remedy); }
   const { problems } = declaredNeeds(root); if (problems.length) report('needs-invalid', names(problems), 'correct "needs" in .ukit/storage/test-batches.json');
+  found.push(...checkRequirements(root, { env }).filter((f) => !ignore.includes(f.id)));
   const drift = lockfileDrift(root); if (drift?.off.length) report('dependencies-drift', `not as in ${drift.file}: ${names(drift.off)}`, DRIFT_REMEDY[drift.file]);
   const native = resolveNativeBackend({ env, nativeDir });
   if (!native.ok && !['disabled', 'not-installed'].includes(native.reason)) report('native-invalid', `${native.reason}${native.detail ? ` (${native.detail})` : ''}`, 'rerun `ukit install`; until then the slower built-in analysis is used');

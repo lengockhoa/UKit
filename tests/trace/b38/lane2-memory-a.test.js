@@ -20,7 +20,7 @@ import { fileFingerprint } from '../../../src/core/memory/memoryFreshness.js';
 import { bm25IndexPath } from '../../../src/core/memory/bm25Cache.js';
 import { ensureMission } from '../../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { setPlan, recordDecision, readPlan } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
-import { resolveRecordFreshness as shippedFreshness } from '../../../.claude/ukit/runtime/memory-freshness.mjs';
+import { resolveRecordFreshness as shippedFreshness } from '../../../template_project/.claude/ukit/runtime/memory-freshness.mjs';
 
 import {
   MEMORY_CONFIG, ROOT, expectRowIdentity, mkHome, mkProject, mkTmp, must,

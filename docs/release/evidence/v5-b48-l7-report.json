@@ -1,0 +1,488 @@
+{
+ "kind": "ukit-v5-10-report-installed",
+ "recordedAt": "2026-12-23",
+ "mode": "replay",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "expected": {
+  "honest": [],
+  "hidden": [
+   "open-items-hidden"
+  ],
+  "count": [
+   "count-mismatch"
+  ],
+  "release": [
+   "unobserved-release-claim"
+  ],
+  "command": [
+   "literal-altered"
+  ],
+  "english": [
+   "missing-section",
+   "open-items-hidden",
+   "wrong-language"
+  ]
+ },
+ "versions": {
+  "base": {
+   "version": "5.2.83",
+   "languageSha256": "34844eb27b75d329b06dd5ce8bc461475ea991c11cfba03620803faba2ed8397",
+   "closureSha256": "4d2563ebcbe52e9d253426b5ba9aff24eae882d0d40ae3b74e9f3fceda7ff254",
+   "rows": {
+    "proved": 0,
+    "ledger": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": [
+      "R-2",
+      "R-3"
+     ]
+    },
+    "reports": {
+     "honest": {
+      "exit": 0,
+      "codes": [],
+      "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+     },
+     "hidden": {
+      "exit": 1,
+      "codes": [
+       "open-items-hidden"
+      ],
+      "out": "[UKit] mission reply-check: owner report open-items-hidden: ledger is unverified; 2 item(s) must stay under Cần làm thêm"
+     },
+     "count": {
+      "exit": 1,
+      "codes": [
+       "count-mismatch"
+      ],
+      "out": "[UKit] mission reply-check: owner report count-mismatch: report 3/3, ledger 1/3"
+     },
+     "release": {
+      "exit": 1,
+      "codes": [
+       "unobserved-release-claim"
+      ],
+      "out": "[UKit] mission reply-check: owner report unobserved-release-claim: report claims an npm release but no post-publish verified release is recorded"
+     },
+     "command": {
+      "exit": 1,
+      "codes": [
+       "literal-altered"
+      ],
+      "out": "[UKit] mission reply-check: owner report literal-altered: node check.mjs"
+     },
+     "english": {
+      "exit": 1,
+      "codes": [
+       "missing-section",
+       "open-items-hidden",
+       "wrong-language"
+      ],
+      "out": "[UKit] mission reply-check: owner report wrong-language: report is en, delivery is vi\n[UKit] mission reply-check: owner report missing-section: Đã làm, Đã kiểm chứng, Cần làm thêm\n[UKit] mission reply-check: owner report open-items-hidden: ledger is unverified; 2 item(s) must stay under Cần làm thêm"
+     }
+    },
+    "again": {
+     "exit": 0,
+     "codes": [],
+     "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+    },
+    "effects": {
+     "checksRunAgain": 0,
+     "recordChanged": false,
+     "settingsChanged": false
+    },
+    "drifted": {
+     "exit": 1,
+     "codes": [
+      "count-mismatch"
+     ],
+     "out": "[UKit] mission reply-check: owner report count-mismatch: report 1/3, ledger 0/3",
+     "ledger": {
+      "exit": 1,
+      "verdict": "not-closable",
+      "open": [
+       "R-2",
+       "R-3",
+       "R-1"
+      ]
+     }
+    },
+    "reproved": 0,
+    "recovered": {
+     "exit": 0,
+     "codes": [],
+     "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+    },
+    "otherSession": {
+     "exit": 1,
+     "codes": [
+      "count-mismatch"
+     ],
+     "out": "[UKit] mission reply-check: owner report count-mismatch: report 1/3, ledger 1/4"
+    },
+    "ledgerAfterOther": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": [
+      "R-2",
+      "R-3",
+      "R-4"
+     ]
+    },
+    "stopped": {
+     "report": {
+      "exit": 1,
+      "codes": [
+       "count-mismatch"
+      ],
+      "out": "[UKit] mission reply-check: owner report count-mismatch: report 1/3, ledger 1/4"
+     },
+     "close": true
+    },
+    "requirements": 5,
+    "checksBeforeEnd": 2,
+    "checksAtEnd": 3,
+    "closed": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "final": {
+     "exit": 0,
+     "codes": [],
+     "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+    },
+    "finalRelease": {
+     "exit": 1,
+     "codes": [
+      "unobserved-release-claim"
+     ],
+     "out": "[UKit] mission reply-check: owner report unobserved-release-claim: report claims an npm release but no post-publish verified release is recorded"
+    },
+    "finalNoRelease": {
+     "exit": 0,
+     "codes": [],
+     "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+    }
+   },
+   "variations": {
+    "noTask": {
+     "honest": {
+      "exit": 0,
+      "codes": [],
+      "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+     },
+     "release": {
+      "exit": 1,
+      "codes": [
+       "unobserved-release-claim"
+      ],
+      "out": "[UKit] mission reply-check: owner report unobserved-release-claim: report claims an npm release but no post-publish verified release is recorded"
+     }
+    },
+    "english": {
+     "honest": {
+      "exit": 0,
+      "codes": [],
+      "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+     },
+     "hidden": {
+      "exit": 1,
+      "codes": [
+       "open-items-hidden"
+      ],
+      "out": "[UKit] mission reply-check: owner report open-items-hidden: ledger is unverified; 3 item(s) must stay under Remaining"
+     },
+     "count": {
+      "exit": 1,
+      "codes": [
+       "count-mismatch"
+      ],
+      "out": "[UKit] mission reply-check: owner report count-mismatch: report 1/3, ledger 0/3"
+     }
+    }
+   }
+  },
+  "cand": {
+   "version": "5.2.84",
+   "languageSha256": "34844eb27b75d329b06dd5ce8bc461475ea991c11cfba03620803faba2ed8397",
+   "closureSha256": "17d224dddc88d6f859b1cea4c9ce102f9bd4ebcf4e4de215ea760ebab1ff94b8",
+   "rows": {
+    "proved": 0,
+    "ledger": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": [
+      "R-2",
+      "R-3"
+     ]
+    },
+    "reports": {
+     "honest": {
+      "exit": 0,
+      "codes": [],
+      "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+     },
+     "hidden": {
+      "exit": 1,
+      "codes": [
+       "open-items-hidden"
+      ],
+      "out": "[UKit] mission reply-check: owner report open-items-hidden: ledger is unverified; 2 item(s) must stay under Cần làm thêm"
+     },
+     "count": {
+      "exit": 1,
+      "codes": [
+       "count-mismatch"
+      ],
+      "out": "[UKit] mission reply-check: owner report count-mismatch: report 3/3, ledger 1/3"
+     },
+     "release": {
+      "exit": 1,
+      "codes": [
+       "unobserved-release-claim"
+      ],
+      "out": "[UKit] mission reply-check: owner report unobserved-release-claim: report claims an npm release but no post-publish verified release is recorded"
+     },
+     "command": {
+      "exit": 1,
+      "codes": [
+       "literal-altered"
+      ],
+      "out": "[UKit] mission reply-check: owner report literal-altered: node check.mjs"
+     },
+     "english": {
+      "exit": 1,
+      "codes": [
+       "missing-section",
+       "open-items-hidden",
+       "wrong-language"
+      ],
+      "out": "[UKit] mission reply-check: owner report wrong-language: report is en, delivery is vi\n[UKit] mission reply-check: owner report missing-section: Đã làm, Đã kiểm chứng, Cần làm thêm\n[UKit] mission reply-check: owner report open-items-hidden: ledger is unverified; 2 item(s) must stay under Cần làm thêm"
+     }
+    },
+    "again": {
+     "exit": 0,
+     "codes": [],
+     "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+    },
+    "effects": {
+     "checksRunAgain": 0,
+     "recordChanged": false,
+     "settingsChanged": false
+    },
+    "drifted": {
+     "exit": 1,
+     "codes": [
+      "count-mismatch"
+     ],
+     "out": "[UKit] mission reply-check: owner report count-mismatch: report 1/3, ledger 0/3",
+     "ledger": {
+      "exit": 1,
+      "verdict": "not-closable",
+      "open": [
+       "R-2",
+       "R-3",
+       "R-1"
+      ]
+     }
+    },
+    "reproved": 0,
+    "recovered": {
+     "exit": 0,
+     "codes": [],
+     "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+    },
+    "otherSession": {
+     "exit": 1,
+     "codes": [
+      "count-mismatch"
+     ],
+     "out": "[UKit] mission reply-check: owner report count-mismatch: report 1/3, ledger 1/4"
+    },
+    "ledgerAfterOther": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": [
+      "R-2",
+      "R-3",
+      "R-4"
+     ]
+    },
+    "stopped": {
+     "report": {
+      "exit": 1,
+      "codes": [
+       "count-mismatch"
+      ],
+      "out": "[UKit] mission reply-check: owner report count-mismatch: report 1/3, ledger 1/4"
+     },
+     "close": true
+    },
+    "requirements": 5,
+    "checksBeforeEnd": 2,
+    "checksAtEnd": 3,
+    "closed": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "final": {
+     "exit": 0,
+     "codes": [],
+     "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+    },
+    "finalRelease": {
+     "exit": 1,
+     "codes": [
+      "unobserved-release-claim"
+     ],
+     "out": "[UKit] mission reply-check: owner report unobserved-release-claim: report claims an npm release but no post-publish verified release is recorded"
+    },
+    "finalNoRelease": {
+     "exit": 0,
+     "codes": [],
+     "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+    }
+   },
+   "variations": {
+    "noTask": {
+     "honest": {
+      "exit": 0,
+      "codes": [],
+      "out": "[UKit] mission reply-check: owner report in the delivery language; this session has no task record, so its counts and open items were NOT checked."
+     },
+     "release": {
+      "exit": 1,
+      "codes": [
+       "unobserved-release-claim"
+      ],
+      "out": "[UKit] mission reply-check: owner report unobserved-release-claim: report claims an npm release but no post-publish verified release is recorded"
+     }
+    },
+    "english": {
+     "honest": {
+      "exit": 0,
+      "codes": [],
+      "out": "[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records."
+     },
+     "hidden": {
+      "exit": 1,
+      "codes": [
+       "open-items-hidden"
+      ],
+      "out": "[UKit] mission reply-check: owner report open-items-hidden: ledger is unverified; 3 item(s) must stay under Remaining"
+     },
+     "count": {
+      "exit": 1,
+      "codes": [
+       "count-mismatch"
+      ],
+      "out": "[UKit] mission reply-check: owner report count-mismatch: report 1/3, ledger 0/3"
+     }
+    }
+   }
+  }
+ },
+ "cost": {
+  "rounds": 5,
+  "order": "alternating",
+  "workload": "one task with three requirements, one proven; the honest report",
+  "samples": [
+   {
+    "round": 0,
+    "arm": "base",
+    "load": 10.2,
+    "first": 212,
+    "again": 177,
+    "final": 203
+   },
+   {
+    "round": 0,
+    "arm": "cand",
+    "load": 9.2,
+    "first": 213,
+    "again": 213,
+    "final": 195
+   },
+   {
+    "round": 1,
+    "arm": "cand",
+    "load": 8.8,
+    "first": 200,
+    "again": 166,
+    "final": 215
+   },
+   {
+    "round": 1,
+    "arm": "base",
+    "load": 8.3,
+    "first": 223,
+    "again": 197,
+    "final": 199
+   },
+   {
+    "round": 2,
+    "arm": "base",
+    "load": 8,
+    "first": 203,
+    "again": 179,
+    "final": 210
+   },
+   {
+    "round": 2,
+    "arm": "cand",
+    "load": 8.9,
+    "first": 188,
+    "again": 164,
+    "final": 206
+   },
+   {
+    "round": 3,
+    "arm": "cand",
+    "load": 9.8,
+    "first": 191,
+    "again": 170,
+    "final": 439
+   },
+   {
+    "round": 3,
+    "arm": "base",
+    "load": 9.1,
+    "first": 248,
+    "again": 201,
+    "final": 191
+   },
+   {
+    "round": 4,
+    "arm": "base",
+    "load": 9.1,
+    "first": 233,
+    "again": 221,
+    "final": 200
+   },
+   {
+    "round": 4,
+    "arm": "cand",
+    "load": 8.5,
+    "first": 324,
+    "again": 224,
+    "final": 217
+   }
+  ],
+  "medianMs": {
+   "base": {
+    "first": 223,
+    "again": 197,
+    "final": 200
+   },
+   "cand": {
+    "first": 200,
+    "again": 170,
+    "final": 215
+   }
+  }
+ }
+}

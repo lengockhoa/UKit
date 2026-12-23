@@ -27,7 +27,8 @@ export const ARTIFACT_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
 export const HOST_ID = `${os.hostname()}|${process.platform}|node-${process.versions.node}`;
 
 // Real entry points the lane drives (pool-plan-b45.md lane 4 surfaces).
-export const GATES_ENTRY = 'scripts/bench/speed-compare.mjs';
+export const GATES_ENTRY = 'scripts/bench/speed-compare.mjs'; // repo-only comparison math, not packaged
+export const DELIVERY_ENTRY = 'src/native/prebuilds.js'; // the shipped module both copies are driven through
 export const FEEDBACK_ENTRY = 'src/cli/commands/feedback.js';
 export const FEEDBACK_EVENTS_ENTRY = 'src/diagnostics/feedbackEvents.js';
 export const ROUTE_OUTCOMES_ENTRY = 'src/diagnostics/routeOutcomes.js';
@@ -214,21 +215,22 @@ const gateDriverSrc = (modPath) => `
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import crypto from 'node:crypto';
 import * as sc from ${JSON.stringify(modPath)};
 const t0 = performance.now();
-const v = sc.variability([10, 12, 11]);
-const row = sc.comparisonRow({ metric: 'b45-lane4-gate-drive', baseline: { value: 12, operationRef: 'op:b45-gate-base' }, candidate: { value: 11, operationRef: 'op:b45-gate-cand' } });
-const cap = sc.captureResource('op:b45-gate-drive-self');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'b45-lane4-gate-'));
 const file = path.join(tmp, 'fixture.bin');
 const buf = Buffer.alloc(32 * 1024);
 for (let i = 0; i < buf.length; i++) buf[i] = (i * 7 + 1) & 0xff;
 fs.writeFileSync(file, buf);
-const digest = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+const digest = await sc.sha256File(file);
+// The installer of the named copy delivers that copy's own prebuilt binary into an empty project.
+const delivered = await sc.installNativePrebuild({ packageRoot: ${JSON.stringify(path.resolve(path.dirname(modPath), '../..'))}, projectRoot: tmp, env: {} });
+const deliveredShas = [];
+for (const f of delivered.files) deliveredShas.push(await sc.sha256File(path.resolve(tmp, '.claude/ukit/native', path.basename(f))));
 fs.rmSync(tmp, { recursive: true, force: true });
 const wallMs = Math.round((performance.now() - t0) * 100) / 100;
 const loadedSha = crypto.createHash('sha256').update(fs.readFileSync(${JSON.stringify(modPath)})).digest('hex');
 let resolvedUrl = null; try { resolvedUrl = import.meta.resolve(${JSON.stringify(modPath)}); } catch { resolvedUrl = null; }
 const ru = process.resourceUsage();
-console.log(${JSON.stringify(JSON_PREFIX)} + JSON.stringify({ wallMs, median: v.median, varStatus: v.status, rowStatus: row.status, digest, loadedSha, resolvedUrl, capKind: cap.kind, resource: { peakRssBytes: ru.maxRSS * 1024, cpuUserMs: Math.round(ru.userCPUTime / 10) / 100, cpuSystemMs: Math.round(ru.systemCPUTime / 10) / 100 } }));
+console.log(${JSON.stringify(JSON_PREFIX)} + JSON.stringify({ wallMs, deliveryStatus: delivered.status, deliveryKey: delivered.key, deliveredShas, digest, loadedSha, resolvedUrl, resource: { peakRssBytes: ru.maxRSS * 1024, cpuUserMs: Math.round(ru.userCPUTime / 10) / 100, cpuSystemMs: Math.round(ru.systemCPUTime / 10) / 100 } }));
 `;
 
 // Installed-side counter collection: the INSTALLED copy's real feedbackEvents module counts the
@@ -246,9 +248,9 @@ const verifierSrc = (installedGatePath) => `import { it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as sc from ${JSON.stringify(installedGatePath)};
 it('installed gate verifies on the integrated artifact', () => {
-  assert.equal(sc.variability([10, 12, 11]).status, 'stable');
-  assert.equal(sc.comparisonRow({ metric: 'm', baseline: { value: 1, operationRef: 'a' }, candidate: { value: 1, operationRef: 'b' } }).status, 'measured');
-  assert.equal(typeof sc.captureResource('op:b45-verify').peakRssBytes, 'number');
+  assert.equal(sc.prebuildKeyFor(), sc.NATIVE_TARGETS.find((t) => t.key === sc.prebuildKeyFor())?.key);
+  assert.equal(sc.prebuildKeyFor({ platform: 'sunos', arch: 'x64' }), null);
+  assert.equal(sc.binaryNameFor('win32'), 'ukit-native.exe');
 });
 `;
 
@@ -275,7 +277,7 @@ export const installedDrive = memoizeAsync(async () => {
     recordedAt: new Date().toISOString(),
     entries: [
       { what: 'installed package version equals the packed source version', expect: 'equal', value: sourcePkg.version },
-      { what: 'installed copy ships the named lane entry points', expect: 'present', value: ['scripts/bench/speed-compare.mjs', 'src/cli/commands/feedback.js', 'src/diagnostics/feedbackEvents.js', 'src/diagnostics/routeOutcomes.js', 'bin/ukit'] },
+      { what: 'installed copy ships the named lane entry points', expect: 'present', value: [DELIVERY_ENTRY, 'src/cli/commands/feedback.js', 'src/diagnostics/feedbackEvents.js', 'src/diagnostics/routeOutcomes.js', 'bin/ukit'] },
       { what: 'installed gate module is byte-identical to the source gate module', expect: 'byte-equal' },
       { what: 'gate delivery children produce identical module outputs on both copies', expect: 'parity' },
       { what: 'every delivery child finishes inside its 60s operation limit', expect: 'under-limit' },
@@ -301,11 +303,11 @@ export const installedDrive = memoizeAsync(async () => {
   fs.mkdirSync(path.join(pkg, 'node_modules'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'node_modules', 'yaml'), path.join(pkg, 'node_modules', 'yaml'), { recursive: true });
 
-  const shippedNames = ['scripts/bench/speed-compare.mjs', 'src/cli/commands/feedback.js', 'src/diagnostics/feedbackEvents.js', 'src/diagnostics/routeOutcomes.js', 'bin/ukit'];
+  const shippedNames = [DELIVERY_ENTRY, 'src/cli/commands/feedback.js', 'src/diagnostics/feedbackEvents.js', 'src/diagnostics/routeOutcomes.js', 'bin/ukit'];
   const shipped = Object.fromEntries(shippedNames.map((n) => [n, fs.existsSync(path.join(pkg, n))]));
   must(Object.values(shipped).every(Boolean), `the installed copy must ship the lane entry points (got ${JSON.stringify(shipped)})`);
-  const sourceGate = path.join(ROOT, 'scripts/bench/speed-compare.mjs');
-  const installedGate = path.join(pkg, 'scripts/bench/speed-compare.mjs');
+  const sourceGate = path.join(ROOT, DELIVERY_ENTRY);
+  const installedGate = path.join(pkg, DELIVERY_ENTRY);
   const sourceFeedback = path.join(ROOT, 'src/cli/commands/feedback.js');
   const installedFeedback = path.join(pkg, 'src/cli/commands/feedback.js');
   const bytesEqual = {
@@ -332,7 +334,7 @@ export const installedDrive = memoizeAsync(async () => {
   const source = [];
   for (let i = 0; i < 3; i++) source.push(runGate(sourceGate));
   must(installed.every((c) => c.digest === source[0].digest) && /^[0-9a-f]{64}$/.test(installed[0].digest), 'both copies must digest the identical real fixture (same 64-hex digest)');
-  must(installed.every((c) => c.median === 11 && c.rowStatus === 'measured' && source.every((c2) => c2.median === 11 && c2.rowStatus === 'measured')), 'the gate module outputs must be identical and measured on both copies (parity)');
+  must([...installed, ...source].every((c) => c.deliveryStatus === 'installed' && c.deliveredShas.length > 0 && JSON.stringify(c.deliveredShas) === JSON.stringify(source[0].deliveredShas)), 'both copies must deliver the identical native binary and manifest (parity)');
   must(installed.every((c) => c.loadedSha === sha256FileSync(installedGate)) && source.every((c) => c.loadedSha === sha256FileSync(sourceGate)), 'each child must really load the module file it names (caller resolution via loaded bytes)');
   must(installed.every((c) => typeof c.resolvedUrl === 'string' && c.resolvedUrl.startsWith(pathToFileURL(pkg).href)) , 'the installed children must resolve their module inside the installed copy');
   must(installed.every((c) => c.wallMs > 0 && c.wallMs < 60_000) && source.every((c) => c.wallMs > 0 && c.wallMs < 60_000), 'every measured delivery time must be a real finite under-limit number');
@@ -378,8 +380,8 @@ export const installedDrive = memoizeAsync(async () => {
   // Discriminating condition: the same drive over a partially-implemented copy must fail.
   const mangledDir = t.root('mangled');
   fs.cpSync(pkg, path.join(mangledDir, 'package'), { recursive: true });
-  fs.rmSync(path.join(mangledDir, 'package', 'scripts', 'bench', 'speed-compare.mjs'));
-  const mangledGate = path.join(mangledDir, 'package', 'scripts', 'bench', 'speed-compare.mjs');
+  fs.rmSync(path.join(mangledDir, 'package', DELIVERY_ENTRY));
+  const mangledGate = path.join(mangledDir, 'package', DELIVERY_ENTRY);
   const mangledRun = runDriver(gateDriverSrc(mangledGate), { B45_GATE_PATH: mangledGate }, 60_000);
   must(mangledRun.status !== 0, `the partially-implemented copy must FAIL the identical drive (got status ${mangledRun.status})`);
 
@@ -390,7 +392,7 @@ export const installedDrive = memoizeAsync(async () => {
     versionMatch,
     shippedPresent: Object.values(shipped).every(Boolean),
     bytesEqualGate: bytesEqual.gate,
-    parityOk: installed[0].digest === source[0].digest && installed[0].median === source[0].median,
+    parityOk: installed[0].digest === source[0].digest && JSON.stringify(installed[0].deliveredShas) === JSON.stringify(source[0].deliveredShas),
     underLimit,
     expectationMatched: versionMatch && Object.values(shipped).every(Boolean) && bytesEqual.gate
       && installed[0].digest === source[0].digest && underLimit,
@@ -542,7 +544,7 @@ export const gatesDrive = memoizeAsync(async () => {
     config: 'samples=3;fixture=32KiB;home=temp', authorizations: ['b45-lane4-drive'],
     releaseCriteria: ['measured-on-this-host'], samplesMs, operationRef: opRef,
   });
-  const baseline = recFor(sourceMs, sha256FileSync(path.join(ROOT, GATES_ENTRY)), 'op:b45-lane4-gate-source');
+  const baseline = recFor(sourceMs, sha256FileSync(path.join(ROOT, DELIVERY_ENTRY)), 'op:b45-lane4-gate-source');
   const candidate = recFor(installedMs, inst.tgzSha, 'op:b45-lane4-gate-installed');
   const fair = g.fairComparison(baseline, candidate);
   must(fair.fair === true, `the installed-vs-source comparison must be fair (got ${JSON.stringify(fair.reasons)})`);

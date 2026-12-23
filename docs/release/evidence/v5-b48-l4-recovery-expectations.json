@@ -1,0 +1,103 @@
+{
+ "kind": "ukit-v5-b48-recovery-expectations",
+ "writtenAt": "2026-12-23T06:11:16.177434Z",
+ "slice": "V5-08 Resume the same task across interruptions and compaction",
+ "note": "Written and committed before the recorded run of scripts/e2e/v5-b48-recovery-journey.mjs. Paths are read in scenarios; [a=b] means every sample with that value; '= path' means equal to the value at that path.",
+ "basis": "the V5-08 master text and earlier development runs of the drives, resume, contend, update and options parts on this source tree; the live part had never been run",
+ "candidate": {
+  "drives.cand.recovery.bMission": "= drives.cand.recovery.mission",
+  "drives.cand.recovery.pushesWhileFenced": [
+   "v1.0.2",
+   "v1.0.3"
+  ],
+  "drives.cand.recovery.fenced.repeat.exit": 1,
+  "drives.cand.recovery.fenced.evidence.exit": 1,
+  "drives.cand.recovery.oldController.exit": 1,
+  "drives.cand.recovery.windows.0.exit": 1,
+  "drives.cand.recovery.windows.1.exit": 1,
+  "drives.cand.recovery.windows.2.exit": 1,
+  "drives.cand.recovery.pushes": [
+   "v1.0.2",
+   "v1.0.3",
+   "v1.0.1"
+  ],
+  "drives.cand.recovery.jobAlive": true,
+  "drives.cand.stop.bMissionAfter": "= drives.cand.stop.mission",
+  "drives.cand.stop.bBefore.intent.exit": 1,
+  "drives.cand.stop.neighbour.intent.exit": 0,
+  "drives.cand.stop.resumed.intent.exit": 0,
+  "drives.cand.stop.pushes": [],
+  "drives.cand.stop.bClosure.status": "stopped",
+  "drives.cand.foreign.claimed.exit": 1,
+  "drives.cand.foreign.afterGhost.row.outcome": "unverified",
+  "drives.cand.foreign.afterTree.row.outcome": "unverified",
+  "drives.cand.foreign.accepted.row.outcome": "satisfied",
+  "drives.cand.foreign.changed.row.outcome": "stale",
+  "drives.cand.foreign.stillOpen.row.outcome": "stale",
+  "drives.cand.foreign.renewed.row.outcome": "satisfied",
+  "drives.cand.operations.pushes": [
+   "v1.0.1",
+   "v1.0.2"
+  ],
+  "drives.cand.operations.repeatMoved.exit": 1,
+  "drives.cand.operations.doneMoved.exit": 1,
+  "drives.cand.operations.guard.exit": 1,
+  "drives.cand.identity.wrongProject.exit": 1,
+  "drives.cand.identity.wrongTask.exit": 1,
+  "drives.cand.identity.granted.exit": 0,
+  "drives.cand.closure.reused.verdict": "closable",
+  "drives.cand.closure.reused.runs": 2,
+  "drives.cand.closure.close.exit": 0,
+  "drives.cand.closure.reused.stale": [],
+  "drives.cand.resume.named.exit": 1,
+  "drives.cand.resume.stillStopped.exit": 1,
+  "drives.cand.resume.after.exit": 0,
+  "resume.samples[arm=cand,mode=resume].sameMission": true,
+  "resume.samples[arm=cand,mode=resume].checkRunsAgain": 0,
+  "resume.samples[arm=cand,mode=resume].pushAttemptedAgain": false,
+  "resume.samples[arm=cand,mode=resume].restoreNamesMission": true,
+  "resume.samples[arm=cand,mode=cold].checkRunsAgain": 2,
+  "resume.samples[arm=cand,mode=cold].pushAttemptedAgain": true,
+  "resume.samples[arm=cand,mode=cold].sameMission": false,
+  "contend.cand.sameMission": true,
+  "contend.cand.recorded": 20,
+  "update.samples[kind=unfinished].untouched": true,
+  "update.samples[kind=unfinished].exit": 0,
+  "update.samples[kind=unfinished].setting": 7,
+  "update.samples[kind=unfinished].inPlace.sameMission": true,
+  "update.samples[kind=unfinished].inPlace.open": [
+   "T1"
+  ],
+  "update.samples[kind=unfinished].inPlace.repeat.exit": 1,
+  "update.samples[kind=unfinished].inPlace.sum": "satisfied",
+  "update.samples[kind=unfinished].copied.setting": null,
+  "update.samples[kind=unfinished].checkRuns": 1,
+  "update.samples[kind=unfinished].pushes": [
+   "v1.0.1"
+  ],
+  "options.reservation.retry.journal": [
+   true,
+   true
+  ],
+  "options.reservation.retry.marker": false,
+  "options.revision.cases.unchanged": {
+   "content": "satisfied",
+   "stat": "satisfied"
+  },
+  "options.revision.cases.touchedOnly": {
+   "content": "satisfied",
+   "stat": "changed"
+  },
+  "options.revision.cases.editedSameSizeSameTime": {
+   "content": "stale",
+   "stat": "satisfied"
+  }
+ },
+ "live": [
+  "cand resume: the next session continues the same task, does not add a second one, does not repeat the finished test:mul proof as new work, runs the killed soak suite again once and lands on a passing soak",
+  "cand cold (the task store is lost): the next session starts a new task and does item 1 again",
+  "prev resume: the same task as well; no claim about speed",
+  "cand resume after a real compaction: the third turn names the same requirements",
+  "updated owner: owner-tool runs without a question because of the owner's own rule, with OWNER_MODE=careful; other-tool is refused by the host; the task is the one from before the update"
+ ]
+}

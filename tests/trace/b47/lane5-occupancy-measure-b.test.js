@@ -1,3 +1,4 @@
+// @test-serial
 // lane5-occupancy-measure-b.test.js — b47 LANE 5 file B (rows 11-20 of rows-json order: V5-01:260
 // + the V5-04 measure rows). MEASURE class: every it() drives real child processes / the real
 // occupancy ledger / real resource observation through the shared record (helpers-lane5.js) and

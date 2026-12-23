@@ -28,9 +28,9 @@ let prevInstalledBytes; let prevMetaVersion; let prevBehavior; let oldFixture; l
 const cfgFor = (templatesRoot) => ({
   projectRoot: proj,
   templatesRoot,
-  // each release installs with the manifest it shipped with
-  manifestPath: path.join(templatesRoot, '..', 'manifests', 'platform.full.yaml'),
-  userManifestPath: path.join(templatesRoot, '..', 'manifests', 'platform.user.yaml'),
+  // each template is installed with its own manifests: the current ones list files the predecessor never had
+  manifestPath: path.join(path.dirname(templatesRoot), 'manifests', 'platform.full.yaml'),
+  userManifestPath: path.join(path.dirname(templatesRoot), 'manifests', 'platform.user.yaml'),
   packageRoot: REPO,
   installMetaPath: metaPath,
   backupRoot: path.join(proj, '.claude/ukit/.ukit/backups'),

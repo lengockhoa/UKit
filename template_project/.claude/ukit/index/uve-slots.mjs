@@ -321,16 +321,13 @@ export function releaseSlot(file, token) {
 function installCleanup(handle) {
   const onExit = () => { handle.release(); };
   const onSignal = (sig) => () => { handle.release(); process.removeAllListeners(sig); process.kill(process.pid, sig); };
-  const sigint = onSignal('SIGINT');
-  const sigterm = onSignal('SIGTERM');
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'].map((sig) => [sig, onSignal(sig)]);
   process.once('exit', onExit);
-  process.once('SIGINT', sigint);
-  process.once('SIGTERM', sigterm);
+  for (const [sig, fn] of signals) process.once(sig, fn);
   const orig = handle.release;
   handle.release = () => {
     process.removeListener('exit', onExit);
-    process.removeListener('SIGINT', sigint);
-    process.removeListener('SIGTERM', sigterm);
+    for (const [sig, fn] of signals) process.removeListener(sig, fn);
     return orig();
   };
 }

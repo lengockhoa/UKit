@@ -216,6 +216,11 @@ it(title('158', 'driven on the real reuse gate: the first maybeRefreshSupport pa
 
   // after the interval the projection genuinely re-runs: fresh bundle bytes
   const later = Date.now() + 16 * 60 * 1000;
+  // unchanged evidence stays reused even past the interval; new evidence is projected
+  expect(await maybeRefreshSupport({ projectRoot: root, config: cfg, homeDir: home, now: later })).toEqual({ status: 'skipped', reason: 'evidence_unchanged' });
+  expect(fileBytes(bundle)).toEqual(snap1);
+  expect(recordHookTiming({ projectRoot: root, sessionId: 's1', event: 'PreToolUse', tool: 'Bash', hook: 'b37-158-new', elapsedMs: 3, outcome: 'ok' })).toBe(true);
+  expect(runUkitTelemetry(['collect'], { root, home: homeNoDocs }).status).toBe(0);
   const r3 = await maybeRefreshSupport({ projectRoot: root, config: cfg, homeDir: home, now: later });
   expect(r3.status).toBe('refreshed');
   const snap3 = fileBytes(bundle);

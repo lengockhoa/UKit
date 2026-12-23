@@ -1,0 +1,1820 @@
+{
+ "kind": "ukit-v5-final-report",
+ "claims": [
+  {
+   "ws": "01",
+   "row": "487",
+   "proves": "241",
+   "vi": "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó.",
+   "refs": [
+    "test:tests/mission/w68SolReviewIntake.test.js#a long structured master given by file",
+    "test:tests/mission/journal.test.js#keeps a long master intact beside the journal, including its tail requirement"
+   ]
+  },
+  {
+   "ws": "01",
+   "row": "493",
+   "proves": "361",
+   "vi": "Lời chỉnh thêm chỉ thay đúng quy tắc nó nêu, vẫn trong cùng một Goal; worker đang chạy theo bản cũ bị đánh dấu là đã lỗi thời.",
+   "refs": [
+    "test:tests/trace/b48/l5-admission-steering.test.js#V5-01:361 V5-01:371 V5-01:180 V5-01:370 steering replaces exactly the rule it names, under the same Goal, and no other project",
+    "test:tests/mission/a02a03RestoreJourney.test.js#only the affected task is revised; its running child is STALE, the others are not"
+   ]
+  },
+  {
+   "ws": "01",
+   "row": "493",
+   "proves": "381",
+   "vi": "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy.",
+   "refs": [
+    "test:tests/mission/masterR2Intake.test.js#resume: restore output renders and the full original prompt is still readable",
+    "test:tests/mission/a02a03RestoreJourney.test.js#a still-running one is not relaunched"
+   ]
+  },
+  {
+   "ws": "01",
+   "row": "493",
+   "proves": "401",
+   "vi": "Một lỗi mà Sol tìm ra chỉ được đóng khi bản sửa đã nằm trong mã nguồn cuối cùng.",
+   "refs": [
+    "test:tests/trace/b48/l5-admission-review.test.js#V5-01:402 V5-01:403 V5-01:404 the missed appendix rule is a blocking finding; the behaviour is wrong before and right after the primary corr",
+    "test:tests/mission/a14SolReviewJourney.test.js#sends master + steering + the real diff, surfaces a finding, then remediation and resolve close it"
+   ]
+  },
+  {
+   "ws": "01",
+   "row": "493",
+   "proves": "421",
+   "vi": "Mỗi yêu cầu chỉ đóng bằng bằng chứng của chính nó; biên nhận thuộc bản khác hoặc ghi UNKNOWN đều bị từ chối.",
+   "refs": [
+    "test:tests/mission/w84MissionJourneyB.test.js#audit lists every requirement id with its source span",
+    "test:tests/mission/w51ClosureProof.test.js#a receipt carrying a foreign candidate cannot close",
+    "test:tests/mission/a38ClaimAudit.test.js#evidence recorded as UNKNOWN or unavailable is refused and does not close the claim"
+   ]
+  },
+  {
+   "ws": "02",
+   "row": "489",
+   "proves": "281",
+   "vi": "Khi máy chủ của agent có Goal gốc thì UKit dùng nó; khi không có, UKit tự nối tiếp công việc và ghi rõ đang ở chế độ nào.",
+   "refs": [
+    "test:tests/trace/b48/l3-first-dispatch-live.test.js#V5-02:281"
+   ]
+  },
+  {
+   "ws": "02",
+   "row": "493",
+   "proves": "361",
+   "vi": "Khi một việc nền còn chạy và không có gì mới thì UKit đợi, không chạy lại; khi việc đó hỏng thì bước kế tiếp chuyển sang sửa.",
+   "refs": [
+    "test:tests/mission/w82JobContinuation.test.js#while a gating job runs the next step stays await-job, and its failure turns the",
+    "test:tests/mission/w52IndependentWork.test.js#the controlling session starts the newly ready work once"
+   ]
+  },
+  {
+   "ws": "02",
+   "row": "493",
+   "proves": "381",
+   "vi": "Công việc đã STOP vẫn dừng dù kết quả cũ về trễ, và chỉ chạy lại khi chủ dự án nói rõ.",
+   "refs": [
+    "test:tests/trace/b48/l3-stop-resume-live.test.js#V5-02:381"
+   ]
+  },
+  {
+   "ws": "02",
+   "row": "493",
+   "proves": "401",
+   "vi": "Phiên bản có trên npm mà chưa có biên bản kiểm tra thì vẫn bị coi là chưa xác minh, công việc chưa được đóng.",
+   "refs": [
+    "test:tests/mission/w82JobContinuation.test.js#a registry version without a verified release record is published-unverified and",
+    "test:tests/trace/b48/l3-closure-live.test.js#V5-02:407"
+   ]
+  },
+  {
+   "ws": "02",
+   "row": "493",
+   "proves": "421",
+   "vi": "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật.",
+   "refs": [
+    "test:tests/trace/b48/l3-integrated-live.test.js#V5-02:427"
+   ]
+  },
+  {
+   "ws": "04",
+   "row": "487",
+   "proves": "241",
+   "vi": "Mỗi phiên có một agent chính và tối đa tám agent phụ; agent phụ thứ chín bị từ chối kèm lý do ngắn.",
+   "refs": [
+    "test:tests/trace/b48/l3-concurrency-scenario.test.js#V5-04:241 no live run ever had more than one primary or more",
+    "test:tests/mission/dispatchCap.test.js#eight run freely; the ninth is denied with a short reason"
+   ]
+  },
+  {
+   "ws": "04",
+   "row": "488",
+   "proves": "261",
+   "vi": "Tín hiệu kết thúc bị lặp chỉ trả lại đúng một chỗ; tín hiệu bị mất thì chỗ vẫn được giữ, nên không bao giờ cấp dư.",
+   "refs": [
+    "test:tests/orchestration/w103SlotAccounting.test.js#a duplicated end acknowledgement frees exactly one slot",
+    "test:tests/orchestration/w103SlotAccounting.test.js#a lost acknowledgement leaves the slot held",
+    "test:tests/orchestration/w103SlotAccounting.test.js#a replayed start for a running id reserves no second slot"
+   ]
+  },
+  {
+   "ws": "04",
+   "row": "489",
+   "proves": "281",
+   "vi": "Trong lần chạy thật, chia việc song song rút ngắn thời gian tới kết quả đã tích hợp so với chạy lần lượt.",
+   "refs": [
+    "test:tests/trace/b48/l3-concurrency-live.test.js#V5-04:281 useful overlap shortens the time to the integrated"
+   ]
+  },
+  {
+   "ws": "04",
+   "row": "490",
+   "proves": "301",
+   "vi": "Việc đọc đi làn nhẹ, việc viết mã đi làn chính, việc rủi ro đi làn mạnh; mô hình thật sự chạy được ghi lại lúc kết thúc.",
+   "refs": [
+    "test:tests/mission/dispatchCap.test.js#three workload classes: read → lite, implement+test → code, high-risk → smart/high",
+    "test:tests/trace/b48/l3-concurrency-scenario.test.js#V5-04:303 the lane is recorded for each assignment and the e",
+    "test:tests/mission/dispatchCap.test.js#records observed vs requested model on dispatch end"
+   ]
+  },
+  {
+   "ws": "04",
+   "row": "491",
+   "proves": "321",
+   "vi": "Mỗi nhánh giữ đúng mốc xuất phát, bản nháp đang dở của chủ dự án không bị đụng tới.",
+   "refs": [
+    "test:tests/trace/b48/l3-concurrency-live.test.js#V5-04:321 the branches keep their base and the owner draft s"
+   ]
+  },
+  {
+   "ws": "04",
+   "row": "492",
+   "proves": "341",
+   "vi": "Hợp đồng dùng chung chỉ được sửa một lần, các module phụ thuộc làm tiếp trên bản cuối đó rồi mới kiểm tra chung.",
+   "refs": [
+    "test:tests/trace/b48/l3-concurrency-live.test.js#V5-04:341 the shared contract is changed once and every modu",
+    "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[339-340,420] integrated verification runs on the combined candidate through bin/ukit"
+   ]
+  },
+  {
+   "ws": "04",
+   "row": "493",
+   "proves": "361",
+   "vi": "Còn bảy chỗ trống cũng không mở thêm bộ test đầy đủ thứ hai khi bộ đầu đang chạy.",
+   "refs": [
+    "test:tests/trace/b48/l3-installed-heavy-journey.test.js#V5-04:361 seven free places do not start a second full suite",
+    "test:tests/mission/dispatchSchedule.test.js#a second heavy dispatch is denied while the first runs; normal ones are unaffected; end frees it"
+   ]
+  },
+  {
+   "ws": "04",
+   "row": "493",
+   "proves": "381",
+   "vi": "Khi RAM bị giới hạn, đúng những ca test bắt buộc đó vẫn được lên lịch, và ca hỏng vẫn bị báo hỏng.",
+   "refs": [
+    "test:tests/trace/b48/l3-constrained-memory.test.js#V5-04:381 the same required cases are planned both times; wi"
+   ]
+  },
+  {
+   "ws": "04",
+   "row": "493",
+   "proves": "401",
+   "vi": "Tín hiệu kết thúc trễ hoặc lặp chỉ tính một lần; STOP không làm việc khác bị dừng theo.",
+   "refs": [
+    "test:tests/trace/b48/l3-installed-schedule-journey.test.js#V5-04:401 late and repeated worker ends are counted once, st"
+   ]
+  },
+  {
+   "ws": "04",
+   "row": "493",
+   "proves": "421",
+   "vi": "Cùng một khối lượng việc, cả hai lượt chạy với mức trần tám worker đều cho kết quả đã tích hợp sớm hơn mọi lượt chạy một worker; mức bốn worker chưa tách biệt rõ nên không kết luận.",
+   "refs": [
+    "test:tests/trace/b48/l3-concurrency-live.test.js#V5-04:421 with the same work 8 workers overlap and both runs"
+   ]
+  },
+  {
+   "ws": "05",
+   "row": "487",
+   "proves": "241",
+   "vi": "Trong phiên thật, Claude Code giữ vai trò điều phối và cấu hình lưu model là null, nên dùng đúng model chủ dự án đang chọn.",
+   "refs": [
+    "test:tests/release/v5DirectorPlaybookLive.test.js#the ledger closes exactly the items the newest record's independent audit accepted"
+   ]
+  },
+  {
+   "ws": "05",
+   "row": "493",
+   "proves": "361",
+   "vi": "Mức suy luận mặc định là trung bình; mức cao chỉ dùng cho việc rủi ro và có ghi lý do.",
+   "refs": [
+    "test:tests/trace/b48/l3-presets-lanes.test.js#V5-05:361"
+   ]
+  },
+  {
+   "ws": "05",
+   "row": "493",
+   "proves": "381",
+   "vi": "Chỉ những vai trò cần thiết mới chạy; agent điều phối là nơi tích hợp kết quả.",
+   "refs": [
+    "test:tests/trace/b48/l3-presets-team.test.js#V5-05:381"
+   ]
+  },
+  {
+   "ws": "05",
+   "row": "493",
+   "proves": "401",
+   "vi": "Khi model của một vai trò không dùng được, UKit chọn vai trò thay thế hợp lệ mà không đổi agent điều phối hay quyền hạn.",
+   "refs": [
+    "test:tests/release/v5DirectorPlaybookLive.test.js#the ledger closes exactly the proved items the independent audit accepted"
+   ]
+  },
+  {
+   "ws": "05",
+   "row": "493",
+   "proves": "421",
+   "vi": "Sau khi cập nhật, cấu hình vai trò của người dùng còn nguyên, và đường chạy thật được quan sát khớp với cấu hình.",
+   "refs": [
+    "test:tests/trace/b48/l3-presets-upgrade.test.js#V5-05:421"
+   ]
+  },
+  {
+   "ws": "06",
+   "row": "487",
+   "proves": "241",
+   "vi": "Mỗi skill và rule được phân phối đều có nguồn và nơi đang dùng được ghi lại từ bản cài.",
+   "refs": [
+    "test:tests/trace/b48/l3-catalog-ownership.test.js#V5-06:241"
+   ]
+  },
+  {
+   "ws": "06",
+   "row": "489",
+   "proves": "281",
+   "vi": "Quy tắc bắt buộc, gợi ý tùy chọn và quy tắc không áp dụng cho ra ba kết quả khác nhau trong phiên thật.",
+   "refs": [
+    "test:tests/release/v5DirectorPlaybookLive.test.js#the ledger closes exactly the items the newest record's independent audit accepted"
+   ]
+  },
+  {
+   "ws": "06",
+   "row": "490",
+   "proves": "301",
+   "vi": "Worker nhận đúng hướng dẫn liên quan tới việc của nó và làm theo, phần nhận thêm vẫn nằm trong giới hạn.",
+   "refs": [
+    "test:tests/trace/b48/l3-installed-dispatch-guidance.test.js#V5-06:301"
+   ]
+  },
+  {
+   "ws": "06",
+   "row": "492",
+   "proves": "341",
+   "vi": "Mỗi hướng dẫn chỉ có một bản do UKit quản lý đang hoạt động; phần mở rộng của người dùng được giữ.",
+   "refs": [
+    "test:tests/release/v5DirectorPlaybookLive.test.js#the ledger closes exactly the proved items the independent audit accepted"
+   ]
+  },
+  {
+   "ws": "06",
+   "row": "493",
+   "proves": "361",
+   "vi": "Skill riêng và phần ghi đè của người dùng còn nguyên sau khi cập nhật.",
+   "refs": [
+    "test:tests/release/v5DirectorPlaybookLive.test.js#the ledger closes exactly the items the newest record's independent audit accepted"
+   ]
+  },
+  {
+   "ws": "06",
+   "row": "493",
+   "proves": "381",
+   "vi": "Lệnh Rust được chọn đúng và chạy thật trên crate đơn, workspace và dự án nhiều ngôn ngữ.",
+   "refs": [
+    "test:tests/trace/b48/l3-rust-live.test.js#V5-06:381"
+   ]
+  },
+  {
+   "ws": "06",
+   "row": "493",
+   "proves": "401",
+   "vi": "Hướng dẫn được chọn không mở rộng quyền và không chặn các lệnh độc lập khác.",
+   "refs": [
+    "test:tests/trace/b48/l3-catalog-live.test.js#V5-06:401"
+   ]
+  },
+  {
+   "ws": "06",
+   "row": "493",
+   "proves": "421",
+   "vi": "Kết quả được đo bằng việc hướng dẫn có thật sự được áp dụng, không đếm số lượng skill hay số lần nhắc tên.",
+   "refs": [
+    "test:tests/trace/b48/l3-catalog-live.test.js#V5-06:421"
+   ]
+  },
+  {
+   "ws": "07",
+   "row": "487",
+   "proves": "241",
+   "vi": "Sol thật được gọi từ lệnh của chủ dự án và chỉ góp ý; phiên chính vẫn tự quyết định và tự làm.",
+   "refs": [
+    "test:tests/trace/b48/l7-review-live.test.js#V5-07:241 the real reviewer was called from the command and stayed an advisor to the primary session"
+   ]
+  },
+  {
+   "ws": "07",
+   "row": "489",
+   "proves": "281",
+   "vi": "Yêu cầu nhỏ không gọi Sol; lệnh của chủ dự án mở đúng một lượt, gắn với đúng công việc.",
+   "refs": [
+    "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:284 a small request starts no review; the owner command starts one bound to the task the router opened",
+    "test:tests/hooks/solReviewBinding.test.js#a normal prompt on the same paths writes no Sol state"
+   ]
+  },
+  {
+   "ws": "07",
+   "row": "493",
+   "proves": "361",
+   "vi": "Khi Sol không dùng được, UKit ghi rõ trạng thái, chỉ thử lại có giới hạn, và phần việc khác vẫn chạy tiếp.",
+   "refs": [
+    "test:tests/hooks/w108SolAdvisorProvenance.test.js#outstanding review status names",
+    "test:tests/hooks/w62SolRecovery.test.js#records attempt counts"
+   ]
+  },
+  {
+   "ws": "07",
+   "row": "493",
+   "proves": "381",
+   "vi": "Ý kiến của Sol không cấp quyền và không thay cho bằng chứng; công việc vẫn đóng bằng bằng chứng độc lập khi Sol còn phản đối.",
+   "refs": [
+    "test:tests/hooks/solReviewAdvisorContract.test.js#the Stop gate completes on independent evidence even while Sol says",
+    "test:tests/hooks/w62SolAdvisorPacket.test.js#advice is rendered as advisory"
+   ]
+  },
+  {
+   "ws": "07",
+   "row": "493",
+   "proves": "401",
+   "vi": "Lệnh hỏi ý kiến và lệnh soát kế hoạch hoặc bản cuối có hợp đồng riêng; gọi sai thì báo lỗi cách dùng.",
+   "refs": [
+    "test:tests/hooks/w108SolAdvisorProvenance.test.js#advisor and plan or final review keep distinct schemas",
+    "test:tests/hooks/w85SolRecoveryEntry.test.js#an unknown subcommand is a usage error"
+   ]
+  },
+  {
+   "ws": "07",
+   "row": "493",
+   "proves": "421",
+   "vi": "Sol tìm ra yêu cầu trong phụ lục mà bộ test xanh vẫn bỏ sót; bản không đổi thì không bị soát lại.",
+   "refs": [
+    "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:322 the missed appendix requirement passes the green suite, is reproduced outside the review and is fixe",
+    "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:347 an unchanged candidate is not reviewed twice and a verdict on an older diff is discarded"
+   ]
+  },
+  {
+   "ws": "08",
+   "row": "487",
+   "proves": "241",
+   "vi": "Sau khi nén ngữ cảnh, đổi phiên và đổi bộ điều khiển, công việc vẫn giữ nguyên mã, lời gốc và yêu cầu.",
+   "refs": [
+    "test:tests/trace/b48/l5-recovery.test.js#V5-08:001 V5-08:241 V5-08:254 compaction, a new session and a new controller keep the same task, its words and its requirements"
+   ]
+  },
+  {
+   "ws": "08",
+   "row": "492",
+   "proves": "341",
+   "vi": "Sửa một file hoặc thêm một điều kiện chỉ mở lại những bằng chứng chạm tới nó.",
+   "refs": [
+    "test:tests/trace/b48/l5-recovery.test.js#V5-08:343 V5-08:341 V5-08:145 V5-08:354 V5-08:297 a changed file and a new condition reopen the proof they touch and the proof that names no files; proof bound to other files stays",
+    "test:tests/mission/evidenceBinding.test.js#modifying one covered file invalidates only that AC"
+   ]
+  },
+  {
+   "ws": "08",
+   "row": "493",
+   "proves": "361",
+   "vi": "Kết nối lại sau STOP khôi phục công việc ở trạng thái dừng và không tự mở việc mới.",
+   "refs": [
+    "test:tests/mission/w32StopSessions.test.js#reconnect restores the stopped task without any new owned launch"
+   ]
+  },
+  {
+   "ws": "08",
+   "row": "493",
+   "proves": "381",
+   "vi": "Dự án chuyển chỗ vẫn được nhận ra là chính nó, và bản khôi phục ghi đúng nhánh đang làm.",
+   "refs": [
+    "test:tests/mission/w83RestoreIdentity.test.js#a symlinked path to the same project is the same project, not a foreig",
+    "test:tests/mission/w63RestoreIdentity.test.js#restored state records the branch"
+   ]
+  },
+  {
+   "ws": "08",
+   "row": "493",
+   "proves": "401",
+   "vi": "Việc đang dở và việc đã STOP đều còn nguyên trạng thái sau khi nâng cấp.",
+   "refs": [
+    "test:tests/mission/w83UpgradeUnfinished.test.js#the real install pipeline leaves predecessor mission events, journal a",
+    "test:tests/mission/w83UpgradeUnfinished.test.js#a stopped goal survives the upgrade as stopped and the restore keeps t"
+   ]
+  },
+  {
+   "ws": "08",
+   "row": "493",
+   "proves": "421",
+   "vi": "Từng yêu cầu đóng bằng bằng chứng riêng, công việc chỉ đóng khi yêu cầu cuối đạt, và không phát hành lặp lại.",
+   "refs": [
+    "test:tests/trace/b48/l4-recovery-closure.test.js#V5-08:421 V5-08:439 each requirement closes on its own proof, the task closes on the last one",
+    "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication"
+   ]
+  },
+  {
+   "ws": "09",
+   "row": "487",
+   "proves": "241",
+   "vi": "Lời STOP của chủ dự án trong phiên thật dừng đúng công việc đó; công việc khác trên cùng bản cài vẫn chạy.",
+   "refs": [
+    "test:tests/trace/b48/l7-stop-slice.test.js#V5-09:043 V5-09:241 V5-09:403 V5-09:410 V5-09:421 V5-09:433 V5-09:446 a real session stopped on the owner word",
+    "test:tests/trace/b48/l7-installed-stop-journey.test.js#V5-09:002 STOP fences the stopped task on every way to start work; another task of the same installation goes"
+   ]
+  },
+  {
+   "ws": "09",
+   "row": "493",
+   "proves": "361",
+   "vi": "Muốn phát hành phải có sự cho phép của chủ dự án đúng phiên bản, đúng kênh và đúng bản; thiếu gì thì lời từ chối nêu rõ.",
+   "refs": [
+    "test:tests/trace/b48/l7-installed-stop-journey.test.js#V5-09:372 publishing needs the owner grant for this version, channel and candidate; the refusal names each pro"
+   ]
+  },
+  {
+   "ws": "09",
+   "row": "493",
+   "proves": "381",
+   "vi": "Thiếu khóa đăng nhập npm thì bước phát hành vẫn để mở và được nêu đúng là điều đang chặn.",
+   "refs": [
+    "test:tests/mission/w64ReleaseRecovery.test.js#a missing credential blocker"
+   ]
+  },
+  {
+   "ws": "09",
+   "row": "493",
+   "proves": "401",
+   "vi": "STOP được thực thi trên cả Claude Code, Codex và omp; giới hạn riêng của từng nơi được ghi rõ.",
+   "refs": [
+    "test:tests/mission/w94InstalledStopB.test.js#Codex STOP through the CLI",
+    "test:tests/mission/ownerStopEngines.test.js#blocks the stopped session and its subagent with no route-state marker; others pass; resume lifts"
+   ]
+  },
+  {
+   "ws": "09",
+   "row": "493",
+   "proves": "421",
+   "vi": "Chữ \"stop\" nằm trong nội dung công việc không còn chặn nhầm, còn những gì 5.2.83 từ chối đúng thì vẫn bị từ chối.",
+   "refs": [
+    "test:tests/trace/b48/l7-installed-stop-journey.test.js#V5-09:223 the word \"stop\" inside a task or a quote holds nothing back, and no turn is held more often than in",
+    "test:tests/trace/b48/l7-installed-stop-journey.test.js#V5-09:310 what 5.2.83 refused is still refused and what it allowed is still allowed"
+   ]
+  },
+  {
+   "ws": "10",
+   "row": "493",
+   "proves": "361",
+   "vi": "Lần kiểm tra cuối ghi lại lệnh, thư mục, bộ công cụ và mã thoát thật; một bước hỏng thì từ chối và nêu tên bước.",
+   "refs": [
+    "test:tests/release/w152VerifierScope.test.js#a passing run exits 0",
+    "test:tests/release/w57VerifierRecord.test.js#a failed phase refuses with its name",
+    "test:tests/release/w57VerifierRecord.test.js#result.json names argv, cwd, toolchain"
+   ]
+  },
+  {
+   "ws": "10",
+   "row": "493",
+   "proves": "381",
+   "vi": "Mã nguồn, gói đóng và gói trên npm được đọc riêng thành ba kết quả, rồi mới đối chiếu với máy cài thật.",
+   "refs": [
+    "test:tests/trace/b48/l7-release-provenance.test.js#V5-10:181 V5-10:381 V5-10:382 V5-10:387 V5-10:400 source, package and registry are three separate readings of"
+   ]
+  },
+  {
+   "ws": "10",
+   "row": "493",
+   "proves": "401",
+   "vi": "Mỗi yêu cầu được báo là đạt đều nối tới đúng lần kiểm tra đã chứng minh nó; mục chưa đạt được liệt kê riêng.",
+   "refs": [
+    "test:tests/mission/w86ApplicabilityAudit.test.js#every satisfied requirement in the audit is linked to the exact verifi",
+    "test:tests/mission/v5ClosureClaimAudit.test.js#a passing check, a pending check and an unmet deliverable coexist: close-check refuses and lists each distinctly"
+   ]
+  },
+  {
+   "ws": "10",
+   "row": "493",
+   "proves": "421",
+   "vi": "Trên bản cài, công việc chỉ được đóng khi mọi kết quả mong đợi viết trong yêu cầu đã được quan sát.",
+   "refs": [
+    "test:tests/trace/b48/l7-installed-verify-journey.test.js#V5-10:438 every outcome written",
+    "test:tests/trace/b48/l7-installed-verify-journey.test.js#V5-10:224 checks, an independent"
+   ]
+  },
+  {
+   "ws": "11",
+   "row": "487",
+   "proves": "241",
+   "vi": "Từng đường nâng cấp từ bản cũ được chạy bằng lệnh `ukit update` thật, có ghi bản xuất phát, kênh, lệnh và gói đã tới nơi.",
+   "refs": [
+    "test:tests/trace/b48/l4-update-journey.test.js#V5-11:247 V5-11:253 V5-11:287 each route records predecessor, channel, command, host, inputs, landed package, journal state and terminal result",
+    "test:tests/trace/b37/lane6-post-publish.test.js#[V5-11:241] [Verify Supported upgrade graph] Prove explicit tested predecessor-to-candidate route through normal ukit update at the actual support level claimed by this workstream. — driven: the version immediately below the registry latest installed into an isolated prefix, the real `ukit update --no-install` route printing the tested predecessor->candidate transition, the prefix really holding the landed candidate (>= 5.2.80), and the real home untouched"
+   ]
+  },
+  {
+   "ws": "11",
+   "row": "491",
+   "proves": "321",
+   "vi": "Sau khi cập nhật chỉ còn một bộ chạy đang hoạt động và chương trình native đúng với hệ máy.",
+   "refs": [
+    "test:tests/trace/b44/lane8-taskstate-a.test.js#it(rowTitle('V5-11:321'"
+   ]
+  },
+  {
+   "ws": "11",
+   "row": "493",
+   "proves": "361",
+   "vi": "Bản đã phát hành có lần kiểm tra đạt và phê duyệt độc lập trên đúng những byte đó.",
+   "refs": [
+    "test:tests/trace/b48/l4-registry-journey-b.test.js#V5-11:361 the published candidate had a passed verification and an independent approval of exactly those bytes"
+   ]
+  },
+  {
+   "ws": "11",
+   "row": "493",
+   "proves": "381",
+   "vi": "Lần phát hành bị mất phản hồi được tra lại từ npm ở lần chạy sau, không phát hành lần thứ hai.",
+   "refs": [
+    "test:tests/trace/b48/l4-staged-release.test.js#V5-11:381 an attempt left without any receipt is resolved from the registry by the next run, without a second publication"
+   ]
+  },
+  {
+   "ws": "11",
+   "row": "493",
+   "proves": "401",
+   "vi": "Máy cài thử lấy gói thật từ npm; mỗi bước giữ lệnh, mã thoát và phiên bản đã chạy.",
+   "refs": [
+    "test:tests/trace/b48/l4-registry-journey.test.js#V5-11:407 every consumer step keeps its command, its real exit and the exact version it ran"
+   ]
+  },
+  {
+   "ws": "11",
+   "row": "493",
+   "proves": "421",
+   "vi": "Đã đóng gói, đã gửi, đã có trên npm và dùng được là bốn trạng thái riêng, thiếu cái nào thì nêu cái đó.",
+   "refs": [
+    "test:tests/trace/b48/l4-registry-journey-b.test.js#V5-11:421 packed, sent, on the registry and usable by a consumer are four states with their own missing proof"
+   ]
+  },
+  {
+   "ws": "13",
+   "row": "487",
+   "proves": "241",
+   "vi": "Nơi đang dùng và nơi sở hữu được liệt kê đủ trước khi dọn; module còn được gọi qua chuỗi không bị coi là thừa.",
+   "refs": [
+    "test:tests/trace/b48/l5-consolidation.test.js#V5-13:241 V5-13:247 V5-13:256 owners and callers before the change are complete, and a mis",
+    "test:tests/audit/a23RemovalCandidate.test.js#does not report modules with string-referenced live callers as removable"
+   ]
+  },
+  {
+   "ws": "13",
+   "row": "490",
+   "proves": "301",
+   "vi": "Sau khi cập nhật bình thường chỉ còn một nơi sở hữu đang hoạt động, phần cũ được gỡ.",
+   "refs": [
+    "test:tests/trace/b48/l5-update-retire.test.js#V5-13:301 [Verify Managed retirement and migration] one active owner i"
+   ]
+  },
+  {
+   "ws": "13",
+   "row": "491",
+   "proves": "321",
+   "vi": "Mỗi ca test bị bỏ đều được một ca khác có tên trong cây hiện tại giữ lại đúng điều kiểm tra.",
+   "refs": [
+    "test:tests/trace/b48/l5-removals.test.js#V5-13:321 V5-13:331 every removed case is held by a named test of this tree that"
+   ]
+  },
+  {
+   "ws": "13",
+   "row": "492",
+   "proves": "341",
+   "vi": "Bộ test đầy đủ chạy theo lượt với mỗi file nằm trong đúng một lượt, nên giảm tài nguyên mà không mất ca nào.",
+   "refs": [
+    "test:tests/scripts/testBatchesWorkers.test.js#invariant: every file in exactly one batch"
+   ]
+  },
+  {
+   "ws": "13",
+   "row": "493",
+   "proves": "361",
+   "vi": "Bản native được đo trên máy cài thật với đầu vào thường và đầu vào khó, kết quả giống bản JavaScript.",
+   "refs": [
+    "test:tests/trace/b48/l5-installed-native-use.test.js#V5-13:362 normal and edge inputs are timed on the installed consumer, "
+   ]
+  },
+  {
+   "ws": "13",
+   "row": "493",
+   "proves": "381",
+   "vi": "Sau khi cập nhật không còn bản sao cũ nào hoạt động; cây file của từng agent khớp với bản phát hành.",
+   "refs": [
+    "test:tests/trace/b48/l5-update-retire.test.js#V5-13:385 V5-13:381 V5-13:313 no active stale duplicate is left: every adapter tree equals"
+   ]
+  },
+  {
+   "ws": "13",
+   "row": "493",
+   "proves": "401",
+   "vi": "Phép so sánh bộ test có kỳ vọng ghi trước khi đo; cùng file, cùng ca, cùng kết quả ở mọi lượt.",
+   "refs": [
+    "test:tests/trace/b48/l5-suite-ab.test.js#V5-13:201 V5-13:214 V5-13:401 V5-15:201 V5-16:201 V5-16:401 V5-16:410 the expectations were committed before the first sample, and",
+    "test:tests/trace/b48/l5-suite-ab.test.js#V5-13:028 V5-13:402 V5-15:224 V5-15:287 V5-16:303 same files, same cases, same results in every arm; only the "
+   ]
+  },
+  {
+   "ws": "13",
+   "row": "493",
+   "proves": "421",
+   "vi": "Module ít dùng nhưng còn nơi gọi và ca test cũ duy nhất đều được giữ; bỏ đi một ca như vậy thì bị nêu tên.",
+   "refs": [
+    "test:tests/trace/b48/l5-lean-candidates.test.js#V5-13:422 removing a kept old regression from the repository is named "
+   ]
+  },
+  {
+   "ws": "14",
+   "row": "487",
+   "proves": "241",
+   "vi": "Mỗi lựa chọn ghi lại nguồn quyết định nó: chỉ thị của chủ dự án, chính sách, sở thích đã lưu hay đề xuất.",
+   "refs": [
+    "test:tests/decision/w35DecisionPrecedence.test.js#each case records its governing source and the actual selection"
+   ]
+  },
+  {
+   "ws": "14",
+   "row": "489",
+   "proves": "281",
+   "vi": "Hai phương án ngang nhau thì dùng mặc định đã lưu; chỉ khi thật sự cần chủ dự án chọn mới hỏi một câu.",
+   "refs": [
+    "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:092][V5-14:281] the same tie applies a saved interchangeable default silently but asks the owner when no default exists; a clear leader never asks",
+    "test:tests/trace/b48/l7-installed-four-cases.test.js#V5-14:287 the owner tie: one question, the reply decides, and the chosen ro"
+   ]
+  },
+  {
+   "ws": "14",
+   "row": "490",
+   "proves": "301",
+   "vi": "Một câu trả lời ngắn là đủ để chốt; trả lời lặp lại không làm thay đổi thêm.",
+   "refs": [
+    "test:tests/trace/b21/v5-14-owner-choice.test.js#[V5-14:301] one plain reply settles the choice: it is recorded, nothing stays pending, and a repeat reply is not treated as a second answer",
+    "test:tests/trace/b48/l7-installed-recommend.test.js#V5-14:307 V5-14:080 the owner preference case costs one question, one "
+   ]
+  },
+  {
+   "ws": "14",
+   "row": "491",
+   "proves": "321",
+   "vi": "Chỉ sự cho phép đúng nội dung mới có hiệu lực; thiếu, sai phiên bản hay sai kênh đều bị từ chối.",
+   "refs": [
+    "test:tests/trace/b48/l7-installed-guard.test.js#V5-14:321 only the exact grant authorizes: absent, wrong-version, wron"
+   ]
+  },
+  {
+   "ws": "14",
+   "row": "492",
+   "proves": "341",
+   "vi": "Khi bản ứng viên đổi, chỉ các lựa chọn gắn với bản cũ bị xét lại; quyết định đã lưu của chủ dự án vẫn còn.",
+   "refs": [
+    "test:tests/mission/w66GoalWaitAndCandidate.test.js#only the gates bound to the superseded candidate",
+    "test:tests/mission/w35GrantBoundary.test.js#a saved owner decision and unbound proof stay valid"
+   ]
+  },
+  {
+   "ws": "14",
+   "row": "493",
+   "proves": "361",
+   "vi": "Trong lúc chờ quyền cho một bước, các phần việc khác vẫn chạy dưới cùng một Goal và thời gian chờ được ghi lại.",
+   "refs": [
+    "test:tests/mission/w66GoalWaitAndCandidate.test.js#milestone waiting on a permission blocker",
+    "test:tests/mission/w45GrantReconcile.test.js#a permission wait names its prerequisite and time"
+   ]
+  },
+  {
+   "ws": "14",
+   "row": "493",
+   "proves": "381",
+   "vi": "Mức hỗ trợ của từng công cụ nêu đúng cái đã quan sát, ở chế độ nào và dưới chính sách nào.",
+   "refs": [
+    "test:tests/trace/b48/l7-installed-hosts.test.js#V5-14:381 V5-14:387 V5-14:390 per-host coverage states exactly what was seen, in which mode and under which po"
+   ]
+  },
+  {
+   "ws": "14",
+   "row": "493",
+   "proves": "401",
+   "vi": "Số câu hỏi thường lệ được đếm trên cùng một kịch bản trước và sau; kết quả công việc như nhau.",
+   "refs": [
+    "test:tests/trace/b48/l7-installed-scanfix.test.js#V5-14:401 V5-14:418",
+    "test:tests/trace/b48/l7-impact-report.test.js#V5-14:407 every number in the report is the recorded one"
+   ]
+  },
+  {
+   "ws": "14",
+   "row": "493",
+   "proves": "421",
+   "vi": "Bốn trường hợp A06, A07, A08 và A25 chạy trên bản cài, kỳ vọng được ghi trước bước đầu tiên.",
+   "refs": [
+    "test:tests/trace/b48/l7-installed-four-cases.test.js#V5-14:437 V5-14:421 the expectation was on disk before the first step, and"
+   ]
+  },
+  {
+   "ws": "15",
+   "row": "487",
+   "proves": "241",
+   "vi": "Cùng một đoạn mã nhưng việc ở kho UKit và việc ở dự án khác được giữ tách biệt, đúng nguồn và đúng yêu cầu.",
+   "refs": [
+    "test:tests/trace/b48/l5-binding.test.js#V5-15:241 V5-15:242 V5-15:247 V5-15:422 V5-15:049 the same code in a UKit checkout and in a separate project s"
+   ]
+  },
+  {
+   "ws": "15",
+   "row": "488",
+   "proves": "261",
+   "vi": "Phương án nhanh hơn chỉ được dùng khi hợp lệ, và biên nhận ghi rõ câu trả lời lấy từ đâu.",
+   "refs": [
+    "test:tests/index/w91EligibilitySpeed.test.js#eligible answer is applied and the receipt names"
+   ]
+  },
+  {
+   "ws": "15",
+   "row": "489",
+   "proves": "281",
+   "vi": "Một thay đổi nhỏ đi trọn qua các công cụ bình thường của từng agent, không cần đường riêng.",
+   "refs": [
+    "test:tests/trace/b48/l5-small-change.test.js#V5-15:281 V5-15:092 the same small change works through the tools every host is "
+   ]
+  },
+  {
+   "ws": "15",
+   "row": "491",
+   "proves": "321",
+   "vi": "Phần tăng tốc chỉ dùng máy hiện tại, và một việc khác chạy bên cạnh vẫn cho kết quả đúng.",
+   "refs": [
+    "test:tests/trace/b48/l5-native-ab.test.js#V5-15:321 V5-15:331 the gain used this machine only, and a separate job beside i"
+   ]
+  },
+  {
+   "ws": "15",
+   "row": "492",
+   "proves": "341",
+   "vi": "Bản vá theo mốc văn bản giữ nguyên BOM, CRLF và chữ có dấu; mốc cũ hoặc mơ hồ thì bị từ chối.",
+   "refs": [
+    "test:tests/runtime/w91ScopedPatchProof.test.js#the CLI applies the transform",
+    "test:tests/hooks/safePatchProtocol.test.js#safe-patch preserves UTF-8 BOM, CRLF, Vietnamese, CJK, and emoji bytes profile",
+    "test:tests/hooks/safePatchProtocol.test.js#stale-spec guard blocks stale and ambiguous old_string edits in shared-risk files"
+   ]
+  },
+  {
+   "ws": "15",
+   "row": "493",
+   "proves": "361",
+   "vi": "Trong khi quyền cho một mốc còn chờ, bước kế tiếp là phần độc lập khác.",
+   "refs": [
+    "test:tests/trace/b21/v5-15-wait-progress.test.js#[V5-15:361] while the owner grant for M2 is open the next step is the independent M1, an ungated wait blocks everything, and the grant resolving frees M2",
+    "test:tests/mission/w35ScopeClosure.test.js#the eligible narrow branch completes under the original Goal"
+   ]
+  },
+  {
+   "ws": "15",
+   "row": "493",
+   "proves": "381",
+   "vi": "Yêu cầu chỉ sửa mã được đóng mà không đòi phát hành; yêu cầu có phát hành thì gói đóng riêng chưa đủ.",
+   "refs": [
+    "test:tests/mission/w45ScopeExpansion.test.js#a dev-only requirement closes without any release item",
+    "test:tests/mission/w91DevReleaseVerification.test.js#package proof alone does not close a publish requirement"
+   ]
+  },
+  {
+   "ws": "15",
+   "row": "493",
+   "proves": "401",
+   "vi": "Lựa chọn về tốc độ dựa trên phép đo có kỳ vọng ghi trước và cùng tiêu chí kết quả.",
+   "refs": [
+    "test:tests/trace/b48/l5-native-ab.test.js#V5-15:414 V5-15:401 the expectations were fixed before the runs, and the fresh i"
+   ]
+  },
+  {
+   "ws": "15",
+   "row": "493",
+   "proves": "421",
+   "vi": "Việc không được đóng khi chỉ còn thiếu một yêu cầu trong phụ lục, và lời từ chối nêu đúng yêu cầu đó.",
+   "refs": [
+    "test:tests/mission/v5ContinuityClosure.test.js#422: closure refuses while only the appendix requirement is unverified, names it, and passes once verified"
+   ]
+  },
+  {
+   "ws": "16",
+   "row": "487",
+   "proves": "241",
+   "vi": "Crate sở hữu file và các crate phụ thuộc được tìm đúng trong crate đơn, workspace và dự án nhiều ngôn ngữ.",
+   "refs": [
+    "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:241 V5-16:255 the owning crate and its dependents are found and verified i"
+   ]
+  },
+  {
+   "ws": "16",
+   "row": "488",
+   "proves": "261",
+   "vi": "Lệnh Cargo ngắn cho phản hồi sớm, còn mỗi lần chạy trong kế hoạch bắt đúng lỗi mà chỉ nó thấy được.",
+   "refs": [
+    "test:tests/trace/b48/l5-cargo-gates.test.js#V5-16:261 each planned run catches the defect only it can see"
+   ]
+  },
+  {
+   "ws": "16",
+   "row": "490",
+   "proves": "301",
+   "vi": "Điểm nghẽn được đo trên cả luồng thật từ đầu đến cuối, không phải trên một đoạn mã tách riêng.",
+   "refs": [
+    "test:tests/trace/b39/lane1-native-rust-d.test.js#it(title('301'"
+   ]
+  },
+  {
+   "ws": "16",
+   "row": "491",
+   "proves": "321",
+   "vi": "Phần native chỉ nhận việc hợp lệ, cho ra từng byte giống JavaScript; khi chương trình hỏng thì JavaScript vẫn trả lời.",
+   "refs": [
+    "test:tests/native/nativeBoundaryDecision.test.js#records the trade-off honestly",
+    "test:tests/native/nativeGrep.test.js#failing binary: nativeGrepFiles resolves null and the content lane still answers via JS",
+    "test:tests/native/nativeStrip.test.js#matches the JS reference byte for byte on edge-case sources"
+   ]
+  },
+  {
+   "ws": "16",
+   "row": "492",
+   "proves": "341",
+   "vi": "Sau khi cập nhật bình thường chỉ có một đường native đang hoạt động và đã được kiểm tra.",
+   "refs": [
+    "test:tests/trace/b48/l5-update-native.test.js#V5-16:341 V5-16:359 one validated native route is live after the ordinary update"
+   ]
+  },
+  {
+   "ws": "16",
+   "row": "493",
+   "proves": "361",
+   "vi": "Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ.",
+   "refs": [
+    "test:tests/trace/b48/l5-native-delivery.test.js#V5-16:361 V5-16:377 V5-16:376 a real npm install of the packed candidate puts the matching"
+   ]
+  },
+  {
+   "ws": "16",
+   "row": "493",
+   "proves": "381",
+   "vi": "Hệ máy không có chương trình phù hợp nhận được lý do rõ ràng, không lặng lẽ dùng nhầm bản của hệ khác.",
+   "refs": [
+    "test:tests/core/w96NativeInstalledConsumer.test.js#truthful platform-mismatch",
+    "test:tests/core/w96NativeInstalledConsumer.test.js#usable skip diagnostic"
+   ]
+  },
+  {
+   "ws": "16",
+   "row": "493",
+   "proves": "401",
+   "vi": "Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên.",
+   "refs": [
+    "test:tests/trace/b48/l5-suite-ab.test.js#V5-13:201 V5-13:214 V5-13:401 V5-15:201 V5-16:201 V5-16:401 V5-16:410 the expectations were committed before the first sample, and"
+   ]
+  },
+  {
+   "ws": "16",
+   "row": "493",
+   "proves": "421",
+   "vi": "Phần native được phân phối trong gói npm và dùng được trên máy cài.",
+   "refs": [
+    "test:tests/trace/b42/lane2-native-evidence-b.test.js#it(title('421'"
+   ]
+  },
+  {
+   "ws": "17",
+   "row": "487",
+   "proves": "241",
+   "vi": "Mỗi mục ghi nhớ quan trọng mang theo phạm vi và nguồn gốc truy được.",
+   "refs": [
+    "test:tests/trace/b39/lane2-memory-c.test.js#it(title('241'"
+   ]
+  },
+  {
+   "ws": "17",
+   "row": "488",
+   "proves": "261",
+   "vi": "Dự án chuyển chỗ vẫn giữ quy tắc của nó; bản sao và bản clone không nhận được gì.",
+   "refs": [
+    "test:tests/trace/b48/l4-memory-journey.test.js#V5-17:066 V5-17:261 the moved project keeps its rule while a copy and a clone of it get nothing"
+   ]
+  },
+  {
+   "ws": "17",
+   "row": "489",
+   "proves": "281",
+   "vi": "Ghi nhớ mới nhất còn hiệu lực của chủ dự án trả lời ở cả tìm kiếm, giải thích và định tuyến; bản bị thay thế không còn hiện ra.",
+   "refs": [
+    "test:tests/trace/b48/l4-memory-journey.test.js#V5-17:083 V5-17:281 the note of the owner answers in recall, search, explain and route, and only for that project",
+    "test:tests/memory/recallDiagnose.test.js#reports superseded-by for a replaced record and keeps it out of hits"
+   ]
+  },
+  {
+   "ws": "17",
+   "row": "490",
+   "proves": "301",
+   "vi": "Khi có ghi nhớ đã duyệt, phiên làm việc trả lời từ đó và cần ít lần gọi công cụ hơn.",
+   "refs": [
+    "test:tests/trace/b48/l4-memory-journey-b.test.js#V5-17:167 V5-17:301 with the approved record the sessions answer from it and need fewer calls and tools"
+   ]
+  },
+  {
+   "ws": "17",
+   "row": "491",
+   "proves": "321",
+   "vi": "Mục đã quên biến mất khỏi mọi đường tra cứu thông thường.",
+   "refs": [
+    "test:tests/memory/w123MemoryControl.test.js#a forgotten record leaves search, recall",
+    "test:tests/memory/w36MemoryTrust.test.js#forget keeps an archived copy out of recall while purge"
+   ]
+  },
+  {
+   "ws": "17",
+   "row": "492",
+   "proves": "341",
+   "vi": "Trên kho ghi nhớ lớn, lần tra đầu dùng ít bộ nhớ và CPU hơn 5.2.83, kết quả tra không đổi.",
+   "refs": [
+    "test:tests/trace/b48/l4-memory-journey-b.test.js#V5-17:341 V5-17:354 V5-17:260 the first lookup on a large store needs less memory and CPU than on 5.2.83 with the same answer"
+   ]
+  },
+  {
+   "ws": "17",
+   "row": "493",
+   "proves": "361",
+   "vi": "Phạm vi công việc cần thiết được khôi phục đúng sau khi nén ngữ cảnh.",
+   "refs": [
+    "test:tests/trace/b41/lane2-compaction-b.test.js#it(title('361'"
+   ]
+  },
+  {
+   "ws": "17",
+   "row": "493",
+   "proves": "381",
+   "vi": "Ghi nhớ hợp lệ còn dùng được sau khi chuyển dữ liệu từ bản cũ.",
+   "refs": [
+    "test:tests/trace/b41/lane2-upgrade-c.test.js#it(title('381'"
+   ]
+  },
+  {
+   "ws": "17",
+   "row": "493",
+   "proves": "401",
+   "vi": "Phần giải thích nêu được vì sao một mục được chọn mà không lộ nội dung nhạy cảm.",
+   "refs": [
+    "test:tests/memory/w123MemoryControl.test.js#explain stays actionable",
+    "test:tests/memory/w36MemoryJourney.test.js#recall --explain traces a wrong task hit to its source"
+   ]
+  },
+  {
+   "ws": "17",
+   "row": "493",
+   "proves": "421",
+   "vi": "Kết luận \"sẵn sàng\" chỉ có khi mọi yêu cầu về ghi nhớ có lần chạy đạt trên file hiện tại.",
+   "refs": [
+    "test:tests/trace/b48/l4-memory-journey.test.js#V5-17:238 V5-17:421 V5-17:442 ready means every memory requirement has a passing run on the current files"
+   ]
+  },
+  {
+   "ws": "18",
+   "row": "487",
+   "proves": "241",
+   "vi": "Mọi ký hiệu và đoạn chữ trong bộ thử dẫn đúng tới file và dòng chứa nó; khi không dựng được chỉ mục vẫn có đường tìm thay thế.",
+   "refs": [
+    "test:tests/trace/b48/l4-source-lookup-installed.test.js#V5-18:241 every labeled symbol and text of the lab leads to the file and line that hold it",
+    "test:tests/index/fallbackSearch.test.js#answers from fallback-search with exit 0 when the index cannot be built"
+   ]
+  },
+  {
+   "ws": "18",
+   "row": "488",
+   "proves": "261",
+   "vi": "Mỗi thư mục làm việc trả lời bằng dòng của chính nó, kết quả của bản cũ không bị dùng nhầm.",
+   "refs": [
+    "test:tests/trace/b48/l4-source-lookup-installed.test.js#V5-18:261 V5-18:500 each tree answers with its own line, and a result kept from the first"
+   ]
+  },
+  {
+   "ws": "18",
+   "row": "489",
+   "proves": "281",
+   "vi": "Sửa, đổi tên hay xóa một file chỉ làm mới mục của file đó và không còn câu trả lời cũ.",
+   "refs": [
+    "test:tests/trace/b48/l4-source-lookup-installed.test.js#V5-18:281 an edit, a rename and a delete refresh only their own entries, and no old answer"
+   ]
+  },
+  {
+   "ws": "18",
+   "row": "490",
+   "proves": "301",
+   "vi": "Ngôn ngữ chưa có bộ phân tích vẫn tìm được định nghĩa bằng đường thay thế; số ca đúng và sai được đếm.",
+   "refs": [
+    "test:tests/trace/b48/l4-source-lookup.test.js#it('[V5-18:301] a definition in a language without a parser",
+    "test:tests/trace/b48/l4-source-lookup-installed.test.js#V5-18:307 precision and errors are counted on the labeled cases, and the misses of the ear"
+   ]
+  },
+  {
+   "ws": "18",
+   "row": "491",
+   "proves": "321",
+   "vi": "Chỉ đúng đích hiện tại được phép sửa mới bị thay đổi; sáu đích khác bị từ chối và giữ nguyên từng byte.",
+   "refs": [
+    "test:tests/trace/b48/l4-source-delivery.test.js#V5-18:321 only the authorized current target is changed; six other targets are refused wit"
+   ]
+  },
+  {
+   "ws": "18",
+   "row": "492",
+   "proves": "341",
+   "vi": "Đọc và ghi đồng thời vẫn giữ đúng phạm vi và nhất quán.",
+   "refs": [
+    "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-18:341'"
+   ]
+  },
+  {
+   "ws": "18",
+   "row": "493",
+   "proves": "361",
+   "vi": "Chương trình native đã cài ghi ra chỉ mục giống hệt JavaScript; mức lợi và chỗ không có lợi được nêu riêng.",
+   "refs": [
+    "test:tests/trace/b48/l4-source-delivery.test.js#V5-18:361 V5-18:018 the installed native program writes the same index as JavaScript with"
+   ]
+  },
+  {
+   "ws": "18",
+   "row": "493",
+   "proves": "381",
+   "vi": "Khi vá lỗi giữa chừng, thay đổi không liên quan của người dùng không bị mất.",
+   "refs": [
+    "test:tests/trace/b27/c-safe-patch-partial.test.js#[V5-18:381]"
+   ]
+  },
+  {
+   "ws": "18",
+   "row": "493",
+   "proves": "401",
+   "vi": "Sau khi cập nhật, lệnh bình thường tìm được cái mà bản trước không tìm được.",
+   "refs": [
+    "test:tests/trace/b48/l4-source-delivery.test.js#V5-18:401 V5-18:216 after the update the ordinary command finds what the version before co"
+   ]
+  },
+  {
+   "ws": "18",
+   "row": "493",
+   "proves": "421",
+   "vi": "Tra cứu, từ chối kết quả cũ, sửa đúng phạm vi và làm mới chỉ mục chạy nối tiếp trên một mục tiêu thật.",
+   "refs": [
+    "test:tests/trace/b48/l4-source-goal.test.js#V5-18:002 V5-18:427 lookup, a refused stale result, a scoped edit and an incremental refre"
+   ]
+  },
+  {
+   "ws": "19",
+   "row": "487",
+   "proves": "241",
+   "vi": "Khi chẩn đoán, UKit đi từ quan sát tới nơi giữ trạng thái thật và kết quả thật; bản cũ thiếu dữ kiện nào được ghi rõ.",
+   "refs": [
+    "test:tests/trace/b48/l4-telemetry-journey-c.test.js#V5-19:247 the baseline holds the time of each command in three rounds and which facts that version could show",
+    "test:tests/trace/b39/lane8-installed-v519.test.js#it(rowTitle('V5-19:241'"
+   ]
+  },
+  {
+   "ws": "19",
+   "row": "488",
+   "proves": "261",
+   "vi": "Công việc, hai lượt giao việc, hai việc nền và hai kết quả cùng mang một mã Goal và hiện trên cùng một dòng thời gian.",
+   "refs": [
+    "test:tests/trace/b48/l4-telemetry-journey.test.js#V5-19:261 the task, both dispatches, both jobs and both results carry one goal, and the timeline shows that goal with its work"
+   ]
+  },
+  {
+   "ws": "19",
+   "row": "489",
+   "proves": "281",
+   "vi": "Vị trí được báo luôn khớp với kế hoạch tại thời điểm đó: đang làm, đang chờ, bị chặn hay đã phục hồi.",
+   "refs": [
+    "test:tests/trace/b48/l4-telemetry-journey.test.js#V5-19:281 every reported position is the one the plan holds at that moment: milestone, waiting, blocked, recovery, stopped"
+   ]
+  },
+  {
+   "ws": "19",
+   "row": "490",
+   "proves": "301",
+   "vi": "Kết quả mang sai mã việc bị từ chối, rồi mã đúng được ghi cho đúng việc; sự kiện lặp chỉ có một tác dụng.",
+   "refs": [
+    "test:tests/trace/b48/l4-telemetry-journey.test.js#V5-19:307 a result with a wrong job id is refused, the right id is then recorded for its own job",
+    "test:tests/trace/b43/lane8-live-b.test.js#it(rowTitle('V5-19:301'"
+   ]
+  },
+  {
+   "ws": "19",
+   "row": "491",
+   "proves": "321",
+   "vi": "Thiếu số liệu sử dụng thì tổng để trống, kèm cái đã quan sát được và việc cần làm tiếp.",
+   "refs": [
+    "test:tests/trace/b48/l4-telemetry-journey.test.js#V5-19:321 V5-19:331 without usage every total is null, each gap names what was observed and what to do"
+   ]
+  },
+  {
+   "ws": "19",
+   "row": "492",
+   "proves": "341",
+   "vi": "Bản chẩn đoán vẫn dùng được mà không chứa khóa bí mật hay nội dung của người dùng.",
+   "refs": [
+    "test:tests/trace/b45/lane8-support-redaction-b.test.js#it(rowTitle('V5-19:347'",
+    "test:tests/trace/b45/lane7-support-truth-b.test.js#it(rowTitle('V5-19:341'"
+   ]
+  },
+  {
+   "ws": "19",
+   "row": "493",
+   "proves": "361",
+   "vi": "Nhật ký của phiên giữ dưới mức trần nhờ xoay vòng, và kết quả công việc vẫn được giữ khi nơi lưu không ghi được.",
+   "refs": [
+    "test:tests/trace/b48/l4-telemetry-bounds.test.js#V5-19:361 a session log stays under its cap through rotation, and a job result is kept while the store cannot be written"
+   ]
+  },
+  {
+   "ws": "19",
+   "row": "493",
+   "proves": "381",
+   "vi": "Chẩn đoán phân biệt được đang dừng, bị chặn và sẵn sàng; lệnh xem không thêm sự kiện vào việc đã STOP.",
+   "refs": [
+    "test:tests/trace/b48/l4-telemetry-journey-b.test.js#V5-19:387 five telemetry commands on a stopped task add no event, and release and dispatch stay refused"
+   ]
+  },
+  {
+   "ws": "19",
+   "row": "493",
+   "proves": "401",
+   "vi": "Một lệnh hỗ trợ nêu đúng thao tác bị kẹt, vì sao tính là kẹt và bước an toàn tiếp theo.",
+   "refs": [
+    "test:tests/trace/b48/l4-telemetry-journey-b.test.js#V5-19:401 one support command names the stalled operation, why it counts as stalled and the action that is safe to take"
+   ]
+  },
+  {
+   "ws": "19",
+   "row": "493",
+   "proves": "421",
+   "vi": "Kết quả của hook như nhau khi việc ghi nhật ký bật, hỏng hoặc bị chậm; con số chưa biết để là chưa biết.",
+   "refs": [
+    "test:tests/trace/b48/l4-telemetry-journey-d.test.js#V5-19:421 hook answers and stored results are the same with recording on, failing or stalled, and unknown numbers stay null"
+   ]
+  },
+  {
+   "ws": "20",
+   "row": "487",
+   "proves": "241",
+   "vi": "Yêu cầu tiếng Anh hay tiếng Việt đi đúng đường ngôn ngữ và gắn với một bản gốc duy nhất được chấp nhận.",
+   "refs": [
+    "test:tests/trace/b48/l7-installed-language.test.js#V5-20:048 V5-20:248 V5-20:041 V5-20:241 V5-20:253 V5-20:254 V5-20:256 V5-20:258 V5-20:371 V5-20:417 V5-20:429",
+    "test:tests/mission/language.test.js#Vietnamese master without cache asks for one normalization and VI delivery; lang recorded"
+   ]
+  },
+  {
+   "ws": "20",
+   "row": "491",
+   "proves": "321",
+   "vi": "Gói việc cho worker, Goal và gói cho Sol đều viết bằng tiếng Anh, kèm mã của bản gốc.",
+   "refs": [
+    "test:tests/trace/b48/l7-installed-language.test.js#V5-20:322 V5-20:140 V5-20:255 V5-20:321 V5-20:335 V5-20:340 worker packet, Goal and Sol packet each carry the"
+   ]
+  },
+  {
+   "ws": "20",
+   "row": "493",
+   "proves": "361",
+   "vi": "Khi bước chuẩn hóa ngôn ngữ hỏng thì không lưu gì, lượt dùng được trả lại và phần bị ảnh hưởng vẫn báo là chưa xong.",
+   "refs": [
+    "test:tests/mission/w82LanguageRecovery.test.js#a produce that throws stores nothing, clears the reservation and propagates the ",
+    "test:tests/mission/w56NormalizationBudget.test.js#after a failed attempt the reservation is released"
+   ]
+  },
+  {
+   "ws": "20",
+   "row": "493",
+   "proves": "381",
+   "vi": "Bản chuẩn hóa được lưu một lần và dùng lại cho phiên thứ hai cùng nhiều worker.",
+   "refs": [
+    "test:tests/mission/w82LanguageRecovery.test.js#a second session and several workers reuse the one stored representation without",
+    "test:tests/mission/w56LanguageRestore.test.js#a compacted and reconnected normalized task keeps the same call count"
+   ]
+  },
+  {
+   "ws": "20",
+   "row": "493",
+   "proves": "401",
+   "vi": "Dù yêu cầu vào bằng tiếng nào, báo cáo cuối vẫn là tiếng Việt với cùng một kết luận.",
+   "refs": [
+    "test:tests/mission/w82OwnerReport.test.js#both an English and a Vietnamese intake get the Vietnamese final report instruct",
+    "test:tests/cli/w56OwnerReport.test.js#equivalent english and vietnamese intake yield the same vietnamese report verdict"
+   ]
+  },
+  {
+   "ws": "20",
+   "row": "493",
+   "proves": "421",
+   "vi": "Hai bản yêu cầu tương đương cho cùng phạm vi việc, với không hoặc nhiều nhất một lần chuẩn hóa.",
+   "refs": [
+    "test:tests/mission/w93MatchedJourney.test.js#matched masters bind the same requirement and task scope with zero cal",
+    "test:tests/cli/w56MatchedJourney.test.js#vietnamese master: one reserved normalization"
+   ]
+  }
+ ],
+ "sources": [
+  {
+   "ws": "07",
+   "source": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "caller": "template_project/.claude/commands/ukit/sol-review.md",
+   "command": "lệnh `/ukit:sol-review` hoặc lời nhắn bình thường của chủ dự án"
+  },
+  {
+   "ws": "08",
+   "source": "template_project/.claude/ukit/runtime/mission/restore.mjs",
+   "caller": "src/cli/commands/mission.js",
+   "command": "phiên mới, nén ngữ cảnh hoặc `ukit mission restore`"
+  },
+  {
+   "ws": "09",
+   "source": "template_project/.claude/hooks/owner-stop-gate.mjs",
+   "caller": "template_project/.claude/settings.json",
+   "command": "hook chạy trước mỗi công cụ của phiên"
+  },
+  {
+   "ws": "10",
+   "source": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+   "caller": "src/cli/commands/mission.js",
+   "command": "`ukit mission close-check`"
+  },
+  {
+   "ws": "11",
+   "source": "src/core/update.js",
+   "caller": "src/cli/commands/update.js",
+   "command": "`ukit update`"
+  },
+  {
+   "ws": "13",
+   "source": "template_project/.claude/ukit/index/test-batches-adapters.mjs",
+   "caller": "template_project/.claude/ukit/index/test-batches.mjs",
+   "command": "lệnh chạy bộ test theo lượt"
+  },
+  {
+   "ws": "19",
+   "source": "src/core/observability/support/projector.js",
+   "caller": "src/cli/commands/telemetry.js",
+   "command": "`ukit telemetry`"
+  }
+ ],
+ "kept": [
+  {
+   "ws": "07",
+   "row": "V5-07:019",
+   "vi": "Thay đổi nằm trong phạm vi được giao, việc khác của chủ dự án không bị đụng tới.",
+   "clause": "owner"
+  },
+  {
+   "ws": "07",
+   "row": "V5-07:072",
+   "vi": "Khác biệt giữa Claude Code, Codex và omp được giữ khi chuyển việc cho Sol.",
+   "clause": "compat"
+  },
+  {
+   "ws": "07",
+   "row": "V5-07:035",
+   "vi": "Sol không có quyền ghi và không có gì rời khỏi máy.",
+   "clause": "permission"
+  },
+  {
+   "ws": "07",
+   "row": "V5-07:063",
+   "vi": "Gói gửi cho Sol nêu rõ những phần nằm ngoài phạm vi.",
+   "clause": "exclusion"
+  },
+  {
+   "ws": "09",
+   "row": "V5-09:019",
+   "vi": "Một phiên không thể đóng công việc của phiên khác.",
+   "clause": "owner"
+  },
+  {
+   "ws": "09",
+   "row": "V5-09:356",
+   "vi": "Hành vi khi hook dừng được gọi lại giữ như bản trước.",
+   "clause": "compat"
+  },
+  {
+   "ws": "09",
+   "row": "V5-09:035",
+   "vi": "Mỗi lượt ghi và mỗi tác động ra ngoài có đúng một nơi giữ quyền.",
+   "clause": "permission"
+  },
+  {
+   "ws": "09",
+   "row": "V5-09:174",
+   "vi": "Chỉ sửa phần nhỏ nhất cần thiết; các hook không liên quan nằm ngoài phạm vi.",
+   "clause": "exclusion"
+  },
+  {
+   "ws": "10",
+   "row": "V5-10:019",
+   "vi": "Thay đổi nằm trong phạm vi được giao, việc khác của chủ dự án không bị đụng tới.",
+   "clause": "owner"
+  },
+  {
+   "ws": "10",
+   "row": "V5-10:058",
+   "vi": "Đầu vào và cách báo lỗi đang được hỗ trợ vẫn như cũ.",
+   "clause": "compat"
+  },
+  {
+   "ws": "10",
+   "row": "V5-10:035",
+   "vi": "Phiên không giữ quyền điều khiển thì không giao việc hay đóng việc được.",
+   "clause": "permission"
+  },
+  {
+   "ws": "10",
+   "row": "V5-10:243",
+   "vi": "Mục tùy chọn và phần loại trừ được giữ đúng mức, không biến thành điều kiện bắt buộc.",
+   "clause": "exclusion"
+  },
+  {
+   "ws": "13",
+   "row": "V5-13:186",
+   "vi": "Cấu hình của người dùng được khôi phục đúng từng byte.",
+   "clause": "owner"
+  },
+  {
+   "ws": "13",
+   "row": "V5-13:067",
+   "vi": "Đường tương thích còn được dùng thì được giữ.",
+   "clause": "compat"
+  },
+  {
+   "ws": "13",
+   "row": "V5-13:039",
+   "vi": "Quyền chạy lệnh và chạy CI thủ công của chủ dự án không đổi.",
+   "clause": "permission"
+  },
+  {
+   "ws": "13",
+   "row": "V5-13:104",
+   "vi": "File chưa rõ nguồn hoặc đã bị người dùng sửa nằm ngoài phạm vi dọn.",
+   "clause": "exclusion"
+  },
+  {
+   "ws": "18",
+   "row": "V5-18:186",
+   "vi": "Thay đổi của người dùng nằm ngoài đoạn được phép sửa vẫn giữ nguyên từng byte.",
+   "clause": "owner"
+  },
+  {
+   "ws": "18",
+   "row": "V5-18:194",
+   "vi": "Kiểu xuống dòng và BOM của file được giữ khi sửa một phần.",
+   "clause": "compat"
+  },
+  {
+   "ws": "18",
+   "row": "V5-18:182",
+   "vi": "Phiên đã STOP không sửa file, chạy lệnh hay phát hành được.",
+   "clause": "permission"
+  },
+  {
+   "ws": "18",
+   "row": "V5-18:321",
+   "vi": "Các đích không được phép sửa bị từ chối.",
+   "clause": "exclusion"
+  },
+  {
+   "ws": "19",
+   "row": "V5-19:019",
+   "vi": "Thay đổi nằm trong phạm vi được giao, việc khác của chủ dự án không bị đụng tới.",
+   "clause": "owner"
+  },
+  {
+   "ws": "19",
+   "row": "V5-19:072",
+   "vi": "Dấu nhận diện riêng của từng agent được giữ tách biệt.",
+   "clause": "compat"
+  },
+  {
+   "ws": "19",
+   "row": "V5-19:186",
+   "vi": "Báo cáo không làm thay đổi quyền; lời từ chối quyền vẫn có hiệu lực.",
+   "clause": "permission"
+  },
+  {
+   "ws": "19",
+   "row": "V5-19:341",
+   "vi": "Khóa bí mật và nội dung của người dùng nằm ngoài bản chẩn đoán.",
+   "clause": "exclusion"
+  }
+ ],
+ "measurements": [
+  {
+   "ws": [
+    "04"
+   ],
+   "record": "docs/release/evidence/v5-b48-l3-concurrency-record.json",
+   "workload": "dựng tám module và tích hợp vào nhánh chính",
+   "conditions": "cùng yêu cầu, cùng gói, cùng máy; máy đang bận nên thời gian dao động mạnh, chỉ so lượt chậm nhất với lượt nhanh nhất",
+   "rows": [
+    {
+     "what": "thời gian tới kết quả đã tích hợp",
+     "before": "/claims/1/fastestOneWorker",
+     "beforeName": "một worker, lượt nhanh nhất",
+     "after": "/claims/1/slowest",
+     "afterName": "trần tám worker, lượt chậm nhất",
+     "unit": "giây"
+    }
+   ]
+  },
+  {
+   "ws": [
+    "13",
+    "15"
+   ],
+   "record": "docs/release/evidence/v5-b48-l5-suite-ab.json",
+   "workload": "23 file test của UKit và một file đối chứng có ca hỏng",
+   "conditions": "5 lượt xen kẽ, cùng file, cùng số ca, cùng kết quả, một worker ở cả hai bên",
+   "rows": [
+    {
+     "what": "thời gian cả lượt test",
+     "before": "/summary/arms/published/wallMs",
+     "beforeName": "5.2.83",
+     "after": "/summary/arms/candidate/wallMs",
+     "afterName": "bản thử",
+     "unit": "ms"
+    },
+    {
+     "what": "số lần chạy ca test",
+     "before": "/summary/arms/published/executed/0",
+     "beforeName": "5.2.83",
+     "after": "/summary/arms/candidate/executed/0",
+     "afterName": "bản thử",
+     "unit": "lần"
+    }
+   ]
+  },
+  {
+   "ws": [
+    "14"
+   ],
+   "record": "docs/release/evidence/v5-b48-l7-decision-cost.json",
+   "workload": "trả lời lại đúng một câu hỏi phân loại",
+   "conditions": "cùng máy, cùng câu trả lời; mô hình được thay bằng máy chủ phát lại không có độ trễ, nên con số chỉ là phần tối thiểu của việc hỏi lại",
+   "rows": [
+    {
+     "what": "thời gian một câu trả lời",
+     "before": "/cases/answer/time/modelAgain/medianMs",
+     "beforeName": "hỏi lại mô hình",
+     "after": "/cases/answer/time/stored/medianMs",
+     "afterName": "dùng câu đã lưu",
+     "unit": "ms"
+    }
+   ]
+  },
+  {
+   "ws": [
+    "16"
+   ],
+   "record": "docs/release/evidence/v5-b48-l5-native-ab.json",
+   "workload": "dựng mới chỉ mục cho 5799 file của UKit",
+   "conditions": "10 cặp xen kẽ trên bản cài, chỉ mục giống hệt nhau ở cả hai cách",
+   "rows": [
+    {
+     "what": "thời gian dựng chỉ mục",
+     "before": "/fresh/cold/summary/medians/js/wallMs",
+     "beforeName": "JavaScript",
+     "after": "/fresh/cold/summary/medians/native/wallMs",
+     "afterName": "native",
+     "unit": "ms"
+    },
+    {
+     "what": "thời gian CPU",
+     "before": "/fresh/cold/summary/medians/js/cpuMs",
+     "beforeName": "JavaScript",
+     "after": "/fresh/cold/summary/medians/native/cpuMs",
+     "afterName": "native",
+     "unit": "ms"
+    }
+   ]
+  },
+  {
+   "ws": [
+    "10"
+   ],
+   "record": "docs/release/evidence/v5-b48-l7-verify-cost.json",
+   "workload": "một yêu cầu 18 điều kiện với một lần kiểm tra hỏng",
+   "conditions": "7 lượt xen kẽ, cùng máy; bản mới không nhanh hơn",
+   "rows": [
+    {
+     "what": "thời gian kiểm tra trước khi đóng",
+     "before": "/summary/closure/baseline/medianMs",
+     "beforeName": "5.2.83",
+     "after": "/summary/closure/candidate/medianMs",
+     "afterName": "bản thử",
+     "unit": "ms"
+    }
+   ]
+  },
+  {
+   "ws": [
+    "11"
+   ],
+   "record": "docs/release/evidence/v5-b48-l4-update-journey.json",
+   "workload": "`ukit update` một dự án đang ở 5.2.81",
+   "conditions": "ba lượt mỗi bên, cùng cấu hình, cache npm đã có sẵn; các khoảng chồng lên nhau nên không kết luận bên nào nhanh hơn",
+   "rows": [
+    {
+     "what": "thời gian cập nhật, lượt giữa",
+     "before": [
+      "/scenarios/timing/runs/baseline/0/ms",
+      "/scenarios/timing/runs/baseline/1/ms",
+      "/scenarios/timing/runs/baseline/2/ms"
+     ],
+     "beforeName": "tới 5.2.83",
+     "after": [
+      "/scenarios/timing/runs/candidate/0/ms",
+      "/scenarios/timing/runs/candidate/1/ms",
+      "/scenarios/timing/runs/candidate/2/ms"
+     ],
+     "afterName": "tới bản thử",
+     "unit": "ms"
+    }
+   ]
+  },
+  {
+   "ws": [
+    "19"
+   ],
+   "record": "docs/release/evidence/v5-b48-l4-telemetry-journey-r2.json",
+   "workload": "10 lần gọi hook đọc file giống nhau",
+   "conditions": "xen kẽ trên cùng máy đang tải nặng; các khoảng chồng lên nhau nên không kết luận chênh lệch",
+   "rows": [
+    {
+     "what": "thời gian một lần gọi hook",
+     "before": "/scenarios/overhead/sides/previous/median",
+     "beforeName": "5.2.83",
+     "after": "/scenarios/overhead/sides/on/median",
+     "afterName": "bản thử có ghi nhật ký",
+     "unit": "ms"
+    }
+   ]
+  },
+  {
+   "ws": [
+    "17"
+   ],
+   "record": "docs/release/evidence/v5-b48-l4-memory-journey.json",
+   "workload": "tra một câu trong kho 10000 ghi nhớ, lần đầu",
+   "conditions": "7 lượt xen kẽ mỗi bên, cùng câu trả lời",
+   "rows": [
+    {
+     "what": "thời gian CPU",
+     "before": "/scenarios/perf/sizes/10000/modes/previousCold/cpu/median",
+     "beforeName": "5.2.83",
+     "after": "/scenarios/perf/sizes/10000/modes/cold/cpu/median",
+     "afterName": "bản thử",
+     "unit": "ms"
+    },
+    {
+     "what": "bộ nhớ cao nhất",
+     "before": "/scenarios/perf/sizes/10000/modes/previousCold/rss/median",
+     "beforeName": "5.2.83",
+     "after": "/scenarios/perf/sizes/10000/modes/cold/rss/median",
+     "afterName": "bản thử",
+     "unit": "MB"
+    }
+   ]
+  },
+  {
+   "ws": [
+    "18"
+   ],
+   "record": "docs/release/evidence/v5-b48-l4-source-journey.json",
+   "workload": "dựng mới chỉ mục nguồn trên bản cài",
+   "conditions": "ba lượt mỗi bên bằng bộ dựng native, máy đang tải nặng; các khoảng chồng lên nhau nên không kết luận bên nào nhanh hơn",
+   "rows": [
+    {
+     "what": "thời gian dựng chỉ mục, lượt giữa",
+     "before": [
+      "/scenarios/speed/runs/prev-native/cold/0/ms",
+      "/scenarios/speed/runs/prev-native/cold/1/ms",
+      "/scenarios/speed/runs/prev-native/cold/2/ms"
+     ],
+     "beforeName": "5.2.83",
+     "after": [
+      "/scenarios/speed/runs/cand-native/cold/0/ms",
+      "/scenarios/speed/runs/cand-native/cold/1/ms",
+      "/scenarios/speed/runs/cand-native/cold/2/ms"
+     ],
+     "afterName": "bản thử",
+     "unit": "ms"
+    }
+   ]
+  }
+ ],
+ "noTiming": [
+  {
+   "ws": "01",
+   "row": "V5-01:457"
+  },
+  {
+   "ws": "02",
+   "row": "V5-02:310"
+  },
+  {
+   "ws": "05",
+   "row": "V5-05:457"
+  },
+  {
+   "ws": "06",
+   "row": "V5-06:457"
+  },
+  {
+   "ws": "08",
+   "row": "V5-08:457"
+  }
+ ],
+ "cases": [
+  {
+   "id": "A01",
+   "vi": "Yêu cầu dài được giữ đủ và truy được từng ý"
+  },
+  {
+   "id": "A02",
+   "vi": "Nối lại việc sau nén ngữ cảnh với yêu cầu gốc nguyên vẹn"
+  },
+  {
+   "id": "A03",
+   "vi": "Chỉ đạo mới chỉ ảnh hưởng phần việc liên quan"
+  },
+  {
+   "id": "A04",
+   "vi": "Goal bắt đầu ngay khi giao việc dài"
+  },
+  {
+   "id": "A05",
+   "vi": "Goal khác đang chạy không bị đụng tới"
+  },
+  {
+   "id": "A06",
+   "vi": "Lựa chọn khuyến nghị được áp dụng tự động"
+  },
+  {
+   "id": "A07",
+   "vi": "Hai cách ngang nhau được hỏi ngắn gọn một lần"
+  },
+  {
+   "id": "A08",
+   "vi": "Hành động cần quyền vẫn bị chặn ở đúng cửa quyền"
+  },
+  {
+   "id": "A09",
+   "vi": "Tám việc độc lập chạy song song"
+  },
+  {
+   "id": "A10",
+   "vi": "Việc chồng file và test nặng được xếp thứ tự"
+  },
+  {
+   "id": "A11",
+   "vi": "Model và mức suy luận khớp từng loại việc",
+   "limit": "việc tăng mức sau nhiều lần hỏng mới thấy ở tình huống phát lại, chưa thấy trong phiên AI thật"
+  },
+  {
+   "id": "A12",
+   "vi": "Preset đã lưu hoạt động trên từng host"
+  },
+  {
+   "id": "A13",
+   "vi": "Playbook được kích hoạt đúng việc",
+   "limit": "phiên AI thật chỉ chạy các Playbook đại diện"
+  },
+  {
+   "id": "A14",
+   "vi": "Sol nhận đúng yêu cầu gốc và đúng diff"
+  },
+  {
+   "id": "A15",
+   "vi": "Góp ý đã xử lý không quay lại; thiếu reviewer không làm treo việc"
+  },
+  {
+   "id": "A16",
+   "vi": "Kết quả chạy nền thật nối lại đúng việc"
+  },
+  {
+   "id": "A17",
+   "vi": "Biên nhận cũ hoặc của việc khác không được tính"
+  },
+  {
+   "id": "A18",
+   "vi": "Mã nguồn đổi thì chỉ bằng chứng liên quan phải làm lại"
+  },
+  {
+   "id": "A19",
+   "vi": "STOP bao trùm cả việc nền và kết quả đến muộn"
+  },
+  {
+   "id": "A20",
+   "vi": "Việc không phát hành không bị điều kiện phát hành giữ lại"
+  },
+  {
+   "id": "A21",
+   "vi": "Thiếu điều kiện phát hành thì dừng đúng chỗ"
+  },
+  {
+   "id": "A22",
+   "vi": "Lặp lại không tiến triển thì đổi cách làm"
+  },
+  {
+   "id": "A23",
+   "vi": "Gộp và xóa mã trùng mà nơi dùng thật vẫn chạy"
+  },
+  {
+   "id": "A24",
+   "vi": "Bộ test nặng chạy đủ ca, đúng kết quả",
+   "limit": "phép so hai bản dùng bộ test đạt hết; ca hỏng, ca bỏ qua và áp lực bộ nhớ chạy trên bản thử"
+  },
+  {
+   "id": "A25",
+   "vi": "Giữ đúng phạm vi được giao"
+  },
+  {
+   "id": "A26",
+   "vi": "Cargo kiểm tra đúng package liên quan"
+  },
+  {
+   "id": "A27",
+   "vi": "Phần native thay thế giữ đúng hành vi",
+   "limit": "lợi ích nằm ở lần dựng chỉ mục đầu và dự án lớn; dự án nhỏ không nhanh hơn"
+  },
+  {
+   "id": "A28",
+   "vi": "Ghi nhớ đi theo đúng dự án"
+  },
+  {
+   "id": "A29",
+   "vi": "Chỉ mục trả về đúng bản mã hiện tại"
+  },
+  {
+   "id": "A30",
+   "vi": "Sửa có kiểm chứng, từ chối khi file đã đổi"
+  },
+  {
+   "id": "A31",
+   "vi": "Nhật ký chỉ ra đúng bước gặp vấn đề"
+  },
+  {
+   "id": "A32",
+   "vi": "Thông tin nhạy cảm nằm ngoài nhật ký"
+  },
+  {
+   "id": "A33",
+   "vi": "Cập nhật giữa lúc việc còn dang dở vẫn an toàn"
+  },
+  {
+   "id": "A34",
+   "vi": "Gói dựng sẵn cài được trên Windows, macOS, Linux",
+   "limit": "cài từ npm registry mới chạy trên macOS; Windows và Linux cài từ cùng file đóng gói"
+  },
+  {
+   "id": "A35",
+   "vi": "Bản trên npm khớp với nguồn đã kiểm tra"
+  },
+  {
+   "id": "A36",
+   "vi": "Yêu cầu tiếng Anh được dùng trực tiếp"
+  },
+  {
+   "id": "A37",
+   "vi": "Yêu cầu tiếng Việt giữ bản gốc và chuẩn hóa một lần"
+  },
+  {
+   "id": "A38",
+   "vi": "Kết luận cuối khớp số lượng và bằng chứng"
+  }
+ ],
+ "delivery": "docs/release/evidence/v5284-provenance.json"
+}

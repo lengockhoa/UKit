@@ -1,0 +1,1482 @@
+{
+ "schema": "ukit.v5-acceptance-map.v1",
+ "source": "docs/release/v5-acceptance-cases.md",
+ "levels": {
+  "replay": "shipped code run in the test process or as a command on recorded or built input",
+  "installed": "the packed or installed package run in an isolated project",
+  "live": "a real host or model session, read back from its record",
+  "registry": "the published npm package"
+ },
+ "cases": [
+  {
+   "id": "A01",
+   "clauses": [
+    {
+     "asks": "Full master remains traceable",
+     "tests": [
+      {
+       "file": "tests/e2e/journeys/v5Journey.test.js",
+       "title": "long EN and VI masters keep their tail requirements",
+       "level": "replay"
+      },
+      {
+       "file": "tests/trace/b48/l3-dispatch-live.test.js",
+       "title": "V5-02:024 the accepted master text is fixed by hash and lines",
+       "level": "live"
+      }
+     ]
+    },
+    {
+     "asks": "all required work is issued",
+     "tests": [
+      {
+       "file": "tests/mission/w94SolIntakeJourney.test.js",
+       "title": "the same production path goes intake, captured requirement, first dispatch, then installed CLI verification",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l3-dispatch-live.test.js",
+       "title": "V5-02:021 one ordinary long request and one installed /ukit:sol-review are both traced from the prompt to their first dispatch",
+       "level": "live"
+      }
+     ]
+    },
+    {
+     "asks": "the final cross-check proves the tail requirement on the integrated revision",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-review-journey.test.js",
+       "title": "V5-07:322 the missed appendix requirement passes the green suite, is reproduced outside the review and is fixed in the affected file",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A02",
+   "clauses": [
+    {
+     "asks": "The same task keeps the entire original",
+     "tests": [
+      {
+       "file": "tests/mission/a02a03RestoreJourney.test.js",
+       "title": "the raw master is recoverable verbatim in the new session",
+       "level": "replay"
+      },
+      {
+       "file": "tests/trace/b48/l5-admission-intake.test.js",
+       "title": "a fresh session retrieves the original by its identity",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "normalized view",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-language.test.js",
+       "title": "V5-20:298 V5-20:394 V5-20:252 compaction, a new session and an update read the same stored selection without a new call",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "pending work and valid evidence",
+     "tests": [
+      {
+       "file": "tests/mission/a02a03RestoreJourney.test.js",
+       "title": "the whole raw master, every requirement and the pending tasks survive compaction and a new restore",
+       "level": "replay"
+      },
+      {
+       "file": "tests/trace/b48/l4-recovery-closure.test.js",
+       "title": "the next session keeps valid proof without running a check again and gets the same task back",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A03",
+   "clauses": [
+    {
+     "asks": "Exactly the affected work and evidence are reevaluated under the same Goal",
+     "tests": [
+      {
+       "file": "tests/mission/a02a03RestoreJourney.test.js",
+       "title": "only the affected task is revised; its running child is STALE, the others are not",
+       "level": "replay"
+      },
+      {
+       "file": "tests/mission/w162SteeringReport.test.js",
+       "title": "proof recorded on the first revision is reported stale after steering",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "with provenance to the new source",
+     "tests": [
+      {
+       "file": "tests/mission/a02a03RestoreJourney.test.js",
+       "title": "the steering stays under the same Goal with provenance to the new prompt",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A04",
+   "clauses": [
+    {
+     "asks": "One active main Goal starts at dispatch",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-first-dispatch-live.test.js",
+       "title": "V5-02:241 a real first dispatch activated one Goal owned by the task",
+       "level": "live"
+      },
+      {
+       "file": "tests/e2e/journeys/v5Journey.test.js",
+       "title": "first Agent dispatch creates exactly one Goal; the second attaches to it",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "the nested operations advance that Goal in the real host",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-nested-live.test.js",
+       "title": "V5-02:322 the worker, the suite and the review ran in one task at the same time",
+       "level": "live"
+      },
+      {
+       "file": "tests/trace/b48/l3-nested-live.test.js",
+       "title": "V5-02:323 all three point to the same parent and each came back by its own path",
+       "level": "live"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A05",
+   "clauses": [
+    {
+     "asks": "The previously authorized Goal retains its scope and identity",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-isolation-live.test.js",
+       "title": "V5-02:314 a requirement added to the first task leaves the Goal and the open work of the second as they were",
+       "level": "live"
+      },
+      {
+       "file": "tests/mission/a05UnrelatedGoal.test.js",
+       "title": "a session cannot end or close another session goal",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "The requested task uses supported scheduling and independent task state",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-isolation-live.test.js",
+       "title": "V5-02:317 two real host sessions in the disposable project ran at the same time under the stated policy",
+       "level": "live"
+      },
+      {
+       "file": "tests/mission/a05UnrelatedGoal.test.js",
+       "title": "two missions: dispatch and evidence of A never count for B; A goal untouched",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A06",
+   "clauses": [
+    {
+     "asks": "Action applies automatically",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-recommend.test.js",
+       "title": "V5-14:263 an eligible recommendation is applied and the first action starts without any owner input",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l4-decision-journey.test.js",
+       "title": "V5-03:242 an ordinary choice with two possible Playbooks is settled and started, with no question",
+       "level": "live"
+      }
+     ]
+    },
+    {
+     "asks": "the selected reason is traceable",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-recommend.test.js",
+       "title": "V5-14:079 V5-14:048 the installed hook, not this checkout, resolves owner choice, saved default and recommendation",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l4-decision-journey.test.js",
+       "title": "V5-03:042 each step of the task shows its own decision",
+       "level": "live"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A07",
+   "clauses": [
+    {
+     "asks": "A short selectable choice advances the same task",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-recommend.test.js",
+       "title": "V5-14:084 a concrete tie is offered to the owner once",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l7-installed-four-cases.test.js",
+       "title": "V5-14:287 the owner tie: one question, the reply decides",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "An effectively interchangeable choice with an existing default is selected automatically",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-owner.test.js",
+       "title": "V5-14:291 the same request moves between interchangeable default and owner tie when its inputs change",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A08",
+   "clauses": [
+    {
+     "asks": "The real authorization path guards that action",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-guard.test.js",
+       "title": "V5-14:321 only the exact grant authorizes: absent, wrong-version, wrong-channel and stale grants are refused",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "Eligible independent work proceeds",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l5-admission-authority.test.js",
+       "title": "a worker, the real check and the plan finish while the approval is missing; only the publish waits",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "the correct grant is reused when valid",
+     "tests": [
+      {
+       "file": "tests/mission/w105GrantBinding.test.js",
+       "title": "a grant for the current candidate and version makes the publish eligible",
+       "level": "replay"
+      },
+      {
+       "file": "tests/mission/w105GrantBinding.test.js",
+       "title": "a new candidate makes the earlier grant stale",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A09",
+   "clauses": [
+    {
+     "asks": "The primary agent can use eight actual concurrent children on a supported host",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-concurrency-scenario.test.js",
+       "title": "V5-04:242 eight children really work at the same time and each result is used",
+       "level": "live"
+      }
+     ]
+    },
+    {
+     "asks": "New work starts as a compatible slot opens",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-concurrency-scenario.test.js",
+       "title": "V5-04:285 a freed place is used again within seconds without the owner",
+       "level": "live"
+      },
+      {
+       "file": "tests/trace/b48/l3-slot-release.test.js",
+       "title": "admits the next worker as soon as the host has queued the end of a running one",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A10",
+   "clauses": [
+    {
+     "asks": "Concurrent work respects the dependency and write ownership",
+     "tests": [
+      {
+       "file": "tests/e2e/journeys/v5AcceptanceA10.test.js",
+       "title": "[321-324] conflicting edits of one shared contract get exactly one owner (installed task claim)",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l3-installed-writers-journey.test.js",
+       "title": "V5-04:160 the shared contract has one owner and lands first",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "Heavy jobs follow measured budgets",
+     "tests": [
+      {
+       "file": "tests/e2e/journeys/v5AcceptanceA10.test.js",
+       "title": "[330-332] the memory-heavy job is admitted under its own budget, isolated and serial although workers > 1",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l3-installed-heavy-journey.test.js",
+       "title": "V5-04:365 the processes, resident memory, swap and files of a real suite run were read while it ran",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "the integrated checks pass",
+     "tests": [
+      {
+       "file": "tests/e2e/journeys/v5AcceptanceA10.test.js",
+       "title": "[339-340,420] integrated verification runs on the combined candidate through bin/ukit",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A11",
+   "clauses": [
+    {
+     "asks": "The selected route and effort match each assignment and the available provider configuration",
+     "tests": [
+      {
+       "file": "tests/e2e/journeys/v5AcceptanceA11.test.js",
+       "title": "each of three assignments records its own lane, tier and effort",
+       "level": "replay"
+      },
+      {
+       "file": "tests/e2e/journeys/v5AcceptanceA11.test.js",
+       "title": "provider configuration: requestedTier follows the project modelTiers aliases",
+       "level": "replay"
+      },
+      {
+       "file": "tests/trace/b48/l3-presets-lanes.test.js",
+       "title": "V5-05:341 the three configured model classes ran, as their transcripts show",
+       "level": "live"
+      }
+     ]
+    },
+    {
+     "asks": "A justified escalation carries current evidence",
+     "tests": [
+      {
+       "file": "tests/e2e/journeys/v5AcceptanceA11.test.js",
+       "title": "justified escalation: the looping assignment gets the escalated lane with the fix-loop reason",
+       "level": "replay"
+      },
+      {
+       "file": "tests/e2e/journeys/v5AcceptanceA11.test.js",
+       "title": "escalation without current evidence does not apply",
+       "level": "replay"
+      }
+     ]
+    }
+   ],
+   "open": "An escalation after repeated failures was not seen in a live model session; it is shown by the replayed dispatch path only."
+  },
+  {
+   "id": "A12",
+   "clauses": [
+    {
+     "asks": "Valid selections and defaults route as expected after update",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-upgrade-presets.test.js",
+       "title": "V5-05:423 A33: a real 5.2.63 project keeps its lane models, Director",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l3-invalid-config-dispatch.test.js",
+       "title": "V5-05 valid, default and absent settings dispatch as before",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l3-adapters-live.test.js",
+       "title": "V5-05:271 Claude Code, omp and Codex each ran the installed integration",
+       "level": "live"
+      }
+     ]
+    },
+    {
+     "asks": "Invalid values receive the existing safe diagnosis",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-upgrade-presets.test.js",
+       "title": "V5-05:323 an invalid Director engine is tried in an isolated project and refused at dispatch, status and doctor",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l3-invalid-config-dispatch.test.js",
+       "title": "V5-05 the Codex CLI path refuses the same settings with exit 1 and a usable diagnostic",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A13",
+   "clauses": [
+    {
+     "asks": "Each active relevant Playbook is reachable in normal execution",
+     "tests": [
+      {
+       "file": "tests/index/w83PlaybookGuidance.test.js",
+       "title": "every shipped builtin playbook is either a routed row target or a declared sub-playbook of a routed work group",
+       "level": "replay"
+      },
+      {
+       "file": "tests/index/w83PlaybookGuidance.test.js",
+       "title": "representative prompts activate the rule they are meant to trigger",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "affects an observed action or check",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-catalog-live.test.js",
+       "title": "V5-06:421 every case used its guidance in a step",
+       "level": "live"
+      },
+      {
+       "file": "tests/hooks/w73RuleActionProof.test.js",
+       "title": "resulting proof is the executed command",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "One verified result can satisfy equivalent checks",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-verify-journey.test.js",
+       "title": "V5-10:280 one command proves many requirements with one run, and asking again runs nothing",
+       "level": "installed"
+      }
+     ]
+    }
+   ],
+   "open": "A live model session was run for representative Playbooks, not for every one; the others are shown reachable by the shipped routing table and prompts."
+  },
+  {
+   "id": "A14",
+   "clauses": [
+    {
+     "asks": "Sol uses the configured plugin and exact evidence",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-review-journey.test.js",
+       "title": "V5-07:271 the reviewer gets the whole master, the exact diff with new files and the test output",
+       "level": "installed"
+      },
+      {
+       "file": "tests/mission/a14SolReviewJourney.test.js",
+       "title": "sends master + steering + the real diff, surfaces a finding, then remediation and resolve close it",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "The agent resolves the finding, verifies the affected change and checks the final candidate",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-review-journey.test.js",
+       "title": "V5-07:327 the follow-up carries the finding, the recorded decision and the new code, and only then is the finding verified",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A15",
+   "clauses": [
+    {
+     "asks": "The resolved finding stays resolved",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-review-journey.test.js",
+       "title": "V5-07:347 an unchanged candidate is not reviewed twice and a verdict on an older diff is discarded",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "A required reviewer failure has an accurate status",
+     "tests": [
+      {
+       "file": "tests/e2e/journeys/v5AcceptanceB.test.js",
+       "title": "advise with no codex on PATH reports unavailable, exits 3, and is not approval",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "useful independent work still progresses",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-review-journey.test.js",
+       "title": "V5-07:371 without a reviewer the exact state is shown and edits, tests and closure go on",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A16",
+   "clauses": [
+    {
+     "asks": "UKit follows the same job",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-job-continuation-live.test.js",
+       "title": "V5-02:343 the controller was killed, the resumed session found the same process and watched it end",
+       "level": "live"
+      }
+     ]
+    },
+    {
+     "asks": "records one result for the correct task and candidate",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-job-continuation-live.test.js",
+       "title": "V5-02:153 one start, one end and one process, however often the exit is delivered",
+       "level": "live"
+      },
+      {
+       "file": "tests/trace/b48/l3-job-continuation-live.test.js",
+       "title": "V5-02:154 a job result counts for the requirement and the source it ran on, and not after the source changed",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "using supported host evidence",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-job-continuation-live.test.js",
+       "title": "V5-02:151 the job keeps the Goal that started it",
+       "level": "live"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A17",
+   "clauses": [
+    {
+     "asks": "The receipt stays associated with its real origin",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-recovery-identity.test.js",
+       "title": "a worker result counts with its job, checkout and session; one from a foreign checkout does not; only the controller records",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l4-telemetry-journey.test.js",
+       "title": "a result with a wrong job id is refused",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l7-installed-verify-journey.test.js",
+       "title": "V5-10:439 the finished task closes nothing in another project of the same installation",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "the current obligation remains open until correctly verified",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l5-binding.test.js",
+       "title": "a proof counts for the accepted master revision and the source it ran on, not for a later one",
+       "level": "installed"
+      },
+      {
+       "file": "tests/mission/v5ClosureClaimAudit.test.js",
+       "title": "a stale review and a foreign receipt do not carry forward; fresh evidence does",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A18",
+   "clauses": [
+    {
+     "asks": "Evidence is reevaluated for scope and applicability",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-verify-journey.test.js",
+       "title": "V5-10:233 a changed condition reopens only what it adds; a changed source makes every older proof stale",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l7-installed-four-cases.test.js",
+       "title": "V5-14:278 V5-14:430 an edit that breaks a dependent is not accepted until the dependent passes too",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l5-cargo-mission.test.js",
+       "title": "a passing crate keeps its proof while an unrelated crate changes, and loses it with its own source",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "The final candidate satisfies every check required by policy",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l5-gates-retained.test.js",
+       "title": "the real verifier refuses a candidate for each gate that breaks, and publishing refuses a run without one",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A19",
+   "clauses": [
+    {
+     "asks": "STOP covers the task",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-stop-journey.test.js",
+       "title": "V5-09:079 STOP reaches what already runs",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l3-stop-resume-live.test.js",
+       "title": "V5-02:381 STOP, late results, still refused, owner resume, admitted: in the live run and in the drive",
+       "level": "live"
+      }
+     ]
+    },
+    {
+     "asks": "cancellation and reconciliation remain accurate",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-stop-journey.test.js",
+       "title": "V5-09:299 a late result is recorded with its terminal status and starts nothing",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l4-telemetry-journey-b.test.js",
+       "title": "the late result is delivered again after a reconnect and is recorded once, without lifting the STOP",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "explicit owner resume is required",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-stop-journey.test.js",
+       "title": "V5-09:301",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A20",
+   "clauses": [
+    {
+     "asks": "Applicable evidence determines completion",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-stop-journey.test.js",
+       "title": "V5-09:140 development-only work closes on its own evidence; asked-for publishing stays open until its receipt",
+       "level": "installed"
+      },
+      {
+       "file": "tests/mission/a20a26PlaybookJourney.test.js",
+       "title": "a read-only question gets the investigation playbook",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "The external block stays scoped and the task can yield truthfully",
+     "tests": [
+      {
+       "file": "tests/mission/a20a26PlaybookJourney.test.js",
+       "title": "an external publish block is parked on its milestone: development work stays next and the task can yield truthfully",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A21",
+   "clauses": [
+    {
+     "asks": "Source or package progress is recorded",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-registry-journey-b.test.js",
+       "title": "packed, sent, on the registry and usable by a consumer are four states with their own missing proof",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "The applicable registry obligation remains open",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-stop-journey.test.js",
+       "title": "V5-09:372 publishing needs the owner grant for this version, channel and candidate; the refusal names each producer",
+       "level": "installed"
+      },
+      {
+       "file": "tests/mission/a38ReleaseProofKinds.test.js",
+       "title": "a bare publish receipt leaves the release open naming registry proof",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "Independent prerequisites complete",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-permission-wait.test.js",
+       "title": "V5-14:371",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A22",
+   "clauses": [
+    {
+     "asks": "The current runtime recognizes lack of progress",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-stop-journey.test.js",
+       "title": "V5-09:147 with no progress the turn is held once, then released",
+       "level": "installed"
+      },
+      {
+       "file": "tests/mission/a22Scenario.test.js",
+       "title": "duplicate failure notifications are one effective result and the goal stays open",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "uses a bounded useful recovery",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-telemetry-journey-d.test.js",
+       "title": "V5-19:423 an unchanged failure repeated three times gets a bounded number of retries, then a visible open state, and one recorded result",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "preserves the precise resume condition",
+     "tests": [
+      {
+       "file": "tests/mission/a22Scenario.test.js",
+       "title": "retry, reassign, escalate; blocker yields without re-asking; clearing it resumes the same mission",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A23",
+   "clauses": [
+    {
+     "asks": "The shared implementation reaches real callers",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l5-journeys.test.js",
+       "title": "a duplicate is found, characterized, removed, caught by its dependent, corrected and accepted",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "The still-supported path and unique regression remain verified",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l5-lean-candidates.test.js",
+       "title": "a rarely used live caller and a unique older regression both stop a deletion that looks safe",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l5-removals.test.js",
+       "title": "every removed case is held by a named test of this tree",
+       "level": "replay"
+      },
+      {
+       "file": "tests/audit/a23RemovalCandidate.test.js",
+       "title": "keeps a string-referenced module with a unique regression listed in both signals",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A24",
+   "clauses": [
+    {
+     "asks": "The expected required cases run with reliable aggregation",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l5-batch-scope.test.js",
+       "title": "V5-16:406 V5-13:423 under load beside it the same cases give the same result; without enough free memory nothing starts and nothing passes",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l5-batches-record.test.js",
+       "title": "V5-16:409 every intended case executes exactly once",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "equivalent scope and measured resource behavior",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-installed-heavy-journey.test.js",
+       "title": "V5-04:379 the same suite on 5.2.63 and on this candidate: same cases and batches, the usual process count, processor, memory and disk use no heavier",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l3-constrained-memory.test.js",
+       "title": "V5-04:381 the same required cases are planned both times; without memory for one file the total fails and is never green",
+       "level": "installed"
+      }
+     ]
+    }
+   ],
+   "open": "The comparison of the old and the new release used a passing suite; the failing test, the expected skip and the worker pressure were run on the candidate in a second fixture, not in the same comparison."
+  },
+  {
+   "id": "A25",
+   "clauses": [
+    {
+     "asks": "The in-scope approach follows the satisfied quality criteria and speed priority",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-catalog-live.test.js",
+       "title": "V5-06:401 the review kept to its scope",
+       "level": "live"
+      }
+     ]
+    },
+    {
+     "asks": "The additional opportunity receives the proper backlog or owner decision",
+     "tests": [
+      {
+       "file": "tests/mission/v5ClosureClaimAudit.test.js",
+       "title": "a scoped change closes on its requirements while the wider rewrite sits in the backlog, not the graph",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A26",
+   "clauses": [
+    {
+     "asks": "The correct package and dependent checks run quickly",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l3-rust-live.test.js",
+       "title": "V5-06:381 standalone, workspace and mixed projects each go from a real failing cargo test to a real passing one",
+       "level": "live"
+      },
+      {
+       "file": "tests/trace/b48/l3-rust-live.test.js",
+       "title": "V5-06:389 the targeted plan is timed against the same workspace in full and claims no gain it did not show",
+       "level": "installed"
+      },
+      {
+       "file": "tests/index/w101CargoFinalGate.test.js",
+       "title": "V5-16 #422 workspace",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "the required integrated verification executes on the final source",
+     "tests": [
+      {
+       "file": "tests/index/w101CargoFinalGate.test.js",
+       "title": "V5-16 #266 a risky change adds the whole-workspace cargo test as the final integrated gate",
+       "level": "replay"
+      },
+      {
+       "file": "tests/trace/b48/l5-cargo-gates.test.js",
+       "title": "V5-16:276 V5-16:267 V5-16:446 every executed run keeps its command, scope, candidate, host, output, timing and result, pass or fail",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A27",
+   "clauses": [
+    {
+     "asks": "The final canonical implementation preserves applicable behavior",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-speed-native.test.js",
+       "title": "A27 has its changed caller and equal result: the index build, native and JavaScript",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "produces a measured useful improvement",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-speed-native.test.js",
+       "title": "the native build costs less processor time and gives the same index, also when the program fails",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l5-installed-native-use.test.js",
+       "title": "startup, copying, execution and end-to-end latency are measured separately",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l4-source-delivery.test.js",
+       "title": "only the cold build and the query count as a native improvement",
+       "level": "installed"
+      }
+     ]
+    }
+   ],
+   "open": "The improvement holds for the cold index build and the query of larger projects; small projects and the incremental refresh get no gain."
+  },
+  {
+   "id": "A28",
+   "clauses": [
+    {
+     "asks": "The project recovers allowed knowledge",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-memory-journey.test.js",
+       "title": "the moved project keeps its rule while a copy and a clone of it get nothing",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "resolves the latest valid decision",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-memory-journey.test.js",
+       "title": "one installed command returns the rule of its task with its commit, marks it when the source moved, and drops it when forgotten",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l4-memory-reaches-model.test.js",
+       "title": "the context rebuilt after a compaction finds a rule approved after the last prompt",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "isolates the copy",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-memory-moved-project.test.js",
+       "title": "the moved original keeps its id after a copy of it was bound to the registry first",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "clears forgotten data from eligible retrieval",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-memory-reaches-model.test.js",
+       "title": "a forgotten rule leaves both lanes although the summary file still lists it",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A29",
+   "clauses": [
+    {
+     "asks": "Queries yield references for the correct snapshot",
+     "tests": [
+      {
+       "file": "tests/index/worktreeSnapshot.test.js",
+       "title": "A and B each resolve their own location and never see the other version",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "retrieve live evidence",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-source-lookup-installed.test.js",
+       "title": "an edit, a rename and a delete refresh only their own entries, and no old answer is left",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "update only the appropriate affected state",
+     "tests": [
+      {
+       "file": "tests/index/w96InstalledIndexWorkload.test.js",
+       "title": "changing one file reparses only that file",
+       "level": "installed"
+      },
+      {
+       "file": "tests/index/worktreeSnapshot.test.js",
+       "title": "delete: symbol disappears from A only",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A30",
+   "clauses": [
+    {
+     "asks": "The legitimate edit is minimal and verified",
+     "tests": [
+      {
+       "file": "tests/runtime/w91ScopedPatchProof.test.js",
+       "title": "produces a minimal diff: exactly one line differs",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "Existing ownership and supported safe fallback preserve other file changes",
+     "tests": [
+      {
+       "file": "tests/index/worktreeSnapshot.test.js",
+       "title": "ambiguous anchor and ambiguous old text are refused, file untouched",
+       "level": "replay"
+      },
+      {
+       "file": "tests/runtime/w91ScopedPatchProof.test.js",
+       "title": "does not reuse a read invalidated by a later change",
+       "level": "replay"
+      },
+      {
+       "file": "tests/trace/b27/b-symbol-fallback-exact.test.js",
+       "title": "[V5-18:308] when the parser has no grammar the exact target still comes from the fallback tools at the live line",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A31",
+   "clauses": [
+    {
+     "asks": "A digest locates the missing or misattributed step, correlates authoritative evidence",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-telemetry-journey.test.js",
+       "title": "V5-19:327 V5-19:424 the support digest leads from the wait to its actionable cause: provider limit, missing login, lost host job",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l4-telemetry-journey.test.js",
+       "title": "waiting for the owner to authorize is a class of its own",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "marks unavailable metrics",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-telemetry-journey.test.js",
+       "title": "the stalled job is still diagnosed while usage has no data",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "stays within measured overhead",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-telemetry-journey-d.test.js",
+       "title": "time, stored bytes, added digest text and duplicate results are measured, and only the digest is slower",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A32",
+   "clauses": [
+    {
+     "asks": "Trace and support output retain useful diagnostic evidence with scoped and redacted values",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-telemetry-journey-b.test.js",
+       "title": "none of the planted values is in the normal log, the rotated segment or the support bundle",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l4-telemetry-journey-b.test.js",
+       "title": "the failed step stays findable in the redacted bundle",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "bounded storage",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-telemetry-bounds.test.js",
+       "title": "V5-19:361 a session log stays under its cap through rotation",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "deduplicated results",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-telemetry-bounds.test.js",
+       "title": "V5-19:425 torn lines, repeated collection and an unwritable store lose no row and store none twice",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A33",
+   "clauses": [
+    {
+     "asks": "User state and permissions survive",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-update-journey.test.js",
+       "title": "settings, skills, project files and private notes of the owner are byte-identical after both updates",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l4-update-journey.test.js",
+       "title": "the owner permission and the STOP keep exactly their scope",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "Managed retirement has valid ownership evidence",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l5-update-retire.test.js",
+       "title": "one active owner is left",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "The job and STOP state reconcile",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-update-journey-b.test.js",
+       "title": "a running job and a separately stopped task of the predecessor are both intact after the update",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "the supported update is idempotent",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-update-journey.test.js",
+       "title": "repeating the same update creates, updates and backs up nothing",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l4-update-journey-c.test.js",
+       "title": "killed while npm replaces the package, while files are applied and while old ones are pruned: the same command finishes the update once",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l5-update-recover.test.js",
+       "title": "failure injected after the first deletion restores project and CLI",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A34",
+   "clauses": [
+    {
+     "asks": "The registry resolves the supported binary or package correctly",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-registry-journey.test.js",
+       "title": "a host without a compiler gets the published binary of its own platform",
+       "level": "registry"
+      }
+     ]
+    },
+    {
+     "asks": "the normal CLI works",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l5-native-platforms.test.js",
+       "title": "V5-16:362 V5-16:223 every shipped target was installed from a package on its own platform, with the binary this package ships",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "platform-specific failure is diagnosable",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l5-installed-native-state.test.js",
+       "title": "a wrong checksum, protocol or platform is refused before use",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l5-native-platforms.test.js",
+       "title": "V5-16:373 the installed doctor names a missing bash and nothing else changes",
+       "level": "installed"
+      }
+     ]
+    }
+   ],
+   "open": "The install from the npm registry itself was run on macOS only; on Windows and Linux the same packed file was installed on hosted machines, not the registry copy."
+  },
+  {
+   "id": "A35",
+   "clauses": [
+    {
+     "asks": "The task can reconcile a completed publish without duplication",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-registry-journey-b.test.js",
+       "title": "V5-11:424 an uncertain publish is answered by the registry: absent, present, or unknown when it cannot be reached",
+       "level": "installed"
+      },
+      {
+       "file": "tests/trace/b48/l4-staged-release.test.js",
+       "title": "a publish whose acknowledgment was lost is found on the registry and a replay never publishes again",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "Actual release and consumer evidence close the exact approved package",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l4-registry-journey.test.js",
+       "title": "registry integrity, downloaded package and tagged source are the same bytes",
+       "level": "registry"
+      },
+      {
+       "file": "tests/trace/b48/l4-registry-journey.test.js",
+       "title": "a fresh install from the registry works without a source checkout",
+       "level": "registry"
+      },
+      {
+       "file": "tests/trace/b48/l7-release-provenance.test.js",
+       "title": "V5-10:196 V5-10:188 the parity check after publishing read the same version, commit and integrity",
+       "level": "registry"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A36",
+   "clauses": [
+    {
+     "asks": "English intake proceeds directly on the original",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-language.test.js",
+       "title": "V5-20:276 V5-20:257 V5-20:068 V5-20:272 four workers on the English master cause no normalization at all",
+       "level": "installed"
+      },
+      {
+       "file": "tests/cli/w56MatchedJourney.test.js",
+       "title": "english master: direct path, zero normalization calls, nothing stored",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "Work artifacts and coordination are English, and the owner receives a concise Vietnamese report",
+     "tests": [
+      {
+       "file": "tests/cli/w56MatchedJourney.test.js",
+       "title": "generated operational instructions are english while the owner report target stays vietnamese",
+       "level": "replay"
+      },
+      {
+       "file": "tests/trace/b48/l7-installed-language.test.js",
+       "title": "V5-20:066 V5-20:416 the owner report is accepted only in Vietnamese",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A37",
+   "clauses": [
+    {
+     "asks": "The original is preserved, normalization uses at most one LLM call for that master",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-language.test.js",
+       "title": "four workers on the Vietnamese master elect one producer and store one text",
+       "level": "installed"
+      },
+      {
+       "file": "tests/cli/w56MatchedJourney.test.js",
+       "title": "vietnamese master: one reserved normalization, reused on every later request and after restore",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "all English work uses its valid representation",
+     "tests": [
+      {
+       "file": "tests/mission/w93NormalizeRecovery.test.js",
+       "title": "fan-out workers of several sessions read one stored view and the call count stays one",
+       "level": "replay"
+      },
+      {
+       "file": "tests/e2e/journeys/w162InstalledBilingualB.test.js",
+       "title": "a late vietnamese requirement and a compaction keep the stored record and add no normalization call",
+       "level": "installed"
+      }
+     ]
+    },
+    {
+     "asks": "the Vietnamese report matches the requirements",
+     "tests": [
+      {
+       "file": "tests/trace/b48/l7-installed-language.test.js",
+       "title": "V5-20:066 V5-20:416 the owner report is accepted only in Vietnamese",
+       "level": "installed"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A38",
+   "clauses": [
+    {
+     "asks": "The final audit shows verified and outstanding items accurately",
+     "tests": [
+      {
+       "file": "tests/mission/v5ClosureClaimAudit.test.js",
+       "title": "a passing check, a pending check and an unmet deliverable coexist: close-check refuses and lists each distinctly",
+       "level": "replay"
+      },
+      {
+       "file": "tests/mission/a38ClaimAudit.test.js",
+       "title": "evidence recorded as UNKNOWN or unavailable is refused and does not close the claim",
+       "level": "replay"
+      },
+      {
+       "file": "tests/cli/w56OwnerReport.test.js",
+       "title": "a partial worker success cannot be reported as a closed task",
+       "level": "replay"
+      }
+     ]
+    },
+    {
+     "asks": "An actual verified release closes its applicable obligations",
+     "tests": [
+      {
+       "file": "tests/mission/a38ReleaseProofKinds.test.js",
+       "title": "registry proof closes a release that does not require a consumer check",
+       "level": "replay"
+      },
+      {
+       "file": "tests/cli/w56OwnerReport.test.js",
+       "title": "allows an npm release claim only when a post-publish verified release is recorded",
+       "level": "replay"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

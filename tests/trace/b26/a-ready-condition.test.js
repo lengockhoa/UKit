@@ -110,7 +110,7 @@ describe('b26 lane A: the real ready condition from policy, source and execution
     await hook(c.projectRoot, 's1', 'Publish version 1.0.0 of the package.');
     fs.writeFileSync(path.join(c.projectRoot, 'plan.json'), JSON.stringify({ objective: 'ship 1.0.0', milestones: [{ id: 'publish', title: 'publish' }], releaseGates: ['release-verify', 'review'] }));
     expect((await cli(c.projectRoot, 's1', 'plan', 'set', 'plan.json')).code).toBe(0);
-    const guard = () => cli(c.projectRoot, 's1', 'guard', 'npm', 'publish', '--tag', 'latest');
+    const guard = async () => { const r = await cli(c.projectRoot, 's1', 'guard', 'npm', 'publish', '--tag', 'latest'); return { out: r.out.split('\n')[0], code: r.code }; }; // the lines after the verdict explain each missing gate
     const unmet = (missing) => ({ out: `[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: ${missing}). Do not publish.`, code: 1 });
     // source missing: no candidate version on the plan (the guard names the missing plan candidate as "plan")
     expect(await guard()).toEqual(unmet('plan'));

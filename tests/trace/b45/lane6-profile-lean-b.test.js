@@ -1,4 +1,5 @@
 // Batch-45 lane 6, file B of 2 — mixed workstream rows 11-20 (V5-16 hot-path profile 308-319 +
+// @test-serial
 // V5-13 final Lean acceptance 437-440 + V5-12 test-suite/memory feedback 315): measured drives over
 // fresh end-to-end hot-path children (JS runtime + native binary + materially different input),
 // the real prebuild install/loader resolution, the real shipped gates, and the repo's REAL vitest

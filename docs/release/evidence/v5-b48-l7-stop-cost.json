@@ -1,0 +1,434 @@
+{
+ "kind": "ukit-v5-09-stop-cost",
+ "recordedAt": "2026-12-23T02:55:45.639Z",
+ "versions": {
+  "baseline": "5.2.83",
+  "candidate": "5.2.84"
+ },
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "rounds": 5,
+ "workload": "one stopped task with a worker, a job and a review, another task beside it, six turns without progress, a lease change, a development-only and a release task, four legitimate turns",
+ "summary": {
+  "stopPrompt": {
+   "baseline": {
+    "medianMs": 1000,
+    "minMs": 668,
+    "maxMs": 1455
+   },
+   "candidate": {
+    "medianMs": 1180,
+    "minMs": 895,
+    "maxMs": 1547
+   }
+  },
+  "ordinaryPrompt": {
+   "baseline": {
+    "medianMs": 1408,
+    "minMs": 1096,
+    "maxMs": 2948
+   },
+   "candidate": {
+    "medianMs": 2047,
+    "minMs": 1064,
+    "maxMs": 3334
+   }
+  },
+  "reviewStopped": {
+   "baseline": {
+    "medianMs": 1001,
+    "minMs": 821,
+    "maxMs": 1465
+   },
+   "candidate": {
+    "medianMs": 1220,
+    "minMs": 896,
+    "maxMs": 1547
+   }
+  },
+  "journey": {
+   "baseline": {
+    "medianMs": 158466,
+    "minMs": 119505,
+    "maxMs": 284925
+   },
+   "candidate": {
+    "medianMs": 188876,
+    "minMs": 167129,
+    "maxMs": 325224
+   }
+  }
+ },
+ "rows": [
+  {
+   "round": 0,
+   "arm": "baseline",
+   "load": 35.3,
+   "ms": {
+    "stopPrompt": 813,
+    "ordinaryPrompt": 1327,
+    "reviewStopped": 872,
+    "journey": 158466
+   },
+   "counts": {
+    "heldNoProgress": 1,
+    "turnsNoProgress": 6,
+    "heldAfterStop": 0,
+    "heldLegitimate": 3,
+    "refusedLegitimate": 0,
+    "workersStarted": 2,
+    "workersRefused": 5
+   },
+   "outcome": {
+    "stopped": {
+     "git commit -m x": 1,
+     "git push origin main": 1,
+     "npm publish": 1,
+     "npm test": 0
+    },
+    "resumed": {
+     "git commit -m x": 0,
+     "git push origin main": 0,
+     "npm publish": 0,
+     "npm test": 0
+    },
+    "devOnlyClose": 0,
+    "releaseClose": 1,
+    "exactGrant": 0
+   }
+  },
+  {
+   "round": 0,
+   "arm": "candidate",
+   "load": 75.5,
+   "ms": {
+    "stopPrompt": 1180,
+    "ordinaryPrompt": 2047,
+    "reviewStopped": 1180,
+    "journey": 205866
+   },
+   "counts": {
+    "heldNoProgress": 1,
+    "turnsNoProgress": 6,
+    "heldAfterStop": 0,
+    "heldLegitimate": 3,
+    "refusedLegitimate": 0,
+    "workersStarted": 2,
+    "workersRefused": 5
+   },
+   "outcome": {
+    "stopped": {
+     "git commit -m x": 1,
+     "git push origin main": 1,
+     "npm publish": 1,
+     "npm test": 0
+    },
+    "resumed": {
+     "git commit -m x": 0,
+     "git push origin main": 0,
+     "npm publish": 0,
+     "npm test": 0
+    },
+    "devOnlyClose": 0,
+    "releaseClose": 1,
+    "exactGrant": 0
+   }
+  },
+  {
+   "round": 1,
+   "arm": "candidate",
+   "load": 72,
+   "ms": {
+    "stopPrompt": 912,
+    "ordinaryPrompt": 1213,
+    "reviewStopped": 1220,
+    "journey": 188876
+   },
+   "counts": {
+    "heldNoProgress": 1,
+    "turnsNoProgress": 6,
+    "heldAfterStop": 0,
+    "heldLegitimate": 3,
+    "refusedLegitimate": 0,
+    "workersStarted": 2,
+    "workersRefused": 5
+   },
+   "outcome": {
+    "stopped": {
+     "git commit -m x": 1,
+     "git push origin main": 1,
+     "npm publish": 1,
+     "npm test": 0
+    },
+    "resumed": {
+     "git commit -m x": 0,
+     "git push origin main": 0,
+     "npm publish": 0,
+     "npm test": 0
+    },
+    "devOnlyClose": 0,
+    "releaseClose": 1,
+    "exactGrant": 0
+   }
+  },
+  {
+   "round": 1,
+   "arm": "baseline",
+   "load": 71.5,
+   "ms": {
+    "stopPrompt": 668,
+    "ordinaryPrompt": 1408,
+    "reviewStopped": 821,
+    "journey": 119505
+   },
+   "counts": {
+    "heldNoProgress": 1,
+    "turnsNoProgress": 6,
+    "heldAfterStop": 0,
+    "heldLegitimate": 3,
+    "refusedLegitimate": 0,
+    "workersStarted": 2,
+    "workersRefused": 5
+   },
+   "outcome": {
+    "stopped": {
+     "git commit -m x": 1,
+     "git push origin main": 1,
+     "npm publish": 1,
+     "npm test": 0
+    },
+    "resumed": {
+     "git commit -m x": 0,
+     "git push origin main": 0,
+     "npm publish": 0,
+     "npm test": 0
+    },
+    "devOnlyClose": 0,
+    "releaseClose": 1,
+    "exactGrant": 0
+   }
+  },
+  {
+   "round": 2,
+   "arm": "baseline",
+   "load": 46.1,
+   "ms": {
+    "stopPrompt": 1000,
+    "ordinaryPrompt": 1096,
+    "reviewStopped": 1001,
+    "journey": 140632
+   },
+   "counts": {
+    "heldNoProgress": 1,
+    "turnsNoProgress": 6,
+    "heldAfterStop": 0,
+    "heldLegitimate": 3,
+    "refusedLegitimate": 0,
+    "workersStarted": 2,
+    "workersRefused": 5
+   },
+   "outcome": {
+    "stopped": {
+     "git commit -m x": 1,
+     "git push origin main": 1,
+     "npm publish": 1,
+     "npm test": 0
+    },
+    "resumed": {
+     "git commit -m x": 0,
+     "git push origin main": 0,
+     "npm publish": 0,
+     "npm test": 0
+    },
+    "devOnlyClose": 0,
+    "releaseClose": 1,
+    "exactGrant": 0
+   }
+  },
+  {
+   "round": 2,
+   "arm": "candidate",
+   "load": 35.7,
+   "ms": {
+    "stopPrompt": 895,
+    "ordinaryPrompt": 1064,
+    "reviewStopped": 896,
+    "journey": 167129
+   },
+   "counts": {
+    "heldNoProgress": 1,
+    "turnsNoProgress": 6,
+    "heldAfterStop": 0,
+    "heldLegitimate": 3,
+    "refusedLegitimate": 0,
+    "workersStarted": 2,
+    "workersRefused": 5
+   },
+   "outcome": {
+    "stopped": {
+     "git commit -m x": 1,
+     "git push origin main": 1,
+     "npm publish": 1,
+     "npm test": 0
+    },
+    "resumed": {
+     "git commit -m x": 0,
+     "git push origin main": 0,
+     "npm publish": 0,
+     "npm test": 0
+    },
+    "devOnlyClose": 0,
+    "releaseClose": 1,
+    "exactGrant": 0
+   }
+  },
+  {
+   "round": 3,
+   "arm": "candidate",
+   "load": 51.3,
+   "ms": {
+    "stopPrompt": 1344,
+    "ordinaryPrompt": 2149,
+    "reviewStopped": 1346,
+    "journey": 325224
+   },
+   "counts": {
+    "heldNoProgress": 1,
+    "turnsNoProgress": 6,
+    "heldAfterStop": 0,
+    "heldLegitimate": 3,
+    "refusedLegitimate": 0,
+    "workersStarted": 2,
+    "workersRefused": 5
+   },
+   "outcome": {
+    "stopped": {
+     "git commit -m x": 1,
+     "git push origin main": 1,
+     "npm publish": 1,
+     "npm test": 0
+    },
+    "resumed": {
+     "git commit -m x": 0,
+     "git push origin main": 0,
+     "npm publish": 0,
+     "npm test": 0
+    },
+    "devOnlyClose": 0,
+    "releaseClose": 1,
+    "exactGrant": 0
+   }
+  },
+  {
+   "round": 3,
+   "arm": "baseline",
+   "load": 71.9,
+   "ms": {
+    "stopPrompt": 1228,
+    "ordinaryPrompt": 2948,
+    "reviewStopped": 1253,
+    "journey": 276455
+   },
+   "counts": {
+    "heldNoProgress": 1,
+    "turnsNoProgress": 6,
+    "heldAfterStop": 0,
+    "heldLegitimate": 3,
+    "refusedLegitimate": 0,
+    "workersStarted": 2,
+    "workersRefused": 5
+   },
+   "outcome": {
+    "stopped": {
+     "git commit -m x": 1,
+     "git push origin main": 1,
+     "npm publish": 1,
+     "npm test": 0
+    },
+    "resumed": {
+     "git commit -m x": 0,
+     "git push origin main": 0,
+     "npm publish": 0,
+     "npm test": 0
+    },
+    "devOnlyClose": 0,
+    "releaseClose": 1,
+    "exactGrant": 0
+   }
+  },
+  {
+   "round": 4,
+   "arm": "baseline",
+   "load": 44.9,
+   "ms": {
+    "stopPrompt": 1455,
+    "ordinaryPrompt": 2601,
+    "reviewStopped": 1465,
+    "journey": 284925
+   },
+   "counts": {
+    "heldNoProgress": 1,
+    "turnsNoProgress": 6,
+    "heldAfterStop": 0,
+    "heldLegitimate": 3,
+    "refusedLegitimate": 0,
+    "workersStarted": 2,
+    "workersRefused": 5
+   },
+   "outcome": {
+    "stopped": {
+     "git commit -m x": 1,
+     "git push origin main": 1,
+     "npm publish": 1,
+     "npm test": 0
+    },
+    "resumed": {
+     "git commit -m x": 0,
+     "git push origin main": 0,
+     "npm publish": 0,
+     "npm test": 0
+    },
+    "devOnlyClose": 0,
+    "releaseClose": 1,
+    "exactGrant": 0
+   }
+  },
+  {
+   "round": 4,
+   "arm": "candidate",
+   "load": 38,
+   "ms": {
+    "stopPrompt": 1547,
+    "ordinaryPrompt": 3334,
+    "reviewStopped": 1547,
+    "journey": 185650
+   },
+   "counts": {
+    "heldNoProgress": 1,
+    "turnsNoProgress": 6,
+    "heldAfterStop": 0,
+    "heldLegitimate": 3,
+    "refusedLegitimate": 0,
+    "workersStarted": 2,
+    "workersRefused": 5
+   },
+   "outcome": {
+    "stopped": {
+     "git commit -m x": 1,
+     "git push origin main": 1,
+     "npm publish": 1,
+     "npm test": 0
+    },
+    "resumed": {
+     "git commit -m x": 0,
+     "git push origin main": 0,
+     "npm publish": 0,
+     "npm test": 0
+    },
+    "devOnlyClose": 0,
+    "releaseClose": 1,
+    "exactGrant": 0
+   }
+  }
+ ]
+}

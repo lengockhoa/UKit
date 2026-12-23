@@ -239,6 +239,8 @@ mod tests {
     #[test]
     fn strips_comments_but_keeps_literals() {
         assert_eq!(strip_comments("a // x\nb /* y */ c"), "a \nb  c");
+        // a lone star or slash does not end a block comment
+        assert_eq!(strip_comments("a /* x * y / z */ b"), "a  b");
         assert_eq!(
             strip_comments("'// no' \"/* no */\" `// no ${x /* c */}`"),
             "'// no' \"/* no */\" `// no ${x /* c */}`"

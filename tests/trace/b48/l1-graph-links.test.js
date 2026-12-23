@@ -26,7 +26,7 @@ describe('dependencies without a relative import', () => {
   it('UVE:584 UVE:585 a name that is no file, builtin or package is reported as unknown and never read as independence', async () => {
     const p = await passed({ 'package.json': '{"name":"r","type":"module","imports":{"#v":"./src/v.js"}}\n', [A]: t("import { v } from '#v';", 'v') });
     const r = await p.status({ 'src/v.js': 'export const v = 2;\n' }); expect([r.a, r.o]).toEqual(['required', 'unaffected']); expect(r.why).toContain(`import "#v" in ${A} is no known file or package`);
-    p.git('add', '-A'); p.git('commit', '-qm', 'committed'); const c = await p.plan(); expect(c.changed).toEqual([]); expect([c.files[A].status, c.files[O].status]).toEqual(['required', 'unaffected']); // committing the edit does not hide it
+    p.git('add', '-A'); p.git('commit', '-qm', 'committed'); const c = await p.plan(); expect([c.changed, c.unverified]).toEqual([['src/v.js'], ['src/v.js']]); expect([c.files[A].status, c.files[O].status]).toEqual(['required', 'unaffected']); // committing the edit does not hide it
   }, 240_000);
 
   it('UVE:574 a new file reaches every test that depends on a directory listing, directly, through a module or through a bundler glob', async () => {

@@ -1,4 +1,5 @@
 // @test-size medium
+// @test-serial
 // Batch 46, lane 8, file B (rows 11-20 of lane8-rows.json — the ten V5-19 rows). LIVE class: every
 // driving case below runs the INSTALLED 5.2.83 CLI/package from a real `npm i -g` install of the
 // pinned published candidate into a clean temp consumer — the append-only segment store

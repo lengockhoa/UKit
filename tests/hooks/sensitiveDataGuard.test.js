@@ -246,6 +246,15 @@ describe('sensitive-data-guard.sh — secret file reads (PreToolUse Read/Grep)',
     expect(result.status).toBe(2);
   });
 
+  it('applies to the input shapes omp sends: `path`, a line selector and a `;` list (observed live, omp 18.20.0)', async () => {
+    const run = (tool_name, tool_input) => runHook({ hook_event_name: 'PreToolUse', tool_name, tool_input });
+    for (const p of ['/x/.env', '/x/.env:1-5', '.env.local:raw', 'src;.env', 'keys/id_rsa:10+3,20-30']) {
+      expect((await run('Read', { path: p })).status, p).toBe(2);
+      expect((await run('Grep', { path: p, pattern: 'a' })).status, p).toBe(2);
+    }
+    for (const p of ['src/cart.js:1-1', 'src;tests', '.env.example:1-5', 'https://example.com/.env']) expect((await run('Read', { path: p })).status, p).toBe(0);
+  });
+
   it('blocks Grep whose pattern embeds a secret literal', async () => {
     const result = await runHook(grepPayload('/project/src', FAKE_OPENAI_KEY), { projectRoot: tempRoot });
     expect(result.status).toBe(2);

@@ -1,3 +1,4 @@
+// @test-serial
 // lane3-measure-b.test.js — b43 LANE 3 (class=measure), deep-pool rows 11-20 in lane order.
 // Every driving it() runs the real entry points for its row (speed-compare gates, native prebuilds
 // + parity harness, test-batches machinery) and asserts the measured/logged outcomes.

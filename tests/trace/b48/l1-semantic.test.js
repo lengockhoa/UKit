@@ -62,15 +62,16 @@ describe('model suggestions around a deterministic plan', () => {
     expect(asked).toEqual(['tests/zz-billing-refund.test.js', 'tests/zz-refund.test.js', ...many.slice(0, 6)]);
   });
 
-  it('UVE:722 UVE:723 UVE:728 UVE:181 UVE:183 UVE:184 UVE:187 UVE:188 one request to the configured gateway names project files only, without contents, credentials files or places outside the project', async () => {
+  it('UVE:722 UVE:723 UVE:728 UVE:181 UVE:183 UVE:184 UVE:187 UVE:188 one request to the configured gateway names project files only, with short excerpts of the changed ones and never credentials files, secrets or places outside the project', async () => {
     const secret = ['AKIA', 'IOSFODNN7', 'EXAMPLE'].join('');
     const g = await gateway(add());
     const p = await scene({ 'src/credentials.js': src('k'), 'src/open.js': src('open') }, { edit: { 'src/session.js': src('session', secret), 'src/credentials.js': src('k', secret), 'src/open.js': src('open', 'edited') } });
     const plan = await p.plan(g); expect(plan.changed).toEqual(['src/credentials.js', 'src/open.js', 'src/session.js']);
     expect(g.seen).toHaveLength(1); const [r] = g.seen;
     expect([r.url, r.body.model, r.state.paths, [...r.state.tests].sort()]).toEqual(['/v1/chat/completions', 'unic-decision', ['src/open.js', 'src/session.js'], Object.keys(plan.files).filter((f) => plan.files[f].status !== 'required').sort()]);
-    for (const hidden of [secret, 'credentials', p.root, p.home, GATEWAY_KEY, 'edited']) expect(r.text).not.toContain(hidden);
-    expect(Object.keys(r.state).sort()).toEqual(['boundary', 'excerpts', 'paths', 'stateVersion', 'symbols', 'tests']); expect(r.state.excerpts).toEqual({});
+    for (const hidden of [secret, 'credentials', p.root, p.home, GATEWAY_KEY]) expect(r.text).not.toContain(hidden);
+    expect(Object.keys(r.state).sort()).toEqual(['boundary', 'excerpts', 'paths', 'stateVersion', 'symbols', 'testExcerpts', 'tests']); expect(Object.keys(r.state.excerpts)).toEqual(['src/open.js']); // the file that holds a secret is named without its text
+    expect(r.state.excerpts['src/open.js']).toContain('// edited'); for (const x of [...Object.values(r.state.excerpts), ...Object.values(r.state.testExcerpts)]) expect(x.length).toBeLessThanOrEqual(1500);
   }, 120_000);
 
   it('UVE:724 UVE:198 an answer is reused while the changed content is the same and asked again when it is not', async () => {
@@ -79,7 +80,7 @@ describe('model suggestions around a deterministic plan', () => {
     expect([g.seen.length, first.semantic.cached, again.semantic.cached]).toEqual([1, false, true]);
     expect([statuses(again), again.semantic.modelId]).toEqual([statuses(first), 'judge-7']);
     await p.edit({ 'src/session.js': src('session', 'edited once more') }); // same names, other bytes
-    expect((await p.plan(g)).semantic).toMatchObject({ cached: false, contextDigest: first.semantic.contextDigest }); expect(g.seen).toHaveLength(2);
+    const other = (await p.plan(g)).semantic; expect(other).toMatchObject({ status: 'applied', cached: false }); expect(other.contextDigest).not.toBe(first.semantic.contextDigest); expect(g.seen).toHaveLength(2); // the excerpt is part of what was asked
     fs.writeFileSync(p.store, '{"schemaVersion":1,"byDigest":{'); // a torn store is only a miss
     expect((await p.plan(g)).semantic).toMatchObject({ status: 'applied', cached: false }); expect(g.seen).toHaveLength(3);
   }, 180_000);

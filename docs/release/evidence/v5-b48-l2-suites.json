@@ -1,0 +1,2744 @@
+{
+ "schema": 1,
+ "kind": "uve-suites",
+ "node": "v22.22.1",
+ "platform": "darwin-arm64",
+ "runs": [
+  {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "dirty": "",
+   "started": "2026-12-22T16:09:05.459Z",
+   "ended": "2026-12-22T16:35:26.327Z",
+   "files": 334
+  },
+  {
+   "commit": "a07cf10a8f91db42f5a917952da93d27b993ee42",
+   "dirty": "",
+   "started": "2026-12-22T16:51:55.302Z",
+   "ended": "2026-12-22T17:05:52.943Z",
+   "files": 8
+  },
+  {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "dirty": "",
+   "started": "2026-12-23T00:02:17.400Z",
+   "ended": "2026-12-23T00:07:21.832Z",
+   "files": 92
+  }
+ ],
+ "note": "8 files per fresh vitest process, two workers. Files that failed in the first run were fixed and run again; the second run also covers the files that changed since. The third run repeats the selection, cache, isolation, concurrency, cancellation, damage and update suites after the last engine change.",
+ "failedInFirstRun": [
+  {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "file": "tests/index/playbookFeatureImplementation.test.js",
+   "failures": [
+    {
+     "title": "feature-implementation route end-to-end (BL-020) case 2 (contract): feature-implementation.md ships the DRAFTS body verbatim + format anchors",
+     "why": "AssertionError: expected '---\\nid: feature-implementation\\nlane…' to be '---\\nid: feature-implementation\\nlane…' // Object.is equality"
+    }
+   ]
+  },
+  {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "file": "tests/index/playbookRouting.test.js",
+   "failures": [
+    {
+     "title": "small-feature fast path end-to-end (BL-010) case 2 (contract): small-feature.md ships the DRAFTS §small-feature body verbatim",
+     "why": "AssertionError: expected '---\\nid: small-feature\\nlanes: [local…' to be '---\\nid: small-feature\\nlanes: [local…' // Object.is equality"
+    }
+   ]
+  },
+  {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "file": "tests/trace/b48/l2-conservative-triggers.test.js",
+   "failures": [
+    {
+     "title": "UVE part 2: dynamic behaviour stays conservatively covered UVE-P2:L063 a workspace package consumed by its package name is covered although no import edge leads to it",
+     "why": "AssertionError: expected 'shared-input-changed: packages/rates/…' to contain 'workspace package'"
+    }
+   ]
+  }
+ ],
+ "files": {
+  "tests/bench/uveBenchmarkLeakage.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/bench/uveBenchmarkScorer.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/bench/uveShadowConfirm.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/advisorIntentRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 67,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/advisoryRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 37,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/advisoryWaitingRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 24,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/buildIndexArchetypes.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/c91IndexCliDrift.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/c91SpecGuards.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/c91UnicGateway.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/c91VerifyContext.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/c97ExternalSpecPaths.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/cargoDependents.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/classMethodParent.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/crossCheckMatrix.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 29,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/delegationAdvice.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/editGraph.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 23,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/embedFailureBuild.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/embedFailureMatrix.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 37,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/embedLock.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/embedLockNoLink.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/embedLockRace.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/embedPrecedence.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/expectedSourceProvenance.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/fallbackSearch.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/featureSpecRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/fixLoopEscalation.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 24,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/fixNounOutputSpecReadOnly.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 68,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/gitHooks.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/handoffHelperEntrypoints.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/impactCallers.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/impactCatalog.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/impactContext.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/importBoostAnchor.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/importsPolyglot.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/indexCoreParity.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 28,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/indexDiscoveryLiveness.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 20,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/indexIncrementalRefresh.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/indexing.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 83,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/interjectionTaskContinuity.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/laneDevCorpus.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 46,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/laneParity.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/parityCloneRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 22,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookArchitectureDecision.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookAutonomousRun.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookAutopilotFull.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookDelivery.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookFeatureImplementation.test.js": {
+   "commit": "a07cf10a8f91db42f5a917952da93d27b993ee42",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookHillclimb.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookInstructionAuditCompeting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 32,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookInstructionAuditOverMatch.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 26,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookInstructionAuditProductDomain.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 36,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookInstructionAuditQualified.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 24,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookInstructionAuditRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 28,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookInstructionAuditRoutingGuard.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 38,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookInstructionAuditSentence.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 26,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookMigration.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookPerformance.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 28,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookPrototype.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookRefactor.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookRegistry.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 290,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookRelease.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookRouteReview.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookRouting.test.js": {
+   "commit": "a07cf10a8f91db42f5a917952da93d27b993ee42",
+   "status": "passed",
+   "passed": 20,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookRuntimeForensics.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookSessionPickup.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookShipping.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookSkillEvaluation.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookStandingConditional.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookSubPlaybooks.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookSymptomRoute.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookVerification.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/playbookWorktreeCleanup.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/polyglotLinearity.runtime.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/polyglotLinearity.src.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/polyglotRust.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 26,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/polyglotSymbols.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 22,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/projectIntel.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 25,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/projectIntelExport.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/projectIntelIdentity.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/projectIntelStatusModel.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/projectIntelligenceRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 28,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/queryFusionFlag.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/queryIndexRobustness.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/queryRanking.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/queryVocabularyExpansion.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/relatedTestsRobustness.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/renameConcurrentQuery.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/resolvedRouteContract.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 37,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/retrieverTelemetry.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/reviewPanelAggregateCli.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/reviewPolicy.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 24,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/reviewVerdictCli.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/reviewVerdictReceipt.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/round2Bugs.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 20,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/round3Bugs.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/round4Bugs.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/round5Bugs.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/round7Bugs.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/round8Bugs.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/round9Bugs.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/routeCatalog.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 32,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/routeCatalogRust.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 35,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/routeResolver.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 21,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/routeTaskAtomicWrites.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/routeTaskLimits.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/routeTaskRiskEscalation.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 22,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/routeTaskUserLayer.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/routingOrchestration.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 34,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/rustSkillGuidance.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/s35CargoPlanHardening.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/s35TriageCacheCargo.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/s35TriageCargoCommand.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/s35TriageCargoThrow.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/safePatchConcurrent.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/scanScope.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/semanticLane.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 32,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/semanticLaneGateway.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/semanticLaneGeneration.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 43,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/semanticLaneOptIn.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/semanticLaneRebuild.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/semanticLaneRound2.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/semanticQueryCache.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/sensitivePath.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 20,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/sessionHistoryExtractor.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/sessionHistoryRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/sidecarDecision.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 25,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/skillRouterLiveness.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/sqlSymbols.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/symbolCoverage.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 25,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/symbolOutline.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/symbolResolution.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/taskIdentityContinuity.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/taskInstanceRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/taskKindCompletion.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/taskRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 68,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/taskRoutingAutonomy.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/taskRoutingLanes.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 30,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/technicalIntelligenceRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 27,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/testBatchesAffinity.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/tierSelection.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/unicDecision.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 23,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/unicDecisionCircuit.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/postEditSelectionOptIn.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/postEditSelectionParity.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveAdversarial.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 40,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveAuthority.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveCachedSafety.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveCliRun.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveConcurrentRuns.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveCoverage.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveCoverageLane.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveDiscoveryConfig.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveEmptyInventory.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveEvidence.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 21,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveFlakyPolicy.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveFullRunFrozenKeys.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveGateCli.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveGateEvaluate.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 20,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveGatePlatform.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveGateSupersede.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 26,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveGeneratedPaths.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveMidRunInvalidation.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveNativeReal.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uvePlanInvariant.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uvePrebuiltKey.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveRankOrder.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveReceiptGate.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveResources.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 24,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveSafetyPolicy.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 1,
+   "failures": []
+  },
+  "tests/index/uve/uveSemanticLane.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveTriggers.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 28,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveTrust.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 25,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/uveVerificationPlanContract.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/w181Classification.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/w181EvidenceReuse.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/w181RankFeatures.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/w181SemanticLane.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/w182ProtocolContract.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/w182ResourceHygiene.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/w182WorkerProcess.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/w191Receipt.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/w191Selection.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/w55EvidenceReuse.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uve/w59WinCoordinator.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uveCoordinator.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uveMemory.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uvePreflight.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uveRank.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uveRunSuite.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uveSemantic.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 31,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uveSlots.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uveWorkerOrphanSafety.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uveWorkerProtocol.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 40,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/uveWorkerReceipts.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/v3RouteCorpus.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/v506RustDetectionCluster.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/v518SourceIntel.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/verificationMap.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 26,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/verificationPlan.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 24,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/verificationPlanCargo.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w101CargoFinalGate.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w104PlaybookRuleEffect.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w105PlaybookRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w105SkillBoundaries.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w107EditScopePreservation.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w136SpeedBottleneck.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w171CargoEngineSingle.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w171CargoReuse.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w171CargoWorkflowImpact.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w20NoSkillPlaybook.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w36CargoWorkflow.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w36LeanRefactorControls.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 26,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w36LeanRefactorRouting.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w37EditPreconditions.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w37IndexIdentity.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w42PlaybookActivation.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 19,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w46DiscoveryCallers.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w46EditScope.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w46ParserPrecision.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w58CargoEntry.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w65SourceFidelity.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w67BatchResources.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w73CargoDispatch.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w73PlaybookProvenance.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w78LandScopeGuard.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w78TestRunConcurrency.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w83CargoVerification.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w83PlaybookGuidance.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 18,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w84CargoDiscovery.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 29,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w88EditScope.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 21,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w88IndexIdentity.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w91EligibilitySpeed.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 21,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w96InstalledIndexWorkload.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w97PlaybookCallers.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/w97PlaybookFallback.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/worktreeRound9Bugs.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/index/worktreeSnapshot.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/buildAllLocal.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/impactCheckpoint.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/impactLockOwner.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/impactParity.js.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/impactParity.native.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/impactRecovery.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/impactRenameRace.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/impactScopedUncertainty.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/nativeAdoptionParity.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/nativeBoundaryDecision.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/nativeGrep.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/nativeHash.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/nativeStrip.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/prebuildRenameRace.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/prebuildsInstall.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 32,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/prebuildsPackaging.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/prebuildsPipeline.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/prebuildsRecoveryV5Close.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/protocolV2.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w101PrebuildMatrix.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w101ProtocolParity.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w111PrebuildClean.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w133CompilerFreeConsumer.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w141CandidateScope.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w141NativeBench.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w141NativeCaller.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w160NativeTraceRecord.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w183Distribution.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w58NativeSelection.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 15,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w59WinPersistence.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w59WinPlatform.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w71NativeOldNew.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w77PrebuildConcurrency.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w88NativeBoundary.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 16,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w88PrebuildEvidence.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/native/w91NativeChoice.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/testBatchesAudit.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/testBatchesCargo.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/testBatchesFailFirst.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 20,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/testBatchesPlan.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/testBatchesRun.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/testBatchesScenarios.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/testBatchesSizePlan.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/testBatchesSpeedups.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/testBatchesSplit.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/testBatchesTimeBudget.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/testBatchesVerdict.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/testBatchesWorkers.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/w153BatchRam.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/w34BatchVerdict.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/w44BatchResources.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 14,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/w54BatchProof.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/scripts/w55BatchVerdictPrereq.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b22/uveNonExecutedExplanations.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b22/uvePreflightEnvironmentClasses.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b22/uveRankHarness.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b22/uveSemanticRole.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b22/uveStatusAuthority.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b22/uveUpdatePreservesState.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b23/uveEnvValueKey.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b23/uveKeyedIntegrity.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b23/uveNonExecutedBothClasses.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b23/uvePredictivePriority.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 7,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b23/uveStoreSecurityBoundaries.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-adapters.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-change.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-cleanup.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-concurrent.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-conservative-triggers.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-director.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-discovery.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-fault-campaign.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 29,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-fresh-inputs.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-language.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 11,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-lean.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-long-run.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-platform-record.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 1,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-platform.test.js": {
+   "commit": "a07cf10a8f91db42f5a917952da93d27b993ee42",
+   "status": "passed",
+   "passed": 9,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-preflight.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 5,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-ranking.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-release-dag.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-release-rehearsal.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-release-security.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-release-substitute.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-report.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 17,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-review-scope.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-rollback.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 2,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-scheduling.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 12,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-semantic-live.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 21,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-semantic.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 10,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-shadow-gate.test.js": {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "status": "passed",
+   "passed": 13,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-startup.test.js": {
+   "commit": "a07cf10a8f91db42f5a917952da93d27b993ee42",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-test-deletions.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 3,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-time-wrapper.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-trust.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 6,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-warm.test.js": {
+   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "status": "passed",
+   "passed": 4,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  },
+  "tests/trace/b48/l2-scale.test.js": {
+   "commit": "a07cf10a8f91db42f5a917952da93d27b993ee42",
+   "status": "passed",
+   "passed": 8,
+   "failed": 0,
+   "skipped": 0,
+   "failures": []
+  }
+ }
+}

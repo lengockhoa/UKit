@@ -2,7 +2,7 @@
 // without an import edge, the toolchain, and the verification policy itself. Pure readers: nothing here writes or runs a test.
 //
 // A test whose sources touch state UVE cannot fingerprint (network, child processes, the filesystem, clock, randomness, host)
-// is never reusable, unless the project declares why reuse is safe in .ukit/storage/test-batches.json:
+// is never reusable, unless every file it reads is named by a literal path (those are hashed) or the project declares why reuse is safe in .ukit/storage/test-batches.json:
 //   "evidenceContracts": { "tests/x.test.js": { "allow": { "network": "talks to the pinned stub only" },
 //                                              "externals": { "billing-api": "v3" }, "inputs": ["data/prices.json"] } }
 // The whole contract enters the fingerprint; "network" also needs a versioned `externals` entry and "filesystem" needs `inputs`.
@@ -20,7 +20,10 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); }
 
 const PROCESS_PKG = /^(?:child_process|worker_threads|cluster|execa|cross-spawn|node-pty|zx)$/;
 const NETWORK_PKG = /^(?:net|tls|dns|dns\/promises|http|https|http2|dgram|axios|undici|node-fetch|got|ky|superagent|supertest|ws|socket\.io-client|pg|mysql2?|redis|ioredis|mongodb|mongoose|kafkajs|amqplib|nodemailer|@prisma\/client|@aws-sdk\/.+|playwright|@playwright\/test|puppeteer)$/;
-const FILES_PKG = /^(?:fs|fs\/promises|fs-extra|graceful-fs|sqlite|better-sqlite3|glob|fast-glob|globby|chokidar)$/;
+const FILES_PKG = /^(?:fs|fs\/promises|fs-extra|graceful-fs|sqlite|better-sqlite3|glob|fast-glob|globby|tinyglobby|chokidar|vm|bun|jiti|cosmiconfig|eslint|typescript|vite|esbuild|rollup|webpack|sass|postcss)$/; // directly, or by compiling and loading project files
+/** True for a module that lets code read project files or run programs without an import edge that says which. */
+export const readsFiles = (spec) => { const name = spec.replace(/^node:/, ''); return PROCESS_PKG.test(name) || FILES_PKG.test(name); };
+const NAMED_READ_RE = /\b(?:readFileSync|existsSync)\(\s*new\s+URL\([^)]*import\.meta\.url\s*\)/g;
 const TEXT_RULES = {
   js: [
     ['network', /\bfetch\s*\(|\bnew\s+(?:WebSocket|EventSource|XMLHttpRequest)\b/],
@@ -49,8 +52,8 @@ const langOf = (f) => (/\.py$/.test(f) ? 'py' : /\.rs$/.test(f) ? 'rs' : /\.[cm]
 // Component formats carry imports the index does not follow, so their closure is not known.
 const OPAQUE_RE = /\.(?:vue|svelte|astro|mdx)$/;
 
-/** { states: [[class, detail]], envNames: [], dynamicEnv: bool } for one source text. */
-export function externalStateOf(rel, text, packages = []) {
+/** { states: [[class, detail]], envNames: [], dynamicEnv: bool } for one source text. `named`: every file it reads is known by path. */
+export function externalStateOf(rel, text, packages = [], named = false) {
   const lang = langOf(rel);
   const states = new Map(); const envNames = new Set();
   if (!lang || text == null) return { states: [], envNames: [] };
@@ -58,12 +61,12 @@ export function externalStateOf(rel, text, packages = []) {
   if (lang === 'js') {
     for (const spec of packages) {
       const name = spec.replace(/^node:/, '');
-      for (const [cls, re] of [['process', PROCESS_PKG], ['network', NETWORK_PKG], ['filesystem', FILES_PKG]]) if (re.test(name) && !states.has(cls)) states.set(cls, `imports ${spec}`);
+      for (const [cls, re] of [['process', PROCESS_PKG], ['network', NETWORK_PKG], ['filesystem', FILES_PKG]]) if (re.test(name) && !states.has(cls) && !(named && cls === 'filesystem')) states.set(cls, `imports ${spec}`);
     }
     // A literal environment read is an input like any other; anything else done with process.env cannot be enumerated.
     const rest = text.replace(/\b(?:process|import\.meta)\.env(?:\.([A-Za-z_]\w*)|\[\s*(['"])([^'"]+)\2\s*\])/g, (_m, a, _q, b) => { envNames.add(a ?? b); return ''; });
     if (/\b(?:process|import\.meta)\.env\b/.test(rest)) states.set('environment', 'reads process.env dynamically');
-    if (/\bimport\.meta\.glob\b|\bnew\s+URL\s*\([^)]*import\.meta\.url/.test(text)) states.set('filesystem', states.get('filesystem') ?? 'loads files relative to import.meta.url');
+    if (/\bimport\.meta\.glob\b|\bnew\s+URL\s*\([^)]*import\.meta\.url/.test(named ? text.replace(NAMED_READ_RE, '') : text)) states.set('filesystem', states.get('filesystem') ?? 'loads files relative to import.meta.url');
   }
   return { states: [...states], envNames: [...envNames].sort() };
 }
@@ -146,10 +149,13 @@ export const policyFingerprint = () => (policyMemo ??= sha(POLICY_FILES.map((f) 
 
 const SETUP_RE = /(?:^|\/)(?:setup|globalSetup|global-setup|test-setup|setupTests|vitest\.setup|jest\.setup)[^/]*\.[cm]?[jt]sx?$/;
 
+/** A file that configures the test runner or runs before the tests, by its name. */
+export const isRunnerInput = (f) => DISCOVERY_RE.test(f) || SETUP_RE.test(f);
+
 // A configuration file is only as fixed as the plugins and setup files it names: every project file one of its strings resolves to
 // counts as configuration, and so on through those files.
 function configFiles(files, hasher) {
-  const known = new Set(files); const out = new Set(files.filter((f) => DISCOVERY_RE.test(f) || SETUP_RE.test(f)));
+  const known = new Set(files); const out = new Set(files.filter(isRunnerInput));
   const queue = [...out].map((f) => [f, hasher.text(f)]);
   for (const f of files) if (path.posix.basename(f) === 'package.json') { const j = (() => { try { return JSON.parse(hasher.text(f)); } catch { return null; } })(); if (j?.jest || j?.vitest) queue.push([f, JSON.stringify([j.jest, j.vitest])]); }
   while (queue.length) {
@@ -181,7 +187,7 @@ export function commonInputs(root, hasher, runner = {}) {
 }
 
 /** Extra inputs of one test: { ok, reason?, packages, env: names, contract, inputs, sources }. */
-export function externalInputs(root, testFile, closure, { hasher, packages = new Map(), contract = null }) {
+export function externalInputs(root, testFile, closure, { hasher, packages = new Map(), reader = null, contract = null }) {
   const out = { ok: true, packages: {}, env: [], contract: contract ?? null, inputs: {}, sources: {} };
   const refuse = (reason) => { if (out.ok) Object.assign(out, { ok: false, reason }); }; // the first reason is reported; hashing still completes
   const lang = langOf(testFile);
@@ -193,7 +199,7 @@ export function externalInputs(root, testFile, closure, { hasher, packages = new
   for (const f of [...scan].sort()) {
     if (OPAQUE_RE.test(f)) refuse(`${f} is a component file whose own imports are not indexed`);
     const specs = [...(packages.get(f) ?? [])];
-    const s = externalStateOf(f, hasher.text(f), specs);
+    const s = externalStateOf(f, hasher.text(f), specs, Boolean(reader?.(f)?.reads));
     for (const [cls, what] of s.states) if (!states.has(cls)) states.set(cls, `${what} in ${f}`);
     for (const n of s.envNames) env.add(n);
     if (langOf(f) !== 'js') continue;

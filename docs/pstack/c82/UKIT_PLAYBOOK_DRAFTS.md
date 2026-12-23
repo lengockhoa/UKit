@@ -92,8 +92,9 @@ If the user says "new task", re-route — do not treat the message as the next s
    a sibling already reaches (DB, API, UI column, export) so the goal works end
    to end — an FE field that must save needs BE + DB; no precedent → recommend.
 Tests: plan them before writing — expected cases (parametrize expanded), new cases
-in one focused file within budget, fixtures torn down. After the last edit run the
-tests of every path you touched (the budget limits where new tests go, not which
+in one focused file within budget, fixtures torn down. After the last edit run
+`node .claude/ukit/index/test-batches.mjs run --changed`: it picks the tests of
+every path you touched (the budget limits where new tests go, not which
 affected tests run); skip a rerun only when no edit since then can change it.
 Reply: what was added, where it is wired, the result the user gets (shown
 working), what their goal still lacks → a concrete recommendation.
@@ -160,8 +161,9 @@ Clone/exact copy ("nhân bản X", "y chang", QAS→PRD) → list every source i
 first (files, migrations; DB tables/columns/indexes/functions/views, live when
 reachable), build all, diff vs source, close each gap before replying.
 Tests: plan category, case count, focused files within budget, fixture
-teardown, data isolated before import (testing-quality); full suite via
-test-batches.mjs run.
+teardown, data isolated before import (testing-quality); after the
+last edit `node .claude/ukit/index/test-batches.mjs run --changed` picks
+the affected tests; full suite: same command without --changed.
 Reply: what changed, the result the user gets (shown working), the evidence,
 what their goal still lacks → a concrete recommendation.
 Ask the human only for irreversible writes, a real preference call or a dead
@@ -218,9 +220,10 @@ If the user says "new task", re-route — do not treat the message as the next s
    Other cause met on the way, behaviour stated by code/tests/docs, local fix →
    fix + report it with its impact (crash, hang, wrong data); crash/hang with
    unstated output → smallest guard, named as an assumption; other product
-   choices or irreversible steps → report with options. No repo-wide scan. Rerun
-   repro + affected tests once, after the last edit — an in-scope failure
-   reopens the list; "not verified" on a reachable path = not done. Before
+   choices or irreversible steps → report with options. No repo-wide scan. After the
+   last edit: the repro, then `node .claude/ukit/index/test-batches.mjs run --changed`
+   (picks the affected tests) — an in-scope failure reopens the list;
+   "not verified" on a reachable path = not done. Before
    replying, do what you'd recommend and can safely do now (fix a test command
    you worked around); leave only owner-only items.
 6. Keep the rejected hypotheses — one line each, why ruled out. When rejections on

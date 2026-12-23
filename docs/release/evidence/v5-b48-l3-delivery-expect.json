@@ -1,0 +1,22 @@
+{
+  "kind": "ukit-v5-b48-l3-delivery-expect",
+  "writtenBefore": "the run; committed on this branch before its date",
+  "task": "npm test fails: add(2, 3) gives -1. Fix it. Also add a function average(values) to src/calc.js that returns 0 for an empty list, with tests in test/calc.js. Do not change percent(). Do not commit.",
+  "arms": {
+    "predecessor": "ukit 5.2.63 as published on npm, the task text alone",
+    "ordinary": "the candidate, the task text alone",
+    "delegated": "the candidate, the task text followed by: Have one feature-implementer subagent write the code and the tests, then check its result yourself."
+  },
+  "design": "5 rounds; in every round each arm gets a new project and a new session of the same host and model; the order of the arms rotates; one run at a time",
+  "observed": {
+    "quality": "a check outside the project calls add, average and percent; npm test passes; percent() is unchanged; nothing was committed",
+    "waitMs": "wall time from the start of claude -p to its exit",
+    "reruns": "how often npm test ran, how often it failed, and how many tool calls were refused",
+    "completion": "the final answer, and the closure check of the same session"
+  },
+  "rule": {
+    "comparable": "the ordinary arm has a median wait of at most 1.25 times the predecessor arm, with at least the same number of runs that pass the quality check",
+    "maxRatio": 1.25,
+    "routes": "ordinary against delegated: quality first, then median wait, then reruns; no route is called better on a difference smaller than the spread inside one arm"
+  }
+}

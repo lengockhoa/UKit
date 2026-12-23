@@ -83,7 +83,7 @@ const LEAN_ORDER_VERB_RE = /\b(?:consolidate|de-?duplicate|dedupe|merge|remove|d
 // A read-only ask about dead/duplicated code ("list it, do not change anything") never takes a mutating playbook.
 const READ_ONLY_ASK_RE = /\b(?:do\s+not|don['’]?t|dont|without)\s+(?:change|chang(?:e|ing)|modify|modifying|edit|editing|touch|touching|delete|deleting|remove|removing)\b|\bread[- ]only\b|(?<![\p{L}\p{N}_])(?:đừng|không\s+được)\s+(?:sửa|xóa|xoá|thay\s+đổi)(?![\p{L}\p{N}_])/iu;
 const REFACTOR_TRIGGER_RE = /\b(extract|rename|restructure|refactor|split|move (?:this|the) (?:function|module|file|class|logic))\b/i;
-const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?))\b/i;
+const DATA_MOVE_RE = /\b(schema|tables?|columns?|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?)|migrat(?:e|ing) (?:[\w./-]*\bdata\/[\w./-]+|(?:(?!to\b|from\b|for\b)[\w-]+ ){0,3}(?:data|rows|records)(?= (?:to|from|into)\b)|[\w./-]+\.(?:json|jsonl|ndjson|csv|tsv|sqlite|db) from (?:[\w.-]+ ){1,4}to\b))\b/i;
 const PERFORMANCE_TRIGGER_RE = /\b(slow|perf(?:ormance)?|takes? ~?\d|\d+ ?(?:ms|s|seconds?|minutes?)\b|latency|optimi[sz]e|speed up|baseline)\b/i;
 // G22: an ORDER to make something faster ("giảm thời gian test … apply", "làm test chạy nhanh hơn", "make the build
 // faster") is performance work even before a number is stated — the playbook's step 1 builds the baseline. Speed/time
@@ -823,6 +823,19 @@ export async function readPlaybookBody(filePath, { maxChars = PLAYBOOK_BODY_MAX_
   const room = maxChars - tail.length;
   const cut = Array.from(body.slice(0, room + 1)).slice(0, -1).join('').slice(0, room);
   return `${cut.trimEnd()}\n[…truncated — full text: ${filePath}]${tail}`;
+}
+
+// A project's own Playbook file outranks the ~/.ukit copy. Every line that sends an agent to read a Playbook by path
+// carries this note, so the owner's version is the one that gets read. '' when the project has none (or on any failure).
+export async function projectPlaybookNote({ projectRoot = null, skip = null } = {}) {
+  if (!projectRoot) return '';
+  try {
+    const own = (await loadRegistry({ projectRoot, homeDir: null, builtinDir: '' }))
+      .filter((r) => r.frontmatterValid && r.playbookId !== skip && r.playbookId !== (PLAYBOOK_ID_ALIASES[skip] ?? skip)).slice(0, 6);
+    return own.length ? `This project has its own Playbook file; read it instead of the ~/.ukit copy: ${own.map((r) => `${r.playbookId} → ${r.file}`).join(' · ')}` : '';
+  } catch {
+    return '';
+  }
 }
 
 function findRegistryRecord(records, playbookId) {

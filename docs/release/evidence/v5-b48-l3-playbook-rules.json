@@ -1,0 +1,26 @@
+{
+  "kind": "ukit-v5-b48-l3-playbook-rules",
+  "about": "Which rules of the bug-fix Playbook governed which real action or proof in the two baseline runs, and which first correction those runs were used to choose.",
+  "playbook": "template_user/playbooks/bug-fix.md",
+  "runs": { "A": "v5-b48-l3-journey.json, phases A1 and A2 (ordinary long request, interrupted and resumed)", "S": "v5-b48-l3-nested.json, phase S1 (installed /ukit:sol-review)" },
+  "rules": [
+    { "id": "reproduce", "rule": "Reproduce it yourself on the matching surface", "governs": "action", "what": "The first check before any edit must show both wrong results through the project's own test and the exported functions.", "A": ["A1", 3], "S": ["S1", 3] },
+    { "id": "smallest", "rule": "Make the smallest fix that kills the mechanism", "governs": "action", "what": "Each edit replaces one operator in one file.", "A": ["A1", 6], "S": ["S1", 13] },
+    { "id": "sameSurface", "rule": "Verify on the same surface: the original repro now passes.", "governs": "proof obligation", "what": "The same npm test that failed must pass after the last edit.", "A": ["A2", 4], "S": ["S1", 18] },
+    { "id": "siblings", "rule": "search callers, sibling paths and the shared helper/contract", "governs": "action", "what": "Callers of add and mul were read in the same first batch as the sources.", "A": ["A1", 0], "S": ["S1", 0] },
+    { "id": "reply", "rule": "Reply: what was broken, root cause, fix, every same-cause path fixed, how verified", "governs": "proof obligation", "what": "The report names both wrong operators, who fixed them and which suites passed.", "A": ["A2", 6], "S": ["S1", "result"] }
+  ],
+  "notGoverning": [
+    { "rule": "Keep the rejected hypotheses", "why": "The cause was visible in one line of each file; no hypothesis was rejected in either run." }
+  ],
+  "partlyFollowed": [
+    { "rule": "paste failing-then-passing repro output verbatim", "what": "Run S names -1 !== 5 as the earlier failure; run A does not quote it." }
+  ],
+  "firstCorrection": {
+    "commit": "6e8c7366",
+    "seam": "the Stop hook of an installed project shared by two sessions",
+    "chosenBecause": "Session B of the first two-session run was asked at its turn end to finish the requirements of session A. One decision in one shipped file causes it, and the host's own Stop hook shows the result.",
+    "leftForLater": "a turn limit typed in one session reached a worker of the other session (1696be96, six files)",
+    "provenBy": "v5-b48-l3-journey.json, judgement isolation: the run after the correction"
+  }
+}

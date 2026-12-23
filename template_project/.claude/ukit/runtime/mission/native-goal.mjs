@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { listPrompts, getPrompt, readPromptText } from './journal.mjs';
 import { detectLanguage, getNormalized } from './language.mjs';
-import { appendEvent, readActive } from './store.mjs';
+import { appendEvent, readActive, readScopeRef } from './store.mjs';
 
 export const NATIVE_GOAL_ADAPTER_VERSION = 1;
 // Max condition length both hosts accept (Claude `/goal` y5n, Codex "goal objective must be at most 4000 characters").
@@ -179,10 +179,10 @@ export async function recordStopContinuation({ projectRoot, payload = {}, merged
     if (!native || native.status === 'none' || native.status === 'unknown') return null;
     const ukitBlocks = merged?.decision === 'block';
     const d = decideContinuationOwner({ ukitBlocks, ukitPolicy: merged?.policyOwner, native });
-    const at = native.observedAt || 'na';
+    const at = native.observedAt || 'na'; const scope = readScopeRef(projectRoot, sid);
     await appendEvent(projectRoot, mid, {
       kind: 'goal.continuation', dedupeKey: `goal.continuation:${sid}:${at}:${d.owner}:${ukitBlocks ? 'b' : 'r'}`, sessionKey: sid, engine: 'claude',
-      data: { owner: d.owner, inputs: d.inputs, terminalOutcome: clip(merged?.terminalOutcome, 30), native: { status: native.status, ...(native.condition ? { condition: clip(native.condition, 200) } : {}), observedAt: native.observedAt || null, ...(native.version ? { version: native.version } : {}) }, ...(d.nativeMetIsNotClosure ? { nativeMetIsNotClosure: true } : {}) },
+      data: { owner: d.owner, inputs: d.inputs, ...(scope ? { scope } : {}), terminalOutcome: clip(merged?.terminalOutcome, 30), native: { status: native.status, ...(native.condition ? { condition: clip(native.condition, 200) } : {}), observedAt: native.observedAt || null, ...(native.version ? { version: native.version } : {}) }, ...(d.nativeMetIsNotClosure ? { nativeMetIsNotClosure: true } : {}) },
     }, { deadlineMs: 150 });
     return d;
   } catch { return null; }

@@ -23,12 +23,12 @@ export const SURFACES = {
   speedCompare: path.join(ROOT, 'scripts', 'bench', 'speed-compare.mjs'),
   prebuilds: path.join(ROOT, 'src', 'native', 'prebuilds.js'),
   nativeParity: path.join(ROOT, 'scripts', 'bench', 'native-parity.mjs'),
-  testBatches: path.join(ROOT, '.claude', 'ukit', 'index', 'test-batches.mjs'),
-  postEditVerify: path.join(ROOT, '.claude', 'ukit', 'index', 'post-edit-verify.mjs'),
-  solReview: path.join(ROOT, '.claude', 'ukit', 'runtime', 'sol-review.mjs'),
+  testBatches: path.join(ROOT, 'template_project', '.claude', 'ukit', 'index', 'test-batches.mjs'),
+  postEditVerify: path.join(ROOT, 'template_project', '.claude', 'ukit', 'index', 'post-edit-verify.mjs'),
+  solReview: path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'sol-review.mjs'),
   codexAdvisor: path.join(ROOT, 'src', 'core', 'codexAdvisor.js'),
-  missionPlan: path.join(ROOT, '.claude', 'ukit', 'runtime', 'mission', 'plan.mjs'),
-  missionJournal: path.join(ROOT, '.claude', 'ukit', 'runtime', 'mission', 'journal.mjs'),
+  missionPlan: path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'mission', 'plan.mjs'),
+  missionJournal: path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'mission', 'journal.mjs'),
   indexCore: path.join(ROOT, 'template_project', '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
 };
 
@@ -164,11 +164,11 @@ const drivenFingerprintMemo = memoSync(() => {
   const h = createHash('sha256');
   for (const rel of [
     'scripts/bench/speed-compare.mjs',
-    '.claude/ukit/index/post-edit-verify.mjs',
-    '.claude/ukit/index/test-batches.mjs',
-    '.claude/ukit/runtime/sol-review.mjs',
+    'template_project/.claude/ukit/index/post-edit-verify.mjs',
+    'template_project/.claude/ukit/index/test-batches.mjs',
+    'template_project/.claude/ukit/runtime/sol-review.mjs',
     'src/core/codexAdvisor.js',
-    '.claude/ukit/runtime/mission/plan.mjs',
+    'template_project/.claude/ukit/runtime/mission/plan.mjs',
     'src/native/prebuilds.js',
     'scripts/bench/native-parity.mjs',
   ]) {

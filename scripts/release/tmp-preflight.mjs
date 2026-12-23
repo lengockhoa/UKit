@@ -47,7 +47,7 @@ export function parseOrphans(psOutput) {
 
 export function runTmpPreflight({
   dir = os.tmpdir(), threshold = TMP_ENTRY_THRESHOLD, budgetMs = 120_000, log = console.log, warn = console.warn,
-  now = Date.now(), ps = () => spawnSync('ps', ['-axo', 'pid=,ppid=,stat=,command='], { encoding: 'utf8', timeout: 10_000 }).stdout,
+  now = Date.now(), ps = () => spawnSync('ps', ['-axo', 'pid=,ppid=,stat=,command='], { encoding: 'utf8', timeout: 10_000, maxBuffer: 64 * 1024 * 1024 }).stdout,
 } = {}) {
   let names = [];
   try { names = fs.readdirSync(dir); } catch (error) { warn(`[release:verify] tmp preflight: cannot read ${dir}: ${error.code || error.message}`); }

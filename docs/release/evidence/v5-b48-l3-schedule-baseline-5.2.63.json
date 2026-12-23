@@ -1,0 +1,3318 @@
+{
+ "kind": "ukit-v5-b48-l3-schedule-baseline",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "mode": "installed replay: a script plays the primary agent through the installed hooks and CLI; worktrees, commits, landings, the suite and its processes are real; no AI host runs",
+ "package": "@ngockhoale/ukit@5.2.63",
+ "driver": "tests/trace/b48/_l3-schedule-journey.mjs",
+ "command": "node tests/trace/b48/_l3-schedule-journey.mjs <prefix>/node_modules/@ngockhoale/ukit/bin/ukit <out.json>",
+ "date": "2026-12-23",
+ "host": {
+  "platform": "darwin",
+  "node": "v22.22.1",
+  "load": [
+   23.06103515625,
+   37.13671875,
+   48.01220703125
+  ]
+ },
+ "note": "One run on a shared machine with other work running. Times are kept as observed and support no speed claim.",
+ "observed": {
+  "generated": [
+   {
+    "id": "g-one",
+    "denied": null,
+    "exits": [
+     0,
+     0
+    ],
+    "note": "\n"
+   },
+   {
+    "id": "g-two",
+    "denied": null,
+    "exits": [
+     0,
+     0
+    ],
+    "note": "\n"
+   },
+   {
+    "id": "g-three",
+    "denied": null,
+    "exits": [
+     0,
+     0
+    ],
+    "note": "\n"
+   },
+   {
+    "id": "g-four",
+    "denied": null,
+    "exits": [
+     0,
+     0
+    ],
+    "note": "\n"
+   }
+  ],
+  "sameFile": {
+   "id": "c-second",
+   "denied": "File src/contract.js is being written by running dispatch c-owner; wait for it to finish (edits to one file are serialized) or assign disjoint files.",
+   "exits": [
+    0,
+    0
+   ],
+   "note": "\n{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"File src/contract.js is being written by running dispatch c-owner; wait for it to finish (edits to one file are serialized) or assign disjoint files.\"}}\nBLOCKED: File src/contract.js is being written by running dispatch c-owner; wait for it to finish (edits to one file are serialized) or assign disjoint files.\n"
+  },
+  "afterOwner": {
+   "id": "c-second2",
+   "denied": null,
+   "exits": [
+    0,
+    0
+   ],
+   "note": "\n"
+  },
+  "reader": {
+   "id": "c-reader",
+   "denied": "File src/contract.js is being written by running dispatch c-owner; wait for it to finish (edits to one file are serialized) or assign disjoint files.",
+   "exits": [
+    0,
+    0
+   ],
+   "note": "\n{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"File src/contract.js is being written by running dispatch c-owner; wait for it to finish (edits to one file are serialized) or assign disjoint files.\"}}\nBLOCKED: File src/contract.js is being written by running dispatch c-owner; wait for it to finish (edits to one file are serialized) or assign disjoint files.\n"
+  },
+  "eight": [
+   {
+    "id": "f-alpha",
+    "denied": null,
+    "exits": [
+     0,
+     0
+    ],
+    "note": "\n"
+   },
+   {
+    "id": "f-beta",
+    "denied": null,
+    "exits": [
+     0,
+     0
+    ],
+    "note": "\n"
+   },
+   {
+    "id": "f-gamma",
+    "denied": null,
+    "exits": [
+     0,
+     0
+    ],
+    "note": "\n"
+   },
+   {
+    "id": "f-delta",
+    "denied": null,
+    "exits": [
+     0,
+     0
+    ],
+    "note": "\n"
+   },
+   {
+    "id": "f-epsilon",
+    "denied": null,
+    "exits": [
+     0,
+     0
+    ],
+    "note": "\n"
+   },
+   {
+    "id": "f-zeta",
+    "denied": null,
+    "exits": [
+     0,
+     0
+    ],
+    "note": "\n"
+   },
+   {
+    "id": "f-eta",
+    "denied": null,
+    "exits": [
+     0,
+     0
+    ],
+    "note": "\n"
+   },
+   {
+    "id": "f-theta",
+    "denied": null,
+    "exits": [
+     0,
+     0
+    ],
+    "note": "\n"
+   }
+  ],
+  "ninth": {
+   "id": "f-ninth",
+   "denied": "8 subagents already running for this task; wait for one to finish or run it inline.",
+   "exits": [
+    0,
+    0
+   ],
+   "note": "\n{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"8 subagents already running for this task; wait for one to finish or run it inline.\"}}\nBLOCKED: 8 subagents already running for this task; wait for one to finish or run it inline.\n"
+  },
+  "trees": [
+   {
+    "exit": 0,
+    "denied": false,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4"
+   },
+   {
+    "exit": 0,
+    "denied": false,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4"
+   },
+   {
+    "exit": 0,
+    "denied": false,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4"
+   },
+   {
+    "exit": 0,
+    "denied": false,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4"
+   },
+   {
+    "exit": 0,
+    "denied": false,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4"
+   },
+   {
+    "exit": 0,
+    "denied": false,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4"
+   },
+   {
+    "exit": 0,
+    "denied": false,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4"
+   },
+   {
+    "exit": 0,
+    "denied": false,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4"
+   }
+  ],
+  "lands": [
+   {
+    "exit": 0,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4",
+    "receipt": true
+   },
+   {
+    "exit": 0,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4",
+    "receipt": true
+   },
+   {
+    "exit": 0,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4",
+    "receipt": true
+   },
+   {
+    "exit": 0,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4",
+    "receipt": true
+   },
+   {
+    "exit": 0,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4",
+    "receipt": true
+   },
+   {
+    "exit": 0,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4",
+    "receipt": true
+   },
+   {
+    "exit": 0,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4",
+    "receipt": true
+   },
+   {
+    "exit": 0,
+    "base": "9b956388c8497956227ef1ac87e434f3cd20cee4",
+    "receipt": true
+   }
+  ],
+  "integrateMs": 6671,
+  "combined": "[\"[alpha]\",\"[beta]\",\"[gamma]\",\"[delta]\",\"[epsilon]\",\"[zeta]\",\"[eta]\",\"[theta]\"]",
+  "ownerNote": {
+   "text": "journey\nowner note, not committed\n",
+   "status": "M .gitignore\n M README.md\n?? PROJECT_IMPORTANT.md\n?? docs/",
+   "mainHead": "4d3089ffae19ba635c7bddf7005e09bf94306f13",
+   "inTrees": 0
+  },
+  "staleLand": {
+   "exit": 2,
+   "out": "{\"status\":\"refused\",\"taskId\":\"TASK-110\",\"reason\":\"apply-conflict\",\"changedPaths\":[],\"receiptPath\":null}\nland-worktree: apply-conflict: error: src/f1.js: already exists in working directory\n",
+   "receipt": null,
+   "kept": true
+  },
+  "workers": [
+   {
+    "id": "alpha",
+    "code": 0,
+    "pid": 70981,
+    "t0": 1797996359383,
+    "t1": 1797996370949
+   },
+   {
+    "id": "beta",
+    "code": 0,
+    "pid": 71604,
+    "t0": 1797996360454,
+    "t1": 1797996370955
+   },
+   {
+    "id": "gamma",
+    "code": 0,
+    "pid": 72331,
+    "t0": 1797996362272,
+    "t1": 1797996370952
+   },
+   {
+    "id": "delta",
+    "code": 0,
+    "pid": 72682,
+    "t0": 1797996363508,
+    "t1": 1797996370955
+   },
+   {
+    "id": "epsilon",
+    "code": 0,
+    "pid": 73174,
+    "t0": 1797996364388,
+    "t1": 1797996370949
+   },
+   {
+    "id": "zeta",
+    "code": 0,
+    "pid": 73677,
+    "t0": 1797996365219,
+    "t1": 1797996370980
+   },
+   {
+    "id": "eta",
+    "code": 0,
+    "pid": 74077,
+    "t0": 1797996366144,
+    "t1": 1797996370908
+   },
+   {
+    "id": "theta",
+    "code": 0,
+    "pid": 74646,
+    "t0": 1797996367032,
+    "t1": 1797996370954
+   }
+  ],
+  "heavy": {
+   "id": "h-second",
+   "denied": "1 heavy job(s) already running (heavyJobCap 1, owner dispatch job:bg-suite-1); wait for it to finish before starting another full suite/build/release verify, or run it inline later.",
+   "exits": [
+    0,
+    0
+   ],
+   "note": "\n{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"1 heavy job(s) already running (heavyJobCap 1, owner dispatch job:bg-suite-1); wait for it to finish before starting another full suite/build/release verify, or run it inline later.\"}}\nBLOCKED: 1 heavy job(s) already running (heavyJobCap 1, owner dispatch job:bg-suite-1); wait for it to finish before starting another full suite/build/release verify, or run it inline later.\n",
+   "whileSuite": true
+  },
+  "light": {
+   "id": "l-read",
+   "denied": null,
+   "exits": [
+    0,
+    0
+   ],
+   "note": "\n",
+   "endedWhileSuite": true,
+   "worker": {
+    "id": "light",
+    "code": 0,
+    "pid": 94710,
+    "t0": 1797996395421,
+    "t1": 1797996395511
+   },
+   "recordedWhileSuite": true
+  },
+  "heavyAfter": {
+   "id": "h-third",
+   "denied": null,
+   "exits": [
+    0,
+    0
+   ],
+   "note": "\n"
+  },
+  "suite": {
+   "exit": 0,
+   "ms": 6772,
+   "command": "node .claude/ukit/index/test-batches.mjs run --framework vitest --workers 1 --critical-free-mb 0 --out <root>/suite --json",
+   "result": {
+    "runId": "run-2026-12-23T03-26-33-904Z",
+    "framework": "vitest",
+    "frameworkVersion": "2.1.9",
+    "workers": 1,
+    "startedAt": "2026-12-23T03:26:34.490Z",
+    "finishedAt": "2026-12-23T03:26:40.604Z",
+    "durationMs": 6114,
+    "inventory": {
+     "files": 13,
+     "tests": 361,
+     "idLevel": true,
+     "duplicateIds": []
+    },
+    "batches": {
+     "planned": 4,
+     "completed": 4,
+     "incomplete": [],
+     "notRun": []
+    },
+    "counts": {
+     "passed": 361,
+     "failed": 0,
+     "error": 0,
+     "skipped": 0,
+     "xfailed": 0,
+     "xpassed": 0
+    },
+    "reported": 361,
+    "failedIds": [],
+    "flaky": [],
+    "fileErrors": [],
+    "infraFailures": [],
+    "unaccounted": [],
+    "unaccountedFiles": [],
+    "maxBatchRssMb": 119,
+    "heavy": [],
+    "warnings": [],
+    "isolation": null,
+    "deferred": null,
+    "verdict": "PASS",
+    "exitCode": 0,
+    "oversized": [],
+    "isolationPolicy": {
+     "mode": "fresh-process-batch",
+     "reasons": [
+      "manifest reuseSafe=false (module/global state may leak when pools or isolate are relaxed)",
+      "no bench evidence for reuse"
+     ]
+    },
+    "fileResults": {
+     "tests/hold.test.js": {
+      "count": 1,
+      "passed": 1,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 2
+     },
+     "tests/s0.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 66
+     },
+     "tests/s1.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 50
+     },
+     "tests/s10.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 72
+     },
+     "tests/s11.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 50
+     },
+     "tests/s2.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 45
+     },
+     "tests/s3.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 53
+     },
+     "tests/s4.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 64
+     },
+     "tests/s5.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 48
+     },
+     "tests/s6.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 62
+     },
+     "tests/s7.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 50
+     },
+     "tests/s8.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 51
+     },
+     "tests/s9.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 49
+     }
+    },
+    "batchDetail": [
+     {
+      "index": 1,
+      "files": 4,
+      "cases": 91,
+      "reported": 91,
+      "durationMs": 1455,
+      "msPerTest": 16,
+      "peakMb": 108,
+      "peakSource": "/usr/bin/time -l",
+      "complete": true,
+      "error": null,
+      "silentFiles": []
+     },
+     {
+      "index": 2,
+      "files": 3,
+      "cases": 90,
+      "reported": 90,
+      "durationMs": 864,
+      "msPerTest": 10,
+      "peakMb": 119,
+      "peakSource": "/usr/bin/time -l",
+      "complete": true,
+      "error": null,
+      "silentFiles": []
+     },
+     {
+      "index": 3,
+      "files": 3,
+      "cases": 90,
+      "reported": 90,
+      "durationMs": 885,
+      "msPerTest": 10,
+      "peakMb": 118,
+      "peakSource": "/usr/bin/time -l",
+      "complete": true,
+      "error": null,
+      "silentFiles": []
+     },
+     {
+      "index": 4,
+      "files": 3,
+      "cases": 90,
+      "reported": 90,
+      "durationMs": 1002,
+      "msPerTest": 11,
+      "peakMb": 105,
+      "peakSource": "/usr/bin/time -l",
+      "complete": true,
+      "error": null,
+      "silentFiles": []
+     }
+    ],
+    "runDir": "../suite",
+    "uveEvidence": {
+     "written": 13,
+     "skipped": 0,
+     "invalidated": []
+    }
+   },
+   "summary": {
+    "runId": "run-2026-12-23T03-26-33-904Z",
+    "framework": "vitest",
+    "frameworkVersion": "2.1.9",
+    "workers": 1,
+    "startedAt": "2026-12-23T03:26:34.490Z",
+    "finishedAt": "2026-12-23T03:26:40.604Z",
+    "durationMs": 6114,
+    "inventory": {
+     "files": 13,
+     "tests": 361,
+     "idLevel": true,
+     "duplicateIds": []
+    },
+    "batches": {
+     "planned": 4,
+     "completed": 4,
+     "incomplete": [],
+     "notRun": []
+    },
+    "counts": {
+     "passed": 361,
+     "failed": 0,
+     "error": 0,
+     "skipped": 0,
+     "xfailed": 0,
+     "xpassed": 0
+    },
+    "reported": 361,
+    "failedIds": [],
+    "flaky": [],
+    "fileErrors": [],
+    "infraFailures": [],
+    "unaccounted": [],
+    "unaccountedFiles": [],
+    "maxBatchRssMb": 119,
+    "heavy": [],
+    "warnings": [],
+    "isolation": null,
+    "deferred": null,
+    "verdict": "PASS",
+    "exitCode": 0,
+    "oversized": [],
+    "isolationPolicy": {
+     "mode": "fresh-process-batch",
+     "reasons": [
+      "manifest reuseSafe=false (module/global state may leak when pools or isolate are relaxed)",
+      "no bench evidence for reuse"
+     ]
+    },
+    "fileResults": {
+     "tests/hold.test.js": {
+      "count": 1,
+      "passed": 1,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 2
+     },
+     "tests/s0.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 66
+     },
+     "tests/s1.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 50
+     },
+     "tests/s10.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 72
+     },
+     "tests/s11.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 50
+     },
+     "tests/s2.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 45
+     },
+     "tests/s3.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 53
+     },
+     "tests/s4.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 64
+     },
+     "tests/s5.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 48
+     },
+     "tests/s6.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 62
+     },
+     "tests/s7.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 50
+     },
+     "tests/s8.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 51
+     },
+     "tests/s9.test.js": {
+      "count": 30,
+      "passed": 30,
+      "failed": 0,
+      "collectionError": false,
+      "batchComplete": true,
+      "batchExit": 0,
+      "durationMs": 49
+     }
+    },
+    "batchDetail": [
+     {
+      "index": 1,
+      "files": 4,
+      "cases": 91,
+      "reported": 91,
+      "durationMs": 1455,
+      "msPerTest": 16,
+      "peakMb": 108,
+      "peakSource": "/usr/bin/time -l",
+      "complete": true,
+      "error": null,
+      "silentFiles": []
+     },
+     {
+      "index": 2,
+      "files": 3,
+      "cases": 90,
+      "reported": 90,
+      "durationMs": 864,
+      "msPerTest": 10,
+      "peakMb": 119,
+      "peakSource": "/usr/bin/time -l",
+      "complete": true,
+      "error": null,
+      "silentFiles": []
+     },
+     {
+      "index": 3,
+      "files": 3,
+      "cases": 90,
+      "reported": 90,
+      "durationMs": 885,
+      "msPerTest": 10,
+      "peakMb": 118,
+      "peakSource": "/usr/bin/time -l",
+      "complete": true,
+      "error": null,
+      "silentFiles": []
+     },
+     {
+      "index": 4,
+      "files": 3,
+      "cases": 90,
+      "reported": 90,
+      "durationMs": 1002,
+      "msPerTest": 11,
+      "peakMb": 105,
+      "peakSource": "/usr/bin/time -l",
+      "complete": true,
+      "error": null,
+      "silentFiles": []
+     }
+    ]
+   }
+  },
+  "samples": [
+   {
+    "at": 640,
+    "processes": 1,
+    "rssMb": 1,
+    "cpu": 0
+   },
+   {
+    "at": 1080,
+    "processes": 1,
+    "rssMb": 80,
+    "cpu": 49
+   },
+   {
+    "at": 2200,
+    "processes": 10,
+    "rssMb": 744,
+    "cpu": 178
+   },
+   {
+    "at": 2366,
+    "processes": 10,
+    "rssMb": 719,
+    "cpu": 164
+   },
+   {
+    "at": 2518,
+    "processes": 1,
+    "rssMb": 4,
+    "cpu": 0
+   },
+   {
+    "at": 2675,
+    "processes": 2,
+    "rssMb": 80,
+    "cpu": 7
+   },
+   {
+    "at": 2821,
+    "processes": 2,
+    "rssMb": 100,
+    "cpu": 37
+   },
+   {
+    "at": 2973,
+    "processes": 3,
+    "rssMb": 185,
+    "cpu": 79
+   },
+   {
+    "at": 3140,
+    "processes": 3,
+    "rssMb": 176,
+    "cpu": 51
+   },
+   {
+    "at": 3275,
+    "processes": 3,
+    "rssMb": 189,
+    "cpu": 61
+   },
+   {
+    "at": 3426,
+    "processes": 3,
+    "rssMb": 168,
+    "cpu": 18
+   },
+   {
+    "at": 3579,
+    "processes": 3,
+    "rssMb": 177,
+    "cpu": 24
+   },
+   {
+    "at": 3737,
+    "processes": 3,
+    "rssMb": 192,
+    "cpu": 44
+   },
+   {
+    "at": 3880,
+    "processes": 3,
+    "rssMb": 187,
+    "cpu": 28
+   },
+   {
+    "at": 4032,
+    "processes": 2,
+    "rssMb": 39,
+    "cpu": 0
+   },
+   {
+    "at": 4193,
+    "processes": 2,
+    "rssMb": 109,
+    "cpu": 15
+   },
+   {
+    "at": 4347,
+    "processes": 3,
+    "rssMb": 191,
+    "cpu": 76
+   },
+   {
+    "at": 4496,
+    "processes": 3,
+    "rssMb": 177,
+    "cpu": 41
+   },
+   {
+    "at": 4642,
+    "processes": 3,
+    "rssMb": 119,
+    "cpu": 25
+   },
+   {
+    "at": 4801,
+    "processes": 3,
+    "rssMb": 203,
+    "cpu": 36
+   },
+   {
+    "at": 4954,
+    "processes": 2,
+    "rssMb": 67,
+    "cpu": 20
+   },
+   {
+    "at": 5112,
+    "processes": 3,
+    "rssMb": 115,
+    "cpu": 63
+   },
+   {
+    "at": 5263,
+    "processes": 3,
+    "rssMb": 199,
+    "cpu": 80
+   },
+   {
+    "at": 5402,
+    "processes": 3,
+    "rssMb": 183,
+    "cpu": 39
+   },
+   {
+    "at": 5552,
+    "processes": 3,
+    "rssMb": 142,
+    "cpu": 25
+   },
+   {
+    "at": 5714,
+    "processes": 3,
+    "rssMb": 200,
+    "cpu": 57
+   },
+   {
+    "at": 5852,
+    "processes": 2,
+    "rssMb": 85,
+    "cpu": 18
+   },
+   {
+    "at": 6013,
+    "processes": 3,
+    "rssMb": 156,
+    "cpu": 51
+   },
+   {
+    "at": 6153,
+    "processes": 3,
+    "rssMb": 189,
+    "cpu": 69
+   },
+   {
+    "at": 6311,
+    "processes": 3,
+    "rssMb": 186,
+    "cpu": 36
+   },
+   {
+    "at": 6493,
+    "processes": 4,
+    "rssMb": 166,
+    "cpu": 30
+   },
+   {
+    "at": 6611,
+    "processes": 3,
+    "rssMb": 181,
+    "cpu": 31
+   },
+   {
+    "at": 6756,
+    "processes": 2,
+    "rssMb": 73,
+    "cpu": 6
+   }
+  ],
+  "disk": {
+   "runDirBytes": 82428,
+   "swapBeforeMb": 3259,
+   "swapAfterMb": 3259
+  },
+  "pressure": {
+   "id": "p-two",
+   "denied": null,
+   "exits": [
+    0,
+    0
+   ],
+   "note": "\n"
+  },
+  "idleUnderPressure": {
+   "id": "p-one",
+   "denied": null,
+   "exits": [
+    0,
+    0
+   ],
+   "note": "\n"
+  },
+  "stale": "{\n  \"verdict\": \"not-closable\",\n  \"status\": \"open\",\n  \"missionId\": \"M-mxzklf97ccc6\",\n  \"requirements\": {\n    \"total\": 3,\n    \"satisfied\": 0\n  },\n  \"unverified\": [],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [\n    \"R-1: stale evidence (src/contract.js)\",\n    \"R-2: stale evidence (src/contract.js)\",\n    \"R-3: stale evidence (candidate-changed, src/contract.js)\"\n  ],\n  \"stale\": [\n    {\n      \"id\": \"R-1\",\n      \"files\": [\n        \"src/contract.js\"\n      ]\n    },\n    {\n      \"id\": \"R-2\",\n      \"files\": [\n        \"src/contract.js\"\n      ]\n    },\n    {\n      \"id\": \"R-3\",\n      \"files\": [\n        \"src/contract.js\"\n      ],\n      \"reason\": \"candidate-changed\"\n    }\n  ],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"stale\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-2\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"stale\",\n      \"results\": []\n    },\n    {\n      \"id\": \"R-3\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"stale\",\n      \"results\": []\n    }\n  ],\n  \"materials\": [],\n  \"goalClosed\": false\n}\n",
+  "proven": "{\n  \"verdict\": \"closable\",\n  \"status\": \"ok\",\n  \"missionId\": \"M-mxzklf97ccc6\",\n  \"requirements\": {\n    \"total\": 3,\n    \"satisfied\": 3\n  },\n  \"unverified\": [],\n  \"refused\": [],\n  \"warnings\": [],\n  \"openJobs\": [],\n  \"ownerStop\": null,\n  \"goalStopped\": null,\n  \"blockers\": [],\n  \"items\": [],\n  \"stale\": [],\n  \"deferred\": [],\n  \"cancelled\": [],\n  \"superseded\": [],\n  \"dropped\": [],\n  \"audit\": [\n    {\n      \"id\": \"R-1\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-1\",\n          \"kind\": \"test\",\n          \"ref\": \"node check.mjs\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-2\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-2\",\n          \"kind\": \"test\",\n          \"ref\": \"node --check src/contract.js\",\n          \"taskRevision\": 1\n        },\n        {\n          \"acId\": \"AC-2\",\n          \"kind\": \"test\",\n          \"ref\": \"node check.mjs\",\n          \"taskRevision\": 1\n        }\n      ]\n    },\n    {\n      \"id\": \"R-3\",\n      \"promptId\": \"P-1\",\n      \"outcome\": \"satisfied\",\n      \"results\": [\n        {\n          \"acId\": \"AC-3\",\n          \"kind\": \"test\",\n          \"ref\": \"node .claude/ukit/index/test-batches.mjs run --framework vitest --workers 1\",\n          \"taskRevision\": 1\n        },\n        {\n          \"acId\": \"AC-3\",\n          \"kind\": \"test\",\n          \"ref\": \"node check.mjs\",\n          \"taskRevision\": 1\n        }\n      ]\n    }\n  ],\n  \"materials\": [],\n  \"goalClosed\": false\n}\n"
+ },
+ "dispatchEvents": [
+  {
+   "v": 1,
+   "seq": 13,
+   "id": "cf192e122c202e5aa1c23edb0da7e7e2892ba0b3",
+   "ts": 1797996338834,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "goal.activate",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "promptId": "P-1",
+    "sessionKey": "jrn-a",
+    "engine": "claude",
+    "ts": 1797996338810,
+    "support": {
+     "host": "claude",
+     "adapterVersion": 2,
+     "mode": "ukit-continuation",
+     "operation": "dispatchStart",
+     "probe": "transcript:goal_status",
+     "nativeState": {
+      "status": "unknown",
+      "reason": "no-transcript-path"
+     },
+     "continuationOwner": "ukit-executor",
+     "fallbackReason": "native-state-unknown",
+     "limits": [
+      "goal-is-a-mission-event-not-a-host-object",
+      "native-goal-state-unknown",
+      "lifecycle-advances-only-on-hook-or-cli-events"
+     ]
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 14,
+   "id": "1e658dd3e8c6d26814c14a738f8ae27c83a1d2d9",
+   "ts": 1797996338834,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "c-owner",
+    "description": "c-owner",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996338810,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/w-contract",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-fix",
+    "tier": "code",
+    "effort": "medium",
+    "key": "75860e8e06b2",
+    "files": [
+     "src/contract.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 43.71,
+     "freeMemMb": 370.09,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 15,
+   "id": "0777a48dccf30fffe488875ce9ca6ff9717c5b75",
+   "ts": 1797996339719,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "c-second",
+    "description": "c-second",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996339701,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/w-contract",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-fix",
+    "tier": "code",
+    "effort": "medium",
+    "key": "75860e8e06b2",
+    "files": [
+     "src/contract.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 43.71,
+     "freeMemMb": 255.75,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 16,
+   "id": "7c26c9b6797fcf44e2c3845fff3bc2ed167beaec",
+   "ts": 1797996339720,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "c-second",
+    "status": "killed",
+    "reason": "file-conflict",
+    "owner": "c-owner",
+    "file": "src/contract.js"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 17,
+   "id": "5bb4bd1528875659215e5bf7a4395cc2f6b8a4fb",
+   "ts": 1797996340855,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "c-reader",
+    "description": "c-reader",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996340819,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "parentAgent": "agent-other",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "75860e8e06b2",
+    "files": [
+     "src/contract.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 46.78,
+     "freeMemMb": 333.13,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 18,
+   "id": "d9addffeb23ca142ebdb06fc5f56f315f734971f",
+   "ts": 1797996340855,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "c-reader",
+    "status": "killed",
+    "reason": "file-conflict",
+    "owner": "c-owner",
+    "file": "src/contract.js"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 19,
+   "id": "2c723ab1b20f05e06c84c5654a8edd8eb7fcd766",
+   "ts": 1797996342220,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "g-one",
+    "description": "g-one",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996342193,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "shared-edit",
+    "tier": "code",
+    "effort": "medium",
+    "key": "16c34cbfd405",
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 46.78,
+     "freeMemMb": 212.03,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 20,
+   "id": "df4f993ae0516e54a4aeda57050bdf8992916d56",
+   "ts": 1797996343209,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "g-two",
+    "description": "g-two",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996343188,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "shared-edit",
+    "tier": "code",
+    "effort": "medium",
+    "key": "16c34cbfd405",
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 46.78,
+     "freeMemMb": 298.42,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 21,
+   "id": "43c444f8c300e99c29b5e46d270874d2f5683732",
+   "ts": 1797996344163,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "g-three",
+    "description": "g-three",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996344134,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-fix",
+    "tier": "code",
+    "effort": "medium",
+    "key": "fa288d1472d2",
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 46.78,
+     "freeMemMb": 187.3,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 22,
+   "id": "5a922f683859bcc8676a42ea08f6caf6446d0c67",
+   "ts": 1797996344601,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "g-one",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 23,
+   "id": "b02f81cedc97a123047da718d7b7719def023404",
+   "ts": 1797996344893,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "g-two",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 24,
+   "id": "bfb11dc2de40e48320dfe821c1c194feb9ea9c04",
+   "ts": 1797996345233,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "g-three",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 25,
+   "id": "2cdd8bb904e19a68a564d1624062508e51b2dcef",
+   "ts": 1797996346281,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "g-four",
+    "description": "g-four",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996346207,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "shared-edit",
+    "tier": "code",
+    "effort": "medium",
+    "key": "16c34cbfd405",
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 49.84,
+     "freeMemMb": 679.97,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 26,
+   "id": "b12a9210e6eb3445b87ea1f58212ffbb15e9ba4e",
+   "ts": 1797996346516,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "g-four",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 27,
+   "id": "b6de32bbc817eb7461d9787ac663adaabfbe35c2",
+   "ts": 1797996348251,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "c-owner",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 28,
+   "id": "3d9cd7d8d36dabe0f6cd54ac258e63f0c6bf1653",
+   "ts": 1797996349914,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "c-second2",
+    "description": "c-second2",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996349889,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/w-contract",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-fix",
+    "tier": "code",
+    "effort": "medium",
+    "key": "75860e8e06b2",
+    "files": [
+     "src/contract.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 49.84,
+     "freeMemMb": 188.56,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 29,
+   "id": "709b471dd34aac3bca1371ce96e627492eba132c",
+   "ts": 1797996350184,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "c-second2",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 30,
+   "id": "3df58f8715822bfcb10521e8ebfe5eb971880659",
+   "ts": 1797996359303,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-alpha",
+    "description": "f-alpha",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996359272,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/w-alpha",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-build",
+    "tier": "code",
+    "effort": "medium",
+    "key": "9969492ac7bc",
+    "files": [
+     "src/f1.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 52.42,
+     "freeMemMb": 763.94,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 31,
+   "id": "dbe58b1d97a5bb0a6942e5ab1dc0c837fa075916",
+   "ts": 1797996360338,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-beta",
+    "description": "f-beta",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996360313,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/w-beta",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-build",
+    "tier": "code",
+    "effort": "medium",
+    "key": "98f196779a87",
+    "files": [
+     "src/f2.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 53.02,
+     "freeMemMb": 432.23,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 32,
+   "id": "d302783b165dc613e09224ae1e54e78395cfdde6",
+   "ts": 1797996362203,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-gamma",
+    "description": "f-gamma",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996362179,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/w-gamma",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-build",
+    "tier": "code",
+    "effort": "medium",
+    "key": "75e3669775fe",
+    "files": [
+     "src/f3.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 53.02,
+     "freeMemMb": 459.17,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 33,
+   "id": "97212287785be880e34ab633a411c722233fe244",
+   "ts": 1797996363440,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-delta",
+    "description": "f-delta",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996363424,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/w-delta",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-build",
+    "tier": "code",
+    "effort": "medium",
+    "key": "9f66ef3f17ce",
+    "files": [
+     "src/f4.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 53.02,
+     "freeMemMb": 400.63,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 34,
+   "id": "95a495cee575fb8bb5123f299c0f0d57a5042bd4",
+   "ts": 1797996364308,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-epsilon",
+    "description": "f-epsilon",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996364289,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/w-epsilon",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-build",
+    "tier": "code",
+    "effort": "medium",
+    "key": "72d5aafe47f5",
+    "files": [
+     "src/f5.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 53.02,
+     "freeMemMb": 432.88,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 35,
+   "id": "7b0e51e97051852505a9528411aff33b82179d7d",
+   "ts": 1797996365153,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-zeta",
+    "description": "f-zeta",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996365129,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/w-zeta",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-build",
+    "tier": "code",
+    "effort": "medium",
+    "key": "73787e644c1e",
+    "files": [
+     "src/f6.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 53.02,
+     "freeMemMb": 420,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 36,
+   "id": "cec95787043c5f87570d07f1d6fcdf790b590ebc",
+   "ts": 1797996366070,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-eta",
+    "description": "f-eta",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996366046,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/w-eta",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-build",
+    "tier": "code",
+    "effort": "medium",
+    "key": "6e281b6b1927",
+    "files": [
+     "src/f7.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 53.1,
+     "freeMemMb": 456.77,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 37,
+   "id": "84f77ac0881163b4a599f8dc478178871ba9d92f",
+   "ts": 1797996366959,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-theta",
+    "description": "f-theta",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996366927,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/w-theta",
+    "parentAgent": "agent-alpha",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-build",
+    "tier": "code",
+    "effort": "medium",
+    "key": "47b00290cbe9",
+    "files": [
+     "src/f8.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 53.1,
+     "freeMemMb": 413.25,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 38,
+   "id": "fc04a991758affa2c01fc57063bf6c23c12c0764",
+   "ts": 1797996367841,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-ninth",
+    "description": "f-ninth",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996367813,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "75860e8e06b2",
+    "files": [
+     "src/contract.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 53.1,
+     "freeMemMb": 427.75,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 39,
+   "id": "b167c01732a6ad7df9acf27e3685555375276eef",
+   "ts": 1797996367841,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-ninth",
+    "status": "killed",
+    "reason": "over-cap"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 40,
+   "id": "bee8aa652d88d8cf083bbc3ace92b34466c8eb9e",
+   "ts": 1797996369969,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-lowered",
+    "description": "f-lowered",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996369952,
+    "cap": 2,
+    "capBound": "config",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "75860e8e06b2",
+    "files": [
+     "src/contract.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 53.1,
+     "freeMemMb": 117.13,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 41,
+   "id": "78372c24569d44c600d9a8cb266283340b8bd8d7",
+   "ts": 1797996369969,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-lowered",
+    "status": "killed",
+    "reason": "over-cap"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 42,
+   "id": "b1973c906864d9795519121ac89e3970bef2ce4f",
+   "ts": 1797996371470,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-alpha",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 43,
+   "id": "444cf47e21eea5d44c5307115a05aa5b4f6cc03e",
+   "ts": 1797996373029,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-ninth2",
+    "description": "f-ninth2",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996373003,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "75860e8e06b2",
+    "files": [
+     "src/contract.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 57.9,
+     "freeMemMb": 186.11,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 44,
+   "id": "fa5efd68ccbeb01827a78a141c467efb90cdcba8",
+   "ts": 1797996373583,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-beta",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 45,
+   "id": "cc8ba3772e05c72a8f9dff4f8241acaf740eb7ba",
+   "ts": 1797996374077,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-gamma",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 46,
+   "id": "e9aeec5ac9a43fe07630a00c6e910e3b8aa24408",
+   "ts": 1797996374575,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-delta",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 47,
+   "id": "2cec02ac2af47fd7008c79a7448bf6760e2ea232",
+   "ts": 1797996374847,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-epsilon",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 48,
+   "id": "6ead80b45a20d4e5f51dd4c3e6229e2fdec97b14",
+   "ts": 1797996375192,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-zeta",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 49,
+   "id": "3765cbb18bcd01faa35d599a3a8a75c119133d5f",
+   "ts": 1797996375469,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-eta",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 50,
+   "id": "45173f72183e97af84962c4d53825fdf559547fc",
+   "ts": 1797996375854,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-theta",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 51,
+   "id": "f32d5b6c6a7c1fb2e911bc3a70b3c9a98f83edd7",
+   "ts": 1797996376135,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "f-ninth2",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 56,
+   "id": "47235602e7eb799cda0704862efd0d989aeb1934",
+   "ts": 1797996394841,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "h-second",
+    "description": "h-second",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996394810,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "shared-edit",
+    "tier": "code",
+    "effort": "medium",
+    "key": "b177e1de1372",
+    "heavy": "test-suite",
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 61.16,
+     "freeMemMb": 915.47,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 57,
+   "id": "cd08523859d8eb3567a375842a09335f20223dba",
+   "ts": 1797996394841,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "h-second",
+    "status": "killed",
+    "reason": "heavy-cap",
+    "owner": "job:bg-suite-1"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 58,
+   "id": "33512b14d7566242ac8ac6a68a779c1d800c8efd",
+   "ts": 1797996395366,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "l-read",
+    "description": "l-read",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996395332,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "75860e8e06b2",
+    "files": [
+     "src/contract.js"
+    ],
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 60.35,
+     "freeMemMb": 915.47,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 59,
+   "id": "88c3469ee39acc6bf3b52177997999b1b43c24b6",
+   "ts": 1797996395903,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "l-read",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 63,
+   "id": "735b704afbbb811cc7419852465f64bbe7863d4b",
+   "ts": 1797996401463,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "h-third",
+    "description": "h-third",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996401432,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "shared-edit",
+    "tier": "code",
+    "effort": "medium",
+    "key": "b177e1de1372",
+    "heavy": "test-suite",
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 56.64,
+     "freeMemMb": 1059.14,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 64,
+   "id": "9392ea63219cc78aebf2a4529b13a1a613c0b1c8",
+   "ts": 1797996401604,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "h-third",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 65,
+   "id": "7d4d1ca4bd76339b5dd65e0118c0e388df0e9fa8",
+   "ts": 1797996401949,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "p-one",
+    "description": "p-one",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996401918,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "75860e8e06b2",
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 56.64,
+     "freeMemMb": 1020.56,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 66,
+   "id": "1a9da61cc67f0749d18a3f9be452b38cb794f378",
+   "ts": 1797996402425,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "p-two",
+    "description": "p-two",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996402363,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "7030d0b2f71b",
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 56.64,
+     "freeMemMb": 1015.47,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 67,
+   "id": "b96be74990f928331459ca4abf9d5cbd146c7223",
+   "ts": 1797996402732,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "p-three",
+    "description": "p-three",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996402700,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "7030d0b2f71b",
+    "taskId": "T-1",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 56.64,
+     "freeMemMb": 1015.47,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 68,
+   "id": "2a82f4ff643c79eb53f9402a3e0e57360d9fb0df",
+   "ts": 1797996402893,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "p-one",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 69,
+   "id": "f008d43319954a0ff802285da6385f35fcd3a23c",
+   "ts": 1797996403031,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "p-three",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 78,
+   "id": "5e80c203c7545cc652c410d7af0d2e5884fa3d30",
+   "ts": 1797996656126,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-run",
+    "description": "s-run",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996656100,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-build",
+    "tier": "code",
+    "effort": "medium",
+    "key": "9969492ac7bc",
+    "resources": {
+     "load1": 20.6,
+     "freeMemMb": 1212.13,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 79,
+   "id": "de713707498be0836525651b6a81f2e833040fcf",
+   "ts": 1797996656528,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-nested",
+    "description": "s-nested",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996656497,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "parentAgent": "agent-run",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "98f196779a87",
+    "resources": {
+     "load1": 20.6,
+     "freeMemMb": 1293.78,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 80,
+   "id": "580cbfd2d7db54c3119bccc856001115105bb4b4",
+   "ts": 1797996656963,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-writer",
+    "description": "s-writer",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996656926,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-fix",
+    "tier": "code",
+    "effort": "medium",
+    "key": "72d5aafe47f5",
+    "files": [
+     "src/f5.js"
+    ],
+    "resources": {
+     "load1": 20.6,
+     "freeMemMb": 1293.78,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    },
+    "userOwnedDirty": [
+     "src/f5.js"
+    ]
+   }
+  },
+  {
+   "v": 1,
+   "seq": 81,
+   "id": "b7adc6525fbb837458a4f55c14f786ef2486ed34",
+   "ts": 1797996657378,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-wait",
+    "description": "s-wait",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996657344,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-fix",
+    "tier": "code",
+    "effort": "medium",
+    "key": "72d5aafe47f5",
+    "files": [
+     "src/f5.js"
+    ],
+    "resources": {
+     "load1": 20.6,
+     "freeMemMb": 1094.55,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    },
+    "userOwnedDirty": [
+     "src/f5.js"
+    ]
+   }
+  },
+  {
+   "v": 1,
+   "seq": 82,
+   "id": "534733184af4e7ab7825bcc4f5249d544c8417c4",
+   "ts": 1797996657378,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-wait",
+    "status": "killed",
+    "reason": "file-conflict",
+    "owner": "s-writer",
+    "file": "src/f5.js"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 84,
+   "id": "4c2dd9efa6cc384c66ef1db72649e17b3b79388e",
+   "ts": 1797996658107,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": null,
+   "kind": "goal.stop",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "checkpoint": 1,
+    "running": [
+     "p-two",
+     "s-run",
+     "s-nested",
+     "s-writer"
+    ]
+   }
+  },
+  {
+   "v": 1,
+   "seq": 85,
+   "id": "ce4639f57e94217d3678b682125d2516e4d4beb6",
+   "ts": 1797996658551,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-new",
+    "description": "s-new",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996658502,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "75e3669775fe",
+    "resources": {
+     "load1": 20.6,
+     "freeMemMb": 1716.88,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 86,
+   "id": "46ff987ac731a4ead53c4baeabc051e6fc9c80c0",
+   "ts": 1797996658551,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-new",
+    "status": "killed",
+    "reason": "owner-stop"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 87,
+   "id": "e5d701bb6d967c9fd0d4eba2dd1d84a1553a393d",
+   "ts": 1797996658974,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-new-nested",
+    "description": "s-new-nested",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996658928,
+    "cap": 8,
+    "capBound": "max",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "parentAgent": "agent-run",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "9f66ef3f17ce",
+    "resources": {
+     "load1": 20.6,
+     "freeMemMb": 1508.73,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 88,
+   "id": "82a6d3ecd59a24433b66c3f4ba6c2a85b90e6453",
+   "ts": 1797996658974,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-new-nested",
+    "status": "killed",
+    "reason": "owner-stop"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 89,
+   "id": "09cdb405e24264250ce261cd26219d67ffb9206b",
+   "ts": 1797996659651,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-run",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 90,
+   "id": "f4dad3c75d767c31362336347e72ecfd49baa277",
+   "ts": 1797996659834,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-nested",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 91,
+   "id": "8450273ea6dbe1889f935aa2f95bd460d41f25ab",
+   "ts": 1797996660015,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-writer",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 93,
+   "id": "fc050834748a8715ff6a656c09a845fce1a9faa7",
+   "ts": 1797996661397,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "p-two",
+    "status": "killed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 99,
+   "id": "b98b0a09c6ad2f4891b34f8a40cf5cceca16756e",
+   "ts": 1797996661879,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-after",
+    "description": "s-after",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996661833,
+    "cap": 2,
+    "capBound": "host:claude",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "75e3669775fe",
+    "taskId": "T-4",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 20.72,
+     "freeMemMb": 634.69,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 100,
+   "id": "43593644a61763c87dc5f6518e88d0e19cb501c0",
+   "ts": 1797996662277,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-over",
+    "description": "s-over",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996662235,
+    "cap": 2,
+    "capBound": "host:claude",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "informational",
+    "tier": "lite",
+    "laneReason": "read-only",
+    "effort": "medium",
+    "key": "9f66ef3f17ce",
+    "taskId": "T-4",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 20.72,
+     "freeMemMb": 583.78,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    }
+   }
+  },
+  {
+   "v": 1,
+   "seq": 101,
+   "id": "c2e6b6e4a8c018005de0e1335826f76168a162bb",
+   "ts": 1797996663026,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-wait2",
+    "description": "s-wait2",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996662979,
+    "cap": 2,
+    "capBound": "host:claude",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-fix",
+    "tier": "code",
+    "effort": "medium",
+    "key": "72d5aafe47f5",
+    "files": [
+     "src/f5.js"
+    ],
+    "taskId": "T-4",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 20.72,
+     "freeMemMb": 117.3,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    },
+    "userOwnedDirty": [
+     "src/f5.js"
+    ]
+   }
+  },
+  {
+   "v": 1,
+   "seq": 102,
+   "id": "8c98bb717e1b2d13d44206eb1dcd115f8aa7e42f",
+   "ts": 1797996663026,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-wait2",
+    "status": "killed",
+    "reason": "over-cap"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 103,
+   "id": "c8d7ae5ed73f0100c5d5256b3960293de0fd1aac",
+   "ts": 1797996663203,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-after",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 104,
+   "id": "b8646befe7430c9b4d16e17068624229bafef296",
+   "ts": 1797996663429,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-over",
+    "status": "completed"
+   }
+  },
+  {
+   "v": 1,
+   "seq": 105,
+   "id": "4586e3929000398a28386571be57734d15042a74",
+   "ts": 1797996663912,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-wait3",
+    "description": "s-wait3",
+    "subagentType": "general-purpose",
+    "model": "",
+    "background": false,
+    "startedAt": 1797996663863,
+    "cap": 2,
+    "capBound": "host:claude",
+    "heavyCap": 1,
+    "controllerGeneration": 3,
+    "host": "claude",
+    "worktree": "<root>/project",
+    "director": {
+     "engine": "claude-code",
+     "model": null
+    },
+    "lane": "local-fix",
+    "tier": "code",
+    "effort": "medium",
+    "key": "72d5aafe47f5",
+    "files": [
+     "src/f5.js"
+    ],
+    "taskId": "T-4",
+    "taskRevision": 1,
+    "resources": {
+     "load1": 20.72,
+     "freeMemMb": 158.45,
+     "totalMemMb": 24576,
+     "cpus": 10,
+     "source": "controller-host"
+    },
+    "userOwnedDirty": [
+     "src/f5.js"
+    ]
+   }
+  },
+  {
+   "v": 1,
+   "seq": 106,
+   "id": "57bf7fdc4251889216efaffe75c881d9d4181cd2",
+   "ts": 1797996664133,
+   "hostTs": null,
+   "missionId": "M-mxzklf97ccc6",
+   "sessionKey": "jrn-a",
+   "engine": "claude",
+   "kind": "dispatch.end",
+   "ref": {},
+   "data": {
+    "goalId": "G-173d657d63",
+    "toolUseId": "s-wait3",
+    "status": "completed"
+   }
+  }
+ ]
+}

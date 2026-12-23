@@ -314,6 +314,27 @@ describe('hook path emission parity (case 6)', () => {
     expect(out).not.toContain('<ukit-playbook');
   });
 
+  it("names the project's own Playbook files wherever an agent is told to read one by path", async () => {
+    const hookRoot = path.join(tmpDir, 'hook-project-8');
+    await stageMirrorIndex(hookRoot);
+    const own = path.join(hookRoot, '.ukit', 'playbooks');
+    await writePlaybook(own, 'release.md', `${frontmatter('release', '[review-release]')}owner release body\n`);
+    await writePlaybook(own, 'bug-fix.md', `${frontmatter('bug-fix', '[find-cause]')}owner bug body\n`);
+    await writePlaybook(own, 'broken.md', 'no frontmatter\n');
+    const file = (id) => `${id} → ${path.join(own, `${id}.md`)}`;
+
+    // Several candidates, then one selected Playbook: both send the agent to read another stage's file.
+    for (const [prompt, listed] of [['fix the bug and publish a release', ['bug-fix', 'investigation', 'release']], ['fix the Save button', ['investigation', 'release']]]) {
+      const note = `This project has its own Playbook file; read it instead of the ~/.ukit copy: ${listed.map(file).join(' · ')}`;
+      expect(runHook({ cwd: hookRoot, input: { prompt } })).toContain(`[ukit-skill-router] ${note}\n`);
+      expect(execFileSync(process.execPath, [path.join(MIRROR_INDEX_DIR, 'route-task.mjs'), '--root', hookRoot, '--prompt', prompt], {
+        cwd: hookRoot, encoding: 'utf8', env: { ...process.env, HOME: homeDir },
+      })).toContain(`\n${note}\n`);
+    }
+    await fs.rm(own, { recursive: true });
+    expect(runHook({ cwd: hookRoot, input: { prompt: 'fix the bug and publish a release' } })).not.toContain('its own Playbook file');
+  });
+
   it('route-task prints the same composition rule for candidates and for a single injected playbook', async () => {
     const src = await fs.readFile(path.join(process.cwd(), 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs'), 'utf8');
     expect(src).toMatch(/playbook candidates: .* the primary-intent one drives; Read .*<id>\.md for each and fold the others' check\/test\/evidence steps into one todo list/);

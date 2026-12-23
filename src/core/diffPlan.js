@@ -317,6 +317,47 @@ export function mergeSettingsJson(existingContent, renderedContent, options = {}
   return `${JSON.stringify(mergeSettingsObjects(existing, rendered, options), null, 2)}\n`;
 }
 
+// Uninstall view of the shared file: what is left once UKit's own entries are taken out (the reverse of the ownership
+// model above). `null` = nothing of the owner's is in there, so the file can go. An unreadable file is kept as it is.
+export function ownerSettingsRemainder(currentContent, templateContent, { gatewayDefaults = {}, shippedDefaults = null } = {}) {
+  const current = parseSettingsJson(currentContent);
+  const template = parseSettingsJson(templateContent);
+  if (!current || !template) return currentContent;
+  const same = (a, b) => JSON.stringify(canonicalize(a)) === JSON.stringify(canonicalize(b));
+  const left = {};
+  for (const [key, value] of Object.entries(current)) {
+    if (BLOCKED_KEYS.has(key)) continue;
+    if (key === 'hooks') {
+      const names = renderedHookBasenames(template.hooks);
+      const hooks = {};
+      for (const [event, groups] of Object.entries(isPlainObject(value) ? value : {})) {
+        const kept = (Array.isArray(groups) ? groups : [])
+          .map((g) => ({ ...g, hooks: (Array.isArray(g?.hooks) ? g.hooks : []).filter((h) => !isUkitManagedHook(h, names)) }))
+          .filter((g) => g.hooks.length > 0);
+        if (kept.length > 0) hooks[event] = kept;
+      }
+      if (Object.keys(hooks).length > 0) left.hooks = hooks;
+    } else if (key === 'env' && isPlainObject(value)) {
+      const env = Object.fromEntries(Object.entries(value)
+        .filter(([k, v]) => !(k in (template.env ?? {})) && !(k in gatewayDefaults && String(gatewayDefaults[k]) === String(v))));
+      if (Object.keys(env).length > 0) left.env = env;
+    } else if (key === 'permissions' && isPlainObject(value)) {
+      const permissions = {};
+      for (const [pKey, pValue] of Object.entries(value)) {
+        const shipped = template.permissions?.[pKey];
+        if (PERMISSION_LIST_KEYS.has(pKey) && Array.isArray(pValue)) {
+          const own = pValue.filter((item) => !(Array.isArray(shipped) ? shipped : []).some((t) => same(t, item)));
+          if (own.length > 0) permissions[pKey] = own;
+        } else if (!same(pValue, shipped ?? null)) permissions[pKey] = pValue;
+      }
+      if (Object.keys(permissions).length > 0) left.permissions = permissions;
+    } else if (!(key in template) || !(same(value, template[key]) || same(value, shippedDefaults?.[key] ?? null))) {
+      left[key] = value;
+    }
+  }
+  return Object.keys(left).length > 0 ? `${JSON.stringify(left, null, 2)}\n` : null;
+}
+
 function withoutGatewayEnv(settings) {
   if (!isPlainObject(settings.env)) return settings;
   const env = { ...settings.env };

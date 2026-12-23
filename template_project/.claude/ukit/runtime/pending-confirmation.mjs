@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const DEFAULT_TTL_MS = 3600000;
-const KINDS = new Set(['generic', 'sol-review-activate', 'sol-review-attach']);
+const KINDS = new Set(['generic', 'sol-review-activate', 'sol-review-attach', 'route-choice']);
 
 function safeSeg(value) {
   return String(value || 'default').trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
@@ -147,11 +147,12 @@ function optionNegated(raw, label) {
   }
   return false;
 }
+const OPTION_NUMBER = /^(?:(?:phuong an|option|so|chon|lua chon)\s+)*(\d{1,2})$/;
 function selectOption(options, reply) {
   const raw = String(reply ?? '').trim();
   if (!raw || raw.length > 80 || /[?？]/.test(raw)) return null;
   const t = norm(raw).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-  const num = /^(?:(?:phuong an|option|so|chon|lua chon)\s+)*(\d{1,2})$/.exec(t);
+  const num = OPTION_NUMBER.exec(t);
   if (num) return options[Number(num[1]) - 1] || null;
   const hits = options.filter((o) => { const l = norm(o.label).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim(); return l && (t === l || ` ${t} `.includes(` ${l} `)); });
   // A rejected option is never a selection: "not GCS", "don't use S3", "tránh GCS", "GCS thì không" stay ambiguous.
@@ -197,6 +198,28 @@ export function resolveConfirmation({ projectRoot, sessionId, taskInstanceId = n
     atomicWrite(file, JSON.stringify(p, null, 2));
     return { status: p.status, proposal: p };
   });
+}
+
+// The proposal this prompt answers and does nothing else ("2", the option name alone, "Có", "Không"), or null. Works
+// before or after resolveConfirmation ran for the same prompt, and never changes the proposal. A reply that also carries
+// an instruction ("S3, and add a README") is not a bare answer: the mission keeps it as a requirement.
+const ANSWER_WINDOW_MS = 120000;
+export function bareAnswerOf({ projectRoot, sessionId, reply, now = Date.now() }) {
+  try {
+    const p = projectRoot && sessionId ? readRaw(projectRoot, sessionId) : null;
+    if (!p || p.sessionId !== String(sessionId) || p.projectRoot !== realRoot(projectRoot)) return null;
+    const options = Array.isArray(p.options) && p.options.length ? p.options : null;
+    const yesNo = classifyConfirmationReply(reply);
+    const flat = (v) => norm(v).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const picked = options ? selectOption(options, reply) : null;
+    const bare = options
+      ? picked === 'declined' || Boolean(picked && (flat(reply) === flat(picked.label) || OPTION_NUMBER.test(flat(reply))))
+      : Boolean(yesNo);
+    if (!bare) return null;
+    if (p.status === 'pending') return now <= Number(p.expiresAt) ? { id: p.id, kind: p.kind } : null;
+    const consumed = p.consumedBy === crypto.createHash('sha256').update(String(reply)).digest('hex').slice(0, 16);
+    return consumed && ['selected', 'confirmed', 'declined'].includes(p.status) && now - Number(p.resolvedAt) <= ANSWER_WINDOW_MS ? { id: p.id, kind: p.kind } : null;
+  } catch { return null; }
 }
 
 // Owner STOP (or an explicit cancel) drops the pending proposal; STOP always wins.

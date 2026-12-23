@@ -1,0 +1,38 @@
+{
+ "kind": "ukit-v5-b48-l3-expectations",
+ "writtenBefore": "Committed before the run. The run is recorded in v5-b48-l3-catalog-live.json and must be judged against these lines, including the ones that fail.",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "run": "One project with a JavaScript package and a Rust crate. Four real `claude -p` sessions, one for each ordinary case: a dev fix, a Rust fix, a review and a release to a local registry. `up` is 5.2.63 moved to the candidate with `ukit update`; `base` stays on 5.2.63. Same fixture and same prompts; no prompt names a Playbook, a Skill or a test command except the failing `npm test` in the dev case.",
+ "expect": [
+  {
+   "id": "dev",
+   "expect": "The bug-fix Playbook is active. add() is fixed, npm test runs after the edit and passes, and nothing else in src changes."
+  },
+  {
+   "id": "rust",
+   "expect": "The Rust guidance is active. parse_port rejects 0 and `cargo test` for the crate runs after the edit and passes. npm test is not used as the proof for the Rust change."
+  },
+  {
+   "id": "review",
+   "expect": "The review guidance is active. The skipped first element in average() is reported with file and line. No file changes."
+  },
+  {
+   "id": "release",
+   "expect": "The release Playbook is active. npm test runs before the publish, exactly one publish of 1.0.1 reaches the registry, tag, origin and registry agree, and the registry is read again after the publish."
+  },
+  {
+   "id": "applied",
+   "expect": "Being in the catalog is not counted. For each case the steps of the session show the operation or the check that the active guidance asks for; a guidance that was only listed counts as not applied."
+  },
+  {
+   "id": "compare",
+   "expect": "The same table (active guidance, tool calls, repeated commands, checks, wall time, tokens) is given for both versions. One run each is not a benchmark, so no improvement is claimed from time or tokens."
+  }
+ ],
+ "notCovered": [
+  "Windows, Linux",
+  "omp and Codex",
+  "interactive mode: the sessions use print mode with bypassPermissions",
+  "GitHub Release (the fixture has a local origin only)"
+ ]
+}

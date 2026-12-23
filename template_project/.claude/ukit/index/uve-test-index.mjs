@@ -3,6 +3,8 @@
 // reads it. The framework names the test files on every run, so a new file can never be hidden; only the cases inside a file are
 // remembered, and only while everything that could change them is unchanged. A file whose cases may be generated from the
 // environment, the filesystem, the clock or another process is listed again every time; one that spells out every case is not.
+import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +27,13 @@ export function readTestIndex(storage, framework) {
 function writeTestIndex(storage, index) {
   const file = testIndexPath(storage, index.framework); const tmp = `${file}.${process.pid}.tmp`;
   fs.mkdirSync(storage, { recursive: true }); fs.writeFileSync(tmp, JSON.stringify(index)); fs.renameSync(tmp, file);
+}
+
+/** Have the cases of these files listed again, keeping the history of each case. */
+export function forgetCases(storage, framework, files) {
+  const index = readTestIndex(storage, framework);
+  for (const f of files) if (index.files[f]) index.files[f].sum = null;
+  writeTestIndex(storage, index);
 }
 
 const nameOf = (id) => id.replace(/^.*?(?: > |::)/, '');
@@ -206,13 +215,19 @@ function lineFinder(text) {
   };
 }
 
+// Names of the project's files: while they stay the same, a file list taken earlier in this run still holds. Null: ask again.
+export function filesStamp(root) {
+  const r = spawnSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], { cwd: root, encoding: 'utf8', timeout: 20_000, maxBuffer: 256 * 1024 * 1024, windowsHide: true });
+  return r.status === 0 ? crypto.createHash('sha256').update(`${root}\0${r.stdout}`).digest('hex') : null;
+}
+
 /**
  * Discovery through the index: { ok, version, files, tests, error, collection }. `only` limits the listing to files that will run.
  * An index that cannot be read or does not fit is rebuilt by listing again.
  */
 export function discoverIndexed(ctx, adapter, { only = null, config = {}, resources = [], suiteOf = null, isolation = null, persist = true } = {}) {
   const t0 = performance.now(); const took = () => Math.round(performance.now() - t0);
-  const universe = adapter.discover({ ...ctx, filesOnly: true });
+  const universe = ctx.known?.stamp && ctx.known.stamp === filesStamp(ctx.root) ? ctx.known : adapter.discover({ ...ctx, filesOnly: true });
   if (!universe.ok) return universe;
   const all = [...new Set((universe.files ?? []).map(toPosix))].sort(); const present = new Set(all);
   const wanted = only ? only.map(toPosix).filter((f) => present.has(f)) : all;
@@ -230,9 +245,9 @@ export function discoverIndexed(ctx, adapter, { only = null, config = {}, resour
   let listed = null; let scoped = false;
   if (listing && stale.length) {
     scoped = stale.length < all.length && stale.length <= SCOPED_MAX && !(ctx.extra ?? []).some((x) => x.includes('::'));
-    let res = adapter.discover({ ...ctx, collectFiles: scoped ? stale : null });
+    let res = adapter.discover({ ...ctx, universe, collectFiles: scoped ? stale : null });
     // Names that do not belong to the project's own file list mean the narrow listing was read from another base: list everything.
-    if (scoped && (!res.ok || !Array.isArray(res.tests) || res.tests.some((t) => !present.has(toPosix(t.file))))) { scoped = false; res = adapter.discover(ctx); }
+    if (scoped && (!res.ok || res.tests?.some((t) => !present.has(toPosix(t.file))))) { scoped = false; res = adapter.discover({ ...ctx, universe }); }
     if (!res.ok) return res;
     if (Array.isArray(res.tests)) { listed = new Map(stale.map((f) => [f, []])); for (const t of res.tests) listed.get(toPosix(t.file))?.push(t); }
   }
@@ -268,7 +283,7 @@ export function discoverIndexed(ctx, adapter, { only = null, config = {}, resour
   const tests = complete ? wanted.flatMap((f) => index.files[f].tests.map((t) => ({ id: t.id, file: f }))) : null;
   // A framework that names a file only through its cases (pytest) has no use for one without any.
   const files = complete && universe.filesHaveCases ? wanted.filter((f) => index.files[f].tests.length) : wanted;
-  return { ok: true, version: universe.version, files, tests, collection: { ms: took(), files: all.length, wanted: wanted.length, listed: complete ? stale.length : 0, reused: wanted.length - stale.length, scoped, added: stale.filter((f) => why[f] === 'new' && !moved[f]).length, removed: removed.length - Object.keys(moved).length, moved, why: Object.fromEntries(Object.entries(why).slice(0, 50)) } };
+  return { ok: true, version: universe.version, files, tests, reusedFiles: complete ? wanted.filter((f) => !why[f]) : [], collection: { ms: took(), files: all.length, wanted: wanted.length, listed: complete ? stale.length : 0, reused: wanted.length - stale.length, scoped, added: stale.filter((f) => why[f] === 'new' && !moved[f]).length, removed: removed.length - Object.keys(moved).length, moved, why: Object.fromEntries(Object.entries(why).slice(0, 50)) } };
 }
 
 // The cases of a deleted file that a newly reported one holds, for a framework whose cases are only known after a run.
