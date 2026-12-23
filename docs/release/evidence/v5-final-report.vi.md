@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9511 điều kiện đạt và 79 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9514 điều kiện đạt và 79 điều kiện không áp dụng, kèm lý do.
 
 ### V5-02 Goal và tự nối tiếp
 
@@ -250,7 +250,7 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 410 điều kiện chưa đủ bằng chứng.
+- Còn 407 điều kiện chưa đủ bằng chứng.
 - V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 241, 247, 253, 254, 255, 258, 259, 260.
 - V5-01: chưa kết luận được câu "Lời chỉnh thêm chỉ thay đúng quy tắc nó nêu, vẫn trong cùng một Goal; worker đang chạy theo bản cũ bị đánh dấu là đã lỗi thời." vì còn điều kiện mở: 368, 378, 174.
 - V5-01: chưa kết luận được câu "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy." vì còn điều kiện mở: 381, 382, 387, 388, 193.
@@ -258,7 +258,7 @@ Số đo trước và sau:
 - V5-01: chưa kết luận được câu "Mỗi yêu cầu chỉ đóng bằng bằng chứng của chính nó; biên nhận thuộc bản khác hoặc ghi UNKNOWN đều bị từ chối." vì còn điều kiện mở: 421, 422, 427, 434, 437, 235.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421, 422.
 - V5-04: chưa kết luận được câu "Mỗi phiên có một agent chính và tối đa tám agent phụ; agent phụ thứ chín bị từ chối kèm lý do ngắn." vì còn điều kiện mở: 259.
-- V5-04: chưa kết luận được câu "Việc đọc đi làn nhẹ, việc viết mã đi làn chính, việc rủi ro đi làn mạnh; mô hình thật sự chạy được ghi lại lúc kết thúc." vì còn điều kiện mở: 301, 307, 308, 312.
+- V5-04: chưa kết luận được câu "Việc đọc đi làn nhẹ, việc viết mã đi làn chính, việc rủi ro đi làn mạnh; mô hình thật sự chạy được ghi lại lúc kết thúc." vì còn điều kiện mở: 301, 308, 312.
 - V5-04: chưa kết luận được câu "Khi RAM bị giới hạn, đúng những ca test bắt buộc đó vẫn được lên lịch, và ca hỏng vẫn bị báo hỏng." vì còn điều kiện mở: 388.
 - V5-04: chưa kết luận được câu "Tín hiệu kết thúc trễ hoặc lặp chỉ tính một lần; STOP không làm việc khác bị dừng theo." vì còn điều kiện mở: 411, 202, 207, 216.
 - V5-04: chưa kết luận được câu "Cùng một khối lượng việc, cả hai lượt chạy với mức trần tám worker đều cho kết quả đã tích hợp sớm hơn mọi lượt chạy một worker; mức bốn worker chưa tách biệt rõ nên không kết luận." vì còn điều kiện mở: 427, 434, 227.

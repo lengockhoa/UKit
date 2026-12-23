@@ -26,15 +26,17 @@ export function resolveHeavyCap(config = null) {
 // V5-04/05: a brief that forbids every write ("do not edit, create or delete any file", "change no files") owns no file and
 // carries no destructive risk, whatever paths and verbs it mentions. Only a total ban counts: one limited to some files or
 // a time ("any file outside src", "until the test fails"), or followed by a write order, is not a read-only brief.
-const BAN_VERB = '(?:edit|modify|writ(?:e|ing)|creat(?:e|ing)|chang(?:e|ing)|delet(?:e|ing)|remov(?:e|ing)|touch|updat(?:e|ing)|renam(?:e|ing)|modifying|prun(?:e|ing)|tick(?:ing)?|(?:re)?classify(?:ing)?|mark(?:ing)?|mov(?:e|ing)|add(?:ing)?|fix(?:ing)?|commit(?:ting)?)';
+const BAN_VERB = '(?:edit|modify|writ(?:e|ing)|creat(?:e|ing)|chang(?:e|ing)|delet(?:e|ing)|remov(?:e|ing)|touch|updat(?:e|ing)|renam(?:e|ing)|modifying|prun(?:e|ing)|tick(?:ing)?|(?:re)?classify(?:ing)?|mark(?:ing)?|mov(?:e|ing)|add(?:ing)?|fix(?:ing)?|commit(?:ting)?|stag(?:e|ing)|stash(?:ing)?)';
 const TOTAL_BAN = new RegExp(`(?:\\b(?:do\\s+not|don['’]t|never|must\\s+not|without)\\s+(?:${BAN_VERB}(?:ing)?(?:\\s*,\\s*(?:or\\s+|and\\s+)?|\\s+or\\s+|\\s+and\\s+|\\s+))+(?:any\\s+(?:files?|code)|anything|files?)|\\b${BAN_VERB}\\s+(?:nothing|no\\s+(?:files?|code)))(?:\\s+in\\s+(?:the|this)\\s+(?:project|repo(?:sitory)?|codebase|worktree))?(?:\\s+or\\s+(?:the\\s+)?git\\s+state)?(?=\\s*(?:[.,;:!)(\\n]|$))(?!\\s*[,(]?\\s*(?:except|other\\s+than|apart|but|unless|until|before|outside|then)\\b)[^.\\n;]*(?:\\.(?=\\w)[^.\\n;]*)*`, 'gi');
 const WRITE_ORDER = /(?:^|[\n.;:,!]\s*|\b(?:then|and|please|must|should|you\s+to|is\s+to)\s+)[-*\d.)\s]*(?:edit|modify|write|implement|fix|update|refactor|create|change|patch|rewrite|rename|delete|remove|apply|add|append|insert|extend|replace|move|generate|convert|migrate|save)\s+(?!nothing\b|no\b)\S/i;
 // "do not create files" alone still allows editing the ones that exist, so it bans nothing here.
 const BANS_EDIT = /\b(?:edit|modify|writ|chang|touch|updat)/i;
+// A brief with a line that opens with "Read-only." says the same (a title and a [ukit-task ...] line may stand above it).
+const READ_ONLY_OPENING = /^\s*(?:\[[^\]\n]*\]\s*)?read[- ]only\s*[.,;:]/im;
 export function withoutWriteBan(text = '') { return String(text).replace(TOTAL_BAN, (m) => (BANS_EDIT.test(m) ? ' ' : m)); }
 export function isReadOnlyBrief(text = '') {
   const rest = withoutWriteBan(text);
-  return rest !== String(text) && !WRITE_ORDER.test(rest);
+  return (rest !== String(text) || READ_ONLY_OPENING.test(rest)) && !WRITE_ORDER.test(rest);
 }
 
 const WRITE_INTENT = /\b(?:edit|modify|write|implement|fix|update|refactor|create|change|patch|rewrite|rename)\b/i;
@@ -44,7 +46,7 @@ const BANNED_WRITE = new RegExp(`\\b(?:do\\s+not|don['’]t|never|must\\s+not|wi
 // Generated files are owned like written ones ("rebuild dist/bundle.js"). Shared project metadata sits at the root, so it has no folder in its name. It is a write target only as the direct object
 // of a write verb ("update package.json and yarn.lock"), never when it is just mentioned.
 const ROOT_META = /(?<![\w./-])(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|tsconfig\.json|CHANGELOG\.md|Cargo\.(?:toml|lock)|go\.(?:mod|sum)|pyproject\.toml|(?:poetry|uv)\.lock|composer\.(?:json|lock)|Gemfile(?:\.lock)?)(?![\w/-]|\.\w)/g;
-const WRITES_IT = /\b(?:edit|modify|write|fix|update|refactor|create|change|patch|rewrite|bump|(?:re-?)?generate|re-?build)\s+(?:(?:the|and|both|root|shared)\s+|["'`]?[\w@./-]+\.[A-Za-z0-9]{1,6}["'`]?\s*,?\s*)*["'`]?$/i;
+const WRITES_IT = /\b(?:edit|modify|write|fix|update|refactor|create|change|patch|rewrite|bump|(?:re-?)?generate|re-?build)\s+(?:(?:the|and|both|root|shared|only)\s+|["'`]?[\w@./-]+\.[A-Za-z0-9]{1,6}["'`]?\s*,?\s*)*["'`]?$/i;
 // Two writers told to read the same guide do not contend for it.
 const GUIDE_FILE = /(?:^|\/)(?:SKILL|AGENTS|CLAUDE)\.md$/;
 const READ_BEFORE = /\b(?:read|follow|load|see|consult|open)(?:\s+(?:the|first))*:?[\s"'`(\[]*$/i;
@@ -55,17 +57,21 @@ const FORBIDDEN_BEFORE = new RegExp(`\\b(?:(?:do\\s+not|don['’]t|never|must\\s
 // "Another agent is editing src/a.js at the same time: leave that alone", "npm test fails for an unrelated reason (src/b.js is missing)".
 const ELSEWHERE_BEFORE = /\b(?:(?:another|an?\s+other|the\s+other|a\s+different|other)\s+(?:agent|worker|subagent|writer|session)s?\s+(?:is|are|was|will|has|have|owns?|handles?|edits?|writes?|creates?)\b|(?:fails?|failing)\s+for\s+an?\s+unrelated\s+reason\b)(?:(?!(?:,|\b(?:and|so|then|now|but|while|you)\b)[^.;:\n]*\b(?:edit|fix|update|create|change|write|implement|modify|rewrite)\b)[^.;:\n]|\.(?=\S))*$/i;
 const pointedAt = (before) => REFERENCE_BEFORE.test(before.slice(-60)) || ELSEWHERE_BEFORE.test(before) || FORBIDDEN_BEFORE.test(before.slice(-240));
+// "Scope: edit src/a.js only" or "Edit only src/a.js" bounds the write scope: any other file counts only when the brief also orders a write to it.
+const FILE_NAME = '["\'`]?(?:\\.{0,2}\\/)?(?:[\\w@.-]+\\/)+[\\w@.-]+\\.[A-Za-z0-9]{1,6}["\'`]?';
+const FILE_LIST = `${FILE_NAME}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+)${FILE_NAME})*`;
+const ONLY_SCOPE = new RegExp(`(?:^|[\\n.;:,]\\s*|\\b(?:then|and|please|must|should)\\s+)[-*\\d.)\\s]*(?:edit|modify|create|change|write|update|fix)\\s+(?:only\\s+${FILE_LIST}|${FILE_LIST}\\s+only\\b)(?!\\s+(?:if|when|where|once|after|before|until|as|to|for|in)\\b)`, 'i');
 const normPath = (p) => String(p).trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/').slice(0, 200);
 export function declaredFiles(input = {}, text = '') {
   const explicit = [input.files, input.target_files, input.ukit_files].find((x) => Array.isArray(x) && x.length);
   let list = explicit ? explicit.filter((x) => typeof x === 'string') : [];
   if (!explicit && !isReadOnlyBrief(text)) {
     const intent = WRITE_INTENT.test(String(text).replace(BANNED_WRITE, ' ')); const ordered = (before) => { const verb = WRITES_IT.exec(before); return Boolean(verb) && !FORBIDDEN_BEFORE.test(before) && !/\b(?:not|n['’]t|never|without)\s+$/i.test(before.slice(0, verb.index)); };
-    list = []; const s = String(text); let m;
+    list = []; const s = String(text); let m; const bounded = ONLY_SCOPE.test(s);
     PATH_RE.lastIndex = 0;
     while ((m = PATH_RE.exec(s))) {
       const before = s.slice(Math.max(0, m.index - 240), m.index + 1);
-      if (!intent) { if (ordered(s.slice(Math.max(0, m.index - 240), m.index + m[0].length - m[1].length))) list.push(m[1]); continue; }
+      if (!intent || bounded) { if (ordered(s.slice(Math.max(0, m.index - 240), m.index + m[0].length - m[1].length))) list.push(m[1]); continue; }
       if (!pointedAt(before) && !(GUIDE_FILE.test(m[1]) && READ_BEFORE.test(before.slice(-31)))) list.push(m[1]);
     }
     for (const x of s.matchAll(ROOT_META)) { const before = s.slice(Math.max(0, x.index - 240), x.index); if (ordered(before)) list.push(x[0]); }

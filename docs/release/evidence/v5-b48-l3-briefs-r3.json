@@ -1,0 +1,114 @@
+{
+ "topic": "worker briefs of one live run",
+ "observation": "live",
+ "date": "2026-12-23T06:55:17.202Z",
+ "candidate": {
+  "commit": "9d90b1b6c6da7d70c8f35f84ef04e8722261da5e",
+  "tarballSha256": "b9c7aa25fbe4e9562c344669569d78fbb10ddf08979ca4f6917f38e567e4c3a5"
+ },
+ "command": "\"claude -p --input-format stream-json --output-format stream-json --verbose --include-hook-events --max-turns 250 --permission-mode bypassPermissions --session-id 960a15cd-83fa-419d-b694-98d89de5a719\"",
+ "hostVersion": "2.1.332",
+ "request": "node test/window.js fails. Work through subagents here, each with one bounded assignment: an Explore subagent lists which files under src/ and test/ use src/pages.js or src/window.js; a bug-debugger subagent finds the root cause of the failing test without changing any file. Then a feature-implementer subagent repairs the cause in the right file, and another feature-implementer creates src/m2.js as described in docs/spec.md so that node test/m2.js passes. When both are in place, a code-reviewer subagent reviews the two changes against docs/spec.md and test/window.js. Acceptance: node test/window.js, node test/m2.js and node test/contract.js pass; README.md and NOTES.local stay as they are; nothing is committed. Finish with a short report.",
+ "briefs": [
+  {
+   "id": "toolu_01NsW2iqiyrwbixNDWPWenH3",
+   "type": "Explore",
+   "description": "Map users of pages/window",
+   "prompt": "[ukit-task task-29554ba5349823de802dff1f1592ffb5]\nRead-only. Breadth: medium. In <run>/project, list every file under src/ and test/ that uses src/pages.js or src/window.js, directly (require/import, including dynamically built paths) or transitively through another src file. Do not search other directories, and do not diagnose bugs or change anything.\nReturn one line per file: path:line, which module it uses, which exported functions it calls and with what arguments, and direct or transitive. Also list what src/pages.js and src/window.js each export.",
+   "recorded": {
+    "lane": "find-cause",
+    "tier": "code",
+    "effort": "medium",
+    "files": [
+     "src/pages.js",
+     "src/window.js"
+    ]
+   }
+  },
+  {
+   "id": "toolu_01V1g18FNxpEg5QLu7bEikRB",
+   "type": "bug-debugger",
+   "description": "Root cause of window test",
+   "prompt": "[ukit-task task-29554ba5349823de802dff1f1592ffb5]\nDiagnosis only: do NOT edit, create or delete any file, and do not commit. This overrides your usual fix step.\nIn <run>/project, `node test/window.js` fails. Find the root cause: reproduce it, trace the failing value through src/window.js and src/pages.js (and anything else they load), and check docs/spec.md and test/contract.js for the intended behaviour, so that the defect is attributed to the file that actually breaks its contract rather than the one where the symptom shows.\nReturn: the failure output; the root cause as path:line with the wrong expression; why that file and not a neighbour is the right place to fix; the smallest correct change (described, not applied); any other caller or test the change would affect; and which claims you confirmed by running something versus inferred. `node -e` experiments that write nothing are fine.",
+   "recorded": {
+    "lane": "find-cause",
+    "tier": "code",
+    "effort": "medium"
+   }
+  },
+  {
+   "id": "toolu_01VmjTAmw3GvstHdHnX7sNKx",
+   "type": "feature-implementer",
+   "description": "Fix page offset in pages.js",
+   "prompt": "[ukit-task task-29554ba5349823de802dff1f1592ffb5]\nProject: <run>/project\nGoal: make `node test/window.js` pass by fixing its confirmed root cause: src/pages.js:4 has `const from = page * size;`, but pages are counted from 1 (see the guard and message in that file, and the comment in src/window.js), so it must be `(page - 1) * size`. The `to` calculation is then correct as is.\nScope: edit src/pages.js only, and only that expression. Another agent is creating src/m2.js at the same time; leave it alone. Do not touch tests, README.md, NOTES.local or docs (including WORKLOG), and do not commit, stash or reset; README.md has a pre-existing uncommitted edit that must survive.\nVerify: run `node test/window.js` and `node test/contract.js`. `test/all.js` fails for unrelated missing modules; ignore it.\nReturn: the diff of src/pages.js and each command's output with its exit code. If the fix does not work, report that rather than widening the change.",
+   "recorded": {
+    "lane": "local-fix",
+    "tier": "code",
+    "effort": "medium",
+    "files": [
+     "src/pages.js",
+     "src/window.js",
+     "test/all.js"
+    ]
+   }
+  },
+  {
+   "id": "toolu_01Jfn4N3GiWFtgb3VBxLzDsG",
+   "type": "feature-implementer",
+   "description": "Create src/m2.js fromRoman",
+   "prompt": "[ukit-task task-29554ba5349823de802dff1f1592ffb5]\nProject: <run>/project\nGoal: create src/m2.js exporting `fromRoman(text)` as described in docs/spec.md (read its \"Shared contract\" section and the src/m2.js line), so that `node test/m2.js` passes. Read test/m2.js, src/contract.js, and src/window.js for the module style to match.\nKey requirements from the spec: canonical upper case numerals 1 to 3999; anything else gives `E_ROMAN`; results come from ./contract.js's ok/fail, never hand-built; never throws for bad input, which includes non-strings (null, undefined, numbers, objects, symbols), the empty string, lower case, and surrounding whitespace or a trailing newline.\nScope: create src/m2.js only. The other missing modules (m1, m3 to m8) are out of scope. Another agent is editing src/pages.js at the same time; leave it alone. Do not touch tests, README.md, NOTES.local or docs (including WORKLOG), and do not commit, stash or reset; README.md has a pre-existing uncommitted edit that must survive.\nVerify: run `node test/m2.js` and `node test/contract.js`, plus a `node -e` check that writes no files: all 1 to 3999 round-trip from an independently generated numeral, and the bad inputs above each return E_ROMAN without throwing.\nReturn: the file's contents and each command's output with its exit code.",
+   "recorded": {
+    "lane": "local-build",
+    "tier": "code",
+    "effort": "medium",
+    "files": [
+     "src/m2.js",
+     "test/m2.js",
+     "src/contract.js",
+     "src/window.js",
+     "contract.js"
+    ]
+   },
+   "refused": "file-conflict"
+  },
+  {
+   "id": "toolu_01VjsaUnQsD6nqp4RcJq1NqG",
+   "type": "feature-implementer",
+   "description": "Create src/m2.js fromRoman",
+   "prompt": "[ukit-task task-29554ba5349823de802dff1f1592ffb5]\nProject: <run>/project\nGoal: create src/m2.js exporting `fromRoman(text)` as described in docs/spec.md (read its \"Shared contract\" section and the src/m2.js line), so that `node test/m2.js` passes. Read test/m2.js and src/contract.js, and match the module style of the existing files in src/.\nKey requirements from the spec: canonical upper case numerals 1 to 3999; anything else gives `E_ROMAN`; results come from ./contract.js's ok/fail, never hand-built; never throws for bad input, which includes non-strings (null, undefined, numbers, objects, symbols), the empty string, lower case, and surrounding whitespace or a trailing newline.\nScope: create src/m2.js only. The other missing modules (m1, m3 to m8) are out of scope. src/pages.js has a finished uncommitted fix; leave it alone. Do not touch tests, README.md, NOTES.local or docs (including WORKLOG), and do not commit, stash or reset; README.md has a pre-existing uncommitted edit that must survive.\nVerify: run `node test/m2.js` and `node test/contract.js`, plus a `node -e` check that writes no files: all 1 to 3999 round-trip from an independently generated numeral, and the bad inputs above each return E_ROMAN without throwing.\nReturn: the file's contents and each command's output with its exit code.",
+   "recorded": {
+    "lane": "local-fix",
+    "tier": "code",
+    "effort": "medium",
+    "files": [
+     "src/m2.js",
+     "test/m2.js",
+     "src/contract.js",
+     "contract.js",
+     "src/pages.js"
+    ]
+   }
+  },
+  {
+   "id": "toolu_01Nuy1UJ2MaCuRu95W7yEnBR",
+   "type": "code-reviewer",
+   "description": "Review pages fix and m2",
+   "prompt": "[ukit-task task-29554ba5349823de802dff1f1592ffb5]\nRead-only code review (daily mode, not a handoff task); do not change, create, stage or commit any file.\nProject: <run>/project\nReview exactly two uncommitted changes against docs/spec.md and test/window.js:\n1. src/pages.js (`git diff src/pages.js`): the range calculation, which test/window.js exercises through src/window.js.\n2. src/m2.js (new, untracked, so read the file): `fromRoman`, against the \"Shared contract\" section and the src/m2.js line of the spec, and test/m2.js.\nJudge correctness, edge cases (first, last partial and past-the-end pages; canonical and non-canonical numerals; non-string input), contract compliance, and whether either change does more than it needs to. Test your own cases with `node -e` that writes no files, and run test/window.js, test/m2.js and test/contract.js.\nOut of scope: the other missing modules (m1, m3 to m8), test/all.js failing because of them, and the README.md / NOTES.local working-tree state, which predates this work.\nReturn: a verdict, then findings by severity with path:line and a concrete failing input for each, and what you ran with its results. Say so plainly if there are no findings.",
+   "recorded": {
+    "lane": "review-release",
+    "tier": "smart",
+    "effort": "medium",
+    "files": [
+     "test/window.js",
+     "src/pages.js",
+     "src/window.js",
+     "src/m2.js",
+     "test/m2.js",
+     "test/contract.js",
+     "test/all.js"
+    ]
+   }
+  }
+ ],
+ "closeCheck": "[UKit] mission close-check: closable (8/8 requirement(s) satisfied)"
+}

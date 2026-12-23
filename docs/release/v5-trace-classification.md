@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **1260** (partial 1258, open 2).
+Tổng mục chưa xong: **1257** (partial 1255, open 2).
 
 ## Nhóm
 
@@ -13,11 +13,11 @@ Tổng mục chưa xong: **1260** (partial 1258, open 2).
 | owner | 4 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
 | report | 140 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 138 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
-| test | 43 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 259 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| test | 42 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
+| live | 258 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 180 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 329 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 167 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 166 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
@@ -28,8 +28,8 @@ Tổng mục chưa xong: **1260** (partial 1258, open 2).
 | V5-01 | 1 | 4 | 0 | 2 | 30 | 5 | 0 | 13 | 55 |
 | V5-02 | 0 | 3 | 0 | 0 | 5 | 2 | 0 | 1 | 11 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
-| V5-04 | 0 | 8 | 0 | 2 | 11 | 3 | 0 | 10 | 34 |
-| V5-05 | 0 | 3 | 0 | 0 | 4 | 0 | 0 | 4 | 11 |
+| V5-04 | 0 | 8 | 0 | 1 | 11 | 3 | 0 | 10 | 33 |
+| V5-05 | 0 | 3 | 0 | 0 | 3 | 0 | 0 | 3 | 9 |
 | V5-06 | 0 | 6 | 0 | 0 | 3 | 0 | 0 | 2 | 11 |
 | V5-07 | 0 | 1 | 0 | 0 | 4 | 0 | 0 | 6 | 11 |
 | V5-08 | 1 | 0 | 0 | 1 | 1 | 0 | 0 | 1 | 4 |
@@ -80,12 +80,11 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 
 - 138 · UVE-P2 · Theme-level UVE coverage only; no line-specific proof recorded for this entry.
 
-### test — 43 mục, 27 lý do khác nhau
+### test — 42 mục, 26 lý do khác nhau
 
 - 11 · UVE, V5-01, V5-13, V5-15 · Batch N re-triage (product, not n/a): no direct test yet — needs "…"
 - 6 · UVE · no lean pass over UVE modules; upgrade from N.N.x state not tested in migration-check
 - 2 · UVE-P2 · No check covers the whole history of the capability; the lean scan covers what ships now and still names two unused files (uve-worker-protoc
-- 1 · V5-04 · AN runtime selection recorded in fixtures; actual worker output under selected lanes not captured
 - 1 · V5-04 · config cap resolved; actual host/provider limits and resource bounds not resolved at admission
 - 1 · UVE · dead src modules removed; obsolete verification paths not inventoried/removed
 - 1 · UVE · entrypoint reuse not separately tested
@@ -97,9 +96,10 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-10 · no report test carries the rest of workstream proof
 - 1 · V5-15 · no test body demonstrating this behaviour: 'Compare a broader alternative only if already within authorized assessment.'
 - 1 · V5-15 · no test body demonstrating this behaviour: 'Include launch, verification, review, and rework cost where applicable.'
-- … 12 lý do khác, 12 mục
+- 1 · V5-15 · no test body demonstrating this behaviour: 'Prove intended result delivered with traceable constraints and verified benefit at the actual su
+- … 11 lý do khác, 11 mục
 
-### live — 259 mục, 107 lý do khác nhau
+### live — 258 mục, 106 lý do khác nhau
 
 - 29 · UVE · simulated restart only; no power-loss test; non-darwin unverified
 - 19 · UVE · no contention benefit shown; cgroup/Windows paths injected only
@@ -116,7 +116,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 3 · V5-02, V5-05, V5-06 · Integration into the release branch, release verification and delivery happen outside this lane. Needs the VN-N files compared byte for byte
 - 3 · UVE-P2 · Needs a run on the target platform (windows-latest); the platform-neutral test is tests/trace/bN/lN-platform.test.js.
 - 2 · V5-03, V5-12 · Integration, the release verification and delivery happen on the merged candidate, which does not exist yet. The implementation and its inst
-- … 92 lý do khác, 95 mục
+- … 91 lý do khác, 94 mục
 
 ### measure — 180 mục, 58 lý do khác nhau
 
@@ -156,7 +156,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 7 · UVE · Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact
 - … 18 lý do khác, 19 mục
 
-### unclassified — 167 mục, 91 lý do khác nhau
+### unclassified — 166 mục, 90 lý do khác nhau
 
 - 41 · UVE, V5-01, V5-02, V5-04, V5-05, V5-06, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
@@ -173,5 +173,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-16 · AN/AN are memory/update cases; no native packaging update run for native artifact
 - 1 · V5-14 · Batch N kept partial: checkOwnerReport enforces the three Vietnamese sections (done / verified / remaining) but the product has no delivery-
 - 1 · V5-09 · Batch N kept partial: The product binds one owner STOP to one mission, and all sessions of a root share that mission (existing contract test
-- … 76 lý do khác, 76 mục
+- … 75 lý do khác, 75 mục
 

@@ -42,6 +42,10 @@ const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   // A runtime module a release no longer ships must not stay beside its successor.
   '.claude/ukit/index/',
   '.claude/ukit/runtime/',
+  // A worker preset that a newer version ships under another file name would stay beside its
+  // successor and both would declare the same agent. Hash-gated like every entry here.
+  '.claude/agents/',
+  '.omp/agents/',
 ];
 
 const AUTO_PRUNE_OBSOLETE_PATHS = new Set([

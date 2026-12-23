@@ -45,6 +45,7 @@ export async function resolveHostModel(projectRoot) {
 // stem and a model is declared; duplicate = the same frontmatter name declared by more than one file.
 export const CANONICAL_PRESETS = Object.freeze(['bug-debugger', 'code-reviewer', 'feature-implementer', 'handoff-planner', 'ukit-deep-reasoner', 'ukit-small-task-maintainer', 'ukit-vision-analyst']);
 export async function inspectPresets(projectRoot) { return (await scanPresets(projectRoot)).summary; }
+const declaredName = (text) => /^name:\s*["']?([^\s"']+)["']?\s*$/m.exec(text.split('---')[1] ?? '')?.[1] ?? null;
 async function scanPresets(projectRoot) {
   const dir = path.join(projectRoot, '.claude', 'agents');
   let all = [];
@@ -58,10 +59,17 @@ async function scanPresets(projectRoot) {
     const stem = f.slice(0, -3);
     const canonical = CANONICAL_PRESETS.includes(stem);
     const fm = (await fs.readFile(path.join(dir, f), 'utf8').catch(() => '')).split('---')[1] ?? '';
-    const name = /^name:\s*[\"']?([^\s\"']+)[\"']?\s*$/m.exec(fm)?.[1] ?? null;
+    const name = declaredName(`---${fm}`);
     const hasModel = /^model:\s*\S+/m.test(fm);
     if (canonical || CANONICAL_PRESETS.includes(name)) declared.set(name ?? `<${stem}>`, [...(declared.get(name ?? `<${stem}>`) ?? []), f]);
     if (canonical && (name !== stem || !hasModel)) invalid.push(stem);
+  }
+  // omp reads only .omp/agents, so a duplicate there is counted on its own.
+  const ompDir = path.join(projectRoot, '.omp', 'agents');
+  const ompFiles = await fs.readdir(ompDir).then((l) => l.filter((f) => f.endsWith('.md')).sort(), () => []);
+  for (const f of ompFiles) {
+    const name = declaredName(await fs.readFile(path.join(ompDir, f), 'utf8').catch(() => ''));
+    if (CANONICAL_PRESETS.includes(name)) declared.set(`${name} on omp`, [...(declared.get(`${name} on omp`) ?? []), f]);
   }
   const duplicateFiles = Object.fromEntries([...declared].filter(([, names]) => names.length > 1));
   const duplicates = Object.keys(duplicateFiles);
