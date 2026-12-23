@@ -166,12 +166,12 @@
  "coverage": {
   "command": "node l5-op-defects.mjs <copy of native/ with UKit installed>",
   "recordedAt": "2026-12-24",
-  "nativeSources": "62e1ec2bb",
+  "nativeSources": "0366210d0",
   "found": "every operation, including execute, has a native test that its defect fails; in an earlier run the strip defect was missed and a case was added to strip.rs",
   "before": {
    "exitCode": 0,
    "verdict": "PASS",
-   "passed": 70,
+   "passed": 76,
    "failed": []
   },
   "defects": [
@@ -179,10 +179,11 @@
     "op": "discover",
     "exitCode": 1,
     "verdict": "FAIL",
-    "passed": 65,
+    "passed": 70,
     "failed": [
-     "src/lib.rs::discover::tests::escaping_symlink_is_excluded",
      "src/lib.rs::discover::tests::hash_is_content_sha256_and_respects_size_cap",
+     "src/lib.rs::discover::tests::mtime_rounds_as_node_does",
+     "src/lib.rs::discover::tests::escaping_symlink_is_excluded",
      "src/lib.rs::discover::tests::walk_filters_extensions_excluded_and_dot_dirs",
      "src/lib.rs::discover::tests::same_size_same_mtime_edit_changes_hash",
      "src/lib.rs::discover::tests::git_listing_includes_untracked_and_skips_ignored"
@@ -192,7 +193,7 @@
     "op": "hash",
     "exitCode": 1,
     "verdict": "FAIL",
-    "passed": 68,
+    "passed": 74,
     "failed": [
      "src/lib.rs::grep::tests::reasons_and_validation",
      "src/lib.rs::hash::tests::too_large_missing_not_file_and_invalid_paths_have_reasons"
@@ -202,7 +203,7 @@
     "op": "strip",
     "exitCode": 1,
     "verdict": "FAIL",
-    "passed": 69,
+    "passed": 75,
     "failed": [
      "src/lib.rs::strip::tests::strips_comments_but_keeps_literals"
     ]
@@ -211,7 +212,7 @@
     "op": "grep",
     "exitCode": 1,
     "verdict": "FAIL",
-    "passed": 69,
+    "passed": 75,
     "failed": [
      "src/lib.rs::grep::tests::reasons_and_validation"
     ]
@@ -220,25 +221,25 @@
     "op": "impact",
     "exitCode": 1,
     "verdict": "FAIL",
-    "passed": 60,
+    "passed": 66,
     "failed": [
      "src/lib.rs::impact::tests::cold_then_warm_cycle_and_cutoff",
-     "src/lib.rs::impact::tests::crash_mid_write_digest_mismatch_version_and_gc",
-     "src/lib.rs::impact::tests::gc_keeps_pinned_and_recent_generations",
      "src/lib.rs::impact::tests::concurrent_writers_never_tear",
+     "src/lib.rs::impact::tests::gc_keeps_pinned_and_recent_generations",
+     "src/lib.rs::impact::tests::crash_mid_write_digest_mismatch_version_and_gc",
      "src/lib.rs::impact::tests::dynamic_unresolved_and_isolation_and_corrupt",
+     "src/lib.rs::impact::tests::cas_loser_never_overwrites_newer_checkpoint",
      "src/lib.rs::impact::tests::path_move_keeps_reuse",
      "src/lib.rs::impact::tests::plan_never_fabricates_evidence_and_proof_needs_certainty",
      "src/lib.rs::impact::tests::rename_delete_and_config",
-     "src/lib.rs::impact::tests::spawning_test_is_affected_by_any_change",
-     "src/lib.rs::impact::tests::cas_loser_never_overwrites_newer_checkpoint"
+     "src/lib.rs::impact::tests::spawning_test_is_affected_by_any_change"
     ]
    },
    {
     "op": "schedule",
     "exitCode": 1,
     "verdict": "FAIL",
-    "passed": 69,
+    "passed": 75,
     "failed": [
      "src/lib.rs::schedule::tests::a_smaller_memory_limit_makes_smaller_batches_and_keeps_every_file"
     ]
@@ -247,7 +248,7 @@
     "op": "select",
     "exitCode": 1,
     "verdict": "FAIL",
-    "passed": 69,
+    "passed": 75,
     "failed": [
      "src/lib.rs::select::tests::follows_imports_and_trusts_only_what_is_proven"
     ]
@@ -256,7 +257,7 @@
     "op": "judge",
     "exitCode": 1,
     "verdict": "FAIL",
-    "passed": 68,
+    "passed": 74,
     "failed": [
      "src/lib.rs::judge::tests::only_a_complete_clean_run_passes",
      "src/lib.rs::judge::tests::the_worse_result_of_one_id_counts_once"
@@ -266,16 +267,34 @@
     "op": "execute",
     "exitCode": 1,
     "verdict": "FAIL",
-    "passed": 69,
+    "passed": 75,
     "failed": [
      "src/lib.rs::execute::tests::session::fail_fast_stops_after_the_first_batch_that_is_not_clean"
+    ]
+   },
+   {
+    "op": "mentions",
+    "exitCode": 1,
+    "verdict": "FAIL",
+    "passed": 75,
+    "failed": [
+     "src/lib.rs::mentions::tests::whole_tokens_in_any_case"
+    ]
+   },
+   {
+    "op": "closure",
+    "exitCode": 1,
+    "verdict": "FAIL",
+    "passed": 75,
+    "failed": [
+     "src/lib.rs::closure::tests::finds_what_depends_on_a_file_and_through_which_start"
     ]
    }
   ],
   "after": {
    "exitCode": 0,
    "verdict": "PASS",
-   "passed": 70,
+   "passed": 76,
    "failed": []
   }
  },
