@@ -34,6 +34,7 @@ import {
 } from './route-resolver.mjs';
 import { resolveCrossCheckDepth } from './cross-check-matrix.mjs';
 import { createLease, consumeLease, isLeaseActive, invalidateLease } from '../runtime/decision-lease.mjs';
+import { isPlainObject } from './lib/kit.mjs';
 
 // Deepening vocabulary = the contract lane ladder (EXECUTION_MODE_ORDER); the
 // non-contract 'informational' lane is never an escalation destination.
@@ -125,10 +126,6 @@ export function expireEscalationLease(lease, code = 'phase-boundary') {
 // playbook-registry signal (its regexes are registry-private).
 const LIVE_SYMPTOM_RE = /\b(hangs?|leaks?|sometimes|intermittent|flaky|occasionally|random|sporadic|one in \d+|about \d+ in \d+|cpuprofile|heap\s*(?:dump|snapshot|profile)|memory profile|dropped (?:a )?(?:cpu|heap|profile) artifact)\b/i;
 const TEST_HARNESS_RE = /\b(spec|test|tests|assertion)\b/i;
-
-function isPlainObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function clampThreshold(value, fallback = DEFAULT_FIX_LOOP_DEBUG_THRESHOLD) {
   return Number.isFinite(value) && value > 0

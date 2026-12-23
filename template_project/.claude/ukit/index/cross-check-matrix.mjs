@@ -1,8 +1,6 @@
-// cross-check-matrix.mjs — parity-locked mirror of src/index/crossCheckMatrix.js
-// (BL-016 / SPEC FR-004 / ARCH §Adaptive Cross-Check). Mirrors never import
-// src/; tests/consistency/crossCheckParity.test.js locks the export surface,
-// the matrix rows, and identical {depth, reasons[]} on shared fixtures.
-// Keep logic identical.
+import { isPlainObject } from './lib/kit.mjs';
+// cross-check-matrix.mjs — the one implementation; src/index/crossCheckMatrix.js re-exports it
+// (BL-016 / SPEC FR-004 / ARCH §Adaptive Cross-Check). Shipped files never import src/.
 //
 // Verification depth scales with risk instead of being uniform — a separate
 // dimension from implementation depth (fast path vs full workflow). This
@@ -135,10 +133,6 @@ const MISSING_HOOKS_TOKENS = new Set([
   'unavailable',
   'cannot-produce',
 ]);
-
-function isPlainObject(value) {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function depthIndex(depth) {
   return CROSS_CHECK_DEPTHS.indexOf(depth);

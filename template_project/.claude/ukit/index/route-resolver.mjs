@@ -30,6 +30,7 @@ import {
   resolveModelTier,
 } from './execution-contracts.mjs';
 import { normalizeHistorySignals } from './session-history-extractor.mjs';
+import { unique } from './lib/kit.mjs';
 
 export { ROUTE_EFFORTS, buildExecutionContract, resolveModelTier };
 
@@ -530,10 +531,6 @@ function compactRouteGoal(text = '') {
   const goal = String(text || '').trim();
   if (!goal) return null;
   return goal.length > ROUTE_GOAL_MAX_LENGTH ? `${goal.slice(0, ROUTE_GOAL_MAX_LENGTH)}…` : goal;
-}
-
-function unique(values) {
-  return [...new Set(values.filter(Boolean))];
 }
 
 // Completion contract for a lane. Informational routes carry no completion debt;

@@ -91,4 +91,5 @@ Raw data: `docs/release/evidence/v5-b48-l1-digest-and-ipc-formats.json` (`tests/
   changed module (worst case), not the real distribution.
 - Progress frames: protocol and bridge support them, but `impact` currently emits a single `hash` progress frame only.
 - v2 cancellation is a stdin `cancel` line + SIGKILL of the process group after a grace period; no ack frame yet.
-- K5 (worker protocol/isolation) not done.
+- K5 (worker protocol/isolation): done since this list was written. The kernel starts no test process; its plan and its commit are
+  the two ends of the exchange with the test adapters. Contract and tests: `docs/release/uve-isolation.md`.

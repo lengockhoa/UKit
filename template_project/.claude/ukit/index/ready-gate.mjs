@@ -21,25 +21,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath } from 'node:url';
-
-function isDirectRun() {
-  try {
-    return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return false;
-  }
-}
+import { isDirectRun, readText as readFileSafe } from './lib/kit.mjs';
 
 const READY_STATUSES = new Set(['ready']);
-
-function readFileSafe(file) {
-  try {
-    return fs.readFileSync(file, 'utf8');
-  } catch {
-    return null;
-  }
-}
 
 function fileStatus(markdown) {
   const m = /^-\s*Status:\s*`?([a-z_]+)`?/im.exec(String(markdown || ''));
@@ -165,6 +149,6 @@ function main() {
   process.exit(0);
 }
 
-if (isDirectRun()) {
+if (isDirectRun(import.meta.url)) {
   main();
 }

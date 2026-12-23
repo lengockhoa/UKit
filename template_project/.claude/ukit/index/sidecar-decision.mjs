@@ -45,6 +45,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isPlainObject, printResult, readFlagValue, readMergedConfig, readStdin } from './lib/kit.mjs';
 
 const __sidecarDir = path.dirname(fileURLToPath(import.meta.url));
 const UNIC_DECISION_CLI_PATH = path.join(__sidecarDir, 'unic-decision.mjs');
@@ -229,41 +230,6 @@ const DECISION_STAGES = new Set(['off', 'shadow', 'canary', 'default']);
 // 'off'; enabled === false → 'off'; family override wins over global stage).
 // ---------------------------------------------------------------------------
 
-function safeReadJson(filePath) {
-  try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
-function isPlainObject(value) {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function mergeConfigObjects(base, override) {
-  if (!isPlainObject(base)) return isPlainObject(override) ? { ...override } : {};
-  if (!isPlainObject(override)) return { ...base };
-  const out = { ...base };
-  for (const [key, value] of Object.entries(override)) {
-    if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
-    out[key] = isPlainObject(value) && isPlainObject(base[key])
-      ? mergeConfigObjects(base[key], value)
-      : value;
-  }
-  return out;
-}
-
-function readMergedConfig(rootDir, homeDir) {
-  const projectRaw = rootDir
-    ? safeReadJson(path.join(rootDir, '.ukit', 'storage', 'config.json'))
-    : null;
-  const userRaw = safeReadJson(
-    path.join(homeDir ?? os.homedir(), '.ukit', 'storage', 'config.json'),
-  );
-  return mergeConfigObjects(userRaw ?? {}, projectRaw ?? {});
-}
-
 export function resolveSidecarStage(config = null) {
   const plane = config?.decisionPlane;
   if (!plane || typeof plane !== 'object' || plane.enabled === false) return 'off';
@@ -348,41 +314,11 @@ export async function runSidecarDecision({ decision, context = {}, rootDir, home
 // CLI
 // ---------------------------------------------------------------------------
 
-function readFlagValue(argv, flag) {
-  const index = argv.indexOf(flag);
-  if (index === -1) return null;
-  const value = argv[index + 1];
-  return value && !value.startsWith('--') ? value : null;
-}
-
 // W3-UD6: stdin must not accumulate unboundedly — a held pipe writing forever
 // would grow memory without limit. Bytes beyond the cap are still drained
 // (so the writer finishes and we exit promptly) but never appended; the CLI
 // then rejects with the byte-limit message. Mirrors unic-decision.mjs.
 const MAX_STDIN_BYTES = 1024 * 1024;
-
-function readStdin() {
-  return new Promise((resolve, reject) => {
-    let data = '';
-    let overLimit = false;
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (chunk) => {
-      if (overLimit) return;
-      if (Buffer.byteLength(data, 'utf8') + Buffer.byteLength(chunk, 'utf8') > MAX_STDIN_BYTES) {
-        overLimit = true;
-        data = '';
-        return;
-      }
-      data += chunk;
-    });
-    process.stdin.on('end', () => resolve(overLimit ? null : data));
-    process.stdin.on('error', reject);
-  });
-}
-
-function printResult(result) {
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-}
 
 function printDecisionList() {
   const rows = Object.entries(SIDECAR_DECISIONS).map(([name, spec]) => ({
@@ -426,7 +362,7 @@ async function main() {
     }
   }
 
-  const raw = await readStdin();
+  const raw = await readStdin(MAX_STDIN_BYTES);
   if (raw === null) {
     process.stderr.write(
       `sidecar-decision: stdin context exceeds the ${MAX_STDIN_BYTES}-byte limit\n`,

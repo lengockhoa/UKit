@@ -1,22 +1,13 @@
 import fs from 'node:fs/promises';
-import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { analyzeTextBuffer, analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
 import { classifySafePatchRisk, isSafePatchAdvisoryOnly, parseJsonInput, pathExists, readRuntimeSafePatchConfig, readBoundWorktree, resolveEditTarget } from '../runtime/safe-patch-core.mjs';
+import { emitSystemMessage, getFilePath, readStdin } from './lib/kit.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): the post-edit-verify hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
 // budget. Non-hook usage never sets it and is never self-killed.
-// SPEC §8: stdout is the only surface the hook consumer reliably shows the
-// user (stderr reaches the model). writeSync(1) because a same-tick
-// process.exit() can discard a buffered async write on a pipe.
-function emitSystemMessage(text) {
-  try {
-    fsSync.writeSync(1, `${JSON.stringify({ systemMessage: text })}\n`);
-  } catch { /* stdout already gone */ }
-}
-
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
 if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
   setTimeout(() => {
@@ -29,19 +20,6 @@ if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
     );
     process.exit(0);
   }, HOOK_DEADLINE_MS).unref();
-}
-
-async function readStdin() {
-  return await new Promise((resolve) => {
-    let raw = '';
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (chunk) => { raw += chunk; });
-    process.stdin.on('end', () => resolve(raw));
-  });
-}
-
-function getFilePath(payload = {}) {
-  return payload.tool_input?.file_path || payload.file_path || '';
 }
 
 function isHandoffAuthoringFile(relativePath) {
