@@ -221,7 +221,6 @@ export async function suggestAdditionalTests({
 
 // ---------------------------------------------------------------- bounded code evidence
 
-const IMPORT_RE = /(?:from\s*|import\s*\(\s*|import\s+|require\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
 const TERM_RE = /[A-Za-z_$][\w$]*(?:[.\-/][\w$]+)*/g;
 const COMMON = new Set('const export import from return function async await class this true false null undefined default describe test expect toBe toEqual require module exports string number object'.split(' '));
 const termsOf = (text) => new Set((String(text).match(TERM_RE) ?? []).filter((t) => t.length >= 4 && !COMMON.has(t)));
@@ -250,24 +249,12 @@ function changedRegion(root, rel, base) {
   return at >= 0 ? d.stdout.slice(at + 1) : text;
 }
 
-function importsOf(root, rel, text) {
-  const out = [];
-  for (const m of text.matchAll(IMPORT_RE)) {
-    const base = path.posix.join(path.posix.dirname(norm(rel)), m[1]);
-    const hit = [base, `${base}.js`, `${base}.ts`, `${base}.mjs`, `${base}.tsx`, `${base}/index.js`, `${base}/index.ts`].find((f) => {
-      try { return fs.statSync(path.join(root, f)).isFile(); } catch { return false; }
-    });
-    if (hit && !out.includes(hit)) out.push(hit);
-  }
-  return out.slice(0, 6);
-}
-
 /**
  * Bounded code evidence for the model. Candidates are ranked by the rare terms they share with the change, in the test itself or
- * in a module it imports directly; the best batches x perBatch are asked, each with the lines that carry those terms.
+ * in a module it imports directly (`imports(test)`, from the index); the best batches x perBatch are asked, each with the lines that carry those terms.
  * links[test] names the shared terms and the file they were found in, so an addition can be checked without the model.
  */
-export function collectEvidence({ root, changed = [], base = null, candidates = [], limits = SEMANTIC_LIMITS } = {}) {
+export function collectEvidence({ root, changed = [], base = null, candidates = [], imports = () => [], limits = SEMANTIC_LIMITS } = {}) {
   const paths = toList(changed).map(norm);
   const snippets = {}; const wanted = new Set();
   const each = Math.max(300, Math.floor(limits.changedChars / Math.max(1, Math.min(paths.length, 5))));
@@ -280,7 +267,7 @@ export function collectEvidence({ root, changed = [], base = null, candidates = 
   const cache = new Map();
   const load = (f) => { if (!cache.has(f)) { const text = readInside(root, f); cache.set(f, { text, terms: termsOf(text) }); } return cache.get(f); };
   const rows = toList(candidates).map((id) => {
-    const own = load(id); const files = [id, ...importsOf(root, id, own.text)];
+    const files = [id, ...[...imports(id)].slice(0, 6)];
     const hits = new Map();
     for (const f of files) for (const t of load(f).terms) if (wanted.has(t) && !hits.has(t)) hits.set(t, f);
     return { id, files, hits };

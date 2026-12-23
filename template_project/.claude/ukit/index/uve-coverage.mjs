@@ -11,6 +11,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { isBuiltin } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { loadsByGlob } from './lib/file-facts.mjs';
 import { packageNameOf as pkgName, realOf } from './lib/kit.mjs';
 
 // Instrumentation identity: a map recorded by a different tool or Node major is ignored (revalidated by a new learning run).
@@ -240,7 +241,6 @@ export function applyCoverage(plan, { root, coverageMap }) {
 // ---------------------------------------------------------------- hidden links (add-only)
 
 const JS_FILE = /\.[cm]?[jt]sx?$|\.vue$|\.svelte$/;
-const GLOB_LOAD = /import\.meta\.glob(Eager)?\s*[(<]|\brequire\.context\s*\(/;
 const RUNS_SCRIPT = /process\.execPath|\bfork\s*\(|new\s+Worker\s*\(|['"`]node['"`]/;
 const SPAWNS = new Set(['child_process', 'node:child_process', 'worker_threads', 'node:worker_threads']);
 
@@ -276,7 +276,7 @@ export function hiddenLinkNodes({ root, index, reverseReach }) {
   for (const { filePath: f } of index.files) {
     if (out.has(f) || !JS_FILE.test(f)) continue;
     let text; try { text = fs.readFileSync(path.join(root, f), 'utf8'); } catch { continue; }
-    if (GLOB_LOAD.test(text)) { out.set(f, 'loads modules through a bundler glob'); continue; }
+    if (loadsByGlob(text)) { out.set(f, 'loads modules through a bundler glob'); continue; }
     if (!spawners.has(f) || !RUNS_SCRIPT.test(text)) continue;
     const targets = [...text.matchAll(/([\w.-]+\.[cm]?[jt]s)\b/g)].flatMap((m) => byBase.get(m[1]) ?? []).filter((t) => t !== f && !/\.(test|spec)\.[cm]?[jt]sx?$/.test(t)); // a test named in a comment is not a target
     if (!targets.length) out.set(f, 'starts a script whose path is computed');

@@ -13,6 +13,7 @@ import { isBuiltin } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { isJvmFile } from './lib/batch-kit.mjs';
 import { DISCOVERY_RE, FIXTURE_RE, GENERATED_RE, isManifestPath, toolchainOf } from './uve-candidate.mjs';
+import { factsOf, langOf } from './lib/file-facts.mjs';
 import { readJson, sha256 as sha } from './lib/kit.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -22,52 +23,21 @@ const NETWORK_PKG = /^(?:net|tls|dns|dns\/promises|http|https|http2|dgram|axios|
 const FILES_PKG = /^(?:fs|fs\/promises|fs-extra|graceful-fs|sqlite|better-sqlite3|glob|fast-glob|globby|tinyglobby|chokidar|vm|bun|jiti|cosmiconfig|eslint|typescript|vite|esbuild|rollup|webpack|sass|postcss)$/; // directly, or by compiling and loading project files
 /** True for a module that lets code read project files or run programs without an import edge that says which. */
 export const readsFiles = (spec) => { const name = spec.replace(/^node:/, ''); return PROCESS_PKG.test(name) || FILES_PKG.test(name); };
-const NAMED_READ_RE = /\b(?:readFileSync|existsSync)\(\s*new\s+URL\([^)]*import\.meta\.url\s*\)/g;
-const TEXT_RULES = {
-  js: [
-    ['network', /\bfetch\s*\(|\bnew\s+(?:WebSocket|EventSource|XMLHttpRequest)\b/],
-    ['clock', /\bDate\.now\b|\bnew\s+Date\s*(?:\(\s*\)|(?![\s\w(]))|\bperformance\.now\b|\bprocess\.(?:hrtime|uptime)\b/],
-    ['randomness', /\bMath\.random\b|\brandom(?:UUID|Bytes|Int)\b|\bgetRandomValues\b/],
-    ['host', /\bos\.(?:hostname|cpus|loadavg|freemem|totalmem|userInfo|homedir|networkInterfaces|uptime)\b|\bprocess\.(?:pid|ppid|memoryUsage|getuid)\b/],
-  ],
-  py: [
-    ['process', /\b(?:subprocess|multiprocessing|os\.(?:system|popen|exec\w*|spawn\w*|fork))\b/],
-    ['network', /^\s*(?:import|from)\s+(?:socket|ssl|http|urllib|requests|httpx|aiohttp|smtplib|ftplib|psycopg2?|pymysql|redis|pymongo|boto3)\b/m],
-    ['filesystem', /\bopen\s*\(|\.(?:read_text|read_bytes|iterdir|glob|rglob)\s*\(|^\s*(?:import|from)\s+(?:sqlite3|shutil|glob)\b/m],
-    ['clock', /\btime\.(?:time|monotonic|perf_counter)\w*\s*\(|\b(?:datetime|date)\.(?:now|today|utcnow)\s*\(/],
-    ['randomness', /^\s*(?:import|from)\s+(?:random|secrets|uuid)\b|\bos\.urandom\b/m],
-    ['environment', /\bos\.(?:environ|getenv)\b/],
-  ],
-  rs: [
-    ['process', /\bstd::process\b|\bCommand::new\b/],
-    ['network', /\bstd::net\b|\b(?:reqwest|hyper|tokio::net|ureq|sqlx|redis)::/],
-    ['filesystem', /\bstd::fs\b|\bfs::|\bFile::open\b/],
-    ['clock', /\b(?:SystemTime|Instant)::now\b/],
-    ['randomness', /\brand::|\bUuid::new_v4\b/],
-    ['environment', /\b(?:std::)?env::vars?\b/],
-  ],
-};
-const langOf = (f) => (/\.py$/.test(f) ? 'py' : /\.rs$/.test(f) ? 'rs' : /\.[cm]?[jt]sx?$/.test(f) ? 'js' : null);
 // Component formats carry imports the index does not follow, so their closure is not known.
 const OPAQUE_RE = /\.(?:vue|svelte|astro|mdx)$/;
 
-/** { states: [[class, detail]], envNames: [], dynamicEnv: bool } for one source text. `named`: every file it reads is known by path. */
-export function externalStateOf(rel, text, packages = [], named = false) {
-  const lang = langOf(rel);
-  const states = new Map(); const envNames = new Set();
-  if (!lang || text == null) return { states: [], envNames: [] };
-  for (const [cls, re] of TEXT_RULES[lang]) { const m = text.match(re); if (m && !states.has(cls)) states.set(cls, m[0].trim()); }
-  if (lang === 'js') {
+/** { states: [[class, detail]], envNames: [] } of one file. `named`: every file it reads is known by path. */
+export function externalStateOf(rel, facts, packages = [], named = false) {
+  const states = new Map(facts.state ?? []);
+  if (langOf(rel) === 'js') {
     for (const spec of packages) {
       const name = spec.replace(/^node:/, '');
       for (const [cls, re] of [['process', PROCESS_PKG], ['network', NETWORK_PKG], ['filesystem', FILES_PKG]]) if (re.test(name) && !states.has(cls) && !(named && cls === 'filesystem')) states.set(cls, `imports ${spec}`);
     }
-    // A literal environment read is an input like any other; anything else done with process.env cannot be enumerated.
-    const rest = text.replace(/\b(?:process|import\.meta)\.env(?:\.([A-Za-z_]\w*)|\[\s*(['"])([^'"]+)\2\s*\])/g, (_m, a, _q, b) => { envNames.add(a ?? b); return ''; });
-    if (/\b(?:process|import\.meta)\.env\b/.test(rest)) states.set('environment', 'reads process.env dynamically');
-    if (/\bimport\.meta\.glob\b|\bnew\s+URL\s*\([^)]*import\.meta\.url/.test(named ? text.replace(NAMED_READ_RE, '') : text)) states.set('filesystem', states.get('filesystem') ?? 'loads files relative to import.meta.url');
+    if (facts.dynamicEnv) states.set('environment', 'reads process.env dynamically');
+    if (facts.url === 1 || (facts.url && !named)) states.set('filesystem', states.get('filesystem') ?? 'loads files relative to import.meta.url');
   }
-  return { states: [...states], envNames: [...envNames].sort() };
+  return { states: [...states], envNames: facts.names ?? [] };
 }
 
 // What a text says never changes while one hasher holds it, and most tests share most of their files: each fact is worked out once per
@@ -77,6 +47,11 @@ export function once(hasher, key, make) {
   if (!facts.has(key)) facts.set(key, make());
   return facts.get(key);
 }
+
+/** The facts of a file as it is now: from the index when it read these bytes under these rules, else from the text. */
+export const factsIn = (graph, hasher, file) => once(hasher, `facts ${file}`, () => {
+  const kept = graph?.facts?.get(file); return kept && kept.sha === hasher.file(file) ? kept.facts : factsOf(file, hasher.text(file) ?? '');
+});
 
 const splitPackage = (spec) => (spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0]);
 
@@ -149,7 +124,7 @@ export function declaredNeeds(root, config = readJson(path.join(root, '.ukit', '
 }
 export const needsOf = (needs, test) => needs.filter((n) => inPaths(n.tests, test));
 
-const POLICY_FILES = ['uve.mjs', 'uve-graph-store.mjs', 'uve-evidence-inputs.mjs', 'uve-candidate.mjs', 'uve-worker-protocol.mjs', 'uve-resources.mjs', 'uve-test-index.mjs', 'test-batches.mjs', 'test-batches-adapters.mjs', 'test-batches-junit.mjs', 'test-batches-playwright.mjs', 'lib/batch-kit.mjs'];
+const POLICY_FILES = ['uve.mjs', 'uve-graph-store.mjs', 'uve-evidence-inputs.mjs', 'uve-candidate.mjs', 'uve-worker-protocol.mjs', 'uve-resources.mjs', 'uve-test-index.mjs', 'test-batches.mjs', 'test-batches-adapters.mjs', 'test-batches-junit.mjs', 'test-batches-playwright.mjs', 'lib/batch-kit.mjs', 'lib/file-facts.mjs'];
 let policyMemo = null;
 /** Digest of the shipped code that selects, runs and judges tests: evidence made under other rules is not comparable. */
 export const policyFingerprint = () => (policyMemo ??= sha(POLICY_FILES.map((f) => { try { return `${f}:${sha(fs.readFileSync(path.join(HERE, f)))}`; } catch { return `${f}:missing`; } }).join('\n')));
@@ -194,7 +169,7 @@ export function commonInputs(root, hasher, runner = {}) {
 }
 
 /** Extra inputs of one test: { ok, reason?, packages, env: names, contract, inputs, sources }. */
-export function externalInputs(root, testFile, closure, { hasher, packages = new Map(), reader = null, contract = null }) {
+export function externalInputs(root, testFile, closure, { hasher, packages = new Map(), reader = null, contract = null, facts = (f) => factsIn(null, hasher, f) }) {
   const out = { ok: true, packages: {}, env: [], contract: contract ?? null, inputs: {}, sources: {} };
   const refuse = (reason) => { if (out.ok) Object.assign(out, { ok: false, reason }); }; // the first reason is reported; hashing still completes
   const lang = langOf(testFile);
@@ -207,7 +182,7 @@ export function externalInputs(root, testFile, closure, { hasher, packages = new
   for (const f of [...scan].sort()) {
     if (OPAQUE_RE.test(f)) refuse(`${f} is a component file whose own imports are not indexed`);
     const specs = [...(packages.get(f) ?? [])];
-    const named = Boolean(reader?.(f)?.reads); const s = once(hasher, `state ${named} ${f}\0${specs.join('\0')}`, () => externalStateOf(f, hasher.text(f), specs, named));
+    const named = Boolean(reader?.(f)?.reads); const s = once(hasher, `state ${named} ${f}\0${specs.join('\0')}`, () => externalStateOf(f, facts(f), specs, named));
     for (const [cls, what] of s.states) if (!states.has(cls)) states.set(cls, `${what} in ${f}`);
     for (const n of s.envNames) env.add(n);
     if (langOf(f) !== 'js') continue;

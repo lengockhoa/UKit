@@ -21,7 +21,8 @@ import { nativeImpact, resolveNativeBackend, runNativeOpSync } from './lib/nativ
 import { isJvmFile } from './lib/batch-kit.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
 import { GENERATED_RE, projectFiles } from './uve-candidate.mjs';
-import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, inPaths, isRunnerInput, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
+import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, factsIn, inPaths, isRunnerInput, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
+import { FACT_RULES, hasNonLiteralLoad } from './lib/file-facts.mjs';
 import { packageNameOf, readJson, readText, realOf, sha256, toPosix, writeAtomic } from './lib/kit.mjs';
 export { sha256 };
 
@@ -155,6 +156,11 @@ function projectSpecifiers(root, index, packages) {
   return { links, linked, aliases };
 }
 
+export { hasNonLiteralLoad, madeCode } from './lib/file-facts.mjs';
+/** file -> { sha, facts } as the index read it, or null when it read it under other rules. A row with `facts: null` could not be read. */
+export const indexedFacts = (index) => (index.meta?.factRules !== FACT_RULES ? null
+  : new Map(index.files.filter((f) => f.sha256 && f.facts !== null && CODE_EXT.has(path.extname(f.filePath))).map((f) => [f.filePath, { sha: f.sha256, facts: f.facts ?? {} }])));
+
 export function buildGraph(root, index) {
   const known = new Set(index.files.map((f) => f.filePath));
   // The path the index uses for a file, or null. The same file may be imported in another letter case (on a volume that
@@ -230,7 +236,7 @@ export function buildGraph(root, index) {
   };
   const mapped = new Set((index.testsMap ?? []).flatMap((m) => m.tests ?? [])); // tied to their sources by the tests map
   const indexedSha = new Map(index.files.map((f) => [f.filePath, f.sha256]));
-  const graph = { fwd, rev, overrides, unresolved, nodes, known, packages, indexedSha, reader, mapped, ...projectSpecifiers(root, index, packages) };
+  const graph = { fwd, rev, overrides, unresolved, nodes, known, packages, indexedSha, facts: indexedFacts(index), reader, mapped, ...projectSpecifiers(root, index, packages) };
   let support = null;
   Object.defineProperty(graph, 'support', { enumerable: false, get: () => (support ??= runnerSupport(root, graph, resolve)) });
   return graph;
@@ -313,27 +319,6 @@ export function triggerFor(file) {
 // `.ukit/storage/config.json` is deliberately NOT generated: it configures runtime behaviour.
 export const GENERATED_PATHS = Object.freeze([/^docs\/memory\/topics\//, /^\.cache\//, /^\.ukit\/storage\/(?!config\.json$)/]);
 export const isGeneratedPath = (f) => GENERATED_PATHS.some((re) => re.test(toPosix(f)));
-const DYN_RE = /\bimport\s*\(\s*(?!(['"])[^'"`$]*\1\s*\))/;
-const REQ_RE = /(?<![.\w$])require\s*\(\s*(?!(['"])[^'"`$]*\1\s*\))/;
-const PY_DYN_RE = /\b__import__\s*\(|\bimportlib\.import_module\s*\(/;
-export const hasNonLiteralLoad = (text) => DYN_RE.test(text) || REQ_RE.test(text) || PY_DYN_RE.test(text);
-
-// Code that only exists while the program runs or is built: names in it are in no source, so nothing says what it uses.
-const JS_MADE_RE = /(?<![.\w$])eval\s*\(|\bnew\s+Function\s*\(|\bvm\.(?:runIn\w+|compileFunction)\s*\(|\bnew\s+(?:vm\.)?(?:Script|SourceTextModule)\s*\(/;
-const JS_MACRO_RE = /(?:from\s*|require\s*\(\s*)['"][^'"\n]*[./]macros?(?:\.[cm]?[jt]sx?)?['"]|\b(?:with|assert)\s*\{\s*type\s*:\s*['"]macro['"]/;
-const PY_MADE_RE = /(?<![.\w])(?:exec|eval)\s*\(|\bsys\.modules\s*\[|\bglobals\s*\(\s*\)\s*\[|\bentry_points\s*\(/;
-const RS_MACRO_RE = /\binclude(?:_str|_bytes)?!\s*[([{]\s*(?!")/;
-/** Why the relations of a file cannot be complete, or null: code made at run time, reflection over loaded modules, build-time macros. */
-export function madeCode(file, text) {
-  const ext = path.extname(file);
-  if (ext === '.py') return PY_MADE_RE.test(text) ? 'runs code or looks up modules by a computed name' : null;
-  if (ext === '.rs') return RS_MACRO_RE.test(text) ? 'a macro includes a file by a computed name' : null;
-  return JS_MADE_RE.test(text) ? 'runs code made at run time' : JS_MACRO_RE.test(text) ? 'a macro runs while the file is compiled' : null;
-}
-
-// Code whose result depends on which files a directory holds. BUNDLED ones also load the files they find.
-const BUNDLED_GLOB_RE = /\bimport\.meta\.glob(?:Eager)?\s*[(<]|\brequire\.context\s*\(/;
-const LISTING_RE = /\b(?:readdir|opendir|glob)(?:Sync)?\s*\(|\bos\.(?:listdir|walk|scandir)\s*\(|\bi?glob\.i?glob\s*\(|\.rglob\s*\(/;
 
 export function envFingerprint() {
   return { node: process.version.split('.')[0], modules: process.versions.modules, platform: process.platform, arch: process.arch };
@@ -358,9 +343,9 @@ export function* graphEdges(g) {
  * Relations that no import shows: the declared ones, and code that names a generated file without importing it, which may be
  * what writes that file. `next(file)` gives what a change in `file` reaches through them, with the source of each.
  */
-function hiddenRelations(root, graph, text) {
+function hiddenRelations(root, graph, text, facts) {
   const { rules, problems } = declaredRelations(root); const code = [...graph.nodes].filter((n) => CODE_EXT.has(path.extname(n)));
-  const marked = code.filter((n) => GENERATED_RE.test(n) || GENERATED_HEAD_RE.test(text(n).slice(0, 1000))); const isOutput = (n) => rules.some((r) => r.kind === 'generator' && inPaths(r.to, n));
+  const marked = code.filter((n) => GENERATED_RE.test(n) || facts(n).gen); const isOutput = (n) => rules.some((r) => r.kind === 'generator' && inPaths(r.to, n));
   const writers = new Map(); // file -> generated files it names
   for (const g of marked) { const base = path.posix.basename(g); for (const n of code) if (n !== g && !graph.fwd.get(n)?.has(g) && !isTestPath(n) && text(n).includes(base)) writers.set(n, [...(writers.get(n) ?? []), g]); }
   const targets = rules.map((r) => [...graph.nodes].filter((n) => inPaths(r.to, n)));
@@ -371,8 +356,6 @@ function hiddenRelations(root, graph, text) {
     next: (f) => [...rules.flatMap((r, i) => (inPaths(r.from, f) ? targets[i].map((n) => [n, `declared ${r.kind}`]) : [])), ...(writers.get(f) ?? []).map((n) => [n, 'names a generated file'])],
   };
 }
-// The first lines of a file that a tool wrote.
-const GENERATED_HEAD_RE = /^\s*(?:\/\/|\/?\*|#).*(?:@generated\b|\bDO NOT EDIT\b|\bauto-?generated\b)/im;
 const MIGRATION_RE = /(^|\/)migrations?\//i; // applied by a tool that lists the directory
 
 // Setup files and plugins the configuration names by an expression: nobody can say which file that is, so nothing is known about it.
@@ -497,11 +480,11 @@ function runnerInputs(graph, hasher) {
     if (graph.unresolved.has(n)) out.reason ??= `unresolved import in ${n}: ${[...graph.unresolved.get(n)][0]}`;
     const h = out.files[n] = hasher.file(n) ?? 'absent';
     if (graph.indexedSha?.get(n) && graph.indexedSha.get(n) !== h) out.reason ??= `${n} changed after it was indexed`;
-    if (hasNonLiteralLoad(hasher.text(n) ?? '')) out.reason ??= `non-literal dynamic load in ${n}`;
+    if (factsIn(graph, hasher, n).load) out.reason ??= `non-literal dynamic load in ${n}`;
     const r = graph.reader(n);
     if (r?.opaque) out.reason ??= `the test runner loads ${n}, which uses "${r.opaque}" on files its text does not name`;
     for (const f of r?.reads ?? []) out.files[`read:${f}`] = hasher.file(f) ?? 'absent';
-    out.env.push(...externalStateOf(n, hasher.text(n)).envNames);
+    out.env.push(...externalStateOf(n, factsIn(graph, hasher, n)).envNames);
   }
   return out;
 }
@@ -522,7 +505,7 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
     if (h == null) return none(`${n} cannot be read`);
     // Edges came from the indexed text: a file edited since then may import something the closure does not know about.
     if (graph.indexedSha?.get(n) && graph.indexedSha.get(n) !== h) reason ??= `${n} changed after it was indexed`;
-    const loose = once(hasher, `code ${n}`, () => { const t = hasher.text(n) ?? ''; const made = madeCode(n, t); return hasNonLiteralLoad(t) ? `non-literal dynamic load in ${n}` : made && `${made} in ${n}`; });
+    const loose = once(hasher, `code ${n}`, () => { const { load, made } = factsIn(graph, hasher, n); return load ? `non-literal dynamic load in ${n}` : made && `${made} in ${n}`; });
     if (loose) reason ??= loose;
     files[n] = h;
     for (const f of graph.reader?.(n)?.reads ?? []) files[`read:${f}`] = hasher.file(f) ?? 'absent';
@@ -534,7 +517,7 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
   if (run.reason) reason ??= run.reason;
   if (/^playwright@/.test(shared.runner)) reason ??= 'a browser test reaches the program through its address, not through an import';
   const contract = shared.contracts?.[testFile] ?? null;
-  const ext = externalInputs(hasher.root, testFile, closure, { hasher, packages: graph.packages, reader: graph.reader, contract });
+  const ext = externalInputs(hasher.root, testFile, closure, { hasher, packages: graph.packages, reader: graph.reader, contract, facts: (f) => factsIn(graph, hasher, f) });
   if (!ext.ok) reason ??= ext.reason;
   const needed = needsOf(shared.needs ?? [], testFile); const loose = needed.find((n) => !n.version); // a named version is the project's word that the same version gives the same answer
   if (loose) reason ??= `needs ${loose.kind} "${loose.name}", whose version is not declared`;
@@ -608,7 +591,6 @@ export function stateDirSafe(root, dir) {
   } catch { return false; }
 }
 
-// Whole-file replacement: a reader sees the old text or the new one, and an interrupted write leaves only a temp file.
 // Last recorded pass per test file. Explains a miss ("these inputs changed"); it is never a reason to reuse anything.
 const latestDir = (root) => path.join(root, '.ukit', 'storage', 'uve', 'latest');
 const latestPath = (root, testFile) => path.join(latestDir(root), `${sha256(testFile).slice(0, 32)}.json`);
@@ -627,7 +609,7 @@ function sameEnvironment(root, shared, names) {
   const now = kept.groups.map((g) => names.every((n) => n in g.env) && Object.entries(g.env).every(([n, v]) => keyedValue(secret, n) === v));
   return (f) => { const g = Object.hasOwn(kept.tests, f) ? kept.tests[f] : -1; return now[g] === true && kept.groups[g].contract === contractOf(shared, f); };
 }
-/** Notes `envs` (test -> environment). False: it could not be stored, and no state may be called verified. */
+/** Notes `envs` (test -> environment; none: its old note goes). False: it could not be stored, and no state may be called verified. */
 function keepEnvironments(root, shared, envs) {
   const dir = latestDir(root); if (!envs.size) return true; if (!stateDirSafe(root, dir)) return false;
   let lock = null;
@@ -636,7 +618,7 @@ function keepEnvironments(root, shared, envs) {
     const had = readEnvironments(root, shared); const groups = []; const ids = new Map(); const tests = {};
     const put = (f, g) => { const k = canonical(g); if (!ids.has(k)) ids.set(k, groups.push(g) - 1); tests[f] = ids.get(k); };
     for (const [f, g] of Object.entries(had?.tests ?? {})) if (!envs.has(f)) put(f, had.groups[g]);
-    for (const [f, env] of envs) put(f, { contract: contractOf(shared, f), env });
+    for (const [f, env] of envs) if (env) put(f, { contract: contractOf(shared, f), env });
     const body = JSON.stringify({ policy: shared.common?.policy ?? null, groups, tests });
     writeAtomic(environmentsPath(root), `${integrityOf({ environments: sha256(body) })}\n${body}`); return true;
   } catch { return false; } finally { if (lock) releaseLock(lock.lp, lock.body); }
@@ -646,7 +628,7 @@ export function recordEnvironment(root, files, { runner = {}, index = loadIndex(
   if (!files.length) return true; if (!index.ok) return false;
   const graph = buildGraph(root, index); const hasher = createHasher(root); const shared = sharedInputs(root, hasher, runner); try { ensureIntegrityKey(); } catch { return false; }
   const envs = new Map(files.map((f) => [f, evidenceFingerprint(f, graph, hasher, shared).env]));
-  return [...envs.values()].every(Boolean) && keepEnvironments(root, shared, envs);
+  return keepEnvironments(root, shared, envs) && [...envs.values()].every(Boolean); // a test without a fingerprint costs only itself
 }
 
 /** Why a test has no reusable evidence: the inputs that changed since its last recorded pass, or what is wrong with the evidence. */
@@ -1173,7 +1155,8 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
 
   const texts = new Map();
   const text = (f) => { if (!texts.has(f)) texts.set(f, readText(path.join(root, f)) ?? ''); return texts.get(f); };
-  const hidden = hiddenRelations(root, graph, text); plan.index.generated = hidden.generated;
+  const facts = (f) => factsIn(graph, hasher, f);
+  const hidden = hiddenRelations(root, graph, text, facts); plan.index.generated = hidden.generated;
   for (const [source, count] of hidden.count) (plan.index.relations[source] ??= { confidence: EDGE_SOURCES[source], count: 0 }).count += count;
 
   // The files of a package use each other without an import in Go and on the JVM, and a browser test reaches the program through
@@ -1213,7 +1196,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   for (const f of seedsReal) seeds.set(f, `changed ${f}`);
 
   // Non-literal dynamic import / require in a changed file: it may load anything.
-  for (const f of seedsReal) if (hasNonLiteralLoad(text(f))) return all(`non-literal-dynamic-load-in-changed-file: ${f}`);
+  for (const f of seedsReal) if (facts(f).load) return all(`non-literal-dynamic-load-in-changed-file: ${f}`);
 
   if (seeds.size) {
     // Nodes the edge model cannot fully see: they may load a changed file without an edge, so their dependents are not provable.
@@ -1221,13 +1204,13 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     bases = new Map(seedsReal.map((f) => [f, path.posix.basename(f)]));
     for (const n of codeNodes) {
       if (seeds.has(n)) continue;
-      const t = text(n);
-      if (hasNonLiteralLoad(t)) { seed(n, `non-literal dynamic load in ${n}`, 'computed load'); continue; }
-      const made = madeCode(n, t); if (made) { seed(n, `${made} in ${n}`, 'made code'); continue; }
+      const { load, made, glob, list } = facts(n);
+      if (load) { seed(n, `non-literal dynamic load in ${n}`, 'computed load'); continue; }
+      if (made) { seed(n, `${made} in ${n}`, 'made code'); continue; }
       if (graph.aliases.has(n)) { seed(n, `import "${graph.aliases.get(n)}" in ${n} is no known file or package`, 'unknown specifier', graph.aliases.get(n)); continue; }
-      if (BUNDLED_GLOB_RE.test(t) || ((membership || isTestPath(n)) && LISTING_RE.test(t))) { seed(n, `lists a directory in ${n}`, 'directory listing'); continue; }
+      if (glob || ((membership || isTestPath(n)) && list)) { seed(n, `lists a directory in ${n}`, 'directory listing'); continue; }
       if (graph.unresolved.has(n)) { seed(n, `unresolved import in ${n}: ${[...graph.unresolved.get(n)][0]}`, 'unresolved import', [...graph.unresolved.get(n)][0]); continue; }
-      for (const [cf, b] of bases) if (t.includes(b) && !(graph.support.has(n) && namesOnlyOthers(root, n, t, cf))) { seed(n, `references "${b}" as text (${cf}) in ${n}`, 'text reference', cf); break; }
+      const t = text(n); for (const [cf, b] of bases) if (t.includes(b) && !(graph.support.has(n) && namesOnlyOthers(root, n, t, cf))) { seed(n, `references "${b}" as text (${cf}) in ${n}`, 'text reference', cf); break; }
     }
     // A test file that starts a child process (or worker) can load any changed file through it: no import edge shows it
     // (same rule as the native op's spawn-scoped owners).
@@ -1446,7 +1429,8 @@ export async function applySemanticLane(plan, { root, universe, decide, enabled,
     // Only a test the plan would not run can be added, so only those are shown, each with bounded code evidence.
     const open = Object.keys(plan.files).filter((f) => !['required', 'executed'].includes(plan.files[f].status));
     if (!open.length) { plan.semantic = { status: 'skipped', reason: 'all-required', reasons: gate.reasons }; return plan; }
-    const ev = sem.collectEvidence({ root, changed: plan.changed, base: plan.base, candidates: open });
+    const idx = index ?? loadIndex(root); const graph = idx.ok === false ? null : buildGraph(root, idx);
+    const ev = sem.collectEvidence({ root, changed: plan.changed, base: plan.base, candidates: open, imports: (f) => graph?.fwd.get(f) ?? [] });
     const calls = [];
     const store = path.join(root, '.ukit', 'storage', 'uve'); const kept = (name) => (stateDirSafe(root, store) ? path.join(store, name) : null);
     let dec = decide; let requestBatch = null; let options = null;

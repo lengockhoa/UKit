@@ -61,7 +61,7 @@ it('runtime index-core loads and triages from a staged mirror without verificati
   const ukit = path.join(base, 'staged', '.claude', 'ukit');
   fs.mkdirSync(path.join(ukit, 'index', 'lib'), { recursive: true });
   fs.cpSync(path.join(tpl, 'runtime'), path.join(ukit, 'runtime'), { recursive: true });
-  for (const f of ['index-core.mjs', 'kit.mjs', 'polyglot-imports.mjs', 'semantic-lane.mjs']) fs.copyFileSync(path.join(tpl, 'index', 'lib', f), path.join(ukit, 'index', 'lib', f));
+  for (const f of ['index-core.mjs', 'kit.mjs', 'polyglot-imports.mjs', 'file-facts.mjs', 'semantic-lane.mjs']) fs.copyFileSync(path.join(tpl, 'index', 'lib', f), path.join(ukit, 'index', 'lib', f));
   expect(fs.existsSync(path.join(ukit, 'index', 'verification-plan.mjs'))).toBe(false);
   const core = await import(path.join(ukit, 'index', 'lib', 'index-core.mjs'));
   const dir = fixture(CRATE);

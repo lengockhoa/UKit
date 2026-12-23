@@ -38,6 +38,8 @@ import { ENVIRONMENT_FAILURES, environmentRecord, missingNeeds, runPreflight } f
 import { declaredNeeds } from './uve-evidence-inputs.mjs';
 import { discoverIndexed, filesStamp, forgetCases, recordObservations } from './uve-test-index.mjs';
 import { candidateDrift, candidateIntact, candidateManifest, createSnapshot, writeCandidate } from './uve-candidate.mjs';
+import { factsOf, langOf } from './lib/file-facts.mjs';
+import { extractImports, extractScriptContent } from './lib/index-core.mjs';
 import { isDirectRun, readJson, toPosix } from './lib/kit.mjs';
 
 export { ADAPTERS, adapterManifest };
@@ -308,17 +310,18 @@ function splitOversizedFiles(inventory, info, budgets = BUDGETS) {
 // Static, deterministic scan: which shared helper/fixture/setup modules does a test file import, and does it touch
 // process-global state (cwd, env, globals, listeners, ports, module mocks)? Files sharing the same config scope and
 // helper set are scheduled together; files with global-state risk are never grouped with others in a reused worker.
-const RISK_RE = /process\.chdir|vi\.stubGlobal|vi\.stubEnv|vi\.resetModules|vi\.mock\(|process\.on(?:ce)?\(|process\.env(?:\.[A-Za-z_]\w*|\[[^\]]+\])\s*=[^=]|globalThis\.[A-Za-z_]\w*\s*=[^=]|\.listen\(/;
-// A side-effect import (no bindings) is how many suites load a shared fixture, so it counts like a named import.
-const IMPORT_RE = /(?:from\s+|import\s*\(?\s*|require\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
 const HELPER_RE = /(?:^|\/)(?:helpers?|fixtures?|setup)(?:\/|\.|$)|(?:^|\/)helpers\.[cm]?js$/;
 const CONFIG_NAMES = ['vitest.config.js', 'vitest.config.mjs', 'vitest.config.ts', 'vitest.config.mts', 'vite.config.js', 'vite.config.ts', 'jest.config.js', 'jest.config.cjs', 'jest.config.mjs', 'pytest.ini', 'pyproject.toml', 'conftest.py'];
 
-export function fileAffinity(root, file, text = null, configCache = new Map()) {
-  const src = text ?? (() => { try { return fs.readFileSync(path.join(root, file), 'utf8'); } catch { return ''; } })();
+// `known`: what the index holds about this content. Without it the extractor of the index reads the text, so both name the same imports.
+export function fileAffinity(root, file, text = null, configCache = new Map(), known = null) {
+  const src = known ? '' : text ?? (() => { try { return fs.readFileSync(path.join(root, file), 'utf8'); } catch { return ''; } })();
+  const facts = known?.facts ?? factsOf(file, src); const js = langOf(file) === 'js';
+  const imports = js ? known?.imports ?? extractImports(file, extractScriptContent(file, src)).map((e) => e.to) : []; // relative names mean this only in JS
   const helpers = new Set();
-  for (const m of src.matchAll(IMPORT_RE)) {
-    const resolved = toPosix(path.posix.normalize(path.posix.join(path.posix.dirname(toPosix(file)), m[1])));
+  for (const to of imports) {
+    if (!/^\.{1,2}\//.test(to)) continue;
+    const resolved = toPosix(path.posix.normalize(path.posix.join(path.posix.dirname(toPosix(file)), to)));
     if (HELPER_RE.test(resolved)) helpers.add(resolved);
   }
   // Nearest config scope (a vitest project/config or conftest directory), cached per directory.
@@ -332,12 +335,13 @@ export function fileAffinity(root, file, text = null, configCache = new Map()) {
   };
   const scope = scopeOf(path.posix.dirname(toPosix(file))) ?? '.';
   const dirs = [...helpers].map((h) => path.posix.dirname(h)).sort();
-  return { key: `${scope}|${[...helpers].sort().join(',')}`, scope, helpers: [...helpers].sort(), dirs, risky: RISK_RE.test(src) };
+  return { key: `${scope}|${[...helpers].sort().join(',')}`, scope, helpers: [...helpers].sort(), dirs, risky: Boolean(facts.risk) };
 }
 
 export function buildAffinity(root, files) {
-  const cache = new Map();
-  return new Map(files.map((f) => [f, fileAffinity(root, f, null, cache)]));
+  const cache = new Map(); const index = uve.loadIndex(root); const facts = index.ok ? uve.indexedFacts(index) : null; const hasher = uve.createHasher(root);
+  const imports = new Map(files.map((f) => [f, []])); for (const e of index.imports ?? []) imports.get(e.from)?.push(e.to);
+  return new Map(files.map((f) => { const kept = facts?.get(f); return [f, fileAffinity(root, f, null, cache, kept && kept.sha === hasher.file(f) ? { imports: imports.get(f), facts: kept.facts } : null)]; }));
 }
 
 // What is known about every file of a run before it is planned.

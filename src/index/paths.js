@@ -24,7 +24,7 @@ export const INDEX_ARTIFACTS = {
 // v14: class method rows carry parent (owning class); see index-core.mjs.
 // v12: file records and the source fingerprint carry a content sha256, so an
 // edit that keeps size and mtime is no longer served from a stale index.
-export const INDEX_SCHEMA_VERSION = 15;
+export const INDEX_SCHEMA_VERSION = 16;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
 export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;

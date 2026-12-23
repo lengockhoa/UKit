@@ -190,6 +190,7 @@ describe('hook path emission parity (case 6)', () => {
     await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'impact.mjs'), path.join(indexDir, 'lib', 'impact.mjs'));
     // index-core.mjs statically imports lib/polyglot-imports.mjs (5.1.2 polyglot import graph).
     await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'polyglot-imports.mjs'), path.join(indexDir, 'lib', 'polyglot-imports.mjs'));
+    await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'file-facts.mjs'), path.join(indexDir, 'lib', 'file-facts.mjs'));
     await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'kit.mjs'), path.join(indexDir, 'lib', 'kit.mjs'));
     // index-core.mjs → runtime/token-utils.mjs → async-lock.mjs chain.
     const runtimeDir = path.join(root, '.claude', 'ukit', 'runtime');
@@ -469,6 +470,7 @@ describe('small-feature fast path end-to-end (BL-010)', () => {
     await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'impact.mjs'), path.join(indexDir, 'lib', 'impact.mjs'));
     // index-core.mjs statically imports lib/polyglot-imports.mjs (5.1.2 polyglot import graph).
     await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'polyglot-imports.mjs'), path.join(indexDir, 'lib', 'polyglot-imports.mjs'));
+    await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'file-facts.mjs'), path.join(indexDir, 'lib', 'file-facts.mjs'));
     await fs.copyFile(path.join(MIRROR_INDEX_DIR, 'lib', 'kit.mjs'), path.join(indexDir, 'lib', 'kit.mjs'));
     const runtimeDir = path.join(hookRoot, '.claude', 'ukit', 'runtime');
     await fs.mkdir(runtimeDir, { recursive: true });
