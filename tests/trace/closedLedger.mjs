@@ -39,6 +39,6 @@ export function realLedgerRefuses(ws, { version, candidate }) {
   args[1] = REAL_LEDGER;
   const run = spawnSync(process.execPath, [SCRIPT, '--version', version, '--candidate', candidate, ...args], { cwd: ROOT, encoding: 'utf8' });
   const open = JSON.parse(fs.readFileSync(path.join(REAL_LEDGER, `${ws}.json`), 'utf8')).requirements
-    .filter((r) => r.status !== 'done' && r.status !== 'n/a' && !['461', '462'].includes(String(r.id))).length;
+    .filter((r) => r.status !== 'done' && r.status !== 'na' && !['461', '462'].includes(String(r.id))).length;
   return open === 0 ? run.status === 0 : run.status !== 0 && run.stderr.includes(`${ws} cannot be final: ${open} open row(s)`);
 }

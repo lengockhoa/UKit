@@ -570,11 +570,12 @@ export function decideAdoption({ parityOk, speed, repeated, resource, staleObser
 }
 
 // ---------------------------------------------------------------------------
-// Shipped delivery-scope generator (the installed copy drives it).
+// The delivery-scope generator: a maintainer's release tool, run from the repository and deliberately not in the package.
 // ---------------------------------------------------------------------------
 export function runDeliveryGenerator(ctx, args, { timeout = 90_000 } = {}) {
-  let script = path.join(ctx.pkgRoot, 'scripts/release/delivery-scope-determination.mjs');
-  must(fs.existsSync(script), 'installed copy is missing scripts/release/delivery-scope-determination.mjs');
+  const rel = 'scripts/release/delivery-scope-determination.mjs';
+  must(!fs.existsSync(path.join(ctx.pkgRoot, rel)), `${rel} is a repository tool and must not be in the installed copy`);
+  let script = path.join(ROOT, rel);
   // Node ESM realpaths modules: under a symlinked prefix (/var -> /private/var) import.meta.url
   // is the realpath while argv[1] is not — the generator's main-guard would silently skip.
   // Pass the realpath as argv[1] so the real entry point actually executes.

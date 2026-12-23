@@ -20,7 +20,7 @@
 // Default evidence pointer: docs/release/evidence/v5-batch34-closures.json (the audited batch-34
 // closure doc the apply script commits); override with --evidence if the flip lands elsewhere.
 import crypto from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -70,7 +70,9 @@ export function readSliceState(ws, ledgerDir = LEDGER_DIR, root = ROOT) {
     else for (const ref of cited) files.add(ref.slice(ref.indexOf(':') + 1).split('#')[0]);
   }
   const digest = crypto.createHash('sha256');
-  for (const f of [...files].sort()) digest.update(`${f}\0`).update(readFileSync(path.join(root, f)));
+  // A row may cite a folder: then every file in it is part of the proof.
+  const inside = (f) => (statSync(path.join(root, f)).isDirectory() ? readdirSync(path.join(root, f)).flatMap((n) => inside(`${f.replace(/\/$/, '')}/${n}`)) : [f]);
+  for (const f of [...files].flatMap(inside).sort()) digest.update(`${f}\0`).update(readFileSync(path.join(root, f)));
   return {
     total: rows.length,
     accepted: rows.filter(closed).length,

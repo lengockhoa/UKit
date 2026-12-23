@@ -39,6 +39,8 @@ export function isReadOnlyBrief(text = '') {
 
 const WRITE_INTENT = /\b(?:edit|modify|write|implement|fix|update|refactor|create|change|patch|rewrite|rename)\b/i;
 const PATH_RE = /(?:^|[\s"'`(\[])((?:\.{0,2}\/)?(?:[\w@.-]+\/)+[\w@.-]+\.[A-Za-z0-9]{1,6})(?=$|[\s"'`)\],:;]|[.!?](?:\s|$))/g;
+// A verb inside "don't modify it" is a ban, not an intent to write; "don't edit anything except src/a.js" still names one.
+const BANNED_WRITE = new RegExp(`\\b(?:do\\s+not|don['’]t|never|must\\s+not|without)\\s+${BAN_VERB}\\b(?!(?:[^.;\\n]|\\.(?=\\w))*\\b(?:except|other\\s+than|outside|beyond|besides|but|only|until|unless|before)\\b)(?:[^.;\\n]|\\.(?=\\w))*`, 'gi');
 // Generated files are owned like written ones ("rebuild dist/bundle.js"). Shared project metadata sits at the root, so it has no folder in its name. It is a write target only as the direct object
 // of a write verb ("update package.json and yarn.lock"), never when it is just mentioned.
 const ROOT_META = /(?<![\w./-])(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|tsconfig\.json|CHANGELOG\.md|Cargo\.(?:toml|lock)|go\.(?:mod|sum)|pyproject\.toml|(?:poetry|uv)\.lock|composer\.(?:json|lock)|Gemfile(?:\.lock)?)(?![\w/-]|\.\w)/g;
@@ -58,7 +60,7 @@ export function declaredFiles(input = {}, text = '') {
   const explicit = [input.files, input.target_files, input.ukit_files].find((x) => Array.isArray(x) && x.length);
   let list = explicit ? explicit.filter((x) => typeof x === 'string') : [];
   if (!explicit && !isReadOnlyBrief(text)) {
-    const intent = WRITE_INTENT.test(String(text)); const ordered = (before) => { const verb = WRITES_IT.exec(before); return Boolean(verb) && !FORBIDDEN_BEFORE.test(before) && !/\b(?:not|n['’]t|never|without)\s+$/i.test(before.slice(0, verb.index)); };
+    const intent = WRITE_INTENT.test(String(text).replace(BANNED_WRITE, ' ')); const ordered = (before) => { const verb = WRITES_IT.exec(before); return Boolean(verb) && !FORBIDDEN_BEFORE.test(before) && !/\b(?:not|n['’]t|never|without)\s+$/i.test(before.slice(0, verb.index)); };
     list = []; const s = String(text); let m;
     PATH_RE.lastIndex = 0;
     while ((m = PATH_RE.exec(s))) {

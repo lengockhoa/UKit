@@ -11,13 +11,13 @@ const REPO = path.resolve(import.meta.dirname, '../../..'); const TOOL = path.jo
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'l4-carry-')); afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 const version = '9.9.9'; const candidate = createHash('sha256').update('candidate').digest('hex');
 const run = (...a) => { const r = spawnSync('node', [TOOL, '--version', version, '--candidate', candidate, ...a], { cwd: tmp, encoding: 'utf8', timeout: 60_000 }); return { exit: r.status, err: r.stderr, rec: r.status === 0 ? JSON.parse(r.stdout) : null }; };
-const slice = (r, ws) => r.rec.slices.find((s) => s.workstream === ws); const read = (dir, ws) => fs.readFileSync(path.join(dir, `${ws}.json`), 'utf8'); const isOpen = (r) => r.status !== 'done' && r.status !== 'n/a' && !['461', '462'].includes(r.id);
+const slice = (r, ws) => r.rec.slices.find((s) => s.workstream === ws); const read = (dir, ws) => fs.readFileSync(path.join(dir, `${ws}.json`), 'utf8'); const isOpen = (r) => r.status !== 'done' && r.status !== 'na' && !['461', '462'].includes(r.id);
 function ledgers(ws, change) { const dir = fs.mkdtempSync(path.join(tmp, 'ledger-')); for (const f of fs.readdirSync(REAL)) if (/^V5-\d\d\.json$/.test(f)) fs.copyFileSync(path.join(REAL, f), path.join(dir, f)); const j = JSON.parse(read(dir, ws)); change(j.requirements); fs.writeFileSync(path.join(dir, `${ws}.json`), JSON.stringify(j)); return dir; }
 const owner = (over = {}) => { const f = path.join(tmp, `owner-${Math.random()}.json`); fs.writeFileSync(f, JSON.stringify({ authority: 'project-owner', statement: 'ship this slice', recordedAt: '2026-01-01T00:00:00Z', slices: ['V5-12', 'V5-18'], version, candidate, ...over })); return f; };
 
 const carries = (ws) => () => {
     const rows = JSON.parse(read(REAL, ws)).requirements; const s = slice(run(), ws);
-    expect(s).toMatchObject({ determination: 'carried-forward', version, candidate, openItems: rows.filter(isOpen).map((r) => `${ws}:${r.id}`), accepted: { rows: rows.filter((r) => r.status === 'done' || r.status === 'n/a').length, total: rows.length, ledgerSha256: createHash('sha256').update(read(REAL, ws)).digest('hex') } });
+    expect(s).toMatchObject({ determination: 'carried-forward', version, candidate, openItems: rows.filter(isOpen).map((r) => `${ws}:${r.id}`), accepted: { rows: rows.filter((r) => r.status === 'done' || r.status === 'na').length, total: rows.length, ledgerSha256: createHash('sha256').update(read(REAL, ws)).digest('hex') } });
     // one row reopened: it is named, and an owner record cannot make the slice final over it
     const open = ledgers(ws, (l) => { for (const r of l) r.status = 'done'; l.find((r) => r.id === '041').status = 'partial'; }); const o = slice(run('--ledger', open), ws);
     expect(o.determination).toBe('carried-forward'); expect(o.openItems).toEqual([`${ws}:041`]); expect(o.accepted.rows).toBe(rows.length - 1); expect(o.reason).toContain('open v5 integration');

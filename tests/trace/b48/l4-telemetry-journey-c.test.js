@@ -78,7 +78,7 @@ describe('scope and reassessment', () => {
 
 describe('who owns the state', () => {
   it('V5-19:068 only the mission runtime writes job and dispatch events; hooks and commands hand their evidence to it', () => {
-    for (const f of [...owners.readers, 'src/cli/commands/telemetry.js']) expect(src(f), f).not.toMatch(/appendEvents/); const own = d.events(/^goal\.job\.end$/).find((e) => e.data.taskId === 'bg-b'); expect(own.sessionKey).toBe('s-own'); expect(own.data.goalId).toBe(d.goalId); expect(d.reconnect).toMatch(/bg-b completed session=s-own/);
+    for (const f of [...owners.readers, 'src/cli/commands/telemetry.js']) expect(src(f), f).not.toMatch(/appendEvents/); const own = d.events(/^goal\.job\.end$/).find((e) => e.data.taskId === 'bg-b'); expect(own.sessionKey).toBe('s-own'); expect(own.data.goalId).toBe(d.goalId); expect(d.reconnect).toMatch(/bg-b \(started by session s-own\) completed/);
   });
   it('V5-19:160 the support projector is the one place that writes the bundle and applies the redaction, other parts only read', () => {
     expect(src(owners.supportView)).toMatch(/goalAsRef/); for (const f of owners.readers) { pure(f); expect(src(f)).not.toMatch(/UKit Support/); } for (const [n, s] of runs) { expect(s.privacy.scanned.mission.hits.person, n).toBeGreaterThan(0); expect(s.privacy.scanned.bundle.hits.person, n).toBe(0); }

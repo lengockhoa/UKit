@@ -83,8 +83,10 @@ const drive020 = (ws) => {
   // --- clause: applicable verification — the full 15-phase release:verify run, sha256-bound ---
   expect(VERIFY_RESULT.result, `${ws}:020 the carried implementation PASSED its verification`).toBe('passed');
   expect(VERIFY_RESULT.exitCode, `${ws}:020 the verification exited 0`).toBe(0);
-  expect(VERIFY_RESULT.phases, `${ws}:020 all 15 applicable phases ran`).toBe(15);
-  expect(repoSteps.length, `${ws}:020 the verified phases are the official release phase list`).toBe(VERIFY_RESULT.phases);
+  expect(VERIFY_RESULT.phases.length, `${ws}:020 all 15 applicable phases ran`).toBe(15);
+  expect(repoSteps.map((s) => s.label), `${ws}:020 the verified phases are the official release phase list`).toEqual(VERIFY_RESULT.phases.map((p) => p.label));
+  expect(BINDINGS.resultSha256, `${ws}:020 the verification log is sha256-bound into the decision record`).toBe(DECISION.verified.resultSha256);
+  expect(VERIFY_RESULT.startedAt < VERIFY_RESULT.finishedAt, `${ws}:020 the verification ran to completion in real time`).toBe(true);
 
   // --- clause: required authorized delivery — dryRun:false npm publish, registry + GH release parity ---
   expect(DECISION.dryRun, `${ws}:020 the delivery decision is not a dry run`).toBe(false);

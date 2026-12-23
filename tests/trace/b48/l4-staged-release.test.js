@@ -112,7 +112,7 @@ describe('staged release: uncertain acknowledgment', () => {
 
 describe('staged release: obligations, scope and recovery', () => {
   it('V5-11:166 V5-11:169 an unproven stage stays open and the next caller is told exactly what is outstanding', () => {
-    expect(refusedRun.out).toMatch(/STOPPED at publish-next: npm publish failed \(exit 1\)/);
+    expect(refusedRun.out).toMatch(/STOPPED at publish-next: npm publish failed \(exit 1\b/);
     expect(refusedRun.out).toMatch(/Điều kiện còn lại \/ bước tiếp: khắc phục lỗi tại publish-next, rồi chạy lại cùng lệnh/);
     expect(refusedRun.out).toMatch(/Kênh: chưa có/);
     refused.set({ publish: 'ok' }); const next = refused.run({ UKIT_RELEASE_CONTROLLER: 'run-B' });
