@@ -4,28 +4,28 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **387** (partial 387, open 0).
+Tổng mục chưa xong: **361** (partial 361, open 0).
 
 ## Nhóm
 
 | Nhóm | Số mục | Ý nghĩa |
 |---|---:|---|
 | owner | 3 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
-| report | 117 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
+| report | 116 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
-| test | 13 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 113 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| test | 12 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
+| live | 90 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 29 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 112 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 111 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| UVE | 2 | 0 | 0 | 5 | 12 | 11 | 0 | 21 | 51 |
+| UVE | 2 | 0 | 0 | 4 | 12 | 11 | 0 | 21 | 50 |
 | UVE-P2 | 0 | 22 | 0 | 1 | 19 | 7 | 0 | 37 | 86 |
-| V5-01 | 0 | 1 | 0 | 0 | 27 | 0 | 0 | 4 | 32 |
+| V5-01 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 3 | 7 |
 | V5-02 | 0 | 0 | 0 | 0 | 2 | 3 | 0 | 2 | 7 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
 | V5-04 | 0 | 0 | 0 | 1 | 0 | 2 | 0 | 3 | 6 |
@@ -56,7 +56,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · Recovery after process termination is tested (lN-recovery), but its time and resource use were not benchmarked, and a complete system restar
 - 1 · V5-11 · The Windows path of the registry question is covered with an injected process only. Needs a real run on Windows and Linux.
 
-### report — 117 mục, 34 lý do khác nhau
+### report — 116 mục, 33 lý do khác nhau
 
 - 31 · V5-17, V5-18, V5-19 · Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. The evidence it can cite is docs/release/e
 - 22 · V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16, V5-20 · Batch N re-triage (artifact, not n/a): no recorded evidence artifact yet — needs "…"
@@ -73,9 +73,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-17 · Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite docs/release/evidence/vN-bN-lN-me
 - 1 · V5-11 · Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite docs/release/evidence/vN-bN-lN-up
 - 1 · V5-11 · Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the cost scenario of docs/release
-- … 19 lý do khác, 19 mục
+- … 18 lý do khác, 18 mục
 
-### test — 13 mục, 13 lý do khác nhau
+### test — 12 mục, 12 lý do khác nhau
 
 - 1 · UVE · Callers use one engine inside this repository. Not shown: a run of a project from a N.N.x installation to the current one in which every UKi
 - 1 · V5-04 · config cap resolved; actual host/provider limits and resource bounds not resolved at admission
@@ -85,30 +85,29 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-15 · no test body demonstrating this behaviour: 'Prove intended result delivered with traceable constraints and verified benefit at the actual su
 - 1 · V5-09 · no test exercises AN-AN equivalent scopes together; scenarios exist in aNScenario and vNJourney
 - 1 · V5-10 · no test records AN/AN without inventing approval or policy
-- 1 · UVE · On this repository the kernel (N ms) is no faster than the JavaScript version (N ms), so an improvement of a real workflow is not shown.
 - 1 · UVE-P2 · The environment check reports and rebuilds single parts on request; rebuilding a whole release environment without manual steps is not shown
 - 1 · UVE · The evaluation of existing designs is recorded in docs/release/uve-isolation.md (N-N-N), written after the code it judges. Only the native s
 - 1 · UVE · The kernel fills the lanes with the longest file first and keeps priorities and limits (UVE:N). No test depends on another test, so there is
 - 1 · UVE · The rank study (vN-bN-lN-rank-study.json) trains on the git history only, in order. Its label is "…", a stand-in for a caught regression; no
 
-### live — 113 mục, 72 lý do khác nhau
+### live — 90 mục, 60 lý do khác nhau
 
 - 12 · V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
 - 7 · UVE-P2 · Instruction about how the work is carried out; no authentic record with a check that reads it exists. Needs the closing record of the whole 
-- 7 · V5-01 · needs a real installed /ukit:sol-review run in a disposable consumer on a live host with captured host version; only source-level fixtures e
-- 7 · V5-01 · no integrated VN-N journey through normal entry points with recorded environment/result
 - 5 · UVE-P2 · Seen live in Codex and omp, which ran `run --changed` unasked; the Claude Code run fixed the defect and tested it without the engine. Needs 
 - 3 · UVE · covered by tests/trace/bN/lN-graph-change.test.js, which adapts to the volume it runs on; seen on macOS only, needs a run on Windows and on 
 - 3 · UVE-P2 · Needs a run on the target platform (windows-latest); the platform-neutral test is tests/trace/bN/lN-platform.test.js.
+- 3 · V5-01 · no integrated VN-N journey through normal entry points with recorded environment/result
 - 2 · V5-03, V5-12 · Integration, the release verification and delivery happen on the merged candidate, which does not exist yet. The implementation and its inst
-- 2 · V5-01 · no live observation exists to distinguish from the deterministic restore fixtures
 - 2 · V5-09, V5-10 · no test binds each material VN-N claim to evidence on the integrated result
 - 2 · V5-16 · Process/delivery/ release-state sentence (npm/Git/registry/consumer); the VN-N slice is part of the open vN integration, no per-slice artifa
 - 1 · V5-11 · A clean consumer without a compiler was run on darwin-armN only. Needs the same test on the Windows and Linux runners.
 - 1 · UVE · A live evaluation on five synthetic hidden-dependency cases exists, but its deterministic baseline is a stub and it predates the current can
-- 1 · V5-01 · all admission proof is controlled fixtures; no live observation to distinguish
-- 1 · V5-01 · all resume proof is deterministic fixtures; no actual live session change
-- … 57 lý do khác, 57 mục
+- 1 · V5-08 · All VN-N outcomes have to be checked against the integrated release candidate, which does not exist yet; they were checked on the package of
+- 1 · V5-12 · All VN-N outcomes have to be checked against the integrated release candidate, which does not exist yet. On this branch lN-speed-*.test.js c
+- 1 · V5-03 · All VN-N outcomes have to be checked against the integrated release candidate, which does not exist yet. On this branch the journey, slice a
+- 1 · V5-16 · AN and the update half of AN are recorded for macOS armN, glibc and musl Linux armN from N.N.N and N.N.N-rc.N. Missing: an update of this ca
+- … 45 lý do khác, 45 mục
 
 ### measure — 29 mục, 29 lý do khác nhau
 
@@ -129,7 +128,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-04 · Strict re-audit (bN) reopened: Fair measured comparison of shipped write-ownership primitives in goal.mjs/schedule.mjs with identical owner 
 - … 14 lý do khác, 14 mục
 
-### unclassified — 112 mục, 70 lý do khác nhau
+### unclassified — 111 mục, 69 lý do khác nhau
 
 - 17 · V5-01, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
@@ -146,5 +145,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-09 · Batch N kept partial: The product binds one owner STOP to one mission, and all sessions of a root share that mission (existing contract test
 - 1 · UVE · Can only be shown on the published package (final list).
 - 1 · UVE-P2 · Checked with planted faults in generated projects only (N comparisons, N detected, none missed); the corpus on the UKit repository itself wa
-- … 55 lý do khác, 55 mục
+- … 54 lý do khác, 54 mục
 

@@ -30,7 +30,7 @@ beforeAll(() => {
   put('Cargo.lock', 'version = 3\n');
   put('crates/core/Cargo.toml', crate('core-lib')); put('crates/app/Cargo.toml', crate('app', 'core-lib = { path = "../core" }\n')); put('crates/util/Cargo.toml', crate('util'));
   put('crates/core/src/lib.rs', 'pub mod parser;\n'); put('crates/core/src/parser.rs', 'pub fn p() {}\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\n');
-  put('crates/app/src/lib.rs', 'pub fn a() {}\n'); put('crates/util/src/lib.rs', 'pub fn u() {}\n');
+  put('crates/app/src/lib.rs', 'pub fn a() {}\n#[test]\nfn nets_out() { a() }\n'); put('crates/util/src/lib.rs', 'pub fn u() {}\n');
 });
 afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
 
