@@ -15,6 +15,8 @@ All tests become `required` when: index missing/inconsistent/older than a change
 deleted; package.json, lockfiles, vitest/jest config, test setup, `tests/helpers|fixtures`, `.env*`, `native/`, `prebuilds/`, claude settings, node-version
 pins; non-literal `import()`/`require()` in a changed file; node/platform change since the last UVE run. Files with a non-literal dynamic load, an unresolved
 import, or a textual reference to a changed file's basename are treated as extra seeds. A test the runner lists but the index lacks is `required`.
+Sessions of one worktree that ask the same impact or select question at the same moment share one run of the native program; a session takes the
+shared answer only if it is signed and nothing the program reads changed since it was asked, otherwise it asks for itself (`uve-inflight.mjs`).
 
 ## Evidence and gate
 `.ukit/storage/uve/evidence/<sha256>.json`, key = test content + transitive closure hashes + runner/version + config + lockfile + fixtures + node/platform + schema.
@@ -126,7 +128,7 @@ Failing files seen before: 14 distinct; after: 13 distinct (the verify-release s
 
 Mechanics: `scripts/release/core-plan.mjs` (LPT balance by recorded per-file ms in `.cache/release-core/timing.json`;
 failed-last-run, then changed-since-last-tag or content-hash-drifted files first; hashing via the Rust `hash` op with JS
-fallback). The Rust kernel has no schedule op (`schedule` is only an error code), so planning is JS. Cheap gates (test
+fallback). The phases of the release check are planned in JS; the kernel's `schedule` op plans the batches of a test run. Cheap gates (test
 design audit, dead-code, render, doc preflight, skill audit, doc contracts, consistency) start first. `--collect-all`
 (or `UKIT_VERIFY_COLLECT_ALL=1`) runs every phase and lists all failures; result.json stays `failed`.
 

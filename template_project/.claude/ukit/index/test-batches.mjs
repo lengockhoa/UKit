@@ -358,6 +358,37 @@ function planFacts(inventory, { batchCases = null, budgets = BUDGETS, config = {
 // Floor so short files are not split into many tiny batches (each fresh process costs ~1 s to start).
 const MIN_BATCH_WORK_MS = 60_000;
 
+// About what one more test process costs. Below that much gain the files of an exclusive resource stay in the batch of the others.
+const EXTRA_PROCESS_MS = 2000;
+// The files (longest first) as links, the longest chain first. A link is one file, or short files of one chain in a row, joined up to
+// `floor` because less work is not worth a batch. `holds`: the exclusive resource at least two files need; resources with a file in common count as one.
+function chainLinks(pool, { W, floor, uses, newBatch, add, fits }) {
+  let held = pool.map(() => null);
+  uses.forEach(([at, most], r) => {
+    const users = most === 1 ? pool.map((f, k) => (at.some((x) => f.file.startsWith(x)) ? k : -1)).filter((k) => k >= 0) : [];
+    if (users.length < 2) return;
+    const joined = new Set(users.map((k) => held[k]).filter((h) => h != null));
+    held = held.map((h) => (joined.has(h) ? r : h));
+    for (const k of users) held[k] = r;
+  });
+  const free = pool.reduce((sum, f, k) => (held[k] == null ? sum + f.ms : sum), 0);
+  if (free - free / W <= EXTRA_PROCESS_MS) held = pool.map(() => null);
+  const out = []; const last = new Map();
+  pool.forEach((f, k) => {
+    const h = held[k]; const open = h == null ? null : last.get(h);
+    if (open && open.b.ms < floor && fits(open.b, f)) { open.link.files.push(f); add(open.b, f); return; }
+    const link = { files: [f], holds: h, chain: 0 }; out.push(link);
+    if (h != null) { const b = newBatch(f); add(b, f); last.set(h, { link, b }); }
+  });
+  const rest = new Map();
+  for (const l of [...out].reverse()) {
+    const own = l.files.reduce((sum, f) => sum + f.ms, 0);
+    l.chain = l.holds == null ? own : (rest.get(l.holds) ?? 0) + own;
+    if (l.holds != null) rest.set(l.holds, l.chain);
+  }
+  return out.sort((x, y) => y.chain - x.chain);
+}
+
 function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCases = null, budgets = BUDGETS, config = {}, history = {}, targetBatchMb = DEFAULTS.targetBatchMb, workers = 1, splitOversized = false, affinity = null, persistent = false, sizes = null } = {}) {
   const W = Number.isInteger(workers) && workers > 1 ? workers : 1;
   const batches = [];
@@ -392,29 +423,40 @@ function planBatchesBase(inventory, { batchFiles = DEFAULTS.batchFiles, batchCas
   const cap = batchFiles * W;
   const known = info.filter((f) => !isSolo(f) && f.ms != null);
   if (W > 1 && known.length && !affinity) {
-    // Duration-aware packing. Batches run one after another, so a batch costs ~max(longest file, sum/W).
-    // Sorting by duration (longest first) and filling each batch with similar-length files lets the long
-    // files run CONCURRENTLY in one batch instead of each one becoming its own sequential tail.
-    // A batch closes before its work would exceed W lanes as long as its first (longest) file, or on cap/budget/memory.
+    // Batches run one after another, so a batch costs its fullest lane. The longest chain leads each batch: a chain is one file, or all
+    // files of one exclusive resource, because those can only run one after another. Files of similar length fill the other lanes, so
+    // all lanes end at about the same time. Two links of one chain never share a batch: that would leave it with one worker.
     const pool = info.filter((f) => !isSolo(f));
     const sorted = known.map((f) => f.ms).sort((x, y) => x - y);
     const median = sorted[Math.floor(sorted.length / 2)];
     const byMs = pool.map((f) => ({ ...f, ms: f.ms ?? median * weightOf(f.category) }))
       .sort((x, y) => y.ms - x.ms || (x.file < y.file ? -1 : 1));
     for (const f of info) if (isSolo(f)) batches.push(soloBatch(f));
-    let cur = null;
-    let lane = 0;
-    let lanes = [];
-    for (const f of byMs) {
-      // Lane-balanced: the batch is W lanes of capacity max(first file, floor/W); a file goes to the least-loaded
-      // lane and the batch closes when that lane cannot take it, so lanes finish together (small idle tail).
-      if (cur && (!fits(cur, f, cap) || Math.min(...lanes) + f.ms > Math.max(lane, MIN_BATCH_WORK_MS / W))) { batches.push(finish(cur)); cur = null; }
-      if (!cur) { cur = newBatch(f); lane = f.ms; lanes = Array(W).fill(0); }
-      lanes[lanes.indexOf(Math.min(...lanes))] += f.ms;
-      add(cur, f);
+    // A file of unknown length may be the longest of all.
+    const msOf = new Map(allInfo.map((f) => [f.file, f.ms ?? Infinity]));
+    const planned = batches.map((b) => ({ b, chain: msOf.get(b.files[0]) }));
+    const floor = MIN_BATCH_WORK_MS / W;
+    const todo = chainLinks(byMs, { W, floor, uses: sharedUses(config), newBatch, add, fits: (cur, f) => fits(cur, f, cap) }).reverse(); // the next one is at the end
+    while (todo.length) {
+      const first = todo.pop();
+      const cur = newBatch(first.files[0]);
+      for (const f of first.files) add(cur, f);
+      const lanes = Array(W).fill(0); lanes[0] = first.files[0].ms;
+      let longest = lanes[0]; const held = new Set(first.holds == null ? [] : [first.holds]); const later = [];
+      // A row of short files needs the batch for itself.
+      while (first.files.length === 1 && todo.length) {
+        const l = todo.pop(); const f = l.files[0];
+        if (l.files.length > 1 || held.has(l.holds)) { later.push(l); continue; }
+        const least = Math.min(...lanes);
+        if ((least > 0 && least + f.ms > Math.max(longest, floor)) || !fits(cur, f, cap)) { later.push(l); break; }
+        lanes[lanes.indexOf(least)] += f.ms; longest = Math.max(longest, f.ms);
+        if (l.holds != null) held.add(l.holds);
+        add(cur, f);
+      }
+      for (const l of later.reverse()) todo.push(l);
+      planned.push({ b: finish(cur), chain: first.chain });
     }
-    if (cur && cur.files.length) batches.push(finish(cur));
-    return batches.map((b, i) => ({ index: i + 1, ...b }));
+    return planned.sort((x, y) => (x.chain === y.chain ? 0 : y.chain - x.chain)).map(({ b }, i) => ({ index: i + 1, ...b }));
   }
   let cur = null;
   const close = () => { if (cur && cur.files.length) batches.push(finish(cur)); cur = null; };

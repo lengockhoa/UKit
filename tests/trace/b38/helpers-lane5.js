@@ -1199,10 +1199,11 @@ const nativeReplacementDrive = memoize(async () => {
     }
   };
   visitMjs(path.join(ROOT, 'template_project', '.claude', 'ukit', 'index'));
-  must([...callers].every((f) => ['lib/native.mjs', 'lib/index-core.mjs', 'uve.mjs'].includes(f)), `no second live native path: the native-op files are exactly the owner + its rewired callers (got ${[...callers].sort().join(', ')})`);
+  must([...callers].every((f) => ['lib/native.mjs', 'lib/index-core.mjs', 'uve.mjs', 'test-batches.mjs'].includes(f)), `no second live native path: the native-op files are exactly the owner + its rewired callers (got ${[...callers].sort().join(', ')})`);
   const rewireMap = [
     { caller: 'lib/index-core.mjs', owner: 'lib/native.mjs', ops: ['nativeHashFiles'] },
     { caller: 'uve.mjs', owner: 'lib/native.mjs', ops: ['nativeImpact', 'getNativeCapabilities', 'runNativeOp'] },
+    { caller: 'test-batches.mjs', owner: 'lib/native.mjs', ops: ['runNativeOp'] },
   ];
   must(child.counts.nativeOps >= 1 && child.fingerprintsMatch, 'the owner path is proven live: the real native op ran through lib/native.mjs in this drive');
   // (167) parity-then-retire: the JS reference stays only as the documented fallback.

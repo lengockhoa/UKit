@@ -2409,7 +2409,7 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
   const lane = deepKeywords.some((k) => new RegExp(`\\b${k}`, 'i').test(signature))
     ? 'deep'
     : (top && top.score >= 8 ? 'fast' : 'deep');
-  const directRecommendedTestFile = prioritized.flatMap((item) => item.tests ?? []).find(Boolean);
+  const directRecommendedTestFile = prioritized.flatMap((item) => item.tests ?? []).find(isRunnableTestFile);
   const shouldLoadRelatedArtifacts = Boolean(top) || !directRecommendedTestFile;
   const relatedArtifacts = shouldLoadRelatedArtifacts
     ? await loadRelatedTestArtifacts({ rootDir })
@@ -2421,7 +2421,7 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
       analogsMap: relatedArtifacts?.analogsMap,
       relationsMap: relatedArtifacts?.relationsMap,
       limit: 3,
-    });
+    }).filter((item) => isRunnableTestFile(item.filePath));
 
   const topAnalogs = top ? relatedArtifacts?.analogsMap.get(top.filePath) : null;
   const analogFiles = (Array.isArray(topAnalogs) ? topAnalogs : [])
@@ -5662,6 +5662,12 @@ function buildResolvedImportGraphs(rootDir, imports, indexedFileSet, importAlias
   }
 
   return { resolvedImportsBySource, importersByTarget };
+}
+
+/** A command can be suggested for it: sample projects, mocks and helpers lie in the test tree but are not tests of this project. */
+function isRunnableTestFile(filePath) {
+  return Boolean(filePath) && !/(^|\/)(?:fixtures?|__fixtures__|__mocks__)\//i.test(filePath)
+    && (/\.(?:test|spec)\./i.test(filePath) || !/(^|\/)(?:helpers?|support)\//i.test(filePath));
 }
 
 function isLikelyTestFilePath(rawFilePath) {

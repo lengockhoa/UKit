@@ -84,7 +84,9 @@ const drive020 = (ws) => {
   expect(VERIFY_RESULT.result, `${ws}:020 the carried implementation PASSED its verification`).toBe('passed');
   expect(VERIFY_RESULT.exitCode, `${ws}:020 the verification exited 0`).toBe(0);
   expect(VERIFY_RESULT.phases.length, `${ws}:020 all 15 applicable phases ran`).toBe(15);
-  expect(repoSteps.map((s) => s.label), `${ws}:020 the verified phases are the official release phase list`).toEqual(VERIFY_RESULT.phases.map((p) => p.label));
+  // 5.2.85 added the security check: every phase of that run is still an official phase, in the same order
+  const ran = new Set(VERIFY_RESULT.phases.map((p) => p.label));
+  expect(repoSteps.map((s) => s.label).filter((l) => ran.has(l)), `${ws}:020 the verified phases are the official release phase list`).toEqual([...ran]);
   expect(BINDINGS.resultSha256, `${ws}:020 the verification log is sha256-bound into the decision record`).toBe(DECISION.verified.resultSha256);
   expect(VERIFY_RESULT.startedAt < VERIFY_RESULT.finishedAt, `${ws}:020 the verification ran to completion in real time`).toBe(true);
 

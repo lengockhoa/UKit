@@ -45,13 +45,18 @@ describe('valid prior state, installed contents and coverage', { timeout: TIMEOU
     expect(Number.isFinite(rep.delayMs.byReason.quota)).toBe(true);
   });
   // V5-04 #458
-  it('failure, compatibility and migration coverage: a corrupt config keeps the installed hook recording with defaults', () => {
+  it('failure, compatibility and migration coverage: a corrupt config is refused by name, and the installed hook records with defaults again once it is valid', () => {
     const c = consumer();
     c.prompt('Add a CSV export to src/report.js.');
-    fs.writeFileSync(path.join(c.root, '.ukit/storage/config.json'), 'not json');
+    // a corrupt config is named instead of silently replaced, and no worker starts on it
+    const configFile = path.join(c.root, '.ukit/storage/config.json');
+    fs.writeFileSync(configFile, 'not json');
+    expect(c.agent('d0', 'Edit src/a.js').deny).toContain('.ukit/storage/config.json');
+    // an empty config is valid: the same hook records with the default limits
+    fs.writeFileSync(configFile, '{}');
     expect(c.agent('d1', 'Edit src/a.js').deny).toBeNull();
     expect(c.agent('d2', 'Fix src/a.js').deny).toContain('running dispatch d1');
-    expect(c.dispatches()[0]).toMatchObject({ cap: 8, heavyCap: 1 });
+    expect(c.dispatches().find((d) => d.toolUseId === 'd1')).toMatchObject({ cap: 8, heavyCap: 1 });
   });
   // V5-12 #458
   it('platform coverage: a codex host limit applies to the CLI only, a claude limit to the installed hook only', () => {

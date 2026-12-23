@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pickCandidates, suggestAdditionalTests } from '../../../template_project/.claude/ukit/index/uve-semantic.mjs';
-import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
+import { deliverBinary, resolveHostBinary } from '../../native/helpers/hostBinary.js';
 import { REPO, sh } from '../b27/_uve-fixture.js';
 import { add, AUTH, DEEP, FILES, gateway, GATEWAY_KEY, HIDDEN, KEY, open, PLAIN, scene, src, test } from './l1-semantic-kit.js';
 
@@ -128,7 +128,7 @@ describe('ranking and accounting around the same plan', () => {
     const r = (await p.json(['plan', '--changed'])).body;
     expect(r.executeFiles.slice(0, 2)).toEqual([AUTH, DEEP]); // one import away before two, although the names sort the other way
     expect(r.plan.orderedBy).toBe('uve-rank-2');
-    const own = path.join(p.home, 'ukit'); fs.cpSync(path.join(REPO, 'template_project/.claude/ukit'), own, { recursive: true });
+    const own = path.join(p.home, 'ukit'); fs.cpSync(path.join(REPO, 'template_project/.claude/ukit'), own, { recursive: true }); deliverBinary(own);
     const ranker = path.join(own, 'index/uve-rank.mjs'); expect(fs.statSync(ranker).size).toBeLessThan(8192);
     fs.writeFileSync(ranker, "export const RANK_MODEL = 'broken';\nexport function rank() { throw new Error('no ranking'); }\n");
     const without = JSON.parse((await sh([path.join(own, 'index/test-batches.mjs'), 'plan', '--changed', '--json', '--root', p.root], p.root, p.env)).stdout);

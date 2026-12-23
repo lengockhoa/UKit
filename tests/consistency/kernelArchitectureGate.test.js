@@ -53,7 +53,7 @@ describe.skipIf(!BIN)('Capability #21: one canonical kernel', () => {
 
   it.each([
     ['a selector in the planner', 'uve.mjs', "const noSelector = (why) => ({ status: 'required',", "const noSelector = (why) => ({ status: 'unaffected',", 'a second selector leaves tests out when the kernel does not answer'],
-    ['a planner that does not ask', 'uve.mjs', "const r = nativeIsOurs({ env }) ? runNativeOpSync('select', request, { timeoutMs: 20_000, env }) : { ok: false, reason: NOT_OURS };", "const r = { ok: false, reason: 'own-rules' };", 'the selection does not come from the kernel'],
+    ['a planner that does not ask', 'uve.mjs', "() => runNativeOpSync('select', { ...request, store: { ...asked, now: asOf } }, { timeoutMs: 20_000, env })", "() => ({ ok: false, reason: 'own-rules' })", 'the selection does not come from the kernel'],
     ['a scheduler in the runner', 'test-batches.mjs', 'if (r.ok) {\n      const idsOf', 'if (!r.ok) {\n      const idsOf', 'the run does not execute the batches of the kernel'],
     ['a verdict in the runner', 'test-batches.mjs', 'const v = r.ok ? r.value : null;', 'const v = null;', 'the verdict of the kernel does not decide the run'],
   ])('UVE:530 the gate rejects %s', async (name, file, from, to, violation) => {

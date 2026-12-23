@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { evaluateGate, pruneEvidence } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { goodResults, writeShadow } from '../../helpers/uveGateLedger.mjs';
-import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
+import { deliverBinary, resolveHostBinary } from '../../native/helpers/hostBinary.js';
 import { REPO, sh } from '../b27/_uve-fixture.js';
 import { project, texts } from './l1-kit.js';
 
@@ -16,8 +16,6 @@ const src = (dep, note = '') => `export const ${dep} = 1;${note && ` // ${note}`
 const INDEX = path.join(REPO, 'template_project', '.claude', 'ukit', 'index');
 const open = []; afterEach(() => { for (const p of open.splice(0)) p.cleanup(); });
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
-/** The copy of the engine names the program it came with, as an installed one does. */
-const delivered = (copy) => { const bin = resolveHostBinary(); if (bin) { fs.mkdirSync(path.join(copy, 'native'), { recursive: true }); fs.writeFileSync(path.join(copy, 'native', 'manifest.json'), JSON.stringify({ sha256: sha(fs.readFileSync(bin)) })); } };
 
 /** A project with an open reuse gate and an uncommitted edit in both tested sources. */
 async function gated(files = {}, share = null) {
@@ -75,7 +73,7 @@ describe('durable verification state', () => {
 
   it('UVE:657 UVE:675 UVE:676 an upgrade that keeps the rules recomputes only what changed; one that changes them starts over', async () => {
     const p = await gated(); await p.run();
-    const copy = path.join(p.home, 'ukit'); fs.cpSync(path.dirname(INDEX), copy, { recursive: true }); delivered(copy);
+    const copy = path.join(p.home, 'ukit'); fs.cpSync(path.dirname(INDEX), copy, { recursive: true }); deliverBinary(copy);
     const cli = path.join(copy, 'index', 'test-batches.mjs'); const plan = () => p.at(p.root, ['plan', '--changed'], cli);
     const touch = async (f, fn) => { const at = path.join(copy, 'index', f); const text = fs.readFileSync(at, 'utf8'); fs.writeFileSync(at, `${text}\n// next version\n`); try { return await fn(); } finally { fs.writeFileSync(at, text); } };
     p.write('src/v.js', src('v', 'edited again')); await p.refresh('src/v.js');

@@ -1,0 +1,1455 @@
+{
+ "kind": "ready-and-ownership-comparison",
+ "date": "2026-12-23T13:59:51.025Z",
+ "commit": "639687a2e878edffba4715433fb466ac75c5de8a",
+ "before": "5.2.63",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "load": [
+  38.6,
+  28.9,
+  35.4
+ ],
+ "rule": "An option that misses one obligation is out. Of the options that meet all, the one with the lowest median wins, but the current one is replaced only when the gain is larger than the spread (middle half of the samples) of both.",
+ "unit": 400,
+ "jobs": {
+  "pick-with-a-chain": {
+   "options": {
+    "longest-chain-first": {
+     "ms": [
+      2308.463,
+      2454.568,
+      2425.752,
+      2143.153,
+      2048.363,
+      2095.97,
+      2000.922,
+      2240.874,
+      2060.837,
+      2225.657,
+      2040.041,
+      2055.185,
+      2064.568,
+      1975.118,
+      2385.259
+     ],
+     "facts": [
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      }
+     ],
+     "more": {
+      "order": [
+       "T-5",
+       "T-1",
+       "T-6",
+       "T-2",
+       "T-7",
+       "T-3",
+       "T-4",
+       "T-8"
+      ]
+     }
+    },
+    "plan-order-5.2.63": {
+     "ms": [
+      3138.766,
+      2934.139,
+      3075.812,
+      2917.058,
+      2807.51,
+      2870.253,
+      3026.481,
+      2995.826,
+      2986.888,
+      3147.812,
+      2874.551,
+      2815.299,
+      2977.503,
+      3121.183,
+      2766.346
+     ],
+     "facts": [
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      }
+     ],
+     "more": {
+      "order": [
+       "T-1",
+       "T-2",
+       "T-3",
+       "T-4",
+       "T-5",
+       "T-6",
+       "T-7",
+       "T-8"
+      ]
+     }
+    }
+   },
+   "decision": {
+    "choice": "longest-chain-first",
+    "why": "meets every obligation and is the fastest",
+    "missed": {
+     "longest-chain-first": [],
+     "plan-order-5.2.63": []
+    },
+    "stat": {
+     "longest-chain-first": {
+      "median": 2095.97,
+      "spread": 192.511
+     },
+     "plan-order-5.2.63": {
+      "median": 2977.503,
+      "spread": 156.228
+     }
+    }
+   }
+  },
+  "pick-without-a-chain": {
+   "options": {
+    "longest-chain-first": {
+     "ms": [
+      2298.653,
+      2026.295,
+      2440.707,
+      2172.441,
+      2224.596,
+      1960.087,
+      2190.952,
+      2286.977,
+      2293.155,
+      2305.788,
+      2225.464,
+      2306.977,
+      2109.46,
+      2178.187,
+      2236.006
+     ],
+     "facts": [
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      }
+     ],
+     "more": {
+      "order": [
+       "T-1",
+       "T-2",
+       "T-3",
+       "T-4",
+       "T-5",
+       "T-6",
+       "T-7",
+       "T-8"
+      ]
+     }
+    },
+    "plan-order-5.2.63": {
+     "ms": [
+      2342.511,
+      2071.353,
+      2421.442,
+      2257.584,
+      2165.614,
+      2257.879,
+      2209.406,
+      2147.144,
+      2189.982,
+      2202.782,
+      1962.341,
+      2055.734,
+      2015.868,
+      2066.057,
+      2035.92
+     ],
+     "facts": [
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      },
+      {
+       "allDone": true,
+       "neverBeforeItsInput": true,
+       "neverOverTheCap": true
+      }
+     ],
+     "more": {
+      "order": [
+       "T-1",
+       "T-2",
+       "T-3",
+       "T-4",
+       "T-5",
+       "T-6",
+       "T-7",
+       "T-8"
+      ]
+     }
+    }
+   },
+   "decision": {
+    "choice": "longest-chain-first",
+    "why": "no other one is faster by more than the spread",
+    "missed": {
+     "longest-chain-first": [],
+     "plan-order-5.2.63": []
+    },
+    "stat": {
+     "longest-chain-first": {
+      "median": 2225.464,
+      "spread": 120.714
+     },
+     "plan-order-5.2.63": {
+      "median": 2165.614,
+      "spread": 153.672
+     }
+    }
+   }
+  },
+  "own-file-in-own-worktrees": {
+   "options": {
+    "owned-per-tree": {
+     "ms": [
+      789.855,
+      588.448,
+      554.71,
+      604.932,
+      553.679,
+      563.039,
+      580.658,
+      648.066,
+      659.759,
+      570.683,
+      612.817,
+      543.145,
+      700.997,
+      593.185,
+      547.199
+     ],
+     "facts": [
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      }
+     ],
+     "more": {
+      "refused": 0
+     }
+    },
+    "owned-per-mission-5.2.63": {
+     "ms": [
+      1180.869,
+      1071.995,
+      992.049,
+      1181.785,
+      1073.292,
+      1093.581,
+      1200.296,
+      1018.377,
+      1102.404,
+      972.085,
+      972.535,
+      983.562,
+      1007.136,
+      1022.76,
+      1029.96
+     ],
+     "facts": [
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      }
+     ],
+     "more": {
+      "refused": 7
+     }
+    },
+    "one-worker-at-a-time": {
+     "ms": [
+      1267.679,
+      1033.445,
+      1064.306,
+      1059.823,
+      1015.413,
+      1028.446,
+      1078.901,
+      1040.16,
+      1118.233,
+      986.577,
+      1066.199,
+      1022.402,
+      1088.75,
+      1014.991,
+      1062.342
+     ],
+     "facts": [
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      }
+     ],
+     "more": {
+      "refused": 7
+     }
+    },
+    "not-declared": {
+     "ms": [
+      652.714,
+      689.913,
+      561.44,
+      588.961,
+      570.314,
+      567.696,
+      562.15,
+      676.17,
+      571.903,
+      600.451,
+      606.105,
+      586.018,
+      699.179,
+      576.061,
+      548.819
+     ],
+     "facts": [
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      }
+     ],
+     "more": {
+      "refused": 0
+     }
+    }
+   },
+   "decision": {
+    "choice": "owned-per-tree",
+    "why": "no other one is faster by more than the spread",
+    "missed": {
+     "owned-per-tree": [],
+     "owned-per-mission-5.2.63": [],
+     "one-worker-at-a-time": [],
+     "not-declared": []
+    },
+    "stat": {
+     "owned-per-tree": {
+      "median": 588.448,
+      "spread": 58.106
+     },
+     "owned-per-mission-5.2.63": {
+      "median": 1029.96,
+      "spread": 101.532
+     },
+     "one-worker-at-a-time": {
+      "median": 1059.823,
+      "spread": 43.797
+     },
+     "not-declared": {
+      "median": 586.018,
+      "spread": 38.409
+     }
+    }
+   }
+  },
+  "own-file-in-one-tree": {
+   "options": {
+    "owned-per-tree": {
+     "ms": [
+      929.394,
+      892.816,
+      971.251,
+      937.109,
+      870.796,
+      906.879,
+      871.979,
+      871.55,
+      925.181,
+      894.935,
+      878.353,
+      898.658,
+      889.979,
+      869.25,
+      890.693
+     ],
+     "facts": [
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      }
+     ],
+     "more": {
+      "refused": 10
+     }
+    },
+    "owned-per-mission-5.2.63": {
+     "ms": [
+      903.414,
+      962.797,
+      955.288,
+      880.003,
+      922.585,
+      860.498,
+      900.644,
+      877.369,
+      952.309,
+      908.808,
+      881.825,
+      877.777,
+      878.261,
+      875.178,
+      955.852
+     ],
+     "facts": [
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      }
+     ],
+     "more": {
+      "refused": 10
+     }
+    },
+    "one-worker-at-a-time": {
+     "ms": [
+      893.117,
+      913.442,
+      931.768,
+      928.732,
+      885.685,
+      869.802,
+      947.769,
+      885.878,
+      885.225,
+      882.831,
+      967.485,
+      864.951,
+      875.924,
+      876.73,
+      881.597
+     ],
+     "facts": [
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      }
+     ],
+     "more": {
+      "refused": 10
+     }
+    },
+    "not-declared": {
+     "ms": [
+      483.754,
+      507.654,
+      484.348,
+      505.821,
+      444.535,
+      450.533,
+      460.233,
+      500.859,
+      448.475,
+      453.126,
+      451.571,
+      452.864,
+      449.959,
+      470.847,
+      463.872
+     ],
+     "facts": [
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      },
+      {
+       "bothChangesKept": false
+      }
+     ],
+     "more": {
+      "refused": 0
+     }
+    }
+   },
+   "decision": {
+    "choice": "owned-per-tree",
+    "why": "no other one is faster by more than the spread",
+    "missed": {
+     "owned-per-tree": [],
+     "owned-per-mission-5.2.63": [],
+     "one-worker-at-a-time": [],
+     "not-declared": [
+      "bothChangesKept"
+     ]
+    },
+    "stat": {
+     "owned-per-tree": {
+      "median": 892.816,
+      "spread": 34.9
+     },
+     "owned-per-mission-5.2.63": {
+      "median": 900.644,
+      "spread": 44.808
+     },
+     "one-worker-at-a-time": {
+      "median": 885.685,
+      "spread": 36.712
+     },
+     "not-declared": {
+      "median": 460.233,
+      "spread": 33.221
+     }
+    }
+   }
+  },
+  "separate-files-in-one-tree": {
+   "options": {
+    "owned-per-tree": {
+     "ms": [
+      460.91,
+      527.909,
+      508.053,
+      502.241,
+      522.139,
+      495.151,
+      491.879,
+      483.27,
+      488.212,
+      495.117,
+      478.805,
+      491.385,
+      482.164,
+      484.923,
+      493.635
+     ],
+     "facts": [
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      }
+     ],
+     "more": {
+      "refused": 0
+     }
+    },
+    "owned-per-mission-5.2.63": {
+     "ms": [
+      527.299,
+      484.378,
+      499.822,
+      490.4,
+      482.299,
+      532.678,
+      473.466,
+      481.537,
+      472.975,
+      471.927,
+      475.144,
+      484.776,
+      473.679,
+      474.99,
+      491.392
+     ],
+     "facts": [
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      }
+     ],
+     "more": {
+      "refused": 0
+     }
+    },
+    "one-worker-at-a-time": {
+     "ms": [
+      934.697,
+      966.167,
+      976.513,
+      983.68,
+      922.092,
+      944.338,
+      919.137,
+      935.852,
+      943.648,
+      902.55,
+      939.093,
+      937.734,
+      933.092,
+      901.355,
+      992.074
+     ],
+     "facts": [
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      }
+     ],
+     "more": {
+      "refused": 8
+     }
+    },
+    "not-declared": {
+     "ms": [
+      511.316,
+      557.247,
+      530.688,
+      497.185,
+      523.381,
+      501.892,
+      513.929,
+      495.976,
+      483.837,
+      482.704,
+      480.995,
+      481.785,
+      486.762,
+      489.274,
+      488.326
+     ],
+     "facts": [
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      },
+      {
+       "bothChangesKept": true
+      }
+     ],
+     "more": {
+      "refused": 0
+     }
+    }
+   },
+   "decision": {
+    "choice": "owned-per-tree",
+    "why": "no other one is faster by more than the spread",
+    "missed": {
+     "owned-per-tree": [],
+     "owned-per-mission-5.2.63": [],
+     "one-worker-at-a-time": [],
+     "not-declared": []
+    },
+    "stat": {
+     "owned-per-tree": {
+      "median": 491.879,
+      "spread": 11.882
+     },
+     "owned-per-mission-5.2.63": {
+      "median": 482.299,
+      "spread": 16.721
+     },
+     "one-worker-at-a-time": {
+      "median": 937.734,
+      "spread": 22.246
+     },
+     "not-declared": {
+      "median": 495.976,
+      "spread": 27.48
+     }
+    }
+   }
+  }
+ },
+ "pickCostMs": {
+  "longest-chain-first": [
+   0.284,
+   0.229,
+   0.219,
+   0.204,
+   0.215,
+   0.2,
+   0.883,
+   0.363,
+   0.519,
+   0.446,
+   0.27,
+   0.215,
+   0.255,
+   0.407,
+   0.565
+  ],
+  "plan-order-5.2.63": [
+   0.428,
+   0.299,
+   0.175,
+   0.148,
+   0.146,
+   0.168,
+   0.139,
+   0.14,
+   0.186,
+   0.138,
+   0.192,
+   0.695,
+   0.2,
+   0.139,
+   0.12
+  ]
+ }
+}

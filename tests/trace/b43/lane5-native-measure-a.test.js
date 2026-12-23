@@ -181,7 +181,7 @@ if (!registering) {
       if (art.preservedBehavior.jsStatus !== 'measured' || art.verificationIncludes.nativeSide !== 'measured') throw new Error('the persisted 369 evidence does not carry the included verification');
     });
 
-    it(title('370', SENTENCES['370'], 'driven: verify the real limits — the native request contract (deadlineMs + extension/exclusion policy), the install write scope under a whole-project createGuard watch, and the shipped 5-op capability surface with its unknown-op refusal'), { timeout: 300_000 }, async () => {
+    it(title('370', SENTENCES['370'], 'driven: verify the real limits — the native request contract (deadlineMs + extension/exclusion policy), the install write scope under a whole-project createGuard watch, and the shipped 8-op capability surface, each operation answering a real request through the installed artifact, with its unknown-op refusal'), { timeout: 300_000 }, async () => {
       assertSentence('370', SENTENCES['370']);
       const rec = await lane5Record();
       assertRowIdentity('370', `[V5-13:370] "${SENTENCES['370']}"`, 'lane5-a/370');
@@ -192,17 +192,21 @@ if (!registering) {
       const stray = rec.prebuild.guardDiff.filter((c) => !underNativeDir(c));
       if (rec.prebuild.guardDiff.length !== 2 || stray.length > 0) throw new Error(`the owner write scope escaped .claude/ukit/native (${JSON.stringify(rec.prebuild.guardDiff)})`);
       if (rec.prebuild.guardRoots[0] !== '.') throw new Error('the guard did not watch the whole project root');
-      if (JSON.stringify(rec.loader.nativeOps) !== JSON.stringify(['discover', 'hash', 'grep', 'strip', 'impact'])) throw new Error(`the operation surface differs from the shipped contract (${JSON.stringify(rec.loader.nativeOps)})`);
+      if (JSON.stringify(rec.loader.nativeOps) !== JSON.stringify(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge'])) throw new Error(`the operation surface differs from the shipped contract (${JSON.stringify(rec.loader.nativeOps)})`);
+      if (JSON.stringify(rec.loader.capabilities) !== JSON.stringify(rec.loader.nativeOps)) throw new Error(`the installed artifact does not offer exactly the contract (${JSON.stringify(rec.loader.capabilities)})`);
+      const wantedAnswers = { discover: ['a.js'], hash: true, grep: [1], strip: 'const keep = 1; \n', schedule: [['a.js']], select: ['required', 'unaffected'], judge: ['FAIL', ['a']], impact: ['cold-state'] };
+      if (JSON.stringify(rec.loader.opAnswers) !== JSON.stringify(wantedAnswers)) throw new Error(`an operation did not give its real answer (${JSON.stringify(rec.loader.opAnswers)})`);
+      if (rec.loader.ninthOp !== 'unknown-op') throw new Error(`the loader accepted an operation outside the contract (${rec.loader.ninthOp})`);
       if (rec.parity.report.malformedRequest.native.unknownOp !== 'unknown-op') throw new Error('the unknown-op limit is not enforced by the real binary');
       persistRowEvidence('370', {
         limits: {
           project: { deadlineMs: nat.deadlineMs, extensions: nat.extensions, excludedDirs: nat.excludedDirs, fixture: rec.speed.workload.testScope },
           owner: { guardRoots: rec.prebuild.guardRoots, guardDiff: rec.prebuild.guardDiff, strayWrites: stray },
-          operation: { ops: rec.loader.nativeOps, unknownOpRefusal: rec.parity.report.malformedRequest.native.unknownOp },
+          operation: { ops: rec.loader.nativeOps, answers: rec.loader.opAnswers, unknownOpRefusal: rec.parity.report.malformedRequest.native.unknownOp },
         },
       });
       const art = readArtifact('370');
-      if (art.limits.owner.strayWrites.length !== 0 || art.limits.operation.ops.length !== 5) throw new Error('the persisted 370 evidence does not carry the verified limits');
+      if (art.limits.owner.strayWrites.length !== 0 || art.limits.operation.ops.length !== 8 || Object.keys(art.limits.operation.answers).length !== 8) throw new Error('the persisted 370 evidence does not carry the verified limits');
     });
 
     it(title('371', SENTENCES['371'], 'driven: resolve the installed artifact through the real runtime loader in the installed-consumer layout (bin path, source=installed) and bind the artifact version to the installed manifest and the shipped package version'), { timeout: 300_000 }, async () => {

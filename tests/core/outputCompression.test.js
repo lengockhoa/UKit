@@ -4,13 +4,26 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  captureCompressedToolOutput,
   compressToolOutput,
   summarizeOutputHistory,
 } from '../../src/core/output/index.js';
+import { compressHookPayload } from '../../template_project/.claude/ukit/runtime/output-compression.mjs';
 import { estimateTokenCount } from '../../src/core/token/index.js';
 
 let tmpDir;
+
+// The delivered hook, called in process: what it prints, and what it wrote to the history.
+async function capture(projectRoot, { command, stdout, exitCode, promptCache, maxTokens }) {
+  const store = path.join(projectRoot, '.ukit', 'storage');
+  await fs.mkdir(path.join(store, 'cache'), { recursive: true });
+  await fs.writeFile(path.join(store, 'config.json'), JSON.stringify({
+    tokenPipeline: { outputCompression: true, promptCache, outputMaxTokens: maxTokens },
+  }));
+  const summary = await compressHookPayload(
+    { tool_input: { command }, tool_output: { stdout, stderr: '', exitCode } }, { projectRoot });
+  const { entries } = JSON.parse(await fs.readFile(path.join(store, 'cache', 'output-history.json'), 'utf8'));
+  return { summary, entries };
+}
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-output-core-'));
@@ -177,8 +190,8 @@ describe('output compression', () => {
   it('summarizes output history into status-friendly metrics', () => {
     const summary = summarizeOutputHistory({
       entries: [
-        { timestamp: Date.UTC(2026, 3, 21, 10, 0, 0), profile: 'test-runner', tokensBefore: 500, tokensAfter: 200, savedTokens: 300, rawSaved: true },
-        { timestamp: Date.UTC(2026, 3, 21, 11, 0, 0), profile: 'search', tokensBefore: 300, tokensAfter: 180, savedTokens: 120, rawSaved: false },
+        { timestamp: Date.UTC(2026, 3, 21, 10, 0, 0), command: 'npx vitest run', summary: 'one failed', profile: 'test-runner', tokensBefore: 500, tokensAfter: 200, savedTokens: 300, rawSaved: true },
+        { timestamp: Date.UTC(2026, 3, 21, 11, 0, 0), command: 'rg token', summary: 'two hits', profile: 'search', tokensBefore: 300, tokensAfter: 180, savedTokens: 120, rawSaved: false },
       ],
     });
 
@@ -187,54 +200,6 @@ describe('output compression', () => {
     expect(summary.entryCount).toBe(2);
     expect(summary.recoveryCount).toBe(1);
     expect(summary.byProfile[0]).toMatchObject({ profile: 'test-runner', recoveryCount: 1 });
-  });
-
-  it('dedupes repeated output-history entries when different raw logs compress to the same summary', async () => {
-    const projectRoot = path.join(tmpDir, 'demo-project');
-
-    const first = await captureCompressedToolOutput(projectRoot, {
-      command: 'npx vitest run',
-      stdout: [
-        'DEBUG retry attempt=1',
-        'DEBUG payload bytes=18230',
-        'Error: invalid token',
-        `    at ${path.join(projectRoot, 'src', 'auth', 'login.js')}:41:13`,
-        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
-        'AssertionError: expected 401 to be 403',
-      ].join('\n'),
-      stderr: '',
-      exitCode: 1,
-      promptCache: false,
-      maxTokens: 180,
-    });
-
-    const second = await captureCompressedToolOutput(projectRoot, {
-      command: 'npx vitest run',
-      stdout: [
-        'DEBUG retry attempt=2',
-        'DEBUG payload bytes=18231',
-        'Error: invalid token',
-        `    at ${path.join(projectRoot, 'src', 'auth', 'login.js')}:41:13`,
-        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
-        'AssertionError: expected 401 to be 403',
-      ].join('\n'),
-      stderr: '',
-      exitCode: 1,
-      promptCache: false,
-      maxTokens: 180,
-    });
-
-    expect(second.summary.replace(/tee\/.+\.log/g, 'tee/<raw>.log')).toBe(
-      first.summary.replace(/tee\/.+\.log/g, 'tee/<raw>.log'),
-    );
-
-    const outputHistory = JSON.parse(
-      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
-    );
-
-    expect(outputHistory.entries).toHaveLength(1);
-    expect(outputHistory.entries[0]?.rawPath).toBe(second.rawPath);
-    expect(second.rawPath).not.toBe(first.rawPath);
   });
 
   it('refreshes recent output history timestamps when a prompt-cache hit reuses the same compressed summary', async () => {
@@ -256,28 +221,18 @@ describe('output compression', () => {
       stderr: '',
       exitCode: 1,
       promptCache: true,
-      maxTokens: 120,
+      maxTokens: 60,
     };
 
-    const first = await captureCompressedToolOutput(projectRoot, payload);
-    const firstHistory = JSON.parse(
-      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
-    );
-    const firstTimestamp = firstHistory.entries[0]?.timestamp;
-
+    const first = await capture(projectRoot, payload);
     vi.setSystemTime(new Date('2026-04-21T10:05:00Z'));
+    const second = await capture(projectRoot, payload);
 
-    const second = await captureCompressedToolOutput(projectRoot, payload);
-    const secondHistory = JSON.parse(
-      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
-    );
-
-    expect(first.fromCache).toBe(false);
-    expect(second.fromCache).toBe(true);
+    expect(first.summary).toContain('Error: invalid token');
     expect(second.summary).toBe(first.summary);
-    expect(secondHistory.entries).toHaveLength(1);
-    expect(secondHistory.entries[0]?.timestamp).toBe(Date.parse('2026-04-21T10:05:00Z'));
-    expect(secondHistory.entries[0]?.timestamp).toBeGreaterThan(firstTimestamp);
+    expect(first.entries[0].timestamp).toBe(Date.parse('2026-04-21T10:00:00Z'));
+    expect(second.entries).toHaveLength(1);
+    expect(second.entries[0].timestamp).toBe(Date.parse('2026-04-21T10:05:00Z'));
   });
 
   it('does not serve a stale cached summary when only the exit code changes', async () => {
@@ -295,45 +250,20 @@ describe('output compression', () => {
       ].join('\n'),
       stderr: '',
       promptCache: true,
-      maxTokens: 120,
+      maxTokens: 60,
     };
 
-    const failed = await captureCompressedToolOutput(projectRoot, { ...basePayload, exitCode: 1 });
-    const passed = await captureCompressedToolOutput(projectRoot, { ...basePayload, exitCode: 0 });
+    const failed = await capture(projectRoot, { ...basePayload, exitCode: 1 });
+    const passed = await capture(projectRoot, { ...basePayload, exitCode: 0 });
 
-    expect(failed.fromCache).toBe(false);
-    expect(passed.fromCache).toBe(false);
-    expect(passed.requestKey).not.toBe(failed.requestKey);
+    expect(failed.summary).toContain('(exit 1)');
     expect(passed.summary).toContain('(exit 0)');
     expect(passed.summary).not.toContain('(exit 1)');
   });
 
-  it('writes distinct recovery files for repeated identical command failures', async () => {
-    const projectRoot = path.join(tmpDir, 'demo-project');
-    const payload = {
-      command: 'npx vitest run tests/auth/login.test.js',
-      stdout: [
-        'Error: invalid token',
-        ' FAIL tests/auth/login.test.js > login flow > should reject invalid token',
-        'AssertionError: expected 401 to be 403',
-      ].join('\n'),
-      stderr: '',
-      exitCode: 1,
-      promptCache: false,
-      maxTokens: 120,
-    };
-
-    const first = await captureCompressedToolOutput(projectRoot, payload);
-    const second = await captureCompressedToolOutput(projectRoot, payload);
-
-    expect(second.rawPath).not.toBe(first.rawPath);
-    await expect(fs.readFile(path.join(projectRoot, first.rawPath), 'utf8')).resolves.toContain('invalid token');
-    await expect(fs.readFile(path.join(projectRoot, second.rawPath), 'utf8')).resolves.toContain('invalid token');
-  });
-
   it('keeps the recovery hint when multiple summary lines must be removed', async () => {
     const projectRoot = path.join(tmpDir, 'demo-project');
-    const result = await captureCompressedToolOutput(projectRoot, {
+    const result = await capture(projectRoot, {
       command: 'npx vitest run tests/huge.test.js',
       stdout: [
         `Error: ${'very long failure '.repeat(80)}`,
@@ -348,46 +278,7 @@ describe('output compression', () => {
     });
 
     expect(result.summary).toContain('Tee log: .ukit/storage/cache/tee/');
-    expect(result.rawSaved).toBe(true);
-  });
-
-  it('preserves raw failure output in tee storage and records recovery metadata without creating a second history system', async () => {
-    const projectRoot = path.join(tmpDir, 'demo-project');
-
-    const result = await captureCompressedToolOutput(projectRoot, {
-      command: 'npx vitest run tests/auth/login.test.js',
-      stdout: [
-        ' RUN  v2.1.9 /repo',
-        'stderr | tests/auth/login.test.js > login flow > should reject invalid token',
-        'Error: invalid token',
-        `    at ${path.join(projectRoot, 'src', 'auth', 'login.js')}:41:13`,
-        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
-        'AssertionError: expected 401 to be 403',
-        '      Tests  1 failed | 42 passed (43)',
-      ].join('\n'),
-      stderr: '',
-      exitCode: 1,
-      promptCache: false,
-      maxTokens: 120,
-    });
-
-    expect(result.summary).toContain('Tee log: .ukit/storage/cache/tee/');
-
-    const outputHistory = JSON.parse(
-      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
-    );
-    expect(outputHistory.entries).toHaveLength(1);
-    expect(outputHistory.entries[0]?.rawSaved).toBe(true);
-    expect(outputHistory.entries[0]?.recoveryReason).toBe('failure');
-    expect(outputHistory.entries[0]?.rawPath).toMatch(/^\.ukit\/storage\/cache\/tee\/.+\.log$/);
-    expect(outputHistory.entries[0]?.rawBytes).toBeGreaterThan(0);
-
-    const rawFailureOutput = await fs.readFile(
-      path.join(projectRoot, outputHistory.entries[0].rawPath),
-      'utf8',
-    );
-    expect(rawFailureOutput).toContain('Error: invalid token');
-    expect(rawFailureOutput).toContain('AssertionError: expected 401 to be 403');
+    expect(result.entries[0].rawSaved).toBe(true);
   });
 
   it('compresses ripgrep-style search output while preserving top match details and remaining anchors', () => {
@@ -512,136 +403,6 @@ describe('output compression', () => {
   });
 });
 
-describe('output compression — unwritable tee storage (TASK-003)', () => {
-  // case 2 — EACCES-equivalent edge: a non-directory entry sits where the tee
-  // dir should be, so mkdir fails (deterministic on every platform/user).
-  it('returns zeroed raw-output metadata instead of rejecting when the tee dir is unwritable', async () => {
-    const projectRoot = path.join(tmpDir, 'blocked-tee');
-    const teeCacheDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'tee');
-    await fs.mkdir(path.dirname(teeCacheDir), { recursive: true });
-    await fs.writeFile(teeCacheDir, 'not a directory', 'utf8');
-
-    const result = await captureCompressedToolOutput(projectRoot, {
-      command: 'npm run build',
-      stdout: [
-        'error in src/app.js',
-        'FAIL build failed',
-        '  at src/app.js:3:1',
-      ].join('\n'),
-      stderr: '',
-      exitCode: 1,
-      promptCache: false,
-    });
-
-    expect(result.rawSaved).toBe(false);
-    expect(result.rawPath).toBe('');
-    expect(result.rawBytes).toBe(0);
-    expect(result.recoveryReason).toBe('failure');
-    expect(result.summary).toContain('FAIL build failed');
-  });
-
-  // case 3 — ENOSPC edge: the tee writeFile itself rejects.
-  it('returns zeroed raw-output metadata instead of rejecting when the tee write hits ENOSPC', async () => {
-    const projectRoot = path.join(tmpDir, 'enospc-tee');
-    const enospc = Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
-    const spy = vi.spyOn(fs, 'writeFile').mockRejectedValueOnce(enospc);
-
-    let result;
-    try {
-      result = await captureCompressedToolOutput(projectRoot, {
-        command: 'npm run build',
-        stdout: [
-          'error in src/app.js',
-          'FAIL build failed',
-          '  at src/app.js:3:1',
-        ].join('\n'),
-        stderr: '',
-        exitCode: 1,
-        promptCache: false,
-      });
-    } finally {
-      spy.mockRestore();
-    }
-
-    expect(result.rawSaved).toBe(false);
-    expect(result.rawPath).toBe('');
-    expect(result.rawBytes).toBe(0);
-
-    const outputHistory = JSON.parse(
-      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
-    );
-    expect(outputHistory.entries).toHaveLength(1);
-    expect(outputHistory.entries[0]?.rawSaved).toBe(false);
-    expect(outputHistory.entries[0]?.recoveryReason).toBe('failure');
-  });
-
-  // case 4 — regression: the full captureCompressedToolOutput chain resolves
-  // with its compression result and records history even when raw persist fails.
-  it('resolves with the compression result and records history when the tee dir is unwritable', async () => {
-    const projectRoot = path.join(tmpDir, 'blocked-tee-chain');
-    const teeCacheDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'tee');
-    await fs.mkdir(path.dirname(teeCacheDir), { recursive: true });
-    await fs.writeFile(teeCacheDir, 'not a directory', 'utf8');
-
-    const result = await captureCompressedToolOutput(projectRoot, {
-      command: 'npx vitest run tests/auth/login.test.js',
-      stdout: [
-        ' RUN  v2.1.9 /repo',
-        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
-        'AssertionError: expected 401 to be 403',
-        '      Tests  1 failed | 42 passed (43)',
-      ].join('\n'),
-      stderr: '',
-      exitCode: 1,
-      promptCache: false,
-      maxTokens: 120,
-    });
-
-    expect(result.summary).toContain('AssertionError: expected 401 to be 403');
-    expect(result.rawSaved).toBe(false);
-
-    const outputHistory = JSON.parse(
-      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
-    );
-    expect(outputHistory.entries).toHaveLength(1);
-    expect(outputHistory.entries[0]?.rawSaved).toBe(false);
-    expect(outputHistory.entries[0]?.rawPath).toBe('');
-    expect(outputHistory.entries[0]?.rawBytes).toBe(0);
-  });
-
-  // fix-round-1 regression (reviewer verdict): when the tee persist fails,
-  // rawPath='' must NOT leave a dangling `- Tee log: ` line in the summary.
-  it('does not append a dangling Full-output hint when the tee persist fails', async () => {
-    const projectRoot = path.join(tmpDir, 'blocked-tee-hint');
-    const teeCacheDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'tee');
-    await fs.mkdir(path.dirname(teeCacheDir), { recursive: true });
-    await fs.writeFile(teeCacheDir, 'not a directory', 'utf8');
-
-    const result = await captureCompressedToolOutput(projectRoot, {
-      command: 'npx vitest run tests/auth/login.test.js',
-      stdout: [
-        ' RUN  v2.1.9 /repo',
-        'stderr | tests/auth/login.test.js > login flow > should reject invalid token',
-        'Error: invalid token',
-        `    at ${path.join(projectRoot, 'src', 'auth', 'login.js')}:41:13`,
-        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
-        'AssertionError: expected 401 to be 403',
-        '      Tests  1 failed | 42 passed (43)',
-      ].join('\n'),
-      stderr: '',
-      exitCode: 1,
-      promptCache: false,
-      maxTokens: 120,
-    });
-
-    expect(result.rawSaved).toBe(false);
-    expect(result.rawPath).toBe('');
-    expect(result.summary).not.toMatch(/(?:Full output|Tee log):/i);
-    expect(result.summary).toContain('AssertionError: expected 401 to be 403');
-  });
-
-});
-
 describe('output compression — budget options (TASK-001)', () => {
   // case 5 — regression: default budget is 600/40, not 180/10
   it('keeps a ~300-token output intact under the new 600-token default', () => {
@@ -650,7 +411,7 @@ describe('output compression — budget options (TASK-001)', () => {
 
     // 30 anchor lines ≈ 300 tokens — under the 600/40 default, the summary
     // keeps every line instead of truncating at the old 180/10 budget.
-    expect(result.keptLineCount).toBe(31); // header + 30 lines
+    expect(result.summary.split('\n')).toHaveLength(31); // header + 30 lines
     expect(result.tokensAfter).toBeLessThanOrEqual(600);
   });
 
@@ -658,7 +419,7 @@ describe('output compression — budget options (TASK-001)', () => {
     const stdout = Array.from({ length: 30 }, (_, i) => `error in src/mod-${i}.js ${'y'.repeat(10)}`).join('\n');
     const result = compressToolOutput({ command: 'run', stdout, maxTokens: 600, maxLines: 5 });
 
-    expect(result.keptLineCount).toBeLessThanOrEqual(5);
+    expect(result.summary.split('\n').length).toBeLessThanOrEqual(5);
   });
 
   it('honors an explicit maxTokens option in compressToolOutput', () => {
@@ -666,16 +427,13 @@ describe('output compression — budget options (TASK-001)', () => {
     const tight = compressToolOutput({ command: 'run', stdout, maxTokens: 60 });
     const loose = compressToolOutput({ command: 'run', stdout, maxTokens: 600 });
 
-    expect(tight.keptLineCount).toBeLessThan(loose.keptLineCount);
+    expect(tight.summary.split('\n').length).toBeLessThan(loose.summary.split('\n').length);
   });
 });
 
 describe('output compression — runtime mirror unwritable tee (TASK-004)', () => {
-  // The shipped mirror (template_project/.claude/ukit/runtime/output-compression.mjs)
-  // exports no library API — persistRawOutput is private to its CLI main(). The
-  // execution path can therefore only be exercised by running the script the way
-  // the PostToolUse hook does: `node output-compression.mjs` with hook JSON on
-  // stdin and CLAUDE_PROJECT_DIR pointing at the project root.
+  // Run the way the PostToolUse hook runs it: `node output-compression.mjs` with hook
+  // JSON on stdin and CLAUDE_PROJECT_DIR pointing at the project root.
   const PROJECT_ROOT = path.resolve(process.cwd());
   const MIRROR_SCRIPT = path.join(
     PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'output-compression.mjs');
@@ -801,8 +559,8 @@ describe('output compression — runtime mirror unwritable tee (TASK-004)', () =
 
   // case 4 — C90-05 regression: the recovery filename must bind to the raw
   // bytes it stores. Identical command/profile/exitCode AND identical summary
-  // (the differing DEBUG lines are dropped by compression, exactly like the
-  // src dedupe case above) used to collide on `<slug>-<fingerprint>.log`, so
+  // (the differing DEBUG lines are dropped by compression, so both
+  // runs give one summary) used to collide on `<slug>-<fingerprint>.log`, so
   // the second writeFile overwrote the first and both history hints served
   // the newest bytes.
   it('keeps distinct recovery files when identical commands produce different output', async () => {

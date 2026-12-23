@@ -203,17 +203,22 @@
    [
     "template_project/.claude/ukit/runtime/mission/schedule.mjs",
     "resolveHeavyCap"
-   ],
-   [
-    "template_project/.claude/ukit/runtime/mission/goal.mjs",
-    "resolveEffectiveCap"
    ]
   ],
   "proof": [
    "tests/mission/dispatchCap.test.js",
    "tests/mission/dispatchSlotRace.test.js",
    "tests/mission/readOnlyDispatch.test.js"
-  ]
+  ],
+  "extended": {
+   "function": [
+    "template_project/.claude/ukit/runtime/mission/goal.mjs",
+    "resolveEffectiveCap"
+   ],
+   "by": "5324640e7",
+   "requirement": "V5-04:042",
+   "why": "it now also takes the limit read from the host; without one it answers as before, which the test compares with the earlier source over a grid of settings, and the new part has its own proof"
+  }
  },
  "storedData": [
   {

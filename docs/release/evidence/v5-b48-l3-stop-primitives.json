@@ -1,0 +1,1334 @@
+{
+ "kind": "stop-primitives-comparison",
+ "date": "2026-12-23T14:17:55.240Z",
+ "commit": "922cd0a3d4a8fe9b2ea7fccf86ebd6de4ae984b0",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "before": "6bb8586db",
+ "load": [
+  15.7,
+  16,
+  21.2
+ ],
+ "rule": "An option that misses one obligation is out. Of the options that meet all, the one with the lowest median wins, but the current one is replaced only when the gain is larger than the spread (middle half of the samples) of both.",
+ "restoreRule": "Of the options that rebuild the same state for both log sizes, the lowest sum of the two medians wins.",
+ "restore": {
+  "choice": "snapshot-and-tail",
+  "sums": {
+   "snapshot-and-tail": 2.905,
+   "whole-log": 6.467,
+   "snapshot-forced-to-disk": 36.325
+  }
+ },
+ "jobs": {
+  "cancel-workers": {
+   "options": {
+    "mark-stopped": {
+     "ms": [
+      69.124,
+      67.438,
+      87.73,
+      59.248,
+      29.31,
+      36.115,
+      30.342,
+      45.611,
+      29.245,
+      59.132,
+      29.849,
+      30.318,
+      28.821,
+      45.41,
+      21.065
+     ],
+     "facts": [
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": true,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      }
+     ]
+    },
+    "end-each-worker": {
+     "ms": [
+      442.066,
+      462.801,
+      540.896,
+      419.291,
+      419.476,
+      197.531,
+      334.082,
+      289.424,
+      470.077,
+      499.595,
+      338.507,
+      288.643,
+      274.621,
+      425.754,
+      218.004
+     ],
+     "facts": [
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": false,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      }
+     ]
+    },
+    "mark-stopped-and-end-each": {
+     "ms": [
+      451.948,
+      462.124,
+      358.69,
+      426.975,
+      326.025,
+      439.479,
+      423.983,
+      305.193,
+      421.802,
+      297.572,
+      329.622,
+      428.445,
+      433.512,
+      456.477,
+      462.506
+     ],
+     "facts": [
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      },
+      {
+       "newLaunchRefused": true,
+       "lateResultKept": false,
+       "slotsFreeAfterResume": true,
+       "launchAfterResume": true
+      }
+     ]
+    }
+   },
+   "decision": {
+    "choice": "mark-stopped",
+    "why": "the only one that meets every obligation",
+    "missed": {
+     "mark-stopped": [],
+     "end-each-worker": [
+      "newLaunchRefused",
+      "lateResultKept"
+     ],
+     "mark-stopped-and-end-each": [
+      "lateResultKept"
+     ]
+    },
+    "stat": {
+     "mark-stopped": {
+      "median": 36.115,
+      "spread": 29.821
+     },
+     "end-each-worker": {
+      "median": 419.291,
+      "spread": 153.424
+     },
+     "mark-stopped-and-end-each": {
+      "median": 426.975,
+      "spread": 109.857
+     }
+    }
+   }
+  },
+  "keep-out-stopped-owner": {
+   "options": {
+    "stopped-flag": {
+     "ms": [
+      56.196,
+      31.053,
+      53.2,
+      46.147,
+      31.579,
+      32.608,
+      36.56,
+      26.204,
+      64.245,
+      48.32,
+      69.766,
+      71.106,
+      70.871,
+      22.325,
+      36.108
+     ],
+     "facts": [
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": true,
+       "launchAfterResume": true
+      }
+     ]
+    },
+    "lease-generation": {
+     "ms": [
+      30.886,
+      17.254,
+      31.87,
+      21.74,
+      22.16,
+      19.228,
+      27.548,
+      75.867,
+      32.222,
+      33.524,
+      42.718,
+      43.114,
+      28.025,
+      41.032,
+      40.515
+     ],
+     "facts": [
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      },
+      {
+       "ownerLaunchRefused": false,
+       "launchAfterResume": true
+      }
+     ]
+    }
+   },
+   "decision": {
+    "choice": "stopped-flag",
+    "why": "the only one that meets every obligation",
+    "missed": {
+     "stopped-flag": [],
+     "lease-generation": [
+      "ownerLaunchRefused"
+     ]
+    },
+    "stat": {
+     "stopped-flag": {
+      "median": 46.147,
+      "spread": 24.617
+     },
+     "lease-generation": {
+      "median": 31.87,
+      "spread": 18.355
+     }
+    }
+   }
+  },
+  "keep-out-replaced-controller": {
+   "options": {
+    "stopped-flag": {
+     "ms": [
+      56.039,
+      54.702,
+      34.088,
+      35.156,
+      35.743,
+      48.706,
+      42.918,
+      16.868,
+      42.495,
+      45.135,
+      95.752,
+      60.03,
+      55.754,
+      60.011,
+      29.945
+     ],
+     "facts": [
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": false
+      }
+     ]
+    },
+    "lease-generation": {
+     "ms": [
+      24.315,
+      27.969,
+      41.72,
+      27.988,
+      27.539,
+      28.064,
+      29.112,
+      27.885,
+      77.819,
+      36.577,
+      44.492,
+      45.402,
+      34.726,
+      24.277,
+      19.178
+     ],
+     "facts": [
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      },
+      {
+       "oldRefused": true,
+       "newAdmitted": true,
+       "oldCannotReopenItself": true
+      }
+     ]
+    }
+   },
+   "decision": {
+    "choice": "lease-generation",
+    "why": "the only one that meets every obligation",
+    "missed": {
+     "stopped-flag": [
+      "oldCannotReopenItself"
+     ],
+     "lease-generation": []
+    },
+    "stat": {
+     "stopped-flag": {
+      "median": 45.135,
+      "spread": 20.598
+     },
+     "lease-generation": {
+      "median": 28.064,
+      "spread": 9.038
+     }
+    }
+   }
+  },
+  "restore-short-log": {
+   "events": 86,
+   "options": {
+    "snapshot-and-tail": {
+     "ms": [
+      0.348,
+      0.333,
+      0.882,
+      0.468,
+      0.463,
+      1.201,
+      0.651,
+      1.003,
+      0.429,
+      0.815,
+      0.369,
+      0.368,
+      0.665,
+      0.346,
+      0.616
+     ],
+     "facts": [
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      }
+     ]
+    },
+    "whole-log": {
+     "ms": [
+      0.237,
+      0.356,
+      0.443,
+      0.422,
+      0.241,
+      0.726,
+      0.584,
+      0.282,
+      0.263,
+      0.28,
+      0.436,
+      0.269,
+      0.267,
+      0.384,
+      0.408
+     ],
+     "facts": [
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      }
+     ]
+    },
+    "snapshot-forced-to-disk": {
+     "ms": [
+      28.923,
+      14.772,
+      30.507,
+      15.191,
+      14.192,
+      15.213,
+      9.168,
+      8.08,
+      13.509,
+      14.891,
+      14.735,
+      14.223,
+      21.913,
+      21.962,
+      13.682
+     ],
+     "facts": [
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      }
+     ]
+    }
+   },
+   "decision": {
+    "choice": "snapshot-and-tail",
+    "why": "no other one is faster by more than the spread",
+    "missed": {
+     "snapshot-and-tail": [],
+     "whole-log": [],
+     "snapshot-forced-to-disk": []
+    },
+    "stat": {
+     "snapshot-and-tail": {
+      "median": 0.468,
+      "spread": 0.297
+     },
+     "whole-log": {
+      "median": 0.356,
+      "spread": 0.155
+     },
+     "snapshot-forced-to-disk": {
+      "median": 14.772,
+      "spread": 1.531
+     }
+    }
+   }
+  },
+  "restore-long-log": {
+   "events": 3046,
+   "options": {
+    "snapshot-and-tail": {
+     "ms": [
+      14.799,
+      4.957,
+      5.732,
+      23.526,
+      2.437,
+      2.145,
+      8.8,
+      12.93,
+      2.168,
+      2.247,
+      3.401,
+      2.205,
+      2.272,
+      2.241,
+      2.223
+     ],
+     "facts": [
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      }
+     ]
+    },
+    "whole-log": {
+     "ms": [
+      7.907,
+      6.377,
+      5.905,
+      8.742,
+      5.939,
+      6.079,
+      6.525,
+      6.887,
+      5.824,
+      6.406,
+      6.241,
+      5.845,
+      5.981,
+      5.995,
+      6.112
+     ],
+     "facts": [
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      }
+     ]
+    },
+    "snapshot-forced-to-disk": {
+     "ms": [
+      11.805,
+      11.066,
+      13.856,
+      28.238,
+      22.88,
+      20.439,
+      22.169,
+      27.484,
+      24.346,
+      19.208,
+      14.278,
+      14.565,
+      23.19,
+      22.407,
+      21.554
+     ],
+     "facts": [
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      },
+      {
+       "sameState": true,
+       "sameWithoutSnapshot": true
+      }
+     ]
+    }
+   },
+   "decision": {
+    "choice": "snapshot-and-tail",
+    "why": "meets every obligation and is the fastest",
+    "missed": {
+     "snapshot-and-tail": [],
+     "whole-log": [],
+     "snapshot-forced-to-disk": []
+    },
+    "stat": {
+     "snapshot-and-tail": {
+      "median": 2.437,
+      "spread": 3.509
+     },
+     "whole-log": {
+      "median": 6.112,
+      "spread": 0.467
+     },
+     "snapshot-forced-to-disk": {
+      "median": 21.554,
+      "spread": 8.602
+     }
+    }
+   }
+  }
+ }
+}
