@@ -1,0 +1,899 @@
+{
+ "kind": "ukit-v5-b48-l4-delivery-share",
+ "date": "2026-12-23T17:43:37.479036Z",
+ "recorded": {
+  "source": "docs/release/evidence/v5-b48-l3-delivery.json",
+  "what": "The ten recorded live runs (arms predecessor and ordinary) split by the time stamps of their transcripts and the hook latency files of UKit. toolMs contains the hooks around each call; calls made together are counted once each. hookMs is the sum over all hooks, also those that ran side by side.",
+  "runs": [
+   {
+    "arm": "predecessor",
+    "round": 0,
+    "load": 64,
+    "waitMs": 49159,
+    "modelMs": 25310,
+    "toolMs": 14220,
+    "hookMs": 35261,
+    "requests": 6,
+    "outputTokens": 1922,
+    "firstContextTokens": 28748,
+    "promptTextChars": 2104
+   },
+   {
+    "arm": "predecessor",
+    "round": 1,
+    "load": 89,
+    "waitMs": 68030,
+    "modelMs": 24609,
+    "toolMs": 31736,
+    "hookMs": 73105,
+    "requests": 7,
+    "outputTokens": 2289,
+    "firstContextTokens": 28744,
+    "promptTextChars": 2104
+   },
+   {
+    "arm": "predecessor",
+    "round": 2,
+    "load": 75,
+    "waitMs": 53314,
+    "modelMs": 23689,
+    "toolMs": 21951,
+    "hookMs": 49148,
+    "requests": 6,
+    "outputTokens": 2278,
+    "firstContextTokens": 28747,
+    "promptTextChars": 2104
+   },
+   {
+    "arm": "predecessor",
+    "round": 3,
+    "load": 53,
+    "waitMs": 71238,
+    "modelMs": 29110,
+    "toolMs": 33410,
+    "hookMs": 68905,
+    "requests": 7,
+    "outputTokens": 2323,
+    "firstContextTokens": 28752,
+    "promptTextChars": 2104
+   },
+   {
+    "arm": "predecessor",
+    "round": 4,
+    "load": 69,
+    "waitMs": 38713,
+    "modelMs": 20518,
+    "toolMs": 10642,
+    "hookMs": 31718,
+    "requests": 6,
+    "outputTokens": 2073,
+    "firstContextTokens": 28748,
+    "promptTextChars": 2104
+   },
+   {
+    "arm": "ordinary",
+    "round": 0,
+    "load": 66,
+    "waitMs": 68064,
+    "modelMs": 34135,
+    "toolMs": 27810,
+    "hookMs": 53912,
+    "requests": 7,
+    "outputTokens": 2365,
+    "firstContextTokens": 28798,
+    "promptTextChars": 2101
+   },
+   {
+    "arm": "ordinary",
+    "round": 1,
+    "load": 81,
+    "waitMs": 53346,
+    "modelMs": 23437,
+    "toolMs": 21554,
+    "hookMs": 50598,
+    "requests": 7,
+    "outputTokens": 2137,
+    "firstContextTokens": 28799,
+    "promptTextChars": 2101
+   },
+   {
+    "arm": "ordinary",
+    "round": 2,
+    "load": 58,
+    "waitMs": 68031,
+    "modelMs": 26278,
+    "toolMs": 45670,
+    "hookMs": 72222,
+    "requests": 7,
+    "outputTokens": 2477,
+    "firstContextTokens": 28796,
+    "promptTextChars": 2101
+   },
+   {
+    "arm": "ordinary",
+    "round": 3,
+    "load": 47,
+    "waitMs": 75119,
+    "modelMs": 24089,
+    "toolMs": 36270,
+    "hookMs": 77533,
+    "requests": 7,
+    "outputTokens": 2227,
+    "firstContextTokens": 28797,
+    "promptTextChars": 2101
+   },
+   {
+    "arm": "ordinary",
+    "round": 4,
+    "load": 44,
+    "waitMs": 40707,
+    "modelMs": 19039,
+    "toolMs": 16011,
+    "hookMs": 37911,
+    "requests": 6,
+    "outputTokens": 2215,
+    "firstContextTokens": 28797,
+    "promptTextChars": 2101
+   }
+  ]
+ },
+ "replay": {
+  "command": "node tests/trace/b48/l4-delivery-local.mjs 8 <out> <work dir> predecessor=<5.2.63> candidate=<5.2.84> before=<pack of ac268b4b4> after=<pack of aef107cab>",
+  "commits": {
+   "before": "ac268b4b4",
+   "after": "aef107cab"
+  },
+  "host": {
+   "platform": "darwin",
+   "arch": "arm64",
+   "cpus": 10,
+   "node": "v22.22.1"
+  },
+  "date": "2026-12-23T17:34:29.277Z",
+  "rounds": 8,
+  "arms": [
+   "predecessor",
+   "candidate",
+   "before",
+   "after"
+  ],
+  "steps": [
+   [
+    "cat package.json src/calc.js test/calc.js; git status --short | head"
+   ],
+   [
+    "Read src/calc.js",
+    "Read test/calc.js"
+   ],
+   [
+    "npm test"
+   ],
+   [
+    "Edit src/calc.js"
+   ],
+   [
+    "Edit test/calc.js"
+   ],
+   [
+    "npm test"
+   ],
+   [
+    "git status --short; git diff"
+   ],
+   [
+    "ukit mission verify all test \"npm test\" --run; ukit mission close-check; git status --short"
+   ]
+  ],
+  "samples": [
+   {
+    "round": 0,
+    "arm": "predecessor",
+    "load": 24.9,
+    "version": "ukit 5.2.63",
+    "ukitMs": 9587,
+    "parts": {
+     "sessionStart": 1845,
+     "prompt": 1127,
+     "projectCommands": 549,
+     "hooksBash": 1713,
+     "hooksRead": 178,
+     "hooksEdit": 1895,
+     "missionCommands": 1072,
+     "stop": 791,
+     "sessionEnd": 966
+    },
+    "hookOutputChars": 3851,
+    "closed": true
+   },
+   {
+    "round": 0,
+    "arm": "candidate",
+    "load": 23.8,
+    "version": "ukit 5.2.84",
+    "ukitMs": 9942,
+    "parts": {
+     "sessionStart": 841,
+     "prompt": 1647,
+     "projectCommands": 703,
+     "hooksBash": 2172,
+     "hooksRead": 310,
+     "hooksEdit": 2110,
+     "missionCommands": 1192,
+     "stop": 1085,
+     "sessionEnd": 585
+    },
+    "hookOutputChars": 3849,
+    "closed": true
+   },
+   {
+    "round": 0,
+    "arm": "before",
+    "load": 34.2,
+    "version": "ukit 5.2.85",
+    "ukitMs": 6686,
+    "parts": {
+     "sessionStart": 967,
+     "prompt": 1140,
+     "projectCommands": 332,
+     "hooksBash": 1241,
+     "hooksRead": 170,
+     "hooksEdit": 1332,
+     "missionCommands": 712,
+     "stop": 546,
+     "sessionEnd": 578
+    },
+    "hookOutputChars": 3846,
+    "closed": true
+   },
+   {
+    "round": 0,
+    "arm": "after",
+    "load": 28.2,
+    "version": "ukit 5.2.85",
+    "ukitMs": 6226,
+    "parts": {
+     "sessionStart": 862,
+     "prompt": 898,
+     "projectCommands": 497,
+     "hooksBash": 1149,
+     "hooksRead": 165,
+     "hooksEdit": 1383,
+     "missionCommands": 648,
+     "stop": 537,
+     "sessionEnd": 584
+    },
+    "hookOutputChars": 3845,
+    "closed": true
+   },
+   {
+    "round": 1,
+    "arm": "candidate",
+    "load": 25,
+    "version": "ukit 5.2.84",
+    "ukitMs": 6902,
+    "parts": {
+     "sessionStart": 774,
+     "prompt": 992,
+     "projectCommands": 340,
+     "hooksBash": 1247,
+     "hooksRead": 186,
+     "hooksEdit": 1364,
+     "missionCommands": 1244,
+     "stop": 559,
+     "sessionEnd": 536
+    },
+    "hookOutputChars": 3849,
+    "closed": true
+   },
+   {
+    "round": 1,
+    "arm": "before",
+    "load": 23.3,
+    "version": "ukit 5.2.85",
+    "ukitMs": 6406,
+    "parts": {
+     "sessionStart": 1148,
+     "prompt": 1017,
+     "projectCommands": 353,
+     "hooksBash": 1255,
+     "hooksRead": 197,
+     "hooksEdit": 1209,
+     "missionCommands": 582,
+     "stop": 481,
+     "sessionEnd": 517
+    },
+    "hookOutputChars": 3846,
+    "closed": true
+   },
+   {
+    "round": 1,
+    "arm": "after",
+    "load": 20.3,
+    "version": "ukit 5.2.85",
+    "ukitMs": 4834,
+    "parts": {
+     "sessionStart": 841,
+     "prompt": 815,
+     "projectCommands": 270,
+     "hooksBash": 809,
+     "hooksRead": 136,
+     "hooksEdit": 898,
+     "missionCommands": 516,
+     "stop": 443,
+     "sessionEnd": 376
+    },
+    "hookOutputChars": 3845,
+    "closed": true
+   },
+   {
+    "round": 1,
+    "arm": "predecessor",
+    "load": 16.8,
+    "version": "ukit 5.2.63",
+    "ukitMs": 6954,
+    "parts": {
+     "sessionStart": 948,
+     "prompt": 958,
+     "projectCommands": 410,
+     "hooksBash": 1532,
+     "hooksRead": 153,
+     "hooksEdit": 1397,
+     "missionCommands": 706,
+     "stop": 745,
+     "sessionEnd": 515
+    },
+    "hookOutputChars": 3851,
+    "closed": true
+   },
+   {
+    "round": 2,
+    "arm": "before",
+    "load": 17.7,
+    "version": "ukit 5.2.85",
+    "ukitMs": 5536,
+    "parts": {
+     "sessionStart": 754,
+     "prompt": 919,
+     "projectCommands": 272,
+     "hooksBash": 1031,
+     "hooksRead": 141,
+     "hooksEdit": 1090,
+     "missionCommands": 667,
+     "stop": 457,
+     "sessionEnd": 477
+    },
+    "hookOutputChars": 3846,
+    "closed": true
+   },
+   {
+    "round": 2,
+    "arm": "after",
+    "load": 15.3,
+    "version": "ukit 5.2.85",
+    "ukitMs": 6204,
+    "parts": {
+     "sessionStart": 758,
+     "prompt": 962,
+     "projectCommands": 346,
+     "hooksBash": 1264,
+     "hooksRead": 193,
+     "hooksEdit": 1202,
+     "missionCommands": 715,
+     "stop": 534,
+     "sessionEnd": 576
+    },
+    "hookOutputChars": 3845,
+    "closed": true
+   },
+   {
+    "round": 2,
+    "arm": "predecessor",
+    "load": 13.2,
+    "version": "ukit 5.2.63",
+    "ukitMs": 6724,
+    "parts": {
+     "sessionStart": 1063,
+     "prompt": 912,
+     "projectCommands": 348,
+     "hooksBash": 1225,
+     "hooksRead": 186,
+     "hooksEdit": 1274,
+     "missionCommands": 565,
+     "stop": 847,
+     "sessionEnd": 652
+    },
+    "hookOutputChars": 3851,
+    "closed": true
+   },
+   {
+    "round": 2,
+    "arm": "candidate",
+    "load": 12.5,
+    "version": "ukit 5.2.84",
+    "ukitMs": 6784,
+    "parts": {
+     "sessionStart": 877,
+     "prompt": 1091,
+     "projectCommands": 547,
+     "hooksBash": 1503,
+     "hooksRead": 210,
+     "hooksEdit": 1356,
+     "missionCommands": 701,
+     "stop": 521,
+     "sessionEnd": 525
+    },
+    "hookOutputChars": 3849,
+    "closed": true
+   },
+   {
+    "round": 3,
+    "arm": "after",
+    "load": 14,
+    "version": "ukit 5.2.85",
+    "ukitMs": 5997,
+    "parts": {
+     "sessionStart": 776,
+     "prompt": 1015,
+     "projectCommands": 321,
+     "hooksBash": 1064,
+     "hooksRead": 155,
+     "hooksEdit": 1284,
+     "missionCommands": 623,
+     "stop": 667,
+     "sessionEnd": 413
+    },
+    "hookOutputChars": 3845,
+    "closed": true
+   },
+   {
+    "round": 3,
+    "arm": "predecessor",
+    "load": 13.4,
+    "version": "ukit 5.2.63",
+    "ukitMs": 6866,
+    "parts": {
+     "sessionStart": 906,
+     "prompt": 1031,
+     "projectCommands": 392,
+     "hooksBash": 1519,
+     "hooksRead": 164,
+     "hooksEdit": 1477,
+     "missionCommands": 633,
+     "stop": 548,
+     "sessionEnd": 588
+    },
+    "hookOutputChars": 3851,
+    "closed": true
+   },
+   {
+    "round": 3,
+    "arm": "candidate",
+    "load": 15.7,
+    "version": "ukit 5.2.84",
+    "ukitMs": 6934,
+    "parts": {
+     "sessionStart": 873,
+     "prompt": 970,
+     "projectCommands": 342,
+     "hooksBash": 1257,
+     "hooksRead": 175,
+     "hooksEdit": 1566,
+     "missionCommands": 813,
+     "stop": 668,
+     "sessionEnd": 612
+    },
+    "hookOutputChars": 3849,
+    "closed": true
+   },
+   {
+    "round": 3,
+    "arm": "before",
+    "load": 15.8,
+    "version": "ukit 5.2.85",
+    "ukitMs": 6824,
+    "parts": {
+     "sessionStart": 789,
+     "prompt": 1046,
+     "projectCommands": 289,
+     "hooksBash": 1208,
+     "hooksRead": 189,
+     "hooksEdit": 1522,
+     "missionCommands": 830,
+     "stop": 684,
+     "sessionEnd": 556
+    },
+    "hookOutputChars": 3846,
+    "closed": true
+   },
+   {
+    "round": 4,
+    "arm": "predecessor",
+    "load": 15.7,
+    "version": "ukit 5.2.63",
+    "ukitMs": 8583,
+    "parts": {
+     "sessionStart": 833,
+     "prompt": 1076,
+     "projectCommands": 561,
+     "hooksBash": 1870,
+     "hooksRead": 196,
+     "hooksEdit": 2023,
+     "missionCommands": 731,
+     "stop": 704,
+     "sessionEnd": 1150
+    },
+    "hookOutputChars": 3851,
+    "closed": true
+   },
+   {
+    "round": 4,
+    "arm": "candidate",
+    "load": 17.4,
+    "version": "ukit 5.2.84",
+    "ukitMs": 12223,
+    "parts": {
+     "sessionStart": 1017,
+     "prompt": 1478,
+     "projectCommands": 492,
+     "hooksBash": 2934,
+     "hooksRead": 298,
+     "hooksEdit": 2862,
+     "missionCommands": 1259,
+     "stop": 1550,
+     "sessionEnd": 825
+    },
+    "hookOutputChars": 3849,
+    "closed": true
+   },
+   {
+    "round": 4,
+    "arm": "before",
+    "load": 24.8,
+    "version": "ukit 5.2.85",
+    "ukitMs": 9937,
+    "parts": {
+     "sessionStart": 1060,
+     "prompt": 2211,
+     "projectCommands": 531,
+     "hooksBash": 1972,
+     "hooksRead": 212,
+     "hooksEdit": 2472,
+     "missionCommands": 826,
+     "stop": 628,
+     "sessionEnd": 556
+    },
+    "hookOutputChars": 3846,
+    "closed": true
+   },
+   {
+    "round": 4,
+    "arm": "after",
+    "load": 21.9,
+    "version": "ukit 5.2.85",
+    "ukitMs": 6793,
+    "parts": {
+     "sessionStart": 898,
+     "prompt": 1092,
+     "projectCommands": 390,
+     "hooksBash": 1318,
+     "hooksRead": 198,
+     "hooksEdit": 1464,
+     "missionCommands": 698,
+     "stop": 671,
+     "sessionEnd": 454
+    },
+    "hookOutputChars": 3845,
+    "closed": true
+   },
+   {
+    "round": 5,
+    "arm": "candidate",
+    "load": 19.6,
+    "version": "ukit 5.2.84",
+    "ukitMs": 10483,
+    "parts": {
+     "sessionStart": 2549,
+     "prompt": 1367,
+     "projectCommands": 513,
+     "hooksBash": 1646,
+     "hooksRead": 212,
+     "hooksEdit": 2171,
+     "missionCommands": 911,
+     "stop": 758,
+     "sessionEnd": 869
+    },
+    "hookOutputChars": 3849,
+    "closed": true
+   },
+   {
+    "round": 5,
+    "arm": "before",
+    "load": 21.7,
+    "version": "ukit 5.2.85",
+    "ukitMs": 10541,
+    "parts": {
+     "sessionStart": 1241,
+     "prompt": 1512,
+     "projectCommands": 711,
+     "hooksBash": 2179,
+     "hooksRead": 247,
+     "hooksEdit": 2577,
+     "missionCommands": 915,
+     "stop": 1211,
+     "sessionEnd": 659
+    },
+    "hookOutputChars": 3846,
+    "closed": true
+   },
+   {
+    "round": 5,
+    "arm": "after",
+    "load": 23.5,
+    "version": "ukit 5.2.85",
+    "ukitMs": 7300,
+    "parts": {
+     "sessionStart": 1090,
+     "prompt": 1309,
+     "projectCommands": 368,
+     "hooksBash": 1244,
+     "hooksRead": 175,
+     "hooksEdit": 1270,
+     "missionCommands": 772,
+     "stop": 1002,
+     "sessionEnd": 438
+    },
+    "hookOutputChars": 3845,
+    "closed": true
+   },
+   {
+    "round": 5,
+    "arm": "predecessor",
+    "load": 24.2,
+    "version": "ukit 5.2.63",
+    "ukitMs": 9289,
+    "parts": {
+     "sessionStart": 1085,
+     "prompt": 1236,
+     "projectCommands": 455,
+     "hooksBash": 2119,
+     "hooksRead": 327,
+     "hooksEdit": 1645,
+     "missionCommands": 944,
+     "stop": 885,
+     "sessionEnd": 1048
+    },
+    "hookOutputChars": 3851,
+    "closed": true
+   },
+   {
+    "round": 6,
+    "arm": "before",
+    "load": 27.1,
+    "version": "ukit 5.2.85",
+    "ukitMs": 10612,
+    "parts": {
+     "sessionStart": 1238,
+     "prompt": 1812,
+     "projectCommands": 566,
+     "hooksBash": 2269,
+     "hooksRead": 226,
+     "hooksEdit": 2468,
+     "missionCommands": 996,
+     "stop": 789,
+     "sessionEnd": 814
+    },
+    "hookOutputChars": 3846,
+    "closed": true
+   },
+   {
+    "round": 6,
+    "arm": "after",
+    "load": 26,
+    "version": "ukit 5.2.85",
+    "ukitMs": 11838,
+    "parts": {
+     "sessionStart": 1373,
+     "prompt": 1406,
+     "projectCommands": 527,
+     "hooksBash": 2365,
+     "hooksRead": 281,
+     "hooksEdit": 2075,
+     "missionCommands": 2243,
+     "stop": 1515,
+     "sessionEnd": 580
+    },
+    "hookOutputChars": 3845,
+    "closed": true
+   },
+   {
+    "round": 6,
+    "arm": "predecessor",
+    "load": 43.6,
+    "version": "ukit 5.2.63",
+    "ukitMs": 13764,
+    "parts": {
+     "sessionStart": 1725,
+     "prompt": 2366,
+     "projectCommands": 910,
+     "hooksBash": 2526,
+     "hooksRead": 443,
+     "hooksEdit": 3083,
+     "missionCommands": 1813,
+     "stop": 1048,
+     "sessionEnd": 760
+    },
+    "hookOutputChars": 3851,
+    "closed": true
+   },
+   {
+    "round": 6,
+    "arm": "candidate",
+    "load": 63.5,
+    "version": "ukit 5.2.84",
+    "ukitMs": 8968,
+    "parts": {
+     "sessionStart": 894,
+     "prompt": 1215,
+     "projectCommands": 474,
+     "hooksBash": 1920,
+     "hooksRead": 227,
+     "hooksEdit": 1862,
+     "missionCommands": 960,
+     "stop": 933,
+     "sessionEnd": 957
+    },
+    "hookOutputChars": 3849,
+    "closed": true
+   },
+   {
+    "round": 7,
+    "arm": "after",
+    "load": 59.5,
+    "version": "ukit 5.2.85",
+    "ukitMs": 12159,
+    "parts": {
+     "sessionStart": 985,
+     "prompt": 2654,
+     "projectCommands": 890,
+     "hooksBash": 2224,
+     "hooksRead": 410,
+     "hooksEdit": 2617,
+     "missionCommands": 1406,
+     "stop": 832,
+     "sessionEnd": 1031
+    },
+    "hookOutputChars": 3845,
+    "closed": true
+   },
+   {
+    "round": 7,
+    "arm": "predecessor",
+    "load": 67.3,
+    "version": "ukit 5.2.63",
+    "ukitMs": 10678,
+    "parts": {
+     "sessionStart": 1029,
+     "prompt": 1501,
+     "projectCommands": 633,
+     "hooksBash": 2225,
+     "hooksRead": 237,
+     "hooksEdit": 2028,
+     "missionCommands": 1309,
+     "stop": 979,
+     "sessionEnd": 1370
+    },
+    "hookOutputChars": 3851,
+    "closed": true
+   },
+   {
+    "round": 7,
+    "arm": "candidate",
+    "load": 75.7,
+    "version": "ukit 5.2.84",
+    "ukitMs": 7036,
+    "parts": {
+     "sessionStart": 966,
+     "prompt": 1038,
+     "projectCommands": 308,
+     "hooksBash": 1491,
+     "hooksRead": 190,
+     "hooksEdit": 1523,
+     "missionCommands": 636,
+     "stop": 533,
+     "sessionEnd": 659
+    },
+    "hookOutputChars": 3849,
+    "closed": true
+   },
+   {
+    "round": 7,
+    "arm": "before",
+    "load": 66.8,
+    "version": "ukit 5.2.85",
+    "ukitMs": 5463,
+    "parts": {
+     "sessionStart": 697,
+     "prompt": 904,
+     "projectCommands": 271,
+     "hooksBash": 963,
+     "hooksRead": 135,
+     "hooksEdit": 1226,
+     "missionCommands": 621,
+     "stop": 445,
+     "sessionEnd": 472
+    },
+    "hookOutputChars": 3846,
+    "closed": true
+   }
+  ]
+ },
+ "plan": {
+  "limit": 1.25,
+  "rounds": 20,
+  "saferRounds": 30,
+  "why": "Chance that the ratio of the two medians comes out at or under the limit, with the spread seen inside one arm. Below 20 rounds per arm a candidate that is really 5 to 10 percent slower is still refused by chance too often."
+ },
+ "limits": [
+  "One small task on one Mac under other work; the machine load was 44 to 89 in the live runs.",
+  "The replay has no model in it: it shows the time UKit takes, not the time a delivery takes.",
+  "The replay does not show how much faster the hook change alone is: before against after is 0.975 with a 95 percent range of 0.71 to 1.34. What is certain is the number of processes.",
+  "No live run was made for this record; V5-02:421 stays undecided until a new capture on a quiet machine."
+ ],
+ "gitStarts": {
+  "what": "Every git process of one replayed session (install included), counted by a wrapper on PATH.",
+  "before": {
+   "rev-parse HEAD": 29,
+   "diff HEAD": 18,
+   "rev-parse --show-toplevel": 14,
+   "rev-parse --git-common-dir": 14,
+   "ls-files -o": 12,
+   "status --porcelain": 7,
+   "{ git": 4,
+   "ls-files --others": 4,
+   "rev-parse --git-dir": 4,
+   "worktree list": 4,
+   "status --short": 3,
+   "ls-files -s": 3,
+   "ls-files -m": 3,
+   "merge-base HEAD": 2,
+   "hash-object --stdin-paths": 2,
+   "init -q": 1,
+   "config user.email": 1,
+   "config user.name": 1,
+   "ls-files -z": 1,
+   "rev-parse --git-path": 1,
+   "add -A": 1,
+   "commit -qm": 1,
+   "diff": 1,
+   "status --porcelain=v1": 1,
+   "symbolic-ref --short": 1,
+   "config branch.main.remote": 1,
+   "tag --points-at": 1
+  },
+  "after": {
+   "rev-parse HEAD": 29,
+   "diff HEAD": 18,
+   "ls-files -o": 12,
+   "status --porcelain": 7,
+   "{ git": 4,
+   "ls-files --others": 4,
+   "status --short": 3,
+   "ls-files -s": 3,
+   "ls-files -m": 3,
+   "merge-base HEAD": 2,
+   "hash-object --stdin-paths": 2,
+   "init -q": 1,
+   "config user.email": 1,
+   "config user.name": 1,
+   "ls-files -z": 1,
+   "rev-parse --git-path": 1,
+   "add -A": 1,
+   "commit -qm": 1,
+   "diff": 1,
+   "status --porcelain=v1": 1,
+   "symbolic-ref --short": 1,
+   "config branch.main.remote": 1,
+   "tag --points-at": 1
+  }
+ }
+}
