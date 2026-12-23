@@ -53,6 +53,27 @@ export function lostCases(before, after) {
   for (const [file, text] of Object.entries(before).filter(([f]) => isTest(f)).sort(([x], [y]) => (x < y ? -1 : 1))) for (const m of text.matchAll(CASE)) if (!now.includes(m[2])) out.push([file, m[2]]);
   return out;
 }
+// Checks of a case that kept its title: the statements with expect/assert that the later version of the case does not have.
+export async function droppedChecks(before, after) {
+  const { parseAst } = await import('rollup/parseAst');
+  const read = (src) => {
+    const found = new Map(); const text = (n) => src.slice(n.start, n.end); const each = (n, visit) => { if (Array.isArray(n)) n.forEach((x) => each(x, visit)); else if (n && typeof n === 'object' && visit(n) !== false) Object.values(n).forEach((x) => each(x, visit)); };
+    const checks = (n) => { let any = false; each(n, (x) => { any ||= x.type === 'Identifier' && (x.name === 'expect' || x.name === 'assert'); return !any; }); return any; };
+    const statements = (fn) => { const out = []; each(fn, (n) => { if (n.type !== 'ExpressionStatement' || !checks(n) || /=>\s*\{/.test(text(n))) return true; out.push(text(n).replace(/\s+/g, ' ')); return false; }); return out; };
+    each(parseAst(src.replace(/^#!/, '//')), (n) => {
+      if (n.type !== 'CallExpression' || !/^(it|test)(\W|$)/.test(text(n.callee)) || n.arguments.length < 2) return true;
+      const body = n.arguments.filter((a) => /Function/.test(a.type)).at(-1); if (!body) return true;
+      const title = text(n.arguments[0]); found.set(title, [...(found.get(title) ?? []), ...statements(body)]); return false;
+    });
+    return found;
+  };
+  const out = [];
+  for (const file of Object.keys(before).filter((f) => isTest(f) && after[f] !== undefined && after[f] !== before[f]).sort()) {
+    const now = read(after[file]);
+    for (const [title, was] of read(before[file])) { const dropped = now.has(title) ? was.filter((s) => !now.get(title).includes(s)) : []; if (dropped.length) out.push({ file, title, dropped }); }
+  }
+  return out;
+}
 export const filesUnder = (dir, rel = '') => Object.assign({}, ...fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).map((e) => { const p = rel ? `${rel}/${e.name}` : e.name; return e.isDirectory() ? filesUnder(dir, p) : /\.[cm]?[jt]sx?$/.test(p) ? { [p]: fs.readFileSync(path.join(dir, p), 'utf8') } : {}; }));
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) console.log(JSON.stringify(await inventory(path.resolve(process.argv[2] ?? '.')), null, 1));

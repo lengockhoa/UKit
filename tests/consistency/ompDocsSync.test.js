@@ -293,8 +293,7 @@ describe('Antigravity removal is complete where it must be, retained where D5 sa
     'src/core/runtimeConfig.js': 'legacy agent key stays valid for old configs',
     'src/core/status.js': 'legacy detection',
     'src/core/uninstall.js': 'uninstall still cleans a legacy install',
-    'src/index/routeCatalog.js': 'routing still scores the legacy path',
-    'template_project/.claude/ukit/index/route-catalog.mjs': 'byte-identical mirror of the file above',
+    'template_project/.claude/ukit/index/route-catalog.mjs': 'routing still scores the legacy path',
     'template_project/.claude/ukit/index/route-task.mjs':
       '--adapter antigravity stays accepted for legacy invocations',
     'template_project/.gitignore': 'keeps leftovers ignored in user projects',

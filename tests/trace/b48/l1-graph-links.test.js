@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { A, O, passed as start, t } from './l1-kit.js';
 
 const open = []; afterEach(async () => { for (const x of open.splice(0)) await x.cleanup(); });
-const passed = (files, prepare) => start(files, prepare, open);
+const passed = (files, prepare, from) => start(files, prepare, open, from);
 
 describe('dependencies without a relative import', () => {
   it('UVE:125 UVE:575 a test that imports a workspace package by name follows changes in that package, also through another package', async () => {
@@ -43,7 +43,8 @@ describe('dependencies without a relative import', () => {
     const cases = { computed: [{ 'src/load.js': "const n = ['v'];\nexport const load = () => import(`./${n[0]}.js`);\n", [A]: t("import { load } from '../src/load.js';", '(await load()).v') }, 'non-literal dynamic load in src/load.js'],
       member: [{ [A]: t("import * as all from '../src/v';\nconst key = ['v'].join('');", 'all[key]') }, `imports (transitively) src/v.js`],
       unresolved: [{ [A]: "import { it, expect } from 'vitest';\nit('holds', async () => { const m = await import('../src/later.js').catch(() => null); expect(m).toBe(null); });\n" }, `unresolved import in ${A}`] };
-    for (const [name, [files, why]] of Object.entries(cases)) { const p = await passed(files); const r = await p.status({ 'src/v.js': 'export const v = 2;\n' }); expect([name, r.a, r.o]).toEqual([name, 'required', 'unaffected']); expect(r.why).toContain(why); }
+    for (const [name, [files, why]] of Object.entries(cases)) { const p = await passed(files, undefined, name === 'unresolved' ? 'required,unaffected' : undefined); // what an unknown import reads is unknown too, so no pass of it is ever reused
+      const r = await p.status({ 'src/v.js': 'export const v = 2;\n' }); expect([name, r.a, r.o]).toEqual([name, 'required', 'unaffected']); expect(r.why).toContain(why); }
   }, 300_000);
 
   it('UVE:131 UVE:145 UVE:156 what the runner loads for every test, and what that file imports, brings back every test', async () => {

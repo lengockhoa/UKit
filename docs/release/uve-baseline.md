@@ -12,7 +12,8 @@ This record was made afterwards, from the files of that commit. It shows what wa
 
 - 1092 vitest files; 1027 of them listed, with 16871 cases. The JSON file says why the others were not listed.
 - 18 Rust tests, 13 phases of `release:verify`, 8 prebuilt native targets.
-- 157 case titles of that commit are in no test script of `5f230739`. Each has its commit and reason: the code it tested was deleted, the behaviour was changed, or the title was reworded. Titles were compared; a case that kept its title but asserts less would not show here.
+- 157 case titles of that commit are in no test script of `5f230739`. Each has its commit and reason: the code it tested was deleted, the behaviour was changed, or the title was reworded.
+- 91 cases in 51 files kept their title and lost at least one check, word for word. Each was read next to its later version: `docs/release/evidence/v5-b48-l7-kept-cases.json` gives the reason. Most ask the same in other words or follow a changed behaviour. Three had stopped looking at the name of a failed release step and one had lost half of its example; all four were repaired. A helper that checks less would not show there.
 
 ## Integration contracts
 

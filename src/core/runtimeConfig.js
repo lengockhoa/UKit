@@ -6,6 +6,7 @@ import { buildUserPaths } from './userPaths.js';
 import { loadShippedCompactBudget } from './compact/contextBudget.js';
 import { buildConfigContracts } from './executionContracts.js';
 import { mergeTunedOverlay } from '../learning/tunedOverlay.js';
+import { resolveDirectorBinding } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
 
 const require = createRequire(import.meta.url);
 const { version: PACKAGE_VERSION } = require('../../package.json');
@@ -87,7 +88,7 @@ export const DIRECTOR_ENGINES = new Set(['claude-code', 'codex', 'omp']);
 export const DEFAULT_DIRECTOR = Object.freeze({ engine: 'claude-code', model: null });
 
 // One resolver: status, doctor and the dispatch hooks read the Director through the same shipped function.
-export { resolveDirectorBinding as resolveDirector } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
+export { resolveDirectorBinding as resolveDirector };
 
 const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 

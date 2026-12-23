@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fakeCoreLaneShell } from '../helpers/fakeCoreLanes.mjs';
+import { EARLY_STEPS, failedStep } from '../helpers/releaseStepName.mjs';
 
 // TASK-010 — scripts toolchain audit.
 // Case 1: verify-release step list is bounded and reports pass/fail per step.
@@ -116,7 +117,7 @@ describe('verify-release step list (case 1)', () => {
 
     expect(result.error).toBeUndefined();
     expect(result.status).not.toBe(0);
-    expect(`${result.stdout}${result.stderr}`).toContain('FAILED at step:'); // cheap gates run first and concurrently; which one is reported first is scheduling-dependent
+    expect(EARLY_STEPS).toContain(failedStep(`${result.stdout}${result.stderr}`)); // cheap gates run first and concurrently; which one is reported first is scheduling-dependent
   });
 });
 

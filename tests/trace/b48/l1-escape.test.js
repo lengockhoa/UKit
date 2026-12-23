@@ -34,7 +34,7 @@ describe('UVE rights of an executed test', () => {
   });
 
   it('UVE:430 the environment gains only paths and switches of the runner, never a key or token', () => {
-    const own = /^(UKIT_(TEST_TMPDIR|BATCH_EVENTS)|NODE_COMPILE_CACHE|npm_\w+|VITEST\w*|VITE_\w+|TEST|NODE_ENV|NODE_V8_COVERAGE|BASE_URL|MODE|DEV|PROD|SSR|TINYPOOL_WORKER_ID|FORCE_COLOR|INIT_CWD|COLOR|EDITOR|NODE|_|__CF_USER_TEXT_ENCODING|SHLVL|PWD|OLDPWD)$/;
+    const own = /^(UKIT_(TEST_TMPDIR|BATCH_EVENTS|UVE_COV_DIR)|NODE_COMPILE_CACHE|npm_\w+|VITEST\w*|VITE_\w+|TEST|NODE_ENV|NODE_V8_COVERAGE|BASE_URL|MODE|DEV|PROD|SSR|TINYPOOL_WORKER_ID|FORCE_COLOR|INIT_CWD|COLOR|EDITOR|NODE|_|__CF_USER_TEXT_ENCODING|SHLVL|PWD|OLDPWD)$/;
     const added = Object.keys(tested.env).filter((k) => !(k in direct.env)); expect(added).toContain('UKIT_TEST_TMPDIR');
     expect(added.filter((k) => !own.test(k))).toEqual([]);
     const key = path.join(p.home, '.ukit', 'uve-integrity.key');

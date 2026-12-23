@@ -174,7 +174,6 @@
    "commit": "5f275c36",
    "symbol": "loadCustomSkillEntries",
    "marks": {
-    "src/index/routeCatalog.js": "function derivedSkillSignals(id, head)",
     "template_project/.claude/ukit/index/route-catalog.mjs": "function derivedSkillSignals(id, head)"
    },
    "widened": {
@@ -199,7 +198,6 @@
     "removed": 32
    },
    "callers": [
-    "src/index/routeCatalog.js",
     "template_project/.claude/ukit/index/route-catalog.mjs",
     "template_project/.claude/ukit/index/route-task.mjs",
     "template_project/.claude/ukit/runtime/skill-router-core.mjs"
