@@ -73,6 +73,14 @@ describe('UVE part 2: predictive ranking, measured', () => {
     for (const run of [ev.broad.ranking, ev.narrow.ranking]) for (const arm of ['dependency', 'combined']) for (const f of run.faults) expect(f.arms[arm].firstFailure.position).toBe(1);
     const h = ev.narrow.ranking.summary.arms.history; expect(h.positionEarly).toBeGreaterThan(h.positionLate);
   });
+  it('UVE-P2:L682 for all fifteen faults the shipped local rule ran exactly the failing tests first, before any passing one; no other order did that without learning, and the plain file order was as quick only to the first failure', () => {
+    for (const f of faults) expect(f.arms.dependency.positionOfLastFailing, f.file).toBe(f.failing.length);
+    for (const arm of ['random', 'shortest']) { expect(pos(faults, arm)).toBeGreaterThan(2 * pos(faults, 'dependency')); expect(mean(faults.map((f) => f.arms[arm].firstFailure.ms))).toBeGreaterThan(2 * mean(faults.map((f) => f.arms.dependency.firstFailure.ms))); }
+    const last = (arm) => mean(faults.map((f) => f.arms[arm].positionOfLastFailing));
+    for (const arm of ['existing', 'random', 'shortest', 'history']) expect(last('dependency'), arm).toBeLessThan(last(arm));
+    expect(pos(faults, 'existing')).toBe(1); // the plain order was as quick to the first failure on this project: its first file fails for every fault
+    for (const f of today) { const front = replay(f).dependency.slice(0, f.arms.dependency.positionOfLastFailing); for (const x of f.failing) expect(front).toContain(x); }
+  });
   it('UVE-P2:L118 UVE-P2:L119 learning from history found no failure sooner than the dependency order, so the shipped plan uses the fixed rule: no model, same input, same order', () => {
     expect(pos(faults, 'combined')).toBe(pos(faults, 'dependency')); // the measurement: no gain
     const f = ev.narrow.ranking.faults[0]; const abs = path.join(p.dir, f.file); const orig = fs.readFileSync(abs, 'utf8');
