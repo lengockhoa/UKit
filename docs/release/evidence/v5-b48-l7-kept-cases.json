@@ -1,0 +1,544 @@
+{
+ "schema": "ukit-kept-cases/1",
+ "madeOn": "2026-12-23",
+ "from": "21ec6d0d120bcd5185e51ca5861a1d1e127be48a",
+ "to": "14595ac37206a38fc1d702a2128158e8c88d7dfb",
+ "rule": "every case whose title is in the same file in both commits and which lost a statement with expect or assert, character for character apart from blanks; each was read next to its later version",
+ "count": 91,
+ "files": 51,
+ "limits": [
+  "A helper that a case calls and that checks less is not seen.",
+  "A changed title is in v5-b48-l1-test-changes.json, not here."
+ ],
+ "changes": [
+  {
+   "commit": "d764e59d718d4bb8cb4b9ff9fee97c9063fc348f",
+   "subject": "V5-13b lean: delete 9 more test-only src modules (798)",
+   "kind": "code-removed",
+   "reason": "the unused module classifyHang was deleted, so its exports left the list of unused exports; the list is still compared whole",
+   "cases": {
+    "tests/audit/diagnosticsRender.test.js": [
+     "'orphan exports are exactly the recorded finding set'"
+    ]
+   }
+  },
+  {
+   "commit": "b029406eead730ebac820cc28ca67d0141e53d7a",
+   "subject": "feat(release): cheap-first DAG, duration-balanced core batches, collect-all verify, hook-stage test fix",
+   "kind": "repaired",
+   "reason": "the release phases run side by side since then, and the check no longer looked at the name of the failed step; it now asks for the name of a step that may fail first",
+   "cases": {
+    "tests/audit/scriptsToolchain.test.js": [
+     "'a failing step exits non-zero and names the step'"
+    ]
+   }
+  },
+  {
+   "commit": "97ebdcba49a94400a02f43e59238f6410cd1ae20",
+   "subject": "test(speed): wave3e - laneParity 33.8->8.3s, uveCliRun 25.9->5.7, ciCheckCli 16.4->6.8, solAdvisor 19.7->13.6, solReview 15.6->12.6, solReviewConvergence 14.5->8.8, solReviewConvergence2 14.1->7.5, solReviewAdvisorContract 11.3->7.8, security/cli 15.9->8.3, review-fixes 11.7->7.9, editHintHistory 11.7->3.3, continuity-memory 8.5->3.4, memoryBench 10.8->5.1, planFold 12.3->8.6, goalFold 11.3->8.6; case counts unchanged",
+   "kind": "same-check",
+   "reason": "the same questions are put to one shared run of the program",
+   "cases": {
+    "tests/bench/memoryBench.test.js": [
+     "'case 2 (isolation): repo .ukit/ and real HOME untouched'",
+     "'case 4 (incomplete): sabotaged variant module → complete:false + error verdict, exit 0'",
+     "'case 6 (schema): report.md sibling emitted with env + per-variant table'"
+    ]
+   }
+  },
+  {
+   "commit": "42627b5cde1f9ae04b5f3fa40dd2522245ec8633",
+   "subject": "fix(update): recover from an interrupted npm, report a missing install record",
+   "kind": "behaviour-changed",
+   "reason": "a missing install record is an error now; the case checks the message and the exit code",
+   "cases": {
+    "tests/cli/doctorCommand.test.js": [
+     "'a missing ledger completes diagnostics without a typed corruption error'"
+    ]
+   }
+  },
+  {
+   "commit": "a71c719b0ebd0f56cdb9ac986e29ea286a9b1ca8",
+   "subject": "batch 19: fix installed-observation contradictions C1-C9 and harness defects",
+   "kind": "behaviour-changed",
+   "reason": "the line says that this is the model of the router",
+   "cases": {
+    "tests/cli/statusCommand.test.js": [
+     "'prints a runtime summary from shared ukit storage'"
+    ]
+   }
+  },
+  {
+   "commit": "12d110db6d4d9a59207a51f50f5bd3503abaad78",
+   "subject": "Read committed release guard records in trace tests, redesign the update journey",
+   "kind": "behaviour-changed",
+   "reason": "the call also carries the number of the update",
+   "cases": {
+    "tests/cli/updateCommand.test.js": [
+     "'refreshes the current project by default'"
+    ]
+   }
+  },
+  {
+   "commit": "281b06c3282e7c4c09301aea167cb5b253fc2f0d",
+   "subject": "5.2.44: restore V3.9 Stop completion gate, exact-copy/parity clone routing, no translation step, no hand-back",
+   "kind": "behaviour-changed",
+   "reason": "the completion check at a stop is back by the owner’s decision, so the expected answer is the opposite one",
+   "cases": {
+    "tests/consistency/fullstackTermination.test.js": [
+     "'states v4 has no blocking Stop gate and the executor carries the run forward'"
+    ],
+    "tests/core/stopRetirementMigration.test.js": [
+     "'customized v3.10.4 project: user Stop hook, third-party PreToolUse hook and user keys survive'",
+     "'never rewrites malformed settings or non-UKit look-alikes'"
+    ],
+    "tests/e2e/journeys/journeysItoK.test.js": [
+     "'re-running install over a settings.json that still registers retired Stop hooks removes them and keeps other hooks'"
+    ],
+    "tests/hooks/historicalSemanticMetamorphic.test.js": [
+     "'%s / %s has route–Stop equivalence'"
+    ],
+    "tests/hooks/playbookEvidence.test.js": [
+     "'another session’s receipts never satisfy this session’s steps'",
+     "'the advisory rides the notify release without changing its decision'"
+    ],
+    "tests/hooks/readOnlyContractParity.test.js": [
+     "'records invariant disagreement for %s but self-heals at Stop without blocking on it'",
+     "'%s'"
+    ],
+    "tests/hooks/readOnlyForensicPrompt.test.js": [
+     "'does not erase a real trailing order: %s'"
+    ],
+    "tests/hooks/semanticContractModeChurn.test.js": [
+     "'a new order after a read-only investigation does not inherit impact-evidence, across mode churn'",
+     "'a system continuation after an answer-only turn mints no contract; the parked order still resumes'"
+    ],
+    "tests/hooks/solReviewAdvisorContract.test.js": [
+     "'an unfinished completion verdict gets no Sol reminder appended (information only, never a gate)'"
+    ],
+    "tests/hooks/taskWatchdogLargePayload.test.js": [
+     "'200 KiB Stop payload settles silently (v4: Stop is not a decision point)'"
+    ],
+    "tests/integration/mixedV3V4Update.test.js": [
+     "'v4 install.json + leftover v3 Stop registration + leftover v3 hook file'",
+     "'v3 install.json (tracks the old gate) with some v4 files already present'"
+    ],
+    "tests/integration/stopHooksInstalled.test.js": [
+     "'removes the legacy UKit Stop entry from settings.json and settings.local.json; keeps third-party and user hooks'"
+    ]
+   }
+  },
+  {
+   "commit": "0cab40184482e2b32a0a6f501325091980eec1a0",
+   "subject": "5.2.37: waves 5-6 (+~680 proven), Windows-CI-verified UVE/V5-16 items, archive CHANGELOG 5.2.36, test fixes (parity import list, dated fixture skip, git archive buffer)",
+   "kind": "same-check",
+   "reason": "the import may name further functions; the asked one must still come from the shared module",
+   "cases": {
+    "tests/consistency/verificationPlanParity.test.js": [
+     "'%s imports instead of redefining'"
+    ]
+   }
+  },
+  {
+   "commit": "b86302adf60e05779b616a088cc9d912f54408f9",
+   "subject": "fix: EXEC-05 follow-through lead loop, end-to-end feature delivery, impact hint, playbook composition",
+   "kind": "behaviour-changed",
+   "reason": "the hint got a line about places to check; the whole text is compared",
+   "cases": {
+    "tests/core/memoryLanes.test.js": [
+     "'renders the exact format'"
+    ]
+   }
+  },
+  {
+   "commit": "e60effa0270e84373cbaf5aacb3e9d670d84199f",
+   "subject": "release 5.2.43: Opus default main orchestrator with per-lane automatic model selection; v3 settings migration (sonnet/medium -> opus)",
+   "kind": "behaviour-changed",
+   "reason": "the default main model is opus instead of sonnet",
+   "cases": {
+    "tests/core/runtimeConfig.test.js": [
+     "'includes orchestration ladder defaults'"
+    ],
+    "tests/orchestration/settingsDefaultsMigration.test.js": [
+     "'recorded shipped-defaults provenance proves a match'"
+    ]
+   }
+  },
+  {
+   "commit": "a9e5765738b1db9082edd5dd2a4a397270ecfa7d",
+   "subject": "feat(decision): #460 accept asks for per-label probabilities; hook inline ask opt-in after measured A/B; V5-04 A10 installed journey",
+   "kind": "behaviour-changed",
+   "reason": "one more setting exists; the settings are compared whole",
+   "cases": {
+    "tests/decision/autoDecision.test.js": [
+     "'ships accept enabled by default with documented toggles'"
+    ]
+   }
+  },
+  {
+   "commit": "d764e59d718d4bb8cb4b9ff9fee97c9063fc348f",
+   "subject": "V5-13b lean: delete 9 more test-only src modules (798)",
+   "kind": "same-check",
+   "reason": "the four verdicts are written out instead of being read from the code",
+   "cases": {
+    "tests/decision/reviewVerdict.test.js": [
+     "'builds one verdict question plus one bucket question per finding (solo mode)'"
+    ]
+   }
+  },
+  {
+   "commit": "9dea58bfd04a9278b0952463fa78e45878fe1f94",
+   "subject": "test(hooks): golden-clone + concurrent async spawn for 4 slow hook suites (guidanceSupplementBinding 182->84s, historicalSemanticMetamorphic 47->17s, routerDeadlineMarker 40->10s, nativePublicationRouting 38->14s; case counts unchanged 505/112/14/90)",
+   "kind": "same-check",
+   "reason": "the program is started without blocking; the first prompt now comes from a prepared copy, which refuses to be used when its own route failed",
+   "cases": {
+    "tests/hooks/guidanceSupplementBinding.test.js": [
+     "'leaves route identity and contract byte-exact for a host notification: %s'",
+     "'hook guidance retains the exact non-default %s contract/state'",
+     "'neither hook nor CLI binds guidance to another session'",
+     "'CLI path binds %s to the in-flight task'",
+     "'carried state for a short phrase keeps the non-default live contract on the CLI path'",
+     "'CLI path keeps a fresh identity and new prompt for %s'",
+     "'CLI path binds noun-framed guidance %s to the in-flight task'",
+     "'CLI path keeps a fresh identity for contrast execution %s'",
+     "'CLI path keeps a fresh identity for execution tail %s'",
+     "'CLI path keeps a fresh identity for order clause %s'",
+     "'CLI path keeps a fresh identity for delivery order %s'",
+     "'CLI path keeps obligation state for declarative preservation %s'",
+     "'CLI path keeps a fresh identity for clause execution %s'",
+     "'CLI path keeps a fresh identity for sequenced execution %s'",
+     "'CLI path binds genuine temporal policy and keeps state for %s'"
+    ]
+   }
+  },
+  {
+   "commit": "0c6a76ce82fa18b1d23c4cc6e81b00e2cee06000",
+   "subject": "test(wave3a): guidanceSupplementBinding 178s->34s (505 cases, concurrent async spawns); v5Journey 68s->51s and journeysAtoD 19s->5s via one golden install per file (7/7 cases each)",
+   "kind": "same-check",
+   "reason": "the program is started without blocking; the first prompt now comes from a prepared copy, which refuses to be used when its own route failed",
+   "cases": {
+    "tests/hooks/guidanceSupplementBinding.test.js": [
+     "'a real work order after the notification is not swallowed'",
+     "'carries NON-DEFAULT live contract/state through the CLI %s branch'",
+     "'a real ledger receipt for the original task is retained after guidance and NOT inherited by an independent task'",
+     "'hook path binds %s to the in-flight task'",
+     "'order %s is never bound as guidance (hook + CLI)'",
+     "'hook path binds noun-framed guidance %s to the in-flight task'"
+    ]
+   }
+  },
+  {
+   "commit": "aac0aa9fb8297f6049739503287097d084fe4fe6",
+   "subject": "test: speed up 5 slow hook/index test files (isolated medians s before->after: interjection 26->17, journalReplay 22->6, sensitiveDataGuard 23->5, autoPermission 20->13, hookProcessTree 19->9); case counts equal/higher, mutation-checked",
+   "kind": "limit-changed",
+   "reason": "the time budget under test is 2 s instead of 3 s, and the check follows it",
+   "cases": {
+    "tests/hooks/hookProcessTree.test.js": [
+     "'H03 regression through the real chain runner: a timed-out wrapper leaves no grandchild behind'"
+    ]
+   }
+  },
+  {
+   "commit": "2a5ece0b18fa1971306b8cc8e02d5a785b7ab162",
+   "subject": "feat(tmp): each session cleans its own temp folder at the end; the guard lets temp garbage go",
+   "kind": "behaviour-changed",
+   "reason": "the step that cleans the temporary folder joined the list, which is compared whole",
+   "cases": {
+    "tests/hooks/ompHookBridge.test.js": [
+     "\"HOOK_EVENT_MAP['session_start'] deep-equals SessionStart's ordered script list\"",
+     "'case 4 (ordering): session_start leads with project-important.sh and it is advisory-only'",
+     "'case 5 (regression): session-episode.sh is advisory, never fail-closed'"
+    ]
+   }
+  },
+  {
+   "commit": "e3675ab056a71d4112727d7431e900a2ec94724c",
+   "subject": "perf(tests): extract skill-router core module; in-process router tests",
+   "kind": "same-check",
+   "reason": "the router is called in this process and awaited",
+   "cases": {
+    "tests/hooks/progressQuestionRouting.test.js": [
+     "'\"triển khai tính năng mới cho router\" still selects the delivery skill'",
+     "'\"Nếu test fail thì sửa luôn\": mutationOrder is false before and after 3.5.8 (unchanged, not asserted further)'",
+     "'\"Nếu có lỗi thì sửa luôn rồi chạy lại test\": mutationOrder is false before and after 3.5.8 (conditional-repair path, unchanged)'"
+    ],
+    "tests/hooks/telemetryAuditRouting.test.js": [
+     "'a fresh session has nothing to continue: \"yes\" after a question arms nothing'"
+    ]
+   }
+  },
+  {
+   "commit": "ecde979aeed4fbefa01b5be6c4b9106dfd8d8dc8",
+   "subject": "fix(index): rank explicitly named compound symbols",
+   "kind": "same-check",
+   "reason": "the same result, in a folder of its own",
+   "cases": {
+    "tests/hooks/projectImportantSubagent.test.js": [
+     "'missing owner file passes the frozen warning; missing runtime fails open silently'"
+    ]
+   }
+  },
+  {
+   "commit": "281b06c3282e7c4c09301aea167cb5b253fc2f0d",
+   "subject": "5.2.44: restore V3.9 Stop completion gate, exact-copy/parity clone routing, no translation step, no hand-back",
+   "kind": "behaviour-changed",
+   "reason": "the completion check at a stop is back, so a stop may block; that the next prompt gets a new task is checked as before",
+   "cases": {
+    "tests/hooks/routerDeadlineMarker.test.js": [
+     "'leaves a pending marker: Stop does not block and the next prompt mints a new task'"
+    ]
+   }
+  },
+  {
+   "commit": "9dea58bfd04a9278b0952463fa78e45878fe1f94",
+   "subject": "test(hooks): golden-clone + concurrent async spawn for 4 slow hook suites (guidanceSupplementBinding 182->84s, historicalSemanticMetamorphic 47->17s, routerDeadlineMarker 40->10s, nativePublicationRouting 38->14s; case counts unchanged 505/112/14/90)",
+   "kind": "same-check",
+   "reason": "the same check, awaited, with a fixed deadline",
+   "cases": {
+    "tests/hooks/routerDeadlineMarker.test.js": [
+     "'normal path: no marker, sidecar equals the shared document byte for byte'"
+    ]
+   }
+  },
+  {
+   "commit": "cbe70d9a1c74c4a26ea5adedbc87996a25388c01",
+   "subject": "test: de-flake :N success budget (1s->5s) and sandbox rm retry; sol-review assertions print the block reason",
+   "kind": "same-check",
+   "reason": "the same check with the error text as message",
+   "cases": {
+    "tests/hooks/solReview.test.js": [
+     "'success activates under pending and binds to task'"
+    ]
+   }
+  },
+  {
+   "commit": "6623f861a572cbaf87654babe68ce6aead1d8e46",
+   "subject": "fix(router,mission): a repeated request keeps its finished route, a read-only brief claims no file, a design decision gets the strong model",
+   "kind": "behaviour-changed",
+   "reason": "a repeated prompt keeps its finished route",
+   "cases": {
+    "tests/hooks/solReviewBinding.test.js": [
+     "'requestKey debounce exit binds to the provisional route the sidecar holds'"
+    ]
+   }
+  },
+  {
+   "commit": "56f50b7b0ee2fcde9cf80b64ffd93477a95d96fc",
+   "subject": "test(speed): dispatchCap skips fsync durability syncs (0.69 s), solReviewBugfix reuses golden repos and short lock waits (~2.0 s); every title and assertion kept",
+   "kind": "same-check",
+   "reason": "the ended process is made once for the file, and its exit code is checked there",
+   "cases": {
+    "tests/hooks/solReviewBugfix.test.js": [
+     "'dead holder with an old lock is recovered'"
+    ]
+   }
+  },
+  {
+   "commit": "56f50b7b0ee2fcde9cf80b64ffd93477a95d96fc",
+   "subject": "test(speed): dispatchCap skips fsync durability syncs (0.69 s), solReviewBugfix reuses golden repos and short lock waits (~2.0 s); every title and assertion kept",
+   "kind": "limit-changed",
+   "reason": "the waiting time under test is shorter and so is the limit: 300 ms instead of 800 ms",
+   "cases": {
+    "tests/hooks/solReviewBugfix.test.js": [
+     "'.steal held + stealable dead lock: waiter times out within the deadline (no spin)'"
+    ]
+   }
+  },
+  {
+   "commit": "11246c59c6d46d06cb7008eb4544c020cb32ce3f",
+   "subject": "UVE: state survives crashes, moves and upgrades; close 651-680 except 667/679",
+   "kind": "behaviour-changed",
+   "reason": "one more file is read; the list is compared whole",
+   "cases": {
+    "tests/index/indexing.test.js": [
+     "'skips secondary code-reuse artifact reads when a rebuild cannot reuse previous indexed code data'"
+    ]
+   }
+  },
+  {
+   "commit": "aac0aa9fb8297f6049739503287097d084fe4fe6",
+   "subject": "test: speed up 5 slow hook/index test files (isolated medians s before->after: interjection 26->17, journalReplay 22->6, sensitiveDataGuard 23->5, autoPermission 20->13, hookProcessTree 19->9); case counts equal/higher, mutation-checked",
+   "kind": "same-check",
+   "reason": "the same checks take the project folder as an argument",
+   "cases": {
+    "tests/index/interjectionTaskContinuity.test.js": [
+     "'allowlist: any order verb (or an unrecognised message) keeps strict ownership'"
+    ]
+   }
+  },
+  {
+   "commit": "ab4c191770153c2fc5e4a3b3d86d0d87b36cdd40",
+   "subject": "test(perf): long-prompt resolution bound 2000 ms (separates quadratic from linear without flaking under release-gate load)",
+   "kind": "limit-changed",
+   "reason": "the limit went from 300 ms to 2000 ms because a loaded machine passed 300; a quadratic search takes far longer than either",
+   "cases": {
+    "tests/index/playbookDelivery.test.js": [
+     "'long unbroken prompt resolves fast (no quadratic scan)'"
+    ]
+   }
+  },
+  {
+   "commit": "ce2343a97f664006fbcf95a687e74d8f607b3fdf",
+   "subject": "feat(uve): JUnit and Playwright adapters, streamed results, one shared helper module, trusted environment",
+   "kind": "behaviour-changed",
+   "reason": "the script needs one more file; the list is compared whole",
+   "cases": {
+    "tests/index/playbookWorktreeCleanup.test.js": [
+     "'platform.full.yaml carries ukit-index-worktree-sweep-script resolving to the shipped file'"
+    ]
+   }
+  },
+  {
+   "commit": "b86302adf60e05779b616a088cc9d912f54408f9",
+   "subject": "fix: EXEC-05 follow-through lead loop, end-to-end feature delivery, impact hint, playbook composition",
+   "kind": "behaviour-changed",
+   "reason": "the reply names one more point",
+   "cases": {
+    "tests/index/taskRouting.test.js": [
+     "'emits the bug-fix policy verbatim on find-cause'"
+    ]
+   }
+  },
+  {
+   "commit": "8669f648cf0ea60d0db1e4a9dc29183cfc4b708a",
+   "subject": "fix(release): batch-20 suite gates — exclude dev-only v5-*-installed harnesses from the package, explicit spawn timeouts, runtime-cache registry entry (seed-once, ownedSeed tracked), Sol .pub withheld per S36 superset, artifact ceiling raised once",
+   "kind": "behaviour-changed",
+   "reason": "there are more managed files; the numbers are still exact",
+   "cases": {
+    "tests/integration/ownerPreservation.test.js": [
+     "'derives the skip matrix from manifest + registry, not hardcoded paths'"
+    ]
+   }
+  },
+  {
+   "commit": "281b06c3282e7c4c09301aea167cb5b253fc2f0d",
+   "subject": "5.2.44: restore V3.9 Stop completion gate, exact-copy/parity clone routing, no translation step, no hand-back",
+   "kind": "limit-changed",
+   "reason": "the package grew by the engine; the limits were raised to measured values and still fail on more",
+   "cases": {
+    "tests/integration/packageArtifact.test.js": [
+     "'keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane'"
+    ]
+   }
+  },
+  {
+   "commit": "d764e59d718d4bb8cb4b9ff9fee97c9063fc348f",
+   "subject": "V5-13b lean: delete 9 more test-only src modules (798)",
+   "kind": "code-removed",
+   "reason": "only the checks of the deleted unused module classifyHang went; the time limits, surviving processes, links and locks are still checked",
+   "cases": {
+    "tests/liveness/hangScenarios.test.js": [
+     "'six serial hooks stay under the chain ceiling instead of scaling to 16-24s (H06)'",
+     "'no surviving PID remains after TERM→KILL escalation through the real process tree'",
+     "'a directory symlink leaving the root never contributes an outside-root file'",
+     "'concurrent lock holders never lose an update (H16/H19 posture)'",
+     "'a large transcript is read bounded by the byte cap and the threshold resolves correctly'"
+    ]
+   }
+  },
+  {
+   "commit": "281b06c3282e7c4c09301aea167cb5b253fc2f0d",
+   "subject": "5.2.44: restore V3.9 Stop completion gate, exact-copy/parity clone routing, no translation step, no hand-back",
+   "kind": "behaviour-changed",
+   "reason": "the owner asked for no translation step: the text now says to read the original",
+   "cases": {
+    "tests/mission/language.test.js": [
+     "'Vietnamese master without cache asks for one normalization and VI delivery; lang recorded'",
+     "'cached normalization switches to reuse wording'",
+     "'without a cache the advisory asks for one normalization'"
+    ]
+   }
+  },
+  {
+   "commit": "12423ba53775e1f9270075a9cdce7bfc6fe09a63",
+   "subject": "V5-01 w5: file-backed master keeps exact bytes; master storage tests",
+   "kind": "behaviour-changed",
+   "reason": "the text is kept with its blanks",
+   "cases": {
+    "tests/mission/masterFileRef.test.js": [
+     "'reads a file inside the root and refuses outside / traversal / symlink escape / directory'"
+    ]
+   }
+  },
+  {
+   "commit": "3e47d21a1bdbeac540c900f91c198f6ce1d65e01",
+   "subject": "fix: reply contracts parse as comma fields; bug-fix reply test; pack ceiling 11.89MB",
+   "kind": "behaviour-changed",
+   "reason": "the reply names one more point; the list is compared whole",
+   "cases": {
+    "tests/mission/playbookReply.test.js": [
+     "'extracts bug-fix fields'"
+    ]
+   }
+  },
+  {
+   "commit": "76c2d2a75049174e059b4358de45761918c7df34",
+   "subject": "fix: audit gaps — unchanged support evidence is reused, crash reports are counted, waits and usage gaps are explained, release steps keep their controller, QC stays on the integrated candidate, bench records name producer and observation kind",
+   "kind": "behaviour-changed",
+   "reason": "the row also says why it waits and how long",
+   "cases": {
+    "tests/observability/solSpan.test.js": [
+     "'a running dispatch shows as pending work with its subagent type, then disappears when ended'"
+    ],
+    "tests/observability/v5Telemetry.test.js": [
+     "'a goal with a running job shows it pending; an ended job does not'"
+    ]
+   }
+  },
+  {
+   "commit": "e60effa0270e84373cbaf5aacb3e9d670d84199f",
+   "subject": "release 5.2.43: Opus default main orchestrator with per-lane automatic model selection; v3 settings migration (sonnet/medium -> opus)",
+   "kind": "behaviour-changed",
+   "reason": "the default model changed to opus, so the example uses the new marker; the first half of the case had been dropped and is back",
+   "cases": {
+    "tests/orchestration/settingsDefaultsMigration.test.js": [
+     "'is a no-op unless migration is pending'"
+    ]
+   }
+  },
+  {
+   "commit": "9c808a037761d81016b5cc9020e7632fd1b5a079",
+   "subject": "release: dependency-aware verification DAG with candidate binding",
+   "kind": "repaired",
+   "reason": "the release phases run side by side since then, and the check no longer looked at the name of the failed step; it now asks for the name of a step that may fail first",
+   "cases": {
+    "tests/scripts/releaseCandidate.test.js": [
+     "'refuses PASS when a successful phase mutates source bytes'"
+    ]
+   }
+  },
+  {
+   "commit": "eb4af13a673d0df54df4c8079355eb009181c964",
+   "subject": "fix(test): persistent test venv resolves from the real tmpdir under the per-run TMPDIR redirect",
+   "kind": "same-check",
+   "reason": "the folder is compared with the real temporary folder, which a run may replace",
+   "cases": {
+    "tests/scripts/testPythonSite.test.js": [
+     "'runs the venv interpreter and imports the full closure under the isolated HOME'"
+    ]
+   }
+  },
+  {
+   "commit": "48b99970c50615c7f919469291b31972e1a59091",
+   "subject": "fix(uve): drop orphan src/index/uve.js re-export; sync semanticLane isSensitive export to mirror; verifyRelease lock test tolerates DAG first-failure order",
+   "kind": "repaired",
+   "reason": "the release phases run side by side since then, and the check no longer looked at the name of the failed step; it now asks for the name of a step that may fail first",
+   "cases": {
+    "tests/scripts/verifyReleaseTimeout.test.js": [
+     "'refuses a second concurrent run (exit 3, names the live pid) and starts normally past a stale lock'"
+    ]
+   }
+  },
+  {
+   "commit": "436913698d21c1d9d65bef0ddabb421a58b664f3",
+   "subject": "test(speed): wave3h golden clones + concurrency for 7 slow files",
+   "kind": "same-check",
+   "reason": "the preparation, with its two checks, was moved in front of the case",
+   "cases": {
+    "tests/scripts/worktreePreflight.test.js": [
+     "'reports no visibleWrites with tracked scaffolds and template-aligned managed docs'"
+    ]
+   }
+  }
+ ]
+}

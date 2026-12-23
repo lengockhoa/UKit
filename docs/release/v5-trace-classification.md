@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **361** (partial 361, open 0).
+Tổng mục chưa xong: **358** (partial 358, open 0).
 
 ## Nhóm
 
@@ -14,16 +14,16 @@ Tổng mục chưa xong: **361** (partial 361, open 0).
 | report | 116 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 12 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 90 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 29 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| live | 89 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| measure | 28 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 111 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 110 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| UVE | 2 | 0 | 0 | 4 | 12 | 11 | 0 | 21 | 50 |
+| UVE | 2 | 0 | 0 | 4 | 11 | 10 | 0 | 20 | 47 |
 | UVE-P2 | 0 | 22 | 0 | 1 | 19 | 7 | 0 | 37 | 86 |
 | V5-01 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 3 | 7 |
 | V5-02 | 0 | 0 | 0 | 0 | 2 | 3 | 0 | 2 | 7 |
@@ -90,7 +90,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · The kernel fills the lanes with the longest file first and keeps priorities and limits (UVE:N). No test depends on another test, so there is
 - 1 · UVE · The rank study (vN-bN-lN-rank-study.json) trains on the git history only, in order. Its label is "…", a stand-in for a caught regression; no
 
-### live — 90 mục, 60 lý do khác nhau
+### live — 89 mục, 59 lý do khác nhau
 
 - 12 · V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
 - 7 · UVE-P2 · Instruction about how the work is carried out; no authentic record with a check that reads it exists. Needs the closing record of the whole 
@@ -102,14 +102,14 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 2 · V5-09, V5-10 · no test binds each material VN-N claim to evidence on the integrated result
 - 2 · V5-16 · Process/delivery/ release-state sentence (npm/Git/registry/consumer); the VN-N slice is part of the open vN integration, no per-slice artifa
 - 1 · V5-11 · A clean consumer without a compiler was run on darwin-armN only. Needs the same test on the Windows and Linux runners.
-- 1 · UVE · A live evaluation on five synthetic hidden-dependency cases exists, but its deterministic baseline is a stub and it predates the current can
 - 1 · V5-08 · All VN-N outcomes have to be checked against the integrated release candidate, which does not exist yet; they were checked on the package of
 - 1 · V5-12 · All VN-N outcomes have to be checked against the integrated release candidate, which does not exist yet. On this branch lN-speed-*.test.js c
 - 1 · V5-03 · All VN-N outcomes have to be checked against the integrated release candidate, which does not exist yet. On this branch the journey, slice a
 - 1 · V5-16 · AN and the update half of AN are recorded for macOS armN, glibc and musl Linux armN from N.N.N and N.N.N-rc.N. Missing: an update of this ca
-- … 45 lý do khác, 45 mục
+- 1 · V5-11 · Claims are bound to requirements and scenarios (VN-N:N), but the outcome of the slice includes the npm release of the final integrated versi
+- … 44 lý do khác, 44 mục
 
-### measure — 29 mục, 29 lý do khác nhau
+### measure — 28 mục, 28 lý do khác nhau
 
 - 1 · UVE-P2 · A rule on how to present the targets; the targets LN-LN are not all measured at the final candidate.
 - 1 · UVE-P2 · Measured at eNaN (median N ms of N samples on a loaded machine), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the re
@@ -126,9 +126,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-16 · Strict re-audit (bN) reopened: A whole-suite test-batches run with elapsed time, peak RAM and warm/cold comparison.
 - 1 · V5-04 · Strict re-audit (bN) reopened: Comparison of real alternative cancel/fence/restore primitives in goal.mjs with repeated samples and a record
 - 1 · V5-04 · Strict re-audit (bN) reopened: Fair measured comparison of shipped write-ownership primitives in goal.mjs/schedule.mjs with identical owner 
-- … 14 lý do khác, 14 mục
+- … 13 lý do khác, 13 mục
 
-### unclassified — 111 mục, 69 lý do khác nhau
+### unclassified — 110 mục, 68 lý do khác nhau
 
 - 17 · V5-01, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
@@ -145,5 +145,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-09 · Batch N kept partial: The product binds one owner STOP to one mission, and all sessions of a root share that mission (existing contract test
 - 1 · UVE · Can only be shown on the published package (final list).
 - 1 · UVE-P2 · Checked with planted faults in generated projects only (N comparisons, N detected, none missed); the corpus on the UKit repository itself wa
-- … 54 lý do khác, 54 mục
+- … 53 lý do khác, 53 mục
 

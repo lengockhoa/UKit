@@ -996,7 +996,9 @@
     "r974": "test:tests/trace/b48/l7-semantic-current.test.js#UVE:731 both live runs add up from their raw answers and the document states the result, also that the lane is not needed here today",
     "r975": "test:tests/trace/b48/l7-projects.test.js#UVE:709 three different repositories, a large and a small machine, three rounds of every way, every run complete and green",
     "r976": "test:tests/trace/b48/l7-projects.test.js#UVE:709 the repositories really ran at the same time in the two simultaneous ways and never in the other one",
-    "r977": "test:tests/trace/b48/l7-projects.test.js#UVE:709 the document gives the medians of both machines, and says where the sharing rule does not win"
+    "r977": "test:tests/trace/b48/l7-projects.test.js#UVE:709 the document gives the medians of both machines, and says where the sharing rule does not win",
+    "r978": "test:tests/trace/b48/l7-kept-cases.test.js#UVE:007 the cases that lost a check are exactly the recorded ones, each with one reason",
+    "r979": "test:tests/trace/b48/l1-baseline.test.js#UVE:007, UVE:455 the cases that went away between the two commits are exactly the recorded ones"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1005,7 +1007,7 @@
     {"id":"004","textSha":"58d0575a469a6098","status":"done","evidence":["r496","r448","r1","r195","r196"],"gap":""},
     {"id":"005","textSha":"09b26cc5a4a3c6d0","status":"partial","evidence":["r1","r195","r196"],"gap":"Executed on macOS only in this lane; Windows and Linux runs are listed in needs-ci."},
     {"id":"006","textSha":"abdb245471840544","status":"partial","evidence":["r1","r195","r196"],"gap":"No recorded comparison of every existing workflow, policy and integration before and after UVE on the final candidate."},
-    {"id":"007","textSha":"f98e26d46e5bfbbe","status":"partial","evidence":["r1","r195","r196"],"gap":"The names of all cases before the engine and now were compared: 157 went away, each with its commit and reason, none because of size or speed (docs/release/evidence/v5-b48-l1-test-changes.json). Open: the comparison is by name, so a case that kept its name but checks less today would not show."},
+    {"id":"007","textSha":"f98e26d46e5bfbbe","status":"done","evidence":["r978","r979","r1","r195","r196"],"gap":""},
     {"id":"008","textSha":"f2c15301a63edd88","status":"done","evidence":["r477","r479","r534","r449","r1","r195","r196"],"gap":""},
     {"id":"009","textSha":"45671e547f6ae01a","status":"done","evidence":["r376","r477","r534","r449","r1","r195","r196"],"gap":""},
     {"id":"010","textSha":"1b342751aea3529d","status":"done","evidence":["r866","r1","r195","r196"],"gap":""},
