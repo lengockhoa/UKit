@@ -1,45 +1,45 @@
 {
   "protocol": 1,
-  "version": "5.2.84",
+  "version": "5.2.85",
   "targets": {
     "darwin-arm64": {
-      "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
-      "size": 702720,
+      "sha256": "eb147bc0ce58daad787504451c6eb0645f62be554c3363c95963988df4289491",
+      "size": 950832,
       "triple": "aarch64-apple-darwin"
     },
     "darwin-x64": {
-      "sha256": "1bdd8268c5ab9387f313eb26a86678fefd41dfdab43cbabeef1e10c2ae5e75ca",
-      "size": 791392,
+      "sha256": "9aa566f4a82937ffc1551425fa897479afd975a326cd1f5f6482f443a64b0dad",
+      "size": 1090872,
       "triple": "x86_64-apple-darwin"
     },
     "linux-x64-gnu": {
-      "sha256": "b4489d8112672538c6a5f8cf23790164b53408297aa18939dfddaf5710b28416",
-      "size": 884936,
+      "sha256": "fe9995d1739845dcba7be8e2d314419b7a664830e48efa4349ec454ecdd69f1f",
+      "size": 1198880,
       "triple": "x86_64-unknown-linux-gnu"
     },
     "linux-arm64-gnu": {
-      "sha256": "166a306afbf9eb7118c9b49ff67d247ac3370a97e7d5b19d8ebfeceb455aaf59",
-      "size": 760304,
+      "sha256": "c58a8674bd6b000b31bdd579f45cca31cb514da3764628513ec1c059ec9d8eda",
+      "size": 1019240,
       "triple": "aarch64-unknown-linux-gnu"
     },
     "linux-x64-musl": {
-      "sha256": "227e659969540f1975cfd5e6a8b6eb6210b0e2702eff98477e74972a2e37a14b",
-      "size": 910576,
+      "sha256": "9c296a7089b59b02c2cd227ea0fa15374201520c878a287e4fd92709167eb5cb",
+      "size": 1221640,
       "triple": "x86_64-unknown-linux-musl"
     },
     "linux-arm64-musl": {
-      "sha256": "0b3025b71cb3e4c29ee4e5c25da2ac5da98b88be0a89ab1b237a7919768bea29",
-      "size": 791328,
+      "sha256": "5c42969140082d92666faf9757e1e4bcc36730e17b28cd31a5d6363091624c68",
+      "size": 1047368,
       "triple": "aarch64-unknown-linux-musl"
     },
     "win32-x64": {
-      "sha256": "7acaece1b5cd7b3f92df4ed8b6fb822f14ab97af0a89e1a7fb6489619a594a56",
-      "size": 690688,
+      "sha256": "d90eda109f35973d3f42c50de33bd065be812e6ae67d25eb1c366658a716c84a",
+      "size": 997376,
       "triple": "x86_64-pc-windows-msvc"
     },
     "win32-arm64": {
-      "sha256": "18c924369f9b4f433b42583936174e3c5a6bfed9dc9af6fba0ae13a7feb6cf5e",
-      "size": 589824,
+      "sha256": "a8fb156574cdf9be951db6c69ff2ec0d377cc20ccd8f2834768ba2a542e1c7a2",
+      "size": 851968,
       "triple": "aarch64-pc-windows-msvc"
     }
   }
