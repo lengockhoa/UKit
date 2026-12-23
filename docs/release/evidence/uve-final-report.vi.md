@@ -5,7 +5,7 @@ Câu không có nhãn là kết quả đã kiểm chứng: mọi điều kiện 
 ## A. Tóm tắt
 
 - Phần 1: 800 điều kiện, 689 đạt, 0 không áp dụng (có lý do), 111 còn mở.
-- Phần 2: 691 điều kiện, 481 đạt, 91 không áp dụng (có lý do), 119 còn mở.
+- Phần 2: 691 điều kiện, 480 đạt, 91 không áp dụng (có lý do), 120 còn mở.
 - UKit chọn đúng phần test cần chạy lại sau mỗi thay đổi, dùng lại kết quả còn hợp lệ, và không bao giờ giấu một test nào khỏi phần kiểm đếm.
 - Việc này chạy ngay trên máy người dùng: không cần máy chủ và không cần cài Rust.
 
@@ -111,7 +111,6 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## M. Bảo mật và chuyển đổi dữ liệu
 
-- Đã thử các kiểu tấn công như nội dung độc hại trong repo, kết quả test giả, sửa bộ nhớ đệm, đường dẫn lắt léo và hồ sơ phát hành giả; không kiểu nào được chấp nhận.
 - Bộ nhớ đệm hỏng, cũ hoặc của máy khác bị bỏ và dựng lại; không lưu bí mật dạng chữ rõ.
 - Dữ liệu cũ được chuyển sang định dạng mới một cách an toàn khi gián đoạn giữa chừng, và lùi về bản trước được.
 
@@ -125,6 +124,7 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 - Chưa kết luận được câu "File native dựng và cài được trên các hệ máy được hỗ trợ." vì còn điều kiện mở: L488, L489, L491, L492, L493, L494, L495, L497, L498, L499, L500, L501, L502, L503, L504, L505, L506, L507, L508, L509, L510, L511, L583.
 - Chưa kết luận được câu "Hệ máy nào chưa chạy thật thì báo là chưa kiểm chứng, không tính là đạt." vì còn điều kiện mở: L514.
 - Chưa kết luận được câu "Kết quả của phần được chọn đã được so với lần chạy toàn bộ. Test liên quan nào bị bỏ sót thì tính là lỗi đúng sai và phải sửa." vì còn điều kiện mở: L123.
+- Chưa kết luận được câu "Đã thử các kiểu tấn công như nội dung độc hại trong repo, kết quả test giả, sửa bộ nhớ đệm, đường dẫn lắt léo và hồ sơ phát hành giả; không kiểu nào được chấp nhận." vì còn điều kiện mở: L477.
 - Chưa kết luận được câu "Đường kiểm tra cũ đã được chuyển hết sang bộ máy mới và gỡ bỏ." vì còn điều kiện mở: L459, L460, L461, L464.
 - Chưa kết luận được câu "Gói tải từ npm đã được cài và chạy thử sau khi đăng." vì còn điều kiện mở: L585.
 - Giới hạn: mục tiêu kiểm tra UKit trong 10 phút chưa đạt. Trong 8 lần đo, nhanh nhất là 12,8 phút, mức giữa là 14,3 phút.
@@ -145,4 +145,4 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.2.84: còn 209 điều kiện mở.
+**CHƯA PASS** cho bản 5.2.84: còn 210 điều kiện mở.
