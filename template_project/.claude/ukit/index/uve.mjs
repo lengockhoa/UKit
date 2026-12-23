@@ -190,16 +190,16 @@ const TRIGGERS = [
   [/(^|\/)\.claude\/settings[^/]*\.json$/, 'claude settings'],
   [/(^|\/)\.nvmrc$|(^|\/)\.node-version$|(^|\/)\.tool-versions$/, 'node version pin'],
 ];
-// Shared code that guards access or data: a mistake there shows in tests that no import leads to, so it counts as a change of everything.
+// Shared code that guards access or data: a mistake there shows in tests that no import leads to, so the tests of these areas and the
+// tests that cross modules run too. Other tests keep the proof they have.
 const HIGH_IMPACT = [
   ['security', /^(?:security|secrets?|credentials?|crypto|cryptography|encryption|sandbox)$/],
   ['authorization', /^(?:auth|authn|authz|authentication|authorization|permissions?|rbac|acl)$/],
   ['data integrity', /^(?:integrity|migrations?|transactions?)$/],
 ];
-export function highImpactOf(file) {
-  const words = toPosix(file).replace(/\.[^./]+$/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/);
-  return HIGH_IMPACT.find(([, re]) => words.some((w) => re.test(w)))?.[0] ?? null;
-}
+const wordsOfPath = (file) => toPosix(file).replace(/\.[^./]+$/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/);
+export const highImpactOf = (file) => { const words = wordsOfPath(file); return HIGH_IMPACT.find(([, re]) => words.some((w) => re.test(w)))?.[0] ?? null; };
+const guardsOrCrosses = (file) => highImpactOf(file) !== null || wordsOfPath(file).some((w) => /^(?:integration|e2e|acceptance|system|smoke)$/.test(w));
 export function triggerFor(file) {
   for (const [re, why] of TRIGGERS) if (re.test(file)) return why;
   return null;
@@ -923,6 +923,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   // Changed-file classification.
   const seedsReal = [];
   const directTests = new Map();
+  let highImpact = null;
   for (const f of examined) {
     const trig = triggerFor(f);
     if (trig) return all(`shared-input-changed: ${f} (${trig})`);
@@ -939,7 +940,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     if (sha && sha !== hasher.file(f)) return all(`index-content-mismatch: ${f} (refresh the index)`);
     const risk = incoming > 1 && !isTestPath(f) ? highImpactOf(f) : null;
     if (!incoming && !isTestPath(f) && MIGRATION_RE.test(f)) return all(`database-migration-changed: ${f} (no import says who depends on the schema)`);
-    if (risk) return all(`high-impact-change: ${f} (${risk}, used by ${incoming} files)`);
+    if (risk) highImpact ??= `high-impact-change: ${f} (${risk}, used by ${incoming} files)`;
     seedsReal.push(f);
   }
   if (seedsReal.length && hidden.problems.length) return all(`relation-declaration-invalid: ${hidden.problems.join('; ')}`);
@@ -1014,6 +1015,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
       files[f] = ev.ok ? { status: 'cached', reasons: [`valid evidence ${key.slice(0, 12)} (run ${ev.record.receipt.runId})`, why], links, key, evidence: explainHit(ev.record, print.parts) } : { status: 'required', reasons: [why], links, key, evidence: explainMiss(root, f, print, ev.reason) };
       continue;
     }
+    if (highImpact && guardsOrCrosses(f)) { files[f] = { status: 'required', reasons: [highImpact], evidence: `not reusable: ${highImpact}` }; continue; }
     files[f] = unaffected(f, `no import path to changed file(s) ${seedsReal.join(', ') || '(only leaf tests changed)'}; no text/dynamic/unresolved link`);
   }
   return finish(files);
@@ -1100,7 +1102,7 @@ export async function planWithUve({ root, universe, changed, base, head, runner,
   const imp = impact !== undefined ? impact : (clean.length ? await resolveImpact({ root, changed: clean, index: idx, nativeImpactImpl, options: nativeOptions }) : await resolveImpact({ root, changed: [], index: idx, nativeImpactImpl, options: nativeOptions }));
   const plan = buildPlan({ root, universe, changed: changed ?? [], base, head, runner, index: idx, lastEnv, evidenceLog, impact: imp, history: readJson(path.join(root, '.ukit', 'storage', 'test-batches', 'history.json')) });
   plan.cost.analysisMs = performance.now() - t0 - plan.cost.rankingMs; const t1 = performance.now();
-  await applySemanticLane(plan, { root, universe, decide, enabled: semanticEnabled, config, change: semanticChange, now });
+  await applySemanticLane(plan, { root, universe, decide, enabled: semanticEnabled, config, change: semanticChange, now, index: idx });
   plan.cost.modelMs = performance.now() - t1;
   return plan;
 }
@@ -1111,7 +1113,7 @@ export function semanticEnabledIn(root) {
 }
 
 // Default OFF. Add-only: output goes through applyRanker; unavailable/timeout/error leaves the deterministic plan unchanged.
-export async function applySemanticLane(plan, { root, universe, decide, enabled, config, change = {}, now } = {}) {
+export async function applySemanticLane(plan, { root, universe, decide, enabled, config, change = {}, now, index = null } = {}) {
   const on = enabled === undefined ? semanticEnabledIn(root) : enabled;
   if (!on) { plan.semantic = { status: 'skipped', reason: 'disabled' }; return plan; }
   try {
@@ -1123,10 +1125,10 @@ export async function applySemanticLane(plan, { root, universe, decide, enabled,
     const asked = sem.pickCandidates(plan.changed, Object.keys(plan.files).filter((f) => plan.files[f].status !== 'required'));
     if (!asked.length) { plan.semantic = { status: 'skipped', reason: 'all-required', reasons: gate.reasons }; return plan; }
     const store = path.join(root, '.ukit', 'storage', 'uve');
-    let dec = decide;
+    let dec = decide; let requestBatch = null; const options = { projectRoot: root, ...(config ? { config } : {}) };
     if (!dec) {
-      const { requestBatch } = await import('./unic-decision.mjs');
-      dec = sem.createContractDecide(requestBatch, { projectRoot: root, ...(config ? { config } : {}) });
+      ({ requestBatch } = await import('./unic-decision.mjs'));
+      dec = sem.createContractDecide(requestBatch, options);
     }
     const r = await sem.suggestAdditionalTests({ change: ch, universe: asked, decide: dec, root, contentKey: plan.candidate, storePath: stateDirSafe(root, store) ? path.join(store, 'semantic.json') : null, ...(now ? { now } : {}),
       provenUnaffected: Object.keys(plan.files).filter((f) => plan.files[f].status === 'unaffected'),
@@ -1135,16 +1137,35 @@ export async function applySemanticLane(plan, { root, universe, decide, enabled,
     if (r.status !== 'ok') { plan.semantic = { status: r.status === 'skipped' ? 'skipped' : 'unavailable', ...meta }; return plan; }
     applyRanker(plan, { add: r.added, source: 'model proposal' });
     plan.semantic = { status: 'applied', added: r.added.filter((f) => plan.ranker.added.includes(f)), ...meta };
+    if (requestBatch && index?.ok) plan.semantic.impact = await applyImpactOpinion(plan, sem, { root, index, requestBatch, options, storePath: stateDirSafe(root, store) ? path.join(store, 'semantic-impact.json') : null });
   } catch (e) { plan.semantic = { status: 'unavailable', error: String(e?.message ?? e).slice(0, 200) }; }
   return plan;
 }
 
+// What the model thinks the change touches beyond the graph. A file it names becomes a proposed link, and the tests that reach
+// that file run; a risk it sees runs the tests named after that risk. Nothing it says takes a test away.
+async function applyImpactOpinion(plan, sem, { root, index, requestBatch, options, storePath }) {
+  const graph = buildGraph(root, index); const back = (from) => { const via = new Map(from.map((f) => [f, null])); for (const f of via.keys()) for (const p of graph.rev.get(f) ?? []) if (!via.has(p)) via.set(p, f); return via; };
+  const open = () => Object.keys(plan.files).filter((f) => ['unaffected', 'cached'].includes(plan.files[f].status)); const tests = Object.keys(plan.files);
+  const context = sem.impactContext({ root, files: projectFiles(root), changed: plan.changed, tests, reached: [...back(plan.changed).keys()], linked: plan.changed.flatMap((f) => [...(graph.fwd.get(f) ?? []), ...(graph.rev.get(f) ?? [])]) });
+  const said = await sem.askImpact({ context, tests: tests.filter((f) => plan.files[f].status === 'required'), requestBatch, options, storePath, contentKey: plan.candidate });
+  if (said.status !== 'ok') return said;
+  const to = plan.changed.length === 1 ? plan.changed[0] : null; const before = plan.ranker.added.length;
+  for (const c of said.consumers) {
+    const via = back([c]);
+    const links = (f) => { const l = []; for (let n = f; via.get(n); n = via.get(n)) l.push(edge(n, via.get(n), 'import')); return [...l, edge(c, to, 'model proposal')]; };
+    applyRanker(plan, { add: open().filter((f) => via.has(f)), links });
+  }
+  applyRanker(plan, { add: sem.testsForRisks(said, plan.changed, open()), source: 'model proposal' });
+  return { ...said, missingLinks: said.consumers.map((c) => edge(c, to, 'model proposal')), added: plan.ranker.added.slice(before) };
+}
+
 // A ranker/LLM may only ADD tests to `required`. Removals and unknown files are ignored and recorded.
-export function applyRanker(plan, { add = [], remove = [], source = null } = {}) {
+export function applyRanker(plan, { add = [], remove = [], source = null, links = source ? (f) => [edge(f, null, source)] : null } = {}) {
   for (const f of add) {
     const e = plan.files[f];
     if (!e || e.status === 'required' || e.status === 'executed') continue;
-    plan.files[f] = { ...e, status: 'required', reasons: [`ranker added (was ${e.status})`, ...e.reasons], ...(source ? { links: [...(e.links ?? []), edge(f, null, source)] } : {}) };
+    plan.files[f] = { ...e, status: 'required', reasons: [`ranker added (was ${e.status})`, ...e.reasons], ...(links ? { links: [...(e.links ?? []), ...links(f)] } : {}) };
     plan.ranker.added.push(f);
   }
   plan.ranker.ignoredRemovals.push(...remove);
@@ -1234,11 +1255,20 @@ export function explainFile(plan, file) {
   return [`${file}: ${e.status}`, ...e.reasons.map((r) => `  - ${r}`), ...(e.evidence ? [`  - evidence: ${e.evidence}`] : [])].join('\n');
 }
 
+/** The model's opinion in one line, or null when there is nothing to say. */
+function opinionLine({ status, modelId, workflows, consumers, data, security, coverage } = {}) {
+  if (status !== 'ok') return null;
+  const said = [workflows.length && `may affect ${workflows.map((w) => `"${w.heading}" (${w.file})`).join(', ')}`, consumers.length && `may depend on it unseen: ${consumers.join(', ')}`,
+    data && data !== 'none' && (data === 'migration' ? 'stored data may need a migration' : 'data written before may be misread'), security && security !== 'none' && `may weaken ${security}`, coverage === 'missing' && 'the chosen tests may not notice a mistake: consider adding one'].filter(Boolean);
+  return said.length ? `Model opinion, not proof (${modelId}): ${said.join('; ')}` : null;
+}
+
 export function renderPlan(plan, selection = null, { explain = null } = {}) {
   const c = plan.counts;
   const unknownRequired = Object.values(plan.files).filter((v) => v.status === 'required' && v.reasons.some((r) => /^(index-unavailable|environment-changed|shared-input|high-impact|runner-configuration|changed-not-in|non-literal|not-in-index|changed-file-deleted|index-)/.test(r))).length;
   const L = [];
   L.push(`Verification candidate: ${plan.candidate}${plan.head ? ` (HEAD ${plan.head.slice(0, 9)}, ${plan.changed.length} changed file(s) vs ${plan.base})` : ''}`);
+  const opinion = opinionLine(plan.semantic?.impact); if (opinion) L.push(opinion);
   L.push(`Discovered tests: ${plan.universe}`);
   L.push(`Required fresh execution: ${c.required + c.executed}`);
   L.push(`Valid reusable evidence: ${c.cached}`);

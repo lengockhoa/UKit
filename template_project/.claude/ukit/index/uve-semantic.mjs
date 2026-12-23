@@ -52,13 +52,15 @@ function normUniverse(universe) {
   return map;
 }
 
-/** The at most `max` tests worth asking about: names sharing the most words with the changed paths first, then by name. */
-export function pickCandidates(changed, ids, max = MAX_CANDIDATES) {
-  const words = (p) => norm(p).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(src|lib|test|tests|spec|index|mjs|cjs|tsx|jsx)$/.test(w));
-  const want = new Set(toList(changed).flatMap(words));
-  const score = (id) => new Set(words(id).filter((w) => want.has(w))).size;
-  return toList(ids).map((id) => [score(id), id]).sort((a, b) => b[0] - a[0] || (a[1] < b[1] ? -1 : 1)).slice(0, max).map(([, id]) => id);
+const wordsOf = (p) => norm(p).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !/^(src|lib|test|tests|spec|index|docs|mjs|cjs|tsx|jsx|and|the|for)$/.test(w));
+/** The at most `max` items whose text shares the most words with the changed paths, then by text. */
+function nearest(changed, items, max, textOf = (x) => x) {
+  const want = new Set(toList(changed).flatMap(wordsOf));
+  const score = (x) => new Set(wordsOf(textOf(x)).filter((w) => want.has(w))).size;
+  return items.map((x) => [score(x), textOf(x), x]).sort((a, b) => b[0] - a[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)).slice(0, max).map(([, , x]) => x);
 }
+/** The at most `max` tests worth asking about: names sharing the most words with the changed paths first, then by name. */
+export const pickCandidates = (changed, ids, max = MAX_CANDIDATES) => nearest(changed, toList(ids), max);
 
 /** Authorized, non-sensitive paths only; snippets with detected secrets are dropped. */
 export function buildPrompt({ change = {}, universe = [], symbols = [], snippets = {}, testSnippets = {}, root = null, maxSnippet = MAX_SNIPPET } = {}) {
@@ -215,4 +217,73 @@ export function createContractDecide(requestBatch, opts = {}) {
         observedModel: r?.observedModel, answers: answers.map((a) => ({ ...a, value: a.value })) };
     } catch { return { status: 'unavailable' }; }
   };
+}
+
+// ---------------------------------------------------------------- what else the change may touch
+// A second request, only after the first was answered: which business areas, files, stored data and permissions the change may
+// touch, and whether the chosen tests would notice a mistake. It names files, headings and declared names, never code. The
+// answers are opinions: they are shown and may add tests, they never lower one.
+export const IMPACT_DECISION_KEY = 'uve.impact.v1';
+const DOMAIN_DOC_RE = /(^|\/)(PROJECT|ARCHITECTURE|CODE_MAP|DOMAIN|BUSINESS|WORKFLOWS?)[^/]*\.mdx?$|(^|\/)docs\/(domain|business|architecture|adr|workflows?|product)\/.*\.mdx?$/i;
+const STORED_RE = /(^|\/)(schemas?|migrations?|models?|entities|prisma|contracts?)(\/|\.|$)|\.(sql|proto|prisma|graphql|avsc)$|openapi|swagger/i;
+const DECLARED_RE = /\b(?:create\s+table(?:\s+if\s+not\s+exists)?|alter\s+table|type|interface|message|model|enum|class|function|const)\s+["'`]?([A-Za-z_][\w.]*)/gi;
+const CODE_RE = /\.([cm]?[jt]sx?|py|rs)$/;
+const MAX_PACKET = 1400; // bytes: above this the decision contract may refuse the request as too large
+const RISK_TESTS = { data: /migrat|schema|legacy|compat|upgrade/i, security: /auth|permission|acl|rbac|security|secret|credential|session|token|policy|integrity/i };
+
+/** What the project itself says about the area of a change: business headings, stored-data files and files no import connects to it. */
+export function impactContext({ root, files = [], changed = [], linked = [], reached = [], tests = [] } = {}) {
+  const real = fs.realpathSync(root); const skip = new Set([...reached, ...changed]); const near = new Set(linked);
+  const ok = (f) => !path.isAbsolute(f) && !f.split('/').includes('..') && !isSensitive(f);
+  const read = (f) => { try { const p = fs.realpathSync(path.join(real, f)); return p.startsWith(real + path.sep) ? fs.readFileSync(p, 'utf8').slice(0, 65_536) : ''; } catch { return ''; } };
+  const safe = (list) => [...new Set(list)].filter((t) => !scanText(t).hasSecret);
+  const names = (f) => safe([...read(f).matchAll(DECLARED_RE)].map((m) => m[1])).slice(0, 4);
+  const paths = toList(changed).filter(ok); const own = files.filter(ok); const isTest = new Set(tests);
+  const domain = own.filter((f) => DOMAIN_DOC_RE.test(f)).slice(0, 20).flatMap((file) => safe([...read(file).matchAll(/^#{1,3}[ \t]+(.+?)[ \t#]*$/gm)].map((m) => m[1].slice(0, 80))).map((heading) => ({ file, heading })));
+  const how = (f) => (paths.includes(f) ? 'changed' : near.has(f) ? 'linked' : 'same words');
+  const alike = new Set(paths.flatMap(wordsOf));
+  const stored = own.filter((f) => STORED_RE.test(f) && !isTest.has(f) && (how(f) !== 'same words' || wordsOf(f).some((w) => alike.has(w))));
+  const consumers = own.filter((f) => CODE_RE.test(f) && !isTest.has(f) && !skip.has(f));
+  return {
+    paths: paths.slice(0, 8), names: [...new Set(paths.filter((f) => CODE_RE.test(f)).flatMap(names))].slice(0, 8), domain: nearest(paths, domain, 6, (d) => `${d.file} ${d.heading}`),
+    stored: nearest(paths, stored, 4).sort((a, b) => (how(a) === 'same words') - (how(b) === 'same words')).map((file) => ({ file, how: how(file), names: names(file) })), consumers: nearest(paths, consumers, 2),
+  };
+}
+
+function impactQuestions({ domain, consumers }) {
+  const q = (name, instruction, candidates) => ({ decisionKey: `${IMPACT_DECISION_KEY}#${name}`, kind: 'choice', instruction, candidates });
+  return [
+    ...domain.slice(0, 3).map((d, i) => q(`workflow-${i + 1}`, `Can the change in "paths" alter how this part of the business works: "${d.heading}"?`, ['affected', 'not_affected'])),
+    ...consumers.map((f, i) => q(`consumer-${i + 1}`, `Does ${f} depend on what changed in a way no import shows (shared data, events, configuration, names)?`, ['depends', 'independent'])),
+    q('data', 'Can data or messages written before the change be misread after it, or do they have to be migrated?', ['none', 'compatibility', 'migration']),
+    q('security', 'Which protection could the change weaken?', ['none', 'authorization', 'security', 'integrity']),
+    q('coverage', 'Would the tests in "tests" fail if the change were wrong?', ['covered', 'missing']),
+  ];
+}
+
+/** Ask once per content. Resolves { status: 'ok', workflows, consumers, data, security, coverage, … }; anything unanswered is null. Never throws. */
+export async function askImpact({ context, tests = [], requestBatch, options = {}, storePath = null, contentKey = '', deadlineMs = 15000 } = {}) {
+  if (!context?.paths?.length) return { status: 'skipped', reason: 'nothing-to-name' };
+  const questions = impactQuestions(context);
+  const { consumers, ...shown } = context; const packet = { stateVersion: 1, boundary: 'uve-impact', ...shown, tests: tests.filter((t) => !isSensitive(t)).slice(0, 8) };
+  for (const key of ['tests', 'stored', 'domain', 'names', 'paths']) while (packet[key].length > 1 && Buffer.byteLength(JSON.stringify(packet)) > MAX_PACKET) packet[key] = packet[key].slice(0, -1);
+  const contextDigest = sha256(JSON.stringify([packet, questions])); const key = sha256(`${contextDigest}\0${contentKey}`);
+  const store = storePath ? readStore(storePath) : null; let kept = store?.byDigest[key]; const cached = Boolean(kept?.answers);
+  if (!cached) {
+    let r; try { r = await requestBatch({ boundary: 'uve-impact', statePacket: packet, questions, deadlineMs }, options); } catch { r = null; }
+    const known = new Map(questions.map((q) => [q.decisionKey, q.candidates]));
+    const answers = Object.fromEntries((r?.answers ?? []).filter((a) => a?.validationStatus === 'valid' && known.get(a.decisionKey)?.includes(a.value)).map((a) => [a.decisionKey.split('#')[1], a.value]));
+    if (!Object.keys(answers).length) return { status: 'unavailable', contextDigest };
+    kept = { modelId: typeof r.observedModel === 'string' && r.observedModel ? r.observedModel : 'UNKNOWN', answers };
+    if (store) { store.byDigest[key] = kept; try { writeStore(storePath, store); } catch { /* cache best-effort */ } }
+  }
+  const a = kept.answers;
+  return { status: 'ok', cached, modelId: kept.modelId, contextDigest, workflows: context.domain.slice(0, 3).filter((d, i) => a[`workflow-${i + 1}`] === 'affected'),
+    consumers: consumers.filter((f, i) => a[`consumer-${i + 1}`] === 'depends'), data: a.data ?? null, security: a.security ?? null, coverage: a.coverage ?? null };
+}
+
+/** Tests named after a risk the model sees; a hint to run them, not a finding. */
+export function testsForRisks(impact, changed, ids) {
+  const areas = Object.keys(RISK_TESTS).filter((k) => impact[k] && impact[k] !== 'none').map((k) => RISK_TESTS[k]);
+  return pickCandidates(changed, toList(ids).filter((id) => areas.some((re) => re.test(id))));
 }

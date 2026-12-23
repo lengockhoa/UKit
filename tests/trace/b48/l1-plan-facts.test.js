@@ -28,16 +28,18 @@ describe('relations carry their source', () => {
 });
 
 describe('changes that widen the plan', () => {
-  it('UVE:349 a change in shared security, authorization or data integrity code runs every test, the same change in other or unshared code does not', async () => {
+  it('UVE:349 a change in shared security, authorization or data integrity code also runs the tests of these areas and the tests that cross modules, the same change in other or unshared code does not', async () => {
+    const AREAS = Object.fromEntries(['tests/integration/pay.test.js', 'tests/rbac.test.js', 'tests/dataIntegrity.test.js', 'tests/securityHeaders.test.js'].map((f) => [f, t('', '1')]));
     const two = (f) => ({ 'src/one.js': `export { x as one } from './${f}';\n`, 'src/two.js': `export { x as two } from './${f}';\n` });
     for (const [file, word] of [['security/check.js', 'security'], ['userPermissions.js', 'authorization'], ['db/migrations/first.js', 'data integrity']]) {
-      const p = await passed({ [`src/${file}`]: 'export const x = 1;\n', ...two(file), [A]: t("import { one } from '../src/one.js';", 'one') });
-      const r = await p.status({ [`src/${file}`]: 'export const x = 2;\n' }); expect([file, r.a, r.o]).toEqual([file, 'required', 'required']);
-      expect(r.plan.forcedAll).toEqual([`high-impact-change: src/${file} (${word}, used by 2 files)`]);
+      const p = await passed({ [`src/${file}`]: 'export const x = 1;\n', ...two(file), [A]: t("import { one } from '../src/one.js';", 'one'), ...AREAS });
+      const r = await p.status({ [`src/${file}`]: 'export const x = 2;\n' }); expect([file, r.a, r.o, r.plan.forcedAll]).toEqual([file, 'required', 'unaffected', null]);
+      for (const f of Object.keys(AREAS)) expect(r.plan.files[f], `${file} ${f}`).toMatchObject({ status: 'required', reasons: [`high-impact-change: src/${file} (${word}, used by 2 files)`] });
     }
     for (const files of [{ 'src/author.js': 'export const x = 1;\n', ...two('author.js') }, { 'src/auth.js': 'export const x = 1;\n', 'src/one.js': "export { x as one } from './auth.js';\n" }]) {
-      const p = await passed({ ...files, [A]: t("import { one } from '../src/one.js';", 'one') });
+      const p = await passed({ ...files, ...AREAS, [A]: t("import { one } from '../src/one.js';", 'one') });
       const r = await p.status({ [Object.keys(files)[0]]: 'export const x = 2;\n' }); expect([r.a, r.o, r.plan.forcedAll]).toEqual(['required', 'unaffected', null]);
+      for (const f of Object.keys(AREAS)) expect(r.plan.files[f].status).not.toBe('required');
     }
   }, 300_000);
 
