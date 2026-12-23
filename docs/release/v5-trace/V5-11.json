@@ -604,7 +604,8 @@
     "r595": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482",
     "r596": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-11:422 A12 a setting that is not valid is kept, named with its valid values and never used, until the owner corrects it",
     "r597": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-11:422 A12 the lane an owner saved and the default lanes route after the update as before it, on Claude Code, Codex and omp",
-    "r598": "doc:docs/release/evidence/v5-na-review-2026-12-23.json"
+    "r598": "doc:docs/release/evidence/v5-na-review-2026-12-23.json",
+    "r599": "test:tests/trace/b48/l4-final-journeys.test.js#V5-11:449 V5-11:429 the functional"
   },
   "requirements": [
     {"id":"001","textSha":"5a2c122713e54b1c","status":"partial","evidence":["r171"],"gap":"Title sentence of the workstream: it follows from the other V5-11 rows, of which the release of the final version and the Windows and Linux runs are open."},
@@ -1035,7 +1036,7 @@
     {"id":"426","textSha":"d9ee8c1257a3ffbc","status":"done","evidence":["r574"],"gap":""},
     {"id":"427","textSha":"2839dbe9e4d8af6b","status":"done","evidence":["r575"],"gap":""},
     {"id":"428","textSha":"08aa8cc9d2bf115f","status":"done","evidence":["r585"],"gap":""},
-    {"id":"429","textSha":"e96f470613c9ad58","status":"partial","evidence":[],"gap":"Needs the evidence ledger and the captures bound to the integrated master commit; they are bound to lane commits now."},
+    {"id":"429","textSha":"e96f470613c9ad58","status":"partial","evidence":["r599"],"gap":"The update and registry captures are bound to the integrated commit, on tarball sha256 60e2b662 of commit 3b6e0dfeb (docs/release/evidence/v5-b48-l4-final-candidate.json). Missing: other V5-11 evidence still names lane commits, and the owner outcome (GitHub Release and npm of this version) does not exist yet."},
     {"id":"430","textSha":"e15ddc63114b383a","status":"done","evidence":["r587"],"gap":""},
     {"id":"431","textSha":"74ea1fbb3a8caff6","status":"done","evidence":["r573"],"gap":""},
     {"id":"432","textSha":"6e023799edaf1bb1","status":"done","evidence":["r577"],"gap":""},
@@ -1055,7 +1056,7 @@
     {"id":"446","textSha":"2b03b8519debdff2","status":"done","evidence":["r131"],"gap":""},
     {"id":"447","textSha":"aa7982d69c789cc7","status":"done","evidence":["r224","r225"],"gap":""},
     {"id":"448","textSha":"42fce1c9db2a70d5","status":"done","evidence":["r132"],"gap":""},
-    {"id":"449","textSha":"251aef17c2e86c0c","status":"partial","evidence":["r226","r225"],"gap":"Needs the journeys of this slice again on the integrated commit (scripts/e2e/v5-b48-update-journey.mjs and v5-b48-registry-journey.mjs); so far they ran again after each source change of this lane only."},
+    {"id":"449","textSha":"251aef17c2e86c0c","status":"partial","evidence":["r226","r225","r599"],"gap":"The functional update and registry journeys ran again on tarball sha256 60e2b662 of commit 3b6e0dfeb (docs/release/evidence/v5-b48-l4-final-candidate.json). Missing: the affected timing evidence, v5-b48-update-journey.mjs --only timing and v5-b48-registry-journey.mjs --only cost, which need a machine load of at most 15."},
     {"id":"450","textSha":"a5c7bc68b5063ec9","status":"done","evidence":["r591"],"gap":""},
     {"id":"451","textSha":"8c78aece4a78a766","status":"done","evidence":["r516"],"gap":""},
     {"id":"452","textSha":"e04aff6265cbe02d","status":"done","evidence":["r133"],"gap":""},
