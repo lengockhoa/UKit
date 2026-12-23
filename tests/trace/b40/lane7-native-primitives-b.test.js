@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium
 // Batch-40 lane 7, file B — whole-workflow parity drives over real buildCodeIndex children
 // (260/361/368/372), the ordinary installed path via real npm pack (371), and the measured

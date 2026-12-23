@@ -1,0 +1,189 @@
+{
+ "kind": "ukit-v5-09-stop-slice",
+ "recordedAt": "2026-12-23",
+ "slice": "V5-09 one owner STOP, one owner resume, and the release guard next to them",
+ "baselineRelease": "5.2.83",
+ "candidateVersion": "5.2.84",
+ "master": {
+  "row": "V5-09",
+  "source": "UKit-v5-ALL-PROMPTS.txt#L4051-4550",
+  "sha256": "791d73e1f79f0cc17987cd10b16078729e9d1e56a170d5220fe850ef90c57054",
+  "requirements": 500
+ },
+ "parts": {
+  "gate": "template_project/.claude/hooks/owner-stop-gate.mjs",
+  "plan": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+  "goal": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+  "closure": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+  "stop": "template_project/.claude/ukit/runtime/stop-coordinator.mjs",
+  "review": "template_project/.claude/ukit/runtime/sol-review.mjs",
+  "omp": "template_project/.omp/hooks/pre/ukit-bridge.js"
+ },
+ "functions": {
+  "authentic STOP entry": {
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "symbol": "keepsOwnerStop",
+   "observed": "stop"
+  },
+  "propagation to owned branches": {
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "symbol": "cancelSession",
+   "observed": "review-after-stop"
+  },
+  "late results": {
+   "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+   "symbol": "dispatchEnd",
+   "observed": "late-events"
+  },
+  "resume and migration": {
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "symbol": "missionOwnerStopFor",
+   "observed": "effects-resumed"
+  },
+  "development-only work": {
+   "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+   "symbol": "closureCheck",
+   "observed": "dev-only-close"
+  },
+  "no-progress recovery": {
+   "file": "template_project/.claude/ukit/runtime/stop-coordinator.mjs",
+   "symbol": "evaluateMissionGate",
+   "observed": "no-progress"
+  },
+  "permission scope": {
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "symbol": "releaseAuthority",
+   "observed": "grant-exact"
+  },
+  "release blocker": {
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "symbol": "publishDecision",
+   "observed": "grant-none"
+  },
+  "adapter guard": {
+   "file": "template_project/.claude/hooks/owner-stop-gate.mjs",
+   "symbol": "runHook",
+   "observed": "new-shell"
+  },
+  "final guard": {
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "symbol": "guardCommand",
+   "observed": "effects-stopped"
+  }
+ },
+ "callers": {
+  "guardCommand": [
+   "src/cli/commands/mission.js"
+  ],
+  "closureCheck": [
+   "src/cli/commands/mission.js"
+  ],
+  "missionOwnerStopFor": [
+   "src/cli/commands/mission.js",
+   "template_project/.claude/hooks/owner-stop-gate.mjs",
+   "template_project/.claude/ukit/runtime/stop-coordinator.mjs",
+   "template_project/.omp/hooks/pre/ukit-bridge.js"
+  ],
+  "keepsOwnerStop": [
+   "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+   "template_project/.claude/ukit/runtime/skill-router-core.mjs"
+  ]
+ },
+ "changes": [
+  {
+   "commit": "4f6ac8d2f35360db2c6196112dc5dd8f04786db0",
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "adds": "explainRefusal",
+   "addedLines": 10,
+   "contract": "a refused publish names each unmet gate and the session that produced the proof; what is refused does not change",
+   "test": "tests/trace/b48/l7-installed-stop-journey.test.js"
+  },
+  {
+   "commit": "a4421b236b033d2d5129099cf6c265de39cea801",
+   "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+   "adds": "setReleaseScope",
+   "addedLines": 34,
+   "contract": "whether a requirement owes a publish can be recorded; the wording is still read when nothing is recorded",
+   "test": "tests/trace/b48/l7-release-scope.test.js"
+  },
+  {
+   "commit": "16bdab2d2b36d90196ef1092f75ebf99dcabcd10",
+   "file": "template_project/.claude/ukit/runtime/mission/classify.mjs",
+   "adds": "HOW_TO_ANSWER",
+   "addedLines": 7,
+   "contract": "a sentence that only says how to answer a question is not work to be proved",
+   "test": "tests/mission/bareGoOn.test.js"
+  },
+  {
+   "commit": "8803cd374fcb8b37d34481f87cdaaecbdf900131",
+   "file": "template_project/.claude/ukit/runtime/execution-ledger.mjs",
+   "adds": "captureWorkspaceBaseline",
+   "addedLines": 44,
+   "contract": "files written by the first shell command of a request count as its edit, so the turn is not held for a missing edit",
+   "test": "tests/hooks/firstShellWriteCredit.test.js"
+  }
+ ],
+ "scope": {
+  "newDependency": false,
+  "newConfiguration": false,
+  "newCache": false,
+  "newStopStore": false,
+  "why": "An unchanged turn is already held once and then released, and refused starts create no worker, so a cache or a setting has no repeated work to remove."
+ },
+ "authority": {
+  "externalEffects": [],
+  "live": "isolated HOME, npm prefix and project; no publish, push or account change",
+  "writes": "this worktree only"
+ },
+ "playbookObligations": [
+  {
+   "playbook": "template_user/playbooks/feature-implementation.md",
+   "rule": "State the done condition as a checkable predicate before writing code",
+   "proof": "docs/release/evidence/v5-b48-l7-stop-journey-baseline-5.2.83.json, recorded from the published release before the candidate was driven"
+  },
+  {
+   "playbook": "template_user/playbooks/feature-implementation.md",
+   "rule": "Verify against the predicate on the real artifact",
+   "proof": "tests/trace/b48/l7-installed-stop-journey.test.js installs the packed tree"
+  }
+ ],
+ "notApplicable": [
+  {
+   "area": "true release blocker",
+   "case": "advancing a published artifact to its consumer check",
+   "condition": "nothing was published by this slice; the driven tasks stop at the guard or at a missing receipt"
+  },
+  {
+   "area": "adapter guard",
+   "case": "a tool refused by the hook in the live session",
+   "condition": "the live model started no tool after STOP, so the refusal itself is shown by the installed replay"
+  }
+ ],
+ "measuredRuntime": {
+  "note": "The timing rows were taken before 16bdab2d and 8803cd37. Neither changes the STOP decision; the ordinary prompt gained one read of the untracked files, which these timings do not contain."
+ },
+ "coverage": {
+  "platform": "macOS arm64",
+  "live": "one Claude Code session of four turns",
+  "replay": "installed package, replayed host payloads, Claude hooks and omp bridge",
+  "codex": "no hook surface: `ukit mission guard` before an effect"
+ },
+ "open": [
+  {
+   "what": "this journey on Windows and Linux",
+   "prerequisite": "the same test on those systems, started by the owner's manual CI check"
+  },
+  {
+   "what": "a live STOP while a worker is running",
+   "prerequisite": "another live run that stops in the middle of a delegated task; the recorded one stopped between turns"
+  },
+  {
+   "what": "the timing of the final candidate",
+   "prerequisite": "a rerun of scripts/e2e/v5-stop-cost.mjs on an idle machine"
+  }
+ ],
+ "acceptanceLabels": {
+  "defined": false,
+  "note": "A05, A08, A17, A19 to A22, A33 and A35 are named in the master without a definition; none is claimed"
+ }
+}

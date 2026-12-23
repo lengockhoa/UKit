@@ -1,0 +1,1260 @@
+{
+ "kind": "ukit-v5-10-native-exit",
+ "version": "5.2.84",
+ "recordedAt": "2026-12-23T03:42:04Z",
+ "origin": "records written by scripts/release/verify-release.mjs on the release machine",
+ "evidenceOwner": "the release session; the verifier wrote each record itself",
+ "runs": [
+  {
+   "recordSha256": "66346168834c818a614f4db1ec8ceef90dc7629595331839ce4c1c0e06413600",
+   "gitHead": "5e22a9257ad54164d66fd9f4dfff17c860e5ccbd",
+   "candidate": "bdbd7a9f6a1b9272f85c19fa18fe3bf0eac008c7fe9789e436af0054e63f679d",
+   "argv": [
+    "--collect-all"
+   ],
+   "node": "v22.22.1",
+   "platform": "darwin-arm64",
+   "config": {
+    "UKIT_VERIFY_STEP_TIMEOUT_MS": "2700000"
+   },
+   "startedAt": "2026-12-22T21:10:43.343Z",
+   "finishedAt": "2026-12-22T21:46:45.888Z",
+   "result": "failed",
+   "exit": 1,
+   "expectedPhases": 15,
+   "gate": {
+    "decision": "refuse",
+    "reason": "phase failed: Core test suite (lane 1/5)"
+   },
+   "core": {
+    "files": 2382,
+    "chunks": 77,
+    "passed": 27141,
+    "skipped": 9,
+    "failed": 5,
+    "queued": 2382
+   },
+   "filesWithSkippedCases": [
+    "tests/consistency/configDocsSync.test.js",
+    "tests/consistency/liveStateDocs.test.js",
+    "tests/consistency/testHomeIsolationCrossPlatform.test.js",
+    "tests/decision/integrationP1.test.js",
+    "tests/e2e/journeys/journeyGNativeOps.test.js",
+    "tests/e2e/realV3Upgrade.test.js",
+    "tests/index/uve/uveAdversarial.test.js",
+    "tests/index/uve/uveSafetyPolicy.test.js",
+    "tests/release/migrationE2e.test.js"
+   ],
+   "phases": [
+    {
+     "label": "Test design audit (files changed since last tag)",
+     "command": "yarn test:audit-cycle",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 95667,
+     "sameCandidate": true
+    },
+    {
+     "label": "Dead-code check (no orphan src modules)",
+     "command": "yarn dead-code:strict",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1149,
+     "sameCandidate": true
+    },
+    {
+     "label": "Rendered instructions up to date (fix: yarn docs:render)",
+     "command": "yarn docs:render:check",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 296,
+     "sameCandidate": true
+    },
+    {
+     "label": "Live documentation preflight (headers, budgets, current status)",
+     "command": "yarn vitest run tests/consistency/liveStateDocs.test.js tests/consistency/advisorStatusDocs.test.js",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1156,
+     "sameCandidate": true
+    },
+    {
+     "label": "Skill audit (template skills: frontmatter, names, triggers, references)",
+     "command": "yarn skill:audit:template",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1116,
+     "sameCandidate": true
+    },
+    {
+     "label": "Consistency suite (template<->active sync, watchdog coverage, render parity)",
+     "command": "yarn vitest run tests/consistency",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 13985,
+     "sameCandidate": true
+    },
+    {
+     "label": "Artifact smoke",
+     "command": "yarn test:artifact",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 14832,
+     "sameCandidate": true
+    },
+    {
+     "label": "Doc contracts",
+     "command": "yarn vitest run tests/consistency/docContracts.test.js",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1451,
+     "sameCandidate": true
+    },
+    {
+     "label": "Handoff isolated lane",
+     "command": "yarn test:handoff",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 209756,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 1/5)",
+     "command": "yarn test:release-core-batch 1 5",
+     "exit": 1,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1133470,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 2/5)",
+     "command": "yarn test:release-core-batch 2 5",
+     "exit": 1,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1101765,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 3/5)",
+     "command": "yarn test:release-core-batch 3 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 977990,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 4/5)",
+     "command": "yarn test:release-core-batch 4 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 263,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 5/5)",
+     "command": "yarn test:release-core-batch 5 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 954661,
+     "sameCandidate": true
+    },
+    {
+     "label": "Local package dry-run",
+     "command": "npm pack --dry-run --json --cache /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/t.noindex/ukit-npm-cache",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1257,
+     "sameCandidate": true
+    }
+   ],
+   "failedFiles": [
+    "tests/scripts/c91ThumbnailArgs.test.js",
+    "tests/scripts/testPythonSite.test.js",
+    "tests/trace/b28/e-controller.test.js",
+    "tests/trace/b39/lane5-subagent-d.test.js"
+   ],
+   "cause": {
+    "in": "test",
+    "what": "a lease test and a free-memory check depended on the speed of the machine; the Python test environment was missing in the new temp folder",
+    "fixedBy": "23ecad127d5309059de65feb8ee9ae92b482761d"
+   }
+  },
+  {
+   "recordSha256": "b47ccf84d0e1465bea87bb485ef12837d4f02ebd7f5312fee5556b45946d8bf6",
+   "gitHead": "23ecad127d5309059de65feb8ee9ae92b482761d",
+   "candidate": "89e5d828eb16a7308244996355cba28144f6f79c5bb976577f70f3259a6349e9",
+   "argv": [
+    "--collect-all"
+   ],
+   "node": "v22.22.1",
+   "platform": "darwin-arm64",
+   "config": {
+    "UKIT_VERIFY_STEP_TIMEOUT_MS": "2700000"
+   },
+   "startedAt": "2026-12-22T21:48:17.015Z",
+   "finishedAt": "2026-12-22T22:26:49.908Z",
+   "result": "failed",
+   "exit": 1,
+   "expectedPhases": 15,
+   "gate": {
+    "decision": "refuse",
+    "reason": "phase failed: Core test suite (lane 3/5)"
+   },
+   "core": {
+    "files": 2382,
+    "chunks": 77,
+    "passed": 27141,
+    "skipped": 9,
+    "failed": 11,
+    "queued": 2382
+   },
+   "filesWithSkippedCases": [
+    "tests/consistency/configDocsSync.test.js",
+    "tests/consistency/liveStateDocs.test.js",
+    "tests/consistency/testHomeIsolationCrossPlatform.test.js",
+    "tests/decision/integrationP1.test.js",
+    "tests/e2e/journeys/journeyGNativeOps.test.js",
+    "tests/e2e/realV3Upgrade.test.js",
+    "tests/index/uve/uveAdversarial.test.js",
+    "tests/index/uve/uveSafetyPolicy.test.js",
+    "tests/release/migrationE2e.test.js"
+   ],
+   "phases": [
+    {
+     "label": "Test design audit (files changed since last tag)",
+     "command": "yarn test:audit-cycle",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 399733,
+     "sameCandidate": true
+    },
+    {
+     "label": "Dead-code check (no orphan src modules)",
+     "command": "yarn dead-code:strict",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 583,
+     "sameCandidate": true
+    },
+    {
+     "label": "Rendered instructions up to date (fix: yarn docs:render)",
+     "command": "yarn docs:render:check",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 945,
+     "sameCandidate": true
+    },
+    {
+     "label": "Live documentation preflight (headers, budgets, current status)",
+     "command": "yarn vitest run tests/consistency/liveStateDocs.test.js tests/consistency/advisorStatusDocs.test.js",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1211,
+     "sameCandidate": true
+    },
+    {
+     "label": "Skill audit (template skills: frontmatter, names, triggers, references)",
+     "command": "yarn skill:audit:template",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1123,
+     "sameCandidate": true
+    },
+    {
+     "label": "Consistency suite (template<->active sync, watchdog coverage, render parity)",
+     "command": "yarn vitest run tests/consistency",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 15202,
+     "sameCandidate": true
+    },
+    {
+     "label": "Artifact smoke",
+     "command": "yarn test:artifact",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 14770,
+     "sameCandidate": true
+    },
+    {
+     "label": "Doc contracts",
+     "command": "yarn vitest run tests/consistency/docContracts.test.js",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1509,
+     "sameCandidate": true
+    },
+    {
+     "label": "Handoff isolated lane",
+     "command": "yarn test:handoff",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 248123,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 1/5)",
+     "command": "yarn test:release-core-batch 1 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1280253,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 2/5)",
+     "command": "yarn test:release-core-batch 2 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1203365,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 3/5)",
+     "command": "yarn test:release-core-batch 3 5",
+     "exit": 1,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1051527,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 4/5)",
+     "command": "yarn test:release-core-batch 4 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 231,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 5/5)",
+     "command": "yarn test:release-core-batch 5 5",
+     "exit": 1,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1006062,
+     "sameCandidate": false
+    },
+    {
+     "label": "Local package dry-run",
+     "command": "npm pack --dry-run --json --cache /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/t.noindex/ukit-npm-cache",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1208,
+     "sameCandidate": true
+    }
+   ],
+   "failedFiles": [
+    "tests/trace/b42/lane6-native-measure-a.test.js",
+    "tests/trace/b45/lane6-profile-lean-b.test.js"
+   ],
+   "cause": {
+    "in": "test",
+    "what": "comparisons of wall time were disturbed by the other lanes; a deadline test used a backend that answered too fast",
+    "fixedBy": "42f8239738d469867a660e72879adc97aad24eba"
+   }
+  },
+  {
+   "recordSha256": "393be61573375657509a1611ed9bc5fdce3fdecc8f81df67a5e465e7eb298194",
+   "gitHead": "42f8239738d469867a660e72879adc97aad24eba",
+   "candidate": "afa6b2efff66a8dfe8b341e11af3776f116a194c4cc15494f6e5ac3fa7cfe926",
+   "argv": [
+    "--collect-all"
+   ],
+   "node": "v22.22.1",
+   "platform": "darwin-arm64",
+   "config": {
+    "UKIT_VERIFY_STEP_TIMEOUT_MS": "2700000"
+   },
+   "startedAt": "2026-12-22T22:32:37.285Z",
+   "finishedAt": "2026-12-22T23:08:41.665Z",
+   "result": "failed",
+   "exit": 1,
+   "expectedPhases": 15,
+   "gate": {
+    "decision": "refuse",
+    "reason": "phase failed: Core test suite (lane 2/5)"
+   },
+   "core": {
+    "files": 2382,
+    "chunks": 82,
+    "passed": 27150,
+    "skipped": 9,
+    "failed": 2,
+    "queued": 2382
+   },
+   "filesWithSkippedCases": [
+    "tests/consistency/configDocsSync.test.js",
+    "tests/consistency/liveStateDocs.test.js",
+    "tests/consistency/testHomeIsolationCrossPlatform.test.js",
+    "tests/decision/integrationP1.test.js",
+    "tests/e2e/journeys/journeyGNativeOps.test.js",
+    "tests/e2e/realV3Upgrade.test.js",
+    "tests/index/uve/uveAdversarial.test.js",
+    "tests/index/uve/uveSafetyPolicy.test.js",
+    "tests/release/migrationE2e.test.js"
+   ],
+   "phases": [
+    {
+     "label": "Test design audit (files changed since last tag)",
+     "command": "yarn test:audit-cycle",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 124620,
+     "sameCandidate": true
+    },
+    {
+     "label": "Dead-code check (no orphan src modules)",
+     "command": "yarn dead-code:strict",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 575,
+     "sameCandidate": true
+    },
+    {
+     "label": "Rendered instructions up to date (fix: yarn docs:render)",
+     "command": "yarn docs:render:check",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 862,
+     "sameCandidate": true
+    },
+    {
+     "label": "Live documentation preflight (headers, budgets, current status)",
+     "command": "yarn vitest run tests/consistency/liveStateDocs.test.js tests/consistency/advisorStatusDocs.test.js",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1130,
+     "sameCandidate": true
+    },
+    {
+     "label": "Skill audit (template skills: frontmatter, names, triggers, references)",
+     "command": "yarn skill:audit:template",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1115,
+     "sameCandidate": true
+    },
+    {
+     "label": "Consistency suite (template<->active sync, watchdog coverage, render parity)",
+     "command": "yarn vitest run tests/consistency",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 14652,
+     "sameCandidate": true
+    },
+    {
+     "label": "Artifact smoke",
+     "command": "yarn test:artifact",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 20753,
+     "sameCandidate": true
+    },
+    {
+     "label": "Doc contracts",
+     "command": "yarn vitest run tests/consistency/docContracts.test.js",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1582,
+     "sameCandidate": true
+    },
+    {
+     "label": "Handoff isolated lane",
+     "command": "yarn test:handoff",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 269717,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 1/5)",
+     "command": "yarn test:release-core-batch 1 5",
+     "exit": 1,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1197966,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 2/5)",
+     "command": "yarn test:release-core-batch 2 5",
+     "exit": 1,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1174024,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 3/5)",
+     "command": "yarn test:release-core-batch 3 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 905031,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 4/5)",
+     "command": "yarn test:release-core-batch 4 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 861,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 5/5)",
+     "command": "yarn test:release-core-batch 5 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 969766,
+     "sameCandidate": true
+    },
+    {
+     "label": "Local package dry-run",
+     "command": "npm pack --dry-run --json --cache /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/t.noindex/ukit-npm-cache",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1168,
+     "sameCandidate": true
+    }
+   ],
+   "failedFiles": [
+    "tests/hooks/skillRouterHook.p5.c.test.js",
+    "tests/trace/b36/lane2-index-discovery.test.js"
+   ],
+   "cause": {
+    "in": "product",
+    "what": "two independent safe patches started at the same moment in one process: the later one was refused",
+    "fixedBy": "d4942c23d0e4fb6cbc092a42b134cf2cf21dedd7"
+   }
+  },
+  {
+   "recordSha256": "07fb6ed4ddd7da7363746b6c4174db86db5fb718b15f5f293b6922cc024057e1",
+   "gitHead": "d4942c23d0e4fb6cbc092a42b134cf2cf21dedd7",
+   "candidate": "e4cc1f45bfc1f80ad510b99e0d80b60de55bdf5e79f98168f1bc4fff64ab8362",
+   "argv": [
+    "--collect-all"
+   ],
+   "node": "v22.22.1",
+   "platform": "darwin-arm64",
+   "config": {
+    "UKIT_VERIFY_STEP_TIMEOUT_MS": "2700000"
+   },
+   "startedAt": "2026-12-22T23:18:18.580Z",
+   "finishedAt": "2026-12-22T23:56:27.640Z",
+   "result": "failed",
+   "exit": 1,
+   "expectedPhases": 15,
+   "gate": {
+    "decision": "refuse",
+    "reason": "phase failed: Core test suite (lane 3/5)"
+   },
+   "core": {
+    "files": 2382,
+    "chunks": 95,
+    "passed": 27150,
+    "skipped": 9,
+    "failed": 3,
+    "queued": 2382
+   },
+   "filesWithSkippedCases": [
+    "tests/consistency/configDocsSync.test.js",
+    "tests/consistency/liveStateDocs.test.js",
+    "tests/consistency/testHomeIsolationCrossPlatform.test.js",
+    "tests/decision/integrationP1.test.js",
+    "tests/e2e/journeys/journeyGNativeOps.test.js",
+    "tests/e2e/realV3Upgrade.test.js",
+    "tests/index/uve/uveAdversarial.test.js",
+    "tests/index/uve/uveSafetyPolicy.test.js",
+    "tests/release/migrationE2e.test.js"
+   ],
+   "phases": [
+    {
+     "label": "Test design audit (files changed since last tag)",
+     "command": "yarn test:audit-cycle",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 409367,
+     "sameCandidate": true
+    },
+    {
+     "label": "Dead-code check (no orphan src modules)",
+     "command": "yarn dead-code:strict",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 679,
+     "sameCandidate": true
+    },
+    {
+     "label": "Rendered instructions up to date (fix: yarn docs:render)",
+     "command": "yarn docs:render:check",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 876,
+     "sameCandidate": true
+    },
+    {
+     "label": "Live documentation preflight (headers, budgets, current status)",
+     "command": "yarn vitest run tests/consistency/liveStateDocs.test.js tests/consistency/advisorStatusDocs.test.js",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1107,
+     "sameCandidate": true
+    },
+    {
+     "label": "Skill audit (template skills: frontmatter, names, triggers, references)",
+     "command": "yarn skill:audit:template",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1187,
+     "sameCandidate": true
+    },
+    {
+     "label": "Consistency suite (template<->active sync, watchdog coverage, render parity)",
+     "command": "yarn vitest run tests/consistency",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 15836,
+     "sameCandidate": true
+    },
+    {
+     "label": "Artifact smoke",
+     "command": "yarn test:artifact",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 14844,
+     "sameCandidate": true
+    },
+    {
+     "label": "Doc contracts",
+     "command": "yarn vitest run tests/consistency/docContracts.test.js",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1679,
+     "sameCandidate": true
+    },
+    {
+     "label": "Handoff isolated lane",
+     "command": "yarn test:handoff",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 270303,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 1/5)",
+     "command": "yarn test:release-core-batch 1 5",
+     "exit": 1,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1278596,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 2/5)",
+     "command": "yarn test:release-core-batch 2 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1193336,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 3/5)",
+     "command": "yarn test:release-core-batch 3 5",
+     "exit": 1,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 962410,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 4/5)",
+     "command": "yarn test:release-core-batch 4 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 674,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 5/5)",
+     "command": "yarn test:release-core-batch 5 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1033512,
+     "sameCandidate": true
+    },
+    {
+     "label": "Local package dry-run",
+     "command": "npm pack --dry-run --json --cache /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/t.noindex/ukit-npm-cache",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1247,
+     "sameCandidate": true
+    }
+   ],
+   "failedFiles": [
+    "tests/trace/b41/lane6-incremental-b.test.js",
+    "tests/trace/b41/lane7-goal-activation-a.test.js"
+   ],
+   "cause": {
+    "in": "test",
+    "what": "incremental and full index times were compared once, while other programs ran",
+    "fixedBy": "3a8258dcc15b0f72eae95f74a508d8b4ca64159a"
+   }
+  },
+  {
+   "recordSha256": "09b77de44a019760a1d05e7849a10205faba62d0c06a78d5f30df08ea226202d",
+   "gitHead": "3a8258dcc15b0f72eae95f74a508d8b4ca64159a",
+   "candidate": "5f15a70cd804a337f823f03d88052b7bdcdd49d6b392233ca9293076dc49530c",
+   "argv": [
+    "--collect-all"
+   ],
+   "node": "v22.22.1",
+   "platform": "darwin-arm64",
+   "config": {
+    "UKIT_VERIFY_STEP_TIMEOUT_MS": "2700000"
+   },
+   "startedAt": "2026-12-23T00:31:16.576Z",
+   "finishedAt": "2026-12-23T01:02:12.468Z",
+   "result": "failed",
+   "exit": 130,
+   "expectedPhases": 15,
+   "gate": {
+    "decision": "refuse",
+    "reason": "verifier exited 130 before a PASS"
+   },
+   "core": {
+    "files": 2308,
+    "chunks": 38,
+    "passed": 26479,
+    "skipped": 9,
+    "failed": 9,
+    "queued": 2382
+   },
+   "filesWithSkippedCases": [
+    "tests/consistency/configDocsSync.test.js",
+    "tests/consistency/liveStateDocs.test.js",
+    "tests/consistency/testHomeIsolationCrossPlatform.test.js",
+    "tests/decision/integrationP1.test.js",
+    "tests/e2e/journeys/journeyGNativeOps.test.js",
+    "tests/e2e/realV3Upgrade.test.js",
+    "tests/index/uve/uveAdversarial.test.js",
+    "tests/index/uve/uveSafetyPolicy.test.js",
+    "tests/release/migrationE2e.test.js"
+   ],
+   "phases": [
+    {
+     "label": "Test design audit (files changed since last tag)",
+     "command": "yarn test:audit-cycle",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 155554,
+     "sameCandidate": true
+    },
+    {
+     "label": "Dead-code check (no orphan src modules)",
+     "command": "yarn dead-code:strict",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 690,
+     "sameCandidate": true
+    },
+    {
+     "label": "Rendered instructions up to date (fix: yarn docs:render)",
+     "command": "yarn docs:render:check",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 944,
+     "sameCandidate": true
+    },
+    {
+     "label": "Live documentation preflight (headers, budgets, current status)",
+     "command": "yarn vitest run tests/consistency/liveStateDocs.test.js tests/consistency/advisorStatusDocs.test.js",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1120,
+     "sameCandidate": true
+    },
+    {
+     "label": "Skill audit (template skills: frontmatter, names, triggers, references)",
+     "command": "yarn skill:audit:template",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1109,
+     "sameCandidate": true
+    },
+    {
+     "label": "Consistency suite (template<->active sync, watchdog coverage, render parity)",
+     "command": "yarn vitest run tests/consistency",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 14824,
+     "sameCandidate": true
+    },
+    {
+     "label": "Artifact smoke",
+     "command": "yarn test:artifact",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 19220,
+     "sameCandidate": true
+    },
+    {
+     "label": "Doc contracts",
+     "command": "yarn vitest run tests/consistency/docContracts.test.js",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1567,
+     "sameCandidate": true
+    },
+    {
+     "label": "Handoff isolated lane",
+     "command": "yarn test:handoff",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 295912,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 1/5)",
+     "command": "yarn test:release-core-batch 1 5",
+     "exit": 1,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1347038,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 2/5)",
+     "command": "yarn test:release-core-batch 2 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1327757,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 3/5)",
+     "command": "yarn test:release-core-batch 3 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1055261,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 4/5)",
+     "command": "yarn test:release-core-batch 4 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 241,
+     "sameCandidate": true
+    },
+    {
+     "label": "Local package dry-run",
+     "command": "npm pack --dry-run --json --cache /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/t.noindex/ukit-npm-cache",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1406,
+     "sameCandidate": true
+    }
+   ],
+   "failedFiles": [
+    "tests/cli/markerStoreMigration.test.js"
+   ],
+   "cause": {
+    "in": "product",
+    "what": "the process list was larger than 1 MB, could not be read, and the marker store migration refused",
+    "fixedBy": "4374146ea527dacc40eeba7bd195ac2c28a875ad"
+   }
+  },
+  {
+   "recordSha256": "6b0f126a5602ebd95dc648dfed44349864b59d6d8e982729d9ccec10c631ed01",
+   "gitHead": "4374146ea527dacc40eeba7bd195ac2c28a875ad",
+   "candidate": "9345963984f53e949d744cb1791e9fa2c4dfab7e7f253dd64c3df65f349b3e03",
+   "argv": [
+    "--collect-all"
+   ],
+   "node": "v22.22.1",
+   "platform": "darwin-arm64",
+   "config": {
+    "UKIT_VERIFY_STEP_TIMEOUT_MS": "2700000"
+   },
+   "startedAt": "2026-12-23T01:05:13.723Z",
+   "finishedAt": "2026-12-23T01:46:36.796Z",
+   "result": "passed",
+   "exit": 0,
+   "expectedPhases": 15,
+   "gate": {
+    "decision": "pass",
+    "reason": "15 official phases ended in native exit 0 on candidate 9345963984f53e949d744cb1791e9fa2c4dfab7e7f253dd64c3df65f349b3e03"
+   },
+   "core": {
+    "files": 2382,
+    "chunks": 112,
+    "passed": 27154,
+    "skipped": 9,
+    "failed": 0,
+    "queued": 2382
+   },
+   "filesWithSkippedCases": [
+    "tests/consistency/configDocsSync.test.js",
+    "tests/consistency/liveStateDocs.test.js",
+    "tests/consistency/testHomeIsolationCrossPlatform.test.js",
+    "tests/decision/integrationP1.test.js",
+    "tests/e2e/journeys/journeyGNativeOps.test.js",
+    "tests/e2e/realV3Upgrade.test.js",
+    "tests/index/uve/uveAdversarial.test.js",
+    "tests/index/uve/uveSafetyPolicy.test.js",
+    "tests/release/migrationE2e.test.js"
+   ],
+   "phases": [
+    {
+     "label": "Test design audit (files changed since last tag)",
+     "command": "yarn test:audit-cycle",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 272883,
+     "sameCandidate": true
+    },
+    {
+     "label": "Dead-code check (no orphan src modules)",
+     "command": "yarn dead-code:strict",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 836,
+     "sameCandidate": true
+    },
+    {
+     "label": "Rendered instructions up to date (fix: yarn docs:render)",
+     "command": "yarn docs:render:check",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1241,
+     "sameCandidate": true
+    },
+    {
+     "label": "Live documentation preflight (headers, budgets, current status)",
+     "command": "yarn vitest run tests/consistency/liveStateDocs.test.js tests/consistency/advisorStatusDocs.test.js",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1475,
+     "sameCandidate": true
+    },
+    {
+     "label": "Skill audit (template skills: frontmatter, names, triggers, references)",
+     "command": "yarn skill:audit:template",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1483,
+     "sameCandidate": true
+    },
+    {
+     "label": "Consistency suite (template<->active sync, watchdog coverage, render parity)",
+     "command": "yarn vitest run tests/consistency",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 21340,
+     "sameCandidate": true
+    },
+    {
+     "label": "Artifact smoke",
+     "command": "yarn test:artifact",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 15204,
+     "sameCandidate": true
+    },
+    {
+     "label": "Doc contracts",
+     "command": "yarn vitest run tests/consistency/docContracts.test.js",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 2415,
+     "sameCandidate": true
+    },
+    {
+     "label": "Handoff isolated lane",
+     "command": "yarn test:handoff",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 327340,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 1/5)",
+     "command": "yarn test:release-core-batch 1 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1276686,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 2/5)",
+     "command": "yarn test:release-core-batch 2 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1262942,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 3/5)",
+     "command": "yarn test:release-core-batch 3 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 950616,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 4/5)",
+     "command": "yarn test:release-core-batch 4 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 231,
+     "sameCandidate": true
+    },
+    {
+     "label": "Core test suite (lane 5/5)",
+     "command": "yarn test:release-core-batch 5 5",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1172691,
+     "sameCandidate": true
+    },
+    {
+     "label": "Local package dry-run",
+     "command": "npm pack --dry-run --json --cache /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/t.noindex/ukit-npm-cache",
+     "exit": 0,
+     "signal": null,
+     "ended": "native-exit",
+     "ms": 1202,
+     "sameCandidate": true
+    }
+   ]
+  }
+ ],
+ "platformGates": {
+  "workflow": "cross-platform-ci",
+  "run": "51214230296",
+  "commit": "4374146ea527dacc40eeba7bd195ac2c28a875ad",
+  "windows": "PASS",
+  "macos": "PASS",
+  "linux": "PASS"
+ },
+ "collection": {
+  "ran": 2382,
+  "sha256": "25a494421a12f39371a2adae681d0b5e92461f6ae6f4d79e6c387f3ee9a30bd9",
+  "elsewhere": {
+   "tests/handoff/": "Handoff isolated lane",
+   "tests/integration/packageArtifact": "Artifact smoke",
+   "tests/fixtures/**/*.test.mjs": "started by the benchmark scorer tests"
+  }
+ },
+ "sameShapes": {
+  "5.2.83": {
+   "passes": {
+    "exit": 0,
+    "result": "passed",
+    "gate": "pass",
+    "phases": 15,
+    "doc": [
+     0,
+     null,
+     "native-exit"
+    ],
+    "err": ""
+   },
+   "fails": {
+    "exit": 7,
+    "result": "failed",
+    "gate": "refuse",
+    "phases": 15,
+    "doc": [
+     7,
+     null,
+     "native-exit"
+    ],
+    "err": ""
+   },
+   "hangs": {
+    "exit": 1,
+    "result": "failed",
+    "gate": "refuse",
+    "phases": 15,
+    "doc": [
+     null,
+     "SIGKILL",
+     "phase-deadline"
+    ],
+    "err": ""
+   }
+  },
+  "5.2.84": {
+   "passes": {
+    "exit": 0,
+    "result": "passed",
+    "gate": "pass",
+    "phases": 15,
+    "doc": [
+     0,
+     null,
+     "native-exit"
+    ],
+    "err": ""
+   },
+   "fails": {
+    "exit": 7,
+    "result": "failed",
+    "gate": "refuse",
+    "phases": 15,
+    "doc": [
+     7,
+     null,
+     "native-exit"
+    ],
+    "err": ""
+   },
+   "hangs": {
+    "exit": 1,
+    "result": "failed",
+    "gate": "refuse",
+    "phases": 15,
+    "doc": [
+     null,
+     "SIGKILL",
+     "phase-deadline"
+    ],
+    "err": ""
+   }
+  }
+ },
+ "change": {
+  "range": "v5.2.83..v5.2.84",
+  "contract": "a file that compares wall times runs while no other lane is running, and still runs exactly once",
+  "files": [
+   "scripts/release/core-plan.mjs",
+   "scripts/release/run-core-batch.mjs"
+  ],
+  "adds": [
+   "splitSerial",
+   "serialChunks",
+   "markChunkEnded",
+   "runningChunks"
+  ],
+  "unchanged": [
+   "scripts/release/verify-release.mjs",
+   "scripts/release/release-steps.mjs",
+   "scripts/release/flaky-policy.mjs"
+  ]
+ },
+ "gap": {
+  "defect": "inside omp, a router call cut by its deadline left an unhandled rejection in the host process",
+  "why": "the whole suite passed on the published version: a deadline is only reached on a loaded machine, and no case forced it",
+  "publishedCore": "a090600ed26edab87ca56a5706fe1f3f340efc642f65ca1908bce183c5fd5bbe",
+  "publishedOutcome": {
+   "rejected": 1
+  },
+  "candidateOutcome": {
+   "rejected": 0
+  },
+  "proof": "tests/hooks/routerDeadlineInProcess.test.js"
+ },
+ "notApplicable": [
+  {
+   "case": "moving a staged version to latest",
+   "condition": "5.2.84 was published once, directly to latest, so no staged version was waiting"
+  },
+  {
+   "case": "registry parity inside this run",
+   "condition": "the version did not exist on npm yet; the parity check ran after publishing (v5284-provenance.json)"
+  }
+ ],
+ "remains": [
+  {
+   "what": "independent review of the same candidate",
+   "needs": "an APPROVED receipt; the publish guard refuses without it"
+  },
+  {
+   "what": "installing from npm on Windows and Linux",
+   "needs": "a machine or a CI job that installs the published package"
+  }
+ ]
+}

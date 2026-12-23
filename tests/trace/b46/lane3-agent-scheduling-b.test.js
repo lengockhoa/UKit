@@ -1,3 +1,4 @@
+// @test-serial
 // b46 lane 3 — file B: ledger rows V5-04:132,137,139,141,160,173,174,190,193,281 (class=test).
 // Every row drives the REAL surfaces through helpers-lane3.js memoized drives (mission graph/store/drift/closure/evidence,
 // worktree-binding, omp dispatch guard, test-batches planner + the real CLI with vitest). No registry/publish/network.
@@ -124,7 +125,7 @@ it(title('174', SENTENCES['174'], 'driven: shipped performance smallest-change a
   must(b.budgets.fatCases === 45 && b.budgets.fatOverBudget === true, 'a 45-case file is measured over the 40-case unit budget');
   must(b.budgets.laneCases.length === 2 && b.budgets.laneCases.every((n) => n >= 10 && n <= 40), 'the lane files sit inside the unit budget under the real estimator');
   const d = await delayDriveAsync();
-  must(d.reasons.contract.length === 7 && d.reasons.bogusCoerced === true, 'the delay reason contract is the real 7 and a bogus reason coerces to other, never a new category');
+  must(['quota', 'approval', 'preference', 'confirmation', 'provider', 'worktree', 'other'].every((r) => d.reasons.contract.includes(r)) && d.reasons.bogusCoerced === true, 'the delay reason contract keeps its first seven reasons and a bogus reason coerces to other, never a new category');
   must(b.bench.slower.persistentReuse === false && b.bench.slower.speedupVsBatch === 0.83, 'reuse slower than the batch is refused with real numbers');
 });
 

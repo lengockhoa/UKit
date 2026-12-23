@@ -1,0 +1,186 @@
+{
+ "purpose": "How the update slice was worked: what was read, which baseline was observed, what was chosen and why. Read by tests/trace/b48/l4-update-journey*.test.js, which check each statement against the source tree and the captured run.",
+ "recordedAt": "2026-12-22",
+ "instructions": [
+  {
+   "file": "CLAUDE.md",
+   "governs": "release policy (publishing is not this lane's step), batched tests, three hosts"
+  },
+  {
+   "file": "PROJECT_IMPORTANT.md",
+   "governs": "quality before speed; every change works on Claude Code, Codex and omp; shipping order"
+  },
+  {
+   "file": "lane brief",
+   "governs": "expected results before the run, real installed evidence, one worktree, no push, tag or publish"
+  }
+ ],
+ "acceptance": [
+  {
+   "item": "V5-11:205",
+   "textSha": "b345ed69a19ab5ce",
+   "expectation": "routes"
+  },
+  {
+   "item": "V5-11:242",
+   "textSha": "869de68a1f5e91a2",
+   "expectation": "routes"
+  },
+  {
+   "item": "V5-11:261",
+   "textSha": "390ae89d5aaea5e0",
+   "expectation": "owner"
+  },
+  {
+   "item": "V5-11:281",
+   "textSha": "524eddf4f541ae43",
+   "expectation": "interrupted"
+  },
+  {
+   "item": "V5-11:301",
+   "textSha": "a8e35209497dcbe6",
+   "expectation": "tasks"
+  },
+  {
+   "item": "V5-11:305",
+   "textSha": "b2a138bd594ef944",
+   "expectation": "tasks"
+  },
+  {
+   "item": "V5-11:330",
+   "textSha": "12f21d3cec11115c",
+   "expectation": "native"
+  },
+  {
+   "item": "V5-11:326",
+   "textSha": "3c3b9f9390eae6c7",
+   "expectation": "assets"
+  },
+  {
+   "item": "V5-17:384",
+   "textSha": "bc531b20dc5b04c0",
+   "expectation": "owner"
+  },
+  {
+   "item": "V5-17:387",
+   "textSha": "6638e2543db6cbdc",
+   "expectation": "owner"
+  }
+ ],
+ "expectations": {
+  "file": "docs/release/evidence/v5-b48-l4-update-expectations.json",
+  "sha256": "ae357e45598f338a8f6d666329c00ddd8c2661d86e5e394b1d2f35141b0436c2",
+  "committed": "ff847f3c",
+  "capturedCandidate": "1bab02c6"
+ },
+ "path": {
+  "updater": "src/core/update.js#updateUkit",
+  "command": "src/cli/commands/update.js",
+  "install": "src/core/runInstallPipeline.js",
+  "journal": "src/core/installJournal.js",
+  "ownershipRecord": "src/core/metadata.js",
+  "candidateChain": [
+   "npm pack of git archive HEAD",
+   "npm install -g",
+   "ukit install by the new global CLI"
+  ],
+  "authorizationBoundary": "scripts/release/publish-guard.mjs"
+ },
+ "baseline": {
+  "version": "5.2.83",
+  "callerObservedFirst": "ukit update from the published 5.2.83 and 4.0.1 in an isolated consumer, before the two update fixes of this slice (first full run on 12d110db)",
+  "gaps": [
+   {
+    "id": "interrupted-npm-copy",
+    "seen": "after npm is killed while replacing the global package, its leftover copy makes every later npm install fail with ENOTEMPTY until it is removed by hand"
+   },
+   {
+    "id": "missing-install-record",
+    "seen": "with .claude/ukit/.ukit/install.json missing, doctor answered \"All checks passed.\""
+   }
+  ]
+ },
+ "selection": {
+  "first": "interrupted-npm-copy",
+  "why": "one function in the updater, provable on the real npm in an isolated prefix",
+  "second": "missing-install-record"
+ },
+ "owners": {
+  "globalPackage": "npm, started only by src/core/update.js",
+  "projectFiles": "the install pipeline holding the project install lock",
+  "ownershipRecord": "src/core/metadata.js",
+  "journal": "src/core/installJournal.js",
+  "missionState": "the mission runtime; an update never writes it",
+  "memoryStores": "the memory runtime; an update never writes v1 stores",
+  "diagnostics": [
+   "src/cli/commands/doctor.js",
+   "src/core/status.js"
+  ]
+ },
+ "playbooks": [
+  {
+   "id": "bug-fix",
+   "rule": "reproduce first",
+   "governs": "the leftover copy is reproduced with the real npm before the fix is judged",
+   "proof": "interrupted.parkedCopy.npmAlone"
+  },
+  {
+   "id": "bug-fix",
+   "rule": "check the original reproduction again",
+   "governs": "the same leftover, then ukit update",
+   "proof": "interrupted.parkedCopy.update"
+  }
+ ],
+ "primitives": [
+  {
+   "name": "clearInterruptedNpmCopies",
+   "comparedWith": "npm install -g alone on the same leftover copy",
+   "result": "npm alone fails, the updater succeeds",
+   "capture": "interrupted.parkedCopy"
+  }
+ ],
+ "performance": {
+  "claim": "none",
+  "why": "three alternating samples per side overlap; no cache, option or abstraction was added for speed",
+  "capture": "timing"
+ },
+ "reused": {
+  "topic": "snapshot, rollback, journal and owner-file merge",
+  "decision": "unchanged by this slice; their existing tests stay the regression proof",
+  "tests": [
+   "tests/core/updateParkedCopy.test.js",
+   "tests/trace/b48/l4-install-ownership.test.js"
+  ],
+  "unchanged": [
+   "src/core/updateSafety.js",
+   "src/core/managedTemplateMerge.js",
+   "src/core/fileOps.js"
+  ]
+ },
+ "superseded": [
+  {
+   "what": "hooks, adapters and files of the predecessor that the candidate no longer ships",
+   "callers": "the retired list, the hook commands in .claude/settings.json and the ownership record of the updated project",
+   "capture": "assets, retired"
+  }
+ ],
+ "dependencies": [
+  "the global package is replaced and verified before the project is refreshed",
+  "the install lock is held before the first project write",
+  "the project snapshot exists before the global package changes"
+ ],
+ "limits": {
+  "route": "4.0.1 and 5.2.83 to the candidate",
+  "platform": "darwin-arm64",
+  "registry": "local static registry, not npmjs",
+  "open": [
+   "other platforms: per-target runs in CI",
+   "the published final version: after the release"
+  ]
+ },
+ "followUp": {
+  "claim": "installed update on other platforms",
+  "prerequisite": "a CI run of the platform matrix on the exact candidate",
+  "nextCaller": "scripts/release/delivery-scope-determination.mjs"
+ }
+}

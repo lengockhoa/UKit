@@ -1,3 +1,4 @@
+// @test-serial: it asserts a wall-clock limit of a few hundred ms
 // TASK-002 — chain-sessionend-all residual: SessionEnd group is already a
 // single hook-chain-runner call; these tests pin the contract (one runner,
 // `session-episode.sh:8`, outer timeout >= 8, installed/template parity,

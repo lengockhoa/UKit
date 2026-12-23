@@ -5,8 +5,13 @@
 // and it is retired (fresh process) — it is never reused "to see if it works". Recycling happens only between
 // actions, never mid-action.
 import { spawnSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 
 const BASE_GLOBALS = () => new Set(Object.getOwnPropertyNames(globalThis));
+
+// Module caches: every CommonJS module (and so every module-level singleton) loaded in this process. ESM has no public
+// cache listing, which the verdict reports as unobservable instead of claiming it clean.
+const moduleCache = () => Object.keys(createRequire(import.meta.url).cache ?? {}).sort();
 
 function handleKinds() {
   const out = {};
@@ -28,6 +33,7 @@ export function snapshotRuntime() {
     resources: res ? resources : null,
     handles, requests,
     env: { ...process.env },
+    modules: moduleCache(),
     listeners: process.eventNames().map(String).sort().map((n) => `${n}:${process.listenerCount(n)}`),
   };
 }
@@ -53,7 +59,10 @@ export function detectLeaks(before, after) {
   const bl = new Set(before.listeners);
   const newListeners = after.listeners.filter((l) => !bl.has(l));
   if (newListeners.length) findings.push({ kind: 'process-listeners', detail: newListeners });
-  const unobservable = [];
+  const loaded = new Set(before.modules ?? []);
+  const newModules = (after.modules ?? []).filter((m) => !loaded.has(m));
+  if (newModules.length) findings.push({ kind: 'module-cache', detail: newModules });
+  const unobservable = ['esm module cache (no public listing)'];
   if (before.resources == null) unobservable.push('timers (process.getActiveResourcesInfo unavailable)');
   if (before.handles == null) unobservable.push('handles (process._getActiveHandles unavailable)');
   return { clean: findings.length === 0, findings, unobservable };

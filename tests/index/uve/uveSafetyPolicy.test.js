@@ -82,13 +82,16 @@ describe('355 rename provenance', () => {
     expect(newKey).not.toBe(oldKey);
     expect(plan(p, ['src/leaf.js']).files['tests/b.test.js'].status).toBe('required');
   });
-  it('documented behavior: evidence is content-addressed (path-independent), so identical content + identical closure shares a key', () => {
+  it('documented behavior: evidence is bound to the test path, so an identical copy elsewhere never shares a key', () => {
+    // A path decides which config, setup files and relative fixtures apply, so equal text at another path is another test.
     const p = mk(); const k1 = seedPass(p, 'tests/b.test.js');
     p.write('tests/copy-b.test.js', BASIC['tests/b.test.js']);
     const h = createHasher(p.root);
     const k2 = evidenceKey('tests/copy-b.test.js', buildGraph(p.root, p.index()), h, sharedInputs(p.root, h, {}));
-    expect(k2).toBe(k1);
-    // ... but only a selected (changed-reachable) test is ever looked up; a changed test file itself is always required.
+    expect(k2).toMatch(/^[a-f0-9]{64}$/); expect(k2).not.toBe(k1);
+    p.write('src/leaf.js', `${BASIC['src/leaf.js']}`);
+    const files = plan(p, ['src/leaf.js']).files; // both reach the change; only the recorded path is reusable
+    expect([files['tests/b.test.js'].status, files['tests/copy-b.test.js'].status]).toEqual(['cached', 'required']);
     expect(plan(p, ['tests/copy-b.test.js']).files['tests/copy-b.test.js'].status).toBe('required');
   });
 });

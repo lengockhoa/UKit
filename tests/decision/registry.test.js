@@ -22,6 +22,7 @@ const EXPECTED_KEYS = [
   'capability.impact.v1',
   'verify.depth.v1',
   'uve.add-test.v1',
+  'uve.impact.v1',
   'resume.next-action.v1',
   'review.verdict.v1',
   'review.finding-bucket.v1',

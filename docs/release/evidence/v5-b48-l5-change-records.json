@@ -1,0 +1,222 @@
+{
+ "batch": 48,
+ "lane": 5,
+ "topic": "change-records",
+ "recordedAt": "2026-12-22",
+ "how": "read from git: git show --numstat <commit>; the added sentences of the V5-16 row of docs/release/v5-acceptance-matrix.md in the commit that recorded the change",
+ "numbering": "Lnnn in a commit subject is requirement nnn of V5-16",
+ "records": [
+  {
+   "item": "V5-16:098",
+   "commit": "d48159020aa541aac33b8809c6f1f364e98ac072",
+   "date": "2026-12-09T23:04:54+07:00",
+   "subject": "feat(skills): add managed rust skill with router + manifest registration (V5-16 L082-L084)",
+   "files": [
+    {
+     "file": "manifests/platform.full.yaml",
+     "added": 12,
+     "removed": 0
+    },
+    {
+     "file": "src/index/routeCatalog.js",
+     "added": 10,
+     "removed": 0
+    },
+    {
+     "file": "template_project/.claude/skills/rust/SKILL.md",
+     "added": 36,
+     "removed": 0
+    },
+    {
+     "file": "template_project/.claude/ukit/index/route-catalog.mjs",
+     "added": 10,
+     "removed": 0
+    },
+    {
+     "file": "tests/index/routeCatalogRust.test.js",
+     "added": 26,
+     "removed": 0
+    }
+   ]
+  },
+  {
+   "item": "V5-16:128",
+   "commit": "2007f131c63011147adaaae17ee914284e0acc2c",
+   "date": "2026-12-07T10:04:47+07:00",
+   "subject": "chore(native): rebuild all 8 prebuilds from current source (V5-16, 5.0.14 evidence)",
+   "files": [
+    {
+     "file": "docs/release/v5-acceptance-matrix.md",
+     "added": 1,
+     "removed": 1
+    },
+    {
+     "file": "prebuilds/SHA256SUMS",
+     "added": 8,
+     "removed": 8
+    },
+    {
+     "file": "prebuilds/darwin-arm64/ukit-native",
+     "added": null,
+     "removed": null
+    },
+    {
+     "file": "prebuilds/darwin-x64/ukit-native",
+     "added": null,
+     "removed": null
+    },
+    {
+     "file": "prebuilds/linux-arm64-gnu/ukit-native",
+     "added": null,
+     "removed": null
+    },
+    {
+     "file": "prebuilds/linux-arm64-musl/ukit-native",
+     "added": null,
+     "removed": null
+    },
+    {
+     "file": "prebuilds/linux-x64-gnu/ukit-native",
+     "added": null,
+     "removed": null
+    },
+    {
+     "file": "prebuilds/linux-x64-musl/ukit-native",
+     "added": null,
+     "removed": null
+    },
+    {
+     "file": "prebuilds/manifest.json",
+     "added": 16,
+     "removed": 16
+    },
+    {
+     "file": "prebuilds/win32-arm64/ukit-native.exe",
+     "added": null,
+     "removed": null
+    },
+    {
+     "file": "prebuilds/win32-x64/ukit-native.exe",
+     "added": null,
+     "removed": null
+    }
+   ],
+   "matrix": {
+    "commit": "2007f131c63011147adaaae17ee914284e0acc2c",
+    "date": "2026-12-07T10:04:47+07:00",
+    "row": "V5-16",
+    "added": [
+     "**5.0.14:** shipped prebuilds rebuilt from current `native/` source: `cargo fmt --check` clean, `cargo clippy --locked -- -D warnings` 0 warnings, `cargo test --locked` 18/18;",
+     "`node scripts/native/build-all-local.mjs` built 8/8 (56s), `collect-prebuilds.mjs --from` placed 8 + `--verify` exit 0 (manifest.json + SHA256SUMS rewritten, all 8 sha256 changed, manifest `version` stays equal to package.json).",
+     "Handshake (`--handshake`, protocol 1, caps discover/hash/grep/strip): darwin-arm64 + darwin-x64 (Rosetta) native OK;",
+     "Docker linux-x64-gnu/arm64-gnu on debian:bookworm-slim and linux-x64-musl/arm64-musl on alpine:3.20 OK (4/4).",
+     "`npx vitest run tests/native` 73/73 exit 0;",
+     "`journeyGNativeOps` + `packageArtifact` 41 pass/1 skipped exit 0.",
+     "Windows x64/arm64 built via cargo-xwin, NOT executed (no Windows host).",
+     "Binaries are locally built (zigbuild glibc 2.17), not CI-built."
+    ]
+   }
+  },
+  {
+   "item": "V5-16:189",
+   "commit": "97672b735e5f1e23bc80726df6278d01bb7f79fa",
+   "date": "2026-12-06T18:57:25+07:00",
+   "subject": "V5-16: cargo CI, specific native install reasons, prebuild parity",
+   "files": [
+    {
+     "file": ".github/workflows/native-rust-ci.yml",
+     "added": 46,
+     "removed": 0
+    },
+    {
+     "file": "src/core/runInstallPipeline.js",
+     "added": 1,
+     "removed": 1
+    },
+    {
+     "file": "src/native/prebuilds.js",
+     "added": 7,
+     "removed": 0
+    },
+    {
+     "file": "tests/native/prebuildsInstall.test.js",
+     "added": 30,
+     "removed": 0
+    }
+   ],
+   "matrix": {
+    "commit": "7b2af942e5827117d1fbb4329bd57bd145af0669",
+    "date": "2026-12-06T18:57:51+07:00",
+    "row": "V5-16",
+    "added": [
+     "8 prebuilt targets (discover/hash/grep/strip).",
+     "`97672b73`: `.github/workflows/native-rust-ci.yml` (fmt/clippy advisory, `cargo test` blocking, ubuntu+macos;",
+     "manual-trigger per repo CI policy);",
+     "install reports `package-root-missing`/`project-root-missing`/`package-root-invalid` with English detail;",
+     "manifest↔artifact sha/size/version parity test (8 targets).",
+     "Consumer detection: `.rs` indexed, Cargo.toml parsed, entry points recognised (rg evidence in commit report).",
+     "cargo not installed locally (CI run unproven here);",
+     "no cargo verification adapter (T16b running);",
+     "Rust symbol extraction untested (T16b).",
+     "T16b |"
+    ]
+   }
+  },
+  {
+   "item": "V5-16:220",
+   "commit": "79e90902a5ce8f960aeb510ccfacc1cb0b96104f",
+   "date": "2026-12-06T19:04:36+07:00",
+   "subject": "V5-16: Rust verification (cargo adapter) and symbol extraction coverage",
+   "files": [
+    {
+     "file": "src/index/verificationPlan.js",
+     "added": 66,
+     "removed": 1
+    },
+    {
+     "file": "template_project/.claude/ukit/index/lib/index-core.mjs",
+     "added": 8,
+     "removed": 0
+    },
+    {
+     "file": "template_project/.claude/ukit/index/test-batches-adapters.mjs",
+     "added": 138,
+     "removed": 1
+    },
+    {
+     "file": "template_project/.claude/ukit/index/test-batches.mjs",
+     "added": 2,
+     "removed": 1
+    },
+    {
+     "file": "tests/index/polyglotRust.test.js",
+     "added": 40,
+     "removed": 0
+    },
+    {
+     "file": "tests/index/verificationPlanCargo.test.js",
+     "added": 50,
+     "removed": 0
+    },
+    {
+     "file": "tests/scripts/testBatchesCargo.test.js",
+     "added": 91,
+     "removed": 0
+    }
+   ],
+   "matrix": {
+    "commit": "f4d973bc72867124f13e1185d2ec67c8f0e62009",
+    "date": "2026-12-06T19:04:54+07:00",
+    "row": "V5-16",
+    "added": [
+     "T16b: `verificationPlan` detects Cargo.toml, maps `.rs` → `cargo test -p <crate> [--test <name>|<module>]`;",
+     "`test-batches` cargo adapter (discovery, libtest parse, exit 101→failed-run);",
+     "Rust extractor adds `const`/`static`/`macro_rules!` (tests: 35 new, index+testBatches 2332 pass).",
+     "cargo not installed locally — CI workflow and cargo adapter proven only on fixtures/sample output;",
+     "index schema not bumped (old Rust caches lack const/macro rows until re-index).",
+     "T22 (CI run on candidate) |"
+    ]
+   }
+  }
+ ]
+}

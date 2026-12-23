@@ -1,0 +1,34 @@
+{
+ "purpose": "Outcomes expected of scripts/e2e/v5-b48-update-journey.mjs, written and committed before its first run. tests/trace/b48/l4-update-journey*.test.js compare the capture with this file.",
+ "routes": {
+  "v4": { "predecessor": "4.0.1", "updateExit": 0, "projectVersion": "candidate", "globalVersion": "candidate" },
+  "latest": { "predecessor": "5.2.83", "updateExit": 0, "projectVersion": "candidate", "globalVersion": "candidate" }
+ },
+ "owner": {
+  "ownerFilesChanged": 0,
+  "ownerSettingsKept": true,
+  "claudeMdSectionKept": true,
+  "editedManagedFile": "replaced by the shipped content, with at least one backup holding the exact owner bytes",
+  "memoryRecallAfterUpdate": "names the approved rule; the unapproved draft is not presented as a rule",
+  "customSkillRouted": true
+ },
+ "tasks": {
+  "activeGoalSame": true, "milestonesSame": true, "jobPidAlive": true, "jobStillRunning": true,
+  "stopKept": true, "publishRefusedAfterStop": true, "dispatchRefusedAfterStop": true,
+  "endEventsAfterSameNoticeTwice": 1
+ },
+ "assets": {
+  "missingOnDisk": 0, "unledgeredHookScripts": 0, "missingHookScripts": 0, "duplicateHooks": 0, "journalLeft": "absent",
+  "adapters": [".claude", ".codex", ".omp"], "retiredFilesLeftOnDisk": 0, "differsFromFreshInstall": "only files that carry owner content"
+ },
+ "secondUpdate": { "exit": 0, "contentChanged": 0, "createCount": 0, "updateCount": 0, "extraBackups": 0 },
+ "changedInput": { "exit": 0, "ownerValueKept": "owner-9999", "secondOwnerEditBackedUp": true, "newStopKept": true },
+ "interrupted": { "points": ["npm", "apply", "prune"], "killedExit": "not 0", "rerunExit": 0, "projectVersion": "candidate", "journalAfter": "absent", "ownerFilesChanged": 0, "differsFromCleanInstall": "only files that carry owner content" },
+ "failed": { "updateExit": "not 0", "projectFilesChanged": 0, "globalVersion": "5.2.83", "retryExit": 0, "finalVersion": "candidate" },
+ "native": {
+  "selectedEqualsPackaged": true, "hashMatchesSource": true, "corruptedBinaryRuns": false, "corruptedReason": "checksum-mismatch",
+  "reinstallRepairs": true, "corruptedPackageInstallExit": 0, "corruptedPackageReason": "checksum-mismatch", "disabledUsesJavaScript": true
+ },
+ "missingOwnershipRecord": "the shipped commands name the missing or unreadable install record and the command that restores it; they never report it as passing",
+ "timing": { "samplesPerSide": 3, "claim": "none in advance; the comparison states whatever is measured" }
+}

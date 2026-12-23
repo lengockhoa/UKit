@@ -423,13 +423,6 @@ const runGates = async () => {
 export const gatesDrive = memoizeAsync(runGates);
 
 // --- pack drive: real npm pack -> extracted installed copy (packaging + adapter behavior) -------
-const CHILD_CAPTURE_INSTALLED_SRC = `
-const installedUrl = process.env.B43_INSTALLED_SC_URL;
-const mod = await import(installedUrl);
-const cap = mod.captureResource(process.env.B43_CAP_REF || 'installed captureResource');
-console.log('B43_JSON:' + JSON.stringify(cap));
-`;
-
 // Source-side captureResource in its own child process (the fair peer of the installed-side capture).
 const CHILD_CAPTURE_SOURCE_SRC = `
 const mod = await import(process.env.B43_SOURCE_SC_URL);
@@ -440,70 +433,6 @@ export const sourceChildCapture = (label) => runEsmDriver(CHILD_CAPTURE_SOURCE_S
   B43_SOURCE_SC_URL: pathToFileURL(path.join(ROOT, 'scripts', 'bench', 'speed-compare.mjs')).href,
   B43_CAP_REF: label,
 }).rec;
-
-const runPackDrive = async () => {
-  const tracker = tmpTracker();
-  const dest = tracker.root('pack-dest');
-  const packRes = spawnSync('npm', ['pack', '--json', '--pack-destination', dest], { cwd: ROOT, encoding: 'utf8', timeout: 240000, maxBuffer: 64 * 1024 * 1024 });
-  must(packRes.status === 0, `npm pack --json failed: ${tail(packRes.stderr)}`);
-  const packJson = JSON.parse(packRes.stdout)[0];
-  const tgz = path.join(dest, packJson.filename);
-  must(fs.existsSync(tgz), `packed tarball missing: ${tgz}`);
-  const extract = tracker.root('pack-extract');
-  const tar = spawnSync('tar', ['-xzf', tgz, '-C', extract], { encoding: 'utf8', timeout: 120000 });
-  must(tar.status === 0, `tar -xzf failed: ${tail(tar.stderr)}`);
-  const pkgDir = path.join(extract, 'package');
-  const installedPkg = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8'));
-  const sourcePkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-
-  const installedScPath = path.join(pkgDir, 'scripts', 'bench', 'speed-compare.mjs');
-  const bytesEqual = fs.readFileSync(installedScPath).equals(fs.readFileSync(path.join(ROOT, 'scripts', 'bench', 'speed-compare.mjs')));
-
-  // Packaging integrity the source tree cannot show: the packed prebuilds manifest + binary parity.
-  const manifest = JSON.parse(fs.readFileSync(path.join(pkgDir, 'prebuilds', 'manifest.json'), 'utf8'));
-  const binPath = path.join(pkgDir, 'prebuilds', 'darwin-arm64', 'ukit-native');
-  const binSha = crypto.createHash('sha256').update(fs.readFileSync(binPath)).digest('hex');
-  const manifestShaMatch = manifest.targets?.['darwin-arm64']?.sha256 === binSha;
-
-  // The installed gate module actually executes (caller resolution by execution, not by name).
-  const instUrl = pathToFileURL(installedScPath).href;
-  const inst = await import(instUrl);
-  const installedGateRun = inst.speedClaim({ claim: 'b43 lane4 installed-module execution probe', baseline: null, candidate: null });
-  const installedVariability = inst.variability([12, 14, 13]);
-
-  // captureResource through the INSTALLED module in the measured side's own child process.
-  const capRef = `captureResource via installed scripts/bench/speed-compare.mjs (packed layout ${packJson.filename})`;
-  const cap = runEsmDriver(CHILD_CAPTURE_INSTALLED_SRC, { B43_INSTALLED_SC_URL: instUrl, B43_CAP_REF: capRef }).rec;
-
-  // Adapter behavior through the installed package: real prebuild install into a temp consumer project.
-  const instPrebuildsUrl = pathToFileURL(path.join(pkgDir, 'src', 'native', 'prebuilds.js')).href;
-  const instPre = await import(instPrebuildsUrl);
-  const consumer = tracker.root('consumer');
-  const install1 = await instPre.installNativePrebuild({ packageRoot: pkgDir, projectRoot: consumer });
-  const loaderManifestPath = path.join(consumer, '.claude', 'ukit', 'native', 'manifest.json');
-  const loaderManifest = JSON.parse(fs.readFileSync(loaderManifestPath, 'utf8'));
-  const loaderBin = path.join(consumer, '.claude', 'ukit', 'native', 'ukit-native');
-  const loaderShaMatch = loaderManifest.sha256 === crypto.createHash('sha256').update(fs.readFileSync(loaderBin)).digest('hex');
-  const install2 = await instPre.installNativePrebuild({ packageRoot: pkgDir, projectRoot: consumer });
-
-  const out = {
-    tgzName: packJson.filename,
-    version: installedPkg.version,
-    sourceVersion: sourcePkg.version,
-    bytesEqual,
-    manifest: { protocol: manifest.protocol, darwinArm64ShaMatch: manifestShaMatch, manifestVersion: manifest.version ?? null },
-    installedGateRun: { status: installedGateRun.status, prerequisite: installedGateRun.prerequisite ?? null },
-    installedVariability: { n: installedVariability.n, median: installedVariability.median, status: installedVariability.status },
-    childCapture: { peakRssBytes: cap.peakRssBytes, cpuUserMs: cap.cpuUserMs, cpuSystemMs: cap.cpuSystemMs, operationRef: cap.operationRef },
-    install: { status: install1.status, key: install1.key, reason: install1.reason ?? null, loaderManifest, loaderShaMatch },
-    install2: { status: install2.status },
-    paths: { installedSpeedCompare: installedScPath, installedPrebuildsModule: path.join(pkgDir, 'src', 'native', 'prebuilds.js') },
-    environment: environment(),
-  };
-  tracker.clear();
-  return out;
-};
-export const packDrive = memoizeAsync(runPackDrive);
 
 // --- native drive: real native-parity bench + real source-level prebuild install ---------------
 const runNativeDrive = async () => {

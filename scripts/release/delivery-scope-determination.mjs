@@ -20,7 +20,7 @@
 // Default evidence pointer: docs/release/evidence/v5-batch34-closures.json (the audited batch-34
 // closure doc the apply script commits); override with --evidence if the flip lands elsewhere.
 import crypto from 'node:crypto';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -36,7 +36,8 @@ export const V5_SLICES = Object.freeze(
 
 export const DEFAULT_EVIDENCE = 'docs/release/evidence/v5-batch34-closures.json';
 export const DRIVING_TEST = 'tests/trace/b34/p-delivery-scope.test.js';
-export const LEDGER_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../docs/release/v5-trace');
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+export const LEDGER_DIR = path.join(REPO_ROOT, 'docs/release/v5-trace');
 // The determination (461) and its carry-forward (462) cannot be their own open work.
 const SELF_ITEMS = new Set(['461', '462']);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -58,7 +59,8 @@ export function readSliceState(ws, ledgerDir = LEDGER_DIR, root = ROOT) {
   try { text = readFileSync(path.join(ledgerDir, `${ws}.json`), 'utf8'); } catch { fail(`no ledger for ${ws} in ${ledgerDir} — its scope is unknown`); }
   const { requirements: rows, refs = {} } = JSON.parse(text);
   if (!Array.isArray(rows) || rows.length === 0) fail(`ledger ${ws} has no requirements`);
-  const closed = (r) => r.status === 'done' || r.status === 'n/a';
+  const closed = (r) => r.status === 'done' || r.status === 'na' || r.status === 'n/a'; // the ledger writes 'na'
+  const cites = [...new Set(rows.filter(closed).flatMap((r) => r.evidence ?? []).map((id) => String(refs[id] ?? id).split('#')[0]))].sort();
   // The proof that is carried: every test, doc or file an accepted row cites, read in this checkout now. A row whose proof is
   // gone (file removed, test renamed) is carried as open work. Commit refs are history, not proof of the current tree.
   const files = new Set(); const unproved = []; const resolve = makeResolver?.(root);
@@ -68,10 +70,16 @@ export function readSliceState(ws, ledgerDir = LEDGER_DIR, root = ROOT) {
     else for (const ref of cited) files.add(ref.slice(ref.indexOf(':') + 1).split('#')[0]);
   }
   const digest = crypto.createHash('sha256');
-  for (const f of [...files].sort()) digest.update(`${f}\0`).update(readFileSync(path.join(root, f)));
+  // A row may cite a folder: then every file in it is part of the proof.
+  const inside = (f) => (statSync(path.join(root, f)).isDirectory() ? readdirSync(path.join(root, f)).flatMap((n) => inside(`${f.replace(/\/$/, '')}/${n}`)) : [f]);
+  for (const f of [...files].flatMap(inside).sort()) digest.update(`${f}\0`).update(readFileSync(path.join(root, f)));
   return {
     total: rows.length,
     accepted: rows.filter(closed).length,
+    // the proof the accepted rows rest on, so the release carries it and not only a count
+    cites,
+    // a proof file that is no longer in the tree is named, never carried as if it still proved something
+    missingProof: cites.filter((p) => /^(?:test|doc):/.test(p) && !existsSync(path.join(root, p.slice(p.indexOf(':') + 1)))),
     openItems: rows.filter((r) => !closed(r) && !SELF_ITEMS.has(String(r.id))).map((r) => `${ws}:${r.id}`),
     ledgerSha256: crypto.createHash('sha256').update(text).digest('hex'),
     proof: resolve ? { files: files.size, sha256: digest.digest('hex'), unproved } : null, // null: not readable here
@@ -126,13 +134,13 @@ export function buildDeliveryScopeDetermination({
     const state = readSliceState(ws, ledgerDir);
     if (isFinal && state.openItems.length) fail(`${ws} cannot be final: ${state.openItems.length} open row(s), first ${state.openItems[0]}`);
     if (isFinal && !state.proof) fail(`${ws} cannot be final: its proof can only be read in the repository`);
-    if (isFinal && state.proof.unproved.length) fail(`${ws} cannot be final: the proof of ${state.proof.unproved.length} accepted row(s) is gone, first ${state.proof.unproved[0]}`);
+    if (isFinal && (state.proof.unproved.length || state.missingProof.length)) fail(`${ws} cannot be final: the proof of ${state.proof.unproved.length} accepted row(s) is gone, first ${state.proof.unproved[0] ?? 'none'}; ${state.missingProof.length} accepted proof file(s) missing${state.missingProof.length ? `, first ${state.missingProof[0]}` : ''}`);
     return {
       workstream: ws,
       determination: isFinal ? 'final-delivery' : 'carried-forward',
       reason: isFinal ? FINAL_REASON(ws) : CARRIED_FORWARD_REASON(ws),
       ...(isFinal ? { authorization: assertAuthorized(ws, authorization, { version, candidate }) } : {}),
-      accepted: { rows: state.accepted, total: state.total, ledgerSha256: state.ledgerSha256 },
+      accepted: { rows: state.accepted, total: state.total, ledgerSha256: state.ledgerSha256, proof: state.cites, missingProof: state.missingProof },
       openItems: state.openItems,
       proof: state.proof,
       // tied-to-candidate fields, present in EVERY entry

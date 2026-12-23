@@ -53,7 +53,7 @@ export function buildBuckets(g, items, prompts) {
   return {
     objective: first ? { promptId: first.promptId, text: first.text.slice(0, 300) } : { promptId: null, text: '' },
     facts: facts.slice(-40), hypotheses: hypotheses.slice(-20), pending, restrictions,
-    activeReqIds: live.map((r) => r.id).slice(0, 60),
+    activeReqIds: live.map((r) => r.id).slice(0, 60), activeReqCount: live.length,
     decisions: items.decisions.slice(-30).map((d) => ({ id: d.id, text: d.text, status: d.status || 'accepted' })),
     assumptions: items.assumptions.slice(-20).map((a) => ({ id: a.id, text: a.text })),
     failures: items.failures.slice(-20).map((f) => ({ id: f.id, text: f.text })),

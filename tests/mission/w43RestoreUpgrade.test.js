@@ -162,6 +162,9 @@ describe('upgrade with unfinished work', () => {
   it('an old-format plan cache is rebuilt from the untouched log and in-flight work keeps its owner and operation', async () => {
     const { c, a, goalId } = await unfinished();
     const before = fs.readFileSync(eventsFile(c), 'utf8');
+    plan(c); // the product writes its own format first
+    const { v: version } = JSON.parse(fs.readFileSync(_planFoldFile(c.projectRoot, c.missionId), 'utf8'));
+    expect(version).toBeGreaterThan(1);
     fs.writeFileSync(_planFoldFile(c.projectRoot, c.missionId), JSON.stringify({ v: 1, seq: 999, anchorId: 'x', state: { milestones: [], jobs: [] } }));
     fs.writeFileSync(path.join(missionDir(c.projectRoot, c.missionId), 'goal-fold.json'), JSON.stringify({ v: 0, seq: 5, sessions: {} }));
     const st = plan(c);
@@ -169,7 +172,7 @@ describe('upgrade with unfinished work', () => {
     expect(st.mutations).toEqual([expect.objectContaining({ id: 'tag-1', action: 'git tag v1.0.0', head: 'h1', status: 'unknown' })]);
     expect(goalStatus(c.projectRoot, c.missionId, c.sessionKey)).toMatchObject({ goalId, dispatches: [{ toolUseId: 'w1', taskId: a.task, status: 'running' }] });
     expect(fs.readFileSync(eventsFile(c), 'utf8')).toBe(before); // old state preserved byte for byte
-    expect(JSON.parse(fs.readFileSync(_planFoldFile(c.projectRoot, c.missionId), 'utf8')).v).toBe(3);
+    expect(JSON.parse(fs.readFileSync(_planFoldFile(c.projectRoot, c.missionId), 'utf8')).v).toBe(version);
   });
 
   // V5-08 #204

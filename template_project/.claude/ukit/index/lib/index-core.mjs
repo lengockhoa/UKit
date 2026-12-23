@@ -66,12 +66,7 @@ export class IndexBuildLockTimeoutError extends Error {
   }
 }
 
-// Upper bound on in-flight filesystem stat calls during discovery: git
-// candidate stats and the non-git fallback walk share this fixed pool.
-// The previous `Promise.all(candidates.map(stat))` produced one unbounded
-// promise per candidate, so a 10k-file listing held 10k concurrent stats
-// (descriptors + scheduler pressure) at once. With the pool, peak in-flight
-// I/O stays flat no matter the repository size.
+// In-flight filesystem calls during discovery; one stat per candidate at once held 10k descriptors.
 export const INDEX_IO_CONCURRENCY = 64;
 
 // Typed cancellation failure for build phases beyond discovery (stat pools,
@@ -88,13 +83,8 @@ export class IndexCancelledError extends Error {
   }
 }
 
-// Fixed-concurrency worker pool over `items`. At most `limit` workers run at
-// once, so in-flight I/O never scales with the item count. Each worker
-// re-checks `signal` BEFORE claiming its next item, so an abort leaves queued
-// work unstarted and the promise rejects with IndexCancelledError. A worker
-// rejection maps that one item to `null` while the remaining items still
-// process — a single failing stat/read can never hang or kill the pool.
-// Returns results in `items` order (null for failed items).
+// Fixed-size worker pool; results in `items` order. An abort rejects with IndexCancelledError
+// before new work starts; one failed item is `null` and never stops the rest.
 export async function mapLimit(items, limit, worker, signal = null, phase = 'map') {
   const concurrency = Math.max(1, Math.floor(Number(limit)) || 1);
   const results = new Array(items.length);
@@ -153,15 +143,7 @@ const CODE_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '
 const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
-// v9: symbols.json gains global-registered ('global') and Vue 'method' rows,
-// SQL 'column' rows with parent/schema, and calls.json gains per-object SQL
-// reference records — a v8 cached artifact must not be reused for unchanged
-// files or the new extractions silently vanish.
-// v10: symbols.json gains unexported function/class ('local-function', 'local-class'),
-// function-expression consts, class 'method' rows and TS interface/enum/type ('type') rows.
-// v12: file records and the source fingerprint carry a content sha256, so an
-// edit that keeps size and mtime is no longer served from a stale index.
-// v14: class 'method' rows carry parent (owning class) so same-named methods of two classes in one file are both indexed.
+// Bump whenever extraction output changes, so older artifacts are never reused.
 export const INDEX_SCHEMA_VERSION = 14;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
@@ -408,12 +390,8 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   const absoluteRoot = path.resolve(rootDir);
   const indexDir = getIndexDir(absoluteRoot);
 
-  // Incremental fast path (TASK-023): validated changed-file hints let an
-  // existing, schema-current index absorb the change set without a full
-  // repository discovery. Every unsafe hint, and every previous artifact that
-  // cannot be merged, falls back to the bounded full path below — correctness
-  // wins over the optimization, and incremental output must stay equivalent to
-  // a clean full rebuild.
+  // Fast path: validated hints merge into a schema-current index; anything unsafe takes the
+  // full path below. The output must equal a clean rebuild.
   const changedHintPlan = normalizeChangedFileHints(changedFiles);
   let incrementalFallbackReason = changedHintPlan && !changedHintPlan.ok
     ? 'unsafe-changed-file-hints'
@@ -435,10 +413,17 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     }
   }
 
-  const previousFilesArtifact = await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.files);
-  const canReusePrevious = previousFilesArtifact?.schemaVersion === INDEX_SCHEMA_VERSION;
+  const previousFilesArtifact = await readArtifactWithDigest(absoluteRoot, INDEX_ARTIFACTS.files);
+  // files.json says which parsed rows are current, and each artifact is reused only when it is the one that build published.
+  const recordedDigests = previousFilesArtifact.artifact ? await recordedDigestsOf(absoluteRoot, await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.meta)) : null;
+  const readOwn = async (name) => ownArtifact(recordedDigests, name, await readArtifactWithDigest(absoluteRoot, name));
+  const previousFiles = ownArtifact(recordedDigests, INDEX_ARTIFACTS.files, previousFilesArtifact);
+  const canReusePrevious = previousFiles?.schemaVersion === INDEX_SCHEMA_VERSION;
+  if (previousFilesArtifact.artifact && !previousFiles) {
+    incrementalFallbackReason ??= recordedDigests ? 'previous-artifacts-not-from-one-build' : 'previous-artifacts-without-digests';
+  }
   const previousCodeFileRecords = canReusePrevious
-    ? (previousFilesArtifact.items ?? []).filter((item) => CODE_EXTENSIONS.has(item?.ext))
+    ? (previousFiles.items ?? []).filter((item) => CODE_EXTENSIONS.has(item?.ext))
     : [];
 
   const previousCodeMetaByPath = new Map(
@@ -481,7 +466,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     .filter(Boolean)
     .sort((a, b) => a.filePath.localeCompare(b.filePath));
   const canReuseFilesArtifact = canReusePrevious
-    && areFileRecordSnapshotsEqual(previousFilesArtifact?.items ?? [], fileRecords);
+    && areFileRecordSnapshotsEqual(previousFiles?.items ?? [], fileRecords);
 
   const codeFiles = fileRecords.filter((f) => CODE_EXTENSIONS.has(f.ext));
   const symbols = [];
@@ -510,9 +495,9 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
 
   if (reusableCodeFiles.length > 0) {
     const [previousSymbolsArtifact, previousImportsArtifact, previousCallsArtifact] = await Promise.all([
-      readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.symbols),
-      readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.imports),
-      readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.calls),
+      readOwn(INDEX_ARTIFACTS.symbols),
+      readOwn(INDEX_ARTIFACTS.imports),
+      readOwn(INDEX_ARTIFACTS.calls),
     ]);
     canReuseParsedArtifacts = previousSymbolsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
       && previousImportsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
@@ -533,6 +518,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
         reusedCodeFileCount += 1;
       }
     } else {
+      incrementalFallbackReason ??= 'previous-artifacts-not-from-one-build';
       filesToParse = codeFiles.map((file) => file.filePath);
     }
   }
@@ -574,9 +560,9 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   }
 
   const canReuseTestsMapCandidate = canReusePrevious
-    && haveStableTrackedFileIdentities(previousFilesArtifact?.items ?? [], fileRecords);
+    && haveStableTrackedFileIdentities(previousFiles?.items ?? [], fileRecords);
   const previousTestsMapArtifact = canReuseTestsMapCandidate
-    ? await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.testsMap)
+    ? await readOwn(INDEX_ARTIFACTS.testsMap)
     : null;
   const canReuseTestsMap = canReuseTestsMapCandidate
     && previousTestsMapArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
@@ -586,7 +572,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     : buildTestsMap(fileRecords);
   const bugIndexSnapshot = await readBugIndexSnapshot(absoluteRoot);
   const previousHotspotsArtifact = canReusePrevious
-    ? await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.hotspots)
+    ? await readOwn(INDEX_ARTIFACTS.hotspots)
     : null;
   const canReuseHotspots = previousHotspotsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(previousHotspotsArtifact.items)
@@ -600,7 +586,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     && filesToParse.length === 0
     && codeFiles.every((file) => previousCodeMetaByPath.has(file.filePath));
   const previousArchetypesArtifact = canReuseArchetypesCandidate
-    ? await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.archetypes)
+    ? await readOwn(INDEX_ARTIFACTS.archetypes)
     : null;
   const canReuseArchetypes = canReuseArchetypesCandidate
     && previousArchetypesArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
@@ -619,8 +605,8 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     && haveStableTrackedFileIdentities(previousCodeFileRecords, codeFiles);
   const [previousRelationsArtifact, previousAnalogsArtifact] = canReuseGraphArtifactsCandidate
     ? await Promise.all([
-        readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.relations),
-        readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.analogs),
+        readOwn(INDEX_ARTIFACTS.relations),
+        readOwn(INDEX_ARTIFACTS.analogs),
       ])
     : [null, null];
   const importAliasState = needsAliasContext
@@ -693,33 +679,36 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     RELATED_TEST_LOOKUP_CACHE.delete(absoluteRoot);
   }
   await fs.mkdir(indexDir, { recursive: true });
+  // What is not written below was read and matched above, so its recorded digest stays true.
+  const artifactDigests = Object.fromEntries(Object.values(INDEX_ARTIFACTS).filter((name) => recordedDigests?.[name]).map((name) => [name, recordedDigests[name]]));
   if (!canReuseFilesArtifact) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: fileRecords });
+    artifactDigests[INDEX_ARTIFACTS.files] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: fileRecords });
   }
   if (!canReuseAllParsedArtifacts) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: symbols });
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.imports, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: imports });
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.calls, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: calls });
+    artifactDigests[INDEX_ARTIFACTS.symbols] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: symbols });
+    artifactDigests[INDEX_ARTIFACTS.imports] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.imports, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: imports });
+    artifactDigests[INDEX_ARTIFACTS.calls] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.calls, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: calls });
   }
   if (!canReuseTestsMap) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.testsMap, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: testsMap });
+    artifactDigests[INDEX_ARTIFACTS.testsMap] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.testsMap, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: testsMap });
   }
   if (!canReuseHotspots) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.hotspots, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: bugIndexSnapshot, items: hotspots });
+    artifactDigests[INDEX_ARTIFACTS.hotspots] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.hotspots, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: bugIndexSnapshot, items: hotspots });
   }
   if (!canReuseArchetypes) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: archetypes });
+    artifactDigests[INDEX_ARTIFACTS.archetypes] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: archetypes });
   }
   if (!canReuseRelations) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.relations, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: relations });
+    artifactDigests[INDEX_ARTIFACTS.relations] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.relations, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: relations });
   }
   if (!canReuseAnalogs) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: analogs });
+    artifactDigests[INDEX_ARTIFACTS.analogs] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: analogs });
   }
   await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.meta, {
     schemaVersion: INDEX_SCHEMA_VERSION,
     generatedAt,
     sourceFingerprint,
+    artifactDigests,
     // Item counts let a later incremental update prove the artifacts it reuses
     // were not truncated between builds (TASK-023 review, important #2).
     artifactItemCounts: {
@@ -766,27 +755,13 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
 }
 
 // ── Incremental refresh (TASK-023) ──
-//
-// `changedFiles` hints let refresh skip repository discovery entirely: the
-// caller (a watcher or git-status driven hook) asserts which paths changed and
-// the update merges exactly those paths into the existing artifacts. The path
-// is taken only when EVERY gate holds:
-//   - every hint is a safe project-relative path (no absolute form, no `..`
-//     segment, no NUL byte), deduplicated and normalized;
-//   - the previous meta/files/symbols/imports/calls/relations artifacts all
-//     carry the current schema version and a source fingerprint to refresh;
-//   - every stat and read resolves unambiguously (ENOENT means deletion,
-//     anything else means "unknown" and falls back to full discovery);
-//   - every existing hint still resolves (through `realpath`) to a target
-//     inside the resolved root, so a symlink cannot pull external content into
-//     the index that a clean discovery would have excluded;
-//   - every reused artifact is a well-formed item array whose entries stay
-//     contained in the files artifact, so a truncated artifact cannot make the
-//     merge publish a partial artifact.
-// Style files need one extra gate: discovery lists them but files.json never
-// tracks them, so the previous style list only survives inside the relations
-// artifact's source snapshot — without it the refreshed fingerprint could not
-// match a clean rebuild.
+// `changedFiles` hints merge exactly those paths into the existing artifacts, without
+// discovery, only when EVERY gate holds: each hint is a safe relative path; the previous
+// artifacts carry the current schema and a source fingerprint; every stat/read resolves
+// (ENOENT = deletion, else full discovery); every hint's realpath stays inside the root;
+// every reused artifact is a well-formed, contained item array.
+// Style files are not in files.json, so the previous style list must survive in the
+// relations artifact's source snapshot, or the fingerprint could not match a clean rebuild.
 
 function normalizeChangedFileHints(changedFiles) {
   if (!Array.isArray(changedFiles) || changedFiles.length === 0) {
@@ -885,14 +860,9 @@ function isValidCoveredItems(items, fileRecords, keyFn) {
 // torn or corrupted artifact set lands on the build summary as
 // incrementalFallbackReason rather than silently forcing 'full' forever.
 
-// Stat every hinted path and classify it as an upsert, a removal, or — for
-// extensions discovery never indexes — a no-op. Returns null when a hint
-// cannot be resolved unambiguously so the caller falls back to full discovery.
-//
-// Containment is re-checked against the RESOLVED root for every hint that still
-// exists: `fs.stat` and `fs.readFile` both follow symlinks, so the lexical check
-// alone would let `src/escape.js -> /outside/secret.js` pull external content
-// into an incremental update that a clean discovery excludes.
+// Stat every hinted path: upsert, removal, or no-op for extensions discovery never indexes.
+// Returns null when a hint is ambiguous (the caller runs full discovery). Containment is
+// re-checked on the RESOLVED path: stat and readFile follow symlinks out of the root.
 async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsByPath) {
   const upserts = new Map();
   const removals = new Set();
@@ -1014,12 +984,8 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.analogs),
   ]);
 
-  // A schema version matching is not enough: the merge reuses these items
-  // verbatim, so each artifact must still be a well-formed item array whose
-  // entries belong to the files artifact, at the item count the meta artifact
-  // recorded when it was published. A schema-current but truncated
-  // symbols.json would otherwise cause the update to publish only the changed
-  // file's symbols and silently drop every unchanged file's.
+  // Reused items are merged verbatim: each artifact must be well-formed and hold the item
+  // count meta recorded, or a truncated file would silently drop unchanged symbols.
   const artifactItemCounts = {
     [INDEX_ARTIFACTS.files]: filesArtifact?.items?.length ?? -1,
     [INDEX_ARTIFACTS.symbols]: symbolsArtifact?.items?.length ?? -1,
@@ -1059,6 +1025,11 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
         .join(', ');
   if (!countsRecorded || countMismatchDetail) {
     return { rejected: 'artifact-item-counts-mismatch', detail: countMismatchDetail };
+  }
+  const { recorded: recordedDigests, intact } = await intactArtifacts(absoluteRoot, metaArtifact);
+  const foreign = Object.keys(artifactItemCounts).filter((name) => !intact.has(name));
+  if (foreign.length > 0) {
+    return { rejected: recordedDigests ? 'previous-artifacts-not-from-one-build' : 'previous-artifacts-without-digests' };
   }
 
   const previousRecordsByPath = new Map(filesArtifact.items.map((item) => [item.filePath, item]));
@@ -1212,6 +1183,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   // Derived artifacts are recomputed in memory from the merged inputs — the
   // expensive work being avoided is discovery and re-parsing, not these pure
   const canReuseTestsMap = haveStableTrackedFileIdentities(filesArtifact.items, mergedFileRecords)
+    && intact.has(INDEX_ARTIFACTS.testsMap)
     && testsMapArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(testsMapArtifact.items);
   const testsMap = canReuseTestsMap ? testsMapArtifact.items : buildTestsMap(mergedFileRecords);
@@ -1219,6 +1191,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   const bugIndexSnapshot = await readBugIndexSnapshot(absoluteRoot);
 
   const canReuseHotspots = hotspotsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
+    && intact.has(INDEX_ARTIFACTS.hotspots)
     && Array.isArray(hotspotsArtifact.items)
     && areBugIndexSnapshotsEqual(hotspotsArtifact?.sourceSnapshot, bugIndexSnapshot);
   const hotspots = canReuseHotspots ? hotspotsArtifact.items : await buildHotspots(absoluteRoot, bugIndexSnapshot);
@@ -1230,6 +1203,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   const currentCodePaths = new Set(codeFiles.map((file) => file.filePath));
   const canReuseArchetypes = parsedFiles.length === 0
     && !recordsChanged
+    && intact.has(INDEX_ARTIFACTS.archetypes)
     && archetypesArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(archetypesArtifact.items)
     && codeFiles.every((file) => previousCodePaths.has(file.filePath))
@@ -1253,6 +1227,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     && areStringArraysEqual(relationsArtifact?.sourceSnapshot?.styleFiles, styleFilePaths)
     && arePathSnapshotsEqual(relationsArtifact?.sourceSnapshot?.importAliasSnapshot, styleSnapshot.importAliasSnapshot);
   const canReuseAnalogs = canReuseRelations
+    && intact.has(INDEX_ARTIFACTS.analogs)
     && analogsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
     && Array.isArray(analogsArtifact.items);
 
@@ -1297,30 +1272,31 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   // not replace any artifact.
   assertNotAborted(signal, 'publish');
   await fs.mkdir(indexDir, { recursive: true });
+  const artifactDigests = Object.fromEntries(Object.entries(recordedDigests).filter(([name]) => intact.has(name)));
   if (recordsChanged) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: mergedFileRecords });
+    artifactDigests[INDEX_ARTIFACTS.files] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: mergedFileRecords });
   }
   if (parsedArtifactsChanged) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: symbols });
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.imports, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: imports });
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.calls, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: calls });
+    artifactDigests[INDEX_ARTIFACTS.symbols] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: symbols });
+    artifactDigests[INDEX_ARTIFACTS.imports] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.imports, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: imports });
+    artifactDigests[INDEX_ARTIFACTS.calls] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.calls, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: calls });
   }
   if (!canReuseTestsMap) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.testsMap, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: testsMap });
+    artifactDigests[INDEX_ARTIFACTS.testsMap] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.testsMap, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: testsMap });
   }
   if (!canReuseHotspots) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.hotspots, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: bugIndexSnapshot, items: hotspots });
+    artifactDigests[INDEX_ARTIFACTS.hotspots] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.hotspots, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: bugIndexSnapshot, items: hotspots });
   }
   if (!canReuseArchetypes) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: archetypeItems });
+    artifactDigests[INDEX_ARTIFACTS.archetypes] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: archetypeItems });
   }
   if (!canReuseRelations) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.relations, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: relations });
+    artifactDigests[INDEX_ARTIFACTS.relations] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.relations, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: relations });
   }
   if (!canReuseAnalogs) {
-    await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: analogs });
+    artifactDigests[INDEX_ARTIFACTS.analogs] = await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, sourceSnapshot: styleSnapshot, items: analogs });
   }
-  if (stateChanged) {
+  if (stateChanged || Object.keys(artifactDigests).some((name) => artifactDigests[name] !== recordedDigests[name])) {
     // Refresh the fingerprint over the merged discovery view (tracked records
     // + persisted style list), so staleness detection agrees with a clean
     // rebuild of the same disk state.
@@ -1328,6 +1304,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
       schemaVersion: INDEX_SCHEMA_VERSION,
       generatedAt,
       sourceFingerprint: refreshedFingerprint,
+      artifactDigests,
       // Keep the truncation guard armed for the next incremental update: these
       // are the counts of the artifacts that now hold those items.
       artifactItemCounts: {
@@ -1900,12 +1877,7 @@ function safeSchemaArtifact(artifact) {
   return normalized.schemaVersion === INDEX_SCHEMA_VERSION ? normalized : { items: [] };
 }
 
-// The cache keys matched against this escaped value are produced by
-// JSON.stringify, which escapes control characters (\n, \b, \u00XX, lone
-// surrogates) on top of backslash/quote. Hand-escaping only \\ and \" means a
-// rootDir containing control characters never matches its own cache keys, so
-// clearIndexArtifactCache leaves stale results behind. Reuse JSON.stringify
-// itself and strip the surrounding quotes to stay in lockstep.
+// Cache keys come from JSON.stringify, so escape with it too (control characters included).
 function escapeJsonString(value) {
   return JSON.stringify(String(value)).slice(1, -1);
 }
@@ -3152,12 +3124,8 @@ function lineNumberForIndex(lineStarts, index) {
   return low + 1;
 }
 
-// Display string only, not a parse: scan forward from the start of the matched line to the
-// `)` that closes the parameter list, or to end-of-line when the line opens no paren. Depth
-// is tracked rather than stopping at the first `)`, otherwise a default-valued parameter
-// truncates mid-expression (`function f({ root = process.cwd() } = {})` would cut at the
-// `)` of `process.cwd()`). The scan is capped at 400 chars so a malformed file cannot walk
-// the whole buffer.
+// Display only: from the line start to the `)` that closes the parameter list (depth-tracked),
+// or end-of-line without a paren; at most 400 chars.
 function computeSignature(content, lineStartIndex) {
   const boundedEnd = Math.min(content.length, lineStartIndex + 400);
   let sliceEnd = boundedEnd;
@@ -3773,6 +3741,13 @@ export function stripCommentsStringAware(content) {
       continue;
     }
 
+    // Before appending: trimming `result` back made comments quadratic.
+    if (state === 'normal' && char === '/' && (next === '/' || next === '*')) {
+      state = next === '/' ? 'line-comment' : 'block-comment';
+      index += 1;
+      continue;
+    }
+
     result += char;
 
     if (state === 'single' || state === 'double' || state === 'template' || state === 'regex') {
@@ -3799,18 +3774,6 @@ export function stripCommentsStringAware(content) {
       continue;
     }
 
-    if (char === '/' && next === '/') {
-      result = result.slice(0, -1);
-      state = 'line-comment';
-      index += 1;
-      continue;
-    }
-    if (char === '/' && next === '*') {
-      result = result.slice(0, -1);
-      state = 'block-comment';
-      index += 1;
-      continue;
-    }
     if (char === "'") state = 'single';
     else if (char === '"') state = 'double';
     else if (char === '`') state = 'template';
@@ -3839,10 +3802,10 @@ async function prepareNativeStrips(absoluteRoot, filePaths) {
   return (await nativeStripFiles(absoluteRoot, plain, { maxBytes: NATIVE_STRIP_MAX_BYTES })) ?? new Map();
 }
 
-function extractImports(filePath, content, preStripped = null) {
+export function extractImports(filePath, content, preStripped = null) {
   const out = [];
   const stripped = preStripped ?? stripCommentsStringAware(content);
-  for (const match of stripped.matchAll(/(?:^|[;\n])\s*import\s*(?:[^'";]+?\s*from\s*)?['"]([^'"]+)['"]/g)) {
+  for (const match of stripped.matchAll(/(?:^|[;\n])[^\S\n]*import\s*(?:[^'";]+?\s*from\s*)?['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 'import' });
   }
   for (const match of stripped.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)) {
@@ -3851,10 +3814,10 @@ function extractImports(filePath, content, preStripped = null) {
   for (const match of stripped.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
     out.push({ from: filePath, to: match[1], kind: 'require' });
   }
-  for (const match of stripped.matchAll(/(?:^|[;\n])\s*export\s+(?:type\s+)?\{[^}]+\}\s*from\s*['"]([^'"]+)['"]/g)) {
+  for (const match of stripped.matchAll(/(?:^|[;\n])[^\S\n]*export\s+(?:type\s+)?\{[^}]+\}\s*from\s*['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 're-export' });
   }
-  for (const match of stripped.matchAll(/(?:^|[;\n])\s*export\s+\*(?:\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*)?\s*from\s*['"]([^'"]+)['"]/g)) {
+  for (const match of stripped.matchAll(/(?:^|[;\n])[^\S\n]*export\s+\*(?:\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*)?\s*from\s*['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 're-export-all' });
   }
   return out;
@@ -4169,13 +4132,72 @@ async function refreshEditGraph(rootDir, indexDigest, fileRecords, codeFiles, im
   });
 }
 
+// The artifacts are separate files, so a crash (or a power loss) between two renames leaves files from two builds side
+// by side. meta.json, written last, records the digest of every artifact that belongs to its build: an artifact that does
+// not match is from another build or damaged, and is neither reused nor served.
+function digestsOf(metaArtifact) {
+  const recorded = metaArtifact?.artifactDigests;
+  return recorded && typeof recorded === 'object' && !Array.isArray(recorded) ? recorded : null;
+}
+
+// An index of a version that recorded no digests: its artifacts are the ones no newer than its meta.json. A newer one was
+// written by a build that never got to replace meta.json, so it gets no digest and counts as foreign.
+async function recordedDigestsOf(rootDir, metaArtifact) {
+  const recorded = digestsOf(metaArtifact);
+  if (recorded || !metaArtifact?.generatedAt) return recorded;
+  const adopted = {};
+  await Promise.all(Object.entries(INDEX_ARTIFACTS).map(async ([key, name]) => {
+    if (key === 'meta') return;
+    const { artifact, digest } = await readArtifactWithDigest(rootDir, name);
+    adopted[name] = artifact?.generatedAt <= metaArtifact.generatedAt ? digest : null;
+  }));
+  return adopted;
+}
+
+const ownArtifact = (recorded, name, { artifact, digest }) => (artifact && digest === recorded?.[name] ? artifact : null);
+
+async function readArtifactWithDigest(rootDir, name) {
+  try {
+    const content = await fs.readFile(getArtifactPath(rootDir, name), 'utf8');
+    return { artifact: JSON.parse(content), digest: digestOf(content) };
+  } catch {
+    return { artifact: null, digest: null };
+  }
+}
+
+async function intactArtifacts(rootDir, metaArtifact) {
+  const recorded = await recordedDigestsOf(rootDir, metaArtifact);
+  if (!recorded) return { recorded: null, intact: new Set() };
+  const intact = new Set();
+  await Promise.all(Object.entries(INDEX_ARTIFACTS).map(async ([key, name]) => {
+    if (key === 'meta' || typeof recorded[name] !== 'string') return;
+    try {
+      if (digestOf(await fs.readFile(getArtifactPath(rootDir, name))) === recorded[name]) intact.add(name);
+    } catch {
+      // missing or unreadable: not intact
+    }
+  }));
+  return { recorded, intact };
+}
+
+async function hasForeignArtifact(rootDir, metaArtifact) {
+  const { recorded, intact } = await intactArtifacts(rootDir, metaArtifact);
+  return recorded !== null && Object.keys(recorded).some((name) => !intact.has(name));
+}
+
+function digestOf(content) {
+  return crypto.createHash('sha256').update(content).digest('hex');
+}
+
 async function writeArtifact(rootDir, artifactName, payload) {
   const artifactPath = getArtifactPath(rootDir, artifactName);
   const temporaryPath = `${artifactPath}.tmp-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
+  const content = JSON.stringify(payload, null, 2);
   try {
-    await fs.writeFile(temporaryPath, JSON.stringify(payload, null, 2));
+    await fs.writeFile(temporaryPath, content);
     await fs.rename(temporaryPath, artifactPath);
+    return digestOf(content);
   } catch (error) {
     try {
       await fs.rm(temporaryPath, { force: true });
@@ -4405,6 +4427,24 @@ function basenameStemTokens(filePath) {
   return tokens;
 }
 
+// In a query of several words, a word that is itself a compound identifier
+// (`JsonGraphStore _load`) names one symbol: the file declaring exactly that name
+// beats files that only share its token pieces.
+const NAMED_SYMBOL_BONUS = 3;
+let namedWordsQuery = null;
+let namedWords = new Set();
+function compoundIdentifierWords(rawQuery) {
+  if (rawQuery !== namedWordsQuery) {
+    const words = String(rawQuery ?? '').split(/[^\p{L}\p{N}_$]+/u).filter(Boolean);
+    namedWords = new Set(words.length < 2 ? [] : words
+      .filter((word) => /[a-z0-9][A-Z]|[^_]_[^_]/.test(word))
+      .map((word) => buildTextSearchDescriptor(word).compact)
+      .filter((compact) => compact.length >= 6));
+    namedWordsQuery = rawQuery;
+  }
+  return namedWords;
+}
+
 function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, searchDescriptor, tokenWeights = null }) {
   let score = 0;
   const reasons = [];
@@ -4443,8 +4483,18 @@ function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, search
     reasons.push('basename_covered');
   }
 
+  const namedSymbols = compoundIdentifierWords(rawQuery);
+  // One-character parts are not search tokens ('fn_7_3' -> 'fn'), so the compact form of such a name is
+  // too short or shared with its siblings; the name typed literally is still an exact hit, ahead of them.
+  const literalQuery = rawQuery.trim();
+  const lossyQuery = literalQuery.length >= 3 && literalQuery.replace(/[^\p{L}\p{N}]/gu, '').length > queryDescriptor.compact.length;
+
   const symbolHits = [];
   for (const symbolDescriptor of searchDescriptor.symbols) {
+    if (lossyQuery && symbolDescriptor.name === literalQuery) {
+      symbolHits.push({ score: (SYMBOL_EXACT_SCORE + 1) * (symbolDescriptor.local ? LOCAL_SYMBOL_FACTOR : 1), reasons: [`symbol_exact:${symbolDescriptor.name}`] });
+      continue;
+    }
     if (
       queryDescriptor.compact.length >= 4
       && symbolDescriptor.descriptor.compact === queryDescriptor.compact
@@ -4486,6 +4536,11 @@ function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, search
         symbolScore += 3;
         symbolReasons.push(`symbol_fuzzy:${symbolDescriptor.name}`);
       }
+    }
+
+    if (symbolContributed && namedSymbols.has(symbolDescriptor.descriptor.compact)) {
+      symbolScore += NAMED_SYMBOL_BONUS;
+      symbolReasons.push(`symbol_named:${symbolDescriptor.name}`);
     }
 
     if (symbolScore > 0) {
@@ -4566,11 +4621,8 @@ function groupBy(items, keyFn) {
 }
 
 // ── Symbol-level resolution ──
-// Ranks symbol rows against a (possibly misspelt or phrase-form) query:
-// exact > normalized (case/underscore/hyphen/camel-insensitive) > ordered
-// token/compact subsequence > bounded edit distance. Fuzzy-only results never
-// auto-substitute: they carry confidence 'fuzzy' and needsConfirmation, and any
-// tie inside `scoreMargin` marks the whole leading band ambiguous.
+// exact > normalized > ordered subsequence > bounded edit distance. Fuzzy results only suggest
+// (needsConfirmation); a tie inside `scoreMargin` marks the leading band ambiguous.
 export function resolveSymbolCandidates(query, symbols, { limit = 8, scoreMargin = 5 } = {}) {
   const normalizedQuery = String(query ?? '').trim();
   if (!normalizedQuery || !Array.isArray(symbols)) {
@@ -4691,15 +4743,15 @@ export async function querySymbolCandidates({ rootDir = process.cwd(), query, li
   const absoluteRoot = path.resolve(rootDir);
   const symbolsArtifact = await readArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols);
   const safeSymbolsArtifact = safeSchemaArtifact(symbolsArtifact);
-  return resolveSymbolCandidates(normalizedQuery, safeItems(safeSymbolsArtifact), { limit, scoreMargin });
+  const symbols = safeItems(safeSymbolsArtifact);
+  // `Owner.member` or `path/file.js:name`: the owner narrows same-named symbols; an owner that matches nothing is ignored.
+  const [, owner, name] = /^(.+?)(?:[.#]|::?)([\w$]+)$/.exec(normalizedQuery) ?? [];
+  const owned = owner ? symbols.filter((s) => s?.name === name && (s.parent === owner || `/${s.filePath}`.endsWith(`/${owner}`))) : [];
+  return resolveSymbolCandidates(owned.length ? name : normalizedQuery, owned.length ? owned : symbols, { limit, scoreMargin });
 }
 
 // ── Fallback source search (index unavailable) ──
-// Bounded ripgrep-first text search so query-index / impact-context can answer
-// from source when the index is missing or its rebuild fails. `rg` runs via
-// child_process when present; otherwise (or on rg failure) a bounded node
-// directory walk honors the same ignore-dir set as the index builder. Rows are
-// { filePath, line } and require EVERY query token to appear in the file.
+// ripgrep, else a bounded walk with the same ignored dirs; a file must hold EVERY query token.
 export const FALLBACK_SEARCH_IGNORE_DIRS = [
   'node_modules', '.git', '.cache', '.next', '.nuxt', '.output', '.vercel',
   '.turbo', '.yarn', 'dist', 'build', 'out', 'coverage', 'tmp', 'temp',
@@ -4709,6 +4761,7 @@ const FALLBACK_SEARCH_IGNORE_DIR_SET = new Set(FALLBACK_SEARCH_IGNORE_DIRS);
 const FALLBACK_SEARCH_EXTENSIONS = new Set([
   '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.sql', '.json',
   '.md', '.yaml', '.yml', '.sh', '.css', '.scss', '.sass', '.less', '.html',
+  '.py', '.rb', '.rs', '.go', '.java', '.kt', '.swift', '.php', '.cs', '.c', '.h', '.cpp', '.lua',
 ]);
 const FALLBACK_SEARCH_DEFAULTS = {
   maxFiles: 2000,
@@ -4992,13 +5045,9 @@ function areFileRecordSnapshotsEqual(previousRecords, nextRecords) {
   });
 }
 
-// Content identity for parse reuse. With a content hash on both sides the
-// bytes decide (a touch or checkout that keeps content keeps the parse; an
-// edit that keeps size+mtime is re-parsed). Files over MAX_CONTENT_HASH_BYTES
-// carry no hash and fall back to size+mtime.
-// V5-18:267 — name the basis a reuse decision actually used, matching
-// isSameFileContent: the digest decides when this record carries one; only
-// digest-less (over-cap) files fall back to size+mtime.
+// Parse reuse: the content digest decides when a record carries one; files over
+// MAX_CONTENT_HASH_BYTES carry none and fall back to size+mtime.
+// V5-18:267 — name the basis the reuse decision used.
 function reuseBasisFor(next) {
   return typeof next?.sha256 === 'string' && next.sha256
     ? 'file-digest-unchanged'
@@ -5245,11 +5294,8 @@ export function buildSearchDescriptor(value, { expandVietnameseAliases = false }
 }
 
 // ── Fuzzy identifier resolution ──
-// Shared by resolveSymbolCandidates and scoreDirectFileMatch's symbol_fuzzy
-// tier: camelCase/snake_case/kebab-case identifiers normalize to the same
-// folded token sequence, ordered subsequences bridge compacted queries
-// ('checknull' ⊂ check_if_is_null), and a bounded Damerau distance catches
-// misspellings ('custmer_code' → 'customer_code').
+// Any identifier casing folds to one token sequence; ordered subsequences and a bounded
+// Damerau distance catch compacted and misspelt names.
 
 export function normalizeIdentifierTokens(value) {
   return tokenizeFoldedText(foldTextForSearch(addCamelBoundaries(value)));
@@ -6018,15 +6064,10 @@ function normalizeTestStem(testBase) {
  * is self-tuning per layout and needs no configuration. Non-git projects fall
  * back to walking the root with the same exclusion rules.
  */
-// Discover project files under ONE top-level wall-clock deadline. `deadlineMs`
-// is a single ceiling divided across both git enumerations and the non-git
-// fallback walk — not a per-call timeout. `signal` cancels early and surfaces
-// through the same typed error. Throws IndexDiscoveryTimeoutError on expiry.
-// One batch: enumerate (git ls-files, else the contained walk), stat, and
-// content-hash every discovered file. The native backend does the whole batch
-// in one process; when it is unavailable the JS path below produces the same
-// records ({absolutePath, mtimeMs, size, sha256}). Discovery policy (extensions,
-// excluded dirs, hash cap) lives only here and is passed to the native side.
+// Discover project files under ONE wall-clock deadline (`deadlineMs` covers both git
+// enumerations and the fallback walk) and hash them. `signal` cancels early. Throws
+// IndexDiscoveryTimeoutError on expiry. Native and JS return the same records; the
+// discovery policy lives only here.
 export async function discoverProjectFiles(rootDir, { signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
   const budget = createDiscoveryBudget({ signal, deadlineMs });
   assertDiscoveryAlive(budget, 'start');
@@ -6843,6 +6884,27 @@ export async function getIndexArtifactGeneratedAt({
   return parseArtifactGeneratedAt(artifact);
 }
 
+// V5-13:057: an artifact cut short (crash, full disk) reads as empty, so a lookup would answer "no matches" for as long as
+// the sources stay unchanged. Every artifact is one JSON object, so its last bytes tell; only the tail is read.
+// A cut that happens to fall right after an inner `}` is not noticed.
+async function hasTornArtifact(absoluteRoot) {
+  const torn = await Promise.all([...Object.values(INDEX_ARTIFACTS), 'edit-graph.json'].map(async (name) => {
+    let handle = null;
+    try {
+      handle = await fs.open(getArtifactPath(absoluteRoot, name), 'r');
+      const { size } = await handle.stat();
+      const length = Math.min(size, 16);
+      const { buffer } = await handle.read(Buffer.alloc(length), 0, length, size - length);
+      return !buffer.toString('utf8').trimEnd().endsWith('}');
+    } catch {
+      return false; // absent or unreadable: unchanged behaviour
+    } finally {
+      await handle?.close().catch(() => {});
+    }
+  }));
+  return torn.includes(true);
+}
+
 async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, enumerateForSnapshot, signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS }) {
   const absoluteRoot = path.resolve(rootDir);
   const metaArtifact = await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.meta);
@@ -6860,7 +6922,8 @@ async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, e
     // — older OR newer — is not fresh. `!==` covers the package-downgrade
     // direction too; serving the old schema made `outline:` silently vanish
     // while ranking kept answering.
-    || metaArtifact?.schemaVersion !== INDEX_SCHEMA_VERSION;
+    || metaArtifact?.schemaVersion !== INDEX_SCHEMA_VERSION
+    || (await hasTornArtifact(absoluteRoot));
 
   // Legacy boolean callers (query-index, triage, verify-context) stop here and
   // let buildCodeIndex do its own discovery when a rebuild is needed.
@@ -6875,9 +6938,10 @@ async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, e
   const fingerprint = createSourceFingerprint(absoluteRoot, discoveredFiles);
 
   return {
+    // Unchanged sources do not make a half-published set current. An index from before digests were recorded stays served.
     stale: staleWithoutEnumeration
-      ? true
-      : !areSourceFingerprintsEqual(metaArtifact.sourceFingerprint, fingerprint),
+      || !areSourceFingerprintsEqual(metaArtifact.sourceFingerprint, fingerprint)
+      || await hasForeignArtifact(absoluteRoot, metaArtifact),
     snapshot: createDiscoverySnapshot(absoluteRoot, discoveredFiles, fingerprint),
   };
 }

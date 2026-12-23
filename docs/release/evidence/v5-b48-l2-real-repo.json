@@ -1,0 +1,235 @@
+{
+ "schema": 1,
+ "kind": "uve-real-repo",
+ "date": "2026-12-22T17:17:11.241Z",
+ "node": "v22.22.1",
+ "platform": "darwin-arm64",
+ "cores": 10,
+ "note": "shared machine; `load` is the one-minute load average after each sample",
+ "checkouts": [
+  {
+   "commit": "faef95122cc4dc9872389dced82e808cba063298",
+   "dirty": "",
+   "discovery": [
+    {
+     "exit": 0,
+     "wallMs": 3998,
+     "cpuS": 1.83,
+     "peakRssMb": 121,
+     "load": 51.5,
+     "files": 2394
+    },
+    {
+     "exit": 0,
+     "wallMs": 6157,
+     "cpuS": 2.18,
+     "peakRssMb": 111,
+     "load": 51.3,
+     "files": 2394
+    },
+    {
+     "exit": 0,
+     "wallMs": 6122,
+     "cpuS": 2.2,
+     "peakRssMb": 103,
+     "load": 49,
+     "files": 2394
+    },
+    {
+     "exit": 0,
+     "wallMs": 6511,
+     "cpuS": 2.14,
+     "peakRssMb": 107,
+     "load": 50.8,
+     "files": 2394
+    },
+    {
+     "exit": 0,
+     "wallMs": 7371,
+     "cpuS": 2.16,
+     "peakRssMb": 101,
+     "load": 49.6,
+     "files": 2394
+    }
+   ],
+   "caseListing": [
+    {
+     "exit": 0,
+     "wallMs": 928112,
+     "cpuS": 792.5,
+     "peakRssMb": 804,
+     "load": 38.1,
+     "cases": 27042,
+     "files": 2394,
+     "errors": 0,
+     "unreadable": [
+      {
+       "file": "tests/consistency/configDocsSync.test.js",
+       "why": "ENOENT: no such file or directory, open '<checkout>/.ukit/storage/config.json'"
+      },
+      {
+       "file": "tests/manifest/stageRollout.test.js",
+       "why": "ENOENT: no such file or directory, open '<checkout>/.ukit/storage/config.json'"
+      },
+      {
+       "file": "tests/scripts/c91ThumbnailArgs.test.js",
+       "why": "[ukit:test-python] test venv is missing or stale at /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/lanes/tmp2/ukit-test-venv-py312-darwin-arm64-8d9b2262150c. Run `yarn test:python:setup` once (explicit, "
+      },
+      {
+       "file": "tests/trace/b35/lane1-release-gate-a.test.js",
+       "why": "ENOENT: no such file or directory, open '<checkout>/.ukit/storage/release-guard/publish-5.2.78.json'"
+      },
+      {
+       "file": "tests/trace/b35/lane1-release-gate-b.test.js",
+       "why": "ENOENT: no such file or directory, open '<checkout>/.ukit/storage/release-guard/publish-5.2.78.json'"
+      },
+      {
+       "file": "tests/trace/b35/lane1-release-gate-c.test.js",
+       "why": "ENOENT: no such file or directory, open '<checkout>/.ukit/storage/release-guard/publish-5.2.78.json'"
+      },
+      {
+       "file": "tests/trace/b35/lane4-installed-baselines.test.js",
+       "why": "ENOENT: no such file or directory, open '<checkout>/.ukit/storage/release-guard/publish-5.2.78.json'"
+      }
+     ]
+    }
+   ],
+   "edits": {
+    "src/core/markerStoreMigration.js": {
+     "exit": 0,
+     "wallMs": 7526,
+     "cpuS": 2.21,
+     "peakRssMb": 105,
+     "load": 46.8,
+     "counts": {
+      "executed": 0,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 2394
+     },
+     "forcedAll": [
+      "index-older-than-change: src/core/markerStoreMigration.js (refresh the index)"
+     ]
+    }
+   },
+   "index": {
+    "exit": 0,
+    "wallMs": 17783,
+    "cpuS": 3.63,
+    "peakRssMb": 225,
+    "load": 54.1
+   }
+  },
+  {
+   "commit": "e95813a339c12c32ca2d518e9ef50a29599f8cc1",
+   "dirty": "",
+   "discovery": [
+    {
+     "exit": 0,
+     "wallMs": 8709,
+     "cpuS": 2.35,
+     "peakRssMb": 113,
+     "load": 51.2,
+     "files": 2427
+    },
+    {
+     "exit": 0,
+     "wallMs": 7534,
+     "cpuS": 2.55,
+     "peakRssMb": 118,
+     "load": 50.2,
+     "files": 2427
+    },
+    {
+     "exit": 0,
+     "wallMs": 8517,
+     "cpuS": 2.48,
+     "peakRssMb": 110,
+     "load": 51.5,
+     "files": 2427
+    },
+    {
+     "exit": 0,
+     "wallMs": 7514,
+     "cpuS": 2.44,
+     "peakRssMb": 118,
+     "load": 49.7,
+     "files": 2427
+    },
+    {
+     "exit": 0,
+     "wallMs": 9579,
+     "cpuS": 2.57,
+     "peakRssMb": 109,
+     "load": 48.5,
+     "files": 2427
+    }
+   ],
+   "caseListing": [
+    {
+     "exit": 0,
+     "wallMs": 561631,
+     "cpuS": 800.41,
+     "peakRssMb": 808,
+     "load": 43.3,
+     "cases": 27309,
+     "files": 2427,
+     "errors": 0,
+     "unreadable": [
+      {
+       "file": "tests/consistency/configDocsSync.test.js",
+       "why": "ENOENT: no such file or directory, open '<checkout>/.ukit/storage/config.json'"
+      },
+      {
+       "file": "tests/manifest/stageRollout.test.js",
+       "why": "ENOENT: no such file or directory, open '<checkout>/.ukit/storage/config.json'"
+      },
+      {
+       "file": "tests/scripts/c91ThumbnailArgs.test.js",
+       "why": "[ukit:test-python] test venv is missing or stale at /Volumes/KHOA_EXTENAL/ukit-release-tmp/op48/lanes/tmp2/ukit-test-venv-py312-darwin-arm64-8d9b2262150c. Run `yarn test:python:setup` once (explicit, "
+      },
+      {
+       "file": "tests/trace/b35/lane1-release-gate-a.test.js",
+       "why": "ENOENT: no such file or directory, open '<checkout>/.ukit/storage/release-guard/publish-5.2.78.json'"
+      },
+      {
+       "file": "tests/trace/b35/lane1-release-gate-b.test.js",
+       "why": "ENOENT: no such file or directory, open '<checkout>/.ukit/storage/release-guard/publish-5.2.78.json'"
+      },
+      {
+       "file": "tests/trace/b35/lane1-release-gate-c.test.js",
+       "why": "ENOENT: no such file or directory, open '<checkout>/.ukit/storage/release-guard/publish-5.2.78.json'"
+      },
+      {
+       "file": "tests/trace/b35/lane4-installed-baselines.test.js",
+       "why": "ENOENT: no such file or directory, open '<checkout>/.ukit/storage/release-guard/publish-5.2.78.json'"
+      }
+     ]
+    }
+   ],
+   "edits": {
+    "src/core/markerStoreMigration.js": {
+     "exit": 0,
+     "wallMs": 36732,
+     "cpuS": 8.57,
+     "peakRssMb": 286,
+     "load": 43.4,
+     "counts": {
+      "executed": 0,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 2427
+     },
+     "forcedAll": null
+    }
+   },
+   "index": {
+    "exit": 0,
+    "wallMs": 41102,
+    "cpuS": 7.24,
+    "peakRssMb": 253,
+    "load": 50.5
+   }
+  }
+ ]
+}

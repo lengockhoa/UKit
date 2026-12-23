@@ -247,6 +247,23 @@ function findByAlias(registry, aliases) {
   return hits;
 }
 
+/** Mirror of the resolver's moved-project rule: stamp matches, and no recorded root is left or this directory is one (inode). */
+async function isMovedRoot(projectRoot, realRoot, projectId, entry) {
+  const roots = Array.isArray(entry?.roots) ? entry.roots : [];
+  if (roots.length === 0) return false;
+  try {
+    const stamp = JSON.parse(await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'project-identity.json'), 'utf8'));
+    if (stamp?.projectId !== projectId) return false;
+    if (!(await Promise.all(roots.map(realpathOrNull))).some(Boolean)) return true;
+    const ids = entry.rootIds && typeof entry.rootIds === 'object' ? Object.values(entry.rootIds) : [];
+    if (ids.length === 0) return false;
+    const { ino } = await fs.stat(realRoot, { bigint: true });
+    return ino > 0n && ids.includes(String(ino));
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Read-only mirror of resolveProjectIdentity (mint:false path only).
  * Corrupt/missing registry → {projectId:null, source:'unverified'}.
@@ -292,6 +309,10 @@ export async function resolveProjectIdentityMirror(projectRoot, { homeDir } = {}
   // denies (ambiguous) rather than letting a same-named repo inherit an id.
   const aliasHits = findByAlias(registry, aliases);
   if (aliasHits.size > 0) {
+    const moved = aliasHits.size === 1 ? [...aliasHits][0] : null;
+    if (moved && moved !== 'ambiguous' && await isMovedRoot(projectRoot, realRoot, moved, registry.projects[moved])) {
+      return { projectId: moved, source: 'registry', ambiguous: false, aliases };
+    }
     return { projectId: null, source: 'alias', ambiguous: true };
   }
 

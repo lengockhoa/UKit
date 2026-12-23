@@ -1,0 +1,1070 @@
+{
+ "kind": "ukit-v5-20-language-cost-installed",
+ "origin": "replay",
+ "recordedAt": "2026-12-22T15:24:33.593Z",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "cpus": 10,
+ "versions": {
+  "baseline": "5.2.83",
+  "candidate": "5.2.84"
+ },
+ "workload": "the same two four-requirement masters and the same commands in a fresh copy of the installed project per round",
+ "summary": {
+  "en": {
+   "admit": {
+    "baseline": {
+     "n": 9,
+     "medianMs": 1499.7,
+     "minMs": 1051.2,
+     "maxMs": 2312.8
+    },
+    "candidate": {
+     "n": 9,
+     "medianMs": 1681.7,
+     "minMs": 1175.2,
+     "maxMs": 1955.6
+    }
+   },
+   "reserve": {
+    "baseline": {
+     "n": 9,
+     "medianMs": 308.7,
+     "minMs": 193.6,
+     "maxMs": 931
+    },
+    "candidate": {
+     "n": 9,
+     "medianMs": 274.3,
+     "minMs": 214.6,
+     "maxMs": 1266
+    }
+   },
+   "restore": {
+    "baseline": {
+     "n": 9,
+     "medianMs": 374.2,
+     "minMs": 227.8,
+     "maxMs": 436.1
+    },
+    "candidate": {
+     "n": 9,
+     "medianMs": 344.7,
+     "minMs": 277.3,
+     "maxMs": 516.4
+    }
+   },
+   "report": {
+    "baseline": {
+     "n": 9,
+     "medianMs": 240.4,
+     "minMs": 168.2,
+     "maxMs": 402
+    },
+    "candidate": {
+     "n": 9,
+     "medianMs": 263.1,
+     "minMs": 208.7,
+     "maxMs": 527.2
+    }
+   }
+  },
+  "vi": {
+   "admit": {
+    "baseline": {
+     "n": 9,
+     "medianMs": 1915.3,
+     "minMs": 1331.3,
+     "maxMs": 2292.1
+    },
+    "candidate": {
+     "n": 9,
+     "medianMs": 1946.5,
+     "minMs": 1297.2,
+     "maxMs": 2587.2
+    }
+   },
+   "reserve": {
+    "baseline": {
+     "n": 9,
+     "medianMs": 293.4,
+     "minMs": 222.8,
+     "maxMs": 706.7
+    },
+    "candidate": {
+     "n": 9,
+     "medianMs": 348.7,
+     "minMs": 217.1,
+     "maxMs": 872.7
+    }
+   },
+   "store": {
+    "baseline": {
+     "n": 9,
+     "medianMs": 274.6,
+     "minMs": 225.9,
+     "maxMs": 800.8
+    },
+    "candidate": {
+     "n": 9,
+     "medianMs": 274.8,
+     "minMs": 209.7,
+     "maxMs": 474.6
+    }
+   },
+   "reuse": {
+    "baseline": {
+     "n": 9,
+     "medianMs": 229.5,
+     "minMs": 193.6,
+     "maxMs": 397.2
+    },
+    "candidate": {
+     "n": 9,
+     "medianMs": 245.2,
+     "minMs": 198,
+     "maxMs": 294.5
+    }
+   },
+   "restore": {
+    "baseline": {
+     "n": 9,
+     "medianMs": 328.4,
+     "minMs": 250.7,
+     "maxMs": 490.4
+    },
+    "candidate": {
+     "n": 9,
+     "medianMs": 365.9,
+     "minMs": 293.4,
+     "maxMs": 612.9
+    }
+   },
+   "report": {
+    "baseline": {
+     "n": 9,
+     "medianMs": 218.3,
+     "minMs": 171.8,
+     "maxMs": 333.3
+    },
+    "candidate": {
+     "n": 9,
+     "medianMs": 237.4,
+     "minMs": 177.9,
+     "maxMs": 301.7
+    }
+   }
+  }
+ },
+ "rows": [
+  {
+   "round": 0,
+   "arm": "baseline",
+   "lang": "en",
+   "load1": 19.1,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1323.8,
+    "reserve": 340.3,
+    "restore": 377.3,
+    "report": 402
+   }
+  },
+  {
+   "round": 0,
+   "arm": "baseline",
+   "lang": "vi",
+   "load1": 19.1,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1789.1,
+    "reserve": 309.9,
+    "store": 289.4,
+    "reuse": 229.5,
+    "restore": 308.7,
+    "report": 333.3
+   }
+  },
+  {
+   "round": 0,
+   "arm": "candidate",
+   "lang": "en",
+   "load1": 18.6,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1175.2,
+    "reserve": 245.1,
+    "restore": 422,
+    "report": 288
+   }
+  },
+  {
+   "round": 0,
+   "arm": "candidate",
+   "lang": "vi",
+   "load1": 18.6,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1376.8,
+    "reserve": 217.1,
+    "store": 291.3,
+    "reuse": 238.5,
+    "restore": 347.3,
+    "report": 237.4
+   }
+  },
+  {
+   "round": 1,
+   "arm": "candidate",
+   "lang": "en",
+   "load1": 18.8,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1205.2,
+    "reserve": 245.5,
+    "restore": 298.8,
+    "report": 255.1
+   }
+  },
+  {
+   "round": 1,
+   "arm": "candidate",
+   "lang": "vi",
+   "load1": 17.8,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1499.3,
+    "reserve": 262.1,
+    "store": 209.7,
+    "reuse": 198,
+    "restore": 293.4,
+    "report": 224.5
+   }
+  },
+  {
+   "round": 1,
+   "arm": "baseline",
+   "lang": "en",
+   "load1": 17.8,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1197.9,
+    "reserve": 212.3,
+    "restore": 343.5,
+    "report": 240.4
+   }
+  },
+  {
+   "round": 1,
+   "arm": "baseline",
+   "lang": "vi",
+   "load1": 17,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1331.3,
+    "reserve": 250.2,
+    "store": 225.9,
+    "reuse": 193.6,
+    "restore": 250.7,
+    "report": 202
+   }
+  },
+  {
+   "round": 2,
+   "arm": "baseline",
+   "lang": "en",
+   "load1": 17,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1051.2,
+    "reserve": 197.1,
+    "restore": 227.8,
+    "report": 304.2
+   }
+  },
+  {
+   "round": 2,
+   "arm": "baseline",
+   "lang": "vi",
+   "load1": 16.5,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1347.6,
+    "reserve": 363.6,
+    "store": 265.8,
+    "reuse": 207.9,
+    "restore": 302.5,
+    "report": 251.3
+   }
+  },
+  {
+   "round": 2,
+   "arm": "candidate",
+   "lang": "en",
+   "load1": 16.5,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1210.6,
+    "reserve": 214.6,
+    "restore": 292.1,
+    "report": 253
+   }
+  },
+  {
+   "round": 2,
+   "arm": "candidate",
+   "lang": "vi",
+   "load1": 16.7,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1528.7,
+    "reserve": 261,
+    "store": 263,
+    "reuse": 217.8,
+    "restore": 612.9,
+    "report": 301.7
+   }
+  },
+  {
+   "round": 3,
+   "arm": "candidate",
+   "lang": "en",
+   "load1": 16.7,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1355.1,
+    "reserve": 277.1,
+    "restore": 277.3,
+    "report": 208.7
+   }
+  },
+  {
+   "round": 3,
+   "arm": "candidate",
+   "lang": "vi",
+   "load1": 15.9,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1297.2,
+    "reserve": 240.8,
+    "store": 299.2,
+    "reuse": 245.2,
+    "restore": 360.1,
+    "report": 177.9
+   }
+  },
+  {
+   "round": 3,
+   "arm": "baseline",
+   "lang": "en",
+   "load1": 14.8,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1327.1,
+    "reserve": 193.6,
+    "restore": 294.7,
+    "report": 168.2
+   }
+  },
+  {
+   "round": 3,
+   "arm": "baseline",
+   "lang": "vi",
+   "load1": 14.8,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1725.1,
+    "reserve": 222.8,
+    "store": 274.6,
+    "reuse": 200.6,
+    "restore": 354.2,
+    "report": 171.8
+   }
+  },
+  {
+   "round": 4,
+   "arm": "baseline",
+   "lang": "en",
+   "load1": 13.8,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1561.9,
+    "reserve": 218.6,
+    "restore": 369.1,
+    "report": 194.9
+   }
+  },
+  {
+   "round": 4,
+   "arm": "baseline",
+   "lang": "vi",
+   "load1": 13.1,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1915.3,
+    "reserve": 261.7,
+    "store": 266.1,
+    "reuse": 261.2,
+    "restore": 326.8,
+    "report": 194.5
+   }
+  },
+  {
+   "round": 4,
+   "arm": "candidate",
+   "lang": "en",
+   "load1": 12.5,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1841.9,
+    "reserve": 240,
+    "restore": 344.7,
+    "report": 209.4
+   }
+  },
+  {
+   "round": 4,
+   "arm": "candidate",
+   "lang": "vi",
+   "load1": 11.9,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1946.5,
+    "reserve": 350,
+    "store": 255.4,
+    "reuse": 229.8,
+    "restore": 337,
+    "report": 191.4
+   }
+  },
+  {
+   "round": 5,
+   "arm": "candidate",
+   "lang": "en",
+   "load1": 11.8,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1721.2,
+    "reserve": 274.3,
+    "restore": 337.5,
+    "report": 263.1
+   }
+  },
+  {
+   "round": 5,
+   "arm": "candidate",
+   "lang": "vi",
+   "load1": 11.5,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1976.9,
+    "reserve": 389.2,
+    "store": 274.8,
+    "reuse": 258.6,
+    "restore": 365.9,
+    "report": 250.5
+   }
+  },
+  {
+   "round": 5,
+   "arm": "baseline",
+   "lang": "en",
+   "load1": 11.3,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 2312.8,
+    "reserve": 931,
+    "restore": 425.8,
+    "report": 202.8
+   }
+  },
+  {
+   "round": 5,
+   "arm": "baseline",
+   "lang": "vi",
+   "load1": 10.7,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 2292.1,
+    "reserve": 293.4,
+    "store": 490.9,
+    "reuse": 211,
+    "restore": 490.4,
+    "report": 218.3
+   }
+  },
+  {
+   "round": 6,
+   "arm": "baseline",
+   "lang": "en",
+   "load1": 10.7,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1778.8,
+    "reserve": 535.8,
+    "restore": 374.2,
+    "report": 209.1
+   }
+  },
+  {
+   "round": 6,
+   "arm": "baseline",
+   "lang": "vi",
+   "load1": 12.3,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 2020.8,
+    "reserve": 256.2,
+    "store": 249.5,
+    "reuse": 397.2,
+    "restore": 328.4,
+    "report": 209.4
+   }
+  },
+  {
+   "round": 6,
+   "arm": "candidate",
+   "lang": "en",
+   "load1": 11.8,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1775.9,
+    "reserve": 320.8,
+    "restore": 409.4,
+    "report": 527.2
+   }
+  },
+  {
+   "round": 6,
+   "arm": "candidate",
+   "lang": "vi",
+   "load1": 11.1,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 2123.8,
+    "reserve": 872.7,
+    "store": 258.6,
+    "reuse": 274.3,
+    "restore": 412,
+    "report": 188.3
+   }
+  },
+  {
+   "round": 7,
+   "arm": "candidate",
+   "lang": "en",
+   "load1": 10.7,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1955.6,
+    "reserve": 1266,
+    "restore": 516.4,
+    "report": 427.3
+   }
+  },
+  {
+   "round": 7,
+   "arm": "candidate",
+   "lang": "vi",
+   "load1": 11,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 2587.2,
+    "reserve": 789.9,
+    "store": 474.6,
+    "reuse": 294.5,
+    "restore": 413.2,
+    "report": 269.5
+   }
+  },
+  {
+   "round": 7,
+   "arm": "baseline",
+   "lang": "en",
+   "load1": 11.8,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1499.7,
+    "reserve": 912.5,
+    "restore": 427.1,
+    "report": 272.7
+   }
+  },
+  {
+   "round": 7,
+   "arm": "baseline",
+   "lang": "vi",
+   "load1": 14.2,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 2079.1,
+    "reserve": 706.7,
+    "store": 800.8,
+    "reuse": 335.3,
+    "restore": 422.4,
+    "report": 272.4
+   }
+  },
+  {
+   "round": 8,
+   "arm": "baseline",
+   "lang": "en",
+   "load1": 13.6,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1904,
+    "reserve": 308.7,
+    "restore": 436.1,
+    "report": 356.1
+   }
+  },
+  {
+   "round": 8,
+   "arm": "baseline",
+   "lang": "vi",
+   "load1": 13.6,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 2003.4,
+    "reserve": 686,
+    "store": 407.7,
+    "reuse": 249.8,
+    "restore": 451.8,
+    "report": 275.3
+   }
+  },
+  {
+   "round": 8,
+   "arm": "candidate",
+   "lang": "en",
+   "load1": 13.7,
+   "calls": 0,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1681.7,
+    "reserve": 805,
+    "restore": 494.4,
+    "report": 292.8
+   }
+  },
+  {
+   "round": 8,
+   "arm": "candidate",
+   "lang": "vi",
+   "load1": 13.2,
+   "calls": 1,
+   "exits": {
+    "admit": 0,
+    "reserve": 0,
+    "store": 0,
+    "reuse": 0,
+    "restore": 0,
+    "report": 1
+   },
+   "ms": {
+    "admit": 1974.9,
+    "reserve": 348.7,
+    "store": 319.3,
+    "reuse": 292.6,
+    "restore": 422.1,
+    "report": 261.2
+   }
+  }
+ ],
+ "earlierRunUnderHeavyLoad": {
+  "recordedAt": "2026-12-22T15:18:51.492Z",
+  "summary": {
+   "en": {
+    "admit": {
+     "baseline": {
+      "n": 8,
+      "medianMs": 1811.2,
+      "minMs": 1477.5,
+      "maxMs": 3154
+     },
+     "candidate": {
+      "n": 8,
+      "medianMs": 2883.6,
+      "minMs": 1965.3,
+      "maxMs": 5568.2
+     }
+    },
+    "reserve": {
+     "baseline": {
+      "n": 8,
+      "medianMs": 802.1,
+      "minMs": 360.5,
+      "maxMs": 1278
+     },
+     "candidate": {
+      "n": 8,
+      "medianMs": 762.8,
+      "minMs": 429.5,
+      "maxMs": 1085.8
+     }
+    },
+    "restore": {
+     "baseline": {
+      "n": 8,
+      "medianMs": 881.8,
+      "minMs": 540.3,
+      "maxMs": 1478.4
+     },
+     "candidate": {
+      "n": 8,
+      "medianMs": 1242.7,
+      "minMs": 598,
+      "maxMs": 1793.3
+     }
+    },
+    "report": {
+     "baseline": {
+      "n": 8,
+      "medianMs": 791.5,
+      "minMs": 580.6,
+      "maxMs": 1332.7
+     },
+     "candidate": {
+      "n": 8,
+      "medianMs": 1155.9,
+      "minMs": 497.2,
+      "maxMs": 1487.3
+     }
+    }
+   },
+   "vi": {
+    "admit": {
+     "baseline": {
+      "n": 8,
+      "medianMs": 3669.3,
+      "minMs": 2247.1,
+      "maxMs": 5044.2
+     },
+     "candidate": {
+      "n": 8,
+      "medianMs": 4134.6,
+      "minMs": 2453.6,
+      "maxMs": 6329.5
+     }
+    },
+    "reserve": {
+     "baseline": {
+      "n": 8,
+      "medianMs": 772.8,
+      "minMs": 574.5,
+      "maxMs": 1055.9
+     },
+     "candidate": {
+      "n": 8,
+      "medianMs": 656.5,
+      "minMs": 326.9,
+      "maxMs": 1439.2
+     }
+    },
+    "store": {
+     "baseline": {
+      "n": 8,
+      "medianMs": 985.2,
+      "minMs": 338.4,
+      "maxMs": 1299.1
+     },
+     "candidate": {
+      "n": 8,
+      "medianMs": 1099.5,
+      "minMs": 515,
+      "maxMs": 1371.4
+     }
+    },
+    "reuse": {
+     "baseline": {
+      "n": 8,
+      "medianMs": 983.9,
+      "minMs": 289.6,
+      "maxMs": 1334.8
+     },
+     "candidate": {
+      "n": 8,
+      "medianMs": 788.8,
+      "minMs": 426.4,
+      "maxMs": 1334.3
+     }
+    },
+    "restore": {
+     "baseline": {
+      "n": 8,
+      "medianMs": 911.9,
+      "minMs": 532.6,
+      "maxMs": 2327.5
+     },
+     "candidate": {
+      "n": 8,
+      "medianMs": 1236.9,
+      "minMs": 397.9,
+      "maxMs": 2311.3
+     }
+    },
+    "report": {
+     "baseline": {
+      "n": 8,
+      "medianMs": 1006.1,
+      "minMs": 344.6,
+      "maxMs": 1759.6
+     },
+     "candidate": {
+      "n": 8,
+      "medianMs": 849.4,
+      "minMs": 498.7,
+      "maxMs": 1255
+     }
+    }
+   }
+  },
+  "load1": [
+   23.9,
+   39.1
+  ]
+ }
+}

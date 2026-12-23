@@ -1,0 +1,403 @@
+{
+ "kind": "ukit-v5-08-recovery-slice",
+ "recordedAt": "2026-12-23",
+ "slice": "V5-08: one owner task that keeps its identity, open effects, proof and STOP across a lost session, a new controller and an update",
+ "checkout": {
+  "repository": "@ngockhoale/ukit development checkout (git worktree)",
+  "branch": "opus/l4",
+  "startedFrom": "7774dfee23cf5bed7d0a297983ea0b1aa9ad9e6b",
+  "baselineRelease": "5.2.83",
+  "candidateVersion": "5.2.84",
+  "candidateNote": "packed from this branch; the version on npm with the same number does not contain these changes",
+  "journeyCandidate": "bca19800642529530eb52b3ff40d4df8bb09297f",
+  "afterJourney": [
+   "673600a6d9e4a2eb5062b8afc9574a8a7e360ebf",
+   "91f085ed985d75e480a6865689d9407ef0d5d3bd"
+  ]
+ },
+ "master": {
+  "ref": "UKit-v5-ALL-PROMPTS.txt#L3548-4047",
+  "sha256": "b96a9425be217f6df166cfc15c62a4d23f304dfc61605ed7ff2fda9f225b9881",
+  "rows": {
+   "254": "5f797921c8203fae",
+   "429": "abdc012c93d9498a"
+  }
+ },
+ "authority": {
+  "writer": "one lane, one worktree, one branch",
+  "mayWrite": [
+   "src/",
+   "template_project/",
+   "scripts/e2e/",
+   "tests/",
+   "docs/release/"
+  ],
+  "mayNot": [
+   "push",
+   "tag",
+   "publish",
+   "another worktree",
+   "the installed UKit of the developer"
+  ],
+  "externalEffects": []
+ },
+ "established": [
+  {
+   "item": "041",
+   "file": "template_project/.claude/ukit/runtime/mission/controller.mjs",
+   "symbol": "acquireController",
+   "effect": "one session holds the lease of the task, and the lease names what it covers",
+   "observed": "identity.status.out",
+   "value": "claim task",
+   "beforeValue": null,
+   "caller": "src/cli/commands/mission.js"
+  },
+  {
+   "item": "041",
+   "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+   "symbol": "taskJobs",
+   "effect": "a job started by a lost session is found by the next one",
+   "observed": "recovery.jobs.out",
+   "value": "started by session session-a",
+   "beforeValue": "no goal jobs",
+   "caller": "src/cli/commands/mission.js",
+   "uses": "taskJobs ??"
+  },
+  {
+   "item": "041",
+   "file": "template_project/.claude/ukit/runtime/mission/restore.mjs",
+   "symbol": "renderRestore",
+   "effect": "the next session gets the same task and its words back",
+   "observed": "recovery.restore",
+   "value": "[mission M-",
+   "beforeValue": "[mission M-",
+   "caller": "template_project/.claude/ukit/runtime/mission/hooks.mjs"
+  },
+  {
+   "item": "141",
+   "file": "template_project/.claude/ukit/runtime/mission/graph.mjs",
+   "symbol": "revisionStale",
+   "effect": "proof of the request before the change is asked for again",
+   "observed": "closure.close.out",
+   "value": "closable (4/4",
+   "beforeValue": "not-closable (4/5",
+   "caller": "template_project/.claude/ukit/runtime/mission/closure.mjs"
+  },
+  {
+   "item": "141",
+   "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+   "symbol": "closureCheck",
+   "effect": "a late job result of the older source leaves the new source open",
+   "observed": "foreign.stillOpen.row.outcome",
+   "value": "stale",
+   "beforeValue": "satisfied",
+   "caller": "src/cli/commands/mission.js"
+  },
+  {
+   "item": "141",
+   "file": "template_project/.claude/ukit/runtime/mission/evidence.mjs",
+   "symbol": "evidenceStale",
+   "effect": "only the proof bound to the changed file reopens",
+   "observed": "recovery.driftClosure.items",
+   "value": "stale evidence (src/mul.js)",
+   "beforeValue": "stale evidence (src/mul.js)",
+   "caller": "template_project/.claude/ukit/runtime/mission/closure.mjs"
+  },
+  {
+   "item": "181",
+   "file": "template_project/.claude/ukit/runtime/mission/controller.mjs",
+   "symbol": "checkControlClaim",
+   "effect": "a claim on another project is refused",
+   "observed": "identity.wrongProject.out",
+   "value": "identity-mismatch: project",
+   "beforeValue": "identity-mismatch: project",
+   "caller": "template_project/.claude/ukit/runtime/mission/controller.mjs"
+  },
+  {
+   "item": "181",
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "symbol": "standingStopOf",
+   "effect": "a STOP is named with the session it was given in",
+   "observed": "resume.stillStopped.out",
+   "value": "was given in session r1",
+   "beforeValue": null,
+   "caller": "src/cli/commands/mission.js",
+   "uses": "standingStopOf?.("
+  },
+  {
+   "item": "181",
+   "file": "template_project/.claude/ukit/runtime/mission/controller.mjs",
+   "symbol": "acquireController",
+   "effect": "the lease names the branch and commit it was granted on",
+   "observed": "identity.status.out",
+   "value": "granted on main@",
+   "beforeValue": null,
+   "caller": "src/cli/commands/mission.js"
+  },
+  {
+   "item": "221",
+   "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+   "symbol": "closureCheck",
+   "effect": "the finished task closes on its own proof",
+   "observed": "closure.close.out",
+   "value": "closable (4/4",
+   "beforeValue": "not-closable (4/5",
+   "caller": "src/cli/commands/mission.js"
+  },
+  {
+   "item": "221",
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "symbol": "reconcile",
+   "effect": "an effect without a receipt is looked up at its real target",
+   "observed": "recovery.reconcile",
+   "value": "mutation P-W1",
+   "beforeValue": "mutation P-W1",
+   "caller": "src/cli/commands/mission.js",
+   "uses": "plan.reconcile("
+  },
+  {
+   "item": "221",
+   "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+   "symbol": "reconcileJobs",
+   "effect": "the end of a job whose session is gone is noticed",
+   "observed": "recovery.jobGone",
+   "value": "settled failed",
+   "beforeValue": "no goal jobs",
+   "caller": "src/cli/commands/mission.js"
+  }
+ ],
+ "remaining": {
+  "STOP across session changes": "V5-08:168",
+  "project identity and handoff isolation": "V5-08:189",
+  "update with unfinished work": "V5-08:239",
+  "recovery and closing from end to end": "V5-08:421"
+ },
+ "scope": [
+  {
+   "item": "052",
+   "contract": [
+    "V5-08:189",
+    "V5-08:117",
+    "V5-08:168"
+   ],
+   "change": "the lease keeps its scope and checkout; proof without a revision is unknown once the owner changed the task; a resume is on record",
+   "commits": [
+    {
+     "commit": "518d7e141f57e35111cbc7489aa57c7705bc9fab",
+     "added": {
+      "src/cli/commands/mission.js": 2,
+      "template_project/.claude/ukit/runtime/mission/closure.mjs": 6,
+      "template_project/.claude/ukit/runtime/mission/controller.mjs": 11,
+      "template_project/.claude/ukit/runtime/mission/graph.mjs": 4,
+      "template_project/.claude/ukit/runtime/mission/hooks.mjs": 24,
+      "template_project/.claude/ukit/runtime/mission/plan.mjs": 9
+     }
+    }
+   ]
+  },
+  {
+   "item": "113",
+   "contract": [
+    "V5-08:101",
+    "V5-08:422"
+   ],
+   "change": "failed work, work of another named task and a late pass on older source prove nothing for the current one",
+   "commits": [
+    {
+     "commit": "673600a6d9e4a2eb5062b8afc9574a8a7e360ebf",
+     "added": {
+      "src/cli/commands/mission.js": 9,
+      "template_project/.claude/ukit/runtime/mission/closure.mjs": 14,
+      "template_project/.claude/ukit/runtime/mission/goal.mjs": 2,
+      "template_project/.claude/ukit/runtime/mission/hooks.mjs": 1
+     }
+    }
+   ]
+  },
+  {
+   "item": "235",
+   "contract": [
+    "V5-08:298",
+    "V5-08:421"
+   ],
+   "change": "an effect begun without a plan can be seen and settled after a crash",
+   "commits": [
+    {
+     "commit": "e0f0f222790b874a978a6d52072303d343da541a",
+     "added": {
+      "template_project/.claude/ukit/runtime/mission/plan.mjs": 6,
+      "template_project/.claude/ukit/runtime/stop-coordinator.mjs": 1
+     }
+    }
+   ]
+  }
+ ],
+ "reassessed": [
+  {
+   "item": "051",
+   "planned": [
+    "template_project/.claude/ukit/runtime/mission/controller.mjs"
+   ],
+   "alsoNeeded": [
+    "template_project/.claude/ukit/runtime/mission/graph.mjs",
+    "template_project/.claude/ukit/runtime/mission/closure.mjs",
+    "src/cli/commands/mission.js"
+   ],
+   "commits": [
+    "518d7e141f57e35111cbc7489aa57c7705bc9fab"
+   ],
+   "finding": "proof written before revisions existed still counted after the owner had changed the task, and three places compared revisions in their own way",
+   "decision": "kept: one shared rule replaced the three copies",
+   "test": "V5-08:117",
+   "newAuthority": "none"
+  },
+  {
+   "item": "112",
+   "planned": [
+    "template_project/.claude/ukit/runtime/mission/closure.mjs"
+   ],
+   "alsoNeeded": [
+    "src/cli/commands/mission.js",
+    "template_project/.claude/ukit/runtime/mission/goal.mjs",
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs"
+   ],
+   "commits": [
+    "673600a6d9e4a2eb5062b8afc9574a8a7e360ebf"
+   ],
+   "finding": "a receipt could name the worker of another task, and a real pass without an exit number was refused",
+   "decision": "kept: the launch records whether the task was named, and the one place that looks up a run accepts the statement of the host",
+   "test": "V5-08:422",
+   "newAuthority": "none: every new rule only refuses more, except the clean run of the unchanged source"
+  },
+  {
+   "item": "173",
+   "planned": [
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs"
+   ],
+   "alsoNeeded": [
+    "template_project/.claude/ukit/runtime/mission/plan.mjs",
+    "src/cli/commands/mission.js"
+   ],
+   "commits": [
+    "518d7e141f57e35111cbc7489aa57c7705bc9fab",
+    "df643582621353b9d3c8e11fb2495ba8a5779d99"
+   ],
+   "finding": "the publish check asked about a session without a task of its own let a push through although the task was stopped in another session",
+   "decision": "kept: the check asks the task and not the session, and says where the STOP was given",
+   "test": "V5-08:168",
+   "newAuthority": "none: a resume still needs words of the owner"
+  },
+  {
+   "item": "234",
+   "planned": [
+    "template_project/.claude/ukit/runtime/mission/plan.mjs"
+   ],
+   "alsoNeeded": [
+    "template_project/.claude/ukit/runtime/stop-coordinator.mjs"
+   ],
+   "commits": [
+    "e0f0f222790b874a978a6d52072303d343da541a"
+   ],
+   "finding": "a plan opened only for one effect would have looked like an unfinished plan at the end of a turn",
+   "decision": "kept: the end of a turn looks at it only while an effect is open, and it sets no release gate",
+   "test": "V5-08 it adds no release gate of its own",
+   "newAuthority": "none"
+  }
+ ],
+ "inapplicable": [
+  {
+   "item": "351",
+   "case": "compare the source revision of old and new proof in a project without git",
+   "condition": "the project has no git repository, so there is no HEAD to compare",
+   "instead": "proof bound to files is compared by their content",
+   "file": "tests/trace/b48/l4-recovery-identity.test.js",
+   "title": "V5-08:156"
+  },
+  {
+   "item": "351",
+   "case": "stale proof after an edit when the proof names no files",
+   "condition": "the proof was recorded without files or worktree",
+   "instead": "it reopens with every source change",
+   "file": "tests/trace/b48/l5-recovery.test.js",
+   "title": "V5-08:343"
+  },
+  {
+   "item": "374",
+   "case": "STOP of another project",
+   "condition": "the STOP belongs to the project it was written in",
+   "instead": "the neighbour project goes on",
+   "file": "tests/trace/b48/l5-recovery-stop.test.js",
+   "title": "V5-08:370"
+  },
+  {
+   "item": "374",
+   "case": "a STOP refuses recording proof",
+   "condition": "reading and recording a result starts nothing",
+   "instead": "only new workers, jobs and side effects are refused",
+   "file": "tests/trace/b48/l5-recovery-stop.test.js",
+   "title": "V5-08:375"
+  }
+ ],
+ "added": {
+  "primitives": [],
+  "caches": [],
+  "settings": [],
+  "dependencies": []
+ },
+ "sources": [
+  {
+   "result": "the lease",
+   "file": "template_project/.claude/ukit/runtime/mission/controller.mjs",
+   "command": "ukit mission controller status"
+  },
+  {
+   "result": "open effects",
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "command": "ukit mission plan reconcile"
+  },
+  {
+   "result": "jobs",
+   "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+   "command": "ukit mission job status"
+  },
+  {
+   "result": "closing",
+   "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+   "command": "ukit mission close-check"
+  }
+ ],
+ "reportVi": [
+  "# V5-08: tiếp tục đúng việc cũ sau khi bị ngắt",
+  "",
+  "## Đã làm",
+  "",
+  "- Phiên mới thấy được job mà phiên cũ đã chạy, kể cả khi phiên cũ đã mất.",
+  "- Lệnh `ukit mission` gõ trong một phiên Claude Code được ghi cho đúng phiên đó, nên job của phiên vào đúng mục tiêu của nó.",
+  "- Lệnh dừng của chủ dự án có hiệu lực ở mọi phiên của cùng một việc. Thông báo nói rõ lệnh được đưa ra ở phiên nào.",
+  "- Kết quả hỏng, kết quả của việc khác và kết quả đến muộn trên mã nguồn cũ không còn được tính cho việc hiện tại.",
+  "- Lần push hay phát hành chưa rõ kết quả được kiểm tra lại tại nơi nhận trước khi làm tiếp, kể cả khi chưa có kế hoạch.",
+  "",
+  "## Đã kiểm chứng",
+  "",
+  "- “Bản thử” là gói đóng từ nhánh làm việc này. Bản trên npm chưa có các thay đổi ở trên.",
+  "- **Mất phiên giữa chừng** (chạy mô phỏng trên gói đã cài): phiên mới nhận lại đúng việc cũ, và 3 tag được đẩy lên đúng một lần mỗi tag.",
+  "- **Bằng chứng**: sau khi sửa một file và thêm một điều kiện, 2 trong 5 yêu cầu phải kiểm tra lại. Phần không liên quan vẫn giữ kết quả cũ.",
+  "- **Chạy thật**: 5 lần dùng phiên Claude Code thật (bản ghi `v5-b48-l4-recovery-live.json`, commit `91f085ed9`), lần nào phiên đầu cũng bị SIGKILL giữa lúc test nền đang chạy. Phiên sau nhận đúng nhiệm vụ cũ, ghi job bị mất là `failed` đúng một lần, chạy lại test rồi mới coi yêu cầu là xong; nén ngữ cảnh thật không làm mất yêu cầu. Khi xóa trạng thái, phiên sau tạo nhiệm vụ mới. Dự án cập nhật từ 5.2.83 giữ nhiệm vụ, cài đặt và quyền của chủ.",
+  "- **Thời gian khôi phục**, trung vị 5 lượt xen kẽ, cùng nội dung công việc, tải máy 21–44:",
+  "",
+  "| Cách làm | 5.2.83 | Bản thử | Số test chạy lại |",
+  "|---|---|---|---|",
+  "| Tiếp tục việc cũ | 3591 ms | 3712 ms | 0 |",
+  "| Làm lại từ đầu | 5547 ms | 4660 ms | 2 |",
+  "",
+  "- Khoảng dao động của hai bản chồng lên nhau, nên không kết luận bản nào nhanh hơn. Tiếp tục việc cũ thì không phải chạy lại test nào.",
+  "",
+  "## Cần làm thêm",
+  "",
+  "- Câu \"chạy close-check --close\" trong tin nhắn của chủ trở thành một yêu cầu riêng; ở một trong hai lần chạy thật, chính nó khiến nhiệm vụ không đóng được.",
+  "- Phiên nối tiếp không có mục tiêu riêng cho tới lần giao việc đầu tiên, nên job nó tự đăng ký trước lúc đó không được gắn vào mục tiêu nào.",
+  "- Codex mới chạy qua cùng lệnh ở chế độ có kiểm soát, chưa có phiên thật bị ngắt.",
+  "- Chưa chạy hành trình này trên omp, Windows và Linux.",
+  "- Phần này chưa được đẩy lên và chưa phát hành."
+ ]
+}

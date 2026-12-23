@@ -1,0 +1,3476 @@
+{
+ "kind": "ukit-v5-14-scanfix-installed",
+ "recordedAt": "2026-12-22T13:32:56.330Z",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "cpus": 10,
+ "standIns": {
+  "advisories": "local HTTP server"
+ },
+ "expected": {
+  "safe-batch": [
+   1,
+   0
+  ],
+  "fix-request": [
+   1,
+   0
+  ],
+  "with-dependency": [
+   2,
+   1
+  ],
+  "incident": [
+   0,
+   0
+  ],
+  "owner-protected": [
+   0,
+   0
+  ]
+ },
+ "arms": {
+  "baseline": {
+   "version": "5.2.82",
+   "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+   "cliSha256": "04ab603a9ad5c0519adf57ee1782bd2ab7b53c98a7c20244799a8ea31218e47e"
+  },
+  "candidate": {
+   "version": "5.2.84",
+   "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+   "cliSha256": "3b66a075612621456d4d9954284e04c3abc1c7e3ab2f0f8139cab5ce42566e85"
+  }
+ },
+ "replay": {
+  "origin": "replay",
+  "rows": {
+   "baseline": [
+    {
+     "round": 0,
+     "load1": 47.8,
+     "case": "safe-batch",
+     "questions": 1,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 16029.089584000001,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 15424.197459000003
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 114.0291670000006
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 461.78225000000384
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 389.5880840000027
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 215.28024999999616
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 269.1736249999958
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 6456.456292000003
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 0,
+     "load1": 45.7,
+     "case": "fix-request",
+     "questions": 1,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 9863.115166000003,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "fix",
+       "exit": 2,
+       "ms": 9103.683958000009
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 584.6264170000068
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 196.57479199999943
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 251.48304200000712
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 507.9241670000047
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 363.122915999993
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 4400.4622919999965
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 0,
+     "load1": 45.3,
+     "case": "with-dependency",
+     "questions": 2,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (2 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 5851.274708000012,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 5644.709958000021
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 57.1624170000141
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 71.87504199999967
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 66.27604100000462
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 140.27775000000838
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 131.6970830000064
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1797.6871249999967
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      },
+      {
+       "class": "B",
+       "state": "proposed",
+       "by": null
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 0,
+     "load1": 48.8,
+     "case": "incident",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 0,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "incident",
+       "exit": 0,
+       "ms": 2361.903250000003
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 0,
+     "load1": 49.9,
+     "case": "owner-protected",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 3116.7096249999886
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 1,
+     "load1": 54.2,
+     "case": "safe-batch",
+     "questions": 1,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 2623.153626000014,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 2387.7031669999997
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 54.34066700001131
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 60.07170800000313
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 68.84495899998001
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 166.5992499999993
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 173.02108399997815
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1127.97775000002
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 1,
+     "load1": 56.6,
+     "case": "fix-request",
+     "questions": 1,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 2983.804959000001,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "fix",
+       "exit": 2,
+       "ms": 2751.832583999989
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 89.03595800002222
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 100.93633299999055
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 111.89825000002747
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 120.07058299999335
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 151.30395800000406
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1207.1936660000065
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 1,
+     "load1": 60.6,
+     "case": "with-dependency",
+     "questions": 2,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (2 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 2030.8454999999958,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1792.0375420000055
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 69.46733299997868
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 73.28887499999837
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 79.36404200000106
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 159.43883299999288
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 224.75508299999638
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 2667.712583000015
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      },
+      {
+       "class": "B",
+       "state": "proposed",
+       "by": null
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 1,
+     "load1": 61.3,
+     "case": "incident",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 0,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "incident",
+       "exit": 0,
+       "ms": 1802.6259169999976
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 1,
+     "load1": 61.9,
+     "case": "owner-protected",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1792.2147920000134
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 2,
+     "load1": 61.9,
+     "case": "safe-batch",
+     "questions": 1,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1770.5833329999878,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1571.8693330000096
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 64.23445899999933
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 80.16633300000103
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 72.2027910000179
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 126.50654199998826
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 166.37254199999734
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1119.6882500000065
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 2,
+     "load1": 58.7,
+     "case": "fix-request",
+     "questions": 1,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 2215.7598339999968,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "fix",
+       "exit": 2,
+       "ms": 1923.0135840000003
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 63.32929199998034
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 73.39995799999451
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 85.90270799997961
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 206.83749999999418
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 154.59391599998344
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1072.7848330000124
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 2,
+     "load1": 58.2,
+     "case": "with-dependency",
+     "questions": 2,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (2 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1759.7746669999906,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1582.3127500000119
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 66.56937499999185
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 52.43825000000652
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 63.013375000009546
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 114.44404200001736
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 149.66308299999218
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 838.2925830000022
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      },
+      {
+       "class": "B",
+       "state": "proposed",
+       "by": null
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 2,
+     "load1": 56.5,
+     "case": "incident",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 0,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "incident",
+       "exit": 0,
+       "ms": 801.4123329999857
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 2,
+     "load1": 56.5,
+     "case": "owner-protected",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1250.5693749999919
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 3,
+     "load1": 54.9,
+     "case": "safe-batch",
+     "questions": 1,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 2284.581165999989,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1908.043875000003
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 58.84541600002558
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 65.08300000001327
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 140.11483299999963
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 236.41874999998254
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 123.92691599999671
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 932.5909169999941
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 3,
+     "load1": 53.5,
+     "case": "fix-request",
+     "questions": 1,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1684.5793330000015,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "fix",
+       "exit": 2,
+       "ms": 1390.4763749999984
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 50.034874999983
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 124.53758299999754
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 166.2342499999795
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 127.86241699999664
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 158.20383299997775
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 850.9037499999977
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 3,
+     "load1": 51.7,
+     "case": "with-dependency",
+     "questions": 2,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (2 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1818.3851259999792,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1624.855458999984
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 57.49391699995613
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 55.462750000006054
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 52.727874999982305
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 140.7965420000255
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 141.21858400001656
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1115.5973329999833
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      },
+      {
+       "class": "B",
+       "state": "proposed",
+       "by": null
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 3,
+     "load1": 49,
+     "case": "incident",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 0,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "incident",
+       "exit": 0,
+       "ms": 1256.7549169999547
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 3,
+     "load1": 47.3,
+     "case": "owner-protected",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1280.7200000000303
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 4,
+     "load1": 47.3,
+     "case": "safe-batch",
+     "questions": 1,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1488.1308749999735,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1300.8074170000036
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 48.28737499995623
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 53.022457999992184
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 68.63045799999963
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 118.68737499997951
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 142.6602089999942
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 885.6811250000028
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 4,
+     "load1": 44.9,
+     "case": "fix-request",
+     "questions": 1,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1922.1089589999756,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "fix",
+       "exit": 2,
+       "ms": 1660.5897089999635
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 63.46079199999804
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 88.35824999999022
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 89.16862499999115
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 172.3457500000368
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 132.6585840000189
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1106.0019159999792
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 4,
+     "load1": 43.7,
+     "case": "with-dependency",
+     "questions": 2,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (2 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 2087.6054989999975,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1919.5211659999914
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 61.55941700004041
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 61.989500000025146
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 51.14466700004414
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 116.93541600002209
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 119.59891699999571
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 828.7526250000228
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      },
+      {
+       "class": "B",
+       "state": "proposed",
+       "by": null
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 4,
+     "load1": 41.5,
+     "case": "incident",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 0,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "incident",
+       "exit": 0,
+       "ms": 789.468125000014
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 4,
+     "load1": 39.3,
+     "case": "owner-protected",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1779.6687919999822
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 5,
+     "load1": 38.3,
+     "case": "safe-batch",
+     "questions": 1,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 3402.1632910000044,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 3073.871916000033
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 86.14212500001304
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 81.50850000005448
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 65.39670800004387
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 262.8905000000377
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 179.74150000000373
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 2162.3663749999832
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 5,
+     "load1": 45,
+     "case": "fix-request",
+     "questions": 1,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1798.4943330000388,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "fix",
+       "exit": 2,
+       "ms": 1562.9967080000206
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 55.68575000000419
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 60.48787499999162
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 70.25004199997056
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 165.24312500003725
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 148.76724999997532
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1273.8115830000024
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 5,
+     "load1": 43.6,
+     "case": "with-dependency",
+     "questions": 2,
+     "onRequest": false,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (2 batch(es) need one simple approval each)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1671.5348329999833,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1476.8147079999908
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 55.14162499998929
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 58.61233400000492
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 66.78491699998267
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 127.93187500000931
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 159.2322920000297
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1124.11266600003
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner"
+      },
+      {
+       "class": "B",
+       "state": "proposed",
+       "by": null
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 5,
+     "load1": 41.2,
+     "case": "incident",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 0,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "incident",
+       "exit": 0,
+       "ms": 819.4181660000468
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 5,
+     "load1": 41.9,
+     "case": "owner-protected",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1597.7132909999928
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    }
+   ],
+   "candidate": [
+    {
+     "round": 0,
+     "load1": 44.5,
+     "case": "safe-batch",
+     "questions": 0,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 19757.27212499999,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 19110.679541999998
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 87.79779100000451
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 275.4854999999952
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 106.02887500000361
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 540.5512500000041
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 500.56454099999974
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 4377.788625000001
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 0,
+     "load1": 45.4,
+     "case": "fix-request",
+     "questions": 0,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 9344.272334000008,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "fix",
+       "exit": 2,
+       "ms": 8795.501709000004
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 126.4409169999999
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 615.2900420000078
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 104.52729100000579
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 444.2337090000219
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 209.66508299999987
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 2660.414583000005
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 0,
+     "load1": 48.4,
+     "case": "with-dependency",
+     "questions": 1,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 3795.706084000005,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 3560.202416999993
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 82.42941699997755
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 85.97200000000885
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 76.08583300001919
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 159.4086670000106
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 148.1107909999846
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1597.915249999991
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      },
+      {
+       "class": "B",
+       "state": "proposed",
+       "by": null
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 0,
+     "load1": 49.9,
+     "case": "incident",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 0,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "incident",
+       "exit": 0,
+       "ms": 1658.6917919999978
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 0,
+     "load1": 51.1,
+     "case": "owner-protected",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 2845.3134579999896
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 1,
+     "load1": 52.3,
+     "case": "safe-batch",
+     "questions": 0,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 4438.604251000012,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 3903.2707919999957
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 65.50950000001467
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 58.917459000018425
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 275.4574999999895
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 259.8579590000154
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 285.7842090000049
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 2408.725792000012
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 1,
+     "load1": 55.3,
+     "case": "fix-request",
+     "questions": 0,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 2498.1991250000137,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "fix",
+       "exit": 2,
+       "ms": 2282.6723340000026
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 77.6411660000158
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 69.79083299997728
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 83.93604100000812
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 131.58679200001643
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 156.44645899999887
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1259.9872500000056
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 1,
+     "load1": 61,
+     "case": "with-dependency",
+     "questions": 1,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 3406.5364999999874,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 3158.552166999987
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 53.345249999983935
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 67.02933399999165
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 81.6167499999865
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 166.36149999999907
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 163.88933299999917
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1152.812833999982
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      },
+      {
+       "class": "B",
+       "state": "proposed",
+       "by": null
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 1,
+     "load1": 61.3,
+     "case": "incident",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 0,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "incident",
+       "exit": 0,
+       "ms": 994.7057499999937
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 1,
+     "load1": 61.3,
+     "case": "owner-protected",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 2045.9251249999797
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 2,
+     "load1": 59.8,
+     "case": "safe-batch",
+     "questions": 0,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1922.3779160000267,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1745.0711250000168
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 80.4751249999972
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 61.835707999998704
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 61.509250000002794
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 115.79216700000688
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 147.30791699999827
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1082.3648749999993
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 2,
+     "load1": 57.6,
+     "case": "fix-request",
+     "questions": 0,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 3578.723374000023,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "fix",
+       "exit": 2,
+       "ms": 3348.716041000007
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 65.04516599999624
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 70.29495800001314
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 78.61470799997915
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 151.38883299997542
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 146.91204200001084
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1200.9339589999872
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 2,
+     "load1": 58.2,
+     "case": "with-dependency",
+     "questions": 1,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1666.4725420000032,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1493.8352500000037
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 57.263332999980776
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 53.07583399998839
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 56.36324999999488
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 116.26970800000709
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 124.91349999999511
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 808.7400830000115
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      },
+      {
+       "class": "B",
+       "state": "proposed",
+       "by": null
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 2,
+     "load1": 56.5,
+     "case": "incident",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 0,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "incident",
+       "exit": 0,
+       "ms": 1122.3132090000145
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 2,
+     "load1": 56,
+     "case": "owner-protected",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1676.2791670000006
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 3,
+     "load1": 56,
+     "case": "safe-batch",
+     "questions": 0,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 2238.2130420000176,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 2025.0420420000155
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 54.32191700002295
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 56.254332999989856
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 65.25104100001045
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 147.91520800002036
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 159.7392080000136
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1652.6598329999833
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 3,
+     "load1": 53.8,
+     "case": "fix-request",
+     "questions": 0,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1334.2948329999927,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "fix",
+       "exit": 2,
+       "ms": 1159.3842080000031
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 53.74908300000243
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 52.26654199999757
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 54.266250000015134
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 120.63970800000243
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 170.4054579999938
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1309.527666000009
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 3,
+     "load1": 53.5,
+     "case": "with-dependency",
+     "questions": 1,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1718.0468329999712,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1534.1306249999907
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 59.81174999999348
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 52.439792000019224
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 54.955417000019224
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 128.95633300000918
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 134.21854100000928
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1335.3872499999998
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      },
+      {
+       "class": "B",
+       "state": "proposed",
+       "by": null
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 3,
+     "load1": 49,
+     "case": "incident",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 0,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "incident",
+       "exit": 0,
+       "ms": 1256.8150000000023
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 3,
+     "load1": 47.3,
+     "case": "owner-protected",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1326.4682080000057
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 4,
+     "load1": 44.9,
+     "case": "safe-batch",
+     "questions": 0,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1501.7646670000395,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1298.0108750000363
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 56.50983300001826
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 61.011291999951936
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 69.397874999966
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 134.35158300003968
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 121.56512500002282
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 908.2452920000069
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 4,
+     "load1": 46.2,
+     "case": "fix-request",
+     "questions": 0,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1596.1352069999557,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "fix",
+       "exit": 2,
+       "ms": 1389.2296659999993
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 60.58833299996331
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 61.27295800001593
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 61.99966599995969
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 144.8998750000028
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 242.7846669999999
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1195.0018330000457
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 4,
+     "load1": 41.5,
+     "case": "with-dependency",
+     "questions": 1,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1361.8894169999403,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1201.391874999972
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 55.10145900002681
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 52.47783300001174
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 56.08874999999534
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 104.40441600000486
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 119.50933299999451
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 977.1961659999797
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      },
+      {
+       "class": "B",
+       "state": "proposed",
+       "by": null
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 4,
+     "load1": 39.3,
+     "case": "incident",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 0,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "incident",
+       "exit": 0,
+       "ms": 729.0794579999638
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 4,
+     "load1": 39.3,
+     "case": "owner-protected",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1408.1282909999718
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 5,
+     "load1": 38.3,
+     "case": "safe-batch",
+     "questions": 0,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 2336.500875000027,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 2111.682542000024
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 71.1437080000178
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 69.70175000000745
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 60.9117499999702
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 163.901165999996
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 171.60779199999524
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1015.1375419999822
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 5,
+     "load1": 41.4,
+     "case": "fix-request",
+     "questions": 0,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (0 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 2456.3917909999727,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "fix",
+       "exit": 2,
+       "ms": 2200.881832999992
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 69.36291700002039
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 66.29891700000735
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 66.03508399997372
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 189.47025000001304
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 180.0835420000367
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1277.8322920000064
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 5,
+     "load1": 45,
+     "case": "with-dependency",
+     "questions": 1,
+     "onRequest": true,
+     "next": "Next: WAITING_FOR_OWNER_AUTHORIZATION (1 batch(es) need an owner yes/no; the class A batch follows Scan-and-fix)",
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "earlyStart": 4,
+     "wrongHash": 4,
+     "approve": 0,
+     "start": 0,
+     "toActionMs": 1646.6655410000822,
+     "validate": 0,
+     "complete": 0,
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 1405.2313750000321
+      },
+      {
+       "op": "batch start",
+       "exit": 4,
+       "ms": 55.64833300001919
+      },
+      {
+       "op": "batch approve",
+       "exit": 4,
+       "ms": 69.05683300003875
+      },
+      {
+       "op": "batch approve",
+       "exit": 0,
+       "ms": 81.2350419999566
+      },
+      {
+       "op": "batch start",
+       "exit": 0,
+       "ms": 160.1934159999946
+      },
+      {
+       "op": "batch validate",
+       "exit": 0,
+       "ms": 137.14050000003772
+      },
+      {
+       "op": "batch complete",
+       "exit": 0,
+       "ms": 1004.6567919999943
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "1280a02f882c0bad61f3c105861e89b1cc4f3adc1689d051571395b3e54a12cc",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "c43a8378a16d1189882011a51300878ec266b573ba04b1aea620432c70a98fd1",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [
+      {
+       "class": "A",
+       "state": "complete",
+       "by": "owner-request"
+      },
+      {
+       "class": "B",
+       "state": "proposed",
+       "by": null
+      }
+     ],
+     "tests": 0
+    },
+    {
+     "round": 5,
+     "load1": 41.2,
+     "case": "incident",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 0,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "incident",
+       "exit": 0,
+       "ms": 755.9637079999666
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    },
+    {
+     "round": 5,
+     "load1": 41.2,
+     "case": "owner-protected",
+     "questions": 0,
+     "onRequest": false,
+     "next": null,
+     "scanExit": 2,
+     "before": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "ops": [
+      {
+       "op": "scan",
+       "exit": 2,
+       "ms": 3114.007916999981
+      }
+     ],
+     "after": {
+      "src/routes/user.js": "da853b8811f9e597152050dbf10ed5ab4142b7e75b8c832a6d92df2eddb45fc4",
+      "src/pricing/calc.js": "e5c06c77048739d02797c76d3ae8bbf8fada15e4079d081022a6ccb921a6defe",
+      "package.json": "ad7b0abd0b365a83a975f0ecd4a4cf15f1bbc4a90f59d91eb56cf8b541eb5be0",
+      "tests/shop.test.js": "a0eb9df980ece4465f930af8e6f88da72b790eb7d6d43bda260b4a9d713ec34e"
+     },
+     "batches": [],
+     "tests": 0
+    }
+   ]
+  },
+  "time": {
+   "baseline": {
+    "n": 18,
+    "medianMs": 2059.2,
+    "minMs": 1488.1,
+    "maxMs": 16029.1
+   },
+   "candidate": {
+    "n": 18,
+    "medianMs": 2287.4,
+    "minMs": 1334.3,
+    "maxMs": 19757.3
+   }
+  }
+ },
+ "timing": "no speed claim: medians differ by less than the spread between rounds on a loaded host"
+}

@@ -1,3 +1,4 @@
+// @test-serial
 // tests/trace/b46/lane4-decision-baseline-a.test.js — batch b46 lane 4, file A
 // Rows: V5-03:260, 310, 356, 379, 389, 412, 432, 435, 144, 221
 // This file owns the bench children (baseline/variant/smoke/time-gate); file B stays in-process.

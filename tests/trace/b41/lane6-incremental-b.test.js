@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium
 // Batch-41 lane 6, file B — incremental-vs-full index rows (V5-18:388 389 390 393 394 395).
 // Every driving case reads its numbers from a real drive executed by tests/trace/b41/helpers-lane6.js:

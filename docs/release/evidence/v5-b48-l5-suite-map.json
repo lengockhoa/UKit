@@ -1,0 +1,1404 @@
+{
+ "schema": "ukit-b48-l5-suite-map/1",
+ "date": "2026-12-23",
+ "purpose": "Which part of the test suite notices when a command or a part of the package stops working. The test breaks each entry in a copy of the repository and requires the named cases to fail with that entry’s own mark.",
+ "commands": {
+  "install": {
+   "file": "src/cli/commands/install.js",
+   "fn": "runInstall",
+   "test": "tests/core/runtimeCacheSeedOnce.test.js"
+  },
+  "diff": {
+   "file": "src/cli/commands/diff.js",
+   "fn": "runDiff",
+   "test": "tests/cli/round9Bugs.test.js",
+   "case": "diff resolves"
+  },
+  "doctor": {
+   "file": "src/cli/commands/doctor.js",
+   "fn": "runDoctor",
+   "test": "tests/cli/round9Bugs.test.js",
+   "case": "doctor --gateway"
+  },
+  "uninstall": {
+   "file": "src/cli/commands/uninstall.js",
+   "fn": "runUninstall",
+   "test": "tests/core/runtimeCacheOwnership.test.js",
+   "solo": true
+  },
+  "index": {
+   "file": "src/cli/commands/indexTools.js",
+   "fn": "runIndexTools",
+   "test": "tests/cli/round8Bugs.test.js",
+   "case": "rejects --limit"
+  },
+  "code": {
+   "file": "src/cli/commands/code.js",
+   "fn": "runCode",
+   "test": "tests/cli/round8Bugs.test.js",
+   "case": "\"--limit\""
+  },
+  "status": {
+   "file": "src/cli/commands/status.js",
+   "fn": "runStatus",
+   "test": "tests/cli/statusCommand.test.js"
+  },
+  "memory": {
+   "file": "src/cli/commands/memory.js",
+   "fn": "runMemory",
+   "test": "tests/cli/cliTelemetryFlush.test.js",
+   "solo": true
+  },
+  "intel": {
+   "file": "src/cli/commands/intel.js",
+   "fn": "runIntel",
+   "test": "tests/techIntel/cli.test.js",
+   "solo": true
+  },
+  "playbook": {
+   "file": "src/cli/commands/playbook.js",
+   "fn": "runPlaybook",
+   "test": "tests/cli/playbookCommand.test.js"
+  },
+  "metrics": {
+   "file": "src/cli/commands/metrics.js",
+   "fn": "runMetrics",
+   "test": "tests/cli/metricsCommand.test.js"
+  },
+  "telemetry": {
+   "file": "src/cli/commands/telemetry.js",
+   "fn": "runTelemetry",
+   "test": "tests/observability/w65TimelineSeparation.test.js"
+  },
+  "feedback": {
+   "file": "src/cli/commands/feedback.js",
+   "fn": "runFeedback",
+   "test": "tests/cli/feedbackCommand.test.js"
+  },
+  "self-improve": {
+   "file": "src/cli/commands/selfImprove.js",
+   "fn": "runSelfImproveCommand",
+   "test": "tests/cli/selfImproveCommand.test.js"
+  },
+  "update": {
+   "file": "src/cli/commands/update.js",
+   "fn": "runUpdate",
+   "test": "tests/cli/updateCommand.test.js"
+  },
+  "decision": {
+   "file": "src/cli/commands/decision.js",
+   "fn": "runDecision",
+   "test": "tests/cli/decisionCommand.test.js"
+  },
+  "marker-store": {
+   "file": "src/cli/commands/markerStore.js",
+   "fn": "runMarkerStore",
+   "test": "tests/cli/markerStoreMigration.test.js",
+   "case": "CLI: refuses",
+   "solo": true
+  },
+  "advisor": {
+   "file": "src/cli/commands/advisor.js",
+   "fn": "runAdvisor",
+   "test": "tests/cli/round8Bugs.test.js",
+   "case": "(typo)"
+  },
+  "mission": {
+   "file": "src/cli/commands/mission.js",
+   "fn": "runMission",
+   "test": "tests/cli/w63ControllerBin.test.js"
+  },
+  "rescue": {
+   "file": "src/cli/commands/rescue.js",
+   "fn": "runRescue",
+   "test": "tests/rescue/rollover.test.js",
+   "case": "status / resume"
+  },
+  "vm": {
+   "file": "src/cli/commands/vm.js",
+   "fn": "runVm",
+   "test": "tests/cli/vmCommand.test.js"
+  }
+ },
+ "paths": {
+  "bin": {
+   "file": "bin/ukit",
+   "fn": "main",
+   "test": "tests/cli/feedbackCommand.test.js"
+  },
+  "scripts/audit": {
+   "file": "scripts/audit/instruction-audit.mjs",
+   "fn": "collectSurface",
+   "test": "tests/scripts/instructionAudit.test.js"
+  },
+  "scripts/bench": {
+   "file": "scripts/bench/decision-runtime-metrics.mjs",
+   "fn": "computeQualityScore",
+   "test": "tests/bench/decisionRuntimeMetrics.test.js"
+  },
+  "scripts/install": {
+   "file": "scripts/install/module-dependency-closure.mjs",
+   "fn": "validateModuleClosureSync",
+   "test": "tests/scripts/runtimeDependencyClosure.test.js"
+  },
+  "scripts/native": {
+   "file": "scripts/native/collect-prebuilds.mjs",
+   "fn": "collectPrebuilds",
+   "test": "tests/native/prebuildsPackaging.test.js",
+   "case": "collect-prebuilds"
+  },
+  "scripts/release": {
+   "file": "scripts/release/release-dag.mjs",
+   "fn": "runDag",
+   "test": "tests/release/releaseDag.test.js"
+  },
+  "src/bug": {
+   "file": "src/bug/triageBug.js",
+   "fn": "triageBug",
+   "test": "tests/index/queryIndexRobustness.test.js"
+  },
+  "src/cli": {
+   "file": "src/cli/adapters.js",
+   "fn": "resolveOptionalToolKeys",
+   "test": "tests/cli/adapters.test.js"
+  },
+  "src/context": {
+   "file": "src/context/detectProjectContext.js",
+   "fn": "detectProjectContext",
+   "test": "tests/context/detectProjectContext.test.js"
+  },
+  "src/core": {
+   "file": "src/core/runInstallPipeline.js",
+   "fn": "runInstallPipeline",
+   "test": "tests/core/runtimeCacheSeedOnce.test.js",
+   "solo": true
+  },
+  "src/decision": {
+   "file": "src/decision/preflight.js",
+   "fn": "buildPreflightBatch",
+   "test": "tests/decision/preflight.test.js"
+  },
+  "src/diagnostics": {
+   "file": "src/diagnostics/laneStats.js",
+   "fn": "collectLaneStats",
+   "test": "tests/core/laneStats.test.js"
+  },
+  "src/index": {
+   "file": "src/index/gitHooks.js",
+   "fn": "installIndexRefreshHooks",
+   "test": "tests/index/gitHooks.test.js"
+  },
+  "src/learning": {
+   "file": "src/learning/tunedOverlay.js",
+   "fn": "sanitizeOverrides",
+   "test": "tests/core/tunedOverlay.test.js"
+  },
+  "src/manifest": {
+   "file": "src/manifest/validateManifest.js",
+   "fn": "validateManifest",
+   "test": "tests/manifest/validateManifest.test.js"
+  },
+  "src/native": {
+   "file": "src/native/prebuilds.js",
+   "fn": "installNativePrebuild",
+   "test": "tests/native/prebuildsInstall.test.js",
+   "solo": true
+  },
+  "src/render": {
+   "file": "src/render/renderTemplate.js",
+   "fn": "renderTemplateString",
+   "test": "tests/render/renderTemplate.test.js",
+   "solo": true
+  },
+  "src/stack": {
+   "file": "src/stack/detectStack.js",
+   "fn": "detectStack",
+   "test": "tests/stack/detectStack.test.js"
+  },
+  "template_project/.claude/hooks": {
+   "file": "template_project/.claude/hooks/protect-files.mjs",
+   "fn": "evaluateFileGuard",
+   "test": "tests/hooks/protectFilesModuleStep.test.js",
+   "solo": true
+  },
+  "template_project/.claude/ukit/index": {
+   "file": "template_project/.claude/ukit/index/safe-patch.mjs",
+   "fn": "applySafePatch",
+   "test": "tests/runtime/w136SafePatchSemantics.test.js"
+  },
+  "template_project/.claude/ukit/runtime": {
+   "file": "template_project/.claude/ukit/runtime/rescue/bundle.mjs",
+   "fn": "writeBundle",
+   "test": "tests/rescue/bundle.test.js"
+  },
+  "template_project/.claude/ukit/security": {
+   "file": "template_project/.claude/ukit/security/scope.mjs",
+   "fn": "authorizeTarget",
+   "test": "tests/security/scope.test.js"
+  },
+  "template_project/.claude/ukit/uiux": {
+   "file": "template_project/.claude/ukit/uiux/detect.mjs",
+   "fn": "detectUiTask",
+   "test": "tests/uiux/detect.test.js"
+  },
+  "template_project/.omp": {
+   "file": "template_project/.omp/hooks/pre/ukit-bridge.js",
+   "fn": "mapToolName",
+   "test": "tests/hooks/ompHookBridge.test.js"
+  },
+  "template_user/codex": {
+   "file": "template_user/codex/skills/ukit-advisor/scripts/claude-session-reader.mjs",
+   "fn": "redactSecrets",
+   "test": "tests/core/claudeSessionReader.test.js"
+  }
+ },
+ "needsRegistry": {
+  "scripts/e2e": {
+   "test": "tests/e2e/realV3Upgrade.test.js",
+   "reason": "Downloads the published v3 package, so it cannot be broken and rerun offline."
+  }
+ },
+ "outside": {
+  "prefix": "template_project/.claude/skills/",
+  "reason": "Helper files of optional skills, read or run by the agent for a document or a page. UKit itself never calls them; the suite checks that they are delivered, not what they compute."
+ },
+ "wholeSuite": {
+  "command": "node .claude/ukit/index/test-batches.mjs plan --json",
+  "files": 2436,
+  "byPath": {
+   "bin": 40,
+   "src/decision": 71,
+   "src/index": 198,
+   "src/core": 554,
+   "src/cli": 216,
+   "src/render": 21,
+   "src/context": 5,
+   "src/stack": 4,
+   "src/manifest": 15,
+   "src/diagnostics": 16,
+   "src/learning": 14,
+   "src/bug": 7,
+   "template_project/.claude/ukit/index": 569,
+   "template_project/.claude/ukit/security": 33,
+   "template_project/.claude/ukit/runtime": 815,
+   "scripts/e2e": 2,
+   "template_project/.claude/skills/": 2,
+   "scripts/audit": 3,
+   "template_project/.claude/hooks": 229,
+   "scripts/bench": 4,
+   "scripts/release": 80,
+   "template_project/.omp": 38,
+   "template_project/.claude/ukit/uiux": 10,
+   "template_user/codex": 2,
+   "src/native": 39,
+   "scripts/install": 8,
+   "scripts/native": 2
+  },
+  "batches": [
+   {
+    "index": 1,
+    "files": ["tests/cli/selfImproveCommand.test.js", "tests/cli/statusCommand.test.js", "tests/cli/telemetryCommand.test.js", "tests/cli/uninstall.test.js", "tests/cli/updateCommand.test.js", "tests/cli/vmCommand.test.js", "tests/cli/w150MissionGoalCli.test.js", "tests/cli/w163StatusVi.test.js", "tests/cli/w56MatchedJourney.test.js", "tests/cli/w56OwnerReport.test.js"]
+   },
+   {
+    "index": 2,
+    "files": ["tests/trace/b48/l5-suite-coverage.test.js", "tests/trace/b48/l5-suite-ab.test.js", "tests/trace/b48/l5-suite-baseline.test.js", "tests/trace/b48/l5-update-native.test.js", "tests/trace/b48/l5-update-recover.test.js", "tests/trace/b48/l5-update-retire.test.js", "tests/trace/evidenceOut.test.js", "tests/uiux/activation.test.js", "tests/uiux/cli.test.js"]
+   },
+   {
+    "index": 3,
+    "files": ["tests/cli/adapters.test.js", "tests/cli/cliDeadline.test.js", "tests/cli/cliTelemetryFlush.test.js", "tests/cli/codeCommand.test.js", "tests/cli/decisionCommand.test.js", "tests/cli/doctorCommand.test.js", "tests/cli/feedbackCommand.test.js", "tests/cli/gatewayDecisionConcurrency.test.js", "tests/ci/w67ManualCiCompute.test.js", "tests/ci/w91ResourceBoundaries.test.js"]
+   },
+   {
+    "index": 4,
+    "files": ["tests/cli/gatewayDecisionEnsure.test.js", "tests/cli/hookChainDoctor.test.js", "tests/cli/index.test.js", "tests/cli/indexTools.test.js", "tests/cli/install-prune.test.js", "tests/cli/installCommand.test.js", "tests/cli/markerStoreMigration.test.js", "tests/cli/memoryCommand.test.js", "tests/cli/memoryConfirm.test.js", "tests/cli/memoryScopeBinding.test.js"]
+   },
+   {
+    "index": 5,
+    "files": ["tests/cli/memoryWriteGuard.test.js", "tests/cli/metricsCommand.test.js", "tests/cli/mission.test.js", "tests/cli/missionControllerJob.test.js", "tests/cli/missionDispatch.test.js", "tests/cli/playbookCommand.test.js", "tests/cli/round12Bugs.test.js", "tests/cli/round5Bugs.test.js", "tests/cli/round8Bugs.test.js", "tests/cli/round9Bugs.test.js"]
+   },
+   {
+    "index": 6,
+    "files": ["tests/cli/w63ControllerBin.test.js", "tests/cli/w82NormalizeRelease.test.js", "tests/consistency/advisorReleaseDocs.test.js", "tests/consistency/advisorStatusDocs.test.js", "tests/consistency/bugDocs.test.js", "tests/consistency/c33FreezeAudit.test.js", "tests/consistency/c33Guidance.test.js", "tests/consistency/c97IntentClassification.test.js", "tests/consistency/c97IntentScanIntegrity.test.js", "tests/consistency/cliAndMirrorSafety.test.js"]
+   },
+   {
+    "index": 7,
+    "files": ["tests/trace/b48/l5-authority.test.js", "tests/trace/b48/l5-baseline-match.test.js", "tests/trace/b47/lane5-intake-baseline-a.test.js", "tests/trace/b47/lane5-occupancy-measure-b.test.js", "tests/trace/b47/lane6-measure-sinks-b.test.js", "tests/trace/b47/lane6-speed-gates-a.test.js", "tests/trace/b47/lane7-publish-authority-a.test.js", "tests/trace/b47/lane7-sink-mission-b.test.js", "tests/trace/b47/lane8-diagnosis-states-b.test.js", "tests/trace/b47/lane8-registry-lifecycle-a.test.js"]
+   },
+   {
+    "index": 8,
+    "files": ["tests/trace/b48/l5-batch-scope.test.js", "tests/trace/b48/l5-batches-limits.test.js", "tests/trace/b48/l5-batches-record.test.js", "tests/trace/b48/l5-binding.test.js", "tests/trace/b48/l5-cargo-gates.test.js", "tests/trace/b48/l5-cargo-mission.test.js"]
+   },
+   {
+    "index": 9,
+    "files": ["tests/trace/b48/l5-change-records.test.js", "tests/trace/b48/l5-change-scope-update.test.js", "tests/trace/b48/l5-change-scope.test.js", "tests/trace/b48/l5-consolidation.test.js", "tests/trace/b48/l5-delivery-scope.test.js", "tests/trace/b48/l5-gates-retained.test.js"]
+   },
+   {
+    "index": 10,
+    "files": ["tests/trace/b48/l5-installed-native-state.test.js", "tests/trace/b48/l5-installed-native-use.test.js", "tests/trace/b48/l5-journeys.test.js", "tests/trace/b48/l5-lean-acceptance.test.js", "tests/trace/b48/l5-lean-candidates.test.js"]
+   },
+   {
+    "index": 11,
+    "files": ["tests/trace/b48/l5-lean-mission.test.js", "tests/trace/b48/l5-managed-guidance.test.js", "tests/trace/b48/l5-master-binding.test.js", "tests/trace/b48/l5-master-revision.test.js", "tests/trace/b48/l5-native-ab.test.js"]
+   },
+   {
+    "index": 12,
+    "files": ["tests/trace/b48/l5-native-boundary.test.js", "tests/trace/b48/l5-native-cost.test.js", "tests/trace/b48/l5-native-delivery.test.js", "tests/trace/b48/l5-native-platforms.test.js", "tests/trace/b48/l5-native-trace.test.js", "tests/trace/b48/l5-owner-roles.test.js"]
+   },
+   {
+    "index": 13,
+    "files": ["tests/trace/b48/l5-package-owners.test.js", "tests/trace/b48/l5-portfolio-run.test.js", "tests/trace/b48/l5-removals.test.js", "tests/trace/b48/l5-rust-proof.test.js", "tests/trace/b48/l5-small-change.test.js"]
+   },
+   {
+    "index": 14,
+    "files": ["tests/audit/a23RemovalCandidate.test.js", "tests/audit/canonicalReuseTwins.test.js", "tests/audit/cli.test.js", "tests/audit/codeintel.test.js", "tests/audit/deadModules.test.js", "tests/audit/deadModulesRepoGuard.test.js", "tests/audit/decisionPlane.test.js", "tests/audit/diagnosticsRender.test.js", "tests/audit/fieldTelemetry.test.js", "tests/audit/handoffContracts.test.js"]
+   },
+   {
+    "index": 15,
+    "files": ["tests/audit/hooksPolicy.test.js", "tests/audit/indexRouting.test.js", "tests/audit/lifecycle.test.js", "tests/audit/memory.test.js", "tests/audit/mirrorPayload.test.js", "tests/audit/noLocalInference.test.js", "tests/audit/payloadDocs.test.js", "tests/audit/scriptsToolchain.test.js", "tests/audit/templateHooks.test.js", "tests/audit/testHealth.test.js"]
+   },
+   {
+    "index": 16,
+    "files": ["tests/audit/testSpeedAuditPortable.test.js", "tests/audit/testSpeedInventory.test.js", "tests/audit/uveUnusedExports.test.js", "tests/audit/w102LeanConsolidation.test.js", "tests/audit/w133LeanDeletionProof.test.js", "tests/audit/w133TestPortfolio.test.js", "tests/audit/w34TwinErrorParity.test.js", "tests/audit/w44TwinParity.test.js", "tests/audit/w57LiveCallers.test.js", "tests/audit/w72TwinTrace.test.js"]
+   },
+   {
+    "index": 17,
+    "files": ["tests/bench/decisionRuntimeBaseline.test.js", "tests/bench/decisionRuntimeMetrics.test.js", "tests/bench/dispatchOverlap.test.js", "tests/bench/editHintHistory.test.js", "tests/bench/indexGold.test.js", "tests/bench/indexGoldAnchors.test.js", "tests/bench/memoryAblation.test.js", "tests/bench/memoryBaseline.test.js", "tests/bench/memoryBench.test.js", "tests/bench/memoryCanary.test.js"]
+   },
+   {
+    "index": 18,
+    "files": ["tests/bench/memoryCorpus.test.js", "tests/bench/memoryGate.test.js", "tests/bench/memoryGold.test.js", "tests/bench/memoryMetrics.test.js", "tests/bench/nativeParity.test.js", "tests/bench/parallelAgentsN8Evidence.test.js", "tests/bench/parallelAgentsReport.test.js", "tests/bench/sqliteSpike.test.js", "tests/bench/subagentOrchestratorCorpus.test.js", "tests/bench/subagentOrchestratorEval.test.js"]
+   },
+   {
+    "index": 19,
+    "files": ["tests/bench/uveBenchmarkLeakage.test.js", "tests/bench/uveBenchmarkScorer.test.js", "tests/bench/uveShadowConfirm.test.js", "tests/bench/w133BenchRunRecord.test.js", "tests/bench/w133ComparatorDecisions.test.js", "tests/bench/w133ConcurrencyLevels.test.js", "tests/bench/w153ParallelLevels.test.js", "tests/bench/w71DelegationTrace.test.js", "tests/bench/w71SpeedEvidence.test.js", "tests/bench/w94SpeedCompare.test.js"]
+   },
+   {
+    "index": 20,
+    "files": ["tests/benchmarks/docBenchmarkCorpus.test.js", "tests/benchmarks/solution-discipline/adapters.test.mjs", "tests/benchmarks/solution-discipline/contamination.test.mjs", "tests/benchmarks/solutionDisciplineDrivers.test.js", "tests/benchmarks/solutionDisciplineProtocol.test.js", "tests/benchmarks/solutionDisciplineScorersReuse.test.js", "tests/benchmarks/solutionDisciplineScorersSafety.test.js", "tests/benchmarks/v3Ceremony.test.js", "tests/ci/ciCheck.test.js", "tests/ci/ciCheckCli.test.js"]
+   },
+   {
+    "index": 21,
+    "files": ["tests/consistency/conditionalRepairMirrorParity.test.js", "tests/consistency/configDocsSync.test.js", "tests/consistency/contextDocsParity.test.js", "tests/consistency/crossCheckParity.test.js", "tests/consistency/docArchiveLinks.test.js", "tests/consistency/docContracts.test.js", "tests/consistency/docRegistry.test.js", "tests/consistency/engineConformance.test.js", "tests/consistency/executionContractSingleSource.test.js", "tests/consistency/executionContractSync.test.js"]
+   },
+   {
+    "index": 22,
+    "files": ["tests/consistency/executionPlan.test.js", "tests/consistency/executionPlanNative.test.js", "tests/consistency/executionPlanV2.test.js", "tests/consistency/fullstackContinuity.test.js", "tests/consistency/fullstackScopeContinuity.test.js", "tests/consistency/fullstackScopeHook.test.js", "tests/consistency/fullstackTermination.test.js", "tests/consistency/g0Verdict.test.js", "tests/consistency/handoffClearPreservation.test.js", "tests/consistency/handoffCommandConsistency.test.js"]
+   },
+   {
+    "index": 23,
+    "files": ["tests/consistency/handoffCreateGates.test.js", "tests/consistency/handoffCreateQueueing.test.js", "tests/consistency/handoffDispatchCompat.test.js", "tests/consistency/handoffGateWiring.test.js", "tests/consistency/handoffHostShapes.test.js", "tests/consistency/handoffIntentIncremental.test.js", "tests/consistency/handoffIntentReviewNeutral.test.js", "tests/consistency/handoffIntentSeparation.test.js", "tests/consistency/handoffPlanGates.test.js", "tests/consistency/handoffPlannerWriteTool.test.js"]
+   },
+   {
+    "index": 24,
+    "files": ["tests/consistency/handoffReadyGate.test.js", "tests/consistency/hookWatchdogCoverage.test.js", "tests/consistency/hostCapabilityMatrix.test.js", "tests/consistency/hostPermissionChoice.test.js", "tests/consistency/installedInstructionParity.test.js", "tests/consistency/installedMirrorSync.test.js", "tests/consistency/instructionConsistency.test.js", "tests/consistency/instructionRender.test.js", "tests/consistency/instructionRules.test.js", "tests/consistency/liveStateDocs.test.js"]
+   },
+   {
+    "index": 25,
+    "files": ["tests/consistency/mappingFingerprint.test.js", "tests/consistency/memoryFlagsParity.test.js", "tests/consistency/memoryFreshnessParity.test.js", "tests/consistency/memoryPolicyParity.test.js", "tests/consistency/memoryRecallParity.test.js", "tests/consistency/memoryRecallTelemetry.test.js", "tests/consistency/noFullRea.test.js", "tests/consistency/ompAgentParity.test.js", "tests/consistency/ompCommandParity.test.js", "tests/consistency/ompContextLayer.test.js"]
+   },
+   {
+    "index": 26,
+    "files": ["tests/consistency/ompDocsSync.test.js", "tests/consistency/ompModelRolesDecision.test.js", "tests/consistency/operationCapabilityMatrix.test.js", "tests/consistency/ownersInventory.test.js", "tests/consistency/packagedOverlayExclusion.test.js", "tests/consistency/packedImportClosure.test.js", "tests/consistency/playbookDeliveryBudget.test.js", "tests/consistency/playbookStepMapDrift.test.js", "tests/consistency/ponytailEvidence.test.js", "tests/consistency/prebuildManifestPin.test.js"]
+   },
+   {
+    "index": 27,
+    "files": ["tests/consistency/projectImportantRuntimeParity.test.js", "tests/consistency/realRegistryUntouched.test.js", "tests/consistency/receiptSatisfactionParity.test.js", "tests/consistency/registryParity.test.js", "tests/consistency/releaseTruthfulness.test.js", "tests/consistency/reviewPanelContract.test.js", "tests/consistency/reviewPolicyParity.test.js", "tests/consistency/rootReadme.test.js", "tests/consistency/routeResolverParity.test.js", "tests/consistency/runtimeConfigParity.test.js"]
+   },
+   {
+    "index": 28,
+    "files": ["tests/consistency/sessionHistoryParity.test.js", "tests/consistency/settingsHooksInInstallPlan.test.js", "tests/consistency/settingsTimeoutBudget.test.js", "tests/consistency/solutionDisciplineDelivery.test.js", "tests/consistency/solutionDisciplineImplementer.test.js", "tests/consistency/solutionDisciplineReviewerRubric.test.js", "tests/consistency/staleVersionProse.test.js", "tests/consistency/taskBudgetValidatorRecord.test.js", "tests/consistency/templateCodePlaceholders.test.js", "tests/consistency/templateParity.test.js"]
+   },
+   {
+    "index": 29,
+    "files": ["tests/consistency/templatePathStaleness.test.js", "tests/consistency/testHomeIsolation.test.js", "tests/consistency/testHomeIsolationCrossPlatform.test.js", "tests/consistency/testTmpdirRedirect.test.js", "tests/consistency/tierSelectionParity.test.js", "tests/consistency/unicDecisionGuide.test.js", "tests/consistency/verificationMapParity.test.js", "tests/consistency/verificationPlanParity.test.js", "tests/consistency/w0Inventory.test.js", "tests/consistency/w143VerificationProof.test.js"]
+   },
+   {
+    "index": 30,
+    "files": ["tests/consistency/w1Taxonomy.test.js", "tests/consistency/w2Durability.test.js", "tests/consistency/w3Measurement.test.js", "tests/consistency/w4Support.test.js", "tests/consistency/w5Evidence.test.js", "tests/consistency/w6Evidence.test.js", "tests/context/detectProjectContext.test.js", "tests/context/detectProviders.test.js", "tests/contract/v4StopReplacement.test.js", "tests/core/advisorOutputContract.test.js"]
+   },
+   {
+    "index": 31,
+    "files": ["tests/core/agentRuntime/adapters.test.js", "tests/core/agentRuntime/artifacts.test.js", "tests/core/agentRuntime/contract.test.js", "tests/core/agentRuntime/diagnostics.test.js", "tests/core/agentRuntime/evaluation.test.js", "tests/core/agentRuntime/eventStore.test.js", "tests/core/agentRuntime/flagOff.test.js", "tests/core/agentRuntime/flagOffG5.test.js", "tests/core/agentRuntime/flagOffG6.test.js", "tests/core/agentRuntime/flagOffG7.test.js"]
+   },
+   {
+    "index": 32,
+    "files": ["tests/core/agentRuntime/flagOffSupervisor.test.js", "tests/core/agentRuntime/flagOffVm.test.js", "tests/core/agentRuntime/hostAdapters.test.js", "tests/core/agentRuntime/instrumentation.test.js", "tests/core/agentRuntime/liveness.test.js", "tests/core/agentRuntime/planCompiler.test.js", "tests/core/agentRuntime/planLibrary.test.js", "tests/core/agentRuntime/promotion.test.js", "tests/core/agentRuntime/promotionWire.test.js", "tests/core/agentRuntime/recovery.test.js"]
+   },
+   {
+    "index": 33,
+    "files": ["tests/core/agentRuntime/shadowRun.test.js", "tests/core/agentRuntime/supervisor.test.js", "tests/core/agentRuntime/supportBundle.test.js", "tests/core/agentRuntime/vmDecisionNode.test.js", "tests/core/agentRuntime/vmEngine.test.js", "tests/core/agentRuntime/vmFaultInjection.test.js", "tests/core/agentRuntime/w122HostIdentity.test.js", "tests/core/agentRuntimeRound6Bugs.test.js", "tests/core/agentRuntimeTechIntelRound7Bugs.test.js", "tests/core/analogy.test.js"]
+   },
+   {
+    "index": 34,
+    "files": ["tests/core/applyPlan.test.js", "tests/core/applyPlanBackupPrune.test.js", "tests/core/autoCompactWindow.test.js", "tests/core/buildPlan.test.js", "tests/core/cacheUtilsConcurrency.test.js", "tests/core/canvasFetchFonts.test.js", "tests/core/claudeSessionReader.test.js", "tests/core/cliRound2Bugs.test.js", "tests/core/cochange.test.js", "tests/core/codeProposals.test.js"]
+   },
+   {
+    "index": 35,
+    "files": ["tests/core/codeProposalsReleaseFreeze.test.js", "tests/core/codeintel.test.js", "tests/core/codexAdvisor.test.js", "tests/core/codexPlugin.test.js", "tests/core/codexPluginPipeline.test.js", "tests/core/compactRuntimeParity.test.js", "tests/core/compactThreshold.test.js", "tests/core/contextPacket.test.js", "tests/core/coreRound7Bugs.test.js", "tests/core/coreRound8Bugs.test.js"]
+   },
+   {
+    "index": 36,
+    "files": ["tests/core/decisionTableV2.test.js", "tests/core/diagnostics.test.js", "tests/core/diffPlan.test.js", "tests/core/directorLanes.test.js", "tests/core/directoryLink.test.js", "tests/core/ensureGitignore.test.js", "tests/core/episodeArchive.test.js", "tests/core/episodeSpool.test.js", "tests/core/episodes.test.js", "tests/core/experimentsScorecard.test.js"]
+   },
+   {
+    "index": 37,
+    "files": ["tests/core/failurePatterns.test.js", "tests/core/feedbackEvents.test.js", "tests/core/fileOpsExdev.test.js", "tests/core/fileOpsLockSpin.test.js", "tests/core/fileOpsTransientRetry.test.js", "tests/core/fixNounOutputSpecReadOnly.core.test.js", "tests/core/freshness.test.js", "tests/core/freshnessIncremental.test.js", "tests/core/gatewayProbe.test.js", "tests/core/gatewayResilienceEnv.test.js"]
+   },
+   {
+    "index": 38,
+    "files": ["tests/core/graphStore.test.js", "tests/core/handoffDocValidator.test.js", "tests/core/handoffRound3Bugs.test.js", "tests/core/impact.test.js", "tests/core/installJournalPrune.test.js", "tests/core/installManagedHashes.test.js", "tests/core/installMetadata.test.js", "tests/core/installRound1Bugs.test.js", "tests/core/installRound4Bugs.test.js", "tests/core/installRound6Bugs.test.js"]
+   },
+   {
+    "index": 39,
+    "files": ["tests/core/installSummaryAccounting.test.js", "tests/core/installTombstonesSchema.test.js", "tests/core/invalidation.test.js", "tests/core/laneStats.test.js", "tests/core/learningTuning.test.js", "tests/core/legacyReaCleanup.test.js", "tests/core/managedRetirementContents.test.js", "tests/core/managedTemplateMerge.test.js", "tests/core/managedTemplateSafety.test.js", "tests/core/managedTemplateSidecar.test.js"]
+   },
+   {
+    "index": 40,
+    "files": ["tests/core/memoryBackup.test.js", "tests/core/memoryFlags.test.js", "tests/core/memoryFreshness.test.js", "tests/core/memoryHit.test.js", "tests/core/memoryLanes.test.js", "tests/core/memoryLifecycle.test.js", "tests/core/memoryLoaderStates.test.js", "tests/core/memoryMigration.test.js", "tests/core/memoryPolicy.test.js", "tests/core/memoryRecallSingleRead.test.js"]
+   },
+   {
+    "index": 41,
+    "files": ["tests/core/memoryRecordsSchema.test.js", "tests/core/memoryRetrieval.test.js", "tests/core/memoryRmwStress.test.js", "tests/core/memoryRound9Bugs.test.js", "tests/core/memoryV2.test.js", "tests/core/memoryValidity.test.js", "tests/core/memoryWriteGate.test.js", "tests/core/memoryWritersGuard.test.js", "tests/core/migrateLegacy.test.js", "tests/core/migrationMapping.test.js"]
+   },
+   {
+    "index": 42,
+    "files": ["tests/core/mutateMemory.test.js", "tests/core/npmCommand.test.js", "tests/core/observability/adapters.test.js", "tests/core/observability/analytics.test.js", "tests/core/observability/anomalies.test.js", "tests/core/observability/baseline.test.js", "tests/core/observability/c91Observability.test.js", "tests/core/observability/chain.test.js", "tests/core/observability/crash.test.js", "tests/core/observability/digest.test.js"]
+   },
+   {
+    "index": 43,
+    "files": ["tests/core/observability/evaluation.test.js", "tests/core/observability/evaluator.test.js", "tests/core/observability/faults.test.js", "tests/core/observability/findings.test.js", "tests/core/observability/hookDirectTrace.test.js", "tests/core/observability/hookTraceTimeline.test.js", "tests/core/observability/import.test.js", "tests/core/observability/ingest.test.js", "tests/core/observability/ingestDecisionReceipts.test.js", "tests/core/observability/lifecycle.test.js"]
+   },
+   {
+    "index": 44,
+    "files": ["tests/core/observability/memoryEmit.test.js", "tests/core/observability/observerAdapter.test.js", "tests/core/observability/opportunities.test.js", "tests/core/observability/optimization.test.js", "tests/core/observability/outcomeLinkage.test.js", "tests/core/observability/outcomes.test.js", "tests/core/observability/perturbation.test.js", "tests/core/observability/privacy.test.js", "tests/core/observability/provision.test.js", "tests/core/observability/rebuild.test.js"]
+   },
+   {
+    "index": 45,
+    "files": ["tests/core/observability/recorder.test.js", "tests/core/observability/rollout.test.js", "tests/core/observability/schedule.test.js", "tests/core/observability/schema.test.js", "tests/core/observability/schemaPayloadExtensions.test.js", "tests/core/observability/segments.test.js", "tests/core/observability/sessionBoot.test.js", "tests/core/observability/subagentTelemetry.test.js", "tests/core/observability/support.test.js", "tests/core/observability/supportRunBundle.test.js"]
+   },
+   {
+    "index": 46,
+    "files": ["tests/core/observability/usageReadiness.test.js", "tests/core/observabilityRound4Bugs.test.js", "tests/core/observabilityRound7Bugs.test.js", "tests/core/observations.test.js", "tests/core/ompCompactionMerge.test.js", "tests/core/ompConfigLifecycle.test.js", "tests/core/ompConfigMerge.test.js", "tests/core/ompProjectConfig.test.js", "tests/core/opencodeSteer.test.js", "tests/core/outputCompression.test.js"]
+   },
+   {
+    "index": 47,
+    "files": ["tests/core/packageVersion.test.js", "tests/core/patternCandidates.test.js", "tests/core/patternProposals.test.js", "tests/core/permissionDoctor.test.js", "tests/core/permissionPolicy.test.js", "tests/core/projectIdentity.test.js", "tests/core/projectImportant.test.js", "tests/core/pruneHashGate.test.js", "tests/core/pruneV3Provenance.test.js", "tests/core/recallLanes.test.js"]
+   },
+   {
+    "index": 48,
+    "files": ["tests/core/recordStoreDurability.test.js", "tests/core/registryPrune.test.js", "tests/core/releaseDocs.test.js", "tests/core/renderRound3Bugs.test.js", "tests/core/repairBrokenHooks.test.js", "tests/core/resumableRun.test.js", "tests/core/retrieverRrf.test.js", "tests/core/reviewPanelAggregate.test.js", "tests/core/round12Bugs.test.js", "tests/core/routeOutcomes.test.js"]
+   },
+   {
+    "index": 49,
+    "files": ["tests/core/runtimeCacheOwnership.test.js", "tests/core/runtimeCacheSeedOnce.test.js", "tests/core/runtimeConfig.test.js", "tests/core/runtimeConfigCompactDefault.test.js", "tests/core/runtimeConfigEscalationLease.test.js", "tests/core/runtimeConfigMerge.test.js", "tests/core/runtimeConfigMergeSafety.test.js", "tests/core/runtimeConfigVersion.test.js", "tests/core/runtimeRound3Bugs.test.js", "tests/core/selfImproveVmShadow.test.js"]
+   },
+   {
+    "index": 50,
+    "files": ["tests/core/semanticProvider.test.js", "tests/core/sensitiveValueScanner.test.js", "tests/core/sessionArchiveBound.test.js", "tests/core/skillAccuracy.test.js", "tests/core/skillProfile.test.js", "tests/core/skillTombstones.test.js", "tests/core/solReviewBareAlias.test.js", "tests/core/sourceSnapshot.test.js", "tests/core/stateFileLocks.test.js", "tests/core/stopRetirementMigration.test.js"]
+   },
+   {
+    "index": 51,
+    "files": ["tests/core/summaries.test.js", "tests/core/taskBudgetValidator.test.js", "tests/core/taskRouter.test.js", "tests/core/techIntelCodeintelRound6Bugs.test.js", "tests/core/tokenPipeline.test.js", "tests/core/topicCommand.test.js", "tests/core/topicPages.test.js", "tests/core/tunedOverlay.test.js", "tests/core/unattendedDoctor.test.js", "tests/core/uninstall.test.js"]
+   },
+   {
+    "index": 52,
+    "files": ["tests/core/uninstallSidecar.test.js", "tests/core/update.test.js", "tests/core/updateProvenanceRollback.test.js", "tests/core/updateSafety.test.js", "tests/core/userLayerInstall.test.js", "tests/core/userLayerPlaybookRefresh.test.js", "tests/core/userMemory.test.js", "tests/core/userPaths.test.js", "tests/core/userPlaybooks.test.js", "tests/core/vectorProvider.test.js"]
+   },
+   {
+    "index": 53,
+    "files": ["tests/core/w105ManagedDedup.test.js", "tests/core/w111JournalCheckpoints.test.js", "tests/core/w136ScorecardCost.test.js", "tests/core/w152HostIdentity.test.js", "tests/core/w171ManagedMergeContract.test.js", "tests/core/w31DirectorRouteConfig.test.js", "tests/core/w34JournalRecovery.test.js", "tests/core/w34ManagedRetirement.test.js", "tests/core/w34UpdateRecovery.test.js", "tests/core/w42DirectorLaneConfig.test.js"]
+   },
+   {
+    "index": 54,
+    "files": ["tests/core/w44UpdateJournal.test.js", "tests/core/w61GuidanceUpdate.test.js", "tests/core/w61ManagedPruneRecovery.test.js", "tests/core/w73UserPlaybookRefresh.test.js", "tests/core/w85LaneValidation.test.js", "tests/core/w96NativeInstalledConsumer.test.js", "tests/core/w96RustInstalledSkill.test.js", "tests/core/writeClassification.test.js", "tests/core/writeGuard.test.js", "tests/decision/acceptControllerFence.test.js"]
+   },
+   {
+    "index": 55,
+    "files": ["tests/decision/acceptLifecycle.test.js", "tests/decision/acceptOwnerLifecycle.test.js", "tests/decision/acceptPath.test.js", "tests/decision/acceptStopAndGateway.test.js", "tests/decision/advisoryKeysDocumented.test.js", "tests/decision/advisoryReason.test.js", "tests/decision/autoDecision.test.js", "tests/decision/claudeCredentialIsolation.test.js", "tests/decision/client.test.js", "tests/decision/combinedProbabilities.test.js"]
+   },
+   {
+    "index": 56,
+    "files": ["tests/decision/decisionFailureInvalid.test.js", "tests/decision/decisionFailureMatrix.test.js", "tests/decision/gatewayMeasurement.test.js", "tests/decision/heldOutEval.test.js", "tests/decision/heldOutOverlapGuard.test.js", "tests/decision/httpStatusParity.test.js", "tests/decision/integrationP1.test.js", "tests/decision/lease.test.js", "tests/decision/observedModel.test.js", "tests/decision/preflight.test.js"]
+   },
+   {
+    "index": 57,
+    "files": ["tests/decision/protocol.test.js", "tests/decision/registry.test.js", "tests/decision/reviewVerdict.test.js", "tests/decision/round5Bugs.test.js", "tests/decision/routeShadowBudget.test.js", "tests/decision/routeShadowMeasurement.test.js", "tests/decision/runtimeDecide.test.js", "tests/decision/shadow.test.js", "tests/decision/statePacket.test.js", "tests/decision/v5ChoiceDifference.test.js"]
+   },
+   {
+    "index": 58,
+    "files": ["tests/decision/vmClassifyFn.test.js", "tests/decision/w104AcceptAuthority.test.js", "tests/decision/w104DecisionSeam.test.js", "tests/decision/w105AcceptDefaults.test.js", "tests/decision/w105AcceptEvidence.test.js", "tests/decision/w122RoutineDefaults.test.js", "tests/decision/w142DecisionSeamInputReady.test.js", "tests/decision/w142PrecedenceInvocationValidation.test.js", "tests/decision/w143AcceptPromptPermission.test.js", "tests/decision/w143StaleDecisionRecovery.test.js"]
+   },
+   {
+    "index": 59,
+    "files": ["tests/decision/w35DecisionPrecedence.test.js", "tests/decision/w45DecisionDispatch.test.js", "tests/decision/w53AcceptAuthority.test.js", "tests/decision/w53DecisionInput.test.js", "tests/decision/w53FallbackDisposition.test.js", "tests/decision/w53PreflightCapability.test.js", "tests/decision/w66ConsentDefaultsAndHosts.test.js", "tests/decision/w82DecisionSeam.test.js", "tests/decision/w84DecisionAccept.test.js", "tests/decision/w98AuthorityDistinction.test.js"]
+   },
+   {
+    "index": 60,
+    "files": ["tests/docs/memoryInventory.test.js", "tests/docs/policyDefinitions.test.js", "tests/docs/releaseClusterContract.test.js"]
+   },
+   {
+    "index": 61,
+    "files": ["tests/e2e/journeys/journeyGNativeOps.test.js"]
+   },
+   {
+    "index": 62,
+    "files": ["tests/e2e/journeys/journeyHProjectIntelDiff.test.js"]
+   },
+   {
+    "index": 63,
+    "files": ["tests/e2e/journeys/journeysAtoD.test.js"]
+   },
+   {
+    "index": 64,
+    "files": ["tests/e2e/journeys/journeysEtoH.test.js"]
+   },
+   {
+    "index": 65,
+    "files": ["tests/e2e/journeys/journeysItoK.test.js"]
+   },
+   {
+    "index": 66,
+    "files": ["tests/e2e/journeys/v5AcceptanceA.test.js"]
+   },
+   {
+    "index": 67,
+    "files": ["tests/e2e/journeys/v5AcceptanceA10.test.js"]
+   },
+   {
+    "index": 68,
+    "files": ["tests/e2e/journeys/v5AcceptanceA11.test.js"]
+   },
+   {
+    "index": 69,
+    "files": ["tests/e2e/journeys/v5AcceptanceB.test.js"]
+   },
+   {
+    "index": 70,
+    "files": ["tests/e2e/journeys/v5Journey.test.js"]
+   },
+   {
+    "index": 71,
+    "files": ["tests/e2e/journeys/v5JourneyCodex.test.js"]
+   },
+   {
+    "index": 72,
+    "files": ["tests/e2e/journeys/w151InstalledConsent.test.js", "tests/e2e/journeys/w151InstalledConsumer.test.js", "tests/e2e/journeys/w162InstalledBilingualA.test.js", "tests/e2e/journeys/w162InstalledBilingualB.test.js", "tests/e2e/journeys/w162InstalledBilingualC.test.js"]
+   },
+   {
+    "index": 73,
+    "files": ["tests/e2e/journeys/w81InstalledConsumerA.test.js"]
+   },
+   {
+    "index": 74,
+    "files": ["tests/e2e/journeys/w81InstalledConsumerB.test.js"]
+   },
+   {
+    "index": 75,
+    "files": ["tests/e2e/journeys/w81InstalledConsumerC.test.js"]
+   },
+   {
+    "index": 76,
+    "files": ["tests/e2e/journeys/w81InstalledConsumerD.test.js"]
+   },
+   {
+    "index": 77,
+    "files": ["tests/e2e/journeys/w81InstalledConsumerE.test.js"]
+   },
+   {
+    "index": 78,
+    "files": ["tests/e2e/realV3Upgrade.test.js"]
+   },
+   {
+    "index": 79,
+    "files": ["tests/e2e/w160SolReviewInstalledGoal.test.js", "tests/e2e/w160UpdateHygiene.test.js", "tests/fixtures/memory-baseline.test.js", "tests/hooks/a08PlaybookJourney.test.js", "tests/hooks/adaptiveDecompositionWiring.test.js", "tests/hooks/asyncLock.test.js", "tests/hooks/autoAllowBashModuleStep.test.js", "tests/hooks/autoAllowBinaryResolution.test.js", "tests/hooks/autoPermissionHooks.prune.test.js", "tests/hooks/autoPermissionHooks.reset.test.js"]
+   },
+   {
+    "index": 80,
+    "files": ["tests/hooks/autoPermissionHooks.test.js", "tests/hooks/autoPermissionHooks.verification.test.js", "tests/hooks/autoPermissionSanitizer.test.js", "tests/hooks/autoPruneLock.test.js", "tests/hooks/backgroundCompletionForgery.test.js", "tests/hooks/backgroundCompletionLifecycle.test.js", "tests/hooks/backgroundLaunchAckNotEvidence.test.js", "tests/hooks/bashMutationEvidence.test.js", "tests/hooks/blockBreaker.test.js", "tests/hooks/blockDangerous.test.js"]
+   },
+   {
+    "index": 81,
+    "files": ["tests/hooks/blockDangerousHeredoc.test.js", "tests/hooks/blockDangerousModule.test.js", "tests/hooks/bookkeepingWriteEvidence.test.js", "tests/hooks/breakerReleaseSafety.test.js", "tests/hooks/c21LaneAFixes.test.js", "tests/hooks/c22LaneAFixes.test.js", "tests/hooks/c23LaneAFixes.test.js", "tests/hooks/c91DiagnosticsTmp.test.js", "tests/hooks/c91ModelGuard.test.js", "tests/hooks/c91ResetAutoPermissions.test.js"]
+   },
+   {
+    "index": 82,
+    "files": ["tests/hooks/c97ChainFailureDiagnostics.test.js", "tests/hooks/c97ExternalSpecChain.test.js", "tests/hooks/c97ImplementConsumers.test.js", "tests/hooks/c97ProtectedPathSeparators.test.js", "tests/hooks/c97SubagentOutputPressure.test.js", "tests/hooks/chainRound2Bugs.test.js", "tests/hooks/chainSessionEnd.test.js", "tests/hooks/chainTelemetryRowShape.test.js", "tests/hooks/chainTelemetrySpawn.test.js", "tests/hooks/chainTimeoutSuffixes.test.js"]
+   },
+   {
+    "index": 83,
+    "files": ["tests/hooks/chainWiringModuleSteps.test.js", "tests/hooks/compactThresholdHook.test.js", "tests/hooks/compactionContinuity.test.js", "tests/hooks/completionContractLifecycle.test.js", "tests/hooks/completionGateRequestScope.test.js", "tests/hooks/compressOutputModuleStep.test.js", "tests/hooks/conditionalReleaseNoGo.test.js", "tests/hooks/conditionalRepairReleaseGate.test.js", "tests/hooks/conditionalRepairVerificationOnly.test.js", "tests/hooks/configPreferenceNotOrder.test.js"]
+   },
+   {
+    "index": 84,
+    "files": ["tests/hooks/contextBudgetPolicy.test.js", "tests/hooks/contextHardcapGate.test.js", "tests/hooks/contextHardcapGateModuleStep.test.js", "tests/hooks/contextWindowGuard.test.js", "tests/hooks/continuationContractOwnership.test.js", "tests/hooks/createDelegationGuard.test.js", "tests/hooks/createOwnerGitPublish.a.test.js", "tests/hooks/createOwnerGitPublish.b.test.js", "tests/hooks/createOwnerGitPublish.c.test.js", "tests/hooks/createOwnerGitPublish.d.test.js"]
+   },
+   {
+    "index": 85,
+    "files": ["tests/hooks/createScopeGuard.test.js", "tests/hooks/decisionBenchmark.test.js", "tests/hooks/deferredPublicationObligation.test.js", "tests/hooks/delegatedWriteEvidence.test.js", "tests/hooks/delegationGate.test.js", "tests/hooks/docOnlyCompletionContract.test.js", "tests/hooks/editHint.test.js", "tests/hooks/executionLedger.test.js", "tests/hooks/executionLedgerCli.test.js", "tests/hooks/executionLedgerConcurrency.test.js"]
+   },
+   {
+    "index": 86,
+    "files": ["tests/hooks/executionLedgerDrainCommitRace.test.js", "tests/hooks/executionLedgerReleaseVerify.test.js", "tests/hooks/executionLedgerRequestScopedBlocker.test.js", "tests/hooks/executionLedgerRiskGate.test.js", "tests/hooks/executionLedgerRound4Bugs.test.js", "tests/hooks/executionLedgerRound8Bugs.test.js", "tests/hooks/executionLedgerStopLifecycle.test.js", "tests/hooks/f7IntentScope.test.js", "tests/hooks/followUpAcceptanceOwnership.test.js", "tests/hooks/gateIntentClassification.test.js"]
+   },
+   {
+    "index": 87,
+    "files": ["tests/hooks/gitOnlyOrderClassification.test.js", "tests/hooks/gitPrivateCarryover.test.js", "tests/hooks/gitPrivatePostcondition.test.js", "tests/hooks/gitPrivateVisibility.test.js", "tests/hooks/gitSyncPostcondition.test.js", "tests/hooks/guardRound1Bugs.test.js", "tests/hooks/guardRound2Bugs.test.js", "tests/hooks/guidanceSupplementBinding.test.js", "tests/hooks/handoffGuardLargeTranscriptVerdicts.test.js"]
+   },
+   {
+    "index": 88,
+    "files": ["tests/hooks/handoffIntentLargeTranscriptIntegration.test.js", "tests/hooks/handoffLegacyAdoption.test.js", "tests/hooks/handoffModelGuardModuleStep.test.js", "tests/hooks/handoffPhaseCompletion.test.js", "tests/hooks/handoffProvenance.a.test.js", "tests/hooks/handoffProvenance.b.test.js", "tests/hooks/handoffProvenance.c.test.js"]
+   },
+   {
+    "index": 89,
+    "files": ["tests/hooks/handoffProvenance.d.test.js", "tests/hooks/handoffResumeHook.test.js", "tests/hooks/handoffResumeIntent.test.js", "tests/hooks/handoffResumePauseLift.test.js", "tests/hooks/historicalSemanticMetamorphic.test.js", "tests/hooks/hookChainBudget.test.js", "tests/hooks/hookChainConsolidation.test.js", "tests/hooks/hookChainFailureSurface.test.js"]
+   },
+   {
+    "index": 90,
+    "files": ["tests/hooks/hookChainJsonOutput.test.js", "tests/hooks/hookChainModuleSteps.test.js", "tests/hooks/hookChainRunnerExit.test.js", "tests/hooks/hookChainSpawnUnavailable.test.js", "tests/hooks/hookInputBounds.test.js", "tests/hooks/hookProcessTree.test.js", "tests/hooks/hookProcessWindowsBash.test.js", "tests/hooks/hookStageTiming.test.js", "tests/hooks/hookTelemetry.test.js", "tests/hooks/hookTelemetryWiring.test.js"]
+   },
+   {
+    "index": 91,
+    "files": ["tests/hooks/hooksCliRound7Bugs.test.js", "tests/hooks/hooksRound5Bugs.test.js", "tests/hooks/hooksRound8Bugs.test.js", "tests/hooks/implementationVsReadOnlyMatrix.test.js", "tests/hooks/inertDocumentContentEvidence.test.js", "tests/hooks/lockContentionWin32.test.js", "tests/hooks/memoryValidityMarker.test.js", "tests/hooks/missionRound3Bugs.test.js", "tests/hooks/nativePublicationRouting.test.js"]
+   },
+   {
+    "index": 92,
+    "files": ["tests/hooks/nounRestartNotOperation.test.js", "tests/hooks/observabilityEmit.test.js", "tests/hooks/ompBashCallGuard.test.js", "tests/hooks/ompBridgeMjsGates.test.js", "tests/hooks/ompBridgeSpawnUnavailable.test.js", "tests/hooks/ompContinuationOrigin.test.js", "tests/hooks/ompDispatchBridge.test.js", "tests/hooks/ompDispatchRetryGuard.test.js", "tests/hooks/ompHookBridge.test.js", "tests/hooks/ompNativeExitProof.test.js"]
+   },
+   {
+    "index": 93,
+    "files": ["tests/hooks/operationEvidenceIsolation.test.js", "tests/hooks/operationLifecycle.test.js", "tests/hooks/operationReceiptHostExit.test.js", "tests/hooks/orchestrationRound7Bugs.test.js", "tests/hooks/orchestrationRound9Bugs.test.js", "tests/hooks/outcomeEmitters.test.js", "tests/hooks/outputCompressionHook.a.test.js", "tests/hooks/outputCompressionHook.b.test.js"]
+   },
+   {
+    "index": 94,
+    "files": ["tests/hooks/outputCompressionHook.c.test.js", "tests/hooks/ownerApprovalReminder.test.js", "tests/hooks/ownerControlProvenance.test.js", "tests/hooks/ownerStopControl.test.js", "tests/hooks/ownerStopPreToolGate.test.js", "tests/hooks/ownerStopRouterKeepPath.test.js", "tests/hooks/ownerStopStopEvent.test.js", "tests/hooks/p0ContinuationShellAndDeploy.test.js", "tests/hooks/p0OmpAcceptance.test.js"]
+   },
+   {
+    "index": 95,
+    "files": ["tests/hooks/p0PublicationScope.test.js", "tests/hooks/p0WakeupProvenance.test.js", "tests/hooks/peerDeliveryCoordination.test.js", "tests/hooks/pendingConfirmation.test.js", "tests/hooks/pendingConfirmationOptions.test.js", "tests/hooks/pendingConfirmationV5Close.test.js", "tests/hooks/permissionDecisionEmit.test.mjs", "tests/hooks/pilotConditionalRelease.test.js", "tests/hooks/playbookCompleteness.test.js", "tests/hooks/playbookEvidence.test.js"]
+   },
+   {
+    "index": 96,
+    "files": ["tests/hooks/playbookHandback.test.js", "tests/hooks/playbookJournalReplay.test.js", "tests/hooks/progressQuestionRouting.test.js", "tests/hooks/prohibitionNotOrder.test.js", "tests/hooks/projectImportantFastPath.test.js", "tests/hooks/projectImportantHook.test.js", "tests/hooks/projectImportantRuntime.test.js", "tests/hooks/projectImportantSubagent.test.js", "tests/hooks/promptAssemblyDeterminism.test.js", "tests/hooks/promptPrefixStability.test.js"]
+   },
+   {
+    "index": 97,
+    "files": ["tests/hooks/protectFiles.test.js", "tests/hooks/protectFilesModuleStep.test.js", "tests/hooks/r2TaskIntentGate.test.js", "tests/hooks/r3EvidenceIntegrity.test.js", "tests/hooks/r3PostEditContainment.test.js", "tests/hooks/readAdvisory.test.js", "tests/hooks/readOnlyContractParity.test.js", "tests/hooks/readOnlyForensicPrompt.test.js", "tests/hooks/readOnlyMisroute.test.js", "tests/hooks/readOnlyVietnameseAudit.test.js"]
+   },
+   {
+    "index": 98,
+    "files": ["tests/hooks/recordExecutionModule.test.js", "tests/hooks/reinjectContextHook.test.js", "tests/hooks/reinjectPlanEvidence.test.js", "tests/hooks/releaseCompletionEvidence.a.test.js", "tests/hooks/releaseCompletionEvidence.b.test.js", "tests/hooks/releaseCompletionEvidence.c.test.js"]
+   },
+   {
+    "index": 99,
+    "files": ["tests/hooks/releaseCompletionEvidence.c2.test.js", "tests/hooks/releaseCompletionEvidence.d.test.js", "tests/hooks/releaseCompletionEvidence.d2.test.js", "tests/hooks/releaseCompletionEvidence.e.test.js", "tests/hooks/releaseCompletionEvidence.f.test.js"]
+   },
+   {
+    "index": 100,
+    "files": ["tests/hooks/releaseCompletionEvidence.g.test.js", "tests/hooks/releaseCompletionEvidence.g2.test.js", "tests/hooks/releaseEvidenceDiagnostics.test.js", "tests/hooks/releaseIntentNegation.test.js", "tests/hooks/resumableRunWiring.test.js", "tests/hooks/round11RuntimeBugs.test.js", "tests/hooks/round11SolFixes.test.js", "tests/hooks/routeAuditSchema.test.js"]
+   },
+   {
+    "index": 101,
+    "files": ["tests/hooks/routePublicationMatrix.test.js", "tests/hooks/routeStateSessionSidecar.test.js", "tests/hooks/routerDeadlineMarker.test.js", "tests/hooks/routingNegationTable.test.js", "tests/hooks/runtimeInfraRound6Bugs.test.js", "tests/hooks/runtimeMemorySolRound6Bugs.test.js", "tests/hooks/runtimePlumbingRound9Bugs.test.js", "tests/hooks/runtimeRound1Bugs.test.js", "tests/hooks/runtimeRound7Bugs.test.js", "tests/hooks/runtimeRunRound4Bugs.test.js"]
+   },
+   {
+    "index": 102,
+    "files": ["tests/hooks/runtimeUtilsRound4Bugs.test.js", "tests/hooks/s36SolSensitivePath.test.js", "tests/hooks/safePatchLinkedWorktree.test.js", "tests/hooks/safePatchModuleSteps.test.js", "tests/hooks/safePatchProtocol.test.js", "tests/hooks/safePatchQuietNoise.test.js", "tests/hooks/safePatchWorktreeBackupIsolation.test.js", "tests/hooks/safePatchWorktreeDeny.test.js", "tests/hooks/scheduledReadOnlyReminder.test.js", "tests/hooks/scopedProhibitionNotReadOnly.test.js"]
+   },
+   {
+    "index": 103,
+    "files": ["tests/hooks/selfImproveTrigger.test.js", "tests/hooks/semanticContractInvariant.test.js", "tests/hooks/semanticContractModeChurn.test.js", "tests/hooks/semanticEngineParity.test.js", "tests/hooks/semanticProvenance.test.js", "tests/hooks/sensitiveDataGuard.test.js", "tests/hooks/sensitiveDataGuardModule.test.js", "tests/hooks/sessionEpisode.test.js", "tests/hooks/sessionEpisodeHook.test.js", "tests/hooks/sessionEpisodeStart.test.js"]
+   },
+   {
+    "index": 104,
+    "files": ["tests/hooks/sessionPressureState.test.js", "tests/hooks/shellWatch.test.js", "tests/hooks/skillRouterAcceptLateSamePrompt.test.js", "tests/hooks/skillRouterAcceptPlanVersion.test.js", "tests/hooks/skillRouterAutonomy.test.js", "tests/hooks/skillRouterHook.p1.a.test.js", "tests/hooks/skillRouterHook.p1.b.test.js"]
+   },
+   {
+    "index": 105,
+    "files": ["tests/hooks/skillRouterHook.p1.c.test.js", "tests/hooks/skillRouterHook.p2.a.test.js", "tests/hooks/skillRouterHook.p2.b.test.js", "tests/hooks/skillRouterHook.p2.c.test.js", "tests/hooks/skillRouterHook.p3.a.test.js"]
+   },
+   {
+    "index": 106,
+    "files": ["tests/hooks/skillRouterHook.p3.b.test.js", "tests/hooks/skillRouterHook.p3.c.test.js", "tests/hooks/skillRouterHook.p4.a.test.js", "tests/hooks/skillRouterHook.p4.b.test.js", "tests/hooks/skillRouterHook.p4.c.test.js"]
+   },
+   {
+    "index": 107,
+    "files": ["tests/hooks/skillRouterHook.p4.d.test.js", "tests/hooks/skillRouterHook.p4.e.test.js", "tests/hooks/skillRouterHook.p4.f.test.js", "tests/hooks/skillRouterHook.p4.g.test.js", "tests/hooks/skillRouterHook.p4.h.test.js"]
+   },
+   {
+    "index": 108,
+    "files": ["tests/hooks/skillRouterHook.p4.i.test.js", "tests/hooks/skillRouterHook.p5.a.test.js", "tests/hooks/skillRouterHook.p5.b.test.js", "tests/hooks/skillRouterHook.p5.c.test.js", "tests/hooks/skillRouterHook.p6.test.js", "tests/hooks/solAdvisor.test.js"]
+   },
+   {
+    "index": 109,
+    "files": ["tests/hooks/solAdvisorPacketV507.test.js", "tests/hooks/solFindingLifecycle.test.js", "tests/hooks/solReview.test.js", "tests/hooks/solReviewActivationRace.test.js", "tests/hooks/solReviewAdvisorContract.test.js", "tests/hooks/solReviewBinding.test.js", "tests/hooks/solReviewBugfix.test.js", "tests/hooks/solReviewConvergence.test.js", "tests/hooks/solReviewConvergence2.test.js", "tests/hooks/solReviewEngine.test.js"]
+   },
+   {
+    "index": 110,
+    "files": ["tests/hooks/solReviewGoals.test.js", "tests/hooks/solReviewIntegration.test.js", "tests/hooks/solReviewNaturalActivation.test.js", "tests/hooks/solReviewRound1Bugs.test.js", "tests/hooks/solReviewRouterTurnMarker.test.js", "tests/hooks/solReviewSession.test.js", "tests/hooks/solReviewTiming.test.js", "tests/hooks/solReviewUnavailable.test.js", "tests/hooks/solRevisionContent.test.js", "tests/hooks/staleContractRederive.test.js"]
+   },
+   {
+    "index": 111,
+    "files": ["tests/hooks/stateConcurrencySweep.test.js", "tests/hooks/stateDiagnosisContract.test.js", "tests/hooks/stopGateEvidenceScope.test.js", "tests/hooks/stopGateMatrix.test.js", "tests/hooks/stopGateReceiptCapture.test.js", "tests/hooks/stopHandbackDetect.test.js", "tests/hooks/storageRotation.test.js", "tests/hooks/task008StagingSessionCodex.test.js", "tests/hooks/taskIntentOwnership.test.js", "tests/hooks/taskKindSourceSafety.test.js"]
+   },
+   {
+    "index": 112,
+    "files": ["tests/hooks/taskSkeletonAmendment.test.js", "tests/hooks/taskWatchdog.test.js", "tests/hooks/taskWatchdogLargePayload.test.js", "tests/hooks/techIntelRouterHook.test.js", "tests/hooks/telemetryAuditRouting.test.js", "tests/hooks/transcriptProbeIncremental.test.js", "tests/hooks/transientFsRetry.test.js", "tests/hooks/updateNotice.test.js", "tests/hooks/updateNoticeWiring.test.js", "tests/hooks/verificationCommandWord.test.js"]
+   },
+   {
+    "index": 113,
+    "files": ["tests/hooks/verificationExitProof.test.js", "tests/hooks/verificationGuardModuleStep.test.js", "tests/hooks/verificationGuardPlaybook.test.js", "tests/hooks/verificationOnlyRequest.test.js", "tests/hooks/verificationPipelineExit.test.js", "tests/hooks/verificationScopeContract.test.js", "tests/hooks/verificationShellPrefix.test.js", "tests/hooks/verifyOnlyDeploymentIntent.test.js", "tests/hooks/vietnameseCorrectSourceOrder.test.js", "tests/hooks/w104ReviewDisposition.test.js"]
+   },
+   {
+    "index": 114,
+    "files": ["tests/hooks/w108SolAdvisorProvenance.test.js", "tests/hooks/w108SolReviewLedger.test.js", "tests/hooks/w131HostPayloadBoundary.test.js", "tests/hooks/w131SolPacketObligations.test.js", "tests/hooks/w131SolRecoveryRefs.test.js", "tests/hooks/w132SolCandidateBinding.test.js", "tests/hooks/w134SolRecoveryStatus.test.js", "tests/hooks/w35BriefInteraction.test.js", "tests/hooks/w41SolAdvisorRoutes.test.js", "tests/hooks/w41SolFindingReopen.test.js"]
+   },
+   {
+    "index": 115,
+    "files": ["tests/hooks/w41SolPacketCandidate.test.js", "tests/hooks/w41SolRecoveryAuthority.test.js", "tests/hooks/w41SolStateHandoff.test.js", "tests/hooks/w45HostChoice.test.js", "tests/hooks/w57SolDisposition.test.js", "tests/hooks/w62SolAdvisorPacket.test.js", "tests/hooks/w62SolCliGoal.test.js", "tests/hooks/w62SolFindingModel.test.js", "tests/hooks/w62SolRecovery.test.js", "tests/hooks/w66ConfirmGateDifferences.test.js"]
+   },
+   {
+    "index": 116,
+    "files": ["tests/hooks/w73RuleActionProof.test.js", "tests/hooks/w85SolGateProvenance.test.js", "tests/hooks/w85SolRecoveryEntry.test.js", "tests/hooks/w85SolReopenScope.test.js", "tests/hooks/w85SolStaleFollowup.test.js", "tests/hooks/w85SolTrigger.test.js", "tests/hooks/w93LeanSensitivePath.test.js", "tests/hooks/w95SolAdvisorBinding.test.js", "tests/hooks/w97SolInstalledDisposition.test.js", "tests/hooks/withFileLock.test.js"]
+   },
+   {
+    "index": 117,
+    "files": ["tests/hooks/worktreeBinding.test.js", "tests/hooks/worktreeBindingAdhoc.test.js", "tests/hooks/worktreeBindingPayloadCwd.test.js", "tests/hooks/worktreeBindingSession.test.js", "tests/hooks/worktreeEvidence.test.js", "tests/index/advisorIntentRouting.test.js", "tests/index/advisoryRouting.test.js", "tests/index/advisoryWaitingRouting.test.js", "tests/index/buildIndexArchetypes.test.js", "tests/index/c91IndexCliDrift.test.js"]
+   },
+   {
+    "index": 118,
+    "files": ["tests/index/c91SpecGuards.test.js", "tests/index/c91UnicGateway.test.js", "tests/index/c91VerifyContext.test.js", "tests/index/c97ExternalSpecPaths.test.js", "tests/index/cargoDependents.test.js", "tests/index/classMethodParent.test.js", "tests/index/crossCheckMatrix.test.js", "tests/index/delegationAdvice.test.js", "tests/index/editGraph.test.js", "tests/index/embedFailureBuild.test.js"]
+   },
+   {
+    "index": 119,
+    "files": ["tests/index/embedFailureMatrix.test.js", "tests/index/embedLock.test.js", "tests/index/embedLockNoLink.test.js", "tests/index/embedLockRace.test.js", "tests/index/embedPrecedence.test.js", "tests/index/expectedSourceProvenance.test.js", "tests/index/fallbackSearch.test.js", "tests/index/featureSpecRouting.test.js", "tests/index/fixLoopEscalation.test.js", "tests/index/fixNounOutputSpecReadOnly.test.js"]
+   },
+   {
+    "index": 120,
+    "files": ["tests/index/gitHooks.test.js", "tests/index/handoffHelperEntrypoints.test.js", "tests/index/impactCallers.test.js", "tests/index/impactCatalog.test.js", "tests/index/impactContext.test.js", "tests/index/importBoostAnchor.test.js", "tests/index/importsPolyglot.test.js", "tests/index/indexCoreParity.test.js", "tests/index/indexDiscoveryLiveness.test.js", "tests/index/indexIncrementalRefresh.test.js"]
+   },
+   {
+    "index": 121,
+    "files": ["tests/index/indexing.test.js", "tests/index/interjectionTaskContinuity.test.js", "tests/index/laneDevCorpus.test.js", "tests/index/laneParity.test.js", "tests/index/parityCloneRouting.test.js", "tests/index/playbookArchitectureDecision.test.js", "tests/index/playbookAutonomousRun.test.js", "tests/index/playbookAutopilotFull.test.js", "tests/index/playbookDelivery.test.js"]
+   },
+   {
+    "index": 122,
+    "files": ["tests/index/playbookFeatureImplementation.test.js", "tests/index/playbookHillclimb.test.js", "tests/index/playbookInstructionAuditCompeting.test.js", "tests/index/playbookInstructionAuditOverMatch.test.js", "tests/index/playbookInstructionAuditProductDomain.test.js", "tests/index/playbookInstructionAuditQualified.test.js", "tests/index/playbookInstructionAuditRouting.test.js", "tests/index/playbookInstructionAuditRoutingGuard.test.js", "tests/index/playbookInstructionAuditSentence.test.js", "tests/index/playbookMigration.test.js"]
+   },
+   {
+    "index": 123,
+    "files": ["tests/index/playbookPerformance.test.js", "tests/index/playbookPrototype.test.js", "tests/index/playbookRefactor.test.js", "tests/index/playbookRegistry.test.js", "tests/index/playbookRelease.test.js", "tests/index/playbookRouteReview.test.js", "tests/index/playbookRouting.test.js", "tests/index/playbookRuntimeForensics.test.js", "tests/index/playbookSessionPickup.test.js", "tests/index/playbookShipping.test.js"]
+   },
+   {
+    "index": 124,
+    "files": ["tests/index/playbookSkillEvaluation.test.js", "tests/index/playbookStandingConditional.test.js", "tests/index/playbookSubPlaybooks.test.js", "tests/index/playbookSymptomRoute.test.js", "tests/index/playbookVerification.test.js", "tests/index/playbookWorktreeCleanup.test.js", "tests/index/polyglotLinearity.runtime.test.js", "tests/index/polyglotLinearity.src.test.js", "tests/index/polyglotRust.test.js", "tests/index/polyglotSymbols.test.js"]
+   },
+   {
+    "index": 125,
+    "files": ["tests/index/projectIntel.test.js", "tests/index/projectIntelExport.test.js", "tests/index/projectIntelIdentity.test.js", "tests/index/projectIntelStatusModel.test.js", "tests/index/projectIntelligenceRouting.test.js", "tests/index/queryFusionFlag.test.js", "tests/index/queryIndexRobustness.test.js", "tests/index/queryRanking.test.js", "tests/index/queryVocabularyExpansion.test.js", "tests/index/relatedTestsRobustness.test.js"]
+   },
+   {
+    "index": 126,
+    "files": ["tests/index/renameConcurrentQuery.test.js", "tests/index/resolvedRouteContract.test.js", "tests/index/retrieverTelemetry.test.js", "tests/index/reviewPanelAggregateCli.test.js", "tests/index/reviewPolicy.test.js", "tests/index/reviewVerdictCli.test.js", "tests/index/reviewVerdictReceipt.test.js", "tests/index/round2Bugs.test.js", "tests/index/round3Bugs.test.js", "tests/index/round4Bugs.test.js"]
+   },
+   {
+    "index": 127,
+    "files": ["tests/index/round5Bugs.test.js", "tests/index/round7Bugs.test.js", "tests/index/round8Bugs.test.js", "tests/index/round9Bugs.test.js", "tests/index/routeCatalog.test.js", "tests/index/routeCatalogRust.test.js", "tests/index/routeResolver.test.js", "tests/index/routeTaskAtomicWrites.test.js", "tests/index/routeTaskLimits.test.js", "tests/index/routeTaskRiskEscalation.test.js"]
+   },
+   {
+    "index": 128,
+    "files": ["tests/index/routeTaskUserLayer.test.js", "tests/index/routingOrchestration.test.js", "tests/index/rustSkillGuidance.test.js", "tests/index/s35CargoPlanHardening.test.js", "tests/index/s35TriageCacheCargo.test.js", "tests/index/s35TriageCargoCommand.test.js", "tests/index/s35TriageCargoThrow.test.js", "tests/index/safePatchConcurrent.test.js", "tests/index/scanScope.test.js", "tests/index/semanticLane.test.js"]
+   },
+   {
+    "index": 129,
+    "files": ["tests/index/semanticLaneGateway.test.js", "tests/index/semanticLaneGeneration.test.js", "tests/index/semanticLaneOptIn.test.js", "tests/index/semanticLaneRebuild.test.js", "tests/index/semanticLaneRound2.test.js", "tests/index/semanticQueryCache.test.js", "tests/index/sensitivePath.test.js", "tests/index/sessionHistoryExtractor.test.js", "tests/index/sessionHistoryRouting.test.js", "tests/index/sidecarDecision.test.js"]
+   },
+   {
+    "index": 130,
+    "files": ["tests/index/skillRouterLiveness.test.js", "tests/index/sqlSymbols.test.js", "tests/index/symbolCoverage.test.js", "tests/index/symbolOutline.test.js", "tests/index/symbolResolution.test.js", "tests/index/taskIdentityContinuity.test.js", "tests/index/taskInstanceRouting.test.js", "tests/index/taskKindCompletion.test.js", "tests/index/taskRouting.test.js", "tests/index/taskRoutingAutonomy.test.js"]
+   },
+   {
+    "index": 131,
+    "files": ["tests/index/taskRoutingLanes.test.js", "tests/index/technicalIntelligenceRouting.test.js", "tests/index/testBatchesAffinity.test.js", "tests/index/tierSelection.test.js", "tests/index/unicDecision.test.js", "tests/index/unicDecisionCircuit.test.js", "tests/index/uve/postEditSelectionOptIn.test.js", "tests/index/uve/postEditSelectionParity.test.js", "tests/index/uve/uveAdversarial.test.js", "tests/index/uve/uveAuthority.test.js"]
+   },
+   {
+    "index": 132,
+    "files": ["tests/index/uve/uveCachedSafety.test.js", "tests/index/uve/uveCliRun.test.js", "tests/index/uve/uveConcurrentRuns.test.js", "tests/index/uve/uveCoverage.test.js", "tests/index/uve/uveCoverageLane.test.js", "tests/index/uve/uveDiscoveryConfig.test.js", "tests/index/uve/uveEmptyInventory.test.js", "tests/index/uve/uveEvidence.test.js", "tests/index/uve/uveFlakyPolicy.test.js", "tests/index/uve/uveFullRunFrozenKeys.test.js"]
+   },
+   {
+    "index": 133,
+    "files": ["tests/index/uve/uveGateCli.test.js", "tests/index/uve/uveGateEvaluate.test.js", "tests/index/uve/uveGatePlatform.test.js", "tests/index/uve/uveGateSupersede.test.js", "tests/index/uve/uveGeneratedPaths.test.js", "tests/index/uve/uveMidRunInvalidation.test.js", "tests/index/uve/uveNativeReal.test.js", "tests/index/uve/uvePlanInvariant.test.js", "tests/index/uve/uvePrebuiltKey.test.js", "tests/index/uve/uveRankOrder.test.js"]
+   },
+   {
+    "index": 134,
+    "files": ["tests/index/uve/uveReceiptGate.test.js", "tests/index/uve/uveResources.test.js", "tests/index/uve/uveSafetyPolicy.test.js", "tests/index/uve/uveSemanticLane.test.js", "tests/index/uve/uveTriggers.test.js", "tests/index/uve/uveTrust.test.js", "tests/index/uve/uveVerificationPlanContract.test.js", "tests/index/uve/w181Classification.test.js", "tests/index/uve/w181EvidenceReuse.test.js", "tests/index/uve/w181RankFeatures.test.js"]
+   },
+   {
+    "index": 135,
+    "files": ["tests/index/uve/w181SemanticLane.test.js", "tests/index/uve/w182ProtocolContract.test.js", "tests/index/uve/w182ResourceHygiene.test.js", "tests/index/uve/w182WorkerProcess.test.js", "tests/index/uve/w191Receipt.test.js", "tests/index/uve/w191Selection.test.js", "tests/index/uve/w55EvidenceReuse.test.js", "tests/index/uve/w59WinCoordinator.test.js", "tests/index/uveCoordinator.test.js"]
+   },
+   {
+    "index": 136,
+    "files": ["tests/index/uveMemory.test.js", "tests/index/uvePreflight.test.js", "tests/index/uveRank.test.js", "tests/index/uveRunSuite.test.js", "tests/index/uveSemantic.test.js", "tests/index/uveSlots.test.js", "tests/index/uveWorkerOrphanSafety.test.js", "tests/index/uveWorkerProtocol.test.js", "tests/index/uveWorkerReceipts.test.js", "tests/index/v3RouteCorpus.test.js"]
+   },
+   {
+    "index": 137,
+    "files": ["tests/index/v506RustDetectionCluster.test.js", "tests/index/v518SourceIntel.test.js", "tests/index/verificationMap.test.js", "tests/index/verificationPlan.test.js", "tests/index/verificationPlanCargo.test.js", "tests/index/w101CargoFinalGate.test.js", "tests/index/w104PlaybookRuleEffect.test.js", "tests/index/w105PlaybookRouting.test.js", "tests/index/w105SkillBoundaries.test.js", "tests/index/w107EditScopePreservation.test.js"]
+   },
+   {
+    "index": 138,
+    "files": ["tests/index/w136SpeedBottleneck.test.js", "tests/index/w171CargoEngineSingle.test.js", "tests/index/w171CargoReuse.test.js", "tests/index/w171CargoWorkflowImpact.test.js", "tests/index/w20NoSkillPlaybook.test.js", "tests/index/w36CargoWorkflow.test.js", "tests/index/w36LeanRefactorControls.test.js", "tests/index/w36LeanRefactorRouting.test.js", "tests/index/w37EditPreconditions.test.js", "tests/index/w37IndexIdentity.test.js"]
+   },
+   {
+    "index": 139,
+    "files": ["tests/index/w42PlaybookActivation.test.js", "tests/index/w46DiscoveryCallers.test.js", "tests/index/w46EditScope.test.js", "tests/index/w46ParserPrecision.test.js", "tests/index/w58CargoEntry.test.js", "tests/index/w65SourceFidelity.test.js", "tests/index/w67BatchResources.test.js", "tests/index/w73CargoDispatch.test.js", "tests/index/w73PlaybookProvenance.test.js", "tests/index/w78LandScopeGuard.test.js"]
+   },
+   {
+    "index": 140,
+    "files": ["tests/index/w78TestRunConcurrency.test.js", "tests/index/w83CargoVerification.test.js", "tests/index/w83PlaybookGuidance.test.js", "tests/index/w84CargoDiscovery.test.js", "tests/index/w88EditScope.test.js", "tests/index/w88IndexIdentity.test.js", "tests/index/w91EligibilitySpeed.test.js", "tests/index/w96InstalledIndexWorkload.test.js", "tests/index/w97PlaybookCallers.test.js", "tests/index/w97PlaybookFallback.test.js"]
+   },
+   {
+    "index": 141,
+    "files": ["tests/index/worktreeRound9Bugs.test.js", "tests/index/worktreeSnapshot.test.js", "tests/integration/a33CrossVersionMemory.test.js", "tests/integration/a33GlobalUpdate.test.js", "tests/integration/a33MemorySurvival.test.js", "tests/integration/agentRuntimePackParity.test.js", "tests/integration/artifactReferenceIntegrity.test.js", "tests/integration/c91ApplyPlanTolerance.test.js", "tests/integration/configPreservation.test.js", "tests/integration/installJournalIntent.test.js"]
+   },
+   {
+    "index": 142,
+    "files": ["tests/integration/installPipeline.identity.test.js", "tests/integration/installPipeline.main1.test.js", "tests/integration/installPipeline.main2.test.js", "tests/integration/installPipeline.main3.test.js", "tests/integration/installPipeline.main4.test.js", "tests/integration/installPipeline.main5.test.js", "tests/integration/installPipeline.main6.test.js", "tests/integration/installPipeline.main7.test.js", "tests/integration/installPipeline.omp.test.js", "tests/integration/installPipeline.seed.test.js"]
+   },
+   {
+    "index": 143,
+    "files": ["tests/integration/installPipeline.update.test.js", "tests/integration/interruptedUpdate.test.js", "tests/integration/memoryE2e.test.js", "tests/integration/mixedV3V4Update.test.js", "tests/integration/ownerPreservation.test.js", "tests/integration/packPycacheExclusion.test.js", "tests/integration/packageArtifact.test.js", "tests/integration/packageArtifactInstall.test.js", "tests/integration/packageArtifactProject.test.js", "tests/integration/rootInstructionMerge.test.js"]
+   },
+   {
+    "index": 144,
+    "files": ["tests/integration/sensitiveDataGuard.test.js", "tests/integration/stopHooksInstalled.test.js", "tests/integration/tddSkillDirUpgrade.test.js", "tests/integration/testPolicyConsumer.test.js", "tests/integration/w20HostJourney.test.js", "tests/integration/w34PackedFidelity.test.js", "tests/integration/w71PackedSourceIdentity.test.js", "tests/integration/w77UpdatePreservation.test.js", "tests/integration/w94PackedIdentity.test.js", "tests/integration/w94PackedStop.test.js"]
+   },
+   {
+    "index": 145,
+    "files": ["tests/learning/lessonClass.test.js", "tests/learning/lessonInjection.test.js", "tests/learning/reeditMiner.test.js", "tests/liveness/c22SweepCountCap.test.js", "tests/liveness/c23LaneBFixes.test.js", "tests/liveness/compactThresholdAsync.test.js", "tests/liveness/compactThresholdCliDeadline.test.js", "tests/liveness/hangScenarios.test.js", "tests/liveness/hookChainBudget.test.js", "tests/liveness/laneBBounds.test.js"]
+   },
+   {
+    "index": 146,
+    "files": ["tests/liveness/ompStallSnapshot.test.js", "tests/liveness/sweepScanWindow.test.js", "tests/liveness/teeSweepScanWindow.test.js", "tests/liveness/tokenUtilsLockSpin.test.js", "tests/liveness/visionReceiptRetention.test.js", "tests/manifest/adapterSync.test.js", "tests/manifest/advisorPlanSkill.test.js", "tests/manifest/c33ApprovalSurface.test.js", "tests/manifest/c34ApprovalMode.test.js", "tests/manifest/c35CompletionLoop.test.js"]
+   },
+   {
+    "index": 147,
+    "files": ["tests/manifest/c35UnattendedMap.test.js", "tests/manifest/c37OpencodeRemoval.test.js", "tests/manifest/c38ApprovalInvariants.test.js", "tests/manifest/c38EvalGate.test.js", "tests/manifest/c38NoFreezeMatrix.test.js", "tests/manifest/c38OpencodeResidual.test.js", "tests/manifest/c38RenderedTokens.test.js", "tests/manifest/c41OmpPosture.test.js", "tests/manifest/c41RmDenyScope.test.js", "tests/manifest/selectItems.test.js"]
+   },
+   {
+    "index": 148,
+    "files": ["tests/manifest/settingsHookCoverage.test.js", "tests/manifest/shellLfAttributes.test.js", "tests/manifest/stageRollout.test.js", "tests/manifest/userManifest.test.js", "tests/manifest/validateManifest.test.js", "tests/memory/bm25Cache.test.js", "tests/memory/recallDiagnose.test.js", "tests/memory/recallSecretRedaction.test.js", "tests/memory/round2Bugs.test.js", "tests/memory/round5Bugs.test.js"]
+   },
+   {
+    "index": 149,
+    "files": ["tests/memory/staleGold.test.js", "tests/memory/v517Provenance.test.js", "tests/memory/v5Scenarios.test.js", "tests/memory/v5SecretsAndIdempotence.test.js", "tests/memory/w106MemoryJourney.test.js", "tests/memory/w106MemoryLimits.test.js", "tests/memory/w106MemoryProvenance.test.js", "tests/memory/w121MemoryAccess.test.js", "tests/memory/w121MemoryUpgrade.test.js", "tests/memory/w123InstalledConsumer.test.js"]
+   },
+   {
+    "index": 150,
+    "files": ["tests/memory/w123InterruptedUpdate.test.js", "tests/memory/w123MemoryControl.test.js", "tests/memory/w160MemoryCloneTrace.test.js", "tests/memory/w160MemoryDiagnosisBench.test.js", "tests/memory/w36MemoryJourney.test.js", "tests/memory/w36MemoryRecovery.test.js", "tests/memory/w36MemoryTrust.test.js", "tests/memory/w58MemoryIdentity.test.js", "tests/memory/w58MemoryMigration.test.js", "tests/memory/w58MemoryRetrieval.test.js"]
+   },
+   {
+    "index": 151,
+    "files": ["tests/memory/w92LegacyAuthority.test.js", "tests/memory/w92MemoryCompactJourney.test.js", "tests/memory/w92MemoryFailureSemantics.test.js", "tests/memory/w92MemoryInstalled.test.js", "tests/memory/w92ReviewRegressions.test.js", "tests/mission/a02a03RestoreChildren.test.js", "tests/mission/a02a03RestoreJourney.test.js", "tests/mission/a05UnrelatedGoal.test.js", "tests/mission/a14SolReviewJourney.test.js", "tests/mission/a20a26PlaybookJourney.test.js"]
+   },
+   {
+    "index": 152,
+    "files": ["tests/mission/a22Scenario.test.js", "tests/mission/a25AdhocWorktree.test.js", "tests/mission/a31ApprovalDelay.test.js", "tests/mission/a31QuotaDelay.test.js", "tests/mission/a33Predecessor.test.js", "tests/mission/a38ClaimAudit.test.js", "tests/mission/a38ClosureReconcile.test.js", "tests/mission/a38ReleaseProofKinds.test.js", "tests/mission/approxSpanWindow.test.js", "tests/mission/classify.test.js"]
+   },
+   {
+    "index": 153,
+    "files": ["tests/mission/closure.test.js", "tests/mission/codexGuard.test.js", "tests/mission/codexRollout.test.js", "tests/mission/codexRolloutRealShape.test.js", "tests/mission/continuationMetrics.test.js", "tests/mission/continuity-memory.test.js", "tests/mission/continuity-restore.test.js", "tests/mission/controllerFencePlan.test.js", "tests/mission/controllerLease.test.js", "tests/mission/declaredPathDotDotName.test.js"]
+   },
+   {
+    "index": 154,
+    "files": ["tests/mission/delay.test.js", "tests/mission/dispatchAppliedModel.test.js", "tests/mission/dispatchCap.test.js", "tests/mission/dispatchLaneModeOnly.test.js", "tests/mission/dispatchSchedule.test.js", "tests/mission/dispatchSlotRace.test.js", "tests/mission/drift.test.js", "tests/mission/evidenceBinding.test.js", "tests/mission/goal.test.js", "tests/mission/goalFold.test.js"]
+   },
+   {
+    "index": 155,
+    "files": ["tests/mission/goalJobs.test.js", "tests/mission/graph.test.js", "tests/mission/graphPersistRace.test.js", "tests/mission/graphTailRead.test.js", "tests/mission/hooks.test.js", "tests/mission/hostProcessIdentity.test.js", "tests/mission/intakePerf.test.js", "tests/mission/journal.test.js", "tests/mission/journalRechunk.test.js", "tests/mission/keyedEvents.test.js"]
+   },
+   {
+    "index": 156,
+    "files": ["tests/mission/language.test.js", "tests/mission/languageMapping.test.js", "tests/mission/languageShortPrompt.test.js", "tests/mission/masterAppendixMaterial.test.js", "tests/mission/masterFileRef.test.js", "tests/mission/masterIntake.test.js", "tests/mission/masterR2Intake.test.js", "tests/mission/masterV501Intake.test.js", "tests/mission/metricsCompare.test.js", "tests/mission/normalizeConcurrency.test.js"]
+   },
+   {
+    "index": 157,
+    "files": ["tests/mission/ompBackgroundJobs.test.js", "tests/mission/ompTaskShape.test.js", "tests/mission/ownerStopEngines.test.js", "tests/mission/ownerStopTail.test.js", "tests/mission/ownerStopTask.test.js", "tests/mission/plan-boundaries.test.js", "tests/mission/plan.test.js", "tests/mission/planDestinationConsult.test.js", "tests/mission/planFold.test.js", "tests/mission/planNextTrace.test.js"]
+   },
+   {
+    "index": 158,
+    "files": ["tests/mission/playbookAudit.test.js", "tests/mission/playbookCatalog.test.js", "tests/mission/playbookReply.test.js", "tests/mission/playbookStep.test.js", "tests/mission/registryDestinationUnknown.test.js", "tests/mission/restorePointerG22.test.js", "tests/mission/roleflow.test.js", "tests/mission/routeFallback.test.js", "tests/mission/routeObserved.test.js", "tests/mission/routeSubstitutePreference.test.js"]
+   },
+   {
+    "index": 159,
+    "files": ["tests/mission/scheduleEvidence.test.js", "tests/mission/stopObligations.test.js", "tests/mission/store.test.js", "tests/mission/taskRevision.test.js", "tests/mission/v5ClosureClaimAudit.test.js", "tests/mission/v5ContinuityClosure.test.js", "tests/mission/v5ControlsTogether.test.js", "tests/mission/v5DecisionGrantScope.test.js", "tests/mission/v5DecisionToDispatch.test.js", "tests/mission/v5EscalatedLaneDispatch.test.js"]
+   },
+   {
+    "index": 160,
+    "files": ["tests/mission/v5GoalReplayEscalation.test.js", "tests/mission/v5GrantReuseAndWhy.test.js", "tests/mission/v5LifecycleReassess.test.js", "tests/mission/v5PreferenceGrantExpansion.test.js", "tests/mission/v5ReceiptDiagnosability.test.js", "tests/mission/v5StopAcrossSessions.test.js", "tests/mission/v5StopLateResume.test.js", "tests/mission/v5TakeoverContinuation.test.js", "tests/mission/w102StopFence.test.js", "tests/mission/w102StopProvenance.test.js"]
+   },
+   {
+    "index": 161,
+    "files": ["tests/mission/w103AssignmentPacket.test.js", "tests/mission/w103PlanReadiness.test.js", "tests/mission/w103ResourceBounds.test.js", "tests/mission/w103SchedulingBudgets.test.js", "tests/mission/w103ScopeExpansion.test.js", "tests/mission/w103ScopedWorkerSource.test.js", "tests/mission/w104EvidenceBinding.test.js", "tests/mission/w104GoalIdentityClosure.test.js", "tests/mission/w104HostAdapterStatus.test.js", "tests/mission/w104PlanJourney.test.js"]
+   },
+   {
+    "index": 162,
+    "files": ["tests/mission/w105GrantBinding.test.js", "tests/mission/w105LanguageEvidence.test.js", "tests/mission/w105LanguageRecovery.test.js", "tests/mission/w105NormalizeConcurrency.test.js", "tests/mission/w105PlaybookReply.test.js", "tests/mission/w105RolePropagation.test.js", "tests/mission/w106AcceptedScope.test.js", "tests/mission/w106ControllerProvenance.test.js", "tests/mission/w106RecoveryIdentity.test.js", "tests/mission/w106RecoveryScope.test.js"]
+   },
+   {
+    "index": 163,
+    "files": ["tests/mission/w107ClosureAcceptance.test.js", "tests/mission/w107DispatchBinding.test.js", "tests/mission/w107IntakeTrust.test.js", "tests/mission/w107ParallelIdentity.test.js", "tests/mission/w107RestoreRecovery.test.js", "tests/mission/w108RoleFlowTeam.test.js", "tests/mission/w112GoalSupport.test.js", "tests/mission/w112NestedWork.test.js", "tests/mission/w112ScheduleMasterMap.test.js", "tests/mission/w112SolReviewFirstDispatch.test.js"]
+   },
+   {
+    "index": 164,
+    "files": ["tests/mission/w122ParallelIndependent.test.js", "tests/mission/w122RestoreIdentityAxes.test.js", "tests/mission/w123PlanOutcomes.test.js", "tests/mission/w131AdmissionAttribution.test.js", "tests/mission/w131ClosureInventory.test.js", "tests/mission/w132ClosureCli.test.js", "tests/mission/w132DispatchStatus.test.js", "tests/mission/w132EfficiencyCompare.test.js", "tests/mission/w132EvidenceAudit.test.js", "tests/mission/w132Reevaluation.test.js"]
+   },
+   {
+    "index": 165,
+    "files": ["tests/mission/w132ResumeRecovery.test.js", "tests/mission/w132WorktreeIdentity.test.js", "tests/mission/w135PlanAuthority.test.js", "tests/mission/w135PlanCarry.test.js", "tests/mission/w136EvidenceBinding.test.js", "tests/mission/w136OwnerReport.test.js", "tests/mission/w136PlanHandoff.test.js", "tests/mission/w136ScopeProvenance.test.js", "tests/mission/w142GoalIdentityParallel.test.js", "tests/mission/w150NativeGoalAdapter.test.js"]
+   },
+   {
+    "index": 166,
+    "files": ["tests/mission/w150NativeGoalBinding.test.js", "tests/mission/w151GoalPlanCarry.test.js", "tests/mission/w152EfficiencyEquivalence.test.js", "tests/mission/w152PlaybookScope.test.js", "tests/mission/w152ReceiptProvenance.test.js", "tests/mission/w152ReleaseClosure.test.js", "tests/mission/w153Admission.test.js", "tests/mission/w153LaneOutput.test.js", "tests/mission/w153ReadyDirty.test.js", "tests/mission/w161ExternalWait.test.js"]
+   },
+   {
+    "index": 167,
+    "files": ["tests/mission/w161FalseLoops.test.js", "tests/mission/w161OperatorAuthority.test.js", "tests/mission/w161ParallelAssign.test.js", "tests/mission/w161ReleaseScope.test.js", "tests/mission/w161RestoreCompare.test.js", "tests/mission/w162EnglishArtifacts.test.js", "tests/mission/w162FailureReuse.test.js", "tests/mission/w162FidelityAdmission.test.js", "tests/mission/w162SteeringReport.test.js", "tests/mission/w163InstalledRouting.test.js"]
+   },
+   {
+    "index": 168,
+    "files": ["tests/mission/w163RoleFlowQc.test.js", "tests/mission/w163RouteSchemaDispatch.test.js", "tests/mission/w171CargoEvidenceInvalidation.test.js", "tests/mission/w172GraphScope.test.js", "tests/mission/w172PredecessorUpgrade.test.js", "tests/mission/w172SessionRecovery.test.js", "tests/mission/w20MissionVerifyRun.test.js", "tests/mission/w31PlaybookObligations.test.js", "tests/mission/w31RoleFlow.test.js", "tests/mission/w31RouteFallback.test.js"]
+   },
+   {
+    "index": 169,
+    "files": ["tests/mission/w31WorkerHandback.test.js", "tests/mission/w32ControllerTakeover.test.js", "tests/mission/w32JobRecovery.test.js", "tests/mission/w32ReceiptProvenance.test.js", "tests/mission/w32RestoreContinuation.test.js", "tests/mission/w32StopSessions.test.js", "tests/mission/w33ClosureReceipts.test.js", "tests/mission/w33ClosureReceiptsJobs.test.js", "tests/mission/w33DevOnlyRelease.test.js", "tests/mission/w33ReleaseAuthority.test.js"]
+   },
+   {
+    "index": 170,
+    "files": ["tests/mission/w33StopFence.test.js", "tests/mission/w34ConsumerProof.test.js", "tests/mission/w34JobStopAuthority.test.js", "tests/mission/w34TaskStateRelease.test.js", "tests/mission/w35GrantBoundary.test.js", "tests/mission/w35ScopeClosure.test.js", "tests/mission/w37LifecycleTrace.test.js", "tests/mission/w42PlaybookEvidenceFold.test.js", "tests/mission/w42RoleFlowPersistence.test.js", "tests/mission/w42RouteLaneProvenance.test.js"]
+   },
+   {
+    "index": 171,
+    "files": ["tests/mission/w43EndToEnd.test.js", "tests/mission/w43JobRecovery.test.js", "tests/mission/w43RestoreUpgrade.test.js", "tests/mission/w43StopReceipts.test.js", "tests/mission/w43Takeover.test.js", "tests/mission/w44CandidateCarry.test.js", "tests/mission/w45GrantReconcile.test.js", "tests/mission/w45ScopeExpansion.test.js", "tests/mission/w51ClosureProof.test.js", "tests/mission/w51DispatchContext.test.js"]
+   },
+   {
+    "index": 172,
+    "files": ["tests/mission/w51GoalIdentity.test.js", "tests/mission/w51MasterIntake.test.js", "tests/mission/w51MasterStorage.test.js", "tests/mission/w51ParallelDeps.test.js", "tests/mission/w51SteeringRevision.test.js", "tests/mission/w52Closure.test.js", "tests/mission/w52DispatchEntry.test.js", "tests/mission/w52FirstDispatch.test.js", "tests/mission/w52IndependentWork.test.js", "tests/mission/w52JobContinuation.test.js"]
+   },
+   {
+    "index": 173,
+    "files": ["tests/mission/w52JobContinuationReplay.test.js", "tests/mission/w52StopResume.test.js", "tests/mission/w53GuardsAndProof.test.js", "tests/mission/w53IntakeClassify.test.js", "tests/mission/w54Readiness.test.js", "tests/mission/w54SlotLedger.test.js", "tests/mission/w54StopNested.test.js", "tests/mission/w54StopRecovery.test.js", "tests/mission/w55DelayAttribution.test.js", "tests/mission/w55PlanReuseScope.test.js"]
+   },
+   {
+    "index": 174,
+    "files": ["tests/mission/w56LanguageRestore.test.js", "tests/mission/w56NormalizationBudget.test.js", "tests/mission/w56SemanticFidelity.test.js", "tests/mission/w57ReplayUncertainty.test.js", "tests/mission/w61DepthCues.test.js", "tests/mission/w61DirectorResume.test.js", "tests/mission/w61EffectiveRoute.test.js", "tests/mission/w63ArchiveDiscover.test.js", "tests/mission/w63OwnerSummaryVi.test.js", "tests/mission/w63PlanReconcile.test.js"]
+   },
+   {
+    "index": 175,
+    "files": ["tests/mission/w63PredecessorStop.test.js", "tests/mission/w63RestoreIdentity.test.js", "tests/mission/w63WorktreeSnapshot.test.js", "tests/mission/w64Completion.test.js", "tests/mission/w64ReleaseRecovery.test.js", "tests/mission/w64StopFence.test.js", "tests/mission/w66EvidenceProducerAndResume.test.js", "tests/mission/w66GoalWaitAndCandidate.test.js", "tests/mission/w66GuardHandoffAndRace.test.js", "tests/mission/w67GoalIdentityJobs.test.js"]
+   },
+   {
+    "index": 176,
+    "files": ["tests/mission/w67ParallelScope.test.js", "tests/mission/w68Fidelity.test.js", "tests/mission/w68LanguageBinding.test.js", "tests/mission/w68SolReviewIntake.test.js", "tests/mission/w71ConcurrencyAttribution.test.js", "tests/mission/w74VietnameseSteering.test.js", "tests/mission/w74WorkerEnglishView.test.js", "tests/mission/w75GoalLifecycleEvidence.test.js", "tests/mission/w76IntakeCounts.test.js", "tests/mission/w76MissingMaterial.test.js"]
+   },
+   {
+    "index": 177,
+    "files": ["tests/mission/w78EnglishOperating.test.js", "tests/mission/w81DecisionBindingA.test.js", "tests/mission/w81DecisionBindingB.test.js", "tests/mission/w81DiagnosticsA.test.js", "tests/mission/w81DiagnosticsB.test.js", "tests/mission/w81InstalledPathA.test.js", "tests/mission/w81InstalledPathB.test.js", "tests/mission/w81InvalidationA.test.js", "tests/mission/w81InvalidationB.test.js", "tests/mission/w81InvalidationC.test.js"]
+   },
+   {
+    "index": 178,
+    "files": ["tests/mission/w81MetricsAccounting.test.js", "tests/mission/w81OwnershipA.test.js", "tests/mission/w81OwnershipB.test.js", "tests/mission/w81OwnershipC.test.js", "tests/mission/w81PlanStatesA.test.js", "tests/mission/w81PlanStatesB.test.js", "tests/mission/w81ProvenanceA.test.js", "tests/mission/w81ProvenanceB.test.js", "tests/mission/w81ProvenanceC.test.js", "tests/mission/w81SemanticsA.test.js"]
+   },
+   {
+    "index": 179,
+    "files": ["tests/mission/w81SemanticsB.test.js", "tests/mission/w81SemanticsC.test.js", "tests/mission/w81SlotIdentity.test.js", "tests/mission/w82GoalNestedWorkA.test.js", "tests/mission/w82GoalNestedWorkB.test.js", "tests/mission/w82JobContinuation.test.js", "tests/mission/w82LaneRouting.test.js", "tests/mission/w82LanguageRecovery.test.js", "tests/mission/w82OwnerReport.test.js", "tests/mission/w83HostJobRecovery.test.js"]
+   },
+   {
+    "index": 180,
+    "files": ["tests/mission/w83PlanRecovery.test.js", "tests/mission/w83PredecessorSchema.test.js", "tests/mission/w83RestoreIdentity.test.js", "tests/mission/w83UpgradeUnfinished.test.js", "tests/mission/w84LanguageIntake.test.js", "tests/mission/w84MissionJourneyA.test.js", "tests/mission/w84MissionJourneyB.test.js", "tests/mission/w84PermissionWait.test.js", "tests/mission/w85DirectorTraceEffort.test.js", "tests/mission/w85PresetAdapters.test.js"]
+   },
+   {
+    "index": 181,
+    "files": ["tests/mission/w85RouteDirector.test.js", "tests/mission/w86ApplicabilityAudit.test.js", "tests/mission/w86CandidateDrift.test.js", "tests/mission/w86LateNoProgress.test.js", "tests/mission/w86OwnerReportVi.test.js", "tests/mission/w86PermissionRelease.test.js", "tests/mission/w86ResumeMigration.test.js", "tests/mission/w91AuthorizedAlternatives.test.js", "tests/mission/w91DevReleaseVerification.test.js", "tests/mission/w91LifecycleDiagnosis.test.js"]
+   },
+   {
+    "index": 182,
+    "files": ["tests/mission/w91ScopeExpansion.test.js", "tests/mission/w92TaskRecovery.test.js", "tests/mission/w93EnglishFastPath.test.js", "tests/mission/w93FidelityChecks.test.js", "tests/mission/w93LanguagePropagation.test.js", "tests/mission/w93MatchedJourney.test.js", "tests/mission/w93NormalizeRecovery.test.js", "tests/mission/w94InstalledBaseline.test.js", "tests/mission/w94InstalledStopA.test.js", "tests/mission/w94InstalledStopB.test.js"]
+   },
+   {
+    "index": 183,
+    "files": ["tests/mission/w94InstalledStopC.test.js", "tests/mission/w94InstalledTrace.test.js", "tests/mission/w94SolIntakeJourney.test.js", "tests/mission/w95DecisionBinding.test.js", "tests/mission/w95PlanAuthority.test.js", "tests/mission/w95PublishTarget.test.js", "tests/mission/w95SafetyRegression.test.js", "tests/mission/w95WorktreeLifecycle.test.js", "tests/mission/w96InstalledRecoveryJourney.test.js", "tests/mission/w97ObligationInventory.test.js"]
+   },
+   {
+    "index": 184,
+    "files": ["tests/mission/w97OutcomeStates.test.js", "tests/mission/w97ReceiptProvenance.test.js", "tests/native/buildAllLocal.test.js", "tests/native/impactCheckpoint.test.js", "tests/native/impactLockOwner.test.js", "tests/native/impactParity.js.test.js", "tests/native/impactParity.native.test.js", "tests/native/impactRecovery.test.js", "tests/native/impactRenameRace.test.js", "tests/native/impactScopedUncertainty.test.js"]
+   },
+   {
+    "index": 185,
+    "files": ["tests/native/nativeAdoptionParity.test.js", "tests/native/nativeBoundaryDecision.test.js", "tests/native/nativeGrep.test.js", "tests/native/nativeHash.test.js", "tests/native/nativeStrip.test.js", "tests/native/prebuildRenameRace.test.js", "tests/native/prebuildsInstall.test.js", "tests/native/prebuildsPackaging.test.js", "tests/native/prebuildsPipeline.test.js", "tests/native/prebuildsRecoveryV5Close.test.js"]
+   },
+   {
+    "index": 186,
+    "files": ["tests/native/protocolV2.test.js", "tests/native/w101PrebuildMatrix.test.js", "tests/native/w101ProtocolParity.test.js", "tests/native/w111PrebuildClean.test.js", "tests/native/w133CompilerFreeConsumer.test.js", "tests/native/w141CandidateScope.test.js", "tests/native/w141NativeBench.test.js", "tests/native/w141NativeCaller.test.js", "tests/native/w160NativeTraceRecord.test.js", "tests/native/w183Distribution.test.js"]
+   },
+   {
+    "index": 187,
+    "files": ["tests/native/w58NativeSelection.test.js", "tests/native/w59WinPersistence.test.js", "tests/native/w59WinPlatform.test.js", "tests/native/w71NativeOldNew.test.js", "tests/native/w77PrebuildConcurrency.test.js", "tests/native/w88NativeBoundary.test.js", "tests/native/w88PrebuildEvidence.test.js", "tests/native/w91NativeChoice.test.js", "tests/observability/dispatchSpan.test.js", "tests/observability/solSpan.test.js"]
+   },
+   {
+    "index": 188,
+    "files": ["tests/observability/v519Lifecycle.test.js", "tests/observability/v5Telemetry.test.js", "tests/observability/w37SchemaProvenance.test.js", "tests/observability/w37StorageRecovery.test.js", "tests/observability/w46DiagnosticJourney.test.js", "tests/observability/w46RecorderSinks.test.js", "tests/observability/w46RedactionAccess.test.js", "tests/observability/w65TelemetryRetention.test.js", "tests/observability/w65TimelineSeparation.test.js", "tests/observability/w88TelemetryJourney.test.js"]
+   },
+   {
+    "index": 189,
+    "files": ["tests/observability/waitReasons.test.js", "tests/orchestration/agentTierMirrorParity.test.js", "tests/orchestration/delegationOrderRouting.test.js", "tests/orchestration/dispatchRecord.test.js", "tests/orchestration/escalationLease.test.js", "tests/orchestration/featurePlaybookTierLane.test.js", "tests/orchestration/mainTierLane.test.js", "tests/orchestration/observedModel.test.js", "tests/orchestration/ompLifecycleReplay.test.js", "tests/orchestration/ompOrchestratorModel.test.js"]
+   },
+   {
+    "index": 190,
+    "files": ["tests/orchestration/opusDefaultMain.test.js", "tests/orchestration/schedulingHarness.test.js", "tests/orchestration/settingsDefaultsMigration.test.js", "tests/orchestration/settingsProvenanceRecord.test.js", "tests/orchestration/tierRiskIndependence.test.js", "tests/orchestration/v505RoutingClusterA.test.js", "tests/orchestration/w103LandCleanup.test.js", "tests/orchestration/w103SlotAccounting.test.js", "tests/orchestration/w103WriterBoundary.test.js", "tests/orchestration/w142ScopeUserWork.test.js"]
+   },
+   {
+    "index": 191,
+    "files": ["tests/orchestration/w143IntakePlaybook.test.js", "tests/orchestration/w143LaneDependency.test.js", "tests/orchestration/w143RouteAdapters.test.js", "tests/orchestration/w153LandVerify.test.js", "tests/orchestration/w61EffortEscalation.test.js", "tests/orchestration/w61SeededPresets.test.js", "tests/orchestration/workerObservedModel.test.js", "tests/release/corePlan.test.js", "tests/release/corePlanFailFirst.test.js", "tests/release/coreQueue.test.js"]
+   },
+   {
+    "index": 192,
+    "files": ["tests/release/deliveryScope.test.js", "tests/release/flakyPolicy.test.js", "tests/release/migrationE2e.test.js", "tests/release/migrationPreservation.test.js", "tests/release/nativeImpactActivation.test.js", "tests/release/nativeTargetVerifiedClaims.test.js", "tests/release/publishGuard.test.js", "tests/release/publishGuardFindings.test.js", "tests/release/publishGuardNativeReview.test.js", "tests/release/publishGuardReceipt.test.js"]
+   },
+   {
+    "index": 193,
+    "files": ["tests/release/publishGuardRemoteCheck.test.js", "tests/release/publishGuardWired.test.js", "tests/release/releaseDag.test.js", "tests/release/releaseDagOwnLoad.test.js", "tests/release/stagedRelease.test.js", "tests/release/stagedReleaseConflict.test.js", "tests/release/stagedReleaseRerun.test.js", "tests/release/tmpPreflight.test.js", "tests/release/traceChecklist.test.js"]
+   },
+   {
+    "index": 194,
+    "files": ["tests/release/traceClassify.test.js", "tests/release/traceMaster.test.js", "tests/release/traceReport.test.js", "tests/release/v5Batch20TestMapping.test.js", "tests/release/v5Batch21Closures.test.js", "tests/release/v5Batch22Closures.test.js", "tests/release/v5Batch23Closures.test.js", "tests/release/v5Batch24Closures.test.js", "tests/release/v5Batch25Closures.test.js", "tests/release/v5Batch26Closures.test.js"]
+   },
+   {
+    "index": 195,
+    "files": ["tests/release/v5Batch27Closures.test.js", "tests/release/v5Batch28Closures.test.js", "tests/release/v5Batch29Closures.test.js", "tests/release/v5Batch30Closures.test.js", "tests/release/v5Batch31Closures.test.js", "tests/release/v5Batch32Closures.test.js", "tests/release/v5Batch33Closures.test.js", "tests/release/v5Batch34Closures.test.js", "tests/release/v5DirectorPlaybookLive.test.js", "tests/release/v5GoalInstalled.test.js"]
+   },
+   {
+    "index": 196,
+    "files": ["tests/release/v5IndexInstalled.test.js", "tests/release/v5LeanInstalled.test.js", "tests/release/v5MemoryInstalled.test.js", "tests/release/v5RustInstalled.test.js", "tests/release/v5StopInstalled.test.js", "tests/release/v5TelemetryInstalled.test.js", "tests/release/v5UpdateInstalled.test.js", "tests/release/w101CandidateIdentity.test.js", "tests/release/w101StagedCli.test.js", "tests/release/w101StagedReport.test.js"]
+   },
+   {
+    "index": 197,
+    "files": ["tests/release/w104VerifyCoverage.test.js", "tests/release/w108DeliveryClaims.test.js", "tests/release/w108VerifierClaims.test.js", "tests/release/w108VerifierTiming.test.js", "tests/release/w111ReleaseEvidence.test.js", "tests/release/w111StagedUpdate.test.js", "tests/release/w122VerifierProvenance.test.js", "tests/release/w132DeliveryClosure.test.js", "tests/release/w132RunRecord.test.js", "tests/release/w135StagedCli.test.js"]
+   },
+   {
+    "index": 198,
+    "files": ["tests/release/w143DeliveryProvenance.test.js", "tests/release/w151GuardDelivery.test.js", "tests/release/w151StagedDelivery.test.js", "tests/release/w151VerifierRecord.test.js", "tests/release/w152ReceiptCurrent.test.js", "tests/release/w152VerifierScope.test.js", "tests/release/w163DeliveryReport.test.js", "tests/release/w34CandidateBinding.test.js", "tests/release/w44PublishProvenance.test.js", "tests/release/w57ReviewReceipt.test.js"]
+   },
+   {
+    "index": 199,
+    "files": ["tests/release/w57VerifierRecord.test.js", "tests/release/w65PackProvenance.test.js", "tests/release/w67DeliveryBinding.test.js", "tests/release/w71DagGateEquivalence.test.js", "tests/release/w77StagedSummary.test.js", "tests/render/renderTemplate.test.js", "tests/rescue/bundle.test.js", "tests/rescue/classifyFailure.test.js", "tests/rescue/gatewayLimit.test.js", "tests/rescue/injection.test.js"]
+   },
+   {
+    "index": 200,
+    "files": ["tests/rescue/reconstruct.test.js", "tests/rescue/recoveryState.test.js", "tests/rescue/rescueHooks.test.js", "tests/rescue/rollover.test.js", "tests/runtime/w105Confirmation.test.js", "tests/runtime/w136SafePatchSemantics.test.js", "tests/runtime/w35SafePatchScoped.test.js", "tests/runtime/w45SafePatchBoundary.test.js", "tests/runtime/w91ScopedPatchProof.test.js", "tests/scripts/auditPerf.test.js"]
+   },
+   {
+    "index": 201,
+    "files": ["tests/scripts/benchSkeleton.test.js", "tests/scripts/c100/attributionGap.test.js", "tests/scripts/c100/fragAD.test.js", "tests/scripts/c100/fragBC.test.js", "tests/scripts/c100/implementerAttribution.test.js", "tests/scripts/c100/treesLifetimes.test.js", "tests/scripts/c100/usageProvenance.test.js", "tests/scripts/c91ThumbnailArgs.test.js", "tests/scripts/cargoToolchainUnavailable.test.js", "tests/scripts/deadCodeCheck.test.js"]
+   },
+   {
+    "index": 202,
+    "files": ["tests/scripts/decisionCoverage.test.js", "tests/scripts/decisionPromptEvalHoldout3.test.js", "tests/scripts/handoffIsolatedRunner.test.js", "tests/scripts/handoffScopedCommit.test.js", "tests/scripts/instructionAudit.test.js", "tests/scripts/languageIntakeAb.test.js", "tests/scripts/parallelAgentsTimeout.test.js", "tests/scripts/prepareReleaseWorktree.test.js", "tests/scripts/recorderOverhead.test.js", "tests/scripts/releaseCandidate.test.js"]
+   },
+   {
+    "index": 203,
+    "files": ["tests/scripts/releaseProgress.test.js", "tests/scripts/releaseSkillAudit.test.js", "tests/scripts/releaseTestAuditStep.test.js", "tests/scripts/round6Bugs.test.js", "tests/scripts/round9Bugs.test.js", "tests/scripts/runCoreBatch.test.js", "tests/scripts/runtimeDependencyClosure.test.js", "tests/scripts/skill/auditSkill.test.js", "tests/scripts/subagentCost/analyze.test.js", "tests/scripts/subagentCost/checkDoc.test.js"]
+   },
+   {
+    "index": 204,
+    "files": ["tests/scripts/subagentCost/duplicates.test.js", "tests/scripts/subagentCost/metrics.test.js", "tests/scripts/subagentCost/reader.test.js", "tests/scripts/subagentCost/usageFields.test.js", "tests/scripts/testBatchesAudit.test.js", "tests/scripts/testBatchesCargo.test.js", "tests/scripts/testBatchesFailFirst.test.js", "tests/scripts/testBatchesPlan.test.js", "tests/scripts/testBatchesRun.test.js", "tests/scripts/testBatchesScenarios.test.js"]
+   },
+   {
+    "index": 205,
+    "files": ["tests/scripts/testBatchesSizePlan.test.js", "tests/scripts/testBatchesSpeedups.test.js", "tests/scripts/testBatchesSplit.test.js", "tests/scripts/testBatchesTimeBudget.test.js", "tests/scripts/testBatchesVerdict.test.js", "tests/scripts/testBatchesWorkers.test.js", "tests/scripts/testPathReferences.test.js", "tests/scripts/testPythonSite.test.js", "tests/scripts/verifyReleaseHandoffLane.test.js", "tests/scripts/verifyReleasePostPublish.test.js"]
+   },
+   {
+    "index": 206,
+    "files": ["tests/scripts/verifyReleaseSourceParity.test.js", "tests/scripts/verifyReleaseTimeout.test.js", "tests/scripts/w142TestPlanDuplication.test.js", "tests/scripts/w153BatchRam.test.js", "tests/scripts/w34BatchVerdict.test.js", "tests/scripts/w44BatchResources.test.js", "tests/scripts/w54BatchProof.test.js", "tests/scripts/w55BatchVerdictPrereq.test.js", "tests/scripts/w59WinAdapters.test.js", "tests/scripts/w67TargetedEarlyFinalGates.test.js"]
+   },
+   {
+    "index": 207,
+    "files": ["tests/scripts/worktreePreflight.test.js", "tests/security/acquire.test.js", "tests/security/batch-guard-hook.test.js", "tests/security/batch-rollback.test.js", "tests/security/batch.test.js", "tests/security/cli.test.js", "tests/security/discover.test.js"]
+   },
+   {
+    "index": 208,
+    "files": ["tests/security/e2e-verify.test.js"]
+   },
+   {
+    "index": 209,
+    "files": ["tests/security/e2e.test.js"]
+   },
+   {
+    "index": 210,
+    "files": ["tests/security/findings.test.js", "tests/security/fixRecipes.test.js", "tests/security/fixRecipesCli.test.js", "tests/security/gate.test.js", "tests/security/import-corp.test.js", "tests/security/import.test.js", "tests/security/incident.test.js", "tests/security/integrity.test.js", "tests/security/intel-network.test.js", "tests/security/intel.test.js"]
+   },
+   {
+    "index": 211,
+    "files": ["tests/security/inventory.test.js", "tests/security/memorySecurity.test.js", "tests/security/protect.test.js", "tests/security/providers.test.js", "tests/security/review-fixes.test.js", "tests/security/round10GuardBugs.test.js", "tests/security/round10ImportBugs.test.js", "tests/security/round10IntelBugs.test.js", "tests/security/round10InventoryBugs.test.js", "tests/security/round10SolFixes1.test.js"]
+   },
+   {
+    "index": 212,
+    "files": ["tests/security/round10SolFixes2.test.js", "tests/security/scanRouting.test.js", "tests/security/scope.test.js", "tests/security/semantic.test.js", "tests/security/standards.test.js", "tests/security/webScannerGuards.test.js", "tests/security/webScannerRules.test.js", "tests/stack/detectStack.test.js", "tests/techIntel/admission.test.js", "tests/techIntel/bench.test.js"]
+   },
+   {
+    "index": 213,
+    "files": ["tests/techIntel/cli.test.js", "tests/techIntel/config.test.js", "tests/techIntel/decide.test.js", "tests/techIntel/degrade.test.js", "tests/techIntel/evidence.test.js", "tests/techIntel/knowledge.test.js", "tests/techIntel/lean.test.js", "tests/techIntel/lifecycle.test.js", "tests/techIntel/policy.test.js", "tests/techIntel/round1Bugs.test.js"]
+   },
+   {
+    "index": 214,
+    "files": ["tests/techIntel/run.test.js", "tests/trace/b21/v5-01-intake-binding.test.js", "tests/trace/b21/v5-04-concurrent-ownership.test.js", "tests/trace/b21/v5-07-decision-refs-guard.test.js", "tests/trace/b21/v5-07-routine-decisions.test.js", "tests/trace/b21/v5-07-sol-advisor-settings.test.js", "tests/trace/b21/v5-08-drift-evidence.test.js", "tests/trace/b21/v5-09-host-limits.test.js", "tests/trace/b21/v5-09-owner-delivery.test.js", "tests/trace/b21/v5-09-stop-controller.test.js"]
+   },
+   {
+    "index": 215,
+    "files": ["tests/trace/b21/v5-09-stop-fence.test.js", "tests/trace/b21/v5-10-plan-jobs.test.js", "tests/trace/b21/v5-10-stop-report.test.js", "tests/trace/b21/v5-11-update-ownership.test.js", "tests/trace/b21/v5-12-dispatch-scheduler.test.js", "tests/trace/b21/v5-13-retirement-provenance.test.js", "tests/trace/b21/v5-14-owner-choice.test.js", "tests/trace/b21/v5-15-evidence-continuity.test.js", "tests/trace/b21/v5-15-orchestration-limits.test.js", "tests/trace/b21/v5-15-wait-progress.test.js"]
+   },
+   {
+    "index": 216,
+    "files": ["tests/trace/b21/v5-16-cargo-ownership.test.js", "tests/trace/b21/v5-17-memory-authority.test.js", "tests/trace/b21/v5-18-writer-ownership.test.js", "tests/trace/b21/v5-19-waits-stop-trace.test.js", "tests/trace/b21/v5-20-owner-steering.test.js", "tests/trace/b21/v503-language-delivery.test.js", "tests/trace/b21/v503-parallel-scopes.test.js", "tests/trace/b21/v503-requirement-steering.test.js", "tests/trace/b21/v503-worker-cap.test.js", "tests/trace/b21/v505-effort-boundary.test.js"]
+   },
+   {
+    "index": 217,
+    "files": ["tests/trace/b21/v506-owner-defaults.test.js", "tests/trace/b21/v506-playbook-steering.test.js", "tests/trace/b21/v506-update-customization.test.js", "tests/trace/b21/v506-update-flow.test.js", "tests/trace/b22/assignmentRevision.test.js", "tests/trace/b22/l3MachineCoordinator.test.js", "tests/trace/b22/l3SelectorBlind.test.js", "tests/trace/b22/l4PostPublishRegistry.test.js", "tests/trace/b22/l4ReleaseDagOrder.test.js", "tests/trace/b22/l4UveWorkingTree.test.js"]
+   },
+   {
+    "index": 218,
+    "files": ["tests/trace/b22/lane2EnvEviction.test.js", "tests/trace/b22/lane2LlmCommands.test.js", "tests/trace/b22/normalizationFanout.test.js", "tests/trace/b22/stateMigrationProperties.test.js", "tests/trace/b22/steeringContinuity.test.js", "tests/trace/b22/uveNonExecutedExplanations.test.js", "tests/trace/b22/uvePreflightEnvironmentClasses.test.js", "tests/trace/b22/uveRankHarness.test.js", "tests/trace/b22/uveSemanticRole.test.js", "tests/trace/b22/uveStatusAuthority.test.js"]
+   },
+   {
+    "index": 219,
+    "files": ["tests/trace/b22/uveUpdatePreservesState.test.js", "tests/trace/b23/assignmentPacketDerived.test.js", "tests/trace/b23/e-edit-permission-and-stop.test.js", "tests/trace/b23/e-entry-point-language.test.js", "tests/trace/b23/e-integration-owner-caps.test.js", "tests/trace/b23/e-isolated-writers-and-paths.test.js", "tests/trace/b23/e-owner-asks-essentials.test.js", "tests/trace/b23/e-owner-tasks-same-root.test.js", "tests/trace/b23/e-parallel-overlap.test.js"]
+   },
+   {
+    "index": 220,
+    "files": ["tests/trace/b23/e-route-clear-recommendation.test.js", "tests/trace/b23/e-sol-advisor-independent-work.test.js", "tests/trace/b23/e-steering-requirement-binding.test.js", "tests/trace/b23/e-update-names-replaced-files.test.js", "tests/trace/b23/lane-d-decisions.test.js", "tests/trace/b23/lane-d-evidence.test.js", "tests/trace/b23/lane-d-native-exit.test.js", "tests/trace/b23/lane-d-stop.test.js", "tests/trace/b23/laneBGcInterrupt.test.js", "tests/trace/b23/laneBInterrupt.test.js"]
+   },
+   {
+    "index": 221,
+    "files": ["tests/trace/b23/laneBReuseDeclaration.test.js", "tests/trace/b23/laneBSlotScheduler.test.js", "tests/trace/b23/laneBWorkerRunner.test.js", "tests/trace/b23/nativeTargetUnverifiedReport.test.js", "tests/trace/b23/persistedSchemaCold.test.js", "tests/trace/b23/selectorBlindBehaviour.test.js", "tests/trace/b23/updateStateMigration.test.js", "tests/trace/b23/uveEnvValueKey.test.js", "tests/trace/b23/uveKeyedIntegrity.test.js", "tests/trace/b23/uveNonExecutedBothClasses.test.js"]
+   },
+   {
+    "index": 222,
+    "files": ["tests/trace/b23/uvePredictivePriority.test.js", "tests/trace/b23/uveStoreSecurityBoundaries.test.js", "tests/trace/b24/a-owner-preference.test.js", "tests/trace/b24/b-split-and-landing.test.js", "tests/trace/b24/bindingProvenance.test.js", "tests/trace/b24/c-stop-evidence.test.js", "tests/trace/b24/evaluatorPriorState.test.js", "tests/trace/b24/evaluatorRunRecord.test.js", "tests/trace/b24/evidenceRerun.test.js", "tests/trace/b24/f1-claim-path.test.js"]
+   },
+   {
+    "index": 223,
+    "files": ["tests/trace/b24/hostCapabilityRecord.test.js", "tests/trace/b24/independentVerification.test.js", "tests/trace/b24/missionStateRetire.test.js", "tests/trace/b24/obsoleteStateRetire.test.js", "tests/trace/b24/ownerOfferRoute.test.js", "tests/trace/b24/ownerTradeoffOffer.test.js", "tests/trace/b24/unaffectedProofReuse.test.js", "tests/trace/b24/updateJournalPrepare.test.js", "tests/trace/b24/v5-d-identity-before-effects.test.js", "tests/trace/b24/v5-d-job-control.test.js"]
+   },
+   {
+    "index": 224,
+    "files": ["tests/trace/b25/carry-through-delivery.test.js", "tests/trace/b25/d-fault-seam-disposable.test.js", "tests/trace/b25/d-final-check-candidate.test.js", "tests/trace/b25/d-native-platform-identity.test.js", "tests/trace/b25/d-plan-state.test.js", "tests/trace/b25/d-reviewer-nits.test.js", "tests/trace/b25/device-service-ci-policy-chain.test.js", "tests/trace/b25/fast-path-same-criteria.test.js", "tests/trace/b25/free-slot-ready-work.test.js", "tests/trace/b25/instructions-entry-paths.test.js"]
+   },
+   {
+    "index": 225,
+    "files": ["tests/trace/b25/laneAScopeOperator.test.js", "tests/trace/b25/migration-ownership.test.js", "tests/trace/b25/post-integration-review.test.js", "tests/trace/b25/recoverable-before-summary.test.js", "tests/trace/b25/restore-approvals-handoff.test.js", "tests/trace/b25/task-record-command-owner-status-2.test.js", "tests/trace/b25/task-record-command-owner-status.test.js", "tests/trace/b25/task-representation.test.js", "tests/trace/b25/update-explicit-exclusion.test.js", "tests/trace/b26/a-concurrent-access.test.js"]
+   },
+   {
+    "index": 226,
+    "files": ["tests/trace/b26/a-concurrent-processes.test.js", "tests/trace/b26/a-continue-evidence.test.js", "tests/trace/b26/a-ready-condition.test.js", "tests/trace/b26/a-recovery-fallback.test.js", "tests/trace/b26/b-dependencies.test.js", "tests/trace/b26/b-identity-mismatch.test.js", "tests/trace/b26/b-inflight-attribution.test.js", "tests/trace/b26/b-input-failure-semantics.test.js", "tests/trace/b26/b-validation-before-effect.test.js", "tests/trace/b26/c-case-selection.test.js"]
+   },
+   {
+    "index": 227,
+    "files": ["tests/trace/b26/c-evidence-provenance.test.js", "tests/trace/b26/c-requirement-refs.test.js", "tests/trace/b26/d-effect-owner.test.js", "tests/trace/b26/d-evidence-producer.test.js", "tests/trace/b26/d-trigger-record.test.js", "tests/trace/b26/d-unaffected-state.test.js", "tests/trace/b26/e-earlier-data.test.js", "tests/trace/b26/e-open-effects.test.js", "tests/trace/b26/e-reuse-unchanged.test.js", "tests/trace/b26/f1-loop-progress.test.js"]
+   },
+   {
+    "index": 228,
+    "files": ["tests/trace/b26/f1-replay-scope.test.js", "tests/trace/b26/f1-stop-recovery.test.js", "tests/trace/b26/f2-installed-evaluator-inventory.test.js", "tests/trace/b26/f2-sol-disposition-scope.test.js", "tests/trace/b27/a-identity-concurrency.test.js", "tests/trace/b27/a-incremental-refresh.test.js", "tests/trace/b27/a-installed-entry.test.js", "tests/trace/b27/a-installed-update.test.js", "tests/trace/b27/a-staleness-fallback.test.js", "tests/trace/b27/b-safe-patch-receipt.test.js"]
+   },
+   {
+    "index": 229,
+    "files": ["tests/trace/b27/b-safe-patch-refusal.test.js", "tests/trace/b27/b-symbol-fallback-exact.test.js", "tests/trace/b27/b-symbol-fallback-status.test.js", "tests/trace/b27/b-symbol-grammar.test.js", "tests/trace/b27/b-symbol-precision.test.js", "tests/trace/b27/b-symbol-refresh.test.js", "tests/trace/b27/c-installed-update.test.js", "tests/trace/b27/c-safe-patch-hold.test.js", "tests/trace/b27/c-safe-patch-lock.test.js", "tests/trace/b27/c-safe-patch-partial.test.js"]
+   },
+   {
+    "index": 230,
+    "files": ["tests/trace/b27/c-uve-plan.test.js", "tests/trace/b27/c-uve-run.test.js", "tests/trace/b27/d-adjacent-ideas.test.js", "tests/trace/b27/d-director-routing.test.js", "tests/trace/b27/d-host-choice.test.js", "tests/trace/b27/d-memory-supersession.test.js", "tests/trace/b27/d-route-accept.test.js", "tests/trace/b27/d-runtime-decider.test.js", "tests/trace/b27/d-sol-advisor.test.js", "tests/trace/b27/d-sol-policy.test.js"]
+   },
+   {
+    "index": 231,
+    "files": ["tests/trace/b27/e-expansion-backlog.test.js", "tests/trace/b27/e-guards-control.test.js", "tests/trace/b27/e-jobs.test.js", "tests/trace/b27/e-worktree-ownership.test.js", "tests/trace/b27/r1-index-owner.test.js", "tests/trace/b28/a-attribution-concurrency.test.js", "tests/trace/b28/a-baseline-parity.test.js", "tests/trace/b28/a-schema-settings.test.js", "tests/trace/b28/a-status-fallback.test.js", "tests/trace/b28/b-attribution-scoping.test.js"]
+   },
+   {
+    "index": 232,
+    "files": ["tests/trace/b28/b-native-inspector-fallback.test.js", "tests/trace/b28/b-safe-patch-profiles.test.js", "tests/trace/b28/b-safe-patch-scope.test.js", "tests/trace/b28/c1-concurrency.test.js", "tests/trace/b28/c10-unverified.test.js", "tests/trace/b28/c11-telemetry.test.js", "tests/trace/b28/c2-journal-recovery.test.js", "tests/trace/b28/c3-artifact.test.js", "tests/trace/b28/c4-update-ownership.test.js", "tests/trace/b28/c5-native.test.js"]
+   },
+   {
+    "index": 233,
+    "files": ["tests/trace/b28/c6-uve.test.js", "tests/trace/b28/c7-batches.test.js", "tests/trace/b28/c8-gate.test.js", "tests/trace/b28/c9-scale.test.js", "tests/trace/b28/d-memory-store.test.js", "tests/trace/b28/d-memory-validity.test.js", "tests/trace/b28/d-owner-choice-effect.test.js", "tests/trace/b28/d-owner-wait-continues.test.js", "tests/trace/b28/d-recall-fallback.test.js", "tests/trace/b28/d-sol-advisory-binding.test.js"]
+   },
+   {
+    "index": 234,
+    "files": ["tests/trace/b28/d-write-gate.test.js", "tests/trace/b28/e-closure.test.js", "tests/trace/b28/e-controller.test.js", "tests/trace/b28/e-installed.test.js", "tests/trace/b28/e-journal.test.js", "tests/trace/b28/e-lang.test.js", "tests/trace/b28/e-pilot.test.js", "tests/trace/b28/e-plan.test.js", "tests/trace/b28/e-stopcoord.test.js", "tests/trace/b28/e-stopfence.test.js"]
+   },
+   {
+    "index": 235,
+    "files": ["tests/trace/b28/e-verify.test.js", "tests/trace/b28/e-worktree.test.js", "tests/trace/b28/p-engine-semantics.test.js", "tests/trace/b28/p-producer-lf-1.test.js", "tests/trace/b28/p-producer-lf-2.test.js", "tests/trace/b28/p-provenance-pr-1.test.js", "tests/trace/b28/p-provenance-pr-2.test.js", "tests/trace/b28/p-retain-task-record-1.test.js", "tests/trace/b28/p-retain-task-record-2.test.js", "tests/trace/b28/p-safe-patch-receipt.test.js"]
+   },
+   {
+    "index": 236,
+    "files": ["tests/trace/b28/p-stop-capture.test.js", "tests/trace/b28/r-installed-master-revision.test.js", "tests/trace/b28/r-update-preserve-and-counts.test.js", "tests/trace/b28/r-update-real-predecessor.test.js", "tests/trace/b28/r-uve-concise-reporting.test.js", "tests/trace/b28/r-uve-frameworks.test.js", "tests/trace/b29/a3-cargo-detection.test.js", "tests/trace/b29/a3-decision-binding.test.js", "tests/trace/b29/a3-index-query-settings.test.js", "tests/trace/b29/a3-platform-classification.test.js"]
+   },
+   {
+    "index": 237,
+    "files": ["tests/trace/b29/a3-source-config-impact.test.js", "tests/trace/b29/a3-task-type-policy.test.js", "tests/trace/b29/b-attribution.test.js", "tests/trace/b29/b-caller-contracts.test.js", "tests/trace/b29/b-decision-binding.test.js", "tests/trace/b29/b-rust-guidance.test.js", "tests/trace/b29/b-scope-audit.test.js", "tests/trace/b29/b-settings-edit.test.js", "tests/trace/b29/c3-attribution-lock.test.js", "tests/trace/b29/c3-decision-binding.test.js"]
+   },
+   {
+    "index": 238,
+    "files": ["tests/trace/b29/c3-execution-authority.test.js", "tests/trace/b29/c3-installed-consumer.test.js", "tests/trace/b29/c3-mission-regression.test.js", "tests/trace/b29/c3-release-gate.test.js", "tests/trace/b29/c3-transition-cleanup.test.js", "tests/trace/b29/c3-update-consumer.test.js", "tests/trace/b29/d3-accept-binding.test.js", "tests/trace/b29/d3-accept-settings.test.js", "tests/trace/b29/d3-closure.test.js", "tests/trace/b29/d3-impact.test.js"]
+   },
+   {
+    "index": 239,
+    "files": ["tests/trace/b29/d3-memory.test.js", "tests/trace/b29/d3-review-policy.test.js", "tests/trace/b29/d3-sol-settings.test.js", "tests/trace/b29/e3-capture-auth.test.js", "tests/trace/b29/e3-install-report.test.js", "tests/trace/b29/e3-live-replay.test.js", "tests/trace/b29/e3-oc-tasks.test.js", "tests/trace/b29/e3-ov-reporting.test.js", "tests/trace/b29/e3-ps-guards.test.js", "tests/trace/b29/e3-semantics.test.js"]
+   },
+   {
+    "index": 240,
+    "files": ["tests/trace/b29/f3-index-fusion.test.js", "tests/trace/b29/f3-installed-flows.test.js", "tests/trace/b29/f3-language-intake.test.js", "tests/trace/b29/f3-recheck-restore.test.js", "tests/trace/b29/f3-worktree-platform.test.js", "tests/trace/b29/p2-producer-lf.test.js", "tests/trace/b29/p2-provenance-pr.test.js", "tests/trace/b29/r-ledger-notification-ownership.test.js", "tests/trace/b29/r-playbook-load-status.test.js", "tests/trace/b29/r-uve-state-migration.test.js"]
+   },
+   {
+    "index": 241,
+    "files": ["tests/trace/b29/s1-route-settings.test.js", "tests/trace/b29/s2-stopgate-settings.test.js", "tests/trace/b29/s3-missiongate-settings.test.js", "tests/trace/b29/s4-provider-settings.test.js", "tests/trace/b30/cfg-evidence-ownership.test.js", "tests/trace/b30/cfg-language-goal.test.js", "tests/trace/b30/cfg-ledger-journal.test.js", "tests/trace/b30/cfg-plan-hostproc.test.js", "tests/trace/b30/cfg-release-provenance.test.js", "tests/trace/b30/cfg-worktree-allocate.test.js"]
+   },
+   {
+    "index": 242,
+    "files": ["tests/trace/b30/plat-worktree-platform.test.js", "tests/trace/b30/proof-final-guard-receipts.test.js", "tests/trace/b30/vi-intel-live.test.js", "tests/trace/b31/c-template-reuse.test.js", "tests/trace/b31/d-scope-resolution.test.js", "tests/trace/b31/g-v516-051-discovery-scope.test.js", "tests/trace/b31/vi-owner-report-contract.test.js", "tests/trace/b31/vi-owner-report-rows-a.test.js", "tests/trace/b31/vi-owner-report-rows-b.test.js", "tests/trace/b32/e-caller-ownership-map.test.js"]
+   },
+   {
+    "index": 243,
+    "files": ["tests/trace/b32/f-distinguishing-inventory.test.js", "tests/trace/b32/h-proof-step-records.test.js", "tests/trace/b32/h-proof-step-rows-a.test.js", "tests/trace/b32/h-proof-step-rows-b.test.js", "tests/trace/b33/i-integrated-records.test.js", "tests/trace/b33/i-integrated-rows-a.test.js", "tests/trace/b33/i-integrated-rows-b.test.js", "tests/trace/b33/m-measured-records.test.js"]
+   },
+   {
+    "index": 244,
+    "files": ["tests/trace/b33/m-measured-rows-a.test.js", "tests/trace/b33/m-measured-rows-b.test.js", "tests/trace/b33/o-outcome-dod-records.test.js", "tests/trace/b33/p-process-steps-records.test.js", "tests/trace/b33/p-process-steps-rows-a.test.js", "tests/trace/b33/p-process-steps-rows-b.test.js", "tests/trace/b34/i-integrated-031-regressions.test.js", "tests/trace/b34/i-integrated-packaged.test.js"]
+   },
+   {
+    "index": 245,
+    "files": ["tests/trace/b34/m-measured-comparator-gates.test.js", "tests/trace/b34/m-measured-records.test.js", "tests/trace/b34/m-measured-rows-a.test.js", "tests/trace/b34/m-measured-rows-b.test.js", "tests/trace/b34/m-measured-rows-c.test.js", "tests/trace/b34/p-delivery-scope.test.js", "tests/trace/b34/p-entrypaths-023-026.test.js", "tests/trace/b34/p-finalcheck-447-a.test.js"]
+   },
+   {
+    "index": 246,
+    "files": ["tests/trace/b34/p-finalcheck-447-b.test.js", "tests/trace/b34/p-records-446-449.test.js", "tests/trace/b34/p-reeval-471.test.js", "tests/trace/b34/p-reuse-498.test.js", "tests/trace/b35/lane1-release-gate-a.test.js"]
+   },
+   {
+    "index": 247,
+    "files": ["tests/trace/b35/lane1-release-gate-b.test.js", "tests/trace/b35/lane1-release-gate-c.test.js", "tests/trace/b35/lane2-authority-469-470.test.js", "tests/trace/b35/lane2-carry-forward-462.test.js", "tests/trace/b35/lane2-delivery-scope-461-a.test.js", "tests/trace/b35/lane2-delivery-scope-461-b.test.js", "tests/trace/b35/lane2-pack-binding.test.js"]
+   },
+   {
+    "index": 248,
+    "files": ["tests/trace/b35/lane2-reconcile-reuse-452-450.test.js", "tests/trace/b35/lane2-reeval-471.test.js", "tests/trace/b35/lane3-040-rows.test.js", "tests/trace/b35/lane3-456-rows.test.js", "tests/trace/b35/lane4-installed-001.test.js", "tests/trace/b35/lane4-installed-baselines.test.js", "tests/trace/b35/lane4-reconcile-452.test.js", "tests/trace/b35/lane4-scope-cures.test.js"]
+   },
+   {
+    "index": 249,
+    "files": ["tests/trace/b35/runner-history-baseline.test.js", "tests/trace/b36/lane1-telemetry-a.test.js", "tests/trace/b36/lane1-telemetry-b.test.js", "tests/trace/b36/lane1-telemetry-c.test.js", "tests/trace/b36/lane1-telemetry-d.test.js", "tests/trace/b36/lane1-telemetry-e.test.js", "tests/trace/b36/lane2-index-discovery.test.js", "tests/trace/b36/lane2-index-installed.test.js", "tests/trace/b36/lane2-index-measured.test.js"]
+   },
+   {
+    "index": 250,
+    "files": ["tests/trace/b36/lane2-index-native.test.js", "tests/trace/b36/lane2-index-safepatch.test.js", "tests/trace/b36/lane3-decision-precedence.test.js", "tests/trace/b36/lane3-dispatch-routing.test.js", "tests/trace/b36/lane3-final-audit.test.js", "tests/trace/b36/lane3-mission-journey.test.js", "tests/trace/b36/lane3-permission-wait.test.js", "tests/trace/b36/lane3-scope-binding.test.js", "tests/trace/b36/lane3-verify-context.test.js"]
+   },
+   {
+    "index": 251,
+    "files": ["tests/trace/b36/lane4-director-installed.test.js", "tests/trace/b36/lane4-director-measured.test.js", "tests/trace/b36/lane4-director-routing.test.js", "tests/trace/b36/lane4-guidance-catalog.test.js", "tests/trace/b36/lane4-guidance-installed.test.js", "tests/trace/b36/lane4-guidance-measured.test.js", "tests/trace/b36/lane5-applicability-policy.test.js", "tests/trace/b36/lane5-candidate-drift.test.js"]
+   },
+   {
+    "index": 252,
+    "files": ["tests/trace/b36/lane5-closure-gate.test.js", "tests/trace/b36/lane5-measured-comparisons.test.js", "tests/trace/b36/lane5-obligation-inventory.test.js", "tests/trace/b36/lane5-package-registry.test.js", "tests/trace/b36/lane5-release-native-exit.test.js", "tests/trace/b36/lane5-review-disposition.test.js", "tests/trace/b36/lane6-postpublish-delivery.test.js"]
+   },
+   {
+    "index": 253,
+    "files": ["tests/trace/b36/lane6-v504-concurrency.test.js", "tests/trace/b36/lane6-v512-feedback.test.js", "tests/trace/b36/lane6-v513-suite.test.js", "tests/trace/b36/lane6-v513-verifier.test.js", "tests/trace/b37/lane1-telemetry-a.test.js", "tests/trace/b37/lane1-telemetry-b.test.js", "tests/trace/b37/lane1-telemetry-c.test.js", "tests/trace/b37/lane1-telemetry-d.test.js"]
+   },
+   {
+    "index": 254,
+    "files": ["tests/trace/b37/lane2-adapter-a.test.js", "tests/trace/b37/lane2-adapter-b.test.js", "tests/trace/b37/lane2-adapter-c.test.js", "tests/trace/b37/lane3-director-v505.test.js", "tests/trace/b37/lane3-director-v506.test.js"]
+   },
+   {
+    "index": 255,
+    "files": ["tests/trace/b37/lane4-inventory-v511-a.test.js", "tests/trace/b37/lane4-inventory-v511-b.test.js", "tests/trace/b37/lane4-inventory-v513.test.js", "tests/trace/b37/lane5-obligation-v510.test.js", "tests/trace/b37/lane5-obligation-v514.test.js"]
+   },
+   {
+    "index": 256,
+    "files": ["tests/trace/b37/lane5-obligation-v515.test.js", "tests/trace/b37/lane6-measured-v512.test.js", "tests/trace/b37/lane6-measured-v513.test.js", "tests/trace/b37/lane6-post-publish.test.js", "tests/trace/b38/lane1-native-rust-a.test.js", "tests/trace/b38/lane1-native-rust-b.test.js"]
+   },
+   {
+    "index": 257,
+    "files": ["tests/trace/b38/lane1-native-rust-c.test.js", "tests/trace/b38/lane2-memory-a.test.js", "tests/trace/b38/lane2-memory-b.test.js", "tests/trace/b38/lane3-admission-v501-b.test.js", "tests/trace/b38/lane3-admission-v501.test.js", "tests/trace/b38/lane3-decision-v503.test.js"]
+   },
+   {
+    "index": 258,
+    "files": ["tests/trace/b38/lane4-subagent-a.test.js", "tests/trace/b38/lane4-subagent-b.test.js", "tests/trace/b38/lane5-measured-mixed.test.js", "tests/trace/b38/lane5-measured-v512.test.js", "tests/trace/b38/lane6-installed-v511.test.js", "tests/trace/b38/lane6-installed-v519.test.js"]
+   },
+   {
+    "index": 259,
+    "files": ["tests/trace/b38/lane6-registry-v511.test.js", "tests/trace/b39/lane1-native-rust-c.test.js", "tests/trace/b39/lane1-native-rust-d.test.js", "tests/trace/b39/lane2-memory-c.test.js", "tests/trace/b39/lane2-memory-d.test.js", "tests/trace/b39/lane3-admission-v501-c.test.js", "tests/trace/b39/lane3-admission-v501-d.test.js", "tests/trace/b39/lane4-decision-v503-c.test.js", "tests/trace/b39/lane4-decision-v503-d.test.js"]
+   },
+   {
+    "index": 260,
+    "files": ["tests/trace/b39/lane5-subagent-c.test.js", "tests/trace/b39/lane5-subagent-d.test.js", "tests/trace/b39/lane6-measured-native.test.js", "tests/trace/b39/lane6-measured-resource.test.js", "tests/trace/b39/lane6-measured-tradeoffs.test.js", "tests/trace/b39/lane7-measured-interactions.test.js", "tests/trace/b39/lane7-measured-native.test.js", "tests/trace/b39/lane7-measured-parity.test.js", "tests/trace/b39/lane7-measured-repeatability.test.js", "tests/trace/b39/lane7-measured-suite.test.js"]
+   },
+   {
+    "index": 261,
+    "files": ["tests/trace/b39/lane8-installed-v519.test.js", "tests/trace/b39/lane8-registry-v511.test.js", "tests/trace/b40/lane1-native-trace-a.test.js", "tests/trace/b40/lane1-native-trace-b.test.js", "tests/trace/b40/lane1-native-trace-c.test.js", "tests/trace/b40/lane2-memory-index-c.test.js", "tests/trace/b40/lane2-memory-report-a.test.js", "tests/trace/b40/lane2-memory-report-b.test.js", "tests/trace/b40/lane3-recommendation-a.test.js"]
+   },
+   {
+    "index": 262,
+    "files": ["tests/trace/b40/lane3-scope-speed-b.test.js", "tests/trace/b40/lane4-admission-v501-a.test.js", "tests/trace/b40/lane4-admission-v501-b.test.js", "tests/trace/b40/lane4-admission-v501-c.test.js", "tests/trace/b40/lane5-native-replacement.test.js", "tests/trace/b40/lane5-performance-tradeoffs.test.js", "tests/trace/b40/lane6-concurrency.test.js", "tests/trace/b40/lane6-feedback-loop.test.js"]
+   },
+   {
+    "index": 263,
+    "files": ["tests/trace/b40/lane6-primitive-parity.test.js", "tests/trace/b40/lane7-native-primitives-a.test.js", "tests/trace/b40/lane7-native-primitives-b.test.js", "tests/trace/b40/lane7-native-primitives-c.test.js", "tests/trace/b40/lane8-installed-correlation.test.js", "tests/trace/b40/lane8-installed-journey.test.js", "tests/trace/b40/lane8-registry-update.test.js", "tests/trace/b41/lane1-missing-target-c.test.js"]
+   },
+   {
+    "index": 264,
+    "files": ["tests/trace/b41/lane1-native-evidence-a.test.js", "tests/trace/b41/lane1-prebuilt-npm-matrix-b.test.js", "tests/trace/b41/lane2-compaction-b.test.js", "tests/trace/b41/lane2-memory-index-a.test.js", "tests/trace/b41/lane2-upgrade-c.test.js", "tests/trace/b41/lane3-recommendation-a.test.js", "tests/trace/b41/lane3-recorded-observations-b.test.js", "tests/trace/b41/lane3-verify-speed-c.test.js", "tests/trace/b41/lane4-recommendation-c.test.js", "tests/trace/b41/lane4-soladvisor-b.test.js"]
+   },
+   {
+    "index": 265,
+    "files": ["tests/trace/b41/lane4-speed-a.test.js", "tests/trace/b41/lane5-gates-b.test.js", "tests/trace/b41/lane5-native-swap-a.test.js", "tests/trace/b41/lane5-parity-c.test.js", "tests/trace/b41/lane6-incremental-b.test.js", "tests/trace/b41/lane6-installed-c.test.js", "tests/trace/b41/lane6-native-parity-a.test.js", "tests/trace/b41/lane7-decision-apply-c.test.js", "tests/trace/b41/lane7-goal-activation-a.test.js", "tests/trace/b41/lane7-goal-recovery-b.test.js"]
+   },
+   {
+    "index": 266,
+    "files": ["tests/trace/b41/lane8-installed-correlation-b.test.js", "tests/trace/b41/lane8-installed-correlation-c.test.js", "tests/trace/b41/lane8-registry-update-a.test.js", "tests/trace/b42/lane1-memory-evidence-a.test.js", "tests/trace/b42/lane1-memory-evidence-b.test.js", "tests/trace/b42/lane2-native-evidence-a.test.js", "tests/trace/b42/lane2-native-evidence-b.test.js", "tests/trace/b42/lane3-suite-evidence-a.test.js"]
+   },
+   {
+    "index": 267,
+    "files": ["tests/trace/b42/lane3-suite-evidence-b.test.js", "tests/trace/b42/lane4-measure-a.test.js", "tests/trace/b42/lane4-measure-b.test.js", "tests/trace/b42/lane5-speed-control-a.test.js", "tests/trace/b42/lane5-speed-control-b.test.js", "tests/trace/b42/lane6-native-measure-a.test.js", "tests/trace/b42/lane6-native-measure-b.test.js", "tests/trace/b42/lane7-deeppool-measure-a.test.js", "tests/trace/b42/lane7-deeppool-measure-b.test.js", "tests/trace/b42/lane8-live-a.test.js"]
+   },
+   {
+    "index": 268,
+    "files": ["tests/trace/b42/lane8-live-b.test.js", "tests/trace/b43/lane1-memory-evidence-a.test.js", "tests/trace/b43/lane1-memory-evidence-b.test.js", "tests/trace/b43/lane2-report-evidence-a.test.js", "tests/trace/b43/lane2-report-evidence-b.test.js", "tests/trace/b43/lane3-measure-a.test.js", "tests/trace/b43/lane3-measure-b.test.js", "tests/trace/b43/lane4-measure-a.test.js", "tests/trace/b43/lane4-measure-b.test.js", "tests/trace/b43/lane5-native-measure-a.test.js"]
+   },
+   {
+    "index": 269,
+    "files": ["tests/trace/b43/lane5-native-measure-b.test.js", "tests/trace/b43/lane6-measure-a.test.js", "tests/trace/b43/lane6-measure-b.test.js", "tests/trace/b43/lane7-live-a.test.js", "tests/trace/b43/lane7-live-b.test.js", "tests/trace/b43/lane8-live-a.test.js", "tests/trace/b43/lane8-live-b.test.js", "tests/trace/b44/lane1-evidence-a.test.js"]
+   },
+   {
+    "index": 270,
+    "files": ["tests/trace/b44/lane1-evidence-b.test.js", "tests/trace/b44/lane2-test-sweep-a.test.js", "tests/trace/b44/lane2-test-sweep-b.test.js", "tests/trace/b44/lane3-assert-sweep-a.test.js", "tests/trace/b44/lane3-assert-sweep-b.test.js", "tests/trace/b44/lane4-lean-release-b.test.js", "tests/trace/b44/lane4-owner-schema-a.test.js", "tests/trace/b44/lane5-fidelity-measure-a.test.js", "tests/trace/b44/lane5-fidelity-measure-b.test.js", "tests/trace/b44/lane6-tradeoffs-a.test.js"]
+   },
+   {
+    "index": 271,
+    "files": ["tests/trace/b44/lane6-tradeoffs-b.test.js", "tests/trace/b44/lane7-provenance-b.test.js", "tests/trace/b44/lane7-update-state-a.test.js", "tests/trace/b44/lane8-support-b.test.js", "tests/trace/b44/lane8-taskstate-a.test.js", "tests/trace/b45/lane1-memory-ownership-a.test.js", "tests/trace/b45/lane1-memory-retrieval-b.test.js", "tests/trace/b45/lane2-velocity-assert-a.test.js"]
+   },
+   {
+    "index": 272,
+    "files": ["tests/trace/b45/lane2-velocity-assert-b.test.js", "tests/trace/b45/lane3-cargo-native-a.test.js", "tests/trace/b45/lane3-cargo-native-b.test.js", "tests/trace/b45/lane4-installed-delivery-a.test.js", "tests/trace/b45/lane4-owner-turns-b.test.js", "tests/trace/b45/lane5-concurrency-choice-a.test.js", "tests/trace/b45/lane5-concurrency-choice-b.test.js", "tests/trace/b45/lane6-choice-repeat-a.test.js", "tests/trace/b45/lane6-profile-lean-b.test.js"]
+   },
+   {
+    "index": 273,
+    "files": ["tests/trace/b45/lane7-runtime-update-a.test.js", "tests/trace/b45/lane7-support-truth-b.test.js", "tests/trace/b45/lane8-provenance-a.test.js", "tests/trace/b45/lane8-support-redaction-b.test.js", "tests/trace/b46/lane1-admission-scope-a.test.js", "tests/trace/b46/lane1-admission-scope-b.test.js", "tests/trace/b46/lane2-goal-activation-a.test.js", "tests/trace/b46/lane2-goal-activation-b.test.js"]
+   },
+   {
+    "index": 274,
+    "files": ["tests/trace/b46/lane3-agent-scheduling-a.test.js", "tests/trace/b46/lane3-agent-scheduling-b.test.js", "tests/trace/b46/lane4-decision-baseline-a.test.js", "tests/trace/b46/lane4-decision-baseline-b.test.js", "tests/trace/b46/lane5-velocity-artifacts-a.test.js", "tests/trace/b46/lane5-velocity-artifacts-b.test.js", "tests/trace/b46/lane6-native-primitive-a.test.js", "tests/trace/b46/lane6-profile-baseline-b.test.js", "tests/trace/b46/lane7-authority-provenance-a.test.js", "tests/trace/b46/lane7-support-sinks-b.test.js"]
+   },
+   {
+    "index": 275,
+    "files": ["tests/trace/b46/lane8-bounded-sinks-b.test.js", "tests/trace/b46/lane8-guard-authority-a.test.js", "tests/trace/b47/lane1-memory-recovery-a.test.js", "tests/trace/b47/lane1-memory-retrieval-b.test.js", "tests/trace/b47/lane2-gates-velocity-b.test.js", "tests/trace/b47/lane2-native-owner-a.test.js", "tests/trace/b47/lane3-decision-seam-a.test.js", "tests/trace/b47/lane3-owner-stop-b.test.js", "tests/trace/b47/lane4-decision-baseline-a.test.js", "tests/trace/b47/lane4-mission-propagation-b.test.js"]
+   },
+   {
+    "index": 276,
+    "files": ["tests/uiux/context-memory.test.js", "tests/uiux/debt.test.js", "tests/uiux/detect.test.js", "tests/uiux/inventory.test.js", "tests/uiux/perf-palette.test.js", "tests/uiux/research-route.test.js", "tests/uiux/review-perspectives.test.js", "tests/uiux/route.test.js", "tests/uiux/verify.test.js"]
+   }
+  ]
+ }
+}

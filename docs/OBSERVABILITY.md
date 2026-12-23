@@ -61,7 +61,7 @@ Same privacy contract as the projection, enforced per bundle: payloads are allow
 | --- | --- |
 | `ukit telemetry status [--json]` | Stage, segment/counter snapshot, support projection lag, crash count. |
 | `ukit telemetry collect` | Ingests stored hook telemetry, route/decision ledgers, memory and context items into segments, then flushes and (at `canary+`) refreshes the support view. |
-| `ukit telemetry digest [--json]` | Rebuilds the analytics index and prints anomaly + digest output. |
+| `ukit telemetry digest [--json]` | Rebuilds the analytics index and prints anomalies, the task state from the mission record (owner STOP, plan and next step, background jobs with their result and session, open waits; `no data` with its reason when nothing is recorded) and the digests. |
 | `ukit telemetry usage [--json]` | Read-only usage-readiness report over the recorded segments (verdict, per-source totals, gaps, store coverage). |
 | `ukit telemetry export-support` | Runs the support projection immediately — the explicit zip-and-send step. |
 | `ukit telemetry export-run <op>` | Writes the sanitized per-operation support bundle (V-06); hard-gated by `decisionRuntime.diagnostics.stage`. |
@@ -89,6 +89,8 @@ Honesty rules the report enforces:
 - Record counts count records, not unique runs — ingest may duplicate a record between collections.
 - `cache.hit`/`cache.miss` counts are UKit's own internal lookup cache, not a provider prompt cache.
 - Estimated or tokenizer-derived values never upgrade the verdict.
+
+The JSON report also includes `next_actions`: one entry per reported gap, with the observed evidence and a suggested action. These are diagnostic suggestions, not actions executed by the command.
 
 `usage` is strictly read-only: it does not configure, collect, flush, or quarantine — a corrupt sealed segment is skipped and reported (`unquarantined_segments` plus a degraded reason) and remains on disk untouched. Exit codes: `0` (including an empty store and segment-level corruption), `2` when the segments root itself cannot be read, `1` for usage errors.
 

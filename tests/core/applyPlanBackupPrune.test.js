@@ -102,6 +102,17 @@ describe('BUG-C22-19 pruneOldBackups bounds .claude/ukit/.ukit/backups/', () => 
     expect(remaining.size).toBe(3); // 2 newest fresh kept + protected (over cap by design)
   });
 
+  it('the backup of an owner-edited file outlives the count cap of later installs, but not the age bound', async () => {
+    const mine = await seedBak('.claude/skills/next-step', 'SKILL.md.1.edited', 60_000);
+    const old = await seedBak('.claude/skills/next-step', 'SKILL.md.0.edited', 40 * 24 * 60 * 60 * 1000);
+    for (let i = 0; i < 12; i += 1) await seedBak('', `ukit-own-${i}`, 1000);
+    await pruneOldBackups(tmpDir, { maxFiles: 5 });
+    const left = await fs.readdir(tmpDir);
+    expect(left.filter((n) => n.startsWith('ukit-own-'))).toHaveLength(5);
+    await expect(fs.access(mine)).resolves.toBeUndefined();
+    await expect(fs.access(old)).rejects.toThrow();
+  });
+
   it('default cap constant is the documented bound', () => {
     expect(BACKUP_MAX_FILES).toBe(100);
   });

@@ -37,7 +37,7 @@ export async function repo(files = FILES, { extraBase = {}, index = true } = {})
   const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' });
   git('init', '-q'); git('config', 'user.email', 'a@b.c'); git('config', 'user.name', 'x');
   git('add', '-A'); git('commit', '-qm', 'base');
-  const env = { HOME: home, USERPROFILE: home };
+  const env = { HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex') };
   const p = {
     root, home, write, git, env,
     cleanup: () => { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }); },

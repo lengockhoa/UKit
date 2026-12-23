@@ -209,7 +209,7 @@ function validateRouteFallback(errors, orchestration) {
     if (!isPlainObject(rf.unavailable)) errors.push('orchestration.routeFallback.unavailable must be an object of tier -> reason.');
     else for (const [tier, reason] of Object.entries(rf.unavailable)) {
       if (!tiers.has(tier)) errors.push(`orchestration.routeFallback.unavailable.${tier} is not a worker tier (${tierList}).`);
-      else if (reason !== false && !ROUTE_UNAVAILABLE_REASONS.has(reason)) errors.push(`orchestration.routeFallback.unavailable.${tier} must be false or one of: ${[...ROUTE_UNAVAILABLE_REASONS].join(', ')}.`);
+      else if (typeof reason !== 'boolean' && !ROUTE_UNAVAILABLE_REASONS.has(reason)) errors.push(`orchestration.routeFallback.unavailable.${tier} must be false or one of: ${[...ROUTE_UNAVAILABLE_REASONS].join(', ')}.`);
     }
   }
   if (rf.prohibited !== undefined) {

@@ -60,7 +60,8 @@ export async function recordPrompt(input = {}) {
       ...(typeof input.sessionId === 'string' && input.sessionId ? { sessionIdHash: crypto.createHash('sha256').update(input.sessionId).digest('hex') } : {}),
       lang: detectLanguage(original).lang, text, textSha256: crypto.createHash('sha256').update(original).digest('hex'), truncated, ...(full || {}), redactions,
       origin: origin === 'system' ? 'system' : 'user', ownerStop: Boolean(ownerStop),
-      ...(typeof input.masterRef === 'string' && input.masterRef ? { masterRef: input.masterRef } : {}),
+      ...(input.answers?.id ? { answers: { confirmationId: String(input.answers.id), kind: String(input.answers.kind || 'generic') } } : {}),
+      ...(typeof input.masterFile === 'string' && input.masterFile ? { masterFile: input.masterFile.split(path.sep).join('/') } : {}),
     };
     const base = path.join(missionDir(projectRoot, mid), 'journal');
     repairTornTail(base);
@@ -71,6 +72,21 @@ export async function recordPrompt(input = {}) {
     });
     return { ok: true, prompt, missionId: mid, eventOk: Boolean(ev.ok) };
   } catch (e) { return { ok: false, reason: 'error', error: String(e?.message || e) }; }
+}
+
+/**
+ * V5-15: the admitted master files of a mission. The newest capture of a file binds it by content hash: `bound` while the
+ * file on disk is still that text, `changed` once it is not (what was admitted is no longer what the file says), `missing`
+ * when it is gone (the journaled copy stays the admitted text).
+ */
+export function masterBindings(projectRoot, missionId, prompts = listPrompts(projectRoot, missionId)) {
+  const newest = new Map();
+  for (const p of prompts) if (p.masterFile) newest.set(p.masterFile, p);
+  return [...newest.values()].map((p) => {
+    let state = 'missing';
+    try { state = crypto.createHash('sha256').update(fs.readFileSync(path.join(projectRoot, p.masterFile), 'utf8')).digest('hex') === p.textSha256 ? 'bound' : 'changed'; } catch { /* gone */ }
+    return { file: p.masterFile, promptId: p.promptId, sha256: p.textSha256, state };
+  });
 }
 
 function findOrphanSource(projectRoot, mid, buf) {
@@ -105,6 +121,18 @@ export function listPrompts(projectRoot, missionId, { from, to, origin } = {}) {
   } catch { return []; }
 }
 
+/**
+ * V5-09: the requirement revision work is accepted under right now: the newest owner prompt and, when a master file was
+ * admitted, that file with its content hash. A worker or job records it at its start, so a late result shows what it was for.
+ */
+export function acceptedRevision(projectRoot, missionId, prompts = listPrompts(projectRoot, missionId)) {
+  const mine = prompts.filter((p) => p.origin === 'user'); const last = mine.at(-1); if (!last) return null;
+  const m = mine.filter((p) => p.masterFile).at(-1);
+  return { prompt: last.promptId, ...(m ? { master: { file: m.masterFile, promptId: m.promptId, sha256: m.textSha256 } } : {}) };
+}
+/** Was this work started under another master text than the one accepted now? */
+export const masterMoved = (then, now) => Boolean(then && (then.master?.sha256 ?? null) !== (now?.master?.sha256 ?? null));
+
 // Full redacted prompt text: the side file when the record has one and its hash matches, otherwise the inline
 // (possibly truncated) text. complete=false means only a prefix survives (pre-5.0 records or a lost side file).
 export function readPromptText(projectRoot, missionId, recordOrId) {
@@ -113,7 +141,8 @@ export function readPromptText(projectRoot, missionId, recordOrId) {
     if (!p) return { text: null, complete: false };
     // V5-01 (265): a record belongs to ONE mission; a foreign record (or its digest) never reads this mission's files.
     if (p.missionId && p.missionId !== missionId) return { text: null, complete: false };
-    if (!p.truncated) return { text: p.text, complete: true };
+    // V5-01 (261): a text stored whole is checked against the hash taken at capture; a redacted one never had that hash.
+    if (!p.truncated) return { text: p.text, complete: !p.textSha256 || (p.redactions || []).length > 0 || crypto.createHash('sha256').update(String(p.text ?? '')).digest('hex') === p.textSha256 };
     if (p.fullRef && /^prompts\/P-\d+\.txt$/.test(p.fullRef)) {
       // A lost side file falls back to the inline prefix (also when looked up by id), never to text:null.
       let buf = null;

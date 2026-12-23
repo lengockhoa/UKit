@@ -1,6 +1,6 @@
 // @test-size light
 // `ukit mission verify all` credits the calling session's own requirements only (observed live: one session's
-// `verify all` closed the other session's open work). Cases: 7
+// `verify all` closed the other session's open work). Cases: 8
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanRoots, feed, loadGraph, setup } from './_wp3-helpers.js';
 import { runMission } from '../../src/cli/commands/mission.js';
@@ -48,6 +48,11 @@ describe('verify all stays inside the calling session', () => {
     const { c, a, b } = await two(); await feed({ ...c, sessionKey: 'sess-c' }, 'continue');
     await cli(c, ['--session', 'sess-c', ...ALL]); const v = await verified(c);
     expect(allTrue(v(a)) && allTrue(v(b))).toBe(true);
+  });
+  it('the same request asked again in this session is this session\'s work as well', async () => {
+    const { c, a, b } = await two(); await feed({ ...c, sessionKey: 'sess-d' }, A);
+    await cli(c, ['--session', 'sess-d', ...ALL]); const v = await verified(c);
+    expect(allTrue(v(a))).toBe(true); expect(noneTrue(v(b))).toBe(true);
   });
   it('a caller with no prompt of its own keeps the previous behaviour', async () => {
     const { c, a, b } = await two(); await cli(c, ALL); const v = await verified(c);

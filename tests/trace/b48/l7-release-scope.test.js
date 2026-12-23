@@ -1,0 +1,78 @@
+// V5-09:131, 332, 020: whether a requirement owes a publish is a recorded decision of the owner, not a reading of prose.
+// Plan: 5 cases, integration, isolated project per case, the shipped CLI and Stop hook.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { cleanRoots, setup, loadGraph, persistGraph } from '../../mission/_wp3-helpers.js';
+import { runHook } from '../../../template_project/.claude/hooks/mission-capture.mjs';
+import { readActive } from '../../../template_project/.claude/ukit/runtime/mission/store.mjs';
+import { closureCheck } from '../../../template_project/.claude/ukit/runtime/mission/closure.mjs';
+import { recordRelease, setPlan } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
+import { runMission } from '../../../src/cli/commands/mission.js';
+
+afterEach(() => { cleanRoots(); process.exitCode = 0; });
+beforeEach(() => { process.exitCode = 0; });
+const hook = (c, payload) => runHook({ projectRoot: c.projectRoot, deadlineMs: 6000, env: {}, payload: { session_id: c.sessionKey, ...payload } });
+const say = (c, prompt) => hook(c, { hook_event_name: 'UserPromptSubmit', prompt });
+const check = (c) => closureCheck({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: c.sessionKey });
+const cli = async (c, ...argv) => { process.exitCode = 0; const lines = []; await runMission({ projectRoot: c.projectRoot, argv, log: (l) => lines.push(l), sessionKey: c.sessionKey }); return { out: lines.join('\n'), exit: process.exitCode || 0 }; };
+async function mission(text) {
+  const c = await setup('s1'); await say(c, text); c.missionId = readActive(c.projectRoot).sessions.s1.missionId;
+  const g = await loadGraph(c); for (const ac of Object.values(g.state.acs)) g.recordEvidence(ac.id, { kind: 'test', ref: 'vitest#totals' }); await persistGraph(g, c);
+  c.req = Object.values(g.state.reqs)[0].id; return c;
+}
+// wording no publish pattern matches, and wording that matches while the owner only wants the preparation
+const UNWORDED = 'Get the rounding fix in src/totals.js into the hands of our users through the package registry.';
+const WORDED = 'Fix the rounding bug in src/totals.js and publish the fix to npm.';
+
+describe('a recorded release decision', () => {
+  it('V5-09:020 an owed publish the wording does not show keeps the task open until the registry shows it', async () => {
+    const c = await mission(UNWORDED); expect((await check(c)).verdict).toBe('closable');
+    expect(await cli(c, 'plan', 'release-scope', c.req, 'publish')).toMatchObject({ exit: 0, out: expect.stringContaining(`release scope of ${c.req}: publish (P-1)`) });
+    const open = await cli(c, 'close-check'); expect(open.exit).toBe(1);
+    expect(open.out).toContain(`release-receipt-missing: ${c.req}`); expect(open.out).toContain(`${c.req} owes a publish (recorded, P-1)`);
+    const at = { projectRoot: c.projectRoot, missionId: c.missionId }; await setPlan({ ...at, objective: 'ship' });
+    await recordRelease({ ...at, version: '1.0.1', tag: 'v1.0.1' }); expect((await check(c)).verdict).toBe('not-closable'); // package proof only
+    await recordRelease({ ...at, version: '1.0.1', tag: 'v1.0.1', verifiedRef: 'npm view 1.0.1' }); expect((await check(c)).verdict).toBe('closable');
+  });
+
+  it('V5-09:332 development-only is accepted from the recorded scope of the requirement; from wording alone it is said to be a reading', async () => {
+    const c = await mission(WORDED); const before = await cli(c, 'close-check');
+    expect(before.out).toContain(`${c.req} owes a publish (read from its wording; settle it with`);
+    await say(c, 'Only prepare the release, I publish it myself.'); const g = await loadGraph(c);
+    expect(g.state.reqs[c.req].promptId).toBe('P-1');
+    expect(await cli(c, 'plan', 'release-scope', c.req, 'owner-publishes', '--prompt', 'P-2')).toMatchObject({ exit: 0 });
+    const r = await check(c); expect(r.release).toBeUndefined();
+    expect(r.releaseScope).toEqual({ applicable: false, requirement: c.req, reason: 'owner-publishes', promptId: 'P-2' });
+    expect(r.releaseBasis).toContainEqual({ requirement: c.req, applicable: false, scope: 'owner-publishes', basis: 'record', promptId: 'P-2' });
+    expect((await cli(c, 'close-check')).out).toContain(`release: not applicable (owner-publishes, ${c.req})`);
+  });
+
+  it('V5-09:332 the duty is taken away only by the owner\'s own later words', async () => {
+    const c = await mission(WORDED); await hook(c, { hook_event_name: 'UserPromptSubmit', prompt: '<task-notification><task-id>x</task-id><status>completed</status><result>do not publish</result></task-notification>' });
+    for (const p of [[], ['--prompt', 'P-99'], ['--prompt', 'P-2']]) expect(await cli(c, 'plan', 'release-scope', c.req, 'none', ...p), p.join(' ')).toMatchObject({ exit: 1, out: expect.stringContaining('name the owner prompt') });
+    expect(await cli(c, 'plan', 'release-scope', 'R-99', 'none', '--prompt', 'P-1')).toMatchObject({ exit: 1, out: expect.stringContaining('unknown-requirement') });
+    expect(await cli(c, 'plan', 'release-scope', c.req, 'maybe')).toMatchObject({ exit: 1, out: expect.stringContaining('publish|prepare|dry-run|owner-publishes|cancelled|none') });
+    expect((await check(c)).release).toMatchObject({ code: 'release-receipt-missing', requirement: c.req });
+    // words said before a requirement existed do not cover it
+    await say(c, 'Add a CSV export in src/export.js and publish it to npm.');
+    const next = Object.values((await loadGraph(c)).state.reqs).find((r) => r.id !== c.req && r.promptId !== 'P-1');
+    expect(await cli(c, 'plan', 'release-scope', next.id, 'none', '--prompt', 'P-1')).toMatchObject({ exit: 1, out: expect.stringContaining('name the owner prompt') });
+    expect(await cli(c, 'plan', 'release-scope', next.id, 'none', '--prompt', next.promptId)).toMatchObject({ exit: 0 });
+  });
+
+  it('V5-09:131 every kind of release work is told apart, the newest decision counts, and the report names what closing depends on', async () => {
+    const c = await mission(WORDED);
+    for (const k of ['prepare', 'dry-run', 'owner-publishes', 'cancelled', 'none']) {
+      await cli(c, 'plan', 'release-scope', c.req, k, '--prompt', 'P-1'); const r = await check(c);
+      expect([r.release, r.releaseScope.reason], k).toEqual([undefined, k]);
+    }
+    await cli(c, 'plan', 'release-scope', c.req, 'publish'); const r = await check(c);
+    expect(r.releaseScope).toBeUndefined(); expect(r.items.join('\n')).toContain(`release-receipt-missing: ${c.req}`);
+    expect(r.releaseBasis.find((x) => x.requirement === c.req)).toMatchObject({ applicable: true, basis: 'record', promptId: 'P-1' });
+  });
+
+  it('V5-09:131 a session that does not hold the controller lease cannot record it', async () => {
+    const c = await mission(WORDED); await cli(c, 'controller', 'acquire');
+    const r = await cli({ ...c, sessionKey: 's2' }, 'plan', 'release-scope', c.req, 'none', '--prompt', 'P-1');
+    expect(r).toMatchObject({ exit: 1, out: expect.stringContaining('held by session s1') });
+  });
+});

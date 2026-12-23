@@ -43,9 +43,10 @@ describe('the proof of a normal install and update, read through the installed e
     for (const d of both) {
       const [bad, good] = ['node absent-check.js', 'ukit install'].map((c) => d.runs.find((r) => r.command === c)); expect([bad.status, bad.exitCode, good.status, good.exitCode]).toEqual(['failed', 1, 'passed', 0]);
       expect(good.producer.session).toMatch(/^[0-9a-f]{12}$/); expect(bad.producer).toEqual(good.producer); expect([bad.evidenceOwner, good.evidenceOwner]).toEqual([good.producer.session, good.producer.session]);
-      // the diagnostic alone proves nothing
-      expect(step(d, 'failing diagnostic')).toMatchObject({ exit: 1, out: expect.stringContaining('no evidence recorded (the failed run is logged)') }); expect(step(d, 'after failing diagnostic')).toMatchObject({ verdict: 'not-closable', items: ['R-2: no verified AC evidence'] });
+      // the diagnostic alone proves nothing; the merged runtime also stops counting the earlier pass that the failed check contradicts
+      expect(step(d, 'failing diagnostic')).toMatchObject({ exit: 1, out: expect.stringContaining('no evidence recorded (the failed run is logged)') }); expect(step(d, 'after failing diagnostic').verdict).toBe('not-closable'); expect(step(d, 'after failing diagnostic').items).toContain('R-2: no verified AC evidence');
     }
+    expect(step(D, 'after failing diagnostic').items).toContain('R-1: stale evidence (later-run-failed)');
   });
 
   it('V5-05:239 the stored mission, owner settings, owner Skill and generated copies of the earlier version are read back after the update', () => {

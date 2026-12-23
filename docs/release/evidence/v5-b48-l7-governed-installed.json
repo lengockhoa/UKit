@@ -1,0 +1,867 @@
+{
+ "kind": "ukit-v5-10-governed-installed",
+ "recordedAt": "2026-12-23",
+ "mode": "replay",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "corpus": [
+  {
+   "id": "bug",
+   "prompt": "The export crashes with TypeError when the report is empty, please fix this bug"
+  },
+  {
+   "id": "refactor",
+   "prompt": "Refactor src/report.js to split the parsing helper out, keep behavior the same"
+  },
+  {
+   "id": "review",
+   "prompt": "Review the diff of src/report.js and list problems"
+  },
+  {
+   "id": "feature",
+   "prompt": "Add a CSV export option to src/report.js with tests"
+  }
+ ],
+ "checks": {
+  "pass": "node --test tests/pass.test.mjs",
+  "fail": "node --test tests/fail.test.mjs",
+  "none": "node --test tests/skipped.test.mjs",
+  "plain": "node -e 0"
+ },
+ "versions": {
+  "base": {
+   "version": "5.2.83",
+   "runtimeSha256": "4d2563ebcbe52e9d253426b5ba9aff24eae882d0d40ae3b74e9f3fceda7ff254",
+   "routes": {
+    "bug": {
+     "route": {
+      "taskType": "CODE_IMPLEMENTATION",
+      "mode": "find-cause",
+      "policy": "root-cause-then-targeted",
+      "playbook": "bug-fix"
+     },
+     "checks": {
+      "pass": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0
+      },
+      "fail": {
+       "real": 1,
+       "exit": 1,
+       "status": "failed",
+       "observed": 1
+      },
+      "none": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0
+      },
+      "plain": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0
+      }
+     }
+    },
+    "refactor": {
+     "route": {
+      "taskType": "CODE_IMPLEMENTATION",
+      "mode": "shared-edit",
+      "policy": "targeted-then-widen-on-risk",
+      "playbook": "refactor"
+     },
+     "checks": {
+      "pass": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0
+      },
+      "fail": {
+       "real": 1,
+       "exit": 1,
+       "status": "failed",
+       "observed": 1
+      },
+      "none": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0
+      },
+      "plain": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0
+      }
+     }
+    },
+    "review": {
+     "route": {
+      "taskType": "READ_ONLY",
+      "mode": "review-release",
+      "policy": "evidence-first",
+      "playbook": null
+     },
+     "checks": {
+      "pass": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0
+      },
+      "fail": {
+       "real": 1,
+       "exit": 1,
+       "status": "failed",
+       "observed": 1
+      },
+      "none": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0
+      },
+      "plain": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0
+      }
+     }
+    },
+    "feature": {
+     "route": {
+      "taskType": "CODE_IMPLEMENTATION",
+      "mode": "local-build",
+      "policy": "targeted-if-covered",
+      "playbook": "small-feature"
+     },
+     "checks": {
+      "pass": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0
+      },
+      "fail": {
+       "real": 1,
+       "exit": 1,
+       "status": "failed",
+       "observed": 1
+      },
+      "none": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0
+      },
+      "plain": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0
+      }
+     }
+    }
+   },
+   "playbook": {
+    "playbook": "bug-fix",
+    "steps": [
+     "1. Reproduce it yourself on the matching surface — ask the user only with a stated",
+     "2. Binary-search the cause: form candidate hypotheses, rule them out until one",
+     "3. Make the smallest fix that kills the mechanism — belt-and-suspenders that",
+     "4. Verify on the same surface: the original repro now passes. \"Inconclusive\" or",
+     "5. Work the lead list until it is empty: name the root cause as a searchable",
+     "6. Keep the rejected hypotheses — one line each, why ruled out. When rejections on"
+    ],
+    "command": "npm test",
+    "before": 1,
+    "ledgerBefore": [
+     {
+      "success": false,
+      "exitCode": null
+     }
+    ],
+    "stopUnchecked": "UKit completion gate: missing verification-evidence, repro-after, root-cause. Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof. [task=task-5c8904ec72d268be9af671823842d3b8 contract=CODE_IMPLEMENTATION accepted-count=1 rejected=none observed=write-receipt unmet=verification-evidence,repro-after,root-cause]\n[UKit] Stop blocked — completion-gate: UKit completion gate: missing verification-evidence, repro-after, root-cause. Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof. [task=task-5c8904ec72d268be9af671823842d3b8 contract=CODE_IMPLEMENTATION accepted-count=1 rejected=none observed=write-receipt unmet=verification-evidence,repro-after,root-cause]\n[ukit-stop-coordinator] review policy (advisory): run-targeted-check — obtain the named evidence for: write-evidence, verification-evidence — receipt or verbatim output, not a claim",
+    "after": 0,
+    "ledgerAfter": [
+     {
+      "success": false,
+      "exitCode": null
+     },
+     {
+      "success": true,
+      "exitCode": null
+     }
+    ],
+    "stopChecked": "UKit completion gate: missing root-cause. Record the root cause: attest the named mechanism (UKIT_EVIDENCE root-cause/instrumentation/behavioral-check with claim) — the rejected hypotheses and the surviving mechanism, one line each. [task=task-5c8904ec72d268be9af671823842d3b8 contract=CODE_IMPLEMENTATION accepted-count=2 rejected=none observed=write-receipt,verification-receipt unmet=root-cause]\n[UKit] Stop blocked — completion-gate: UKit completion gate: missing root-cause. Record the root cause: attest the named mechanism (UKIT_EVIDENCE root-cause/instrumentation/behavioral-check with claim) — the rejected hypotheses and the surviving mechanism, one line each. [task=task-5c8904ec72d268be9af671823842d3b8 contract=CODE_IMPLEMENTATION accepted-count=2 rejected=none observed=write-receipt,verification-receipt unmet=root-cause]\n[ukit-stop-coordinator] review policy (advisory): run-targeted-check — obtain the named evidence for: write-evidence, verification-evidence — receipt or verbatim output, not a claim"
+   },
+   "drift": {
+    "proven": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "source": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": [
+      [
+       "R-1",
+       "stale evidence (src/totals.js)"
+      ]
+     ]
+    },
+    "source-again": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "settings": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": [
+      [
+       "R-2",
+       "stale evidence (config/app.json)"
+      ]
+     ]
+    },
+    "settings-again": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "dependency": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": [
+      [
+       "R-3",
+       "stale evidence (package-lock.json)"
+      ]
+     ]
+    },
+    "dependency-again": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "other": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": [
+      [
+       "R-4",
+       "stale evidence (src/csv.js)"
+      ]
+     ]
+    },
+    "other-again": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "commit": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "dirty": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    }
+   }
+  },
+  "cand": {
+   "version": "5.2.84",
+   "runtimeSha256": "17d224dddc88d6f859b1cea4c9ce102f9bd4ebcf4e4de215ea760ebab1ff94b8",
+   "routes": {
+    "bug": {
+     "route": {
+      "taskType": "CODE_IMPLEMENTATION",
+      "mode": "find-cause",
+      "policy": "root-cause-then-targeted",
+      "playbook": "bug-fix"
+     },
+     "checks": {
+      "pass": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0,
+       "governing": {
+        "playbook": "bug-fix",
+        "taskType": "CODE_IMPLEMENTATION",
+        "mode": "find-cause",
+        "policy": "root-cause-then-targeted"
+       }
+      },
+      "fail": {
+       "real": 1,
+       "exit": 1,
+       "status": "failed",
+       "observed": 1,
+       "governing": {
+        "playbook": "bug-fix",
+        "taskType": "CODE_IMPLEMENTATION",
+        "mode": "find-cause",
+        "policy": "root-cause-then-targeted"
+       }
+      },
+      "none": {
+       "real": 0,
+       "exit": 1,
+       "status": "failed",
+       "observed": 0,
+       "reason": "no-test-executed",
+       "governing": {
+        "playbook": "bug-fix",
+        "taskType": "CODE_IMPLEMENTATION",
+        "mode": "find-cause",
+        "policy": "root-cause-then-targeted"
+       }
+      },
+      "plain": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0,
+       "governing": {
+        "playbook": "bug-fix",
+        "taskType": "CODE_IMPLEMENTATION",
+        "mode": "find-cause",
+        "policy": "root-cause-then-targeted"
+       }
+      }
+     }
+    },
+    "refactor": {
+     "route": {
+      "taskType": "CODE_IMPLEMENTATION",
+      "mode": "shared-edit",
+      "policy": "targeted-then-widen-on-risk",
+      "playbook": "refactor"
+     },
+     "checks": {
+      "pass": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0,
+       "governing": {
+        "playbook": "refactor",
+        "taskType": "CODE_IMPLEMENTATION",
+        "mode": "shared-edit",
+        "policy": "targeted-then-widen-on-risk"
+       }
+      },
+      "fail": {
+       "real": 1,
+       "exit": 1,
+       "status": "failed",
+       "observed": 1,
+       "governing": {
+        "playbook": "refactor",
+        "taskType": "CODE_IMPLEMENTATION",
+        "mode": "shared-edit",
+        "policy": "targeted-then-widen-on-risk"
+       }
+      },
+      "none": {
+       "real": 0,
+       "exit": 1,
+       "status": "failed",
+       "observed": 0,
+       "reason": "no-test-executed",
+       "governing": {
+        "playbook": "refactor",
+        "taskType": "CODE_IMPLEMENTATION",
+        "mode": "shared-edit",
+        "policy": "targeted-then-widen-on-risk"
+       }
+      },
+      "plain": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0,
+       "governing": {
+        "playbook": "refactor",
+        "taskType": "CODE_IMPLEMENTATION",
+        "mode": "shared-edit",
+        "policy": "targeted-then-widen-on-risk"
+       }
+      }
+     }
+    },
+    "review": {
+     "route": {
+      "taskType": "READ_ONLY",
+      "mode": "review-release",
+      "policy": "evidence-first",
+      "playbook": null
+     },
+     "checks": {
+      "pass": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0,
+       "governing": {
+        "taskType": "READ_ONLY",
+        "mode": "review-release",
+        "policy": "evidence-first"
+       }
+      },
+      "fail": {
+       "real": 1,
+       "exit": 1,
+       "status": "failed",
+       "observed": 1,
+       "governing": {
+        "taskType": "READ_ONLY",
+        "mode": "review-release",
+        "policy": "evidence-first"
+       }
+      },
+      "none": {
+       "real": 0,
+       "exit": 1,
+       "status": "failed",
+       "observed": 0,
+       "reason": "no-test-executed",
+       "governing": {
+        "taskType": "READ_ONLY",
+        "mode": "review-release",
+        "policy": "evidence-first"
+       }
+      },
+      "plain": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0,
+       "governing": {
+        "taskType": "READ_ONLY",
+        "mode": "review-release",
+        "policy": "evidence-first"
+       }
+      }
+     }
+    },
+    "feature": {
+     "route": {
+      "taskType": "CODE_IMPLEMENTATION",
+      "mode": "local-build",
+      "policy": "targeted-if-covered",
+      "playbook": "small-feature"
+     },
+     "checks": {
+      "pass": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0,
+       "governing": {
+        "playbook": "small-feature",
+        "taskType": "CODE_IMPLEMENTATION",
+        "mode": "local-build",
+        "policy": "targeted-if-covered"
+       }
+      },
+      "fail": {
+       "real": 1,
+       "exit": 1,
+       "status": "failed",
+       "observed": 1,
+       "governing": {
+        "playbook": "small-feature",
+        "taskType": "CODE_IMPLEMENTATION",
+        "mode": "local-build",
+        "policy": "targeted-if-covered"
+       }
+      },
+      "none": {
+       "real": 0,
+       "exit": 1,
+       "status": "failed",
+       "observed": 0,
+       "reason": "no-test-executed",
+       "governing": {
+        "playbook": "small-feature",
+        "taskType": "CODE_IMPLEMENTATION",
+        "mode": "local-build",
+        "policy": "targeted-if-covered"
+       }
+      },
+      "plain": {
+       "real": 0,
+       "exit": 0,
+       "status": "passed",
+       "observed": 0,
+       "governing": {
+        "playbook": "small-feature",
+        "taskType": "CODE_IMPLEMENTATION",
+        "mode": "local-build",
+        "policy": "targeted-if-covered"
+       }
+      }
+     }
+    }
+   },
+   "playbook": {
+    "playbook": "bug-fix",
+    "steps": [
+     "1. Reproduce it yourself on the matching surface — ask the user only with a stated",
+     "2. Binary-search the cause: form candidate hypotheses, rule them out until one",
+     "3. Make the smallest fix that kills the mechanism — belt-and-suspenders that",
+     "4. Verify on the same surface: the original repro now passes. \"Inconclusive\" or",
+     "5. Work the lead list until it is empty: name the root cause as a searchable",
+     "6. Keep the rejected hypotheses — one line each, why ruled out. When rejections on"
+    ],
+    "command": "npm test",
+    "before": 1,
+    "ledgerBefore": [
+     {
+      "success": false,
+      "exitCode": null
+     }
+    ],
+    "stopUnchecked": "UKit completion gate: missing verification-evidence, repro-after, root-cause. Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof. [task=task-c145f7e4c038437ac3c4265b3b194d56 contract=CODE_IMPLEMENTATION accepted-count=1 rejected=none observed=write-receipt unmet=verification-evidence,repro-after,root-cause]\n[UKit] Stop blocked — completion-gate: UKit completion gate: missing verification-evidence, repro-after, root-cause. Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof. [task=task-c145f7e4c038437ac3c4265b3b194d56 contract=CODE_IMPLEMENTATION accepted-count=1 rejected=none observed=write-receipt unmet=verification-evidence,repro-after,root-cause]\n[ukit-stop-coordinator] review policy (advisory): run-targeted-check — obtain the named evidence for: write-evidence, verification-evidence — receipt or verbatim output, not a claim",
+    "after": 0,
+    "ledgerAfter": [
+     {
+      "success": false,
+      "exitCode": null
+     },
+     {
+      "success": true,
+      "exitCode": null
+     }
+    ],
+    "stopChecked": "UKit completion gate: missing root-cause. Record the root cause: attest the named mechanism (UKIT_EVIDENCE root-cause/instrumentation/behavioral-check with claim) — the rejected hypotheses and the surviving mechanism, one line each. [task=task-c145f7e4c038437ac3c4265b3b194d56 contract=CODE_IMPLEMENTATION accepted-count=2 rejected=none observed=write-receipt,verification-receipt unmet=root-cause]\n[UKit] Stop blocked — completion-gate: UKit completion gate: missing root-cause. Record the root cause: attest the named mechanism (UKIT_EVIDENCE root-cause/instrumentation/behavioral-check with claim) — the rejected hypotheses and the surviving mechanism, one line each. [task=task-c145f7e4c038437ac3c4265b3b194d56 contract=CODE_IMPLEMENTATION accepted-count=2 rejected=none observed=write-receipt,verification-receipt unmet=root-cause]\n[ukit-stop-coordinator] review policy (advisory): run-targeted-check — obtain the named evidence for: write-evidence, verification-evidence — receipt or verbatim output, not a claim"
+   },
+   "drift": {
+    "proven": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "source": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": [
+      [
+       "R-1",
+       "stale evidence (src/totals.js)"
+      ]
+     ]
+    },
+    "source-again": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "settings": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": [
+      [
+       "R-2",
+       "stale evidence (config/app.json)"
+      ]
+     ]
+    },
+    "settings-again": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "dependency": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": [
+      [
+       "R-3",
+       "stale evidence (package-lock.json)"
+      ]
+     ]
+    },
+    "dependency-again": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "other": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": [
+      [
+       "R-4",
+       "stale evidence (src/csv.js)"
+      ]
+     ]
+    },
+    "other-again": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "commit": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    },
+    "dirty": {
+     "exit": 0,
+     "verdict": "closable",
+     "open": []
+    }
+   }
+  }
+ },
+ "earlierData": {
+  "from": "5.2.83",
+  "to": "5.2.84",
+  "before": {
+   "mission": "M-mxzmxekh095a",
+   "requirements": [
+    [
+     "R-1",
+     "P-1",
+     "Fix the rounding bug in src/totals.js"
+    ],
+    [
+     "R-2",
+     "P-1",
+     "Read the page size from config/app.json"
+    ],
+    [
+     "R-3",
+     "P-1",
+     "Pin the csv dependency in package-lock.json"
+    ],
+    [
+     "R-4",
+     "P-1",
+     "Add a CSV export button in src/csv.js"
+    ],
+    [
+     "R-5",
+     "P-2",
+     "Also add a total row to src/csv.js"
+    ]
+   ],
+   "first": {
+    "master": true,
+    "steer": false
+   },
+   "second": {
+    "master": false,
+    "steer": true
+   },
+   "close": {
+    "exit": 1,
+    "verdict": "not-closable",
+    "open": [
+     [
+      "R-1",
+      "no verified AC evidence"
+     ],
+     [
+      "R-3",
+      "no verified AC evidence"
+     ],
+     [
+      "R-4",
+      "no verified AC evidence"
+     ],
+     [
+      "R-5",
+      "no verified AC evidence"
+     ]
+    ]
+   },
+   "publish": 0
+  },
+  "after": {
+   "mission": "M-mxzmxekh095a",
+   "requirements": [
+    [
+     "R-1",
+     "P-1",
+     "Fix the rounding bug in src/totals.js"
+    ],
+    [
+     "R-2",
+     "P-1",
+     "Read the page size from config/app.json"
+    ],
+    [
+     "R-3",
+     "P-1",
+     "Pin the csv dependency in package-lock.json"
+    ],
+    [
+     "R-4",
+     "P-1",
+     "Add a CSV export button in src/csv.js"
+    ],
+    [
+     "R-5",
+     "P-2",
+     "Also add a total row to src/csv.js"
+    ]
+   ],
+   "first": {
+    "master": true,
+    "steer": false
+   },
+   "second": {
+    "master": false,
+    "steer": true
+   },
+   "close": {
+    "exit": 1,
+    "verdict": "not-closable",
+    "open": [
+     [
+      "R-1",
+      "no verified AC evidence"
+     ],
+     [
+      "R-3",
+      "no verified AC evidence"
+     ],
+     [
+      "R-4",
+      "no verified AC evidence"
+     ],
+     [
+      "R-5",
+      "no verified AC evidence"
+     ]
+    ]
+   },
+   "publish": 0
+  },
+  "drifted": {
+   "exit": 1,
+   "verdict": "not-closable",
+   "open": [
+    [
+     "R-1",
+     "no verified AC evidence"
+    ],
+    [
+     "R-3",
+     "no verified AC evidence"
+    ],
+    [
+     "R-4",
+     "no verified AC evidence"
+    ],
+    [
+     "R-5",
+     "no verified AC evidence"
+    ],
+    [
+     "R-2",
+     "stale evidence (config/app.json)"
+    ]
+   ]
+  },
+  "closed": {
+   "exit": 0,
+   "verdict": "closable",
+   "open": []
+  }
+ },
+ "earlierReview": {
+  "from": "5.2.83",
+  "to": "5.2.84",
+  "first": {
+   "status": "done",
+   "verdict": "CẦN SỬA",
+   "ids": [
+    "R-349cf2df"
+   ],
+   "exit": 0,
+   "reviewerCalls": 1
+  },
+  "before": {
+   "state": "findings-open",
+   "rounds": [
+    [
+     "final",
+     238
+    ]
+   ],
+   "task": null
+  },
+  "after": {
+   "state": "findings-open",
+   "rounds": [
+    [
+     "final",
+     238
+    ]
+   ],
+   "task": null
+  },
+  "asked": {
+   "status": "counter-review-required",
+   "verdict": null,
+   "ids": [
+    "R-349cf2df"
+   ],
+   "exit": 3,
+   "reviewerCalls": 0
+  },
+  "follow": {
+   "status": "done",
+   "verdict": "ĐẠT",
+   "ids": [
+    "R-349cf2df"
+   ],
+   "exit": 0,
+   "reviewerCalls": 1
+  },
+  "repeat": {
+   "status": "no-material-change",
+   "verdict": null,
+   "ids": [
+    "R-349cf2df"
+   ],
+   "exit": 3,
+   "reviewerCalls": 0,
+   "reason": "no plan/diff change, no new question and no new counter-review since the last round — Sol would only repeat itself; decide by the evidence you have and continue"
+  },
+  "end": {
+   "state": "done",
+   "rounds": [
+    [
+     "final",
+     238
+    ],
+    [
+     "final",
+     280
+    ]
+   ],
+   "task": null
+  },
+  "small": {
+   "reviewerCalls": 0,
+   "activated": false
+  }
+ }
+}

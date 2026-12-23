@@ -857,7 +857,7 @@ export const installedPackageRoot = () => {
   const untar = spawnSync('tar', ['-xzf', path.join(dir, tgzName), '-C', dir], { encoding: 'utf8', timeout: 60_000 });
   must(untar.status === 0, `the packed tarball extracts (got ${untar.status}): ${String(untar.stderr).slice(-400)}`);
   const pkg = path.join(dir, 'package');
-  must(fs.existsSync(path.join(pkg, 'scripts', 'bench', 'speed-compare.mjs')), 'the installed package ships scripts/bench/speed-compare.mjs');
+  must(!fs.existsSync(path.join(pkg, 'scripts', 'bench', 'speed-compare.mjs')), 'the measuring tool is repo-only and stays out of the installed package');
   must(fs.existsSync(path.join(pkg, 'src', 'native', 'prebuilds.js')), 'the installed package ships src/native/prebuilds.js');
   installedPkg = pkg;
   return pkg;
@@ -991,9 +991,9 @@ const primitiveDrive = memoize(async () => {
   must(gate.parity === true, 'the release gate passes on the integrated candidate');
   const pkg = installedPackageRoot();
   const { pathToFileURL } = await import('node:url');
-  const installedSpeedCompare = await import(pathToFileURL(path.join(pkg, 'scripts', 'bench', 'speed-compare.mjs')).href);
-  const consumerCapture = installedSpeedCompare.captureResource('op:b40-consumer-capture');
-  must(Number.isFinite(consumerCapture.peakRssBytes) && consumerCapture.peakRssBytes > 0, 'the consumer step really executes the shipped gates in the installed copy');
+  const shipped = await import(pathToFileURL(path.join(pkg, 'src', 'native', 'prebuilds.js')).href);
+  const hostKey = shipped.prebuildKeyFor({});
+  must(typeof hostKey === 'string' && shipped.findTarget(hostKey) !== null, 'the consumer step really executes shipped code of the installed copy');
   const deliveryWallMs = performance.now() - deliveryT0;
   must(Number.isFinite(deliveryWallMs) && deliveryWallMs > 0, `the integrated->gate->consumer delivery wall clock is measured (${deliveryWallMs} ms)`);
 

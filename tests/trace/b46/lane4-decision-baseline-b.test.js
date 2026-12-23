@@ -1,3 +1,4 @@
+// @test-serial
 // tests/trace/b46/lane4-decision-baseline-b.test.js — batch b46 lane 4, file B
 // Rows: V5-03:226, 227, 228, 230, 231, 232, 233, 234, 235, 236
 // In-process + CLI children only (no bench children — file A owns those).

@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadGraph } from './graph.mjs';
-import { listPrompts } from './journal.mjs';
+import { listPrompts, masterBindings } from './journal.mjs';
 import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
 import { maintainMissionLocked, missionDir, missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
@@ -114,7 +114,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       const nextOf = (d) => (d.status === 'running' ? (d.stopRequested ? 'stop requested: confirm it ended' : 'await its result (do not relaunch)')
         : d.status === 'completed' ? 'integrate and verify its result' : d.status === 'failed' ? 'diagnose; retry or escalate once' : 'decide whether to relaunch');
       if (kids.length) L.push(`CHILDREN (${kids.length}):`);
-      for (const d of kids.slice(0, 8)) L.push(`- ${d.toolUseId} [${d.status}${d.background ? ', background' : ''}]${d.taskId ? ` ${d.taskId} r${d.taskRevision ?? 1}` : ''}${staleIds.has(d.toolUseId) ? ' STALE' : ''}${d.description ? `: ${clip(d.description, 60)}` : ''} -> ${nextOf(d)}`);
+      for (const d of kids.slice(0, 8)) L.push(`- ${d.toolUseId} [${d.status}${d.background ? ', background' : ''}]${d.taskId ? ` ${d.taskId} r${d.taskRevision ?? 1}` : ''}${staleIds.has(d.toolUseId) ? ' STALE' : ''}${d.reconcile?.length ? ` RECONCILE (${d.reconcile.map((m) => `${m.what} was ${m.launched}, now ${m.current}`).join('; ')})` : ''}${d.description ? `: ${clip(d.description, 60)}` : ''} -> ${nextOf(d)}`);
       if (kids.length > 8) L.push(`- +${kids.length - 8} more dispatches (ukit mission status)`);
     }
     for (const p of preds.slice(1).filter((x) => x.goal.openJobs.length).slice(0, 3)) {
@@ -136,7 +136,8 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
 
     const reqs = b.activeReqIds.slice(0, 12).map((id) => g.state.reqs[id]).filter(Boolean);
     if (reqs.length) {
-      L.push(`ACTIVE REQUIREMENTS (${b.activeReqIds.length}${b.activeReqIds.length > 12 ? ', showing 12' : ''}):`);
+      const total = b.activeReqCount ?? b.activeReqIds.length; // the id list is capped; a long master has more (V5-01)
+      L.push(`ACTIVE REQUIREMENTS (${total}${total > 12 ? `, showing 12; the full text: ukit mission raw ${reqs.at(-1).promptId}` : ''}):`);
       for (const r of reqs) L.push(`- ${r.id} (${r.promptId}) [${r.status}] ${clip(r.text, 140)}`);
     }
     const sup = Object.values(g.state.reqs).filter((r) => r.status === 'superseded').slice(0, 5);
@@ -154,6 +155,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       for (const f of b.failures.slice(-5)) L.push(`- FAILURE ${f.id}: ${clip(f.text, 120)}`);
     }
     // V5-01 (183/303): required material still missing keeps its source prompt, so a new session knows the exact dependency.
+    for (const m of masterBindings(projectRoot, missionId, prompts).slice(-3)) L.push(`MASTER ${m.file} (${m.promptId}, sha256 ${m.sha256.slice(0, 12)}): ${m.state === 'bound' ? 'unchanged since capture' : m.state === 'changed' ? `CHANGED since capture; admit it first: ukit mission capture --master ${m.file}` : `file is gone; the admitted text is kept (ukit mission raw ${m.promptId})`}`);
     for (const m of listMaterials(projectRoot, missionId).filter((x) => x.status === 'missing').slice(0, 5)) L.push(`MISSING MATERIAL ${m.ref} (referenced by ${m.promptId}): place it in the project root; the next capture ingests it into this task`);
     for (const h of b.hypotheses.slice(-5)) L.push(`HYPOTHESIS (unverified${h.source ? `, source ${clip(h.source, 80)}` : ''}) ${h.id}: ${clip(h.text, 140)}`);
     for (const a of b.assumptions.slice(-5)) L.push(`ASSUMPTION (needs validation) ${a.id}: ${clip(a.text, 140)}`);

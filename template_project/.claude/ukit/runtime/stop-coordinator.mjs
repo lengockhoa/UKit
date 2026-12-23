@@ -3250,7 +3250,7 @@ export async function evaluatePlanGate({ merged, projectRoot, missionId, store, 
   let planMod = null;
   try { planMod = await import('./mission/plan.mjs'); } catch { return null; }
   const st = planMod.readPlan(projectRoot, missionId, { now });
-  if (!st || st.complete) return null;
+  if (!st || st.complete || (st.implicit && !st.mutations.some((m) => m.status === 'unknown'))) return null;
   const n = planMod.nextStep(st);
   const advise = (text) => ({ ...merged, systemMessage: [merged.systemMessage, text].filter(Boolean).join('\n') });
   const summary = planMod.renderPlan(st, 600);
@@ -3320,6 +3320,10 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     let hasPlan = false;
     try { hasPlan = fsSync.existsSync(path.join(store.missionDir(projectRoot, mid), 'events.jsonl')) && Boolean((await import('./mission/plan.mjs')).readPlan(projectRoot, mid, { now })); } catch { /* no plan */ }
     if (!hasPlan && !Object.values(g.state.reqs).some(live)) return merged;
+    // V5-09: another session controls this mission. Its lease refuses this session's plan writes and dispatches, so asking
+    // this session to continue the work could only loop.
+    const lease = (await import('./mission/controller.mjs')).controllerStatus(projectRoot, mid, { now });
+    if (lease.active && lease.owner !== sid) return { ...merged, systemMessage: [merged.systemMessage, `[ukit-mission] session ${lease.owner} (generation ${lease.generation}) controls this mission; stop released here, the open work stays with that session (not completion).`].filter(Boolean).join('\n') };
     // R6-1: the completion gate released this Stop as a WAIT on a pending host background job/agent.
     // Blocking cannot produce that result, so the mission gate releases too (advisory, no block budget).
     if (typeof merged.waitingOn === 'string' && merged.waitingOn) {
@@ -3348,7 +3352,9 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // Durable plan (substantial multi-step work only; absent for small tasks): its next eligible step drives a bounded
     // continuation, an awaited job releases as a wait, and an exhausted continuation persists an honest SUSPENDED state.
     const planOut = hasPlan ? await evaluatePlanGate({ merged, projectRoot, missionId: mid, store, now }) : null;
-    if (planOut) return planOut;
+    // The reply to a continuation is what the owner reads last, so it carries the language bound to the mission.
+    const lang = (await import('./mission/language.mjs')).bindDelivery({ projectRoot, missionId: mid, config }).delivery === 'vi' ? ` ${VI_REPLY}` : '';
+    if (planOut) return planOut.decision === 'block' ? { ...planOut, reason: `${planOut.reason}${lang}` } : planOut;
     if (!Object.values(g.state.reqs).some(live)) return merged;
 
 
@@ -3416,7 +3422,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     return {
       ...merged,
       decision: 'block',
-      reason: `UKit mission continuity: ${missing.length} requirement(s) (${missing.slice(0, 3).join(', ')}) lack verified acceptance evidence. Next: ${named}${items.length > 3 ? ` (+${items.length - 3} more)` : ''}. Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.`,
+      reason: `UKit mission continuity: ${missing.length} requirement(s) (${missing.slice(0, 3).join(', ')}) lack verified acceptance evidence. Next: ${named}${items.length > 3 ? ` (+${items.length - 3} more)` : ''}. Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.${lang}`,
       policyOwner: 'mission-gate',
       policies: [...(merged.policies || []), 'mission-gate'],
     };
@@ -3831,6 +3837,22 @@ export async function runStopCoordinator({
   return { skip: null, merged };
 }
 
+const VI_REPLY = 'Write the final reply to the owner in Vietnamese.';
+/** The block reason with the language bound to the session's mission. Added at output, so loop detection never sees it. */
+export async function replyLanguageReason({ merged, projectRoot, payload = {} }) {
+  const reason = merged.reason;
+  try {
+    if (!reason || reason.includes(VI_REPLY)) return reason;
+    const store = await import('./mission/store.mjs');
+    const sid = String(payload?.session_id || payload?.sessionId || 'default').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
+    const missionId = store.readActive(projectRoot)?.sessions?.[sid]?.missionId;
+    if (!missionId) return reason;
+    let config = null;
+    try { config = JSON.parse(await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'config.json'), 'utf8')); } catch { /* defaults */ }
+    return (await import('./mission/language.mjs')).bindDelivery({ projectRoot, missionId, config }).delivery === 'vi' ? `${reason}\n${VI_REPLY}` : reason;
+  } catch { return reason; }
+}
+
 // ─── CLI ──────────────────────────────────────────────────────────────────
 async function readStdin() {
   if (process.stdin.isTTY) return '';
@@ -3872,9 +3894,10 @@ async function main() {
     // stalling and forces the user to type "continue".
     const firstLine = String(merged.reason || '').split('\n', 1)[0] || 'reason unavailable';
     const blockNote = `[UKit] Stop blocked — ${merged.policyOwner}: ${firstLine}`;
+    const reason = await replyLanguageReason({ merged, projectRoot, payload });
     writeDecisionLine({
       decision: 'block',
-      reason: merged.reason,
+      reason,
       systemMessage: merged.systemMessage ? `${blockNote}\n${merged.systemMessage}` : blockNote,
       policyOwner: merged.policyOwner,
     });

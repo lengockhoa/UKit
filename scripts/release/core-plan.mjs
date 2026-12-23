@@ -186,6 +186,24 @@ export function buildQueue(files, plan, { targetMs, minChunkMs = 20_000, divisor
   return queue;
 }
 
+// Tests that compare real wall times against each other are only meaningful on a machine that is not running the other
+// lanes: under load both sides of the comparison drift apart. Such a file carries a `// @test-serial` line. It becomes its
+// own chunk at the END of the queue, and only the last lane runs it, once every other chunk has ended.
+export const SERIAL_MARK = /^\/\/ @test-serial\b/m;
+export function splitSerial(files, cwd = process.cwd()) {
+  const isSerial = (f) => { try { return SERIAL_MARK.test(readFileSync(path.join(cwd, f), 'utf8').slice(0, 2000)); } catch { return false; } };
+  const serial = files.filter(isSerial);
+  return { parallel: files.filter((f) => !serial.includes(f)), serial };
+}
+export const serialChunks = (serial) => [...serial].sort().map((f) => ({ files: [f], priority: [], serial: true }));
+
+// A chunk has ended when its lane is finished with it, passed or failed (the pass marker is `done-`).
+export function markChunkEnded(dir, i) { writeFileSync(path.join(dir, `end-${i}`), ''); }
+export function runningChunks(dir) {
+  const names = readdirSync(dir); const ended = new Set(names.filter((n) => n.startsWith('end-')).map((n) => n.slice(4)));
+  return names.filter((n) => n.startsWith('claim-') && !ended.has(n.slice(6))).map((n) => Number(n.slice(6)));
+}
+
 // First lane publishes the plan (hard link = atomic create-if-absent, readers never see a partial file); every other
 // lane adopts it, so lanes can never disagree on the chunking even if their own planning inputs drifted.
 export function publishQueue(dir, queue) {
@@ -217,8 +235,8 @@ export function undoneChunks(dir) {
 }
 
 // Claims the lowest unclaimed chunk index (atomic mkdir), or null when the queue is drained.
-export function claimChunk(dir, total) {
-  for (let i = 0; i < total; i += 1) {
+export function claimChunk(dir, total, from = 0) {
+  for (let i = from; i < total; i += 1) {
     try { mkdirSync(path.join(dir, `claim-${i}`)); return i; } catch (e) { if (e.code !== 'EEXIST') throw e; }
   }
   return null;

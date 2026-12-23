@@ -30,10 +30,11 @@ describe('V5-09 adapter parity on the installed artifacts', { timeout: 60000 }, 
     expect(tc).toMatchObject({ block: true, invoked: [] });
     expect(tc.reason).toMatch(STOP_REASON);
     expect(p.cli('guard', '--session', 's1', 'git commit -m x').code).toBe(1);
-    // scope: session s2 / the default codex session are independent everywhere
+    // scope: the tools of session s2 stay usable everywhere; a side effect on the stopped task itself is refused from any session (V5-08 #375)
     expect(p.tool('Bash', {}, { session_id: 's2' }).deny).toBe(null);
     expect(await bridge.ownerStopBlocksStart(p.root, { session_id: 's2' }, {})).toBe(false);
-    expect(p.cli('guard', 'git commit -m x').code).toBe(0);
+    expect(p.cli('guard', 'git commit -m x')).toMatchObject({ code: 1, out: expect.stringMatching(/STOP P-\d+ was given in session s1/) });
+    expect(p.cli('guard', 'git status').code).toBe(0);
   });
 
   // V5-09 #401 #214

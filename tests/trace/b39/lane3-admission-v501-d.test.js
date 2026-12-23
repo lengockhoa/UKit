@@ -389,7 +389,7 @@ describe('b39 lane 3 (d/2) — sol-review admission recorded evidence artifacts 
     expect(await startJob({ projectRoot: root, missionId: MID, jobId: 'j-370', kind: 'review', candidate: 'c-370', sessionKey: 'sA', now: T0 })).toMatchObject({ ok: true });
 
     // owner/operation limit: another session cannot steer while the lease is held
-    expect(await recordDecision({ projectRoot: root, missionId: MID, id: 'd-370', decision: 'try to steer from sB', sessionKey: 'sB' })).toEqual({ ok: false, reason: 'controller-held', controllerHeld: true });
+    expect(await recordDecision({ projectRoot: root, missionId: MID, id: 'd-370', decision: 'try to steer from sB', sessionKey: 'sB' })).toEqual({ ok: false, reason: 'controller-held', controllerHeld: true, holder: expect.objectContaining({ owner: 'sA', generation: expect.any(Number) }) });
     // operation limits: malformed operations are refused, never guessed
     expect(await recordDecision({ projectRoot: root, missionId: MID, id: 'd-370b' })).toEqual({ ok: false, reason: 'invalid' });
     expect(await startJob({ projectRoot: root, missionId: MID, jobId: 'j-370b', candidate: 'c-370', sessionKey: 'sA' })).toEqual({ ok: false, reason: 'invalid' });

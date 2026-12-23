@@ -1919,6 +1919,18 @@ items:
     packs:
       - core
 
+  - id: hook-tmp-clean-module
+    type: hook
+    sourceTemplate: .claude/hooks/tmp-clean.mjs
+    targetPath: .claude/hooks/tmp-clean.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-stop-failure-rescue-module
     type: hook
     sourceTemplate: .claude/hooks/stop-failure-rescue.mjs
@@ -2163,6 +2175,39 @@ items:
     packs:
       - core
 
+  - id: ukit-index-uve-candidate
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-candidate.mjs
+    targetPath: .claude/ukit/index/uve-candidate.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-evidence-inputs
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-evidence-inputs.mjs
+    targetPath: .claude/ukit/index/uve-evidence-inputs.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-test-index
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-test-index.mjs
+    targetPath: .claude/ukit/index/uve-test-index.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-uve-preflight
     type: config
     sourceTemplate: .claude/ukit/index/uve-preflight.mjs
@@ -2178,6 +2223,28 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/uve-coverage.mjs
     targetPath: .claude/ukit/index/uve-coverage.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-change
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-change.mjs
+    targetPath: .claude/ukit/index/uve-change.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-uve-shadow
+    type: config
+    sourceTemplate: .claude/ukit/index/uve-shadow.mjs
+    targetPath: .claude/ukit/index/uve-shadow.mjs
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []

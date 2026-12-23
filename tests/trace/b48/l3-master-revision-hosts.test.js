@@ -22,7 +22,7 @@ beforeAll(async () => {
     await hook(c, { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_use_id: `${h}-w`, ukit_harness: h, tool_input: { description: `${h}-w`, subagent_type: 'feature-implementer', prompt: `Add ${h}Two() to src/${h}.js` } });
     X.director[h] = status(c).dispatches.at(-1).director;
   }
-  X.masters = fs.readFileSync(path.join(a.projectRoot, '.ukit/storage/mission', a.missionId, 'journal.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((p) => p.masterRef);
+  X.masters = fs.readFileSync(path.join(a.projectRoot, '.ukit/storage/mission', a.missionId, 'journal.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((p) => p.masterFile);
 });
 afterAll(() => cleanRoots());
 

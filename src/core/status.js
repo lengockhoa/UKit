@@ -228,9 +228,13 @@ export async function buildStatusReport(projectRoot) {
   const adapters = await detectAdapterLabels(projectRoot, config.agent);
 
   // TASK-044 — typed projectImportant state + conditional adapter wiring (spec §13).
-  const installMeta = await readStatusJson(
-    path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json'),
-  );
+  const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
+  const installMeta = await readStatusJson(installMetaPath);
+  const installRecord = installMeta !== null || !(await pathExists(path.join(projectRoot, '.claude', 'ukit')))
+    ? null
+    : (await pathExists(installMetaPath))
+      ? 'unreadable - remove .claude/ukit/.ukit/install.json, then run `ukit install`'
+      : 'missing - run `ukit install` to rebuild .claude/ukit/.ukit/install.json';
   const trackedPaths = Array.isArray(installMeta?.files)
     ? installMeta.files
       .map((entry) => (typeof entry === 'string' ? entry : entry?.p))
@@ -257,6 +261,7 @@ export async function buildStatusReport(projectRoot) {
   return {
     version: config.version,
     projectName: projectContext.project.name,
+    installRecord,
     adapters,
     memoryCounts,
     lastCompact: compactSummary.lastCompact,
@@ -327,6 +332,7 @@ export function formatStatusReport(report) {
     `UKit v${report.version} — Status`,
     '─────────────────────',
     `${padLabel('Project')} ${report.projectName}`,
+    ...(report.installRecord ? [`${padLabel('Install record')} ${report.installRecord}`] : []),
     `${padLabel('Project rules')} ${formatProjectImportantRules(report.projectImportant)}`,
     `${padLabel('Rule wiring')} ${formatProjectImportantWiring(report.projectImportant)}`,
     ...(report.projectImportant.opencodeSteer ? [report.projectImportant.opencodeSteer] : []),

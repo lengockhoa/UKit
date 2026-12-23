@@ -10,9 +10,9 @@
 // One literal it() per pooled row; each drive runs the REAL release entry points
 // (scripts/release/release-steps.mjs releaseSteps imported, scripts/release/publish-guard.mjs
 // subprocess, live --check-remote) and asserts every clause of the exact master sentence against
-// the recorded 5.2.78 gate chain: the release:verify run-10 result (15 phases passed, sha256-bound
-// a0a6edba…), the APPROVED review receipt, the publish decision record, and the candidate binding
-// (gitHead c38dc7a8… = tag v5.2.78 on origin). Cases: 9 (one per pooled row).
+// the recorded 5.2.79 gate chain: the release:verify run-10 result (15 phases passed, sha256-bound
+// 039572fd…), the APPROVED review receipt, the publish decision record, and the candidate binding
+// (gitHead b8c962ee… = tag v5.2.79 on origin). Cases: 9 (one per pooled row).
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -29,7 +29,7 @@ const recordedPhaseLabels = () => JSON.parse(fs.readFileSync(VERIFY_RESULT_PATH,
 
 // ---------------------------------------------------------------------------
 // Family 447 — the three entry-point clauses (final check / review / acceptance) driven on the
-// EXACT published candidate 5.2.78.
+// EXACT published candidate 5.2.79.
 // ---------------------------------------------------------------------------
 const drive447 = (ws) => {
   expectSentenceIdentity(ws, '447', SENTENCES['447']);
@@ -40,7 +40,7 @@ const drive447 = (ws) => {
   expect(DECISION.candidate, `${ws}:447 the candidate fingerprint is a full sha256 binding`).toMatch(/^[0-9a-f]{64}$/);
   expect(RECEIPT.candidate, `${ws}:447 the APPROVED review receipt binds the SAME candidate`).toBe(CANDIDATE);
   expect(VERIFY_RESULT.candidate, `${ws}:447 the recorded verify run binds the SAME candidate`).toBe(CANDIDATE);
-  expect(versionAtLeast(pkgVersion(), VERSION), `${ws}:447 the tree never regressed below the steered version (recorded artifacts carry the exact 5.2.78 binding)`).toBe(true);
+  expect(versionAtLeast(pkgVersion(), VERSION), `${ws}:447 the tree never regressed below the steered version (recorded artifacts carry the exact 5.2.79 binding)`).toBe(true);
   expect(localGitHeadCommit(), `${ws}:447 the recorded gitHead resolves to a real commit`).toBe(GITHEAD);
 
   // --- clause 1, final check: the official verify-release phase list is the list the real run executed ---
@@ -49,8 +49,8 @@ const drive447 = (ws) => {
   expect(repoSteps.map((s) => s.label), `${ws}:447 the entry-point phase list matches the recorded run byte-exactly (order and labels)`).toEqual(recordedPhaseLabels());
   expect(VERIFY_RESULT.result, `${ws}:447 the recorded final-check run PASSED`).toBe('passed');
   expect(VERIFY_RESULT.exitCode, `${ws}:447 the recorded final-check run exited 0`).toBe(0);
-  expect(BINDINGS.resultSha256, `${ws}:447 the recorded run result is sha256-bound to the decision record (verified.resultSha256 a0a6edba…)`).toBe(DECISION.verified.resultSha256);
-  expect(BINDINGS.resultSha256.startsWith('a0a6edba'), `${ws}:447 the recorded result sha is the recorded gate value`).toBe(true);
+  expect(BINDINGS.resultSha256, `${ws}:447 the recorded run result is sha256-bound to the decision record (verified.resultSha256 039572fd…)`).toBe(DECISION.verified.resultSha256);
+  expect(BINDINGS.resultSha256.startsWith('039572fd'), `${ws}:447 the recorded result sha is the recorded gate value`).toBe(true);
 
   // --- clause 2, review: the recorded APPROVED receipt + the guard's real review-refusal teeth ---
   expect(RECEIPT.schema, `${ws}:447 the recorded receipt carries the review-receipt schema`).toBe('ukit-release-review-receipt/1');
@@ -75,10 +75,10 @@ const drive447 = (ws) => {
   expect(teeth.missingValue.stderr).toContain('--check-remote requires a version');
   const live = liveProvenance();
   expect(live.status, `${ws}:447 the live --check-remote provenance check PASSES on the actual origin (exit ${live.status})`).toBe(0);
-  expect(live.stdout, `${ws}:447 the live check confirms git tag AND GitHub Release for v5.2.78 in the origin repo`).toContain(`PASS: remote provenance for v${VERSION}`);
+  expect(live.stdout, `${ws}:447 the live check confirms git tag AND GitHub Release for v5.2.79 in the origin repo`).toContain(`PASS: remote provenance for v${VERSION}`);
 
-  // --- candidate binding closed on the real remote: tag v5.2.78 on origin names the candidate commit ---
-  expect(liveLsRemoteTag(), `${ws}:447 the origin tag v5.2.78 points at the recorded candidate commit c38dc7a8…`).toContain(GITHEAD);
+  // --- candidate binding closed on the real remote: tag v5.2.79 on origin names the candidate commit ---
+  expect(liveLsRemoteTag(), `${ws}:447 the origin tag v5.2.79 points at the recorded candidate commit b8c962ee…`).toContain(GITHEAD);
 };
 
 // ---------------------------------------------------------------------------
@@ -119,12 +119,12 @@ const drive449 = (ws) => {
   expect(DECISION.dryRun, `${ws}:449 the applied steering was not a dry run`).toBe(false);
 };
 
-describe('b35 lane 1 part a — family 447: final check / review / acceptance entry points on the exact published candidate 5.2.78', () => {
-  it('[V5-17:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.78: release-steps phase list bound to the recorded 15-phase run (resultSha256 a0a6edba…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.78 = c38dc7a8…', () => drive447('V5-17'), 30_000);
-  it('[V5-05:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.78: release-steps phase list bound to the recorded 15-phase run (resultSha256 a0a6edba…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.78 = c38dc7a8…', () => drive447('V5-05'), 30_000);
-  it('[V5-06:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.78: release-steps phase list bound to the recorded 15-phase run (resultSha256 a0a6edba…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.78 = c38dc7a8…', () => drive447('V5-06'), 30_000);
-  it('[V5-11:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.78: release-steps phase list bound to the recorded 15-phase run (resultSha256 a0a6edba…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.78 = c38dc7a8…', () => drive447('V5-11'), 30_000);
-  it('[V5-13:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.78: release-steps phase list bound to the recorded 15-phase run (resultSha256 a0a6edba…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.78 = c38dc7a8…', () => drive447('V5-13'), 30_000);
+describe('b35 lane 1 part a — family 447: final check / review / acceptance entry points on the exact published candidate 5.2.79', () => {
+  it('[V5-17:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.79: release-steps phase list bound to the recorded 15-phase run (resultSha256 039572fd…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.79 = b8c962ee…', () => drive447('V5-17'), 30_000);
+  it('[V5-05:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.79: release-steps phase list bound to the recorded 15-phase run (resultSha256 039572fd…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.79 = b8c962ee…', () => drive447('V5-05'), 30_000);
+  it('[V5-06:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.79: release-steps phase list bound to the recorded 15-phase run (resultSha256 039572fd…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.79 = b8c962ee…', () => drive447('V5-06'), 30_000);
+  it('[V5-11:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.79: release-steps phase list bound to the recorded 15-phase run (resultSha256 039572fd…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.79 = b8c962ee…', () => drive447('V5-11'), 30_000);
+  it('[V5-13:447] Use existing final check, review, and acceptance entry points on the exact integrated candidate. — driven on published 5.2.79: release-steps phase list bound to the recorded 15-phase run (resultSha256 039572fd…), publish-guard review-receipt + argv gates, live --check-remote provenance on origin tag v5.2.79 = b8c962ee…', () => drive447('V5-13'), 30_000);
 });
 
 describe('b35 lane 1 part a — family 449: affected evidence re-run after integration, source change, or material owner steering', () => {

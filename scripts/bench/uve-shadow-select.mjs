@@ -9,3 +9,7 @@ export function blindSelectionInput({ root, universe, changed }) {
 export function runBlindSelection(uve, ctx) {
   return uve.planWithUve(blindSelectionInput(ctx));
 }
+
+// The harness's own node_modules symlink is not a change: `node_modules/` in .gitignore does not match a symlink, so it
+// would force every plan to run all tests.
+export const changedPaths = (diff, untracked) => [diff, untracked].flatMap((out) => out.split('\n')).filter((f) => f && !f.startsWith('.ukit/') && !f.startsWith('.cache/') && f !== 'node_modules');

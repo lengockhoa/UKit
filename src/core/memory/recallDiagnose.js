@@ -10,7 +10,7 @@ import { loadV2Records } from './storeV2Loader.js';
 import { eligible } from './policy.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { redactWritePayload } from './writeGuard.js';
-import { TYPE_PRIOR } from './recallEngine.js';
+import { loadMarkdownDocs, normalizeMemorySources, TYPE_PRIOR } from './recallEngine.js';
 
 const MAX_EXCLUDED_IDS = 20;
 // Exclusion reasons whose record is still live, so naming its id helps diagnosis and reveals nothing removed.
@@ -93,7 +93,13 @@ export async function diagnoseRecall(query, {
   const excludedIds = {}; // reason -> ids (capped), so an excluded record is named, never shown
   const superseded = [];
   let forgottenOrArchived = 0;
+  // A note in docs/MEMORY.md may retire a stored record by id: name that note as the replacement.
+  const notes = await loadMarkdownDocs(projectRoot, normalizeMemorySources(config), { config }).catch(() => []);
+  const retiredBy = new Map(notes.flatMap((doc) => (doc.supersedes ?? []).map((id) => [id, doc.id])));
   for (const record of records) {
+    if (!record.superseded_by && record.status === 'active' && retiredBy.has(record.id)) {
+      superseded.push({ id: record.id, supersededBy: retiredBy.get(record.id), reason: 'project-note', replacedByCreator: null });
+    }
     if (record.superseded_by) {
       // V5-17: the replacement's source identity (creator) and the reason the
       // old record left the current view travel with the supersession entry.

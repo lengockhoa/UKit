@@ -1,0 +1,56 @@
+{
+  "schema": "ukit-b48-l5-lean-expected/1",
+  "date": "2026-12-22",
+  "purpose": "What an installed UKit must show after an ordinary update for the lean result of V5-13 to be accepted. Written and committed before the acceptance check exists or has run.",
+  "reuse": {
+    "owner": "sol-advisor.mjs",
+    "callers": ["sol-advisor.mjs", "sol-review.mjs"],
+    "filterRunsInReviewer": 0
+  },
+  "cleanup": {
+    "deletedModules": [
+      "src/core/agentRuntime/completionGate.js",
+      "src/core/agentRuntime/context.js",
+      "src/core/agentRuntime/qualityComparison.js",
+      "src/core/agentRuntime/runtimeSupport.js",
+      "src/core/codeintel/manifest.js",
+      "src/core/handoffDocValidator.js",
+      "src/core/observability/emit/sessionBoot.js",
+      "src/core/observability/evaluation/experimentPlan.js",
+      "src/core/observability/schema/compatibility.js",
+      "src/core/observability/support/renderer.js",
+      "src/core/reviewPanelAggregate.js",
+      "src/core/taskBudgetValidator.js",
+      "src/core/taskProgressGuard.js",
+      "src/decision/reviewVerdict.js",
+      "src/diagnostics/classifyHang.js",
+      "src/index/contextPack.js",
+      "src/index/impactContext.js",
+      "src/index/reviewPolicy.js"
+    ],
+    "retiredInProject": [".claude/skills/root-cause-tracing/SKILL.md", ".claude/hooks/pre-edit-backup.sh"]
+  },
+  "preserved": {
+    "sent": ["src/app.js", "docs/guide.md", "src/fresh.js"],
+    "withheld": [".env", "certs/site.pem", "ci/build.npmrc", "deploy/id_rsa", "ops/team.npmrc"],
+    "query": "src/a.js",
+    "doctorExit": 0
+  },
+  "limits": {
+    "ownerFilesChanged": [],
+    "siblingProjectChanged": [],
+    "filesChangedByReviewCommands": []
+  },
+  "consumer": {
+    "versions": "global package, project ledger and `ukit --version` all name the packed candidate",
+    "callerBytes": "the project's reviewer and advisor are byte-identical to the ones in the global package"
+  },
+  "partial": {
+    "old filter copy put back": "reuse",
+    "retired skill still in the project": "cleanup",
+    "deleted module shipped again": "cleanup",
+    "project left on the older version": "consumer",
+    "ordinary file withheld from the reviewer": "preserved",
+    "owner file rewritten": "limits"
+  }
+}

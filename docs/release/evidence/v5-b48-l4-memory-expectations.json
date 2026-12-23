@@ -1,0 +1,11 @@
+{
+ "purpose": "Outcomes expected of scripts/e2e/v5-b48-memory-journey.mjs, written and committed before its first full run. tests/trace/b48/l4-memory-journey*.test.js compare the capture with this file.",
+ "identity": { "original": "recalls its rule", "copyWhileOriginalExists": "no rule, no project binding", "clone": "no rule", "movedOriginal": "recalls its rule, also when the copy was asked and written first", "copyOwnRuleNeverReachesOriginal": true, "extraCache": "kept out unless identity resolution is a material share of one recall" },
+ "ownership": { "projectForgetOfUserRecord": "refused, record stays", "purgeUserWithoutConfirm": "refused", "forgetInCopy": "leaves the store of the original as it was", "forgetOneOfTwoSimilar": "the other stays" },
+ "precedence": { "ownerNote": "the note answers, the record it names does not, in recall, search and the task route", "correctedNote": "the corrected text answers in the next process", "sourceChanged": "marked as changed since noted", "expired": "absent", "customSettings": "unchanged after a second install", "previous5283": "still returns the retired text" },
+ "perf": { "claim": "none in advance: CPU, wall time and peak RSS with the index off, cold, warm and after one changed record are reported as measured, with the same hits in every mode", "sizes": [200, 2000, 10000] },
+ "recovery": { "afterCompact": "goal, next milestone and open blocker come back in a fresh process", "stopped": "the restored state is stopped, not runnable", "noState": "nothing is invented", "writes": "only below .ukit/storage of the same project" },
+ "learn": { "recalled": true, "staleMark": false, "freshProcess": true },
+ "gate": { "typedClaim": "does not close", "executedRun": "closes", "afterMemoryChange": "stale", "rerun": "closes again" },
+ "live": { "claim": "none in advance: reads, tokens and time with and without the record are reported as measured", "worker": "the context of a delegated worker is reported beside the main session" }
+}

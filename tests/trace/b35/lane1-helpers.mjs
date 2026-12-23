@@ -1,16 +1,17 @@
 // @test-size n/a — shared harness module for the b35 lane-1 driving tests (lane1-release-gate-a/b/c.test.js);
 // never collected by vitest (no *.test.js name). Lane 1 = published-candidate release gate: the REAL
-// 5.2.78 release-cycle artifacts + REAL release entry points, driven on the EXACT published candidate.
+// 5.2.79 release-cycle artifacts + REAL release entry points, driven on the EXACT published candidate.
 //
 // Recorded artifacts driven (all real, on this machine):
-//   .ukit/storage/release-guard/publish-5.2.78.json — the publish decision record
-//     (ukit-release-publish-decision/1, dryRun:false, candidate b3409efe…, gitHead c38dc7a8…,
-//     verified.resultSha256 a0a6edba…, tags [v5.2.78], effect 'npm publish')
-//   .ukit/storage/release/review-5.2.78.json — the review receipt (ukit-release-review-receipt/1,
+//   (byte copies of the operator's records, committed so a clean clone can run this)
+//   docs/release/evidence/release-records/5.2.79/publish-5.2.79.json — the publish decision record
+//     (ukit-release-publish-decision/1, dryRun:false, candidate b3409efe…, gitHead b8c962ee…,
+//     verified.resultSha256 039572fd…, tags [v5.2.79], effect 'npm publish')
+//   docs/release/evidence/release-records/5.2.79/review-5.2.79.json — the review receipt (ukit-release-review-receipt/1,
 //     verdict APPROVED, native claude-code session binding)
 //   ${TMPDIR}/ukit-release-run-rQ0QTn/result.json — the real release:verify run-10 result
-//     (15 phases passed; its sha256 is the decision's verified.resultSha256 a0a6edba…)
-//   tag v5.2.78 = GitHub Release v5.2.78 = npm registry 5.2.78 (live read-only provenance checks)
+//     (15 phases passed; its sha256 is the decision's verified.resultSha256 039572fd…)
+//   tag v5.2.79 = GitHub Release v5.2.79 = npm registry 5.2.79 (live read-only provenance checks)
 //
 // Entry points driven (subprocess or direct import of the shipped scripts — never a stub):
 //   scripts/release/release-steps.mjs releaseSteps  (the official verify-release phase list)
@@ -41,19 +42,18 @@ export const ROOT = path.resolve(import.meta.dirname, '../../..');
 // ---------------------------------------------------------------------------
 // The exact published candidate and its recorded artifacts.
 // ---------------------------------------------------------------------------
-export const VERSION = '5.2.78';
+export const VERSION = '5.2.79';
 export const TAG = `v${VERSION}`;
 
 const sha256File = (p) => createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 export { sha256File };
 export const sha16 = (s) => createHash('sha256').update(String(s).replace(/\s+/g, ' ').trim(), 'utf8').digest('hex').slice(0, 16);
 
-export const DECISION_PATH = path.join(ROOT, '.ukit/storage/release-guard', `publish-${VERSION}.json`);
-export const RECEIPT_PATH = path.join(ROOT, '.ukit/storage/release', `review-${VERSION}.json`);
-export const TRANSCRIPT_PATH = path.join(ROOT, '.ukit/storage/release', `review-${VERSION}-transcript.txt`);
-export const VERIFY_RESULT_PATH = path.join(
-  process.env.UKIT_REAL_TMPDIR || os.tmpdir(), // the real host tmpdir (the vitest isolation redirects os.tmpdir())
-  'ukit-release-run-rQ0QTn', 'result.json');
+export const DECISION_PATH = path.join(ROOT, 'docs/release/evidence/release-records/5.2.79', `publish-${VERSION}.json`);
+export const RECEIPT_PATH = path.join(ROOT, 'docs/release/evidence/release-records/5.2.79', `review-${VERSION}.json`);
+export const TRANSCRIPT_PATH = path.join(ROOT, 'docs/release/evidence/release-records/5.2.79', `review-${VERSION}-transcript.txt`);
+// The run's own result bytes, committed: the publish decision binds their sha256.
+export const VERIFY_RESULT_PATH = path.join(ROOT, 'docs/release/evidence/release-records/5.2.79', `verify-${VERSION}.json`);
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 
@@ -258,7 +258,7 @@ export const rerunDrive = memo(() => {
   const repo = makeGitRepo('ukit-b35-l1-449-');
   sharedDirs.push(repo.root);
   const root = repo.root;
-  repo.commitFile('package.json', `${JSON.stringify({ name: '@ngockhoale/ukit', version: '5.2.78-b35' }, null, 2)}\n`, 'b35 lane-1 candidate copy base');
+  repo.commitFile('package.json', `${JSON.stringify({ name: '@ngockhoale/ukit', version: '5.2.79-b35' }, null, 2)}\n`, 'b35 lane-1 candidate copy base');
   repo.commitFile('src/slice.js', "export const slice = 'b35-lane1-449';\n", 'b35 lane-1 candidate copy base');
   const evidenceDir = sharedTmp('ukit-b35-l1-449-evidence-');
   const fpBefore = candidateFingerprint(root);
@@ -268,19 +268,19 @@ export const rerunDrive = memo(() => {
     fs.writeFileSync(resultPath, JSON.stringify(resultFixture(fp, version)));
     fs.writeFileSync(receiptPath, JSON.stringify({ schema: 'ukit-release-review-receipt/1', version, candidate: receiptCandidate, verdict: 'APPROVED' }));
   };
-  writeEvidence(fpBefore, '5.2.78-b35', fpBefore);
+  writeEvidence(fpBefore, '5.2.79-b35', fpBefore);
   // a real source change: the recorded evidence no longer applies to the changed bytes
   repo.commitFile('src/slice.js', "export const slice = 'b35-lane1-449-changed';\n", 'b35 lane-1 source change event');
   const fpAfter = candidateFingerprint(root);
   const staleRefusal = runGuard(['--verify-result', resultPath, '--review-receipt', receiptPath], root);
   // the affected evidence is re-run after the change: re-captured for the changed bytes
-  writeEvidence(fpAfter, '5.2.78-b35', fpBefore);
+  writeEvidence(fpAfter, '5.2.79-b35', fpBefore);
   const rerunRefusal = runGuard(['--verify-result', resultPath, '--review-receipt', receiptPath], root);
   return { fpBefore, fpAfter, staleRefusal, rerunRefusal };
 });
 
 // The real §4.2 remote provenance checks against the ACTUAL origin (read-only network reads with
-// the real host home): the published 5.2.78 PASSES; a never-published version refuses fail-closed.
+// the real host home): the published 5.2.79 PASSES; a never-published version refuses fail-closed.
 export const liveProvenance = memo(() =>
   spawnSync('node', [GUARD, '--check-remote', VERSION], { cwd: ROOT, encoding: 'utf8', timeout: 30_000, env: realHomeEnv() }));
 export const liveProvenanceRefusal = memo(() =>
@@ -345,9 +345,9 @@ export const deliveryScopeSlice = (ws) => {
 };
 
 // The latest valid owner steering applied in current evidence: every recorded publish decision in
-// .ukit/storage/release-guard/, ordered by decidedAt — the newest one is the 5.2.78 decision.
+// docs/release/evidence/release-records/5.2.79/, ordered by decidedAt — the newest one is the 5.2.79 decision.
 export const latestPublishDecision = memo(() => {
-  const dir = path.join(ROOT, '.ukit/storage/release-guard');
+  const dir = path.join(ROOT, 'docs/release/evidence/release-records/5.2.79');
   const decisions = fs.readdirSync(dir)
     .filter((f) => /^publish-.*\.json$/.test(f))
     .map((f) => readJson(path.join(dir, f)))

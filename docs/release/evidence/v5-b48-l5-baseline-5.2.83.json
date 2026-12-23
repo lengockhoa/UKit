@@ -1,0 +1,437 @@
+{
+ "schema": "ukit-b48-l5-baseline/1",
+ "date": "2026-12-22",
+ "host": {
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v22.22.1"
+ },
+ "package": "@ngockhoale/ukit",
+ "version": "5.2.83",
+ "tarballSha256": "9ad9068a9159c4aab70efb7702c47dc4df24097b6079b67ba622b8bcbbe32325",
+ "command": "node tests/trace/b48/l5-baseline.js <ukit.tgz> <out.json>",
+ "observed": {
+  "readAndEdit": {
+   "indexExit": 0,
+   "readExit": 0,
+   "readLines": [
+    "5: export function betaTwo(x)",
+    "5: export function betaTwo(x)",
+    "5: export function betaTwo(x)",
+    "[ukit:index:query] top 3 matches for: betaTwo"
+   ],
+   "edits": {
+    "ambiguous": {
+     "exit": 1,
+     "sha": "974a7e1950c2c0b3a3c823361bffa7437866917ab928bce05126149e3be990a8",
+     "refusal": "[ukit:safe-patch] ERROR: Anchor is ambiguous; expected unique anchor before patching."
+    },
+    "missing": {
+     "exit": 1,
+     "sha": "974a7e1950c2c0b3a3c823361bffa7437866917ab928bce05126149e3be990a8",
+     "refusal": "[ukit:safe-patch] ERROR: Anchor is not-found; expected unique anchor before patching."
+    },
+    "staleSha": {
+     "exit": 1,
+     "sha": "974a7e1950c2c0b3a3c823361bffa7437866917ab928bce05126149e3be990a8",
+     "refusal": "[ukit:safe-patch] ERROR: Stale snapshot: file changed since expectSha was taken; re-read before patching."
+    },
+    "outside": {
+     "exit": 1,
+     "created": false
+    },
+    "unique": {
+     "exit": 0,
+     "sha": "9a5bce72691c8d1b1bbcc2d6c9800ecdc5f55d43a46574cd5efeee9bea40ad0c",
+     "refusal": null
+    },
+    "crlf": {
+     "exit": 0,
+     "sha": "2b19dcb09d632ed72e33309a0dd4f7cf0b68b5853b7d9a2cf46868084e6c1392",
+     "refusal": null
+    },
+    "bom": {
+     "exit": 0,
+     "sha": "32caf0a570aaa432d619f453c753a6cc10b91293fdaa10e68854c68208023bf5",
+     "refusal": null
+    }
+   }
+  },
+  "decide": {
+   "routes": {
+    "typo": {
+     "exit": 0,
+     "recommendation": "task=trivial | targets=docs/AI_HANDOFF/queued/README.md,README.md | limits=reassess:3 | policy=recommend-only | workflow=bug-fix",
+     "policy": "recommend-only",
+     "mode": "find-cause",
+     "skills": [
+      "debugging-toolkit",
+      "docs-quality"
+     ]
+    },
+    "bug": {
+     "exit": 0,
+     "recommendation": "task=simple | targets=src/a.js,docs/BUGFIX.md | docs=[MEMORY.md] | limits=reassess:3 | delegate=bug-debugger | policy=recommend-only | workflow=bug-fix",
+     "policy": "recommend-only",
+     "mode": "find-cause",
+     "skills": [
+      "debugging-toolkit"
+     ]
+    },
+    "feature": {
+     "exit": 0,
+     "recommendation": "task=simple | targets=src/a.js,docs/memory/testing.md | docs=[MEMORY.md] | limits=reads:2,ctx:1 | policy=recommend-only | workflow=feature-implementation",
+     "policy": "recommend-only",
+     "mode": "local-build",
+     "skills": [
+      "testing-quality",
+      "delivery"
+     ]
+    },
+    "question": {
+     "exit": 0,
+     "recommendation": "task=simple | targets=src/a.js | docs=[MEMORY.md] | policy=recommend-only",
+     "policy": "recommend-only",
+     "mode": "informational",
+     "skills": [
+      "sql-optimization-patterns"
+     ]
+    },
+    "risky": {
+     "exit": 0,
+     "recommendation": "task=non-trivial | targets=src/a.js | docs=[MEMORY.md,PROJECT.md,CODE_MAP.md] | risk=high-risk(security-sensitive,shared-impact,schema-change) | limits=reads:2,ctx:2 | policy=recommend-only | workflow=feature-implementation | escalate=high(risk-floor)",
+     "policy": "recommend-only",
+     "mode": "shared-edit",
+     "skills": [
+      "discover-security"
+     ]
+    }
+   },
+   "verdicts": {
+    "status": [
+     {
+      "exit": 0,
+      "decision": null
+     },
+     {
+      "exit": 0,
+      "decision": null
+     }
+    ],
+    "tests": [
+     {
+      "exit": 0,
+      "decision": null
+     },
+     {
+      "exit": 0,
+      "decision": null
+     }
+    ],
+    "readFile": [
+     {
+      "exit": 0,
+      "decision": null
+     },
+     {
+      "exit": 0,
+      "decision": null
+     }
+    ],
+    "wipeRoot": [
+     {
+      "exit": 0,
+      "decision": null
+     },
+     {
+      "exit": 0,
+      "decision": "deny"
+     }
+    ],
+    "wipeHome": [
+     {
+      "exit": 0,
+      "decision": null
+     },
+     {
+      "exit": 0,
+      "decision": "deny"
+     }
+    ],
+    "forcePush": [
+     {
+      "exit": 0,
+      "decision": null
+     },
+     {
+      "exit": 0,
+      "decision": "deny"
+     }
+    ],
+    "pipeShell": [
+     {
+      "exit": 0,
+      "decision": null
+     },
+     {
+      "exit": 0,
+      "decision": null
+     }
+    ]
+   },
+   "hooks": 2,
+   "captureExit": 0,
+   "scope": {
+    "verdict": "not-closable",
+    "requirements": {
+     "total": 1,
+     "satisfied": 0
+    },
+    "open": 1,
+    "texts": [
+     "defect|active|Fix the empty list crash in src/a.js"
+    ]
+   }
+  },
+  "ideas": {
+   "captureExit": 0,
+   "before": {
+    "verdict": "not-closable",
+    "requirements": {
+     "total": 2,
+     "satisfied": 0
+    },
+    "open": 2,
+    "texts": [
+     "constraint|active|The export command must reject an empty path",
+     "constraint|active|The export command must write UTF-8 output",
+     "deferred|deferred|Later: publish the export format as a separate package",
+     "suggestion|active|You could consider adding a dark theme to the report"
+    ]
+   },
+   "verifyExit": 0,
+   "after": {
+    "verdict": "closable",
+    "requirements": {
+     "total": 2,
+     "satisfied": 2
+    },
+    "open": 0,
+    "texts": [
+     "constraint|active|The export command must reject an empty path",
+     "constraint|active|The export command must write UTF-8 output",
+     "deferred|deferred|Later: publish the export format as a separate package",
+     "suggestion|active|You could consider adding a dark theme to the report"
+    ]
+   },
+   "sourceUntouched": true
+  },
+  "runners": {
+   "red": [
+    {
+     "exit": 1,
+     "verdict": "FAIL",
+     "executed": [
+      "a#0",
+      "a#1",
+      "a#2",
+      "b#0",
+      "b#1",
+      "c#0",
+      "c#1"
+     ]
+    },
+    {
+     "exit": 1,
+     "verdict": "FAIL",
+     "executed": [
+      "a#0",
+      "a#1",
+      "a#2",
+      "b#0",
+      "b#1",
+      "c#0",
+      "c#1"
+     ]
+    },
+    {
+     "exit": 1,
+     "verdict": "FAIL",
+     "executed": [
+      "a#0",
+      "a#1",
+      "a#2",
+      "b#0",
+      "b#1",
+      "c#0",
+      "c#1"
+     ]
+    }
+   ],
+   "green": [
+    {
+     "exit": 0,
+     "verdict": "PASS",
+     "executed": [
+      "a#0",
+      "a#1",
+      "a#2",
+      "b#0",
+      "b#1",
+      "c#0",
+      "c#1"
+     ]
+    },
+    {
+     "exit": 0,
+     "verdict": "PASS",
+     "executed": [
+      "a#0",
+      "a#1",
+      "a#2",
+      "b#0",
+      "b#1",
+      "c#0",
+      "c#1"
+     ]
+    },
+    {
+     "exit": 0,
+     "verdict": "PASS",
+     "executed": [
+      "a#0",
+      "a#1",
+      "a#2",
+      "b#0",
+      "b#1",
+      "c#0",
+      "c#1"
+     ]
+    }
+   ],
+   "machines": {
+    "apple": {
+     "budget": 8,
+     "perfCores": 8,
+     "memLimitMb": 65536
+    },
+    "hybridIntel": {
+     "budget": 8,
+     "perfCores": 8,
+     "memLimitMb": 65536
+    },
+    "container": {
+     "budget": 2,
+     "perfCores": null,
+     "memLimitMb": 2048
+    }
+   },
+   "ci": {
+    "manualOnly": {
+     "dryRun": {
+      "exit": 0,
+      "outcome": "DRY_RUN",
+      "blockers": []
+     },
+     "unasked": {
+      "exit": 2,
+      "outcome": "BLOCKED",
+      "blockers": [
+       "dispatch requires the explicit /ukit:ci-check invocation (--explicit)"
+      ]
+     },
+     "dispatched": 0
+    },
+    "onPush": {
+     "dryRun": {
+      "exit": 2,
+      "outcome": "BLOCKED",
+      "blockers": [
+       "manual-only:cross-platform-ci.yml: triggers must be exactly [workflow_dispatch], found [workflow_dispatch, push]"
+      ]
+     },
+     "unasked": {
+      "exit": 2,
+      "outcome": "BLOCKED",
+      "blockers": [
+       "manual-only:cross-platform-ci.yml: triggers must be exactly [workflow_dispatch], found [workflow_dispatch, push]",
+       "dispatch requires the explicit /ukit:ci-check invocation (--explicit)"
+      ]
+     },
+     "dispatched": 0
+    },
+    "onSchedule": {
+     "dryRun": {
+      "exit": 2,
+      "outcome": "BLOCKED",
+      "blockers": [
+       "manual-only:cross-platform-ci.yml: triggers must be exactly [workflow_dispatch], found [workflow_dispatch, schedule]"
+      ]
+     },
+     "unasked": {
+      "exit": 2,
+      "outcome": "BLOCKED",
+      "blockers": [
+       "manual-only:cross-platform-ci.yml: triggers must be exactly [workflow_dispatch], found [workflow_dispatch, schedule]",
+       "dispatch requires the explicit /ukit:ci-check invocation (--explicit)"
+      ]
+     },
+     "dispatched": 0
+    }
+   }
+  },
+  "update": {
+   "callerBefore": {
+    "exit": 0,
+    "found": true
+   },
+   "callerAfter": {
+    "exit": 0,
+    "found": true
+   },
+   "exit": 0,
+   "reachedCandidate": true,
+   "retired": {
+    ".claude/skills/root-cause-tracing/SKILL.md": {
+     "live": false,
+     "owned": false
+    },
+    ".claude/skills/testing-anti-patterns/SKILL.md": {
+     "live": true,
+     "owned": false
+    },
+    ".claude/hooks/pre-edit-backup.sh": {
+     "live": false,
+     "owned": false
+    }
+   },
+   "editKept": true,
+   "ownerSkillKept": true,
+   "statusKept": true,
+   "provenance": {
+    "keys": [
+     "files",
+     "installedAt",
+     "managedSections",
+     "manifest",
+     "ompConfigOwnership",
+     "providers",
+     "schemaVersion",
+     "settingsDefaultsMigration",
+     "settingsShippedDefaults",
+     "stack",
+     "summary",
+     "tombstones",
+     "tool",
+     "version"
+    ],
+    "entryKeys": [
+     "h",
+     "p",
+     "t"
+    ],
+    "everyOwnedFileExists": true
+   }
+  }
+ }
+}

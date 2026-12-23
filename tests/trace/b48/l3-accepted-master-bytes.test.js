@@ -16,9 +16,9 @@ afterAll(() => I?.clean());
 
 // The revision the installed mission journal holds is the slice of the accepted master that the ledger was built from, and the live work is bound to it.
 const revision = (slice, n) => {
-  const src = json(`docs/release/v5-trace/${slice}.json`).sources[0]; const p = cap.journal.find((x) => x.masterRef === `docs/${slice}.txt`);
+  const src = json(`docs/release/v5-trace/${slice}.json`).sources[0]; const p = cap.journal.find((x) => (x.masterFile ?? x.masterRef) === `docs/${slice}.txt`);
   expect(p.fullSha256).toBe(src.sha256); expect(cap.master.slices[slice]).toMatchObject({ ref: src.ref, sha256: src.sha256, requirements: 500 });
-  const work = cap.journal.find((x) => x.masterRef === null); expect(work.textSha256).toBe(sha(cap.prompt)); expect(p.seq).toBeLessThan(work.seq); expect(p.sessionKey).toBe(work.sessionKey);
+  const work = cap.journal.find((x) => !(x.masterFile ?? x.masterRef)); expect(work.textSha256).toBe(sha(cap.prompt)); expect(p.seq).toBeLessThan(work.seq); expect(p.sessionKey).toBe(work.sessionKey);
   const line = cap.calls.find((c) => c.tool === 'Agent').result.split('\n').find((l) => l.includes(`\`${n}. Verify `)).match(/`\d+\. (.*)`/)[1];
   expect(sha(line).slice(0, 16)).toBe(json(`docs/release/v5-trace/${slice}.json`).requirements.find((r) => r.id === String(n)).textSha); // the exact ledger sentence, as the worker returned it
 };
@@ -35,7 +35,7 @@ describe('the accepted master revision and the installed bytes', () => {
     // artifact scope: commit, package and project agree for every runtime, hook and adapter file; only placeholders were filled in
     expect(scope('goalAndHooks').installed).toBeGreaterThan(60); const a = scope('adapters'); expect(a.notSelectedByInstall).toBe(0); expect(Object.keys(a.files)).toContain('.omp/hooks/pre/ukit-bridge.js');
     // the shipped code behind both facts: the revision is hashed at acceptance, a new one is recorded as another, and a drifted runtime or adapter file is named
-    const accept = () => { expect(I.ukit('mission', '--session', 's', 'capture', '--master', 'docs/master.md').exit).toBe(0); const m = fs.readdirSync(I.file('.ukit/storage/mission')).find((x) => x.startsWith('M-')); return I.read(`.ukit/storage/mission/${m}/journal.jsonl`).trim().split('\n').map(JSON.parse).filter((p) => p.masterRef === 'docs/master.md').map((p) => p.fullSha256 ?? p.textSha256); };
+    const accept = () => { expect(I.ukit('mission', '--session', 's', 'capture', '--master', 'docs/master.md').exit).toBe(0); const m = fs.readdirSync(I.file('.ukit/storage/mission')).find((x) => x.startsWith('M-')); return I.read(`.ukit/storage/mission/${m}/journal.jsonl`).trim().split('\n').map(JSON.parse).filter((p) => p.masterFile === 'docs/master.md').map((p) => p.fullSha256 ?? p.textSha256); };
     const r1 = I.read('docs/master.md'); const r2 = r1.replace('Beta', 'Gamma'); expect(accept()).toEqual([sha(r1)]); I.put('docs/master.md', r2); expect(accept()).toEqual([sha(r1), sha(r2)]);
     for (const f of ['.claude/ukit/runtime/mission/goal.mjs', '.codex/settings.json', '.omp/hooks/pre/ukit-bridge.js']) expect(drift(f), f).toEqual([f]);
   }, 300_000);

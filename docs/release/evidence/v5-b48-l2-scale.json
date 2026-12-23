@@ -1,0 +1,2873 @@
+{
+ "schema": 1,
+ "kind": "uve-scale",
+ "current": {
+  "schema": 1,
+  "measured": "shipped test-batches.mjs / refresh-index.mjs",
+  "date": "2026-12-22",
+  "commit": "4c898205a1bc6d372e038ecd606dfa5c4ae4dc42",
+  "node": "v22.22.1",
+  "platform": "darwin-arm64",
+  "cores": 10,
+  "ramGB": 24,
+  "command": "node scripts/bench/uve-scale-shipped.mjs --sizes 1000,5000,10000,25000,50000,100000",
+  "loadAvgStart": [
+   31,
+   26.5,
+   24.5
+  ],
+  "note": "shared machine; peakRssMb is the largest single process",
+  "sizes": [
+   {
+    "cases": 1121,
+    "testFiles": 55,
+    "modules": 55,
+    "importEdges": 280,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 447,
+      "cpuS": 0.44,
+      "peakRssMb": 96,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 55,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "coldRun": {
+      "wallMs": 19964,
+      "cpuS": 28.32,
+      "peakRssMb": 142,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 55,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "warmUnchanged": {
+      "wallMs": 466,
+      "cpuS": 0.46,
+      "peakRssMb": 96,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 0,
+      "cached": 0,
+      "unaffected": 55,
+      "selectionRatio": 0
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 178,
+       "cpuS": 0.14,
+       "peakRssMb": 64,
+       "exitCode": 0
+      },
+      "wallMs": 492,
+      "cpuS": 0.48,
+      "peakRssMb": 104,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 50,
+      "selectionRatio": 0.09091
+     },
+     "isolatedRun": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 155,
+       "cpuS": 0.14,
+       "peakRssMb": 63,
+       "exitCode": 0
+      },
+      "wallMs": 2330,
+      "cpuS": 3.5,
+      "peakRssMb": 109,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 50,
+      "selectionRatio": 0.09091
+     },
+     "localizedPlan": {
+      "file": "src/l5/m9.js",
+      "indexUpdate": {
+       "wallMs": 206,
+       "cpuS": 0.15,
+       "peakRssMb": 63,
+       "exitCode": 0
+      },
+      "wallMs": 415,
+      "cpuS": 0.43,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 3,
+      "cached": 35,
+      "unaffected": 17,
+      "selectionRatio": 0.05455
+     },
+     "localizedRun": {
+      "file": "src/l5/m9.js",
+      "indexUpdate": {
+       "wallMs": 138,
+       "cpuS": 0.13,
+       "peakRssMb": 64,
+       "exitCode": 0
+      },
+      "wallMs": 2317,
+      "cpuS": 3.29,
+      "peakRssMb": 114,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 3,
+      "cached": 35,
+      "unaffected": 17,
+      "selectionRatio": 0.05455
+     },
+     "moduleRun": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 222,
+       "cpuS": 0.15,
+       "peakRssMb": 65,
+       "exitCode": 0
+      },
+      "wallMs": 8745,
+      "cpuS": 11.12,
+      "peakRssMb": 124,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 19,
+      "cached": 25,
+      "unaffected": 11,
+      "selectionRatio": 0.34545
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 96,
+       "cpuS": 0.09,
+       "peakRssMb": 62,
+       "exitCode": 0
+      },
+      "wallMs": 343,
+      "cpuS": 0.35,
+      "peakRssMb": 97,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 50,
+      "cached": 0,
+      "unaffected": 5,
+      "selectionRatio": 0.90909
+     },
+     "sharedRun": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 110,
+       "cpuS": 0.11,
+       "peakRssMb": 63,
+       "exitCode": 0
+      },
+      "wallMs": 28711,
+      "cpuS": 26.11,
+      "peakRssMb": 139,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 50,
+      "cached": 0,
+      "unaffected": 5,
+      "selectionRatio": 0.90909
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 318,
+       "cpuS": 0.16,
+       "peakRssMb": 65,
+       "exitCode": 0
+      },
+      "wallMs": 715,
+      "cpuS": 0.52,
+      "peakRssMb": 111,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 55,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 197,
+       "cpuS": 0.12,
+       "peakRssMb": 61,
+       "exitCode": 0
+      },
+      "wallMs": 893,
+      "cpuS": 0.48,
+      "peakRssMb": 107,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 55,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 248,
+       "cpuS": 0.16,
+       "peakRssMb": 67,
+       "exitCode": 0
+      },
+      "wallMs": 730,
+      "cpuS": 0.51,
+      "peakRssMb": 105,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1,
+      "cached": 50,
+      "unaffected": 5,
+      "selectionRatio": 0.01818
+     }
+    },
+    "indexFull": {
+     "wallMs": 309,
+     "cpuS": 0.25,
+     "peakRssMb": 69,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   },
+   {
+    "cases": 5541,
+    "testFiles": 255,
+    "modules": 165,
+    "importEdges": 1186,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 880,
+      "cpuS": 0.59,
+      "peakRssMb": 110,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "coldRun": {
+      "wallMs": 186437,
+      "cpuS": 143.36,
+      "peakRssMb": 164,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "warmUnchanged": {
+      "wallMs": 1409,
+      "cpuS": 0.6,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 0,
+      "cached": 0,
+      "unaffected": 255,
+      "selectionRatio": 0
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 607,
+       "cpuS": 0.29,
+       "peakRssMb": 78,
+       "exitCode": 0
+      },
+      "wallMs": 1390,
+      "cpuS": 0.67,
+      "peakRssMb": 106,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 250,
+      "selectionRatio": 0.01961
+     },
+     "isolatedRun": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 636,
+       "cpuS": 0.27,
+       "peakRssMb": 80,
+       "exitCode": 0
+      },
+      "wallMs": 7311,
+      "cpuS": 3.99,
+      "peakRssMb": 125,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 250,
+      "selectionRatio": 0.01961
+     },
+     "localizedPlan": {
+      "file": "src/l5/m31.js",
+      "indexUpdate": {
+       "wallMs": 839,
+       "cpuS": 0.28,
+       "peakRssMb": 80,
+       "exitCode": 0
+      },
+      "wallMs": 1299,
+      "cpuS": 0.7,
+      "peakRssMb": 111,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 87,
+      "unaffected": 163,
+      "selectionRatio": 0.01961
+     },
+     "localizedRun": {
+      "file": "src/l5/m31.js",
+      "indexUpdate": {
+       "wallMs": 534,
+       "cpuS": 0.3,
+       "peakRssMb": 81,
+       "exitCode": 0
+      },
+      "wallMs": 9966,
+      "cpuS": 5.55,
+      "peakRssMb": 126,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 87,
+      "unaffected": 163,
+      "selectionRatio": 0.01961
+     },
+     "moduleRun": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 821,
+       "cpuS": 0.29,
+       "peakRssMb": 79,
+       "exitCode": 0
+      },
+      "wallMs": 58917,
+      "cpuS": 35.11,
+      "peakRssMb": 143,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 57,
+      "cached": 157,
+      "unaffected": 41,
+      "selectionRatio": 0.22353
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 1154,
+       "cpuS": 0.28,
+       "peakRssMb": 80,
+       "exitCode": 0
+      },
+      "wallMs": 2155,
+      "cpuS": 0.73,
+      "peakRssMb": 106,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 249,
+      "cached": 1,
+      "unaffected": 5,
+      "selectionRatio": 0.97647
+     },
+     "sharedRun": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 1132,
+       "cpuS": 0.3,
+       "peakRssMb": 80,
+       "exitCode": 0
+      },
+      "wallMs": 162376,
+      "cpuS": 141.06,
+      "peakRssMb": 165,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 249,
+      "cached": 1,
+      "unaffected": 5,
+      "selectionRatio": 0.97647
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 324,
+       "cpuS": 0.33,
+       "peakRssMb": 79,
+       "exitCode": 0
+      },
+      "wallMs": 606,
+      "cpuS": 0.6,
+      "peakRssMb": 99,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 276,
+       "cpuS": 0.25,
+       "peakRssMb": 72,
+       "exitCode": 0
+      },
+      "wallMs": 642,
+      "cpuS": 0.55,
+      "peakRssMb": 100,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 317,
+       "cpuS": 0.34,
+       "peakRssMb": 81,
+       "exitCode": 0
+      },
+      "wallMs": 913,
+      "cpuS": 0.65,
+      "peakRssMb": 99,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1,
+      "cached": 249,
+      "unaffected": 6,
+      "selectionRatio": 0.00392
+     }
+    },
+    "indexFull": {
+     "wallMs": 800,
+     "cpuS": 0.5,
+     "peakRssMb": 84,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   },
+   {
+    "cases": 11066,
+    "testFiles": 505,
+    "modules": 320,
+    "importEdges": 2358,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 708,
+      "cpuS": 0.7,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 505,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "coldRun": {
+      "wallMs": 234848,
+      "cpuS": 267.95,
+      "peakRssMb": 192,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 505,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "warmUnchanged": {
+      "wallMs": 661,
+      "cpuS": 0.67,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 0,
+      "cached": 0,
+      "unaffected": 505,
+      "selectionRatio": 0
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 324,
+       "cpuS": 0.37,
+       "peakRssMb": 96,
+       "exitCode": 0
+      },
+      "wallMs": 636,
+      "cpuS": 0.72,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 500,
+      "selectionRatio": 0.0099
+     },
+     "isolatedRun": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 295,
+       "cpuS": 0.37,
+       "peakRssMb": 96,
+       "exitCode": 0
+      },
+      "wallMs": 2565,
+      "cpuS": 3.93,
+      "peakRssMb": 116,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 500,
+      "selectionRatio": 0.0099
+     },
+     "localizedPlan": {
+      "file": "src/l5/m62.js",
+      "indexUpdate": {
+       "wallMs": 283,
+       "cpuS": 0.35,
+       "peakRssMb": 97,
+       "exitCode": 0
+      },
+      "wallMs": 850,
+      "cpuS": 0.69,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 209,
+      "unaffected": 291,
+      "selectionRatio": 0.0099
+     },
+     "localizedRun": {
+      "file": "src/l5/m62.js",
+      "indexUpdate": {
+       "wallMs": 278,
+       "cpuS": 0.34,
+       "peakRssMb": 97,
+       "exitCode": 0
+      },
+      "wallMs": 3476,
+      "cpuS": 4.88,
+      "peakRssMb": 119,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 209,
+      "unaffected": 291,
+      "selectionRatio": 0.0099
+     },
+     "moduleRun": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 214,
+       "cpuS": 0.27,
+       "peakRssMb": 94,
+       "exitCode": 0
+      },
+      "wallMs": 19428,
+      "cpuS": 24.46,
+      "peakRssMb": 137,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 41,
+      "cached": 320,
+      "unaffected": 144,
+      "selectionRatio": 0.08119
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 411,
+       "cpuS": 0.41,
+       "peakRssMb": 98,
+       "exitCode": 0
+      },
+      "wallMs": 641,
+      "cpuS": 0.76,
+      "peakRssMb": 99,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 497,
+      "cached": 2,
+      "unaffected": 6,
+      "selectionRatio": 0.98416
+     },
+     "sharedRun": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 374,
+       "cpuS": 0.4,
+       "peakRssMb": 98,
+       "exitCode": 0
+      },
+      "wallMs": 259459,
+      "cpuS": 277.26,
+      "peakRssMb": 187,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 497,
+      "cached": 2,
+      "unaffected": 6,
+      "selectionRatio": 0.98416
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 639,
+       "cpuS": 0.39,
+       "peakRssMb": 97,
+       "exitCode": 0
+      },
+      "wallMs": 1461,
+      "cpuS": 0.75,
+      "peakRssMb": 105,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 505,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 334,
+       "cpuS": 0.32,
+       "peakRssMb": 84,
+       "exitCode": 0
+      },
+      "wallMs": 686,
+      "cpuS": 0.64,
+      "peakRssMb": 99,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 505,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 810,
+       "cpuS": 0.51,
+       "peakRssMb": 99,
+       "exitCode": 0
+      },
+      "wallMs": 1754,
+      "cpuS": 0.88,
+      "peakRssMb": 97,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1,
+      "cached": 497,
+      "unaffected": 8,
+      "selectionRatio": 0.00198
+     }
+    },
+    "indexFull": {
+     "wallMs": 780,
+     "cpuS": 0.89,
+     "peakRssMb": 102,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   },
+   {
+    "cases": 27641,
+    "testFiles": 1255,
+    "modules": 790,
+    "importEdges": 5914,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 1000,
+      "cpuS": 1.06,
+      "peakRssMb": 114,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "coldRun": {
+      "wallMs": 964300,
+      "cpuS": 778.34,
+      "peakRssMb": 303,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 1255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "warmUnchanged": {
+      "wallMs": 1574,
+      "cpuS": 1.11,
+      "peakRssMb": 102,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 0,
+      "cached": 0,
+      "unaffected": 1255,
+      "selectionRatio": 0
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 1297,
+       "cpuS": 0.95,
+       "peakRssMb": 127,
+       "exitCode": 0
+      },
+      "wallMs": 1293,
+      "cpuS": 1.26,
+      "peakRssMb": 121,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 1250,
+      "selectionRatio": 0.00398
+     },
+     "isolatedRun": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 964,
+       "cpuS": 0.93,
+       "peakRssMb": 139,
+       "exitCode": 0
+      },
+      "wallMs": 4125,
+      "cpuS": 4.66,
+      "peakRssMb": 136,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 1250,
+      "selectionRatio": 0.00398
+     },
+     "localizedPlan": {
+      "file": "src/l5/m156.js",
+      "indexUpdate": {
+       "wallMs": 1005,
+       "cpuS": 1.08,
+       "peakRssMb": 198,
+       "exitCode": 0
+      },
+      "wallMs": 1450,
+      "cpuS": 1.33,
+      "peakRssMb": 121,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 7,
+      "cached": 248,
+      "unaffected": 1000,
+      "selectionRatio": 0.00558
+     },
+     "modulePlan": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 1005,
+       "cpuS": 0.93,
+       "peakRssMb": 138,
+       "exitCode": 0
+      },
+      "wallMs": 1631,
+      "cpuS": 1.33,
+      "peakRssMb": 119,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 13,
+      "cached": 209,
+      "unaffected": 1033,
+      "selectionRatio": 0.01036
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 1446,
+       "cpuS": 1.15,
+       "peakRssMb": 194,
+       "exitCode": 0
+      },
+      "wallMs": 1424,
+      "cpuS": 1.23,
+      "peakRssMb": 115,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1247,
+      "cached": 5,
+      "unaffected": 3,
+      "selectionRatio": 0.99363
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 596,
+       "cpuS": 0.8,
+       "peakRssMb": 135,
+       "exitCode": 0
+      },
+      "wallMs": 1565,
+      "cpuS": 1.04,
+      "peakRssMb": 105,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 726,
+       "cpuS": 0.69,
+       "peakRssMb": 126,
+       "exitCode": 0
+      },
+      "wallMs": 1411,
+      "cpuS": 1.11,
+      "peakRssMb": 115,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 3114,
+       "cpuS": 1.3,
+       "peakRssMb": 146,
+       "exitCode": 0
+      },
+      "wallMs": 1481,
+      "cpuS": 1.24,
+      "peakRssMb": 121,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1,
+      "cached": 5,
+      "unaffected": 1250,
+      "selectionRatio": 0.0008
+     }
+    },
+    "indexFull": {
+     "wallMs": 2451,
+     "cpuS": 2.13,
+     "peakRssMb": 147,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   },
+   {
+    "cases": 55266,
+    "testFiles": 2505,
+    "modules": 1570,
+    "importEdges": 11810,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 1681,
+      "cpuS": 1.45,
+      "peakRssMb": 129,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 2505,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "coldRun": {
+      "wallMs": 1926159,
+      "cpuS": 1513.14,
+      "peakRssMb": 343,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 2505,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "warmUnchanged": {
+      "wallMs": 3560,
+      "cpuS": 1.54,
+      "peakRssMb": 128,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 0,
+      "cached": 0,
+      "unaffected": 2505,
+      "selectionRatio": 0
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 6233,
+       "cpuS": 2.58,
+       "peakRssMb": 237,
+       "exitCode": 0
+      },
+      "wallMs": 4966,
+      "cpuS": 1.81,
+      "peakRssMb": 147,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 2500,
+      "selectionRatio": 0.002
+     },
+     "isolatedRun": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 7681,
+       "cpuS": 2.61,
+       "peakRssMb": 261,
+       "exitCode": 0
+      },
+      "wallMs": 12200,
+      "cpuS": 6.05,
+      "peakRssMb": 160,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 2500,
+      "selectionRatio": 0.002
+     },
+     "localizedPlan": {
+      "file": "src/l5/m312.js",
+      "indexUpdate": {
+       "wallMs": 7407,
+       "cpuS": 2.56,
+       "peakRssMb": 251,
+       "exitCode": 0
+      },
+      "wallMs": 4182,
+      "cpuS": 2,
+      "peakRssMb": 137,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 2,
+      "cached": 98,
+      "unaffected": 2405,
+      "selectionRatio": 0.0008
+     },
+     "modulePlan": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 5632,
+       "cpuS": 2.67,
+       "peakRssMb": 249,
+       "exitCode": 0
+      },
+      "wallMs": 4393,
+      "cpuS": 2.11,
+      "peakRssMb": 140,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 66,
+      "cached": 90,
+      "unaffected": 2349,
+      "selectionRatio": 0.02635
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 6307,
+       "cpuS": 2.54,
+       "peakRssMb": 246,
+       "exitCode": 0
+      },
+      "wallMs": 4472,
+      "cpuS": 2.15,
+      "peakRssMb": 146,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 2499,
+      "cached": 5,
+      "unaffected": 1,
+      "selectionRatio": 0.9976
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 6334,
+       "cpuS": 2.7,
+       "peakRssMb": 258,
+       "exitCode": 0
+      },
+      "wallMs": 2501,
+      "cpuS": 1.6,
+      "peakRssMb": 131,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 2505,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 3150,
+       "cpuS": 1.13,
+       "peakRssMb": 159,
+       "exitCode": 0
+      },
+      "wallMs": 2891,
+      "cpuS": 1.54,
+      "peakRssMb": 124,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 2505,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 13749,
+       "cpuS": 4.12,
+       "peakRssMb": 261,
+       "exitCode": 0
+      },
+      "wallMs": 4554,
+      "cpuS": 1.83,
+      "peakRssMb": 138,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1,
+      "cached": 5,
+      "unaffected": 2500,
+      "selectionRatio": 0.0004
+     }
+    },
+    "indexFull": {
+     "wallMs": 7171,
+     "cpuS": 5.85,
+     "peakRssMb": 294,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   },
+   {
+    "cases": 110516,
+    "testFiles": 5005,
+    "modules": 3130,
+    "importEdges": 23619,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 6975,
+      "cpuS": 2.38,
+      "peakRssMb": 169,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5005,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "coldRun": {
+      "wallMs": 4434076,
+      "cpuS": 3118.09,
+      "peakRssMb": 415,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5005,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "warmUnchanged": {
+      "wallMs": 1783,
+      "cpuS": 2.38,
+      "peakRssMb": 162,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 0,
+      "cached": 0,
+      "unaffected": 5005,
+      "selectionRatio": 0
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 4549,
+       "cpuS": 6.74,
+       "peakRssMb": 363,
+       "exitCode": 0
+      },
+      "wallMs": 2359,
+      "cpuS": 2.89,
+      "peakRssMb": 173,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 5000,
+      "selectionRatio": 0.001
+     },
+     "isolatedRun": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 4353,
+       "cpuS": 6.63,
+       "peakRssMb": 364,
+       "exitCode": 0
+      },
+      "wallMs": 5025,
+      "cpuS": 7.75,
+      "peakRssMb": 217,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 5000,
+      "selectionRatio": 0.001
+     },
+     "localizedPlan": {
+      "file": "src/l5/m624.js",
+      "indexUpdate": {
+       "wallMs": 4274,
+       "cpuS": 6.52,
+       "peakRssMb": 367,
+       "exitCode": 0
+      },
+      "wallMs": 2281,
+      "cpuS": 3.02,
+      "peakRssMb": 200,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 4,
+      "cached": 200,
+      "unaffected": 4801,
+      "selectionRatio": 0.0008
+     },
+     "modulePlan": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 3853,
+       "cpuS": 6.48,
+       "peakRssMb": 362,
+       "exitCode": 0
+      },
+      "wallMs": 2037,
+      "cpuS": 3.16,
+      "peakRssMb": 196,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 3,
+      "cached": 295,
+      "unaffected": 4707,
+      "selectionRatio": 0.0006
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 3240,
+       "cpuS": 6.19,
+       "peakRssMb": 371,
+       "exitCode": 0
+      },
+      "wallMs": 2060,
+      "cpuS": 3.07,
+      "peakRssMb": 205,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 4996,
+      "cached": 5,
+      "unaffected": 4,
+      "selectionRatio": 0.9982
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 2605,
+       "cpuS": 5.21,
+       "peakRssMb": 368,
+       "exitCode": 0
+      },
+      "wallMs": 1179,
+      "cpuS": 2.29,
+      "peakRssMb": 154,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5005,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 610,
+       "cpuS": 1.28,
+       "peakRssMb": 209,
+       "exitCode": 0
+      },
+      "wallMs": 1170,
+      "cpuS": 2.23,
+      "peakRssMb": 161,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5005,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 8467,
+       "cpuS": 10.61,
+       "peakRssMb": 368,
+       "exitCode": 0
+      },
+      "wallMs": 2131,
+      "cpuS": 2.98,
+      "peakRssMb": 175,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1,
+      "cached": 5,
+      "unaffected": 5000,
+      "selectionRatio": 0.0002
+     }
+    },
+    "indexFull": {
+     "wallMs": 81333,
+     "cpuS": 17.53,
+     "peakRssMb": 391,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   }
+  ],
+  "calibration": {
+   "open": true,
+   "stats": {
+    "evidenceFiles": 1,
+    "comparisons": 35,
+    "errored": 0,
+    "detected": 22,
+    "misses": 0,
+    "kinds": [
+     "contract",
+     "fixture",
+     "function",
+     "shared-core",
+     "test-discovery-config"
+    ]
+   },
+   "reasons": [],
+   "wallMs": 1134542
+  },
+  "loadAvgEnd": [
+   11.7,
+   18.2,
+   28.8
+  ]
+ },
+ "beforeListingFix": {
+  "schema": 1,
+  "measured": "shipped test-batches.mjs / refresh-index.mjs",
+  "date": "2026-12-22",
+  "commit": "06d0f7f60d584f02888a162bcc81426deab0b8e3",
+  "node": "v22.22.1",
+  "platform": "darwin-arm64",
+  "cores": 10,
+  "ramGB": 24,
+  "command": "node scripts/bench/uve-scale-shipped.mjs --sizes 1000,5000,10000,25000,50000,100000",
+  "loadAvgStart": [
+   16.1,
+   24.1,
+   28.5
+  ],
+  "note": "shared machine; peakRssMb is the largest single process",
+  "sizes": [
+   {
+    "cases": 1121,
+    "testFiles": 55,
+    "modules": 55,
+    "importEdges": 280,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 452,
+      "cpuS": 0.46,
+      "peakRssMb": 95,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 55,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "coldRun": {
+      "wallMs": 14133,
+      "cpuS": 25.37,
+      "peakRssMb": 135,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 55,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "warmUnchanged": {
+      "wallMs": 448,
+      "cpuS": 0.45,
+      "peakRssMb": 97,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 0,
+      "cached": 0,
+      "unaffected": 55,
+      "selectionRatio": 0
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 142,
+       "cpuS": 0.14,
+       "peakRssMb": 64,
+       "exitCode": 0
+      },
+      "wallMs": 372,
+      "cpuS": 0.4,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 50,
+      "selectionRatio": 0.09091
+     },
+     "isolatedRun": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 110,
+       "cpuS": 0.11,
+       "peakRssMb": 64,
+       "exitCode": 0
+      },
+      "wallMs": 3399,
+      "cpuS": 11.97,
+      "peakRssMb": 136,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 50,
+      "selectionRatio": 0.09091
+     },
+     "localizedPlan": {
+      "file": "src/l5/m9.js",
+      "indexUpdate": {
+       "wallMs": 157,
+       "cpuS": 0.14,
+       "peakRssMb": 64,
+       "exitCode": 0
+      },
+      "wallMs": 437,
+      "cpuS": 0.46,
+      "peakRssMb": 100,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 3,
+      "cached": 35,
+      "unaffected": 17,
+      "selectionRatio": 0.05455
+     },
+     "localizedRun": {
+      "file": "src/l5/m9.js",
+      "indexUpdate": {
+       "wallMs": 140,
+       "cpuS": 0.14,
+       "peakRssMb": 64,
+       "exitCode": 0
+      },
+      "wallMs": 4081,
+      "cpuS": 12.31,
+      "peakRssMb": 135,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 3,
+      "cached": 35,
+      "unaffected": 17,
+      "selectionRatio": 0.05455
+     },
+     "moduleRun": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 145,
+       "cpuS": 0.13,
+       "peakRssMb": 64,
+       "exitCode": 0
+      },
+      "wallMs": 7392,
+      "cpuS": 16.75,
+      "peakRssMb": 145,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 19,
+      "cached": 25,
+      "unaffected": 11,
+      "selectionRatio": 0.34545
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 103,
+       "cpuS": 0.11,
+       "peakRssMb": 64,
+       "exitCode": 0
+      },
+      "wallMs": 404,
+      "cpuS": 0.42,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 50,
+      "cached": 0,
+      "unaffected": 5,
+      "selectionRatio": 0.90909
+     },
+     "sharedRun": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 97,
+       "cpuS": 0.1,
+       "peakRssMb": 63,
+       "exitCode": 0
+      },
+      "wallMs": 15857,
+      "cpuS": 25.42,
+      "peakRssMb": 138,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 50,
+      "cached": 0,
+      "unaffected": 5,
+      "selectionRatio": 0.90909
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 122,
+       "cpuS": 0.11,
+       "peakRssMb": 63,
+       "exitCode": 0
+      },
+      "wallMs": 330,
+      "cpuS": 0.35,
+      "peakRssMb": 97,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 55,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 120,
+       "cpuS": 0.11,
+       "peakRssMb": 61,
+       "exitCode": 0
+      },
+      "wallMs": 351,
+      "cpuS": 0.39,
+      "peakRssMb": 100,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 55,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 128,
+       "cpuS": 0.14,
+       "peakRssMb": 66,
+       "exitCode": 0
+      },
+      "wallMs": 365,
+      "cpuS": 0.4,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1,
+      "cached": 50,
+      "unaffected": 5,
+      "selectionRatio": 0.01818
+     }
+    },
+    "indexFull": {
+     "wallMs": 175,
+     "cpuS": 0.22,
+     "peakRssMb": 68,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   },
+   {
+    "cases": 5541,
+    "testFiles": 255,
+    "modules": 165,
+    "importEdges": 1186,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 352,
+      "cpuS": 0.44,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "coldRun": {
+      "wallMs": 102027,
+      "cpuS": 137.71,
+      "peakRssMb": 164,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "warmUnchanged": {
+      "wallMs": 498,
+      "cpuS": 0.55,
+      "peakRssMb": 99,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 0,
+      "cached": 0,
+      "unaffected": 255,
+      "selectionRatio": 0
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 274,
+       "cpuS": 0.29,
+       "peakRssMb": 80,
+       "exitCode": 0
+      },
+      "wallMs": 487,
+      "cpuS": 0.57,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 250,
+      "selectionRatio": 0.01961
+     },
+     "isolatedRun": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 353,
+       "cpuS": 0.26,
+       "peakRssMb": 80,
+       "exitCode": 0
+      },
+      "wallMs": 11831,
+      "cpuS": 49.37,
+      "peakRssMb": 162,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 250,
+      "selectionRatio": 0.01961
+     },
+     "localizedPlan": {
+      "file": "src/l5/m31.js",
+      "indexUpdate": {
+       "wallMs": 417,
+       "cpuS": 0.29,
+       "peakRssMb": 79,
+       "exitCode": 0
+      },
+      "wallMs": 704,
+      "cpuS": 0.7,
+      "peakRssMb": 112,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 87,
+      "unaffected": 163,
+      "selectionRatio": 0.01961
+     },
+     "localizedRun": {
+      "file": "src/l5/m31.js",
+      "indexUpdate": {
+       "wallMs": 301,
+       "cpuS": 0.29,
+       "peakRssMb": 78,
+       "exitCode": 0
+      },
+      "wallMs": 14259,
+      "cpuS": 51.59,
+      "peakRssMb": 171,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 87,
+      "unaffected": 163,
+      "selectionRatio": 0.01961
+     },
+     "moduleRun": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 335,
+       "cpuS": 0.32,
+       "peakRssMb": 79,
+       "exitCode": 0
+      },
+      "wallMs": 27923,
+      "cpuS": 66.97,
+      "peakRssMb": 170,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 57,
+      "cached": 157,
+      "unaffected": 41,
+      "selectionRatio": 0.22353
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 262,
+       "cpuS": 0.27,
+       "peakRssMb": 78,
+       "exitCode": 0
+      },
+      "wallMs": 634,
+      "cpuS": 0.68,
+      "peakRssMb": 107,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 249,
+      "cached": 1,
+      "unaffected": 5,
+      "selectionRatio": 0.97647
+     },
+     "sharedRun": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 224,
+       "cpuS": 0.28,
+       "peakRssMb": 79,
+       "exitCode": 0
+      },
+      "wallMs": 96384,
+      "cpuS": 129.05,
+      "peakRssMb": 166,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 249,
+      "cached": 1,
+      "unaffected": 5,
+      "selectionRatio": 0.97647
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 247,
+       "cpuS": 0.28,
+       "peakRssMb": 79,
+       "exitCode": 0
+      },
+      "wallMs": 603,
+      "cpuS": 0.61,
+      "peakRssMb": 106,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 375,
+       "cpuS": 0.23,
+       "peakRssMb": 72,
+       "exitCode": 0
+      },
+      "wallMs": 894,
+      "cpuS": 0.61,
+      "peakRssMb": 110,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 321,
+       "cpuS": 0.33,
+       "peakRssMb": 83,
+       "exitCode": 0
+      },
+      "wallMs": 774,
+      "cpuS": 0.69,
+      "peakRssMb": 107,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1,
+      "cached": 249,
+      "unaffected": 6,
+      "selectionRatio": 0.00392
+     }
+    },
+    "indexFull": {
+     "wallMs": 269,
+     "cpuS": 0.43,
+     "peakRssMb": 84,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   },
+   {
+    "cases": 11066,
+    "testFiles": 505,
+    "modules": 320,
+    "importEdges": 2358,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 819,
+      "cpuS": 0.71,
+      "peakRssMb": 108,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 505,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "coldRun": {
+      "wallMs": 184938,
+      "cpuS": 264.98,
+      "peakRssMb": 187,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 505,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "warmUnchanged": {
+      "wallMs": 728,
+      "cpuS": 0.76,
+      "peakRssMb": 110,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 0,
+      "cached": 0,
+      "unaffected": 505,
+      "selectionRatio": 0
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 380,
+       "cpuS": 0.45,
+       "peakRssMb": 97,
+       "exitCode": 0
+      },
+      "wallMs": 689,
+      "cpuS": 0.77,
+      "peakRssMb": 109,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 500,
+      "selectionRatio": 0.0099
+     },
+     "isolatedRun": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 390,
+       "cpuS": 0.41,
+       "peakRssMb": 97,
+       "exitCode": 0
+      },
+      "wallMs": 29117,
+      "cpuS": 97.52,
+      "peakRssMb": 191,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 500,
+      "selectionRatio": 0.0099
+     },
+     "localizedPlan": {
+      "file": "src/l5/m62.js",
+      "indexUpdate": {
+       "wallMs": 402,
+       "cpuS": 0.42,
+       "peakRssMb": 98,
+       "exitCode": 0
+      },
+      "wallMs": 829,
+      "cpuS": 0.78,
+      "peakRssMb": 96,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 209,
+      "unaffected": 291,
+      "selectionRatio": 0.0099
+     },
+     "localizedRun": {
+      "file": "src/l5/m62.js",
+      "indexUpdate": {
+       "wallMs": 393,
+       "cpuS": 0.38,
+       "peakRssMb": 96,
+       "exitCode": 0
+      },
+      "wallMs": 23550,
+      "cpuS": 97.26,
+      "peakRssMb": 186,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 209,
+      "unaffected": 291,
+      "selectionRatio": 0.0099
+     },
+     "moduleRun": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 291,
+       "cpuS": 0.38,
+       "peakRssMb": 97,
+       "exitCode": 0
+      },
+      "wallMs": 30151,
+      "cpuS": 108.21,
+      "peakRssMb": 185,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 41,
+      "cached": 320,
+      "unaffected": 144,
+      "selectionRatio": 0.08119
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 222,
+       "cpuS": 0.34,
+       "peakRssMb": 95,
+       "exitCode": 0
+      },
+      "wallMs": 510,
+      "cpuS": 0.65,
+      "peakRssMb": 99,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 497,
+      "cached": 2,
+      "unaffected": 6,
+      "selectionRatio": 0.98416
+     },
+     "sharedRun": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 245,
+       "cpuS": 0.35,
+       "peakRssMb": 95,
+       "exitCode": 0
+      },
+      "wallMs": 179748,
+      "cpuS": 255.62,
+      "peakRssMb": 186,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 497,
+      "cached": 2,
+      "unaffected": 6,
+      "selectionRatio": 0.98416
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 516,
+       "cpuS": 0.4,
+       "peakRssMb": 97,
+       "exitCode": 0
+      },
+      "wallMs": 825,
+      "cpuS": 0.68,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 505,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 275,
+       "cpuS": 0.3,
+       "peakRssMb": 84,
+       "exitCode": 0
+      },
+      "wallMs": 546,
+      "cpuS": 0.63,
+      "peakRssMb": 97,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 505,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 432,
+       "cpuS": 0.48,
+       "peakRssMb": 98,
+       "exitCode": 0
+      },
+      "wallMs": 972,
+      "cpuS": 0.9,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1,
+      "cached": 497,
+      "unaffected": 8,
+      "selectionRatio": 0.00198
+     }
+    },
+    "indexFull": {
+     "wallMs": 1117,
+     "cpuS": 0.84,
+     "peakRssMb": 101,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   },
+   {
+    "cases": 27641,
+    "testFiles": 1255,
+    "modules": 790,
+    "importEdges": 5914,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 748,
+      "cpuS": 0.92,
+      "peakRssMb": 101,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "coldRun": {
+      "wallMs": 885315,
+      "cpuS": 742.97,
+      "peakRssMb": 337,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 1255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "warmUnchanged": {
+      "wallMs": 1089,
+      "cpuS": 1.22,
+      "peakRssMb": 103,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 0,
+      "cached": 0,
+      "unaffected": 1255,
+      "selectionRatio": 0
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 1452,
+       "cpuS": 1.1,
+       "peakRssMb": 193,
+       "exitCode": 0
+      },
+      "wallMs": 2335,
+      "cpuS": 1.45,
+      "peakRssMb": 118,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 1250,
+      "selectionRatio": 0.00398
+     },
+     "isolatedRun": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 1339,
+       "cpuS": 0.89,
+       "peakRssMb": 137,
+       "exitCode": 0
+      },
+      "wallMs": 101411,
+      "cpuS": 276.51,
+      "peakRssMb": 252,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 1250,
+      "selectionRatio": 0.00398
+     },
+     "localizedPlan": {
+      "file": "src/l5/m156.js",
+      "indexUpdate": {
+       "wallMs": 1790,
+       "cpuS": 0.93,
+       "peakRssMb": 134,
+       "exitCode": 0
+      },
+      "wallMs": 1923,
+      "cpuS": 1.53,
+      "peakRssMb": 121,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 7,
+      "cached": 248,
+      "unaffected": 1000,
+      "selectionRatio": 0.00558
+     },
+     "modulePlan": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 1557,
+       "cpuS": 0.93,
+       "peakRssMb": 136,
+       "exitCode": 0
+      },
+      "wallMs": 2894,
+      "cpuS": 1.46,
+      "peakRssMb": 118,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 13,
+      "cached": 209,
+      "unaffected": 1033,
+      "selectionRatio": 0.01036
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 1220,
+       "cpuS": 0.88,
+       "peakRssMb": 134,
+       "exitCode": 0
+      },
+      "wallMs": 3218,
+      "cpuS": 1.55,
+      "peakRssMb": 111,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1247,
+      "cached": 5,
+      "unaffected": 3,
+      "selectionRatio": 0.99363
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 2428,
+       "cpuS": 1.03,
+       "peakRssMb": 133,
+       "exitCode": 0
+      },
+      "wallMs": 3179,
+      "cpuS": 1.32,
+      "peakRssMb": 113,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 1977,
+       "cpuS": 0.71,
+       "peakRssMb": 122,
+       "exitCode": 0
+      },
+      "wallMs": 3746,
+      "cpuS": 1.25,
+      "peakRssMb": 111,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 5837,
+       "cpuS": 1.49,
+       "peakRssMb": 142,
+       "exitCode": 0
+      },
+      "wallMs": 3969,
+      "cpuS": 1.45,
+      "peakRssMb": 117,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1,
+      "cached": 5,
+      "unaffected": 1250,
+      "selectionRatio": 0.0008
+     }
+    },
+    "indexFull": {
+     "wallMs": 1210,
+     "cpuS": 1.98,
+     "peakRssMb": 149,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   }
+  ],
+  "calibration": {
+   "open": true,
+   "stats": {
+    "evidenceFiles": 1,
+    "comparisons": 35,
+    "errored": 0,
+    "detected": 22,
+    "misses": 0,
+    "kinds": [
+     "contract",
+     "fixture",
+     "function",
+     "shared-core",
+     "test-discovery-config"
+    ]
+   },
+   "reasons": [],
+   "wallMs": 711094
+  }
+ },
+ "withRunnerSupport": {
+  "schema": 1,
+  "measured": "shipped test-batches.mjs / refresh-index.mjs",
+  "date": "2026-12-22",
+  "commit": "a07cf10a8f91db42f5a917952da93d27b993ee42",
+  "node": "v22.22.1",
+  "platform": "darwin-arm64",
+  "cores": 10,
+  "ramGB": 24,
+  "command": "node scripts/bench/uve-scale-shipped.mjs --sizes 1000,5000,200000 --run-max 5000",
+  "loadAvgStart": [
+   72.9,
+   68.5,
+   63.7
+  ],
+  "note": "shared machine; peakRssMb is the largest single process",
+  "sizes": [
+   {
+    "cases": 1121,
+    "testFiles": 55,
+    "modules": 55,
+    "importEdges": 280,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 543,
+      "cpuS": 0.5,
+      "peakRssMb": 95,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 55,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "coldRun": {
+      "wallMs": 31091,
+      "cpuS": 30.97,
+      "peakRssMb": 124,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 55,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "warmUnchanged": {
+      "wallMs": 691,
+      "cpuS": 0.5,
+      "peakRssMb": 97,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 0,
+      "cached": 0,
+      "unaffected": 55,
+      "selectionRatio": 0
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 190,
+       "cpuS": 0.15,
+       "peakRssMb": 64,
+       "exitCode": 0
+      },
+      "wallMs": 832,
+      "cpuS": 0.49,
+      "peakRssMb": 104,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 50,
+      "selectionRatio": 0.09091
+     },
+     "isolatedRun": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 189,
+       "cpuS": 0.15,
+       "peakRssMb": 64,
+       "exitCode": 0
+      },
+      "wallMs": 2966,
+      "cpuS": 3.93,
+      "peakRssMb": 113,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 50,
+      "selectionRatio": 0.09091
+     },
+     "localizedPlan": {
+      "file": "src/l5/m9.js",
+      "indexUpdate": {
+       "wallMs": 177,
+       "cpuS": 0.15,
+       "peakRssMb": 63,
+       "exitCode": 0
+      },
+      "wallMs": 518,
+      "cpuS": 0.49,
+      "peakRssMb": 95,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 3,
+      "cached": 35,
+      "unaffected": 17,
+      "selectionRatio": 0.05455
+     },
+     "localizedRun": {
+      "file": "src/l5/m9.js",
+      "indexUpdate": {
+       "wallMs": 210,
+       "cpuS": 0.17,
+       "peakRssMb": 64,
+       "exitCode": 0
+      },
+      "wallMs": 3079,
+      "cpuS": 3.42,
+      "peakRssMb": 114,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 3,
+      "cached": 35,
+      "unaffected": 17,
+      "selectionRatio": 0.05455
+     },
+     "moduleRun": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 202,
+       "cpuS": 0.16,
+       "peakRssMb": 64,
+       "exitCode": 0
+      },
+      "wallMs": 11594,
+      "cpuS": 11.78,
+      "peakRssMb": 125,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 19,
+      "cached": 25,
+      "unaffected": 11,
+      "selectionRatio": 0.34545
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 167,
+       "cpuS": 0.15,
+       "peakRssMb": 63,
+       "exitCode": 0
+      },
+      "wallMs": 516,
+      "cpuS": 0.49,
+      "peakRssMb": 96,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 50,
+      "cached": 0,
+      "unaffected": 5,
+      "selectionRatio": 0.90909
+     },
+     "sharedRun": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 205,
+       "cpuS": 0.17,
+       "peakRssMb": 63,
+       "exitCode": 0
+      },
+      "wallMs": 23754,
+      "cpuS": 27.91,
+      "peakRssMb": 146,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 50,
+      "cached": 0,
+      "unaffected": 5,
+      "selectionRatio": 0.90909
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 199,
+       "cpuS": 0.16,
+       "peakRssMb": 63,
+       "exitCode": 0
+      },
+      "wallMs": 843,
+      "cpuS": 0.53,
+      "peakRssMb": 108,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 55,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 169,
+       "cpuS": 0.14,
+       "peakRssMb": 61,
+       "exitCode": 0
+      },
+      "wallMs": 737,
+      "cpuS": 0.48,
+      "peakRssMb": 98,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 55,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 184,
+       "cpuS": 0.17,
+       "peakRssMb": 68,
+       "exitCode": 0
+      },
+      "wallMs": 921,
+      "cpuS": 0.54,
+      "peakRssMb": 102,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1,
+      "cached": 50,
+      "unaffected": 5,
+      "selectionRatio": 0.01818
+     }
+    },
+    "indexFull": {
+     "wallMs": 242,
+     "cpuS": 0.24,
+     "peakRssMb": 68,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   },
+   {
+    "cases": 5541,
+    "testFiles": 255,
+    "modules": 165,
+    "importEdges": 1186,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 700,
+      "cpuS": 0.58,
+      "peakRssMb": 107,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "coldRun": {
+      "wallMs": 120278,
+      "cpuS": 139.45,
+      "peakRssMb": 169,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "warmUnchanged": {
+      "wallMs": 971,
+      "cpuS": 0.6,
+      "peakRssMb": 99,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 0,
+      "cached": 0,
+      "unaffected": 255,
+      "selectionRatio": 0
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 286,
+       "cpuS": 0.3,
+       "peakRssMb": 80,
+       "exitCode": 0
+      },
+      "wallMs": 760,
+      "cpuS": 0.62,
+      "peakRssMb": 100,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 250,
+      "selectionRatio": 0.01961
+     },
+     "isolatedRun": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 254,
+       "cpuS": 0.3,
+       "peakRssMb": 79,
+       "exitCode": 0
+      },
+      "wallMs": 2569,
+      "cpuS": 4.05,
+      "peakRssMb": 121,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 0,
+      "unaffected": 250,
+      "selectionRatio": 0.01961
+     },
+     "localizedPlan": {
+      "file": "src/l5/m31.js",
+      "indexUpdate": {
+       "wallMs": 318,
+       "cpuS": 0.3,
+       "peakRssMb": 80,
+       "exitCode": 0
+      },
+      "wallMs": 660,
+      "cpuS": 0.65,
+      "peakRssMb": 99,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 5,
+      "cached": 87,
+      "unaffected": 163,
+      "selectionRatio": 0.01961
+     },
+     "localizedRun": {
+      "file": "src/l5/m31.js",
+      "indexUpdate": {
+       "wallMs": 232,
+       "cpuS": 0.29,
+       "peakRssMb": 79,
+       "exitCode": 0
+      },
+      "wallMs": 4440,
+      "cpuS": 4.82,
+      "peakRssMb": 117,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 5,
+      "cached": 87,
+      "unaffected": 163,
+      "selectionRatio": 0.01961
+     },
+     "moduleRun": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 280,
+       "cpuS": 0.25,
+       "peakRssMb": 77,
+       "exitCode": 0
+      },
+      "wallMs": 34470,
+      "cpuS": 33.47,
+      "peakRssMb": 140,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 57,
+      "cached": 157,
+      "unaffected": 41,
+      "selectionRatio": 0.22353
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 298,
+       "cpuS": 0.31,
+       "peakRssMb": 79,
+       "exitCode": 0
+      },
+      "wallMs": 926,
+      "cpuS": 0.7,
+      "peakRssMb": 106,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 249,
+      "cached": 1,
+      "unaffected": 5,
+      "selectionRatio": 0.97647
+     },
+     "sharedRun": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 317,
+       "cpuS": 0.29,
+       "peakRssMb": 81,
+       "exitCode": 0
+      },
+      "wallMs": 134550,
+      "cpuS": 135.86,
+      "peakRssMb": 165,
+      "exitCode": 0,
+      "verdict": "PASS",
+      "required": 249,
+      "cached": 1,
+      "unaffected": 5,
+      "selectionRatio": 0.97647
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 272,
+       "cpuS": 0.27,
+       "peakRssMb": 81,
+       "exitCode": 0
+      },
+      "wallMs": 581,
+      "cpuS": 0.57,
+      "peakRssMb": 96,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 239,
+       "cpuS": 0.22,
+       "peakRssMb": 72,
+       "exitCode": 0
+      },
+      "wallMs": 578,
+      "cpuS": 0.61,
+      "peakRssMb": 110,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 255,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 372,
+       "cpuS": 0.34,
+       "peakRssMb": 79,
+       "exitCode": 0
+      },
+      "wallMs": 1154,
+      "cpuS": 0.73,
+      "peakRssMb": 108,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 1,
+      "cached": 249,
+      "unaffected": 6,
+      "selectionRatio": 0.00392
+     }
+    },
+    "indexFull": {
+     "wallMs": 772,
+     "cpuS": 0.55,
+     "peakRssMb": 85,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   },
+   {
+    "cases": 221016,
+    "testFiles": 10005,
+    "modules": 6255,
+    "importEdges": 47240,
+    "scenarios": {
+     "coldPlan": {
+      "wallMs": 6336,
+      "cpuS": 4.28,
+      "peakRssMb": 221,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 10005,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "isolatedPlan": {
+      "file": "src/zone/rate.js",
+      "indexUpdate": {
+       "wallMs": 56067,
+       "cpuS": 24.88,
+       "peakRssMb": 543,
+       "exitCode": 0
+      },
+      "wallMs": 14041,
+      "cpuS": 5.2,
+      "peakRssMb": 244,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 10005,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "localizedPlan": {
+      "file": "src/l5/m1249.js",
+      "indexUpdate": {
+       "wallMs": 48281,
+       "cpuS": 24.32,
+       "peakRssMb": 544,
+       "exitCode": 0
+      },
+      "wallMs": 7037,
+      "cpuS": 5.16,
+      "peakRssMb": 266,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 10005,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "modulePlan": {
+      "file": "src/l3/m0.js",
+      "indexUpdate": {
+       "wallMs": 28721,
+       "cpuS": 24.89,
+       "peakRssMb": 545,
+       "exitCode": 0
+      },
+      "wallMs": 6217,
+      "cpuS": 4.92,
+      "peakRssMb": 271,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 10005,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "sharedPlan": {
+      "file": "src/core/util0.js",
+      "indexUpdate": {
+       "wallMs": 35105,
+       "cpuS": 24.6,
+       "peakRssMb": 560,
+       "exitCode": 0
+      },
+      "wallMs": 8823,
+      "cpuS": 6.17,
+      "peakRssMb": 273,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 10005,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "configPlan": {
+      "file": "vitest.config.js",
+      "indexUpdate": {
+       "wallMs": 28026,
+       "cpuS": 24.24,
+       "peakRssMb": 546,
+       "exitCode": 0
+      },
+      "wallMs": 6138,
+      "cpuS": 4.34,
+      "peakRssMb": 216,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 10005,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "dependencyPlan": {
+      "file": "package.json",
+      "indexUpdate": {
+       "wallMs": 17073,
+       "cpuS": 5.54,
+       "peakRssMb": 294,
+       "exitCode": 0
+      },
+      "wallMs": 10765,
+      "cpuS": 4.2,
+      "peakRssMb": 209,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 10005,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1
+     },
+     "discoveryPlan": {
+      "file": "tests/added.test.js",
+      "indexUpdate": {
+       "wallMs": 164660,
+       "cpuS": 49.19,
+       "peakRssMb": 540,
+       "exitCode": 0
+      },
+      "wallMs": 6697,
+      "cpuS": 4.89,
+      "peakRssMb": 217,
+      "exitCode": 0,
+      "verdict": "PLANNED",
+      "required": 10006,
+      "cached": 0,
+      "unaffected": 0,
+      "selectionRatio": 1.0001
+     }
+    },
+    "indexFull": {
+     "wallMs": 69013,
+     "cpuS": 56.43,
+     "peakRssMb": 634,
+     "exitCode": 0
+    },
+    "gateOpen": true
+   }
+  ],
+  "calibration": {
+   "open": true,
+   "stats": {
+    "evidenceFiles": 1,
+    "comparisons": 35,
+    "errored": 0,
+    "detected": 22,
+    "misses": 0,
+    "kinds": [
+     "contract",
+     "fixture",
+     "function",
+     "shared-core",
+     "test-discovery-config"
+    ]
+   },
+   "reasons": [],
+   "wallMs": 2042135,
+   "snapshotMs": 309
+  },
+  "loadAvgEnd": [
+   55.3,
+   51.3,
+   48.7
+  ]
+ }
+}

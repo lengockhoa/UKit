@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium
 // Batch 41 lane 7, file A — V5-02 auto-Goal activation at first dispatch (rows 222/225/227/228/235).
 // Each row drives the REAL mission goal runtime in its own child process (temp project root +
@@ -104,7 +105,7 @@ describe('b41 lane7 V5-02 auto-Goal activation (file A)', () => {
     // authentic lifecycle evidence: the goal.activate event timestamp against the measured span
     assert.ok(Number.isFinite(s0.activateEventTs) && Number.isFinite(s0.wallStartMs));
     assert.ok(Number.isFinite(s0.activatedMs) && s0.activatedMs > 0);
-    assert.equal(d.clock.agree, true);
+    assert.equal(d.clock.agree, true, JSON.stringify(d.clock));
     assert.ok(Number.isFinite(d.clock.diffMs));
     // environment change: cache state moved cold → warm and the comparator names it
     assert.equal(d.capacity.changed, true);

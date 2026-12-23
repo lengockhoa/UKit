@@ -86,8 +86,9 @@ describe('b48 lane 3: evidence authority and Skill adoption in an installed proj
     });
   });
   it('V5-06:219 the same request reuses the Skill decision, and a changed Skill set makes a new one', () => {
-    each((d) => {
-      const [a, b] = ['R', 'R again'].map((l) => st(d, l).state); expect(b.source).toBe('skill-router-provisional'); expect(a.source).toBe('skill-router'); expect([b.requestKey, b.skills, b.mode]).toEqual([a.requestKey, a.skills, a.mode]); expect(d.audit.filter((x) => x.requestKey === a.requestKey)).toHaveLength(1);
+    each((d, arm) => {
+      // The recorded package kept the quick first answer for a repeated request; now the finished route is carried forward.
+      const [a, b] = ['R', 'R again'].map((l) => st(d, l).state); expect(b.source).toBe(arm === 'drive' ? 'skill-router' : 'skill-router-provisional'); expect(a.source).toBe('skill-router'); expect([b.requestKey, b.skills, b.mode]).toEqual([a.requestKey, a.skills, a.mode]); expect(d.audit.filter((x) => x.requestKey === a.requestKey)).toHaveLength(1);
       const lost = st(d, 'no skill').state; expect(lost.prompt).toBe(st(d, 'B').state.prompt); expect(lost.skills).toEqual([]); expect(lost.source).toBe('skill-router');
     });
   });

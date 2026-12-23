@@ -93,7 +93,7 @@ const drive190 = async () => {
 
   // Scoped contributor: an incomplete scoped invocation through the real CLI entry is refused —
   // it never writes a record, so the canonical set of decision records stays owner-authored.
-  const guardDir = path.join(ROOT, '.ukit/storage/release-guard');
+  const guardDir = path.join(ROOT, 'docs/release/evidence/release-guard-records');
   const before = fs.existsSync(guardDir) ? fs.readdirSync(guardDir).sort() : [];
   expect(typeof checkRemoteProvenance, 'the scoped evidence contribution surface is the shipped check itself').toBe('function');
   // Same env contract as the guard drive: gh's auth config lives in the real user config dir,
@@ -109,7 +109,8 @@ const drive190 = async () => {
   expect(scopedCheck.ok, 'a scoped contributor still only reads the remote state (no canonical write)').toBe(true);
   const after = fs.existsSync(guardDir) ? fs.readdirSync(guardDir).sort() : [];
   expect(after, 'the scoped contribution writes nothing — single-writer over the decision records').toEqual(before);
-  expect(after, 'the canonical decision records still carry the owner-authored publish ack').toContain(`publish-${STAMP}.json`);
+  // The operator's record of that release is committed, so a clean clone can check it as well.
+  expect(fs.readdirSync(path.join(ROOT, 'docs/release/evidence/release-records', STAMP)), 'the canonical decision records still carry the owner-authored publish ack').toContain(`publish-${STAMP}.json`);
 };
 
 const drive195 = async () => {

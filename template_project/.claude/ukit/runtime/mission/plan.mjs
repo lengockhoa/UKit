@@ -20,11 +20,11 @@
 //   intendMutation({..., id, action, target?}) / confirmMutation({..., id, outcome, ref?})
 //        side effects (commit/tag/publish/upload) are recorded as intent BEFORE execution and receipt AFTER. An intent
 //        without a receipt is UNKNOWN: nextStep demands reconciliation against the real target, never a replay.
-//        intendMutation refuses on owner STOP, an unreconciled intent, or an already-succeeded id (no replay). Intent and
+//        intendMutation refuses on owner STOP, an effect the owner's prompts forbid, an unreconciled intent, or an already-succeeded id (no replay). Intent and
 //        receipt are keyed on id+attempt (racing duplicates collapse to one); the intent records the candidate it was made
 //        on and, for a session caller, its producer {session, generation?} (receipt: receiptBy).
 //   recordDecision({..., id, decision, scope?, rejected?, taskId?, reqId?, candidate?})   scoped decisions incl. rejected (binds the task revision)
-//   decisionValidity({projectRoot, missionId}) -> [{id, valid, reasons}]   stale after candidate / task-revision / requirement change
+//   decisionValidity({projectRoot, missionId, decisionScope?}) -> [{id, valid, reasons}]   stale after candidate / task-revision / requirement change
 //        experiments; bound to the task/requirement it serves and the candidate it was made on (default: current), so a
 //        later candidate change marks it stale (read-time) instead of silently reusing it.
 //   recordRelease({..., version, tag?, gitHead?, gitTags?, integrity?, candidate?, verifiedRef?, consumerRef?})   idempotent per version+tag;
@@ -33,7 +33,9 @@
 //   grantRelease({..., action, version, candidate?, by?, channel?})  V5-14 candidate-bound grant (evidence kind
 //        'release-grant', ref '<action>@<version>' = latest channel, '<action>@<version>#<channel>' = that dist-tag only).
 //        Required only when the plan's releaseGates name 'release-grant'; a grant for another version, action, channel or
-//        candidate never authorizes this one.
+//        candidate never authorizes this one. An identical standing grant is reused ({ok, reused}), not recorded twice.
+//   releaseAuthority(state, {action?, version, candidate?, channel?}) -> {reuse, grant, differs[]}   exact-match reuse
+//   setPlan exclusions[]/effects[]   side effects the task must not / may cause; intendMutation and guardCommand refuse the rest
 //   proposeExpansion({..., id, title, evidence?, modules?, value?, scope?}) / decideExpansion({..., id, decision})
 //        V5-15 optional broader work found mid-task. A proposal never enters milestones, nextStep or closure (the
 //        accepted scope is not held open); only an owner 'accepted' decision appends it as milestone 'x-<id>'.
@@ -68,8 +70,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
-import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile } from './store.mjs';
-import { listPrompts } from './journal.mjs';
+import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, readScopeRef, missionDir, writeJsonAtomicFile } from './store.mjs';
+import { listPrompts, readPromptText } from './journal.mjs';
+import { bannedEffect, commandEffects, standingEffectBans } from './effect-ban.mjs';
 import { classifyKind } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
@@ -94,7 +97,7 @@ const nonce = () => `${Date.now()}:${crypto.randomBytes(4).toString('hex')}`;
 async function planFence(a = {}) {
   if (!a?.sessionKey) return null;
   const gate = await guardController({ projectRoot: a.projectRoot, missionId: a.missionId, sessionKey: a.sessionKey, generation: a.controllerGeneration ?? null });
-  return gate.ok ? null : { ok: false, reason: gate.reason, controllerHeld: true };
+  return gate.ok ? null : { ok: false, reason: gate.reason, controllerHeld: true, ...(gate.holder ? { holder: gate.holder } : {}) };
 }
 
 // Written only by an explicit command, never inside a hook deadline: they wait out other sessions' writes instead of
@@ -106,7 +109,7 @@ async function emit(projectRoot, missionId, kind, data) {
   return { ok: Boolean(r?.ok), reason: r?.reason };
 }
 
-export async function setPlan({ projectRoot, missionId, objective, scope = '', revision, milestones = [], maxJobAttempts, releaseGates, roleSignals, roleFlow, sessionKey = null, controllerGeneration = null } = {}) {
+export async function setPlan({ projectRoot, missionId, objective, scope = '', revision, milestones = [], maxJobAttempts, releaseGates, roleSignals, roleFlow, exclusions, effects, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!objective || !Array.isArray(milestones)) return { ok: false, reason: 'invalid' };
   const ms = milestones.filter((m) => m && m.id).slice(0, 40).map((m) => ({
@@ -118,8 +121,11 @@ export async function setPlan({ projectRoot, missionId, objective, scope = '', r
     v: PLAN_VERSION, objective: clean(objective, 600), scope: clean(scope, 600),
     revision: Number.isFinite(revision) ? revision : null, milestones: ms,
     maxJobAttempts: Number.isInteger(maxJobAttempts) && maxJobAttempts > 0 ? maxJobAttempts : DEFAULT_MAX_JOB_ATTEMPTS,
-    releaseGates: Array.isArray(releaseGates) && releaseGates.length ? releaseGates.slice(0, 8).map((g) => clean(g, 40)) : null,
+    releaseGates: Array.isArray(releaseGates) && releaseGates.length ? releaseGates.slice(0, 8).map((g) => clean(g && typeof g === 'object' ? g.id ?? g.kind ?? g.title : g, 40)).filter(Boolean) : null, // a gate written as {id, title} is known by its id
     roleFlow: roleSignals ? selectRoleFlow(roleSignals) : sanitizeRoleFlow(roleFlow), // V5-05: persisted so restore shows it
+    // V5-15:045: what the task must not touch, and the side effects it is authorized to cause (absent = undeclared = no limit).
+    ...(Array.isArray(exclusions) ? { exclusions: exclusions.slice(0, 20).map((x) => clean(x, 160)).filter(Boolean) } : {}),
+    ...(Array.isArray(effects) ? { effects: effects.slice(0, 12).map((x) => clean(x, 40).toLowerCase()).filter(Boolean) } : {}),
   });
 }
 export async function updateMilestone({ projectRoot, missionId, id, status, note, evidenceRefs, sessionKey = null, controllerGeneration = null } = {}) {
@@ -142,14 +148,14 @@ export async function setCandidate({ projectRoot, missionId, id, version = '', r
   // `by` names the session that set the candidate (its evidence owner), like evidence/intent/receipt records.
   return emit(projectRoot, missionId, 'candidate.set', { id: clean(id, 80), version: clean(version, 40), ref: clean(ref, 200), ...byOf(projectRoot, missionId, sessionKey, actor) });
 }
-export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', candidate, sessionKey = null, actor = null, controllerGeneration = null } = {}) {
+export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', command = '', candidate, sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!kind || !ref) return { ok: false, reason: 'invalid' };
   // V5-08: evidence written by a session keeps its producer (session + controller generation when a lease is held), so
   // results of a prior controller stay distinguishable from the current one's after a takeover.
   const lease = sessionKey ? controllerStatus(projectRoot, missionId) : null;
   const by = sessionKey ? { session: clean(actor || sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
-  return emit(projectRoot, missionId, 'evidence.add', { kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), candidate: candidate === undefined ? null : clean(candidate, 80), ...(by ? { by } : {}) });
+  return emit(projectRoot, missionId, 'evidence.add', { kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), ...(command ? { command: clean(command, 160) } : {}), candidate: candidate === undefined ? null : clean(candidate, 80), ...(by ? { by } : {}) });
 }
 // V5-05 #190: a team role (BA/Tester/Implement/QC) contributes evidence for its own scope. It lands in st.roleEvidence only:
 // the plan evidence, milestones, candidate, gates and next action stay the Director's, who adopts a contribution with
@@ -247,7 +253,7 @@ export async function recordRelease({ projectRoot, missionId, version, tag = 'la
   const st = readPlan(projectRoot, missionId);
   const prev = st?.releases.find((r) => r.version === version && r.tag === tag);
   if (prev && (prev.verifiedRef || !verifiedRef) && (prev.consumerRef || !consumerRef)) return { ok: true, duplicate: true };
-  return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), gitTags: (Array.isArray(gitTags) && gitTags.length ? gitTags : (prev?.gitTags || [])).map((t) => clean(t, 80)).filter(Boolean).slice(0, 8), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef || prev?.verifiedRef || '', 200), consumerRef: clean(consumerRef || prev?.consumerRef || '', 200) });
+  return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), gitTags: (Array.isArray(gitTags) && gitTags.length ? gitTags : (prev?.gitTags || [])).map((t) => clean(t, 80)).filter(Boolean).slice(0, 8), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef || prev?.verifiedRef || '', 200), consumerRef: clean(consumerRef || prev?.consumerRef || '', 200), ...(prev?.scopeRef ? { scopeRef: prev.scopeRef } : workOrderOf(projectRoot, missionId, sessionKey)) });
 }
 export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '', sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -257,13 +263,21 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
   const prev = st?.mutations.find((m) => m.id === id);
   if (prev?.status === 'success') return { ok: false, reason: 'already-done' };
   if (prev?.status === 'unknown') return { ok: false, reason: 'unreconciled-intent' };
+  { const scope = effectAuthority(st, action, target); if (!scope.ok) return scope; }
+  { const said = bannedEffect(ownerEffectBans(projectRoot, missionId), [effectOf(action)]); if (said) return { ok: false, reason: 'owner-prohibited', effect: said.effect, detail: `${said.promptId}: "${said.text}"` }; }
   // V5-10: the intent is keyed on id+attempt, so racing intents for the same effect collapse in the store's locked dedupe
   // (one intent, never two replays); it names the candidate it was made on and the session/controller that owns it.
   const mid = clean(id, 80);
   const attempt = (Number(prev?.attempt) || (prev ? 1 : 0)) + 1;
-  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.intent', dedupeKey: `mutation.intent:${mid}:${attempt}`, data: { id: mid, action: clean(action, 200), target: clean(target, 200), head: clean(head, 64), attempt, candidate: st?.candidate?.id || '', ...byOf(projectRoot, missionId, sessionKey, actor) } });
+  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.intent', dedupeKey: `mutation.intent:${mid}:${attempt}`, data: { id: mid, action: clean(action, 200), target: clean(target, 200), head: clean(head, 64), attempt, candidate: st?.candidate?.id || '', ...workOrderOf(projectRoot, missionId, sessionKey), ...byOf(projectRoot, missionId, sessionKey, actor) } });
   if (r?.duplicate) return { ok: false, reason: 'unreconciled-intent' };
   return { ok: Boolean(r?.ok), reason: r?.reason, attempt };
+}
+// V5-10: the requirement and owner prompt an effect was made for (the session's work order in this mission), on the
+// record itself, so an artifact, publish or consumer record can be followed back without reading prose.
+function workOrderOf(projectRoot, missionId, sessionKey) {
+  const s = sessionKey ? readScopeRef(projectRoot, sessionKey) : null;
+  return s?.missionId === missionId ? { scopeRef: { promptId: s.promptId, requirements: s.requirements || [], tasks: s.tasks || [] } } : {};
 }
 // Producer attribution for plan writes made by a session: session + controller generation when it holds the lease.
 // `actor` is the host session behind a call that addressed no session (Claude Code exports its id to the shell).
@@ -284,14 +298,14 @@ export async function confirmMutation({ projectRoot, missionId, id, outcome, ref
     return prev.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${prev.status}` };
   }
   // Keyed on id+attempt: of two racing receipts for one intent exactly one is applied; the loser sees the settled status.
-  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.receipt', dedupeKey: `mutation.receipt:${prev.id}:${Number(prev.attempt) || 1}`, data: { id: prev.id, outcome, ref: clean(ref, 200), ...byOf(projectRoot, missionId, sessionKey, actor) } });
+  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.receipt', dedupeKey: `mutation.receipt:${prev.id}:${Number(prev.attempt) || 1}`, data: { id: prev.id, outcome, ref: clean(ref, 200), ...workOrderOf(projectRoot, missionId, sessionKey), ...byOf(projectRoot, missionId, sessionKey, actor) } });
   if (r?.duplicate) {
     const now = readPlan(projectRoot, missionId)?.mutations.find((m) => m.id === prev.id);
     return now?.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${now?.status || 'unknown'}` };
   }
   return { ok: Boolean(r?.ok), reason: r?.reason };
 }
-export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false, taskId = '', reqId = '', candidate, sessionKey = null, controllerGeneration = null } = {}) {
+export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false, taskId = '', reqId = '', candidate, files = [], decisionScope = null, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !decision) return { ok: false, reason: 'invalid' };
   // V5-12/V5-04: a decision whose validity depends on the task, requirement and candidate names them.
@@ -303,16 +317,24 @@ export async function recordDecision({ projectRoot, missionId, id, decision, sco
   const boundTask = taskId || prev?.taskId || '';
   let taskRev = null;
   if (boundTask) { try { const g = await loadGraph({ projectRoot, missionId }); const t = g.state.tasks[boundTask]; if (t) taskRev = taskRevision(t); } catch { /* unbound */ } }
-  return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true, ...(taskId ? { taskId: clean(taskId, 40) } : {}), ...(reqId ? { reqId: clean(reqId, 40) } : {}), ...(cand ? { candidate: cand } : {}), ...(taskRev ? { taskRev } : {}) });
+  // The files a change was chosen for: recording it again without naming them reassesses the same ones.
+  const over = files.length ? files : (prev?.basis?.files || []).map((f) => f.file);
+  // `decisionScope` is the ./decision-scope.mjs module, handed in by the caller: it reads the code index (and so the index settings),
+  // which this module must not do itself. Without it named files are refused and an earlier basis is kept as it was.
+  if (files.length && !decisionScope) return { ok: false, reason: 'scope-reader-missing' };
+  const basis = over.length ? (decisionScope ? await decisionScope.scopeOf({ projectRoot, files: over, plan: cur }) : prev.basis) : null;
+  if (basis?.error) return { ok: false, reason: basis.error };
+  return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true, ...(taskId ? { taskId: clean(taskId, 40) } : {}), ...(reqId ? { reqId: clean(reqId, 40) } : {}), ...(cand ? { candidate: cand } : {}), ...(taskRev ? { taskRev } : {}), ...(basis ? { basis } : {}) });
 }
 // Validity of every decision against the CURRENT candidate, task revision and requirement (the inputs its validity depends on).
-// -> [{id, valid, reasons: ['candidate-changed'|'task-revised'|'task-cancelled'|'requirement-not-live']}]
-export async function decisionValidity({ projectRoot, missionId } = {}) {
+// -> [{id, valid, reasons: ['candidate-changed'|'task-revised'|'task-cancelled'|'requirement-not-live'|'callers-added: ...'|'behavior-added: ...'|'authority-widened: ...']}]
+export async function decisionValidity({ projectRoot, missionId, decisionScope = null } = {}) {
   const st = readPlan(projectRoot, missionId);
   if (!st) return [];
   let g = null;
   try { g = await loadGraph({ projectRoot, missionId }); } catch { /* candidate-only */ }
-  return st.decisions.map((d) => {
+  const cache = {}; const out = [];
+  for (const d of st.decisions) {
     const reasons = [];
     if (d.stale) reasons.push('candidate-changed');
     const t = d.taskId ? g?.state.tasks[d.taskId] : null;
@@ -320,22 +342,29 @@ export async function decisionValidity({ projectRoot, missionId } = {}) {
     if (t && t.status === 'cancelled') reasons.push('task-cancelled');
     const r = d.reqId ? g?.state.reqs[d.reqId] : null;
     if (d.reqId && g && Object.keys(g.state.reqs).length && (!r || (r.status !== 'active' && r.status !== 'conflict'))) reasons.push('requirement-not-live');
-    return { id: d.id, valid: reasons.length === 0, reasons };
-  });
+    if (!d.rejected && decisionScope) reasons.push(...await decisionScope.expansionOf({ projectRoot, decision: d, plan: st, cache }));
+    out.push({ id: d.id, valid: reasons.length === 0, reasons });
+  }
+  return out;
 }
+const noPlan = (projectRoot, missionId) => { const st = readPlan(projectRoot, missionId); return !st || Boolean(st.implicit); };
 export async function grantRelease({ projectRoot, missionId, action = 'publish', version, candidate, by = '', channel = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!version || !action) return { ok: false, reason: 'invalid' };
-  if (projectRoot && missionId && !readPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' }; // a plan-less fold drops it
+  if (projectRoot && missionId && noPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' }; // a plan-less fold drops it
   // V5-07 #471: a grant may name the intended dist-tag channel ('<action>@<version>#<channel>'); without one it covers 'latest' only.
   const ch = clean(channel, 40);
+  // V5-16:469: the exact authority already stands -> reuse it, nothing new is recorded or asked for.
+  const st = projectRoot && missionId ? readPlan(projectRoot, missionId) : null;
+  const held = releaseAuthority(st, { action, version, channel: ch, ...(candidate === undefined ? {} : { candidate }) });
+  if (held.reuse && held.candidate) return { ok: true, reused: true, grant: held.grant };
   return addEvidence({ projectRoot, missionId, sessionKey, kind: 'release-grant', ref: `${clean(action, 40)}@${clean(version, 40)}${ch && ch !== 'latest' ? `#${ch}` : ''}`, summary: by ? `granted by ${by}` : '', candidate });
 }
 const EXPANSION_DECISIONS = new Set(['accepted', 'declined']);
 export async function proposeExpansion({ projectRoot, missionId, id, title, evidence = '', modules = [], value = '', scope = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !title) return { ok: false, reason: 'invalid' };
-  if (projectRoot && missionId && !readPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' };
+  if (projectRoot && missionId && noPlan(projectRoot, missionId)) return { ok: false, reason: 'no-plan' };
   return emit(projectRoot, missionId, 'expansion.propose', { id: clean(id, 40), title: clean(title, 160), evidence: clean(evidence, 400), modules: (Array.isArray(modules) ? modules : []).slice(0, 20).map((m) => clean(m, 120)).filter(Boolean), value: clean(value, 240), scope: clean(scope, 240) });
 }
 export async function decideExpansion({ projectRoot, missionId, id, decision, sessionKey = null, controllerGeneration = null } = {}) {
@@ -407,8 +436,33 @@ export function missionOwnerStopFor(projectRoot, sessionIds = []) {
   } catch { /* fail-open */ }
   return false;
 }
+// True only when this session's journal holds the STOP and, after both it and `ts`, an owner order that lifts it.
+export function ownerResumedAfter(projectRoot, sessionId, ts) {
+  const mid = readActive(projectRoot)?.sessions?.[String(sessionId).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80)]?.missionId;
+  const at = +new Date(ts);
+  if (!mid || !Number.isFinite(at)) return false;
+  const users = listPrompts(projectRoot, mid).filter((p) => p.origin === 'user');
+  const stop = users.findLastIndex((p) => p.ownerStop);
+  return stop >= 0 && users.slice(stop + 1).some((p) => +new Date(p.ts) > at && !keepsOwnerStop(p.text));
+}
+// The standing STOP with the session and engine it was given in (a refusal in another session names its owner).
+export function standingStopOf(projectRoot, missionId) {
+  try {
+    const all = listPrompts(projectRoot, missionId);
+    const s = standingOwnerStop(all);
+    const p = s && all.find((x) => x.promptId === s.promptId);
+    return p ? { promptId: p.promptId, sessionKey: p.sessionKey || null, engine: p.engine || null, ts: p.ts ?? null } : null;
+  } catch { return null; }
+}
 function lastOwnerStop(projectRoot, missionId) {
   try { return standingOwnerStop(listPrompts(projectRoot, missionId)); } catch { return null; }
+}
+
+/** Effects (commit/push/tag/publish) the owner's own prompts still forbid in this mission: effect-ban.mjs. Fail-open. */
+export function ownerEffectBans(projectRoot, missionId) {
+  try {
+    return standingEffectBans(listPrompts(projectRoot, missionId).map((p) => (p.truncated ? { ...p, text: readPromptText(projectRoot, missionId, p).text } : p)));
+  } catch { return {}; }
 }
 
 // Bounded expansion list: only undecided/declined entries are evicted (oldest first); an accepted one backs its x-<id> milestone.
@@ -425,6 +479,17 @@ function keepAccepted(ms, prev) {
   return [...ms, ...kept];
 }
 
+// The evidence list is bounded, but a long run of unrelated results must not push out proof that still counts (V5-14):
+// a row goes first when a later row says the same (kind, candidate, outcome - and ref for a grant); only then the oldest.
+const EVIDENCE_CAP = 60;
+const evidenceKey = (x) => JSON.stringify([x.kind, x.candidate, x.ok, x.kind === 'release-grant' ? x.ref : '']);
+function capEvidence(rows) {
+  if (rows.length <= EVIDENCE_CAP) return rows;
+  const last = new Map(rows.map((x, i) => [evidenceKey(x), i]));
+  const drop = rows.findIndex((x, i) => last.get(evidenceKey(x)) !== i);
+  return rows.filter((_, i) => i !== Math.max(drop, 0));
+}
+
 // Raw (time-independent, serializable) fold step: applies events in seq order to `st` (null = no plan yet) and returns it.
 // Pure and incremental: applying events to a state equals folding the whole log (the cached plan fold relies on this).
 function applyPlanEvents(st, events) {
@@ -436,11 +501,14 @@ function applyPlanEvents(st, events) {
         v: PLAN_VERSION, objective: d.objective, scope: d.scope, revision: d.revision ?? ((prev?.revision || 0) + 1),
         milestones: keepAccepted((d.milestones || []).map((m) => ({ ...m, evidenceRefs: [] })), prev), maxJobAttempts: d.maxJobAttempts || DEFAULT_MAX_JOB_ATTEMPTS,
         releaseGates: d.releaseGates || prev?.releaseGates || DEFAULT_RELEASE_GATES, mutations: prev?.mutations || [], decisions: prev?.decisions || {}, suspended: null, roleFlow: d.roleFlow || prev?.roleFlow || null,
+        exclusions: d.exclusions || prev?.exclusions || [], effects: d.effects || prev?.effects || null,
         candidate: prev?.candidate || null, candidates: prev?.candidates || [], evidence: prev?.evidence || [], jobs: prev?.jobs || [],
         releases: prev?.releases || [], expansions: prev?.expansions || [], roleEvidence: prev?.roleEvidence || [], next: prev?.next || null, lastVerified: prev?.lastVerified || null, trace: prev?.trace || [], blockers: prev?.blockers || {}, updatedAt: e.ts,
       };
       continue;
     }
+    // V5-08: a side effect begun before any plan was set still has to be reconciled after a crash: it opens an implicit plan without milestones, which sets no release gates and admits no scope.
+    if (!st && e.kind === 'mutation.intent') st = { v: PLAN_VERSION, implicit: true, objective: 'side effects of this task', scope: '', revision: 0, milestones: [], maxJobAttempts: DEFAULT_MAX_JOB_ATTEMPTS, releaseGates: DEFAULT_RELEASE_GATES, mutations: [], decisions: {}, suspended: null, roleFlow: null, candidate: null, candidates: [], evidence: [], jobs: [], releases: [], expansions: [], next: null, lastVerified: null, trace: [], blockers: {}, updatedAt: e.ts };
     if (!st) continue;
     // A role contribution is folded on its own list and touches no Director-owned field (not even suspended/updatedAt).
     if (e.kind === 'evidence.role') { st.roleEvidence = [...(st.roleEvidence || []), { ...d, ts: e.ts }].slice(-20); continue; }
@@ -456,9 +524,11 @@ function applyPlanEvents(st, events) {
       }
       case 'candidate.set':
         if (st.candidate?.id !== d.id) { if (st.candidate) st.candidates = [...st.candidates, st.candidate].slice(-8); st.candidate = { id: d.id, version: d.version, ref: d.ref, ts: e.ts }; }
+        // V5-14: the same candidate given another version (or ref) is corrected in place, so a grant for the old version stops matching.
+        else if ((d.version && d.version !== st.candidate.version) || (d.ref && d.ref !== st.candidate.ref)) st.candidate = { ...st.candidate, version: d.version || st.candidate.version, ref: d.ref || st.candidate.ref };
         break;
       case 'evidence.add':
-        st.evidence = [...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ...(d.by ? { by: d.by } : {}), ts: e.ts }].slice(-60);
+        st.evidence = capEvidence([...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, ...(d.command ? { command: d.command } : {}), candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ...(d.by ? { by: d.by } : {}), ts: e.ts }]);
         break;
       case 'job.start': st.jobs = [...st.jobs, { ...d, status: 'running' }].slice(-40); break;
       case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; if (d.reported) j.reported = d.reported; if (d.scope) j.executedScope = d.scope; if (d.scopeMismatch) j.scopeMismatch = d.scopeMismatch; if (d.scopeUnverified) j.executedScope = 'unknown'; if (d.candidateMismatch) j.candidateMismatch = d.candidateMismatch; if (d.ownerMismatch) j.ownerMismatch = d.ownerMismatch; if (d.commandMismatch) j.commandMismatch = d.commandMismatch; } break; }
@@ -474,19 +544,19 @@ function applyPlanEvents(st, events) {
       }
       case 'mutation.intent': {
         const rest = st.mutations.filter((m) => m.id !== d.id);
-        st.mutations = [...rest, { id: d.id, action: d.action, target: d.target, head: d.head || '', status: 'unknown', ts: e.ts, ...(d.attempt ? { attempt: d.attempt } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(d.by ? { by: d.by } : {}) }].slice(-40);
+        st.mutations = [...rest, { id: d.id, action: d.action, target: d.target, head: d.head || '', status: 'unknown', ts: e.ts, ...(d.attempt ? { attempt: d.attempt } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(d.scopeRef ? { scopeRef: d.scopeRef } : {}), ...(d.by ? { by: d.by } : {}) }].slice(-40);
         break;
       }
       case 'mutation.receipt': {
         const m = st.mutations.find((x) => x.id === d.id);
-        if (m && m.status === 'unknown') { m.status = d.outcome; m.ref = d.ref; m.endedAt = e.ts; if (d.by) m.receiptBy = d.by; }
+        if (m && m.status === 'unknown') { m.status = d.outcome; m.ref = d.ref; m.endedAt = e.ts; if (d.by) m.receiptBy = d.by; if (d.scopeRef) m.receiptScopeRef = d.scopeRef; }
         break;
       }
       case 'decision.record': {
         // V5-07 #98: changing an existing decision keeps its requirement, task and scope references unless new ones are given.
         const p = st.decisions[d.id];
         const taskId = d.taskId || p?.taskId; const reqId = d.reqId || p?.reqId;
-        st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope || p?.scope || '', rejected: d.rejected, ...(taskId ? { taskId } : {}), ...(reqId ? { reqId } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(d.taskRev ? { taskRev: d.taskRev } : {}), ...(p ? { revisedFrom: p.decision } : {}), ts: e.ts } };
+        st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope || p?.scope || '', rejected: d.rejected, ...(taskId ? { taskId } : {}), ...(reqId ? { reqId } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(d.taskRev ? { taskRev: d.taskRev } : {}), ...(d.basis ? { basis: d.basis } : {}), ...(p ? { revisedFrom: p.decision } : {}), ts: e.ts } };
         break;
       }
       case 'next.set':
@@ -548,7 +618,7 @@ export function foldPlan(events, { now = Date.now() } = {}) {
 // Cached raw fold (plan-fold.json = {v, seq, anchorId, state}): only events after `seq` are read (bounded tail read).
 // Valid only when the event at `seq` is still the one the snapshot was built from; anything doubtful rebuilds from the
 // log. Written without the mission lock (atomic tmp+rename): a racing writer can only leave an older, still-valid snapshot.
-const PLAN_FOLD_VERSION = 3; // 2: st.trace (cold rebuild so older snapshots gain the full trace)
+const PLAN_FOLD_VERSION = 3; // 2: st.trace (cold rebuild so older snapshots gain the full trace) · 3: capEvidence keeps gate proof
 const PLAN_KINDS = new Set(PLAN_KIND_LIST);
 const RECEIPT_TAIL_MAX = 64;
 const planFoldFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, missionId), 'plan-fold.json');
@@ -570,7 +640,7 @@ function contiguousAfter(events, fromSeq) {
   return true;
 }
 
-function rawPlanCached(projectRoot, missionId) {
+function rawPlanCached(projectRoot, missionId, { persist = true } = {}) {
   const file = planFoldFile(projectRoot, missionId);
   let snap = null;
   try { snap = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none */ }
@@ -596,7 +666,7 @@ function rawPlanCached(projectRoot, missionId) {
   // Persist only when no segment rotated during the read (otherwise a missed segment could be cached forever).
   const sigAfter = segmentSig(projectRoot, missionId);
   if (seq > 0 && typeof anchorId === 'string' && sigBefore !== null && sigBefore === sigAfter) {
-    try { writeJsonAtomicFile(file, { v: PLAN_FOLD_VERSION, seq, anchorId, state: st }); } catch { /* cache is best effort */ }
+    if (persist) try { writeJsonAtomicFile(file, { v: PLAN_FOLD_VERSION, seq, anchorId, state: st }); } catch { /* cache is best effort */ }
   } else if (trusted && sigBefore !== sigAfter) {
     // The warm read raced a rotation: answer from a full fold instead of a possibly incomplete tail.
     return applyPlanEvents(null, readEventsOfKinds(projectRoot, missionId, PLAN_KIND_LIST));
@@ -606,9 +676,9 @@ function rawPlanCached(projectRoot, missionId) {
 
 export const _planFoldFile = planFoldFile;
 
-export function readPlan(projectRoot, missionId, { now = Date.now() } = {}) {
+export function readPlan(projectRoot, missionId, { now = Date.now(), persist = true } = {}) {
   try {
-    const st = finalizePlan(rawPlanCached(projectRoot, missionId), now);
+    const st = finalizePlan(rawPlanCached(projectRoot, missionId, { persist }), now);
     if (!st) return null;
     st.ownerStop = lastOwnerStop(projectRoot, missionId);
     return st;
@@ -682,7 +752,45 @@ export function nextStep(st) {
 }
 
 // A grant ref '<action>@<version>' covers the latest channel; '<action>@<version>#<channel>' covers exactly that channel.
-const grantRef = (version, channel) => (channel && channel !== 'latest' ? `publish@${version}#${channel}` : `publish@${version}`);
+const grantRef = (version, channel, action = 'publish') => `${clean(action, 40)}@${clean(version, 40)}${channel && channel !== 'latest' ? `#${clean(channel, 40)}` : ''}`;
+function parseGrant(x) {
+  const m = /^([^@]*)@([^#]*)(?:#(.*))?$/.exec(String(x.ref || ''));
+  return m ? { action: m[1], version: m[2], channel: m[3] || 'latest', candidate: x.candidate || '' } : null;
+}
+// V5-16:469 / V5-01:469: the one place that decides whether a recorded release authority covers a request. It is reused
+// only when action, version, candidate and channel ALL match; otherwise `differs` names what the closest grant is bound to
+// instead. A failed (revoked) record of the same scope that is newer than the grant withdraws it.
+export function releaseAuthority(st, { action = 'publish', version, candidate, channel = 'latest' } = {}) {
+  const want = { action: clean(action, 40), version: clean(version, 40), candidate: clean(candidate ?? st?.candidate?.id ?? '', 80), channel: clean(channel, 40) || 'latest' };
+  let best = null; let revoked = false;
+  for (const x of [...(st?.evidence || [])].reverse()) {
+    if (x.kind !== 'release-grant') continue;
+    const g = parseGrant(x);
+    if (!g) continue;
+    const differs = ['action', 'version', 'candidate', 'channel'].filter((k) => g[k] !== want[k]);
+    if (!x.ok) { if (!differs.length && !best?.reuse) revoked = true; continue; }
+    if (!differs.length && !revoked) return { reuse: true, ...want, grant: x, differs: [] };
+    if (differs.length && (!best || differs.length < best.differs.length)) best = { grant: x, differs };
+  }
+  return { reuse: false, ...want, grant: best?.grant || null, differs: revoked ? ['revoked'] : best?.differs || ['none-recorded'] };
+}
+
+// V5-15:045 / :035: a plan that declares exclusions or effects binds the side effects recorded or guarded under it. The
+// effect is the git verb or 'publish' when the action is such a command, else the action's first word.
+export function effectOf(action) {
+  const text = String(action ?? '');
+  const hit = SIDE_EFFECT.map(([re, kind]) => [re.exec(text), kind]).find(([m]) => m);
+  return hit ? (hit[1] === 'git' ? hit[0][1] : 'publish') : clean(text, 200).split(/[\s@:]/)[0].toLowerCase();
+}
+export function effectAuthority(st, action, target = '') {
+  const effect = effectOf(action);
+  const to = clean(target, 200);
+  const hit = (st?.exclusions || []).find((x) => x.toLowerCase() === effect || (to && (to === x || to.startsWith(x.endsWith('/') ? x : `${x}/`))));
+  if (hit) return { ok: false, reason: 'excluded', effect, detail: hit };
+  if (st?.effects && !st.effects.includes(effect)) return { ok: false, reason: 'effect-not-authorized', effect, detail: st.effects.join(', ') || 'none' };
+  return { ok: true, effect };
+}
+
 export function publishDecision(st, { version, registryVersion, requiredEvidence, channel = 'latest' } = {}) {
   if (!st || !version) return { decision: 'not-eligible', missing: ['plan'] };
   const rel = st.releases.find((r) => r.version === version);
@@ -693,10 +801,10 @@ export function publishDecision(st, { version, registryVersion, requiredEvidence
   if (st.ownerStop) return { decision: 'stopped', missing: [] };
   requiredEvidence = requiredEvidence || st.releaseGates || DEFAULT_RELEASE_GATES;
   const cur = st.candidate?.id || '';
-  // A release grant authorizes one action on one version of one candidate (V5-14): ref must be publish@<version>.
-  const want = grantRef(version, channel);
-  const fits = (x, k) => x.kind === k && x.ok && !x.stale && x.candidate === cur && (k !== 'release-grant' || x.ref === want);
-  const missing = requiredEvidence.filter((k) => !st.evidence.some((x) => fits(x, k)));
+  // A release grant authorizes one action on one version of one candidate (V5-14): releaseAuthority.
+  const missing = requiredEvidence.filter((k) => (k === 'release-grant'
+    ? !releaseAuthority(st, { version, channel }).reuse
+    : !st.evidence.some((x) => x.kind === k && x.ok && !x.stale && x.candidate === cur)));
   if (!cur) missing.unshift('candidate');
   return { decision: missing.length ? 'not-eligible' : 'eligible', missing };
 }
@@ -714,6 +822,15 @@ export function explainMissing(st, { version, requiredEvidence, channel = 'lates
     if (old.length) return `${k}: bound to superseded candidate ${String(old[old.length - 1].candidate).slice(0, 24)}, current is ${cur.slice(0, 24) || 'none'}`;
     if (other.length) return `${k}: granted for ${other[other.length - 1].ref}, not ${want}`;
     return `${k}: none recorded`;
+  });
+}
+
+/** V5-09: the lines a refused publish prints - each unmet gate, why its proof does not count, and the session that produced that proof. */
+export function explainRefusal(st, command, missing = [], configChannel = null) {
+  const ch = publishChannel(String(command ?? ''), configChannel);
+  return explainMissing(st, { version: st?.candidate?.version, channel: ch.ok ? ch.channel : 'latest' }).filter((w) => missing.some((k) => w.startsWith(`${k}:`))).map((w) => {
+    const by = st.evidence.filter((x) => x.kind === w.slice(0, w.indexOf(':')) && x.by?.session).at(-1)?.by.session;
+    return by ? `${w} (last recorded by session ${by})` : w;
   });
 }
 
@@ -769,14 +886,22 @@ export function publishChannel(command, configChannel = null) {
   if (configChannel) return TAG_VALUE.test(configChannel) ? { ok: true, channel: configChannel, source: 'config' } : { ok: false, detail: 'configured default tag is not literal' };
   return { ok: true, channel: 'latest', source: 'default' };
 }
-export function guardCommand(command, { st = null, stop = false, configChannel = null } = {}) {
+export function guardCommand(command, { st = null, stop = false, configChannel = null, bans = null } = {}) {
   const text = String(command ?? '');
   const hit = SIDE_EFFECT.find(([re]) => re.test(text));
   if (!hit) return { allowed: true, kind: null };
   if (stop || st?.ownerStop) return { allowed: false, kind: hit[1], reason: 'owner-stop' };
+  { // every side effect in a compound command is checked against the plan's own exclusions and authorized effects
+    for (const [re, kind] of SIDE_EFFECT) for (const m of text.matchAll(new RegExp(re.source, 'g'))) {
+      const scope = effectAuthority(st, kind === 'git' ? `git ${m[1]}` : 'npm publish');
+      if (!scope.ok) return { allowed: false, kind, reason: scope.reason, effect: scope.effect, detail: scope.detail };
+    }
+  }
+  const said = bannedEffect(bans, commandEffects(text));
+  if (said) return { allowed: false, kind: hit[1], reason: 'owner-prohibited', effect: said.effect, promptId: said.promptId, detail: said.text };
   if (hit[1] === 'publish') {
     const ch = publishChannel(text, configChannel);
-    if (st) {
+    if (st && !st.implicit) {
       // Channel-independent gates are reported first so their diagnostics never hide behind a channel question.
       const pd = publishDecision(st, { version: st.candidate?.version, channel: ch.ok ? ch.channel : 'latest' });
       const other = pd.missing.filter((k) => k !== 'release-grant');
@@ -817,10 +942,14 @@ export function probeGitRemoteDestination(tag, { cwd = process.cwd(), remote = '
   return sha ? { consulted: true, exists: true, detail: `${remote} has refs/tags/${name} -> ${sha.slice(0, 12)}` } : { consulted: true, exists: false, detail: `${remote} has no refs/tags/${name}` };
 }
 
-export function probeRegistryDestination(spec, { spawnSync = defaultSpawnSync, timeout = 60_000 } = {}) {
+export function probeRegistryDestination(spec, { spawnSync = defaultSpawnSync, timeout = 60_000, platform = process.platform, env = process.env } = {}) {
   const s = String(spec ?? '').trim();
-  if (!s || /\s/.test(s)) return { consulted: false, why: 'not a literal package spec' };
-  const r = spawnSync('npm', ['view', s, 'version'], { encoding: 'utf8', timeout, windowsHide: true });
+  // Only package-spec characters: on Windows npm is npm.cmd, which has to run through cmd.exe (as in src/core/npmCommand.js).
+  if (!/^[A-Za-z0-9@._/+~-]+$/.test(s)) return { consulted: false, why: 'not a literal package spec' };
+  const opts = { encoding: 'utf8', timeout, windowsHide: true };
+  const r = platform === 'win32'
+    ? spawnSync(env.ComSpec || env.COMSPEC || 'cmd.exe', ['/d', '/s', '/c', `npm view ${s} version`], { ...opts, windowsVerbatimArguments: true })
+    : spawnSync('npm', ['view', s, 'version'], opts);
   if (r.error) return { consulted: false, why: r.error.message };
   const out = String(r.stdout || '').trim();
   if (r.status === 0 && out) return { consulted: true, exists: true, detail: `registry serves ${s} @ ${out.split('\n')[0].trim()}` };
@@ -876,6 +1005,12 @@ export function reconcile(st, { candidate, registryVersion, version, liveJobIds,
   const mismatches = [];
   const actions = [];
   if (!st) return { mismatches, actions };
+  // One reconcile asks the registry once per spec; nothing is kept for the next run.
+  if (destination?.registry) {
+    const ask = destination.registry;
+    const seen = new Map();
+    destination = { ...destination, registry: (spec) => { if (!seen.has(spec)) seen.set(spec, ask(spec)); return seen.get(spec); } };
+  }
   // The registry destination state: the caller may bring it (--registry-version); otherwise it is
   // CONSULTED (npm view) when a destination with a package name is bound — the release-record
   // reconciliation below then follows what the registry actually serves, in both directions.
@@ -944,6 +1079,7 @@ export function renderPlan(st, maxChars = 900) {
   L.push(`- ${st.milestones.map((m) => `${m.id}:${m.status}`).join(' ')}`.slice(0, 260));
   const rfl = renderRoleFlow(st.roleFlow);
   if (rfl) L.push(rfl);
+  if (st.exclusions?.length || st.effects) L.push(`- scope: excluded ${st.exclusions?.join(', ') || 'none'}; authorized effects ${st.effects ? st.effects.join(', ') || 'none' : 'undeclared'}`.slice(0, 260));
   const re = (st.roleEvidence || []).slice(-3);
   if (re.length) L.push(`- role evidence (scoped; Director adopts): ${re.map((x) => `${x.role} ${x.ok ? 'ok' : 'FAILED'} ${x.kind} ${x.ref.slice(0, 40)} [${x.scope.slice(0, 40)}]${x.stale ? ' (older candidate)' : ''}`).join('; ')}`.slice(0, 300));
   if (st.candidate) L.push(`- candidate ${st.candidate.id.slice(0, 16)}${st.candidate.version ? ` (${st.candidate.version})` : ''}`);

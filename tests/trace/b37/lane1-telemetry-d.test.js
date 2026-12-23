@@ -99,9 +99,11 @@ it(title('094', 'driven as a measured primitive selection over dispatch/job/revi
     const sp = await startSpan(root, 's1', `sol:review-${i}`, { startedAt: Date.now() - 5, goalId: 'G-094', missionId: MID, event: 'review', tool: 'Bash', toolUseId: `tu-rev-${i}` });
     await sp.end('ok');
   }
+  // a session of a few hundred hook rows, as an ordinary working day leaves behind (with six rows the timing is only noise)
+  for (let i = 0; i < 240; i += 1) expect(recordHookTiming({ projectRoot: root, sessionId: 's1', event: 'PreToolUse', tool: 'Bash', hook: `b37-094-${i}`, elapsedMs: 1, outcome: 'ok' })).toBe(true);
   const storeFile = path.join(telemetryDirFor(root), 's1.jsonl');
   const rows = parseJsonl(storeFile);
-  expect(rows.length).toBeGreaterThanOrEqual(6);
+  expect(rows.length).toBeGreaterThanOrEqual(240);
 
   // baseline primitive: one whole-store read+parse per observed event
   const perEventPass = () => {

@@ -1,0 +1,128 @@
+{
+ "schema": 1,
+ "kind": "uve-miss-causes",
+ "date": "2026-12-23",
+ "misses": [
+  {
+   "evidence": "shadow-2026-12-08-v3.json",
+   "id": 3,
+   "tests": [
+    "tests/mission/graph.test.js"
+   ],
+   "gap": "evidence",
+   "cause": "a wall-clock limit in the test file (a step over 50 ms), not the changed module: the file never loads that module, and it fails on unchanged code when the machine is crowded",
+   "certainty": "inferred: that run kept no failure message; later runs keep the failing cases and their first message",
+   "experiment": "timeLimit"
+  },
+  {
+   "evidence": "shadow-2026-12-08-v3.json",
+   "id": 11,
+   "tests": [
+    "tests/consistency/realRegistryUntouched.test.js",
+    "tests/core/managedTemplateSidecar.test.js"
+   ],
+   "gap": "dependency",
+   "cause": "both files start the command line in a child process, whose modules are not in the import graph; such a file is now required on every code change",
+   "certainty": "confirmed: selected and failing inside the selection in shadow-2026-12-08-v4.json"
+  },
+  {
+   "evidence": "shadow-ci-win32-x64-shard2.json",
+   "id": 9,
+   "tests": [
+    "tests/core/cacheUtilsConcurrency.test.js"
+   ],
+   "gap": "evidence",
+   "cause": "a Windows lock: mkdir of a lock directory that is still being deleted answered EPERM, the writer threw instead of waiting and the update was lost",
+   "certainty": "inferred from the same lock and the same shard-level EPERM: this run kept no failure message"
+  },
+  {
+   "evidence": "shadow-ci-win32-x64-r48058226449-shard3.json",
+   "id": 14,
+   "tests": [
+    "tests/core/stateFileLocks.test.js"
+   ],
+   "gap": "evidence",
+   "cause": "a Windows lock: mkdir of a lock directory that is still being deleted answered EPERM, the writer threw instead of waiting and the update was lost",
+   "certainty": "inferred: same file, same mutation, message kept only from the next run on"
+  },
+  {
+   "evidence": "shadow-ci-win32-x64-r48440246895-shard3.json",
+   "id": 14,
+   "tests": [
+    "tests/core/stateFileLocks.test.js"
+   ],
+   "gap": "product",
+   "cause": "a Windows lock: mkdir of a lock directory that is still being deleted answered EPERM, the writer threw instead of waiting and the update was lost",
+   "certainty": "confirmed: failureDetail names the lost updates, fixed in ac46bc7e, no miss in the two runs after it"
+  },
+  {
+   "evidence": "shadow-ci-win32-x64-r48440246895-shard3.json",
+   "id": 17,
+   "tests": [
+    "tests/core/stateFileLocks.test.js"
+   ],
+   "gap": "product",
+   "cause": "a Windows lock: mkdir of a lock directory that is still being deleted answered EPERM, the writer threw instead of waiting and the update was lost",
+   "certainty": "confirmed: failureDetail names the lost updates, fixed in ac46bc7e, no miss in the two runs after it"
+  }
+ ],
+ "timeLimit": {
+  "file": "tests/mission/graph.test.js",
+  "mutation": "src/index/sensitivePath.js: '.aws' to '.awsX'",
+  "note": "each entry is one run of the file alone, with its failing cases; crowded = 60 busy processes on 10 cores",
+  "unmutated": [
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "mutated": [
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "crowdedLoad": 60,
+  "unmutatedCrowded": [
+   [],
+   [],
+   [],
+   [
+    {
+     "case": "scales: 1000 tasks, snapshot < 256 KiB, ops < 50 ms",
+     "message": "AssertionError: expected 137.09470799999986 to be less than 50"
+    }
+   ],
+   [],
+   [
+    {
+     "case": "scales: 1000 tasks, snapshot < 256 KiB, ops < 50 ms",
+     "message": "AssertionError: expected 96.19716600000015 to be less than 50"
+    }
+   ],
+   [
+    {
+     "case": "scales: 1000 tasks, snapshot < 256 KiB, ops < 50 ms",
+     "message": "AssertionError: expected 65.3587500000001 to be less than 50"
+    }
+   ],
+   [],
+   [
+    {
+     "case": "scales: 1000 tasks, snapshot < 256 KiB, ops < 50 ms",
+     "message": "AssertionError: expected 60.14212499999985 to be less than 50"
+    }
+   ],
+   [],
+   [],
+   []
+  ],
+  "loadAverage": [
+   81,
+   40,
+   35
+  ]
+ }
+}

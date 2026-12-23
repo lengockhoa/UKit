@@ -77,12 +77,13 @@ describe('durable task identity: exact recovery conditions', () => {
     const warm = readPlan(c.projectRoot, c.missionId);
     const pick = (s) => ({ jobs: s.jobs.map((j) => [j.jobId, j.status, j.hostId, j.candidate]), cand: s.candidate.id, ms: s.milestones.map((m) => [m.id, m.status]) });
     const file = _planFoldFile(c.projectRoot, c.missionId);
-    expect(fs.existsSync(file)).toBe(true);
+    const { v: version } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    expect(version).toBeGreaterThan(1);
     fs.rmSync(file);
     expect(pick(readPlan(c.projectRoot, c.missionId))).toEqual(pick(warm));
     fs.writeFileSync(file, JSON.stringify({ v: 1, seq: 1, anchorId: 'x', state: { milestones: [], jobs: [] } }));
     expect(pick(readPlan(c.projectRoot, c.missionId))).toEqual(pick(warm));
-    expect(JSON.parse(fs.readFileSync(file, 'utf8')).v).toBe(3);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8')).v).toBe(version);
   });
 
   // V5-08 #53
@@ -209,7 +210,7 @@ describe('session takeover and fencing', () => {
     expect(await guardController({ ...lib(c), sessionKey: 's2' })).toEqual({ ok: true, enforced: false });
     expect(await updateMilestone({ ...lib(c), id: 'M1', status: 'in_progress', sessionKey: 's2' })).toMatchObject({ ok: true });
     await acquireController({ ...lib(c), sessionKey: 's1' });
-    expect(await updateMilestone({ ...lib(c), id: 'M1', status: 'done', sessionKey: 's2' })).toEqual({ ok: false, reason: 'controller-held', controllerHeld: true });
+    expect(await updateMilestone({ ...lib(c), id: 'M1', status: 'done', sessionKey: 's2' })).toEqual({ ok: false, reason: 'controller-held', controllerHeld: true, holder: expect.objectContaining({ owner: 's1', generation: expect.any(Number) }) });
   });
 
   // V5-08 #332

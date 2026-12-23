@@ -30,9 +30,9 @@
 //   edges() -> all edges incl. derived IMPLEMENTS (task->req, from task.reqIds) and VERIFIED_BY (task->ac)
 //   snapshot() -> {v,rev,lastSeq,counters,reqs,tasks,acs,edges,workstreams} open items only; closedItems() -> archive candidates
 //   drainEvents() -> pending events (used by persistGraph)
-import { classifyKind, classifyPrompt, extractRequirements, isRestrictionReq } from './classify.mjs';
+import { classifyKind, classifyPrompt, extractRequirements, isBareContinuation, isBareGoOn, isRestrictionReq } from './classify.mjs';
 import {
-  appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readSnapshot, writeSnapshot,
+  appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readJsonl, readSnapshot, writeSnapshot,
 } from './store.mjs';
 import { bindFiles, candidateOf, envOf, evidenceStale } from './evidence.mjs';
 import crypto from 'node:crypto';
@@ -45,8 +45,15 @@ const READY_FROM = new Set(['pending', 'ready', 'invalidated']);
 const OPEN_STEER = new Set(['pending', 'ready', 'in_progress', 'blocked', 'invalidated']);
 const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit', 'review']);
 const BIND_LRU = 2000;
+// A superseded or cancelled task leaves the live graph; its last record stays in the archive.
+export const closedTask = (projectRoot, missionId, id) => {
+  try { return readJsonl(path.join(missionDir(projectRoot, missionId), 'graph-archive')).filter((e) => e.kind === 'tasks' && e.item?.id === id).at(-1)?.item || null; } catch { return null; }
+};
 // Effective prompt revision of a task (absent = 1, the original). Content identity (id/title/reqIds) never changes.
 export const taskRevision = (t) => (Number.isInteger(t?.revision) && t.revision > 0 ? t.revision : 1);
+// Evidence minted for an older task revision. A record written before evidence carried a revision has an UNKNOWN one: it only
+// counts while the task was never steered (V5-08 #117). -> null | 'revision-changed' | 'revision-unknown'
+export const revisionStale = (e, rev) => (Number.isInteger(e?.taskRevision) ? (e.taskRevision < rev ? 'revision-changed' : null) : rev > 1 ? 'revision-unknown' : null);
 const STEER_TYPES = new Set(['refines', 'defect', 'supersedes']);
 const steerKeyOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\s+/g, ' ').trim().toLowerCase()).digest('hex').slice(0, 16);
 const num = (id) => Number(String(id).replace(/\D/g, '')) || 0;
@@ -268,7 +275,12 @@ export function createGraph(snap) {
         // V5-20: proof stated for another requirement (e.g. the pre-steering one) never verifies this AC's requirement.
         if (evidence.reqId && ac.reqId && evidence.reqId !== ac.reqId) return reject('foreign-requirement');
         // A38: a result recorded as UNKNOWN/unavailable (live run, gateway, ...) is the absence of evidence, never proof.
-        if (/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) { g.lastRejection = 'unavailable-evidence'; return false; }
+        if (/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) { 
+          // V5-10: what the missing observation needs stays with the check, so close-check can name it.
+          const text = ref.replace(/^\s*\w+\s*:?\s*/, '').trim().slice(0, 200);
+          if (text) emit('ac.update', { id: acId, patch: { needs: { text, ts: Date.now() } } });
+          g.lastRejection = 'unavailable-evidence'; return false;
+        }
         const root = g.projectRoot;
         // Replay: same kind+ref on this AC credits once. Exception: when every earlier record of it is stale only
         // because it came from another environment, the same check re-run here is fresh proof and is recorded
@@ -281,7 +293,7 @@ export function createGraph(snap) {
           // revision) a bare replay is not proof: it is refused with a reason, while a check executed now
           // (`--run`, exit 0) is fresh proof for the current candidate/revision and is recorded below.
           const curRev = taskRevision(s.tasks[ac.taskId]);
-          const live = same.some((e) => !(Number.isInteger(e.taskRevision) && e.taskRevision < curRev) && !(root && evidenceStale(root, e)));
+          const live = same.some((e) => !revisionStale(e, curRev) && !(root && evidenceStale(root, e)));
           // The closure audit asks for an unbound receipt to be bound (--files, --job, a recorded run) and verified
           // again: a replay that adds such a binding is new provenance and is recorded, never dropped as a duplicate.
           const binds = evidence.kind === 'receipt' && live && Boolean(
@@ -293,7 +305,10 @@ export function createGraph(snap) {
           const engine = evidence.producer?.engine;
           const otherHost = live && evidence.runBound?.via === 'run' && evidence.runBound.exitCode === 0
             && Boolean(engine) && engine !== 'unknown' && !same.some((e) => e.producer?.engine === engine);
-          if (ac.status === 'verified' && live && !binds && !otherHost) return true;
+          if (ac.status === 'verified' && live && !binds && !otherHost) {
+            if (evidence.runBound?.via === 'run') emit('ac.update', { id: acId, patch: {}, rerun: evidence.kind }); // no new proof, but the metrics see the repeated run
+            return true;
+          }
           if (!binds && (evidence.runBound?.via !== 'run' || evidence.runBound.exitCode !== 0)) return reject('replayed-stale-evidence');
         }
         const mid = evidence.missionId || g.missionId || null;
@@ -318,6 +333,8 @@ export function createGraph(snap) {
         }
         if (evidence.command) rec.command = String(evidence.command).slice(0, 400);
         if (evidence.status) rec.status = String(evidence.status).slice(0, 40);
+        // Where a status UKit did not produce itself was read from (record file + its bytes, or the commit).
+        if (evidence.statusSource?.ref) rec.statusSource = { ref: String(evidence.statusSource.ref).slice(0, 200), ...(evidence.statusSource.sha256 ? { sha256: String(evidence.statusSource.sha256).slice(0, 64) } : {}) };
         if (evidence.ownerStop) rec.ownerStop = String(evidence.ownerStop).slice(0, 40);
         if (bound?.files.length) { rec.files = bound.files; rec.hashes = evidence.hashes || bound.hashes; }
         emit('ac.update', { id: acId, evidence: rec });
@@ -426,6 +443,8 @@ export function createGraph(snap) {
       try {
         if (!prompt || prompt.origin === 'system' || !prompt.text) return null;
         const reqsNow = Object.values(s.reqs);
+        // "tiếp tục" / "go on" with recorded work resumes that work; never a new requirement.
+        if (isBareContinuation(prompt.text) && reqsNow.some(live)) return { relation: { type: 'continuation', targets: [] }, reqIds: [], taskIds: [], acIds: [], deduped: true };
         if (revisionOf.length && !classification) {
           const known = reqsNow.filter((r) => revisionOf.includes(r.promptId) && r.status !== 'superseded' && r.status !== 'cancelled');
           const listed = known.length ? extractRequirements(prompt.text).requirements : [];
@@ -435,6 +454,7 @@ export function createGraph(snap) {
           || classifyPrompt({ text: prompt.text, requirements: reqsNow });
         const relation = cls.relation;
         const extracted = cls.extracted || { requirements: [] };
+        if (isBareGoOn(prompt.text)) return { relation, reqIds: [], taskIds: [], acIds: [] }; // orders nothing new
         const pid = prompt.promptId;
         const targets = (relation.targets || []).filter((id) => s.reqs[id]);
         const target = targets[0] ? s.reqs[targets[0]] : null;
@@ -454,6 +474,9 @@ export function createGraph(snap) {
         if (!ws) ws = g.addWorkstream((extracted.requirements[0]?.text || prompt.text).slice(0, 60));
         const reqIds = []; const taskIds = []; const acIds = [];
         const cands = extracted.requirements.length ? extracted.requirements : [{ text: prompt.text, kind: 'feature', priority: 'normal', files: [] }];
+        // The same request again while all of its work is open adds nothing; after verification it reopens the work.
+        const openTwin = (c) => reqsNow.some((r) => live(r) && !r.parent && steerKeyOf(r.text) === steerKeyOf(c.text) && g.tasksForReq(r.id).some((t) => OPEN_STEER.has(t.status)));
+        if (type !== 'supersedes' && cands.every(openTwin)) return { relation, reqIds: [], taskIds: [], acIds: [], workstream: target?.ws, deduped: true };
         let cursor = 0;
         for (const c of cands) {
           // Source span (char offsets into the stored prompt text) when the sentence is found verbatim after the previous one.
@@ -631,8 +654,9 @@ export async function persistGraph(graph, { projectRoot, missionId, expectGraphS
 }
 
 // Optimistic load -> mutate -> persist. A foreign graph event since load means our minted ids may collide: reload and
-// redo fn (so fn must be safe to re-run). After `attempts` conflicts fall back to the unconditional persist (fail-open).
-export async function mutateGraph({ projectRoot, missionId } = {}, fn, { attempts = 3, shouldPersist } = {}) {
+// redo fn (so fn must be safe to re-run). Every round lets at least one writer through, so `attempts` covers that many
+// writers at once; after it fall back to the unconditional persist (fail-open).
+export async function mutateGraph({ projectRoot, missionId } = {}, fn, { attempts = 10, shouldPersist } = {}) {
   let g = null; let value; let p = null;
   for (let i = 1; i <= attempts; i += 1) {
     g = await loadGraph({ projectRoot, missionId });
@@ -643,6 +667,7 @@ export async function mutateGraph({ projectRoot, missionId } = {}, fn, { attempt
     p = await persistGraph(g, last ? { projectRoot, missionId } : { projectRoot, missionId, expectGraphSeq: seq });
     if (last && i > 1) p = { ...p, forced: true }; // unconditional after repeated conflicts: a colliding id may be dropped
     if (!p.conflict) break;
+    if (i > 1) await new Promise((r) => { setTimeout(r, 2 + Math.random() * 6 * i); });
   }
   return { ok: Boolean(p?.ok), value, graph: g, persisted: p };
 }

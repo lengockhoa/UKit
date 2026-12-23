@@ -140,9 +140,9 @@ it(rowTitle('V5-07:045', SENTENCES['V5-07:045'], 'driven: the real Sol review su
 // ---- row 20: use the repository's real schema and entry points for installed plugin + primary role ----
 it(rowTitle('V5-07:049', SENTENCES['V5-07:049'], 'driven: the real agent frontmatter (model fields binding the tier aliases) is parsed from the installed plugin, the packed package ships the real runtime entry points, and the primary-role decision flow (plan state machine + advisor claim state) runs through the real entry points'), { timeout: 300_000 }, async () => {
   const key = ROW_ITEMS[19];
-  const smallTask = fs.readFileSync(path.join(ROOT, '.claude', 'agents', 'ukit-small-task-maintainer.md'), 'utf8');
-  const deepReasoner = fs.readFileSync(path.join(ROOT, '.claude', 'agents', 'ukit-deep-reasoner.md'), 'utf8');
-  const reviewer = fs.readFileSync(path.join(ROOT, '.claude/agents/code-reviewer.md'), 'utf8');
+  const smallTask = fs.readFileSync(path.join(ROOT, 'template_project', '.claude', 'agents', 'ukit-small-task-maintainer.md'), 'utf8');
+  const deepReasoner = fs.readFileSync(path.join(ROOT, 'template_project', '.claude', 'agents', 'ukit-deep-reasoner.md'), 'utf8');
+  const reviewer = fs.readFileSync(path.join(ROOT, 'template_project/.claude/agents/code-reviewer.md'), 'utf8');
   must(/model:\s*haiku\s*#\s*unic-lite/.test(smallTask), 'the small-task agent binds the lite tier through its real frontmatter schema: ' + (smallTask.match(/^model:.*$/m) || [''])[0].trim());
   must(/model:\s*opus\s*#\s*unic-smart/.test(deepReasoner) && /model:\s*opus\s*#\s*unic-smart/.test(reviewer), 'the tier-3 reasoning and review agents bind the smart tier through the same real schema');
   const installed = installedPackageRoot();

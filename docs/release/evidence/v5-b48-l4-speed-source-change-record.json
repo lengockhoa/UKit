@@ -1,0 +1,136 @@
+{
+ "purpose": "What the speed and source slice changed in shipped code, for which ledger requirements, and which part of the captures supports which source claim. Read by tests/trace/b48/l4-source-*.test.js and l4-speed-*.test.js.",
+ "recordedAt": "2026-12-23",
+ "baseCommit": "25e744cf",
+ "headCommit": "68553647",
+ "changes": [
+  {
+   "slice": "suite-listing",
+   "files": [
+    "template_project/.claude/ukit/index/test-batches-adapters.mjs",
+    "template_project/.claude/ukit/index/test-batches.mjs"
+   ],
+   "requirements": [
+    "V5-12:305",
+    "V5-12:309"
+   ],
+   "scope": "One vitest listing per plan and run. Batch sizes, slots and verdict rules are unchanged."
+  },
+  {
+   "slice": "owner-turns",
+   "files": [
+    "src/cli/commands/mission.js",
+    "src/core/observability/support/taskState.js",
+    "src/core/runInstallPipeline.js",
+    "template_project/.claude/ukit/runtime/mission/classify.mjs",
+    "template_project/.claude/ukit/runtime/mission/delay.mjs",
+    "template_project/.claude/ukit/runtime/mission/evidence.mjs",
+    "template_project/.claude/ukit/runtime/mission/graph.mjs",
+    "template_project/.claude/ukit/runtime/mission/plan.mjs"
+   ],
+   "requirements": [
+    "V5-12:161",
+    "V5-12:170",
+    "V5-12:361"
+   ],
+   "scope": "A bare go-on, a repeated request, an added request and the reason of a wait. Owner STOP, corrections and closure rules are unchanged."
+  },
+  {
+   "slice": "source-discovery",
+   "files": [
+    "template_project/.claude/ukit/index/query-index.mjs"
+   ],
+   "requirements": [
+    "V5-18:041",
+    "V5-18:241"
+   ],
+   "scope": "Lookup of Owner.member and file:name, and the text rows beside or instead of index rows. Ranking of index rows is unchanged."
+  },
+  {
+   "slice": "source-index",
+   "files": [
+    "template_project/.claude/ukit/index/lib/index-core.mjs"
+   ],
+   "requirements": [
+    "V5-18:281"
+   ],
+   "scope": "Time of one refresh with very large files and the member owner of a symbol. The parser, the selection of the native program and the index files are unchanged."
+  }
+ ],
+ "notChanged": {
+  "native": [
+   "template_project/.claude/ukit/index/lib/native.mjs",
+   "native"
+  ],
+  "editing": [
+   "template_project/.claude/ukit/index/safe-patch.mjs",
+   "template_project/.claude/ukit/index/pre-edit-backup.mjs",
+   "template_project/.claude/ukit/index/post-edit-verify.mjs"
+  ],
+  "impact": [
+   "template_project/.claude/ukit/index/lib/impact.mjs"
+  ]
+ },
+ "claims": [
+  {
+   "item": "V5-18:241",
+   "textSha": "93e202c3686ae7d3",
+   "capture": "scenarios.lab.cand.symbols",
+   "limit": "Claude Code session and installed commands on darwin-arm64; no Codex or omp session"
+  },
+  {
+   "item": "V5-18:261",
+   "textSha": "1dfc504b0395b1d9",
+   "capture": "scenarios.worktree.cand.staleInB",
+   "limit": "Claude Code session and installed commands on darwin-arm64; no Codex or omp session"
+  },
+  {
+   "item": "V5-18:281",
+   "textSha": "e153f85a1fce2de7",
+   "capture": "scenarios.lab.cand.incremental",
+   "limit": "Claude Code session and installed commands on darwin-arm64; no Codex or omp session"
+  },
+  {
+   "item": "V5-18:301",
+   "textSha": "968f0e5ac31b42bd",
+   "capture": "scenarios.lab.cand.literals",
+   "limit": "an unparsed language is found by its text, not by a symbol row"
+  },
+  {
+   "item": "V5-18:321",
+   "textSha": "c45dd0a4aae6eb75",
+   "capture": "scenarios.edit.cand.authorized",
+   "limit": "Claude Code session and installed commands on darwin-arm64; no Codex or omp session"
+  },
+  {
+   "item": "V5-18:361",
+   "textSha": "c7a01b4e83b30bba",
+   "capture": "scenarios.speed.shas",
+   "limit": "darwin-arm64 only; other platforms need their own run"
+  },
+  {
+   "item": "V5-18:381",
+   "textSha": "23e694734855919a",
+   "capture": "scenarios.edit.cand.concurrent",
+   "limit": "Claude Code session and installed commands on darwin-arm64; no Codex or omp session"
+  },
+  {
+   "item": "V5-18:401",
+   "textSha": "856165b856ae47b4",
+   "capture": "scenarios.update.after",
+   "limit": "Claude Code session and installed commands on darwin-arm64; no Codex or omp session"
+  },
+  {
+   "item": "V5-18:421",
+   "textSha": "6bb809a86da3a794",
+   "capture": "scenarios.speed.runs",
+   "limit": "the machine was loaded; ranges only"
+  },
+  {
+   "item": "V5-18:481",
+   "textSha": "c196377dcc5f4f62",
+   "capture": "scenarios.live.runs",
+   "limit": "the final released candidate does not exist yet"
+  }
+ ]
+}

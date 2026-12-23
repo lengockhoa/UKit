@@ -1042,10 +1042,13 @@ async function evaluate({ rawInput, projectRoot, env }) {
     );
     if (prompt) textChannels.push({ channel: 'prompt', text: prompt });
   } else if (event === 'PreToolUse') {
-    if (toolName === 'Read' && typeof toolInput.file_path === 'string') {
-      filePathChannels.push(toolInput.file_path);
+    // Claude Code sends Read.file_path; omp sends `path`, with a line selector (`f:1-20`, `f:raw`) and `a;b` lists.
+    const targets = (value) => (typeof value === 'string' && value.trim() && !/^https?:/i.test(value)
+      ? value.split(';').map((v) => v.trim().replace(/(?::(?:raw|conflicts|\d[\d,+-]*))+$/i, '')) : []);
+    if (toolName === 'Read') {
+      filePathChannels.push(...[toolInput.file_path, toolInput.path].flatMap(targets));
     } else if (toolName === 'Grep') {
-      if (typeof toolInput.path === 'string' && toolInput.path.trim()) filePathChannels.push(toolInput.path);
+      filePathChannels.push(...targets(toolInput.path));
       if (typeof toolInput.pattern === 'string') textChannels.push({ channel: 'grep pattern', text: toolInput.pattern });
       // `Grep { path: <dir>, glob: '.env*' }` prints the matching lines of every
       // secret file the glob selects without naming one in `path`.

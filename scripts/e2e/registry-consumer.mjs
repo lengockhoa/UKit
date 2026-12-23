@@ -85,7 +85,7 @@ export function runRegistryConsumer({ from = null, log = console.log, keep = fal
   const realHome = os.homedir();
   const snapshotReal = () => ['.ukit', '.claude'].map((d) => { try { return fs.statSync(path.join(realHome, d)).mtimeMs; } catch { return null; } });
   const realBefore = snapshotReal();
-  const env = { ...process.env, HOME: home, USERPROFILE: home, npm_config_prefix: prefix, npm_config_cache: cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false' };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), npm_config_prefix: prefix, npm_config_cache: cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false' };
   for (const k of Object.keys(env)) if (/^npm_config_.*registry$/i.test(k)) delete env[k]; // public registry only
   const binDir = process.platform === 'win32' ? prefix : path.join(prefix, 'bin');
   const sub = { cwd: proj, env: { ...env, PATH: `${binDir}${path.delimiter}${process.env.PATH}` } };
@@ -176,7 +176,7 @@ export function runRegistryFresh({ version = null, log = console.log, keep = fal
   const realHome = os.homedir();
   const snapshotReal = () => ['.ukit', '.claude'].map((d) => { try { return fs.statSync(path.join(realHome, d)).mtimeMs; } catch { return null; } });
   const realBefore = snapshotReal();
-  const env = { ...process.env, HOME: home, USERPROFILE: home, npm_config_prefix: prefix, npm_config_cache: cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false' };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), npm_config_prefix: prefix, npm_config_cache: cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false' };
   for (const k of Object.keys(env)) if (/^npm_config_.*registry$/i.test(k)) delete env[k];
   const binDir = process.platform === 'win32' ? prefix : path.join(prefix, 'bin');
   const sub = { cwd: proj, env: { ...env, PATH: `${binDir}${path.delimiter}${process.env.PATH}` } };

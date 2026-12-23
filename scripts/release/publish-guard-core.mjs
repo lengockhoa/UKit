@@ -49,6 +49,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { candidateFingerprint } from './candidate-state.mjs';
 import { releaseSteps } from './release-steps.mjs';
+import { observationOf } from './staged-release-core.mjs';
 
 const RECEIPT_SCHEMA = 'ukit-release-review-receipt/1';
 const DECISION_DIR = ['.ukit', 'storage', 'release-guard'].join('/');
@@ -389,6 +390,9 @@ export async function main() {
     version, candidate, dryRun,
     channel: String(process.env.npm_config_tag || 'latest'),
     effect: dryRun ? 'npm publish --dry-run' : 'npm publish',
+    // The registry npm hands its lifecycle scripts, and whether an effect on it is a live one or a controlled replay.
+    registry: process.env.npm_config_registry ?? null,
+    observation: dryRun ? 'dry-run' : observationOf(process.env.npm_config_registry),
     source: { gitHead, tags: gitHead ? (git(['tag', '--points-at', 'HEAD']) ?? '').split('\n').filter(Boolean) : [] },
     verified: {
       result: run.result, exitCode: run.exitCode, candidate: run.candidate, finishedAt: run.finishedAt,

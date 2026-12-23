@@ -34,7 +34,7 @@ describe('b48 lane 3: ready, waiting, blocked and terminal states, live and driv
   it('V5-02:168 in every state a source that changed after its proof has to be proved again before the result counts', async () => {
     for (const enter of [async () => {}, (c) => bg(c, 'j1'), (c) => block(c)]) {
       const a = await task(); await prove(a, '--files', 'src/a.js'); expect(await line(a, 'complete')).toMatch(/^yes/); await enter(a); write(a, '2\n');
-      expect(await line(a, 'complete')).toBe('no (stale evidence: R-1 src/a.js)'); expect((await close(a)).stale).toEqual([{ id: 'R-1', files: ['src/a.js'] }]); expect((await cli(a, 'close-check', '--close')).exit).toBe(1); expect(events(a, 'goal.close')).toEqual([]);
+      expect(await line(a, 'complete')).toBe('no (R-1: stale evidence (src/a.js)) - run the check again and record it'); expect((await close(a)).stale).toEqual([{ id: 'R-1', files: ['src/a.js'] }]); expect((await cli(a, 'close-check', '--close')).exit).toBe(1); expect(events(a, 'goal.close')).toEqual([]);
       await prove(a, '--files', 'src/a.js'); expect(await line(a, 'complete')).toMatch(/^yes/); expect((await close(a)).stale).toEqual([]);
     }
   });

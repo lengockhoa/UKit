@@ -304,15 +304,14 @@ it(title('141', SENTENCES['141'], 'driven: real spawned child processes — a li
   const { missionId } = await ensureMission({ projectRoot: root, sessionKey: 's1' });
   assert.equal((await dispatchStart({ projectRoot: root, missionId, sessionKey: 's1', toolUseId: 'd1', engine: 'codex' })).ok, true);
   // sh-1: a REAL live child process -> alive; kill it -> reconcile settles it failed
-  const child = spawn(process.execPath, ['-e', 'setInterval(()=>{},1000)'], { stdio: 'ignore' });
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 120_000)'], { stdio: 'ignore' });
   const js1 = await jobStart({ projectRoot: root, missionId, sessionKey: 's1', taskId: 'sh-1', command: 'node sleeper', pid: child.pid });
   assert.equal(js1.ok, true, `jobStart failed: ${JSON.stringify(js1)}`);
   await new Promise((r) => setTimeout(r, 150));
   const live = jobLiveness({ projectRoot: root, missionId, sessionKey: 's1' }).find((j) => j.taskId === 'sh-1');
   assert.equal(live.liveness, 'alive', `liveness of the live pid: ${JSON.stringify(live)}`);
   assert.equal(live.pid, child.pid);
-  child.kill('SIGKILL');
-  await new Promise((r) => setTimeout(r, 250));
+  const gone = new Promise((r) => { child.once('exit', r); }); child.kill('SIGKILL'); await gone;
   const settled = await reconcileJobs({ projectRoot: root, missionId, sessionKey: 's1' });
   const s1row = settled.find((j) => j.taskId === 'sh-1');
   assert.equal(s1row.settled, true, `reconcile must settle the provably dead job: ${JSON.stringify(s1row)}`);

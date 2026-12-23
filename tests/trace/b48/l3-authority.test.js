@@ -15,7 +15,7 @@ const by = (kind) => X.events[kind].map((e) => e.data.by ?? e.data.producer);
 describe('owner, permission and active controller', () => {
   it('V5-05:035 one named session controls the lanes, only it starts workers and writes plan state, and a tier the owner took away starts nothing', () => {
     expect(X.acquire.exit).toBe(0); expect(X.status.out).toMatch(/controller own-a generation 1 active/);
-    expect(X.ownerLaunch.out).not.toMatch(/deny/); denied(X.otherLaunch, /Another session holds the controller lease for this mission: only it may dispatch/); refused(X.otherCli, /controller-held/);
+    expect(X.ownerLaunch.out).not.toMatch(/deny/); denied(X.otherLaunch, /Another session holds the controller lease for this mission \(session own-a, generation 1\): only it may dispatch/); refused(X.otherCli, /controller-held/);
     refused(X.otherPlan, /controller-held.*only the controller may write plan state/); expect(X.ownerPlan.exit).toBe(0); refused(X.otherMilestone, /controller-held/);
     expect(X.plan.milestones).toEqual([expect.objectContaining({ id: 'M1', status: 'pending' })]); expect(X.events['plan.set']).toHaveLength(1); expect(by('candidate.set')).toEqual([{ session: 'own-a', generation: 1 }]);
     denied(X.prohibited, /code tier is prohibited/); expect(X.allowed.out).not.toMatch(/deny/);

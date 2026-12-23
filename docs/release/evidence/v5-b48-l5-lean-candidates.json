@@ -1,0 +1,121 @@
+{
+ "schema": "ukit-b48-l5-lean-candidates/1",
+ "date": "2026-12-22",
+ "method": "Read back from history: the candidate paragraph the audit file already held before the second deletion pass, the module list the repository's own dead-code check prints on the tree just before that pass (run again today on an export of that tree), the verdict table the pass wrote, and the files its commit deleted.",
+ "openedIn": {
+  "commit": "1a8d118c1c548921cd5889a020d6e83a3d70eb22",
+  "date": "2026-12-06T19:17:15+07:00"
+ },
+ "candidateText": "- Other tests-only modules per `package.json` negations (`taskProgressGuard`, `reviewPolicy`, `impactContext`, `reviewVerdict`, `scorecard`, `replay`, `sessionBoot`, `compatibility`, `renderer`, `codeintel/manifest`, `perturbation`, `classifyHang`): not audited in this pass; a few are referenced by repo-only scripts or shipped `.mjs` via templates and need the same proof first.",
+ "toolAddedIn": {
+  "commit": "8ed252eaebfe2e91b5e783a0dc020e16db546041",
+  "date": "2026-12-07T06:58:46+07:00"
+ },
+ "inventoryTree": {
+  "commit": "b84f23350f55747020a5530ea5b232ac1f0e2235",
+  "date": "2026-12-08T08:12:15+07:00"
+ },
+ "command": "node scripts/dev/dead-code-check.mjs --json",
+ "inventory": {
+  "orphans": [],
+  "testOnly": [
+   "src/core/agentRuntime/context.js",
+   "src/core/codeintel/manifest.js",
+   "src/core/experiments/scorecard.js",
+   "src/core/observability/emit/sessionBoot.js",
+   "src/core/observability/schema/compatibility.js",
+   "src/core/observability/support/renderer.js",
+   "src/core/taskProgressGuard.js",
+   "src/decision/reviewVerdict.js",
+   "src/diagnostics/classifyHang.js",
+   "src/index/crossCheckMatrix.js",
+   "src/index/impactContext.js",
+   "src/index/importResolution.js",
+   "src/index/piStatusModel.js",
+   "src/index/reviewPolicy.js",
+   "src/index/sensitivePath.js"
+  ]
+ },
+ "decidedIn": {
+  "commit": "d764e59d718d4bb8cb4b9ff9fee97c9063fc348f",
+  "date": "2026-12-08T08:27:19+07:00"
+ },
+ "verdicts": [
+  {
+   "module": "src/core/agentRuntime/completionGate.js",
+   "callers": "none",
+   "verdict": "deleted"
+  },
+  {
+   "module": "src/core/taskProgressGuard.js",
+   "callers": "none (only a doc comment in `template_project/docs/AI_HANDOFF/tasks/_TEMPLATE.md` and bench gold query JSON)",
+   "verdict": "deleted"
+  },
+  {
+   "module": "src/index/reviewPolicy.js",
+   "callers": "none (re-export shim of shipped `review-policy.mjs`)",
+   "verdict": "deleted"
+  },
+  {
+   "module": "src/index/impactContext.js",
+   "callers": "none",
+   "verdict": "deleted"
+  },
+  {
+   "module": "src/decision/reviewVerdict.js",
+   "callers": "none (bench scripts use the shipped `review-verdict.mjs`)",
+   "verdict": "deleted"
+  },
+  {
+   "module": "src/core/observability/emit/sessionBoot.js",
+   "callers": "none (`observability-emit.mjs` is the shipped implementation)",
+   "verdict": "deleted"
+  },
+  {
+   "module": "src/core/observability/schema/compatibility.js",
+   "callers": "none",
+   "verdict": "deleted"
+  },
+  {
+   "module": "src/core/observability/support/renderer.js",
+   "callers": "none (`agentRuntime/diagnostics.js` has its own private `renderBundleSummary`)",
+   "verdict": "deleted"
+  },
+  {
+   "module": "src/core/codeintel/manifest.js",
+   "callers": "none (`scanManifest` unused; sibling `observability/support/manifest.js` is a different live module)",
+   "verdict": "deleted"
+  },
+  {
+   "module": "src/diagnostics/classifyHang.js",
+   "callers": "none",
+   "verdict": "deleted"
+  },
+  {
+   "module": "src/core/observability/evaluation/scorecard.js",
+   "callers": "`scripts/bench/data-foundation.mjs` (dynamic import)",
+   "verdict": "kept"
+  },
+  {
+   "module": "src/core/observability/evaluation/replay.js",
+   "callers": "`scripts/bench/data-foundation.mjs`, `scorecard.js`",
+   "verdict": "kept"
+  },
+  {
+   "module": "src/core/observability/evaluation/perturbation.js",
+   "callers": "`scripts/bench/data-foundation.mjs` (`--perturb`)",
+   "verdict": "kept"
+  }
+ ],
+ "deletedFiles": [
+  "src/core/codeintel/manifest.js",
+  "src/core/observability/emit/sessionBoot.js",
+  "src/core/observability/schema/compatibility.js",
+  "src/core/observability/support/renderer.js",
+  "src/core/taskProgressGuard.js",
+  "src/decision/reviewVerdict.js",
+  "src/diagnostics/classifyHang.js",
+  "src/index/impactContext.js",
+  "src/index/reviewPolicy.js"
+ ]
+}

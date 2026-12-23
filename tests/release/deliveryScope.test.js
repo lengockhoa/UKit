@@ -11,6 +11,7 @@ import { V5_SLICES, buildDeliveryScopeDetermination, readSliceState } from '../.
 const SCRIPT = fileURLToPath(new URL('../../scripts/release/delivery-scope-determination.mjs', import.meta.url));
 const version = '9.1.0';
 const candidate = 'ab12'.repeat(8);
+const PROOF = 'tests/release/deliveryScope.test.js'; // the accepted rows cite cases that are really in this checkout
 const dirs = [];
 afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
 
@@ -19,9 +20,9 @@ function ledger() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scope-'));
   dirs.push(dir);
   for (const ws of V5_SLICES) {
-    const requirements = [{ id: '1', status: 'done' }, { id: '2', status: 'n/a' }, { id: '461', status: ws === 'V5-03' ? 'partial' : 'done' }];
-    if (ws === 'V5-02') requirements.push({ id: '7', status: 'partial' }, { id: '8', status: 'open' });
-    fs.writeFileSync(path.join(dir, `${ws}.json`), JSON.stringify({ row: ws, requirements }));
+    const requirements = [{ id: '1', status: 'done', evidence: ['r1', 'r2'] }, { id: '2', status: 'n/a' }, { id: '3', status: 'na' }, { id: '461', status: ws === 'V5-03' ? 'partial' : 'done' }];
+    if (ws === 'V5-02') requirements.push({ id: '7', status: 'partial', evidence: ['r3'] }, { id: '8', status: 'open' });
+    fs.writeFileSync(path.join(dir, `${ws}.json`), JSON.stringify({ row: ws, requirements, refs: { r1: `test:${PROOF}#a finished slice the owner authorized`, r2: `test:${PROOF}#an open slice is carried forward`, r3: 'test:tests/open.test.js#x' } }));
   }
   return dir;
 }
@@ -32,7 +33,7 @@ const slice = (record, ws) => record.slices.find((s) => s.workstream === ws);
 describe('delivery scope per slice', () => {
   it('an open slice is carried forward with its own open rows, accepted rows and the current candidate', () => {
     const record = build();
-    expect(slice(record, 'V5-02')).toMatchObject({ determination: 'carried-forward', openItems: ['V5-02:7', 'V5-02:8'], accepted: { rows: 3, total: 5 }, version, candidate });
+    expect(slice(record, 'V5-02')).toMatchObject({ determination: 'carried-forward', openItems: ['V5-02:7', 'V5-02:8'], accepted: { rows: 4, total: 6, proof: [`test:${PROOF}`] }, version, candidate });
     expect(slice(record, 'V5-03')).toMatchObject({ determination: 'carried-forward', openItems: [] });
   });
 

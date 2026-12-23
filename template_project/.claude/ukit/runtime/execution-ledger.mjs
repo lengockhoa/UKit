@@ -12,6 +12,7 @@ import { readBoundWorktree } from './safe-patch-core.mjs';
 import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
 import { cronOperationReceipt, bashOperationReceipt, releaseOperationReceipt, preservesNativeOperationExit } from './cron-operation-adapter.mjs';
 import * as playbookExecution from './playbook-execution.mjs';
+import { executedTests } from './mission/test-selection.mjs';
 import { operationCompletionPolicy, foldOperationEvidence, compactOperation, conditionalAbsenceGoal, contractOperationGoals, operationAttempted } from './operation-evidence.mjs';
 // Optional sibling: a missing/broken sol-review.mjs (partial install, staged sandbox) must never make the
 // completion evaluator fail to load — the Sol gate is simply inactive then (activation needs that module anyway).
@@ -363,14 +364,19 @@ export function ownerStopActive(state, payload = {}) {
   return Boolean(sessionId && owner && sessionId === owner);
 }
 
+// The router step may time out on the prompt that lifts a STOP and leave its marker; the mission journal still holds that later order.
+async function resumedSince(projectRoot, id, ts) {
+  try { return (await import('./mission/plan.mjs')).ownerResumedAfter(projectRoot, id, ts); } catch { return false; }
+}
+
 export async function ownerStopGovernsStart(projectRoot, sessionIds = []) {
   const ids = [...new Set((Array.isArray(sessionIds) ? sessionIds : [sessionIds])
     .filter((v) => typeof v === 'string' && v.trim()).map((v) => v.trim()))];
   for (const id of ids) {
     const probe = { session_id: id };
     const raw = await readJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${safeSegment(id)}.json`), null);
-    if (raw && ownerStopActive(raw, probe)) return true;
-    if (ownerStopActive(await readRouteState(projectRoot, probe), probe)) return true;
+    const state = raw && ownerStopActive(raw, probe) ? raw : await readRouteState(projectRoot, probe);
+    if (ownerStopActive(state, probe) && !(await resumedSince(projectRoot, id, state.ownerControl.ts))) return true;
   }
   return false;
 }
@@ -1643,6 +1649,37 @@ function workspaceFingerprintRaw(cwd) {
   }
 }
 
+// New files git does not track yet: path, size and mtime of everything not ignored, minus agent runtime folders,
+// living docs, generated output, process droppings and scratch text. Kept apart from `workspaceFp` (release preflight and
+// playbook records compare that one). Null = unknown, and unknown never creates evidence.
+const UNTRACKED_NOT_WORK = /^(?:\.ukit|\.claude|\.codex|\.omp|\.agents|\.cache|docs\/memory)\/|(?:^|\/)(?:node_modules|dist|build|out|target|coverage|tmp|__pycache__|\.[\w-]*cache)\/|\.(?:log|txt|out|tmp|pid|pyc|lock|sqlite\w*|db)(?:-\w+)?$/;
+const UNTRACKED_MAX = 2000;
+function untrackedFingerprint(cwd) {
+  if (!cwd) return null;
+  return memoGit(`untracked\0${cwd}`, () => {
+    try {
+      const files = String(execFileSync('git', ['ls-files', '-o', '--exclude-standard', '-z'], {
+        cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 1500, maxBuffer: 4 * 1024 * 1024,
+      })).split('\0').filter((p) => p && !fingerprintExcluded(p) && !UNTRACKED_NOT_WORK.test(p)).sort();
+      if (files.length > UNTRACKED_MAX) return null;
+      const hash = crypto.createHash('sha256');
+      for (const p of files) {
+        let st = null;
+        try { st = fsSync.lstatSync(path.join(cwd, p)); } catch { /* gone meanwhile */ }
+        if (st) hash.update(`${p}\0${st.size}\0${st.mtimeMs}\0`);
+      }
+      return hash.digest('hex').slice(0, 16);
+    } catch { return null; }
+  });
+}
+
+// What the checkout looks like when a request starts. The router stores it with the new task, so the FIRST shell
+// command of that task can be credited with the files it wrote (otherwise it would only seed the comparison).
+export function captureWorkspaceBaseline(cwd) {
+  const fp = workspaceFingerprint(cwd);
+  return fp ? { fp, untracked: untrackedFingerprint(cwd) } : null;
+}
+
 // Verification currency excludes UKit's mutable receipts/router state and the living
 // bookkeeping docs (never test inputs; the project rules REQUIRE agents to update them after
 // work, so counting them made every wrap-up edit invalidate a still-valid verdict). Source,
@@ -2200,6 +2237,8 @@ function carriedEvidenceLedger(fresh, current) {
     stopProgressFingerprint: current.stopProgressFingerprint || fresh.stopProgressFingerprint || undefined,
     releasePreflight: current.releasePreflight || fresh.releasePreflight || undefined,
     lastContinuationAt: Math.max(Number(fresh.lastContinuationAt || 0), Number(current.lastContinuationAt || 0)) || undefined,
+    ...(current.scopeRef ? { scopeRef: current.scopeRef } : {}),
+    ...(current.priorScopes ? { priorScopes: current.priorScopes } : {}),
     parentSessionId: current.parentSessionId || fresh.parentSessionId || null,
     taskPrompt: current.taskPrompt || fresh.taskPrompt || null,
     operationBank: current.operationBank || {},
@@ -2217,6 +2256,7 @@ function carriedEvidenceLedger(fresh, current) {
     // Workspace baseline for Bash-mutation attribution: same-prompt re-keys keep it (the router
     // re-keys on every tool call); a different prompt returns `fresh` above and re-seeds.
     workspaceFp: current.workspaceFp || fresh.workspaceFp || null,
+    workspaceUntracked: current.workspaceUntracked || fresh.workspaceUntracked || null,
     workspaceFps: { ...(current.workspaceFps || {}), ...(fresh.workspaceFps || {}) },
     inferredWrite: fresh.inferredWrite === true || current.inferredWrite === true,
     directWrite: fresh.directWrite === true || current.directWrite === true,
@@ -2383,6 +2423,8 @@ function freshLedger(payload, routeState, harness) {
     verificationSucceeded: false,
     verificationFailed: false,
     receipts: [],
+    ...(routeState?.workspaceBaseline?.fp && routeState.workspaceBaseline.taskInstanceId === routeState.taskInstanceId
+      ? { workspaceFp: routeState.workspaceBaseline.fp, workspaceUntracked: routeState.workspaceBaseline.untracked || null } : {}),
     receiptSequence: 0,
     operationBank: {},
     blocker: null,
@@ -2576,7 +2618,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'bashEdits', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceUntracked', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'bashEdits', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -3121,7 +3163,7 @@ function bugFixReceiptSurface(receipt) {
   if (typeof attested === 'string' && attested) return attested;
   const command = String(receipt?.command || '').trim();
   if (!command) return null;
-  const stripped = command.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)+/, '');
+  const stripped = command.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|"(?:\\.|[^"\\])*"|[^\s'"])+\s+)+/, '');
   return terminalShellCommandUnit(stripped) || stripped;
 }
 
@@ -3282,7 +3324,9 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
     const prior = rootKey ? ledger?.workspaceFps?.[rootKey] || null : ledger?.workspaceFp || null;
     base = rootKey
       ? { ...ledger, workspaceFps: { ...(ledger?.workspaceFps || {}), [rootKey]: fp } }
-      : { ...ledger, workspaceFp: fp };
+      : { ...ledger, workspaceFp: fp, workspaceUntracked: receipt.workspaceUntracked || ledger?.workspaceUntracked || null };
+    const newFiles = Boolean(!rootKey && receipt.workspaceUntracked && ledger?.workspaceUntracked
+      && receipt.workspaceUntracked !== ledger.workspaceUntracked);
     if (rootKey) {
       const keys = Object.keys(base.workspaceFps);
       for (const key of keys.slice(0, Math.max(0, keys.length - 8))) delete base.workspaceFps[key];
@@ -3291,7 +3335,7 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
     // than this session's ledger (never a historical commit, never a read-only command).
     const firstSeenNewCommit = Boolean(rootKey && !prior && receipt.workspaceHeadTs > 0
       && ledger?.startedAt > 0 && receipt.workspaceHeadTs >= Math.floor(ledger.startedAt / 1000) * 1000); // %ct has 1 s resolution
-    if ((firstSeenNewCommit || (prior && prior !== fp)) && receipt.toolName === 'Bash'
+    if ((firstSeenNewCommit || newFiles || (prior && prior !== fp)) && receipt.toolName === 'Bash'
       && ((receipt.kind === 'workspace' && receipt.success === true && receipt.bashReadOnly !== true) || (receipt.kind === 'verification' && receipt.bashEdits === true))) {
       const applied = applyReceiptCore(base, {
         ts: receipt.ts,
@@ -3300,7 +3344,7 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
         toolUseId: receipt.toolUseId,
         success: true,
         exitCode: receipt.exitCode,
-        file: `bash-workspace:${fp}`,
+        file: `bash-workspace:${fp}${newFiles ? `:${receipt.workspaceUntracked}` : ''}`,
         detail: 'bash-workspace-delta',
         ...(receipt.agentId ? { agentId: receipt.agentId, agentType: receipt.agentType } : {}),
       }, options);
@@ -3622,6 +3666,18 @@ function predecessorLinkMatches(state, ledger, cwd) {
     && typeof link.workspace === 'string' && path.resolve(link.workspace) === path.resolve(cwd);
 }
 
+// V5-09: the ledger names the requirement and owner prompt it works for. Evidence adopted from an earlier task keeps that
+// task's reference in `priorScopes`; without a mission the ledger stays as it was.
+async function currentScopeRef(projectRoot, payload) {
+  try { return (await import('./mission/store.mjs')).readScopeRef(projectRoot, sessionIdentity(payload)); } catch { return null; }
+}
+function withScopeRef(ledger, scope) {
+  if (!ledger || !scope) return ledger;
+  const old = ledger.scopeRef; const same = old?.missionId === scope.missionId && old?.promptId === scope.promptId;
+  if (same) return ledger;
+  return { ...ledger, scopeRef: scope, ...(old ? { priorScopes: [old, ...(ledger.priorScopes || [])].slice(0, 8) } : {}) };
+}
+
 function reconcilePredecessorLedger(state, ledger, cwd) {
   if (!predecessorLinkMatches(state, ledger, cwd)) return null;
   // Only a satisfying verdict is a content anchor; a later unproven launch verdict anchors nothing.
@@ -3637,6 +3693,8 @@ function reconcilePredecessorLedger(state, ledger, cwd) {
     receipts: (ledger.receipts || []).filter((r) => r?.kind === 'verification' && r.backgroundTaskId && !r.backgroundCompletion).slice(-MAX_RECEIPTS),
     adoptedFrom: ledger.taskInstanceId,
     adoptionStale: true,
+    ...(ledger.scopeRef ? { scopeRef: ledger.scopeRef } : {}),
+    ...(ledger.priorScopes ? { priorScopes: ledger.priorScopes } : {}),
   };
   const adopted = {
     ...ledger,
@@ -3845,7 +3903,7 @@ export async function recordLedgerEvent(event, {
     const state = liveState || lockedRouteState;
     lockedRouteState = state || null;
     const current = await readExecutionLedger(projectRoot, payload);
-    let ledger = liveBaseLedger(event, current, payload, state, harness, fallbackLedger, projectRoot);
+    let ledger = withScopeRef(liveBaseLedger(event, current, payload, state, harness, fallbackLedger, projectRoot), await currentScopeRef(projectRoot, payload));
     await spoolOutgoingEpisode(target, current, ledger);
     // Reconcile pending journaled events first — inside this caller's acquired lock and
     // before its own evidence, so a timed-out writer's receipt is never stranded.
@@ -4230,6 +4288,11 @@ export async function recordExecutionReceipt({
       receipt.success = false;
       receipt.exitStatusUnproven = true;
       noteUnprovenExitStatus(`${receipt.command} (native exit payload malformed)`);
+    } else if (receipt.success && recognizedRunner && executedTests(bashStdoutText(toolResponse)) === 0) {
+      // V5-10: a clean exit with every test filtered out or skipped proves nothing.
+      receipt.success = false;
+      receipt.exitStatusUnproven = true;
+      try { ledgerMessageEmitter?.(`${JSON.stringify({ systemMessage: `UKit execution-ledger: \`${receipt.command.slice(0, 160)}\` exited 0 but executed no test (none selected, or all skipped); it is NOT counted as passing verification. Check the file and name filter, then run it again.` })}\n`); } catch { /* an emitter failure never loses the ledger event */ }
     }
     // WS-C routed-verification receipt: a command counts as "targeted" when it matches the
     // routed plan (preferredOrder / primaryCommands). Off-plan verification still records
@@ -4290,7 +4353,10 @@ export async function recordExecutionReceipt({
   if (workspaceFp) {
     // A background completion is judged against the tree that was tested at LAUNCH, never today's tree.
     receipt.workspaceFp = bgCompletion && !bgCompletion.rejected && bgCompletion.workspaceFp ? bgCompletion.workspaceFp : workspaceFp;
-    if (workspaceRoot !== projectRoot) {
+    if (workspaceRoot === projectRoot) {
+      const untracked = untrackedFingerprint(projectRoot);
+      if (untracked) receipt.workspaceUntracked = untracked;
+    } else {
       receipt.workspaceRoot = workspaceRoot;
       const ct = Number(gitOutput(['log', '-1', '--format=%ct'], workspaceRoot));
       if (Number.isFinite(ct) && ct > 0) receipt.workspaceHeadTs = ct * 1000;

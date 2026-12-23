@@ -49,7 +49,7 @@ Owner decision 2026-12-06. This note covers the contract, how projects migrate, 
   - `task-watchdog.sh`: Stop branch (now exits 0).
   - OMP `runSessionStop`: the coordinator call.
 - **Kept and still in use:**
-  - `handoff-queue.mjs`, extracted from the coordinator.
+  - The queue and task-status readers of `stop-coordinator.mjs`. The copy that v4 extracted into `handoff-queue.mjs` was removed once `stop-coordinator.mjs` came back with the same functions.
   - `evaluateCompletion`: it reports, it does not gate.
   - Mission plan `nextStep`, `publishDecision` and `reconcile`.
   - D4: `confirmMutation` on an unknown ID → `{ok:false, reason:'unknown-mutation'}`, and the CLI exits 1.

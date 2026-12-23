@@ -1,0 +1,2076 @@
+{
+ "batch": 48,
+ "lane": 5,
+ "topic": "native-ab",
+ "date": "2026-12-22",
+ "candidate": {
+  "commit": "44ca2953",
+  "package": "5.2.84 (npm pack, installed by npm into an isolated prefix; `ukit install` in the project)",
+  "native": {
+   "source": "installed",
+   "version": "5.2.84",
+   "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c"
+  }
+ },
+ "project": "copy of the UKit tree at 44ca2953, 5799 indexed files",
+ "host": "darwin-arm64, 10 CPUs, Node v22.22.1; other work on the machine kept the load between about 17 and 33",
+ "arms": {
+  "js": "UKIT_NATIVE=0",
+  "native": "default"
+ },
+ "expectations": {
+  "file": "v5-b48-l5-native-ab-expected.json",
+  "commit": "e2f1fee4",
+  "committedAt": "2026-12-22T21:57:05+07:00"
+ },
+ "fresh": {
+  "kind": "live",
+  "commands": [
+   "node l5-native-ab.mjs <project> 10",
+   "node l5-native-ab.mjs <project> 10 refresh-index.mjs --warm",
+   "node l5-native-ab.mjs <project> 9 build-index.mjs --neighbour"
+  ],
+  "cold": {
+   "startedAt": "2026-12-22T14:58:00.351Z",
+   "script": "build-index.mjs",
+   "warm": false,
+   "node": "v22.22.1",
+   "host": "darwin-arm64",
+   "cpus": 10,
+   "files": 5799,
+   "summary": {
+    "pairs": 10,
+    "medians": {
+     "js": {
+      "wallMs": 8644.5,
+      "cpuMs": 8990,
+      "rssMb": 717.5
+     },
+     "native": {
+      "wallMs": 6076,
+      "cpuMs": 7305,
+      "rssMb": 663.5
+     }
+    },
+    "nativeFasterPairs": 10,
+    "nativeLessCpuPairs": 10,
+    "sameIndex": true
+   },
+   "samples": [
+    {
+     "mode": "native",
+     "wallMs": 6841,
+     "cpuMs": 7570,
+     "rssMb": 672,
+     "load": 32.79,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 8664,
+     "cpuMs": 9020,
+     "rssMb": 614,
+     "load": 31.04,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 11360,
+     "cpuMs": 9630,
+     "rssMb": 784,
+     "load": 30.78,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 8240,
+     "cpuMs": 8230,
+     "rssMb": 721,
+     "load": 27.73,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 11189,
+     "cpuMs": 8460,
+     "rssMb": 662,
+     "load": 27.7,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 14140,
+     "cpuMs": 9920,
+     "rssMb": 619,
+     "load": 29.4,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 8625,
+     "cpuMs": 8960,
+     "rssMb": 737,
+     "load": 29.61,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 5781,
+     "cpuMs": 7170,
+     "rssMb": 663,
+     "load": 28.11,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 6031,
+     "cpuMs": 7290,
+     "rssMb": 664,
+     "load": 26.42,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 7322,
+     "cpuMs": 8450,
+     "rssMb": 701,
+     "load": 24.7,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 6740,
+     "cpuMs": 8210,
+     "rssMb": 705,
+     "load": 23.53,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 4919,
+     "cpuMs": 6860,
+     "rssMb": 678,
+     "load": 21.49,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 5587,
+     "cpuMs": 7230,
+     "rssMb": 665,
+     "load": 20.25,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 7551,
+     "cpuMs": 8640,
+     "rssMb": 730,
+     "load": 20.71,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 7533,
+     "cpuMs": 8530,
+     "rssMb": 775,
+     "load": 20.65,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 5033,
+     "cpuMs": 6950,
+     "rssMb": 649,
+     "load": 20.57,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 6121,
+     "cpuMs": 7640,
+     "rssMb": 663,
+     "load": 19.49,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 11262,
+     "cpuMs": 9380,
+     "rssMb": 696,
+     "load": 19.13,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 11417,
+     "cpuMs": 9570,
+     "rssMb": 789,
+     "load": 16.83,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 6697,
+     "cpuMs": 7320,
+     "rssMb": 650,
+     "load": 19.44,
+     "index": "25e4300c9adea548"
+    }
+   ]
+  },
+  "warm": {
+   "startedAt": "2026-12-22T15:00:44.928Z",
+   "script": "refresh-index.mjs",
+   "warm": true,
+   "node": "v22.22.1",
+   "host": "darwin-arm64",
+   "cpus": 10,
+   "files": 5799,
+   "summary": {
+    "pairs": 10,
+    "medians": {
+     "js": {
+      "wallMs": 404.5,
+      "cpuMs": 1110,
+      "rssMb": 157.5
+     },
+     "native": {
+      "wallMs": 250,
+      "cpuMs": 930,
+      "rssMb": 86.5
+     }
+    },
+    "nativeFasterPairs": 10,
+    "nativeLessCpuPairs": 10,
+    "sameIndex": true
+   },
+   "samples": [
+    {
+     "mode": "native",
+     "wallMs": 251,
+     "cpuMs": 900,
+     "rssMb": 87,
+     "load": 18.36,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 464,
+     "cpuMs": 1170,
+     "rssMb": 161,
+     "load": 18.36,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 399,
+     "cpuMs": 1080,
+     "rssMb": 164,
+     "load": 17.37,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 249,
+     "cpuMs": 950,
+     "rssMb": 87,
+     "load": 17.37,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 268,
+     "cpuMs": 880,
+     "rssMb": 86,
+     "load": 17.37,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 417,
+     "cpuMs": 1160,
+     "rssMb": 162,
+     "load": 17.37,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 452,
+     "cpuMs": 1160,
+     "rssMb": 157,
+     "load": 17.37,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 255,
+     "cpuMs": 960,
+     "rssMb": 87,
+     "load": 17.37,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 241,
+     "cpuMs": 920,
+     "rssMb": 85,
+     "load": 17.37,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 367,
+     "cpuMs": 1030,
+     "rssMb": 156,
+     "load": 17.37,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 363,
+     "cpuMs": 1020,
+     "rssMb": 162,
+     "load": 17.37,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 258,
+     "cpuMs": 970,
+     "rssMb": 88,
+     "load": 17.37,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 261,
+     "cpuMs": 930,
+     "rssMb": 88,
+     "load": 17.37,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 470,
+     "cpuMs": 1240,
+     "rssMb": 158,
+     "load": 16.38,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 410,
+     "cpuMs": 1140,
+     "rssMb": 152,
+     "load": 16.38,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 238,
+     "cpuMs": 970,
+     "rssMb": 84,
+     "load": 16.38,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 242,
+     "cpuMs": 870,
+     "rssMb": 86,
+     "load": 16.38,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 341,
+     "cpuMs": 960,
+     "rssMb": 156,
+     "load": 16.38,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 373,
+     "cpuMs": 1040,
+     "rssMb": 155,
+     "load": 16.38,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 246,
+     "cpuMs": 930,
+     "rssMb": 86,
+     "load": 16.38,
+     "index": "25e4300c9adea548"
+    }
+   ]
+  },
+  "neighbour": {
+   "startedAt": "2026-12-22T15:02:38.363Z",
+   "script": "build-index.mjs",
+   "warm": false,
+   "node": "v22.22.1",
+   "host": "darwin-arm64",
+   "cpus": 10,
+   "files": 5799,
+   "summary": {
+    "rounds": 9,
+    "jobMs": {
+     "alone": 1231,
+     "js": 2209,
+     "native": 1691
+    },
+    "indexMs": {
+     "js": 14805,
+     "native": 10765
+    },
+    "nativeFasterRounds": 8,
+    "sameJobResult": true,
+    "sameIndex": true
+   },
+   "samples": [
+    {
+     "mode": "alone",
+     "load": 22.12,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2370
+     }
+    },
+    {
+     "mode": "js",
+     "load": 22.83,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 3763
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 22968
+    },
+    {
+     "mode": "native",
+     "load": 30.77,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 3093
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 10765
+    },
+    {
+     "mode": "native",
+     "load": 30.61,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1522
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 8232
+    },
+    {
+     "mode": "alone",
+     "load": 27.6,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1231
+     }
+    },
+    {
+     "mode": "js",
+     "load": 27.6,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2312
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 15231
+    },
+    {
+     "mode": "js",
+     "load": 25.19,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1883
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 16994
+    },
+    {
+     "mode": "native",
+     "load": 25.04,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 3359
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 12099
+    },
+    {
+     "mode": "alone",
+     "load": 24.36,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1155
+     }
+    },
+    {
+     "mode": "alone",
+     "load": 23.85,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 974
+     }
+    },
+    {
+     "mode": "js",
+     "load": 23.85,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1947
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 11165
+    },
+    {
+     "mode": "native",
+     "load": 22.64,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1292
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 7903
+    },
+    {
+     "mode": "native",
+     "load": 20.3,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1662
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 7149
+    },
+    {
+     "mode": "alone",
+     "load": 19.63,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1126
+     }
+    },
+    {
+     "mode": "js",
+     "load": 19.63,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2076
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 11154
+    },
+    {
+     "mode": "js",
+     "load": 19.99,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2209
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 11386
+    },
+    {
+     "mode": "native",
+     "load": 20.47,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1691
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 18796
+    },
+    {
+     "mode": "alone",
+     "load": 25.86,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2373
+     }
+    },
+    {
+     "mode": "alone",
+     "load": 25.86,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1951
+     }
+    },
+    {
+     "mode": "js",
+     "load": 25.07,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2578
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 17693
+    },
+    {
+     "mode": "native",
+     "load": 25.47,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2510
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 11068
+    },
+    {
+     "mode": "native",
+     "load": 25.97,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1279
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 7168
+    },
+    {
+     "mode": "alone",
+     "load": 26.48,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1151
+     }
+    },
+    {
+     "mode": "js",
+     "load": 26.48,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 1377
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 9841
+    },
+    {
+     "mode": "js",
+     "load": 24.77,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2741
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 14805
+    },
+    {
+     "mode": "native",
+     "load": 26.58,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2729
+     },
+     "index": "25e4300c9adea548",
+     "wallMs": 10870
+    },
+    {
+     "mode": "alone",
+     "load": 30.08,
+     "job": {
+      "result": "0775dae14ed9e9f7",
+      "ms": 2735
+     }
+    }
+   ]
+  },
+  "verdicts": {
+   "cold": true,
+   "warm": true,
+   "outcome": true,
+   "neighbour": true
+  }
+ },
+ "earlier": {
+  "kind": "live",
+  "note": "15 pairs each; read before the expectations were written",
+  "cold": {
+   "script": "build-index.mjs",
+   "warm": false,
+   "node": "v22.22.1",
+   "host": "darwin-arm64",
+   "cpus": 10,
+   "files": 5799,
+   "summary": {
+    "pairs": 15,
+    "medians": {
+     "js": {
+      "wallMs": 9198,
+      "cpuMs": 9850,
+      "rssMb": 712
+     },
+     "native": {
+      "wallMs": 7010,
+      "cpuMs": 8150,
+      "rssMb": 665
+     }
+    },
+    "nativeFasterPairs": 14,
+    "nativeLessCpuPairs": 15,
+    "sameIndex": true
+   },
+   "samples": [
+    {
+     "mode": "native",
+     "wallMs": 5309,
+     "cpuMs": 7460,
+     "rssMb": 669,
+     "load": 29.06,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 8018,
+     "cpuMs": 9410,
+     "rssMb": 787,
+     "load": 27.29,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 6877,
+     "cpuMs": 8780,
+     "rssMb": 755,
+     "load": 24.09,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 6099,
+     "cpuMs": 7890,
+     "rssMb": 675,
+     "load": 22.72,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 5631,
+     "cpuMs": 7530,
+     "rssMb": 669,
+     "load": 22.5,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 7192,
+     "cpuMs": 9000,
+     "rssMb": 705,
+     "load": 21.18,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 29206,
+     "cpuMs": 10730,
+     "rssMb": 685,
+     "load": 20.2,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 17718,
+     "cpuMs": 8460,
+     "rssMb": 672,
+     "load": 26.53,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 22971,
+     "cpuMs": 8150,
+     "rssMb": 662,
+     "load": 31.79,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 9198,
+     "cpuMs": 9890,
+     "rssMb": 717,
+     "load": 38.57,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 9776,
+     "cpuMs": 9850,
+     "rssMb": 754,
+     "load": 36.18,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 7917,
+     "cpuMs": 8260,
+     "rssMb": 665,
+     "load": 35.31,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 7566,
+     "cpuMs": 8250,
+     "rssMb": 674,
+     "load": 36.01,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 10930,
+     "cpuMs": 10040,
+     "rssMb": 712,
+     "load": 34.08,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 10723,
+     "cpuMs": 10120,
+     "rssMb": 783,
+     "load": 30.52,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 5937,
+     "cpuMs": 7640,
+     "rssMb": 658,
+     "load": 28.07,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 7228,
+     "cpuMs": 8160,
+     "rssMb": 649,
+     "load": 26.86,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 7875,
+     "cpuMs": 9300,
+     "rssMb": 744,
+     "load": 25.27,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 7292,
+     "cpuMs": 9070,
+     "rssMb": 696,
+     "load": 23.6,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 7010,
+     "cpuMs": 8030,
+     "rssMb": 658,
+     "load": 23.11,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 7881,
+     "cpuMs": 8260,
+     "rssMb": 668,
+     "load": 23.51,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 12459,
+     "cpuMs": 9930,
+     "rssMb": 675,
+     "load": 22.8,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 11484,
+     "cpuMs": 10270,
+     "rssMb": 701,
+     "load": 23.06,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 6232,
+     "cpuMs": 7740,
+     "rssMb": 662,
+     "load": 20.97,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 4632,
+     "cpuMs": 6960,
+     "rssMb": 679,
+     "load": 19.04,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 6242,
+     "cpuMs": 8290,
+     "rssMb": 785,
+     "load": 18.16,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 7006,
+     "cpuMs": 8680,
+     "rssMb": 702,
+     "load": 17.26,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 6800,
+     "cpuMs": 8200,
+     "rssMb": 658,
+     "load": 16.36,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 22497,
+     "cpuMs": 8470,
+     "rssMb": 663,
+     "load": 15.73,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 29592,
+     "cpuMs": 10020,
+     "rssMb": 611,
+     "load": 24.17,
+     "index": "25e4300c9adea548"
+    }
+   ]
+  },
+  "warm": {
+   "script": "refresh-index.mjs",
+   "warm": true,
+   "node": "v22.22.1",
+   "host": "darwin-arm64",
+   "cpus": 10,
+   "files": 5799,
+   "summary": {
+    "pairs": 15,
+    "medians": {
+     "js": {
+      "wallMs": 699,
+      "cpuMs": 1290,
+      "rssMb": 156
+     },
+     "native": {
+      "wallMs": 407,
+      "cpuMs": 860,
+      "rssMb": 88
+     }
+    },
+    "nativeFasterPairs": 15,
+    "nativeLessCpuPairs": 15,
+    "sameIndex": true
+   },
+   "samples": [
+    {
+     "mode": "native",
+     "wallMs": 387,
+     "cpuMs": 860,
+     "rssMb": 87,
+     "load": 33.65,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 665,
+     "cpuMs": 1300,
+     "rssMb": 154,
+     "load": 33.65,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 545,
+     "cpuMs": 1360,
+     "rssMb": 155,
+     "load": 33.65,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 311,
+     "cpuMs": 980,
+     "rssMb": 87,
+     "load": 33.65,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 332,
+     "cpuMs": 930,
+     "rssMb": 88,
+     "load": 33.65,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 646,
+     "cpuMs": 1310,
+     "rssMb": 156,
+     "load": 33.65,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 593,
+     "cpuMs": 1380,
+     "rssMb": 158,
+     "load": 32.96,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 504,
+     "cpuMs": 830,
+     "rssMb": 88,
+     "load": 32.96,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 439,
+     "cpuMs": 890,
+     "rssMb": 89,
+     "load": 32.96,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1503,
+     "cpuMs": 1280,
+     "rssMb": 153,
+     "load": 32.96,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1629,
+     "cpuMs": 1290,
+     "rssMb": 161,
+     "load": 32.96,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 474,
+     "cpuMs": 890,
+     "rssMb": 87,
+     "load": 33.6,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 486,
+     "cpuMs": 850,
+     "rssMb": 87,
+     "load": 33.6,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1642,
+     "cpuMs": 1270,
+     "rssMb": 150,
+     "load": 33.6,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1532,
+     "cpuMs": 1280,
+     "rssMb": 151,
+     "load": 33.6,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 469,
+     "cpuMs": 850,
+     "rssMb": 88,
+     "load": 35.63,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 407,
+     "cpuMs": 820,
+     "rssMb": 88,
+     "load": 35.63,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1583,
+     "cpuMs": 1220,
+     "rssMb": 152,
+     "load": 35.63,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1682,
+     "cpuMs": 1260,
+     "rssMb": 151,
+     "load": 35.63,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 446,
+     "cpuMs": 800,
+     "rssMb": 88,
+     "load": 36.7,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 545,
+     "cpuMs": 910,
+     "rssMb": 88,
+     "load": 36.7,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 774,
+     "cpuMs": 1190,
+     "rssMb": 160,
+     "load": 36.7,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 699,
+     "cpuMs": 1260,
+     "rssMb": 159,
+     "load": 36.7,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 263,
+     "cpuMs": 820,
+     "rssMb": 88,
+     "load": 36.7,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 279,
+     "cpuMs": 880,
+     "rssMb": 87,
+     "load": 34.32,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 524,
+     "cpuMs": 1310,
+     "rssMb": 160,
+     "load": 34.32,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 564,
+     "cpuMs": 1320,
+     "rssMb": 162,
+     "load": 34.32,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 277,
+     "cpuMs": 920,
+     "rssMb": 87,
+     "load": 34.32,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "native",
+     "wallMs": 285,
+     "cpuMs": 840,
+     "rssMb": 87,
+     "load": 34.32,
+     "index": "25e4300c9adea548"
+    },
+    {
+     "mode": "js",
+     "wallMs": 665,
+     "cpuMs": 1340,
+     "rssMb": 160,
+     "load": 34.32,
+     "index": "25e4300c9adea548"
+    }
+   ]
+  }
+ },
+ "small": [
+  {
+   "kind": "live",
+   "note": "generated project with 5 short source files; run after the fresh runs, with no expectation written first",
+   "startedAt": "2026-12-22T15:07:20.188Z",
+   "script": "build-index.mjs",
+   "warm": false,
+   "node": "v22.22.1",
+   "host": "darwin-arm64",
+   "cpus": 10,
+   "files": 26,
+   "summary": {
+    "pairs": 10,
+    "medians": {
+     "js": {
+      "wallMs": 243,
+      "cpuMs": 100,
+      "rssMb": 58.5
+     },
+     "native": {
+      "wallMs": 372.5,
+      "cpuMs": 100,
+      "rssMb": 57
+     }
+    },
+    "nativeFasterPairs": 1,
+    "nativeLessCpuPairs": 0,
+    "sameIndex": true
+   },
+   "samples": [
+    {
+     "mode": "native",
+     "wallMs": 270,
+     "cpuMs": 100,
+     "rssMb": 57,
+     "load": 25.78,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "js",
+     "wallMs": 182,
+     "cpuMs": 100,
+     "rssMb": 59,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "js",
+     "wallMs": 201,
+     "cpuMs": 90,
+     "rssMb": 58,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "native",
+     "wallMs": 218,
+     "cpuMs": 100,
+     "rssMb": 57,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "native",
+     "wallMs": 289,
+     "cpuMs": 120,
+     "rssMb": 57,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "js",
+     "wallMs": 221,
+     "cpuMs": 100,
+     "rssMb": 59,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "js",
+     "wallMs": 211,
+     "cpuMs": 100,
+     "rssMb": 58,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "native",
+     "wallMs": 421,
+     "cpuMs": 140,
+     "rssMb": 58,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "native",
+     "wallMs": 511,
+     "cpuMs": 120,
+     "rssMb": 58,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "js",
+     "wallMs": 282,
+     "cpuMs": 100,
+     "rssMb": 58,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "js",
+     "wallMs": 232,
+     "cpuMs": 100,
+     "rssMb": 59,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "native",
+     "wallMs": 420,
+     "cpuMs": 120,
+     "rssMb": 57,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "native",
+     "wallMs": 397,
+     "cpuMs": 100,
+     "rssMb": 58,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "js",
+     "wallMs": 254,
+     "cpuMs": 100,
+     "rssMb": 59,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "js",
+     "wallMs": 414,
+     "cpuMs": 100,
+     "rssMb": 59,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "native",
+     "wallMs": 445,
+     "cpuMs": 100,
+     "rssMb": 57,
+     "load": 23.96,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "native",
+     "wallMs": 273,
+     "cpuMs": 100,
+     "rssMb": 57,
+     "load": 22.92,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "js",
+     "wallMs": 344,
+     "cpuMs": 90,
+     "rssMb": 58,
+     "load": 22.92,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "js",
+     "wallMs": 257,
+     "cpuMs": 100,
+     "rssMb": 58,
+     "load": 22.92,
+     "index": "8f23b9b1e4c408d5"
+    },
+    {
+     "mode": "native",
+     "wallMs": 348,
+     "cpuMs": 100,
+     "rssMb": 58,
+     "load": 22.92,
+     "index": "8f23b9b1e4c408d5"
+    }
+   ]
+  },
+  {
+   "kind": "live",
+   "note": "generated project with 60 short source files; run after the fresh runs, with no expectation written first",
+   "startedAt": "2026-12-22T15:07:27.586Z",
+   "script": "build-index.mjs",
+   "warm": false,
+   "node": "v22.22.1",
+   "host": "darwin-arm64",
+   "cpus": 10,
+   "files": 81,
+   "summary": {
+    "pairs": 10,
+    "medians": {
+     "js": {
+      "wallMs": 283,
+      "cpuMs": 145,
+      "rssMb": 67
+     },
+     "native": {
+      "wallMs": 254.5,
+      "cpuMs": 140,
+      "rssMb": 65
+     }
+    },
+    "nativeFasterPairs": 3,
+    "nativeLessCpuPairs": 2,
+    "sameIndex": true
+   },
+   "samples": [
+    {
+     "mode": "native",
+     "wallMs": 343,
+     "cpuMs": 140,
+     "rssMb": 64,
+     "load": 22.92,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "js",
+     "wallMs": 305,
+     "cpuMs": 130,
+     "rssMb": 66,
+     "load": 22.92,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "js",
+     "wallMs": 239,
+     "cpuMs": 120,
+     "rssMb": 66,
+     "load": 22.92,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "native",
+     "wallMs": 229,
+     "cpuMs": 140,
+     "rssMb": 66,
+     "load": 22.92,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "native",
+     "wallMs": 229,
+     "cpuMs": 140,
+     "rssMb": 65,
+     "load": 22.92,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "js",
+     "wallMs": 226,
+     "cpuMs": 130,
+     "rssMb": 67,
+     "load": 22.92,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "js",
+     "wallMs": 281,
+     "cpuMs": 140,
+     "rssMb": 66,
+     "load": 22.92,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "native",
+     "wallMs": 301,
+     "cpuMs": 140,
+     "rssMb": 65,
+     "load": 22.92,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "native",
+     "wallMs": 220,
+     "cpuMs": 140,
+     "rssMb": 65,
+     "load": 22.92,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "js",
+     "wallMs": 509,
+     "cpuMs": 160,
+     "rssMb": 68,
+     "load": 22.92,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "js",
+     "wallMs": 305,
+     "cpuMs": 150,
+     "rssMb": 67,
+     "load": 21.65,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "native",
+     "wallMs": 308,
+     "cpuMs": 160,
+     "rssMb": 65,
+     "load": 21.65,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "native",
+     "wallMs": 249,
+     "cpuMs": 150,
+     "rssMb": 65,
+     "load": 21.65,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "js",
+     "wallMs": 239,
+     "cpuMs": 150,
+     "rssMb": 68,
+     "load": 21.65,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "js",
+     "wallMs": 208,
+     "cpuMs": 150,
+     "rssMb": 67,
+     "load": 21.65,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "native",
+     "wallMs": 260,
+     "cpuMs": 140,
+     "rssMb": 64,
+     "load": 21.65,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "native",
+     "wallMs": 344,
+     "cpuMs": 170,
+     "rssMb": 65,
+     "load": 21.65,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "js",
+     "wallMs": 285,
+     "cpuMs": 130,
+     "rssMb": 66,
+     "load": 21.65,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "js",
+     "wallMs": 292,
+     "cpuMs": 160,
+     "rssMb": 67,
+     "load": 21.65,
+     "index": "5048e280b8f968be"
+    },
+    {
+     "mode": "native",
+     "wallMs": 227,
+     "cpuMs": 160,
+     "rssMb": 66,
+     "load": 21.65,
+     "index": "5048e280b8f968be"
+    }
+   ]
+  },
+  {
+   "kind": "live",
+   "note": "generated project with 300 short source files; run after the fresh runs, with no expectation written first",
+   "startedAt": "2026-12-22T15:07:34.639Z",
+   "script": "build-index.mjs",
+   "warm": false,
+   "node": "v22.22.1",
+   "host": "darwin-arm64",
+   "cpus": 10,
+   "files": 321,
+   "summary": {
+    "pairs": 10,
+    "medians": {
+     "js": {
+      "wallMs": 435,
+      "cpuMs": 350,
+      "rssMb": 87
+     },
+     "native": {
+      "wallMs": 435.5,
+      "cpuMs": 360,
+      "rssMb": 83
+     }
+    },
+    "nativeFasterPairs": 5,
+    "nativeLessCpuPairs": 4,
+    "sameIndex": true
+   },
+   "samples": [
+    {
+     "mode": "native",
+     "wallMs": 499,
+     "cpuMs": 390,
+     "rssMb": 83,
+     "load": 21.65,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "js",
+     "wallMs": 469,
+     "cpuMs": 370,
+     "rssMb": 88,
+     "load": 21.65,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "js",
+     "wallMs": 401,
+     "cpuMs": 350,
+     "rssMb": 86,
+     "load": 20.47,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "native",
+     "wallMs": 333,
+     "cpuMs": 340,
+     "rssMb": 83,
+     "load": 20.47,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "native",
+     "wallMs": 534,
+     "cpuMs": 360,
+     "rssMb": 83,
+     "load": 20.47,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "js",
+     "wallMs": 562,
+     "cpuMs": 350,
+     "rssMb": 88,
+     "load": 20.47,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "js",
+     "wallMs": 275,
+     "cpuMs": 300,
+     "rssMb": 87,
+     "load": 20.47,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "native",
+     "wallMs": 331,
+     "cpuMs": 350,
+     "rssMb": 83,
+     "load": 20.47,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "native",
+     "wallMs": 296,
+     "cpuMs": 350,
+     "rssMb": 83,
+     "load": 20.47,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1082,
+     "cpuMs": 380,
+     "rssMb": 88,
+     "load": 20.47,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "js",
+     "wallMs": 395,
+     "cpuMs": 350,
+     "rssMb": 86,
+     "load": 20.47,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "native",
+     "wallMs": 586,
+     "cpuMs": 360,
+     "rssMb": 84,
+     "load": 20.47,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "native",
+     "wallMs": 333,
+     "cpuMs": 320,
+     "rssMb": 82,
+     "load": 19.95,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "js",
+     "wallMs": 348,
+     "cpuMs": 340,
+     "rssMb": 87,
+     "load": 19.95,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "js",
+     "wallMs": 370,
+     "cpuMs": 300,
+     "rssMb": 87,
+     "load": 19.95,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "native",
+     "wallMs": 372,
+     "cpuMs": 360,
+     "rssMb": 83,
+     "load": 19.95,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "native",
+     "wallMs": 847,
+     "cpuMs": 400,
+     "rssMb": 84,
+     "load": 19.95,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "js",
+     "wallMs": 823,
+     "cpuMs": 380,
+     "rssMb": 86,
+     "load": 19.95,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1089,
+     "cpuMs": 380,
+     "rssMb": 87,
+     "load": 19.95,
+     "index": "2ce56ab07b4000ba"
+    },
+    {
+     "mode": "native",
+     "wallMs": 622,
+     "cpuMs": 370,
+     "rssMb": 83,
+     "load": 19.95,
+     "index": "2ce56ab07b4000ba"
+    }
+   ]
+  },
+  {
+   "kind": "live",
+   "note": "generated project with 1000 short source files; run after the fresh runs, with no expectation written first",
+   "startedAt": "2026-12-22T15:07:49.952Z",
+   "script": "build-index.mjs",
+   "warm": false,
+   "node": "v22.22.1",
+   "host": "darwin-arm64",
+   "cpus": 10,
+   "files": 1021,
+   "summary": {
+    "pairs": 10,
+    "medians": {
+     "js": {
+      "wallMs": 1131.5,
+      "cpuMs": 1060,
+      "rssMb": 136.5
+     },
+     "native": {
+      "wallMs": 1493.5,
+      "cpuMs": 1165,
+      "rssMb": 131
+     }
+    },
+    "nativeFasterPairs": 2,
+    "nativeLessCpuPairs": 1,
+    "sameIndex": true
+   },
+   "samples": [
+    {
+     "mode": "native",
+     "wallMs": 1252,
+     "cpuMs": 1180,
+     "rssMb": 131,
+     "load": 20.12,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "js",
+     "wallMs": 990,
+     "cpuMs": 1060,
+     "rssMb": 134,
+     "load": 20.99,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "js",
+     "wallMs": 756,
+     "cpuMs": 940,
+     "rssMb": 138,
+     "load": 20.99,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "native",
+     "wallMs": 1776,
+     "cpuMs": 1120,
+     "rssMb": 128,
+     "load": 20.99,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "native",
+     "wallMs": 1471,
+     "cpuMs": 1110,
+     "rssMb": 128,
+     "load": 20.99,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1154,
+     "cpuMs": 1060,
+     "rssMb": 139,
+     "load": 20.67,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1109,
+     "cpuMs": 1050,
+     "rssMb": 137,
+     "load": 20.67,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "native",
+     "wallMs": 1154,
+     "cpuMs": 1080,
+     "rssMb": 128,
+     "load": 20.67,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "native",
+     "wallMs": 1356,
+     "cpuMs": 1100,
+     "rssMb": 126,
+     "load": 20.67,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1037,
+     "cpuMs": 1070,
+     "rssMb": 136,
+     "load": 21.58,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "js",
+     "wallMs": 2415,
+     "cpuMs": 1230,
+     "rssMb": 136,
+     "load": 21.58,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "native",
+     "wallMs": 1504,
+     "cpuMs": 1170,
+     "rssMb": 132,
+     "load": 21.58,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "native",
+     "wallMs": 1527,
+     "cpuMs": 1190,
+     "rssMb": 132,
+     "load": 20.89,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1629,
+     "cpuMs": 1090,
+     "rssMb": 142,
+     "load": 20.89,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1091,
+     "cpuMs": 1030,
+     "rssMb": 136,
+     "load": 20.89,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "native",
+     "wallMs": 1758,
+     "cpuMs": 1350,
+     "rssMb": 135,
+     "load": 21.7,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "native",
+     "wallMs": 1483,
+     "cpuMs": 1160,
+     "rssMb": 131,
+     "load": 21.7,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1464,
+     "cpuMs": 1020,
+     "rssMb": 141,
+     "load": 21.7,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "js",
+     "wallMs": 1773,
+     "cpuMs": 1090,
+     "rssMb": 134,
+     "load": 21.7,
+     "index": "f961ba6e6756d8df"
+    },
+    {
+     "mode": "native",
+     "wallMs": 1917,
+     "cpuMs": 1190,
+     "rssMb": 133,
+     "load": 22.04,
+     "index": "f961ba6e6756d8df"
+    }
+   ]
+  }
+ ],
+ "replay": {
+  "kind": "replay",
+  "source": "override",
+  "answersKept": 3,
+  "index": "25e4300c9adea548",
+  "speedClaim": null
+ },
+ "discarded": [
+  "the first cold/warm run: a CPU profile by the same operator overlapped it; discarded unread",
+  "the first neighbour run: test runs by the same operator overlapped it; stopped unread and started again"
+ ],
+ "links": [
+  {
+   "item": "V5-15:401",
+   "by": [
+    "cold",
+    "warm",
+    "outcome"
+   ]
+  },
+  {
+   "item": "V5-15:321",
+   "by": [
+    "cold",
+    "neighbour"
+   ]
+  },
+  {
+   "item": "V5-15:331",
+   "by": [
+    "cold",
+    "neighbour"
+   ]
+  },
+  {
+   "item": "V5-16:456",
+   "by": [
+    "cold",
+    "warm"
+   ]
+  },
+  {
+   "item": "V5-16:457",
+   "by": [
+    "cold",
+    "warm",
+    "outcome"
+   ]
+  }
+ ],
+ "open": [
+  {
+   "item": "V5-16:002",
+   "needs": "native is also used on small projects, where these runs show no gain or a loss; needs a measured choice between the two paths by project size"
+  },
+  {
+   "item": "V5-16:321",
+   "needs": "native is also used on small projects, where these runs show no gain or a loss; needs a measured choice between the two paths by project size"
+  },
+  {
+   "item": "V5-16:018",
+   "needs": "native is also used on small projects, where these runs show no gain or a loss; needs a measured choice between the two paths by project size"
+  },
+  {
+   "item": "V5-15:018",
+   "needs": "native is also used on small projects, where these runs show no gain or a loss; needs a measured choice between the two paths by project size"
+  }
+ ],
+ "limits": [
+  "one host and one platform",
+  "one large project; the small projects are generated files",
+  "a busy machine",
+  "no Node-API comparison"
+ ]
+}

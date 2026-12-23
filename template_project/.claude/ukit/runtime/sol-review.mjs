@@ -10,7 +10,7 @@ import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanText } from './sensitive-value-scanner.mjs';
 import { URL_CRED_RE, redactBearer } from './mission/redact.mjs';
-import { userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, sensitivePath } from './sol-advisor.mjs';
+import { sessionScope, userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, sensitivePath } from './sol-advisor.mjs';
 
 const SCHEMA = 'ukit-sol-review/1';
 const HINT = 'Trong lúc đó task vẫn chạy tiếp theo default của UKit.';
@@ -557,6 +557,34 @@ export function attachTask(projectRoot, { sessionId, fromTaskId, toTaskId }) {
   }));
 }
 
+// A new host session goes on with the same mission (crash, closed terminal) and the owner only said "go on": the Sol task the
+// earlier session left open comes along as this session's pending activation, with its goals, plan and open findings; the router
+// binds it to the route it commits. The earlier record stays as it is. Null (nothing changes) when the prompt says more than that,
+// this session has its own open task, or the earlier task was stopped, cancelled, closed or still has a review running.
+export async function adoptOpenTask(projectRoot, { sessionId, prompt }) {
+  const { isBareGoOn } = await import('./mission/classify.mjs');
+  if (!sessionId || !isBareGoOn(prompt) || !fs.existsSync(storageDir(projectRoot))) return null;
+  const own = readSolState(projectRoot, sessionId);
+  if (isSolTaskOpen(own?.tasks?.[own.activeTaskId])) return null;
+  const { readActive } = await import('./mission/store.mjs');
+  const active = readActive(projectRoot);
+  if (!active?.activeMissionId) return null;
+  const left = Object.entries(active.sessions || {}).filter(([sid, s]) => sid !== sessionId && s?.missionId === active.activeMissionId)
+    .map(([sid]) => { const s = readSolState(projectRoot, sid); return { sid, id: s?.activeTaskId, t: s?.tasks?.[s.activeTaskId] }; })
+    .filter((x) => x.t).sort((a, b) => String(b.t.adoptedAt || b.t.activatedAt).localeCompare(String(a.t.adoptedAt || a.t.activatedAt)))[0];
+  if (!left || !isSolTaskOpen(left.t) || ownerStopSince(projectRoot, left.sid, Date.parse(left.t.activatedAt || '') || 0)) return null;
+  if ((left.t.jobs || []).some((j) => j.status === 'running' && (!j.pid || pidAlive(j.pid)))) return null;
+  const { carriedFrom: _c, claimSeq: _q, ...rest } = left.t;
+  const task = { ...rest, goals: taskGoals(left.t), adoptedFrom: { sessionId: left.sid, taskId: left.id }, adoptedAt: new Date().toISOString() };
+  return mutate(projectRoot, sessionId, (s) => {
+    if (isSolTaskOpen(s.tasks[s.activeTaskId])) return NOWRITE;
+    s.tasks.pending = task; s.activeTaskId = 'pending';
+    return task;
+  }) || null;
+}
+/** Ids of the findings a Sol task still has open, over its plan and final review. */
+export const openReviewFindings = (t) => Object.values(t?.review || {}).flatMap((ph) => ph?.findings || []).filter((f) => !DONE_S.includes(f.status)).map((f) => f.id);
+
 // ---------- per-turn activation marker + auto-retry intent (UserPromptSubmit activation) ----------
 // The gate (UserPromptSubmit, before skill-router) activates Sol review for a plain-words request or a retried
 // activation and leaves a one-shot marker bound to this session + this exact prompt; the router consumes it to bind
@@ -631,11 +659,12 @@ export function activeFor(projectRoot, sessionId, taskInstanceId) {
 }
 
 function pidAlive(pid) {
+  if (!(pid > 0)) return false; // 0 and negatives address process groups, and a caller may signal what it finds alive
   try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
 }
 
 // Reviewer-unavailable (timeout, Codex missing, quota/rate-limit/auth/network): never approval, but never a hostage either.
-const UNAVAILABLE_RE = /quota|rate.?limit|\b429\b|insufficient_quota|too many requests|unauthori[sz]ed|\bauth|not logged in|login|ECONN\w*|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|network|connection/i;
+const UNAVAILABLE_RE = /quota|usage.?limit|rate.?limit|\b429\b|insufficient_quota|too many requests|unauthori[sz]ed|\bauth|not logged in|login|ECONN\w*|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|network|connection/i;
 export function isReviewerUnavailable(reason) {
   const r = String(reason || '');
   return r === 'timeout' || r === 'spawn-error' || (/^exit-/.test(r) && UNAVAILABLE_RE.test(r));
@@ -645,7 +674,7 @@ export function reviewerUnavailableCode(reason) {
   const r = String(reason || '');
   if (r === 'timeout') return 'timeout';
   if (r === 'spawn-error') return 'no-cli';
-  if (/quota|rate.?limit|\b429\b|insufficient_quota|too many requests/i.test(r)) return 'quota';
+  if (/quota|usage.?limit|rate.?limit|\b429\b|insufficient_quota|too many requests/i.test(r)) return 'quota';
   if (/unauthori[sz]ed|\bauth|not logged in|login/i.test(r)) return 'auth';
   return 'error';
 }
@@ -895,7 +924,7 @@ export function validateCounter(list) {
   return null;
 }
 
-const newFinding = (o, round) => ({ id: `R-${sha8(`${normKey(`${o.rootCause} ${o.issue}`)}|${round}|${o.n || 0}`)}`, severity: o.severity, blocking: Boolean(o.blocking), rootCause: o.rootCause, issue: o.issue, evidence: o.evidence || '', ...(o.verify ? { verify: o.verify } : {}), ...(o.raisedOn ? { raisedOn: o.raisedOn } : {}), status: o.status || 'OPEN', round, history: o.history || [], counter: null, ...(o.synthetic ? { synthetic: true } : {}) });
+const newFinding = (o, round) => ({ id: `R-${sha8(`${normKey(`${o.rootCause} ${o.issue}`)}|${round}|${o.n || 0}`)}`, severity: o.severity, blocking: Boolean(o.blocking), rootCause: o.rootCause, issue: o.issue, evidence: o.evidence || '', ...(o.verify ? { verify: o.verify } : {}), ...(o.raisedOn ? { raisedOn: o.raisedOn } : {}), ...(o.scopeRef ? { scopeRef: o.scopeRef } : {}), status: o.status || 'OPEN', round, history: o.history || [], counter: null, ...(o.synthetic ? { synthetic: true } : {}) });
 
 // Legacy (pre-ledger) state: tasks[x].plan.attempts / final.attempt with grounds strings and no t.review.
 function ensureLedger(t, phase) {
@@ -921,7 +950,7 @@ function ensureLedger(t, phase) {
 
 // The primary agent receives the CONTENT of each finding (not just a label): root cause, issue, evidence, how to verify,
 // and which candidate version it was raised on, so a point raised on an older plan/diff can be re-checked on the current one.
-const summarize = (ph) => ph.findings.map((f) => ({ id: f.id, severity: f.severity, blocking: effBlocking(f), status: f.status, rootCause: clipT(f.rootCause, 400), issue: f.issue, evidence: clipT(f.evidence, 800), verify: clipT(f.verify, 400), raisedOn: f.raisedOn || null, counter: f.counter ? f.counter.decision : null }));
+const summarize = (ph) => ph.findings.map((f) => ({ id: f.id, severity: f.severity, blocking: effBlocking(f), status: f.status, rootCause: clipT(f.rootCause, 400), issue: f.issue, evidence: clipT(f.evidence, 800), verify: clipT(f.verify, 400), raisedOn: f.raisedOn || null, counter: f.counter ? f.counter.decision : null, ...(f.resolution ? { resolution: f.resolution } : {}) }));
 
 // OPTIONAL_IMPROVEMENT on an effectively-blocking finding is a rebuttal: it needs evidence like the others.
 function blockerCounterError(ph, counter) {
@@ -955,7 +984,7 @@ function applyCounters(ph, counter) {
 }
 
 // Deterministic application of Sol's answer to the ledger. Returns { dropped }.
-function applyRound(ph, out, { round, mode, material, candidateChanged = material, raisedOn = null }) {
+function applyRound(ph, out, { round, mode, material, candidateChanged = material, raisedOn = null, scopeRef = null }) {
   const approves = out.verdict === 'ĐỒNG Ý' || out.verdict === 'ĐẠT';
   const items = out.findings.length || approves ? out.findings : [{ synthetic: true, ref: 'new', status: 'open', severity: 'major', blocking: true, root_cause: out.grounds.join(' ') || 'reviewer objection without itemised findings', issue: out.grounds.join(' ') || 'reviewer objection without itemised findings', evidence: '', new_evidence: '' }];
   const dropped = []; const mentioned = new Set(); const newEvidenceIds = new Set();
@@ -991,7 +1020,7 @@ function applyRound(ph, out, { round, mode, material, candidateChanged = materia
           const confirmed = sev === 'critical' && it.new_evidence.trim().length >= 15;
           if (!confirmed && !it.synthetic) { status = 'DEFERRED'; blocking = false; }
         }
-        const nf = newFinding({ severity: sev, blocking, rootCause: it.root_cause, issue: it.issue, evidence: it.evidence, verify: it.verify, raisedOn, status, n: idx, synthetic: it.synthetic }, round);
+        const nf = newFinding({ severity: sev, blocking, rootCause: it.root_cause, issue: it.issue, evidence: it.evidence, verify: it.verify, raisedOn, scopeRef, status, n: idx, synthetic: it.synthetic }, round);
         while (ph.findings.some((g) => g.id === nf.id)) nf.id = `R-${sha8(nf.id + idx)}`;
         ph.findings.push(nf); mentioned.add(nf.id); return;
       }
@@ -1012,7 +1041,7 @@ function applyRound(ph, out, { round, mode, material, candidateChanged = materia
   // Insufficient evidence is never converted into approval: it must leave an effectively-blocking open item.
   if (out.verdict === 'CHƯA ĐỦ BẰNG CHỨNG' && !ph.findings.some((f) => effBlocking(f) && OPEN_S.includes(f.status))) {
     const txt = `insufficient evidence: ${out.grounds.join(' ') || 'reviewer could not verify'}`;
-    const nf = newFinding({ severity: 'major', blocking: true, rootCause: txt, issue: txt, n: 9999, synthetic: true }, round);
+    const nf = newFinding({ severity: 'major', blocking: true, rootCause: txt, issue: txt, n: 9999, scopeRef, synthetic: true }, round);
     while (ph.findings.some((g) => g.id === nf.id)) nf.id = `R-${sha8(`${nf.id}x`)}`;
     ph.findings.push(nf);
   }
@@ -1052,6 +1081,13 @@ const PROMPTS = {
 const ADVISOR_NOTE = 'Sol is an advisor, not a gate: this result neither grants nor blocks anything. Check each important finding against the CURRENT plan/diff/tests — fix what is real (then rerun the related check), note briefly why a point is resolved, stale (raised on an older version) or out of scope, and continue the allowed work. Ask Sol again only with new evidence or a specific question (--question); never rerun just to get a different verdict. Your own required tests, acceptance criteria, Owner STOP and release policy still apply independently.';
 
 // ---------- spawn helper ----------
+// V5-01 #411: what this round was answered by. A real Codex run opens with its banner (CLI version, model, session id);
+// without one the answer still counts as advice, but nothing here may report it as a live observation (a stand-in, a replay).
+export function observedReviewer(stderr) {
+  const pick = (re) => re.exec(String(stderr || ''))?.[1] || null;
+  const cli = pick(/^OpenAI Codex v(\d[\w.-]*)/m); const model = pick(/^model: ([\w./:-]{1,80})\s*$/m); const session = pick(/^session id: ([0-9a-f-]{36})\s*$/m);
+  return cli && session ? { source: 'live', cli, model, session } : { source: 'not-observed', reason: 'the reviewer process showed no Codex session: controlled replay or unknown, not a live observation' };
+}
 function spawnCodex(args, spawnImpl, env) {
   const opts = { stdio: ['pipe', 'ignore', 'pipe'], shell: false, env };
   if (process.platform === 'win32' && args.every((a) => /^[\w.:=@,\\/ \-{}"]*$/.test(a))) {
@@ -1125,8 +1161,9 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
   let attempt = 0; let planVersion = 0; let early = null; let snap = null;
   const cerr = counter == null ? null : validateCounter(counter);
   if (cerr) return { status: 'usage', reason: cerr };
-  const counters = counter || [];
+  let counters = counter || [];
   const goalText = `${goalsSection(t0)}${await userGoalSection(projectRoot, sessionId)}`;
+  const scopeRef = await sessionScope(projectRoot, sessionId);
   const qNorm = ws(question);
   const key = crypto.createHash('sha256').update(`${phase === 'plan' ? planHash : startFp}|${crypto.createHash('sha256').update(String(goalText)).digest('hex')}${qNorm ? `|q:${qNorm}` : ''}${String(evidenceText || '').trim() ? `|e:${crypto.createHash('sha256').update(String(evidenceText)).digest('hex')}` : ''}`).digest('hex');
   const candidate = phase === 'plan' ? planHash : startFp;
@@ -1137,10 +1174,17 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     const busy = (t.jobs || []).find((j) => j.phase === phase && j.status === 'running' && (j.pid ? pidAlive(j.pid) : now() - Date.parse(j.startedAt) < cfg.timeoutMs + 60000));
     if (busy) { early = { status: 'busy', job: busy.id }; return NOWRITE; }
     const ph = ensureLedger(t, phase);
+    // The next call after a plan review is usually `final`: a decision on a finding of the other phase is recorded there.
+    const otherPh = t.review?.[phase === 'plan' ? 'final' : 'plan'];
+    const elsewhere = counters.filter((c) => !ph.findings.some((f) => f.id === c.id) && otherPh?.findings?.some((f) => f.id === c.id));
+    counters = counters.filter((c) => !elsewhere.includes(c));
     const unknown = counters.filter((c) => !ph.findings.some((f) => f.id === c.id)).map((c) => c.id);
     if (unknown.length) { early = { status: 'usage', reason: `unknown finding id(s) in counter: ${unknown.join(', ')}` }; return NOWRITE; }
     const bce = blockerCounterError(ph, counters);
+    const bce2 = elsewhere.length ? blockerCounterError(otherPh, elsewhere) : null;
+    if (bce2) { early = { status: 'usage', reason: bce2 }; return NOWRITE; }
     if (bce) { early = { status: 'usage', reason: bce }; return NOWRITE; }
+    if (elsewhere.length) applyCounters(otherPh, elsewhere);
     // A specific new --question is a new exchange (allowed after the cap); without one, the cap asks for the primary's decisions.
     if (PENDING_OUTCOMES.includes(ph.outcome) && !qNorm) {
       // After the cap the primary agent decides; the owner is never needed to break a tie. Every open blocker needs the
@@ -1193,7 +1237,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
       t.final = { ...(t.final || {}), attempt: (t.final?.attempt || 0) + 1, fingerprint: null, verdict: null, grounds: [], findings: [], at: null };
       attempt = t.final.attempt;
     }
-    t.jobs.push({ id: jobId, phase, attempt, pid: null, startedAt: new Date(now()).toISOString(), status: 'running', reason: null });
+    t.jobs.push({ id: jobId, phase, attempt, pid: null, startedAt: new Date(now()).toISOString(), status: 'running', reason: null, ...(scopeRef ? { scopeRef } : {}) });
   });
   if (early) return early;
   const setJob = (patch) => mutate(projectRoot, sessionId, (s) => {
@@ -1264,15 +1308,21 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     try { verdict = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* malformed */ }
     if (!verdict || !validateVerdict(phase, verdict)) { return failRound({ status: 'rejected', reason: 'malformed' }); }
 
-    const at = new Date().toISOString();
+    const at = new Date().toISOString(); const reviewer = observedReviewer(stderr);
     let result;
     mutate(projectRoot, sessionId, (s) => {
       const t = s.tasks[taskId];
-      const j = t.jobs.find((x) => x.id === jobId); if (j) { j.status = 'done'; j.endedAt = new Date().toISOString(); }
+      const j = t.jobs.find((x) => x.id === jobId); if (j) { j.status = 'done'; j.endedAt = new Date().toISOString(); j.reviewer = reviewer; }
       const ph = ensureLedger(t, phase);
       const material = ph.lastKey !== key;
       const candidateChanged = ph.lastCandidate !== candidate;
-      const { dropped, newEvidenceIds } = applyRound(ph, verdict, { round: snap.round, mode: snap.mode, material, candidateChanged, raisedOn: snap.raisedOn });
+      const openBefore = new Set(ph.findings.filter((f) => !DONE_S.includes(f.status)).map((f) => f.id));
+      const { dropped, newEvidenceIds } = applyRound(ph, verdict, { round: snap.round, mode: snap.mode, material, candidateChanged, raisedOn: snap.raisedOn, scopeRef });
+      // A finding is resolved on one candidate by one round; the record says whether that round was observed live.
+      for (const f of ph.findings) {
+        if (!DONE_S.includes(f.status)) delete f.resolution;
+        else if (openBefore.has(f.id)) f.resolution = { round: snap.round, candidate: snap.raisedOn, reviewer: reviewer.source };
+      }
       ph.rounds += 1; ph.roundsSinceApproval += 1; ph.lastKey = key; ph.lastCandidate = candidate; ph.failStreak = 0; ph.failKey = null; ph.failUnavailable = false; if (t[phase]) delete t[phase].reviewerUnavailable;
       const openB = ph.findings.filter((f) => effBlocking(f) && OPEN_S.includes(f.status));
       const nonBlk = ph.findings.some((f) => f.status === 'DEFERRED' || (!effBlocking(f) && OPEN_S.includes(f.status)));
@@ -1294,7 +1344,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
       if (phase === 'plan') Object.assign(t.plan, { verdict: stored, solVerdict: verdict.verdict, outcome: ph.outcome, grounds: verdict.grounds, at, model: cfg.reviewerModel, effort: t.preflight?.details?.effort || cfg.effort, version: planVersion });
       else Object.assign(t.final, { fingerprint: startFp, verdict: stored, solVerdict: verdict.verdict, outcome: ph.outcome, grounds: verdict.grounds, findings: list, at });
       const pendingIds = ph.outcome === 'DECISION_PENDING' ? undecided.map((f) => f.id) : [];
-      result = { status: 'done', advisory: true, gate: 'none', candidate: snap.raisedOn, verdict: stored, solVerdict: verdict.verdict, outcome: ph.outcome, round: ph.rounds, mode: snap.mode, grounds: verdict.grounds, findings: list, dropped, advisorNote: ADVISOR_NOTE,
+      result = { status: 'done', advisory: true, gate: 'none', candidate: snap.raisedOn, reviewer, verdict: stored, solVerdict: verdict.verdict, outcome: ph.outcome, round: ph.rounds, mode: snap.mode, grounds: verdict.grounds, findings: list, dropped, advisorNote: ADVISOR_NOTE,
         ...(primaryDecides ? { primaryOverruled: ph.primaryOverruled, primaryDecided: ph.primaryDecided, decisions: decisionList(openB), note: DECISION_NOTE } : {}),
         ...(pendingIds.length ? { ids: pendingIds, note: `Round cap reached: record YOUR decision for each listed id via --counter-file (${phase === 'plan' ? 'adopt with the concrete plan change' : 'fix it, then ALREADY_RESOLVED + evidence'}, or decline with evidence) and rerun — an unchanged candidate records PRIMARY_DECISION without another Sol round; a revised one gets one more learning round, then your decision stands. You decide; never ask the owner to break the tie.` } : {}) };
     });
@@ -1372,7 +1422,11 @@ function sessionMismatch(o) {
 async function noteGoalWork(root, sid, work) {
   try {
     if (!sid || sid === 'default') return;
-    const { recordGoalWork } = await import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'mission', 'goal.mjs')).href);
+    const mission = (f) => import(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), 'mission', f)).href);
+    // V5-10: the task record keeps the command, who ran it and how it ended, with or without a goal.
+    const { recordReviewRun } = await mission('review-log.mjs');
+    await recordReviewRun({ projectRoot: root, sessionKey: sid, command: `sol-review.mjs ${['plan', 'final'].includes(work.stage) ? work.stage : `advise --stage ${work.stage}`}`, status: work.status, outcome: work.outcome, open: work.open, ref: work.ref });
+    const { recordGoalWork } = await mission('goal.mjs');
     await recordGoalWork({ projectRoot: root, sessionKey: sid, work });
   } catch { /* goal bookkeeping never affects a Sol result */ }
 }
@@ -1393,7 +1447,7 @@ async function advise(o, root, out) {
   const r = await runAdvise({ projectRoot: root, sessionId: sid, stage: o.stage || 'implementation', question: o.question || '',
     files: o.file.filter(Boolean), evidenceText, planText, resolve: ids(o.resolve), dismiss: ids(o.dismiss), note: o.note || '', verified, engine: ident?.engine || null });
   const code = r.status === 'done' || r.status === 'recorded' ? 0 : r.status === 'usage' ? 2 : r.status === 'cancelled' ? 4 : 3;
-  if (verified && ['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: o.stage || 'implementation', outcome: r.status === 'done' ? (r.assessment || 'done') : r.status, counts: countBy(r.items, 'kind'), ref: r.callId ? `advise:${r.callId}` : '' });
+  if (verified && ['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: o.stage || 'implementation', status: r.status, open: (r.items || []).length, outcome: r.status === 'done' ? (r.assessment || 'done') : r.status, counts: countBy(r.items, 'kind'), ref: r.callId ? `advise:${r.callId}` : '' });
   if (r.status === 'usage') return out({ ...r, usage: ADVISE_USAGE }, 2);
   if (o.json) return out(r, code);
   process.stdout.write(`${r.status === 'recorded' ? `Recorded (${r.reason}).` : r.status === 'unmatched' ? `Not recorded (${r.reason}).` : renderAdvice(r)}\n`);
@@ -1467,6 +1521,10 @@ export function reviewerStatus(s) {
     if (un && last && last.status !== 'done' && !t.final?.verdict) return { state: 'unavailable', nextAction: `Reviewer unavailable (${reviewerUnavailableCode(un.reason)}): continue with your own verification.` };
     if (open.length) return { state: 'findings-open', nextAction: `Resolve or dismiss ${open.length} open finding${open.length > 1 ? 's' : ''} (${open.slice(0, 5).join(', ')}) with --resolve/--dismiss.` };
     if (t.final?.verdict) return { state: 'done', nextAction: `Final review verdict ${t.final.verdict}: no further reviewer action.` };
+    // V5-07: an attempt that ended without a usable answer is shown as that, not as "nothing asked yet".
+    if (last && ['failed', 'rejected'].includes(last.status)) return isReviewerUnavailable(last.reason)
+      ? { state: 'unavailable', nextAction: `Reviewer unavailable (${reviewerUnavailableCode(last.reason)}): continue with your own verification.` }
+      : { state: 'failed', nextAction: `The last ${last.phase} review gave no usable answer (${redactReason(last.reason || last.status)}): run it again, or continue with your own verification.` };
     return { state: 'idle', nextAction: t.plan?.verdict ? 'Plan reviewed: implement, then request the final review.' : 'Request a plan review.' };
   } catch { return { state: 'idle', nextAction: 'Reviewer status unavailable: continue with your own verification.' }; }
 }
@@ -1508,7 +1566,8 @@ async function main(argv) {
     try { evidenceText = fs.readFileSync(path.resolve(o['evidence-file']), 'utf8').replace(/^\uFEFF/, ''); } catch { return out({ status: 'usage', usage: '--evidence-file must be a readable file (test/command output)' }, 2); }
   }
   const r = await runReview({ projectRoot: root, sessionId: sid, phase: cmd, planText, fingerprint: o.fingerprint || null, counter, question: typeof o.question === 'string' ? o.question : '', evidenceText });
-  if (['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: cmd, outcome: r.status === 'done' ? (r.outcome || r.verdict || 'done') : r.status, counts: countBy(r.findings, 'severity') });
+  if (['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: cmd, status: r.status, open: (r.findings || []).filter((f) => OPEN_S.includes(f.status)).length, outcome: r.status === 'done' ? (r.outcome || r.verdict || 'done') : r.status, counts: countBy(r.findings, 'severity') });
+  if (r.reason === 'not-bound') r.nextAction = 'The route of this session is not written yet. Go on with the work and run this command again after the next edit or prompt; an open question can go to `advise` now. Do not ask the owner to retype anything.';
   out(r, r.status === 'done' ? 0 : r.status === 'cancelled' ? 4 : r.status === 'usage' ? 2 : 3);
 }
 

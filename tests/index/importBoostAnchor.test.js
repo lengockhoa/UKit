@@ -20,9 +20,13 @@ async function seed() {
     { filePath: 'scripts/misc/totals.js' },
     { filePath: 'src/app/checkout.js' },
     { filePath: 'src/app/report.js' },
+    { filePath: 'src/core/graph.js' },
+    { filePath: 'src/runtime/graph.js' },
   ] });
   await writeArtifact('symbols.json', { schemaVersion: INDEX_SCHEMA_VERSION, items: [
     { filePath: 'src/billing/invoiceTotals.js', name: 'computeInvoiceTotals', type: 'callable', line: 1, signature: 'function computeInvoiceTotals(invoice)' },
+    { filePath: 'src/core/graph.js', name: 'JsonGraphStore', type: 'class', line: 1 },
+    { filePath: 'src/runtime/graph.js', name: 'loadGraphStore', type: 'callable', line: 1 },
   ] });
   await writeArtifact('imports.json', { schemaVersion: INDEX_SCHEMA_VERSION, items: [
     { from: 'src/app/checkout.js', to: '../billing/invoiceTotals.js' },
@@ -44,6 +48,11 @@ afterEach(async () => {
 });
 
 describe('importer boosts are anchored on strong direct matches', () => {
+  it('prefers the explicitly named compound identifier over shared tokens', async () => {
+    const results = await queryCodeIndex({ rootDir: tmpDir, query: 'JsonGraphStore _load', limit: 10 });
+    expect(results[0].filePath).toBe('src/core/graph.js');
+    expect(results[0].reasons).toContain('symbol_named:JsonGraphStore');
+  });
   it('the importer of the strong owner is boosted through it', async () => {
     const results = await queryCodeIndex({ rootDir: tmpDir, query: 'computeInvoiceTotals invoice', limit: 10 });
     expect(results[0].filePath).toBe('src/billing/invoiceTotals.js');

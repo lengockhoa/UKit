@@ -3,7 +3,7 @@
 // (`.sh` AND `.mjs`) carrying a `:N` suffix with N > 0, (c) outer timeout
 // ≥ Σ(:N) + 10s, and (d) the omp bridge HOOK_EVENT_MAP mirroring the
 // settings chain args 1:1 per event/matcher. Mutation fixtures prove the
-// SAME collector rejects a shrunk outer, a 9th step, and a dropped suffix —
+// SAME collector rejects a shrunk outer, an 11th step, and a dropped suffix —
 // a forgotten timeout update fails loudly here, not at runtime.
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
@@ -16,7 +16,7 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const SETTINGS_TEMPLATE = path.join(ROOT, 'template_project/.claude/settings.json');
 const SETTINGS_INSTALLED = path.join(ROOT, '.claude/settings.json');
 
-const MAX_STEPS = 9; // P5 budget cap (current max is 9: security-batch-guard joined Edit|Write)
+const MAX_STEPS = 10; // P5 budget cap (current max is 10: tmp-clean joined Edit|Write after security-batch-guard)
 const MARGIN_SECONDS = 10; // P6 residual: outer must cover Σ(:N) + 10s
 
 // Same contract as chainTimeoutSuffixes.test.js (read-only reuse): a chain arg

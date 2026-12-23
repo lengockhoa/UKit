@@ -23,7 +23,7 @@ const self = fileURLToPath(import.meta.url);
 const producer = {
   script: path.relative(repo, self).split(path.sep).join('/'),
   scriptSha256: crypto.createHash('sha256').update(fs.readFileSync(self)).digest('hex'),
-  commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).stdout?.trim() || UNKNOWN,
+  commit: spawnSync('git', ['rev-parse', 'HEAD'], { timeout: 120_000, cwd: repo, encoding: 'utf8', timeout: 30_000 }).stdout?.trim() || UNKNOWN,
   runId: `native-rust-trace-${crypto.randomUUID()}`,
   startedAt: new Date().toISOString(),
 };
@@ -158,7 +158,7 @@ if (!skipBench) {
     for (const op of ['discover', 'hash', 'grep', 'strip']) {
       const j = bench(op, root);
       ops[op] = j.error ? { error: j.error }
-        : { files: j.files ?? j.js?.files, jsMedianMs: j.js.medianMs, nativeMedianMs: j.native.medianMs, speedup: j.speedup, mismatches: j.mismatches ?? 0 };
+        : { files: j.files ?? j.js?.files, jsMedianMs: j.js.medianMs, jsMinMs: j.js.minMs, nativeMedianMs: j.native.medianMs, nativeMinMs: j.native.minMs, speedup: j.speedup, mismatches: j.mismatches ?? null };
     }
     benchReport.roots[label] = { producedBy, ops };
   }
@@ -216,35 +216,48 @@ function classify(cf) {
   return 'js-cpu';
 }
 // cold = generated index cache removed first (full rebuild); warm = rerun against the cache the cold run wrote.
-const coldCache = () => fs.rmSync(path.join(repo, '.cache', 'index'), { recursive: true, force: true });
+// Works on a copy of the tracked files: the checkout's own index is in use by the session and by other tests.
+const repoCopy = path.join(tmp, 'repo-copy');
+for (const rel of sh('git', ['ls-files', '-z'], { cwd: repo }).stdout.split('\0').filter(Boolean)) {
+  const from = path.join(repo, rel);
+  if (!fs.existsSync(from) || !fs.lstatSync(from).isFile()) continue;
+  fs.mkdirSync(path.dirname(path.join(repoCopy, rel)), { recursive: true });
+  fs.copyFileSync(from, path.join(repoCopy, rel));
+}
+sh('git', ['init', '-q'], { cwd: repoCopy });
+sh('git', ['add', '-A'], { cwd: repoCopy });
+const coldCache = () => fs.rmSync(path.join(repoCopy, '.cache', 'index'), { recursive: true, force: true, maxRetries: 5 });
 const profiles = {};
 for (const [mode, env] of [['jsReference', { UKIT_NATIVE: '0' }], ['nativeEnabled', { UKIT_NATIVE: '', UKIT_NATIVE_BIN: bin }]]) {
   coldCache();
-  profiles[`${mode}Cold`] = profile(`repo-${mode}-cold`, repo, env);
-  profiles[`${mode}Warm`] = profile(`repo-${mode}-warm`, repo, env);
+  profiles[`${mode}Cold`] = profile(`repo-${mode}-cold`, repoCopy, env);
+  profiles[`${mode}Warm`] = profile(`repo-${mode}-warm`, repoCopy, env);
 }
 // Unprofiled cold full-build wall clock (cache removed before each run), same binary/inputs, median of 3.
 function coldWall(env) {
   const xs = [];
-  for (let i = 0; i < 3; i += 1) { coldCache(); const t = performance.now(); sh(process.execPath, [buildIndex, '--root', repo], { env: { ...process.env, ...env } }); xs.push(performance.now() - t); }
-  return rounded(median(xs), 0);
+  for (let i = 0; i < 3; i += 1) { coldCache(); const t = performance.now(); sh(process.execPath, [buildIndex, '--root', repoCopy], { env: { ...process.env, ...env } }); xs.push(performance.now() - t); }
+  return { medianMs: rounded(median(xs), 0), minMs: rounded(Math.min(...xs), 0) };
 }
-const coldBuildWallMs = { producedBy, runs: 3, jsMedianMs: coldWall({ UKIT_NATIVE: '0' }), nativeMedianMs: coldWall({ UKIT_NATIVE: '', UKIT_NATIVE_BIN: bin }) };
+const coldJs = coldWall({ UKIT_NATIVE: '0' });
+const coldNative = coldWall({ UKIT_NATIVE: '', UKIT_NATIVE_BIN: bin });
+const coldBuildWallMs = { producedBy, runs: 3, jsMedianMs: coldJs.medianMs, jsMinMs: coldJs.minMs, nativeMedianMs: coldNative.medianMs, nativeMinMs: coldNative.minMs };
 coldBuildWallMs.speedup = rounded(coldBuildWallMs.jsMedianMs / coldBuildWallMs.nativeMedianMs);
 const profiledAt = new Date().toISOString();
 
 // ---- 4. decision (derived only from the measurements above) ---------------------------------------------------------
+const { decideNewNative, decideOp } = await import('./native-trace-decision.mjs');
 const decidedAt = new Date().toISOString();
 const decisionOps = {};
 const repoOps = benchReport.roots.repo?.ops ?? {};
 for (const [op, m] of Object.entries(repoOps)) {
   if (m.error) { decisionOps[op] = { decision: UNKNOWN, reason: m.error }; continue; }
-  const d = m.mismatches > 0 ? 'fix-parity-before-use' : m.speedup >= 1.1 ? 'keep-native' : m.speedup < 1 ? 'native-slower-keep-js-default-review' : 'marginal-keep-either';
-  decisionOps[op] = { decision: d, jsMedianMs: m.jsMedianMs, nativeMedianMs: m.nativeMedianMs, speedup: m.speedup, mismatches: m.mismatches };
+  decisionOps[op] = { ...decideOp({ js: { medianMs: m.jsMedianMs, minMs: m.jsMinMs }, native: { medianMs: m.nativeMedianMs, minMs: m.nativeMinMs }, mismatches: m.mismatches }), jsMedianMs: m.jsMedianMs, nativeMedianMs: m.nativeMedianMs };
 }
 const jsCold = profiles.jsReferenceCold;
 const [hotOp, hotOpMs] = Object.entries(jsCold.nativeOpInclusiveMs ?? {}).sort((x, y) => y[1] - x[1])[0] ?? [null, 0];
 const residual = profiles.nativeEnabledCold.topBusyFrame;
+const { newNativeReplacement, candidate } = decideNewNative({ residual, totalSampledMs: profiles.nativeEnabledCold.totalSampledMs, buildTimings: coldNative });
 const decision = {
   producedBy, decidedAt, profiledAt,
   // Profile of the JS reference build: the dominant cost, attributed by inclusive time to the native op it belongs to.
@@ -252,13 +265,13 @@ const decision = {
   // Profile with native enabled: what is left after the existing ops took over.
   residualHotSpotWithNative: { ...residual, shareOfSampled: rounded(residual.selfMs / profiles.nativeEnabledCold.totalSampledMs, 3) },
   ops: decisionOps,
-  newNativeReplacement: 'none',
+  newNativeReplacement, newNativeCandidate: candidate,
   slowerThanJs: Object.entries(benchReport.roots).flatMap(([root, r]) => [
     ...Object.entries(r.ops ?? {}).filter(([, m]) => m.speedup < 1).map(([op, m]) => ({ root, op, speedup: m.speedup })),
     ...Object.entries(r.e2e?.phases ?? {}).filter(([, m]) => m.speedup < 1).map(([op, m]) => ({ root, op: `e2e:${op}`, speedup: m.speedup })),
   ]),
   smallInputCrossover: UNKNOWN,
-  rationale: `The cold-build JS profile puts its largest single cost inside the existing '${hotOp}' op (${hotOpMs} ms inclusive of ${jsCold.totalSampledMs} ms sampled), which is already native and measured above; no new native op is selected. With native enabled the top remaining frame is ${residual.frame.split(' ')[0]} (userland JS, ${residual.selfMs} ms self), not file I/O; whether a native port of it would pay off is UNKNOWN (not tried), so it stays JS.`,
+  rationale: `${hotOp ? `The cold-build JS profile puts ${hotOpMs} ms of ${jsCold.totalSampledMs} ms sampled inside the existing '${hotOp}' op, which is already native and measured above.` : 'No existing native op shows up in the cold-build JS profile.'} With native enabled the top remaining frame is ${residual.frame.split(' ')[0]} (${residual.category}, ${residual.selfMs} ms self): ${candidate.status} - ${candidate.reason}.${newNativeReplacement === 'none' ? ' So no new native op is selected.' : ''}`,
 };
 
 const findings = [];

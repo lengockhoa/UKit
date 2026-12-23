@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   readSolReviewConfig, preflight, writeActivation, bindActivation, reattachActivation, claimExpansion, releaseClaim, revokeActivation, ownerStopSince, recordSessionModel, activeFor, readSolState,
-  naturalSolReviewRequest, isSolReviewPrompt, writeTurnMarker, turnMarkerSeen, readRetryIntent, writeRetryIntent, clearRetryIntent,
+  naturalSolReviewRequest, isSolReviewPrompt, writeTurnMarker, turnMarkerSeen, readRetryIntent, writeRetryIntent, clearRetryIntent, adoptOpenTask, openReviewFindings,
 } from '../ukit/runtime/sol-review.mjs';
 import { readPendingConfirmation, resolveConfirmation, cancelConfirmation, renderProposal } from '../ukit/runtime/pending-confirmation.mjs';
 
@@ -95,6 +95,7 @@ async function activate({ root, sid, payload, env, goal, deadlineMs, afterCommit
 
 const confirmationMessage = (status, p) => (status === 'confirmed' ? `Owner xác nhận đề xuất "${p.summary}": thực hiện bước đó qua luồng chính thức và tiếp tục cùng task (giữ tiến độ, ledger, plan).`
   : status === 'selected' ? `Owner chọn phương án "${p.options?.find((o) => o.id === p.selectedOption)?.label || p.selectedOption}" (${p.selectedOption}) cho đề xuất "${p.summary}": thực hiện đúng phương án đó và tiếp tục cùng task.`
+  : status === 'declined' && p.kind === 'route-choice' ? 'Owner không chọn phương án nào: giữ cách xử lý hiện tại và tiếp tục cùng task; không hỏi lại.'
   : status === 'declined' ? `Owner từ chối bước "${p.summary}": dừng bước đó, lưu tiến độ (docs/STATUS.md/mission), chờ hướng mới; không hỏi lại.`
     : status === 'expired' ? `Đề xuất "${p.summary}" đã hết hạn: KHÔNG thực hiện; báo owner là đề xuất đã hết hạn.`
       : status === 'wrong-task' ? `Câu trả lời không áp dụng cho đề xuất "${p.summary}" (task đã đổi): KHÔNG thực hiện bước đó.`
@@ -112,6 +113,10 @@ async function confirmationTurn(root, sid, payload, prompt) {
       return null; // STOP is handled by the router; the proposal is simply gone
     }
     const res = resolveConfirmation({ projectRoot: root, sessionId: sid, taskInstanceId: routeTaskAnyEngine(root, sid), reply: prompt });
+    if (res.status === 'selected' && p.kind === 'route-choice') {
+      const { recordRouteOwnerChoice } = await import('../ukit/index/decision-accept-route.mjs');
+      recordRouteOwnerChoice(root, p.action, res.option.id, sid);
+    }
     const msg = confirmationMessage(res.status, res.proposal || p);
     return msg ? `[ukit-confirm ${p.id}] ${msg}` : null;
   } catch { return null; }
@@ -229,7 +234,14 @@ export async function runHook(ctx) {
       if (!prompt || isSolReviewPrompt(prompt)) return PASS; // the slash command activates at UserPromptExpansion
       const nl = naturalSolReviewRequest(prompt);
       const retry = nl ? null : readRetryIntent(root, sid);
-      if (!nl && !retry) return PASS; // fast path: an ordinary prompt with nothing to retry
+      if (!nl && !retry) { // an ordinary prompt with nothing to retry; "go on" in a new session takes the open Sol task along
+        if (prompt.length > 80 || String(payload.ukit_prompt_origin || '').toLowerCase() === 'system' || !readSolReviewConfig(root).enabled || turnMarkerSeen(root, { sessionId: sid, prompt })) return PASS;
+        const t = await adoptOpenTask(root, { sessionId: sid, prompt });
+        if (!t) return PASS;
+        writeTurnMarker(root, { sessionId: sid, kind: 'bind', goal: t.goal, prompt });
+        const ids = openReviewFindings(t);
+        return ctxOut(`${activeText(t.preflight?.details || {}, sid, 'continued from the previous session of this mission')}\nThe goals, plan and findings came along${ids.length ? `; still open: ${ids.join(', ')} - settle them on the current source with a final review under --session ${sid}` : ''}.`);
+      }
       if (!readSolReviewConfig(root).enabled) return PASS;
       if (retry) {
         // An owner STOP drops the automatic retry (STOP always wins); never retried on a system-injected prompt.

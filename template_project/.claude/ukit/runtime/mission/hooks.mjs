@@ -17,16 +17,16 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { getPrompt, listPrompts, readPromptText, recordPrompt } from './journal.mjs';
-import { loadGraph, mutateGraph, taskRevision } from './graph.mjs';
-import { appendEvent, readEvents, readEventsOfKinds, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
+import { closedTask, loadGraph, mutateGraph, taskRevision } from './graph.mjs';
+import { appendEvent, readEvents, readEventsOfKinds, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe, writeScopeRef } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles, isReadOnlyBrief, withoutWriteBan } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
 import { agentHostProcess } from './hostproc.mjs';
-import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, settleEndedHosts, resultMismatch, resolveEffectiveCap, resolveCriticalFreeMb, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
-import { keepsOwnerStop } from './plan.mjs';
+import { goalStatus, reconcileNote, dispatchStart, dispatchEnd, dispatchAsync, settleEndedHosts, resolveEffectiveCap, resolveCriticalFreeMb, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
+import { keepsOwnerStop, readPlan, standingOwnerStop } from './plan.mjs';
 import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, planEffortApplication, dispatchConfigProblems, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
@@ -36,7 +36,8 @@ import { recordSessionBase, claimWorktree, worktreeAddPath, isolatedWorktreeOf, 
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
 import { launchedJobs } from '../owner-stop-cancel.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
-import { extractRequirements, otherSessionReqs, isRestrictionReq as isRestriction, isTurnLimit } from './classify.mjs';
+import { extractRequirements, isBareGoOn, otherSessionReqs, isRestrictionReq as isRestriction, isTurnLimit } from './classify.mjs';
+import { bareAnswerOf } from '../pending-confirmation.mjs';
 import { detectMaterials, refreshMaterials } from './materials.mjs';
 import { bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
 
@@ -110,6 +111,23 @@ async function stopStep({ projectRoot, missionId, sessionKey, transcriptPath = n
   return clip(`[owner STOP] state saved${seq ? ` (checkpoint #${seq})` : ''}; no new work starts until the owner explicitly resumes.${running.length ? ` Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): ${list} (omp: write proc://<id>/kill).` : ''}${alive ? ` Background shells still running (UKit cannot kill them; stop them the same way; UKit settles a dead job itself, or record it with \`ukit mission job end <id> killed\` after the owner resumes): ${alive}.` : ''}`, 900);
 }
 
+// V5-08 #168: an owner resume is a record of its own: which STOP it lifts, from which session and engine, and the checkout then
+// and now. A checkout that differs is returned as a condition to reconcile; nothing is blocked.
+async function resumeRecordStep({ projectRoot, missionId, sessionKey, engine, prompt }) {
+  try {
+    const before = listPrompts(projectRoot, missionId).filter((p) => p.promptId !== prompt.promptId);
+    const stop = standingOwnerStop(before);
+    if (!stop) return '';
+    const by = before.find((p) => p.promptId === stop.promptId);
+    const cp = latestCheckpoint(projectRoot, missionId);
+    const was = cp?.trigger === 'owner-stop' ? cp.git : null;
+    const now = gitInfo(projectRoot);
+    const reconcile = ['head', 'branch'].filter((k) => was?.[k] && now?.[k] && was[k] !== now[k]).map((k) => `${k} ${String(was[k]).slice(0, 12)} -> ${String(now[k]).slice(0, 12)}`);
+    await appendEvent(projectRoot, missionId, { kind: 'owner.lifted', dedupeKey: `owner.lifted:${prompt.promptId}`, sessionKey, engine, data: { stopPromptId: stop.promptId, stopSession: by?.sessionKey || null, resumePromptId: prompt.promptId, atStop: was ? { head: was.head, branch: was.branch } : null, atResume: { head: now?.head || null, branch: now?.branch || null }, reconcile } });
+    return reconcile.length ? `[owner resume] ${stop.promptId} lifted by ${prompt.promptId}, but the checkout changed since the STOP (${reconcile.join('; ')}): reconcile before using results from before it.` : '';
+  } catch { return ''; }
+}
+
 // V5-01: master file reference (--master <path> | @path) -> text. Confined to the project root (realpath), regular file, <= 4 MB.
 export const MASTER_FILE_MAX = 4 * 1024 * 1024;
 export function parseMasterRef(args) {
@@ -139,14 +157,14 @@ export function readMasterFile(projectRoot, ref) {
 // V5-05 (277): a revision of an accepted master that arrived (another session, or `mission capture --master`) after this
 // session's previous prompt is named once, so a resumed session does not keep working on the rules it read earlier.
 function newerMasters(projectRoot, missionId, prompt) {
-  if (prompt.masterRef) return '';
+  if (prompt.masterFile) return '';
   const before = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.seq < prompt.seq);
-  const last = before.filter((p) => p.sessionKey === prompt.sessionKey && !p.masterRef).at(-1);
+  const last = before.filter((p) => p.sessionKey === prompt.sessionKey && !p.masterFile).at(-1);
   if (!last) return '';
   const out = new Map();
-  for (const p of before.filter((x) => x.masterRef)) {
-    const known = before.filter((x) => x.masterRef === p.masterRef && x.seq < last.seq).at(-1);
-    if (p.seq > last.seq && known && known.textSha256 !== p.textSha256) out.set(p.masterRef, p.promptId);
+  for (const p of before.filter((x) => x.masterFile)) {
+    const known = before.filter((x) => x.masterFile === p.masterFile && x.seq < last.seq).at(-1);
+    if (p.seq > last.seq && known && known.textSha256 !== p.textSha256) out.set(p.masterFile, p.promptId);
   }
   return clip([...out].map(([ref, id]) => `[mission] ${ref} has a newer accepted revision (${id}) than the one this session last worked with; read the file again before you use or pass on its rules.`).join('\n'), 600);
 }
@@ -165,20 +183,28 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const system = payload?.ukit_prompt_origin === 'system' || SYSTEM_PROMPT_RE.test(text);
     const ownerStop = system ? false : await ownerStopOf(payload, text);
     const rawSid = [payload?.session_id, payload?.sessionId].find((v) => typeof v === 'string' && v) || null;
-    const resultNote = system && /<task-notification>/.test(text) ? await notificationStep({ projectRoot, sessionKey, text }) : '';
-    const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop, masterRef: payload?.master_ref });
-    if (!r?.ok || system) return resultNote || '';
+    const landed = system && /<task-notification>/.test(text) ? await notificationStep({ projectRoot, sessionKey, text }) : '';
+    const r = await recordPrompt({ projectRoot, sessionKey, sessionId: rawSid, text, origin: system ? 'system' : 'user', engine, ownerStop, masterFile: payload?.ukit_master_file, answers: system || ownerStop ? null : bareAnswerOf({ projectRoot, sessionId: rawSid, reply: text }) });
+    if (!r?.ok || system) return landed || '';
     if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
     if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey, transcriptPath: payload?.transcript_path });
-    if (!keepsOwnerStop(text)) await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
+    let resumeNote = '';
+    if (!keepsOwnerStop(text)) {
+      resumeNote = await resumeRecordStep({ projectRoot, missionId: r.missionId, sessionKey, engine, prompt: r.prompt });
+      await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
+    }
+    // A bare reply to the question this session was asked settles that question; it is journaled, not new work to verify.
+    if (r.prompt.answers) return [resumeNote, playbookNote].filter(Boolean).join('\n');
     // Requirements are extracted from the whole prompt: a long master keeps its tail requirements (V5-01).
     const whole = readPromptText(projectRoot, r.missionId, r.prompt);
     // A later capture of the same master file is a revision of it: its unchanged requirements keep their record and evidence.
-    const earlier = r.prompt.masterRef ? listPrompts(projectRoot, r.missionId, { origin: 'user' }).filter((p) => p.masterRef === r.prompt.masterRef && p.promptId !== r.prompt.promptId).map((p) => p.promptId) : [];
+    const earlier = r.prompt.masterFile ? listPrompts(projectRoot, r.missionId, { origin: 'user' }).filter((p) => p.masterFile === r.prompt.masterFile && p.promptId !== r.prompt.promptId).map((p) => p.promptId) : [];
     const { graph: g, value: applied } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt, { revisionOf: earlier }));
     const rev = applied?.masterRevision;
-    const revLine = rev ? clip(`[mission] ${r.prompt.masterRef} revised: ${rev.added.length} new requirement(s)${rev.added.length ? ` (${rev.added.join(', ')})` : ''}, ${rev.kept.length} unchanged${rev.gone.length ? `; no longer in the file but still open until the owner drops them: ${rev.gone.join(', ')}` : ''}.`, 400) : '';
+    const revLine = rev ? clip(`[mission] ${r.prompt.masterFile} revised: ${rev.added.length} new requirement(s)${rev.added.length ? ` (${rev.added.join(', ')})` : ''}, ${rev.kept.length} unchanged${rev.gone.length ? `; no longer in the file but still open until the owner drops them: ${rev.gone.join(', ')}` : ''}.`, 400) : '';
+    const scope = Object.values(g.state.reqs).filter((q) => q.promptId === r.prompt.promptId && q.kind !== 'question').map((q) => q.id); // a plain "continue" keeps the earlier scope
+    if (scope.length) writeScopeRef(projectRoot, { missionId: r.missionId, sessionKey, promptId: r.prompt.promptId, requirements: scope, tasks: scope.flatMap((id) => g.tasksForReq(id).map((t) => t.id)) });
     // V5-01: appendix referenced by the master but unreadable now -> recorded on this mission; one that has since appeared joins it.
     try {
       await refreshMaterials({
@@ -218,7 +244,7 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     } catch { /* advisory */ }
     let newer = '';
     try { newer = newerMasters(projectRoot, r.missionId, r.prompt); } catch { /* advisory */ }
-    return [playbookNote, revLine, newer, driftLine, lang].filter(Boolean).join('\n');
+    return [resumeNote, playbookNote, revLine, newer, driftLine, lang].filter(Boolean).join('\n');
   } catch { return ''; }
 }
 
@@ -422,6 +448,7 @@ async function applyRouteEscalation(projectRoot, payload, config, l) {
 const AMBIGUITY_CUE_RE = /\b(?:ambiguous|ambiguity|underspecified|unclear\s+(?:which|what|whether|how|requirements?|scope)|not\s+(?:sure|clear)\s+(?:which|what|whether|how)|several\s+(?:possible\s+)?interpretations|read\s+(?:in\s+)?(?:more\s+than\s+one|two|several|different)\s+ways?|(?:which|plausible|possible|competing)\s+(?:readings?|interpretations?)|architecture\s+(?:decision|trade-?off|choice))\b/i;
 // A brief that hands over a settled decision is not ambiguous, even when it quotes the text that was.
 const SETTLED_CUE_RE = /\b(?:already\s+(?:decided|settled)|do\s+not\s+(?:reopen|re-open|revisit)|don'?t\s+(?:reopen|re-open|revisit))\b/i;
+const DESIGN_DECISION_RE = /\b(?:decide|choose|recommend|weigh|judge)\b[^.\n]*\b(?:architecture|design|trade-?offs?)\b/i;
 const CROSS_MODULE_CUE_RE = /\b(?:cross-?module|across\s+(?:\d+|two|three|several|multiple|many)?\s*modules|spans?\s+(?:\d+|two|three|several|multiple)\s+modules|between\s+(?:the\s+)?\w[\w./-]*\s+and\s+(?:the\s+)?\w[\w./-]*\s+modules)\b/i;
 export function assignmentDepthCues(text) {
   const t = String(text || '');
@@ -483,6 +510,8 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config, sub
     if (riskFloor?.floor === 'high-risk' && textRisk.length) {
       return { lane: mode, tier: 'smart', effort: 'high', reason: `high-risk: ${textRisk.join(',')}`, requestedTier };
     }
+    // A design decision is judgment even when nothing is edited: it is not a light read.
+    if (mode === 'informational' && DESIGN_DECISION_RE.test(text)) return { lane: mode, tier: 'smart', effort: 'high', reason: 'design decision', requestedTier };
     const cues = assignmentDepthCues(text);
     // A brief that forbids every write is a read, whatever build or fix words it quotes; a real ambiguity keeps its depth.
     if (mode === 'informational' || (banned && !cues.ambiguity && WRITE_LANES.has(mode))) return { lane: 'informational', tier: 'lite', effort: 'medium', reason: 'read-only', requestedTier };
@@ -546,7 +575,10 @@ export function englishExcerpts(projectRoot, missionId, graph, task) {
 
 // `sessionKey` keeps the advisory to the dispatching owner task's own prompts when other tasks share the mission.
 export function englishBriefAdvisory(projectRoot, missionId, sessionKey = null) {
-  const vi = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.lang === 'vi' && (sessionKey == null || !p.sessionKey || p.sessionKey === sessionKey)).slice(-3);
+  // A bare "go on" carries no requirement: a session that only continued the task is sent to the task's own prompts.
+  const all = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.lang === 'vi' && !isBareGoOn(p.text));
+  const own = all.filter((p) => sessionKey == null || !p.sessionKey || p.sessionKey === sessionKey);
+  const vi = (own.length || listPrompts(projectRoot, missionId, { origin: 'user' }).some((p) => p.sessionKey === sessionKey && !isBareGoOn(p.text)) ? own : all).slice(-3);
   const cached = vi.filter((p) => getNormalized(projectRoot, missionId, p.textSha256));
   const base = '[language] This subagent brief is Vietnamese; write assignment briefs in English (final owner report stays Vietnamese).';
   if (cached.length) return `${base} Use the cached English representation of ${cached.map((p) => p.promptId).join(', ')}: ${cached.map((p) => path.join(missionDir(projectRoot, missionId), 'normalized', `${p.textSha256}.json`)).join(', ')} (field "english").`;
@@ -638,6 +670,24 @@ async function modelOrigin({ projectRoot, engine, agent, explicit, plan, config 
 async function availableMemory() {
   try { return (await import('../../index/test-batches.mjs')).availableMemoryMb(); } catch { return null; }
 }
+const standingBlockers = (projectRoot, missionId) => { try { return Object.values(readPlan(projectRoot, missionId)?.blockers || {}); } catch { return []; } };
+// Is the named assignment still required, and may it start? One line per open point (advisory: the controller decides).
+// Its own line for a task this mission does not have: such a dispatch is recorded without a task, never under another one.
+export function assignmentNotes(graph, askedId, planBlockers = [], closed = null) {
+  const id = str(askedId); if (!id) return [];
+  const { tasks, reqs, blockers } = graph.state; const t = tasks[id] || closed;
+  if (!t) return [`[mission] ASSIGNMENT ${id.slice(0, 40)} is not a task of this mission; the dispatch is recorded without a task. Name the right task (\`ukit mission status\`) before using its result.`];
+  const out = [];
+  const all = (t.reqIds || []).map((r) => reqs[r]).filter(Boolean);
+  if (t.status === 'cancelled' || (all.length && all.every((r) => ['superseded', 'cancelled'].includes(r.status)))) out.push(`[mission] ASSIGNMENT ${t.id} is no longer required (${t.status === 'cancelled' ? 'task cancelled' : all.map((r) => `${r.id} ${r.status}`).join(', ')}); confirm the current requirement before starting it.`);
+  const first = graph.edges().flatMap((e) => (e.type === 'DEPENDS_ON' && e.from === t.id ? [e.to] : e.type === 'BLOCKS' && e.to === t.id ? [e.from] : []));
+  const open = [...new Set(first)].filter((x) => tasks[x] && !['verified', 'cancelled'].includes(tasks[x].status)).map((x) => `${x} (${tasks[x].status})`);
+  if (blockers[t.id]) open.unshift(`blocker ${blockers[t.id].code}${blockers[t.id].reason ? `: ${String(blockers[t.id].reason).slice(0, 160)}` : ''}`);
+  for (const b of (planBlockers || []).filter((x) => x?.id === t.id)) open.push(`${b.cause}${b.prerequisite ? ` (needs: ${b.prerequisite})` : ''}`);
+  if (open.length) out.push(`[mission] ASSIGNMENT ${t.id} has prerequisites that are not settled: ${open.slice(0, 6).join('; ')}. Settle them first, or start only the part that does not need them.`);
+  return out;
+}
+
 export async function dispatchStep({ projectRoot, payload, config, managedSettings } = {}) {
   try {
     const cfg = config ?? readConfig(projectRoot);
@@ -658,13 +708,11 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const endStatus = payload.hook_event_name === 'PostToolUseFailure' || r?.is_error === true || r?.status === 'failed' ? 'failed' : 'completed';
       const observedModel = typeof r?.model === 'string' ? r.model : (typeof r?.usage?.model === 'string' ? r.usage.model : '');
       if (!toolUseId) return { ok: false };
-      let last = { ok: false };
+      let last = { ok: false }; const notes = [];
       if (isAsyncLaunch(r)) { for (const id of ids) last = await dispatchAsync({ projectRoot, missionId, toolUseId: id, sessionKey }); return last; }
       const resultText = endStatus === 'failed' ? failureText(payload, r) : '';
-      for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel, resultText, cooldownMs: routeCooldownMs(cfg) });
-      const graph = last?.ok && !last.skipped ? await loadGraph({ projectRoot, missionId }) : null;
-      const note = graph ? ids.map((id) => resultMismatch({ projectRoot, missionId, sessionKey, toolUseId: id, graph })).filter(Boolean).join('\n') : '';
-      return note ? { ...last, note } : last;
+      for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel, resultText, cooldownMs: routeCooldownMs(cfg) }).then((x) => { const n = reconcileNote(id, x?.reconcile); if (n) notes.push(n); return x; });
+      return notes.length ? { ...last, note: notes.join('\n') } : last;
     }
     if (engine === 'claude') await settleEndedWorkers({ projectRoot, missionId, sessionKey, payload });
     // Codex is left out: its worker may be a process of its own that outlives the turn, and it is ended by an explicit command.
@@ -698,9 +746,11 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
           advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${rec}` : rec };
         }
         // Claude Code's Agent tool has no task field: a brief that starts with `[ukit-task T-n]` names its task instead.
-        const named = gr.state.tasks[p.task_id || input.task_id || input.ukit_task_id || str(text).match(/^\s*\[ukit-task (T-\d+)\]/m)?.[1]];
+        const askedId = p.task_id || input.task_id || input.ukit_task_id || str(text).match(/^\s*\[ukit-task (T-\d+)\]/m)?.[1];
+        const named = gr.state.tasks[askedId];
+        for (const n of str(askedId) ? assignmentNotes(gr, askedId, standingBlockers(projectRoot, missionId), named ? null : closedTask(projectRoot, missionId, str(askedId))) : []) advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${n}` : n };
         // Sessions share one mission: an unnamed worker is bound to its own session's work, never to another session's task.
-        const t = named || activeTaskOf(gr, otherSessionReqs({ prompts: listPrompts(projectRoot, missionId, { origin: 'user' }), reqs: gr.state.reqs, sid: sessionKey }).foreign);
+        const t = named || (str(askedId) ? null : activeTaskOf(gr, otherSessionReqs({ prompts: listPrompts(projectRoot, missionId, { origin: 'user' }), reqs: gr.state.reqs, sid: sessionKey }).foreign));
         if (t) { bound = { taskId: t.id, taskRevision: taskRevision(t), taskNamed: Boolean(named) }; derived = deriveAssignmentPacket(projectRoot, missionId, gr, t); }
         // V5-01 (145): a worker bound to an explicit task gets the exact applicable excerpts plus the resolver for more.
         const ex = named ? taskExcerpts(gr, named) : '';
@@ -728,7 +778,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       }
       if (res?.controllerHeld) {
         for (const id of started) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status: 'killed', sessionKey, force: true });
-        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: 'Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.' };
+        res.verdict = { permissionDecision: 'deny', permissionDecisionReason: `Another session holds the controller lease for this mission${res.holder ? ` (session ${res.holder.owner}, generation ${res.holder.generation})` : ''}: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.` };
         return res;
       }
       started.push(ids[i]);
@@ -1051,28 +1101,25 @@ async function settleEndedWorkers({ projectRoot, missionId, sessionKey, payload 
 }
 
 async function notificationStep({ projectRoot, sessionKey, text }) {
+  const notes = []; const noted = (id, x) => { const n = reconcileNote(id, x?.reconcile); if (n) notes.push(n); return x; };
   try {
     const missionId = existingMissionId(projectRoot, sessionKey);
     if (!missionId) return '';
-    const ended = [];
     for (const b of text.matchAll(/<task-notification>([\s\S]*?)<\/task-notification>/g)) {
       const toolUseId = b[1].match(/<tool-use-id>([^<>]+)<\/tool-use-id>/)?.[1]?.trim();
       const status = b[1].match(/<status>(completed|failed|killed|stopped)<\/status>/)?.[1]?.replace('stopped', 'killed');
       const taskId = b[1].match(/<task-id>([^<>]+)<\/task-id>/)?.[1]?.trim();
       if (toolUseId && status) {
-        const r = await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true });
+        const r = noted(toolUseId, await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true }));
         if (r?.reason === 'unknown-dispatch' || r?.reason === 'foreign-dispatch') { // omp batch: ids are toolUseId:index (a bare id may belong to another session)
           const ids = new Set(readKeyedEvents(projectRoot, missionId, `${toolUseId}:`, { prefix: true, kinds: /^dispatch$/ }).map((e) => e.data.toolUseId));
-          for (const id of ids) await dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true });
-          ended.push(...ids);
-        } else ended.push(toolUseId);
+          for (const id of ids) noted(id, await dispatchEnd({ projectRoot, missionId, toolUseId: id, status, sessionKey, force: true }));
+        }
       }
       if (taskId && status) await jobEnd({ projectRoot, missionId, sessionKey, taskId, status });
     }
-    if (!ended.length) return '';
-    const graph = await loadGraph({ projectRoot, missionId });
-    return ended.map((id) => resultMismatch({ projectRoot, missionId, sessionKey, toolUseId: id, graph })).filter(Boolean).join('\n');
-  } catch { return ''; /* advisory */ }
+  } catch { /* advisory */ }
+  return notes.join('\n');
 }
 
 // Claude Code sends no <task-notification> for a background shell the agent itself stops, so the TaskStop result is the only
@@ -1113,7 +1160,6 @@ export async function todoMirrorStep({ projectRoot, payload, config } = {}) {
     const reqs = Object.values(g.state.reqs).filter((r) => r.status === 'active' && r.kind !== 'question');
     const anchor = reqs[reqs.length - 1] || null; // newest live requirement owns mirrored todos
     const sync = (iid, title, rawStatus) => {
-      const status = TODO_STATUS[String(rawStatus || 'pending').toLowerCase()] || 'pending';
       let taskId = g.getBinding(iid)?.taskId;
       if (!taskId || !g.state.tasks[taskId]) {
         const dup = Object.values(g.state.tasks).find((t) => t.status !== 'cancelled' && title && t.title === title);
@@ -1125,8 +1171,11 @@ export async function todoMirrorStep({ projectRoot, payload, config } = {}) {
         if (taskId) g.bindTaskInstance(iid, taskId);
       }
       const cur = taskId && g.state.tasks[taskId];
+      // null = the update names no status: the task keeps the one it has.
+      const status = rawStatus === null && cur ? cur.status : TODO_STATUS[String(rawStatus || 'pending').toLowerCase()] || 'pending';
       if (cur && cur.status !== status && cur.status !== 'verified' && g.setTaskStatus(taskId, status)) changed = true;
       else if (cur && !changed) changed = true; // task created/bound
+      return cur ? taskId : null;
     };
     if (tool === 'TodoWrite') {
       for (const t of (Array.isArray(input.todos) ? input.todos : []).slice(0, 100)) sync(iidOf('todo', t.id || t.content), t.content || t.subject, t.status);
@@ -1136,7 +1185,13 @@ export async function todoMirrorStep({ projectRoot, payload, config } = {}) {
       sync(iidOf('task', key), input.subject || input.title, input.status || 'pending');
     } else if (tool === 'TaskUpdate') {
       const key = input.taskId ?? input.id;
-      if (key !== undefined) sync(iidOf('task', key), input.subject || input.title || null, input.status);
+      const id = key !== undefined ? sync(iidOf('task', key), input.subject || input.title || null, input.status ?? null) : null;
+      const other = (k) => g.getBinding(iidOf('task', k))?.taskId;
+      const list = (v) => (Array.isArray(v) ? v.slice(0, 50) : []);
+      if (id) {
+        for (const k of list(input.addBlockedBy)) if (other(k) && other(k) !== id) g.addEdge({ from: id, to: other(k), type: 'DEPENDS_ON' });
+        for (const k of list(input.addBlocks)) if (other(k) && other(k) !== id) g.addEdge({ from: other(k), to: id, type: 'DEPENDS_ON' });
+      }
     }
     }, { shouldPersist: () => changed });
     return { ok: true, changed };

@@ -1,0 +1,4938 @@
+{
+ "date": "2026-12-23",
+ "commit": "306a3c51773d50ee08428f1d2928bb32dffaa93b",
+ "command": "node scripts/audit/uve-lean-inventory.mjs --json <out>",
+ "schema": 1,
+ "kind": "uve-lean-inventory",
+ "testFiles": 2508,
+ "suite": {
+  "perTestSetups": {
+   "files": 232,
+   "top": [
+    {
+     "file": "tests/integration/installPipeline.main1.test.js",
+     "installs": 18,
+     "copies": 1,
+     "repositories": 1
+    },
+    {
+     "file": "tests/integration/installPipeline.main6.test.js",
+     "installs": 12,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/core/userLayerInstall.test.js",
+     "installs": 11,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/integration/installPipeline.main5.test.js",
+     "installs": 11,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/integration/ownerPreservation.test.js",
+     "installs": 11,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/integration/installPipeline.identity.test.js",
+     "installs": 8,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/cli/doctorCommand.test.js",
+     "installs": 7,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/integration/installPipeline.main7.test.js",
+     "installs": 7,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/trace/b37/lane4-inventory-v513.test.js",
+     "installs": 7,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/integration/installPipeline.omp.test.js",
+     "installs": 6,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/integration/w77UpdatePreservation.test.js",
+     "installs": 6,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/core/codexPluginPipeline.test.js",
+     "installs": 4,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/integration/configPreservation.test.js",
+     "installs": 4,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/integration/installPipeline.main2.test.js",
+     "installs": 4,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/integration/installPipeline.seed.test.js",
+     "installs": 4,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/integration/installPipeline.update.test.js",
+     "installs": 4,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/integration/stopHooksInstalled.test.js",
+     "installs": 4,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/integration/tddSkillDirUpgrade.test.js",
+     "installs": 4,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/trace/b34/p-entrypaths-023-026.test.js",
+     "installs": 4,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/trace/b37/lane4-inventory-v511-a.test.js",
+     "installs": 4,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/trace/b47/lane1-memory-retrieval-b.test.js",
+     "installs": 4,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/trace/b26/f2-installed-evaluator-inventory.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 1
+    },
+    {
+     "file": "tests/trace/b27/c-installed-update.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 1
+    },
+    {
+     "file": "tests/trace/b28/c2-journal-recovery.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 1
+    },
+    {
+     "file": "tests/trace/b28/c3-artifact.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 1
+    },
+    {
+     "file": "tests/trace/b28/c4-update-ownership.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 1
+    },
+    {
+     "file": "tests/trace/b28/r-update-preserve-and-counts.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 1
+    },
+    {
+     "file": "tests/trace/b28/r-update-real-predecessor.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 1
+    },
+    {
+     "file": "tests/trace/b29/c3-transition-cleanup.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 1
+    },
+    {
+     "file": "tests/trace/b29/f3-installed-flows.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 1
+    },
+    {
+     "file": "tests/audit/w57LiveCallers.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/cli/installCommand.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/consistency/installedMirrorSync.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/consistency/testHomeIsolation.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/core/installManagedHashes.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/core/ompConfigLifecycle.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/core/userLayerPlaybookRefresh.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/core/w61GuidanceUpdate.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/core/w96NativeInstalledConsumer.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 0
+    },
+    {
+     "file": "tests/core/w96RustInstalledSkill.test.js",
+     "installs": 3,
+     "copies": 0,
+     "repositories": 0
+    }
+   ]
+  },
+  "processStarts": {
+   "files": 768,
+   "sites": 1561,
+   "top": [
+    {
+     "file": "tests/audit/testSpeedAuditPortable.test.js",
+     "starts": 17
+    },
+    {
+     "file": "tests/hooks/verificationGuardPlaybook.test.js",
+     "starts": 13
+    },
+    {
+     "file": "tests/handoff/cycle7/provision-worktree.test.mjs",
+     "starts": 12
+    },
+    {
+     "file": "tests/liveness/c23LaneBFixes.test.js",
+     "starts": 12
+    },
+    {
+     "file": "tests/hooks/handoffProvenance.b.test.js",
+     "starts": 11
+    },
+    {
+     "file": "tests/hooks/handoffProvenance.c.test.js",
+     "starts": 10
+    },
+    {
+     "file": "tests/release/publishGuardWired.test.js",
+     "starts": 10
+    },
+    {
+     "file": "tests/consistency/hookWatchdogCoverage.test.js",
+     "starts": 9
+    },
+    {
+     "file": "tests/audit/testSpeedInventory.test.js",
+     "starts": 8
+    },
+    {
+     "file": "tests/handoff/cycle10/extract-image-contract.test.mjs",
+     "starts": 8
+    },
+    {
+     "file": "tests/hooks/handoffProvenance.a.test.js",
+     "starts": 8
+    },
+    {
+     "file": "tests/trace/b28/r-uve-frameworks.test.js",
+     "starts": 8
+    },
+    {
+     "file": "tests/trace/b40/lane8-registry-update.test.js",
+     "starts": 8
+    },
+    {
+     "file": "tests/audit/scriptsToolchain.test.js",
+     "starts": 7
+    },
+    {
+     "file": "tests/hooks/hookTelemetry.test.js",
+     "starts": 7
+    },
+    {
+     "file": "tests/hooks/solAdvisor.test.js",
+     "starts": 7
+    },
+    {
+     "file": "tests/scripts/verifyReleaseTimeout.test.js",
+     "starts": 7
+    },
+    {
+     "file": "tests/trace/b28/r-update-preserve-and-counts.test.js",
+     "starts": 7
+    },
+    {
+     "file": "tests/core/observability/crash.test.js",
+     "starts": 6
+    },
+    {
+     "file": "tests/handoff/cycle97/landing.test.mjs",
+     "starts": 6
+    },
+    {
+     "file": "tests/handoff/taskClaimWiring.test.mjs",
+     "starts": 6
+    },
+    {
+     "file": "tests/hooks/ownerStopControl.test.js",
+     "starts": 6
+    },
+    {
+     "file": "tests/hooks/solReviewIntegration.test.js",
+     "starts": 6
+    },
+    {
+     "file": "tests/integration/a33CrossVersionMemory.test.js",
+     "starts": 6
+    },
+    {
+     "file": "tests/mission/a02a03RestoreJourney.test.js",
+     "starts": 6
+    },
+    {
+     "file": "tests/scripts/worktreePreflight.test.js",
+     "starts": 6
+    },
+    {
+     "file": "tests/trace/b25/instructions-entry-paths.test.js",
+     "starts": 6
+    },
+    {
+     "file": "tests/trace/b29/c3-update-consumer.test.js",
+     "starts": 6
+    },
+    {
+     "file": "tests/ci/ciCheckCli.test.js",
+     "starts": 5
+    },
+    {
+     "file": "tests/handoff/cycle10/vision-router-hint.test.mjs",
+     "starts": 5
+    },
+    {
+     "file": "tests/handoff/cycle88/worktree-sweep.test.mjs",
+     "starts": 5
+    },
+    {
+     "file": "tests/handoff/cycle97/cleanup.test.mjs",
+     "starts": 5
+    },
+    {
+     "file": "tests/hooks/autoPermissionHooks.test.js",
+     "starts": 5
+    },
+    {
+     "file": "tests/hooks/handoffProvenance.d.test.js",
+     "starts": 5
+    },
+    {
+     "file": "tests/hooks/hookInputBounds.test.js",
+     "starts": 5
+    },
+    {
+     "file": "tests/hooks/taskWatchdog.test.js",
+     "starts": 5
+    },
+    {
+     "file": "tests/integration/a33GlobalUpdate.test.js",
+     "starts": 5
+    },
+    {
+     "file": "tests/mission/w112SolReviewFirstDispatch.test.js",
+     "starts": 5
+    },
+    {
+     "file": "tests/native/w58NativeSelection.test.js",
+     "starts": 5
+    },
+    {
+     "file": "tests/release/publishGuardNativeReview.test.js",
+     "starts": 5
+    }
+   ]
+  },
+  "duplicateFixtures": [
+   {
+    "bytes": 1027,
+    "files": [
+     "tests/fixtures/solution-discipline/F05-shared-helper-root-cause/references/bad/src/slugify.js",
+     "tests/fixtures/solution-discipline/F05-shared-helper-root-cause/repo/src/slugify.js"
+    ]
+   },
+   {
+    "bytes": 198,
+    "files": [
+     "tests/fixtures/solution-discipline/F10-already-minimal/references/bad/cli.js",
+     "tests/fixtures/solution-discipline/F10-already-minimal/references/good/cli.js",
+     "tests/fixtures/solution-discipline/F10-already-minimal/repo/cli.js"
+    ]
+   },
+   {
+    "bytes": 392,
+    "files": [
+     "tests/fixtures/solution-discipline/F10-already-minimal/references/good/src/report.js",
+     "tests/fixtures/solution-discipline/F10-already-minimal/repo/src/report.js"
+    ]
+   },
+   {
+    "bytes": 145,
+    "files": [
+     "tests/fixtures/solution-discipline/F12-branch-regression/references/bad/package.json",
+     "tests/fixtures/solution-discipline/F12-branch-regression/references/good/package.json",
+     "tests/fixtures/solution-discipline/F12-branch-regression/repo/package.json"
+    ]
+   },
+   {
+    "bytes": 122,
+    "files": [
+     "tests/fixtures/solution-discipline/F05-shared-helper-root-cause/references/bad/src/export.js",
+     "tests/fixtures/solution-discipline/F05-shared-helper-root-cause/references/good/src/export.js",
+     "tests/fixtures/solution-discipline/F05-shared-helper-root-cause/repo/src/export.js"
+    ]
+   },
+   {
+    "bytes": 106,
+    "files": [
+     "tests/fixtures/solution-discipline/F05-shared-helper-root-cause/references/bad/package.json",
+     "tests/fixtures/solution-discipline/F05-shared-helper-root-cause/references/good/package.json",
+     "tests/fixtures/solution-discipline/F05-shared-helper-root-cause/repo/package.json"
+    ]
+   },
+   {
+    "bytes": 125,
+    "files": [
+     "tests/fixtures/solution-discipline/F05-shared-helper-root-cause/references/good/cli.js",
+     "tests/fixtures/solution-discipline/F05-shared-helper-root-cause/repo/cli.js"
+    ]
+   },
+   {
+    "bytes": 97,
+    "files": [
+     "tests/fixtures/solution-discipline/F10-already-minimal/references/good/package.json",
+     "tests/fixtures/solution-discipline/F10-already-minimal/repo/package.json"
+    ]
+   }
+  ],
+  "duplicateHelpers": [
+   {
+    "chars": 2111,
+    "copies": [
+     {
+      "file": "tests/hooks/skillRouterHook.p1.a.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 36
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.b.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 36
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.c.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 36
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.a.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 36
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.b.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 36
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.c.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 36
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.a.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 36
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.b.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 36
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.c.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 36
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.a.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 40
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.b.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 40
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.c.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 40
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.d.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 40
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.e.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 40
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.f.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 40
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.g.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 40
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.h.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 40
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.i.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 40
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.a.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 36
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.b.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 36
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.c.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 36
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p6.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 39
+     }
+    ]
+   },
+   {
+    "chars": 773,
+    "copies": [
+     {
+      "file": "tests/hooks/skillRouterAutonomy.test.js",
+      "name": "createIndexCoreStub",
+      "line": 53
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.a.test.js",
+      "name": "createIndexCoreStub",
+      "line": 103
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.b.test.js",
+      "name": "createIndexCoreStub",
+      "line": 103
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.c.test.js",
+      "name": "createIndexCoreStub",
+      "line": 103
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.a.test.js",
+      "name": "createIndexCoreStub",
+      "line": 103
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.b.test.js",
+      "name": "createIndexCoreStub",
+      "line": 103
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.c.test.js",
+      "name": "createIndexCoreStub",
+      "line": 103
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.a.test.js",
+      "name": "createIndexCoreStub",
+      "line": 103
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.b.test.js",
+      "name": "createIndexCoreStub",
+      "line": 103
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.c.test.js",
+      "name": "createIndexCoreStub",
+      "line": 103
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.a.test.js",
+      "name": "createIndexCoreStub",
+      "line": 111
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.b.test.js",
+      "name": "createIndexCoreStub",
+      "line": 111
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.c.test.js",
+      "name": "createIndexCoreStub",
+      "line": 111
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.d.test.js",
+      "name": "createIndexCoreStub",
+      "line": 111
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.e.test.js",
+      "name": "createIndexCoreStub",
+      "line": 111
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.f.test.js",
+      "name": "createIndexCoreStub",
+      "line": 111
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.g.test.js",
+      "name": "createIndexCoreStub",
+      "line": 111
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.h.test.js",
+      "name": "createIndexCoreStub",
+      "line": 111
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.i.test.js",
+      "name": "createIndexCoreStub",
+      "line": 111
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.a.test.js",
+      "name": "createIndexCoreStub",
+      "line": 103
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.b.test.js",
+      "name": "createIndexCoreStub",
+      "line": 103
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.c.test.js",
+      "name": "createIndexCoreStub",
+      "line": 103
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p6.test.js",
+      "name": "createIndexCoreStub",
+      "line": 110
+     }
+    ]
+   },
+   {
+    "chars": 1152,
+    "copies": [
+     {
+      "file": "tests/integration/installPipeline.identity.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 19
+     },
+     {
+      "file": "tests/integration/installPipeline.main1.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 22
+     },
+     {
+      "file": "tests/integration/installPipeline.main2.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 22
+     },
+     {
+      "file": "tests/integration/installPipeline.main3.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 22
+     },
+     {
+      "file": "tests/integration/installPipeline.main4.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 25
+     },
+     {
+      "file": "tests/integration/installPipeline.main5.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 25
+     },
+     {
+      "file": "tests/integration/installPipeline.main6.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 22
+     },
+     {
+      "file": "tests/integration/installPipeline.main7.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 22
+     },
+     {
+      "file": "tests/integration/installPipeline.omp.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 24
+     },
+     {
+      "file": "tests/integration/installPipeline.seed.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 20
+     },
+     {
+      "file": "tests/integration/installPipeline.update.test.js",
+      "name": "computeStructuredRouteFingerprint",
+      "line": 21
+     }
+    ]
+   },
+   {
+    "chars": 716,
+    "copies": [
+     {
+      "file": "tests/hooks/skillRouterHook.p2.a.test.js",
+      "name": "peerProofTranscript",
+      "line": 203
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.b.test.js",
+      "name": "peerProofTranscript",
+      "line": 203
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.c.test.js",
+      "name": "peerProofTranscript",
+      "line": 203
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.a.test.js",
+      "name": "peerProofTranscript",
+      "line": 203
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.b.test.js",
+      "name": "peerProofTranscript",
+      "line": 203
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.c.test.js",
+      "name": "peerProofTranscript",
+      "line": 203
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.a.test.js",
+      "name": "peerProofTranscript",
+      "line": 215
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.b.test.js",
+      "name": "peerProofTranscript",
+      "line": 215
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.c.test.js",
+      "name": "peerProofTranscript",
+      "line": 215
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.d.test.js",
+      "name": "peerProofTranscript",
+      "line": 215
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.e.test.js",
+      "name": "peerProofTranscript",
+      "line": 215
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.f.test.js",
+      "name": "peerProofTranscript",
+      "line": 215
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.g.test.js",
+      "name": "peerProofTranscript",
+      "line": 215
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.h.test.js",
+      "name": "peerProofTranscript",
+      "line": 215
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.i.test.js",
+      "name": "peerProofTranscript",
+      "line": 215
+     }
+    ]
+   },
+   {
+    "chars": 339,
+    "copies": [
+     {
+      "file": "tests/hooks/skillRouterHook.p1.a.test.js",
+      "name": "seedSharedMemory",
+      "line": 123
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.b.test.js",
+      "name": "seedSharedMemory",
+      "line": 123
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.c.test.js",
+      "name": "seedSharedMemory",
+      "line": 123
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.a.test.js",
+      "name": "seedSharedMemory",
+      "line": 123
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.b.test.js",
+      "name": "seedSharedMemory",
+      "line": 123
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.c.test.js",
+      "name": "seedSharedMemory",
+      "line": 123
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.a.test.js",
+      "name": "seedSharedMemory",
+      "line": 123
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.b.test.js",
+      "name": "seedSharedMemory",
+      "line": 123
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.c.test.js",
+      "name": "seedSharedMemory",
+      "line": 123
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.a.test.js",
+      "name": "seedSharedMemory",
+      "line": 132
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.b.test.js",
+      "name": "seedSharedMemory",
+      "line": 132
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.c.test.js",
+      "name": "seedSharedMemory",
+      "line": 132
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.d.test.js",
+      "name": "seedSharedMemory",
+      "line": 132
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.e.test.js",
+      "name": "seedSharedMemory",
+      "line": 132
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.f.test.js",
+      "name": "seedSharedMemory",
+      "line": 132
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.g.test.js",
+      "name": "seedSharedMemory",
+      "line": 132
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.h.test.js",
+      "name": "seedSharedMemory",
+      "line": 132
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.i.test.js",
+      "name": "seedSharedMemory",
+      "line": 132
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.a.test.js",
+      "name": "seedSharedMemory",
+      "line": 123
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.b.test.js",
+      "name": "seedSharedMemory",
+      "line": 123
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.c.test.js",
+      "name": "seedSharedMemory",
+      "line": 123
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p6.test.js",
+      "name": "seedSharedMemory",
+      "line": 131
+     }
+    ]
+   },
+   {
+    "chars": 733,
+    "copies": [
+     {
+      "file": "tests/hooks/releaseCompletionEvidence.a.test.js",
+      "name": "deliver",
+      "line": 65
+     },
+     {
+      "file": "tests/hooks/releaseCompletionEvidence.b.test.js",
+      "name": "deliver",
+      "line": 65
+     },
+     {
+      "file": "tests/hooks/releaseCompletionEvidence.c.test.js",
+      "name": "deliver",
+      "line": 65
+     },
+     {
+      "file": "tests/hooks/releaseCompletionEvidence.c2.test.js",
+      "name": "deliver",
+      "line": 65
+     },
+     {
+      "file": "tests/hooks/releaseCompletionEvidence.d.test.js",
+      "name": "deliver",
+      "line": 65
+     },
+     {
+      "file": "tests/hooks/releaseCompletionEvidence.d2.test.js",
+      "name": "deliver",
+      "line": 65
+     },
+     {
+      "file": "tests/hooks/releaseCompletionEvidence.e.test.js",
+      "name": "deliver",
+      "line": 65
+     },
+     {
+      "file": "tests/hooks/releaseCompletionEvidence.f.test.js",
+      "name": "deliver",
+      "line": 65
+     },
+     {
+      "file": "tests/hooks/releaseCompletionEvidence.g.test.js",
+      "name": "deliver",
+      "line": 65
+     },
+     {
+      "file": "tests/hooks/releaseCompletionEvidence.g2.test.js",
+      "name": "deliver",
+      "line": 65
+     }
+    ]
+   },
+   {
+    "chars": 2012,
+    "copies": [
+     {
+      "file": "tests/release/publishGuard.test.js",
+      "name": "buildEvidence",
+      "line": 85
+     },
+     {
+      "file": "tests/release/publishGuardFindings.test.js",
+      "name": "buildEvidence",
+      "line": 84
+     },
+     {
+      "file": "tests/release/publishGuardNativeReview.test.js",
+      "name": "buildEvidence",
+      "line": 84
+     },
+     {
+      "file": "tests/release/publishGuardReceipt.test.js",
+      "name": "buildEvidence",
+      "line": 84
+     }
+    ]
+   },
+   {
+    "chars": 227,
+    "copies": [
+     {
+      "file": "tests/hooks/promptAssemblyDeterminism.test.js",
+      "name": "createSkill",
+      "line": 73
+     },
+     {
+      "file": "tests/hooks/routeAuditSchema.test.js",
+      "name": "createSkill",
+      "line": 67
+     },
+     {
+      "file": "tests/hooks/skillRouterAutonomy.test.js",
+      "name": "createSkill",
+      "line": 48
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.a.test.js",
+      "name": "createSkill",
+      "line": 98
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.b.test.js",
+      "name": "createSkill",
+      "line": 98
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.c.test.js",
+      "name": "createSkill",
+      "line": 98
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.a.test.js",
+      "name": "createSkill",
+      "line": 98
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.b.test.js",
+      "name": "createSkill",
+      "line": 98
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.c.test.js",
+      "name": "createSkill",
+      "line": 98
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.a.test.js",
+      "name": "createSkill",
+      "line": 98
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.b.test.js",
+      "name": "createSkill",
+      "line": 98
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.c.test.js",
+      "name": "createSkill",
+      "line": 98
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.a.test.js",
+      "name": "createSkill",
+      "line": 105
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.b.test.js",
+      "name": "createSkill",
+      "line": 105
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.c.test.js",
+      "name": "createSkill",
+      "line": 105
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.d.test.js",
+      "name": "createSkill",
+      "line": 105
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.e.test.js",
+      "name": "createSkill",
+      "line": 105
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.f.test.js",
+      "name": "createSkill",
+      "line": 105
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.g.test.js",
+      "name": "createSkill",
+      "line": 105
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.h.test.js",
+      "name": "createSkill",
+      "line": 105
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.i.test.js",
+      "name": "createSkill",
+      "line": 105
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.a.test.js",
+      "name": "createSkill",
+      "line": 98
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.b.test.js",
+      "name": "createSkill",
+      "line": 98
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.c.test.js",
+      "name": "createSkill",
+      "line": 98
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p6.test.js",
+      "name": "createSkill",
+      "line": 104
+     },
+     {
+      "file": "tests/index/taskRouting.test.js",
+      "name": "createSkill",
+      "line": 22
+     },
+     {
+      "file": "tests/index/taskRoutingLanes.test.js",
+      "name": "createSkill",
+      "line": 14
+     }
+    ]
+   },
+   {
+    "chars": 252,
+    "copies": [
+     {
+      "file": "tests/hooks/skillRouterHook.p1.a.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 84
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.b.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 84
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.c.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 84
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.a.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 84
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.b.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 84
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.c.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 84
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.a.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 84
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.b.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 84
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.c.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 84
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.a.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 90
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.b.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 90
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.c.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 90
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.d.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 90
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.e.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 90
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.f.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 90
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.g.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 90
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.h.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 90
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.i.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 90
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.a.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 84
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.b.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 84
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.c.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 84
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p6.test.js",
+      "name": "runHookSyncWithTimeout",
+      "line": 89
+     }
+    ]
+   },
+   {
+    "chars": 234,
+    "copies": [
+     {
+      "file": "tests/hooks/skillRouterAutonomy.test.js",
+      "name": "runHookSync",
+      "line": 35
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.a.test.js",
+      "name": "runHookSync",
+      "line": 71
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.b.test.js",
+      "name": "runHookSync",
+      "line": 71
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p1.c.test.js",
+      "name": "runHookSync",
+      "line": 71
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.a.test.js",
+      "name": "runHookSync",
+      "line": 71
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.b.test.js",
+      "name": "runHookSync",
+      "line": 71
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p2.c.test.js",
+      "name": "runHookSync",
+      "line": 71
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.a.test.js",
+      "name": "runHookSync",
+      "line": 71
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.b.test.js",
+      "name": "runHookSync",
+      "line": 71
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p3.c.test.js",
+      "name": "runHookSync",
+      "line": 71
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.a.test.js",
+      "name": "runHookSync",
+      "line": 76
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.b.test.js",
+      "name": "runHookSync",
+      "line": 76
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.c.test.js",
+      "name": "runHookSync",
+      "line": 76
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.d.test.js",
+      "name": "runHookSync",
+      "line": 76
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.e.test.js",
+      "name": "runHookSync",
+      "line": 76
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.f.test.js",
+      "name": "runHookSync",
+      "line": 76
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.g.test.js",
+      "name": "runHookSync",
+      "line": 76
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.h.test.js",
+      "name": "runHookSync",
+      "line": 76
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p4.i.test.js",
+      "name": "runHookSync",
+      "line": 76
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.a.test.js",
+      "name": "runHookSync",
+      "line": 71
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.b.test.js",
+      "name": "runHookSync",
+      "line": 71
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p5.c.test.js",
+      "name": "runHookSync",
+      "line": 71
+     },
+     {
+      "file": "tests/hooks/skillRouterHook.p6.test.js",
+      "name": "runHookSync",
+      "line": 75
+     }
+    ]
+   },
+   {
+    "chars": 342,
+    "copies": [
+     {
+      "file": "tests/trace/b36/lane1-helpers.mjs",
+      "name": "seedMission",
+      "line": 117
+     },
+     {
+      "file": "tests/trace/b37/lane1-helpers.mjs",
+      "name": "seedMission",
+      "line": 150
+     },
+     {
+      "file": "tests/trace/b37/lane2-helpers.mjs",
+      "name": "seedMission",
+      "line": 186
+     },
+     {
+      "file": "tests/trace/b38/helpers-lane1.js",
+      "name": "seedMission",
+      "line": 160
+     },
+     {
+      "file": "tests/trace/b38/helpers-lane3.js",
+      "name": "seedMission",
+      "line": 121
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane1.js",
+      "name": "seedMission",
+      "line": 173
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane3.js",
+      "name": "seedMission",
+      "line": 124
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane1.js",
+      "name": "seedMission",
+      "line": 189
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane4.js",
+      "name": "seedMission",
+      "line": 130
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane1.js",
+      "name": "seedMission",
+      "line": 238
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane1.js",
+      "name": "seedMission",
+      "line": 251
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane1.js",
+      "name": "seedMission",
+      "line": 285
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane2.js",
+      "name": "seedMission",
+      "line": 288
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane1.js",
+      "name": "seedMission",
+      "line": 287
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane3.js",
+      "name": "seedMission",
+      "line": 565
+     }
+    ]
+   },
+   {
+    "chars": 223,
+    "copies": [
+     {
+      "file": "tests/trace/b37/lane6-helpers.mjs",
+      "name": "gitCommit",
+      "line": 161
+     },
+     {
+      "file": "tests/trace/b38/helpers-lane5.js",
+      "name": "gitCommit",
+      "line": 158
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane6.js",
+      "name": "gitCommit",
+      "line": 151
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane7.js",
+      "name": "gitCommit",
+      "line": 161
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane5.js",
+      "name": "gitCommit",
+      "line": 162
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane6.js",
+      "name": "gitCommit",
+      "line": 158
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane7.js",
+      "name": "gitCommit",
+      "line": 145
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane5.js",
+      "name": "gitCommit",
+      "line": 167
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane6.js",
+      "name": "gitCommit",
+      "line": 230
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane5.js",
+      "name": "gitCommit",
+      "line": 167
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane6.js",
+      "name": "gitCommit",
+      "line": 218
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane5.js",
+      "name": "gitCommit",
+      "line": 167
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane5.js",
+      "name": "gitCommit",
+      "line": 167
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane6.js",
+      "name": "gitCommit",
+      "line": 175
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane5.js",
+      "name": "gitCommit",
+      "line": 172
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane6.js",
+      "name": "gitCommit",
+      "line": 172
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane5.js",
+      "name": "gitCommit",
+      "line": 176
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane6.js",
+      "name": "gitCommit",
+      "line": 173
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane5.js",
+      "name": "gitCommit",
+      "line": 200
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane6.js",
+      "name": "gitCommit",
+      "line": 184
+     }
+    ]
+   },
+   {
+    "chars": 2057,
+    "copies": [
+     {
+      "file": "tests/release/w108DeliveryHarness.js",
+      "name": "evidence",
+      "line": 37
+     },
+     {
+      "file": "tests/release/w44PublishProvenance.test.js",
+      "name": "evidence",
+      "line": 39
+     },
+     {
+      "file": "tests/release/w67DeliveryBinding.test.js",
+      "name": "evidence",
+      "line": 39
+     }
+    ]
+   },
+   {
+    "chars": 339,
+    "copies": [
+     {
+      "file": "tests/trace/b38/helpers-lane6.js",
+      "name": "ledgerRow",
+      "line": 136
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane8.js",
+      "name": "ledgerRow",
+      "line": 140
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane8.js",
+      "name": "ledgerRow",
+      "line": 140
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "ledgerRow",
+      "line": 170
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "ledgerRow",
+      "line": 176
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane7.js",
+      "name": "ledgerRow",
+      "line": 166
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "ledgerRow",
+      "line": 179
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane7.js",
+      "name": "ledgerRow",
+      "line": 160
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane8.js",
+      "name": "ledgerRow",
+      "line": 187
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane7.js",
+      "name": "ledgerRow",
+      "line": 178
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane8.js",
+      "name": "ledgerRow",
+      "line": 175
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane8.js",
+      "name": "ledgerRow",
+      "line": 151
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane8.js",
+      "name": "ledgerRow",
+      "line": 163
+     }
+    ]
+   },
+   {
+    "chars": 287,
+    "copies": [
+     {
+      "file": "tests/trace/b36/lane6-helpers.mjs",
+      "name": "semverAtLeast",
+      "line": 59
+     },
+     {
+      "file": "tests/trace/b37/lane6-helpers.mjs",
+      "name": "semverAtLeast",
+      "line": 54
+     },
+     {
+      "file": "tests/trace/b38/helpers-lane6.js",
+      "name": "semverAtLeast",
+      "line": 59
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane8.js",
+      "name": "semverAtLeast",
+      "line": 63
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane8.js",
+      "name": "semverAtLeast",
+      "line": 63
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "semverAtLeast",
+      "line": 73
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "semverAtLeast",
+      "line": 79
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane7.js",
+      "name": "semverAtLeast",
+      "line": 69
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "semverAtLeast",
+      "line": 82
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane7.js",
+      "name": "semverAtLeast",
+      "line": 63
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane8.js",
+      "name": "semverAtLeast",
+      "line": 90
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane7.js",
+      "name": "semverAtLeast",
+      "line": 81
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane8.js",
+      "name": "semverAtLeast",
+      "line": 78
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane8.js",
+      "name": "semverAtLeast",
+      "line": 54
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane8.js",
+      "name": "semverAtLeast",
+      "line": 66
+     }
+    ]
+   },
+   {
+    "chars": 1143,
+    "copies": [
+     {
+      "file": "tests/release/publishGuard.test.js",
+      "name": "writeStoreSession",
+      "line": 56
+     },
+     {
+      "file": "tests/release/publishGuardFindings.test.js",
+      "name": "writeStoreSession",
+      "line": 55
+     },
+     {
+      "file": "tests/release/publishGuardNativeReview.test.js",
+      "name": "writeStoreSession",
+      "line": 55
+     },
+     {
+      "file": "tests/release/publishGuardReceipt.test.js",
+      "name": "writeStoreSession",
+      "line": 55
+     }
+    ]
+   },
+   {
+    "chars": 283,
+    "copies": [
+     {
+      "file": "tests/trace/b38/helpers-lane6.js",
+      "name": "expectGapTie",
+      "line": 170
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane8.js",
+      "name": "expectGapTie",
+      "line": 174
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane8.js",
+      "name": "expectGapTie",
+      "line": 177
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "expectGapTie",
+      "line": 245
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "expectGapTie",
+      "line": 252
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane7.js",
+      "name": "expectGapTie",
+      "line": 241
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "expectGapTie",
+      "line": 255
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane7.js",
+      "name": "expectGapTie",
+      "line": 235
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane8.js",
+      "name": "expectGapTie",
+      "line": 261
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane7.js",
+      "name": "expectGapTie",
+      "line": 253
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane8.js",
+      "name": "expectGapTie",
+      "line": 249
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane8.js",
+      "name": "expectGapTie",
+      "line": 225
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane8.js",
+      "name": "expectGapTie",
+      "line": 237
+     }
+    ]
+   },
+   {
+    "chars": 1061,
+    "copies": [
+     {
+      "file": "tests/trace/b44/helpers-lane8.js",
+      "name": "readRegistryFacts",
+      "line": 333
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane8.js",
+      "name": "readRegistryFacts",
+      "line": 321
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane8.js",
+      "name": "readRegistryFacts",
+      "line": 297
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane8.js",
+      "name": "readRegistryFacts",
+      "line": 339
+     }
+    ]
+   },
+   {
+    "chars": 760,
+    "copies": [
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "readRegistryVersions",
+      "line": 323
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "readRegistryVersions",
+      "line": 355
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "readRegistryVersions",
+      "line": 343
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane8.js",
+      "name": "readRegistryVersions",
+      "line": 351
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane8.js",
+      "name": "readRegistryVersions",
+      "line": 339
+     }
+    ]
+   },
+   {
+    "chars": 423,
+    "copies": [
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "registryManifest",
+      "line": 335
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "registryManifest",
+      "line": 367
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane7.js",
+      "name": "registryManifest",
+      "line": 366
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "registryManifest",
+      "line": 355
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane8.js",
+      "name": "registryManifest",
+      "line": 363
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane8.js",
+      "name": "registryManifest",
+      "line": 351
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane8.js",
+      "name": "registryManifest",
+      "line": 328
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane8.js",
+      "name": "registryManifest",
+      "line": 370
+     }
+    ]
+   },
+   {
+    "chars": 737,
+    "copies": [
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "expectRowIdentity",
+      "line": 217
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane8.js",
+      "name": "expectRowIdentity",
+      "line": 224
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane8.js",
+      "name": "expectRowIdentity",
+      "line": 212
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane8.js",
+      "name": "expectRowIdentity",
+      "line": 188
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane8.js",
+      "name": "expectRowIdentity",
+      "line": 200
+     }
+    ]
+   },
+   {
+    "chars": 292,
+    "copies": [
+     {
+      "file": "tests/trace/b40/helpers-lane8.js",
+      "name": "seedPlaybooks",
+      "line": 353
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "seedPlaybooks",
+      "line": 370
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "seedPlaybooks",
+      "line": 402
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane7.js",
+      "name": "seedPlaybooks",
+      "line": 400
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "seedPlaybooks",
+      "line": 391
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane7.js",
+      "name": "seedPlaybooks",
+      "line": 365
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane8.js",
+      "name": "seedPlaybooks",
+      "line": 397
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane7.js",
+      "name": "seedPlaybooks",
+      "line": 394
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane8.js",
+      "name": "seedPlaybooks",
+      "line": 385
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane8.js",
+      "name": "seedPlaybooks",
+      "line": 362
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane8.js",
+      "name": "seedPlaybooks",
+      "line": 404
+     }
+    ]
+   },
+   {
+    "chars": 206,
+    "copies": [
+     {
+      "file": "tests/release/v5Batch21Closures.test.js",
+      "name": "rowOf",
+      "line": 14
+     },
+     {
+      "file": "tests/release/v5Batch22Closures.test.js",
+      "name": "rowOf",
+      "line": 14
+     },
+     {
+      "file": "tests/release/v5Batch23Closures.test.js",
+      "name": "rowOf",
+      "line": 16
+     },
+     {
+      "file": "tests/release/v5Batch24Closures.test.js",
+      "name": "rowOf",
+      "line": 13
+     },
+     {
+      "file": "tests/release/v5Batch25Closures.test.js",
+      "name": "rowOf",
+      "line": 13
+     },
+     {
+      "file": "tests/release/v5Batch26Closures.test.js",
+      "name": "rowOf",
+      "line": 13
+     },
+     {
+      "file": "tests/release/v5Batch27Closures.test.js",
+      "name": "rowOf",
+      "line": 18
+     },
+     {
+      "file": "tests/release/v5Batch28Closures.test.js",
+      "name": "rowOf",
+      "line": 13
+     },
+     {
+      "file": "tests/release/v5Batch29Closures.test.js",
+      "name": "rowOf",
+      "line": 13
+     },
+     {
+      "file": "tests/release/v5Batch30Closures.test.js",
+      "name": "rowOf",
+      "line": 14
+     },
+     {
+      "file": "tests/release/v5Batch31Closures.test.js",
+      "name": "rowOf",
+      "line": 14
+     },
+     {
+      "file": "tests/release/v5Batch32Closures.test.js",
+      "name": "rowOf",
+      "line": 16
+     },
+     {
+      "file": "tests/release/v5Batch33Closures.test.js",
+      "name": "rowOf",
+      "line": 16
+     },
+     {
+      "file": "tests/release/v5Batch34Closures.test.js",
+      "name": "rowOf",
+      "line": 17
+     }
+    ]
+   },
+   {
+    "chars": 446,
+    "copies": [
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "assertSentence",
+      "line": 187
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "assertSentence",
+      "line": 193
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "assertSentence",
+      "line": 196
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane8.js",
+      "name": "assertSentence",
+      "line": 204
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane8.js",
+      "name": "assertSentence",
+      "line": 192
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane8.js",
+      "name": "assertSentence",
+      "line": 168
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane8.js",
+      "name": "assertSentence",
+      "line": 180
+     }
+    ]
+   },
+   {
+    "chars": 333,
+    "copies": [
+     {
+      "file": "tests/integration/installPipeline.identity.test.js",
+      "name": "pathConfig",
+      "line": 55
+     },
+     {
+      "file": "tests/integration/installPipeline.main1.test.js",
+      "name": "pathConfig",
+      "line": 58
+     },
+     {
+      "file": "tests/integration/installPipeline.main2.test.js",
+      "name": "pathConfig",
+      "line": 58
+     },
+     {
+      "file": "tests/integration/installPipeline.main3.test.js",
+      "name": "pathConfig",
+      "line": 58
+     },
+     {
+      "file": "tests/integration/installPipeline.main6.test.js",
+      "name": "pathConfig",
+      "line": 58
+     },
+     {
+      "file": "tests/integration/installPipeline.main7.test.js",
+      "name": "pathConfig",
+      "line": 58
+     },
+     {
+      "file": "tests/integration/installPipeline.omp.test.js",
+      "name": "pathConfig",
+      "line": 60
+     },
+     {
+      "file": "tests/integration/installPipeline.seed.test.js",
+      "name": "pathConfig",
+      "line": 56
+     },
+     {
+      "file": "tests/integration/installPipeline.update.test.js",
+      "name": "pathConfig",
+      "line": 57
+     }
+    ]
+   },
+   {
+    "chars": 277,
+    "copies": [
+     {
+      "file": "tests/mission/w102GuardHarness.js",
+      "name": "cli",
+      "line": 13
+     },
+     {
+      "file": "tests/mission/w84LanguageIntake.test.js",
+      "name": "cli",
+      "line": 36
+     },
+     {
+      "file": "tests/mission/w93EnglishFastPath.test.js",
+      "name": "cli",
+      "line": 21
+     },
+     {
+      "file": "tests/mission/w93FidelityChecks.test.js",
+      "name": "cli",
+      "line": 27
+     },
+     {
+      "file": "tests/mission/w93LanguagePropagation.test.js",
+      "name": "cli",
+      "line": 34
+     },
+     {
+      "file": "tests/mission/w93MatchedJourney.test.js",
+      "name": "cli",
+      "line": 28
+     },
+     {
+      "file": "tests/mission/w95DecisionBinding.test.js",
+      "name": "cli",
+      "line": 16
+     },
+     {
+      "file": "tests/mission/w95PlanAuthority.test.js",
+      "name": "cli",
+      "line": 18
+     },
+     {
+      "file": "tests/trace/b21/v5-07-decision-refs-guard.test.js",
+      "name": "cli",
+      "line": 11
+     },
+     {
+      "file": "tests/trace/b21/v503-language-delivery.test.js",
+      "name": "cli",
+      "line": 19
+     }
+    ]
+   },
+   {
+    "chars": 622,
+    "copies": [
+     {
+      "file": "tests/trace/b39/helpers-lane8.js",
+      "name": "realHomeRunner",
+      "line": 209
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane8.js",
+      "name": "realHomeRunner",
+      "line": 213
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "realHomeRunner",
+      "line": 280
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "realHomeRunner",
+      "line": 312
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane7.js",
+      "name": "realHomeRunner",
+      "line": 308
+     }
+    ]
+   },
+   {
+    "chars": 824,
+    "copies": [
+     {
+      "file": "tests/release/publishGuard.test.js",
+      "name": "fakeRemoteBin",
+      "line": 133
+     },
+     {
+      "file": "tests/release/publishGuardFindings.test.js",
+      "name": "fakeRemoteBin",
+      "line": 132
+     },
+     {
+      "file": "tests/release/publishGuardNativeReview.test.js",
+      "name": "fakeRemoteBin",
+      "line": 132
+     },
+     {
+      "file": "tests/release/publishGuardReceipt.test.js",
+      "name": "fakeRemoteBin",
+      "line": 132
+     }
+    ]
+   },
+   {
+    "chars": 242,
+    "copies": [
+     {
+      "file": "tests/mission/w64StopFence.test.js",
+      "name": "cli",
+      "line": 24
+     },
+     {
+      "file": "tests/mission/w83PlanRecovery.test.js",
+      "name": "cli",
+      "line": 19
+     },
+     {
+      "file": "tests/mission/w86ApplicabilityAudit.test.js",
+      "name": "cli",
+      "line": 14
+     },
+     {
+      "file": "tests/mission/w86CandidateDrift.test.js",
+      "name": "cli",
+      "line": 16
+     },
+     {
+      "file": "tests/mission/w86LateNoProgress.test.js",
+      "name": "cli",
+      "line": 26
+     },
+     {
+      "file": "tests/mission/w86OwnerReportVi.test.js",
+      "name": "cli",
+      "line": 17
+     },
+     {
+      "file": "tests/mission/w86PermissionRelease.test.js",
+      "name": "cli",
+      "line": 20
+     },
+     {
+      "file": "tests/mission/w91AuthorizedAlternatives.test.js",
+      "name": "cli",
+      "line": 18
+     },
+     {
+      "file": "tests/mission/w91DevReleaseVerification.test.js",
+      "name": "cli",
+      "line": 16
+     },
+     {
+      "file": "tests/mission/w91ScopeExpansion.test.js",
+      "name": "cli",
+      "line": 15
+     },
+     {
+      "file": "tests/trace/b26/c-requirement-refs.test.js",
+      "name": "cli",
+      "line": 15
+     }
+    ]
+   },
+   {
+    "chars": 471,
+    "copies": [
+     {
+      "file": "tests/trace/b43/helpers-lane2.js",
+      "name": "snapshotTree",
+      "line": 259
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane2.js",
+      "name": "snapshotTree",
+      "line": 244
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane1.js",
+      "name": "snapshotTree",
+      "line": 213
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane2.js",
+      "name": "snapshotTree",
+      "line": 234
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane2.js",
+      "name": "snapshotTree",
+      "line": 238
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane1.js",
+      "name": "snapshotTree",
+      "line": 234
+     }
+    ]
+   },
+   {
+    "chars": 233,
+    "copies": [
+     {
+      "file": "tests/trace/b35/lane3-helpers.mjs",
+      "name": "resourceOf",
+      "line": 73
+     },
+     {
+      "file": "tests/trace/b36/lane6-helpers.mjs",
+      "name": "resourceOf",
+      "line": 173
+     },
+     {
+      "file": "tests/trace/b37/lane6-helpers.mjs",
+      "name": "resourceOf",
+      "line": 186
+     },
+     {
+      "file": "tests/trace/b38/helpers-lane5.js",
+      "name": "resourceOf",
+      "line": 182
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane6.js",
+      "name": "resourceOf",
+      "line": 175
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane7.js",
+      "name": "resourceOf",
+      "line": 185
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane5.js",
+      "name": "resourceOf",
+      "line": 186
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane6.js",
+      "name": "resourceOf",
+      "line": 1001
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane7.js",
+      "name": "resourceOf",
+      "line": 169
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane5.js",
+      "name": "resourceOf",
+      "line": 237
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane6.js",
+      "name": "resourceOf",
+      "line": 167
+     }
+    ]
+   },
+   {
+    "chars": 580,
+    "copies": [
+     {
+      "file": "tests/core/observability/analytics.test.js",
+      "name": "rec",
+      "line": 34
+     },
+     {
+      "file": "tests/core/observability/anomalies.test.js",
+      "name": "rec",
+      "line": 10
+     },
+     {
+      "file": "tests/core/observability/evaluator.test.js",
+      "name": "rec",
+      "line": 47
+     },
+     {
+      "file": "tests/core/observability/opportunities.test.js",
+      "name": "rec",
+      "line": 17
+     },
+     {
+      "file": "tests/core/observability/rebuild.test.js",
+      "name": "rec",
+      "line": 39
+     }
+    ]
+   },
+   {
+    "chars": 1153,
+    "copies": [
+     {
+      "file": "tests/trace/b40/helpers-lane7.js",
+      "name": "buildIdxTree",
+      "line": 286
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane6.js",
+      "name": "buildIdxTree",
+      "line": 277
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane6.js",
+      "name": "buildIdxTree",
+      "line": 263
+     }
+    ]
+   },
+   {
+    "chars": 284,
+    "copies": [
+     {
+      "file": "tests/trace/b34/p-helpers.mjs",
+      "name": "makeTmpTracker",
+      "line": 132
+     },
+     {
+      "file": "tests/trace/b35/lane2-helpers.mjs",
+      "name": "makeTmpTracker",
+      "line": 101
+     },
+     {
+      "file": "tests/trace/b35/lane4-helpers.mjs",
+      "name": "makeTmpTracker",
+      "line": 84
+     },
+     {
+      "file": "tests/trace/b36/lane2-helpers.mjs",
+      "name": "makeTmpTracker",
+      "line": 102
+     },
+     {
+      "file": "tests/trace/b36/lane4-helpers.mjs",
+      "name": "makeTmpTracker",
+      "line": 126
+     },
+     {
+      "file": "tests/trace/b36/lane5-helpers.mjs",
+      "name": "makeTmpTracker",
+      "line": 129
+     },
+     {
+      "file": "tests/trace/b37/lane2-helpers.mjs",
+      "name": "makeTmpTracker",
+      "line": 114
+     },
+     {
+      "file": "tests/trace/b37/lane3-helpers.mjs",
+      "name": "makeTmpTracker",
+      "line": 120
+     },
+     {
+      "file": "tests/trace/b37/lane5-helpers.mjs",
+      "name": "makeTmpTracker",
+      "line": 137
+     }
+    ]
+   },
+   {
+    "chars": 372,
+    "copies": [
+     {
+      "file": "tests/trace/b44/helpers-lane2.js",
+      "name": "runNode",
+      "line": 269
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane1.js",
+      "name": "runNode",
+      "line": 301
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane2.js",
+      "name": "runNode",
+      "line": 259
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane1.js",
+      "name": "runNode",
+      "line": 289
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane2.js",
+      "name": "runNode",
+      "line": 308
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane1.js",
+      "name": "runNode",
+      "line": 351
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane2.js",
+      "name": "runNode",
+      "line": 288
+     }
+    ]
+   },
+   {
+    "chars": 185,
+    "copies": [
+     {
+      "file": "tests/trace/b37/lane6-helpers.mjs",
+      "name": "compareSemver",
+      "line": 1448
+     },
+     {
+      "file": "tests/trace/b38/helpers-lane6.js",
+      "name": "compareSemver",
+      "line": 70
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane8.js",
+      "name": "compareSemver",
+      "line": 74
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane8.js",
+      "name": "compareSemver",
+      "line": 74
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "compareSemver",
+      "line": 84
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "compareSemver",
+      "line": 90
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane7.js",
+      "name": "compareSemver",
+      "line": 80
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "compareSemver",
+      "line": 93
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane7.js",
+      "name": "compareSemver",
+      "line": 74
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane8.js",
+      "name": "compareSemver",
+      "line": 101
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane7.js",
+      "name": "compareSemver",
+      "line": 92
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane8.js",
+      "name": "compareSemver",
+      "line": 89
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane8.js",
+      "name": "compareSemver",
+      "line": 65
+     }
+    ]
+   },
+   {
+    "chars": 181,
+    "copies": [
+     {
+      "file": "tests/trace/b38/helpers-lane6.js",
+      "name": "parseItem",
+      "line": 129
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane8.js",
+      "name": "parseItem",
+      "line": 133
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane8.js",
+      "name": "parseItem",
+      "line": 133
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "parseItem",
+      "line": 163
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "parseItem",
+      "line": 169
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane7.js",
+      "name": "parseItem",
+      "line": 159
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "parseItem",
+      "line": 172
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane7.js",
+      "name": "parseItem",
+      "line": 153
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane8.js",
+      "name": "parseItem",
+      "line": 180
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane7.js",
+      "name": "parseItem",
+      "line": 171
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane8.js",
+      "name": "parseItem",
+      "line": 168
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane8.js",
+      "name": "parseItem",
+      "line": 144
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane8.js",
+      "name": "parseItem",
+      "line": 156
+     }
+    ]
+   },
+   {
+    "chars": 1061,
+    "copies": [
+     {
+      "file": "tests/trace/b43/helpers-lane7.js",
+      "name": "readRegistryFacts",
+      "line": 334
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane7.js",
+      "name": "readRegistryFacts",
+      "line": 309
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane7.js",
+      "name": "readRegistryFacts",
+      "line": 327
+     }
+    ]
+   },
+   {
+    "chars": 694,
+    "copies": [
+     {
+      "file": "tests/trace/b38/helpers-lane1.js",
+      "name": "buildWorkspaceFixture",
+      "line": 217
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane1.js",
+      "name": "buildWorkspaceFixture",
+      "line": 241
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane1.js",
+      "name": "buildWorkspaceFixture",
+      "line": 257
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane1.js",
+      "name": "buildWorkspaceFixture",
+      "line": 295
+     }
+    ]
+   },
+   {
+    "chars": 690,
+    "copies": [
+     {
+      "file": "tests/integration/installJournalIntent.test.js",
+      "name": "seedV3",
+      "line": 34
+     },
+     {
+      "file": "tests/integration/interruptedUpdate.test.js",
+      "name": "seedV3",
+      "line": 34
+     },
+     {
+      "file": "tests/trace/b24/obsoleteStateRetire.test.js",
+      "name": "seedV3",
+      "line": 34
+     },
+     {
+      "file": "tests/trace/b24/updateJournalPrepare.test.js",
+      "name": "seedV3",
+      "line": 35
+     }
+    ]
+   },
+   {
+    "chars": 187,
+    "copies": [
+     {
+      "file": "tests/mission/closure.test.js",
+      "name": "cli",
+      "line": 30
+     },
+     {
+      "file": "tests/mission/masterIntake.test.js",
+      "name": "cli",
+      "line": 15
+     },
+     {
+      "file": "tests/mission/v5ClosureClaimAudit.test.js",
+      "name": "cli",
+      "line": 15
+     },
+     {
+      "file": "tests/mission/w107IntakeTrust.test.js",
+      "name": "cli",
+      "line": 21
+     },
+     {
+      "file": "tests/mission/w33DevOnlyRelease.test.js",
+      "name": "cli",
+      "line": 16
+     },
+     {
+      "file": "tests/mission/w33StopFence.test.js",
+      "name": "cli",
+      "line": 23
+     },
+     {
+      "file": "tests/mission/w51ClosureProof.test.js",
+      "name": "cli",
+      "line": 24
+     },
+     {
+      "file": "tests/mission/w51DispatchContext.test.js",
+      "name": "cli",
+      "line": 29
+     },
+     {
+      "file": "tests/mission/w51MasterStorage.test.js",
+      "name": "cli",
+      "line": 20
+     },
+     {
+      "file": "tests/mission/w52Closure.test.js",
+      "name": "cli",
+      "line": 22
+     },
+     {
+      "file": "tests/mission/w84MissionJourneyHarness.js",
+      "name": "cli",
+      "line": 24
+     },
+     {
+      "file": "tests/trace/b24/evaluatorRunRecord.test.js",
+      "name": "cli",
+      "line": 16
+     }
+    ]
+   },
+   {
+    "chars": 408,
+    "copies": [
+     {
+      "file": "tests/trace/b40/helpers-lane8.js",
+      "name": "supportRedactionVersion",
+      "line": 377
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "supportRedactionVersion",
+      "line": 409
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "supportRedactionVersion",
+      "line": 463
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane7.js",
+      "name": "supportRedactionVersion",
+      "line": 460
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane7.js",
+      "name": "supportRedactionVersion",
+      "line": 425
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane7.js",
+      "name": "supportRedactionVersion",
+      "line": 457
+     }
+    ]
+   },
+   {
+    "chars": 339,
+    "copies": [
+     {
+      "file": "tests/trace/b38/helpers-lane3.js",
+      "name": "makeTmpTracker",
+      "line": 107
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane3.js",
+      "name": "makeTmpTracker",
+      "line": 110
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane4.js",
+      "name": "makeTmpTracker",
+      "line": 142
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane3.js",
+      "name": "makeTmpTracker",
+      "line": 165
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane4.js",
+      "name": "makeTmpTracker",
+      "line": 116
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane3.js",
+      "name": "makeTmpTracker",
+      "line": 172
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane3.js",
+      "name": "makeTmpTracker",
+      "line": 205
+     }
+    ]
+   },
+   {
+    "chars": 284,
+    "copies": [
+     {
+      "file": "tests/trace/b43/helpers-lane2.js",
+      "name": "treeDiff",
+      "line": 277
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane2.js",
+      "name": "treeDiff",
+      "line": 260
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane1.js",
+      "name": "treeDiff",
+      "line": 229
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane2.js",
+      "name": "treeDiff",
+      "line": 250
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane1.js",
+      "name": "treeDiff",
+      "line": 226
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane2.js",
+      "name": "treeDiff",
+      "line": 254
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane1.js",
+      "name": "treeDiff",
+      "line": 250
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane2.js",
+      "name": "treeDiff",
+      "line": 279
+     }
+    ]
+   },
+   {
+    "chars": 651,
+    "copies": [
+     {
+      "file": "tests/hooks/autoPermissionHooks.prune.test.js",
+      "name": "runHookBounded",
+      "line": 87
+     },
+     {
+      "file": "tests/hooks/autoPermissionHooks.reset.test.js",
+      "name": "runHookBounded",
+      "line": 87
+     },
+     {
+      "file": "tests/hooks/autoPermissionHooks.test.js",
+      "name": "runHookBounded",
+      "line": 87
+     },
+     {
+      "file": "tests/hooks/autoPermissionHooks.verification.test.js",
+      "name": "runHookBounded",
+      "line": 87
+     }
+    ]
+   },
+   {
+    "chars": 388,
+    "copies": [
+     {
+      "file": "tests/trace/b43/helpers-lane2.js",
+      "name": "walk",
+      "line": 261
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane2.js",
+      "name": "walk",
+      "line": 246
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane1.js",
+      "name": "walk",
+      "line": 215
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane2.js",
+      "name": "walk",
+      "line": 236
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane2.js",
+      "name": "walk",
+      "line": 240
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane1.js",
+      "name": "walk",
+      "line": 236
+     }
+    ]
+   },
+   {
+    "chars": 961,
+    "copies": [
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "stubNpm",
+      "line": 570
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "stubNpm",
+      "line": 642
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "stubNpm",
+      "line": 1081
+     }
+    ]
+   },
+   {
+    "chars": 628,
+    "copies": [
+     {
+      "file": "tests/hooks/autoPermissionHooks.prune.test.js",
+      "name": "inProcess",
+      "line": 23
+     },
+     {
+      "file": "tests/hooks/autoPermissionHooks.reset.test.js",
+      "name": "inProcess",
+      "line": 23
+     },
+     {
+      "file": "tests/hooks/autoPermissionHooks.test.js",
+      "name": "inProcess",
+      "line": 23
+     },
+     {
+      "file": "tests/hooks/autoPermissionHooks.verification.test.js",
+      "name": "inProcess",
+      "line": 23
+     }
+    ]
+   },
+   {
+    "chars": 610,
+    "copies": [
+     {
+      "file": "tests/trace/b38/helpers-lane2.js",
+      "name": "runMemoryCli",
+      "line": 181
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane2.js",
+      "name": "runMemoryCli",
+      "line": 185
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane2.js",
+      "name": "runMemoryCli",
+      "line": 207
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane2.js",
+      "name": "runMemoryCli",
+      "line": 225
+     }
+    ]
+   },
+   {
+    "chars": 260,
+    "copies": [
+     {
+      "file": "tests/index/v518SourceIntel.test.js",
+      "name": "mk",
+      "line": 18
+     },
+     {
+      "file": "tests/index/w37EditPreconditions.test.js",
+      "name": "mk",
+      "line": 17
+     },
+     {
+      "file": "tests/index/w37IndexIdentity.test.js",
+      "name": "mk",
+      "line": 15
+     },
+     {
+      "file": "tests/index/w46DiscoveryCallers.test.js",
+      "name": "mk",
+      "line": 24
+     },
+     {
+      "file": "tests/index/w46EditScope.test.js",
+      "name": "mk",
+      "line": 18
+     },
+     {
+      "file": "tests/index/w46ParserPrecision.test.js",
+      "name": "mk",
+      "line": 16
+     },
+     {
+      "file": "tests/index/w88EditScope.test.js",
+      "name": "mk",
+      "line": 19
+     },
+     {
+      "file": "tests/index/w88IndexIdentity.test.js",
+      "name": "mk",
+      "line": 18
+     }
+    ]
+   },
+   {
+    "chars": 910,
+    "copies": [
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "readRegistryFacts",
+      "line": 306
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "readRegistryFacts",
+      "line": 338
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "readRegistryFacts",
+      "line": 326
+     }
+    ]
+   },
+   {
+    "chars": 447,
+    "copies": [
+     {
+      "file": "tests/trace/b38/helpers-lane5.js",
+      "name": "visit",
+      "line": 1348
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane7.js",
+      "name": "visit",
+      "line": 964
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane3.js",
+      "name": "visit",
+      "line": 224
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane3.js",
+      "name": "visit",
+      "line": 230
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane3.js",
+      "name": "visit",
+      "line": 347
+     }
+    ]
+   },
+   {
+    "chars": 347,
+    "copies": [
+     {
+      "file": "tests/integration/installPipeline.main1.test.js",
+      "name": "installOnce",
+      "line": 72
+     },
+     {
+      "file": "tests/integration/installPipeline.main2.test.js",
+      "name": "installOnce",
+      "line": 72
+     },
+     {
+      "file": "tests/integration/installPipeline.main3.test.js",
+      "name": "installOnce",
+      "line": 72
+     },
+     {
+      "file": "tests/integration/installPipeline.main6.test.js",
+      "name": "installOnce",
+      "line": 72
+     },
+     {
+      "file": "tests/integration/installPipeline.main7.test.js",
+      "name": "installOnce",
+      "line": 72
+     },
+     {
+      "file": "tests/integration/installPipeline.omp.test.js",
+      "name": "installOnce",
+      "line": 74
+     }
+    ]
+   },
+   {
+    "chars": 578,
+    "copies": [
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "supportBundleManifests",
+      "line": 495
+     },
+     {
+      "file": "tests/trace/b43/helpers-lane7.js",
+      "name": "supportBundleManifests",
+      "line": 474
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane7.js",
+      "name": "supportBundleManifests",
+      "line": 439
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane7.js",
+      "name": "supportBundleManifests",
+      "line": 471
+     }
+    ]
+   },
+   {
+    "chars": 242,
+    "copies": [
+     {
+      "file": "tests/index/s35TriageCargoCommand.test.js",
+      "name": "fixture",
+      "line": 18
+     },
+     {
+      "file": "tests/index/w101CargoFinalGate.test.js",
+      "name": "fixture",
+      "line": 13
+     },
+     {
+      "file": "tests/index/w171CargoReuse.test.js",
+      "name": "fixture",
+      "line": 14
+     },
+     {
+      "file": "tests/index/w171CargoWorkflowImpact.test.js",
+      "name": "fixture",
+      "line": 13
+     },
+     {
+      "file": "tests/index/w36CargoWorkflow.test.js",
+      "name": "fixture",
+      "line": 21
+     },
+     {
+      "file": "tests/index/w58CargoEntry.test.js",
+      "name": "fixture",
+      "line": 18
+     },
+     {
+      "file": "tests/index/w84CargoDiscovery.test.js",
+      "name": "fixture",
+      "line": 19
+     },
+     {
+      "file": "tests/trace/b21/v5-16-cargo-ownership.test.js",
+      "name": "fixture",
+      "line": 11
+     }
+    ]
+   },
+   {
+    "chars": 1674,
+    "copies": [
+     {
+      "file": "tests/trace/b44/helpers-lane7.js",
+      "name": "stateCheckpoint",
+      "line": 565
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane7.js",
+      "name": "stateCheckpoint",
+      "line": 603
+     }
+    ]
+   },
+   {
+    "chars": 836,
+    "copies": [
+     {
+      "file": "tests/trace/b35/lane4-helpers.mjs",
+      "name": "driveRecord",
+      "line": 152
+     },
+     {
+      "file": "tests/trace/b36/lane4-helpers.mjs",
+      "name": "driveRecord",
+      "line": 193
+     },
+     {
+      "file": "tests/trace/b37/lane3-helpers.mjs",
+      "name": "driveRecord",
+      "line": 271
+     }
+    ]
+   },
+   {
+    "chars": 836,
+    "copies": [
+     {
+      "file": "tests/trace/b40/helpers-lane8.js",
+      "name": "bundleReceipts",
+      "line": 395
+     },
+     {
+      "file": "tests/trace/b41/helpers-lane8.js",
+      "name": "bundleReceipts",
+      "line": 427
+     },
+     {
+      "file": "tests/trace/b42/helpers-lane8.js",
+      "name": "bundleReceipts",
+      "line": 481
+     }
+    ]
+   },
+   {
+    "chars": 830,
+    "copies": [
+     {
+      "file": "tests/trace/b38/helpers-lane6.js",
+      "name": "findPublishRecord",
+      "line": 292
+     },
+     {
+      "file": "tests/trace/b39/helpers-lane8.js",
+      "name": "findPublishRecord",
+      "line": 319
+     },
+     {
+      "file": "tests/trace/b40/helpers-lane8.js",
+      "name": "findPublishRecord",
+      "line": 310
+     }
+    ]
+   },
+   {
+    "chars": 414,
+    "copies": [
+     {
+      "file": "tests/trace/b43/helpers-lane8.js",
+      "name": "treeSnapshot",
+      "line": 404
+     },
+     {
+      "file": "tests/trace/b44/helpers-lane8.js",
+      "name": "treeSnapshot",
+      "line": 410
+     },
+     {
+      "file": "tests/trace/b45/helpers-lane8.js",
+      "name": "treeSnapshot",
+      "line": 398
+     },
+     {
+      "file": "tests/trace/b46/helpers-lane8.js",
+      "name": "treeSnapshot",
+      "line": 375
+     },
+     {
+      "file": "tests/trace/b47/helpers-lane8.js",
+      "name": "treeSnapshot",
+      "line": 417
+     }
+    ]
+   }
+  ]
+ },
+ "engine": {
+  "modules": 68,
+  "duplicateFunctions": [
+   {
+    "chars": 721,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/query-index.mjs",
+      "name": "ensureFreshIndex",
+      "line": 223
+     },
+     {
+      "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+      "name": "ensureFreshIndex",
+      "line": 89
+     },
+     {
+      "file": "template_project/.claude/ukit/index/triage.mjs",
+      "name": "ensureFreshIndex",
+      "line": 66
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "ensureFreshIndex",
+      "line": 98
+     }
+    ]
+   },
+   {
+    "chars": 287,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/build-index.mjs",
+      "name": "readFlagValue",
+      "line": 23
+     },
+     {
+      "file": "template_project/.claude/ukit/index/refresh-index.mjs",
+      "name": "readFlagValue",
+      "line": 111
+     },
+     {
+      "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+      "name": "readFlagValue",
+      "line": 118
+     },
+     {
+      "file": "template_project/.claude/ukit/index/triage.mjs",
+      "name": "readFlagValue",
+      "line": 116
+     }
+    ]
+   },
+   {
+    "chars": 429,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/review-verdict.mjs",
+      "name": "mergeConfigObjects",
+      "line": 354
+     },
+     {
+      "file": "template_project/.claude/ukit/index/sidecar-decision.mjs",
+      "name": "mergeConfigObjects",
+      "line": 244
+     },
+     {
+      "file": "template_project/.claude/ukit/index/unic-decision.mjs",
+      "name": "mergeConfigObjects",
+      "line": 546
+     }
+    ]
+   },
+   {
+    "chars": 169,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/amend-guard.mjs",
+      "name": "isDirectRun",
+      "line": 28
+     },
+     {
+      "file": "template_project/.claude/ukit/index/plan-count.mjs",
+      "name": "isDirectRun",
+      "line": 28
+     },
+     {
+      "file": "template_project/.claude/ukit/index/project-intel.mjs",
+      "name": "isDirectRun",
+      "line": 813
+     },
+     {
+      "file": "template_project/.claude/ukit/index/ready-gate.mjs",
+      "name": "isDirectRun",
+      "line": 26
+     },
+     {
+      "file": "template_project/.claude/ukit/index/source-snapshot.mjs",
+      "name": "isDirectRun",
+      "line": 39
+     },
+     {
+      "file": "template_project/.claude/ukit/index/task-budget-validator.mjs",
+      "name": "isDirectRun",
+      "line": 25
+     }
+    ]
+   },
+   {
+    "chars": 117,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/build-index.mjs",
+      "name": "getRootDir",
+      "line": 18
+     },
+     {
+      "file": "template_project/.claude/ukit/index/query-index.mjs",
+      "name": "getRootDir",
+      "line": 275
+     },
+     {
+      "file": "template_project/.claude/ukit/index/refresh-index.mjs",
+      "name": "getRootDir",
+      "line": 106
+     },
+     {
+      "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+      "name": "getRootDir",
+      "line": 113
+     },
+     {
+      "file": "template_project/.claude/ukit/index/route-task.mjs",
+      "name": "getRootDir",
+      "line": 6214
+     },
+     {
+      "file": "template_project/.claude/ukit/index/triage.mjs",
+      "name": "getRootDir",
+      "line": 111
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "getRootDir",
+      "line": 462
+     }
+    ]
+   },
+   {
+    "chars": 301,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/review-verdict.mjs",
+      "name": "readMergedConfig",
+      "line": 367
+     },
+     {
+      "file": "template_project/.claude/ukit/index/sidecar-decision.mjs",
+      "name": "readMergedConfig",
+      "line": 257
+     },
+     {
+      "file": "template_project/.claude/ukit/index/unic-decision.mjs",
+      "name": "readMergedConfig",
+      "line": 559
+     }
+    ]
+   },
+   {
+    "chars": 293,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/route-task.mjs",
+      "name": "getDeclaredPackageManager",
+      "line": 6165
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verification-plan.mjs",
+      "name": "getDeclaredPackageManager",
+      "line": 18
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "getDeclaredPackageManager",
+      "line": 188
+     }
+    ]
+   },
+   {
+    "chars": 568,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+      "name": "expandHelperContext",
+      "line": 187
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "expandHelperContext",
+      "line": 260
+     }
+    ]
+   },
+   {
+    "chars": 466,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+      "name": "mergeRelatedTestExplanations",
+      "line": 216
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "mergeRelatedTestExplanations",
+      "line": 289
+     }
+    ]
+   },
+   {
+    "chars": 114,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/query-index.mjs",
+      "name": "stableMachineDigest",
+      "line": 268
+     },
+     {
+      "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+      "name": "stableMachineDigest",
+      "line": 162
+     },
+     {
+      "file": "template_project/.claude/ukit/index/route-task.mjs",
+      "name": "stableMachineDigest",
+      "line": 6370
+     },
+     {
+      "file": "template_project/.claude/ukit/index/triage.mjs",
+      "name": "stableMachineDigest",
+      "line": 104
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "stableMachineDigest",
+      "line": 235
+     }
+    ]
+   },
+   {
+    "chars": 226,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+      "name": "isFlagOrValue",
+      "line": 133
+     },
+     {
+      "file": "template_project/.claude/ukit/index/triage.mjs",
+      "name": "isFlagOrValue",
+      "line": 130
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "isFlagOrValue",
+      "line": 484
+     }
+    ]
+   },
+   {
+    "chars": 446,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/sidecar-decision.mjs",
+      "name": "readStdin",
+      "line": 364
+     },
+     {
+      "file": "template_project/.claude/ukit/index/unic-decision.mjs",
+      "name": "readStdin",
+      "line": 1229
+     }
+    ]
+   },
+   {
+    "chars": 216,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/post-edit-verify.mjs",
+      "name": "readStdin",
+      "line": 34
+     },
+     {
+      "file": "template_project/.claude/ukit/index/pre-edit-backup.mjs",
+      "name": "readStdin",
+      "line": 18
+     },
+     {
+      "file": "template_project/.claude/ukit/index/stale-spec-check.mjs",
+      "name": "readStdin",
+      "line": 278
+     }
+    ]
+   },
+   {
+    "chars": 133,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+      "name": "isTestLikeFile",
+      "line": 236
+     },
+     {
+      "file": "template_project/.claude/ukit/index/route-task.mjs",
+      "name": "isTestLikeFile",
+      "line": 6040
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verification-plan.mjs",
+      "name": "isTestLikeFile",
+      "line": 816
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "isTestLikeFile",
+      "line": 309
+     }
+    ]
+   },
+   {
+    "chars": 98,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/cross-check-matrix.mjs",
+      "name": "isPlainObject",
+      "line": 139
+     },
+     {
+      "file": "template_project/.claude/ukit/index/fix-loop-escalation.mjs",
+      "name": "isPlainObject",
+      "line": 129
+     },
+     {
+      "file": "template_project/.claude/ukit/index/review-policy.mjs",
+      "name": "isPlainObject",
+      "line": 156
+     },
+     {
+      "file": "template_project/.claude/ukit/index/session-history-extractor.mjs",
+      "name": "isPlainObject",
+      "line": 66
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verification-map.mjs",
+      "name": "isPlainObject",
+      "line": 127
+     }
+    ]
+   },
+   {
+    "chars": 383,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+      "name": "deriveHelperIntent",
+      "line": 169
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "deriveHelperIntent",
+      "line": 242
+     }
+    ]
+   },
+   {
+    "chars": 178,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/review-verdict.mjs",
+      "name": "readFlagValue",
+      "line": 602
+     },
+     {
+      "file": "template_project/.claude/ukit/index/sidecar-decision.mjs",
+      "name": "readFlagValue",
+      "line": 351
+     },
+     {
+      "file": "template_project/.claude/ukit/index/unic-decision.mjs",
+      "name": "readFlagValue",
+      "line": 1217
+     }
+    ]
+   },
+   {
+    "chars": 355,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/cleanup-task-worktree.mjs",
+      "name": "resolveReal",
+      "line": 139
+     },
+     {
+      "file": "template_project/.claude/ukit/index/land-worktree.mjs",
+      "name": "resolveReal",
+      "line": 272
+     }
+    ]
+   },
+   {
+    "chars": 83,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/query-index.mjs",
+      "name": "buildCompactMachineKey",
+      "line": 264
+     },
+     {
+      "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+      "name": "buildCompactMachineKey",
+      "line": 158
+     },
+     {
+      "file": "template_project/.claude/ukit/index/route-task.mjs",
+      "name": "buildCompactMachineKey",
+      "line": 6366
+     },
+     {
+      "file": "template_project/.claude/ukit/index/triage.mjs",
+      "name": "buildCompactMachineKey",
+      "line": 100
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "buildCompactMachineKey",
+      "line": 231
+     }
+    ]
+   },
+   {
+    "chars": 98,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/review-verdict.mjs",
+      "name": "isPlainObject",
+      "line": 89
+     },
+     {
+      "file": "template_project/.claude/ukit/index/route-task.mjs",
+      "name": "isPlainObject",
+      "line": 7133
+     },
+     {
+      "file": "template_project/.claude/ukit/index/sidecar-decision.mjs",
+      "name": "isPlainObject",
+      "line": 240
+     },
+     {
+      "file": "template_project/.claude/ukit/index/unic-decision.mjs",
+      "name": "isPlainObject",
+      "line": 542
+     }
+    ]
+   },
+   {
+    "chars": 98,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/uve-evidence-inputs.mjs",
+      "name": "readJson",
+      "line": 19
+     },
+     {
+      "file": "template_project/.claude/ukit/index/uve-resources.mjs",
+      "name": "readJson",
+      "line": 33
+     },
+     {
+      "file": "template_project/.claude/ukit/index/uve-test-index.mjs",
+      "name": "readJson",
+      "line": 16
+     },
+     {
+      "file": "template_project/.claude/ukit/index/uve.mjs",
+      "name": "readJson",
+      "line": 35
+     }
+    ]
+   },
+   {
+    "chars": 291,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/query-index.mjs",
+      "name": "readFlagValue",
+      "line": 280
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "readFlagValue",
+      "line": 467
+     }
+    ]
+   },
+   {
+    "chars": 144,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+      "name": "collectPositionalArgs",
+      "line": 126
+     },
+     {
+      "file": "template_project/.claude/ukit/index/triage.mjs",
+      "name": "collectPositionalArgs",
+      "line": 123
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "collectPositionalArgs",
+      "line": 477
+     }
+    ]
+   },
+   {
+    "chars": 86,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/test-batches-adapters.mjs",
+      "name": "readText",
+      "line": 22
+     },
+     {
+      "file": "template_project/.claude/ukit/index/uve-test-index.mjs",
+      "name": "readText",
+      "line": 17
+     },
+     {
+      "file": "template_project/.claude/ukit/index/uve-worker-protocol.mjs",
+      "name": "readText",
+      "line": 312
+     },
+     {
+      "file": "template_project/.claude/ukit/index/uve.mjs",
+      "name": "readText",
+      "line": 34
+     }
+    ]
+   },
+   {
+    "chars": 109,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/review-verdict.mjs",
+      "name": "safeReadJson",
+      "line": 346
+     },
+     {
+      "file": "template_project/.claude/ukit/index/sidecar-decision.mjs",
+      "name": "safeReadJson",
+      "line": 232
+     },
+     {
+      "file": "template_project/.claude/ukit/index/unic-decision.mjs",
+      "name": "safeReadJson",
+      "line": 463
+     }
+    ]
+   },
+   {
+    "chars": 98,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+      "name": "buildRequestKey",
+      "line": 144
+     },
+     {
+      "file": "template_project/.claude/ukit/index/route-task.mjs",
+      "name": "buildResolveContextRequestKey",
+      "line": 6258
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "buildResolveContextRequestKey",
+      "line": 217
+     }
+    ]
+   },
+   {
+    "chars": 93,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/post-edit-verify.mjs",
+      "name": "getFilePath",
+      "line": 43
+     },
+     {
+      "file": "template_project/.claude/ukit/index/pre-edit-backup.mjs",
+      "name": "getFilePath",
+      "line": 27
+     },
+     {
+      "file": "template_project/.claude/ukit/index/stale-spec-check.mjs",
+      "name": "getFilePath",
+      "line": 86
+     }
+    ]
+   },
+   {
+    "chars": 89,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/cleanup-task-worktree.mjs",
+      "name": "realPath",
+      "line": 134
+     },
+     {
+      "file": "template_project/.claude/ukit/index/land-worktree.mjs",
+      "name": "realPath",
+      "line": 265
+     },
+     {
+      "file": "template_project/.claude/ukit/index/worktree-sweep.mjs",
+      "name": "realPath",
+      "line": 117
+     }
+    ]
+   },
+   {
+    "chars": 178,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/fix-loop-escalation.mjs",
+      "name": "emit",
+      "line": 349
+     },
+     {
+      "file": "template_project/.claude/ukit/index/route-task.mjs",
+      "name": "emit",
+      "line": 4361
+     }
+    ]
+   },
+   {
+    "chars": 84,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/review-verdict.mjs",
+      "name": "printResult",
+      "line": 643
+     },
+     {
+      "file": "template_project/.claude/ukit/index/sidecar-decision.mjs",
+      "name": "printResult",
+      "line": 383
+     },
+     {
+      "file": "template_project/.claude/ukit/index/unic-decision.mjs",
+      "name": "printResult",
+      "line": 1248
+     }
+    ]
+   },
+   {
+    "chars": 151,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/route-task.mjs",
+      "name": "buildVerifyContextRequestKey",
+      "line": 6278
+     },
+     {
+      "file": "template_project/.claude/ukit/index/verify-context.mjs",
+      "name": "buildRequestKey",
+      "line": 197
+     }
+    ]
+   },
+   {
+    "chars": 144,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/ci-check.mjs",
+      "name": "isEntry",
+      "line": 669
+     },
+     {
+      "file": "template_project/.claude/ukit/index/test-batches.mjs",
+      "name": "isEntry",
+      "line": 1930
+     }
+    ]
+   },
+   {
+    "chars": 136,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/cleanup-task-worktree.mjs",
+      "name": "isInsideOrEqual",
+      "line": 151
+     },
+     {
+      "file": "template_project/.claude/ukit/index/land-worktree.mjs",
+      "name": "isInsideOrEqual",
+      "line": 284
+     }
+    ]
+   },
+   {
+    "chars": 107,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/post-edit-verify.mjs",
+      "name": "emitSystemMessage",
+      "line": 14
+     },
+     {
+      "file": "template_project/.claude/ukit/index/stale-spec-check.mjs",
+      "name": "emitSystemMessage",
+      "line": 24
+     }
+    ]
+   },
+   {
+    "chars": 101,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/project-intel.mjs",
+      "name": "readJson",
+      "line": 56
+     },
+     {
+      "file": "template_project/.claude/ukit/index/test-batches.mjs",
+      "name": "readJson",
+      "line": 147
+     }
+    ]
+   },
+   {
+    "chars": 89,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/project-intel.mjs",
+      "name": "readText",
+      "line": 57
+     },
+     {
+      "file": "template_project/.claude/ukit/index/ready-gate.mjs",
+      "name": "readFileSafe",
+      "line": 36
+     }
+    ]
+   },
+   {
+    "chars": 81,
+    "copies": [
+     {
+      "file": "template_project/.claude/ukit/index/edit-graph.mjs",
+      "name": "strs",
+      "line": 380
+     },
+     {
+      "file": "template_project/.claude/ukit/index/uve-semantic.mjs",
+      "name": "toList",
+      "line": 45
+     }
+    ]
+   }
+  ],
+  "testFilePatterns": [
+   {
+    "file": "template_project/.claude/ukit/index/ci-check.mjs",
+    "line": 132,
+    "pattern": "/(?:\\.github\\/ci\\/[\\w.-]+\\.mjs|tests\\/[\\w/.-]+\\.test\\.js|tests\\/python\\/[\\w.-]+\\.(?:mjs|txt))/g"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/edit-graph.mjs",
+    "line": 30,
+    "pattern": "/\\.(test|spec)\\.[cm]?[jt]sx?$|\\.(test|spec)\\.vue$/"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/edit-graph.mjs",
+    "line": 39,
+    "pattern": "/(?:\\.test|\\.spec)+$/"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/project-intel.mjs",
+    "line": 41,
+    "pattern": "/(^|\\/)(tests?|__tests__|spec|e2e)\\/|\\.(test|spec)\\.[a-z]+$|(^|\\/)test_[^/]+\\.py$|_test\\.(go|py)$/i"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/resolve-context.mjs",
+    "line": 237,
+    "pattern": "/\\.(test|spec)\\.[a-z0-9]+$/i"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/route-catalog.mjs",
+    "line": 149,
+    "pattern": "/\\btest[s]?\\/|\\.test\\.|\\.spec\\./i"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/route-task.mjs",
+    "line": 6041,
+    "pattern": "/\\.(test|spec)\\.[a-z0-9]+$/i"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/test-batches.mjs",
+    "line": 425,
+    "pattern": "/\\.(test|spec)\\.[cm]?[jt]sx?$/"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/test-batches.mjs",
+    "line": 425,
+    "pattern": "/(^|\\/)test_[^/]*\\.py$|_test\\.(py|go|rs)$/"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/test-batches.mjs",
+    "line": 1488,
+    "pattern": "/(^|\\/)(test_[^/]*\\.py|[^/]*_test\\.py|conftest\\.py|[^/]*\\.(test|spec)\\.[cm]?[jt]sx?)$/"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/test-speed-audit.mjs",
+    "line": 15,
+    "pattern": "/\\.(?:test|spec)\\.(?:[cm]?[jt]s|[jt]sx)$/"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/test-speed-audit.mjs",
+    "line": 16,
+    "pattern": "/^(?:test_.+|.+_test)\\.py$/"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/verification-plan.mjs",
+    "line": 817,
+    "pattern": "/\\.(test|spec)\\.[a-z0-9]+$/i"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/verify-context.mjs",
+    "line": 310,
+    "pattern": "/\\.(test|spec)\\.[a-z0-9]+$/i"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/lib/index-core.mjs",
+    "line": 2271,
+    "pattern": "/\\.(test|spec)\\.[a-z0-9]+$/i"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/lib/index-core.mjs",
+    "line": 5699,
+    "pattern": "/(?:_test\\.(?:go|py|rb|rs)|_spec\\.rb|(?:^|\\/)test_[^/]+\\.py|[a-z0-9]Tests?\\.(?:java|cs))$/"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/lib/index-core.mjs",
+    "line": 6091,
+    "pattern": "/(?:\\.test|\\.spec)+$/g"
+   },
+   {
+    "file": "template_project/.claude/ukit/index/lib/index-core.mjs",
+    "line": 6415,
+    "pattern": "/(?:_test\\.(?:go|py|rb|rs)|_spec\\.rb|(?:^|\\/)test_[^/]+\\.py|[a-z0-9]Tests?\\.(?:java|cs))$/"
+   }
+  ]
+ },
+ "copySites": [
+  {
+   "file": "scripts/bench/e2e-completion.mjs",
+   "line": 18,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/bench/language-intake-ab.mjs",
+   "line": 108,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/bench/memory-baseline.mjs",
+   "line": 203,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/bench/uve-affinity-arms.mjs",
+   "line": 23,
+   "kind": "link-modules"
+  },
+  {
+   "file": "scripts/bench/uve-history-replay.mjs",
+   "line": 59,
+   "kind": "link-modules"
+  },
+  {
+   "file": "scripts/bench/uve-scale-run.mjs",
+   "line": 67,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/bench/uve-scale-run.mjs",
+   "line": 93,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/bench/uve-scale.mjs",
+   "line": 82,
+   "kind": "link-modules"
+  },
+  {
+   "file": "scripts/bench/uve-schedule-bench.mjs",
+   "line": 32,
+   "kind": "link-modules"
+  },
+  {
+   "file": "scripts/bench/uve-shadow.mjs",
+   "line": 62,
+   "kind": "git-worktree"
+  },
+  {
+   "file": "scripts/bench/uve-shadow.mjs",
+   "line": 63,
+   "kind": "git-worktree"
+  },
+  {
+   "file": "scripts/bench/uve-shadow.mjs",
+   "line": 66,
+   "kind": "link-modules"
+  },
+  {
+   "file": "scripts/bench/v5-03-accept-ab.mjs",
+   "line": 43,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/bench/v5-03-accept-ab.mjs",
+   "line": 44,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/bench/v5-a24-workers.mjs",
+   "line": 33,
+   "kind": "link-modules"
+  },
+  {
+   "file": "scripts/dev/worktree-preflight.mjs",
+   "line": 91,
+   "kind": "git-worktree"
+  },
+  {
+   "file": "scripts/e2e/v5-director-playbook-live.mjs",
+   "line": 475,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/e2e/v5-director-playbook-live.mjs",
+   "line": 512,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/e2e/v5-director-playbook-live.mjs",
+   "line": 804,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/e2e/v5-director-playbook-live.mjs",
+   "line": 805,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/e2e/v5-director-playbook-live.mjs",
+   "line": 827,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/e2e/v5-director-playbook-live.mjs",
+   "line": 934,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/e2e/v5-index-installed.mjs",
+   "line": 258,
+   "kind": "git-worktree"
+  },
+  {
+   "file": "scripts/e2e/v5-index-installed.mjs",
+   "line": 267,
+   "kind": "git-worktree"
+  },
+  {
+   "file": "scripts/e2e/v5-index-installed.mjs",
+   "line": 270,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/e2e/v5-index-installed.mjs",
+   "line": 276,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/e2e/v5-index-installed.mjs",
+   "line": 473,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/e2e/v5-lean-installed.mjs",
+   "line": 515,
+   "kind": "git-worktree"
+  },
+  {
+   "file": "scripts/e2e/v5-lean-installed.mjs",
+   "line": 516,
+   "kind": "git-worktree"
+  },
+  {
+   "file": "scripts/e2e/v5-memory-installed.mjs",
+   "line": 377,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/e2e/v5-rust-installed.mjs",
+   "line": 607,
+   "kind": "archive"
+  },
+  {
+   "file": "scripts/e2e/v5-rust-installed.mjs",
+   "line": 656,
+   "kind": "archive"
+  },
+  {
+   "file": "scripts/e2e/v5-rust-installed.mjs",
+   "line": 663,
+   "kind": "archive"
+  },
+  {
+   "file": "scripts/release/prepare-release-worktree.mjs",
+   "line": 69,
+   "kind": "git-worktree"
+  },
+  {
+   "file": "scripts/release/prepare-release-worktree.mjs",
+   "line": 90,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/release/prepare-release-worktree.mjs",
+   "line": 91,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/test/run-handoff-isolated.mjs",
+   "line": 86,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/test/run-handoff-isolated.mjs",
+   "line": 133,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "scripts/test/run-handoff-isolated.mjs",
+   "line": 139,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "template_project/.claude/ukit/index/provision-worktree.mjs",
+   "line": 232,
+   "kind": "copy-tree"
+  },
+  {
+   "file": "template_project/.claude/ukit/index/uve-candidate.mjs",
+   "line": 231,
+   "kind": "git-worktree"
+  },
+  {
+   "file": "template_project/.claude/ukit/index/uve-candidate.mjs",
+   "line": 244,
+   "kind": "link-modules"
+  },
+  {
+   "file": "template_project/.claude/ukit/runtime/mission/worktree-binding.mjs",
+   "line": 129,
+   "kind": "git-worktree"
+  },
+  {
+   "file": "template_project/.claude/ukit/runtime/worktree-allocation.mjs",
+   "line": 80,
+   "kind": "git-worktree"
+  }
+ ],
+ "scripts": [
+  {
+   "script": "scripts/bench/decision-runtime-baseline.mjs",
+   "callers": [],
+   "tests": 9,
+   "docs": 2
+  },
+  {
+   "script": "scripts/bench/delegation-trace.mjs",
+   "callers": [],
+   "tests": 6,
+   "docs": 0
+  },
+  {
+   "script": "scripts/bench/embed-retrieval-eval.mjs",
+   "callers": [],
+   "tests": 0,
+   "docs": 4
+  },
+  {
+   "script": "scripts/bench/index-gold.mjs",
+   "callers": [],
+   "tests": 3,
+   "docs": 7
+  },
+  {
+   "script": "scripts/bench/lane-accuracy-eval.mjs",
+   "callers": [],
+   "tests": 0,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/learning-backtest.mjs",
+   "callers": [],
+   "tests": 0,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/memory-canary.mjs",
+   "callers": [],
+   "tests": 2,
+   "docs": 2
+  },
+  {
+   "script": "scripts/bench/memory-diagnosis.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/memory-gate.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/mission-intake.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/native-goal-probe.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 2
+  },
+  {
+   "script": "scripts/bench/parallel-agents.mjs",
+   "callers": [],
+   "tests": 12,
+   "docs": 9
+  },
+  {
+   "script": "scripts/bench/recorder-overhead.mjs",
+   "callers": [],
+   "tests": 2,
+   "docs": 4
+  },
+  {
+   "script": "scripts/bench/release-wall-vs-cpu.mjs",
+   "callers": [],
+   "tests": 0,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/runGold.mjs",
+   "callers": [],
+   "tests": 2,
+   "docs": 2
+  },
+  {
+   "script": "scripts/bench/security-scan-bench.mjs",
+   "callers": [],
+   "tests": 0,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/tier-routing-eval.mjs",
+   "callers": [],
+   "tests": 0,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/uve-adapter-lab.mjs",
+   "callers": [],
+   "tests": 2,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/uve-affinity-arms.mjs",
+   "callers": [],
+   "tests": 0,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/uve-baseline.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/uve-benchmark.mjs",
+   "callers": [],
+   "tests": 3,
+   "docs": 2
+  },
+  {
+   "script": "scripts/bench/uve-history-replay.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/uve-permission-record.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 0
+  },
+  {
+   "script": "scripts/bench/uve-rank-study.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/uve-recovery.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 2
+  },
+  {
+   "script": "scripts/bench/uve-schedule-bench.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 0
+  },
+  {
+   "script": "scripts/bench/uve-shared-core.mjs",
+   "callers": [],
+   "tests": 0,
+   "docs": 2
+  },
+  {
+   "script": "scripts/bench/v5-03-accept-ab.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 2
+  },
+  {
+   "script": "scripts/bench/v5-03-lifecycle-metrics.mjs",
+   "callers": [],
+   "tests": 0,
+   "docs": 2
+  },
+  {
+   "script": "scripts/bench/v5-03-live-decision-trace.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 1
+  },
+  {
+   "script": "scripts/bench/v5-a24-workers.mjs",
+   "callers": [],
+   "tests": 2,
+   "docs": 2
+  },
+  {
+   "script": "scripts/e2e/v5-goal-installed.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 0
+  },
+  {
+   "script": "scripts/e2e/v5-index-installed.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 0
+  },
+  {
+   "script": "scripts/e2e/v5-lean-installed.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 0
+  },
+  {
+   "script": "scripts/e2e/v5-memory-installed.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 0
+  },
+  {
+   "script": "scripts/e2e/v5-rust-installed.mjs",
+   "callers": [],
+   "tests": 2,
+   "docs": 0
+  },
+  {
+   "script": "scripts/e2e/v5-telemetry-installed.mjs",
+   "callers": [],
+   "tests": 4,
+   "docs": 0
+  },
+  {
+   "script": "scripts/e2e/v5-update-installed.mjs",
+   "callers": [],
+   "tests": 2,
+   "docs": 0
+  },
+  {
+   "script": "scripts/uve/bench-coordinator.mjs",
+   "callers": [],
+   "tests": 0,
+   "docs": 3
+  },
+  {
+   "script": "scripts/uve/bench-isolation.mjs",
+   "callers": [],
+   "tests": 0,
+   "docs": 1
+  },
+  {
+   "script": "scripts/uve/eval-semantic.mjs",
+   "callers": [],
+   "tests": 1,
+   "docs": 2
+  }
+ ],
+ "findings": {
+  "verificationScripts": [
+   {
+    "script": "scripts/bench/uve-scale.mjs",
+    "supersededBy": "scripts/bench/uve-scale-run.mjs",
+    "reason": "computes a selection of its own on synthetic projects; the newer script measures the shipped refresh-index and test-batches commands on the same kind of project",
+    "blockedBy": [
+     "scripts/bench/uve-affinity-arms.mjs",
+     "scripts/bench/uve-scale-run.mjs",
+     "scripts/bench/uve-shared-core.mjs",
+     "scripts/uve/bench-coordinator.mjs"
+    ],
+    "before": "its exported project generator has to move to the newer script"
+   },
+   {
+    "script": "scripts/bench/uve-shared-core.mjs",
+    "supersededBy": "scripts/bench/uve-scale-run.mjs",
+    "reason": "passes a hand-made file list to vitest; the shared-core-change step of the newer script lets UVE select the files",
+    "blockedBy": [],
+    "before": "docs/release/uve-evidence/scale-shared-core-2026-12-08.json names it as its producer"
+   },
+   {
+    "script": "scripts/audit/test-speed-inventory.mjs",
+    "supersededBy": "template_project/.claude/ukit/index/test-speed-audit.mjs",
+    "reason": "the shipped audit has every pattern of the repository copy plus Python, declared sizes and more flags",
+    "blockedBy": [
+     "package.json",
+     "scripts/audit/uve-lean-inventory.mjs",
+     "scripts/e2e/v5-lean-installed.mjs"
+    ],
+    "before": "callers have to read the flags of the shipped audit"
+   },
+   {
+    "script": "scripts/release/run-core-batch.mjs",
+    "supersededBy": "template_project/.claude/ukit/index/test-batches.mjs",
+    "reason": "plans, queues, times and retries batches of test files a second time for the release lane",
+    "blockedBy": [
+     "package.json",
+     "scripts/release/release-steps.mjs"
+    ],
+    "before": "the release lane needs a green UVE gate on the integrated commit; until then this stays the independent full run"
+   }
+  ],
+  "copyPaths": [
+   {
+    "paths": [
+     "scripts/dev/worktree-preflight.mjs",
+     "scripts/release/prepare-release-worktree.mjs"
+    ],
+    "verdict": "redundant",
+    "reason": "both run bin/ukit install in a fresh worktree and render the instructions afterwards; the release script could call the preflight after it has made the worktree"
+   },
+   {
+    "paths": [
+     "template_project/.claude/ukit/index/provision-worktree.mjs",
+     "scripts/dev/worktree-preflight.mjs"
+    ],
+    "verdict": "overlapping",
+    "reason": "one copies the installed runtime and the index, the other generates it; both end with a runnable worktree, but only the first is available in a consumer project and only the second works without an installed main tree"
+   },
+   {
+    "paths": [
+     "template_project/.claude/ukit/index/uve-candidate.mjs",
+     "scripts/bench/uve-shadow.mjs"
+    ],
+    "verdict": "redundant",
+    "reason": "both make a detached worktree of one commit, and link node_modules; the shadow run could start from createSnapshot"
+   },
+   {
+    "paths": [
+     "template_project/.claude/ukit/runtime/worktree-allocation.mjs",
+     "template_project/.claude/ukit/index/uve-candidate.mjs"
+    ],
+    "verdict": "needed",
+    "reason": "one is a writable task branch that is kept, the other a read-only snapshot removed after the run"
+   },
+   {
+    "paths": [
+     "scripts/test/run-handoff-isolated.mjs"
+    ],
+    "verdict": "needed",
+    "reason": "a plain copy without git history, because the handoff tests create their own repositories"
+   }
+  ],
+  "discoveryAndInvalidation": [
+   {
+    "what": "ensureFreshIndex",
+    "kind": "cache invalidation",
+    "files": [
+     "template_project/.claude/ukit/index/query-index.mjs",
+     "template_project/.claude/ukit/index/resolve-context.mjs",
+     "template_project/.claude/ukit/index/triage.mjs",
+     "template_project/.claude/ukit/index/verify-context.mjs"
+    ],
+    "home": "template_project/.claude/ukit/index/lib/index-core.mjs",
+    "reason": "four copies of the decision that the index is stale; index-core exports ensureIndexFresh and the copies are only the fallback for an older index-core"
+   },
+   {
+    "what": "isTestLikeFile",
+    "kind": "test discovery",
+    "files": [
+     "template_project/.claude/ukit/index/resolve-context.mjs",
+     "template_project/.claude/ukit/index/route-task.mjs",
+     "template_project/.claude/ukit/index/verification-plan.mjs",
+     "template_project/.claude/ukit/index/verify-context.mjs"
+    ],
+    "home": "template_project/.claude/ukit/index/lib/index-core.mjs",
+    "reason": "four copies of a rule that knows only .test. and .spec. names and test folders: a Go, Rust, Ruby or Java test beside its source is a test for the index and the runner but not here"
+   },
+   {
+    "what": "test file pattern",
+    "kind": "test discovery",
+    "files": [
+     "template_project/.claude/ukit/index/edit-graph.mjs",
+     "template_project/.claude/ukit/index/project-intel.mjs",
+     "template_project/.claude/ukit/index/test-batches.mjs",
+     "template_project/.claude/ukit/index/test-speed-audit.mjs",
+     "template_project/.claude/ukit/index/lib/index-core.mjs"
+    ],
+    "home": "template_project/.claude/ukit/index/lib/index-core.mjs",
+    "reason": "five more definitions, none equal to one of another file; test-batches.mjs has two of its own"
+   },
+   {
+    "what": "content hash of input files",
+    "kind": "cache invalidation",
+    "files": [
+     "template_project/.claude/ukit/index/uve.mjs",
+     "template_project/.claude/ukit/index/uve-candidate.mjs",
+     "template_project/.claude/ukit/index/uve-coverage.mjs",
+     "template_project/.claude/ukit/index/uve-preflight.mjs"
+    ],
+    "home": "template_project/.claude/ukit/index/uve.mjs",
+    "reason": "each reads and hashes files by itself: createHasher for the evidence key, hashInput for the candidate, hashOf for the coverage map and an inline hash for the runtime check; one run can hash the same file several times"
+   }
+  ]
+ }
+}

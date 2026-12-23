@@ -64,7 +64,7 @@ describe('effects stay open until their authoritative result exists', () => {
     expect(r.verdict).toBe('not-closable');
     expect(r.audit.find((a) => a.id === 'R-1').outcome).not.toBe('satisfied');
     expect(r.unverified).toContainEqual({ id: 'R-1', reason: 'unverified-ac' });
-    expect(r.items).toContain('R-1: no verified AC evidence');
+    expect(r.items).toContain('R-1: no verified AC evidence; not observed yet: remote not reachable');
     expect(r.items).toContain('plan blocker PROP: release/2.x push not observed; resume when: git ls-remote shows the fix commit on release/1.x and release/2.x');
     expect(nextStep(readPlan(c.projectRoot, c.missionId))).toMatchObject({ kind: 'blocked', blockers: [{ id: 'PROP', prerequisite: 'git ls-remote shows the fix commit on release/1.x and release/2.x' }] });
     const out = await cli(c, 'close-check');

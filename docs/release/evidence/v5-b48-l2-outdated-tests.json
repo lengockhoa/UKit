@@ -1,0 +1,160 @@
+{
+ "kind": "uve-outdated-tests",
+ "schema": 1,
+ "from": "7643fb23c61be8d13a03a165281eae1aa38b0dcd",
+ "fromTag": "v4.0.1",
+ "to": "705fc91cc7efceef5f20c0bb34209451eb86e345",
+ "scope": [
+  "tests/index/uve",
+  "tests/native",
+  "tests/index/verificationPlan.test.js",
+  "tests/index/testBatches*.test.js",
+  "tests/trace/b22/uve*.test.js"
+ ],
+ "edits": [
+  {
+   "commit": "5800fb44",
+   "date": "2026-12-07",
+   "file": "tests/native/impactParity.test.js",
+   "kind": "behaviour-changed",
+   "why": "Cleaning keeps young segments that a running writer may still need, so the test asks for age zero. The JavaScript twin also stopped claiming that a test is unaffected.",
+   "before": "expect(gcImpactCache(f.state)).toBeGreaterThanOrEqual(1);",
+   "after": "expect(gcImpactCache(f.state, 0)).toBeGreaterThanOrEqual(1);",
+   "now": [
+    "tests/native/impactParity.js.test.js",
+    "tests/native/impactParity.native.test.js"
+   ]
+  },
+  {
+   "commit": "2ccd466d",
+   "date": "2026-12-07",
+   "file": "tests/index/uve/uveCliRun.test.js",
+   "kind": "behaviour-changed",
+   "why": "Without a native proof the JavaScript closure is only a hint: nothing counts as unaffected any more.",
+   "before": "toMatchObject({ required: 1, unaffected: 1, cached: 0, executed: 0 })",
+   "after": "toMatchObject({ required: 2, unaffected: 0, cached: 0, executed: 0 })"
+  },
+  {
+   "commit": "7bd7ec99",
+   "date": "2026-12-07",
+   "file": "tests/native/impactParity.test.js",
+   "kind": "behaviour-changed",
+   "why": "A dynamic import no longer selects the whole suite, only the tests of the file that contains it.",
+   "before": "r.reasons.some((x) => x.startsWith('dynamic-edge'))).toBe(true)",
+   "after": "r.reasons.some((x) => x.startsWith('dynamic-edge'))).toBe(false)",
+   "now": [
+    "tests/native/impactParity.js.test.js",
+    "tests/native/impactParity.native.test.js"
+   ]
+  },
+  {
+   "commit": "97ebdcba",
+   "date": "2026-12-08",
+   "file": "tests/index/uve/uveCliRun.test.js",
+   "kind": "same-behaviour",
+   "why": "The same expectations on an asynchronous helper, to share one fixture."
+  },
+  {
+   "commit": "f252bd7c",
+   "date": "2026-12-08",
+   "file": "tests/native/impactLockOwner.test.js",
+   "kind": "behaviour-changed",
+   "why": "A lock leftover dated in the future is now swept by its file time; before, it stayed for ever.",
+   "before": "expect(sweepTombstones(lp)).toBe(1);",
+   "after": "expect(sweepTombstones(lp)).toBe(2);"
+  },
+  {
+   "commit": "c691da9e",
+   "date": "2026-12-10",
+   "file": "tests/index/verificationPlan.test.js",
+   "kind": "behaviour-changed",
+   "why": "Broad verification asks first only under conservative autonomy; the default runs it.",
+   "before": "asks for confirmation before broad risky verification when no related tests exist",
+   "after": "expect(plan.executionPolicy.requiresHumanConfirmationForBroadOrRisky).toBe(confirm);"
+  },
+  {
+   "commit": "d1a4e43d",
+   "date": "2026-12-14",
+   "file": "tests/index/uve/w181EvidenceReuse.test.js",
+   "kind": "same-behaviour",
+   "why": "An identity function around the asserted value was removed."
+  },
+  {
+   "commit": "1f9188b4",
+   "date": "2026-12-14",
+   "file": "tests/index/uve/w181SemanticLane.test.js",
+   "kind": "same-behaviour",
+   "why": "A weak negative check was replaced by the exact list of added tests."
+  },
+  {
+   "commit": "0309eadf",
+   "date": "2026-12-14",
+   "file": "tests/index/uve/w191Receipt.test.js",
+   "kind": "same-behaviour",
+   "why": "The expected problem also names its kind now."
+  },
+  {
+   "commit": "0309eadf",
+   "date": "2026-12-14",
+   "file": "tests/index/uve/w191Selection.test.js",
+   "kind": "same-behaviour",
+   "why": "The same selections are compared through one helper, and the context digest is recomputed."
+  },
+  {
+   "commit": "623c2dcd",
+   "date": "2026-12-16",
+   "file": "tests/trace/b22/uvePreflightEnvironmentClasses.test.js",
+   "kind": "behaviour-changed",
+   "why": "A folder with the same package name is no longer called a copy; build output and app folders were false alarms.",
+   "before": "expect(c.detail).toContain('pf-copy');",
+   "after": "same-named dist/ and app/ folders (publish output, Electron app) are not reported as nested copies"
+  },
+  {
+   "commit": "e7ed0f8b",
+   "date": "2026-12-16",
+   "file": "tests/index/uve/uveEvidence.test.js",
+   "kind": "behaviour-changed",
+   "why": "The value of an allowed environment variable is now part of the evidence key, so evidence made under another value is not reused.",
+   "before": "expect(a).toBe(b); // value never hashed",
+   "after": "expect(a).not.toBe(b); // allow-listed VALUE is hashed into the key (b23)"
+  },
+  {
+   "commit": "bd67207e",
+   "date": "2026-12-16",
+   "file": "tests/native/w59WinPlatform.test.js",
+   "kind": "behaviour-changed",
+   "why": "A path with a space is quoted in the planned command; unquoted, the shell split it in two.",
+   "before": "tools/my crate/Cargo.toml util",
+   "after": "'tools/my crate/Cargo.toml' util",
+   "productCommit": "2b66b1f1"
+  },
+  {
+   "commit": "9dcfa29e",
+   "date": "2026-12-16",
+   "file": "tests/native/w59WinPlatform.test.js",
+   "kind": "same-behaviour",
+   "why": "A syntax error in the string quoting of the line before."
+  },
+  {
+   "commit": "b9a2fb6d",
+   "date": "2026-12-10",
+   "file": "tests/native/w59WinPersistence.test.js",
+   "kind": "same-behaviour",
+   "why": "The same three allowed results; the message now names the others."
+  },
+  {
+   "commit": "269f3566",
+   "date": "2026-12-11",
+   "file": "tests/native/w59WinPersistence.test.js",
+   "kind": "same-behaviour",
+   "why": "Still no wait for the 10 second staleness window, with a wider time bound (5 s, was 1 s) for a slow Windows runner."
+  },
+  {
+   "commit": "7c851e37",
+   "date": "2026-12-11",
+   "file": "tests/native/w141NativeBench.test.js",
+   "kind": "same-behaviour",
+   "why": "A positive speedup became the exact ratio of the two measured times."
+  }
+ ]
+}

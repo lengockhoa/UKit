@@ -284,7 +284,7 @@ describe('V5-16 cargo batch adapter discovery and reports', () => {
   it('the cargo capability manifest states conservative isolation and that metadata and coverage are not wired', () => {
     const m = ADAPTER_MANIFESTS.cargo;
     expect(m.isolation).toMatchObject({ reuseSafe: false, fileIsolation: 'process-per-test-binary' });
-    expect(m.instrumentation).toEqual({ coverage: 'llvm-cov (not wired)', dependencyGraph: 'cargo metadata (not wired)' });
+    expect(m.instrumentation).toEqual({ coverage: 'llvm-cov (not wired)', learning: false, dependencyGraph: 'cargo metadata (not wired)' });
     expect(m.control.structuredResult).toBe('stdout-scrape');
     expect(Object.isFrozen(m.isolation)).toBe(true);
   });

@@ -25,7 +25,7 @@ describe('a master file captured again', () => {
     expect(after.length).toBe(before.length + 1);
     expect(after.filter((r) => !before.includes(r.id)).map((r) => r.text)).toEqual([expect.stringContaining('sub()')]);
     expect(b.out).toMatch(/docs\/MASTER\.md revised: 1 new requirement\(s\) \(R-\d+\), 3 unchanged/);
-    expect(listPrompts(c.projectRoot, c.missionId).map((p) => p.masterRef)).toEqual(['docs/MASTER.md', 'docs/MASTER.md']);
+    expect(listPrompts(c.projectRoot, c.missionId).map((p) => p.masterFile)).toEqual(['docs/MASTER.md', 'docs/MASTER.md']);
   });
   it('keeps evidence of unchanged requirements and still waits for the new one', async () => {
     const c = await setup('s1'); const { graph: g } = await capture(c, V1);
@@ -36,7 +36,7 @@ describe('a master file captured again', () => {
   });
   it('an unchanged file adds nothing', async () => {
     const c = await setup('s1'); const a = await capture(c, V1); const b = await capture(c, V1);
-    expect(texts(b.graph)).toEqual(texts(a.graph)); expect(b.out).toContain('0 new requirement(s), 3 unchanged');
+    expect(texts(b.graph)).toEqual(texts(a.graph)); expect(b.out).toMatch(/is already admitted as P-\d+, unchanged; nothing captured/);
   });
   it('a requirement that left the file stays open and is named; only the owner may drop it', async () => {
     const c = await setup('s1'); await capture(c, V1);

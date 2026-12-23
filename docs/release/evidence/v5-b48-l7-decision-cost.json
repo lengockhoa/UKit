@@ -1,0 +1,285 @@
+{
+ "kind": "ukit-v5-14-decision-cost-installed",
+ "version": "5.2.84",
+ "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+ "standIns": {
+  "model": "local replay gateway, zero added latency"
+ },
+ "recordedAt": "2026-12-22T14:39:26.455Z",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "cpus": 10,
+ "load": [
+  32.7119140625,
+  30.4482421875
+ ],
+ "cases": {
+  "answer": {
+   "time": {
+    "stored": {
+     "n": 12,
+     "medianMs": 0.053,
+     "minMs": 0.033,
+     "maxMs": 2.891
+    },
+    "modelAgain": {
+     "n": 12,
+     "medianMs": 71.476,
+     "minMs": 61.074,
+     "maxMs": 133.663
+    }
+   },
+   "answers": {
+    "stored": [
+     {
+      "intent": "mutation",
+      "applied": true,
+      "reason": null
+     }
+    ],
+    "modelAgain": [
+     {
+      "intent": "mutation",
+      "applied": true,
+      "reason": null
+     }
+    ]
+   },
+   "modelCalls": 12
+  },
+  "source": {
+   "answers": {
+    "none": {
+     "direct": {
+      "value": null,
+      "threshold": 0.8
+     },
+     "kept": {
+      "value": null,
+      "threshold": 0.8
+     }
+    },
+    "saved": {
+     "direct": {
+      "value": "mutation",
+      "threshold": 0.8
+     },
+     "kept": {
+      "value": "mutation",
+      "threshold": 0.8
+     }
+    },
+    "changed": {
+     "direct": {
+      "value": "investigation",
+      "threshold": 0.8
+     },
+     "kept": {
+      "value": "investigation",
+      "threshold": 0.8
+     }
+    },
+    "same-size-same-time": {
+     "direct": {
+      "value": "mutation",
+      "threshold": 0.8
+     },
+     "kept": {
+      "value": "delivery",
+      "threshold": 0.8
+     }
+    }
+   },
+   "time": {
+    "direct": {
+     "n": 300,
+     "medianMs": 0.244,
+     "minMs": 0.091,
+     "maxMs": 0.806
+    },
+    "kept": {
+     "n": 300,
+     "medianMs": 0.009,
+     "minMs": 0.002,
+     "maxMs": 0.147
+    }
+   }
+  },
+  "grant": {
+   "history": 300,
+   "states": {
+    "no-grant": {
+     "first": [
+      "not-eligible",
+      "not-eligible",
+      "not-eligible"
+     ],
+     "time": {
+      "fold": {
+       "n": 30,
+       "medianMs": 0.269,
+       "minMs": 0.191,
+       "maxMs": 1.87
+      },
+      "replay": {
+       "n": 30,
+       "medianMs": 16.21,
+       "minMs": 11.982,
+       "maxMs": 83.047
+      }
+     },
+     "answers": {
+      "fold": [
+       [
+        "not-eligible",
+        "not-eligible",
+        "not-eligible"
+       ]
+      ],
+      "replay": [
+       [
+        "not-eligible",
+        "not-eligible",
+        "not-eligible"
+       ]
+      ]
+     }
+    },
+    "valid": {
+     "first": [
+      "eligible",
+      "not-eligible",
+      "not-eligible"
+     ],
+     "time": {
+      "fold": {
+       "n": 30,
+       "medianMs": 0.242,
+       "minMs": 0.172,
+       "maxMs": 25.549
+      },
+      "replay": {
+       "n": 30,
+       "medianMs": 15.263,
+       "minMs": 11.145,
+       "maxMs": 147.431
+      }
+     },
+     "answers": {
+      "fold": [
+       [
+        "eligible",
+        "not-eligible",
+        "not-eligible"
+       ]
+      ],
+      "replay": [
+       [
+        "eligible",
+        "not-eligible",
+        "not-eligible"
+       ]
+      ]
+     }
+    },
+    "stale-candidate": {
+     "first": [
+      "not-eligible",
+      "not-eligible",
+      "not-eligible"
+     ],
+     "time": {
+      "fold": {
+       "n": 30,
+       "medianMs": 0.25,
+       "minMs": 0.168,
+       "maxMs": 1.055
+      },
+      "replay": {
+       "n": 30,
+       "medianMs": 15.162,
+       "minMs": 11.573,
+       "maxMs": 125.241
+      }
+     },
+     "answers": {
+      "fold": [
+       [
+        "not-eligible",
+        "not-eligible",
+        "not-eligible"
+       ]
+      ],
+      "replay": [
+       [
+        "not-eligible",
+        "not-eligible",
+        "not-eligible"
+       ]
+      ]
+     }
+    },
+    "candidate-restored": {
+     "first": [
+      "eligible",
+      "not-eligible",
+      "not-eligible"
+     ],
+     "time": {
+      "fold": {
+       "n": 30,
+       "medianMs": 0.279,
+       "minMs": 0.175,
+       "maxMs": 1.366
+      },
+      "replay": {
+       "n": 30,
+       "medianMs": 17.094,
+       "minMs": 11.924,
+       "maxMs": 31.132
+      }
+     },
+     "answers": {
+      "fold": [
+       [
+        "eligible",
+        "not-eligible",
+        "not-eligible"
+       ]
+      ],
+      "replay": [
+       [
+        "eligible",
+        "not-eligible",
+        "not-eligible"
+       ]
+      ]
+     }
+    }
+   }
+  },
+  "workflow": {
+   "guardExits": [
+    0
+   ],
+   "guard": {
+    "n": 10,
+    "medianMs": 642.551,
+    "minMs": 428.857,
+    "maxMs": 757.873
+   },
+   "planRead": {
+    "n": 10,
+    "medianMs": 0.388,
+    "minMs": 0.319,
+    "maxMs": 1.077
+   },
+   "sharePercent": 0.06,
+   "afterCandidateChange": {
+    "keptDecision": "eligible",
+    "now": "not-eligible",
+    "guardExit": 1
+   }
+  }
+ }
+}

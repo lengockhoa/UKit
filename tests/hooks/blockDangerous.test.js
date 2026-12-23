@@ -114,11 +114,11 @@ describe('block-dangerous.mjs (CLI via test helper)', () => {
   // fail-open on exactly the destructive command it exists to stop.
   // ---------------------------------------------------------------------------
   it.each([
-    ["empty-quote splice r''m", "r''m -rf /tmp/x"],
-    ['empty-quote splice r""m', 'r""m -rf /tmp/x'],
-    ['backslash-splice \\rm', '\\rm -rf /tmp/x'],
-    ['interior backslash r\\m', 'r\\m -rf /tmp/x'],
-    ["splice as a later segment", "ls -la; r''m -rf /tmp/x"],
+    ["empty-quote splice r''m", "r''m -rf /opt/x"],
+    ['empty-quote splice r""m', 'r""m -rf /opt/x'],
+    ['backslash-splice \\rm', '\\rm -rf /opt/x'],
+    ['interior backslash r\\m', 'r\\m -rf /opt/x'],
+    ["splice as a later segment", "ls -la; r''m -rf /opt/x"],
   ])('blocks quote/escape-spliced rm word-0: %s', (_name, command) => {
     const result = runHook(command);
     expect(result.status).toBe(0);

@@ -101,7 +101,7 @@ describe('b36 lane 3 — final audit (V5-15:221/426/436)', () => {
     expect(d.configClamps.customInBounds.threshold).toBe(0.9);
     expect(d.configClamps.customInBounds.equivalenceMargin).toBe(0.02);
     // Policy coverage: the frozen vocabularies ARE the traceable constraints.
-    expect(d.vocabularies.delayReasons.length).toBe(7);
+    expect(d.vocabularies.delayReasons.length).toBe(9);
     expect(d.vocabularies.leaseCodes).toContain('model-change');
     expect(d.vocabularies.applyClasses.sort()).toEqual(['advisory', 'apply']);
     expect(d.vocabularies.acceptKeys).toEqual(['route.intent-kind.v1']);

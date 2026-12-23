@@ -15,6 +15,8 @@
 // Fallback NEVER auto-approves a retry or an escalation-to-action and never
 // throws.
 
+import { createHash } from 'node:crypto';
+
 import {
   createDecisionRegistry,
   DECISION_REGISTRY,
@@ -342,6 +344,30 @@ function validNodeQuestion(question) {
         && question.candidates.every(isShortString)));
 }
 
+// Reuse of a recorded model decision (V5-14): a redelivered, unchanged event is
+// not asked twice. Bounded per classifier, short-lived; fallbacks are never kept.
+const REUSE_MAX_ENTRIES = 64;
+const REUSE_TTL_MS = 10 * 60 * 1000;
+
+function canonicalJson(value) {
+  return JSON.stringify(value, (_key, v) =>
+    isPlainObject(v)
+      ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]]))
+      : v);
+}
+
+// Evidence identity: the whole question plus the event. The state packet carries
+// only the event type, so a changed payload must still count as changed evidence;
+// per-delivery fields (event id, sequence, time) are not evidence.
+function evidenceKey(item) {
+  try {
+    const { eventId: _id, seq: _seq, observedAt: _at, ...event } = item.event ?? {};
+    return createHash('sha256').update(canonicalJson({ ...item, event })).digest('hex');
+  } catch {
+    return null; // unserializable evidence is never reused
+  }
+}
+
 /**
  * Build a vmEngine-compatible `classifyFn(event, ctx)` backed by the decision
  * plane. Returns only `{action:'route', outcome}` / `{action:'escalate',
@@ -350,7 +376,7 @@ function validNodeQuestion(question) {
  * lane with a `fallbackCode`, and the function NEVER throws.
  *
  * @param {{client?: {requestBatch: Function}, decider?: {decide: Function},
- *          registry?: object, confidenceFloor?: number|object}} options
+ *          registry?: object, confidenceFloor?: number|object, now?: Function}} options
  *   `decider` wins over `client` (a custom decider composes its own client).
  *   Neither present → every call escalates 'unavailable' with zero I/O.
  */
@@ -359,7 +385,9 @@ export function createVmClassifyFn({
   decider,
   registry,
   confidenceFloor,
+  now = () => Date.now(),
 } = {}) {
+  const recorded = new Map(); // evidenceKey -> { at, verdict }
   const resolvedDecider =
     decider
     ?? (client != null
@@ -381,7 +409,7 @@ export function createVmClassifyFn({
         return { action: 'escalate', fallbackCode: 'unavailable' };
       }
 
-      const decision = await resolvedDecider.decide({
+      const item = {
         action: 'model_decision',
         decisionKey,
         reason: `vm_unrouted:${String(event?.eventType ?? 'unknown')}`,
@@ -395,8 +423,15 @@ export function createVmClassifyFn({
         ...(Array.isArray(question?.candidates)
           ? { candidates: question.candidates }
           : {}),
-      });
+      };
+      const key = evidenceKey(item);
+      const hit = key === null ? undefined : recorded.get(key);
+      const age = hit ? now() - hit.at : NaN;
+      if (age >= 0 && age < REUSE_TTL_MS) {
+        return { ...hit.verdict, reused: true };
+      }
 
+      const decision = await resolvedDecider.decide(item);
       if (!isPlainObject(decision)) {
         return { action: 'escalate', fallbackCode: 'invalid' };
       }
@@ -404,15 +439,20 @@ export function createVmClassifyFn({
         return { action: 'escalate', fallbackCode: decision.code ?? 'invalid' };
       }
       const outcome = decision.action ?? decision.value;
-      if (outcome === 'escalate') {
-        return { action: 'escalate', decisionKey };
-      }
       if (typeof outcome !== 'string' || outcome.length === 0) {
         return { action: 'escalate', fallbackCode: 'invalid' };
       }
       // The engine's transition table still gates the outcome — an undeclared
       // value fails closed to recovery_required downstream, never silently.
-      return { action: 'route', outcome, decisionKey };
+      const verdict = outcome === 'escalate'
+        ? { action: 'escalate', decisionKey }
+        : { action: 'route', outcome, decisionKey };
+      if (key !== null) {
+        recorded.delete(key);
+        recorded.set(key, { at: now(), verdict });
+        if (recorded.size > REUSE_MAX_ENTRIES) recorded.delete(recorded.keys().next().value);
+      }
+      return { ...verdict };
     } catch {
       // Any adapter fault (bad ctx shape, throwing decider impl) resolves to
       // the same deterministic lane — decision nodes never hard-fail the VM.

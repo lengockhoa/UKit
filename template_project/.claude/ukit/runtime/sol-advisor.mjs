@@ -202,6 +202,7 @@ async function missionContext(projectRoot, sessionId, { verified = true, engine 
     const mid = (verified ? active.sessions?.[String(sessionId || 'default').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80)]?.missionId : null) || active.activeMissionId;
     if (!mid) return out;
     out.missionId = mid;
+    if (verified) out.scopeRef = store.readScopeRef?.(projectRoot, String(sessionId || 'default')) || null;
     const journal = await import(pathToFileURL(path.join(HERE, 'mission', 'journal.mjs')).href);
     // A mission can outlive many sessions/tasks: this session's prompts are the live goal (the session's first
     // prompt is the original request). A session with none journaled yet shows none (never another session's).
@@ -437,6 +438,10 @@ export function candidateBinding(projectRoot, m, d) {
   const config = `model=${cfg.reviewerModel} effort=${cfg.effort} repoAccess=${cfg.repoAccess} timeoutMs=${cfg.timeoutMs} maxNotes=${cfg.maxNotes}`;
   return { head, diffSha256, promptRevs, worktree: projectRoot, config, rev: `${head.slice(0, 8)}+${diffSha256.slice(0, 12)}` };
 }
+/** The requirement and owner prompt this session works for, or null: kept on review jobs and findings (V5-07). */
+export async function sessionScope(projectRoot, sessionId) {
+  try { return (await import(pathToFileURL(path.join(HERE, 'mission', 'store.mjs')).href)).readScopeRef(projectRoot, String(sessionId || 'default')); } catch { return null; }
+}
 const bindingText = (b) => `# CANDIDATE REVISION (the exact state this review is bound to)
 rev: ${b.rev}
 worktree: ${b.worktree}
@@ -501,7 +506,7 @@ export async function buildAdvisorContext({ projectRoot, sessionId, stage, quest
   const promptsKey = sha(m.prompts.map((p) => `${p.promptId}:${p.ts}`).join('|'), 16);
   // Final backstop: the assembled bundle itself must be clean.
   const finalText = scrub(text) ? text : sections.map((x) => safe(x, 'section')).join('\n\n');
-  return { text: finalText, missionId: m.missionId, ownerStop: m.promptScope === 'session' && m.ownerStop, promptCount: m.prompts.length, promptsKey, ownerKey: sha(oa, 8), diffHash: d.hash, binding, bytes: Buffer.byteLength(finalText), withheld: [...f.skipped, ...d.withheld] };
+  return { text: finalText, missionId: m.missionId, scopeRef: m.promptScope === 'session' ? m.scopeRef || null : null, ownerStop: m.promptScope === 'session' && m.ownerStop, promptCount: m.prompts.length, promptsKey, ownerKey: sha(oa, 8), diffHash: d.hash, binding, bytes: Buffer.byteLength(finalText), withheld: [...f.skipped, ...d.withheld] };
 }
 
 // ---------- ledger (sol-review storage, own file so it never races a plan/final job's state writes) ----------
@@ -598,7 +603,7 @@ function mutateUnlocked(root, sid, fn) {
 export function readAdvisorLedger(root, sid, taskKey) {
   return readState(root, sid)?.advisor?.[taskKey] || null;
 }
-const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
+const pidAlive = (pid) => { if (!(pid > 0)) return false; /* 0 and negatives address process groups */ try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
 
 // Per-finding lifecycle (V5-07): raised / reopened (with its cause) / resolved / dismissed, bounded.
 const pushHistory = (f, ev) => { f.history = [...(Array.isArray(f.history) ? f.history : []), ev].slice(-20); };
@@ -657,7 +662,7 @@ export function spawnCodex(args, spawnImpl, env, cwd, platform = process.platfor
 
 export function classifyFailure(stderr) {
   const t = String(stderr || '');
-  if (/quota|rate.?limit|\b429\b|insufficient/i.test(t)) return 'quota';
+  if (/quota|usage.?limit|rate.?limit|\b429\b|insufficient/i.test(t)) return 'quota';
   if (/\b40[13]\b|unauthori[sz]ed|not logged in|login/i.test(t)) return 'auth';
   if (/model.*(not found|unknown|unavailable)|\b404\b/i.test(t)) return 'model-unavailable';
   if (/context|too long|maximum.*tokens/i.test(t)) return 'context-limit';
@@ -773,7 +778,7 @@ async function runAdviseInner({
     // Packet provenance (V5-07): the exact candidate revision + prompt revisions the packet was bound to; the stored
     // question is scrubbed like the packet itself, so a secret pasted into it never lands in the routine ledger.
     l.calls.push({ id: callId, stage, question: safe(clipBytes(String(question), 2000), 'question'), requestHash, at: new Date().toISOString(), status: 'running', pid: null, bytes: ctx.bytes,
-      rev: ctx.binding?.rev || null, promptRevs: ctx.binding?.promptRevs || [] });
+      rev: ctx.binding?.rev || null, promptRevs: ctx.binding?.promptRevs || [], ...(ctx.scopeRef ? { scopeRef: ctx.scopeRef } : {}) });
     if (l.calls.length > 60) l.calls = l.calls.slice(-60);
     return null;
   }); } catch (e) {
@@ -842,7 +847,7 @@ async function runAdviseInner({
         const at = new Date().toISOString();
         const ev = { event: f ? (it.reopenCause ? 'reopened' : 'escalated') : 'raised', at, callId, rev: ctx.binding?.rev || null, ...(it.reopenCause ? { cause: it.reopenCause } : {}) };
         if (f) { Object.assign(f, { kind: it.kind, status: 'open', title: it.title, evidence: safe(clipBytes(it.evidence, 300), 'evidence'), fix: safe(clipBytes(it.fix, 300), 'fix'), lastSeen: at, binding: ctx.binding, ...(it.reopenCause ? { reopenCause: it.reopenCause } : {}) }); pushHistory(f, ev); }
-        else { const nf = { id: it.id, kind: it.kind, title: clipBytes(it.title, 300), status: 'open', firstSeen: at, callId, binding: ctx.binding, evidence: safe(clipBytes(it.evidence, 300), 'evidence'), fix: safe(clipBytes(it.fix, 300), 'fix') }; pushHistory(nf, ev); l.findings.push(nf); }
+        else { const nf = { id: it.id, kind: it.kind, title: clipBytes(it.title, 300), status: 'open', firstSeen: at, callId, binding: ctx.binding, ...(ctx.scopeRef ? { scopeRef: ctx.scopeRef } : {}), evidence: safe(clipBytes(it.evidence, 300), 'evidence'), fix: safe(clipBytes(it.fix, 300), 'fix') }; pushHistory(nf, ev); l.findings.push(nf); }
       }
       if (l.findings.length > 200) l.findings = l.findings.slice(-200);
       l.lastDiffHash = ctx.diffHash;

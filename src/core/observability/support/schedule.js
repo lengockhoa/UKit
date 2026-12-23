@@ -1,48 +1,11 @@
 /**
- * schedule.js (TASK-012, SPEC §5 DF2-FR12, §10) — automatic support-projection
- * scheduling behind the projector seam.
- *
- *   maybeRefreshSupport({ projectRoot, config, recorder?, homeDir?, env?,
- *                         platform?, now? })
- *     → { status: 'refreshed', projected_at, stamped, bytes }
- *       | { status: 'skipped', reason }
- *
- *   MIN_PROJECTION_INTERVAL_MS = 15 * 60 * 1000
- *   STAMP_FORMAT = 'ukit-last-projection/1'
- *
- * Gate order (each gate reports its own typed reason):
- *   1. no projectRoot            → skipped / no_project_root
- *   2. projector seam off        → skipped / stage_off — resolveSeamStages
- *      clamps global 'off'/'shadow' (and restrictive-only seam overrides)
- *      below the projector minimum ('canary'); the call then delegates the
- *      kill-switch obligation to projectSupport's existing stage-off
- *      invalidation path instead of returning early, so disabling the seam
- *      still scrubs previously-owned material.
- *   3. interval gate             → skipped / min_interval — the persisted
- *      stamp `.ukit/storage/observability/last-projection.json` carries the
- *      last SUCCESSFUL projection; `observability.projector.min_interval_ms`
- *      can lengthen the gap but never shrink it below the 15min floor
- *      (write-spam bound — SPEC §10 wants no write storm on repeat runs).
- *      A missing/corrupt stamp is treated as absent: refresh once, never
- *      crash-loop on a poisoned state file.
- *   4. evidence gate             → skipped / evidence_unchanged — past the
- *      interval, the previous view is reused while the recorded evidence and
- *      the projection rules are identical and that view is still on disk
- *      (at most 24h, so the age cap keeps applying). The stamp keeps
- *      `projected_at` and gains `confirmed_at`.
- *   5. projectSupport({ root })  → a 'written' result re-stamps the file;
- *      degraded/skipped results map to { status:'skipped', reason } — the
- *      scheduled path reports the degrade, it does not promote it to an
- *      error (collect still exits on its own lane's verdict).
- *
- * `recorder?` is the in-process collect path's recorder (DF2-FR12 interfaces):
- * before projecting, queued records are flushed with a bounded deadline so
- * the projection sees what collect just ingested; flush failures degrade to
- * whatever was already durable, never to an exception.
- *
- * Freshness lag is derived by the doctor/status surface from this stamp and
- * from manifest.generated_at — the stamp is the scheduler's own memory, not
- * the projector's.
+ * schedule.js (TASK-012) — automatic support-projection scheduling. Gates, each with its own typed skip reason:
+ *   1. no_project_root   2. stage_off (still delegates to projectSupport so owned material is scrubbed)
+ *   3. min_interval: the stamp last-projection.json holds the last SUCCESSFUL projection; config can lengthen the gap,
+ *      never below 15 min; a missing/corrupt stamp means refresh once
+ *   4. evidence_unchanged: the previous view is reused while evidence, rules and the view on disk are identical (≤ 24 h)
+ *   5. projectSupport: 'written' re-stamps; degraded/skipped is reported as skipped, never promoted to an error
+ * Queued recorder records are flushed with a bounded deadline first; a flush failure is never an exception.
  */
 
 import crypto from 'node:crypto';

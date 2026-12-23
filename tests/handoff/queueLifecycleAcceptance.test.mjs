@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RUNTIME = path.join(ROOT, 'template_project/.claude/ukit/runtime');
-const coord = await import(pathToFileURL(path.join(RUNTIME, 'handoff-queue.mjs')).href);
+const coord = await import(pathToFileURL(path.join(RUNTIME, 'stop-coordinator.mjs')).href);
 const { archiveCycleSnapshot } = await import(pathToFileURL(path.join(RUNTIME, 'resumable-run.mjs')).href);
 
 const HEAD8 = '| ID | Title | Priority | Size | Status | Owner | Reviewer | File |\n|----|-------|----------|------|--------|-------|----------|------|\n';
