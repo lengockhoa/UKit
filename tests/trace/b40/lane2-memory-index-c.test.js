@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium
 // b40 Lane 2, file 3/3 — V5-17 trustworthy-memory recorded evidence artifacts (class=report),
 // the b39 lane-2 continuation (rows 332, 338, 341, 349, 351, 352; rows 227–308 live in

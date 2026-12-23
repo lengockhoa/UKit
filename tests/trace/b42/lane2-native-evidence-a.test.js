@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium
 // b42 Lane 2, file A of 2 — V5-16 (Rust/native recorded evidence artifacts, class=report), rows
 // 398 399 401 410 411 412 413 414 415 416 (10 driving tests; rows 417-433 live in file B).

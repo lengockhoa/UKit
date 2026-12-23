@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size large — honest resource profile: every measured comparison runs inside dedicated
 // child processes (one per sample side, side selected only by env — a process-lifetime maxRSS
 // cannot be split between two sides of one process), the real shipped comparator gates assemble

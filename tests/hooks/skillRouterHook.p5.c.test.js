@@ -542,6 +542,9 @@ it('hook-path coverage on a route corpus: ≥90% receipts, detached latency (cas
         pairDeltas = measure(corpus.map((prompt) => `${prompt} pass ${passes}`));
       }
       console.log(`[route-corpus] latency passes=${passes}`);
+      expect(routeRetries).toBeLessThanOrEqual(2 * passes);
+      // The extra passes start their own shadow processes: let them land before the folder goes.
+      if (passes > 1) await waitForDecisionsRows((r) => countBatches(r) >= Math.ceil(corpus.length * passes * 0.9), 60_000);
       expect(median(pairDeltas)).toBeLessThan(100);
     } finally {
       await fs.rm(offDir, { recursive: true, force: true });

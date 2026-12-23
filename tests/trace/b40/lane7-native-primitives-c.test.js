@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium
 // Batch-40 lane 7, file C — A29 parity over real live source and scoped fixtures (347),
 // preserved behavior (369), concrete project/owner/operation limits (370), contract-covered

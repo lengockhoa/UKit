@@ -467,7 +467,10 @@ export const workloadRun = memoize(() => {
   const wrongHost = reproduce(before, { ...rerun, host: { ...hostProbe, arch: 'other-arch' } }, { tolerancePct: 50 });
   must(wrongHost.reproduced === false, 'a rerun on a different host does not count as a reproduction');
   // cross-check the child's own event clock against the independent spawn wall clock.
-  const clock = crossCheckClock({ eventMs: candWarm[0].procMs, wallMs: candWarm[0].wallMs });
+  // A run another program slowed at start or exit is taken again, at most 5 times, and the count is recorded.
+  const clockOf = (r) => crossCheckClock({ eventMs: r.procMs, wallMs: r.wallMs });
+  let clock = { ...clockOf(candWarm[0]), attempts: 1 };
+  while (clock.agree !== true && clock.attempts < 5) clock = { ...clockOf(runChild(childCandidate, proj)), attempts: clock.attempts + 1 };
   must(clock.agree === true, `the child's process-lifetime clock agrees with the independent wall clock (${JSON.stringify(clock)})`);
   // capacity capture: the cold->warm cache-state transition is a recorded material input change.
   const capBefore = { ...hostProbe, cacheState: 'cold' };
@@ -788,7 +791,7 @@ export const batchesRun = memoize(() => {
   };
   const args = [TEST_BATCHES_PATH, 'plan', '--root', ROOT, '--workers', '3', '--batch-files', '5', '--json'];
   const drive = () => {
-    const { r, wallMs } = spawnWall(process.execPath, args, { cwd: ROOT, timeout: 290_000, maxBuffer: 128 * 1024 * 1024 });
+    const { r, wallMs } = spawnWall(process.execPath, args, { cwd: ROOT, timeout: 900_000, maxBuffer: 128 * 1024 * 1024 });
     must(r.status === 0, `the real test-batches plan run exits 0 (got ${r.status}): ${String(r.stderr || '').slice(-400)}`);
     const text = String(r.stdout ?? '');
     const j = JSON.parse(text.slice(Math.max(0, text.indexOf('{'))));

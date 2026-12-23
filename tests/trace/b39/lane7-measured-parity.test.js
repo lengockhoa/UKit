@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium
 // b39 lane 7 — measured comparisons (proof parity + optimization choice workstream), V5-12 rows
 // 405/406/428/430. Every case drives the REAL measured comparison its ledger gap names: the

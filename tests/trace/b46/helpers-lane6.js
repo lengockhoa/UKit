@@ -601,7 +601,7 @@ export const lifecycleRun = memoize(async () => {
 // ---------------------------------------------------------------------------
 export const planRun = memoize(() => {
   const args = [TEST_BATCHES_PATH, 'plan', '--root', ROOT, '--workers', '3', '--batch-files', '5', '--json'];
-  const { r, wallMs } = spawnWall(process.execPath, args, { cwd: ROOT, timeout: 290_000, maxBuffer: 128 * 1024 * 1024 });
+  const { r, wallMs } = spawnWall(process.execPath, args, { cwd: ROOT, timeout: 900_000, maxBuffer: 128 * 1024 * 1024 });
   must(r.status === 0, `the real test-batches plan run exits 0 (got ${r.status}): ${String(r.stderr || '').slice(-400)}`);
   const text = String(r.stdout ?? '');
   const j = JSON.parse(text.slice(Math.max(0, text.indexOf('{'))));

@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // Batch 46 lane 2 — file A of 2 — TEST rows (class=test) V5-02:041/061/068/070/071/073/078/079/080/088.
 // Each row's ledger gap names "Batch 23 re-triage (product, not n/a): no direct test yet — needs …" —
 // the driving it() below IS the missing asserting test: it drives the real entry points the plan

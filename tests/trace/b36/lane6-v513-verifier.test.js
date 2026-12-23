@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium — honest resource profile: the verifier cases drive the real bounded
 // release verifier and real npm pack child processes per sample (b34 m-measured-* convention —
 // real child processes are integration-shaped, never unit)
