@@ -65,7 +65,7 @@ export const PROMPTS = [
   { id: 'unsure', text: 'Plan how to change the return type of total() in src/pay.js that src/cart.js depends on; I am not sure which callers break', answer: 'mutation' },
   { id: 'two-jobs', text: 'Refactor src/cart.js and fix the rounding bug in src/pay.js', answer: 'mutation' },
 ];
-const view = (r) => { const { summary: s, out, ...x } = r; const l = out.split(/\\n|\n/); return { ...x, class: (out.match(/Route: task=([\w-]+)/) || [])[1] ?? null, targets: (out.match(/Route:[^\\\n]*?targets=([^ |\\]+)/) || [])[1] ?? null, primaryCommands: s.primaryCommands ?? null, lines: l.filter((y) => /^\[ukit-skill-router\] (?:Read|Route|Playbook)/.test(y)).slice(0, 6).map((y) => cap(y, 330)), steps: l.filter((y) => /^\d+\. /.test(y)).map((y) => cap(y, 110)) }; };
+export const view = (r) => { const { summary: s, out, ...x } = r; const l = out.split(/\\n|\n/); return { ...x, class: (out.match(/Route: task=([\w-]+)/) || [])[1] ?? null, targets: (out.match(/Route:[^\\\n]*?targets=([^ |\\]+)/) || [])[1] ?? null, primaryCommands: s.primaryCommands ?? null, lines: l.filter((y) => /^\[ukit-skill-router\] (?:Read|Route|Playbook)/.test(y)).slice(0, 6).map((y) => cap(y, 330)), steps: l.filter((y) => /^\d+\. /.test(y)).map((y) => cap(y, 110)) }; };
 
 /** Intake and Playbook: each prompt in its own session, the decision answered by the stand-in. */
 export function intake(w) {
