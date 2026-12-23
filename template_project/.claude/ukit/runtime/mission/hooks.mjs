@@ -458,11 +458,12 @@ export function assignmentDepthCues(text) {
   return { ambiguity: AMBIGUITY_CUE_RE.test(t) && !SETTLED_CUE_RE.test(t), crossModule: CROSS_MODULE_CUE_RE.test(t) };
 }
 const WRITE_LANES = new Set(['tiny-fix', 'local-fix', 'local-build', 'shared-edit']);
-// The role bounds the lane: a reviewer reviews, an implementer builds or fixes, a debugger looks for a cause and the
+// The role bounds the lane: a reviewer reviews, an implementer builds or fixes, a debugger looks for a cause, a
+// small-chores worker does chores and the
 // read-only explorer never writes, whatever error, fix or build words the brief quotes. Only the lane moves; risk and
 // depth still set tier and effort.
 // Codex has no agent field: its dispatch note opens with the role ("feature-implementer: Fix add()").
-function namedRole(text) { return /^\s*(code-reviewer|feature-implementer|bug-debugger|Explore)\s*:/.exec(text)?.[1] || ''; }
+function namedRole(text) { return /^\s*(code-reviewer|feature-implementer|bug-debugger|ukit-small-task-maintainer|Explore)\s*:/.exec(text)?.[1] || ''; }
 function roleLane(subagentType, mode, text) {
   if (subagentType === 'code-reviewer') return 'review-release';
   if (subagentType === 'feature-implementer' && ['find-cause', 'local-fix', 'informational'].includes(mode)) {
@@ -471,6 +472,8 @@ function roleLane(subagentType, mode, text) {
     return fix.test(text) ? 'local-fix' : 'local-build';
   }
   if (subagentType === 'bug-debugger' && mode === 'informational') return 'find-cause';
+  // "Audit which entries are done" sent to the small-chores worker is a chore, not a code review or a root-cause hunt.
+  if (subagentType === 'ukit-small-task-maintainer' && ['review-release', 'find-cause'].includes(mode)) return isReadOnlyBrief(text) ? 'informational' : 'tiny-fix';
   if (subagentType === 'Explore' && WRITE_LANES.has(mode)) return 'map-impact';
   return mode;
 }

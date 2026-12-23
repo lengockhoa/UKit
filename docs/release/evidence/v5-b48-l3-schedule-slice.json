@@ -261,5 +261,22 @@
    ],
    "live": "docs/release/evidence/v5-b48-l3-stop.json"
   }
- ]
+ ],
+ "remaining": {
+  "heavy-job budgeting": [
+   "V5-04:361",
+   "V5-04:365"
+  ],
+  "sequential batching and aggregate proof": [
+   "V5-04:400",
+   "V5-04:388"
+  ],
+  "stop, failure, and controlled takeover": [
+   "V5-04:411"
+  ],
+  "comparable concurrency measurement": [
+   "V5-04:434",
+   "V5-04:379"
+  ]
+ }
 }

@@ -1,10 +1,10 @@
 // @test-size small
 // The owner report about concurrent work (docs/release/evidence/v5-b48-l3-schedule-report.vi.md). Every figure in it is computed here
-// again from the raw captures, and every line must carry the kind of observation its source really has. Cases: 7
+// again from the raw captures, and every line must carry the kind of observation its source really has. Cases: 13
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { checkOwnerReport } from '../../../template_project/.claude/ukit/runtime/mission/language.mjs';
-import { accepted, modules, overlap, ran, workers } from './_l3-live.js';
+import { accepted, journal, modules, overlap, phases, ran, workers } from './_l3-live.js';
 
 const url = (p) => new URL(`../../../${p}`, import.meta.url);
 const read = (n) => JSON.parse(fs.readFileSync(url(`docs/release/evidence/v5-b48-l3-${n}.json`), 'utf8'));
@@ -12,7 +12,7 @@ const report = fs.readFileSync(url('docs/release/evidence/v5-b48-l3-schedule-rep
 const section = (h) => { const i = report.indexOf(`### ${h}`); expect(i, h).toBeGreaterThan(-1); const j = report.slice(i + 4).search(/^#{2,3} /m); return report.slice(i, j < 0 ? undefined : i + 4 + j); };
 const rows = (s) => s.split('\n').filter((l) => /^\|(?!---)/.test(l)).slice(1).map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
 const LIVE = '**Chạy thật**'; const REPLAY = '**Chạy mô phỏng**';
-const conc = read('concurrency'); const scn = read('concurrency-scenario'); const stop = read('stop'); const mem = read('constrained-memory'); const a11 = read('a11');
+const conc = read('concurrency'); const scn = read('concurrency-scenario'); const stop = read('stop'); const mem = read('constrained-memory'); const a11 = read('a11'); const r4 = read('routing-r4'); const a12 = read('a12');
 const journey = (n) => fs.readFileSync(url(`tests/trace/b48/${n}.test.js`), 'utf8');
 // long payloads were cut in the capture; only their id is read
 const parsed = (d) => { if (typeof d !== 'string') return d; try { return JSON.parse(d); } catch { return { toolUseId: /"toolUseId":"([^"]+)"/.exec(d)?.[1] }; } };
@@ -81,5 +81,46 @@ describe('owner report on concurrent work', () => {
     const closure = { verdict: 'not-closable', status: 'unverified', items: [1], requirements: { satisfied: 0, total: 0 } };
     expect(checkOwnerReport({ reply: report, closure })).toEqual({ ok: true, findings: [] });
     const hidden = `${report.slice(0, report.indexOf('## Cần làm thêm'))}## Cần làm thêm\n\nKhông có.\n`; expect(checkOwnerReport({ reply: hidden, closure }).findings.map((f) => f.code)).toContain('open-items-hidden');
+  });
+  it('V5-04:487 V5-04:488 the places UKit reserved are the workers that Claude Code really ran, and one primary never had more than eight', () => {
+    const [live, ...more] = rows(section('Số chỗ đã giữ và số worker thật chạy')); expect(more).toEqual([]); const { run } = scn; const asked = workers(run); const kind = (k) => run.events.filter((e) => e.kind === k).map((e) => e.data);
+    const starts = kind('dispatch'); const ends = kind('dispatch.end'); const ids = (l) => l.map((d) => d.toolUseId).sort(); expect(ids(starts)).toEqual(asked.map((w) => w.id).sort()); expect(ids(ends)).toEqual(ids(starts));
+    const done = ran(run); const refused = asked.filter((w) => w.refused); expect(done.length + refused.length).toBe(asked.length); expect(ends.filter((e) => e.reason === 'heavy-cap').map((e) => e.toolUseId)).toEqual(refused.map((w) => w.id));
+    const peak = overlap(done).peak; expect(journal(run).peakConcurrent).toBe(peak); expect(peak).toBe(8); expect(new Set(done.map((w) => w.by))).toEqual(new Set(['main']));
+    for (const r of conc.runs) { expect(overlap(ran(r)).peak, r.name).toBeLessThanOrEqual(r.cap); expect(r.events.filter((e) => e.kind === 'dispatch').length, r.name).toBe(workers(r).length); }
+    expect(live[1]).toContain(`${asked.length} yêu cầu mở worker, UKit ghi đủ ${starts.length}. ${done.length} worker chạy và đều được ghi kết thúc; ${refused.length} yêu cầu bị từ chối`); expect(live[1]).toContain(`Cao nhất ${peak} worker`);
+  });
+  it('V5-04:489 the overlap counts only for sessions that ended in an accepted, merged result, and the slower level is said to be unproven', () => {
+    for (const r of conc.runs) { expect(accepted(r), r.name).toBeGreaterThan(0); expect(Object.values(r.oracle), r.name).toEqual(Array(9).fill('pass')); }
+    const at = (cap) => conc.runs.filter((r) => r.cap === cap); expect(Math.min(...at(8).map((r) => overlap(modules(r)).mean))).toBeGreaterThan(3); expect(Math.max(...at(8).map(accepted))).toBeLessThan(Math.min(...at(1).map(accepted)));
+    expect(section('Mức chồng nhau và tổng thời gian tới khi đạt')).toContain('Giới hạn 8: cả hai phiên nhanh hơn cả hai phiên một worker.');
+  });
+  it('V5-04:490 the live routes are reported per host, with owner requirement and acceptance, and with what UKit cannot set', () => {
+    const s = section('Giao đúng vai, kèm yêu cầu gốc và tiêu chí đạt'); const [cc, other, ...more] = rows(s); expect(more).toEqual([]); expect([cc[0], other[0]]).toEqual([LIVE, LIVE]);
+    expect(new Set(r4.assignments.map((a) => a.recorded.lane)).size).toBe(5); expect(cc[1]).toContain(`${r4.assignments.length} việc đi 5 đường khác nhau`); for (const a of r4.assignments) { expect(a.recorded.packet.anchors[0]).toMatch(/^R-1 /); expect(a.recorded.packet.proof).toContain('AC-1'); }
+    for (const h of ['codex', 'omp']) { const d = a12.dispatches.filter((x) => x.phase === `${h}: saved and default` && x.journalEngine === h && x.end?.status === 'completed'); expect(d, h).toHaveLength(3); for (const x of d.filter((y) => y.effortApplied)) expect(x.effortApplied.applied, h).toBe('advisory'); }
+    const look = r4.assignments[0]; expect([look.type, look.recorded.modelFrom]).toEqual(['Explore', 'host-default']); expect(look.effective.models[0]).toMatch(/opus/); expect(s).toContain('model mạnh do Claude Code tự chọn');
+  });
+  it('V5-04:491 V5-04:492 eight branches from one contract commit were merged unchanged, that contract changed once, and the owner drafts stayed', () => {
+    const [free] = rows(section('Các phần độc lập và bản nháp của bạn')); const [shared] = rows(section('Phần dùng chung chỉ sửa một lần')); expect([free[0], shared[0]]).toEqual([LIVE, LIVE]); for (const c of [free, shared]) expect(c[1]).toContain(`Cả ${conc.runs.length} phiên`);
+    for (const r of conc.runs) {
+      const log = r.git.log.map((l) => ({ hash: l.split('|')[0].trim().split(' '), subject: l })); const contract = log.filter((l) => /contract/i.test(l.subject) && !/\bm[1-8]\b/i.test(l.subject)); expect(contract, r.name).toHaveLength(1);
+      const built = log.filter((l) => l.hash[1] === contract[0].hash[0] && l.hash.length === 2).map((l) => l.hash[0]); expect(built.length, r.name).toBeGreaterThanOrEqual(8); expect(new Set(log.filter((l) => l.hash.length === 3).map((l) => l.hash[2])).size, r.name).toBe(8);
+      for (const m of modules(r)) expect(m.start, r.name).toBeGreaterThan(phases(r).contract.end); expect(r.after['npm test after'].exit).toBe(0);
+      expect(r.git.ownerFiles).toEqual({ 'README.md': true, 'NOTES.local': true }); expect(r.git.status).toBe(' M README.md\n?? NOTES.local\n');
+    }
+  });
+  it('V5-04:493 each other part of the proof is linked in the slice record to a case that exists and a row that is accepted', () => {
+    const { remaining } = read('schedule-slice'); expect(Object.keys(remaining)).toEqual(['heavy-job budgeting', 'sequential batching and aggregate proof', 'stop, failure, and controlled takeover', 'comparable concurrency measurement']);
+    const text = fs.readdirSync(url('tests/trace/b48')).filter((f) => /^l3-.*\.test\.js$/.test(f)).map((f) => fs.readFileSync(url(`tests/trace/b48/${f}`), 'utf8')).join('\n'); const ledger = JSON.parse(fs.readFileSync(url('docs/release/v5-trace/V5-04.json'), 'utf8')).requirements;
+    for (const [part, ids] of Object.entries(remaining)) for (const id of ids) { expect(text, `${part} ${id}`).toMatch(new RegExp(`\\bit\\('[^']*${id}\\b`)); expect(ledger.find((r) => `V5-04:${r.id}` === id).status, id).toBe('done'); }
+  });
+  it('V5-04:495 before and after are stated with their workload and conditions, and what cannot be compared is left out', () => {
+    const s = section('Trước và sau'); const [built, routed, time, ...more] = rows(s); expect(more).toEqual([]); for (const r of [built, routed, time]) expect(r[3]).toMatch(/^\*\*Chạy (thật|mô phỏng)\*\*/);
+    const first = conc.firstSeries.filter((r) => r.cap > 1 && r.workers); expect(first).toHaveLength(2); for (const r of first) { expect(r.passed).toBe(false); expect(new Set(r.workers.filter((w) => w.ran && /\bm[1-8]\b/.test(w.description)).map((w) => /\bm[1-8]\b/.exec(w.description)[0])).size, r.name).toBe(1); expect(built[3]).toContain(r.candidate.commit.slice(0, 8)); }
+    for (const r of conc.runs.filter((x) => x.cap > 1)) expect(modules(r), r.name).toHaveLength(8); expect(built.slice(1, 3)).toEqual(['1 trên 8', '8 trên 8']);
+    const wrong = read('routing').earlier.length; expect(routed.slice(1, 3)).toEqual([`${wrong} trên ${wrong}`, `0 trên ${wrong}`]); expect(journey('l3-routing-live')).toMatch(/none of those briefs gets its wrong lane now/); expect(routed[3]).toContain('không phải tỉ lệ sai chung');
+    const span = (cap) => { const t = conc.runs.filter((r) => r.cap === cap).map(accepted); return `${Math.min(...t).toFixed(1)}–${Math.max(...t).toFixed(1)} giây`; }; expect(time[1]).toContain(span(1)); expect(time[2]).toContain(span(8));
+    const alone = conc.firstSeries.find((r) => r.cap === 1); expect(s).toContain(`đạt sau ${alone.secondsToAccepted} giây`); expect(alone.candidate.tarballSha256).not.toBe(conc.runs[0].candidate.tarballSha256);
   });
 });
