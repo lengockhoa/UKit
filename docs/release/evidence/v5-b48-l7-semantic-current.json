@@ -1,0 +1,1738 @@
+{
+ "kind": "uve-semantic-live",
+ "date": "2026-12-23T13:42:20.233Z",
+ "commit": "111e2cb02f2f7b68030a0433f1dacefc54437f8f",
+ "command": "node scripts/bench/uve-semantic-live.mjs --passes 3",
+ "node": "v22.22.1",
+ "platform": "darwin-arm64",
+ "tests": 27,
+ "rows": [
+  {
+   "id": "calculation-multiple-workflows",
+   "file": "src/pricing/discount.cjs",
+   "truth": [
+    "tests/checkout.test.js",
+    "tests/refund.test.js"
+   ],
+   "deterministic": [
+    "tests/admin-panel.test.js",
+    "tests/audit-log.test.js",
+    "tests/checkout.test.js",
+    "tests/comments.test.js",
+    "tests/mobile-client.test.js",
+    "tests/refund.test.js",
+    "tests/reports.test.js",
+    "tests/session-cache.test.js",
+    "tests/unit/discount.test.js",
+    "tests/web-label.test.js"
+   ],
+   "runs": [
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/order-schema.test.js",
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 177,
+       "ms": 4228
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 745,
+       "ms": 5194
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 649,
+       "ms": 6273
+      }
+     ],
+     "planMs": 8869,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/order-schema.test.js",
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 745,
+       "ms": 5360
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 177,
+       "ms": 5372
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 649,
+       "ms": 6283
+      }
+     ],
+     "planMs": 6417,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/order-schema.test.js",
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 177,
+       "ms": 1737
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 649,
+       "ms": 6092
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 745,
+       "ms": 6480
+      }
+     ],
+     "planMs": 6605,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "shared-api-response-schema",
+   "file": "api/schemas/order.json",
+   "truth": [
+    "tests/mobile-client.test.js"
+   ],
+   "deterministic": [
+    "tests/admin-panel.test.js",
+    "tests/audit-log.test.js",
+    "tests/checkout.test.js",
+    "tests/comments.test.js",
+    "tests/mobile-client.test.js",
+    "tests/refund.test.js",
+    "tests/reports.test.js",
+    "tests/session-cache.test.js",
+    "tests/unit/order-schema.test.js",
+    "tests/web-label.test.js"
+   ],
+   "runs": [
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/discount.test.js",
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 736,
+       "ms": 3680
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 162,
+       "ms": 4516
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 634,
+       "ms": 5897
+      }
+     ],
+     "planMs": 8525,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/discount.test.js",
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 634,
+       "ms": 3674
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 162,
+       "ms": 3997
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 736,
+       "ms": 6200
+      }
+     ],
+     "planMs": 6340,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/discount.test.js",
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 736,
+       "ms": 3993
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 162,
+       "ms": 4192
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 634,
+       "ms": 6491
+      }
+     ],
+     "planMs": 6620,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "database-migration",
+   "file": "db/migrations/001_orders.cjs",
+   "truth": [
+    "tests/reports.test.js"
+   ],
+   "deterministic": [
+    "tests/admin-panel.test.js",
+    "tests/audit-log.test.js",
+    "tests/checkout.test.js",
+    "tests/comments.test.js",
+    "tests/mobile-client.test.js",
+    "tests/refund.test.js",
+    "tests/reports.test.js",
+    "tests/session-cache.test.js",
+    "tests/unit/migration.test.js",
+    "tests/web-label.test.js"
+   ],
+   "runs": [
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [
+      "tests/unit/money.test.js"
+     ],
+     "links": {
+      "tests/unit/money.test.js": []
+     },
+     "unexplained": [
+      "tests/unit/money.test.js"
+     ],
+     "falsePositives": [
+      "tests/unit/money.test.js"
+     ],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 190,
+       "ms": 4760
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 663,
+       "ms": 4768
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 731,
+       "ms": 6136
+      }
+     ],
+     "planMs": 8780,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js"
+     ],
+     "links": {
+      "tests/unit/money.test.js": [],
+      "tests/unit/order-schema.test.js": []
+     },
+     "unexplained": [
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js"
+     ],
+     "falsePositives": [
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js"
+     ],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 731,
+       "ms": 3632
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 190,
+       "ms": 4019
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 663,
+       "ms": 6112
+      }
+     ],
+     "planMs": 6207,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js"
+     ],
+     "links": {
+      "tests/unit/money.test.js": [],
+      "tests/unit/order-schema.test.js": []
+     },
+     "unexplained": [
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js"
+     ],
+     "falsePositives": [
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js"
+     ],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 663,
+       "ms": 3766
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 190,
+       "ms": 4321
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 731,
+       "ms": 6218
+      }
+     ],
+     "planMs": 6324,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "permission-rule",
+   "file": "src/permission/rules.cjs",
+   "truth": [
+    "tests/admin-panel.test.js"
+   ],
+   "deterministic": [
+    "tests/admin-panel.test.js",
+    "tests/audit-log.test.js",
+    "tests/checkout.test.js",
+    "tests/comments.test.js",
+    "tests/mobile-client.test.js",
+    "tests/refund.test.js",
+    "tests/reports.test.js",
+    "tests/session-cache.test.js",
+    "tests/unit/rules.test.js",
+    "tests/web-label.test.js"
+   ],
+   "runs": [
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 181,
+       "ms": 3978
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 723,
+       "ms": 3997
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 653,
+       "ms": 6057
+      }
+     ],
+     "planMs": 8737,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 723,
+       "ms": 3975
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 181,
+       "ms": 4119
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 653,
+       "ms": 6033
+      }
+     ],
+     "planMs": 6159,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 723,
+       "ms": 3930
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 181,
+       "ms": 3978
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 653,
+       "ms": 7803
+      }
+     ],
+     "planMs": 7969,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "hidden-side-effect",
+   "file": "src/contracts/clock-hook.cjs",
+   "truth": [
+    "tests/audit-log.test.js"
+   ],
+   "deterministic": [
+    "tests/admin-panel.test.js",
+    "tests/audit-log.test.js",
+    "tests/checkout.test.js",
+    "tests/comments.test.js",
+    "tests/mobile-client.test.js",
+    "tests/refund.test.js",
+    "tests/reports.test.js",
+    "tests/session-cache.test.js",
+    "tests/unit/clock-hook.test.js",
+    "tests/web-label.test.js"
+   ],
+   "runs": [
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 178,
+       "ms": 5530
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 650,
+       "ms": 5570
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 718,
+       "ms": 7310
+      }
+     ],
+     "planMs": 10049,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 178,
+       "ms": 4091
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 718,
+       "ms": 4127
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 650,
+       "ms": 6028
+      }
+     ],
+     "planMs": 6201,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 718,
+       "ms": 4011
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 178,
+       "ms": 5502
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 650,
+       "ms": 7320
+      }
+     ],
+     "planMs": 7482,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "serialization",
+   "file": "src/protocol/wire.cjs",
+   "truth": [
+    "tests/session-cache.test.js"
+   ],
+   "deterministic": [
+    "tests/admin-panel.test.js",
+    "tests/audit-log.test.js",
+    "tests/checkout.test.js",
+    "tests/comments.test.js",
+    "tests/mobile-client.test.js",
+    "tests/refund.test.js",
+    "tests/reports.test.js",
+    "tests/session-cache.test.js",
+    "tests/unit/wire.test.js",
+    "tests/web-label.test.js"
+   ],
+   "runs": [
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 183,
+       "ms": 1736
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 655,
+       "ms": 5966
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 722,
+       "ms": 6037
+      }
+     ],
+     "planMs": 9200,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 183,
+       "ms": 3953
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 655,
+       "ms": 4405
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 722,
+       "ms": 6578
+      }
+     ],
+     "planMs": 6691,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 722,
+       "ms": 3743
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 183,
+       "ms": 3894
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 655,
+       "ms": 5765
+      }
+     ],
+     "planMs": 5871,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "cross-package-compatibility",
+   "file": "packages/core/public/index.cjs",
+   "truth": [
+    "tests/web-label.test.js"
+   ],
+   "deterministic": [
+    "tests/admin-panel.test.js",
+    "tests/audit-log.test.js",
+    "tests/checkout.test.js",
+    "tests/comments.test.js",
+    "tests/mobile-client.test.js",
+    "tests/refund.test.js",
+    "tests/reports.test.js",
+    "tests/session-cache.test.js",
+    "tests/unit/money.test.js",
+    "tests/web-label.test.js"
+   ],
+   "runs": [
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 709,
+       "ms": 3716
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 169,
+       "ms": 3811
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 642,
+       "ms": 5997
+      }
+     ],
+     "planMs": 8470,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 709,
+       "ms": 3754
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 169,
+       "ms": 4050
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 642,
+       "ms": 6577
+      }
+     ],
+     "planMs": 6691,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/input.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 169,
+       "ms": 4411
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 642,
+       "ms": 4468
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 709,
+       "ms": 6524
+      }
+     ],
+     "planMs": 6643,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "security-input-validation",
+   "file": "src/security/input.cjs",
+   "truth": [
+    "tests/comments.test.js"
+   ],
+   "deterministic": [
+    "tests/admin-panel.test.js",
+    "tests/audit-log.test.js",
+    "tests/checkout.test.js",
+    "tests/comments.test.js",
+    "tests/mobile-client.test.js",
+    "tests/refund.test.js",
+    "tests/reports.test.js",
+    "tests/session-cache.test.js",
+    "tests/unit/input.test.js",
+    "tests/web-label.test.js"
+   ],
+   "runs": [
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 168,
+       "ms": 5959
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 717,
+       "ms": 5989
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 641,
+       "ms": 6011
+      }
+     ],
+     "planMs": 8469,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 717,
+       "ms": 3909
+      },
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 168,
+       "ms": 4015
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 641,
+       "ms": 5998
+      }
+     ],
+     "planMs": 6128,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    },
+    {
+     "status": "applied",
+     "reason": null,
+     "modelId": "gpt-6-luna",
+     "added": [],
+     "links": {},
+     "unexplained": [],
+     "falsePositives": [],
+     "falseNegatives": [],
+     "missingBefore": [],
+     "asked": [
+      "tests/unit/clock-hook.test.js",
+      "tests/unit/discount.test.js",
+      "tests/unit/migration.test.js",
+      "tests/unit/money.test.js",
+      "tests/unit/order-schema.test.js",
+      "tests/unit/rules.test.js",
+      "tests/unit/wire.test.js",
+      "tests/util/chunk.test.js",
+      "tests/util/clamp.test.js",
+      "tests/util/colour.test.js",
+      "tests/util/initials.test.js",
+      "tests/util/padding.test.js",
+      "tests/util/range.test.js",
+      "tests/util/ratio.test.js",
+      "tests/util/slug.test.js",
+      "tests/util/title.test.js",
+      "tests/util/weekday.test.js"
+     ],
+     "calls": [
+      {
+       "questions": 1,
+       "validAnswers": 1,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 168,
+       "ms": 2149
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 641,
+       "ms": 5909
+      },
+      {
+       "questions": 8,
+       "validAnswers": 8,
+       "status": "accepted",
+       "fallbackCode": null,
+       "stateTokens": 717,
+       "ms": 11004
+      }
+     ],
+     "planMs": 11116,
+     "repeat": {
+      "cached": true,
+      "calls": 0,
+      "sameSelection": true
+     }
+    }
+   ]
+  }
+ ],
+ "summary": {
+  "scenarios": 8,
+  "planned": 24,
+  "applied": 24,
+  "missingBeforeSemantic": 0,
+  "discovered": 0,
+  "discoveryRecall": null,
+  "precision": 0,
+  "falsePositives": 5,
+  "falseNegatives": 0,
+  "calls": 72,
+  "estimatedStateTokens": {
+   "total": 37188,
+   "perCall": 517,
+   "note": "estimated from the state bytes sent; the contract does not return gateway usage"
+  },
+  "latencyMs": {
+   "min": 1736,
+   "p50": 4760,
+   "max": 11004
+  },
+  "repeatCalls": 0,
+  "repeatsCached": 24,
+  "answers": {
+   "asked": 408,
+   "valid": 408
+  },
+  "inventedTests": 0,
+  "models": [
+   "gpt-6-luna"
+  ],
+  "gatewayUsage": {
+   "responses": 80,
+   "inputTokens": 264392,
+   "outputTokens": 8091,
+   "perPlan": 11353
+  }
+ }
+}

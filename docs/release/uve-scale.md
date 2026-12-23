@@ -95,3 +95,23 @@ program for comparison.
 
 On macOS and Linux a first start costs about as much as any later one. On Windows it is slower than later starts (22 against
 9 ms on arm64, 11 against 6 ms on x64); a fresh copy costs more there because the system checks a file it has not seen.
+
+## What the native program changes in a working day
+
+One project of 5,541 cases in 255 files went through the same shipped commands twice, once with the native program and once with
+`UKIT_NATIVE=0` (`v5-b48-l7-kernel-workflow.json`). Wall time of the test run that follows each change, in seconds, with the number of
+test files that ran:
+
+| Situation | With the program | Without it |
+|---|---|---|
+| First run of everything | 106.0 (255) | 99.0 (255) |
+| Nothing changed | 1.6 (0) | 82.7 (255) |
+| Change of an isolated file | 5.5 (5) | 76.4 (255) |
+| Change of one file of a module | 4.9 (5) | 94.7 (255) |
+| Change of a file many modules use | 23.4 (57) | 94.2 (255) |
+| Change of the shared core | 102.6 (249) | 106.4 (255) |
+
+The gain does not come from faster arithmetic: a single impact query takes 94 ms in Rust and 91 ms in a warm JavaScript process on this
+repository. It comes from what the engine allows: only the native program may decide that a test can be left out or an earlier pass be
+used again. Without it every change runs every test. A first run and a change of the shared core gain nothing. The machine was busier
+during the runs with the program (load 88) than during the runs without it (load 37), so the difference is not made by the load.
