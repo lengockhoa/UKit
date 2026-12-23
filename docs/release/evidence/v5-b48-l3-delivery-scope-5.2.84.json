@@ -1,0 +1,4740 @@
+{
+ "schema": "ukit-b48-l3-delivery-scope/1",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "date": "2026-12-23",
+ "published": {
+  "package": "@ngockhoale/ukit",
+  "version": "5.2.84",
+  "shasum": "ffe83edc3d7d638c7d476a5ca7fd08857695476e",
+  "tag": "v5.2.84",
+  "commit": "4374146ea527dacc40eeba7bd195ac2c28a875ad",
+  "filesIdenticalToCommit": 931,
+  "filesDifferent": 0
+ },
+ "identitySource": "docs/release/evidence/v5-b48-l5-delivery-scope-5.2.84.json (the published tarball compared file by file with the tagged commit)",
+ "command": "node scripts/release/delivery-scope-determination.mjs --version 5.2.84 --candidate 4374146ea527dacc40eeba7bd195ac2c28a875ad --batch b48 --evidence docs/release/evidence/v5-b48-l3-delivery-scope-5.2.84.json --ledger <docs/release/v5-trace at v5.2.84>",
+ "basis": "open ledger rows at the published commit; no owner authorization naming a final slice is recorded",
+ "openRowsPerWorkstreamAtTag": {
+  "V5-01": 122,
+  "V5-02": 260,
+  "V5-03": 116,
+  "V5-04": 129,
+  "V5-05": 151,
+  "V5-06": 188,
+  "V5-07": 137,
+  "V5-08": 132,
+  "V5-09": 143,
+  "V5-10": 119,
+  "V5-11": 217,
+  "V5-12": 177,
+  "V5-13": 211,
+  "V5-14": 141,
+  "V5-15": 153,
+  "V5-16": 171,
+  "V5-17": 112,
+  "V5-18": 125,
+  "V5-19": 186,
+  "V5-20": 142
+ },
+ "determination": {
+  "schema": "ukit-delivery-scope-determination/1",
+  "package": "@ngockhoale/ukit",
+  "version": "5.2.84",
+  "candidate": "4374146ea527dacc40eeba7bd195ac2c28a875ad",
+  "batch": "b48",
+  "determinedAt": "2026-12-23T11:27:13.161Z",
+  "integrationTask": "open v5 integration task",
+  "counts": {
+   "total": 20,
+   "carriedForward": 20,
+   "finalDelivery": 0
+  },
+  "publishGate": {
+   "required": true,
+   "note": "closure of a 461 row completes only when the batch's real publish supplies the real published version + candidate fingerprint — the apply/verify order gates this; regenerate this record against the published candidate at flip time"
+  },
+  "slices": [
+   {
+    "workstream": "V5-04",
+    "determination": "carried-forward",
+    "reason": "V5-04 is still part of the open v5 integration task: the verified slice is carried forward into the open v5 integration, not the final authorized delivery scope",
+    "accepted": {
+     "rows": 369,
+     "total": 500,
+     "ledgerSha256": "ac68c607ee795fbafa046f449b0d233271cfd131a550556440d4290fec733e02",
+     "proof": [
+      "commit:106209be",
+      "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+      "commit:e25f1765",
+      "doc:PROJECT_IMPORTANT.md",
+      "doc:docs/release/evidence/v5-batch20-test-mapping.json",
+      "doc:docs/release/evidence/v5-batch21-closures.json",
+      "doc:docs/release/evidence/v5-batch23-closures.json",
+      "doc:docs/release/evidence/v5-batch23-na-decisions.json",
+      "doc:docs/release/evidence/v5-batch24-closures.json",
+      "doc:docs/release/evidence/v5-batch25-closures.json",
+      "doc:docs/release/evidence/v5-batch26-closures.json",
+      "doc:docs/release/evidence/v5-batch27-closures.json",
+      "doc:docs/release/evidence/v5-batch28-closures.json",
+      "doc:docs/release/evidence/v5-batch29-closures.json",
+      "doc:docs/release/evidence/v5-batch30-closures.json",
+      "doc:docs/release/evidence/v5-batch31-closures.json",
+      "doc:docs/release/evidence/v5-batch32-closures.json",
+      "doc:docs/release/evidence/v5-batch33-closures.json",
+      "doc:docs/release/evidence/v5-batch34-closures.json",
+      "doc:docs/release/evidence/v5-batch38-closures.json",
+      "doc:docs/release/evidence/v5-batch39-closures.json",
+      "doc:docs/release/evidence/v5-batch42-closures.json",
+      "doc:docs/release/evidence/v5-batch44-closures.json",
+      "doc:docs/release/evidence/v5-batch45-closures.json",
+      "doc:docs/release/evidence/v5-batch46-closures.json",
+      "doc:docs/release/evidence/v5-batch47-closures.json",
+      "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+      "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+      "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json",
+      "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+      "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json",
+      "test:tests/bench/w153ParallelLevels.test.js",
+      "test:tests/cli/missionDispatch.test.js",
+      "test:tests/e2e/journeys/v5AcceptanceA.test.js",
+      "test:tests/e2e/journeys/v5AcceptanceA10.test.js",
+      "test:tests/e2e/journeys/w81InstalledConsumerA.test.js",
+      "test:tests/e2e/journeys/w81InstalledConsumerB.test.js",
+      "test:tests/e2e/journeys/w81InstalledConsumerC.test.js",
+      "test:tests/e2e/journeys/w81InstalledConsumerD.test.js",
+      "test:tests/e2e/journeys/w81InstalledConsumerE.test.js",
+      "test:tests/handoff/claimCycleFencing.test.mjs",
+      "test:tests/handoff/cycle97/landing.test.mjs",
+      "test:tests/handoff/worktreeAllocationPolicy.test.mjs",
+      "test:tests/mission/a38ReleaseProofKinds.test.js",
+      "test:tests/mission/dispatchCap.test.js",
+      "test:tests/mission/dispatchSchedule.test.js",
+      "test:tests/mission/dispatchSlotRace.test.js",
+      "test:tests/mission/evidenceBinding.test.js",
+      "test:tests/mission/goalJobs.test.js",
+      "test:tests/mission/ompBackgroundJobs.test.js",
+      "test:tests/mission/ownerStopEngines.test.js",
+      "test:tests/mission/ownerStopTask.test.js",
+      "test:tests/mission/plan-boundaries.test.js",
+      "test:tests/mission/plan.test.js",
+      "test:tests/mission/v5ControlsTogether.test.js",
+      "test:tests/mission/v5LifecycleReassess.test.js",
+      "test:tests/mission/w103PlanReadiness.test.js",
+      "test:tests/mission/w103ResourceBounds.test.js",
+      "test:tests/mission/w103ScopedWorkerSource.test.js",
+      "test:tests/mission/w153Admission.test.js",
+      "test:tests/mission/w153ReadyDirty.test.js",
+      "test:tests/mission/w54Readiness.test.js",
+      "test:tests/mission/w54SlotLedger.test.js",
+      "test:tests/mission/w54StopNested.test.js",
+      "test:tests/mission/w54StopRecovery.test.js",
+      "test:tests/mission/w81DecisionBindingA.test.js",
+      "test:tests/mission/w81DecisionBindingB.test.js",
+      "test:tests/mission/w81DiagnosticsA.test.js",
+      "test:tests/mission/w81DiagnosticsB.test.js",
+      "test:tests/mission/w81InstalledPathA.test.js",
+      "test:tests/mission/w81InstalledPathB.test.js",
+      "test:tests/mission/w81InvalidationA.test.js",
+      "test:tests/mission/w81InvalidationB.test.js",
+      "test:tests/mission/w81InvalidationC.test.js",
+      "test:tests/mission/w81MetricsAccounting.test.js",
+      "test:tests/mission/w81OwnershipA.test.js",
+      "test:tests/mission/w81OwnershipB.test.js",
+      "test:tests/mission/w81OwnershipC.test.js",
+      "test:tests/mission/w81PlanStatesA.test.js",
+      "test:tests/mission/w81PlanStatesB.test.js",
+      "test:tests/mission/w81ProvenanceA.test.js",
+      "test:tests/mission/w81ProvenanceB.test.js",
+      "test:tests/mission/w81ProvenanceC.test.js",
+      "test:tests/mission/w81SemanticsA.test.js",
+      "test:tests/mission/w81SemanticsB.test.js",
+      "test:tests/mission/w81SemanticsC.test.js",
+      "test:tests/mission/w81SlotIdentity.test.js",
+      "test:tests/mission/w95PlanAuthority.test.js",
+      "test:tests/orchestration/delegationOrderRouting.test.js",
+      "test:tests/orchestration/w103LandCleanup.test.js",
+      "test:tests/orchestration/w103SlotAccounting.test.js",
+      "test:tests/orchestration/w103WriterBoundary.test.js",
+      "test:tests/orchestration/w153LandVerify.test.js",
+      "test:tests/release/publishGuard.test.js",
+      "test:tests/release/stagedReleaseConflict.test.js",
+      "test:tests/scripts/testBatchesVerdict.test.js",
+      "test:tests/scripts/testBatchesWorkers.test.js",
+      "test:tests/scripts/verifyReleasePostPublish.test.js",
+      "test:tests/scripts/verifyReleaseSourceParity.test.js",
+      "test:tests/scripts/w54BatchProof.test.js",
+      "test:tests/trace/b21/v5-04-concurrent-ownership.test.js",
+      "test:tests/trace/b21/v5-07-routine-decisions.test.js",
+      "test:tests/trace/b21/v5-09-stop-controller.test.js",
+      "test:tests/trace/b21/v5-15-orchestration-limits.test.js",
+      "test:tests/trace/b23/e-isolated-writers-and-paths.test.js",
+      "test:tests/trace/b23/e-owner-asks-essentials.test.js",
+      "test:tests/trace/b23/lane-d-stop.test.js",
+      "test:tests/trace/b24/b-split-and-landing.test.js",
+      "test:tests/trace/b24/evidenceRerun.test.js",
+      "test:tests/trace/b24/v5-d-identity-before-effects.test.js",
+      "test:tests/trace/b25/instructions-entry-paths.test.js",
+      "test:tests/trace/b25/laneAScopeOperator.test.js",
+      "test:tests/trace/b26/e-reuse-unchanged.test.js",
+      "test:tests/trace/b27/d-director-routing.test.js",
+      "test:tests/trace/b28/e-controller.test.js",
+      "test:tests/trace/b29/s1-route-settings.test.js",
+      "test:tests/trace/b29/s4-provider-settings.test.js",
+      "test:tests/trace/b30/cfg-plan-hostproc.test.js",
+      "test:tests/trace/b30/plat-worktree-platform.test.js",
+      "test:tests/trace/b31/c-template-reuse.test.js",
+      "test:tests/trace/b31/d-scope-resolution.test.js",
+      "test:tests/trace/b31/vi-owner-report-rows-a.test.js",
+      "test:tests/trace/b31/vi-owner-report-rows-b.test.js",
+      "test:tests/trace/b32/e-caller-ownership-map.test.js",
+      "test:tests/trace/b32/f-distinguishing-inventory.test.js",
+      "test:tests/trace/b32/h-proof-step-rows-a.test.js",
+      "test:tests/trace/b32/h-proof-step-rows-b.test.js",
+      "test:tests/trace/b33/i-integrated-records.test.js",
+      "test:tests/trace/b33/i-integrated-rows-a.test.js",
+      "test:tests/trace/b33/m-measured-rows-a.test.js",
+      "test:tests/trace/b33/p-process-steps-records.test.js",
+      "test:tests/trace/b33/p-process-steps-rows-a.test.js",
+      "test:tests/trace/b33/p-process-steps-rows-b.test.js",
+      "test:tests/trace/b34/m-measured-rows-b.test.js",
+      "test:tests/trace/b34/m-measured-rows-c.test.js",
+      "test:tests/trace/b34/p-finalcheck-447-a.test.js",
+      "test:tests/trace/b38/lane4-subagent-a.test.js",
+      "test:tests/trace/b38/lane4-subagent-b.test.js",
+      "test:tests/trace/b39/lane5-subagent-c.test.js",
+      "test:tests/trace/b42/lane3-suite-evidence-b.test.js",
+      "test:tests/trace/b44/lane1-evidence-a.test.js",
+      "test:tests/trace/b45/lane5-concurrency-choice-a.test.js",
+      "test:tests/trace/b45/lane5-concurrency-choice-b.test.js",
+      "test:tests/trace/b46/lane3-agent-scheduling-a.test.js",
+      "test:tests/trace/b46/lane3-agent-scheduling-b.test.js",
+      "test:tests/trace/b47/lane5-occupancy-measure-b.test.js"
+     ],
+     "missingProof": []
+    },
+    "openItems": [
+     "V5-04:001",
+     "V5-04:002",
+     "V5-04:014",
+     "V5-04:015",
+     "V5-04:020",
+     "V5-04:021",
+     "V5-04:026",
+     "V5-04:028",
+     "V5-04:034",
+     "V5-04:035",
+     "V5-04:040",
+     "V5-04:042",
+     "V5-04:045",
+     "V5-04:046",
+     "V5-04:051",
+     "V5-04:052",
+     "V5-04:071",
+     "V5-04:083",
+     "V5-04:084",
+     "V5-04:092",
+     "V5-04:094",
+     "V5-04:099",
+     "V5-04:101",
+     "V5-04:105",
+     "V5-04:107",
+     "V5-04:112",
+     "V5-04:113",
+     "V5-04:125",
+     "V5-04:128",
+     "V5-04:129",
+     "V5-04:130",
+     "V5-04:131",
+     "V5-04:132",
+     "V5-04:139",
+     "V5-04:140",
+     "V5-04:155",
+     "V5-04:158",
+     "V5-04:159",
+     "V5-04:160",
+     "V5-04:161",
+     "V5-04:164",
+     "V5-04:166",
+     "V5-04:173",
+     "V5-04:174",
+     "V5-04:181",
+     "V5-04:193",
+     "V5-04:201",
+     "V5-04:202",
+     "V5-04:203",
+     "V5-04:207",
+     "V5-04:216",
+     "V5-04:220",
+     "V5-04:221",
+     "V5-04:222",
+     "V5-04:223",
+     "V5-04:224",
+     "V5-04:225",
+     "V5-04:226",
+     "V5-04:227",
+     "V5-04:228",
+     "V5-04:229",
+     "V5-04:230",
+     "V5-04:232",
+     "V5-04:233",
+     "V5-04:234",
+     "V5-04:235",
+     "V5-04:236",
+     "V5-04:237",
+     "V5-04:239",
+     "V5-04:241",
+     "V5-04:242",
+     "V5-04:247",
+     "V5-04:256",
+     "V5-04:259",
+     "V5-04:281",
+     "V5-04:283",
+     "V5-04:285",
+     "V5-04:286",
+     "V5-04:291",
+     "V5-04:301",
+     "V5-04:303",
+     "V5-04:307",
+     "V5-04:308",
+     "V5-04:312",
+     "V5-04:321",
+     "V5-04:322",
+     "V5-04:331",
+     "V5-04:333",
+     "V5-04:341",
+     "V5-04:343",
+     "V5-04:356",
+     "V5-04:358",
+     "V5-04:360",
+     "V5-04:361",
+     "V5-04:365",
+     "V5-04:375",
+     "V5-04:378",
+     "V5-04:379",
+     "V5-04:381",
+     "V5-04:387",
+     "V5-04:388",
+     "V5-04:393",
+     "V5-04:398",
+     "V5-04:400",
+     "V5-04:401",
+     "V5-04:411",
+     "V5-04:416",
+     "V5-04:421",
+     "V5-04:423",
+     "V5-04:427",
+     "V5-04:429",
+     "V5-04:431",
+     "V5-04:434",
+     "V5-04:435",
+     "V5-04:438",
+     "V5-04:439",
+     "V5-04:441",
+     "V5-04:442",
+     "V5-04:481",
+     "V5-04:482",
+     "V5-04:487",
+     "V5-04:488",
+     "V5-04:489",
+     "V5-04:490",
+     "V5-04:491",
+     "V5-04:492",
+     "V5-04:493",
+     "V5-04:495",
+     "V5-04:500"
+    ],
+    "proof": {
+     "files": 143,
+     "sha256": "be22cecb232f91f79915ab88947289ceefae1b8ebef2db0844eefd0c4bb57928",
+     "unproved": []
+    },
+    "version": "5.2.84",
+    "candidate": "4374146ea527dacc40eeba7bd195ac2c28a875ad",
+    "evidence": {
+     "batch": "b48",
+     "closure": "docs/release/evidence/v5-b48-l3-delivery-scope-5.2.84.json",
+     "item": "V5-04:461",
+     "drivingTest": "tests/trace/b34/p-delivery-scope.test.js"
+    }
+   }
+  ]
+ },
+ "ledgerAtTag": {
+  "V5-04": {
+   "requirements": [
+    {
+     "id": "001",
+     "status": "partial",
+     "evidence": [
+      "r318"
+     ]
+    },
+    {
+     "id": "002",
+     "status": "partial",
+     "evidence": [
+      "r1",
+      "r2"
+     ]
+    },
+    {
+     "id": "003",
+     "status": "na",
+     "evidence": [
+      "r318"
+     ]
+    },
+    {
+     "id": "004",
+     "status": "na",
+     "evidence": [
+      "r318"
+     ]
+    },
+    {
+     "id": "005",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r361",
+      "r359"
+     ]
+    },
+    {
+     "id": "006",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r362",
+      "r359"
+     ]
+    },
+    {
+     "id": "007",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r357",
+      "r348"
+     ]
+    },
+    {
+     "id": "008",
+     "status": "done",
+     "evidence": [
+      "r3"
+     ]
+    },
+    {
+     "id": "009",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r356",
+      "r348"
+     ]
+    },
+    {
+     "id": "010",
+     "status": "done",
+     "evidence": [
+      "r4",
+      "r5",
+      "r310",
+      "r307"
+     ]
+    },
+    {
+     "id": "011",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r319",
+      "r320"
+     ]
+    },
+    {
+     "id": "012",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r321",
+      "r320"
+     ]
+    },
+    {
+     "id": "013",
+     "status": "done",
+     "evidence": [
+      "r6",
+      "r7"
+     ]
+    },
+    {
+     "id": "014",
+     "status": "partial",
+     "evidence": [
+      "r8",
+      "r9",
+      "r10",
+      "r444",
+      "r445"
+     ]
+    },
+    {
+     "id": "015",
+     "status": "partial",
+     "evidence": [
+      "r1",
+      "r11"
+     ]
+    },
+    {
+     "id": "016",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r323",
+      "r320"
+     ]
+    },
+    {
+     "id": "017",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r324",
+      "r320"
+     ]
+    },
+    {
+     "id": "018",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r373",
+      "r368"
+     ]
+    },
+    {
+     "id": "019",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r329",
+      "r330"
+     ]
+    },
+    {
+     "id": "020",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r330"
+     ]
+    },
+    {
+     "id": "021",
+     "status": "partial",
+     "evidence": [
+      "r12"
+     ]
+    },
+    {
+     "id": "022",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r326",
+      "r320"
+     ]
+    },
+    {
+     "id": "023",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r332",
+      "r330"
+     ]
+    },
+    {
+     "id": "024",
+     "status": "na",
+     "evidence": [
+      "r318"
+     ]
+    },
+    {
+     "id": "025",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r358",
+      "r359"
+     ]
+    },
+    {
+     "id": "026",
+     "status": "partial",
+     "evidence": []
+    },
+    {
+     "id": "027",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r327",
+      "r320"
+     ]
+    },
+    {
+     "id": "028",
+     "status": "partial",
+     "evidence": [
+      "r12"
+     ]
+    },
+    {
+     "id": "029",
+     "status": "done",
+     "evidence": [
+      "r371",
+      "r372",
+      "r368"
+     ]
+    },
+    {
+     "id": "030",
+     "status": "done",
+     "evidence": [
+      "r1",
+      "r13",
+      "r360",
+      "r359"
+     ]
+    },
+    {
+     "id": "031",
+     "status": "done",
+     "evidence": [
+      "r14"
+     ]
+    },
+    {
+     "id": "032",
+     "status": "done",
+     "evidence": [
+      "r15",
+      "r363",
+      "r359"
+     ]
+    },
+    {
+     "id": "033",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r364",
+      "r359"
+     ]
+    },
+    {
+     "id": "034",
+     "status": "partial",
+     "evidence": [
+      "r16",
+      "r318"
+     ]
+    },
+    {
+     "id": "035",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r320"
+     ]
+    },
+    {
+     "id": "036",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r366",
+      "r367",
+      "r368"
+     ]
+    },
+    {
+     "id": "037",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r369",
+      "r370",
+      "r368"
+     ]
+    },
+    {
+     "id": "038",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r365",
+      "r359"
+     ]
+    },
+    {
+     "id": "039",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r331",
+      "r330"
+     ]
+    },
+    {
+     "id": "040",
+     "status": "partial",
+     "evidence": [
+      "r17",
+      "r381"
+     ]
+    },
+    {
+     "id": "041",
+     "status": "done",
+     "evidence": [
+      "r1",
+      "r391",
+      "r392"
+     ]
+    },
+    {
+     "id": "042",
+     "status": "partial",
+     "evidence": [
+      "r11"
+     ]
+    },
+    {
+     "id": "043",
+     "status": "done",
+     "evidence": [
+      "r1",
+      "r18"
+     ]
+    },
+    {
+     "id": "044",
+     "status": "done",
+     "evidence": [
+      "r1"
+     ]
+    },
+    {
+     "id": "045",
+     "status": "partial",
+     "evidence": [
+      "r19",
+      "r20",
+      "r320"
+     ]
+    },
+    {
+     "id": "046",
+     "status": "partial",
+     "evidence": []
+    },
+    {
+     "id": "047",
+     "status": "done",
+     "evidence": [
+      "r21",
+      "r22"
+     ]
+    },
+    {
+     "id": "048",
+     "status": "done",
+     "evidence": [
+      "r23"
+     ]
+    },
+    {
+     "id": "049",
+     "status": "done",
+     "evidence": [
+      "r24"
+     ]
+    },
+    {
+     "id": "050",
+     "status": "done",
+     "evidence": [
+      "r25"
+     ]
+    },
+    {
+     "id": "051",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r464",
+      "r465"
+     ]
+    },
+    {
+     "id": "052",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r466",
+      "r465"
+     ]
+    },
+    {
+     "id": "053",
+     "status": "done",
+     "evidence": [
+      "r26"
+     ]
+    },
+    {
+     "id": "054",
+     "status": "done",
+     "evidence": [
+      "r27"
+     ]
+    },
+    {
+     "id": "055",
+     "status": "done",
+     "evidence": [
+      "r28"
+     ]
+    },
+    {
+     "id": "056",
+     "status": "done",
+     "evidence": [
+      "r29"
+     ]
+    },
+    {
+     "id": "057",
+     "status": "done",
+     "evidence": [
+      "r30"
+     ]
+    },
+    {
+     "id": "058",
+     "status": "done",
+     "evidence": [
+      "r31",
+      "r32"
+     ]
+    },
+    {
+     "id": "059",
+     "status": "done",
+     "evidence": [
+      "r11",
+      "r340",
+      "r342",
+      "r343"
+     ]
+    },
+    {
+     "id": "060",
+     "status": "done",
+     "evidence": [
+      "r33"
+     ]
+    },
+    {
+     "id": "061",
+     "status": "done",
+     "evidence": [
+      "r34"
+     ]
+    },
+    {
+     "id": "062",
+     "status": "done",
+     "evidence": [
+      "r35",
+      "r1"
+     ]
+    },
+    {
+     "id": "063",
+     "status": "done",
+     "evidence": [
+      "r36",
+      "r37"
+     ]
+    },
+    {
+     "id": "064",
+     "status": "done",
+     "evidence": [
+      "r19",
+      "r20"
+     ]
+    },
+    {
+     "id": "065",
+     "status": "done",
+     "evidence": [
+      "r38"
+     ]
+    },
+    {
+     "id": "066",
+     "status": "done",
+     "evidence": [
+      "r39"
+     ]
+    },
+    {
+     "id": "067",
+     "status": "done",
+     "evidence": [
+      "r40"
+     ]
+    },
+    {
+     "id": "068",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r467",
+      "r465"
+     ]
+    },
+    {
+     "id": "069",
+     "status": "done",
+     "evidence": [
+      "r41"
+     ]
+    },
+    {
+     "id": "070",
+     "status": "done",
+     "evidence": [
+      "r42"
+     ]
+    },
+    {
+     "id": "071",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r468",
+      "r465"
+     ]
+    },
+    {
+     "id": "072",
+     "status": "done",
+     "evidence": [
+      "r43"
+     ]
+    },
+    {
+     "id": "073",
+     "status": "done",
+     "evidence": [
+      "r44"
+     ]
+    },
+    {
+     "id": "074",
+     "status": "done",
+     "evidence": [
+      "r45"
+     ]
+    },
+    {
+     "id": "075",
+     "status": "done",
+     "evidence": [
+      "r13",
+      "r35"
+     ]
+    },
+    {
+     "id": "076",
+     "status": "done",
+     "evidence": [
+      "r46"
+     ]
+    },
+    {
+     "id": "077",
+     "status": "done",
+     "evidence": [
+      "r47"
+     ]
+    },
+    {
+     "id": "078",
+     "status": "done",
+     "evidence": [
+      "r48"
+     ]
+    },
+    {
+     "id": "079",
+     "status": "done",
+     "evidence": [
+      "r49",
+      "r16"
+     ]
+    },
+    {
+     "id": "080",
+     "status": "done",
+     "evidence": [
+      "r50"
+     ]
+    },
+    {
+     "id": "081",
+     "status": "done",
+     "evidence": [
+      "r51"
+     ]
+    },
+    {
+     "id": "082",
+     "status": "done",
+     "evidence": [
+      "r8",
+      "r318",
+      "r322",
+      "r320"
+     ]
+    },
+    {
+     "id": "083",
+     "status": "partial",
+     "evidence": [
+      "r393",
+      "r392"
+     ]
+    },
+    {
+     "id": "084",
+     "status": "partial",
+     "evidence": [
+      "r52",
+      "r446",
+      "r445"
+     ]
+    },
+    {
+     "id": "085",
+     "status": "done",
+     "evidence": [
+      "r53"
+     ]
+    },
+    {
+     "id": "086",
+     "status": "done",
+     "evidence": [
+      "r54"
+     ]
+    },
+    {
+     "id": "087",
+     "status": "done",
+     "evidence": [
+      "r6",
+      "r7"
+     ]
+    },
+    {
+     "id": "088",
+     "status": "done",
+     "evidence": [
+      "r55",
+      "r56"
+     ]
+    },
+    {
+     "id": "089",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r341",
+      "r340"
+     ]
+    },
+    {
+     "id": "090",
+     "status": "done",
+     "evidence": [
+      "r57"
+     ]
+    },
+    {
+     "id": "091",
+     "status": "done",
+     "evidence": [
+      "r58",
+      "r59"
+     ]
+    },
+    {
+     "id": "092",
+     "status": "partial",
+     "evidence": [
+      "r17",
+      "r447",
+      "r445"
+     ]
+    },
+    {
+     "id": "093",
+     "status": "done",
+     "evidence": [
+      "r60"
+     ]
+    },
+    {
+     "id": "094",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r412",
+      "r413"
+     ]
+    },
+    {
+     "id": "095",
+     "status": "done",
+     "evidence": [
+      "r61"
+     ]
+    },
+    {
+     "id": "096",
+     "status": "done",
+     "evidence": [
+      "r62"
+     ]
+    },
+    {
+     "id": "097",
+     "status": "done",
+     "evidence": [
+      "r63"
+     ]
+    },
+    {
+     "id": "098",
+     "status": "done",
+     "evidence": [
+      "r64"
+     ]
+    },
+    {
+     "id": "099",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r469",
+      "r465"
+     ]
+    },
+    {
+     "id": "100",
+     "status": "done",
+     "evidence": [
+      "r65"
+     ]
+    },
+    {
+     "id": "101",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r470",
+      "r465"
+     ]
+    },
+    {
+     "id": "102",
+     "status": "done",
+     "evidence": [
+      "r66"
+     ]
+    },
+    {
+     "id": "103",
+     "status": "done",
+     "evidence": [
+      "r67"
+     ]
+    },
+    {
+     "id": "104",
+     "status": "done",
+     "evidence": [
+      "r68"
+     ]
+    },
+    {
+     "id": "105",
+     "status": "partial",
+     "evidence": [
+      "r69",
+      "r314",
+      "r316"
+     ]
+    },
+    {
+     "id": "106",
+     "status": "done",
+     "evidence": [
+      "r70"
+     ]
+    },
+    {
+     "id": "107",
+     "status": "partial",
+     "evidence": [
+      "r71",
+      "r330"
+     ]
+    },
+    {
+     "id": "108",
+     "status": "done",
+     "evidence": [
+      "r72"
+     ]
+    },
+    {
+     "id": "109",
+     "status": "done",
+     "evidence": [
+      "r73"
+     ]
+    },
+    {
+     "id": "110",
+     "status": "done",
+     "evidence": [
+      "r74"
+     ]
+    },
+    {
+     "id": "111",
+     "status": "done",
+     "evidence": [
+      "r75"
+     ]
+    },
+    {
+     "id": "112",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r471",
+      "r465"
+     ]
+    },
+    {
+     "id": "113",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r472",
+      "r465"
+     ]
+    },
+    {
+     "id": "114",
+     "status": "done",
+     "evidence": [
+      "r76"
+     ]
+    },
+    {
+     "id": "115",
+     "status": "done",
+     "evidence": [
+      "r77"
+     ]
+    },
+    {
+     "id": "116",
+     "status": "done",
+     "evidence": [
+      "r78"
+     ]
+    },
+    {
+     "id": "117",
+     "status": "done",
+     "evidence": [
+      "r79"
+     ]
+    },
+    {
+     "id": "118",
+     "status": "done",
+     "evidence": [
+      "r80"
+     ]
+    },
+    {
+     "id": "119",
+     "status": "done",
+     "evidence": [
+      "r81",
+      "r82"
+     ]
+    },
+    {
+     "id": "120",
+     "status": "done",
+     "evidence": [
+      "r83",
+      "r339",
+      "r340"
+     ]
+    },
+    {
+     "id": "121",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r473",
+      "r465"
+     ]
+    },
+    {
+     "id": "122",
+     "status": "done",
+     "evidence": [
+      "r84"
+     ]
+    },
+    {
+     "id": "123",
+     "status": "done",
+     "evidence": [
+      "r85"
+     ]
+    },
+    {
+     "id": "124",
+     "status": "done",
+     "evidence": [
+      "r86",
+      "r87",
+      "r311",
+      "r317",
+      "r316"
+     ]
+    },
+    {
+     "id": "125",
+     "status": "partial",
+     "evidence": [
+      "r8"
+     ]
+    },
+    {
+     "id": "126",
+     "status": "done",
+     "evidence": [
+      "r88",
+      "r89"
+     ]
+    },
+    {
+     "id": "127",
+     "status": "done",
+     "evidence": [
+      "r90",
+      "r91"
+     ]
+    },
+    {
+     "id": "128",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r414",
+      "r413"
+     ]
+    },
+    {
+     "id": "129",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r474",
+      "r465"
+     ]
+    },
+    {
+     "id": "130",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r333"
+     ]
+    },
+    {
+     "id": "131",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r333"
+     ]
+    },
+    {
+     "id": "132",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r475",
+      "r465"
+     ]
+    },
+    {
+     "id": "133",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r340",
+      "r346",
+      "r343"
+     ]
+    },
+    {
+     "id": "134",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r415",
+      "r413"
+     ]
+    },
+    {
+     "id": "135",
+     "status": "done",
+     "evidence": [
+      "r92"
+     ]
+    },
+    {
+     "id": "136",
+     "status": "done",
+     "evidence": [
+      "r93",
+      "r311",
+      "r315",
+      "r316"
+     ]
+    },
+    {
+     "id": "137",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r476",
+      "r465"
+     ]
+    },
+    {
+     "id": "138",
+     "status": "done",
+     "evidence": [
+      "r94",
+      "r95"
+     ]
+    },
+    {
+     "id": "139",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r477",
+      "r465"
+     ]
+    },
+    {
+     "id": "140",
+     "status": "partial",
+     "evidence": [
+      "r96"
+     ]
+    },
+    {
+     "id": "141",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r478",
+      "r465"
+     ]
+    },
+    {
+     "id": "142",
+     "status": "done",
+     "evidence": [
+      "r15",
+      "r312",
+      "r311"
+     ]
+    },
+    {
+     "id": "143",
+     "status": "done",
+     "evidence": [
+      "r8"
+     ]
+    },
+    {
+     "id": "144",
+     "status": "done",
+     "evidence": [
+      "r7"
+     ]
+    },
+    {
+     "id": "145",
+     "status": "done",
+     "evidence": [
+      "r7"
+     ]
+    },
+    {
+     "id": "146",
+     "status": "done",
+     "evidence": [
+      "r97"
+     ]
+    },
+    {
+     "id": "147",
+     "status": "done",
+     "evidence": [
+      "r2"
+     ]
+    },
+    {
+     "id": "148",
+     "status": "done",
+     "evidence": [
+      "r98"
+     ]
+    },
+    {
+     "id": "149",
+     "status": "done",
+     "evidence": [
+      "r99"
+     ]
+    },
+    {
+     "id": "150",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r340",
+      "r344",
+      "r343"
+     ]
+    },
+    {
+     "id": "151",
+     "status": "done",
+     "evidence": [
+      "r100"
+     ]
+    },
+    {
+     "id": "152",
+     "status": "done",
+     "evidence": [
+      "r101"
+     ]
+    },
+    {
+     "id": "153",
+     "status": "done",
+     "evidence": [
+      "r96"
+     ]
+    },
+    {
+     "id": "154",
+     "status": "done",
+     "evidence": [
+      "r102"
+     ]
+    },
+    {
+     "id": "155",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r416",
+      "r413"
+     ]
+    },
+    {
+     "id": "156",
+     "status": "done",
+     "evidence": [
+      "r103"
+     ]
+    },
+    {
+     "id": "157",
+     "status": "done",
+     "evidence": [
+      "r104"
+     ]
+    },
+    {
+     "id": "158",
+     "status": "partial",
+     "evidence": [
+      "r97",
+      "r318",
+      "r333"
+     ]
+    },
+    {
+     "id": "159",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r417",
+      "r413"
+     ]
+    },
+    {
+     "id": "160",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r479",
+      "r465"
+     ]
+    },
+    {
+     "id": "161",
+     "status": "partial",
+     "evidence": [
+      "r9",
+      "r448",
+      "r445"
+     ]
+    },
+    {
+     "id": "162",
+     "status": "done",
+     "evidence": [
+      "r105"
+     ]
+    },
+    {
+     "id": "163",
+     "status": "done",
+     "evidence": [
+      "r9",
+      "r485",
+      "r486"
+     ]
+    },
+    {
+     "id": "164",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r330"
+     ]
+    },
+    {
+     "id": "165",
+     "status": "done",
+     "evidence": [
+      "r9"
+     ]
+    },
+    {
+     "id": "166",
+     "status": "partial",
+     "evidence": [
+      "r106",
+      "r107",
+      "r487",
+      "r486"
+     ]
+    },
+    {
+     "id": "167",
+     "status": "done",
+     "evidence": [
+      "r9",
+      "r8"
+     ]
+    },
+    {
+     "id": "168",
+     "status": "done",
+     "evidence": [
+      "r108"
+     ]
+    },
+    {
+     "id": "169",
+     "status": "done",
+     "evidence": [
+      "r109"
+     ]
+    },
+    {
+     "id": "170",
+     "status": "done",
+     "evidence": [
+      "r110"
+     ]
+    },
+    {
+     "id": "171",
+     "status": "done",
+     "evidence": [
+      "r111"
+     ]
+    },
+    {
+     "id": "172",
+     "status": "done",
+     "evidence": [
+      "r112"
+     ]
+    },
+    {
+     "id": "173",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r480",
+      "r465"
+     ]
+    },
+    {
+     "id": "174",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r481",
+      "r465"
+     ]
+    },
+    {
+     "id": "175",
+     "status": "done",
+     "evidence": [
+      "r113"
+     ]
+    },
+    {
+     "id": "176",
+     "status": "done",
+     "evidence": [
+      "r114"
+     ]
+    },
+    {
+     "id": "177",
+     "status": "done",
+     "evidence": [
+      "r115"
+     ]
+    },
+    {
+     "id": "178",
+     "status": "done",
+     "evidence": [
+      "r116"
+     ]
+    },
+    {
+     "id": "179",
+     "status": "done",
+     "evidence": [
+      "r117"
+     ]
+    },
+    {
+     "id": "180",
+     "status": "done",
+     "evidence": [
+      "r118",
+      "r119"
+     ]
+    },
+    {
+     "id": "181",
+     "status": "partial",
+     "evidence": [
+      "r120"
+     ]
+    },
+    {
+     "id": "182",
+     "status": "done",
+     "evidence": [
+      "r121"
+     ]
+    },
+    {
+     "id": "183",
+     "status": "done",
+     "evidence": [
+      "r106",
+      "r122"
+     ]
+    },
+    {
+     "id": "184",
+     "status": "done",
+     "evidence": [
+      "r123"
+     ]
+    },
+    {
+     "id": "185",
+     "status": "done",
+     "evidence": [
+      "r124"
+     ]
+    },
+    {
+     "id": "186",
+     "status": "done",
+     "evidence": [
+      "r125",
+      "r126"
+     ]
+    },
+    {
+     "id": "187",
+     "status": "done",
+     "evidence": [
+      "r127"
+     ]
+    },
+    {
+     "id": "188",
+     "status": "done",
+     "evidence": [
+      "r128"
+     ]
+    },
+    {
+     "id": "189",
+     "status": "done",
+     "evidence": [
+      "r129"
+     ]
+    },
+    {
+     "id": "190",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r482",
+      "r465"
+     ]
+    },
+    {
+     "id": "191",
+     "status": "done",
+     "evidence": [
+      "r130"
+     ]
+    },
+    {
+     "id": "192",
+     "status": "done",
+     "evidence": [
+      "r131"
+     ]
+    },
+    {
+     "id": "193",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r483",
+      "r465"
+     ]
+    },
+    {
+     "id": "194",
+     "status": "done",
+     "evidence": [
+      "r132",
+      "r133"
+     ]
+    },
+    {
+     "id": "195",
+     "status": "done",
+     "evidence": [
+      "r134"
+     ]
+    },
+    {
+     "id": "196",
+     "status": "done",
+     "evidence": [
+      "r135"
+     ]
+    },
+    {
+     "id": "197",
+     "status": "done",
+     "evidence": [
+      "r136"
+     ]
+    },
+    {
+     "id": "198",
+     "status": "done",
+     "evidence": [
+      "r137"
+     ]
+    },
+    {
+     "id": "199",
+     "status": "done",
+     "evidence": [
+      "r138"
+     ]
+    },
+    {
+     "id": "200",
+     "status": "done",
+     "evidence": [
+      "r139"
+     ]
+    },
+    {
+     "id": "201",
+     "status": "partial",
+     "evidence": [
+      "r4"
+     ]
+    },
+    {
+     "id": "202",
+     "status": "partial",
+     "evidence": []
+    },
+    {
+     "id": "203",
+     "status": "partial",
+     "evidence": [
+      "r140",
+      "r4"
+     ]
+    },
+    {
+     "id": "204",
+     "status": "done",
+     "evidence": [
+      "r141"
+     ]
+    },
+    {
+     "id": "205",
+     "status": "done",
+     "evidence": [
+      "r142",
+      "r143"
+     ]
+    },
+    {
+     "id": "206",
+     "status": "done",
+     "evidence": [
+      "r144"
+     ]
+    },
+    {
+     "id": "207",
+     "status": "partial",
+     "evidence": [
+      "r145"
+     ]
+    },
+    {
+     "id": "208",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r418",
+      "r413"
+     ]
+    },
+    {
+     "id": "209",
+     "status": "done",
+     "evidence": [
+      "r146"
+     ]
+    },
+    {
+     "id": "210",
+     "status": "done",
+     "evidence": [
+      "r147"
+     ]
+    },
+    {
+     "id": "211",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r340",
+      "r345",
+      "r343"
+     ]
+    },
+    {
+     "id": "212",
+     "status": "done",
+     "evidence": [
+      "r148"
+     ]
+    },
+    {
+     "id": "213",
+     "status": "done",
+     "evidence": [
+      "r149"
+     ]
+    },
+    {
+     "id": "214",
+     "status": "done",
+     "evidence": [
+      "r150",
+      "r151",
+      "r152"
+     ]
+    },
+    {
+     "id": "215",
+     "status": "done",
+     "evidence": [
+      "r153"
+     ]
+    },
+    {
+     "id": "216",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r419",
+      "r413"
+     ]
+    },
+    {
+     "id": "217",
+     "status": "done",
+     "evidence": [
+      "r154"
+     ]
+    },
+    {
+     "id": "218",
+     "status": "done",
+     "evidence": [
+      "r155"
+     ]
+    },
+    {
+     "id": "219",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r334",
+      "r333"
+     ]
+    },
+    {
+     "id": "220",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r420",
+      "r413"
+     ]
+    },
+    {
+     "id": "221",
+     "status": "partial",
+     "evidence": [
+      "r17",
+      "r382",
+      "r383"
+     ]
+    },
+    {
+     "id": "222",
+     "status": "partial",
+     "evidence": [
+      "r17",
+      "r384",
+      "r383"
+     ]
+    },
+    {
+     "id": "223",
+     "status": "partial",
+     "evidence": [
+      "r17",
+      "r385",
+      "r383"
+     ]
+    },
+    {
+     "id": "224",
+     "status": "partial",
+     "evidence": [
+      "r17",
+      "r386",
+      "r383"
+     ]
+    },
+    {
+     "id": "225",
+     "status": "partial",
+     "evidence": [
+      "r387",
+      "r383"
+     ]
+    },
+    {
+     "id": "226",
+     "status": "partial",
+     "evidence": [
+      "r17",
+      "r388",
+      "r383"
+     ]
+    },
+    {
+     "id": "227",
+     "status": "partial",
+     "evidence": [
+      "r12"
+     ]
+    },
+    {
+     "id": "228",
+     "status": "partial",
+     "evidence": [
+      "r433",
+      "r413"
+     ]
+    },
+    {
+     "id": "229",
+     "status": "partial",
+     "evidence": [
+      "r454",
+      "r455"
+     ]
+    },
+    {
+     "id": "230",
+     "status": "partial",
+     "evidence": [
+      "r434",
+      "r413"
+     ]
+    },
+    {
+     "id": "231",
+     "status": "done",
+     "evidence": [
+      "r456",
+      "r455"
+     ]
+    },
+    {
+     "id": "232",
+     "status": "partial",
+     "evidence": [
+      "r435",
+      "r413"
+     ]
+    },
+    {
+     "id": "233",
+     "status": "partial",
+     "evidence": [
+      "r436",
+      "r413"
+     ]
+    },
+    {
+     "id": "234",
+     "status": "partial",
+     "evidence": [
+      "r457",
+      "r455"
+     ]
+    },
+    {
+     "id": "235",
+     "status": "partial",
+     "evidence": [
+      "r458",
+      "r455"
+     ]
+    },
+    {
+     "id": "236",
+     "status": "partial",
+     "evidence": [
+      "r459",
+      "r455"
+     ]
+    },
+    {
+     "id": "237",
+     "status": "partial",
+     "evidence": [
+      "r460",
+      "r455"
+     ]
+    },
+    {
+     "id": "238",
+     "status": "done",
+     "evidence": [
+      "r461",
+      "r455"
+     ]
+    },
+    {
+     "id": "239",
+     "status": "partial",
+     "evidence": [
+      "r462",
+      "r455"
+     ]
+    },
+    {
+     "id": "240",
+     "status": "done",
+     "evidence": [
+      "r463",
+      "r455"
+     ]
+    },
+    {
+     "id": "241",
+     "status": "partial",
+     "evidence": [
+      "r12",
+      "r1"
+     ]
+    },
+    {
+     "id": "242",
+     "status": "partial",
+     "evidence": [
+      "r12",
+      "r156"
+     ]
+    },
+    {
+     "id": "243",
+     "status": "done",
+     "evidence": [
+      "r157"
+     ]
+    },
+    {
+     "id": "244",
+     "status": "done",
+     "evidence": [
+      "r158"
+     ]
+    },
+    {
+     "id": "245",
+     "status": "done",
+     "evidence": [
+      "r13"
+     ]
+    },
+    {
+     "id": "246",
+     "status": "done",
+     "evidence": [
+      "r12",
+      "r488",
+      "r486"
+     ]
+    },
+    {
+     "id": "247",
+     "status": "partial",
+     "evidence": [
+      "r12"
+     ]
+    },
+    {
+     "id": "248",
+     "status": "done",
+     "evidence": [
+      "r16"
+     ]
+    },
+    {
+     "id": "249",
+     "status": "done",
+     "evidence": [
+      "r14"
+     ]
+    },
+    {
+     "id": "250",
+     "status": "done",
+     "evidence": [
+      "r159"
+     ]
+    },
+    {
+     "id": "251",
+     "status": "done",
+     "evidence": [
+      "r160"
+     ]
+    },
+    {
+     "id": "252",
+     "status": "done",
+     "evidence": [
+      "r161"
+     ]
+    },
+    {
+     "id": "253",
+     "status": "done",
+     "evidence": [
+      "r162"
+     ]
+    },
+    {
+     "id": "254",
+     "status": "done",
+     "evidence": [
+      "r163"
+     ]
+    },
+    {
+     "id": "255",
+     "status": "done",
+     "evidence": [
+      "r164"
+     ]
+    },
+    {
+     "id": "256",
+     "status": "partial",
+     "evidence": [
+      "r156",
+      "r165",
+      "r449",
+      "r445"
+     ]
+    },
+    {
+     "id": "257",
+     "status": "done",
+     "evidence": [
+      "r13",
+      "r35"
+     ]
+    },
+    {
+     "id": "258",
+     "status": "done",
+     "evidence": [
+      "r166"
+     ]
+    },
+    {
+     "id": "259",
+     "status": "partial",
+     "evidence": [
+      "r12"
+     ]
+    },
+    {
+     "id": "260",
+     "status": "done",
+     "evidence": [
+      "r167"
+     ]
+    },
+    {
+     "id": "261",
+     "status": "done",
+     "evidence": [
+      "r168",
+      "r169",
+      "r170",
+      "r171"
+     ]
+    },
+    {
+     "id": "262",
+     "status": "done",
+     "evidence": [
+      "r13",
+      "r35"
+     ]
+    },
+    {
+     "id": "263",
+     "status": "done",
+     "evidence": [
+      "r20",
+      "r172",
+      "r173"
+     ]
+    },
+    {
+     "id": "264",
+     "status": "done",
+     "evidence": [
+      "r174"
+     ]
+    },
+    {
+     "id": "265",
+     "status": "done",
+     "evidence": [
+      "r175"
+     ]
+    },
+    {
+     "id": "266",
+     "status": "done",
+     "evidence": [
+      "r176"
+     ]
+    },
+    {
+     "id": "267",
+     "status": "done",
+     "evidence": [
+      "r177"
+     ]
+    },
+    {
+     "id": "268",
+     "status": "done",
+     "evidence": [
+      "r178"
+     ]
+    },
+    {
+     "id": "269",
+     "status": "done",
+     "evidence": [
+      "r179"
+     ]
+    },
+    {
+     "id": "270",
+     "status": "done",
+     "evidence": [
+      "r180"
+     ]
+    },
+    {
+     "id": "271",
+     "status": "done",
+     "evidence": [
+      "r49"
+     ]
+    },
+    {
+     "id": "272",
+     "status": "done",
+     "evidence": [
+      "r14"
+     ]
+    },
+    {
+     "id": "273",
+     "status": "done",
+     "evidence": [
+      "r181"
+     ]
+    },
+    {
+     "id": "274",
+     "status": "done",
+     "evidence": [
+      "r182"
+     ]
+    },
+    {
+     "id": "275",
+     "status": "done",
+     "evidence": [
+      "r183"
+     ]
+    },
+    {
+     "id": "276",
+     "status": "done",
+     "evidence": [
+      "r184"
+     ]
+    },
+    {
+     "id": "277",
+     "status": "done",
+     "evidence": [
+      "r185"
+     ]
+    },
+    {
+     "id": "278",
+     "status": "done",
+     "evidence": [
+      "r186"
+     ]
+    },
+    {
+     "id": "279",
+     "status": "done",
+     "evidence": [
+      "r187"
+     ]
+    },
+    {
+     "id": "280",
+     "status": "done",
+     "evidence": [
+      "r188"
+     ]
+    },
+    {
+     "id": "281",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r484",
+      "r465"
+     ]
+    },
+    {
+     "id": "282",
+     "status": "done",
+     "evidence": [
+      "r189"
+     ]
+    },
+    {
+     "id": "283",
+     "status": "partial",
+     "evidence": [
+      "r2"
+     ]
+    },
+    {
+     "id": "284",
+     "status": "done",
+     "evidence": [
+      "r7"
+     ]
+    },
+    {
+     "id": "285",
+     "status": "partial",
+     "evidence": [
+      "r19"
+     ]
+    },
+    {
+     "id": "286",
+     "status": "partial",
+     "evidence": [
+      "r190",
+      "r489",
+      "r486"
+     ]
+    },
+    {
+     "id": "287",
+     "status": "done",
+     "evidence": [
+      "r191"
+     ]
+    },
+    {
+     "id": "288",
+     "status": "done",
+     "evidence": [
+      "r192"
+     ]
+    },
+    {
+     "id": "289",
+     "status": "done",
+     "evidence": [
+      "r193"
+     ]
+    },
+    {
+     "id": "290",
+     "status": "done",
+     "evidence": [
+      "r194"
+     ]
+    },
+    {
+     "id": "291",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r421",
+      "r413"
+     ]
+    },
+    {
+     "id": "292",
+     "status": "done",
+     "evidence": [
+      "r195"
+     ]
+    },
+    {
+     "id": "293",
+     "status": "done",
+     "evidence": [
+      "r196"
+     ]
+    },
+    {
+     "id": "294",
+     "status": "done",
+     "evidence": [
+      "r7"
+     ]
+    },
+    {
+     "id": "295",
+     "status": "done",
+     "evidence": [
+      "r197"
+     ]
+    },
+    {
+     "id": "296",
+     "status": "done",
+     "evidence": [
+      "r198"
+     ]
+    },
+    {
+     "id": "297",
+     "status": "done",
+     "evidence": [
+      "r97"
+     ]
+    },
+    {
+     "id": "298",
+     "status": "done",
+     "evidence": [
+      "r199"
+     ]
+    },
+    {
+     "id": "299",
+     "status": "done",
+     "evidence": [
+      "r200"
+     ]
+    },
+    {
+     "id": "300",
+     "status": "done",
+     "evidence": [
+      "r201"
+     ]
+    },
+    {
+     "id": "301",
+     "status": "partial",
+     "evidence": [
+      "r12",
+      "r68"
+     ]
+    },
+    {
+     "id": "302",
+     "status": "done",
+     "evidence": [
+      "r68"
+     ]
+    },
+    {
+     "id": "303",
+     "status": "partial",
+     "evidence": [
+      "r202"
+     ]
+    },
+    {
+     "id": "304",
+     "status": "done",
+     "evidence": [
+      "r203"
+     ]
+    },
+    {
+     "id": "305",
+     "status": "done",
+     "evidence": [
+      "r204",
+      "r205"
+     ]
+    },
+    {
+     "id": "306",
+     "status": "done",
+     "evidence": [
+      "r308",
+      "r307"
+     ]
+    },
+    {
+     "id": "307",
+     "status": "partial",
+     "evidence": [
+      "r69"
+     ]
+    },
+    {
+     "id": "308",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r422",
+      "r413"
+     ]
+    },
+    {
+     "id": "309",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r423",
+      "r413"
+     ]
+    },
+    {
+     "id": "310",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r424",
+      "r413"
+     ]
+    },
+    {
+     "id": "311",
+     "status": "done",
+     "evidence": [
+      "r206"
+     ]
+    },
+    {
+     "id": "312",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r394",
+      "r392"
+     ]
+    },
+    {
+     "id": "313",
+     "status": "done",
+     "evidence": [
+      "r207"
+     ]
+    },
+    {
+     "id": "314",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r395",
+      "r392"
+     ]
+    },
+    {
+     "id": "315",
+     "status": "done",
+     "evidence": [
+      "r208"
+     ]
+    },
+    {
+     "id": "316",
+     "status": "done",
+     "evidence": [
+      "r209"
+     ]
+    },
+    {
+     "id": "317",
+     "status": "done",
+     "evidence": [
+      "r69",
+      "r335",
+      "r336"
+     ]
+    },
+    {
+     "id": "318",
+     "status": "done",
+     "evidence": [
+      "r210"
+     ]
+    },
+    {
+     "id": "319",
+     "status": "done",
+     "evidence": [
+      "r211"
+     ]
+    },
+    {
+     "id": "320",
+     "status": "done",
+     "evidence": [
+      "r212"
+     ]
+    },
+    {
+     "id": "321",
+     "status": "partial",
+     "evidence": [
+      "r96"
+     ]
+    },
+    {
+     "id": "322",
+     "status": "partial",
+     "evidence": [
+      "r2",
+      "r318",
+      "r425",
+      "r413"
+     ]
+    },
+    {
+     "id": "323",
+     "status": "done",
+     "evidence": [
+      "r213"
+     ]
+    },
+    {
+     "id": "324",
+     "status": "done",
+     "evidence": [
+      "r214",
+      "r87"
+     ]
+    },
+    {
+     "id": "325",
+     "status": "done",
+     "evidence": [
+      "r94",
+      "r95"
+     ]
+    },
+    {
+     "id": "326",
+     "status": "done",
+     "evidence": [
+      "r2"
+     ]
+    },
+    {
+     "id": "327",
+     "status": "done",
+     "evidence": [
+      "r215",
+      "r216"
+     ]
+    },
+    {
+     "id": "328",
+     "status": "done",
+     "evidence": [
+      "r217"
+     ]
+    },
+    {
+     "id": "329",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r426",
+      "r413"
+     ]
+    },
+    {
+     "id": "330",
+     "status": "done",
+     "evidence": [
+      "r218"
+     ]
+    },
+    {
+     "id": "331",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r427",
+      "r413"
+     ]
+    },
+    {
+     "id": "332",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r428",
+      "r413"
+     ]
+    },
+    {
+     "id": "333",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r396",
+      "r392"
+     ]
+    },
+    {
+     "id": "334",
+     "status": "done",
+     "evidence": [
+      "r219"
+     ]
+    },
+    {
+     "id": "335",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r397",
+      "r392"
+     ]
+    },
+    {
+     "id": "336",
+     "status": "done",
+     "evidence": [
+      "r220"
+     ]
+    },
+    {
+     "id": "337",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r398",
+      "r392"
+     ]
+    },
+    {
+     "id": "338",
+     "status": "done",
+     "evidence": [
+      "r221"
+     ]
+    },
+    {
+     "id": "339",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r429",
+      "r413"
+     ]
+    },
+    {
+     "id": "340",
+     "status": "done",
+     "evidence": [
+      "r96"
+     ]
+    },
+    {
+     "id": "341",
+     "status": "partial",
+     "evidence": [
+      "r96"
+     ]
+    },
+    {
+     "id": "342",
+     "status": "done",
+     "evidence": [
+      "r15",
+      "r10"
+     ]
+    },
+    {
+     "id": "343",
+     "status": "partial",
+     "evidence": [
+      "r10",
+      "r320"
+     ]
+    },
+    {
+     "id": "344",
+     "status": "done",
+     "evidence": [
+      "r97"
+     ]
+    },
+    {
+     "id": "345",
+     "status": "done",
+     "evidence": [
+      "r96"
+     ]
+    },
+    {
+     "id": "346",
+     "status": "done",
+     "evidence": [
+      "r97"
+     ]
+    },
+    {
+     "id": "347",
+     "status": "done",
+     "evidence": [
+      "r2"
+     ]
+    },
+    {
+     "id": "348",
+     "status": "done",
+     "evidence": [
+      "r222"
+     ]
+    },
+    {
+     "id": "349",
+     "status": "done",
+     "evidence": [
+      "r223"
+     ]
+    },
+    {
+     "id": "350",
+     "status": "done",
+     "evidence": [
+      "r97"
+     ]
+    },
+    {
+     "id": "351",
+     "status": "done",
+     "evidence": [
+      "r224"
+     ]
+    },
+    {
+     "id": "352",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r430",
+      "r413"
+     ]
+    },
+    {
+     "id": "353",
+     "status": "done",
+     "evidence": [
+      "r225"
+     ]
+    },
+    {
+     "id": "354",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r431",
+      "r413"
+     ]
+    },
+    {
+     "id": "355",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r399",
+      "r392"
+     ]
+    },
+    {
+     "id": "356",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r400",
+      "r392"
+     ]
+    },
+    {
+     "id": "357",
+     "status": "done",
+     "evidence": [
+      "r226"
+     ]
+    },
+    {
+     "id": "358",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r401",
+      "r392"
+     ]
+    },
+    {
+     "id": "359",
+     "status": "done",
+     "evidence": [
+      "r227"
+     ]
+    },
+    {
+     "id": "360",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r402",
+      "r392"
+     ]
+    },
+    {
+     "id": "361",
+     "status": "partial",
+     "evidence": [
+      "r9",
+      "r228",
+      "r490",
+      "r486"
+     ]
+    },
+    {
+     "id": "362",
+     "status": "done",
+     "evidence": [
+      "r228",
+      "r9"
+     ]
+    },
+    {
+     "id": "363",
+     "status": "done",
+     "evidence": [
+      "r9"
+     ]
+    },
+    {
+     "id": "364",
+     "status": "done",
+     "evidence": [
+      "r9"
+     ]
+    },
+    {
+     "id": "365",
+     "status": "partial",
+     "evidence": [
+      "r17",
+      "r491",
+      "r486"
+     ]
+    },
+    {
+     "id": "366",
+     "status": "done",
+     "evidence": [
+      "r9"
+     ]
+    },
+    {
+     "id": "367",
+     "status": "done",
+     "evidence": [
+      "r229"
+     ]
+    },
+    {
+     "id": "368",
+     "status": "done",
+     "evidence": [
+      "r230",
+      "r231"
+     ]
+    },
+    {
+     "id": "369",
+     "status": "done",
+     "evidence": [
+      "r232"
+     ]
+    },
+    {
+     "id": "370",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r432",
+      "r413"
+     ]
+    },
+    {
+     "id": "371",
+     "status": "done",
+     "evidence": [
+      "r233"
+     ]
+    },
+    {
+     "id": "372",
+     "status": "done",
+     "evidence": [
+      "r234"
+     ]
+    },
+    {
+     "id": "373",
+     "status": "done",
+     "evidence": [
+      "r235"
+     ]
+    },
+    {
+     "id": "374",
+     "status": "done",
+     "evidence": [
+      "r236"
+     ]
+    },
+    {
+     "id": "375",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r403",
+      "r392"
+     ]
+    },
+    {
+     "id": "376",
+     "status": "done",
+     "evidence": [
+      "r237"
+     ]
+    },
+    {
+     "id": "377",
+     "status": "done",
+     "evidence": [
+      "r238"
+     ]
+    },
+    {
+     "id": "378",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r437",
+      "r438"
+     ]
+    },
+    {
+     "id": "379",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r404",
+      "r392"
+     ]
+    },
+    {
+     "id": "380",
+     "status": "done",
+     "evidence": [
+      "r239"
+     ]
+    },
+    {
+     "id": "381",
+     "status": "partial",
+     "evidence": [
+      "r17"
+     ]
+    },
+    {
+     "id": "382",
+     "status": "done",
+     "evidence": [
+      "r17",
+      "r492",
+      "r486"
+     ]
+    },
+    {
+     "id": "383",
+     "status": "done",
+     "evidence": [
+      "r240"
+     ]
+    },
+    {
+     "id": "384",
+     "status": "done",
+     "evidence": [
+      "r241"
+     ]
+    },
+    {
+     "id": "385",
+     "status": "done",
+     "evidence": [
+      "r242"
+     ]
+    },
+    {
+     "id": "386",
+     "status": "done",
+     "evidence": [
+      "r17",
+      "r493",
+      "r486"
+     ]
+    },
+    {
+     "id": "387",
+     "status": "partial",
+     "evidence": [
+      "r17"
+     ]
+    },
+    {
+     "id": "388",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r405",
+      "r392"
+     ]
+    },
+    {
+     "id": "389",
+     "status": "done",
+     "evidence": [
+      "r243"
+     ]
+    },
+    {
+     "id": "390",
+     "status": "done",
+     "evidence": [
+      "r244"
+     ]
+    },
+    {
+     "id": "391",
+     "status": "done",
+     "evidence": [
+      "r245"
+     ]
+    },
+    {
+     "id": "392",
+     "status": "done",
+     "evidence": [
+      "r246"
+     ]
+    },
+    {
+     "id": "393",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r406",
+      "r392"
+     ]
+    },
+    {
+     "id": "394",
+     "status": "done",
+     "evidence": [
+      "r247"
+     ]
+    },
+    {
+     "id": "395",
+     "status": "done",
+     "evidence": [
+      "r248"
+     ]
+    },
+    {
+     "id": "396",
+     "status": "done",
+     "evidence": [
+      "r249"
+     ]
+    },
+    {
+     "id": "397",
+     "status": "done",
+     "evidence": [
+      "r250"
+     ]
+    },
+    {
+     "id": "398",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r439",
+      "r438"
+     ]
+    },
+    {
+     "id": "399",
+     "status": "done",
+     "evidence": [
+      "r251"
+     ]
+    },
+    {
+     "id": "400",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r407",
+      "r392"
+     ]
+    },
+    {
+     "id": "401",
+     "status": "partial",
+     "evidence": [
+      "r140",
+      "r172"
+     ]
+    },
+    {
+     "id": "402",
+     "status": "done",
+     "evidence": [
+      "r252"
+     ]
+    },
+    {
+     "id": "403",
+     "status": "done",
+     "evidence": [
+      "r4",
+      "r253"
+     ]
+    },
+    {
+     "id": "404",
+     "status": "done",
+     "evidence": [
+      "r172",
+      "r254"
+     ]
+    },
+    {
+     "id": "405",
+     "status": "done",
+     "evidence": [
+      "r255"
+     ]
+    },
+    {
+     "id": "406",
+     "status": "done",
+     "evidence": [
+      "r140"
+     ]
+    },
+    {
+     "id": "407",
+     "status": "done",
+     "evidence": [
+      "r256"
+     ]
+    },
+    {
+     "id": "408",
+     "status": "done",
+     "evidence": [
+      "r257"
+     ]
+    },
+    {
+     "id": "409",
+     "status": "done",
+     "evidence": [
+      "r258"
+     ]
+    },
+    {
+     "id": "410",
+     "status": "done",
+     "evidence": [
+      "r259"
+     ]
+    },
+    {
+     "id": "411",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r440",
+      "r438"
+     ]
+    },
+    {
+     "id": "412",
+     "status": "done",
+     "evidence": [
+      "r260"
+     ]
+    },
+    {
+     "id": "413",
+     "status": "done",
+     "evidence": [
+      "r261"
+     ]
+    },
+    {
+     "id": "414",
+     "status": "done",
+     "evidence": [
+      "r262"
+     ]
+    },
+    {
+     "id": "415",
+     "status": "done",
+     "evidence": [
+      "r263"
+     ]
+    },
+    {
+     "id": "416",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r408",
+      "r392"
+     ]
+    },
+    {
+     "id": "417",
+     "status": "done",
+     "evidence": [
+      "r264"
+     ]
+    },
+    {
+     "id": "418",
+     "status": "done",
+     "evidence": [
+      "r265"
+     ]
+    },
+    {
+     "id": "419",
+     "status": "done",
+     "evidence": [
+      "r266",
+      "r143",
+      "r337",
+      "r338"
+     ]
+    },
+    {
+     "id": "420",
+     "status": "done",
+     "evidence": [
+      "r267"
+     ]
+    },
+    {
+     "id": "421",
+     "status": "partial",
+     "evidence": [
+      "r17",
+      "r494",
+      "r486"
+     ]
+    },
+    {
+     "id": "422",
+     "status": "done",
+     "evidence": [
+      "r268"
+     ]
+    },
+    {
+     "id": "423",
+     "status": "partial",
+     "evidence": [
+      "r17"
+     ]
+    },
+    {
+     "id": "424",
+     "status": "done",
+     "evidence": [
+      "r269"
+     ]
+    },
+    {
+     "id": "425",
+     "status": "done",
+     "evidence": [
+      "r270"
+     ]
+    },
+    {
+     "id": "426",
+     "status": "done",
+     "evidence": [
+      "r16"
+     ]
+    },
+    {
+     "id": "427",
+     "status": "partial",
+     "evidence": []
+    },
+    {
+     "id": "428",
+     "status": "done",
+     "evidence": [
+      "r271",
+      "r272"
+     ]
+    },
+    {
+     "id": "429",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r409",
+      "r392"
+     ]
+    },
+    {
+     "id": "430",
+     "status": "done",
+     "evidence": [
+      "r273"
+     ]
+    },
+    {
+     "id": "431",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r410",
+      "r392"
+     ]
+    },
+    {
+     "id": "432",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r441",
+      "r438"
+     ]
+    },
+    {
+     "id": "433",
+     "status": "done",
+     "evidence": [
+      "r274"
+     ]
+    },
+    {
+     "id": "434",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r442",
+      "r438"
+     ]
+    },
+    {
+     "id": "435",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r443",
+      "r438"
+     ]
+    },
+    {
+     "id": "436",
+     "status": "done",
+     "evidence": [
+      "r275"
+     ]
+    },
+    {
+     "id": "437",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r450",
+      "r451"
+     ]
+    },
+    {
+     "id": "438",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r452",
+      "r451"
+     ]
+    },
+    {
+     "id": "439",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r453",
+      "r451"
+     ]
+    },
+    {
+     "id": "440",
+     "status": "done",
+     "evidence": [
+      "r276"
+     ]
+    },
+    {
+     "id": "441",
+     "status": "partial",
+     "evidence": [
+      "r2"
+     ]
+    },
+    {
+     "id": "442",
+     "status": "partial",
+     "evidence": [
+      "r318",
+      "r411",
+      "r392"
+     ]
+    },
+    {
+     "id": "443",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r325",
+      "r320"
+     ]
+    },
+    {
+     "id": "444",
+     "status": "done",
+     "evidence": [
+      "r277"
+     ]
+    },
+    {
+     "id": "445",
+     "status": "done",
+     "evidence": [
+      "r278"
+     ]
+    },
+    {
+     "id": "446",
+     "status": "done",
+     "evidence": [
+      "r279"
+     ]
+    },
+    {
+     "id": "447",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r379",
+      "r377"
+     ]
+    },
+    {
+     "id": "448",
+     "status": "done",
+     "evidence": [
+      "r280"
+     ]
+    },
+    {
+     "id": "449",
+     "status": "done",
+     "evidence": [
+      "r281",
+      "r328",
+      "r320"
+     ]
+    },
+    {
+     "id": "450",
+     "status": "done",
+     "evidence": [
+      "r97"
+     ]
+    },
+    {
+     "id": "451",
+     "status": "done",
+     "evidence": [
+      "r282",
+      "r313",
+      "r311"
+     ]
+    },
+    {
+     "id": "452",
+     "status": "done",
+     "evidence": [
+      "r283"
+     ]
+    },
+    {
+     "id": "453",
+     "status": "done",
+     "evidence": [
+      "r284"
+     ]
+    },
+    {
+     "id": "454",
+     "status": "done",
+     "evidence": [
+      "r285"
+     ]
+    },
+    {
+     "id": "455",
+     "status": "done",
+     "evidence": [
+      "r286"
+     ]
+    },
+    {
+     "id": "456",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r376",
+      "r377"
+     ]
+    },
+    {
+     "id": "457",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r378",
+      "r377"
+     ]
+    },
+    {
+     "id": "458",
+     "status": "done",
+     "evidence": [
+      "r287"
+     ]
+    },
+    {
+     "id": "459",
+     "status": "done",
+     "evidence": [
+      "r288"
+     ]
+    },
+    {
+     "id": "460",
+     "status": "done",
+     "evidence": [
+      "r318",
+      "r374",
+      "r375",
+      "r368"
+     ]
+    },
+    {
+     "id": "461",
+     "status": "partial",
+     "evidence": [
+      "r383"
+     ]
+    },
+    {
+     "id": "462",
+     "status": "partial",
+     "evidence": [
+      "r383"
+     ]
+    },
+    {
+     "id": "463",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r296",
+      "r297",
+      "r298"
+     ]
+    },
+    {
+     "id": "464",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r296",
+      "r299"
+     ]
+    },
+    {
+     "id": "465",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r296"
+     ]
+    },
+    {
+     "id": "466",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r296",
+      "r300"
+     ]
+    },
+    {
+     "id": "467",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r296",
+      "r301"
+     ]
+    },
+    {
+     "id": "468",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r301",
+      "r302"
+     ]
+    },
+    {
+     "id": "469",
+     "status": "done",
+     "evidence": [
+      "r289",
+      "r290"
+     ]
+    },
+    {
+     "id": "470",
+     "status": "done",
+     "evidence": [
+      "r309",
+      "r307"
+     ]
+    },
+    {
+     "id": "471",
+     "status": "done",
+     "evidence": [
+      "r291",
+      "r292"
+     ]
+    },
+    {
+     "id": "472",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r296",
+      "r301"
+     ]
+    },
+    {
+     "id": "473",
+     "status": "done",
+     "evidence": [
+      "r283",
+      "r293"
+     ]
+    },
+    {
+     "id": "474",
+     "status": "done",
+     "evidence": [
+      "r294",
+      "r295",
+      "r296",
+      "r299",
+      "r300"
+     ]
+    },
+    {
+     "id": "475",
+     "status": "done",
+     "evidence": [
+      "r303"
+     ]
+    },
+    {
+     "id": "476",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r296",
+      "r297",
+      "r304"
+     ]
+    },
+    {
+     "id": "477",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r296",
+      "r297",
+      "r304"
+     ]
+    },
+    {
+     "id": "478",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r296",
+      "r298",
+      "r305"
+     ]
+    },
+    {
+     "id": "479",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r296"
+     ]
+    },
+    {
+     "id": "480",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r296",
+      "r306"
+     ]
+    },
+    {
+     "id": "481",
+     "status": "partial",
+     "evidence": [
+      "r368"
+     ]
+    },
+    {
+     "id": "482",
+     "status": "partial",
+     "evidence": []
+    },
+    {
+     "id": "483",
+     "status": "done",
+     "evidence": [
+      "r350",
+      "r348"
+     ]
+    },
+    {
+     "id": "484",
+     "status": "done",
+     "evidence": [
+      "r351",
+      "r348"
+     ]
+    },
+    {
+     "id": "485",
+     "status": "done",
+     "evidence": [
+      "r353",
+      "r348"
+     ]
+    },
+    {
+     "id": "486",
+     "status": "done",
+     "evidence": [
+      "r347",
+      "r348"
+     ]
+    },
+    {
+     "id": "487",
+     "status": "partial",
+     "evidence": [
+      "r12",
+      "r1"
+     ]
+    },
+    {
+     "id": "488",
+     "status": "partial",
+     "evidence": []
+    },
+    {
+     "id": "489",
+     "status": "partial",
+     "evidence": []
+    },
+    {
+     "id": "490",
+     "status": "partial",
+     "evidence": []
+    },
+    {
+     "id": "491",
+     "status": "partial",
+     "evidence": []
+    },
+    {
+     "id": "492",
+     "status": "partial",
+     "evidence": []
+    },
+    {
+     "id": "493",
+     "status": "partial",
+     "evidence": []
+    },
+    {
+     "id": "494",
+     "status": "done",
+     "evidence": [
+      "r349",
+      "r348"
+     ]
+    },
+    {
+     "id": "495",
+     "status": "partial",
+     "evidence": []
+    },
+    {
+     "id": "496",
+     "status": "done",
+     "evidence": [
+      "r295",
+      "r296"
+     ]
+    },
+    {
+     "id": "497",
+     "status": "done",
+     "evidence": [
+      "r355",
+      "r348"
+     ]
+    },
+    {
+     "id": "498",
+     "status": "done",
+     "evidence": [
+      "r352",
+      "r348"
+     ]
+    },
+    {
+     "id": "499",
+     "status": "done",
+     "evidence": [
+      "r354",
+      "r348"
+     ]
+    },
+    {
+     "id": "500",
+     "status": "partial",
+     "evidence": [
+      "r12"
+     ]
+    }
+   ],
+   "refs": {
+    "r1": "test:tests/mission/dispatchCap.test.js#eight run freely; the ninth is denied with a short reason",
+    "r2": "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[339-340,420] integrated verification runs on the combined candidate through bin/ukit",
+    "r3": "test:tests/mission/w54StopNested.test.js#the goal identity is the same for dispatch, background shell job",
+    "r4": "test:tests/mission/ownerStopTask.test.js#the mission hook denies a new subagent (foreground too) under a standing journal STOP",
+    "r5": "test:tests/mission/ownerStopTask.test.js#a STOP recorded while the dispatch waits for the mission lock refuses that dispatch",
+    "r6": "test:tests/mission/v5LifecycleReassess.test.js#independent ready branch (declared after) proceeds while a dependency job runs",
+    "r7": "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[325-327,333] the dependent starts only after the contract is ready; the independent branch is offered while the owner runs",
+    "r8": "test:tests/mission/dispatchSchedule.test.js#overlapping declared files are denied naming the owner; disjoint files proceed",
+    "r9": "test:tests/mission/dispatchSchedule.test.js#a second heavy dispatch is denied while the first runs; normal ones are unaffected; end frees it",
+    "r10": "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[328-329] independent and owner dispatches overlap",
+    "r11": "test:tests/cli/missionDispatch.test.js#honours orchestration.maxConcurrentSubagents from config",
+    "r12": "commit:e25f1765",
+    "r13": "test:tests/mission/dispatchSlotRace.test.js#racers at cap-1 running admit exactly",
+    "r14": "test:tests/mission/dispatchCap.test.js#a spooled dispatch.end frees its slot before the next start counts",
+    "r15": "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[321-324] conflicting edits of one shared contract get exactly one owner",
+    "r16": "test:tests/e2e/journeys/v5AcceptanceA.test.js#the 9th concurrent dispatch is denied; ending one frees the slot",
+    "r17": "commit:106209be",
+    "r18": "test:tests/mission/dispatchCap.test.js#config clamps to 1..8 and parallel default never exceeds it",
+    "r19": "test:tests/mission/dispatchCap.test.js#host async launch ack (no run_in_background) holds the slot until the task-notification",
+    "r20": "test:tests/mission/dispatchCap.test.js#a denied dispatch holds no slot; a replayed hook is not flagged",
+    "r21": "test:tests/mission/w81SlotIdentity.test.js#a codex adapter limit of 3 denies the fourth",
+    "r22": "test:tests/mission/w81SlotIdentity.test.js#resolveEffectiveCap keeps a lower per-host limit",
+    "r23": "test:tests/e2e/journeys/w81InstalledConsumerB.test.js#canonical worker launcher and host limits",
+    "r24": "test:tests/mission/w81InstalledPathA.test.js#effective concurrency: orchestration.maxConcurrentSubagents",
+    "r25": "test:tests/mission/w81SlotIdentity.test.js#a capability change between two admissions",
+    "r26": "test:tests/mission/w81ProvenanceC.test.js#effective concurrency: job result",
+    "r27": "test:tests/mission/w81ProvenanceB.test.js#effective concurrency: a cold reader",
+    "r28": "test:tests/mission/w81OwnershipC.test.js#effective concurrency: a launch is ready",
+    "r29": "test:tests/mission/w81SemanticsB.test.js#worker launcher and host limits: corrupt",
+    "r30": "test:tests/mission/w54StopRecovery.test.js#deadline passed without a result",
+    "r31": "test:tests/mission/w81MetricsAccounting.test.js#effective concurrency: an over-cap refusal",
+    "r32": "test:tests/mission/w81SemanticsA.test.js#effective concurrency: an over-cap launch",
+    "r33": "test:tests/mission/w54SlotLedger.test.js#in-flight work stays attributed to the controller generation",
+    "r34": "test:tests/mission/w54SlotLedger.test.js#a replayed start of the same tool use id records one dispatch",
+    "r35": "test:tests/mission/dispatchSlotRace.test.js#racing from empty at cap 2 admits exactly 2",
+    "r36": "test:tests/mission/w81SlotIdentity.test.js#binds root goal, task, parent agent, candidate, worktree",
+    "r37": "test:tests/mission/w81SlotIdentity.test.js#nested launch names its parent",
+    "r38": "test:tests/mission/w54SlotLedger.test.js#reconciles a lost ack against host activity",
+    "r39": "test:tests/mission/w54SlotLedger.test.js#a stop-requested child keeps its slot",
+    "r40": "test:tests/mission/w54SlotLedger.test.js#after takeover a stale controller generation cannot acquire a slot",
+    "r41": "test:tests/mission/w54Readiness.test.js#each event keeps its own source",
+    "r42": "test:tests/mission/w81ProvenanceB.test.js#worker ledger effect waits",
+    "r43": "test:tests/mission/w54Readiness.test.js#host differences are preserved",
+    "r44": "test:tests/mission/w81OwnershipA.test.js#task worker ledger: the ledger",
+    "r45": "test:tests/e2e/journeys/w81InstalledConsumerC.test.js#replay-safe slot accounting: an admitted omp sibling",
+    "r46": "test:tests/mission/w54Readiness.test.js#a candidate change never frees slots",
+    "r47": "test:tests/mission/w54Readiness.test.js#a worker result bound to a superseded candidate is stale",
+    "r48": "test:tests/mission/w81InvalidationB.test.js#worker ledger: hands off",
+    "r49": "test:tests/cli/missionDispatch.test.js#refuses the 9th concurrent dispatch with exit 1, and admits one after an end",
+    "r50": "test:tests/mission/w81InstalledPathA.test.js#replay-safe slot accounting",
+    "r51": "test:tests/mission/w153ReadyDirty.test.js#the ready queue never lists",
+    "r52": "test:tests/orchestration/mainTierLane.test.js#Tier 2 main: tiny-fix (lite, disallow) stays inline",
+    "r53": "test:tests/mission/w54Readiness.test.js#readiness follows authorization, resources and jobs",
+    "r54": "test:tests/mission/w81PlanStatesB.test.js#admits the next ready dispatch once a slot frees",
+    "r55": "test:tests/mission/w81MetricsAccounting.test.js#work decomposition: two admitted runs",
+    "r56": "test:tests/mission/w81SemanticsA.test.js#work decomposition and readiness: invalid",
+    "r57": "test:tests/mission/w81DecisionBindingA.test.js#readiness decomposition keeps the admitting",
+    "r58": "test:tests/mission/w81MetricsAccounting.test.js#work decomposition trigger and effect",
+    "r59": "test:tests/mission/w81SemanticsA.test.js#work decomposition and readiness",
+    "r60": "test:tests/mission/w54Readiness.test.js#a launch decision records the task, its revision and the candidate",
+    "r61": "test:tests/mission/w81DecisionBindingB.test.js#readiness work: unreadable",
+    "r62": "test:tests/mission/w81OwnershipA.test.js#work decomposition and readiness: publish",
+    "r63": "test:tests/mission/w81InvalidationA.test.js#ready queue: unchanged",
+    "r64": "test:tests/mission/w81ProvenanceA.test.js#ready queue change keeps",
+    "r65": "test:tests/mission/w81ProvenanceA.test.js#ready queue: results",
+    "r66": "test:tests/mission/w54Readiness.test.js#BA, Tester, Implement and QC run only where separation helps",
+    "r67": "test:tests/mission/w54Readiness.test.js#the Director picks a supported combination",
+    "r68": "test:tests/mission/dispatchCap.test.js#three workload classes: read → lite, implement+test → code, high-risk → smart/high",
+    "r69": "test:tests/e2e/journeys/v5AcceptanceA.test.js#each dispatch record carries its own lane and effort",
+    "r70": "test:tests/mission/w103ScopedWorkerSource.test.js#additional authorized source is reachable on demand",
+    "r71": "test:tests/handoff/cycle7/test-selection-policy.test.mjs#reviewer independence clauses survive",
+    "r72": "test:tests/mission/w81InvalidationB.test.js#director handoff: hands off",
+    "r73": "test:tests/e2e/journeys/w81InstalledConsumerB.test.js#Director routing and bounded handoff",
+    "r74": "test:tests/mission/w81InstalledPathA.test.js#the Claude payload records subagent type",
+    "r75": "test:tests/mission/w81InvalidationB.test.js#director routing: candidate change",
+    "r76": "test:tests/mission/w81ProvenanceC.test.js#assignment packets: job result",
+    "r77": "test:tests/mission/w81ProvenanceB.test.js#assignment packets: a cold reader",
+    "r78": "test:tests/mission/w81OwnershipC.test.js#roles, lanes and assignment packets: dependencies",
+    "r79": "test:tests/mission/w81SemanticsB.test.js#Director routing and bounded handoff: corrupt",
+    "r80": "test:tests/mission/w81DecisionBindingB.test.js#assignment packet failure: retry",
+    "r81": "test:tests/mission/w81MetricsAccounting.test.js#roles and assignment packets: every scheduler refusal",
+    "r82": "test:tests/mission/w81SemanticsA.test.js#roles, lanes and assignment packets: a dispatch end",
+    "r83": "test:tests/mission/dispatchCap.test.js#advises (never blocks) when a risky lane gets a lower-tier model",
+    "r84": "test:tests/orchestration/w103WriterBoundary.test.js#records the base revision and the authorized dirty content",
+    "r85": "test:tests/orchestration/w103WriterBoundary.test.js#assigns a real linked git worktree",
+    "r86": "test:tests/handoff/worktreeAllocationPolicy.test.mjs#existing paths, symlink parents and delegated claims refuse before git allocation",
+    "r87": "test:tests/handoff/cycle97/landing.test.mjs#case 3a — tracked-dirty destination is refused",
+    "r88": "test:tests/orchestration/w103LandCleanup.test.js#an edit to the source after the tested snapshot invalidates cleanup",
+    "r89": "test:tests/orchestration/w103LandCleanup.test.js#the receipt snapshot tree equals the tree of the committed source",
+    "r90": "test:tests/orchestration/w103LandCleanup.test.js#keeps the task worktree when its output was never preserved",
+    "r91": "test:tests/orchestration/w103LandCleanup.test.js#removes only the task-owned worktree after its output is preserved",
+    "r92": "test:tests/e2e/journeys/w81InstalledConsumerC.test.js#worktree isolation: the Claude payload cwd",
+    "r93": "test:tests/handoff/cycle97/landing.test.mjs#case 8d — race: authority granted between the early check and the mutation is honoured",
+    "r94": "test:tests/handoff/cycle97/landing.test.mjs#case 5a — source head drift is refused without mutation",
+    "r95": "test:tests/handoff/cycle97/landing.test.mjs#case 5b — destination head drift is refused without mutation",
+    "r96": "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[334-336] outputs integrate in dependency order and the combined candidate uses the FINAL contract",
+    "r97": "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[337-338] changing the contract input re-evaluates the dependent and keeps the independent evidence",
+    "r98": "test:tests/mission/w54StopRecovery.test.js#conflicting replayed result",
+    "r99": "test:tests/mission/w54StopRecovery.test.js#outside the requested scope",
+    "r100": "test:tests/mission/w81DecisionBindingA.test.js#shared contract integration keeps the admitting",
+    "r101": "test:tests/mission/w81SemanticsA.test.js#shared contracts and integration order",
+    "r102": "test:tests/mission/w81DecisionBindingA.test.js#shared contract decision keeps task",
+    "r103": "test:tests/mission/w81DecisionBindingB.test.js#contract integration: unreadable",
+    "r104": "test:tests/mission/w81OwnershipA.test.js#shared contracts and integration order: publish",
+    "r105": "test:tests/mission/w54SlotLedger.test.js#a heavy background shell of the primary agent occupies the heavy budget",
+    "r106": "test:tests/scripts/testBatchesWorkers.test.js#memory fallback: predicted top-N RSS above target splits batch",
+    "r107": "test:tests/scripts/testBatchesVerdict.test.js#bounded memory wait: resumes when memory recovers",
+    "r108": "test:tests/mission/w81PlanStatesA.test.js#resource-pressure result from another candidate",
+    "r109": "test:tests/mission/w81InvalidationB.test.js#resource pressure: hands off",
+    "r110": "test:tests/e2e/journeys/w81InstalledConsumerB.test.js#actual subprocess pressure",
+    "r111": "test:tests/mission/dispatchSchedule.test.js#ukit mission dispatch start enforces both rules and schedule-report prints them",
+    "r112": "test:tests/mission/w81InvalidationB.test.js#resource pressure: candidate change",
+    "r113": "test:tests/mission/w81ProvenanceC.test.js#heavy-job budgeting: job result",
+    "r114": "test:tests/mission/w81ProvenanceB.test.js#heavy-job budgeting: a cold reader",
+    "r115": "test:tests/mission/w81OwnershipC.test.js#heavy-job budgeting: a heavy launch",
+    "r116": "test:tests/mission/w81SemanticsB.test.js#CPU, RAM, disk and subprocess pressure",
+    "r117": "test:tests/mission/w81DecisionBindingB.test.js#heavy job failure: retry",
+    "r118": "test:tests/mission/w81MetricsAccounting.test.js#heavy-job budgeting: a real heavy-cap refusal",
+    "r119": "test:tests/mission/w81SemanticsA.test.js#heavy-job budgeting: a second job",
+    "r120": "test:tests/scripts/testBatchesVerdict.test.js#PASS only when every inventory id is reported and nothing failed",
+    "r121": "test:tests/scripts/w54BatchProof.test.js#plan inventories every file and case",
+    "r122": "test:tests/scripts/testBatchesWorkers.test.js#heavy files stay isolated and serial",
+    "r123": "test:tests/scripts/w54BatchProof.test.js#the run manifest keeps each batch grouping",
+    "r124": "test:tests/scripts/w54BatchProof.test.js#each batch carries its own genuine process exit",
+    "r125": "test:tests/scripts/testBatchesVerdict.test.js#collects failures and setup errors from every batch, not just the last",
+    "r126": "test:tests/scripts/testBatchesVerdict.test.js#a crashed batch makes the run INCOMPLETE even if the last batch passed",
+    "r127": "test:tests/mission/w103ResourceBounds.test.js#evidence for a superseded candidate",
+    "r128": "test:tests/mission/w81InvalidationA.test.js#result aggregation: unchanged",
+    "r129": "test:tests/mission/w81ProvenanceA.test.js#test runner change keeps",
+    "r130": "test:tests/mission/w81ProvenanceA.test.js#test runner aggregation: results",
+    "r131": "test:tests/mission/w81ProvenanceB.test.js#result aggregation effect waits",
+    "r132": "test:tests/mission/w81MetricsAccounting.test.js#platform differences",
+    "r133": "test:tests/mission/w81SemanticsB.test.js#test runner and result aggregation: UNKNOWN",
+    "r134": "test:tests/mission/w81OwnershipA.test.js#heavy suite slot names its owner",
+    "r135": "test:tests/e2e/journeys/w81InstalledConsumerC.test.js#sequential batching and aggregate proof",
+    "r136": "test:tests/mission/w81OwnershipB.test.js#test runner and aggregation: same-file",
+    "r137": "test:tests/mission/w81InvalidationA.test.js#constrained RAM cases:",
+    "r138": "test:tests/mission/w81PlanStatesA.test.js#test-suite runner result from another candidate",
+    "r139": "test:tests/mission/w81InvalidationB.test.js#result aggregation: hands off",
+    "r140": "test:tests/mission/ownerStopEngines.test.js#blocks the stopped session and its subagent with no route-state marker; others pass",
+    "r141": "test:tests/mission/w54StopNested.test.js#the STOP names only owned active work",
+    "r142": "test:tests/handoff/claimCycleFencing.test.mjs#same-owner older-cycle acquire is denied and stale heartbeat is fenced",
+    "r143": "test:tests/handoff/claimCycleFencing.test.mjs#late old-cycle release cannot delete the newer-cycle claim",
+    "r144": "test:tests/mission/w54StopNested.test.js#a late result after STOP is kept on its originating job",
+    "r145": "test:tests/mission/ownerStopEngines.test.js#only an explicit resume order lifts the refusal",
+    "r146": "test:tests/mission/w54StopRecovery.test.js#exact recovery ladder",
+    "r147": "test:tests/mission/w54StopNested.test.js#STOP keeps supported input semantics",
+    "r148": "test:tests/mission/w54StopRecovery.test.js#admitted before a takeover",
+    "r149": "test:tests/mission/w54StopRecovery.test.js#STOP records its trigger",
+    "r150": "test:tests/orchestration/w103SlotAccounting.test.js#a replayed start does not restart the original slot",
+    "r151": "test:tests/orchestration/w103SlotAccounting.test.js#a slot older than the stale window is not counted",
+    "r152": "test:tests/orchestration/w103SlotAccounting.test.js#an over-cap denial and a stale replay never touch another session",
+    "r153": "test:tests/mission/w54StopRecovery.test.js#task revision and candidate",
+    "r154": "test:tests/mission/w54StopRecovery.test.js#cannot observe or kill",
+    "r155": "test:tests/mission/w54StopRecovery.test.js#validation happens before the downstream effect",
+    "r156": "test:tests/bench/dispatchOverlap.test.js#counts eight overlapping dispatches and excludes an over-cap denial",
+    "r157": "test:tests/mission/w81SlotIdentity.test.js#records the controlling bound on every slot record",
+    "r158": "test:tests/mission/w54StopNested.test.js#a ninth request is denied, then admitted once a slot opens",
+    "r159": "test:tests/mission/w54Readiness.test.js#effective concurrency caps not in the journal stay UNKNOWN",
+    "r160": "test:tests/mission/w81InvalidationA.test.js#host limit input change keeps",
+    "r161": "test:tests/mission/w81OwnershipB.test.js#killed dispatch no longer counts",
+    "r162": "test:tests/mission/w54Readiness.test.js#a launch captures candidate, host engine, inputs and the terminal result",
+    "r163": "test:tests/mission/w81OwnershipC.test.js#worker launcher and host limits",
+    "r164": "test:tests/mission/w81OwnershipB.test.js#one primary plus at most eight",
+    "r165": "test:tests/bench/dispatchOverlap.test.js#sequential dispatches never reach a peak above one",
+    "r166": "test:tests/mission/w81DiagnosticsA.test.js#one primary plus at most eight",
+    "r167": "test:tests/mission/w81DiagnosticsB.test.js#effective concurrency: same workload",
+    "r168": "test:tests/orchestration/w103SlotAccounting.test.js#a duplicated end acknowledgement frees exactly one slot",
+    "r169": "test:tests/orchestration/w103SlotAccounting.test.js#a lost acknowledgement leaves the slot held",
+    "r170": "test:tests/orchestration/w103SlotAccounting.test.js#a replayed start for a running id reserves no second slot",
+    "r171": "test:tests/orchestration/w103SlotAccounting.test.js#nested launches count in the same aggregate",
+    "r172": "test:tests/mission/goalJobs.test.js#replayed launch and duplicate notification are idempotent",
+    "r173": "test:tests/mission/ompBackgroundJobs.test.js#replayed end and duplicate start do not double-apply",
+    "r174": "test:tests/mission/w54SlotLedger.test.js#ack loss after host acceptance",
+    "r175": "test:tests/mission/w54StopNested.test.js#a nested start with one free slot is admitted",
+    "r176": "test:tests/mission/w54StopNested.test.js#a rejoining session sees the existing root and nested children",
+    "r177": "test:tests/mission/w54SlotLedger.test.js#recovered occupancy from a cold rebuild",
+    "r178": "test:tests/mission/w54Readiness.test.js#a requirement change before integration flags",
+    "r179": "test:tests/mission/w54StopRecovery.test.js#background launch is not a result",
+    "r180": "test:tests/mission/w81DiagnosticsA.test.js#task worker ledger: a refused same-file",
+    "r181": "test:tests/mission/w54Readiness.test.js#a slot with no recorded end is reported as UNKNOWN end",
+    "r182": "test:tests/mission/w54Readiness.test.js#valid unaffected state stays usable after a candidate change",
+    "r183": "test:tests/mission/w54SlotLedger.test.js#after the resume path (cache dropped)",
+    "r184": "test:tests/mission/w54Readiness.test.js#a denied launch records its candidate, inputs and the denial reason",
+    "r185": "test:tests/mission/w81OwnershipC.test.js#task worker ledger and operation",
+    "r186": "test:tests/mission/w81OwnershipB.test.js#reservations reconcile",
+    "r187": "test:tests/mission/w54SlotLedger.test.js#discriminates a partial implementation",
+    "r188": "test:tests/mission/w54SlotLedger.test.js#a double end frees one slot only",
+    "r189": "test:tests/mission/w54Readiness.test.js#discovery, implementation and verification assignments are prepared independent",
+    "r190": "test:tests/mission/scheduleEvidence.test.js#queue wait from a denial to its owner ending is reported",
+    "r191": "test:tests/mission/w81PlanStatesB.test.js#offers an independent milestone as useful work while a job runs",
+    "r192": "test:tests/mission/w54StopRecovery.test.js#cannot reach a passing outcome",
+    "r193": "test:tests/mission/w54StopRecovery.test.js#corrective change proof",
+    "r194": "test:tests/mission/w81InstalledPathA.test.js#work decomposition and readiness: the installed prompt hook",
+    "r195": "test:tests/mission/w81PlanStatesB.test.js#a task marked done without evidence stays unverified",
+    "r196": "test:tests/mission/w81DiagnosticsA.test.js#dependency graph and ready queue: the ready line",
+    "r197": "test:tests/mission/w81InstalledPathB.test.js#after a corrupt graph.json",
+    "r198": "test:tests/mission/w81PlanStatesA.test.js#work decomposition and readiness: UNKNOWN result refused",
+    "r199": "test:tests/mission/w81OwnershipB.test.js#second resume without a new stop",
+    "r200": "test:tests/mission/w81SemanticsB.test.js#useful overlap: completed",
+    "r201": "test:tests/mission/w81OwnershipC.test.js#dependency graph and ready queue",
+    "r202": "test:tests/mission/dispatchCap.test.js#records observed vs requested model on dispatch end",
+    "r203": "test:tests/orchestration/delegationOrderRouting.test.js#real prompt: playbook + delegation required",
+    "r204": "test:tests/mission/w103ScopedWorkerSource.test.js#a worker rebound to the same task later still gets one bounded excerpt",
+    "r205": "test:tests/mission/w103ScopedWorkerSource.test.js#two parallel workers each receive only their own requirement",
+    "r206": "test:tests/mission/w81InvalidationC.test.js#assignment packets: keeps the error",
+    "r207": "test:tests/mission/w81InstalledPathA.test.js#an omp task batch becomes one dispatch",
+    "r208": "test:tests/mission/w81PlanStatesB.test.js#a dispatched background assignment holds the closure open",
+    "r209": "test:tests/mission/w81DiagnosticsA.test.js#Director routing and bounded handoff: guard",
+    "r210": "test:tests/mission/w81InstalledPathB.test.js#an owner STOP prompt denies",
+    "r211": "test:tests/mission/w81PlanStatesA.test.js#roles, lanes and assignment packets: UNKNOWN result refused",
+    "r212": "test:tests/mission/w81InvalidationA.test.js#routing input change keeps",
+    "r213": "test:tests/orchestration/w153LandVerify.test.js#the receipt binds the worker directory",
+    "r214": "test:tests/handoff/cycle97/landing.test.mjs#case 3c — an unrelated untracked destination file is tolerated and untouched",
+    "r215": "test:tests/orchestration/w103LandCleanup.test.js#a dry run inspects cleanup eligibility",
+    "r216": "test:tests/orchestration/w103LandCleanup.test.js#apply leaves unrelated user files",
+    "r217": "test:tests/mission/w81InvalidationC.test.js#worktree isolation: inapplicable",
+    "r218": "test:tests/mission/w81PlanStatesB.test.js#worktree isolation: a merge receipt for another worktree",
+    "r219": "test:tests/mission/w81InvalidationC.test.js#worktree isolation: keeps the error",
+    "r220": "test:tests/mission/w81InstalledPathA.test.js#worktree isolation: the launch cwd",
+    "r221": "test:tests/mission/w81PlanStatesB.test.js#a worktree merge with an intent but no receipt is reconciled",
+    "r222": "test:tests/e2e/journeys/w81InstalledConsumerA.test.js#one canonical shared update then dependent work",
+    "r223": "test:tests/mission/w81SemanticsC.test.js#one canonical shared update",
+    "r224": "test:tests/mission/w81InvalidationC.test.js#shared contracts: inapplicable",
+    "r225": "test:tests/mission/w81PlanStatesB.test.js#shared contracts: a receipt for a different contract revision",
+    "r226": "test:tests/mission/w81InvalidationC.test.js#integration order: keeps the error",
+    "r227": "test:tests/mission/w81InstalledPathA.test.js#shared contracts and integration order: a same-file writer",
+    "r228": "test:tests/e2e/journeys/v5AcceptanceA10.test.js#[330-332] the memory-heavy job is admitted under its own budget, isolated and serial although workers > 1",
+    "r229": "test:tests/mission/w54SlotLedger.test.js#slot and heavy counts are independent",
+    "r230": "test:tests/mission/w81MetricsAccounting.test.js#expected observation before output",
+    "r231": "test:tests/mission/w81SemanticsA.test.js#heavy-job budgeting",
+    "r232": "test:tests/mission/w81DiagnosticsB.test.js#heavy-job budgeting: an earlier",
+    "r233": "test:tests/e2e/journeys/w81InstalledConsumerA.test.js#free capacity does not launch ineligible heavy jobs",
+    "r234": "test:tests/mission/w54Readiness.test.js#the heavy refusal names the cap requirement and its remaining dependency",
+    "r235": "test:tests/mission/w81InstalledPathB.test.js#heavyJobCap 1 denies",
+    "r236": "test:tests/mission/w81InvalidationC.test.js#heavy-job budgeting: inapplicable",
+    "r237": "test:tests/mission/w81PlanStatesB.test.js#heavy-job budgeting: a heavy run that executed a narrower scope",
+    "r238": "test:tests/mission/w54SlotLedger.test.js#free worker capacity does not admit an ineligible heavy job",
+    "r239": "test:tests/mission/w81InvalidationC.test.js#heavy-job budgeting: keeps the error",
+    "r240": "test:tests/scripts/w54BatchProof.test.js#a controlled failure in the second of two batches",
+    "r241": "test:tests/scripts/w54BatchProof.test.js#an expected skip is accounted while the executed membership",
+    "r242": "test:tests/scripts/w54BatchProof.test.js#an interrupted batch keeps the run INCOMPLETE",
+    "r243": "test:tests/mission/w81DiagnosticsB.test.js#sequential batching: same workload",
+    "r244": "test:tests/mission/w81DiagnosticsB.test.js#constrained RAM cases: caps",
+    "r245": "test:tests/mission/w81SemanticsC.test.js#sequential batching and aggregate proof",
+    "r246": "test:tests/mission/w81DiagnosticsB.test.js#sequential batching: an earlier",
+    "r247": "test:tests/e2e/journeys/w81InstalledConsumerA.test.js#equivalent required cases and reliable failure",
+    "r248": "test:tests/mission/w81SemanticsC.test.js#required cases under constrained RAM",
+    "r249": "test:tests/mission/w81InstalledPathB.test.js#a codex host limit bounds",
+    "r250": "test:tests/mission/w81InvalidationC.test.js#sequential batching: inapplicable",
+    "r251": "test:tests/mission/w81PlanStatesB.test.js#sequential batching: an aggregate receipt covering fewer batches",
+    "r252": "test:tests/mission/w54StopNested.test.js#stops a root with active nested work",
+    "r253": "test:tests/mission/ownerStopTask.test.js#a stop-requested background job ends cancelled when its notification arrives",
+    "r254": "test:tests/mission/ownerStopEngines.test.js#a background job started before STOP ends cancelled on its late omp result; replay is a no-op",
+    "r255": "test:tests/mission/w54SlotLedger.test.js#an acknowledged worker is recovered across a controlled reconnect",
+    "r256": "test:tests/mission/w54SlotLedger.test.js#a valid resume after STOP launches no duplicate job",
+    "r257": "test:tests/mission/w54StopNested.test.js#discriminates STOP, failure and takeover",
+    "r258": "test:tests/mission/w54SlotLedger.test.js#counts operations under STOP, failure and takeover",
+    "r259": "test:tests/mission/w81DiagnosticsA.test.js#stale scheduling cannot overcount",
+    "r260": "test:tests/mission/w81DiagnosticsB.test.js#CLI compare prints n/a",
+    "r261": "test:tests/mission/w81DiagnosticsB.test.js#stale scheduling: caps",
+    "r262": "test:tests/mission/w81SemanticsC.test.js#STOP, failure and controlled takeover",
+    "r263": "test:tests/mission/w81DiagnosticsB.test.js#STOP, failure and takeover: an earlier",
+    "r264": "test:tests/e2e/journeys/w81InstalledConsumerA.test.js#stale scheduling cannot overcount",
+    "r265": "test:tests/mission/w81SemanticsC.test.js#stale scheduling cannot overcount",
+    "r266": "test:tests/handoff/claimCycleFencing.test.mjs#legacy unstamped active claim is protected",
+    "r267": "test:tests/mission/w81InvalidationC.test.js#STOP and takeover: inapplicable",
+    "r268": "test:tests/bench/w153ParallelLevels.test.js#levels 1, 4 and 8 launch",
+    "r269": "test:tests/bench/w153ParallelLevels.test.js#a slower higher level names",
+    "r270": "test:tests/bench/w153ParallelLevels.test.js#the comparison is equivalent only when",
+    "r271": "test:tests/mission/w81MetricsAccounting.test.js#overlap and total verified time",
+    "r272": "test:tests/mission/w81SemanticsB.test.js#overlap and total verified time: killed",
+    "r273": "test:tests/mission/w81OwnershipB.test.js#actual overlap and total verified time",
+    "r274": "test:tests/mission/w81DiagnosticsA.test.js#actual overlap and total verified time",
+    "r275": "test:tests/mission/w81DiagnosticsB.test.js#overlap and total time: caps",
+    "r276": "test:tests/e2e/journeys/w81InstalledConsumerA.test.js#actual overlap and total verified time",
+    "r277": "test:tests/e2e/journeys/w81InstalledConsumerD.test.js#re-running ukit install keeps the existing mission journal",
+    "r278": "test:tests/e2e/journeys/w81InstalledConsumerA.test.js#installed mission runtime equals template_project file by file",
+    "r279": "test:tests/e2e/journeys/w81InstalledConsumerE.test.js#environment, invocation, expected and observed result",
+    "r280": "test:tests/mission/w81PlanStatesA.test.js#keeps a review run on an earlier worker candidate",
+    "r281": "test:tests/mission/evidenceBinding.test.js#modifying one covered file invalidates only that AC",
+    "r282": "test:tests/mission/plan.test.js#owner STOP prevents further execution and survives resume",
+    "r283": "test:tests/mission/plan-boundaries.test.js#a mutation with intent but no receipt is UNKNOWN: reconcile, never replay",
+    "r284": "test:tests/mission/w81PlanStatesA.test.js#keeps active, failed, waiting, blocked and verified",
+    "r285": "test:tests/mission/w54Readiness.test.js#independent eligible verification continues while a job gating",
+    "r286": "test:tests/e2e/journeys/w81InstalledConsumerD.test.js#removing it disables the hook path",
+    "r287": "test:tests/e2e/journeys/w81InstalledConsumerE.test.js#corrupt config keeps the installed hook",
+    "r288": "test:tests/mission/w81PlanStatesA.test.js#gives the exact next safe condition in the rendered next step",
+    "r289": "test:tests/mission/w103PlanReadiness.test.js#existing grant is reused",
+    "r290": "test:tests/mission/w103PlanReadiness.test.js#grant recorded for another version",
+    "r291": "test:tests/mission/w103PlanReadiness.test.js#changed candidate marks",
+    "r292": "test:tests/mission/w103PlanReadiness.test.js#changed intended channel",
+    "r293": "test:tests/mission/plan.test.js#resume reconciles actual state and never repeats publication",
+    "r294": "test:tests/mission/plan-boundaries.test.js#registry presence is not artifact verification",
+    "r295": "doc:docs/release/evidence/v5-delivery-5.2.56-2026-12-14.json",
+    "r296": "commit:6856e1291b8b8003325f0945ccd6eed774ad436a",
+    "r297": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-simple.json",
+    "r298": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-simple.json",
+    "r299": "test:tests/scripts/verifyReleaseSourceParity.test.js#passes when the local tag, the origin tag and GitHub Latest all name the candidate",
+    "r300": "test:tests/scripts/verifyReleasePostPublish.test.js#passes when version, latest dist-tag and tarball integrity all match the candidate",
+    "r301": "test:tests/release/publishGuard.test.js#passes a verified, independently APPROVED candidate with no owner authorization",
+    "r302": "doc:PROJECT_IMPORTANT.md",
+    "r303": "test:tests/release/stagedReleaseConflict.test.js#existing version with different integrity and no intent is a precise conflict, never published over",
+    "r304": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-fresh-darwin-arm64-spaced.json",
+    "r305": "doc:docs/release/registry-consumer-evidence/local-5.2.56-registry-consumer-darwin-arm64-spaced.json",
+    "r306": "test:tests/mission/a38ReleaseProofKinds.test.js#a consumer-named requirement stays open until consumer proof is recorded",
+    "r307": "doc:docs/release/evidence/v5-batch20-test-mapping.json",
+    "r308": "test:tests/mission/w153Admission.test.js#a lower host limit applied mid-run denies new children until enough finish, then scheduling resumes",
+    "r309": "test:tests/mission/w95PlanAuthority.test.js#a missing grant parks only the release milestone; independent preparation and verification still proceed",
+    "r310": "test:tests/mission/v5ControlsTogether.test.js#grant, STOP, bound worktree and operator publish control each hold in the same mission",
+    "r311": "doc:docs/release/evidence/v5-batch21-closures.json",
+    "r312": "test:tests/trace/b21/v5-04-concurrent-ownership.test.js#[V5-04:136][V5-04:142] racing write dispatches that all declare the shared config file admit exactly one owner, the rest are refused naming that owner, disjoint files run in parallel, and the next writer is admitted only after the owner ends",
+    "r313": "test:tests/trace/b21/v5-09-stop-controller.test.js#[V5-04:451] STOP-like system or notification text does not stop the task, the owner STOP does, and an explicit resume restores eligibility on the same goal",
+    "r314": "doc:docs/release/evidence/v5-batch22-closures.json",
+    "r315": "test:tests/trace/b23/e-isolated-writers-and-paths.test.js#[V5-04:136] two writers racing the same path in their OWN claimed worktrees both own it; inside one tree (or an unclaimed worktree) the second is refused naming the owner; a foreign claim of a taken worktree is refused",
+    "r316": "doc:docs/release/evidence/v5-batch23-closures.json",
+    "r317": "test:tests/trace/b23/e-isolated-writers-and-paths.test.js#[V5-04:124] declared targets that escape the project (outside path, symlink) are flagged on the dispatch and in the advisory, uncommitted user edits are flagged, a clean in-project target is neither; the dispatch is not silently altered",
+    "r318": "doc:docs/release/evidence/v5-batch23-na-decisions.json",
+    "r319": "test:tests/trace/b21/v5-07-routine-decisions.test.js#[V5-07:011] an eligible clear recommendation is applied",
+    "r320": "doc:docs/release/evidence/v5-batch24-closures.json",
+    "r321": "test:tests/trace/b23/e-owner-asks-essentials.test.js#needless permission questions about doable work",
+    "r322": "test:tests/trace/b24/b-split-and-landing.test.js#[V5-04:082] work is split by real outputs",
+    "r323": "test:tests/trace/b21/v5-15-orchestration-limits.test.js#a Vietnamese owner prompt yields English implementation/planning instructions and English briefs for implementer, reviewer and verifier workers",
+    "r324": "test:tests/trace/b23/lane-d-stop.test.js#for either input language (English and Vietnamese intake) the product binds Vietnamese delivery",
+    "r325": "test:tests/trace/b23/lane-d-stop.test.js#the exact original requirement and the latest VALID owner steering",
+    "r326": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-022]",
+    "r327": "test:tests/trace/b24/v5-d-identity-before-effects.test.js#[b24D-027]",
+    "r328": "test:tests/trace/b24/evidenceRerun.test.js#[b24-449] integration flags",
+    "r329": "test:tests/trace/b25/laneAScopeOperator.test.js#[019] task changes stay inside",
+    "r330": "doc:docs/release/evidence/v5-batch25-closures.json",
+    "r331": "test:tests/trace/b25/laneAScopeOperator.test.js#[039] ordinary operator and manual CI controls",
+    "r332": "test:tests/trace/b25/instructions-entry-paths.test.js#each load the owner instructions",
+    "r333": "doc:docs/release/evidence/v5-batch26-closures.json",
+    "r334": "test:tests/trace/b26/e-reuse-unchanged.test.js#[V5-04:219] an unchanged worker cancel, owner fence, and active state restore",
+    "r335": "test:tests/trace/b27/d-director-routing.test.js#[V5-04:317]",
+    "r336": "doc:docs/release/evidence/v5-batch27-closures.json",
+    "r337": "test:tests/trace/b28/e-controller.test.js#[e-04-419] worker cancel outcomes fold per status",
+    "r338": "doc:docs/release/evidence/v5-batch28-closures.json",
+    "r339": "test:tests/trace/b29/s1-route-settings.test.js#[V5-04:120] orchestration.orchestratorModel steers the Director tier lane (bounded worker handoff) through the real CLI; without the setting no lane is emitted",
+    "r340": "doc:docs/release/evidence/v5-batch29-closures.json",
+    "r341": "test:tests/trace/b29/s4-provider-settings.test.js#[V5-04:089] the project-owned index.fusion setting stays effective along the real query CLI dependency-ready query work, and never leaks to a project without it",
+    "r342": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-04:059] canonical worker launcher and supported host limits read no config.json: the real host probe + real job launch/end consume zero config reads",
+    "r343": "doc:docs/release/evidence/v5-batch30-closures.json",
+    "r344": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-04:150] coordinated write ownership and dependencies read no config.json: intent/refusal/receipt plus the dependency-gated ready branch consume zero config reads",
+    "r345": "test:tests/trace/b30/cfg-plan-hostproc.test.js#[V5-04:211] worker cancel, owner fence, and active state restore read no config.json: real cancel, real fence detection, real fold restore consume zero config reads",
+    "r346": "test:tests/trace/b30/plat-worktree-platform.test.js#[V5-04:133] platform injected as win32 folds a differently-cased cwd into the session's claimed writer; the default (posix) rule keeps the same spelling distinct and foreign sessions stay refused",
+    "r347": "test:tests/trace/b31/vi-owner-report-rows-a.test.js#[V5-04:486] tổng kết VI của V5-04 nêu kết quả X trên Y yêu cầu đã xác minh và hành vi cụ thể đã xác minh",
+    "r348": "doc:docs/release/evidence/v5-batch31-closures.json",
+    "r349": "test:tests/trace/b31/vi-owner-report-rows-a.test.js#[V5-04:494] V5-04 nêu ứng viên cuối chính xác kèm phiên bản, describe và giới hạn host, nền tảng, fixture",
+    "r350": "test:tests/trace/b31/vi-owner-report-rows-a.test.js#[V5-04:483] phạm vi V5-04 nêu nguồn chính tắc và caller người dùng thật, mỗi đường dẫn tồn tại trên đĩa",
+    "r351": "test:tests/trace/b31/vi-owner-report-rows-a.test.js#[V5-04:484] an toàn selector V5-04 nêu đủ 4 mệnh đề owner-content, compat, permissions, exclusions với trạng thái trung thực",
+    "r352": "test:tests/trace/b31/vi-owner-report-rows-b.test.js#[V5-04:498] bằng chứng và quyết định của V5-04 tái sử dụng được qua ledger trace, proof JSON và batch records",
+    "r353": "test:tests/trace/b31/vi-owner-report-rows-b.test.js#[V5-04:485] giữ test V5-04 nêu đủ 3 điều kiện final tests, review, package conditions với bằng chứng đã commit",
+    "r354": "test:tests/trace/b31/vi-owner-report-rows-b.test.js#[V5-04:499] V5-04 hoàn tất mọi việc còn phục hồi được trước khi gửi tổng kết, điều kiện mở nêu ở mục giới hạn",
+    "r355": "test:tests/trace/b31/vi-owner-report-rows-b.test.js#[V5-04:497] điều kiện còn lại của V5-04 nêu blocker thật và điều kiện resume an toàn, không bịa liên kết A-NN",
+    "r356": "test:tests/trace/b31/c-template-reuse.test.js#[V5-04:009] installed/template project instructions carry the code-reuse rule: both template instruction files carry \"reuse existing code\" and \"reuse verified knowledge first\"",
+    "r357": "test:tests/trace/b31/d-scope-resolution.test.js#[V5-04:007] accepted scope resolves from the full master, authentic steering and repository policy (real buildAdvisorContext over the journaled session)",
+    "r358": "test:tests/trace/b32/e-caller-ownership-map.test.js#[V5-04:025] maps each material caller of the installed runtime owner to its owner module and generated or packaged copies (real resolveImpactContext over the shipped compact-threshold hook runtime)",
+    "r359": "doc:docs/release/evidence/v5-batch32-closures.json",
+    "r360": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[V5-04:030] the inventory resolves: the cited cap and slot-race tests exist, and both entry points distinguish admission from denial (8 admitted vs the ninth denied; exactly one racer admitted at the last slot)",
+    "r361": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-04:005] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc join-task driving test + batch-29 closure evidence are cited",
+    "r362": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-04:006] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-29 e3-oc root-task driving test + batch-29 closure evidence are cited",
+    "r363": "test:tests/trace/b32/h-proof-step-rows-a.test.js#[V5-04:032] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 disposable-consumer driving test + batch-25 closure evidence are cited",
+    "r364": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-04:033] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 run-record driving test + batch-25 closure evidence are cited",
+    "r365": "test:tests/trace/b32/h-proof-step-rows-b.test.js#[V5-04:038] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-25 task-representation driving test + batch-25 closure evidence are cited",
+    "r366": "test:tests/trace/b33/p-process-steps-rows-a.test.js#[V5-04:036] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
+    "r367": "test:tests/trace/b33/p-process-steps-records.test.js#process-step 036: the real playbook router identifies the shipped Playbook rules and each numbered rule states the real action or proof obligation it governs",
+    "r368": "doc:docs/release/evidence/v5-batch33-closures.json",
+    "r369": "test:tests/trace/b33/p-process-steps-rows-a.test.js#[V5-04:037] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
+    "r370": "test:tests/trace/b33/p-process-steps-records.test.js#process-step 037: the FIRST seam slice is pinned to the earliest commit introducing the fault seam, bounded small across the whole committed slice, cited against the shipped playbook instructions, and proven through the real install pipeline entry point",
+    "r371": "test:tests/trace/b33/p-process-steps-rows-b.test.js#[V5-04:029] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
+    "r372": "test:tests/trace/b33/p-process-steps-records.test.js#process-step 029: the mission plan records an independently observable expected result for each important case before the implementation marker",
+    "r373": "test:tests/trace/b33/m-measured-rows-a.test.js#[V5-04:018] closure bar met: committed proof record exists with the ledger textSha, the recorded measured comparison content, and the batch-33 driving test + closure evidence are cited",
+    "r374": "test:tests/trace/b33/i-integrated-rows-a.test.js#[V5-04:460] closure bar met: committed proof record exists with the ledger textSha, every cited ref resolves, and the batch-33 driving test + closure evidence are cited",
+    "r375": "test:tests/trace/b33/i-integrated-records.test.js#reviews the post-integration diff, the operation effects, the untouched user-owned state and the claimed acceptance against scope through the record entry point, per pooled integrated-candidate row",
+    "r376": "test:tests/trace/b34/m-measured-rows-c.test.js#[V5-04:456] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (time, resource effects, context volume, duplicate work) is covered by the measured content",
+    "r377": "doc:docs/release/evidence/v5-batch34-closures.json",
+    "r378": "test:tests/trace/b34/m-measured-rows-b.test.js#[V5-04:457] measured-comparison evidence: the row's ledger gap is tied to the shared real drive, the master sentence's textSha matches the ledger, and every clause (equivalent workload, observable acceptance, required check scope) is covered by the measured content",
+    "r379": "test:tests/trace/b34/p-finalcheck-447-a.test.js#[V5-04:447] final check, review and acceptance entry points are driven on the exact integrated candidate: verify-release phase list, publish-guard argv + review-receipt gates, packaged tarball entry-point drive",
+    "r381": "doc:docs/release/evidence/v5-batch35-closures.json",
+    "r382": "test:tests/trace/b36/lane6-v504-concurrency.test.js#V5-04:221 — \"Establish the current implementation and expected effect of 1, 4, and 8-worker runs and final integration.\"",
+    "r383": "doc:docs/release/evidence/v5-batch36-closures.json",
+    "r384": "test:tests/trace/b36/lane6-v504-concurrency.test.js#V5-04:222 — \"Select representative independent work and equivalent acceptance across runs.\"",
+    "r385": "test:tests/trace/b36/lane6-v504-concurrency.test.js#V5-04:223 — \"Capture actual used capacity, provider conditions, warm or cold state, and resource limits.\"",
+    "r386": "test:tests/trace/b36/lane6-v504-concurrency.test.js#V5-04:224 — \"Measure queue, worktree setup, review, merging, reruns, and final checks.\"",
+    "r387": "test:tests/trace/b36/lane6-v504-concurrency.test.js#V5-04:225 — \"Track results that were used versus duplicate, cancelled, or discarded work.\"",
+    "r388": "test:tests/trace/b36/lane6-v504-concurrency.test.js#V5-04:226 — \"Prefer actual end-to-end improvement over maximum observed occupancy alone.\"",
+    "r391": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('041'",
+    "r392": "doc:docs/release/evidence/v5-batch39-closures.json",
+    "r393": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('083'",
+    "r394": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('312'",
+    "r395": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('314'",
+    "r396": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('333'",
+    "r397": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('335'",
+    "r398": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('337'",
+    "r399": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('355'",
+    "r400": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('356'",
+    "r401": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('358'",
+    "r402": "test:tests/trace/b39/lane5-subagent-c.test.js#it(title('360'",
+    "r403": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('375'",
+    "r404": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('379'",
+    "r405": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('388'",
+    "r406": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('393'",
+    "r407": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('400'",
+    "r408": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('416'",
+    "r409": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('429'",
+    "r410": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('431'",
+    "r411": "test:tests/trace/b39/lane5-subagent-d.test.js#it(title('442'",
+    "r412": "test:tests/trace/b38/lane4-subagent-a.test.js#it(title('094'",
+    "r413": "doc:docs/release/evidence/v5-batch38-closures.json",
+    "r414": "test:tests/trace/b38/lane4-subagent-a.test.js#it(title('128'",
+    "r415": "test:tests/trace/b38/lane4-subagent-a.test.js#it(title('134'",
+    "r416": "test:tests/trace/b38/lane4-subagent-a.test.js#it(title('155'",
+    "r417": "test:tests/trace/b38/lane4-subagent-a.test.js#it(title('159'",
+    "r418": "test:tests/trace/b38/lane4-subagent-a.test.js#it(title('208'",
+    "r419": "test:tests/trace/b38/lane4-subagent-a.test.js#it(title('216'",
+    "r420": "test:tests/trace/b38/lane4-subagent-a.test.js#it(title('220'",
+    "r421": "test:tests/trace/b38/lane4-subagent-a.test.js#it(title('291'",
+    "r422": "test:tests/trace/b38/lane4-subagent-b.test.js#it(title('308'",
+    "r423": "test:tests/trace/b38/lane4-subagent-b.test.js#it(title('309'",
+    "r424": "test:tests/trace/b38/lane4-subagent-b.test.js#it(title('310'",
+    "r425": "test:tests/trace/b38/lane4-subagent-b.test.js#it(title('322'",
+    "r426": "test:tests/trace/b38/lane4-subagent-b.test.js#it(title('329'",
+    "r427": "test:tests/trace/b38/lane4-subagent-b.test.js#it(title('331'",
+    "r428": "test:tests/trace/b38/lane4-subagent-b.test.js#it(title('332'",
+    "r429": "test:tests/trace/b38/lane4-subagent-b.test.js#it(title('339'",
+    "r430": "test:tests/trace/b38/lane4-subagent-b.test.js#it(title('352'",
+    "r431": "test:tests/trace/b38/lane4-subagent-b.test.js#it(title('354'",
+    "r432": "test:tests/trace/b38/lane4-subagent-b.test.js#it(title('370'",
+    "r433": "test:tests/trace/b38/lane5-measured-mixed.test.js#it(rowTitle('V5-04:228'",
+    "r434": "test:tests/trace/b38/lane5-measured-mixed.test.js#it(rowTitle('V5-04:230'",
+    "r435": "test:tests/trace/b38/lane5-measured-mixed.test.js#it(rowTitle('V5-04:232'",
+    "r436": "test:tests/trace/b38/lane5-measured-mixed.test.js#it(rowTitle('V5-04:233'",
+    "r437": "test:tests/trace/b42/lane3-suite-evidence-b.test.js#it(rowTitle('V5-04:378'",
+    "r438": "doc:docs/release/evidence/v5-batch42-closures.json",
+    "r439": "test:tests/trace/b42/lane3-suite-evidence-b.test.js#it(rowTitle('V5-04:398'",
+    "r440": "test:tests/trace/b42/lane3-suite-evidence-b.test.js#it(rowTitle('V5-04:411'",
+    "r441": "test:tests/trace/b42/lane3-suite-evidence-b.test.js#it(rowTitle('V5-04:432'",
+    "r442": "test:tests/trace/b42/lane3-suite-evidence-b.test.js#it(rowTitle('V5-04:434'",
+    "r443": "test:tests/trace/b42/lane3-suite-evidence-b.test.js#it(rowTitle('V5-04:435'",
+    "r444": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-04:014'",
+    "r445": "doc:docs/release/evidence/v5-batch43-closures.json",
+    "r446": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-04:084'",
+    "r447": "test:tests/trace/b43/lane6-measure-b.test.js#it(rowTitle('V5-04:092'",
+    "r448": "test:tests/trace/b43/lane6-measure-b.test.js#it(rowTitle('V5-04:161'",
+    "r449": "test:tests/trace/b43/lane6-measure-b.test.js#it(rowTitle('V5-04:256'",
+    "r450": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-04:437'",
+    "r451": "doc:docs/release/evidence/v5-batch44-closures.json",
+    "r452": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-04:438'",
+    "r453": "test:tests/trace/b44/lane1-evidence-a.test.js#it(rowTitle('V5-04:439'",
+    "r454": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-04:229'",
+    "r455": "doc:docs/release/evidence/v5-batch45-closures.json",
+    "r456": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-04:231'",
+    "r457": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-04:234'",
+    "r458": "test:tests/trace/b45/lane5-concurrency-choice-a.test.js#it(rowTitle('V5-04:235'",
+    "r459": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-04:236'",
+    "r460": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-04:237'",
+    "r461": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-04:238'",
+    "r462": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-04:239'",
+    "r463": "test:tests/trace/b45/lane5-concurrency-choice-b.test.js#it(rowTitle('V5-04:240'",
+    "r464": "test:tests/trace/b46/lane3-agent-scheduling-a.test.js#it(title('051'",
+    "r465": "doc:docs/release/evidence/v5-batch46-closures.json",
+    "r466": "test:tests/trace/b46/lane3-agent-scheduling-a.test.js#it(title('052'",
+    "r467": "test:tests/trace/b46/lane3-agent-scheduling-a.test.js#it(title('068'",
+    "r468": "test:tests/trace/b46/lane3-agent-scheduling-a.test.js#it(title('071'",
+    "r469": "test:tests/trace/b46/lane3-agent-scheduling-a.test.js#it(title('099'",
+    "r470": "test:tests/trace/b46/lane3-agent-scheduling-a.test.js#it(title('101'",
+    "r471": "test:tests/trace/b46/lane3-agent-scheduling-a.test.js#it(title('112'",
+    "r472": "test:tests/trace/b46/lane3-agent-scheduling-a.test.js#it(title('113'",
+    "r473": "test:tests/trace/b46/lane3-agent-scheduling-a.test.js#it(title('121'",
+    "r474": "test:tests/trace/b46/lane3-agent-scheduling-a.test.js#it(title('129'",
+    "r475": "test:tests/trace/b46/lane3-agent-scheduling-b.test.js#it(title('132'",
+    "r476": "test:tests/trace/b46/lane3-agent-scheduling-b.test.js#it(title('137'",
+    "r477": "test:tests/trace/b46/lane3-agent-scheduling-b.test.js#it(title('139'",
+    "r478": "test:tests/trace/b46/lane3-agent-scheduling-b.test.js#it(title('141'",
+    "r479": "test:tests/trace/b46/lane3-agent-scheduling-b.test.js#it(title('160'",
+    "r480": "test:tests/trace/b46/lane3-agent-scheduling-b.test.js#it(title('173'",
+    "r481": "test:tests/trace/b46/lane3-agent-scheduling-b.test.js#it(title('174'",
+    "r482": "test:tests/trace/b46/lane3-agent-scheduling-b.test.js#it(title('190'",
+    "r483": "test:tests/trace/b46/lane3-agent-scheduling-b.test.js#it(title('193'",
+    "r484": "test:tests/trace/b46/lane3-agent-scheduling-b.test.js#it(title('281'",
+    "r485": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:163'",
+    "r486": "doc:docs/release/evidence/v5-batch47-closures.json",
+    "r487": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:166'",
+    "r488": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:246'",
+    "r489": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:286'",
+    "r490": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:361'",
+    "r491": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:365'",
+    "r492": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:382'",
+    "r493": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:386'",
+    "r494": "test:tests/trace/b47/lane5-occupancy-measure-b.test.js#it(rowTitle('V5-04:421'"
+   }
+  }
+ }
+}
