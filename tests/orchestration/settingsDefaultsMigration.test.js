@@ -70,6 +70,7 @@ describe('settings defaults migration (v3: opus main)', () => {
   });
 
   it('is a no-op unless migration is pending', () => {
+    expect(run({ model: 'sonnet', effortLevel: 'high' })).toMatchObject({ model: 'sonnet', effortLevel: 'high' });
     expect(run({ model: 'sonnet', effortLevel: 'medium' }, { migrateDefaults: false, migrationMarker: SETTINGS_DEFAULTS_MIGRATION_V2_ID })).toMatchObject({ model: 'sonnet' });
   });
 });

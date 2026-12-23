@@ -25,6 +25,7 @@ function verifyFixture(root, body) {
   });
 }
 import { fakeCoreLaneShell } from '../helpers/fakeCoreLanes.mjs';
+import { EARLY_STEPS, failedStep } from '../helpers/releaseStepName.mjs';
 import { candidateFingerprint } from '../../scripts/release/candidate-state.mjs';
 
 const roots = [];
@@ -62,7 +63,7 @@ describe('release candidate bytes, not checkpoint narration', () => {
     const run = JSON.parse(fs.readFileSync(path.join(evidence, 'result.json'), 'utf8'));
     expect(run.result).toBe('failed');
     expect(run.exitCode).toBe(1);
-    expect(typeof run.phase).toBe('string'); // DAG: whichever concurrent cheap phase observed the drift first
+    expect(EARLY_STEPS).toContain(run.phase); // DAG: whichever concurrent cheap phase observed the drift first
   });
   it('stops on a failed docs preflight without starting expensive phases', () => {
     const result = verifyFixture(fixture(), 'case "$*" in *liveStateDocs*) exit 7;; esac\nexit 0');
