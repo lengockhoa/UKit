@@ -623,7 +623,8 @@
     "r609": "test:tests/trace/b48/l5-inventory.test.js#V5-13:055 the inventory is ready when the path policy, the sources and",
     "r610": "test:tests/trace/b48/l5-inventory.test.js#V5-13:057 a lost, cut short or unwritable inventory: the first two are",
     "r611": "test:tests/trace/b48/l5-inventory.test.js#V5-13:058 the same questions and failures get the answers published 5.",
-    "r612": "test:tests/trace/b48/l5-inventory.test.js#V5-13:060 an open refresh of the inventory is recorded under the proce"
+    "r612": "test:tests/trace/b48/l5-inventory.test.js#V5-13:060 an open refresh of the inventory is recorded under the proce",
+    "r613": "test:tests/trace/b48/l5-duplicates.test.js#V5-13:047 real shipped functions are grouped as duplicates by what the"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -672,7 +673,7 @@
     {"id":"044","textSha":"652b5da2c6850c48","status":"done","evidence":["r14","r15"],"gap":""},
     {"id":"045","textSha":"1c1c5a25dd544c10","status":"done","evidence":["r16","r190","r191"],"gap":""},
     {"id":"046","textSha":"50da57a86542b263","status":"done","evidence":["r416","r414"],"gap":""},
-    {"id":"047","textSha":"89fd506d7ac7849b","status":"partial","evidence":["r245","r244"],"gap":"Strict re-audit (b48) reopened: A duplicate inventory over real shipped code (for example scripts/audit/twin-trace.mjs) grouping entries by observed equivalent behavior and separating similarly named non-duplicates."},
+    {"id":"047","textSha":"89fd506d7ac7849b","status":"done","evidence":["r613","r245","r244"],"gap":""},
     {"id":"048","textSha":"05a9225c470afe4f","status":"done","evidence":["r246","r244"],"gap":""},
     {"id":"049","textSha":"b94d094e78faece3","status":"done","evidence":["r247","r244"],"gap":""},
     {"id":"050","textSha":"9840f7282ed40b83","status":"done","evidence":["r602","r417","r414"],"gap":""},
