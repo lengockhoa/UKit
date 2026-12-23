@@ -554,7 +554,7 @@
   "requirements": [
     {"id":"001","textSha":"ed0033fa3edf5dc6","status":"done","evidence":["r518","r1","r426","r424"],"gap":""},
     {"id":"002","textSha":"2f81bb82c52151dc","status":"done","evidence":["r2","r3","r4","r5","r6"],"gap":""},
-    {"id":"003","textSha":"bf03ff9e62f22463","status":"partial","evidence":[],"gap":"Heading row without an obligation of its own; na:heading proposed in na-l4."},
+    {"id":"003","textSha":"bf03ff9e62f22463","status":"na","evidence":[],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — Crosswalk pointer to T-items; states no obligation of its own, the ruling already given for the same line of the other workstreams (V5-07:003, V5-09:003). (\"Use T05 through T07 with T13 and T20 as the implementation crosswalk.\")"},
     {"id":"004","textSha":"d4f1babeff832c5c","status":"na","evidence":[],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to A-items; states no obligation of its own. (\"Use A02, A03, A16 through A19, A22, and A33 as acceptance references for the cases and support levels applicable to this slice.\")"},
     {"id":"005","textSha":"c33d0e323bad9b3e","status":"done","evidence":["r388","r389"],"gap":""},
     {"id":"006","textSha":"890ab5635f32d512","status":"done","evidence":["r390","r389"],"gap":""},

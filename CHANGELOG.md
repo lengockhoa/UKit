@@ -2,6 +2,34 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.85 - 2026-12-23
+
+### Security
+- **Native engine without known advisories**: the Rust engine is rebuilt with a `serde_json` that no longer carries RUSTSEC-2026-0649, -0650 and -0659.
+- **Release check**: `yarn release:verify` looks up every shipped npm and Rust dependency for known advisories and reads every packed file for credentials. A finding or an unreachable advisory source refuses the release.
+- **Secret files on omp**: reading a secret file is refused there as on Claude Code.
+
+### Owner orders
+- **"Do not publish / push / tag / commit" holds without the word STOP**: the matching command is refused until a later message of the owner lifts it.
+- **An owner STOP holds for the whole task**, also for a session that joins later; a running job that cannot be identified is named "MAY STILL RUN" instead of being counted as stopped.
+- `mission close-check` names each owner restriction that still lacks proof.
+
+### Fixes
+- **omp prompt hook**: the skill router's time limit could be passed on long prompts; it is kept now.
+- **Windows**: the worktree index is copied for paths with non-ASCII characters.
+- **Test batches**: two runs started in the same millisecond no longer share a run folder; a batch that ran out of time confirms that its process tree is gone; the kept output of a failed check still shows the counts and the first failing test.
+- **Safe patch**: a small edit in a very large shared file is counted exactly instead of being refused as a broad rewrite.
+- **Sessions**: a new session told only to go on takes the open Sol task along, and Sol gets the original prompt; mission commands know the session of the host; the same text sent in two sessions counts once per session.
+- **Workers**: a worker of an ended host frees its slot and files when the host reconnects; job liveness works on Alpine.
+- **Install and update**: an interrupted update says what to do next; a refused install leaves no empty folders; retired worker presets are removed.
+- **Routing**: migrations get their playbook, and a plain "explain" gets none.
+
+### Verification engine
+- The test index is kept between runs, damaged index files are rebuilt, the test list is read once per run, and the native engine is chosen by project size. Go projects have their own adapter. Waiting for memory has a limit (`lowMemWaitMs`).
+
+### Package
+- Repo-only tools of the release evidence (live runs, cost records, final reports) are no longer shipped.
+
 ## 5.2.84 - 2026-12-22
 
 ### Temp folder hygiene

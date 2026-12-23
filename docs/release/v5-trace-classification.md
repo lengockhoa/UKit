@@ -4,13 +4,13 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **597** (partial 597, open 0).
+Tổng mục chưa xong: **596** (partial 596, open 0).
 
 ## Nhóm
 
 | Nhóm | Số mục | Ý nghĩa |
 |---|---:|---|
-| owner | 6 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
+| owner | 5 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
 | report | 141 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 6 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 29 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
@@ -32,7 +32,7 @@ Tổng mục chưa xong: **597** (partial 597, open 0).
 | V5-05 | 0 | 3 | 0 | 0 | 3 | 0 | 0 | 3 | 9 |
 | V5-06 | 0 | 6 | 0 | 0 | 2 | 0 | 0 | 2 | 10 |
 | V5-07 | 0 | 1 | 0 | 0 | 4 | 0 | 0 | 6 | 11 |
-| V5-08 | 1 | 0 | 0 | 1 | 1 | 0 | 0 | 1 | 4 |
+| V5-08 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 1 | 3 |
 | V5-09 | 0 | 1 | 0 | 2 | 1 | 0 | 0 | 4 | 8 |
 | V5-10 | 0 | 1 | 0 | 2 | 2 | 1 | 0 | 3 | 9 |
 | V5-11 | 1 | 11 | 0 | 0 | 10 | 0 | 0 | 3 | 25 |
@@ -50,10 +50,9 @@ Tổng mục chưa xong: **597** (partial 597, open 0).
 
 Các mục cùng một lý do thường đóng được bằng CÙNG một lần chạy hoặc CÙNG một quyết định của owner.
 
-### owner — 6 mục, 6 lý do khác nhau
+### owner — 5 mục, 5 lý do khác nhau
 
 - 1 · UVE-P2 · Disk I/O was sampled for every scheduling arm, but the macOS block counters read N in every run, so no usable disk figure exists; needs a Li
-- 1 · V5-08 · Heading row without an obligation of its own; na:heading proposed in na-lN.
 - 1 · UVE · Node programs (what they ran and what they opened) and the main process of pytest are observed in a learning run. Not observed: compiled car
 - 1 · UVE · Recovery after process termination is tested (lN-recovery), but its time and resource use were not benchmarked, and a complete system restar
 - 1 · V5-11 · The Windows path of the registry question is covered with an injected process only. Needs a real run on Windows and Linux.

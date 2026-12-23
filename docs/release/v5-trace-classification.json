@@ -335,7 +335,6 @@
 {"row":"V5-07","id":"487","status":"partial","class":"live","group":"Only fixture evidence (fake codex), no real Sol invocation evidence to report","hasEvidence":true},
 {"row":"V5-07","id":"489","status":"partial","class":"unclassified","group":"Fixture evidence for timing; no current evidence statement for the report","hasEvidence":true},
 {"row":"V5-07","id":"493","status":"partial","class":"live","group":"No report carrying remaining workstream proof for reviewer recovery, authority, advisor compatibility and integrated review","hasEvidence":false},
-{"row":"V5-08","id":"003","status":"partial","class":"owner","group":"Heading row without an obligation of its own; na:heading proposed in na-lN.","hasEvidence":false},
 {"row":"V5-08","id":"020","status":"partial","class":"test","group":"Integration, the release verification and delivery happen on the merged candidate, which does not exist yet; this lane neither pushes nor pu","hasEvidence":true},
 {"row":"V5-08","id":"481","status":"partial","class":"live","group":"All VN-N outcomes have to be checked against the integrated release candidate, which does not exist yet; they were checked on the package of","hasEvidence":true},
 {"row":"V5-08","id":"485","status":"partial","class":"unclassified","group":"Final tests, review and package conditions of the released candidate do not exist yet.","hasEvidence":false},
