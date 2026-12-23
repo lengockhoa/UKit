@@ -1,12 +1,14 @@
 // @test-size light
-// b48 lane 4: is comment stripping the smallest native step that meets the written contract (V5-13:174)? Not shown. Three captures: the first missed
-// the contract, a JavaScript loop was then corrected for all arms, the second met it narrowly, and the third, announced as the deciding one before
-// it ran, missed it narrowly. The contract (equal index, at most 0.75 of the JavaScript time) never changed. One Mac, under other work. Cases: 3.
+// b48 lane 4: which is the smallest native step that meets the written contract (V5-13:174: equal index, at most 0.75 of the JavaScript time)?
+// Comment stripping alone missed it when it counted (third capture, 0.752) and those records stay as they were. One more operation, counting source
+// names in test files, was added under a stricter rule that was committed first. Its first capture was fast enough but the index was not equal: a
+// file time was 1 ms off. That was corrected and the capture repeated under the same rule. One Mac. Cases: 5.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { decide } from './l4-native-scope.mjs';
+import { decide as decideStep } from './l4-native-step.mjs';
 
 const REPO = path.resolve(import.meta.dirname, '../../..'); const EV = 'docs/release/evidence/v5-b48-l4-native-scope'; const json = (s) => JSON.parse(fs.readFileSync(path.join(REPO, `${EV}${s}.json`), 'utf8'));
 const git = (...a) => { const r = spawnSync('git', a, { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 }); if (r.status !== 0) throw new Error(r.stderr); return r.stdout; }; const added = (f) => git('log', '--format=%H', '--diff-filter=A', '--', f).trim();
@@ -31,5 +33,21 @@ describe('b48 l4: the size of the native step', () => {
     expect(diff('native/crates/ukit-core/src/protocol.rs').filter((l) => l.includes('CAPABILITIES'))).toEqual(['-pub const CAPABILITIES: &[&str] = &["discover", "hash", "grep"];', '+pub const CAPABILITIES: &[&str] = &["discover", "hash", "grep", "strip"];']);
     const native = diff('template_project/.claude/ukit/index/lib/native.mjs'); expect(native.filter((l) => l.startsWith('-'))).toEqual([]); expect(native.filter((l) => /^\+export /.test(l))).toHaveLength(1); expect(diff('src/index/buildIndex.js').join('\n')).toContain('preStripped ?? stripCommentsStringAware(content)');
     const now = fs.readFileSync(path.join(REPO, 'template_project/.claude/ukit/index/lib/index-core.mjs'), 'utf8'); expect(now).toMatch(/\?\? stripCommentsStringAware\(/); expect(now.match(/await nativeStripFiles\(/g)).toHaveLength(1);
+  });
+
+  it('V5-13:174 with the names counted natively as well the contract is met with room, under a rule written first, and no smaller step meets it', () => {
+    const rule = json('-4-expected'); const R = json('-5'); const { startedAt } = R; const written = (f) => { const log = git('log', '--format=%H', '--', f).trim().split('\n'); expect(log, f).toHaveLength(1); return Number(git('show', '-s', '--format=%ct', log[0])) * 1000; };
+    for (const f of ['-4-expected', '-5-expected']) expect(written(`${EV}${f}.json`)).toBeLessThan(Date.parse(startedAt)); expect(rule).toMatchObject({ rounds: 15, contract: 0.75, margin: 0.7, sharedRounds: 13, quiet: { maxLoad: 15 } });
+    for (const arm of Object.keys(rule.arms)) expect(R.samples.filter((s) => s.arm === arm).map((s) => s.round)).toEqual([...Array(15).keys()]); expect(R.unquiet).toBe(null); expect(R.changed).toEqual([]); expect(R.program.sourceHash).toMatch(/^[0-9a-f]{64}$/);
+    for (let i = 0; i < 15; i += 1) expect(R.samples.find((s) => s.round === i).load).toBeLessThanOrEqual(rule.quiet.maxLoad); // the first of each round
+    const d = decideStep(R, rule); expect(d).toEqual(R.decision); expect(d.same).toBe(true); expect(d.ratio.mentions).toBeLessThanOrEqual(0.7); expect(d.within.mentions).toBeGreaterThanOrEqual(13); expect(d.smallest).toBe('mentions');
+    const slow = structuredClone(R); for (const s of slow.samples) if (s.arm === 'mentions') s.wallMs *= 1.2; expect(decideStep(slow, rule).smallest).toBe(null); const other = structuredClone(R); other.samples[7].index = 'x'; expect(decideStep(other, rule).smallest).toBe(null);
+    const early = structuredClone(R); for (const s of early.samples) if (s.arm === 'strip') s.wallMs *= 0.8; expect(decideStep(early, rule).smallest).toBe('strip'); expect(decideStep({ ...R, unquiet: 'round 3' }, rule).smallest).toBe(null);
+  });
+
+  it('V5-13:174 the capture before it is kept: fast enough, but the native index was another one, so it did not count', () => {
+    const F = json('-4'); const d = decideStep(F, json('-4-expected')); expect(d).toEqual(F.decision); expect(d).toMatchObject({ ratio: { mentions: 0.661 }, within: { mentions: 13 }, same: false, smallest: null });
+    const seen = (native) => new Set(F.samples.filter((s) => (s.arm !== 'js') === native).map((s) => s.index)); expect(seen(true).size).toBe(1); expect(seen(false).size).toBe(1); expect([...seen(true)]).not.toEqual([...seen(false)]);
+    expect(json('-5').program.sourceHash).not.toBe(F.program.sourceHash); expect(json('-5-expected').whyAgain).toContain('1 ms lower');
   });
 });
