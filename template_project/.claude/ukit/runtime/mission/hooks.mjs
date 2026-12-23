@@ -351,8 +351,8 @@ export function assignmentKey(text) {
 // V5-05: lane for ONE assignment, from the existing router + contract map (no new classifier). Fail-open: null.
 // failures = earlier dispatches of this goal that ended failed on the same key; at orchestration.escalation.debugLoopThreshold the
 // tier rises exactly one rung (cap smart) via the router's own computeEscalation, with the recorded reason.
-async function assignmentLane(projectRoot, text, requestedModel, config, failures = 0) {
-  const l = await baseAssignmentLane(projectRoot, text, requestedModel, config);
+async function assignmentLane(projectRoot, text, requestedModel, config, failures = 0, subagentType = '') {
+  const l = await baseAssignmentLane(projectRoot, text, requestedModel, config, subagentType);
   if (!l || !failures) return l;
   try {
     const { computeEscalation } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-task.mjs')).href);
@@ -407,7 +407,7 @@ export function assignmentDepthCues(text) {
   return { ambiguity: AMBIGUITY_CUE_RE.test(t) && !SETTLED_CUE_RE.test(t), crossModule: CROSS_MODULE_CUE_RE.test(t) };
 }
 const WRITE_LANES = new Set(['tiny-fix', 'local-fix', 'local-build', 'shared-edit']);
-async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
+async function baseAssignmentLane(projectRoot, text, requestedModel, config, subagentType = '') {
   try {
     if (!text) return null;
     const { routeTask } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-task.mjs')).href);
@@ -415,8 +415,9 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config) {
     const { classifyModelTier } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'tier-lane.mjs')).href);
     const cache = { read: () => null, write: () => false };
     const r = await routeTask({ rootDir: projectRoot, promptText: text.slice(0, 1500), modeOnly: true }, { deadlineMs: 1200, cache });
-    const mode = r?.routeSummary?.executionMode;
-    if (!mode) return null;
+    if (!r?.routeSummary?.executionMode) return null;
+    // The reviewer role is a review whatever it reviews: a brief that quotes bugs, fixes or builds does not make it one.
+    const mode = subagentType === 'code-reviewer' ? 'review-release' : r.routeSummary.executionMode;
     // The router omits riskFloor on degraded paths (no index yet) — derive it from the same rule on this text.
     // A read-only brief is judged without its own ban: "do not delete any file" is not a destructive action.
     const banned = isReadOnlyBrief(text);
@@ -603,6 +604,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const note = graph ? ids.map((id) => resultMismatch({ projectRoot, missionId, sessionKey, toolUseId: id, graph })).filter(Boolean).join('\n') : '';
       return note ? { ...last, note } : last;
     }
+    if (engine === 'claude') await settleEndedWorkers({ projectRoot, missionId, sessionKey, payload });
     const { cap, bound: capBound } = resolveEffectiveCap(cfg, engine);
     const parts = shape.items.map((it) => it.raw);
     const started = [];
@@ -634,7 +636,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
         const enx = named ? englishExcerpts(projectRoot, missionId, gr, named) : '';
         if (enx) advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${enx}` : enx };
       } catch { /* dispatch is recorded without a task binding */ }
-      let l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures));
+      let l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures, it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : ''));
       // V5-05 runtime fallback: worker route only (the Director is never rerouted); provenance goes on the dispatch event.
       let observed = null;
       try { observed = observedUnavailable(readEventsOfKinds(projectRoot, missionId, ['route.unavailable', 'route.available'])); } catch { /* static config only */ }
@@ -952,6 +954,26 @@ export async function approvalDelayStep({ projectRoot, payload, config } = {}) {
     const { autoDelayEnd } = await import('./delay.mjs');
     return await autoDelayEnd({ projectRoot, missionId, kind: 'approval', toolUseId: sessionKey });
   } catch { return { ok: false }; }
+}
+
+// Claude Code queues a worker's end notice in the session transcript the moment the worker ends, but delivers it only when the
+// Director's turn has room. Until then the worker would keep a slot (and its files) it no longer uses, so the ends already
+// queued are settled before a new worker is admitted. Only host-written queue records of this session count: a worker's text
+// or a tool result quoting a notice is never at that place. The later delivery of the same notice is then a duplicate.
+async function settleEndedWorkers({ projectRoot, missionId, sessionKey, payload }) {
+  try {
+    const transcriptPath = str(payload?.transcript_path);
+    if (!transcriptPath) return;
+    const g = goalStatus(projectRoot, missionId, sessionKey);
+    const open = new Set([...(g?.dispatches || []).filter((d) => d.status === 'running' && d.background).map((d) => d.toolUseId), ...(g?.jobs || []).filter((j) => j.status === 'running').map((j) => j.taskId)]);
+    if (!open.size) return;
+    const { scanTranscriptTail } = await import('../transcript-tail.mjs');
+    const { entries } = await scanTranscriptTail(transcriptPath, { signal: AbortSignal.timeout(800) });
+    const notices = entries.filter((e) => e?.type === 'queue-operation' && e.operation === 'enqueue' && String(e.sessionId || '') === String(payload.session_id || '')
+      && typeof e.content === 'string' && e.content.startsWith('<task-notification>') && [...open].some((id) => e.content.includes(`>${id}<`)));
+    // One notice per record: anything after its first closing tag is the worker's own text.
+    if (notices.length) await notificationStep({ projectRoot, sessionKey, text: notices.map((e) => `${e.content.split('<result>')[0].replace('</task-notification>', '')}</task-notification>`).join('\n') });
+  } catch { /* the delivered notice still settles it */ }
 }
 
 async function notificationStep({ projectRoot, sessionKey, text }) {
