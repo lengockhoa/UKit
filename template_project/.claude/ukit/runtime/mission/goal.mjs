@@ -24,6 +24,7 @@ import { classifyCapacityFailure, classifyRouteFailure, observedUnavailable, rou
 import { processIdentity, processLiveness } from './hostproc.mjs';
 import { autoDelayStart, autoDelayEnd } from './delay.mjs';
 import { guardController } from './controller.mjs';
+import { closedTask, loadGraph, taskRevision as revisionOf } from './graph.mjs';
 import { classifyModelTier } from '../../index/tier-lane.mjs';
 
 const clean = (s, n = 200) => redactText(String(s ?? '')).text.replace(/\s+/g, ' ').trim().slice(0, n);
@@ -135,6 +136,7 @@ function applyGoalEvent(st, e) {
       x.status = d.status; x.endedAt = e.ts;
       // V5-05 #453: a refused dispatch keeps WHY it never ran (route-blocked, over-cap, owner-stop, ...), distinct from a failure.
       if (d.reason) x.endReason = d.reason;
+      if (d.reconcile) x.reconcile = d.reconcile;
       // V5-05 #67: the effective route is what the host natively reported, not what was requested; a differing class means the host transformed the request.
       if (d.observedModel) { x.observedModel = d.observedModel; if (d.observedTier) { x.effectiveTier = d.observedTier; x.routeTransformed = Boolean(x.tier) && d.observedTier !== x.tier; } }
     }
@@ -437,6 +439,22 @@ export async function dispatchAsync({ projectRoot, missionId, toolUseId, session
   } catch { return { ok: false, reason: 'error' }; }
 }
 
+// What the worker was launched for has moved while it ran: its task was revised, withdrawn, or the plan names another candidate.
+// Its result is still recorded; the entries tell the controller what to compare before using it.
+async function movedSince(projectRoot, missionId, d) {
+  const out = [];
+  try {
+    const now = clean(readPlan(projectRoot, missionId)?.candidate?.id || '', 80);
+    if (now !== (d.candidate || '')) out.push({ what: 'candidate', launched: d.candidate || 'not set', current: now || 'none' });
+    if (d.taskId && Number.isInteger(d.taskRevision)) {
+      const t = (await loadGraph({ projectRoot, missionId })).state.tasks[d.taskId] || closedTask(projectRoot, missionId, d.taskId);
+      if (t && (t.status === 'cancelled' || revisionOf(t) !== d.taskRevision)) out.push({ what: d.taskId, launched: `r${d.taskRevision}`, current: t.status === 'cancelled' ? 'cancelled' : `r${revisionOf(t)}` });
+    }
+  } catch { /* advisory */ }
+  return out;
+}
+export const reconcileNote = (toolUseId, moved) => (moved?.length ? `[mission] RECONCILE before using the result of dispatch ${clean(toolUseId, 80)}: ${moved.map((m) => `${m.what} was ${m.launched}, now ${m.current}`).join('; ')}. Compare it with the current requirement and candidate; redo only what no longer holds.` : '');
+
 export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 'completed', sessionKey = null, force = false, observedModel = '', resultText = '', cooldownMs = null } = {}) {
   try {
     const tid = clean(toolUseId, 80);
@@ -447,7 +465,8 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
     if (!disp) return foreignDispatch(all, sessionKey);
     const bg = Boolean(disp.data.background) || evs.some((e) => e.kind === 'dispatch.async');
     if (bg && !force) return { ok: true, skipped: 'background-launch-ack' };
-    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(masterMoved(disp.data.accepted, acceptedRevision(projectRoot, missionId)) ? { masterMoved: true } : {}), ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null, ...(classifyModelTier(observedModel) ? { observedTier: classifyModelTier(observedModel) } : {}) } : {}) } });
+    const moved = status === 'completed' ? await movedSince(projectRoot, missionId, disp.data) : [];
+    const r = await appendEvent(projectRoot, missionId, { kind: 'dispatch.end', dedupeKey: `dispatch.end:${disp.sessionKey}:${tid}`, sessionKey: sessionKey ?? disp.sessionKey, engine: disp.engine, data: { goalId: disp.data.goalId, toolUseId: tid, status, ...(masterMoved(disp.data.accepted, acceptedRevision(projectRoot, missionId)) ? { masterMoved: true } : {}), ...(moved.length ? { reconcile: moved } : {}), ...(observedModel ? { observedModel: clean(observedModel, 60), requestedModel: disp.data.model || null, ...(classifyModelTier(observedModel) ? { observedTier: classifyModelTier(observedModel) } : {}) } : {}) } });
     // V5-05 observed availability: a quota/capacity failure marks the tier unavailable for a cooldown; a success on it clears.
     try {
       const tier = clean(disp.data.tier, 20);
@@ -482,7 +501,7 @@ export async function dispatchEnd({ projectRoot, missionId, toolUseId, status = 
         await sp.end(status);
       }
     } catch { /* telemetry is advisory */ }
-    return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate) };
+    return { ok: Boolean(r.ok), duplicate: Boolean(r.duplicate), ...(moved.length && !r.duplicate ? { reconcile: moved } : {}) };
   } catch { return { ok: false, reason: 'error' }; }
 }
 
@@ -543,19 +562,6 @@ export function staleDispatches(graph, dispatches = []) {
       && tasks[d.taskId] && d.taskRevision < (Number.isInteger(tasks[d.taskId].revision) && tasks[d.taskId].revision > 0 ? tasks[d.taskId].revision : 1))
       .map((d) => ({ toolUseId: d.toolUseId, taskId: d.taskId, launchedRevision: d.taskRevision, currentRevision: tasks[d.taskId].revision }));
   } catch { return []; }
-}
-
-// V5-02 (77): a finished worker whose task revision or plan candidate moved on while it ran worked from another source or
-// candidate. Its result stays recorded; the one line returned tells the caller what to reconcile before using it.
-export function resultMismatch({ projectRoot, missionId, sessionKey, toolUseId, graph }) {
-  try {
-    const d = goalStatus(projectRoot, missionId, sessionKey)?.dispatches.find((x) => x.toolUseId === clean(toolUseId, 80));
-    if (!d || d.status === 'running') return '';
-    const moved = staleDispatches(graph, [{ ...d, status: 'running' }]).map((x) => `${x.taskId} was r${x.launchedRevision} at launch and is r${x.currentRevision} now`);
-    const now = readPlan(projectRoot, missionId)?.candidate?.id || '';
-    if (now !== (d.candidate || '')) moved.push(`the plan candidate was ${d.candidate || 'not set'} at launch and is ${clean(now, 80) || 'not set'} now`);
-    return moved.length ? `[mission] Reconcile before using the result of worker ${d.toolUseId}: ${moved.join('; ')}. Check it against the current requirements and candidate; rerun only what no longer fits.` : '';
-  } catch { return ''; }
 }
 
 export function renderGoal(g) {

@@ -631,6 +631,7 @@ export function activeFor(projectRoot, sessionId, taskInstanceId) {
 }
 
 function pidAlive(pid) {
+  if (!(pid > 0)) return false; // 0 and negatives address process groups, and a caller may signal what it finds alive
   try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
 }
 

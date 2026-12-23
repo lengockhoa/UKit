@@ -487,7 +487,8 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   }
 
   if (reusableCodeFiles.length > 0) {
-    const [previousSymbolsArtifact, previousImportsArtifact, previousCallsArtifact] = await Promise.all([
+    const [previousMetaArtifact, previousSymbolsArtifact, previousImportsArtifact, previousCallsArtifact] = await Promise.all([
+      readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.meta),
       readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.symbols),
       readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.imports),
       readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.calls),
@@ -497,7 +498,17 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
       && previousCallsArtifact?.schemaVersion === INDEX_SCHEMA_VERSION
       && Array.isArray(previousSymbolsArtifact.items)
       && Array.isArray(previousImportsArtifact.items)
-      && Array.isArray(previousCallsArtifact.items);
+      && Array.isArray(previousCallsArtifact.items)
+      // Rows that no longer match the count published with them were changed or
+      // cut by something else: parse the sources again instead of keeping them.
+      && [
+        [INDEX_ARTIFACTS.symbols, previousSymbolsArtifact],
+        [INDEX_ARTIFACTS.imports, previousImportsArtifact],
+        [INDEX_ARTIFACTS.calls, previousCallsArtifact],
+      ].every(([name, artifact]) => {
+        const recorded = previousMetaArtifact?.artifactItemCounts?.[name];
+        return recorded === undefined || Number(recorded) === artifact.items.length;
+      });
 
     if (canReuseParsedArtifacts) {
       const previousSymbolsByPath = groupBy(previousSymbolsArtifact.items ?? [], (item) => item?.filePath);
@@ -6803,6 +6814,27 @@ export async function getIndexArtifactGeneratedAt({
   return parseArtifactGeneratedAt(artifact);
 }
 
+// V5-13:057: an artifact cut short (crash, full disk) reads as empty, so a lookup would answer "no matches" for as long as
+// the sources stay unchanged. Every artifact is one JSON object, so its last bytes tell; only the tail is read.
+// A cut that happens to fall right after an inner `}` is not noticed.
+async function hasTornArtifact(absoluteRoot) {
+  const torn = await Promise.all([...Object.values(INDEX_ARTIFACTS), 'edit-graph.json'].map(async (name) => {
+    let handle = null;
+    try {
+      handle = await fs.open(getArtifactPath(absoluteRoot, name), 'r');
+      const { size } = await handle.stat();
+      const length = Math.min(size, 16);
+      const { buffer } = await handle.read(Buffer.alloc(length), 0, length, size - length);
+      return !buffer.toString('utf8').trimEnd().endsWith('}');
+    } catch {
+      return false; // absent or unreadable: unchanged behaviour
+    } finally {
+      await handle?.close().catch(() => {});
+    }
+  }));
+  return torn.includes(true);
+}
+
 async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, enumerateForSnapshot, signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS }) {
   const absoluteRoot = path.resolve(rootDir);
   const metaArtifact = await readArtifactIfExists(absoluteRoot, INDEX_ARTIFACTS.meta);
@@ -6820,7 +6852,8 @@ async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, e
     // — older OR newer — is not fresh. `!==` covers the package-downgrade
     // direction too; serving the old schema made `outline:` silently vanish
     // while ranking kept answering.
-    || metaArtifact?.schemaVersion !== INDEX_SCHEMA_VERSION;
+    || metaArtifact?.schemaVersion !== INDEX_SCHEMA_VERSION
+    || (await hasTornArtifact(absoluteRoot));
 
   // Legacy boolean callers (query-index, triage, verify-context) stop here and
   // let buildCodeIndex do its own discovery when a rebuild is needed.

@@ -405,7 +405,7 @@
     "r411": "test:tests/trace/b43/lane6-measure-a.test.js#it(rowTitle('V5-15:432'",
     "r412": "test:tests/trace/b48/l5-authority.test.js#it('V5-15:045",
     "r413": "test:tests/trace/b48/l5-batches-limits.test.js#V5-15:125 workers are capped to the machine budget and the concurrency",
-    "r414": "test:tests/trace/b48/l5-delivery-scope.test.js#${ws}:461 the published slice",
+    "r414": "test:tests/trace/b48/l5-delivery-scope.test.js#V5-15:461 the published slice",
     "r415": "doc:docs/release/evidence/v5-b48-l5-delivery-scope.json",
     "r416": "test:tests/trace/b48/l5-delivery-scope.test.js#V5-15:462 while related rows are open",
     "r417": "test:tests/trace/b48/l5-owner-roles.test.js#V5-13:160 V5-13:151 V5-15:129 the running controller keeps its slot and its record; a seco",
@@ -447,7 +447,34 @@
     "r453": "test:tests/trace/b48/l5-baseline-match.test.js#V5-15:379 V5-15:161 the same prompts and commands get the recommendation, permis",
     "r454": "test:tests/trace/b48/l5-baseline-match.test.js#V5-15:310 an adjacent idea stays an optional item, with no authority o",
     "r455": "test:tests/trace/b48/l5-baseline-match.test.js#V5-15:333 V5-15:121 three independent runs, the worker budget of three machines ",
-    "r456": "test:tests/trace/b48/l5-baseline-match.test.js#V5-13:310 V5-13:034 V5-15:034 an ordinary update of the same older project ends as it did "
+    "r456": "test:tests/trace/b48/l5-baseline-match.test.js#V5-13:310 V5-13:034 V5-15:034 an ordinary update of the same older project ends as it did ",
+    "r457": "test:tests/trace/b48/l5-change-scope.test.js#V5-15:052 the binding of a master file: all nine parts are needed, and",
+    "r458": "doc:docs/release/evidence/v5-b48-l5-change-scope.json",
+    "r459": "test:tests/trace/b48/l5-change-scope.test.js#V5-15:234 V5-13:234 V5-13:235 V5-15:084 V5-15:086 the first form of the rule reached callers it should not hav",
+    "r460": "test:tests/trace/b48/l5-change-scope.test.js#V5-15:174 recorded authority, exclusions and effects: every recorded h",
+    "r461": "test:tests/trace/b48/l5-change-scope.test.js#V5-15:235 the record of a check run: output, start, duration and the r",
+    "r462": "test:tests/trace/b48/l5-native-ab.test.js#V5-15:414 V5-15:401 the expectations were fixed before the runs, and the fresh i",
+    "r463": "doc:docs/release/evidence/v5-b48-l5-native-ab.json",
+    "r464": "test:tests/trace/b48/l5-native-ab.test.js#V5-15:321 V5-15:331 the gain used this machine only, and a separate job beside i",
+    "r465": "test:tests/trace/b48/l5-native-ab.test.js#V5-15:418 each measured result is linked to the requirement it support",
+    "r466": "test:tests/trace/b48/l5-native-ab.test.js#V5-15:417 the installed command picks the installed binary of the inst",
+    "r467": "test:tests/trace/b48/l5-native-ab.test.js#V5-15:213 what triggers the choice, what goes in, what comes back and ",
+    "r468": "test:tests/trace/b48/l5-native-ab.test.js#V5-15:411 V5-16:455 a replay of recorded native answers builds the same index an",
+    "r469": "test:tests/trace/b48/l5-suite-ab.test.js#V5-13:201 V5-13:214 V5-13:401 V5-15:201 V5-16:201 V5-16:401 V5-16:410 the expectations were committed before the first sample, and",
+    "r470": "doc:docs/release/evidence/v5-b48-l5-suite-ab.json",
+    "r471": "test:tests/trace/b48/l5-suite-ab.test.js#V5-13:028 V5-13:402 V5-15:224 V5-15:287 V5-16:303 same files, same cases, same results in every arm; only the ",
+    "r472": "test:tests/trace/b48/l5-suite-ab.test.js#V5-13:205 V5-13:345 V5-13:403 V5-13:456 V5-15:389 V5-16:412 elapsed time, processes, memory and package size of both arm",
+    "r473": "test:tests/trace/b48/l5-suite-ab.test.js#V5-13:155 V5-15:216 V5-16:216 V5-15:426 V5-13:418 V5-16:418 the choice follows the numbers, with its assumptions and wha",
+    "r474": "test:tests/trace/b48/l5-suite-ab.test.js#V5-15:021 V5-15:500 V5-15:083 V5-15:204 V5-16:107 a small change in the existing adapter came first; the wider",
+    "r475": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:061 V5-15:271 a worker that may not run is refused for that reason even wh",
+    "r476": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:070 V5-15:271 an assignment names what must be settled first: a task it de",
+    "r477": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:073 the session that holds the controller lease owns the effect:",
+    "r478": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:077 V5-15:271 a worker that finishes after the request or the candidate mo",
+    "r479": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:270 the refusals and notes reach the ordinary paths and followin",
+    "r480": "test:tests/trace/b48/l5-eligibility.test.js#V5-15:272 failures are injected only into the disposable project, and ",
+    "r481": "test:tests/trace/b48/l5-continue.test.js#V5-16:115 V5-15:219 the profiling work: the profile of the index build, the meas",
+    "r482": "test:tests/trace/b48/l5-defect.test.js#V5-15:294 the installed lookups name the defect, every entry point it ",
+    "r483": "test:tests/trace/b48/l5-reassess.test.js#V5-15:051 the change chosen for project and master binding is named for reassessment"
   },
   "requirements": [
     {
@@ -633,7 +660,7 @@
         "r248",
         "r306"
       ],
-      "gap": "Batch 33 kept partial — remaining gap: \"Row gap (own ledger text, batch 25): the only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code, and no installed instruction/router/runtime mechanism selects a \""
+      "gap": "The installed index build takes the native path without regard to project size; it is faster on 5799 files and not on 26 to 1021 short files (v5-b48-l5-native-ab.json). Needs a shipped choice that follows the measurement."
     },
     {
       "id": "019",
@@ -658,13 +685,15 @@
     {
       "id": "021",
       "textSha": "edd8796dd2d6ccd5",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r474",
+        "r470",
         "r240",
         "r345",
         "r346"
       ],
-      "gap": "Strict re-audit (b48) reopened: b40/lane3-scope-speed-b.test.js:37: checkout binding real, but the narrow change is only a feedback label and broaderOptimizationEvaluated:false is a test literal."
+      "gap": ""
     },
     {
       "id": "022",
@@ -974,19 +1003,23 @@
     {
       "id": "051",
       "textSha": "a366a55f36ae03ab",
-      "status": "partial",
-      "evidence": [],
-      "gap": "no test body demonstrating this behaviour: 'Reassess the chosen change for project and master binding if it expands affected callers, supported behavior, or owner authority.'"
+      "status": "done",
+      "evidence": [
+        "r483"
+      ],
+      "gap": ""
     },
     {
       "id": "052",
       "textSha": "4eb057f6fdbaf4aa",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r457",
+        "r458",
         "r339",
         "r340"
       ],
-      "gap": "Strict re-audit (b48) reopened: Identify the actual project/master binding code/config diff, map it to its acceptance contract, and show no smaller change passes."
+      "gap": ""
     },
     {
       "id": "053",
@@ -1073,12 +1106,13 @@
     {
       "id": "061",
       "textSha": "311c32fb2151cbfd",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r475",
         "r330",
         "r329"
       ],
-      "gap": "Strict re-audit (b48) reopened: Drive the shipped PreToolUse dispatch path (mission/hooks.mjs, routeIneligibility) so UKit itself assesses requirement, compatibility and authority, including an ineligible dispatch at full cap."
+      "gap": ""
     },
     {
       "id": "062",
@@ -1159,11 +1193,12 @@
     {
       "id": "070",
       "textSha": "cf7d1fbc37cc0bda",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r476",
         "r258"
       ],
-      "gap": "Batch 26 kept partial — remaining gap: \"src/decision/preflight.js blocks an incompatible model/effort pair. But it has no requirement or authority prerequisite record, so the requirement and authority clauses are unproven. src/decision is Lane E's.\""
+      "gap": ""
     },
     {
       "id": "071",
@@ -1187,11 +1222,12 @@
     {
       "id": "073",
       "textSha": "b6931c4ac2d7ed1d",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r477",
         "r258"
       ],
-      "gap": "Batch 26 kept partial — remaining gap: \"graph.mjs mutateGraph({projectRoot, missionId}, fn) takes no session and checks no controller lease. Requirement, compatibility and authority graph writes are therefore not refused for a non-owner at the graph layer; only the `mission verify` CLI guards its own write.\""
+      "gap": ""
     },
     {
       "id": "074",
@@ -1226,11 +1262,12 @@
     {
       "id": "077",
       "textSha": "38480a155e90e0f1",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r478",
         "r258"
       ],
-      "gap": "Batch 26 kept partial — remaining gap: \"The requirement, compatibility and authority assessment lives in src/decision (Lane E). Its bundle carries no source or candidate identity to mismatch, so reconcile-before-use cannot be driven from real state.\""
+      "gap": ""
     },
     {
       "id": "078",
@@ -1282,19 +1319,24 @@
     {
       "id": "083",
       "textSha": "94ced468373c2dc4",
-      "status": "partial",
-      "evidence": [],
-      "gap": "no test body demonstrating this behaviour: 'Reuse the existing canonical code and supported tool paths where suitable.'"
+      "status": "done",
+      "evidence": [
+        "r474",
+        "r470"
+      ],
+      "gap": ""
     },
     {
       "id": "084",
       "textSha": "2eedc972ed36d1b6",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r459",
+        "r458",
         "r342",
         "r340"
       ],
-      "gap": "Strict re-audit (b48) reopened: lane5-obligation-v515:175-184 shows recording one AC's evidence leaves a sibling unchanged; nothing limits or checks which owners a code change touches."
+      "gap": ""
     },
     {
       "id": "085",
@@ -1309,12 +1351,14 @@
     {
       "id": "086",
       "textSha": "236a3ac02997adde",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r459",
+        "r458",
         "r343",
         "r340"
       ],
-      "gap": "Strict re-audit (b48) reopened: lane5-obligation-v515:203-215 proves two shipped wrappers re-export canonical functions by reference; no assertion on cross-module churn or on abstractions beyond those two seams."
+      "gap": ""
     },
     {
       "id": "087",
@@ -2137,9 +2181,12 @@
     {
       "id": "174",
       "textSha": "114f24d82ea52378",
-      "status": "partial",
-      "evidence": [],
-      "gap": "no test body demonstrating this behaviour: 'Scope authorized alternatives and waits to the smallest actual code or configuration change that fulfills its acceptance contract.'"
+      "status": "done",
+      "evidence": [
+        "r460",
+        "r458"
+      ],
+      "gap": ""
     },
     {
       "id": "175",
@@ -2386,11 +2433,13 @@
     {
       "id": "201",
       "textSha": "f7ed72577c9846a2",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r469",
+        "r470",
         "r368"
       ],
-      "gap": "Strict re-audit (b48) reopened: helpers-lane5.js:758-772: the plan is hand-written prose; planCapturedBeforeCandidateVerdict is a literal true, set after all measurements; the test checks field presence."
+      "gap": ""
     },
     {
       "id": "202",
@@ -2411,9 +2460,12 @@
     {
       "id": "204",
       "textSha": "83dd75064a8d3ac9",
-      "status": "partial",
-      "evidence": [],
-      "gap": "no test body demonstrating this behaviour: 'Prefer local proven improvement over unnecessary rewrite.'"
+      "status": "done",
+      "evidence": [
+        "r474",
+        "r470"
+      ],
+      "gap": ""
     },
     {
       "id": "205",
@@ -2492,12 +2544,14 @@
     {
       "id": "213",
       "textSha": "7e94dcf5faf1f7c6",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r467",
+        "r463",
         "r355",
         "r346"
       ],
-      "gap": "Strict re-audit (b48) reopened: Record a shipped performance choice from real measured samples, e.g. chooseApproach or benchReuseDecision, with its actual trigger, input, return value and observed side effects."
+      "gap": ""
     },
     {
       "id": "214",
@@ -2521,11 +2575,13 @@
     {
       "id": "216",
       "textSha": "34260dc89e1e8650",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r473",
+        "r470",
         "r368"
       ],
-      "gap": "Strict re-audit (b48) reopened: Fair measured comparison of at least two primitives for the observed full-workflow bottleneck, with the selection following it."
+      "gap": ""
     },
     {
       "id": "217",
@@ -2548,11 +2604,12 @@
     {
       "id": "219",
       "textSha": "c55d05c77d7d1392",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r481",
         "r368"
       ],
-      "gap": "Strict re-audit (b48) reopened: Shipped path reusing a prior accepted finding for unchanged input, and refusing it once the input changes."
+      "gap": ""
     },
     {
       "id": "220",
@@ -2596,11 +2653,13 @@
     {
       "id": "224",
       "textSha": "5ae1422d25e85349",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r471",
+        "r470",
         "r368"
       ],
-      "gap": "Strict re-audit (b48) reopened: proofParity over real before/after verifier outputs and inventories, plus measured performance of that same change."
+      "gap": ""
     },
     {
       "id": "225",
@@ -2692,16 +2751,22 @@
     {
       "id": "234",
       "textSha": "2bc2e2a2b2a06616",
-      "status": "partial",
-      "evidence": [],
-      "gap": "no test body demonstrating this behaviour: 'Reassess the chosen change for final scope and speed audit if it expands affected callers, supported behavior, or owner authority.'"
+      "status": "done",
+      "evidence": [
+        "r459",
+        "r458"
+      ],
+      "gap": ""
     },
     {
       "id": "235",
       "textSha": "7ed61f83866d2524",
-      "status": "partial",
-      "evidence": [],
-      "gap": "no test body demonstrating this behaviour: 'Scope final scope and speed audit to the smallest actual code or configuration change that fulfills its acceptance contract.'"
+      "status": "done",
+      "evidence": [
+        "r461",
+        "r458"
+      ],
+      "gap": ""
     },
     {
       "id": "236",
@@ -3037,29 +3102,34 @@
     {
       "id": "270",
       "textSha": "395e2ecae15fc9f3",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r479",
         "r265"
       ],
-      "gap": "Batch 27 kept partial — remaining gap: \"No distinct user-facing assessment diagnostic identified beyond status/close-check; unproven clause: compatibility and authority assessment output.\""
+      "gap": ""
     },
     {
       "id": "271",
       "textSha": "1601d095391fb8f1",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r478",
+        "r476",
+        "r475",
         "r265"
       ],
-      "gap": "Batch 27 kept partial — remaining gap: \"Assessment of requirement/compatibility/authority has no distinct CLI entry beyond capture/close-check; no test written that would assert every clause honestly.\""
+      "gap": ""
     },
     {
       "id": "272",
       "textSha": "2062baee41000767",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r480",
         "r265"
       ],
-      "gap": "Batch 27 kept partial — remaining gap: \"Failure-injection fixtures for assessment are not available; b26 f1-replay-scope covers only the replay/expansion subset.\""
+      "gap": ""
     },
     {
       "id": "273",
@@ -3191,11 +3261,13 @@
     {
       "id": "287",
       "textSha": "8b775ac6cb8dc343",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r471",
+        "r470",
         "r368"
       ],
-      "gap": "Strict re-audit (b48) reopened: Time to verified result of a changed path versus an earlier build, with the same instrumentation and workload."
+      "gap": ""
     },
     {
       "id": "288",
@@ -3254,11 +3326,12 @@
     {
       "id": "294",
       "textSha": "ec7808bb68d41a4f",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r482",
         "r265"
       ],
-      "gap": "Batch 27 kept partial — remaining gap: \"close-check names unverified requirements (observed) but defects/entry points/canonical owner clauses are not mission-runtime concepts; a test would only prove the AC listing.\""
+      "gap": ""
     },
     {
       "id": "295",
@@ -3508,12 +3581,14 @@
     {
       "id": "321",
       "textSha": "c8aac0053a3f38fb",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r464",
+        "r463",
         "r389",
         "r368"
       ],
-      "gap": "Strict re-audit (b48) reopened: Show a measured speed gain between different versions using permitted resources while a concurrent unrelated workload keeps its result and acceptable timing."
+      "gap": ""
     },
     {
       "id": "322",
@@ -3603,12 +3678,14 @@
     {
       "id": "331",
       "textSha": "b9cb79b6cf9fbeeb",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r464",
+        "r463",
         "r392",
         "r368"
       ],
-      "gap": "Strict re-audit (b48) reopened: Attach the operation reference of a run with a genuine measured gain, legitimate resource use, and a separate workload observed unharmed."
+      "gap": ""
     },
     {
       "id": "332",
@@ -4148,12 +4225,14 @@
     {
       "id": "389",
       "textSha": "9dd00b74834a2418",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r472",
+        "r470",
         "r404",
         "r399"
       ],
-      "gap": "Strict re-audit (b48) reopened: Compare developer and release verification time/resources before and after on the same equivalent workload each, using the shipped verification commands."
+      "gap": ""
     },
     {
       "id": "390",
@@ -4257,12 +4336,14 @@
     {
       "id": "401",
       "textSha": "c8de1ba05c763e30",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r462",
+        "r463",
         "r405",
         "r399"
       ],
-      "gap": "Strict re-audit (b48) reopened: Observe a real before/after speedup with equivalent outcomes at the claimed support level; the case must require verdict \"faster\"."
+      "gap": ""
     },
     {
       "id": "402",
@@ -4347,12 +4428,14 @@
     {
       "id": "411",
       "textSha": "af29a9b3f1105be7",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r468",
+        "r463",
         "r406",
         "r399"
       ],
-      "gap": "Strict re-audit (b48) reopened: Report a real measured speedup with live observation and a genuine controlled replay as separately labelled sources."
+      "gap": ""
     },
     {
       "id": "412",
@@ -4376,12 +4459,14 @@
     {
       "id": "414",
       "textSha": "985dd6b5d105fd09",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r462",
+        "r463",
         "r400",
         "r399"
       ],
-      "gap": "Strict re-audit (b48) reopened: Record the expectation first, then run a fresh, non-memoized benchmark for the performance choice and compare it with the recorded expectation."
+      "gap": ""
     },
     {
       "id": "415",
@@ -4404,22 +4489,26 @@
     {
       "id": "417",
       "textSha": "3aa9a237d61c8a25",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r466",
+        "r463",
         "r408",
         "r399"
       ],
-      "gap": "Strict re-audit (b48) reopened: Run the installed `ukit` entry point or index command in a consumer project; show which core it resolves, its version, then measure speedup."
+      "gap": ""
     },
     {
       "id": "418",
       "textSha": "db0cad58f1ad5a0b",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r465",
+        "r463",
         "r409",
         "r399"
       ],
-      "gap": "Strict re-audit (b48) reopened: Link a real measured speedup to its requirement id and list the genuine remaining dependency for that requirement."
+      "gap": ""
     },
     {
       "id": "419",
@@ -4485,12 +4574,14 @@
     {
       "id": "426",
       "textSha": "16ff1a2a67d95bdd",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r473",
+        "r470",
         "r337",
         "r329"
       ],
-      "gap": "Strict re-audit (b48) reopened: b36/lane3-helpers.mjs:414-431 drives decision-acceptance calibration/exclusion/ties; relabelled \"comparability\". No comparison result or its material assumptions are identified."
+      "gap": ""
     },
     {
       "id": "427",
@@ -5216,13 +5307,15 @@
     {
       "id": "500",
       "textSha": "56f1759e3d1dfac0",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r474",
+        "r470",
         "r240",
         "r403",
         "r399"
       ],
-      "gap": "Strict re-audit (b48) reopened: Show a narrow UKit code change on the bound checkout fixing a real task, with before/after proof recorded ahead of any broader optimization evaluation."
+      "gap": ""
     }
   ]
 }

@@ -1,0 +1,26 @@
+{
+ "batch": 48,
+ "lane": 5,
+ "topic": "native-ab",
+ "writtenAt": "2026-12-22",
+ "writtenBefore": "the runs `fresh` and `neighbour` in v5-b48-l5-native-ab.json; this file was committed first",
+ "knownThen": "An earlier run of 15 cold and 15 warm pairs on the same project existed and had been read: native faster in 14 of 15 cold and 15 of 15 warm pairs.",
+ "expectations": [
+  {
+   "id": "cold",
+   "text": "cold build: native has the lower median wall time and the lower CPU time in more than half of the pairs"
+  },
+  {
+   "id": "warm",
+   "text": "refresh of an existing index: native has the lower median wall time and the lower CPU time in more than half of the pairs"
+  },
+  {
+   "id": "outcome",
+   "text": "every sample of both arms writes the same index content"
+  },
+  {
+   "id": "neighbour",
+   "text": "an unrelated job running at the same time gives the same answer in every sample, and its median time beside the native build is at most 10% above its median time beside the JavaScript build"
+  }
+ ]
+}

@@ -603,7 +603,7 @@ function mutateUnlocked(root, sid, fn) {
 export function readAdvisorLedger(root, sid, taskKey) {
   return readState(root, sid)?.advisor?.[taskKey] || null;
 }
-const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
+const pidAlive = (pid) => { if (!(pid > 0)) return false; /* 0 and negatives address process groups */ try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
 
 // Per-finding lifecycle (V5-07): raised / reopened (with its cause) / resolved / dismissed, bounded.
 const pushHistory = (f, ev) => { f.history = [...(Array.isArray(f.history) ? f.history : []), ev].slice(-20); };

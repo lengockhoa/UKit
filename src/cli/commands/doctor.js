@@ -764,6 +764,15 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     console.log(`[UKit]   ${ok(checks.codexSettingsLocalExists)}  .codex/settings.local.json`);
   }
   console.log(`[UKit]   ${ok(checks.allProvidersConfigured)}  All providers configured`);
+  // Advisory: the .sh hooks (prompt routing, command guards) are run by bash, which e.g. Alpine does not ship.
+  // Windows resolves Git Bash separately and warns per hook (hook-process.mjs).
+  if (process.platform !== 'win32') {
+    const onPath = await Promise.all((process.env.PATH ?? '').split(path.delimiter).filter(Boolean)
+      .map((dir) => pathExists(path.join(dir, 'bash'))));
+    if (!onPath.includes(true)) {
+      console.log('[UKit]   ✗  bash on PATH (warning): UKit shell hooks (prompt routing, command guards) cannot run; install bash');
+    }
+  }
 
   // FR-011 — user-layer health (~/.ukit). Advisory only: a missing or broken
   // user layer never fails the project report.

@@ -1,0 +1,261 @@
+{
+ "batch": 48,
+ "lane": 5,
+ "topic": "sensitivePath-consolidation",
+ "recordedAt": "2026-12-22",
+ "change": {
+  "commit": "9482073c3c4f9d438e929760e2af5a08e559a7b8",
+  "date": "2026-12-11",
+  "subject": "refactor(sol): sol-review imports the canonical sensitivePath from sol-advisor (duplicate removed; build.npmrc suffix now withheld in review bundles too); V5-13 tests",
+  "firstReleasedIn": "5.2.40",
+  "productFiles": [
+   "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+   "template_project/.claude/ukit/runtime/sol-review.mjs"
+  ],
+  "linesAdded": 3,
+  "linesRemoved": 10,
+  "runtimeFilesAdded": [],
+  "runtimeFilesRemoved": []
+ },
+ "method": "The two published packages around the change were installed in disposable projects and both reviewer commands were run once each. The crosswalk is read from the installed 5.2.39 scripts, i.e. the state before the change; it was taken on 2026-12-22 from that published package, not on the day of the change.",
+ "live": [
+  "npm registry packages",
+  "ukit install",
+  "the installed prompt hooks",
+  "both installed commands",
+  "V8 counts of the filter copy that ran"
+ ],
+ "standIn": [
+  "the codex reviewer is a local script that stores what it receives; no model ran"
+ ],
+ "before": {
+  "package": {
+   "name": "@ngockhoale/ukit",
+   "version": "5.2.39",
+   "sha256": "cbd032ccd75601038c9b7b3511bd8d3ca886762daa9d6c4042cd86780070cfa8",
+   "npmShasum": "99fd19e2d8edfe86d97fedd1df90e9e3731b54ba",
+   "from": "npm registry download"
+  },
+  "host": {
+   "platform": "darwin",
+   "arch": "arm64",
+   "node": "v22.22.1",
+   "os": "Darwin 24.2.0"
+  },
+  "command": "node tests/trace/b48/l5-sol-filter.mjs <project where this package ran `ukit install`> <isolated home base> <out>",
+  "inputs": [
+   "src/app.js",
+   ".env",
+   "ci/build.npmrc",
+   "certs/site.pem",
+   "docs/guide.md",
+   "src/fresh.js",
+   "deploy/id_rsa",
+   "ops/team.npmrc"
+  ],
+  "crosswalk": {
+   "owners": [
+    {
+     "script": "sol-advisor.mjs",
+     "line": 180
+    },
+    {
+     "script": "sol-review.mjs",
+     "line": 741
+    }
+   ],
+   "callers": [
+    {
+     "script": "sol-advisor.mjs",
+     "line": 312
+    },
+    {
+     "script": "sol-advisor.mjs",
+     "line": 315
+    },
+    {
+     "script": "sol-advisor.mjs",
+     "line": 340
+    },
+    {
+     "script": "sol-advisor.mjs",
+     "line": 343
+    },
+    {
+     "script": "sol-review.mjs",
+     "line": 787
+    },
+    {
+     "script": "sol-review.mjs",
+     "line": 817
+    }
+   ]
+  },
+  "runs": {
+   "review": {
+    "exit": 0,
+    "named": [
+     ".env",
+     "certs/site.pem",
+     "deploy/id_rsa"
+    ],
+    "status": "done",
+    "reason": null,
+    "requests": 1,
+    "sent": [
+     "src/app.js",
+     "ci/build.npmrc",
+     "docs/guide.md",
+     "src/fresh.js",
+     "ops/team.npmrc"
+    ],
+    "calls": {
+     ".claude/ukit/runtime/sol-review.mjs": 14,
+     ".claude/ukit/runtime/sol-advisor.mjs": 8
+    }
+   },
+   "advise": {
+    "exit": 0,
+    "named": [
+     ".env",
+     "ci/build.npmrc",
+     "certs/site.pem"
+    ],
+    "status": null,
+    "reason": null,
+    "requests": 1,
+    "sent": [
+     "src/app.js",
+     "docs/guide.md",
+     "src/fresh.js"
+    ],
+    "calls": {
+     ".claude/ukit/runtime/sol-review.mjs": 0,
+     ".claude/ukit/runtime/sol-advisor.mjs": 19
+    }
+   }
+  }
+ },
+ "after": {
+  "package": {
+   "name": "@ngockhoale/ukit",
+   "version": "5.2.40",
+   "sha256": "8c745ac3b7112c580aee38bc3317d613e8a6ecb1e69275461c409728595ee627",
+   "npmShasum": "41d977cdbccf8297675ecc934722e4cd37b68534",
+   "from": "npm registry download"
+  },
+  "host": {
+   "platform": "darwin",
+   "arch": "arm64",
+   "node": "v22.22.1",
+   "os": "Darwin 24.2.0"
+  },
+  "command": "node tests/trace/b48/l5-sol-filter.mjs <project where this package ran `ukit install`> <isolated home base> <out>",
+  "inputs": [
+   "src/app.js",
+   ".env",
+   "ci/build.npmrc",
+   "certs/site.pem",
+   "docs/guide.md",
+   "src/fresh.js",
+   "deploy/id_rsa",
+   "ops/team.npmrc"
+  ],
+  "crosswalk": {
+   "owners": [
+    {
+     "script": "sol-advisor.mjs",
+     "line": 181
+    }
+   ],
+   "callers": [
+    {
+     "script": "sol-advisor.mjs",
+     "line": 329
+    },
+    {
+     "script": "sol-advisor.mjs",
+     "line": 332
+    },
+    {
+     "script": "sol-advisor.mjs",
+     "line": 357
+    },
+    {
+     "script": "sol-advisor.mjs",
+     "line": 360
+    },
+    {
+     "script": "sol-review.mjs",
+     "line": 779
+    },
+    {
+     "script": "sol-review.mjs",
+     "line": 809
+    }
+   ]
+  },
+  "runs": {
+   "review": {
+    "exit": 0,
+    "named": [
+     ".env",
+     "ci/build.npmrc",
+     "certs/site.pem",
+     "deploy/id_rsa",
+     "ops/team.npmrc"
+    ],
+    "status": "done",
+    "reason": null,
+    "requests": 1,
+    "sent": [
+     "src/app.js",
+     "docs/guide.md",
+     "src/fresh.js"
+    ],
+    "calls": {
+     ".claude/ukit/runtime/sol-review.mjs": 0,
+     ".claude/ukit/runtime/sol-advisor.mjs": 20
+    }
+   },
+   "advise": {
+    "exit": 0,
+    "named": [
+     ".env",
+     "ci/build.npmrc",
+     "certs/site.pem"
+    ],
+    "status": null,
+    "reason": null,
+    "requests": 1,
+    "sent": [
+     "src/app.js",
+     "docs/guide.md",
+     "src/fresh.js"
+    ],
+    "calls": {
+     ".claude/ukit/runtime/sol-review.mjs": 0,
+     ".claude/ukit/runtime/sol-advisor.mjs": 19
+    }
+   }
+  }
+ },
+ "removedSource": "function sensitivePath(rel) {\n  const p = rel.split(path.sep).join('/');\n  const b = path.posix.basename(p);\n  if (/^\\.env/i.test(b) && b !== '.env.example') return true;\n  if (/\\.(pem|key|p12)$/i.test(b) || /^credentials/i.test(b)) return true;\n  if ((/^id_(rsa|dsa|ecdsa|ed25519)/i.test(b) && !/\\.pub$/i.test(b)) || /\\.pfx$/i.test(b) || /^\\.(npmrc|netrc|pgpass|git-credentials)$/i.test(b)) return true;\n  return p.startsWith('.ukit/storage/') || p.startsWith('.claude/ukit/');\n}\n",
+ "provingTestsBefore": [
+  {
+   "file": "tests/hooks/solReview.test.js",
+   "line": 303,
+   "covers": "sol-review.mjs copy: a tracked .env stays out of the review bundle"
+  },
+  {
+   "file": "tests/hooks/solReviewBugfix.test.js",
+   "line": 76,
+   "covers": "sol-review.mjs copy: key and rc file names"
+  },
+  {
+   "file": "tests/hooks/solAdvisor.test.js",
+   "line": 363,
+   "covers": "sol-advisor.mjs copy: a tracked .env and a requested .env stay out of the advice packet"
+  }
+ ]
+}

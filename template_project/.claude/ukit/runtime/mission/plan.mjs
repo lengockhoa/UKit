@@ -77,6 +77,7 @@ import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
 import { ROLES, selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
 import { loadGraph, taskRevision } from './graph.mjs';
+import { expansionOf, scopeOf } from './decision-scope.mjs';
 
 export const PLAN_VERSION = 1;
 export const DEFAULT_MAX_JOB_ATTEMPTS = 2;
@@ -252,7 +253,7 @@ export async function recordRelease({ projectRoot, missionId, version, tag = 'la
   const st = readPlan(projectRoot, missionId);
   const prev = st?.releases.find((r) => r.version === version && r.tag === tag);
   if (prev && (prev.verifiedRef || !verifiedRef) && (prev.consumerRef || !consumerRef)) return { ok: true, duplicate: true };
-  return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), gitTags: (Array.isArray(gitTags) && gitTags.length ? gitTags : (prev?.gitTags || [])).map((t) => clean(t, 80)).filter(Boolean).slice(0, 8), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef || prev?.verifiedRef || '', 200), consumerRef: clean(consumerRef || prev?.consumerRef || '', 200), ...(prev?.scopeRef ? { scopeRef: prev.scopeRef } : scopeOf(projectRoot, missionId, sessionKey)) });
+  return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), gitTags: (Array.isArray(gitTags) && gitTags.length ? gitTags : (prev?.gitTags || [])).map((t) => clean(t, 80)).filter(Boolean).slice(0, 8), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef || prev?.verifiedRef || '', 200), consumerRef: clean(consumerRef || prev?.consumerRef || '', 200), ...(prev?.scopeRef ? { scopeRef: prev.scopeRef } : workOrderOf(projectRoot, missionId, sessionKey)) });
 }
 export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '', sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -267,13 +268,13 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
   // (one intent, never two replays); it names the candidate it was made on and the session/controller that owns it.
   const mid = clean(id, 80);
   const attempt = (Number(prev?.attempt) || (prev ? 1 : 0)) + 1;
-  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.intent', dedupeKey: `mutation.intent:${mid}:${attempt}`, data: { id: mid, action: clean(action, 200), target: clean(target, 200), head: clean(head, 64), attempt, candidate: st?.candidate?.id || '', ...scopeOf(projectRoot, missionId, sessionKey), ...byOf(projectRoot, missionId, sessionKey, actor) } });
+  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.intent', dedupeKey: `mutation.intent:${mid}:${attempt}`, data: { id: mid, action: clean(action, 200), target: clean(target, 200), head: clean(head, 64), attempt, candidate: st?.candidate?.id || '', ...workOrderOf(projectRoot, missionId, sessionKey), ...byOf(projectRoot, missionId, sessionKey, actor) } });
   if (r?.duplicate) return { ok: false, reason: 'unreconciled-intent' };
   return { ok: Boolean(r?.ok), reason: r?.reason, attempt };
 }
 // V5-10: the requirement and owner prompt an effect was made for (the session's work order in this mission), on the
 // record itself, so an artifact, publish or consumer record can be followed back without reading prose.
-function scopeOf(projectRoot, missionId, sessionKey) {
+function workOrderOf(projectRoot, missionId, sessionKey) {
   const s = sessionKey ? readScopeRef(projectRoot, sessionKey) : null;
   return s?.missionId === missionId ? { scopeRef: { promptId: s.promptId, requirements: s.requirements || [], tasks: s.tasks || [] } } : {};
 }
@@ -296,14 +297,14 @@ export async function confirmMutation({ projectRoot, missionId, id, outcome, ref
     return prev.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${prev.status}` };
   }
   // Keyed on id+attempt: of two racing receipts for one intent exactly one is applied; the loser sees the settled status.
-  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.receipt', dedupeKey: `mutation.receipt:${prev.id}:${Number(prev.attempt) || 1}`, data: { id: prev.id, outcome, ref: clean(ref, 200), ...scopeOf(projectRoot, missionId, sessionKey), ...byOf(projectRoot, missionId, sessionKey, actor) } });
+  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.receipt', dedupeKey: `mutation.receipt:${prev.id}:${Number(prev.attempt) || 1}`, data: { id: prev.id, outcome, ref: clean(ref, 200), ...workOrderOf(projectRoot, missionId, sessionKey), ...byOf(projectRoot, missionId, sessionKey, actor) } });
   if (r?.duplicate) {
     const now = readPlan(projectRoot, missionId)?.mutations.find((m) => m.id === prev.id);
     return now?.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${now?.status || 'unknown'}` };
   }
   return { ok: Boolean(r?.ok), reason: r?.reason };
 }
-export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false, taskId = '', reqId = '', candidate, sessionKey = null, controllerGeneration = null } = {}) {
+export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false, taskId = '', reqId = '', candidate, files = [], sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !decision) return { ok: false, reason: 'invalid' };
   // V5-12/V5-04: a decision whose validity depends on the task, requirement and candidate names them.
@@ -315,16 +316,21 @@ export async function recordDecision({ projectRoot, missionId, id, decision, sco
   const boundTask = taskId || prev?.taskId || '';
   let taskRev = null;
   if (boundTask) { try { const g = await loadGraph({ projectRoot, missionId }); const t = g.state.tasks[boundTask]; if (t) taskRev = taskRevision(t); } catch { /* unbound */ } }
-  return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true, ...(taskId ? { taskId: clean(taskId, 40) } : {}), ...(reqId ? { reqId: clean(reqId, 40) } : {}), ...(cand ? { candidate: cand } : {}), ...(taskRev ? { taskRev } : {}) });
+  // The files a change was chosen for: recording it again without naming them reassesses the same ones.
+  const over = files.length ? files : (prev?.basis?.files || []).map((f) => f.file);
+  const basis = over.length ? await scopeOf({ projectRoot, files: over, plan: cur }) : null;
+  if (basis?.error) return { ok: false, reason: basis.error };
+  return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true, ...(taskId ? { taskId: clean(taskId, 40) } : {}), ...(reqId ? { reqId: clean(reqId, 40) } : {}), ...(cand ? { candidate: cand } : {}), ...(taskRev ? { taskRev } : {}), ...(basis ? { basis } : {}) });
 }
 // Validity of every decision against the CURRENT candidate, task revision and requirement (the inputs its validity depends on).
-// -> [{id, valid, reasons: ['candidate-changed'|'task-revised'|'task-cancelled'|'requirement-not-live']}]
+// -> [{id, valid, reasons: ['candidate-changed'|'task-revised'|'task-cancelled'|'requirement-not-live'|'callers-added: ...'|'behavior-added: ...'|'authority-widened: ...']}]
 export async function decisionValidity({ projectRoot, missionId } = {}) {
   const st = readPlan(projectRoot, missionId);
   if (!st) return [];
   let g = null;
   try { g = await loadGraph({ projectRoot, missionId }); } catch { /* candidate-only */ }
-  return st.decisions.map((d) => {
+  const cache = {}; const out = [];
+  for (const d of st.decisions) {
     const reasons = [];
     if (d.stale) reasons.push('candidate-changed');
     const t = d.taskId ? g?.state.tasks[d.taskId] : null;
@@ -332,8 +338,10 @@ export async function decisionValidity({ projectRoot, missionId } = {}) {
     if (t && t.status === 'cancelled') reasons.push('task-cancelled');
     const r = d.reqId ? g?.state.reqs[d.reqId] : null;
     if (d.reqId && g && Object.keys(g.state.reqs).length && (!r || (r.status !== 'active' && r.status !== 'conflict'))) reasons.push('requirement-not-live');
-    return { id: d.id, valid: reasons.length === 0, reasons };
-  });
+    if (!d.rejected) reasons.push(...await expansionOf({ projectRoot, decision: d, plan: st, cache }));
+    out.push({ id: d.id, valid: reasons.length === 0, reasons });
+  }
+  return out;
 }
 export async function grantRelease({ projectRoot, missionId, action = 'publish', version, candidate, by = '', channel = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -534,7 +542,7 @@ function applyPlanEvents(st, events) {
         // V5-07 #98: changing an existing decision keeps its requirement, task and scope references unless new ones are given.
         const p = st.decisions[d.id];
         const taskId = d.taskId || p?.taskId; const reqId = d.reqId || p?.reqId;
-        st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope || p?.scope || '', rejected: d.rejected, ...(taskId ? { taskId } : {}), ...(reqId ? { reqId } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(d.taskRev ? { taskRev: d.taskRev } : {}), ...(p ? { revisedFrom: p.decision } : {}), ts: e.ts } };
+        st.decisions = { ...st.decisions, [d.id]: { id: d.id, decision: d.decision, scope: d.scope || p?.scope || '', rejected: d.rejected, ...(taskId ? { taskId } : {}), ...(reqId ? { reqId } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(d.taskRev ? { taskRev: d.taskRev } : {}), ...(d.basis ? { basis: d.basis } : {}), ...(p ? { revisedFrom: p.decision } : {}), ts: e.ts } };
         break;
       }
       case 'next.set':

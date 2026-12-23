@@ -1,0 +1,725 @@
+{
+ "batch": 48,
+ "lane": 5,
+ "topic": "suite-ab",
+ "kind": "live",
+ "date": "2026-12-22",
+ "workload": {
+  "description": "23 test files of UKit itself (every 11th of tests/core, every 23rd of tests/index) and one control file with a pass, a skip and a switchable failure",
+  "files": [
+   "tests/core/claudeSessionReader.test.js",
+   "tests/core/contextPacket.test.js",
+   "tests/core/episodes.test.js",
+   "tests/core/gatewayResilienceEnv.test.js",
+   "tests/core/installSummaryAccounting.test.js",
+   "tests/core/memoryFlags.test.js",
+   "tests/core/memoryRmwStress.test.js",
+   "tests/core/observabilityRound7Bugs.test.js",
+   "tests/core/permissionDoctor.test.js",
+   "tests/core/repairBrokenHooks.test.js",
+   "tests/core/runtimeConfigMerge.test.js",
+   "tests/core/solReviewBareAlias.test.js",
+   "tests/core/tunedOverlay.test.js",
+   "tests/core/userPlaybooks.test.js",
+   "tests/core/w42DirectorLaneConfig.test.js",
+   "tests/index/featureSpecRouting.test.js",
+   "tests/index/playbookHillclimb.test.js",
+   "tests/index/playbookVerification.test.js",
+   "tests/index/round2Bugs.test.js",
+   "tests/index/semanticLaneGateway.test.js",
+   "tests/index/tierSelection.test.js",
+   "tests/index/w107EditScopePreservation.test.js",
+   "tests/index/w83PlaybookGuidance.test.js",
+   "tests/core/l5Control.test.js"
+  ],
+  "command": "node .claude/ukit/index/test-batches.mjs run --json --framework vitest [--workers 4] -- <files>"
+ },
+ "host": {
+  "platform": "darwin-arm64",
+  "cpus": 10,
+  "node": "v22.22.1",
+  "vitest": "2.1.9"
+ },
+ "arms": {
+  "published": {
+   "package": "5.2.83 from the npm registry",
+   "tarball": {
+    "sha256": "9ad9068a9159c4aab70efb7702c47dc4df24097b6079b67ba622b8bcbbe32325",
+    "bytes": 6859742
+   },
+   "installedAdapter": "425a44731e4e6da0225043a06a8fe1c920986a6de8add111835c59e5fccb4b10",
+   "workers": 1
+  },
+  "candidate": {
+   "package": "5.2.84 packed from f420cf0a",
+   "tarball": {
+    "sha256": "a3f55b82386d975aa0ce5bf4bdad6d87afcb89b6c14c95e93f46e4b9b115f243",
+    "bytes": 6858871
+   },
+   "installedAdapter": "f2f14bbc3f8d100892cbd7b47cddf79bcefb5d2a83e0c63aa1dcffe88596459a",
+   "workers": 1
+  },
+  "candidate4": {
+   "package": "the same install as candidate",
+   "installedAdapter": "f2f14bbc3f8d100892cbd7b47cddf79bcefb5d2a83e0c63aa1dcffe88596459a",
+   "workers": 4
+  }
+ },
+ "rule": {
+  "name": "batchExtra",
+  "sha256": "749148cc4d9939a3a1f49df8543a9c83b0d4c1a7a20ca9b42642e98b0c8b972d"
+ },
+ "record": {
+  "fix": {
+   "commit": "13696c8a",
+   "at": "2026-12-22T22:34:43+07:00",
+   "subject": "fix(test-batches): a run over named files executes each file once, not once per batch (V5-13, V5-16)"
+  },
+  "expectations": {
+   "file": "v5-b48-l5-suite-ab-expected.json",
+   "commit": "f420cf0a",
+   "at": "2026-12-22T22:34:43+07:00",
+   "subject": "test(v5): expectations and harness for the published against candidate suite run, written before the runs (V5-13, V5-16)",
+   "parent": "13696c8a"
+  },
+  "firstSample": "2026-12-22T15:51:44.285Z",
+  "diff": [
+   {
+    "file": "template_project/.claude/ukit/index/test-batches-adapters.mjs",
+    "add": 11,
+    "del": 3
+   },
+   {
+    "file": "tests/trace/b48/l5-batch-scope.test.js",
+    "add": 59,
+    "del": 0
+   }
+  ]
+ },
+ "sameSources": {
+  "tests": true,
+  "src": true,
+  "templateProject": true,
+  "how": "diff -rq between the two projects printed nothing for tests, src and template_project"
+ },
+ "assumptions": [
+  "Both projects are clones of one commit and hold the same tests, src and template_project; only the installed UKit differs.",
+  "The learned run history was reset to one shared file before every sample, so both runners plan the same batches.",
+  "One discarded warm-up run per project came first: every sample has a warm compile cache; a cold start was not compared.",
+  "Other work on the machine was running all the time; arms alternate within each round, and the load at the start of every sample is recorded.",
+  "Peak memory is the largest sum over the process tree seen once per second; a shorter spike can be missed.",
+  "The gain depends on the number of batches: a selection that fits one batch has none, and a run without named files never had the repetition."
+ ],
+ "warmup": {
+  "published": {
+   "durationMs": 120197,
+   "inBatchesMs": 113107
+  },
+  "candidate": {
+   "durationMs": 39877,
+   "inBatchesMs": 34808
+  }
+ },
+ "processes": {
+  "published": 354,
+  "candidate": 114,
+  "candidate4": 111
+ },
+ "summary": {
+  "rounds": 5,
+  "arms": {
+   "published": {
+    "wallMs": 208577,
+    "treePeakMb": 811,
+    "executed": [
+     1296
+    ],
+    "fasterRounds": 0
+   },
+   "candidate": {
+    "wallMs": 44110,
+    "treePeakMb": 782,
+    "executed": [
+     324
+    ],
+    "fasterRounds": 5
+   },
+   "candidate4": {
+    "wallMs": 19650,
+    "treePeakMb": 1035,
+    "executed": [
+     324
+    ],
+    "fasterRounds": 5
+   }
+  },
+  "sameOutcomes": true,
+  "control": [
+   [
+    "candidate4",
+    "FAIL",
+    1,
+    [
+     "tests/core/l5Control.test.js > fails only in the control round"
+    ]
+   ],
+   [
+    "published",
+    "FAIL",
+    1,
+    [
+     "tests/core/l5Control.test.js > fails only in the control round"
+    ]
+   ],
+   [
+    "candidate",
+    "FAIL",
+    1,
+    [
+     "tests/core/l5Control.test.js > fails only in the control round"
+    ]
+   ]
+  ]
+ },
+ "workersSummary": {
+  "rounds": 5,
+  "arms": {
+   "candidate": {
+    "wallMs": 44110,
+    "treePeakMb": 782,
+    "executed": [
+     324
+    ],
+    "fasterRounds": 0
+   },
+   "candidate4": {
+    "wallMs": 19650,
+    "treePeakMb": 1035,
+    "executed": [
+     324
+    ],
+    "fasterRounds": 5
+   }
+  },
+  "sameOutcomes": true,
+  "control": [
+   [
+    "candidate4",
+    "FAIL",
+    1,
+    [
+     "tests/core/l5Control.test.js > fails only in the control round"
+    ]
+   ],
+   [
+    "candidate",
+    "FAIL",
+    1,
+    [
+     "tests/core/l5Control.test.js > fails only in the control round"
+    ]
+   ]
+  ]
+ },
+ "samples": [
+  {
+   "arm": "published",
+   "round": 0,
+   "control": false,
+   "startedAt": "2026-12-22T15:51:44.285Z",
+   "load": 23.8,
+   "wallMs": 123234,
+   "treePeakMb": 811,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 1296,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate",
+   "round": 0,
+   "control": false,
+   "startedAt": "2026-12-22T15:53:47.565Z",
+   "load": 20.5,
+   "wallMs": 42377,
+   "treePeakMb": 869,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate4",
+   "round": 0,
+   "control": false,
+   "startedAt": "2026-12-22T15:54:29.948Z",
+   "load": 21.3,
+   "wallMs": 13897,
+   "treePeakMb": 1035,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 1,
+   "workers": 4,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate",
+   "round": 1,
+   "control": false,
+   "startedAt": "2026-12-22T15:54:43.850Z",
+   "load": 22.2,
+   "wallMs": 68625,
+   "treePeakMb": 815,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate4",
+   "round": 1,
+   "control": false,
+   "startedAt": "2026-12-22T15:55:52.481Z",
+   "load": 50.8,
+   "wallMs": 27376,
+   "treePeakMb": 1044,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 1,
+   "workers": 4,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "published",
+   "round": 1,
+   "control": false,
+   "startedAt": "2026-12-22T15:56:19.869Z",
+   "load": 52,
+   "wallMs": 267392,
+   "treePeakMb": 825,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 1296,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate4",
+   "round": 2,
+   "control": false,
+   "startedAt": "2026-12-22T16:00:47.291Z",
+   "load": 79.4,
+   "wallMs": 31408,
+   "treePeakMb": 1026,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 1,
+   "workers": 4,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "published",
+   "round": 2,
+   "control": false,
+   "startedAt": "2026-12-22T16:01:18.706Z",
+   "load": 77.2,
+   "wallMs": 208577,
+   "treePeakMb": 832,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 1296,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate",
+   "round": 2,
+   "control": false,
+   "startedAt": "2026-12-22T16:04:47.312Z",
+   "load": 68.2,
+   "wallMs": 36927,
+   "treePeakMb": 741,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "published",
+   "round": 3,
+   "control": false,
+   "startedAt": "2026-12-22T16:05:24.248Z",
+   "load": 50.3,
+   "wallMs": 122304,
+   "treePeakMb": 692,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 1296,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate",
+   "round": 3,
+   "control": false,
+   "startedAt": "2026-12-22T16:07:26.588Z",
+   "load": 28.4,
+   "wallMs": 46826,
+   "treePeakMb": 782,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate4",
+   "round": 3,
+   "control": false,
+   "startedAt": "2026-12-22T16:08:13.428Z",
+   "load": 34,
+   "wallMs": 19650,
+   "treePeakMb": 1024,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 1,
+   "workers": 4,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate",
+   "round": 4,
+   "control": false,
+   "startedAt": "2026-12-22T16:08:33.086Z",
+   "load": 35.6,
+   "wallMs": 44110,
+   "treePeakMb": 734,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate4",
+   "round": 4,
+   "control": false,
+   "startedAt": "2026-12-22T16:09:17.214Z",
+   "load": 30.9,
+   "wallMs": 19191,
+   "treePeakMb": 1055,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 1,
+   "workers": 4,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "published",
+   "round": 4,
+   "control": false,
+   "startedAt": "2026-12-22T16:09:36.411Z",
+   "load": 37.2,
+   "wallMs": 216249,
+   "treePeakMb": 767,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 1296,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate4",
+   "round": 5,
+   "control": true,
+   "startedAt": "2026-12-22T16:13:12.686Z",
+   "load": 69.8,
+   "wallMs": 33082,
+   "treePeakMb": 1022,
+   "exitCode": 1,
+   "verdict": "FAIL",
+   "counts": {
+    "passed": 322,
+    "failed": 1,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [
+    "tests/core/l5Control.test.js > fails only in the control round"
+   ],
+   "batches": 1,
+   "workers": 4,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "30a82e1c41f14d7d"
+  },
+  {
+   "arm": "published",
+   "round": 5,
+   "control": true,
+   "startedAt": "2026-12-22T16:13:45.779Z",
+   "load": 71.9,
+   "wallMs": 224056,
+   "treePeakMb": 747,
+   "exitCode": 1,
+   "verdict": "FAIL",
+   "counts": {
+    "passed": 322,
+    "failed": 1,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [
+    "tests/core/l5Control.test.js > fails only in the control round"
+   ],
+   "batches": 4,
+   "workers": 1,
+   "executed": 1296,
+   "distinct": 324,
+   "outcomes": "30a82e1c41f14d7d"
+  },
+  {
+   "arm": "candidate",
+   "round": 5,
+   "control": true,
+   "startedAt": "2026-12-22T16:17:29.863Z",
+   "load": 67.5,
+   "wallMs": 57914,
+   "treePeakMb": 801,
+   "exitCode": 1,
+   "verdict": "FAIL",
+   "counts": {
+    "passed": 322,
+    "failed": 1,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [
+    "tests/core/l5Control.test.js > fails only in the control round"
+   ],
+   "batches": 4,
+   "workers": 1,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "30a82e1c41f14d7d"
+  }
+ ],
+ "links": [
+  {
+   "item": "V5-13:401",
+   "by": [
+    "work",
+    "outcome",
+    "time",
+    "control"
+   ],
+   "supports": "shorter verified time for a run over named files, no case lost"
+  },
+  {
+   "item": "V5-16:401",
+   "by": [
+    "outcome",
+    "time",
+    "memory"
+   ],
+   "supports": "the same outcomes at lower time, memory not above 1.1 times"
+  }
+ ],
+ "open": [
+  {
+   "item": "V5-13:202",
+   "needs": "the total time of the release verifier, which runs the whole suite without named files"
+  },
+  {
+   "item": "V5-16:405",
+   "needs": "the whole suite and a cold compile cache"
+  },
+  {
+   "item": "V5-13:341",
+   "needs": "the full suite, before and after"
+  }
+ ],
+ "verdicts": {
+  "work": true,
+  "outcome": true,
+  "time": true,
+  "memory": true,
+  "workers": true,
+  "control": true
+ }
+}

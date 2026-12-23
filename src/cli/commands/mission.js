@@ -182,7 +182,7 @@ export function printMissionHelp(log = console.log) {
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
   log('  plan evidence <kind> <ref> [--fail] [--role BA|Tester|Implement|QC --scope "<files/part>"] [summary] | job start <id> <kind> [--key k] [--host-id h] [--blocks "<next>"] [--scope s] [--deadline-min N] | job end <id> <outcome> [ref] [--reported <outcome>] [--scope executed] [--candidate <ran-on>]');
   log('  plan release <version> [tag] [gitHead] [--verified-ref <post-publish evidence>] | next "<action>" [--verified "<done>"] [--result ok|fail] | trace');
-  log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected] [--task T] [--req R]');
+  log('  plan intent <id> "<action>" [target] | receipt <id> success|failure|absent [ref] | decision <id> "<text>" [--scope s] [--rejected] [--task T] [--req R] [--files a,b  close-check names what the files gained since: callers, public functions, wider authority]');
   log('  plan grant <version> [--action publish] [--by owner] [--channel next]  V5-14 grant bound to the current candidate and channel (default latest; needed when releaseGates name release-grant)');
   log('  plan authority <version> [--action publish] [--channel latest] [--candidate id]  does a recorded grant cover exactly this request? exit 0 = reuse it, 1 = names what differs');
   log('  plan expansion propose <id> "<title>" [--evidence e] [--modules a,b] [--value v] [--scope s] | expansion accepted|declined <id>');
@@ -326,8 +326,8 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'decision') {
     const rejected = flag(args, '--rejected') === true; const scope = flag(args, '--scope');
     const str = (v) => (typeof v === 'string' ? v : '');
-    const taskId = str(flag(args, '--task')); const reqId = str(flag(args, '--req'));
-    done(await plan.recordDecision({ ...ctx, id: args[0], decision: args.slice(1).join(' '), scope: str(scope), rejected, taskId, reqId }), `decision ${args[0]} recorded`);
+    const taskId = str(flag(args, '--task')); const reqId = str(flag(args, '--req')); const files = str(flag(args, '--files')).split(',').filter(Boolean);
+    done(await plan.recordDecision({ ...ctx, id: args[0], decision: args.slice(1).join(' '), scope: str(scope), rejected, taskId, reqId, files }), `decision ${args[0]} recorded`);
     return;
   }
   if (sub === 'grant') {
@@ -726,9 +726,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         if (r?.reason === 'foreign-dispatch') { fail(`${sub} ${id} end refused (foreign-dispatch): it belongs to session ${r.ownerSession}; only that session may end it.`); return; }
         if (!r?.ok) { fail(`${sub} ${id} end failed (${r?.reason || 'error'}).`); return; }
         log(`[UKit] mission: ${sub} ${id} ${r.skipped ? `not open (${r.skipped})` : r.duplicate ? 'already ended' : status}.`);
-        const graphMod = sub === 'dispatch' && !r.skipped ? await load(projectRoot, 'graph.mjs') : null;
-        const note = graphMod ? goalMod.resultMismatch?.({ projectRoot, missionId, sessionKey, toolUseId: id, graph: await graphMod.loadGraph({ projectRoot, missionId }) }) : '';
-        if (note) log(safe(note));
+        if (r.reconcile && goalMod.reconcileNote) log(safe(goalMod.reconcileNote(id, r.reconcile)));
         return;
       }
       const text = words.join(' ').trim();

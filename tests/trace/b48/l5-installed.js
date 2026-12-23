@@ -84,3 +84,14 @@ export function batches(root, args, env) {
   let json = null; try { json = JSON.parse(r.stdout); } catch { /* text mode */ }
   return { code: r.status, out: r.stdout, err: r.stderr, ops, json };
 }
+
+/** A disposable copy of this checkout with its own history; `prefix` also runs the packed `ukit install` in it. */
+export function repoCopy(base, name, prefix = null) {
+  const root = path.join(base, name); fs.mkdirSync(root);
+  const list = spawnSync('git', ['ls-files', '-z', '-co', '--exclude-standard'], { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout.split('\0').filter((f) => f && f !== 'node_modules' && fs.existsSync(path.join(REPO, f)));
+  for (const f of list) { const to = path.join(root, f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.cpSync(path.join(REPO, f), to, { verbatimSymlinks: true }); }
+  linkDeps(root); spawnSync('git', ['init', '-q'], { cwd: root });
+  if (prefix) { const r = ukit(prefix, root, ['install']); if (r.status !== 0) throw new Error(`ukit install failed: ${r.stdout}\n${r.stderr}`); }
+  fs.writeFileSync(path.join(root, '.git/info/exclude'), 'node_modules\n'); commitAll(root);
+  return root;
+}

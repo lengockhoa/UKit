@@ -529,7 +529,7 @@
     "r517": "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:241 V5-16:255 the owning crate and its dependents are found and verified i",
     "r518": "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:258 a log, a plan or a guess never stands in for the ownership t",
     "r519": "test:tests/trace/b48/l5-cargo-mission.test.js#V5-16:299 the Rust support the installed router and planner select is ",
-    "r520": "test:tests/trace/b48/l5-delivery-scope.test.js#${ws}:461 the published slice",
+    "r520": "test:tests/trace/b48/l5-delivery-scope.test.js#V5-16:461 the published slice",
     "r521": "doc:docs/release/evidence/v5-b48-l5-delivery-scope.json",
     "r522": "test:tests/trace/b48/l5-authority.test.js#V5-16:471 a source, package-version or channel change",
     "r523": "test:tests/trace/b48/l5-native-delivery.test.js#V5-16:361 V5-16:377 V5-16:376 a real npm install of the packed candidate puts the matching",
@@ -565,7 +565,46 @@
     "r553": "test:tests/trace/b48/l5-rust-proof.test.js#V5-16:100 the run on the crate and the check on the guidance keep thei",
     "r554": "test:tests/trace/b48/l5-rust-proof.test.js#V5-16:289 after a corrective change the accepted run no longer counts ",
     "r555": "test:tests/trace/b48/l5-master-revision.test.js#V5-16:300 the Rust guidance and the inspection of the crate: proven on",
-    "r556": "test:tests/trace/b48/l5-master-revision.test.js#V5-16:429 the installed UKit, the Cargo workflow and the release build"
+    "r556": "test:tests/trace/b48/l5-master-revision.test.js#V5-16:429 the installed UKit, the Cargo workflow and the release build",
+    "r557": "test:tests/trace/b48/l5-change-scope.test.js#V5-16:235 the Cargo plan of the installed UKit: detector, command, pla",
+    "r558": "doc:docs/release/evidence/v5-b48-l5-change-scope.json",
+    "r559": "test:tests/trace/b48/l5-native-boundary.test.js#V5-16:332 V5-16:337 native parity counts only with real cases for every operatio",
+    "r560": "test:tests/trace/b48/l5-native-boundary.test.js#V5-16:122 the installed planner reads who owns each native crate, and ",
+    "r561": "test:tests/trace/b48/l5-native-boundary.test.js#V5-16:329 V5-16:130 V5-16:131 V5-16:139 V5-16:351 topology, prebuilt CLI and Node-API each keep their own resu",
+    "r562": "test:tests/trace/b48/l5-native-platforms.test.js#V5-16:362 V5-16:223 every shipped target was installed from a package on its own",
+    "r563": "doc:docs/release/evidence/v5-b48-l5-platform-cells.json",
+    "r564": "test:tests/trace/b48/l5-native-platforms.test.js#V5-16:324 V5-16:373 the oldest supported, the middle and the newest Node, and bo",
+    "r565": "test:tests/trace/b48/l5-native-platforms.test.js#V5-16:375 V5-16:387 V5-16:372 the task record keeps command, owner, status and what was li",
+    "r566": "test:tests/trace/b48/l5-native-platforms.test.js#V5-16:436 the written coverage names exactly the platforms and Node ve",
+    "r567": "test:tests/trace/b48/l5-native-platforms.test.js#V5-16:373 the installed doctor names a missing bash and nothing else c",
+    "r568": "test:tests/trace/b48/l5-change-records.test.js#V5-16:098 the change that added the Rust skill names requirements 082 ",
+    "r569": "doc:docs/release/evidence/v5-b48-l5-change-records.json",
+    "r570": "test:tests/trace/b48/l5-change-records.test.js#V5-16:128 the rebuild of the eight prebuilt programs names its workstr",
+    "r571": "test:tests/trace/b48/l5-change-records.test.js#V5-16:189 the change of the install selector names its workstream and ",
+    "r572": "test:tests/trace/b48/l5-change-records.test.js#V5-16:220 the change that taught the test runner Cargo names its works",
+    "r573": "test:tests/trace/b48/l5-native-ab.test.js#V5-16:456 V5-16:457 time, processor time and memory of baseline and candidate on",
+    "r574": "doc:docs/release/evidence/v5-b48-l5-native-ab.json",
+    "r575": "test:tests/trace/b48/l5-native-ab.test.js#V5-15:411 V5-16:455 a replay of recorded native answers builds the same index an",
+    "r576": "test:tests/trace/b48/l5-native-cost.test.js#V5-16:205 UKit",
+    "r577": "doc:docs/release/evidence/v5-b48-l5-native-cost.json",
+    "r578": "test:tests/trace/b48/l5-native-cost.test.js#V5-16:203 every operation that moved to Rust has native tests that not",
+    "r579": "test:tests/trace/b48/l5-native-cost.test.js#V5-16:202 the profile of a real index build names comment stripping as",
+    "r580": "test:tests/trace/b48/l5-native-cost.test.js#V5-16:202 that work is deterministic, is done once per source file in ",
+    "r581": "test:tests/trace/b48/l5-native-cost.test.js#V5-16:205 the same measurement on a small workspace separates cold fro",
+    "r582": "test:tests/trace/b48/l5-native-cost.test.js#V5-16:203 live: the installed runner over the native tests passes, and",
+    "r583": "test:tests/trace/b48/l5-suite-ab.test.js#V5-13:201 V5-13:214 V5-13:401 V5-15:201 V5-16:201 V5-16:401 V5-16:410 the expectations were committed before the first sample, and",
+    "r584": "doc:docs/release/evidence/v5-b48-l5-suite-ab.json",
+    "r585": "test:tests/trace/b48/l5-suite-ab.test.js#V5-13:028 V5-13:402 V5-15:224 V5-15:287 V5-16:303 same files, same cases, same results in every arm; only the ",
+    "r586": "test:tests/trace/b48/l5-suite-ab.test.js#V5-13:205 V5-13:345 V5-13:403 V5-13:456 V5-15:389 V5-16:412 elapsed time, processes, memory and package size of both arm",
+    "r587": "test:tests/trace/b48/l5-suite-ab.test.js#V5-13:155 V5-15:216 V5-16:216 V5-15:426 V5-13:418 V5-16:418 the choice follows the numbers, with its assumptions and wha",
+    "r588": "test:tests/trace/b48/l5-suite-ab.test.js#V5-15:021 V5-15:500 V5-15:083 V5-15:204 V5-16:107 a small change in the existing adapter came first; the wider",
+    "r589": "test:tests/trace/b48/l5-batch-scope.test.js#V5-16:406 V5-13:423 under load beside it the same cases give the same result; wi",
+    "r590": "test:tests/trace/b48/l5-continue.test.js#V5-13:176 V5-16:158 the native replacement: parity, the rewired caller and the r",
+    "r591": "test:tests/trace/b48/l5-continue.test.js#V5-16:115 V5-15:219 the profiling work: the profile of the index build, the meas",
+    "r592": "test:tests/trace/b48/l5-continue.test.js#V5-16:176 the prebuilt matrix: manifest, installation per target and p",
+    "r593": "test:tests/trace/b48/l5-continue.test.js#V5-13:219 V5-16:219 the cleanup, the native tests, their harness and the batch s",
+    "r594": "test:tests/trace/b48/l5-reassess.test.js#V5-16:112 the change chosen for end-to-end hotspot profiling is named for reassessment",
+    "r595": "test:tests/trace/b48/l5-reassess.test.js#a lifted exclusion, a dropped gate and an added effect widen authority"
   },
   "requirements": [
     {
@@ -586,7 +625,7 @@
         "r427",
         "r428"
       ],
-      "gap": "Strict re-audit (b48) reopened: Measured end-to-end index/build gain with shipped prebuilds against JS on a representative repo, tied to the ship decision."
+      "gap": "Measured on darwin-arm64 with the installed 5.2.84: native pays on a 5799-file project (cold 6076 against 8644.5 ms), but not on generated projects of 26, 81, 321 and 1021 short files (26 files: 372.5 against 243 ms). UKit uses native at every size. Needs a measured size rule in the index build; many existing tests require native on small fixtures."
     },
     {
       "id": "003",
@@ -755,7 +794,7 @@
         "r237",
         "r299"
       ],
-      "gap": "Batch 33 kept partial — remaining gap: \"Row gap (own ledger text, batch 25): the only comparator proof available is scripts/bench/speed-compare.mjs, which is not shipped (package.json files excludes scripts/bench/**) and is called by no shipped src/bin/template_project code, and no installed instruction/router/runtime mechanism selects a \""
+      "gap": "The installed index build takes the native path without regard to project size; it is faster on 5799 files and not on 26 to 1021 short files (v5-b48-l5-native-ab.json). Needs a shipped choice that follows the measurement."
     },
     {
       "id": "019",
@@ -1574,13 +1613,15 @@
     {
       "id": "098",
       "textSha": "ebee88e960f03558",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r568",
+        "r569",
         "r224",
         "r345",
         "r338"
       ],
-      "gap": "Strict re-audit (b48) reopened: Retained record or commit tying an actual change of the shipped rust skill or inspection code to its explicit requirement and scope."
+      "gap": ""
     },
     {
       "id": "099",
@@ -1668,14 +1709,16 @@
     {
       "id": "107",
       "textSha": "ee27567e950f180a",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r588",
+        "r584",
         "r47",
         "r224",
         "r437",
         "r428"
       ],
-      "gap": "Strict re-audit (b48) reopened: Make native-rust-trace.mjs compute the replacement decision from measured alternatives, and show a smaller eligible improvement chosen over a native move."
+      "gap": ""
     },
     {
       "id": "108",
@@ -1716,13 +1759,14 @@
     {
       "id": "112",
       "textSha": "1a7f92400f07d937",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r594",
         "r224",
         "r438",
         "r428"
       ],
-      "gap": "Strict re-audit (b48) reopened: Expand callers, behavior or authority of the native-rust-trace.mjs profiling scope and show its decision invalidated and redone."
+      "gap": ""
     },
     {
       "id": "113",
@@ -1750,13 +1794,14 @@
     {
       "id": "115",
       "textSha": "232e84191fd34270",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r591",
         "r224",
         "r349",
         "r338"
       ],
-      "gap": "Strict re-audit (b48) reopened: Profiling state persisted through shipped mission plan/evidence/checkpoint and continued by a fresh session through shipped `ukit mission restore`."
+      "gap": ""
     },
     {
       "id": "116",
@@ -1823,11 +1868,12 @@
     {
       "id": "122",
       "textSha": "afda4f1d74aa814b",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r560",
         "r54"
       ],
-      "gap": "Native crates and loader exist; no test inspects package ownership/stable interface boundaries"
+      "gap": ""
     },
     {
       "id": "123",
@@ -1879,13 +1925,15 @@
     {
       "id": "128",
       "textSha": "6e60d1f3025cd552",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r570",
+        "r569",
         "r224",
         "r351",
         "r338"
       ],
-      "gap": "Strict re-audit (b48) reopened: Retained record or commit linking an actual native-topology or prebuilt-CLI change to its explicit requirement and scope."
+      "gap": ""
     },
     {
       "id": "129",
@@ -1901,24 +1949,26 @@
     {
       "id": "130",
       "textSha": "294e0e90dcd5ed6f",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r561",
         "r224",
         "r352",
         "r338"
       ],
-      "gap": "Strict re-audit (b48) reopened: lane1-native-rust-b:373-387 distinct provenance records are assembled by the test and assert their own literals; Node-API evidence is absent altogether."
+      "gap": ""
     },
     {
       "id": "131",
       "textSha": "0773dca654d5b778",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r561",
         "r224",
         "r442",
         "r428"
       ],
-      "gap": "Strict re-audit (b48) reopened: lane3-cargo-native-b.test.js:67-77 proves seven shipped CLI gates refuse precisely without writes; Node-API is neither exercised nor recorded as not used."
+      "gap": ""
     },
     {
       "id": "132",
@@ -1995,13 +2045,14 @@
     {
       "id": "139",
       "textSha": "80febeff61b39b94",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r561",
         "r224",
         "r445",
         "r428"
       ],
-      "gap": "Strict re-audit (b48) reopened: lane3-cargo-native-b.test.js:134-143 proves the shipped loader's CLI hand-off and precise failures; Node-API is neither exercised nor recorded as not used."
+      "gap": ""
     },
     {
       "id": "140",
@@ -2199,13 +2250,14 @@
     {
       "id": "158",
       "textSha": "67b84a0daa296f94",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r590",
         "r224",
         "r447",
         "r428"
       ],
-      "gap": "Strict re-audit (b48) reopened: lane3-cargo-native-b:171-176: shows install idempotence, not findings reuse; loader resolves proj1 base install (helpers-lane3.js:533), never the retired project successor."
+      "gap": ""
     },
     {
       "id": "159",
@@ -2360,9 +2412,10 @@
       "evidence": [
         "r224",
         "r476",
-        "r473"
+        "r473",
+        "r595"
       ],
-      "gap": "Strict re-audit (b48) reopened: Compare the actual prebuilt-matrix change with its predecessor for affected callers, supported targets and owner authority, and show that expansion triggers reassessment of the choice."
+      "gap": "Growth of the prebuilt matrix is not seen: decision-scope.mjs compares callers, exported names and authority, and a new supported target is none of these. Needs a comparison of the supported target list with the one the decision was taken on."
     },
     {
       "id": "174",
@@ -2389,13 +2442,14 @@
     {
       "id": "176",
       "textSha": "980851eb0ccb38f3",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r592",
         "r224",
         "r319",
         "r317"
       ],
-      "gap": "Strict re-audit (b48) reopened: lane1-native-rust-c:154-197 the resume record and the resuming child are both written by the test over a temp fixture; no shipped or retained matrix evidence supports continuation."
+      "gap": ""
     },
     {
       "id": "177",
@@ -2522,13 +2576,15 @@
     {
       "id": "189",
       "textSha": "e90d94a0c0ac084a",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r571",
+        "r569",
         "r224",
         "r358",
         "r359"
       ],
-      "gap": "Strict re-audit (b48) reopened: A real change to src/native/prebuilds.js selector or operator recovery whose retained change record carries its requirement ids and scope, checked against the actual diff."
+      "gap": ""
     },
     {
       "id": "190",
@@ -2652,31 +2708,39 @@
     {
       "id": "201",
       "textSha": "293c40bdf4b1ae5f",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r583",
+        "r584",
         "r224",
         "r322",
         "r317"
       ],
-      "gap": "Strict re-audit (b48) reopened: Baseline from a real test-batches.mjs run including native tests, with repeated-plan equality and measured scheduling."
+      "gap": ""
     },
     {
       "id": "202",
       "textSha": "ba9d7f6a8767160e",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r580",
+        "r577",
+        "r579",
         "r47"
       ],
-      "gap": "Native tests exist (cargo test 18/18 per matrix) but no test/artifact identifies which runner/product logic is expensive and deterministic"
+      "gap": ""
     },
     {
       "id": "203",
       "textSha": "1c8fe336b86ec59d",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r582",
+        "r577",
+        "r578",
         "r95"
       ],
-      "gap": "Native crate has #[test]s but no artifact shows migrated logic coverage equivalence with JS tests"
+      "gap": ""
     },
     {
       "id": "204",
@@ -2691,13 +2755,16 @@
     {
       "id": "205",
       "textSha": "b8d50af780cba290",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r581",
+        "r577",
+        "r576",
         "r96",
         "r457",
         "r454"
       ],
-      "gap": "Strict re-audit (b48) reopened: Subprocess, setup, compile, memory and full-test time for UKit's own crate, native/crates/ukit-native."
+      "gap": ""
     },
     {
       "id": "206",
@@ -2812,12 +2879,14 @@
     {
       "id": "216",
       "textSha": "499c7c952d559bab",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r587",
+        "r584",
         "r459",
         "r454"
       ],
-      "gap": "Strict re-audit (b48) reopened: Measured native-test/harness scheduling options (worker counts, wall time, peak RSS) driving the choice."
+      "gap": ""
     },
     {
       "id": "217",
@@ -2844,24 +2913,27 @@
     {
       "id": "219",
       "textSha": "3ce8004fef69c4a3",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r593",
         "r224",
         "r487",
         "r473"
       ],
-      "gap": "Strict re-audit (b48) reopened: Test re-runs workload and hash instead of reusing a finding; workload is a fixture child; b47/lane2-gates-velocity-b.test.js:209-240"
+      "gap": ""
     },
     {
       "id": "220",
       "textSha": "7934de283344a95c",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r572",
+        "r569",
         "r224",
         "r324",
         "r317"
       ],
-      "gap": "Strict re-audit (b48) reopened: Authentic commit/task record of the actual harness change linked to its requirement and scope."
+      "gap": ""
     },
     {
       "id": "221",
@@ -2887,11 +2959,13 @@
     {
       "id": "223",
       "textSha": "e5a08d0a31d8f0fe",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r562",
+        "r563",
         "r104"
       ],
-      "gap": "Installed adapters and candidate packages are covered by v5AcceptanceB and packageArtifact tests for the host only"
+      "gap": ""
     },
     {
       "id": "224",
@@ -2987,15 +3061,20 @@
       "id": "234",
       "textSha": "56c8375f18a626e8",
       "status": "partial",
-      "evidence": [],
-      "gap": "Process/report/hand-off sentence about integrated native delivery (incl. Vietnamese report); no product artifact proves it"
+      "evidence": [
+        "r595"
+      ],
+      "gap": "An enlarged scope is named for reassessment by close-check, but the native decision itself has not been re-evaluated from new measurements after such an expansion."
     },
     {
       "id": "235",
       "textSha": "6713bbc6e303d17f",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Process/report/hand-off sentence about integrated native delivery (incl. Vietnamese report); no product artifact proves it"
+      "status": "done",
+      "evidence": [
+        "r557",
+        "r558"
+      ],
+      "gap": ""
     },
     {
       "id": "236",
@@ -3669,12 +3748,14 @@
     {
       "id": "303",
       "textSha": "a2ff6841367a3272",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r585",
+        "r584",
         "r462",
         "r454"
       ],
-      "gap": "Strict re-audit (b48) reopened: Duplicate reads/parses/hashes in the shipped index path tracked via repeatedWorkRecord in scripts/bench/speed-compare.mjs."
+      "gap": ""
     },
     {
       "id": "304",
@@ -3855,7 +3936,7 @@
         "r336",
         "r317"
       ],
-      "gap": "Strict re-audit (b48) reopened: Run the installed consumer's index path on the installed binary with JS parity, and record the measured benefit justifying the boundary."
+      "gap": "Parity, installed use and platform support are proven (l5-native-ab, l5-platform cells). The boundary is not justified for small projects: 26-file cold build 372.5 ms native against 243 ms JavaScript, and UKit still uses native there."
     },
     {
       "id": "322",
@@ -3879,9 +3960,12 @@
     {
       "id": "324",
       "textSha": "9685fc6360e23a7b",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Node runtime compat is only exercised on the host Node (v22); no matrix of supported Node versions"
+      "status": "done",
+      "evidence": [
+        "r564",
+        "r563"
+      ],
+      "gap": ""
     },
     {
       "id": "325",
@@ -3925,13 +4009,14 @@
     {
       "id": "329",
       "textSha": "43be6d07a9bea8f7",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r561",
         "r224",
         "r367",
         "r359"
       ],
-      "gap": "Strict re-audit (b48) reopened: Record the true Node-API status (absent or not applicable) with its command, owner and result in the mission task record, separately from the prebuilt CLI entry."
+      "gap": ""
     },
     {
       "id": "330",
@@ -3959,13 +4044,14 @@
     {
       "id": "332",
       "textSha": "945a52e885e66f00",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r559",
         "r224",
         "r370",
         "r359"
       ],
-      "gap": "Strict re-audit (b48) reopened: Inspect real cases and result scope for each shipped native op (discover, hash, grep, strip, impact) through native-parity.mjs before the verified verdict."
+      "gap": ""
     },
     {
       "id": "333",
@@ -4009,13 +4095,14 @@
     {
       "id": "337",
       "textSha": "96f2580ef76861f8",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r559",
         "r224",
         "r371",
         "r359"
       ],
-      "gap": "Strict re-audit (b48) reopened: Change a real parity input (fixture or native binary), then rerun native-parity.mjs and the build-index consumer, showing the earlier result is no longer accepted."
+      "gap": ""
     },
     {
       "id": "338",
@@ -4157,9 +4244,11 @@
     {
       "id": "351",
       "textSha": "e31c617752f31038",
-      "status": "partial",
-      "evidence": [],
-      "gap": "No inapplicable-case record for canonical transition"
+      "status": "done",
+      "evidence": [
+        "r561"
+      ],
+      "gap": ""
     },
     {
       "id": "352",
@@ -4273,13 +4362,15 @@
     {
       "id": "362",
       "textSha": "6a14f7e604948993",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r562",
+        "r563",
         "r181",
         "r182",
         "r183"
       ],
-      "gap": "Clean packed-tarball consumer installs verified on 5 of 8 cells (win32-x64, win32-arm64, linux-x64-gnu, linux-arm64-gnu, darwin-arm64; CI run 49291246555); darwin-x64, linux-x64-musl and linux-arm64-musl not installed in a clean consumer; locally packed tarball, not a registry download"
+      "gap": ""
     },
     {
       "id": "363",
@@ -4371,22 +4462,27 @@
     {
       "id": "372",
       "textSha": "13f75acb79761700",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r565",
+        "r563",
         "r224",
         "r388",
         "r380"
       ],
-      "gap": "Strict re-audit (b48) reopened: Link a real npm-installed `ukit install` prebuild selection to the requirement, keeping the non-host runtime dependency."
+      "gap": ""
     },
     {
       "id": "373",
       "textSha": "ae2a59f28705a634",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r567",
+        "r563",
+        "r564",
         "r162"
       ],
-      "gap": "Capability variation (musl vs gnu) tested for selection only, no run on that variation"
+      "gap": ""
     },
     {
       "id": "374",
@@ -4402,13 +4498,15 @@
     {
       "id": "375",
       "textSha": "27ff5af7471c6322",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r565",
+        "r563",
         "r224",
         "r390",
         "r380"
       ],
-      "gap": "Strict re-audit (b48) reopened: One task record with command, owner and exact status from real Windows, macOS, Linux gnu and musl runs (CI jobs), re-read from the mission store."
+      "gap": ""
     },
     {
       "id": "376",
@@ -4523,11 +4621,13 @@
     {
       "id": "387",
       "textSha": "cf16ae978a5f2dc9",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r565",
+        "r563",
         "r86"
       ],
-      "gap": "Tests are fixtures (injected); no document records live vs injected for this behavior"
+      "gap": ""
     },
     {
       "id": "388",
@@ -4665,13 +4765,15 @@
     {
       "id": "401",
       "textSha": "56b67d0f18277572",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r583",
+        "r584",
         "r224",
         "r403",
         "r401"
       ],
-      "gap": "Strict re-audit (b48) reopened: Measure shipped test-batches.mjs run against a baseline on the same suite: same cases and outcomes, with lower wall time or resource cost."
+      "gap": ""
     },
     {
       "id": "402",
@@ -4719,11 +4821,12 @@
     {
       "id": "406",
       "textSha": "0d8e6423a0d5ed32",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r589",
         "r47"
       ],
-      "gap": "A24 resource pressure not exercised in tests; matrix lists 1/4/8 worker bench for V5-04 only"
+      "gap": ""
     },
     {
       "id": "407",
@@ -4758,13 +4861,15 @@
     {
       "id": "410",
       "textSha": "bcf7f166d4132ca6",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r583",
+        "r584",
         "r224",
         "r404",
         "r401"
       ],
-      "gap": "Strict re-audit (b48) reopened: Back the lower-cost claim with an observed run that asserts equal outcomes and candidate cost below baseline; the current bench-hash fixture shows the opposite."
+      "gap": ""
     },
     {
       "id": "411",
@@ -4780,13 +4885,15 @@
     {
       "id": "412",
       "textSha": "e2f79fd25ab5cadb",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r586",
+        "r584",
         "r224",
         "r406",
         "r401"
       ],
-      "gap": "Strict re-audit (b48) reopened: Compare a reported test-run time or resource effect of shipped test-batches.mjs with a baseline on the same representative test files."
+      "gap": ""
     },
     {
       "id": "413",
@@ -4849,13 +4956,15 @@
     {
       "id": "418",
       "textSha": "2f53c2a7f9e981ae",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r587",
+        "r584",
         "r224",
         "r412",
         "r401"
       ],
-      "gap": "Strict re-audit (b48) reopened: Link only proof that establishes each requirement: assert candidate cost below baseline with equal outcomes, and retain the small-tree slowdown as a remaining dependency."
+      "gap": ""
     },
     {
       "id": "419",
@@ -5038,9 +5147,12 @@
     {
       "id": "436",
       "textSha": "5f2b7f31ccc6de5a",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Platform/mode/policy coverage boundaries for native use are not enumerated in a doc"
+      "status": "done",
+      "evidence": [
+        "r566",
+        "r563"
+      ],
+      "gap": ""
     },
     {
       "id": "437",
@@ -5219,23 +5331,32 @@
     {
       "id": "455",
       "textSha": "147dce165277b359",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Process/delivery/ release-state sentence (npm/Git/registry/consumer); the V5-16 slice is part of the open v5 integration, no per-slice artifact proves it"
+      "status": "done",
+      "evidence": [
+        "r575",
+        "r574"
+      ],
+      "gap": ""
     },
     {
       "id": "456",
       "textSha": "bc7265907c2c44ed",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Process/delivery/ release-state sentence (npm/Git/registry/consumer); the V5-16 slice is part of the open v5 integration, no per-slice artifact proves it"
+      "status": "done",
+      "evidence": [
+        "r573",
+        "r574"
+      ],
+      "gap": ""
     },
     {
       "id": "457",
       "textSha": "f65892a28eb51a3a",
-      "status": "partial",
-      "evidence": [],
-      "gap": "Process/delivery/ release-state sentence (npm/Git/registry/consumer); the V5-16 slice is part of the open v5 integration, no per-slice artifact proves it"
+      "status": "done",
+      "evidence": [
+        "r573",
+        "r574"
+      ],
+      "gap": ""
     },
     {
       "id": "458",

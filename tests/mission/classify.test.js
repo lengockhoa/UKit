@@ -48,6 +48,11 @@ describe('classify', () => {
     expect(e.requirements.length).toBe(4);
   });
 
+  it('a command quoted in backticks stays one requirement', () => {
+    expect(extractRequirements('- Check it with `node build.mjs --root . && ls out; ls tmp`').requirements.map((r) => r.text)).toEqual(['Check it with `node build.mjs --root . && ls out; ls tmp`']);
+    expect(extractRequirements('Fix `a.js`. Add `b.js`.').requirements).toHaveLength(2);
+  });
+
   it('reclassifier hook can replace the result and failures are ignored', async () => {
     const off1 = registerReclassifier(() => { throw new Error('boom'); });
     const off2 = registerReclassifier(() => ({ relation: { type: 'priority', targets: [], score: 1, method: 'model' } }));

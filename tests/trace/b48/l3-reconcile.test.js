@@ -5,7 +5,7 @@ import { drive } from './_l3-reconcile-drive.js';
 let X;
 beforeAll(() => { X = drive(); }, 600_000);
 afterAll(() => X?.I.clean());
-const LINE = '[mission] Reconcile before using the result of worker ';
+const LINE = '[mission] RECONCILE before using the result of dispatch ';
 const context = (o) => { const j = o.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).hookSpecificOutput).filter((h) => h?.additionalContext?.includes(LINE)); return j; };
 
 describe('a result from another source or candidate is reconciled first', () => {
@@ -14,13 +14,13 @@ describe('a result from another source or candidate is reconciled first', () => 
     // Goal binding: the worker's candidate against the Goal's candidate now
     expect(X.same.end.out).not.toContain(LINE); expect(X.after.end.out).not.toContain(LINE);
     const cand = context(X.candidate.end.out); expect(cand).toHaveLength(1); expect(cand[0].hookEventName).toBe('PostToolUse');
-    expect(cand[0].additionalContext).toContain(`${LINE}w-cand: the plan candidate was cand-one at launch and is cand-two now.`);
+    expect(cand[0].additionalContext).toContain(`${LINE}w-cand: candidate was cand-one, now cand-two.`);
     // task ownership: the source requirement moved on, and another session cannot settle the worker
-    expect(context(X.revised.end.out)[0].additionalContext).toMatch(/result of worker w-rev: T-1 was r1 at launch and is r2 now\./);
+    expect(context(X.revised.end.out)[0].additionalContext).toMatch(/result of dispatch w-rev: T-1 was r1, now r2\./);
     expect(X.foreign.exit).not.toBe(0); expect(X.foreign.out).toContain('foreign-dispatch): it belongs to session rec-a');
     // a background worker reports through a host notification, Codex through the CLI
-    expect(X.background.end.out).toContain(`${LINE}w-bg: the plan candidate was cand-two at launch and is cand-three now.`);
-    expect(X.cliEnd.exit).toBe(0); expect(X.cliEnd.out).toContain(`${LINE}c1: the plan candidate was cand-three at launch and is cand-four now.`);
+    expect(X.background.end.out).toContain(`${LINE}w-bg: candidate was cand-two, now cand-three.`);
+    expect(X.cliEnd.exit).toBe(0); expect(X.cliEnd.out).toContain(`${LINE}c1: candidate was cand-three, now cand-four.`);
     // operation reservation: the job reserved for one candidate does not succeed with a result from another
     expect(X.jobEnd.out).toMatch(/job gate recorded as failure: .*cand-five.*cand-four/); expect(X.jobs.filter((j) => j.jobId === 'gate')).toEqual([expect.objectContaining({ jobId: 'gate', outcome: 'failure', candidateMismatch: { requested: 'cand-four', executed: 'cand-five' } })]);
     // it is advice: nothing was refused and the next step runs

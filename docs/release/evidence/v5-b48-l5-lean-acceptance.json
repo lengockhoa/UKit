@@ -1,0 +1,103 @@
+{
+ "schema": "ukit-b48-l5-lean-acceptance/1",
+ "date": "2026-12-22",
+ "expectation": {
+  "file": "docs/release/evidence/v5-b48-l5-lean-expected.json",
+  "sha256": "fd6fac1c42a2115f42cc548073f228c95235ab5ad6a2133750aff1711b4df495",
+  "commit": "3219d1ab3eba9da61f1a0eca21a0a412d77a3e9f",
+  "committedAt": "2026-12-22T23:36:54+07:00"
+ },
+ "candidate": {
+  "commit": "3219d1ab3eba9da61f1a0eca21a0a412d77a3e9f",
+  "tarballSha256": "a3f55b82386d975aa0ce5bf4bdad6d87afcb89b6c14c95e93f46e4b9b115f243",
+  "source": "npm pack of the working tree, served by a local registry"
+ },
+ "host": {
+  "node": "v22.22.1",
+  "platform": "darwin-arm64",
+  "reviewer": "stand-in codex command; no model ran"
+ },
+ "command": "npx vitest run tests/trace/b48/l5-lean-acceptance.test.js",
+ "firstRun": {
+  "startedAt": "2026-12-22T16:38:42Z",
+  "unmet": [],
+  "observed": {
+   "reuse": {
+    "owners": [
+     "sol-advisor.mjs"
+    ],
+    "callers": [
+     "sol-advisor.mjs",
+     "sol-review.mjs"
+    ],
+    "filterRunsInReviewer": 0,
+    "used": [
+     true,
+     true
+    ]
+   },
+   "cleanup": {
+    "shipped": [],
+    "inProject": []
+   },
+   "preserved": {
+    "exits": [
+     0,
+     0
+    ],
+    "requests": [
+     1,
+     1
+    ],
+    "sent": [
+     [
+      "src/app.js",
+      "docs/guide.md",
+      "src/fresh.js"
+     ],
+     [
+      "src/app.js",
+      "docs/guide.md",
+      "src/fresh.js"
+     ]
+    ],
+    "named": [
+     [
+      ".env",
+      "certs/site.pem",
+      "ci/build.npmrc",
+      "deploy/id_rsa",
+      "ops/team.npmrc"
+     ],
+     [
+      ".env",
+      "certs/site.pem",
+      "ci/build.npmrc",
+      "deploy/id_rsa",
+      "ops/team.npmrc"
+     ]
+    ],
+    "query": "[ukit:index:query] top 1 matches for: alphaOne\n1. src/a.js (score=40)\n   reasons: symbol_exact:alphaOne\n   outline:\n    1: export const alphaOne = () =>\n",
+    "doctor": 0
+   },
+   "limits": {
+    "owner": [],
+    "sibling": [],
+    "byReview": []
+   },
+   "consumer": {
+    "package": "5.2.84",
+    "project": "5.2.84",
+    "cli": "5.2.84",
+    "sameBytes": [
+     true,
+     true
+    ]
+   }
+  }
+ },
+ "notes": [
+  "The first run met the whole expectation. Two of its negative cases also reported lost behaviour, because the copied project already held a cached advisor answer; the copies are now taken before any review. The expectation was not changed.",
+  "Not covered: a full test-suite run and release verification on this candidate."
+ ]
+}

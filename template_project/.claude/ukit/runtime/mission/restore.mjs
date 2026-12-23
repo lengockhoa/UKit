@@ -114,7 +114,7 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       const nextOf = (d) => (d.status === 'running' ? (d.stopRequested ? 'stop requested: confirm it ended' : 'await its result (do not relaunch)')
         : d.status === 'completed' ? 'integrate and verify its result' : d.status === 'failed' ? 'diagnose; retry or escalate once' : 'decide whether to relaunch');
       if (kids.length) L.push(`CHILDREN (${kids.length}):`);
-      for (const d of kids.slice(0, 8)) L.push(`- ${d.toolUseId} [${d.status}${d.background ? ', background' : ''}]${d.taskId ? ` ${d.taskId} r${d.taskRevision ?? 1}` : ''}${staleIds.has(d.toolUseId) ? ' STALE' : ''}${d.description ? `: ${clip(d.description, 60)}` : ''} -> ${nextOf(d)}`);
+      for (const d of kids.slice(0, 8)) L.push(`- ${d.toolUseId} [${d.status}${d.background ? ', background' : ''}]${d.taskId ? ` ${d.taskId} r${d.taskRevision ?? 1}` : ''}${staleIds.has(d.toolUseId) ? ' STALE' : ''}${d.reconcile?.length ? ` RECONCILE (${d.reconcile.map((m) => `${m.what} was ${m.launched}, now ${m.current}`).join('; ')})` : ''}${d.description ? `: ${clip(d.description, 60)}` : ''} -> ${nextOf(d)}`);
       if (kids.length > 8) L.push(`- +${kids.length - 8} more dispatches (ukit mission status)`);
     }
     for (const p of preds.slice(1).filter((x) => x.goal.openJobs.length).slice(0, 3)) {

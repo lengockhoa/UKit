@@ -228,7 +228,10 @@ function splitSegments(text) {
     if (h && !headingIsOrder(h[1])) continue;
     const clean = (h ? h[1] : line).replace(/^\s*(?:>\s?)+/, '').replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '').trim();
     if (!clean) continue;
-    for (const s of clean.split(/(?<=[.!?;])\s+/)) {
+    // A command quoted in backticks is one unit: `tool . --flag` or `a; b` must not become two requirements.
+    const spans = [...clean.matchAll(/`[^`]*`/g)].map((m) => [m.index, m.index + m[0].length]);
+    const cuts = [...clean.matchAll(/(?<=[.!?;])\s+/g)].filter((m) => !spans.some(([from, to]) => m.index > from && m.index < to));
+    for (const s of [...cuts, { index: clean.length }].map((m, i) => clean.slice(i ? cuts[i - 1].index : 0, m.index))) {
       const t = s.trim().replace(/[.;]+$/, '').trim();
       if (t.length >= 3) out.push(t);
     }
