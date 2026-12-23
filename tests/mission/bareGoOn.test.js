@@ -5,6 +5,7 @@ import { cleanRoots, setup } from './_wp3-helpers.js';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { extractRequirements, isBareGoOn } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
 import { loadGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
+import { keepsOwnerStop } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { listPrompts } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 
 afterEach(cleanRoots);
@@ -61,5 +62,10 @@ describe('a sentence that only says how to answer the question beside it', () =>
     const g = (await loadGraph(c)).state;
     expect(Object.values(g.tasks).map((t) => `${t.id}:${t.revision ?? 1}:${t.status}`)).toEqual(before);
     expect(Object.values(g.reqs).slice(1).map((r) => r.kind)).toEqual(['question', 'question']);
+  });
+
+  it('still lifts a standing STOP: under STOP no tool may run, so the command the owner asked for would be refused', () => {
+    for (const s of LIVE) expect(keepsOwnerStop(s), s).toBe(false);
+    expect(keepsOwnerStop('Hiện src có những file nào?')).toBe(true);
   });
 });
