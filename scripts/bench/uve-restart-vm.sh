@@ -26,17 +26,18 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp "$(nproc)" -m 10240 -display none 
   -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 -serial file:serial.log -qmp unix:qmp.sock,server,nowait
 trap 'kill "$(cat "$work/qemu.pid")" 2>/dev/null || true' EXIT
 
-vm() { ssh -i "$work/key" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 bench@127.0.0.1 "$@"; }
+# A connection to a machine that went away ends by itself after 20 seconds; no command waits longer than LIMIT.
+vm() { timeout "${LIMIT:-900}" ssh -i "$work/key" -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=4 bench@127.0.0.1 "$@"; }
 # Waits until the machine answers with a boot id other than the one given.
 wait_boot() {
   for _ in $(seq 1 120); do
-    id=$(vm cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)
+    id=$(LIMIT=20 vm cat /proc/sys/kernel/random/boot_id 2>/dev/null || true)
     if [ -n "$id" ] && [ "$id" != "$1" ]; then echo "$id"; return 0; fi
     sleep 3
   done
   tail -40 "$work/serial.log" >&2; return 1
 }
-phase() { vm "cd ~/repo && PATH=\$HOME/node/bin:\$PATH node scripts/bench/uve-restart.mjs --root \$HOME/project --out \$HOME/record.json --phase $1 --cases $cases"; }
+phase() { echo "phase $1 $(date -u +%T)"; LIMIT=1800 vm "cd ~/repo && PATH=\$HOME/node/bin:\$PATH node scripts/bench/uve-restart.mjs --root \$HOME/project --out \$HOME/record.json --phase $1 --cases $cases" || { tail -40 "$work/serial.log" >&2; return 1; }; vm cat record.json > "$out"; }
 
 boot=$(wait_boot none); echo "first boot $boot"
 vm 'cloud-init status --wait >/dev/null || true; git --version; mkdir -p repo node; git config --global user.email bench@example.invalid; git config --global user.name bench'
@@ -44,7 +45,7 @@ tar -C "$(dirname "$(dirname "$(command -v node)")")" -cf - bin/node | vm 'tar -
 tar -C "$repo" -cf - . | vm 'tar -C repo -xf -'
 phase prepare
 phase killed
-vm 'sudo systemctl reboot' || true
+LIMIT=60 vm 'sudo systemctl reboot' || true
 boot=$(wait_boot "$boot"); echo "after an orderly restart $boot"
 phase restarted
 phase leave
@@ -55,4 +56,3 @@ for line in sys.stdin:
     f.write(line); f.flush(); print(f.readline().strip())'
 boot=$(wait_boot "$boot"); echo "after a hard reset $boot"
 phase restarted
-vm cat record.json > "$out"
