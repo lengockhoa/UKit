@@ -6,6 +6,7 @@ import { runHook } from '../../template_project/.claude/hooks/mission-capture.mj
 import { extractRequirements, isBareGoOn } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
 import { loadGraph } from '../../template_project/.claude/ukit/runtime/mission/graph.mjs';
 import { listPrompts } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
+import { keepsOwnerStop } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 
 afterEach(cleanRoots);
 const say = (c, prompt) => runHook({ projectRoot: c.projectRoot, deadlineMs: 6000, env: {}, payload: { session_id: c.sessionKey, hook_event_name: 'UserPromptSubmit', prompt } });
@@ -61,5 +62,10 @@ describe('a sentence that only says how to answer the question beside it', () =>
     const g = (await loadGraph(c)).state;
     expect(Object.values(g.tasks).map((t) => `${t.id}:${t.revision ?? 1}:${t.status}`)).toEqual(before);
     expect(Object.values(g.reqs).slice(1).map((r) => r.kind)).toEqual(['question', 'question']);
+  });
+
+  it('keeps a standing owner STOP, because nothing was ordered', () => {
+    for (const s of LIVE) expect(keepsOwnerStop(s), s).toBe(true);
+    for (const s of ['Which files are in src? Add a test and then answer.', 'Còn lỗi nào không? Sửa luôn đi.', 'làm tiếp đi']) expect(keepsOwnerStop(s), s).toBe(false);
   });
 });
