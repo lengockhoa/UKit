@@ -663,7 +663,16 @@
     "r651": "test:tests/trace/b48/l3-stop-primitives.test.js#V5-04:216 reading the state after news saves the snapshot without wait",
     "r652": "test:tests/trace/b48/l3-stop-primitives.test.js#V5-04:216 on this checkout every chosen primitive still meets its obli",
     "r653": "test:tests/trace/b48/l3-stop-primitives.test.js#V5-04:216 ending each worker is refused for lost results and unfenced ",
-    "r654": "doc:docs/release/evidence/v5-b48-l3-stop-primitives.json"
+    "r654": "doc:docs/release/evidence/v5-b48-l3-stop-primitives.json",
+    "r655": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 real host, no lower bound: both workers start under the cap ",
+    "r656": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 host bound: the limit set in the settings of the real Claude",
+    "r657": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 provider bound: a worker the provider refused with 429 close",
+    "r658": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 task bound: two workers of one task that write the same file",
+    "r659": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 resource bound: the measured free memory below the authorize",
+    "r660": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 Claude Code: the environment limit lowers the cap, never rai",
+    "r661": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 Codex: its own thread limit is read from the project config ",
+    "r662": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 omp: its own limit is recorded, and because omp queues the r",
+    "r663": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 the lower of the owner-declared and the observed host limit "
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"done","evidence":["r629","r641","r642","r318"],"gap":""},
@@ -707,7 +716,7 @@
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r318","r331","r330"],"gap":""},
     {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r550","r17","r381"],"gap":""},
     {"id":"041","textSha":"a1f8999620f34810","status":"done","evidence":["r1","r391","r392"],"gap":""},
-    {"id":"042","textSha":"996684c0b5ac008d","status":"partial","evidence":["r11"],"gap":"config cap resolved; actual host/provider limits and resource bounds not resolved at admission"},
+    {"id":"042","textSha":"996684c0b5ac008d","status":"done","evidence":["r655","r656","r657","r658","r659","r660","r661","r662","r663","r11"],"gap":""},
     {"id":"043","textSha":"cceec83814ec7a33","status":"done","evidence":["r1","r18"],"gap":""},
     {"id":"044","textSha":"60f4a44293daf236","status":"done","evidence":["r1"],"gap":""},
     {"id":"045","textSha":"e30f445d521eed97","status":"done","evidence":["r495","r496","r497","r19","r20","r320"],"gap":""},
