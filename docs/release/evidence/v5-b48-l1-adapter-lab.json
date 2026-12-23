@@ -160,7 +160,7 @@
    "platform": "darwin-arm64",
    "adapter": "jest",
    "adapterHash": "b0a2303e5b5aac2273f86be1ab6f366dc425704c972fbba64f1f165d0c82d438",
-   "frameworkVersion": "29.7.0",
+   "frameworkVersion": "30.5.2",
    "facts": {
     "discovered": true,
     "ranFiles": [
@@ -658,7 +658,7 @@
    },
    "ukit": {
     "failing": [
-     "[chromium] prints a warning on an unhandled WebSocket connection"
+     "prints a warning on an unhandled WebSocket connection"
     ],
     "exit": 1,
     "verdict": "FAIL",

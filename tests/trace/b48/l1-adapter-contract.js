@@ -7,12 +7,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { validateRequest, validateResponse } from '../../../template_project/.claude/ukit/index/uve-worker-protocol.mjs';
-import { readText, realOf, toPosix } from '../../../template_project/.claude/ukit/index/lib/kit.mjs';
 import { project } from './l1-kit.js';
 
 // From the file, not from the functions: a test runner may rewrite a loaded module.
 const source = (f) => fs.readFileSync(path.resolve(import.meta.dirname, '../../../template_project/.claude/ukit/index', f), 'utf8').replace(/\r\n/g, '\n');
-const SOURCE = source('test-batches-adapters.mjs'); const SHARED = source('lib/batch-kit.mjs') + [readText, realOf, toPosix].map(String).join('\n');
+const SOURCE = source('test-batches-adapters.mjs'); const KIT = source('lib/kit.mjs');
+const SHARED = source('lib/batch-kit.mjs') + ['readText', 'realOf', 'toPosix'].map((n) => new RegExp(`^export const ${n} = (.+);$`, 'm').exec(KIT)[1]).join('\n');
 const js = (head, tests) => `${head}${tests}`;
 const VI = "import { it, expect } from 'vitest';\n"; const HANG = "it('hangs', () => { for (;;); });\n";
 const jsFiles = (head, ext) => ({
