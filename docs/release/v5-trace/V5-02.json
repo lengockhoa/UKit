@@ -619,7 +619,9 @@
     "r604": "test:tests/trace/b48/l3-first-correction.test.js#V5-02:037",
     "r605": "test:tests/trace/b48/l3-reconcile.test.js#V5-02:077",
     "r606": "test:tests/trace/b48/l3-english-work.test.js#V5-02:016",
-    "r607": "doc:docs/release/evidence/v5-b48-l3-english-work.json"
+    "r607": "doc:docs/release/evidence/v5-b48-l3-english-work.json",
+    "r608": "test:tests/trace/b48/l3-accepted-master-bytes.test.js#V5-02:300",
+    "r609": "doc:docs/release/evidence/v5-b48-l3-accepted-master-bytes.json"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -921,7 +923,7 @@
     {"id":"297","textSha":"c2cf1f04d38687c1","status":"done","evidence":["r289","r278"],"gap":""},
     {"id":"298","textSha":"3e3ad177c1d71ecd","status":"done","evidence":["r290","r278"],"gap":""},
     {"id":"299","textSha":"5e028e5230ccf3e8","status":"done","evidence":["r283","r278"],"gap":""},
-    {"id":"300","textSha":"0712af448f5f5998","status":"partial","evidence":["r291","r278"],"gap":"Strict re-audit (b48) reopened: Verify the master prompt file's actual digest against the accepted revision, and bind the exercised adapter/goal/hook file hashes to the exact source or package candidate."},
+    {"id":"300","textSha":"0712af448f5f5998","status":"done","evidence":["r608","r609","r291","r278"],"gap":""},
     {"id":"301","textSha":"73e577d20e059387","status":"done","evidence":["r50"],"gap":""},
     {"id":"302","textSha":"79db3b50d6eb44e7","status":"done","evidence":["r48"],"gap":""},
     {"id":"303","textSha":"2372282e37bdb3c7","status":"done","evidence":["r48","r125"],"gap":""},
