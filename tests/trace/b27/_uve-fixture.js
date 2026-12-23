@@ -40,7 +40,8 @@ export async function repo(files = FILES, { extraBase = {}, index = true } = {})
   const env = { HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex') };
   const p = {
     root, home, write, git, env,
-    cleanup: () => { fs.rmSync(root, { recursive: true, force: true }); fs.rmSync(home, { recursive: true, force: true }); },
+    // Windows gives a folder free a moment after the last process in it has ended; a process that stays still fails here.
+    cleanup: () => { for (const d of [root, home]) fs.rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 }); },
     refresh: (...changed) => sh([REFRESH, '--root', root, ...(changed.length ? ['--changed', ...changed] : [])], root, env),
     cli: (args, extraEnv = {}) => sh([CLI, ...args, '--root', root], root, { ...env, ...extraEnv }),
     json: async (args, extraEnv = {}) => { const r = await p.cli([...args, '--json'], extraEnv); return { ...r, body: JSON.parse(r.stdout) }; },
