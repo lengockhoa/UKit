@@ -1,0 +1,75 @@
+{
+ "schema": 1,
+ "kind": "uve-analysis-cost",
+ "date": "2026-12-23T11:48:04.804Z",
+ "commit": "eb307021bcc75be666c742b1ceb11df1a647562b",
+ "testFiles": 2825,
+ "files": 6802,
+ "machine": {
+  "cpu": "Apple M4",
+  "cores": 10,
+  "node": "v22.22.1"
+ },
+ "first": {
+  "changed": null,
+  "load1": 7.3,
+  "indexMs": 4941,
+  "indexCpuS": 7.2,
+  "indexExit": 0,
+  "planMs": 2299,
+  "planCpuS": 3.42,
+  "planExit": 0,
+  "totalMs": 7240,
+  "verdict": "PLANNED"
+ },
+ "again": {
+  "changed": null,
+  "load1": 7,
+  "indexMs": 1463,
+  "indexCpuS": 2.71,
+  "indexExit": 0,
+  "planMs": 2356,
+  "planCpuS": 3.45,
+  "planExit": 0,
+  "totalMs": 3819,
+  "verdict": "PLANNED"
+ },
+ "changes": [
+  {
+   "changed": "src/core/agentRuntime/contract.js",
+   "load1": 7,
+   "indexMs": 2141,
+   "indexCpuS": 3.16,
+   "indexExit": 0,
+   "planMs": 3035,
+   "planCpuS": 4.15,
+   "planExit": 0,
+   "totalMs": 5176,
+   "verdict": "PLANNED"
+  },
+  {
+   "changed": "src/core/agentRuntime/planLibrary.js",
+   "load1": 7.7,
+   "indexMs": 2229,
+   "indexCpuS": 3.3,
+   "indexExit": 0,
+   "planMs": 2814,
+   "planCpuS": 3.98,
+   "planExit": 0,
+   "totalMs": 5043,
+   "verdict": "PLANNED"
+  },
+  {
+   "changed": "src/core/agentRuntime/vmEngine.js",
+   "load1": 7.6,
+   "indexMs": 2018,
+   "indexCpuS": 3.17,
+   "indexExit": 0,
+   "planMs": 2968,
+   "planCpuS": 4.1,
+   "planExit": 0,
+   "totalMs": 4986,
+   "verdict": "PLANNED"
+  }
+ ]
+}

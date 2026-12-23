@@ -59,7 +59,7 @@ describe('V5-13:207 the clean-up kept every meaningful test and platform gate', 
       expect(guardRun(f.root, path.join(roots(r), 'result.json')).out).toMatch(/not 'passed'/);
       const cut = { ...ok.run, phases: ok.run.phases.filter((p) => p.label !== s.label) };
       const file = path.join(base, 'cut.json'); fs.writeFileSync(file, JSON.stringify(cut));
-      expect(guardRun(whole.root, file).out, s.label).toMatch(/phase evidence incomplete: 14 recorded, 15 official/);
+      expect(guardRun(whole.root, file).out, s.label).toContain(`phase evidence incomplete: ${releaseSteps.length - 1} recorded, ${releaseSteps.length} official`);
     }
   });
 

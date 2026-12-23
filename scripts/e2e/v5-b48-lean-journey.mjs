@@ -23,10 +23,11 @@ const FROM = gitR('log', '--format=%H', '-1', '--diff-filter=A', '--', CONTRACT)
 const HEAD = gitR('log', '--format=%H', '-1', '--diff-filter=D', '--', 'template_project/.claude/ukit/runtime/handoff-queue.mjs'); // the lean change itself, so nothing that was merged later is measured with it
 function tree(name, sha) { const d = path.join(BASE, name); fs.mkdirSync(d); const r = spawnSync('sh', ['-c', 'git archive "$2" | tar -x -C "$1"', 'sh', d, sha], { cwd: REPO, timeout: 170000 }); if (r.status !== 0) throw new Error(`archive ${sha}`); return d; }
 /** Pack a tree and install the tarball with npm into a world of its own. */
-function installed(name, dir) {
+function installed(name, dir, unpack = false) {
   const w = mkWorld(BASE, name); if (process.env.npm_config_cache) w.cache = process.env.npm_config_cache; w.extra = { npm_config_prefer_offline: 'true' };
   const packs = path.join(w.root, 'packs'); fs.mkdirSync(packs); const info = JSON.parse(sh('npm', ['pack', '--pack-destination', packs, '--ignore-scripts', '--json'], { cwd: dir, env: envFor(w) }).stdout)[0];
-  const tgz = path.join(packs, info.filename.replace('@', '').replace('/', '-')); const r = sh('npm', ['install', '-g', tgz], { env: envFor(w) }); if (r.exit !== 0) throw new Error(`npm install ${name}: ${cap(r.out)}`);
+  const tgz = path.join(packs, info.filename.replace('@', '').replace('/', '-')); const lay = () => { const pkg = path.join(w.prefix, 'lib/node_modules/@ngockhoale/ukit'); fs.mkdirSync(pkg, { recursive: true }); const t = sh('tar', ['-xzf', tgz, '--strip-components', '1', '-C', pkg], { env: envFor(w) }); fs.cpSync(fs.realpathSync(path.join(REPO, 'node_modules/yaml')), path.join(pkg, 'node_modules/yaml'), { recursive: true }); fs.mkdirSync(path.join(w.prefix, 'bin'), { recursive: true }); fs.symlinkSync(path.join(pkg, readJson(path.join(pkg, 'package.json')).bin.ukit), path.join(w.prefix, 'bin/ukit')); return t; };
+  const r = unpack ? lay() : sh('npm', ['install', '-g', tgz], { env: envFor(w) }); if (r.exit !== 0) throw new Error(`npm install ${name}: ${cap(r.out)}`);
   w.pack = { tgz, sha256: sha256(fs.readFileSync(tgz)), tarballBytes: info.size, unpackedBytes: info.unpackedSize, version: globalVersion(w) }; return w;
 }
 function project(w, name) { const p = mkProject(w, name); const r = ukit(w, p, ['install']); if (r.exit !== 0) throw new Error(`ukit install ${name}: ${cap(r.out)}`); return p; }
@@ -114,13 +115,16 @@ function updateScenario() {
 
 /** Alternating trials with and without a compile cache; the installed decision function judges them. */
 async function cachingScenario() {
-  const W = worlds(); const p = project(W.cand, 'cache'); const src = path.join(BASE, 't-cand'); const nm = path.join(src, 'node_modules'); if (!exists(nm)) fs.symlinkSync(fs.realpathSync(path.join(REPO, 'node_modules')), nm); const TB = path.join(p, '.claude/ukit/index/test-batches.mjs'); const env = envFor(W.cand, { CLAUDE_PROJECT_DIR: src }); const dir = path.join(BASE, 'ncc');
+  const W = worlds(); const p = project(W.cand, 'cache'); const src = path.join(BASE, 't-cand'); const nm = path.join(src, 'node_modules'); if (!exists(nm)) fs.symlinkSync(fs.realpathSync(path.join(REPO, 'node_modules')), nm); const gs = (...x) => { const r = sh('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=t', '-c', 'core.hooksPath=/dev/null', ...x], { cwd: src, env: envFor(W.cand) }); if (r.exit !== 0) throw new Error(cap(r.out)); };
+  // the audit of a normal change looks at the changed test files; a whole-repository audit imports every test and takes minutes per sample
+  if (!exists(path.join(src, '.git'))) { gs('init', '-q'); gs('add', '-A'); gs('commit', '-qm', 'tree'); for (const f of HOOK_TESTS) fs.appendFileSync(path.join(src, f), '\n'); }
+  const TB = path.join(p, '.claude/ukit/index/test-batches.mjs'); const env = envFor(W.cand, { CLAUDE_PROJECT_DIR: src }); const dir = path.join(BASE, 'ncc');
   const parity = path.join(BASE, 'parity.mjs'); fs.writeFileSync(parity, `import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';const [a,b]=process.argv.slice(2);let n=0;const bad=[];const h=(f)=>createHash('sha256').update(fs.readFileSync(f)).digest('hex');(function w(d){for(const e of fs.readdirSync(d,{withFileTypes:true})){if(e.name==='node_modules')continue;const f=path.join(d,e.name);if(e.isDirectory())w(f);else{n+=1;const r=path.relative(b,f);if(!fs.existsSync(path.join(a,r))||h(path.join(a,r))!==h(f))bad.push(r)}}})(b);console.log(JSON.stringify({files:n,differ:bad}));process.exit(bad.length?1:0)`);
   const HT = [...HOOK_TESTS.slice(1, 3), 'tests/mission/w106RecoveryIdentity.test.js', 'tests/mission/w106AcceptedScope.test.js']; const pkgDir = path.join(W.cand.prefix, 'lib/node_modules/@ngockhoale/ukit');
   const verdict = (r) => { const j = (() => { try { return JSON.parse(r.stdout.slice(r.stdout.indexOf('{'))); } catch { return null; } })(); return j ? { verdict: j.verdict ?? null, counts: j.counts ?? null, files: j.files ?? j.inventory?.files ?? null, differ: j.differ ?? null, overBudget: j.overBudget?.length ?? null } : { text: sha256(r.out.replace(/\d+(\.\d+)? ?m?s\b/g, 'T')) }; };
   const STEPS = {
     characterization: { command: `node .claude/ukit/index/test-batches.mjs run --json -- ${HT.join(' ')}`, args: [TB, 'run', '--root', src, '--json', '--', ...HT], off: { UKIT_NODE_COMPILE_CACHE: '0' }, on: {} },
-    audit: { command: 'node .claude/ukit/index/test-batches.mjs audit --json', args: [TB, 'audit', '--root', src, '--json'], off: {}, on: { NODE_COMPILE_CACHE: dir } },
+    audit: { command: 'node .claude/ukit/index/test-batches.mjs audit --changed --json', args: [TB, 'audit', '--changed', '--root', src, '--json'], off: {}, on: { NODE_COMPILE_CACHE: dir } },
     packaged: { command: 'node parity.mjs <tree> <installed package>', args: [parity, src, pkgDir], off: {}, on: { NODE_COMPILE_CACHE: dir } },
   };
   const { benchReuseDecision } = await import(TB); const o = {}; const N = Math.max(3, Number(opt('--cache-reps') || 5));
@@ -156,10 +160,16 @@ function journeyScenario() {
   for (const x of o.runs) delete x.p; return o;
 }
 
-const all = { variants: variantsScenario, guard: guardScenario, parity: parityScenario, update: updateScenario, caching: cachingScenario, journey: journeyScenario };
+/** This checkout as it is now (used by the test): the same task once, the six queue states, the two Stop answers and one definition of each function. No timing claim. */
+function nowScenario() {
+  const w = installed('now', REPO, true); const run = journeyOnce(w, 'now', 0); delete run.p; const p = project(w, 'q');
+  return { packs: { now: packOf(w) }, run, ...answers(w, p), definitions: definitions(p, ['classifyTaskStatus', 'parseRunCursor', 'classifyQueuedBlueprints']) };
+}
+
+const all = { now: nowScenario,  variants: variantsScenario, guard: guardScenario, parity: parityScenario, update: updateScenario, caching: cachingScenario, journey: journeyScenario };
 try {
   rec.head = HEAD; rec.contract = { path: CONTRACT, commit: FROM, sha256: sha256(gitR('show', `${FROM}:${CONTRACT}`)) }; rec.host = { platform: `${process.platform}-${process.arch}`, node: process.version, cpus: os.cpus().length, load: load(), note: 'the machine runs other work at the same time' };
-  for (const k of (opt('--only') || Object.keys(all).join(',')).split(',')) { say(k); try { rec.scenarios[k] = { startedAt: new Date().toISOString(), ...await all[k]() }; } catch (e) { rec.scenarios[k] = { harnessError: cap(e?.stack || e, 1500) }; say(`${k}: ${cap(e?.stack, 700)}`); process.exitCode = 1; } }
+  for (const k of (opt('--only') || Object.keys(all).filter((k) => k !== 'now').join(',')).split(',')) { say(k); try { rec.scenarios[k] = { startedAt: new Date().toISOString(), ...await all[k]() }; } catch (e) { rec.scenarios[k] = { harnessError: cap(e?.stack || e, 1500) }; say(`${k}: ${cap(e?.stack, 700)}`); process.exitCode = 1; } }
 } finally {
   rec.finishedAt = new Date().toISOString(); const text = JSON.stringify(rec, null, 1).split(BASE).join('<W>').split(REPO).join('<repo>'); const red = redactEvidence(text); const s = typeof red === 'string' ? red : JSON.stringify(red, null, 1); if (OUT) fs.writeFileSync(OUT, `${s}\n`); else console.log(s);
   if (!argv.includes('--keep')) { spawnSync('find', [BASE, '-name', 'node_modules', '-type', 'l', '-delete'], { timeout: 120000 }); fs.rmSync(BASE, { recursive: true, force: true }); } else say(`kept ${BASE}`);

@@ -1,0 +1,3751 @@
+{
+ "kind": "ukit-v5-b48-lean-journey",
+ "note": "Expected by the contract: the queue tests stay green while the shipped copy is broken. Seen: one case (the queue-status command itself) already failed; the other cases did not notice.",
+ "limits": {
+  "platform": "one machine, darwin-arm64, Node 22; nothing here speaks for Linux or Windows",
+  "mode": "hook payloads and commands of an installed package without a model (replay); the sessions with a model are in v5-b48-l4-lean-live.json",
+  "configuration": "a fresh `ukit install` with default settings, plus one update from the package before the change",
+  "policy": "no owner question, no push, no publish; permissions of the project stay as they were",
+  "cache": "no cache was added for any of the three steps; the default of the runner is not touched, but this record gives no reason for it",
+  "load": "the machine ran other work at the same time; the load is noted beside every timing"
+ },
+ "report": {
+  "journey": {
+   "total": {
+    "before": [
+     7973,
+     8729
+    ],
+    "after": [
+     7468,
+     8500
+    ],
+    "says": "no difference supported"
+   },
+   "groups": {
+    "launch": {
+     "before": [
+      856,
+      940
+     ],
+     "after": [
+      508,
+      860
+     ],
+     "says": "no difference supported"
+    },
+    "investigation": {
+     "before": [
+      1297,
+      1519
+     ],
+     "after": [
+      1191,
+      1342
+     ],
+     "says": "no difference supported"
+    },
+    "coordination": {
+     "before": [
+      1177,
+      1359
+     ],
+     "after": [
+      988,
+      1442
+     ],
+     "says": "no difference supported"
+    },
+    "edit": {
+     "before": [
+      843,
+      1132
+     ],
+     "after": [
+      737,
+      831
+     ],
+     "says": "lower"
+    },
+    "rework": {
+     "before": [
+      548,
+      806
+     ],
+     "after": [
+      539,
+      601
+     ],
+     "says": "no difference supported"
+    },
+    "verification": {
+     "before": [
+      1827,
+      2166
+     ],
+     "after": [
+      1932,
+      2287
+     ],
+     "says": "no difference supported"
+    },
+    "wait": {
+     "before": [
+      796,
+      950
+     ],
+     "after": [
+      814,
+      1147
+     ],
+     "says": "no difference supported"
+    },
+    "review": {
+     "before": [
+      17,
+      19
+     ],
+     "after": [
+      15,
+      22
+     ],
+     "says": "no difference supported"
+    },
+    "integration": {
+     "before": [
+      31,
+      52
+     ],
+     "after": [
+      31,
+      34
+     ],
+     "says": "no difference supported"
+    }
+   },
+   "firstFeedback": {
+    "before": [
+     1213,
+     1497
+    ],
+    "after": [
+     1168,
+     1316
+    ],
+    "says": "no difference supported"
+   }
+  },
+  "queueStatus": {
+   "before": [
+    33,
+    40
+   ],
+   "after": [
+    33,
+    38
+   ],
+   "says": "no difference supported"
+  },
+  "stopHook": {
+   "before": [
+    225,
+    412
+   ],
+   "after": [
+    235,
+    431
+   ],
+   "says": "no difference supported"
+  },
+  "guardTests": {
+   "before": [
+    11134,
+    12924
+   ],
+   "after": [
+    10971,
+    12777
+   ],
+   "says": "no difference supported"
+  },
+  "parityTests": {
+   "before": [
+    2857,
+    3760
+   ],
+   "after": [
+    2666,
+    3460
+   ],
+   "says": "no difference supported"
+  },
+  "size": {
+   "runtimeBytes": -30690,
+   "unpackedBytes": -30690,
+   "testLines": -423
+  },
+  "faultsSeen": {
+   "done-not-delivered": [
+    1,
+    17
+   ],
+   "deny-tokens-dropped": [
+    3,
+    3
+   ],
+   "prune-cutoff": [
+    1,
+    1
+   ],
+   "verification-guard-silent": [
+    11,
+    11
+   ],
+   "reset-keeps-rules": [
+    1,
+    1
+   ],
+   "answers-shifted-between-files": [
+    10,
+    9
+   ],
+   "answers-cut-in-half": [
+    4,
+    9
+   ],
+   "imports-lost": [
+    7,
+    8
+   ],
+   "comment-kept": [
+    10,
+    9
+   ]
+  },
+  "caches": {
+   "characterization": false,
+   "audit": false,
+   "packaged": false
+  }
+ },
+ "scenarios": {
+  "journey": {
+   "run": {
+    "command": "node scripts/e2e/v5-b48-lean-journey.mjs --only journey --journey-reps 3 --out <file>",
+    "startedAt": "2026-12-23T10:28:21.505Z",
+    "finishedAt": "2026-12-23T10:29:18.275Z",
+    "head": "249b504556d6b32eea238b39a208f17096079b57",
+    "contract": {
+     "path": "docs/release/evidence/v5-b48-l4-lean-contract.json",
+     "commit": "836dc41bcfe24efbc2ff124fd2c05fcf11abe18e",
+     "sha256": "938a1b56d66d109967f42b0893aad7b1eec80db67a4c034e25887e5487d6b0ca"
+    },
+    "host": {
+     "platform": "darwin-arm64",
+     "node": "v22.22.1",
+     "cpus": 10,
+     "load": 20.7,
+     "note": "the machine runs other work at the same time"
+    }
+   },
+   "startedAt": "2026-12-23T10:28:21.547Z",
+   "task": "Fix round2 in src/round.js: round2(1.005) must return 1.01. Keep the output of src/format.js the same.",
+   "mode": "replay: hook payloads of the host and installed commands, no model",
+   "packs": {
+    "base": {
+     "sha256": "0a94b06bc5eb8abb2b0ecb8058143e5b2ae6f551c14383870e05a7ca36c589a3",
+     "tarballBytes": 7038340,
+     "unpackedBytes": 19328534,
+     "version": "5.2.84"
+    },
+    "cand": {
+     "sha256": "d3299d8bc77cde71a8d54f2d010d84f14e22605a2cb91a5584719d2b0c8d8b92",
+     "tarballBytes": 7028699,
+     "unpackedBytes": 19301422,
+     "version": "5.2.84"
+    }
+   },
+   "runs": [
+    {
+     "arm": "base",
+     "i": 0,
+     "load": [
+      20.5,
+      18.6
+     ],
+     "wallMs": 7973,
+     "steps": [
+      {
+       "id": "launch",
+       "ms": 940,
+       "exit": 0
+      },
+      {
+       "id": "inventory-build",
+       "ms": 162,
+       "exit": 0
+      },
+      {
+       "id": "inventory-query",
+       "ms": 69,
+       "exit": 0,
+       "callers": [
+        "src/format.js",
+        "src/invoice.js",
+        "src/round.js",
+        "tests/round.test.mjs"
+       ]
+      },
+      {
+       "id": "binding",
+       "ms": 1102,
+       "exits": [
+        0
+       ],
+       "mission": "M-mxzzpb1idd44",
+       "promptStored": true
+      },
+      {
+       "id": "close-before-work",
+       "ms": 229,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 0,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "R-1: no verified AC evidence",
+        "R-2: no verified AC evidence"
+       ]
+      },
+      {
+       "id": "dispatch",
+       "ms": 543,
+       "start": {
+        "exit": 0,
+        "out": "[UKit] mission: dispatch d1 on goal G-63c11f4934 (goal activated); run `ukit mission dispatch end d1` when it finishes.\n"
+       },
+       "end": {
+        "exit": 0,
+        "out": "[UKit] mission: dispatch d1 completed.\n"
+       }
+      },
+      {
+       "id": "claim-other",
+       "ms": 32,
+       "exit": 0,
+       "out": "{\n  \"ok\": true,\n  \"claim\": {\n    \"owner\": \"main:other-session\",\n    \"heartbeat\": 1798021712027,\n    \"claimedAt\": 1798021712027,\n    \"grantId\": \"32e9143d-248a-4db3-be65-0d9938c30d5f\",\n    \"ttlMs\": 1800...[+65]"
+      },
+      {
+       "id": "denied-edit",
+       "ms": 630,
+       "denied": [
+        "[ukit-safe-patch] spec=exact file=src/invoice.js line=1 risk=low\n{\"systemMessage\":\"UKit handoff model-tier guard refused this action: src/invoice.js: the main session may not implement handoff tasks itself while the run is in I2. Dispatch a feature-implementer agent (claim-bearing), or — only when no subagent is available — take a claim first: node .claude/ukit/runtime/resumable-run.mjs claim . TASK-xxx --owner main:...[+342]"
+       ],
+       "bytesChanged": false
+      },
+      {
+       "id": "claim-own",
+       "ms": 35,
+       "exit": 0,
+       "out": "{\n  \"ok\": true,\n  \"claim\": {\n    \"owner\": \"main:j-base-0\",\n    \"heartbeat\": 1798021712692,\n    \"claimedAt\": 1798021712692,\n    \"grantId\": \"76a216e6-a545-467b-a4e6-3109696398c9\",\n    \"ttlMs\": 1800000,\n...[+55]"
+      },
+      {
+       "id": "claim-taken",
+       "ms": 35,
+       "exit": 3,
+       "out": "{\n  \"ok\": false,\n  \"reason\": \"active-claim\",\n  \"claim\": {\n    \"owner\": \"main:other-session\",\n    \"heartbeat\": 1798021712027,\n    \"claimedAt\": 1798021712027,\n    \"grantId\": \"32e9143d-248a-4db3-be65-0d9...[+94]"
+      },
+      {
+       "id": "alternative-edit",
+       "ms": 898,
+       "denied": [],
+       "bytesChanged": true
+      },
+      {
+       "id": "verify-failing",
+       "ms": 327,
+       "exit": 1,
+       "out": "[UKit] mission: refused - `npm test` exited 1 (# skipped 0 | # todo 0 | # duration_ms 31.814125); no evidence recorded (the failed run is logged).\n"
+      },
+      {
+       "id": "close-after-failure",
+       "ms": 191,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 0,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "R-1: no verified AC evidence",
+        "R-2: no verified AC evidence"
+       ]
+      },
+      {
+       "id": "rework-edit",
+       "ms": 548,
+       "denied": [],
+       "bytesChanged": true
+      },
+      {
+       "id": "verify",
+       "ms": 477,
+       "exit": 0,
+       "out": "[UKit] mission: verified AC-1, AC-2 by test npm test\n"
+      },
+      {
+       "id": "job-start",
+       "ms": 229,
+       "exit": 0,
+       "out": "[UKit] mission: job job-1 started on goal G-63c11f4934.\n"
+      },
+      {
+       "id": "close-while-job-runs",
+       "ms": 198,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 2,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "open job job-1"
+       ]
+      },
+      {
+       "id": "independent-work",
+       "ms": 151,
+       "exit": 0
+      },
+      {
+       "id": "job-end",
+       "ms": 218,
+       "exit": 0,
+       "out": "[UKit] mission: job job-1 completed.\n"
+      },
+      {
+       "id": "review",
+       "ms": 17,
+       "kind": "scope and whitespace check of the diff, no model",
+       "files": [
+        "src/round.js"
+       ],
+       "exit": 0
+      },
+      {
+       "id": "integration",
+       "ms": 31,
+       "exit": 0
+      },
+      {
+       "id": "final-check",
+       "ms": 378,
+       "exit": 0,
+       "out": "[UKit] mission: nothing to verify.\n"
+      },
+      {
+       "id": "close",
+       "ms": 225,
+       "exit": 0,
+       "verdict": "closable",
+       "satisfied": 2,
+       "total": 2,
+       "goalClosed": true,
+       "items": []
+      }
+     ],
+     "metrics": {
+      "missionId": "M-mxzzpb1idd44",
+      "workload": {
+       "requirements": 2,
+       "hash": "fce3ad0351e47a34"
+      },
+      "turns": 1,
+      "completion": {
+       "closed": true,
+       "closedAt": 1798021716591,
+       "turnsToCompletion": 1
+      },
+      "latency": {
+       "samples": 0,
+       "medianMs": null,
+       "maxMs": null,
+       "totalMs": 0,
+       "gaps": []
+      },
+      "duplicates": {
+       "dispatches": 0,
+       "verifications": 0,
+       "items": []
+      },
+      "observation": "replay",
+      "host": {
+       "os": "darwin-arm64",
+       "cpus": 10,
+       "memMb": 24576,
+       "node": "v22.22.1"
+      }
+     },
+     "stateKept": true,
+     "kept": [
+      ".claude/settings.json",
+      ".ukit/storage/config.json"
+     ]
+    },
+    {
+     "arm": "cand",
+     "i": 0,
+     "load": [
+      18.6,
+      17.8
+     ],
+     "wallMs": 7468,
+     "steps": [
+      {
+       "id": "launch",
+       "ms": 593,
+       "exit": 0
+      },
+      {
+       "id": "inventory-build",
+       "ms": 217,
+       "exit": 0
+      },
+      {
+       "id": "inventory-query",
+       "ms": 76,
+       "exit": 0,
+       "callers": [
+        "src/format.js",
+        "src/invoice.js",
+        "src/round.js",
+        "tests/round.test.mjs"
+       ]
+      },
+      {
+       "id": "binding",
+       "ms": 898,
+       "exits": [
+        0
+       ],
+       "mission": "M-mxzzpgxh0c37",
+       "promptStored": true
+      },
+      {
+       "id": "close-before-work",
+       "ms": 193,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 0,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "R-1: no verified AC evidence",
+        "R-2: no verified AC evidence"
+       ]
+      },
+      {
+       "id": "dispatch",
+       "ms": 520,
+       "start": {
+        "exit": 0,
+        "out": "[UKit] mission: dispatch d1 on goal G-c974108e83 (goal activated); run `ukit mission dispatch end d1` when it finishes.\n"
+       },
+       "end": {
+        "exit": 0,
+        "out": "[UKit] mission: dispatch d1 completed.\n"
+       }
+      },
+      {
+       "id": "claim-other",
+       "ms": 33,
+       "exit": 0,
+       "out": "{\n  \"ok\": true,\n  \"claim\": {\n    \"owner\": \"main:other-session\",\n    \"heartbeat\": 1798021719539,\n    \"claimedAt\": 1798021719539,\n    \"grantId\": \"d656a6e1-f10e-4922-a7a7-ef32685e64d9\",\n    \"ttlMs\": 1800...[+65]"
+      },
+      {
+       "id": "denied-edit",
+       "ms": 451,
+       "denied": [
+        "[ukit-safe-patch] spec=exact file=src/invoice.js line=1 risk=low\n{\"systemMessage\":\"UKit handoff model-tier guard refused this action: src/invoice.js: the main session may not implement handoff tasks itself while the run is in I2. Dispatch a feature-implementer agent (claim-bearing), or — only when no subagent is available — take a claim first: node .claude/ukit/runtime/resumable-run.mjs claim . TASK-xxx --owner main:...[+342]"
+       ],
+       "bytesChanged": false
+      },
+      {
+       "id": "claim-own",
+       "ms": 30,
+       "exit": 0,
+       "out": "{\n  \"ok\": true,\n  \"claim\": {\n    \"owner\": \"main:j-cand-0\",\n    \"heartbeat\": 1798021720024,\n    \"claimedAt\": 1798021720024,\n    \"grantId\": \"f38875de-1543-4383-b5d0-0108818f1bf3\",\n    \"ttlMs\": 1800000,\n...[+55]"
+      },
+      {
+       "id": "claim-taken",
+       "ms": 30,
+       "exit": 3,
+       "out": "{\n  \"ok\": false,\n  \"reason\": \"active-claim\",\n  \"claim\": {\n    \"owner\": \"main:other-session\",\n    \"heartbeat\": 1798021719539,\n    \"claimedAt\": 1798021719539,\n    \"grantId\": \"d656a6e1-f10e-4922-a7a7-ef3...[+94]"
+      },
+      {
+       "id": "alternative-edit",
+       "ms": 824,
+       "denied": [],
+       "bytesChanged": true
+      },
+      {
+       "id": "verify-failing",
+       "ms": 344,
+       "exit": 1,
+       "out": "[UKit] mission: refused - `npm test` exited 1 (# skipped 0 | # todo 0 | # duration_ms 31.750458); no evidence recorded (the failed run is logged).\n"
+      },
+      {
+       "id": "close-after-failure",
+       "ms": 205,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 0,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "R-1: no verified AC evidence",
+        "R-2: no verified AC evidence"
+       ]
+      },
+      {
+       "id": "rework-edit",
+       "ms": 539,
+       "denied": [],
+       "bytesChanged": true
+      },
+      {
+       "id": "verify",
+       "ms": 407,
+       "exit": 0,
+       "out": "[UKit] mission: verified AC-1, AC-2 by test npm test\n"
+      },
+      {
+       "id": "job-start",
+       "ms": 233,
+       "exit": 0,
+       "out": "[UKit] mission: job job-1 started on goal G-c974108e83.\n"
+      },
+      {
+       "id": "close-while-job-runs",
+       "ms": 192,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 2,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "open job job-1"
+       ]
+      },
+      {
+       "id": "independent-work",
+       "ms": 133,
+       "exit": 0
+      },
+      {
+       "id": "job-end",
+       "ms": 345,
+       "exit": 0,
+       "out": "[UKit] mission: job job-1 completed.\n"
+      },
+      {
+       "id": "review",
+       "ms": 15,
+       "kind": "scope and whitespace check of the diff, no model",
+       "files": [
+        "src/round.js"
+       ],
+       "exit": 0
+      },
+      {
+       "id": "integration",
+       "ms": 31,
+       "exit": 0
+      },
+      {
+       "id": "final-check",
+       "ms": 586,
+       "exit": 0,
+       "out": "[UKit] mission: nothing to verify.\n"
+      },
+      {
+       "id": "close",
+       "ms": 234,
+       "exit": 0,
+       "verdict": "closable",
+       "satisfied": 2,
+       "total": 2,
+       "goalClosed": true,
+       "items": []
+      }
+     ],
+     "metrics": {
+      "missionId": "M-mxzzpgxh0c37",
+      "workload": {
+       "requirements": 2,
+       "hash": "fce3ad0351e47a34"
+      },
+      "turns": 1,
+      "completion": {
+       "closed": true,
+       "closedAt": 1798021724108,
+       "turnsToCompletion": 1
+      },
+      "latency": {
+       "samples": 0,
+       "medianMs": null,
+       "maxMs": null,
+       "totalMs": 0,
+       "gaps": []
+      },
+      "duplicates": {
+       "dispatches": 0,
+       "verifications": 0,
+       "items": []
+      },
+      "observation": "replay",
+      "host": {
+       "os": "darwin-arm64",
+       "cpus": 10,
+       "memMb": 24576,
+       "node": "v22.22.1"
+      }
+     },
+     "stateKept": true,
+     "kept": [
+      ".claude/settings.json",
+      ".ukit/storage/config.json"
+     ]
+    },
+    {
+     "arm": "cand",
+     "i": 1,
+     "load": [
+      17.8,
+      16.6
+     ],
+     "wallMs": 7552,
+     "steps": [
+      {
+       "id": "launch",
+       "ms": 508,
+       "exit": 0
+      },
+      {
+       "id": "inventory-build",
+       "ms": 159,
+       "exit": 0
+      },
+      {
+       "id": "inventory-query",
+       "ms": 65,
+       "exit": 0,
+       "callers": [
+        "src/format.js",
+        "src/invoice.js",
+        "src/round.js",
+        "tests/round.test.mjs"
+       ]
+      },
+      {
+       "id": "binding",
+       "ms": 1043,
+       "exits": [
+        0
+       ],
+       "mission": "M-mxzzpmkqeff1",
+       "promptStored": true
+      },
+      {
+       "id": "close-before-work",
+       "ms": 196,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 0,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "R-1: no verified AC evidence",
+        "R-2: no verified AC evidence"
+       ]
+      },
+      {
+       "id": "dispatch",
+       "ms": 480,
+       "start": {
+        "exit": 0,
+        "out": "[UKit] mission: dispatch d1 on goal G-ceb8dd24fe (goal activated); run `ukit mission dispatch end d1` when it finishes.\n"
+       },
+       "end": {
+        "exit": 0,
+        "out": "[UKit] mission: dispatch d1 completed.\n"
+       }
+      },
+      {
+       "id": "claim-other",
+       "ms": 30,
+       "exit": 0,
+       "out": "{\n  \"ok\": true,\n  \"claim\": {\n    \"owner\": \"main:other-session\",\n    \"heartbeat\": 1798021726966,\n    \"claimedAt\": 1798021726966,\n    \"grantId\": \"c028b763-b9d8-48e8-b4df-bb703dbac75c\",\n    \"ttlMs\": 1800...[+65]"
+      },
+      {
+       "id": "denied-edit",
+       "ms": 424,
+       "denied": [
+        "[ukit-safe-patch] spec=exact file=src/invoice.js line=1 risk=low\n{\"systemMessage\":\"UKit handoff model-tier guard refused this action: src/invoice.js: the main session may not implement handoff tasks itself while the run is in I2. Dispatch a feature-implementer agent (claim-bearing), or — only when no subagent is available — take a claim first: node .claude/ukit/runtime/resumable-run.mjs claim . TASK-xxx --owner main:...[+342]"
+       ],
+       "bytesChanged": false
+      },
+      {
+       "id": "claim-own",
+       "ms": 27,
+       "exit": 0,
+       "out": "{\n  \"ok\": true,\n  \"claim\": {\n    \"owner\": \"main:j-cand-1\",\n    \"heartbeat\": 1798021727421,\n    \"claimedAt\": 1798021727421,\n    \"grantId\": \"601cd6d9-fae6-445d-94f4-2cf1bd4540e1\",\n    \"ttlMs\": 1800000,\n...[+55]"
+      },
+      {
+       "id": "claim-taken",
+       "ms": 27,
+       "exit": 3,
+       "out": "{\n  \"ok\": false,\n  \"reason\": \"active-claim\",\n  \"claim\": {\n    \"owner\": \"main:other-session\",\n    \"heartbeat\": 1798021726966,\n    \"claimedAt\": 1798021726966,\n    \"grantId\": \"c028b763-b9d8-48e8-b4df-bb7...[+94]"
+      },
+      {
+       "id": "alternative-edit",
+       "ms": 737,
+       "denied": [],
+       "bytesChanged": true
+      },
+      {
+       "id": "verify-failing",
+       "ms": 579,
+       "exit": 1,
+       "out": "[UKit] mission: refused - `npm test` exited 1 (# skipped 0 | # todo 0 | # duration_ms 51.707959); no evidence recorded (the failed run is logged).\n"
+      },
+      {
+       "id": "close-after-failure",
+       "ms": 205,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 0,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "R-1: no verified AC evidence",
+        "R-2: no verified AC evidence"
+       ]
+      },
+      {
+       "id": "rework-edit",
+       "ms": 601,
+       "denied": [],
+       "bytesChanged": true
+      },
+      {
+       "id": "verify",
+       "ms": 535,
+       "exit": 0,
+       "out": "[UKit] mission: verified AC-1, AC-2 by test npm test\n"
+      },
+      {
+       "id": "job-start",
+       "ms": 226,
+       "exit": 0,
+       "out": "[UKit] mission: job job-1 started on goal G-ceb8dd24fe.\n"
+      },
+      {
+       "id": "close-while-job-runs",
+       "ms": 202,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 2,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "open job job-1"
+       ]
+      },
+      {
+       "id": "independent-work",
+       "ms": 169,
+       "exit": 0
+      },
+      {
+       "id": "job-end",
+       "ms": 217,
+       "exit": 0,
+       "out": "[UKit] mission: job job-1 completed.\n"
+      },
+      {
+       "id": "review",
+       "ms": 20,
+       "kind": "scope and whitespace check of the diff, no model",
+       "files": [
+        "src/round.js"
+       ],
+       "exit": 0
+      },
+      {
+       "id": "integration",
+       "ms": 31,
+       "exit": 0
+      },
+      {
+       "id": "final-check",
+       "ms": 378,
+       "exit": 0,
+       "out": "[UKit] mission: nothing to verify.\n"
+      },
+      {
+       "id": "close",
+       "ms": 394,
+       "exit": 0,
+       "verdict": "closable",
+       "satisfied": 2,
+       "total": 2,
+       "goalClosed": true,
+       "items": []
+      }
+     ],
+     "metrics": {
+      "missionId": "M-mxzzpmkqeff1",
+      "workload": {
+       "requirements": 2,
+       "hash": "fce3ad0351e47a34"
+      },
+      "turns": 1,
+      "completion": {
+       "closed": true,
+       "closedAt": 1798021731694,
+       "turnsToCompletion": 1
+      },
+      "latency": {
+       "samples": 0,
+       "medianMs": null,
+       "maxMs": null,
+       "totalMs": 0,
+       "gaps": []
+      },
+      "duplicates": {
+       "dispatches": 0,
+       "verifications": 0,
+       "items": []
+      },
+      "observation": "replay",
+      "host": {
+       "os": "darwin-arm64",
+       "cpus": 10,
+       "memMb": 24576,
+       "node": "v22.22.1"
+      }
+     },
+     "stateKept": true,
+     "kept": [
+      ".claude/settings.json",
+      ".ukit/storage/config.json"
+     ]
+    },
+    {
+     "arm": "base",
+     "i": 1,
+     "load": [
+      16.6,
+      16
+     ],
+     "wallMs": 8632,
+     "steps": [
+      {
+       "id": "launch",
+       "ms": 856,
+       "exit": 0
+      },
+      {
+       "id": "inventory-build",
+       "ms": 163,
+       "exit": 0
+      },
+      {
+       "id": "inventory-query",
+       "ms": 75,
+       "exit": 0,
+       "callers": [
+        "src/format.js",
+        "src/invoice.js",
+        "src/round.js",
+        "tests/round.test.mjs"
+       ]
+      },
+      {
+       "id": "binding",
+       "ms": 1281,
+       "exits": [
+        0
+       ],
+       "mission": "M-mxzzpss2419f",
+       "promptStored": true
+      },
+      {
+       "id": "close-before-work",
+       "ms": 304,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 0,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "R-1: no verified AC evidence",
+        "R-2: no verified AC evidence"
+       ]
+      },
+      {
+       "id": "dispatch",
+       "ms": 588,
+       "start": {
+        "exit": 0,
+        "out": "[UKit] mission: dispatch d1 on goal G-1b8e3600e1 (goal activated); run `ukit mission dispatch end d1` when it finishes.\n"
+       },
+       "end": {
+        "exit": 0,
+        "out": "[UKit] mission: dispatch d1 completed.\n"
+       }
+      },
+      {
+       "id": "claim-other",
+       "ms": 40,
+       "exit": 0,
+       "out": "{\n  \"ok\": true,\n  \"claim\": {\n    \"owner\": \"main:other-session\",\n    \"heartbeat\": 1798021735409,\n    \"claimedAt\": 1798021735409,\n    \"grantId\": \"33b3f089-8d33-4e58-8e24-4d9617296483\",\n    \"ttlMs\": 1800...[+65]"
+      },
+      {
+       "id": "denied-edit",
+       "ms": 482,
+       "denied": [
+        "[ukit-safe-patch] spec=exact file=src/invoice.js line=1 risk=low\n{\"systemMessage\":\"UKit handoff model-tier guard refused this action: src/invoice.js: the main session may not implement handoff tasks itself while the run is in I2. Dispatch a feature-implementer agent (claim-bearing), or — only when no subagent is available — take a claim first: node .claude/ukit/runtime/resumable-run.mjs claim . TASK-xxx --owner main:...[+342]"
+       ],
+       "bytesChanged": false
+      },
+      {
+       "id": "claim-own",
+       "ms": 36,
+       "exit": 0,
+       "out": "{\n  \"ok\": true,\n  \"claim\": {\n    \"owner\": \"main:j-base-1\",\n    \"heartbeat\": 1798021735925,\n    \"claimedAt\": 1798021735925,\n    \"grantId\": \"982f084c-4845-473f-85b5-d27547c7d93a\",\n    \"ttlMs\": 1800000,\n...[+55]"
+      },
+      {
+       "id": "claim-taken",
+       "ms": 31,
+       "exit": 3,
+       "out": "{\n  \"ok\": false,\n  \"reason\": \"active-claim\",\n  \"claim\": {\n    \"owner\": \"main:other-session\",\n    \"heartbeat\": 1798021735409,\n    \"claimedAt\": 1798021735409,\n    \"grantId\": \"33b3f089-8d33-4e58-8e24-4d9...[+94]"
+      },
+      {
+       "id": "alternative-edit",
+       "ms": 843,
+       "denied": [],
+       "bytesChanged": true
+      },
+      {
+       "id": "verify-failing",
+       "ms": 370,
+       "exit": 1,
+       "out": "[UKit] mission: refused - `npm test` exited 1 (# skipped 0 | # todo 0 | # duration_ms 32.82975); no evidence recorded (the failed run is logged).\n"
+      },
+      {
+       "id": "close-after-failure",
+       "ms": 328,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 0,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "R-1: no verified AC evidence",
+        "R-2: no verified AC evidence"
+       ]
+      },
+      {
+       "id": "rework-edit",
+       "ms": 806,
+       "denied": [],
+       "bytesChanged": true
+      },
+      {
+       "id": "verify",
+       "ms": 401,
+       "exit": 0,
+       "out": "[UKit] mission: verified AC-1, AC-2 by test npm test\n"
+      },
+      {
+       "id": "job-start",
+       "ms": 242,
+       "exit": 0,
+       "out": "[UKit] mission: job job-1 started on goal G-1b8e3600e1.\n"
+      },
+      {
+       "id": "close-while-job-runs",
+       "ms": 215,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 2,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "open job job-1"
+       ]
+      },
+      {
+       "id": "independent-work",
+       "ms": 167,
+       "exit": 0
+      },
+      {
+       "id": "job-end",
+       "ms": 244,
+       "exit": 0,
+       "out": "[UKit] mission: job job-1 completed.\n"
+      },
+      {
+       "id": "review",
+       "ms": 19,
+       "kind": "scope and whitespace check of the diff, no model",
+       "files": [
+        "src/round.js"
+       ],
+       "exit": 0
+      },
+      {
+       "id": "integration",
+       "ms": 33,
+       "exit": 0
+      },
+      {
+       "id": "final-check",
+       "ms": 452,
+       "exit": 0,
+       "out": "[UKit] mission: nothing to verify.\n"
+      },
+      {
+       "id": "close",
+       "ms": 311,
+       "exit": 0,
+       "verdict": "closable",
+       "satisfied": 2,
+       "total": 2,
+       "goalClosed": true,
+       "items": []
+      }
+     ],
+     "metrics": {
+      "missionId": "M-mxzzpss2419f",
+      "workload": {
+       "requirements": 2,
+       "hash": "fce3ad0351e47a34"
+      },
+      "turns": 1,
+      "completion": {
+       "closed": true,
+       "closedAt": 1798021740360,
+       "turnsToCompletion": 1
+      },
+      "latency": {
+       "samples": 0,
+       "medianMs": null,
+       "maxMs": null,
+       "totalMs": 0,
+       "gaps": []
+      },
+      "duplicates": {
+       "dispatches": 0,
+       "verifications": 0,
+       "items": []
+      },
+      "observation": "replay",
+      "host": {
+       "os": "darwin-arm64",
+       "cpus": 10,
+       "memMb": 24576,
+       "node": "v22.22.1"
+      }
+     },
+     "stateKept": true,
+     "kept": [
+      ".claude/settings.json",
+      ".ukit/storage/config.json"
+     ]
+    },
+    {
+     "arm": "base",
+     "i": 2,
+     "load": [
+      16,
+      15.6
+     ],
+     "wallMs": 8729,
+     "steps": [
+      {
+       "id": "launch",
+       "ms": 874,
+       "exit": 0
+      },
+      {
+       "id": "inventory-build",
+       "ms": 176,
+       "exit": 0
+      },
+      {
+       "id": "inventory-query",
+       "ms": 82,
+       "exit": 0,
+       "callers": [
+        "src/format.js",
+        "src/invoice.js",
+        "src/round.js",
+        "tests/round.test.mjs"
+       ]
+      },
+      {
+       "id": "binding",
+       "ms": 1039,
+       "exits": [
+        0
+       ],
+       "mission": "M-mxzzpzke3010",
+       "promptStored": true
+      },
+      {
+       "id": "close-before-work",
+       "ms": 246,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 0,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "R-1: no verified AC evidence",
+        "R-2: no verified AC evidence"
+       ]
+      },
+      {
+       "id": "dispatch",
+       "ms": 671,
+       "start": {
+        "exit": 0,
+        "out": "[UKit] mission: dispatch d1 on goal G-6fc32977a1 (goal activated); run `ukit mission dispatch end d1` when it finishes.\n"
+       },
+       "end": {
+        "exit": 0,
+        "out": "[UKit] mission: dispatch d1 completed.\n"
+       }
+      },
+      {
+       "id": "claim-other",
+       "ms": 33,
+       "exit": 0,
+       "out": "{\n  \"ok\": true,\n  \"claim\": {\n    \"owner\": \"main:other-session\",\n    \"heartbeat\": 1798021743968,\n    \"claimedAt\": 1798021743968,\n    \"grantId\": \"aece5f62-6c12-48d6-9814-01deb97168ca\",\n    \"ttlMs\": 1800...[+65]"
+      },
+      {
+       "id": "denied-edit",
+       "ms": 580,
+       "denied": [
+        "[ukit-safe-patch] spec=exact file=src/invoice.js line=1 risk=low\n{\"systemMessage\":\"UKit handoff model-tier guard refused this action: src/invoice.js: the main session may not implement handoff tasks itself while the run is in I2. Dispatch a feature-implementer agent (claim-bearing), or — only when no subagent is available — take a claim first: node .claude/ukit/runtime/resumable-run.mjs claim . TASK-xxx --owner main:...[+342]"
+       ],
+       "bytesChanged": false
+      },
+      {
+       "id": "claim-own",
+       "ms": 38,
+       "exit": 0,
+       "out": "{\n  \"ok\": true,\n  \"claim\": {\n    \"owner\": \"main:j-base-2\",\n    \"heartbeat\": 1798021744584,\n    \"claimedAt\": 1798021744584,\n    \"grantId\": \"d9245542-a2c0-4364-9938-5df6b6dd25f0\",\n    \"ttlMs\": 1800000,\n...[+55]"
+      },
+      {
+       "id": "claim-taken",
+       "ms": 37,
+       "exit": 3,
+       "out": "{\n  \"ok\": false,\n  \"reason\": \"active-claim\",\n  \"claim\": {\n    \"owner\": \"main:other-session\",\n    \"heartbeat\": 1798021743968,\n    \"claimedAt\": 1798021743968,\n    \"grantId\": \"aece5f62-6c12-48d6-9814-01d...[+94]"
+      },
+      {
+       "id": "alternative-edit",
+       "ms": 1132,
+       "denied": [],
+       "bytesChanged": true
+      },
+      {
+       "id": "verify-failing",
+       "ms": 365,
+       "exit": 1,
+       "out": "[UKit] mission: refused - `npm test` exited 1 (# skipped 0 | # todo 0 | # duration_ms 34.988333); no evidence recorded (the failed run is logged).\n"
+      },
+      {
+       "id": "close-after-failure",
+       "ms": 207,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 0,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "R-1: no verified AC evidence",
+        "R-2: no verified AC evidence"
+       ]
+      },
+      {
+       "id": "rework-edit",
+       "ms": 804,
+       "denied": [],
+       "bytesChanged": true
+      },
+      {
+       "id": "verify",
+       "ms": 411,
+       "exit": 0,
+       "out": "[UKit] mission: verified AC-1, AC-2 by test npm test\n"
+      },
+      {
+       "id": "job-start",
+       "ms": 224,
+       "exit": 0,
+       "out": "[UKit] mission: job job-1 started on goal G-6fc32977a1.\n"
+      },
+      {
+       "id": "close-while-job-runs",
+       "ms": 206,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 2,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "open job job-1"
+       ]
+      },
+      {
+       "id": "independent-work",
+       "ms": 306,
+       "exit": 0
+      },
+      {
+       "id": "job-end",
+       "ms": 214,
+       "exit": 0,
+       "out": "[UKit] mission: job job-1 completed.\n"
+      },
+      {
+       "id": "review",
+       "ms": 18,
+       "kind": "scope and whitespace check of the diff, no model",
+       "files": [
+        "src/round.js"
+       ],
+       "exit": 0
+      },
+      {
+       "id": "integration",
+       "ms": 52,
+       "exit": 0
+      },
+      {
+       "id": "final-check",
+       "ms": 482,
+       "exit": 0,
+       "out": "[UKit] mission: nothing to verify.\n"
+      },
+      {
+       "id": "close",
+       "ms": 234,
+       "exit": 0,
+       "verdict": "closable",
+       "satisfied": 2,
+       "total": 2,
+       "goalClosed": true,
+       "items": []
+      }
+     ],
+     "metrics": {
+      "missionId": "M-mxzzpzke3010",
+      "workload": {
+       "requirements": 2,
+       "hash": "fce3ad0351e47a34"
+      },
+      "turns": 1,
+      "completion": {
+       "closed": true,
+       "closedAt": 1798021749254,
+       "turnsToCompletion": 1
+      },
+      "latency": {
+       "samples": 0,
+       "medianMs": null,
+       "maxMs": null,
+       "totalMs": 0,
+       "gaps": []
+      },
+      "duplicates": {
+       "dispatches": 0,
+       "verifications": 0,
+       "items": []
+      },
+      "observation": "replay",
+      "host": {
+       "os": "darwin-arm64",
+       "cpus": 10,
+       "memMb": 24576,
+       "node": "v22.22.1"
+      }
+     },
+     "stateKept": true,
+     "kept": [
+      ".claude/settings.json",
+      ".ukit/storage/config.json"
+     ]
+    },
+    {
+     "arm": "cand",
+     "i": 2,
+     "load": [
+      15.6,
+      17.2
+     ],
+     "wallMs": 8500,
+     "steps": [
+      {
+       "id": "launch",
+       "ms": 860,
+       "exit": 0
+      },
+      {
+       "id": "inventory-build",
+       "ms": 165,
+       "exit": 0
+      },
+      {
+       "id": "inventory-query",
+       "ms": 68,
+       "exit": 0,
+       "callers": [
+        "src/format.js",
+        "src/invoice.js",
+        "src/round.js",
+        "tests/round.test.mjs"
+       ]
+      },
+      {
+       "id": "binding",
+       "ms": 1109,
+       "exits": [
+        0
+       ],
+       "mission": "M-mxzzq6f53daf",
+       "promptStored": true
+      },
+      {
+       "id": "close-before-work",
+       "ms": 198,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 0,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "R-1: no verified AC evidence",
+        "R-2: no verified AC evidence"
+       ]
+      },
+      {
+       "id": "dispatch",
+       "ms": 582,
+       "start": {
+        "exit": 0,
+        "out": "[UKit] mission: dispatch d1 on goal G-74805b445c (goal activated); run `ukit mission dispatch end d1` when it finishes.\n"
+       },
+       "end": {
+        "exit": 0,
+        "out": "[UKit] mission: dispatch d1 completed.\n"
+       }
+      },
+      {
+       "id": "claim-other",
+       "ms": 31,
+       "exit": 0,
+       "out": "{\n  \"ok\": true,\n  \"claim\": {\n    \"owner\": \"main:other-session\",\n    \"heartbeat\": 1798021752657,\n    \"claimedAt\": 1798021752657,\n    \"grantId\": \"09b55f8b-07d5-4c47-bddb-6894d981268b\",\n    \"ttlMs\": 1800...[+65]"
+      },
+      {
+       "id": "denied-edit",
+       "ms": 739,
+       "denied": [
+        "[ukit-safe-patch] spec=exact file=src/invoice.js line=1 risk=low\n{\"systemMessage\":\"UKit handoff model-tier guard refused this action: src/invoice.js: the main session may not implement handoff tasks itself while the run is in I2. Dispatch a feature-implementer agent (claim-bearing), or — only when no subagent is available — take a claim first: node .claude/ukit/runtime/resumable-run.mjs claim . TASK-xxx --owner main:...[+342]"
+       ],
+       "bytesChanged": false
+      },
+      {
+       "id": "claim-own",
+       "ms": 52,
+       "exit": 0,
+       "out": "{\n  \"ok\": true,\n  \"claim\": {\n    \"owner\": \"main:j-cand-2\",\n    \"heartbeat\": 1798021753434,\n    \"claimedAt\": 1798021753434,\n    \"grantId\": \"7de93aa6-204c-4402-b18d-da479c32c3b2\",\n    \"ttlMs\": 1800000,\n...[+55]"
+      },
+      {
+       "id": "claim-taken",
+       "ms": 38,
+       "exit": 3,
+       "out": "{\n  \"ok\": false,\n  \"reason\": \"active-claim\",\n  \"claim\": {\n    \"owner\": \"main:other-session\",\n    \"heartbeat\": 1798021752657,\n    \"claimedAt\": 1798021752657,\n    \"grantId\": \"09b55f8b-07d5-4c47-bddb-689...[+94]"
+      },
+      {
+       "id": "alternative-edit",
+       "ms": 831,
+       "denied": [],
+       "bytesChanged": true
+      },
+      {
+       "id": "verify-failing",
+       "ms": 478,
+       "exit": 1,
+       "out": "[UKit] mission: refused - `npm test` exited 1 (# skipped 0 | # todo 0 | # duration_ms 45.818917); no evidence recorded (the failed run is logged).\n"
+      },
+      {
+       "id": "close-after-failure",
+       "ms": 206,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 0,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "R-1: no verified AC evidence",
+        "R-2: no verified AC evidence"
+       ]
+      },
+      {
+       "id": "rework-edit",
+       "ms": 595,
+       "denied": [],
+       "bytesChanged": true
+      },
+      {
+       "id": "verify",
+       "ms": 378,
+       "exit": 0,
+       "out": "[UKit] mission: verified AC-1, AC-2 by test npm test\n"
+      },
+      {
+       "id": "job-start",
+       "ms": 247,
+       "exit": 0,
+       "out": "[UKit] mission: job job-1 started on goal G-74805b445c.\n"
+      },
+      {
+       "id": "close-while-job-runs",
+       "ms": 290,
+       "exit": 1,
+       "verdict": "not-closable",
+       "satisfied": 2,
+       "total": 2,
+       "goalClosed": false,
+       "items": [
+        "open job job-1"
+       ]
+      },
+      {
+       "id": "independent-work",
+       "ms": 352,
+       "exit": 0
+      },
+      {
+       "id": "job-end",
+       "ms": 258,
+       "exit": 0,
+       "out": "[UKit] mission: job job-1 completed.\n"
+      },
+      {
+       "id": "review",
+       "ms": 22,
+       "kind": "scope and whitespace check of the diff, no model",
+       "files": [
+        "src/round.js"
+       ],
+       "exit": 0
+      },
+      {
+       "id": "integration",
+       "ms": 34,
+       "exit": 0
+      },
+      {
+       "id": "final-check",
+       "ms": 428,
+       "exit": 0,
+       "out": "[UKit] mission: nothing to verify.\n"
+      },
+      {
+       "id": "close",
+       "ms": 244,
+       "exit": 0,
+       "verdict": "closable",
+       "satisfied": 2,
+       "total": 2,
+       "goalClosed": true,
+       "items": []
+      }
+     ],
+     "metrics": {
+      "missionId": "M-mxzzq6f53daf",
+      "workload": {
+       "requirements": 2,
+       "hash": "fce3ad0351e47a34"
+      },
+      "turns": 1,
+      "completion": {
+       "closed": true,
+       "closedAt": 1798021757824,
+       "turnsToCompletion": 1
+      },
+      "latency": {
+       "samples": 0,
+       "medianMs": null,
+       "maxMs": null,
+       "totalMs": 0,
+       "gaps": []
+      },
+      "duplicates": {
+       "dispatches": 0,
+       "verifications": 0,
+       "items": []
+      },
+      "observation": "replay",
+      "host": {
+       "os": "darwin-arm64",
+       "cpus": 10,
+       "memMb": 24576,
+       "node": "v22.22.1"
+      }
+     },
+     "stateKept": true,
+     "kept": [
+      ".claude/settings.json",
+      ".ukit/storage/config.json"
+     ]
+    }
+   ],
+   "compare": {
+    "baseline": {
+     "missionId": "M-mxzzpzke3010",
+     "workload": {
+      "requirements": 2,
+      "hash": "fce3ad0351e47a34"
+     },
+     "observation": "replay",
+     "host": {
+      "os": "darwin-arm64",
+      "cpus": 10,
+      "memMb": 24576,
+      "node": "v22.22.1"
+     },
+     "turns": 1,
+     "turnsToCompletion": 1,
+     "closed": true,
+     "latencySamples": 0,
+     "medianLatencyMs": null,
+     "maxLatencyMs": null,
+     "totalLatencyMs": 0,
+     "duplicateDispatches": 0,
+     "duplicateVerifications": 0
+    },
+    "candidate": {
+     "missionId": "M-mxzzq6f53daf",
+     "workload": {
+      "requirements": 2,
+      "hash": "fce3ad0351e47a34"
+     },
+     "observation": "replay",
+     "host": {
+      "os": "darwin-arm64",
+      "cpus": 10,
+      "memMb": 24576,
+      "node": "v22.22.1"
+     },
+     "turns": 1,
+     "turnsToCompletion": 1,
+     "closed": true,
+     "latencySamples": 0,
+     "medianLatencyMs": null,
+     "maxLatencyMs": null,
+     "totalLatencyMs": 0,
+     "duplicateDispatches": 0,
+     "duplicateVerifications": 0
+    },
+    "delta": {
+     "turns": 0,
+     "turnsToCompletion": 0,
+     "latencySamples": 0,
+     "medianLatencyMs": null,
+     "maxLatencyMs": null,
+     "totalLatencyMs": 0,
+     "duplicateDispatches": 0,
+     "duplicateVerifications": 0
+    },
+    "comparable": true,
+    "caveats": []
+   },
+   "compareOther": {
+    "baseline": {
+     "missionId": "M-mxzzpzke3010",
+     "workload": {
+      "requirements": 2,
+      "hash": "fce3ad0351e47a34"
+     },
+     "observation": "replay",
+     "host": {
+      "os": "darwin-arm64",
+      "cpus": 10,
+      "memMb": 24576,
+      "node": "v22.22.1"
+     },
+     "turns": 1,
+     "turnsToCompletion": null,
+     "closed": false,
+     "latencySamples": 0,
+     "medianLatencyMs": null,
+     "maxLatencyMs": null,
+     "totalLatencyMs": 0,
+     "duplicateDispatches": 0,
+     "duplicateVerifications": 0
+    },
+    "candidate": {
+     "missionId": "M-mxzzq6f53daf",
+     "workload": {
+      "requirements": 2,
+      "hash": "fce3ad0351e47a34"
+     },
+     "observation": "replay",
+     "host": {
+      "os": "darwin-arm64",
+      "cpus": 10,
+      "memMb": 24576,
+      "node": "v22.22.1"
+     },
+     "turns": 1,
+     "turnsToCompletion": 1,
+     "closed": true,
+     "latencySamples": 0,
+     "medianLatencyMs": null,
+     "maxLatencyMs": null,
+     "totalLatencyMs": 0,
+     "duplicateDispatches": 0,
+     "duplicateVerifications": 0
+    },
+    "delta": {
+     "turns": 0,
+     "turnsToCompletion": null,
+     "latencySamples": 0,
+     "medianLatencyMs": null,
+     "maxLatencyMs": null,
+     "totalLatencyMs": 0,
+     "duplicateDispatches": 0,
+     "duplicateVerifications": 0
+    },
+    "comparable": false,
+    "caveats": [
+     "acceptance-differs"
+    ]
+   }
+  },
+  "variants": {
+   "run": {
+    "command": "node scripts/e2e/v5-b48-lean-journey.mjs --only variants,update --out <file>",
+    "startedAt": "2026-12-23T10:31:59.080Z",
+    "finishedAt": "2026-12-23T10:32:38.763Z",
+    "head": "249b504556d6b32eea238b39a208f17096079b57",
+    "contract": {
+     "path": "docs/release/evidence/v5-b48-l4-lean-contract.json",
+     "commit": "836dc41bcfe24efbc2ff124fd2c05fcf11abe18e",
+     "sha256": "938a1b56d66d109967f42b0893aad7b1eec80db67a4c034e25887e5487d6b0ca"
+    },
+    "host": {
+     "platform": "darwin-arm64",
+     "node": "v22.22.1",
+     "cpus": 10,
+     "load": 13.3,
+     "note": "the machine runs other work at the same time"
+    }
+   },
+   "startedAt": "2026-12-23T10:31:59.121Z",
+   "from": "836dc41bcfe24efbc2ff124fd2c05fcf11abe18e",
+   "shared": [
+    "parseRunCursor",
+    "parseRunCycle",
+    "parseScopeQueue",
+    "pendingQueuedBlueprints",
+    "parseQueueHeader",
+    "parseSupersessionRefs",
+    "readHeadUtf8",
+    "insideDir",
+    "listArchiveCycles",
+    "loadArchiveEvidence",
+    "packageTaskIds",
+    "classifyQueuedPackage",
+    "consumedBlueprintExists",
+    "resolveQueueChain",
+    "classifyQueuedBlueprints",
+    "describeQueuedBacklog",
+    "parseIndexStatuses",
+    "groundedCancellationResolved",
+    "supersessionRowResolved",
+    "declaredSuccessors",
+    "buildSupersessionGraph",
+    "classifyTaskStatus",
+    "goalTaskId",
+    "indexTaskRows",
+    "indexTaskCells",
+    "indexTaskRowIsWellFormed"
+   ],
+   "arms": {
+    "base": {
+     "pack": {
+      "sha256": "0a94b06bc5eb8abb2b0ecb8058143e5b2ae6f551c14383870e05a7ca36c589a3",
+      "tarballBytes": 7038340,
+      "unpackedBytes": 19328534,
+      "version": "5.2.84"
+     },
+     "runtimeBytes": 2865287,
+     "definitions": {
+      "parseRunCursor": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "parseRunCycle": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "parseScopeQueue": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "pendingQueuedBlueprints": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "parseQueueHeader": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "parseSupersessionRefs": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "readHeadUtf8": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "insideDir": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "listArchiveCycles": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "loadArchiveEvidence": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "packageTaskIds": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "classifyQueuedPackage": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "consumedBlueprintExists": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "resolveQueueChain": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "classifyQueuedBlueprints": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "describeQueuedBacklog": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "parseIndexStatuses": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "groundedCancellationResolved": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "supersessionRowResolved": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "declaredSuccessors": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "buildSupersessionGraph": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "classifyTaskStatus": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "goalTaskId": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "indexTaskRows": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "indexTaskCells": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ],
+      "indexTaskRowIsWellFormed": [
+       "handoff-queue.mjs",
+       "stop-coordinator.mjs"
+      ]
+     },
+     "queue": {
+      "empty": {
+       "exit": 0,
+       "sha": "879d3164cb3b57db86e28aa37e00b2e65ed204ad502647a831640e47ab301a8d",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [],\n  \"eligiblePendingHandoffs\": [],\n  \"excludedWithReasons\": [],\n  \"invalidOrBlockedHandoffs\": [],\n  \"warnings\": [],\n  \"diagnostics\": []\n}\n"
+      },
+      "pending": {
+       "exit": 0,
+       "sha": "81fc01b6c5119f4dbff85ca78e6f7e2539fc52a1637327c41472c8f47dd74819",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-pending\",\n      \"state\": \"pending\",\n      \"intent\": null,\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [\n        \"no QueueIntent: consumable blueprint\"\n      ],\n      \"diagnostics\": [],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    }\n  ],\n  \"eligiblePendingHandoffs\": [\n    \"p-pending\"\n  ],\n  \"excludedWithReasons\": [],\n  \"inv...[+68]"
+      },
+      "future": {
+       "exit": 0,
+       "sha": "409ccc17ca3142b2a87ba641848bf1be7f8ef8d28c5ef162221b5c2d952fe916",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-future\",\n      \"state\": \"deliberate-future\",\n      \"intent\": \"deliberate-future\",\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [\n        \"deliberate-future backlog\"\n      ],\n      \"diagnostics\": [],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    },\n    {\n      \"slug\": \"p-pending\",\n      \"state\": \"pending\",\n      \"intent\": nul...[+491]"
+      },
+      "superseded": {
+       "exit": 0,
+       "sha": "0ce75dc26106ad13ce88e4e7b5f79918c31047aba3b4d8467fda59244304bf24",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-pending\",\n      \"state\": \"pending\",\n      \"intent\": null,\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [\n        \"no QueueIntent: consumable blueprint\"\n      ],\n      \"diagnostics\": [],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    },\n    {\n      \"slug\": \"p-stale\",\n      \"state\": \"stale\",\n      \"intent\": \"stale\",\n      \"orde...[+1057]"
+      },
+      "invalid": {
+       "exit": 0,
+       "sha": "14242c3a3dd378f0b119ec6f0c974dbca6ee2690fd2ad0a4758e49a80dcf6e8b",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-bad\",\n      \"state\": \"invalid\",\n      \"intent\": \"superseded\",\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [],\n      \"diagnostics\": [\n        \"QueueIntent: superseded requires QueueSupersededBy evidence (archive:cycle-NN or queue:<slug>)\"\n      ],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    },\n    {\n      \"slug\": \"p-loop\",...[+732]"
+      },
+      "scoped": {
+       "exit": 0,
+       "sha": "d27193933bc6f4dc511ac31a80dd560b560d354b4b13aee555e423c475dc0ff2",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-one\",\n      \"state\": \"pending\",\n      \"intent\": null,\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [\n        \"no QueueIntent: consumable blueprint\"\n      ],\n      \"diagnostics\": [],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    },\n    {\n      \"slug\": \"p-two\",\n      \"state\": \"pending\",\n      \"intent\": null,\n      \"order\": nul...[+458]"
+      }
+     },
+     "stop": {
+      "open": [
+       {
+        "exit": 0,
+        "decision": null
+       }
+      ],
+      "finished": [
+       {
+        "exit": 0,
+        "decision": null
+       }
+      ]
+     }
+    },
+    "delete": {
+     "pack": {
+      "sha256": "65d44e4fb0402d143eb6a183658154f8de268f8900a06026394fddfb1ba4b72b",
+      "tarballBytes": 7027869,
+      "unpackedBytes": 19297844,
+      "version": "5.2.84"
+     },
+     "runtimeBytes": 2834597,
+     "definitions": {
+      "parseRunCursor": [
+       "stop-coordinator.mjs"
+      ],
+      "parseRunCycle": [
+       "stop-coordinator.mjs"
+      ],
+      "parseScopeQueue": [
+       "stop-coordinator.mjs"
+      ],
+      "pendingQueuedBlueprints": [
+       "stop-coordinator.mjs"
+      ],
+      "parseQueueHeader": [
+       "stop-coordinator.mjs"
+      ],
+      "parseSupersessionRefs": [
+       "stop-coordinator.mjs"
+      ],
+      "readHeadUtf8": [
+       "stop-coordinator.mjs"
+      ],
+      "insideDir": [
+       "stop-coordinator.mjs"
+      ],
+      "listArchiveCycles": [
+       "stop-coordinator.mjs"
+      ],
+      "loadArchiveEvidence": [
+       "stop-coordinator.mjs"
+      ],
+      "packageTaskIds": [
+       "stop-coordinator.mjs"
+      ],
+      "classifyQueuedPackage": [
+       "stop-coordinator.mjs"
+      ],
+      "consumedBlueprintExists": [
+       "stop-coordinator.mjs"
+      ],
+      "resolveQueueChain": [
+       "stop-coordinator.mjs"
+      ],
+      "classifyQueuedBlueprints": [
+       "stop-coordinator.mjs"
+      ],
+      "describeQueuedBacklog": [
+       "stop-coordinator.mjs"
+      ],
+      "parseIndexStatuses": [
+       "stop-coordinator.mjs"
+      ],
+      "groundedCancellationResolved": [
+       "stop-coordinator.mjs"
+      ],
+      "supersessionRowResolved": [
+       "stop-coordinator.mjs"
+      ],
+      "declaredSuccessors": [
+       "stop-coordinator.mjs"
+      ],
+      "buildSupersessionGraph": [
+       "stop-coordinator.mjs"
+      ],
+      "classifyTaskStatus": [
+       "stop-coordinator.mjs"
+      ],
+      "goalTaskId": [
+       "stop-coordinator.mjs"
+      ],
+      "indexTaskRows": [
+       "stop-coordinator.mjs"
+      ],
+      "indexTaskCells": [
+       "stop-coordinator.mjs"
+      ],
+      "indexTaskRowIsWellFormed": [
+       "stop-coordinator.mjs"
+      ]
+     },
+     "queue": {
+      "empty": {
+       "exit": 0,
+       "sha": "879d3164cb3b57db86e28aa37e00b2e65ed204ad502647a831640e47ab301a8d",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [],\n  \"eligiblePendingHandoffs\": [],\n  \"excludedWithReasons\": [],\n  \"invalidOrBlockedHandoffs\": [],\n  \"warnings\": [],\n  \"diagnostics\": []\n}\n"
+      },
+      "pending": {
+       "exit": 0,
+       "sha": "81fc01b6c5119f4dbff85ca78e6f7e2539fc52a1637327c41472c8f47dd74819",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-pending\",\n      \"state\": \"pending\",\n      \"intent\": null,\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [\n        \"no QueueIntent: consumable blueprint\"\n      ],\n      \"diagnostics\": [],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    }\n  ],\n  \"eligiblePendingHandoffs\": [\n    \"p-pending\"\n  ],\n  \"excludedWithReasons\": [],\n  \"inv...[+68]"
+      },
+      "future": {
+       "exit": 0,
+       "sha": "409ccc17ca3142b2a87ba641848bf1be7f8ef8d28c5ef162221b5c2d952fe916",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-future\",\n      \"state\": \"deliberate-future\",\n      \"intent\": \"deliberate-future\",\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [\n        \"deliberate-future backlog\"\n      ],\n      \"diagnostics\": [],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    },\n    {\n      \"slug\": \"p-pending\",\n      \"state\": \"pending\",\n      \"intent\": nul...[+491]"
+      },
+      "superseded": {
+       "exit": 0,
+       "sha": "0ce75dc26106ad13ce88e4e7b5f79918c31047aba3b4d8467fda59244304bf24",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-pending\",\n      \"state\": \"pending\",\n      \"intent\": null,\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [\n        \"no QueueIntent: consumable blueprint\"\n      ],\n      \"diagnostics\": [],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    },\n    {\n      \"slug\": \"p-stale\",\n      \"state\": \"stale\",\n      \"intent\": \"stale\",\n      \"orde...[+1057]"
+      },
+      "invalid": {
+       "exit": 0,
+       "sha": "14242c3a3dd378f0b119ec6f0c974dbca6ee2690fd2ad0a4758e49a80dcf6e8b",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-bad\",\n      \"state\": \"invalid\",\n      \"intent\": \"superseded\",\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [],\n      \"diagnostics\": [\n        \"QueueIntent: superseded requires QueueSupersededBy evidence (archive:cycle-NN or queue:<slug>)\"\n      ],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    },\n    {\n      \"slug\": \"p-loop\",...[+732]"
+      },
+      "scoped": {
+       "exit": 0,
+       "sha": "d27193933bc6f4dc511ac31a80dd560b560d354b4b13aee555e423c475dc0ff2",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-one\",\n      \"state\": \"pending\",\n      \"intent\": null,\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [\n        \"no QueueIntent: consumable blueprint\"\n      ],\n      \"diagnostics\": [],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    },\n    {\n      \"slug\": \"p-two\",\n      \"state\": \"pending\",\n      \"intent\": null,\n      \"order\": nul...[+458]"
+      }
+     },
+     "stop": {
+      "open": [
+       {
+        "exit": 0,
+        "decision": null
+       }
+      ],
+      "finished": [
+       {
+        "exit": 0,
+        "decision": null
+       }
+      ]
+     }
+    },
+    "owner": {
+     "pack": {
+      "sha256": "af4c5d7efb8c084610bbbdc33df9045f87125732f12f41d155751e500f777124",
+      "tarballBytes": 7028659,
+      "unpackedBytes": 19299343,
+      "version": "5.2.84"
+     },
+     "runtimeBytes": 2836096,
+     "definitions": {
+      "parseRunCursor": [
+       "handoff-queue.mjs"
+      ],
+      "parseRunCycle": [
+       "handoff-queue.mjs"
+      ],
+      "parseScopeQueue": [
+       "handoff-queue.mjs"
+      ],
+      "pendingQueuedBlueprints": [
+       "handoff-queue.mjs"
+      ],
+      "parseQueueHeader": [
+       "handoff-queue.mjs"
+      ],
+      "parseSupersessionRefs": [
+       "handoff-queue.mjs"
+      ],
+      "readHeadUtf8": [
+       "handoff-queue.mjs"
+      ],
+      "insideDir": [
+       "handoff-queue.mjs"
+      ],
+      "listArchiveCycles": [
+       "handoff-queue.mjs"
+      ],
+      "loadArchiveEvidence": [
+       "handoff-queue.mjs"
+      ],
+      "packageTaskIds": [
+       "handoff-queue.mjs"
+      ],
+      "classifyQueuedPackage": [
+       "handoff-queue.mjs"
+      ],
+      "consumedBlueprintExists": [
+       "handoff-queue.mjs"
+      ],
+      "resolveQueueChain": [
+       "handoff-queue.mjs"
+      ],
+      "classifyQueuedBlueprints": [
+       "handoff-queue.mjs"
+      ],
+      "describeQueuedBacklog": [
+       "handoff-queue.mjs"
+      ],
+      "parseIndexStatuses": [
+       "handoff-queue.mjs"
+      ],
+      "groundedCancellationResolved": [
+       "handoff-queue.mjs"
+      ],
+      "supersessionRowResolved": [
+       "handoff-queue.mjs"
+      ],
+      "declaredSuccessors": [
+       "handoff-queue.mjs"
+      ],
+      "buildSupersessionGraph": [
+       "handoff-queue.mjs"
+      ],
+      "classifyTaskStatus": [
+       "handoff-queue.mjs"
+      ],
+      "goalTaskId": [
+       "handoff-queue.mjs"
+      ],
+      "indexTaskRows": [
+       "handoff-queue.mjs"
+      ],
+      "indexTaskCells": [
+       "handoff-queue.mjs"
+      ],
+      "indexTaskRowIsWellFormed": [
+       "handoff-queue.mjs"
+      ]
+     },
+     "queue": {
+      "empty": {
+       "exit": 0,
+       "sha": "879d3164cb3b57db86e28aa37e00b2e65ed204ad502647a831640e47ab301a8d",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [],\n  \"eligiblePendingHandoffs\": [],\n  \"excludedWithReasons\": [],\n  \"invalidOrBlockedHandoffs\": [],\n  \"warnings\": [],\n  \"diagnostics\": []\n}\n"
+      },
+      "pending": {
+       "exit": 0,
+       "sha": "81fc01b6c5119f4dbff85ca78e6f7e2539fc52a1637327c41472c8f47dd74819",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-pending\",\n      \"state\": \"pending\",\n      \"intent\": null,\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [\n        \"no QueueIntent: consumable blueprint\"\n      ],\n      \"diagnostics\": [],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    }\n  ],\n  \"eligiblePendingHandoffs\": [\n    \"p-pending\"\n  ],\n  \"excludedWithReasons\": [],\n  \"inv...[+68]"
+      },
+      "future": {
+       "exit": 0,
+       "sha": "409ccc17ca3142b2a87ba641848bf1be7f8ef8d28c5ef162221b5c2d952fe916",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-future\",\n      \"state\": \"deliberate-future\",\n      \"intent\": \"deliberate-future\",\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [\n        \"deliberate-future backlog\"\n      ],\n      \"diagnostics\": [],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    },\n    {\n      \"slug\": \"p-pending\",\n      \"state\": \"pending\",\n      \"intent\": nul...[+491]"
+      },
+      "superseded": {
+       "exit": 0,
+       "sha": "0ce75dc26106ad13ce88e4e7b5f79918c31047aba3b4d8467fda59244304bf24",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-pending\",\n      \"state\": \"pending\",\n      \"intent\": null,\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [\n        \"no QueueIntent: consumable blueprint\"\n      ],\n      \"diagnostics\": [],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    },\n    {\n      \"slug\": \"p-stale\",\n      \"state\": \"stale\",\n      \"intent\": \"stale\",\n      \"orde...[+1057]"
+      },
+      "invalid": {
+       "exit": 0,
+       "sha": "14242c3a3dd378f0b119ec6f0c974dbca6ee2690fd2ad0a4758e49a80dcf6e8b",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-bad\",\n      \"state\": \"invalid\",\n      \"intent\": \"superseded\",\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [],\n      \"diagnostics\": [\n        \"QueueIntent: superseded requires QueueSupersededBy evidence (archive:cycle-NN or queue:<slug>)\"\n      ],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    },\n    {\n      \"slug\": \"p-loop\",...[+732]"
+      },
+      "scoped": {
+       "exit": 0,
+       "sha": "d27193933bc6f4dc511ac31a80dd560b560d354b4b13aee555e423c475dc0ff2",
+       "out": "{\n  \"ok\": true,\n  \"allKnownHandoffs\": [\n    {\n      \"slug\": \"p-one\",\n      \"state\": \"pending\",\n      \"intent\": null,\n      \"order\": null,\n      \"supersededBy\": null,\n      \"reasons\": [\n        \"no QueueIntent: consumable blueprint\"\n      ],\n      \"diagnostics\": [],\n      \"inScope\": true,\n      \"supersededByRefs\": []\n    },\n    {\n      \"slug\": \"p-two\",\n      \"state\": \"pending\",\n      \"intent\": null,\n      \"order\": nul...[+458]"
+      }
+     },
+     "stop": {
+      "open": [
+       {
+        "exit": 0,
+        "decision": null
+       }
+      ],
+      "finished": [
+       {
+        "exit": 0,
+        "decision": null
+       }
+      ]
+     }
+    }
+   },
+   "timing": {
+    "load": [
+     14.4,
+     13.1
+    ],
+    "queueStatusMs": {
+     "base": [
+      34,
+      37,
+      33,
+      40,
+      34,
+      34,
+      34,
+      39,
+      39
+     ],
+     "delete": [
+      33,
+      33,
+      35,
+      33,
+      34,
+      34,
+      36,
+      38,
+      34
+     ],
+     "owner": [
+      108,
+      34,
+      31,
+      28,
+      31,
+      53,
+      32,
+      33,
+      29
+     ]
+    },
+    "stopHookMs": {
+     "base": [
+      273,
+      225,
+      278,
+      356,
+      269,
+      272,
+      412,
+      274,
+      247
+     ],
+     "delete": [
+      283,
+      244,
+      378,
+      235,
+      278,
+      303,
+      251,
+      431,
+      247
+     ],
+     "owner": [
+      358,
+      274,
+      351,
+      251,
+      374,
+      292,
+      358,
+      407,
+      342
+     ]
+    }
+   },
+   "rule": {
+    "sameAnswers": {
+     "delete": true,
+     "owner": true
+    },
+    "bestMs": {
+     "base": 33,
+     "delete": 33,
+     "owner": 28
+    },
+    "chosen": "delete"
+   },
+   "broader": [
+    {
+     "files": [
+      "index/route-task.mjs",
+      "runtime/skill-router-core.mjs"
+     ],
+     "sharedFunctions": 0,
+     "names": []
+    },
+    {
+     "files": [
+      "index/route-task.mjs",
+      "runtime/reinject-context.mjs"
+     ],
+     "sharedFunctions": 10,
+     "names": [
+      "normalize",
+      "getMemoryTimestamp",
+      "buildMemorySegments",
+      "readDirectoryJsonItems",
+      "matchesProjectBinding",
+      "recordLegacyKey",
+      "buildPreviousContextSnippet",
+      "compactPhraseList",
+      "compactInlineSummary",
+      "selectInlineSummaryTail"
+     ]
+    }
+   ]
+  },
+  "update": {
+   "run": {
+    "command": "node scripts/e2e/v5-b48-lean-journey.mjs --only variants,update --out <file>",
+    "startedAt": "2026-12-23T10:31:59.080Z",
+    "finishedAt": "2026-12-23T10:32:38.763Z",
+    "head": "249b504556d6b32eea238b39a208f17096079b57",
+    "contract": {
+     "path": "docs/release/evidence/v5-b48-l4-lean-contract.json",
+     "commit": "836dc41bcfe24efbc2ff124fd2c05fcf11abe18e",
+     "sha256": "938a1b56d66d109967f42b0893aad7b1eec80db67a4c034e25887e5487d6b0ca"
+    },
+    "host": {
+     "platform": "darwin-arm64",
+     "node": "v22.22.1",
+     "cpus": 10,
+     "load": 13.3,
+     "note": "the machine runs other work at the same time"
+    }
+   },
+   "startedAt": "2026-12-23T10:32:26.889Z",
+   "packs": {
+    "base": {
+     "sha256": "0a94b06bc5eb8abb2b0ecb8058143e5b2ae6f551c14383870e05a7ca36c589a3",
+     "tarballBytes": 7038340,
+     "unpackedBytes": 19328534,
+     "version": "5.2.84"
+    },
+    "cand": {
+     "sha256": "d3299d8bc77cde71a8d54f2d010d84f14e22605a2cb91a5584719d2b0c8d8b92",
+     "tarballBytes": 7028699,
+     "unpackedBytes": 19301422,
+     "version": "5.2.84"
+    }
+   },
+   "before": {
+    "queue": {
+     "exit": 0,
+     "sha": "0ce75dc26106ad13ce88e4e7b5f79918c31047aba3b4d8467fda59244304bf24"
+    },
+    "missionExit": 0,
+    "mission": "M-mxzzuk5m0cb6",
+    "definitions": {
+     "classifyTaskStatus": [
+      "handoff-queue.mjs",
+      "stop-coordinator.mjs"
+     ],
+     "parseRunCursor": [
+      "handoff-queue.mjs",
+      "stop-coordinator.mjs"
+     ],
+     "classifyQueuedBlueprints": [
+      "handoff-queue.mjs",
+      "stop-coordinator.mjs"
+     ]
+    },
+    "retired": true,
+    "ownerKey": "mine",
+    "deny": true,
+    "permissionsSha": "b21ea599c680e17cc4c9d32def940881602927583b1f2710fabd48a58a3c808d",
+    "ownerRule": true,
+    "ownerSkill": true,
+    "notes": "owner\n",
+    "runSha": "ab33e963630c417e22a4ebeaf9cdb06f4f89404e48b32b90c176bec72d2d0ceb"
+   },
+   "update": {
+    "command": "ukit install (package of the candidate)",
+    "exit": 0,
+    "ms": 623,
+    "out": "[UKit] Project: work\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=9, update=1, unchanged=501, skip=3 (user files, not overwritten)\n[UKit] Updated managed file(s) you had not edited, previous content kept in backups: .claude/hooks/handoff-resume.sh — backups under .claude/ukit/.ukit/backups/\n[UKit] Pruned 1 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.\n[UKit] Use...[+1993]"
+   },
+   "after": {
+    "queue": {
+     "exit": 0,
+     "sha": "0ce75dc26106ad13ce88e4e7b5f79918c31047aba3b4d8467fda59244304bf24"
+    },
+    "missionExit": 0,
+    "mission": "M-mxzzuk5m0cb6",
+    "definitions": {
+     "classifyTaskStatus": [
+      "stop-coordinator.mjs"
+     ],
+     "parseRunCursor": [
+      "stop-coordinator.mjs"
+     ],
+     "classifyQueuedBlueprints": [
+      "stop-coordinator.mjs"
+     ]
+    },
+    "retired": false,
+    "ownerKey": "mine",
+    "deny": true,
+    "permissionsSha": "b21ea599c680e17cc4c9d32def940881602927583b1f2710fabd48a58a3c808d",
+    "ownerRule": true,
+    "ownerSkill": true,
+    "notes": "owner\n",
+    "runSha": "ab33e963630c417e22a4ebeaf9cdb06f4f89404e48b32b90c176bec72d2d0ceb"
+   },
+   "again": {
+    "exit": 0,
+    "queue": {
+     "exit": 0,
+     "sha": "0ce75dc26106ad13ce88e4e7b5f79918c31047aba3b4d8467fda59244304bf24"
+    },
+    "missionExit": 0,
+    "mission": "M-mxzzuk5m0cb6",
+    "definitions": {
+     "classifyTaskStatus": [
+      "stop-coordinator.mjs"
+     ],
+     "parseRunCursor": [
+      "stop-coordinator.mjs"
+     ],
+     "classifyQueuedBlueprints": [
+      "stop-coordinator.mjs"
+     ]
+    },
+    "retired": false,
+    "ownerKey": "mine",
+    "deny": true,
+    "permissionsSha": "b21ea599c680e17cc4c9d32def940881602927583b1f2710fabd48a58a3c808d",
+    "ownerRule": true,
+    "ownerSkill": true,
+    "notes": "owner\n",
+    "runSha": "ab33e963630c417e22a4ebeaf9cdb06f4f89404e48b32b90c176bec72d2d0ceb"
+   },
+   "fresh": {
+    "definitions": {
+     "classifyTaskStatus": [
+      "stop-coordinator.mjs"
+     ],
+     "parseRunCursor": [
+      "stop-coordinator.mjs"
+     ],
+     "classifyQueuedBlueprints": [
+      "stop-coordinator.mjs"
+     ]
+    }
+   }
+  },
+  "guard": {
+   "run": {
+    "command": "node scripts/e2e/v5-b48-lean-journey.mjs --only guard --out <file>",
+    "startedAt": "2026-12-23T10:32:41.520Z",
+    "finishedAt": "2026-12-23T10:36:15.346Z",
+    "head": "249b504556d6b32eea238b39a208f17096079b57",
+    "contract": {
+     "path": "docs/release/evidence/v5-b48-l4-lean-contract.json",
+     "commit": "836dc41bcfe24efbc2ff124fd2c05fcf11abe18e",
+     "sha256": "938a1b56d66d109967f42b0893aad7b1eec80db67a4c034e25887e5487d6b0ca"
+    },
+    "host": {
+     "platform": "darwin-arm64",
+     "node": "v22.22.1",
+     "cpus": 10,
+     "load": 12.8,
+     "note": "the machine runs other work at the same time"
+    }
+   },
+   "startedAt": "2026-12-23T10:32:41.558Z",
+   "before": "836dc41bcfe24efbc2ff124fd2c05fcf11abe18e",
+   "after": "249b504556d6b32eea238b39a208f17096079b57",
+   "files": [
+    "tests/handoff/claimCycleFencing.test.mjs",
+    "tests/handoff/queueLifecycleAcceptance.test.mjs",
+    "tests/handoff/queueLifecycleRepro.test.mjs",
+    "tests/handoff/scopeQueueRuntime.test.mjs",
+    "tests/hooks/autoPermissionHooks.test.js",
+    "tests/hooks/autoPermissionHooks.prune.test.js",
+    "tests/hooks/autoPermissionHooks.reset.test.js",
+    "tests/hooks/autoPermissionHooks.verification.test.js",
+    "tests/mission/w106AcceptedScope.test.js",
+    "tests/mission/w106RecoveryIdentity.test.js"
+   ],
+   "arms": {
+    "before": {
+     "lines": 3612,
+     "cases": {
+      "node > different cycle alone must not displace a worker renewed by its live session": "passed",
+      "node > a stale lower-cycle acquire cannot steal a newer-cycle active claim": "passed",
+      "node > cross-cycle same-owner grant bumps generation (old token fenced)": "passed",
+      "node > late old-cycle release cannot delete the newer-cycle claim": "passed",
+      "node > legacy unstamped active claim is protected from a cycle-stamped acquire": "passed",
+      "node > previous-cycle ghost is reconciled only after its TTL lapses (generation 2)": "passed",
+      "node > same-owner late fence: old generation cannot release after its cycle was re-granted": "passed",
+      "node > current-cycle same-owner release with the current generation succeeds": "passed",
+      "node > same-owner older-cycle acquire is denied and stale heartbeat is fenced": "passed",
+      "node > ghost claim of an ARCHIVED older cycle (different owner) is superseded; un-archived older cycle keeps the deny": "passed",
+      "node > a same-cycle live different-owner claim is never displaced, archive or not": "passed",
+      "node > classifyTaskStatus separates delivered / review-obligation / cancelled / unresolved / history": [
+       "passed",
+       "passed"
+      ],
+      "node > ACC-HDR-03 6- and 9-column archive snapshots are refused by the snapshot writer without overwrite": "passed",
+      "node > ACC-HDR-04 superseded claim over a 6-column snapshot fails closed (still counted) with RECONCILE diagnostic": "passed",
+      "node > ACC-STATE-01 queued package states: pending / deliberate-future / stale / superseded / invalid": "passed",
+      "node > ACC-STATE-02 live task statuses map onto the supported classes (no invented states)": "passed",
+      "node > ACC-SAFE-01 stale/superseded detection never mutates task state, archives, or moves packages": "passed",
+      "node > ACC-MIG-01 backup → dry-run (read-only) → apply 8-column re-snapshot → idempotent → rollback restores bytes": "passed",
+      "node > ACC-MIG-02 three-digit cycles: archiveCycleSnapshot must receive the string, a number pads to two digits": "passed",
+      "node > ACC-MIG-03 collision: an existing snapshot row is immutable; a live row with the same id never overwrites it": "passed",
+      "node > ACC-MIG-04 crash recovery: an orphan .tmp snapshot is not evidence and a retry completes cleanly": "passed",
+      "node > BG-001 repro: verified-complete superseded slice must not stay pending backlog": "passed",
+      "node > QMET-001 no header / no Queue* lines → pending (legacy fold-in)": "passed",
+      "node > QMET-002 deliberate-future stays a separate backlog (contract unchanged)": "passed",
+      "node > QMET-003/004 superseded and stale with verified archive evidence are excluded with reasons": "passed",
+      "node > QMET-005 superseded without QueueSupersededBy → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-005b stale without evidence → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-006 unknown intent → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-007 conflicting duplicate QueueIntent → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-008 path traversal reference → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-008b traversal inside queue ref → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-008c traversal inside archive ref → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-009 absolute path reference → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-009b foreign project URL → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-010 self reference → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-012 QueueSupersededBy without stale/superseded intent → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-012b deliberate-future + QueueSupersededBy → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-013 mixed archive and queue refs → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-013b empty reference list → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-011 supersession cycle a→b→a is invalid for both, never an excluded loop": "passed",
+      "node > QMET-014 tolerant syntax: case-insensitive keys, CRLF, annotated value, identical duplicates": "passed",
+      "node > QDISC-001 no queued/ → ok with empty inventory": "passed",
+      "node > QDISC-002 unreadable queued/ (a file) → ok:false; legacy API null (unknown ≠ none)": "passed",
+      "node > QDISC-003/004 HANDOFF.md missing → legacy pending; HANDOFF.md as directory → invalid": "passed",
+      "node > QDISC-005 symlinked package (cross-project content) → invalid, never trusted": "passed",
+      "node > QDISC-006 stray files under queued/ are not packages": "passed",
+      "node > QDISC-007 legacy array API: sorted eligible + invalid slugs; excluded never listed": "passed",
+      "node > QDISC-007b queue: replacement that is deliberate-future backlog cannot carry a mandatory obligation": "passed",
+      "node > QDISC-008 discovery is read-only: tree digest unchanged, no archive/move/write": "passed",
+      "node > QDISC-009 queue/ + queued/ coexist → diagnostic; queue/ packages are not counted or migrated": "passed",
+      "node > QDISC-010 queue:<slug> replacement still queued → old excluded, replacement counts": "passed",
+      "node > QDISC-011 queue:<slug> replacement consumed into archive/blueprints → excluded": "passed",
+      "node > QDISC-012 queue:<slug> replacement missing → invalid": "passed",
+      "node > QDISC-013 chain v1→v2→v3 resolves to the live carrier; invalid link poisons the chain": "passed",
+      "node > QDISC-014 oversized / binary HANDOFF.md does not crash; only the bounded head is parsed": "passed",
+      "node > QDISC-015 performance: 1/10/100/1000 packages classified within bounds": "passed",
+      "node > QSCP-001 ScopeQueue absent → legacy: every non-excluded package counts": "passed",
+      "node > QSCP-002 ScopeQueue: none → nothing in scope; all recorded as excluded (not silently lost)": "passed",
+      "node > QSCP-003/004 single and multi scope": "passed",
+      "node > QSCP-005 a package queued after the scope froze is not absorbed": "passed",
+      "node > QSCP-006 explicitly selecting a superseded package → warning + advisory, never a silent run": "passed",
+      "node > QSCP-007 scoped superseded package whose replacement is outside the scope → invalid": "passed",
+      "node > QSCP-010 deliberate-future selected in scope stays excluded (existing contract)": "passed",
+      "node > QARC-001 complete coverage → excluded": "passed",
+      "node > QARC-002 partial archive (3 of 4 tasks) does not prove the package": "passed",
+      "node > QARC-003 snapshot row not terminal (ready / bare cancelled / pending_review) → invalid": "passed",
+      "node > QARC-004 snapshot says done but the task file was never archived → invalid": "passed",
+      "node > QARC-005 archive without INDEX snapshot (partial archive) → invalid": "passed",
+      "node > QARC-006 malformed snapshot (9-column consumer layout) → invalid, not reinterpreted": "passed",
+      "node > QARC-007 referenced archive cycle missing → invalid": "passed",
+      "node > QARC-008 symlinked archive cycle (foreign evidence) → invalid": "passed",
+      "node > QARC-009 package split across two cycles: both refs jointly prove; one alone does not": "passed",
+      "node > QARC-010 legacy lowercase archive/, unpadded numbers, grounded cancellation, mislabelled snapshot": "passed",
+      "node > BG-002 a stale NOTE alone never auto-stales a package (no metadata → still pending)": "passed",
+      "node > BG-003 deliberate-future packages (72 + 5 tasks) never block run-all completion": "passed",
+      "node > BG-006 superseded claim with no archive at all → invalid, never \"done\"": "passed",
+      "node > BG-008 queue-status CLI reports the same inventory read-only": "passed",
+      "node > parseScopeQueue: absent/blank is legacy null, none is empty set, list is trimmed set": "passed",
+      "tests/hooks/autoPermissionHooks.prune.test.js > auto-prune-bash hook prunes stale managed rules by TTL": "passed",
+      "tests/hooks/autoPermissionHooks.prune.test.js > auto-prune-bash hook sanitizes proven denylisted auto-minted rules at session start and keeps owner/unproven rules": "passed",
+      "tests/hooks/autoPermissionHooks.prune.test.js > auto-prune-bash hook does not reclaim a stale-looking permission lock owned by a live process": "passed",
+      "tests/hooks/autoPermissionHooks.reset.test.js > reset-auto-permissions script removes all managed rules from settings.local and usage metadata": "passed",
+      "tests/hooks/autoPermissionHooks.reset.test.js > reset-auto-permissions script clears usage metadata even when settings.local has no matching allow rules": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook adds allow rule, usage metadata, and audit entry for safe command": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook still auto-allows safe commands when jq is unavailable": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not auto-allow dangerous command binaries": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not auto-allow interpreter entrypoints that can execute arbitrary scripts": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not auto-allow path-qualified denied binaries": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not mint rules for wrapper executables or their operands": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not mint rules for shell reserved words, compound openers, or state-only builtins": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not mint rules for prefixed keywords, builtin, or extended state-only builtins (per-command)": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook still mints rules for builtin-twin real binaries and prefixed operands": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not attribute managedRules provenance to a pre-existing user allow rule": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook marks freshly minted managed rules with added:true provenance": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook refreshes lastSeen for managed rules without fabricating provenance": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook keeps legacy managed records unproven when refreshing their recency": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook still mints rules for ordinary binaries alongside the keyword denials": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook still auto-allows a path-qualified allowed local script": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook stays allow-neutral for empty and assignment-only commands": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook enforces max managed rule cap with LRU pruning": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook keeps every allow rule and usage record under concurrent invocations": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook applies the rule when a live holder releases the lock after the short default slice": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook journals a dropped rule with a safe diagnostic when the lock stays busy past the budget": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not reclaim a stale-looking permission lock owned by a live process": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows the routed targeted primary command immediately and records progress": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook advises before broad fallback verification until targeted commands were attempted first": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook stays advisory even when a stale UKIT_VERIFICATION_GUARD_ENFORCE=1 is inherited": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook compacts long targeted-first guard messages so they keep the first commands without dumping the full lane": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook can enforce verification order from compact routeSummary state without the verbose recommendation payload": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook prefers the current recommendation helper over stale legacy nextAction helper text": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows broader fallback verification after targeted commands were already attempted": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook compacts long preferred-order guard messages after targeted verification was already attempted": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook advises before broad verification that requires explicit user confirmation": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows broad verification when the user explicitly requested the full suite": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows broad verification when the user explicitly requested the full suite in Vietnamese": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows broad verification when Vietnamese plan execution wording explicitly asks for the full PRD plan": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows broad verification when a later route overwrote prompt text but recent route cache preserved broad consent": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook keeps targeted verification progress when route fingerprint changes between hook calls": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows confirm-then-broad when a recent targeted route lane was already completed": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows a different targeted test when related-file work moves beyond the originally routed primary command": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows targeted tests under confirm-then-broad because only broad verification needs confirmation": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook keeps the event loop live under a contended lock so the self-deadline still fires": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook takes over a stale lock owned by a dead process and still persists the attempt": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook gives up at the short slice on a live-owner lock and skips the unlocked persist (TASK-028 fail-closed)": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook preload really blocks hook-authored sync fs calls (fixture self-check)": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook fires the self-deadline while the state-file read is stalled on the project filesystem": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook fires the self-deadline while the progress-file mutation is stalled under the lock": "passed",
+      "tests/mission/w106AcceptedScope.test.js > w106 V5-08 accepted scope resolves from the master every accepted requirement points to the master prompt, whose exact text is recoverable verbatim from a later session": "passed",
+      "tests/mission/w106AcceptedScope.test.js > w106 V5-08 accepted scope resolves from the master the active inbox and the archive follow the actual task status": "passed",
+      "tests/mission/w106AcceptedScope.test.js > w106 V5-08 accepted scope resolves from the master an owner STOP in the prior session still stands in a new session and a plain refresh does not re-authorize": "passed",
+      "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 recovery across session changes a new session recovers task identity, the pending operation and the evidence, and a replayed effect is refused": "passed",
+      "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 recovery across session changes an owner STOP while a real native test process runs names it alive, and its exit is settled as killed without a relaunch": "passed",
+      "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 recovery across session changes reconnecting under a new session after STOP restores the stopped goal and launches nothing new": "passed",
+      "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 decisions bound to current task requirement and candidate a decision names its task, requirement and candidate and is marked stale once the candidate changes": "passed",
+      "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 decisions bound to current task requirement and candidate revising a decision keeps its requirement, task and scope references": "passed",
+      "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 handoff inbox and archive policy follows actual task status status values map to delivered, history, blocked, planning and dispatchable classes": "passed"
+     },
+     "ms": {
+      "node": 2017,
+      "vitest": 10520
+     }
+    },
+    "after": {
+     "lines": 3189,
+     "cases": {
+      "node > different cycle alone must not displace a worker renewed by its live session": "passed",
+      "node > a stale lower-cycle acquire cannot steal a newer-cycle active claim": "passed",
+      "node > cross-cycle same-owner grant bumps generation (old token fenced)": "passed",
+      "node > late old-cycle release cannot delete the newer-cycle claim": "passed",
+      "node > legacy unstamped active claim is protected from a cycle-stamped acquire": "passed",
+      "node > previous-cycle ghost is reconciled only after its TTL lapses (generation 2)": "passed",
+      "node > same-owner late fence: old generation cannot release after its cycle was re-granted": "passed",
+      "node > current-cycle same-owner release with the current generation succeeds": "passed",
+      "node > same-owner older-cycle acquire is denied and stale heartbeat is fenced": "passed",
+      "node > ghost claim of an ARCHIVED older cycle (different owner) is superseded; un-archived older cycle keeps the deny": "passed",
+      "node > a same-cycle live different-owner claim is never displaced, archive or not": "passed",
+      "node > classifyTaskStatus separates delivered / review-obligation / cancelled / unresolved / history": "passed",
+      "node > ACC-HDR-03 6- and 9-column archive snapshots are refused by the snapshot writer without overwrite": "passed",
+      "node > ACC-HDR-04 superseded claim over a 6-column snapshot fails closed (still counted) with RECONCILE diagnostic": "passed",
+      "node > ACC-STATE-01 queued package states: pending / deliberate-future / stale / superseded / invalid": "passed",
+      "node > ACC-STATE-02 live task statuses map onto the supported classes (no invented states)": "passed",
+      "node > ACC-SAFE-01 stale/superseded detection never mutates task state, archives, or moves packages": "passed",
+      "node > ACC-MIG-01 backup → dry-run (read-only) → apply 8-column re-snapshot → idempotent → rollback restores bytes": "passed",
+      "node > ACC-MIG-02 three-digit cycles: archiveCycleSnapshot must receive the string, a number pads to two digits": "passed",
+      "node > ACC-MIG-03 collision: an existing snapshot row is immutable; a live row with the same id never overwrites it": "passed",
+      "node > ACC-MIG-04 crash recovery: an orphan .tmp snapshot is not evidence and a retry completes cleanly": "passed",
+      "node > BG-001 repro: verified-complete superseded slice must not stay pending backlog": "passed",
+      "node > QMET-001 no header / no Queue* lines → pending (legacy fold-in)": "passed",
+      "node > QMET-002 deliberate-future stays a separate backlog (contract unchanged)": "passed",
+      "node > QMET-003/004 superseded and stale with verified archive evidence are excluded with reasons": "passed",
+      "node > QMET-005 superseded without QueueSupersededBy → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-005b stale without evidence → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-006 unknown intent → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-007 conflicting duplicate QueueIntent → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-008 path traversal reference → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-008b traversal inside queue ref → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-008c traversal inside archive ref → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-009 absolute path reference → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-009b foreign project URL → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-010 self reference → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-012 QueueSupersededBy without stale/superseded intent → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-012b deliberate-future + QueueSupersededBy → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-013 mixed archive and queue refs → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-013b empty reference list → invalid, fails closed (still counted) with diagnostic": "passed",
+      "node > QMET-011 supersession cycle a→b→a is invalid for both, never an excluded loop": "passed",
+      "node > QMET-014 tolerant syntax: case-insensitive keys, CRLF, annotated value, identical duplicates": "passed",
+      "node > QDISC-001 no queued/ → ok with empty inventory": "passed",
+      "node > QDISC-002 unreadable queued/ (a file) → ok:false; legacy API null (unknown ≠ none)": "passed",
+      "node > QDISC-003/004 HANDOFF.md missing → legacy pending; HANDOFF.md as directory → invalid": "passed",
+      "node > QDISC-005 symlinked package (cross-project content) → invalid, never trusted": "passed",
+      "node > QDISC-006 stray files under queued/ are not packages": "passed",
+      "node > QDISC-007 legacy array API: sorted eligible + invalid slugs; excluded never listed": "passed",
+      "node > QDISC-007b queue: replacement that is deliberate-future backlog cannot carry a mandatory obligation": "passed",
+      "node > QDISC-008 discovery is read-only: tree digest unchanged, no archive/move/write": "passed",
+      "node > QDISC-009 queue/ + queued/ coexist → diagnostic; queue/ packages are not counted or migrated": "passed",
+      "node > QDISC-010 queue:<slug> replacement still queued → old excluded, replacement counts": "passed",
+      "node > QDISC-011 queue:<slug> replacement consumed into archive/blueprints → excluded": "passed",
+      "node > QDISC-012 queue:<slug> replacement missing → invalid": "passed",
+      "node > QDISC-013 chain v1→v2→v3 resolves to the live carrier; invalid link poisons the chain": "passed",
+      "node > QDISC-014 oversized / binary HANDOFF.md does not crash; only the bounded head is parsed": "passed",
+      "node > QDISC-015 performance: 1/10/100/1000 packages classified within bounds": "passed",
+      "node > QSCP-001 ScopeQueue absent → legacy: every non-excluded package counts": "passed",
+      "node > QSCP-002 ScopeQueue: none → nothing in scope; all recorded as excluded (not silently lost)": "passed",
+      "node > QSCP-003/004 single and multi scope": "passed",
+      "node > QSCP-005 a package queued after the scope froze is not absorbed": "passed",
+      "node > QSCP-006 explicitly selecting a superseded package → warning + advisory, never a silent run": "passed",
+      "node > QSCP-007 scoped superseded package whose replacement is outside the scope → invalid": "passed",
+      "node > QSCP-010 deliberate-future selected in scope stays excluded (existing contract)": "passed",
+      "node > QARC-001 complete coverage → excluded": "passed",
+      "node > QARC-002 partial archive (3 of 4 tasks) does not prove the package": "passed",
+      "node > QARC-003 snapshot row not terminal (ready / bare cancelled / pending_review) → invalid": "passed",
+      "node > QARC-004 snapshot says done but the task file was never archived → invalid": "passed",
+      "node > QARC-005 archive without INDEX snapshot (partial archive) → invalid": "passed",
+      "node > QARC-006 malformed snapshot (9-column consumer layout) → invalid, not reinterpreted": "passed",
+      "node > QARC-007 referenced archive cycle missing → invalid": "passed",
+      "node > QARC-008 symlinked archive cycle (foreign evidence) → invalid": "passed",
+      "node > QARC-009 package split across two cycles: both refs jointly prove; one alone does not": "passed",
+      "node > QARC-010 legacy lowercase archive/, unpadded numbers, grounded cancellation, mislabelled snapshot": "passed",
+      "node > BG-002 a stale NOTE alone never auto-stales a package (no metadata → still pending)": "passed",
+      "node > BG-003 deliberate-future packages (72 + 5 tasks) never block run-all completion": "passed",
+      "node > BG-006 superseded claim with no archive at all → invalid, never \"done\"": "passed",
+      "node > BG-008 queue-status CLI reports the same inventory read-only": "passed",
+      "node > parseScopeQueue: absent/blank is legacy null, none is empty set, list is trimmed set": "passed",
+      "tests/hooks/autoPermissionHooks.prune.test.js > auto-prune-bash hook prunes stale managed rules by TTL": "passed",
+      "tests/hooks/autoPermissionHooks.prune.test.js > auto-prune-bash hook sanitizes proven denylisted auto-minted rules at session start and keeps owner/unproven rules": "passed",
+      "tests/hooks/autoPermissionHooks.prune.test.js > auto-prune-bash hook does not reclaim a stale-looking permission lock owned by a live process": "passed",
+      "tests/hooks/autoPermissionHooks.reset.test.js > reset-auto-permissions script removes all managed rules from settings.local and usage metadata": "passed",
+      "tests/hooks/autoPermissionHooks.reset.test.js > reset-auto-permissions script clears usage metadata even when settings.local has no matching allow rules": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook adds allow rule, usage metadata, and audit entry for safe command": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook still auto-allows safe commands when jq is unavailable": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not auto-allow dangerous command binaries": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not auto-allow interpreter entrypoints that can execute arbitrary scripts": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not auto-allow path-qualified denied binaries": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not mint rules for wrapper executables or their operands": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not mint rules for shell reserved words, compound openers, or state-only builtins": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not mint rules for prefixed keywords, builtin, or extended state-only builtins (per-command)": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook still mints rules for builtin-twin real binaries and prefixed operands": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not attribute managedRules provenance to a pre-existing user allow rule": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook marks freshly minted managed rules with added:true provenance": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook refreshes lastSeen for managed rules without fabricating provenance": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook keeps legacy managed records unproven when refreshing their recency": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook still mints rules for ordinary binaries alongside the keyword denials": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook still auto-allows a path-qualified allowed local script": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook stays allow-neutral for empty and assignment-only commands": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook enforces max managed rule cap with LRU pruning": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook keeps every allow rule and usage record under concurrent invocations": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook applies the rule when a live holder releases the lock after the short default slice": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook journals a dropped rule with a safe diagnostic when the lock stays busy past the budget": "passed",
+      "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not reclaim a stale-looking permission lock owned by a live process": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows the routed targeted primary command immediately and records progress": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook advises before broad fallback verification until targeted commands were attempted first": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook stays advisory even when a stale UKIT_VERIFICATION_GUARD_ENFORCE=1 is inherited": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook compacts long targeted-first guard messages so they keep the first commands without dumping the full lane": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook can enforce verification order from compact routeSummary state without the verbose recommendation payload": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook prefers the current recommendation helper over stale legacy nextAction helper text": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows broader fallback verification after targeted commands were already attempted": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook compacts long preferred-order guard messages after targeted verification was already attempted": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook advises before broad verification that requires explicit user confirmation": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows broad verification when the user explicitly requested the full suite": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows broad verification when the user explicitly requested the full suite in Vietnamese": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows broad verification when Vietnamese plan execution wording explicitly asks for the full PRD plan": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows broad verification when a later route overwrote prompt text but recent route cache preserved broad consent": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook keeps targeted verification progress when route fingerprint changes between hook calls": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows confirm-then-broad when a recent targeted route lane was already completed": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows a different targeted test when related-file work moves beyond the originally routed primary command": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows targeted tests under confirm-then-broad because only broad verification needs confirmation": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook keeps the event loop live under a contended lock so the self-deadline still fires": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook takes over a stale lock owned by a dead process and still persists the attempt": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook gives up at the short slice on a live-owner lock and skips the unlocked persist (TASK-028 fail-closed)": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook preload really blocks hook-authored sync fs calls (fixture self-check)": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook fires the self-deadline while the state-file read is stalled on the project filesystem": "passed",
+      "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook fires the self-deadline while the progress-file mutation is stalled under the lock": "passed",
+      "tests/mission/w106AcceptedScope.test.js > w106 V5-08 accepted scope resolves from the master every accepted requirement points to the master prompt, whose exact text is recoverable verbatim from a later session": "passed",
+      "tests/mission/w106AcceptedScope.test.js > w106 V5-08 accepted scope resolves from the master the active inbox and the archive follow the actual task status": "passed",
+      "tests/mission/w106AcceptedScope.test.js > w106 V5-08 accepted scope resolves from the master an owner STOP in the prior session still stands in a new session and a plain refresh does not re-authorize": "passed",
+      "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 recovery across session changes a new session recovers task identity, the pending operation and the evidence, and a replayed effect is refused": "passed",
+      "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 recovery across session changes an owner STOP while a real native test process runs names it alive, and its exit is settled as killed without a relaunch": "passed",
+      "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 recovery across session changes reconnecting under a new session after STOP restores the stopped goal and launches nothing new": "passed",
+      "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 decisions bound to current task requirement and candidate a decision names its task, requirement and candidate and is marked stale once the candidate changes": "passed",
+      "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 decisions bound to current task requirement and candidate revising a decision keeps its requirement, task and scope references": "passed",
+      "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 handoff inbox and archive policy follows actual task status status values map to delivered, history, blocked, planning and dispatchable classes": "passed"
+     },
+     "ms": {
+      "node": 1564,
+      "vitest": 10144
+     }
+    }
+   },
+   "faults": {
+    "done-not-delivered": {
+     "file": "template_project/.claude/ukit/runtime/stop-coordinator.mjs",
+     "before": {
+      "cases": 136,
+      "failed": [
+       "node > BG-008 queue-status CLI reports the same inventory read-only"
+      ]
+     },
+     "after": {
+      "cases": 136,
+      "failed": [
+       "node > ACC-MIG-01 backup → dry-run (read-only) → apply 8-column re-snapshot → idempotent → rollback restores bytes",
+       "node > ACC-MIG-04 crash recovery: an orphan .tmp snapshot is not evidence and a retry completes cleanly",
+       "node > ACC-STATE-01 queued package states: pending / deliberate-future / stale / superseded / invalid",
+       "node > ACC-STATE-02 live task statuses map onto the supported classes (no invented states)",
+       "node > BG-001 repro: verified-complete superseded slice must not stay pending backlog",
+       "node > BG-003 deliberate-future packages (72 + 5 tasks) never block run-all completion",
+       "node > BG-008 queue-status CLI reports the same inventory read-only",
+       "node > QARC-001 complete coverage → excluded",
+       "node > QARC-002 partial archive (3 of 4 tasks) does not prove the package",
+       "node > QARC-009 package split across two cycles: both refs jointly prove; one alone does not",
+       "node > QARC-010 legacy lowercase archive/, unpadded numbers, grounded cancellation, mislabelled snapshot",
+       "node > QMET-003/004 superseded and stale with verified archive evidence are excluded with reasons",
+       "node > QMET-014 tolerant syntax: case-insensitive keys, CRLF, annotated value, identical duplicates",
+       "node > QSCP-006 explicitly selecting a superseded package → warning + advisory, never a silent run",
+       "node > classifyTaskStatus separates delivered / review-obligation / cancelled / unresolved / history",
+       "tests/mission/w106AcceptedScope.test.js > w106 V5-08 accepted scope resolves from the master the active inbox and the archive follow the actual task status",
+       "tests/mission/w106RecoveryIdentity.test.js > w106 V5-08 handoff inbox and archive policy follows actual task status status values map to delivered, history, blocked, planning and dispatchable classes"
+      ]
+     }
+    },
+    "deny-tokens-dropped": {
+     "file": "template_project/.claude/ukit/runtime/auto-allow-bash-core.mjs",
+     "before": {
+      "cases": 136,
+      "failed": [
+       "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not mint rules for prefixed keywords, builtin, or extended state-only builtins (per-command)",
+       "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not mint rules for shell reserved words, compound openers, or state-only builtins",
+       "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not mint rules for wrapper executables or their operands"
+      ]
+     },
+     "after": {
+      "cases": 136,
+      "failed": [
+       "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not mint rules for prefixed keywords, builtin, or extended state-only builtins (per-command)",
+       "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not mint rules for shell reserved words, compound openers, or state-only builtins",
+       "tests/hooks/autoPermissionHooks.test.js > auto-allow-bash hook does not mint rules for wrapper executables or their operands"
+      ]
+     }
+    },
+    "prune-cutoff": {
+     "file": "template_project/.claude/hooks/auto-prune-bash.sh",
+     "before": {
+      "cases": 136,
+      "failed": [
+       "tests/hooks/autoPermissionHooks.prune.test.js > auto-prune-bash hook prunes stale managed rules by TTL"
+      ]
+     },
+     "after": {
+      "cases": 136,
+      "failed": [
+       "tests/hooks/autoPermissionHooks.prune.test.js > auto-prune-bash hook prunes stale managed rules by TTL"
+      ]
+     }
+    },
+    "verification-guard-silent": {
+     "file": "template_project/.claude/ukit/runtime/verification-guard-core.mjs",
+     "before": {
+      "cases": 136,
+      "failed": [
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook advises before broad fallback verification until targeted commands were attempted first",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook advises before broad verification that requires explicit user confirmation",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows a different targeted test when related-file work moves beyond the originally routed primary command",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows broader fallback verification after targeted commands were already attempted",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows the routed targeted primary command immediately and records progress",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook can enforce verification order from compact routeSummary state without the verbose recommendation payload",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook compacts long preferred-order guard messages after targeted verification was already attempted",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook compacts long targeted-first guard messages so they keep the first commands without dumping the full lane",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook prefers the current recommendation helper over stale legacy nextAction helper text",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook stays advisory even when a stale UKIT_VERIFICATION_GUARD_ENFORCE=1 is inherited",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook takes over a stale lock owned by a dead process and still persists the attempt"
+      ]
+     },
+     "after": {
+      "cases": 136,
+      "failed": [
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook advises before broad fallback verification until targeted commands were attempted first",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook advises before broad verification that requires explicit user confirmation",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows a different targeted test when related-file work moves beyond the originally routed primary command",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows broader fallback verification after targeted commands were already attempted",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook allows the routed targeted primary command immediately and records progress",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook can enforce verification order from compact routeSummary state without the verbose recommendation payload",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook compacts long preferred-order guard messages after targeted verification was already attempted",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook compacts long targeted-first guard messages so they keep the first commands without dumping the full lane",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook prefers the current recommendation helper over stale legacy nextAction helper text",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook stays advisory even when a stale UKIT_VERIFICATION_GUARD_ENFORCE=1 is inherited",
+       "tests/hooks/autoPermissionHooks.verification.test.js > verification-guard hook takes over a stale lock owned by a dead process and still persists the attempt"
+      ]
+     }
+    },
+    "reset-keeps-rules": {
+     "file": "template_project/.claude/ukit/index/reset-auto-permissions.mjs",
+     "before": {
+      "cases": 136,
+      "failed": [
+       "tests/hooks/autoPermissionHooks.prune.test.js > auto-prune-bash hook sanitizes proven denylisted auto-minted rules at session start and keeps owner/unproven rules"
+      ]
+     },
+     "after": {
+      "cases": 136,
+      "failed": [
+       "tests/hooks/autoPermissionHooks.prune.test.js > auto-prune-bash hook sanitizes proven denylisted auto-minted rules at session start and keeps owner/unproven rules"
+      ]
+     }
+    }
+   },
+   "timing": {
+    "load": [
+     8.7,
+     9.8
+    ],
+    "totalMs": {
+     "before": [
+      12924,
+      11134,
+      11581
+     ],
+     "after": [
+      12777,
+      11929,
+      10971
+     ]
+    }
+   }
+  },
+  "parity": {
+   "run": {
+    "command": "node scripts/e2e/v5-b48-lean-journey.mjs --only parity --out <file>",
+    "startedAt": "2026-12-23T10:37:42.454Z",
+    "finishedAt": "2026-12-23T10:39:03.316Z",
+    "head": "249b504556d6b32eea238b39a208f17096079b57",
+    "contract": {
+     "path": "docs/release/evidence/v5-b48-l4-lean-contract.json",
+     "commit": "836dc41bcfe24efbc2ff124fd2c05fcf11abe18e",
+     "sha256": "938a1b56d66d109967f42b0893aad7b1eec80db67a4c034e25887e5487d6b0ca"
+    },
+    "host": {
+     "platform": "darwin-arm64",
+     "node": "v22.22.1",
+     "cpus": 10,
+     "load": 12.5,
+     "note": "the machine runs other work at the same time"
+    }
+   },
+   "startedAt": "2026-12-23T10:37:42.486Z",
+   "before": "6f964fde3414999b7249682a9810fba3d3ae238d",
+   "after": "6a7ad2a506183989af0e91c9b3eed853c34e7a72",
+   "files": [
+    "tests/native/nativeStrip.test.js",
+    "tests/native/nativeAdoptionParity.test.js"
+   ],
+   "arms": {
+    "before": {
+     "ms": 3452,
+     "cases": [
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src full build: artifacts identical and native op was used",
+       "status": "passed",
+       "ms": 795
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh (modify + add + delete + style change) is identical",
+       "status": "passed",
+       "ms": 416
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh with only a style file changed hashes styles identically",
+       "status": "passed",
+       "ms": 95
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src style-bearing project: fingerprint digest tracks style content under both backends",
+       "status": "passed",
+       "ms": 116
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime full build: artifacts identical and native op was used",
+       "status": "passed",
+       "ms": 378
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh (modify + add + delete + style change) is identical",
+       "status": "passed",
+       "ms": 584
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh with only a style file changed hashes styles identically",
+       "status": "passed",
+       "ms": 100
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime style-bearing project: fingerprint digest tracks style content under both backends",
+       "status": "passed",
+       "ms": 120
+      },
+      {
+       "id": "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference byte for byte on edge-case sources",
+       "status": "passed",
+       "ms": 7
+      },
+      {
+       "id": "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference on every JS-like source in this repo",
+       "status": "passed",
+       "ms": 43
+      },
+      {
+       "id": "nativeStrip.test.js > native strip parity with stripCommentsStringAware leaves over-cap, missing, directory, escaping symlink and bad paths to JS",
+       "status": "passed",
+       "ms": 5
+      },
+      {
+       "id": "nativeStrip.test.js > native strip parity with stripCommentsStringAware returns null without the backend or when disabled",
+       "status": "passed",
+       "ms": 0
+      },
+      {
+       "id": "nativeStrip.test.js > native strip parity with stripCommentsStringAware buildCodeIndex imports are identical with native and UKIT_NATIVE=0",
+       "status": "passed",
+       "ms": 81
+      }
+     ]
+    },
+    "after": {
+     "ms": 3974,
+     "cases": [
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src full build: artifacts identical and native op was used",
+       "status": "passed",
+       "ms": 664
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh (modify + add + delete + style change) is identical",
+       "status": "passed",
+       "ms": 617
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh with only a style file changed hashes styles identically",
+       "status": "passed",
+       "ms": 230
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src style-bearing project: fingerprint digest tracks style content under both backends",
+       "status": "passed",
+       "ms": 149
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime full build: artifacts identical and native op was used",
+       "status": "passed",
+       "ms": 395
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh (modify + add + delete + style change) is identical",
+       "status": "passed",
+       "ms": 548
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh with only a style file changed hashes styles identically",
+       "status": "passed",
+       "ms": 128
+      },
+      {
+       "id": "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime style-bearing project: fingerprint digest tracks style content under both backends",
+       "status": "passed",
+       "ms": 156
+      },
+      {
+       "id": "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference byte for byte on edge-case sources",
+       "status": "passed",
+       "ms": 7
+      },
+      {
+       "id": "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference on every JS-like source in this repo",
+       "status": "passed",
+       "ms": 43
+      },
+      {
+       "id": "nativeStrip.test.js > native strip parity with stripCommentsStringAware leaves over-cap, missing, directory, escaping symlink and bad paths to JS",
+       "status": "passed",
+       "ms": 5
+      },
+      {
+       "id": "nativeStrip.test.js > native strip parity with stripCommentsStringAware returns null without the backend or when disabled",
+       "status": "passed",
+       "ms": 0
+      }
+     ]
+    }
+   },
+   "faults": {
+    "answers-shifted-between-files": {
+     "before": [
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh (modify + add + delete + style change) is identical",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh with only a style file changed hashes styles identically",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh (modify + add + delete + style change) is identical",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh with only a style file changed hashes styles identically",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference byte for byte on edge-case sources",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference on every JS-like source in this repo",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware leaves over-cap, missing, directory, escaping symlink and bad paths to JS",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware buildCodeIndex imports are identical with native and UKIT_NATIVE=0"
+     ],
+     "after": [
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh (modify + add + delete + style change) is identical",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh with only a style file changed hashes styles identically",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh (modify + add + delete + style change) is identical",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh with only a style file changed hashes styles identically",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference byte for byte on edge-case sources",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference on every JS-like source in this repo",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware leaves over-cap, missing, directory, escaping symlink and bad paths to JS"
+     ]
+    },
+    "answers-cut-in-half": {
+     "before": [
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference byte for byte on edge-case sources",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference on every JS-like source in this repo",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware leaves over-cap, missing, directory, escaping symlink and bad paths to JS",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware buildCodeIndex imports are identical with native and UKIT_NATIVE=0"
+     ],
+     "after": [
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh (modify + add + delete + style change) is identical",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh with only a style file changed hashes styles identically",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh (modify + add + delete + style change) is identical",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh with only a style file changed hashes styles identically",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference byte for byte on edge-case sources",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference on every JS-like source in this repo",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware leaves over-cap, missing, directory, escaping symlink and bad paths to JS"
+     ]
+    },
+    "imports-lost": {
+     "before": [
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh with only a style file changed hashes styles identically",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh with only a style file changed hashes styles identically",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference byte for byte on edge-case sources",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference on every JS-like source in this repo",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware buildCodeIndex imports are identical with native and UKIT_NATIVE=0"
+     ],
+     "after": [
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh (modify + add + delete + style change) is identical",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh with only a style file changed hashes styles identically",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh (modify + add + delete + style change) is identical",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh with only a style file changed hashes styles identically",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference byte for byte on edge-case sources",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference on every JS-like source in this repo"
+     ]
+    },
+    "comment-kept": {
+     "before": [
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh (modify + add + delete + style change) is identical",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh with only a style file changed hashes styles identically",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh (modify + add + delete + style change) is identical",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh with only a style file changed hashes styles identically",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference byte for byte on edge-case sources",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference on every JS-like source in this repo",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware leaves over-cap, missing, directory, escaping symlink and bad paths to JS",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware buildCodeIndex imports are identical with native and UKIT_NATIVE=0"
+     ],
+     "after": [
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh (modify + add + delete + style change) is identical",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: src incremental refresh with only a style file changed hashes styles identically",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime full build: artifacts identical and native op was used",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh (modify + add + delete + style change) is identical",
+      "nativeAdoptionParity.test.js > native adoption parity (JS reference vs forced-native) twin: runtime incremental refresh with only a style file changed hashes styles identically",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference byte for byte on edge-case sources",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware matches the JS reference on every JS-like source in this repo",
+      "nativeStrip.test.js > native strip parity with stripCommentsStringAware leaves over-cap, missing, directory, escaping symlink and bad paths to JS"
+     ]
+    }
+   },
+   "timing": {
+    "load": [
+     12.5,
+     9.9
+    ],
+    "ms": {
+     "before": [
+      3066,
+      3321,
+      2857,
+      3760,
+      3681
+     ],
+     "after": [
+      3210,
+      3266,
+      2966,
+      2666,
+      3460
+     ]
+    }
+   }
+  },
+  "caching": {
+   "run": {
+    "command": "node scripts/e2e/v5-b48-lean-journey.mjs --only caching --out <file>",
+    "startedAt": "2026-12-23T11:03:19.819Z",
+    "finishedAt": "2026-12-23T11:06:54.239Z",
+    "head": "249b504556d6b32eea238b39a208f17096079b57",
+    "contract": {
+     "path": "docs/release/evidence/v5-b48-l4-lean-contract.json",
+     "commit": "836dc41bcfe24efbc2ff124fd2c05fcf11abe18e",
+     "sha256": "938a1b56d66d109967f42b0893aad7b1eec80db67a4c034e25887e5487d6b0ca"
+    },
+    "host": {
+     "platform": "darwin-arm64",
+     "node": "v22.22.1",
+     "cpus": 10,
+     "load": 51.6,
+     "note": "the machine runs other work at the same time"
+    }
+   },
+   "startedAt": "2026-12-23T11:03:19.917Z",
+   "characterization": {
+    "command": "node .claude/ukit/index/test-batches.mjs run --json -- tests/hooks/autoPermissionHooks.prune.test.js tests/hooks/autoPermissionHooks.reset.test.js tests/mission/w106RecoveryIdentity.test.js tests/mission/w106AcceptedScope.test.js",
+    "load": [
+     33.9,
+     34.1
+    ],
+    "samples": {
+     "off": [
+      {
+       "ms": 14403,
+       "exit": 0,
+       "result": {
+        "verdict": "PASS",
+        "counts": {
+         "passed": 14,
+         "failed": 0,
+         "error": 0,
+         "skipped": 0,
+         "xfailed": 0,
+         "xpassed": 0
+        },
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 13979,
+       "exit": 0,
+       "result": {
+        "verdict": "PASS",
+        "counts": {
+         "passed": 14,
+         "failed": 0,
+         "error": 0,
+         "skipped": 0,
+         "xfailed": 0,
+         "xpassed": 0
+        },
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 14034,
+       "exit": 0,
+       "result": {
+        "verdict": "PASS",
+        "counts": {
+         "passed": 14,
+         "failed": 0,
+         "error": 0,
+         "skipped": 0,
+         "xfailed": 0,
+         "xpassed": 0
+        },
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 16319,
+       "exit": 0,
+       "result": {
+        "verdict": "PASS",
+        "counts": {
+         "passed": 14,
+         "failed": 0,
+         "error": 0,
+         "skipped": 0,
+         "xfailed": 0,
+         "xpassed": 0
+        },
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 17892,
+       "exit": 0,
+       "result": {
+        "verdict": "PASS",
+        "counts": {
+         "passed": 14,
+         "failed": 0,
+         "error": 0,
+         "skipped": 0,
+         "xfailed": 0,
+         "xpassed": 0
+        },
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      }
+     ],
+     "on": [
+      {
+       "ms": 13053,
+       "exit": 0,
+       "result": {
+        "verdict": "PASS",
+        "counts": {
+         "passed": 14,
+         "failed": 0,
+         "error": 0,
+         "skipped": 0,
+         "xfailed": 0,
+         "xpassed": 0
+        },
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 13461,
+       "exit": 0,
+       "result": {
+        "verdict": "PASS",
+        "counts": {
+         "passed": 14,
+         "failed": 0,
+         "error": 0,
+         "skipped": 0,
+         "xfailed": 0,
+         "xpassed": 0
+        },
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 13727,
+       "exit": 0,
+       "result": {
+        "verdict": "PASS",
+        "counts": {
+         "passed": 14,
+         "failed": 0,
+         "error": 0,
+         "skipped": 0,
+         "xfailed": 0,
+         "xpassed": 0
+        },
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 12138,
+       "exit": 0,
+       "result": {
+        "verdict": "PASS",
+        "counts": {
+         "passed": 14,
+         "failed": 0,
+         "error": 0,
+         "skipped": 0,
+         "xfailed": 0,
+         "xpassed": 0
+        },
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 11522,
+       "exit": 0,
+       "result": {
+        "verdict": "PASS",
+        "counts": {
+         "passed": 14,
+         "failed": 0,
+         "error": 0,
+         "skipped": 0,
+         "xfailed": 0,
+         "xpassed": 0
+        },
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      }
+     ]
+    },
+    "decision": {
+     "persistentReuse": false,
+     "bestBatchMs": 13979,
+     "bestReuseMs": 11522,
+     "speedupVsBatch": 1.21,
+     "batchMsObservations": [
+      14403,
+      13979,
+      14034,
+      16319,
+      17892
+     ],
+     "reason": "best reuse 11522 ms is not >=20% faster than best per-batch 13979 ms",
+     "policy": "persistent reuse only if measurably faster AND no order dependence; manifest reuseSafe must also be true"
+    }
+   },
+   "audit": {
+    "command": "node .claude/ukit/index/test-batches.mjs audit --changed --json",
+    "load": [
+     32,
+     31.6
+    ],
+    "samples": {
+     "off": [
+      {
+       "ms": 1036,
+       "exit": 1,
+       "result": {
+        "verdict": "FAIL",
+        "counts": null,
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 1167,
+       "exit": 1,
+       "result": {
+        "verdict": "FAIL",
+        "counts": null,
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 1315,
+       "exit": 1,
+       "result": {
+        "verdict": "FAIL",
+        "counts": null,
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 1101,
+       "exit": 1,
+       "result": {
+        "verdict": "FAIL",
+        "counts": null,
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 1112,
+       "exit": 1,
+       "result": {
+        "verdict": "FAIL",
+        "counts": null,
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      }
+     ],
+     "on": [
+      {
+       "ms": 1052,
+       "exit": 1,
+       "result": {
+        "verdict": "FAIL",
+        "counts": null,
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 1134,
+       "exit": 1,
+       "result": {
+        "verdict": "FAIL",
+        "counts": null,
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 1202,
+       "exit": 1,
+       "result": {
+        "verdict": "FAIL",
+        "counts": null,
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 1110,
+       "exit": 1,
+       "result": {
+        "verdict": "FAIL",
+        "counts": null,
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 1070,
+       "exit": 1,
+       "result": {
+        "verdict": "FAIL",
+        "counts": null,
+        "files": 4,
+        "differ": null,
+        "overBudget": null
+       }
+      }
+     ]
+    },
+    "decision": {
+     "persistentReuse": false,
+     "bestBatchMs": 1036,
+     "bestReuseMs": 1052,
+     "speedupVsBatch": 0.98,
+     "batchMsObservations": [
+      1036,
+      1167,
+      1315,
+      1101,
+      1112
+     ],
+     "reason": "best reuse 1052 ms is not >=20% faster than best per-batch 1036 ms",
+     "policy": "persistent reuse only if measurably faster AND no order dependence; manifest reuseSafe must also be true"
+    }
+   },
+   "packaged": {
+    "command": "node parity.mjs <tree> <installed package>",
+    "load": [
+     31.6,
+     31.6
+    ],
+    "samples": {
+     "off": [
+      {
+       "ms": 90,
+       "exit": 1,
+       "result": {
+        "verdict": null,
+        "counts": null,
+        "files": 951,
+        "differ": [
+         "template_project/.npmignore"
+        ],
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 91,
+       "exit": 1,
+       "result": {
+        "verdict": null,
+        "counts": null,
+        "files": 951,
+        "differ": [
+         "template_project/.npmignore"
+        ],
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 110,
+       "exit": 1,
+       "result": {
+        "verdict": null,
+        "counts": null,
+        "files": 951,
+        "differ": [
+         "template_project/.npmignore"
+        ],
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 93,
+       "exit": 1,
+       "result": {
+        "verdict": null,
+        "counts": null,
+        "files": 951,
+        "differ": [
+         "template_project/.npmignore"
+        ],
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 85,
+       "exit": 1,
+       "result": {
+        "verdict": null,
+        "counts": null,
+        "files": 951,
+        "differ": [
+         "template_project/.npmignore"
+        ],
+        "overBudget": null
+       }
+      }
+     ],
+     "on": [
+      {
+       "ms": 86,
+       "exit": 1,
+       "result": {
+        "verdict": null,
+        "counts": null,
+        "files": 951,
+        "differ": [
+         "template_project/.npmignore"
+        ],
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 96,
+       "exit": 1,
+       "result": {
+        "verdict": null,
+        "counts": null,
+        "files": 951,
+        "differ": [
+         "template_project/.npmignore"
+        ],
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 84,
+       "exit": 1,
+       "result": {
+        "verdict": null,
+        "counts": null,
+        "files": 951,
+        "differ": [
+         "template_project/.npmignore"
+        ],
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 92,
+       "exit": 1,
+       "result": {
+        "verdict": null,
+        "counts": null,
+        "files": 951,
+        "differ": [
+         "template_project/.npmignore"
+        ],
+        "overBudget": null
+       }
+      },
+      {
+       "ms": 80,
+       "exit": 1,
+       "result": {
+        "verdict": null,
+        "counts": null,
+        "files": 951,
+        "differ": [
+         "template_project/.npmignore"
+        ],
+        "overBudget": null
+       }
+      }
+     ]
+    },
+    "decision": {
+     "persistentReuse": false,
+     "bestBatchMs": 85,
+     "bestReuseMs": 80,
+     "speedupVsBatch": 1.06,
+     "batchMsObservations": [
+      90,
+      91,
+      110,
+      93,
+      85
+     ],
+     "reason": "best reuse 80 ms is not >=20% faster than best per-batch 85 ms",
+     "policy": "persistent reuse only if measurably faster AND no order dependence; manifest reuseSafe must also be true"
+    }
+   }
+  }
+ }
+}

@@ -65,7 +65,7 @@ used. "Held by" names the test that fails when the statement stops being true.
 | Pants | files share a process only when both carry the same `batch_compatibility_tag` | not taken as a tag: the runner compares state before and after each file and repeats the later files in a new process when it changed | nobody has to know the tag; a changed plain variable in a module is not seen, a tag would cover it | l1-events#UVE:625 the files after one |
 | Pants | unknown compatibility means not together | taken for reused processes: other fixtures, other configuration or an unknown runner get a new one | reuse is an optimisation, never needed | l1-reuse#UVE:636 |
 | Pants | a batch is cached as a whole, so a small batch is worth more later | not taken: results are stored per file, also from a shared process | a change of one file costs one file; a file that passes only thanks to an earlier one is found by the state check or by the next full run, not by the key | l1-records#UVE:637 |
-| Bazel | a worker answers framed requests on a channel of its own; anything else written there is an error | taken | test output must not look like a result | l1-worker#UVE:618 a malformed |
+| Bazel | a worker answers framed requests on a channel of its own; anything else written there is an error | taken | test output must not look like a result | l1-worker#UVE:618 a worker of another protocol |
 | Bazel | workers keep warm state and may carry it over; sandboxing is optional | not taken by default: no process is reused unless asked for and proven | measured gain too small and one lost report, see above | l1-reuse#UVE:626 |
 | Buck2 DICE | typed keys; the dependencies read by a computation are recorded while it runs | partly: files, tests and actions have keys; dependencies come from the index and, in a learning run, from observation | a computation graph of our own is not justified by the measured share of graph time | l1-reads#UVE:144 vitest |
 | Buck2 DICE | a recomputed value that is equal stops the invalidation | not taken: equality is decided on the bytes of a file | an equal parse result does not prove equal behaviour | l1-graph-change#UVE:548 |
@@ -113,6 +113,16 @@ the Windows/Codex/omp paths use the same Node runner (no engine-specific code) b
   process; a file gets it in the history only when it ran alone.
 - `run --events` prints one JSON line per step (`run-start`, `batch-start`, `file-start`, `file-end`, `batch-end`, `result`).
 - Problems of a run are listed in `problems` with an area and a stable code (`ERROR_TAXONOMY` in `test-batches.mjs`).
+
+## Files outside the project (UVE:283, 284)
+`.ukit/storage/test-batches.json`: `{ "fileAccess": "restricted", "fileAccessAllow": ["../shared-fixtures"] }`; for one run `UKIT_TEST_FILE_ACCESS=restricted` (or `open`).
+A restricted batch cannot read or write the content of files in home folders and on other disks, except the project, its linked packages, temporary folders,
+the tools on `PATH`, tool caches and the declared paths. A test that leans on another file fails, and the report names the closed folders and the setting.
+- **Where it works:** macOS (`sandbox-exec`, 24.2) and Linux with `bubblewrap` 0.12 (Debian 12 container that allows user namespaces); both ran `tests/trace/b48/l7-file-access.test.js`.
+  Elsewhere (Windows, no bubblewrap, a container without namespaces) the run goes on open and says `file access was NOT restricted: <reason>`.
+- **Off by default.** A test may read a file in the home folder on purpose, and UKit cannot know that; turning this on for everyone would fail such suites. In an open run a
+  visible outside access still makes the test ineligible for reuse. A pass made with open files is not reused for a restricted run, nor the other way round.
+- **Not covered:** listing the tests (`vitest list`, `pytest --collect-only`) runs without it; file names and sizes stay visible on macOS; `/tmp`, `/etc` and `/usr` stay open; the network is not limited.
 
 ## Adapters: what ran, and where
 

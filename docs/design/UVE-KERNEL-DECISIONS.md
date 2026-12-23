@@ -84,6 +84,24 @@ Raw data: `docs/release/evidence/v5-b48-l1-digest-and-ipc-formats.json` (`tests/
   (10k, 50k and 100k tests with 2 and 6 imports each; `docs/release/evidence/v5-b48-l1-impact-memory.json`). A request of 100k tests
   with 12 imports each is larger than the 64 MB request limit; the kernel refuses it and the caller uses the conservative JS plan.
 
+## Program or Node addon (measured 2026-12-23; decision: program)
+Raw data: `docs/release/evidence/uve-boundary.json` (`node scripts/bench/uve-boundary.mjs --addon <built library>`; the addon is
+`native/spikes/boundary-napi`, the same `ukit-core` behind a NAPI-RS binding, not shipped). Medians of 30 rounds on an M4:
+
+| | program (stdin/stdout) | NAPI-RS addon |
+|---|---|---|
+| new Node process, one small request (node alone 19 ms) | 49.9 ms | 48.4 ms |
+| running Node, handshake | 3.07 ms | 0.005 ms |
+| running Node, small request | 26.5 ms | 24.2 ms |
+| running Node, 5000 tests | 181 ms | 145 ms |
+| crates to keep up to date | 23 | 41 |
+| file size | 0.70 MB | 0.70 MB |
+
+Both give the same answers. The addon saves about 2 ms on a small request and up to a fifth on a large one, and nothing that can
+be told apart where UKit calls the kernel most: hooks and commands are short Node processes that ask once. Against that saving:
+18 more crates to review and update, a crash in the addon ends the host process, and a call cannot be stopped by ending a
+process. The program needs no Node headers or ABI and serves every caller the same way, so it stays the only boundary.
+
 ## Not verified
 - Windows/Linux binaries are built (zigbuild/xwin) but never executed here. Cross-platform fsync/rename/lock semantics (Windows
   rename over open file, O_EXCL on network drives) are unverified. Concurrency tested on macOS only.

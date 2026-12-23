@@ -26,7 +26,10 @@ describe('b48 l4: counting the lines of an edit', () => {
     for (const [shape, s] of Object.entries(SHAPES)) { const got = editOnce(root, s, { index }); expect(got, shape).toMatchObject({ ...s.truth, exit: 0, algorithm: 'lcs' }); expect(got.cellCount).toBe(E.samples.find((x) => x.arm === 'middle' && x.shape === shape).cellCount); }
   }, 60_000);
 
-  it('a six-line edit in a large shared file is not refused as a large one, and a real large rewrite still is', () => {
+  it('V5-15:094 the chosen way removes the real defect at its entry point: a six-line edit in a large shared file is no longer refused, a real large rewrite still is', () => {
+    expect(E.result.chosen).toBe('middle'); // from the measured comparison above
+    const shipped = path.join(REPO_ROOT, 'template_project'); expect(fs.readFileSync(path.join(shipped, '.claude/settings.json'), 'utf8')).toContain('post-edit-verify'); expect(fs.readFileSync(path.join(shipped, '.claude/hooks/post-edit-verify.sh'), 'utf8')).toContain('.claude/ukit/index/post-edit-verify.mjs');
+    const owners = fs.readdirSync(shipped, { recursive: true }).filter((f) => f.endsWith('.mjs') && /function (diffLineStats|boundedDiffLineStats)\(/.test(fs.readFileSync(path.join(shipped, f), 'utf8'))); expect(owners).toEqual([path.join('.claude', 'ukit', 'index', 'post-edit-verify.mjs')]); expect(fs.readFileSync(path.join(shipped, owners[0]), 'utf8').match(/function \w*[dD]iffLineStats\(/g)).toHaveLength(1);
     expect(E.samples.filter((s) => s.arm === 'whole' && s.shape === 'large').every((s) => s.exit === 2)).toBe(true); // what it did before
     expect(editOnce(root, SHAPES.large, { index }).exit).toBe(0);
     const at = Array.from({ length: 130 }, (_, i) => 1000 + i); const big = editOnce(root, { lines: 4000, at }, { index });

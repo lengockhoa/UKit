@@ -1,0 +1,79 @@
+{
+ "schema": 1,
+ "kind": "uve-boundary",
+ "date": "2026-12-23T11:49:13.035Z",
+ "rounds": 30,
+ "load1": 7.5,
+ "machine": {
+  "cpu": "Apple M4",
+  "cores": 10,
+  "node": "v22.22.1",
+  "platform": "darwin-arm64"
+ },
+ "sameAnswer": {
+  "program": true,
+  "addon": true,
+  "handshakes": true
+ },
+ "newNodeProcess": {
+  "nodeAlone": {
+   "medianMs": 19.131,
+   "minMs": 16.258,
+   "n": 30
+  },
+  "addon": {
+   "medianMs": 48.358,
+   "minMs": 41.67,
+   "n": 30
+  },
+  "program": {
+   "medianMs": 49.909,
+   "minMs": 43.375,
+   "n": 30
+  }
+ },
+ "runningNode": {
+  "firstLoadMs": 367.753,
+  "firstSpawnMs": 3.059,
+  "addonHandshake": {
+   "medianMs": 0.005,
+   "minMs": 0.005,
+   "n": 30
+  },
+  "programHandshake": {
+   "medianMs": 3.074,
+   "minMs": 1.679,
+   "n": 30
+  },
+  "addonSmall": {
+   "medianMs": 24.235,
+   "minMs": 20.774,
+   "n": 30
+  },
+  "programSmall": {
+   "medianMs": 26.457,
+   "minMs": 24.038,
+   "n": 30
+  },
+  "addon5000Tests": {
+   "medianMs": 144.584,
+   "minMs": 121.161,
+   "n": 30
+  },
+  "program5000Tests": {
+   "medianMs": 180.899,
+   "minMs": 132.54,
+   "n": 30
+  }
+ },
+ "upkeep": {
+  "crates": {
+   "program": 23,
+   "addon": 41
+  },
+  "bytes": {
+   "program": 702720,
+   "addon": 703888
+  }
+ }
+}

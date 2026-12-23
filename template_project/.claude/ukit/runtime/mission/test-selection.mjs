@@ -30,3 +30,9 @@ export function executedTests(output) {
   for (const [re, count] of RULES) for (const m of text.matchAll(re)) { seen = true; total += count(m); }
   return seen ? total : null;
 }
+
+/** Test files UKit's own runner answered from stored evidence instead of running them; 0 when the output does not say. */
+export function reusedTests(output) {
+  const m = [...String(output ?? '').matchAll(/^Valid reusable evidence: (\d+)\s*$/gm)].at(-1);
+  return m ? Number(m[1]) : 0;
+}

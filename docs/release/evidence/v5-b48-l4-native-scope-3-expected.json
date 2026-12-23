@@ -1,0 +1,9 @@
+{
+ "batch": 48,
+ "lane": 4,
+ "topic": "native-scope, deciding capture",
+ "writtenAt": "2026-12-23",
+ "writtenBefore": "the capture v5-b48-l4-native-scope-3.json; this file was committed first",
+ "knownThen": "The first capture (v5-b48-l4-native-scope.json) missed the contract: strip 0.815 of the JavaScript time. A loop in the test map was then corrected for all arms. The second capture (v5-b48-l4-native-scope-2.json) met it by a hair: 0.743 with 7 rounds on a loaded machine, so it does not decide.",
+ "rule": "One more capture with 15 rounds, on the corrected index, judged by decide() with the contract of v5-b48-l4-native-scope-expected.json unchanged (0.75, equal index). Whatever it says is the result; there is no fourth capture."
+}

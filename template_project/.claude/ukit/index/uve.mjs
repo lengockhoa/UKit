@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import { fileAccessKey } from './uve-file-access.mjs';
 import { isBuiltin } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +18,7 @@ import { RANK_MODEL, rank } from './uve-rank.mjs';
 import { nativeImpact } from './lib/native.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
 import { GENERATED_RE, projectFiles } from './uve-candidate.mjs';
-import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, inPaths, isRunnerInput, needsOf, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
+import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, inPaths, isRunnerInput, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
 
 export const UVE_SCHEMA = 1;
 export const STATUSES = Object.freeze(['executed', 'cached', 'unaffected', 'required']);
@@ -413,6 +414,7 @@ export function sharedInputs(root, hasher, runner = {}) {
     schema: UVE_SCHEMA, common, computed: computedRunnerFiles(Object.keys(common.config), (f) => hasher.text(f)), target: prebuildKey(), contracts: evidenceContracts(root), needs: declaredNeeds(root).needs, runner: `${runner.name ?? 'vitest'}@${runner.version ?? 'unknown'}`,
     config: sha256(cfg.join('|')), lockfile: sha256(lock.join('|')), packageJson: hasher.file('package.json'), packageName: pkg?.name ?? null,
     fixtures: sha256([hasher.dir('tests/fixtures'), hasher.dir('tests/helpers'), hasher.file('tests/helpers.js')].join('|')),
+    ...(fileAccessKey(root) ? { fileAccess: fileAccessKey(root) } : {}), // a pass with open files says nothing about a restricted run
     env: envFingerprint(), envNames: ENV_ALLOWLIST.filter((n) => process.env[n] !== undefined).sort(),
     // Value HASHES (never raw values: NODE_OPTIONS may carry secrets): NODE_ENV test->production must change the key.
     envValues: Object.fromEntries(ENV_ALLOWLIST.filter((n) => process.env[n] !== undefined).sort().map((n) => [n, sha256(String(process.env[n])).slice(0, 16)])),
@@ -476,8 +478,8 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
     if (h == null) return none(`${n} cannot be read`);
     // Edges came from the indexed text: a file edited since then may import something the closure does not know about.
     if (graph.indexedSha?.get(n) && graph.indexedSha.get(n) !== h) reason ??= `${n} changed after it was indexed`;
-    if (hasNonLiteralLoad(hasher.text(n) ?? '')) reason ??= `non-literal dynamic load in ${n}`;
-    const made = madeCode(n, hasher.text(n) ?? ''); if (made) reason ??= `${made} in ${n}`;
+    const loose = once(hasher, `code ${n}`, () => { const t = hasher.text(n) ?? ''; const made = madeCode(n, t); return hasNonLiteralLoad(t) ? `non-literal dynamic load in ${n}` : made && `${made} in ${n}`; });
+    if (loose) reason ??= loose;
     files[n] = h;
     for (const f of graph.reader?.(n)?.reads ?? []) files[`read:${f}`] = hasher.file(f) ?? 'absent';
   }
