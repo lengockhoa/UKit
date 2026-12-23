@@ -929,7 +929,6 @@
 {"row":"V5-04","id":"020","status":"partial","class":"unclassified","group":"Batch N kept partial — remaining gap: \"…\"","hasEvidence":true},
 {"row":"V5-04","id":"035","status":"partial","class":"unclassified","group":"Batch N kept partial — remaining gap: \"…\"","hasEvidence":true},
 {"row":"V5-04","id":"042","status":"partial","class":"test","group":"config cap resolved; actual host/provider limits and resource bounds not resolved at admission","hasEvidence":true},
-{"row":"V5-04","id":"083","status":"partial","class":"unclassified","group":"Strict re-audit (bN) reopened: Drive context-budget-policy.mjs nextDispatchable: seed ready tasks and assert evidence unblocking the longest","hasEvidence":true},
 {"row":"V5-04","id":"094","status":"partial","class":"unclassified","group":"Strict re-audit (bN) reopened: laneN-subagent-a:N-N,N-N ready-queue gate, blind baseline, violation counters and decide() are all test code;","hasEvidence":true},
 {"row":"V5-04","id":"101","status":"partial","class":"unclassified","group":"Strict re-audit (bN) reopened: Drive Director routing in template_project/.claude/ukit/runtime/mission/roleflow.mjs and route-fallback.mjs w","hasEvidence":true},
 {"row":"V5-04","id":"107","status":"partial","class":"unclassified","group":"Batch N kept partial — remaining gap: \"…\"","hasEvidence":true},
