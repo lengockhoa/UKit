@@ -183,7 +183,7 @@
 {"row":"V5-13","id":"001","status":"partial","class":"report","group":"Batch N re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"…\"","hasEvidence":true},
 {"row":"V5-13","id":"020","status":"partial","class":"unclassified","group":"Batch N kept partial — remaining gap: \"…\"","hasEvidence":true},
 {"row":"V5-13","id":"153","status":"partial","class":"measure","group":"Strict re-audit (bN) reopened: Run the candidate's whole suite through test-batches.mjs run against a baseline configuration, with equal inv","hasEvidence":true},
-{"row":"V5-13","id":"174","status":"partial","class":"unclassified","group":"The change (one native operation, one caller, JavaScript fallback) was compared with the smaller step, but it does not meet its written cont","hasEvidence":true},
+{"row":"V5-13","id":"174","status":"partial","class":"unclassified","group":"The written contract is met on commit NfbN: N.N of the JavaScript time (N.N required, N.N set beforehand), N of N rounds within N.N, equal i","hasEvidence":true},
 {"row":"V5-13","id":"202","status":"partial","class":"measure","group":"The time of the changed tests and of the installed check commands is measured with its callers; the total time of the release verifier (veri","hasEvidence":true},
 {"row":"V5-13","id":"225","status":"partial","class":"unclassified","group":"Strict re-audit (bN) reopened: Exact-candidate test-batches.mjs PASS, APPROVED independent review and yarn release:verify receipts.","hasEvidence":true},
 {"row":"V5-13","id":"227","status":"partial","class":"report","group":"Strict re-audit (bN) reopened: Authentic Vietnamese before/after owner summary of the actual Lean changes with real measurements.","hasEvidence":true},
