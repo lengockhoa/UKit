@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **540** (partial 540, open 0).
+Tổng mục chưa xong: **530** (partial 530, open 0).
 
 ## Nhóm
 
@@ -15,15 +15,15 @@ Tổng mục chưa xong: **540** (partial 540, open 0).
 | uve | 6 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 24 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
 | live | 130 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 57 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
-| limit | 1 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 176 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| measure | 53 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
+| unclassified | 171 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| UVE | 3 | 0 | 0 | 7 | 13 | 21 | 1 | 57 | 102 |
+| UVE | 3 | 0 | 0 | 7 | 13 | 17 | 0 | 52 | 92 |
 | UVE-P2 | 1 | 22 | 6 | 8 | 19 | 10 | 0 | 45 | 111 |
 | V5-01 | 0 | 3 | 0 | 1 | 29 | 5 | 0 | 9 | 47 |
 | V5-02 | 0 | 3 | 0 | 0 | 5 | 2 | 0 | 1 | 11 |
@@ -119,7 +119,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-01 · all admission proof is controlled fixtures; no live observation to distinguish
 - … 71 lý do khác, 71 mục
 
-### measure — 57 mục, 56 lý do khác nhau
+### measure — 53 mục, 52 lý do khác nhau
 
 - 2 · V5-15, V5-16 · The installed index build takes the native path without regard to project size; it is faster on N files and not on N to N short files (vN-bN
 - 1 · V5-13 · `ukit mission close-check` now names a decision whose recorded files gained callers, public names or authority, but it does not re-measure: 
@@ -127,22 +127,18 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-16 · An enlarged scope is named for reassessment by close-check, but the native decision itself has not been re-evaluated from new measurements a
 - 1 · UVE · At N,N cases a small change took N s wall and a shared-core change N s (vN-bN-lN-scale-run.json, busy machine), but this repository's own fu
 - 1 · UVE · docs/release/uve-benchmark-report.md holds measurements of later versions; there is no report of the state before UVE.
-- 1 · UVE · Grouping by shared fixture works and is separate from process reuse (UVE:N), but it is off by default. The runner does not measure the set-u
 - 1 · V5-16 · Growth of the prebuilt matrix is not seen: decision-scope.mjs compares callers, exported names and authority, and a new supported target is 
 - 1 · UVE · In generated projects that declare what their tests read, the same narrow change costs N to N s at N,N, N,N and N,N cases (vN-bN-lN-narrow-r
 - 1 · UVE · Listing is measured cold and warm (vN-bN-lN-incremental-discovery) on this version, not on the baseline before UVE.
-- 1 · UVE · Listing N,N tests and querying their graph is measured (vN-bN-lN-impact-memory); a full verification at that size is not.
 - 1 · UVE-P2 · Measured at eNaN (median N ms of N samples on a loaded machine), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the re
 - 1 · UVE-P2 · Measured at eNaN (N files, N cases, N files not readable), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the release 
 - 1 · V5-02 · Measured live in vN-bN-lN-delivery: the candidate had a median of N.N s against N.N s for N.N.N, ratio N.N, over the limit of N.N set before
 - 1 · V5-16 · Measured on darwin-armN with the installed N.N.N: native pays on a N-file project (cold N against N.N ms), but not on generated projects of 
-- … 41 lý do khác, 41 mục
+- 1 · UVE-P2 · Measured trade-off, one run per arm at load N-N: resource-aware execution used the least memory but was the slowest arm (N s against N s wit
+- 1 · UVE · Measured: a warm native query takes N.N to N.N of the time of a cold one, so it is not substantially cheaper. Only parsing and listing gain 
+- … 37 lý do khác, 37 mục
 
-### limit — 1 mục, 1 lý do khác nhau
-
-- 1 · UVE · Measured in docs/release/evidence/vN-bN-lN-schedule-bench.json: on a busy machine the worker budget holds processor use down (N of N asked w
-
-### unclassified — 176 mục, 126 lý do khác nhau
+### unclassified — 171 mục, 121 lý do khác nhau
 
 - 24 · V5-01, V5-02, V5-04, V5-05, V5-06, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
@@ -156,8 +152,8 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · A changed comment still makes dependent tests run; equality is decided on the bytes of the file.
 - 1 · UVE · A changed public result is followed like any other change; public contracts are not marked apart from internals.
 - 1 · UVE · A failed release phase leads to a new run of all phases; no phase result is carried over.
-- 1 · UVE · A run takes a machine-wide slot for collecting and executing. Collection outside a run (plan, list) takes none, and package installations ar
 - 1 · UVE-P2 · A statement of priorities over the whole work; cross-platform use and a full compatibility run are still open (LN-LN, LN).
 - 1 · UVE · A test that reads outside its declared environment is not stopped; it is only refused for reuse when the access is visible in its sources.
-- … 111 lý do khác, 111 mục
+- 1 · UVE-P2 · All seventeen areas have a test file in the release suite, but four of those files are not in the recorded run (vN-bN-lN-suites.json) yet.
+- … 106 lý do khác, 106 mục
 
