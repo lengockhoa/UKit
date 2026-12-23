@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **616** (partial 616, open 0).
+Tổng mục chưa xong: **617** (partial 617, open 0).
 
 ## Nhóm
 
@@ -17,14 +17,14 @@ Tổng mục chưa xong: **616** (partial 616, open 0).
 | live | 156 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 64 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 2 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 209 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 210 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | UVE | 3 | 0 | 0 | 7 | 13 | 21 | 2 | 65 | 111 |
-| UVE-P2 | 1 | 1 | 30 | 8 | 17 | 9 | 0 | 53 | 119 |
+| UVE-P2 | 1 | 1 | 30 | 8 | 17 | 9 | 0 | 54 | 120 |
 | V5-01 | 0 | 3 | 0 | 1 | 29 | 5 | 0 | 9 | 47 |
 | V5-02 | 0 | 3 | 0 | 0 | 5 | 2 | 0 | 1 | 11 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
@@ -144,7 +144,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · File reads of a computation are not recorded; what a computation depends on is fixed in code.
 - 1 · UVE · Measured in docs/release/evidence/vN-bN-lN-schedule-bench.json: on a busy machine the worker budget holds processor use down (N of N asked w
 
-### unclassified — 209 mục, 150 lý do khác nhau
+### unclassified — 210 mục, 151 lý do khác nhau
 
 - 25 · V5-01, V5-02, V5-04, V5-05, V5-06, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
@@ -161,5 +161,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · A failed release phase leads to a new run of all phases; no phase result is carried over.
 - 1 · V5-13 · A lookup never names a deleted owner in the lN-lean-mission drive, but no single or paired fault in the index refresh or query (stale rows k
 - 1 · UVE · A release needs release:verify and an independent review of the exact candidate, but neither is a security verification with a result of its
-- … 135 lý do khác, 135 mục
+- … 136 lý do khác, 136 mục
 
