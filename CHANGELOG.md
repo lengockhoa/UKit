@@ -25,6 +25,7 @@ All notable changes to UKit are documented here.
 - **Routing**: migrations get their playbook, and a plain "explain" gets none.
 
 ### Verification engine
+- **Faster plan in large repositories**: a file that many tests share is examined once per plan instead of once per test. In this repository (2753 test files) the processor time of one plan fell from 20.8 s to 2.8 s.
 - The test index is kept between runs, damaged index files are rebuilt, the test list is read once per run, and the native engine is chosen by project size. Go projects have their own adapter. Waiting for memory has a limit (`lowMemWaitMs`).
 
 ### Package

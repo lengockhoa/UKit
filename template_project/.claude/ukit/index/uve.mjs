@@ -17,7 +17,7 @@ import { RANK_MODEL, rank } from './uve-rank.mjs';
 import { nativeImpact } from './lib/native.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
 import { GENERATED_RE, projectFiles } from './uve-candidate.mjs';
-import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, inPaths, isRunnerInput, needsOf, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
+import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, inPaths, isRunnerInput, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
 
 export const UVE_SCHEMA = 1;
 export const STATUSES = Object.freeze(['executed', 'cached', 'unaffected', 'required']);
@@ -476,8 +476,8 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
     if (h == null) return none(`${n} cannot be read`);
     // Edges came from the indexed text: a file edited since then may import something the closure does not know about.
     if (graph.indexedSha?.get(n) && graph.indexedSha.get(n) !== h) reason ??= `${n} changed after it was indexed`;
-    if (hasNonLiteralLoad(hasher.text(n) ?? '')) reason ??= `non-literal dynamic load in ${n}`;
-    const made = madeCode(n, hasher.text(n) ?? ''); if (made) reason ??= `${made} in ${n}`;
+    const loose = once(hasher, `code ${n}`, () => { const t = hasher.text(n) ?? ''; const made = madeCode(n, t); return hasNonLiteralLoad(t) ? `non-literal dynamic load in ${n}` : made && `${made} in ${n}`; });
+    if (loose) reason ??= loose;
     files[n] = h;
     for (const f of graph.reader?.(n)?.reads ?? []) files[`read:${f}`] = hasher.file(f) ?? 'absent';
   }
