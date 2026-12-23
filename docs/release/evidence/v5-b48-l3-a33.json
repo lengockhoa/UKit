@@ -1,0 +1,1018 @@
+{
+ "kind": "ukit-v5-b48-l3-a33",
+ "case": "A33 Update with active state",
+ "what": "Two real updates of an installed predecessor package to the installed candidate, each killed with SIGKILL while its journal said it was writing files, then retried and repeated. Hook events were sent to the installed hooks by the runner; no model took part.",
+ "driver": "tests/trace/b48/_l3-a33-drive.js",
+ "platform": "darwin arm64, Node v22.22.1",
+ "tarballSha256": "b9c7aa25fbe4e9562c344669569d78fbb10ddf08979ca4f6917f38e567e4c3a5",
+ "date": "2026-12-23T06:44:16.366Z",
+ "candidate": "9d90b1b6c6da7d70c8f35f84ef04e8722261da5e",
+ "work": {
+  "predecessor": "5.2.83",
+  "steps": [
+   {
+    "label": "install predecessor",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] Project: fx\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=504, update=0, unchanged=0, skip=0 (user files, not overwritten)\n[UKit] User layer: seeded=23 kept=0 (<work>/home/<user>\n[UKit] Codex advisor: skill installed at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <work>/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Custom gateway detected (environment: https://anthropic.unicjsc.com). Writing resilience env defaults to project .claude/settings.json.\n[UKit]   - CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK = \"0\" (applied)\n[UKit]   - CLAUDE_STREAM_IDLE_TIMEOUT_MS = \"120000\" (applied)\n[UKit] Backup: .claude/settings.json.ukit-backup\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] gatewayDecision.json: added UKIT_EMBEDDING_MODEL, UKIT_EMBEDDING_DIMENSION, UKIT_EMBEDDING_REVISION\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=23, symbols=0, cache=<work>/project/.cache/index\n[UKit] Index auto-refresh hooks: installed=3, unchanged=0\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n"
+   },
+   {
+    "label": "predecessor version",
+    "command": "ukit --version",
+    "exit": 0,
+    "out": "ukit 5.2.83\n"
+   },
+   {
+    "label": "wrappers before",
+    "observed": [
+     "auto-prune-bash.sh",
+     "completion-gate.sh",
+     "compress-output.sh",
+     "context-window-guard.sh",
+     "handoff-model-guard.sh",
+     "handoff-resume.sh",
+     "post-edit-verify.sh",
+     "project-important.sh",
+     "record-execution.sh",
+     "reinject-context.sh",
+     "reset-compact-pressure.sh",
+     "sensitive-data-guard.sh",
+     "session-episode.sh",
+     "skill-router.sh",
+     "task-watchdog.sh",
+     "vision-router.sh"
+    ]
+   },
+   {
+    "label": "owner state before",
+    "observed": {
+     "skill": true,
+     "note": "keep me",
+     "cap": 5,
+     "rules": true,
+     "source": "3287c2099845184d",
+     "permissions": {
+      "defaultMode": "bypassPermissions",
+      "allow": [
+       "Read",
+       "Glob",
+       "Grep",
+       "Edit",
+       "Write",
+       "TodoWrite",
+       "TaskOutput",
+       "Bash(ls:*)",
+       "Bash(node:*)",
+       "Bash(yarn:*)",
+       "Bash(corepack yarn:*)",
+       "Bash(git status:*)",
+       "Bash(git diff:*)",
+       "Bash(git log:*)",
+       "Bash(git add:*)",
+       "Bash(git commit:*)",
+       "Bash(git push:*)",
+       "Bash(git worktree:*)",
+       "Bash(jq:*)",
+       "Bash(owner-tool:*)"
+      ],
+      "deny": [
+       "Bash(git reset --hard:*)",
+       "Bash(git push --force:*)",
+       "Bash(git push -f:*)",
+       "Bash(git push --force-with-lease:*)",
+       "Bash(git clean -fd:*)",
+       "Bash(git checkout .:*)",
+       "Bash(git restore .:*)",
+       "Bash(rm -rf /:*)",
+       "Bash(rm -rf ~:*)",
+       "Bash(rm -rf ..:*)",
+       "Bash(rm -rf .:*)",
+       "Bash(dd if=/dev/:*)",
+       "Bash(*> /dev/sda*)",
+       "Bash(mkfs:*)",
+       "Bash(:(){ :|:& };::*)",
+       "Bash(gh pr create:*)",
+       "Bash(gh pr comment:*)",
+       "Bash(gh issue comment:*)",
+       "Read(./private/**)"
+      ],
+      "ask": [
+       "Bash(git push:*)"
+      ]
+     }
+    }
+   },
+   {
+    "label": "install record before",
+    "observed": {
+     "version": "5.2.83",
+     "files": 481,
+     "tombstones": []
+    }
+   },
+   {
+    "label": "active worker",
+    "observed": {
+     "id": "wa",
+     "denied": false,
+     "reason": null
+    }
+   },
+   {
+    "label": "worker before stop",
+    "observed": {
+     "id": "wb",
+     "denied": false,
+     "reason": null
+    }
+   },
+   {
+    "label": "job start",
+    "command": "ukit mission --session ACTIVE job start job-1 node long-check.js --pid 38016",
+    "exit": 0,
+    "out": "[UKit] mission: job job-1 started on goal G-130d8cce24.\n"
+   },
+   {
+    "label": "job status before",
+    "command": "ukit mission --session ACTIVE job status",
+    "exit": 0,
+    "out": "[UKit] mission: job job-1 running pid=38016 liveness=alive\n"
+   },
+   {
+    "label": "stopped before",
+    "observed": {
+     "verdict": "not-closable",
+     "stop": true,
+     "openJobs": 0
+    }
+   },
+   {
+    "label": "active before",
+    "observed": {
+     "verdict": "not-closable",
+     "stop": true,
+     "openJobs": 1
+    }
+   },
+   {
+    "label": "candidate version",
+    "command": "ukit --version",
+    "exit": 0,
+    "out": "ukit 5.2.84\n"
+   },
+   {
+    "label": "diff before update",
+    "command": "ukit diff",
+    "exit": 0,
+    "out": "[UKit] Diff preview:\n[UKit] Manifest: ukit-full-platform\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Detected packs: core\n- [skip] gitignore-root -> .gitignore\n- [skip] runtime-cache -> .ukit/storage/cache/compact-pressure.json\n- [skip] user-gateway-decision -> <work>/home/<user>/storage/gatewayDecision.json\n[UKit] Summary: create=1, update=36, unchanged=466, skip=2\n[UKit] Providers: unic=true, all=true\n"
+   },
+   {
+    "label": "managed files before update",
+    "observed": "5377c7b8d88c9803"
+   },
+   {
+    "label": "interrupted update",
+    "observed": {
+     "code": null,
+     "signal": "SIGKILL",
+     "ms": 646,
+     "journal": {
+      "status": "in-progress",
+      "phase": "apply",
+      "version": "5.2.84",
+      "planned": 37,
+      "pruned": []
+     },
+     "journalLeft": true,
+     "record": "5.2.83",
+     "tree": "012a8a6a2e82e8fc"
+    }
+   },
+   {
+    "label": "wrappers after interruption",
+    "observed": [
+     "auto-prune-bash.sh",
+     "completion-gate.sh",
+     "compress-output.sh",
+     "context-window-guard.sh",
+     "handoff-model-guard.sh",
+     "handoff-resume.sh",
+     "post-edit-verify.sh",
+     "project-important.sh",
+     "record-execution.sh",
+     "reinject-context.sh",
+     "reset-compact-pressure.sh",
+     "sensitive-data-guard.sh",
+     "session-episode.sh",
+     "skill-router.sh",
+     "task-watchdog.sh",
+     "vision-router.sh"
+    ]
+   },
+   {
+    "label": "owner state after interruption",
+    "observed": {
+     "skill": true,
+     "note": "keep me",
+     "cap": 5,
+     "rules": true,
+     "source": "3287c2099845184d",
+     "permissions": {
+      "defaultMode": "bypassPermissions",
+      "allow": [
+       "Read",
+       "Glob",
+       "Grep",
+       "Edit",
+       "Write",
+       "TodoWrite",
+       "TaskOutput",
+       "Bash(ls:*)",
+       "Bash(node:*)",
+       "Bash(yarn:*)",
+       "Bash(corepack yarn:*)",
+       "Bash(git status:*)",
+       "Bash(git diff:*)",
+       "Bash(git log:*)",
+       "Bash(git add:*)",
+       "Bash(git commit:*)",
+       "Bash(git push:*)",
+       "Bash(git worktree:*)",
+       "Bash(jq:*)",
+       "Bash(owner-tool:*)"
+      ],
+      "deny": [
+       "Bash(git reset --hard:*)",
+       "Bash(git push --force:*)",
+       "Bash(git push -f:*)",
+       "Bash(git push --force-with-lease:*)",
+       "Bash(git clean -fd:*)",
+       "Bash(git checkout .:*)",
+       "Bash(git restore .:*)",
+       "Bash(rm -rf /:*)",
+       "Bash(rm -rf ~:*)",
+       "Bash(rm -rf ..:*)",
+       "Bash(rm -rf .:*)",
+       "Bash(dd if=/dev/:*)",
+       "Bash(*> /dev/sda*)",
+       "Bash(mkfs:*)",
+       "Bash(:(){ :|:& };::*)",
+       "Bash(gh pr create:*)",
+       "Bash(gh pr comment:*)",
+       "Bash(gh issue comment:*)",
+       "Read(./private/**)"
+      ],
+      "ask": [
+       "Bash(git push:*)"
+      ]
+     }
+    }
+   },
+   {
+    "label": "job after interruption",
+    "observed": {
+     "alive": true
+    }
+   },
+   {
+    "label": "retry",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] Project: fx\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=1, update=26, unchanged=476, skip=2 (user files, not overwritten)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).\n[UKit] Updated managed file(s) you had not edited, previous content kept in backups: .claude/ukit/runtime/mission/delay.mjs, .claude/ukit/runtime/mission/goal.mjs, .claude/ukit/runtime/mission/graph.mjs, .claude/ukit/runtime/mission/hooks.mjs, .claude/ukit/runtime/mission/journal.mjs, .claude/ukit/runtime/mission/language.mjs, … (list shortened in this capture)\n[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill updated at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <work>/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Custom gateway detected (environment: https://anthropic.unicjsc.com). Writing resilience env defaults to project .claude/settings.json.\n[UKit]   - CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK = \"0\" (already set)\n[UKit]   - CLAUDE_STREAM_IDLE_TIMEOUT_MS = \"120000\" (already set)\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=23, symbols=0, cache=<work>/project/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Note: a previous install/update was i"
+   },
+   {
+    "label": "after retry",
+    "observed": {
+     "journalLeft": false,
+     "record": {
+      "version": "5.2.84",
+      "files": 482,
+      "tombstones": []
+     },
+     "tree": "63314d42cb692398"
+    }
+   },
+   {
+    "label": "owner state after retry",
+    "observed": {
+     "skill": true,
+     "note": "keep me",
+     "cap": 5,
+     "rules": true,
+     "source": "3287c2099845184d",
+     "permissions": {
+      "defaultMode": "bypassPermissions",
+      "allow": [
+       "Read",
+       "Glob",
+       "Grep",
+       "Edit",
+       "Write",
+       "TodoWrite",
+       "TaskOutput",
+       "Bash(ls:*)",
+       "Bash(node:*)",
+       "Bash(yarn:*)",
+       "Bash(corepack yarn:*)",
+       "Bash(git status:*)",
+       "Bash(git diff:*)",
+       "Bash(git log:*)",
+       "Bash(git add:*)",
+       "Bash(git commit:*)",
+       "Bash(git push:*)",
+       "Bash(git worktree:*)",
+       "Bash(jq:*)",
+       "Bash(owner-tool:*)"
+      ],
+      "deny": [
+       "Bash(git reset --hard:*)",
+       "Bash(git push --force:*)",
+       "Bash(git push -f:*)",
+       "Bash(git push --force-with-lease:*)",
+       "Bash(git clean -fd:*)",
+       "Bash(git checkout .:*)",
+       "Bash(git restore .:*)",
+       "Bash(rm -rf /:*)",
+       "Bash(rm -rf ~:*)",
+       "Bash(rm -rf ..:*)",
+       "Bash(rm -rf .:*)",
+       "Bash(dd if=/dev/:*)",
+       "Bash(*> /dev/sda*)",
+       "Bash(mkfs:*)",
+       "Bash(:(){ :|:& };::*)",
+       "Bash(gh pr create:*)",
+       "Bash(gh pr comment:*)",
+       "Bash(gh issue comment:*)",
+       "Read(./private/**)"
+      ],
+      "ask": [
+       "Bash(git push:*)"
+      ]
+     }
+    }
+   },
+   {
+    "label": "wrappers after retry",
+    "observed": [
+     "auto-prune-bash.sh",
+     "completion-gate.sh",
+     "compress-output.sh",
+     "context-window-guard.sh",
+     "handoff-model-guard.sh",
+     "handoff-resume.sh",
+     "post-edit-verify.sh",
+     "project-important.sh",
+     "record-execution.sh",
+     "reinject-context.sh",
+     "reset-compact-pressure.sh",
+     "sensitive-data-guard.sh",
+     "session-episode.sh",
+     "skill-router.sh",
+     "task-watchdog.sh",
+     "vision-router.sh"
+    ]
+   },
+   {
+    "label": "second update",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] Project: fx\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=503, skip=2)\n[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill unchanged at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <work>/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Custom gateway detected (environment: https://anthropic.unicjsc.com). Writing resilience env defaults to project .claude/settings.json.\n[UKit]   - CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK = \"0\" (already set)\n[UKit]   - CLAUDE_STREAM_IDLE_TIMEOUT_MS = \"120000\" (already set)\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=23, symbols=0, cache=<work>/project/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n"
+   },
+   {
+    "label": "after second update",
+    "observed": {
+     "record": {
+      "version": "5.2.84",
+      "files": 482,
+      "tombstones": []
+     },
+     "tree": "63314d42cb692398"
+    }
+   },
+   {
+    "label": "owner state after second update",
+    "observed": {
+     "skill": true,
+     "note": "keep me",
+     "cap": 5,
+     "rules": true,
+     "source": "3287c2099845184d",
+     "permissions": {
+      "defaultMode": "bypassPermissions",
+      "allow": [
+       "Read",
+       "Glob",
+       "Grep",
+       "Edit",
+       "Write",
+       "TodoWrite",
+       "TaskOutput",
+       "Bash(ls:*)",
+       "Bash(node:*)",
+       "Bash(yarn:*)",
+       "Bash(corepack yarn:*)",
+       "Bash(git status:*)",
+       "Bash(git diff:*)",
+       "Bash(git log:*)",
+       "Bash(git add:*)",
+       "Bash(git commit:*)",
+       "Bash(git push:*)",
+       "Bash(git worktree:*)",
+       "Bash(jq:*)",
+       "Bash(owner-tool:*)"
+      ],
+      "deny": [
+       "Bash(git reset --hard:*)",
+       "Bash(git push --force:*)",
+       "Bash(git push -f:*)",
+       "Bash(git push --force-with-lease:*)",
+       "Bash(git clean -fd:*)",
+       "Bash(git checkout .:*)",
+       "Bash(git restore .:*)",
+       "Bash(rm -rf /:*)",
+       "Bash(rm -rf ~:*)",
+       "Bash(rm -rf ..:*)",
+       "Bash(rm -rf .:*)",
+       "Bash(dd if=/dev/:*)",
+       "Bash(*> /dev/sda*)",
+       "Bash(mkfs:*)",
+       "Bash(:(){ :|:& };::*)",
+       "Bash(gh pr create:*)",
+       "Bash(gh pr comment:*)",
+       "Bash(gh issue comment:*)",
+       "Read(./private/**)"
+      ],
+      "ask": [
+       "Bash(git push:*)"
+      ]
+     }
+    }
+   },
+   {
+    "label": "diff after update",
+    "command": "ukit diff",
+    "exit": 0,
+    "out": "[UKit] Diff preview:\n[UKit] Manifest: ukit-full-platform\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Detected packs: core\n- [skip] gitignore-root -> .gitignore\n- [skip] runtime-cache -> .ukit/storage/cache/compact-pressure.json\n- [skip] user-gateway-decision -> <work>/home/<user>/storage/gatewayDecision.json\n[UKit] Summary: create=0, update=0, unchanged=503, skip=2\n[UKit] Providers: unic=true, all=true\n"
+   },
+   {
+    "label": "wrappers after second update",
+    "observed": [
+     "auto-prune-bash.sh",
+     "completion-gate.sh",
+     "compress-output.sh",
+     "context-window-guard.sh",
+     "handoff-model-guard.sh",
+     "handoff-resume.sh",
+     "post-edit-verify.sh",
+     "project-important.sh",
+     "record-execution.sh",
+     "reinject-context.sh",
+     "reset-compact-pressure.sh",
+     "sensitive-data-guard.sh",
+     "session-episode.sh",
+     "skill-router.sh",
+     "task-watchdog.sh",
+     "vision-router.sh"
+    ]
+   },
+   {
+    "label": "job after update",
+    "observed": {
+     "alive": true
+    }
+   },
+   {
+    "label": "job status after",
+    "command": "ukit mission --session ACTIVE job status",
+    "exit": 0,
+    "out": "[UKit] mission: job job-1 running pid=38016 liveness=alive\n"
+   },
+   {
+    "label": "active after",
+    "observed": {
+     "verdict": "not-closable",
+     "stop": true,
+     "openJobs": 1
+    }
+   },
+   {
+    "label": "stopped after",
+    "observed": {
+     "verdict": "not-closable",
+     "stop": true,
+     "openJobs": 0
+    }
+   },
+   {
+    "label": "worker of the stopped task",
+    "observed": {
+     "id": "wc",
+     "denied": true,
+     "reason": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request (only stopping a background job this session launched is allowed). Do "
+    }
+   },
+   {
+    "label": "worker of the active task",
+    "observed": {
+     "id": "wd",
+     "denied": true,
+     "reason": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request (only stopping a background job this session launched is allowed). Do "
+    }
+   },
+   {
+    "label": "job reconcile",
+    "command": "ukit mission --session ACTIVE job reconcile",
+    "exit": 0,
+    "out": "[UKit] mission: job job-1 running pid=38016 liveness=dead -> settled failed\n"
+   },
+   {
+    "label": "job reconcile again",
+    "command": "ukit mission --session ACTIVE job reconcile",
+    "exit": 0,
+    "out": "[UKit] mission: job job-1 failed pid=38016 liveness=ended\n"
+   },
+   {
+    "label": "active after job end",
+    "observed": {
+     "verdict": "not-closable",
+     "stop": true,
+     "openJobs": 0
+    }
+   },
+   {
+    "label": "verify active",
+    "command": "ukit mission --session ACTIVE verify all test npm test --run",
+    "exit": 0,
+    "out": "[UKit] mission: 1 acceptance criterion(s) belong to another session's request and were left to it (name one, `verify AC-n ...`, if this evidence really covers it).\n[UKit] mission: verified AC-1 by test npm test\n"
+   },
+   {
+    "label": "active verified",
+    "observed": {
+     "verdict": "not-closable",
+     "stop": true,
+     "openJobs": 0
+    }
+   },
+   {
+    "label": "worker after resume",
+    "observed": {
+     "id": "we",
+     "denied": false,
+     "reason": null
+    }
+   }
+  ]
+ },
+ "old": {
+  "predecessor": "3.10.4",
+  "steps": [
+   {
+    "label": "install predecessor",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] Project: fx\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=457, update=0, unchanged=0, skip=0 (user files, not overwritten)\n[UKit] User layer: seeded=23 kept=0 (<work>/home/<user>\n[UKit] Codex advisor: skill installed at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <work>/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Custom gateway detected (environment: https://anthropic.unicjsc.com). Writing resilience env defaults to project .claude/settings.json.\n[UKit]   - CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK = \"0\" (applied)\n[UKit]   - CLAUDE_STREAM_IDLE_TIMEOUT_MS = \"120000\" (applied)\n[UKit] Backup: .claude/settings.json.ukit-backup\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] gatewayDecision.json: added UKIT_EMBEDDING_MODEL, UKIT_EMBEDDING_DIMENSION, UKIT_EMBEDDING_REVISION\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=23, symbols=0, cache=<work>/project/.cache/index\n[UKit] Index auto-refresh hooks: installed=3, unchanged=0\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n"
+   },
+   {
+    "label": "predecessor version",
+    "command": "ukit --version",
+    "exit": 0,
+    "out": "ukit 3.10.4\n"
+   },
+   {
+    "label": "wrappers before",
+    "observed": [
+     "auto-allow-bash.sh",
+     "auto-prune-bash.sh",
+     "block-dangerous.sh",
+     "completion-gate.sh",
+     "compress-output.sh",
+     "context-hardcap-gate.sh",
+     "context-window-guard.sh",
+     "handoff-model-guard.sh",
+     "handoff-resume.sh",
+     "post-edit-verify.sh",
+     "pre-edit-backup.sh",
+     "project-important.sh",
+     "protect-files.sh",
+     "record-execution.sh",
+     "reinject-context.sh",
+     "reset-compact-pressure.sh",
+     "sensitive-data-guard.sh",
+     "session-episode.sh",
+     "skill-router.sh",
+     "stale-spec-guard.sh",
+     "task-watchdog.sh",
+     "verification-guard.sh",
+     "vision-router.sh"
+    ]
+   },
+   {
+    "label": "owner state before",
+    "observed": {
+     "skill": true,
+     "note": "keep me",
+     "cap": 5,
+     "rules": true,
+     "source": "3287c2099845184d",
+     "permissions": {
+      "defaultMode": "bypassPermissions",
+      "allow": [
+       "Read",
+       "Glob",
+       "Grep",
+       "Edit",
+       "Write",
+       "TodoWrite",
+       "TaskOutput",
+       "Bash(ls:*)",
+       "Bash(node:*)",
+       "Bash(yarn:*)",
+       "Bash(corepack yarn:*)",
+       "Bash(git status:*)",
+       "Bash(git diff:*)",
+       "Bash(git log:*)",
+       "Bash(git add:*)",
+       "Bash(git commit:*)",
+       "Bash(git push:*)",
+       "Bash(git worktree:*)",
+       "Bash(jq:*)",
+       "Bash(owner-tool:*)"
+      ],
+      "deny": [
+       "Bash(git reset --hard:*)",
+       "Bash(git push --force:*)",
+       "Bash(git push -f:*)",
+       "Bash(git push --force-with-lease:*)",
+       "Bash(git clean -fd:*)",
+       "Bash(git checkout .:*)",
+       "Bash(git restore .:*)",
+       "Bash(rm -rf /:*)",
+       "Bash(rm -rf ~:*)",
+       "Bash(rm -rf ..:*)",
+       "Bash(rm -rf .:*)",
+       "Bash(dd if=/dev/:*)",
+       "Bash(*> /dev/sda*)",
+       "Bash(mkfs:*)",
+       "Bash(:(){ :|:& };::*)",
+       "Bash(gh pr create:*)",
+       "Bash(gh pr comment:*)",
+       "Bash(gh issue comment:*)",
+       "Read(./private/**)"
+      ],
+      "ask": [
+       "Bash(git push:*)"
+      ]
+     }
+    }
+   },
+   {
+    "label": "install record before",
+    "observed": {
+     "version": "3.10.4",
+     "files": 432,
+     "tombstones": []
+    }
+   },
+   {
+    "label": "candidate version",
+    "command": "ukit --version",
+    "exit": 0,
+    "out": "ukit 5.2.84\n"
+   },
+   {
+    "label": "diff before update",
+    "command": "ukit diff",
+    "exit": 0,
+    "out": "[UKit] Diff preview:\n[UKit] Manifest: ukit-full-platform\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Detected packs: core\n- [skip] gitignore-root -> .gitignore\n- [skip] docs-ai-handoff -> docs/AI_HANDOFF/tasks/_TEMPLATE.md\n- [skip] user-playbook-bugfix -> <work>/home/<user>/playbooks/bug-fix.md\n- [skip] user-gateway-decision -> <work>/home/<user>/storage/gatewayDecision.json\n- [skip] user-playbook-feature-implementation -> <work>/home/<user>/playbooks/feature-implementation.md\n- [skip] user-playbook-small-feature -> <work>/home/<user>/playbooks/small-feature.md\n- [skip] user-playbook-performance -> <work>/home/<user>/playbooks/performance.md\n- [skip] user-playbook-skill-evaluation -> <work>/home/<user>/playbooks/skill-evaluation.md\n- [skip] user-playbook-autonomous-run -> <work>/home/<user>/playbooks/autonomous-run.md\n- [skip] user-playbook-architecture-decision -> <work>/home/<user>/playbooks/architecture-decision.md\n- [skip] user-playbook-release -> <work>/home/<user>/playbooks/release.md\n- [skip] user-playbook-prototype -> <work>/home/<user>/playbooks/prototype.md\n[UKit] Summary: create=55, update=105, unchanged=343, skip=2\n[UKit] Providers: unic=true, all=true\n"
+   },
+   {
+    "label": "managed files before update",
+    "observed": "6ab7f2dab9661534"
+   },
+   {
+    "label": "interrupted update",
+    "observed": {
+     "code": null,
+     "signal": "SIGKILL",
+     "ms": 449,
+     "journal": {
+      "status": "in-progress",
+      "phase": "apply",
+      "version": "5.2.84",
+      "planned": 160,
+      "pruned": []
+     },
+     "journalLeft": true,
+     "record": "3.10.4",
+     "tree": "54e8ce8d1598169c"
+    }
+   },
+   {
+    "label": "wrappers after interruption",
+    "observed": [
+     "auto-allow-bash.sh",
+     "auto-prune-bash.sh",
+     "block-dangerous.sh",
+     "completion-gate.sh",
+     "compress-output.sh",
+     "context-hardcap-gate.sh",
+     "context-window-guard.sh",
+     "handoff-model-guard.sh",
+     "handoff-resume.sh",
+     "post-edit-verify.sh",
+     "pre-edit-backup.sh",
+     "project-important.sh",
+     "protect-files.sh",
+     "record-execution.sh",
+     "reinject-context.sh",
+     "reset-compact-pressure.sh",
+     "sensitive-data-guard.sh",
+     "session-episode.sh",
+     "skill-router.sh",
+     "stale-spec-guard.sh",
+     "task-watchdog.sh",
+     "verification-guard.sh",
+     "vision-router.sh"
+    ]
+   },
+   {
+    "label": "owner state after interruption",
+    "observed": {
+     "skill": true,
+     "note": "keep me",
+     "cap": 5,
+     "rules": true,
+     "source": "3287c2099845184d",
+     "permissions": {
+      "defaultMode": "bypassPermissions",
+      "allow": [
+       "Read",
+       "Glob",
+       "Grep",
+       "Edit",
+       "Write",
+       "TodoWrite",
+       "TaskOutput",
+       "Bash(ls:*)",
+       "Bash(node:*)",
+       "Bash(yarn:*)",
+       "Bash(corepack yarn:*)",
+       "Bash(git status:*)",
+       "Bash(git diff:*)",
+       "Bash(git log:*)",
+       "Bash(git add:*)",
+       "Bash(git commit:*)",
+       "Bash(git push:*)",
+       "Bash(git worktree:*)",
+       "Bash(jq:*)",
+       "Bash(owner-tool:*)"
+      ],
+      "deny": [
+       "Bash(git reset --hard:*)",
+       "Bash(git push --force:*)",
+       "Bash(git push -f:*)",
+       "Bash(git push --force-with-lease:*)",
+       "Bash(git clean -fd:*)",
+       "Bash(git checkout .:*)",
+       "Bash(git restore .:*)",
+       "Bash(rm -rf /:*)",
+       "Bash(rm -rf ~:*)",
+       "Bash(rm -rf ..:*)",
+       "Bash(rm -rf .:*)",
+       "Bash(dd if=/dev/:*)",
+       "Bash(*> /dev/sda*)",
+       "Bash(mkfs:*)",
+       "Bash(:(){ :|:& };::*)",
+       "Bash(gh pr create:*)",
+       "Bash(gh pr comment:*)",
+       "Bash(gh issue comment:*)",
+       "Read(./private/**)"
+      ],
+      "ask": [
+       "Bash(git push:*)"
+      ]
+     }
+    }
+   },
+   {
+    "label": "retry",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] .claude/settings.json: migrated previous UKit default(s) model: the main session now defaults to model \"opus\" (Tier 3 orchestrator; coding work is handed to Tier 2 workers automatically), effortLevel \"medium\"; previous file backed up. To pin your own choice, set it in .claude/settings.local.json (UKit never edits it).\n[UKit] Pruned 5 old backup file(s) under <work>/project/.claude/ukit/.ukit/backups (kept ≤100, ≤30d old).\n[UKit] Project: fx\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=51, update=97, unchanged=355, skip=2 (user files, not overwritten)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: .claude/skills/discover-security/SKILL.md, .claude/skills/discover-security/references/remediation-patterns.md, .claude/commands/ukit/handoff-create.md, .claude/commands/ukit/handoff-status.md, .claude/ukit/index/publication-intent.mjs, .claude/ukit/runtime/async-lock.mjs, … (list shortened in this capture)"
+   },
+   {
+    "label": "after retry",
+    "observed": {
+     "journalLeft": false,
+     "record": {
+      "version": "5.2.84",
+      "files": 482,
+      "tombstones": [
+       ".claude/hooks/protect-files.sh",
+       ".claude/hooks/stale-spec-guard.sh",
+       ".claude/hooks/pre-edit-backup.sh",
+       ".claude/hooks/auto-allow-bash.sh",
+       ".claude/hooks/block-dangerous.sh",
+       ".claude/hooks/verification-guard.sh",
+       ".claude/hooks/context-hardcap-gate.sh"
+      ]
+     },
+     "tree": "ca5213784cf1ea52"
+    }
+   },
+   {
+    "label": "owner state after retry",
+    "observed": {
+     "skill": true,
+     "note": "keep me",
+     "cap": 5,
+     "rules": true,
+     "source": "3287c2099845184d",
+     "permissions": {
+      "defaultMode": "bypassPermissions",
+      "allow": [
+       "Read",
+       "Glob",
+       "Grep",
+       "Edit",
+       "Write",
+       "TodoWrite",
+       "TaskOutput",
+       "Bash(ls:*)",
+       "Bash(node:*)",
+       "Bash(yarn:*)",
+       "Bash(corepack yarn:*)",
+       "Bash(git status:*)",
+       "Bash(git diff:*)",
+       "Bash(git log:*)",
+       "Bash(git add:*)",
+       "Bash(git commit:*)",
+       "Bash(git push:*)",
+       "Bash(git worktree:*)",
+       "Bash(jq:*)",
+       "Bash(owner-tool:*)"
+      ],
+      "deny": [
+       "Bash(git reset --hard:*)",
+       "Bash(git push --force:*)",
+       "Bash(git push -f:*)",
+       "Bash(git push --force-with-lease:*)",
+       "Bash(git clean -fd:*)",
+       "Bash(git checkout .:*)",
+       "Bash(git restore .:*)",
+       "Bash(rm -rf /:*)",
+       "Bash(rm -rf ~:*)",
+       "Bash(rm -rf ..:*)",
+       "Bash(rm -rf .:*)",
+       "Bash(dd if=/dev/:*)",
+       "Bash(*> /dev/sda*)",
+       "Bash(mkfs:*)",
+       "Bash(:(){ :|:& };::*)",
+       "Bash(gh pr create:*)",
+       "Bash(gh pr comment:*)",
+       "Bash(gh issue comment:*)",
+       "Read(./private/**)"
+      ],
+      "ask": [
+       "Bash(git push:*)"
+      ]
+     }
+    }
+   },
+   {
+    "label": "wrappers after retry",
+    "observed": [
+     "auto-prune-bash.sh",
+     "block-dangerous.sh",
+     "completion-gate.sh",
+     "compress-output.sh",
+     "context-window-guard.sh",
+     "handoff-model-guard.sh",
+     "handoff-resume.sh",
+     "post-edit-verify.sh",
+     "project-important.sh",
+     "record-execution.sh",
+     "reinject-context.sh",
+     "reset-compact-pressure.sh",
+     "sensitive-data-guard.sh",
+     "session-episode.sh",
+     "skill-router.sh",
+     "task-watchdog.sh",
+     "vision-router.sh"
+    ]
+   },
+   {
+    "label": "second update",
+    "command": "ukit install",
+    "exit": 0,
+    "out": "[UKit] Pruned 6 old backup file(s) under <work>/project/.claude/ukit/.ukit/backups (kept ≤100, ≤30d old).\n[UKit] Project: fx\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=503, skip=2)\n[UKit] User layer: seeded=0 kept=23 (<work>/home/<user>\n[UKit] Codex advisor: skill unchanged at <work>/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <work>/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Custom gateway detected (environment: https://anthropic.unicjsc.com). Writing resilience env defaults to project .claude/settings.json.\n[UKit]   - CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK = \"0\" (already set)\n[UKit]   - CLAUDE_STREAM_IDLE_TIMEOUT_MS = \"120000\" (already set)\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=23, symbols=0, cache=<work>/project/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n"
+   },
+   {
+    "label": "after second update",
+    "observed": {
+     "record": {
+      "version": "5.2.84",
+      "files": 482,
+      "tombstones": [
+       ".claude/hooks/protect-files.sh",
+       ".claude/hooks/stale-spec-guard.sh",
+       ".claude/hooks/pre-edit-backup.sh",
+       ".claude/hooks/auto-allow-bash.sh",
+       ".claude/hooks/block-dangerous.sh",
+       ".claude/hooks/verification-guard.sh",
+       ".claude/hooks/context-hardcap-gate.sh"
+      ]
+     },
+     "tree": "ca5213784cf1ea52"
+    }
+   },
+   {
+    "label": "owner state after second update",
+    "observed": {
+     "skill": true,
+     "note": "keep me",
+     "cap": 5,
+     "rules": true,
+     "source": "3287c2099845184d",
+     "permissions": {
+      "defaultMode": "bypassPermissions",
+      "allow": [
+       "Read",
+       "Glob",
+       "Grep",
+       "Edit",
+       "Write",
+       "TodoWrite",
+       "TaskOutput",
+       "Bash(ls:*)",
+       "Bash(node:*)",
+       "Bash(yarn:*)",
+       "Bash(corepack yarn:*)",
+       "Bash(git status:*)",
+       "Bash(git diff:*)",
+       "Bash(git log:*)",
+       "Bash(git add:*)",
+       "Bash(git commit:*)",
+       "Bash(git push:*)",
+       "Bash(git worktree:*)",
+       "Bash(jq:*)",
+       "Bash(owner-tool:*)"
+      ],
+      "deny": [
+       "Bash(git reset --hard:*)",
+       "Bash(git push --force:*)",
+       "Bash(git push -f:*)",
+       "Bash(git push --force-with-lease:*)",
+       "Bash(git clean -fd:*)",
+       "Bash(git checkout .:*)",
+       "Bash(git restore .:*)",
+       "Bash(rm -rf /:*)",
+       "Bash(rm -rf ~:*)",
+       "Bash(rm -rf ..:*)",
+       "Bash(rm -rf .:*)",
+       "Bash(dd if=/dev/:*)",
+       "Bash(*> /dev/sda*)",
+       "Bash(mkfs:*)",
+       "Bash(:(){ :|:& };::*)",
+       "Bash(gh pr create:*)",
+       "Bash(gh pr comment:*)",
+       "Bash(gh issue comment:*)",
+       "Read(./private/**)"
+      ],
+      "ask": [
+       "Bash(git push:*)"
+      ]
+     }
+    }
+   },
+   {
+    "label": "diff after update",
+    "command": "ukit diff",
+    "exit": 0,
+    "out": "[UKit] Diff preview:\n[UKit] Manifest: ukit-full-platform\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Detected packs: core\n- [skip] gitignore-root -> .gitignore\n- [skip] docs-ai-handoff -> docs/AI_HANDOFF/tasks/_TEMPLATE.md\n- [skip] user-gateway-decision -> <work>/home/<user>/storage/gatewayDecision.json\n[UKit] Summary: create=0, update=0, unchanged=503, skip=2\n[UKit] Providers: unic=true, all=true\n"
+   },
+   {
+    "label": "wrappers after second update",
+    "observed": [
+     "auto-prune-bash.sh",
+     "block-dangerous.sh",
+     "completion-gate.sh",
+     "compress-output.sh",
+     "context-window-guard.sh",
+     "handoff-model-guard.sh",
+     "handoff-resume.sh",
+     "post-edit-verify.sh",
+     "project-important.sh",
+     "record-execution.sh",
+     "reinject-context.sh",
+     "reset-compact-pressure.sh",
+     "sensitive-data-guard.sh",
+     "session-episode.sh",
+     "skill-router.sh",
+     "task-watchdog.sh",
+     "vision-router.sh"
+    ]
+   }
+  ]
+ }
+}
