@@ -641,7 +641,8 @@
     "r659": "test:tests/trace/b48/l4-native-scope.test.js#V5-13:162 V5-15:208 after the correction the stored index is the same and the profile no longer names that loop; what the time shows is recomputed from alternating whole commands",
     "r660": "test:tests/trace/b48/l4-native-scope.test.js#V5-13:162 the decision can go the other way, and the shares count a recursive function once",
     "r661": "test:tests/trace/b48/l4-tests-map.test.js#V5-13:162 each source file gets its own tests, the closest name first, and none when there is none",
-    "r662": "test:tests/trace/b48/l4-tests-map.test.js#V5-13:162 a test that is added later appears for its own source only"
+    "r662": "test:tests/trace/b48/l4-tests-map.test.js#V5-13:162 a test that is added later appears for its own source only",
+    "r663": "test:tests/trace/b48/l4-native-smallest.test.js#V5-13:174 the deciding capture was announced first and is a miss"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -817,7 +818,7 @@
     {"id":"171","textSha":"409808f1ff6ed5d1","status":"done","evidence":["r628","r252"],"gap":""},
     {"id":"172","textSha":"ad0718bac3de1acd","status":"done","evidence":["r629","r630","r252"],"gap":""},
     {"id":"173","textSha":"6f4e27da7a1dadf9","status":"partial","evidence":["r279","r280","r616"],"gap":"`ukit mission close-check` now names a decision whose recorded files gained callers, public names or authority, but it does not re-measure: the native-versus-JavaScript choice has not been taken again from fresh measurements of the enlarged caller set."},
-    {"id":"174","textSha":"e64df224559fd0a6","status":"partial","evidence":["r281","r280"],"gap":"Strict re-audit (b48) reopened: Show the actual native-adoption change or configuration diff, with its acceptance contract, and compare it against a real broader alternative to prove it is the smallest sufficient change."},
+    {"id":"174","textSha":"e64df224559fd0a6","status":"partial","evidence":["r281","r280","r663"],"gap":"The change (one native operation, one caller, JavaScript fallback) was compared with the smaller step, but it does not meet its written contract: in the deciding capture of 15 rounds the cold index build takes 0.752 of the JavaScript time, 0.75 was required (earlier captures 0.815 and 0.743; same index every time). Closing it needs either a capture that meets the contract on a quiet machine or a broader port (extractSymbols is the largest remaining cost) with binaries for all platforms."},
     {"id":"175","textSha":"f57bf55b186ba6d7","status":"done","evidence":["r538","r282","r280"],"gap":""},
     {"id":"176","textSha":"2b147cd2f9745268","status":"done","evidence":["r604","r283","r280"],"gap":""},
     {"id":"177","textSha":"33eea8d3decf75ff","status":"done","evidence":["r284","r280"],"gap":""},
