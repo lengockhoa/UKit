@@ -180,3 +180,23 @@ is the share of a file's executed functions that a test executes. For each file 
 The trained order is not kept: it is no better than runtime impact alone (difference -0.002, 95% interval -0.007 to 0.003). Runtime impact
 orders slightly better than static distance here, but it needs a coverage run of every test first, and the faults were chosen in executed
 code, which favours it. The shipped order stays the simple one.
+
+## After killed processes and after a restart of the machine
+
+Raw data: `docs/release/evidence/v5-b48-l2-restart.json` (CI run 51376687909, `scripts/bench/uve-restart-vm.sh`). A virtual Linux machine
+with 4 cores, 100 test files with 2,000 cases, one run per step. Index refresh and verification are added up; memory is the peak of the
+whole process tree. "Shared change" adds an export to a module that 96 of the 100 files depend on.
+
+| Step | Files run | Time | CPU | Memory | Read from disk |
+|---|---|---|---|---|---|
+| First verification | 100 | 33.7 s | 90 s | 452 MB | 0 MB |
+| Nothing changed | 0 | 0.9 s | 1.1 s | 138 MB | 0 MB |
+| Shared change, run killed halfway, started again | 96 | 32.6 s | 88 s | 469 MB | 0 MB |
+| Nothing changed | 0 | 0.9 s | 1.1 s | 136 MB | 0 MB |
+| Orderly restart, nothing changed | 0 | 1.1 s | 1.2 s | 166 MB | 27 MB |
+| Shared change | 96 | 32.2 s | 87 s | 454 MB | 9 MB |
+| Shared change, power cut halfway, started again | 96 | 32.5 s | 88 s | 455 MB | 37 MB |
+| Nothing changed | 0 | 0.9 s | 1.1 s | 134 MB | 0 MB |
+
+Stored results survive the restart: the first verification after it runs nothing and takes 0.2 s longer. A killed run or a power cut costs the
+interrupted run once more, because its unfinished results are not used; there is no repair step and nothing to clean up by hand.

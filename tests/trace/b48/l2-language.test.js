@@ -83,6 +83,30 @@ describe('UVE part 2: one plain sentence to a real host', () => {
   it('every host closed with what it changed and what it verified', () => {
     for (const x of runs) { expect(x.turn.final.length).toBeGreaterThan(80); expect(x.turn.final).toMatch(/manday/i); expect(x.turn.final).toMatch(/1\.5|test/i); }
   });
+  /** What a host ran of the engine without being asked, in order. */
+  const engine = (x) => x.turn.commands.filter((c) => /test-batches\.mjs run --changed/.test(c.command));
+  it('UVE-P2:L386 UVE-P2:L387 UVE-P2:L388 every host let the engine find the change, its impact and the tests it needs, on its own', () => {
+    for (const x of runs) {
+      expect(engine(x).length, x.host.name).toBeGreaterThan(0);
+      const own = engine(x).filter((c) => /would have skipped 6 unaffected/.test(c.output)); // the run inside the session …
+      const plan = x.after.plan; // … and the state it left behind, as the installed engine reads it from outside
+      expect(line(plan, 'Verification candidate')).toMatch(/[1-9]\d* changed file\(s\) vs HEAD/); expect(num(plan, 'Discovered tests')).toBe(10); expect(line(plan, 'Unknown')).toMatch(/^Unknown: 0/);
+      // manday, capacity, payroll and invoice are required, the six others are proven unaffected
+      expect(own.length > 0 || (num(plan, 'Required fresh execution') === 4 && num(plan, 'Proven unaffected') === 6), x.host.name).toBe(true);
+    }
+  });
+  it('UVE-P2:L391 UVE-P2:L393 every host executed what the engine called mandatory, and the last such run passed', () => {
+    for (const x of runs) {
+      const done = engine(x).at(-1); // Codex ran it through `ukit mission verify … --run`, which records a check only when its command passed
+      expect(done.output, x.host.name).toMatch(/Mandatory execution: PASS \(10 file\(s\) executed\)[\s\S]*\[test-batches\] PASS|mission: verified AC-1 by test node \.claude\/ukit\/index\/test-batches\.mjs run --changed/);
+    }
+  });
+  it('UVE-P2:L394 every host ended with a result for the user: the cause, the correction and what was checked, without words of the stop check', () => {
+    for (const x of runs) {
+      expect(x.turn.final, x.host.name).toMatch(/Math\.floor/); expect(x.turn.final).toMatch(/\btests?\b/i); expect(x.turn.final).toMatch(/1\.5/);
+      expect(x.turn.final, x.host.name).not.toMatch(/receipt|ledger|completion gate|UKIT_EVIDENCE|repro-(before|after)|root-cause;/i);
+    }
+  });
   it('the reader keeps what each host really did, for all three event formats', () => {
     const omp = [{ type: 'tool_execution_start', toolCallId: 'a', toolName: 'bash', args: { command: 'npm test' } }, { type: 'tool_execution_end', toolCallId: 'a', result: { content: [{ type: 'text', text: 'ok' }] } },
       { type: 'tool_execution_start', toolCallId: 'b', toolName: 'ask', args: { q: 'which?' } }, { type: 'turn_end', message: { model: 'm', stopReason: 'stop', content: [{ type: 'text', text: 'done' }] } }, { type: 'agent_end' }];
