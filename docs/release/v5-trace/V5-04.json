@@ -607,7 +607,15 @@
     "r595": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 V5-05:347 the model and effort that really ran match the rec",
     "r596": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 V5-05:347 the escalation started only after two finished att",
     "r597": "doc:docs/release/evidence/v5-b48-l3-a11.json",
-    "r598": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 one owner request led to three kinds of real assignment, eac"
+    "r598": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 one owner request led to three kinds of real assignment, eac",
+    "r599": "doc:docs/release/evidence/v5-b48-l3-schedule-report.vi.md",
+    "r600": "test:tests/trace/b48/l3-schedule-report.test.js#V5-04:388 the full suite seen live had enough memory; the fa",
+    "r601": "test:tests/trace/b48/l3-schedule-report.test.js#V5-04:411 what the live STOP showed about late work is kept ",
+    "r602": "test:tests/trace/b48/l3-schedule-report.test.js#V5-04:434 overlap and total time come from live runs of one ",
+    "r603": "test:tests/trace/b48/l3-schedule-report.test.js#V5-04:427 A09, A10, A11 and A24 are each reported with the k",
+    "r604": "test:tests/trace/b48/l3-schedule-report.test.js#V5-04:227 only the environment that was really run is marked",
+    "r605": "test:tests/trace/b48/l3-schedule-report.test.js#V5-04:227 the shipped report check accepts the report and re",
+    "r606": "test:tests/trace/b48/l3-schedule-report.test.js#V5-04:259 the live peak of eight under one primary and the r"
   },
   "requirements": [
     {
@@ -2900,11 +2908,14 @@
     {
       "id": "227",
       "textSha": "0faa1af7652003d5",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r604",
+        "r605",
+        "r599",
         "r12"
       ],
-      "gap": "live evidence lists notExercised items; no product status label for unsupported live coverage per engine"
+      "gap": ""
     },
     {
       "id": "228",
@@ -3223,11 +3234,13 @@
     {
       "id": "259",
       "textSha": "87e159d13ba3b84a",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r606",
+        "r599",
         "r12"
       ],
-      "gap": "live run and unit replay exist separately; reporting does not label live vs replay in product output"
+      "gap": ""
     },
     {
       "id": "260",
@@ -4494,13 +4507,15 @@
     {
       "id": "388",
       "textSha": "e9229ed448829f3d",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r600",
+        "r599",
         "r318",
         "r405",
         "r392"
       ],
-      "gap": "Strict re-audit (b48) reopened: Shipped report (test-batches.mjs summary or receipt) that itself labels live versus replayed observation for required cases and constrained-RAM failure."
+      "gap": ""
     },
     {
       "id": "389",
@@ -4717,13 +4732,15 @@
     {
       "id": "411",
       "textSha": "936061fac50f187d",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r601",
+        "r599",
         "r318",
         "r440",
         "r438"
       ],
-      "gap": "Strict re-audit (b48) reopened: Report explicitly marking live observation versus controlled replay for stale scheduling, plus a genuinely produced stale dispatch."
+      "gap": ""
     },
     {
       "id": "412",
@@ -4873,9 +4890,12 @@
     {
       "id": "427",
       "textSha": "3d7e0951e5551e36",
-      "status": "partial",
-      "evidence": [],
-      "gap": "A09/A10/A11/A24 have partial evidence; integrated report with scope limits not produced for V5-04"
+      "status": "done",
+      "evidence": [
+        "r603",
+        "r599"
+      ],
+      "gap": ""
     },
     {
       "id": "428",
@@ -4943,13 +4963,15 @@
     {
       "id": "434",
       "textSha": "03ae8bbec8550bb6",
-      "status": "partial",
+      "status": "done",
       "evidence": [
+        "r602",
+        "r599",
         "r318",
         "r442",
         "r438"
       ],
-      "gap": "Strict re-audit (b48) reopened: Real UKit concurrent lanes with observed overlap and total verified time, reported separately from replayed measurements."
+      "gap": ""
     },
     {
       "id": "435",

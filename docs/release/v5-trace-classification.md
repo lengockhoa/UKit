@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **752** (partial 750, open 2).
+Tổng mục chưa xong: **745** (partial 743, open 2).
 
 ## Nhóm
 
@@ -14,8 +14,8 @@ Tổng mục chưa xong: **752** (partial 750, open 2).
 | report | 120 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 138 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 34 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 165 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 65 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| live | 159 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| measure | 64 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 5 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
 | unclassified | 218 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
@@ -28,9 +28,9 @@ Tổng mục chưa xong: **752** (partial 750, open 2).
 | V5-01 | 1 | 4 | 0 | 2 | 30 | 5 | 0 | 13 | 55 |
 | V5-02 | 0 | 3 | 0 | 0 | 5 | 2 | 0 | 1 | 11 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
-| V5-04 | 0 | 8 | 0 | 1 | 11 | 3 | 0 | 10 | 33 |
+| V5-04 | 0 | 8 | 0 | 1 | 6 | 2 | 0 | 10 | 27 |
 | V5-05 | 0 | 3 | 0 | 0 | 3 | 0 | 0 | 3 | 9 |
-| V5-06 | 0 | 6 | 0 | 0 | 3 | 0 | 0 | 2 | 11 |
+| V5-06 | 0 | 6 | 0 | 0 | 2 | 0 | 0 | 2 | 10 |
 | V5-07 | 0 | 1 | 0 | 0 | 4 | 0 | 0 | 6 | 11 |
 | V5-08 | 1 | 0 | 0 | 1 | 1 | 0 | 0 | 1 | 4 |
 | V5-09 | 0 | 1 | 0 | 2 | 1 | 0 | 0 | 4 | 8 |
@@ -102,7 +102,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-15 · no test body demonstrating this behaviour: 'Verify that the chosen implementation of developer and release verification respects concrete pr
 - … 15 lý do khác, 15 mục
 
-### live — 165 mục, 108 lý do khác nhau
+### live — 159 mục, 102 lý do khác nhau
 
 - 13 · V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
 - 13 · V5-13, V5-15 · Reopened (bN full trace run): the cited case requires scripts/bench/speed-compare.mjs inside the installed package, but that is a repo-only 
@@ -119,9 +119,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 2 · V5-16 · Process/delivery/ release-state sentence (npm/Git/registry/consumer); the VN-N slice is part of the open vN integration, no per-slice artifa
 - 1 · V5-11 · A clean consumer without a compiler was run on darwin-armN only. Needs the same test on the Windows and Linux runners.
 - 1 · UVE · A live evaluation on five synthetic hidden-dependency cases exists, but its deterministic baseline is a stub and it predates the current can
-- … 93 lý do khác, 93 mục
+- … 87 lý do khác, 87 mục
 
-### measure — 65 mục, 64 lý do khác nhau
+### measure — 64 mục, 63 lý do khác nhau
 
 - 2 · V5-15, V5-16 · The installed index build takes the native path without regard to project size; it is faster on N files and not on N to N short files (vN-bN
 - 1 · V5-13 · `ukit mission close-check` now names a decision whose recorded files gained callers, public names or authority, but it does not re-measure: 
@@ -138,7 +138,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · In generated projects that declare what their tests read, the same narrow change costs N to N s at N,N, N,N and N,N cases (vN-bN-lN-narrow-r
 - 1 · UVE · Listing is measured cold and warm (vN-bN-lN-incremental-discovery) on this version, not on the baseline before UVE.
 - 1 · UVE · Listing N,N tests and querying their graph is measured (vN-bN-lN-impact-memory); a full verification at that size is not.
-- … 49 lý do khác, 49 mục
+- … 48 lý do khác, 48 mục
 
 ### limit — 5 mục, 5 lý do khác nhau
 
