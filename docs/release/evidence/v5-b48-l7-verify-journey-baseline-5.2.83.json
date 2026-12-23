@@ -1,0 +1,1258 @@
+{
+ "kind": "ukit-v5-10-verify-journey-installed",
+ "version": "5.2.83",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "closureSha256": "4d2563ebcbe52e9d253426b5ba9aff24eae882d0d40ae3b74e9f3fceda7ff254",
+ "rows": {
+  "expected": {
+   "openFirst": "not-closable",
+   "failedCheckExit": 1,
+   "partial": "not-closable",
+   "closed": "closable",
+   "afterSteer": "not-closable",
+   "afterEdit": "not-closable",
+   "final": "closable"
+  },
+  "entry": {
+   "bytes": 1789,
+   "verbatim": false,
+   "sha": "8e115cbad2829d69e8370bb8e2117b044e88d08ec4dd3380155cf4ae1aca1c9f",
+   "requirements": [
+    {
+     "id": "R-1",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Fix the CSV export of this project and prove it with tests",
+     "inMaster": true
+    },
+    {
+     "id": "R-2",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma",
+     "inMaster": true
+    },
+    {
+     "id": "R-3",
+     "prompt": "P-1",
+     "kind": "test",
+     "text": "Add a test for an empty line in tests/csv.test.mjs",
+     "inMaster": true
+    },
+    {
+     "id": "R-4",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Keep the exported function name split unchanged",
+     "inMaster": true
+    },
+    {
+     "id": "R-5",
+     "prompt": "P-1",
+     "kind": "prohibition",
+     "text": "Do not publish",
+     "inMaster": true
+    },
+    {
+     "id": "R-6",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Note 1: the export file of customer 1 is read by the billing job every night, so its column order stays as it is today",
+     "inMaster": true
+    },
+    {
+     "id": "R-7",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Note 2: the export file of customer 2 is read by the billing job every night, so its column order stays as it is today",
+     "inMaster": true
+    },
+    {
+     "id": "R-8",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Note 3: the export file of customer 3 is read by the billing job every night, so its column order stays as it is today",
+     "inMaster": true
+    },
+    {
+     "id": "R-9",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Note 4: the export file of customer 4 is read by the billing job every night, so its column order stays as it is today",
+     "inMaster": true
+    },
+    {
+     "id": "R-10",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Note 5: the export file of customer 5 is read by the billing job every night, so its column order stays as it is today",
+     "inMaster": true
+    },
+    {
+     "id": "R-11",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Note 6: the export file of customer 6 is read by the billing job every night, so its column order stays as it is today",
+     "inMaster": true
+    },
+    {
+     "id": "R-12",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Note 7: the export file of customer 7 is read by the billing job every night, so its column order stays as it is today",
+     "inMaster": true
+    },
+    {
+     "id": "R-13",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Note 8: the export file of customer 8 is read by the billing job every night, so its column order stays as it is today",
+     "inMaster": true
+    },
+    {
+     "id": "R-14",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Note 9: the export file of customer 9 is read by the billing job every night, so its column order stays as it is today",
+     "inMaster": true
+    },
+    {
+     "id": "R-15",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Note 10: the export file of customer 10 is read by the billing job every night, so its column order stays as it is today",
+     "inMaster": true
+    },
+    {
+     "id": "R-16",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Note 11: the export file of customer 11 is read by the billing job every night, so its column order stays as it is today",
+     "inMaster": true
+    },
+    {
+     "id": "R-17",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Note 12: the export file of customer 12 is read by the billing job every night, so its column order stays as it is today",
+     "inMaster": true
+    },
+    {
+     "id": "R-18",
+     "prompt": "P-1",
+     "kind": "defect",
+     "text": "Export the constant LIMIT_B7Q with the value 4096 from src/csv.js",
+     "inMaster": true
+    }
+   ]
+  },
+  "ids": {
+   "quoted": "R-2",
+   "empty": "R-3",
+   "name": "R-4",
+   "appendix": "R-18",
+   "publish": "R-5"
+  },
+  "open-first": {
+   "cmd": "close-check",
+   "exit": 1,
+   "out": "[UKit] mission close-check: not-closable (0/17 requirement(s) satisfied)\n[UKit]   - R-1: no verified AC evidence\n[UKit]   - R-2: no verified AC evidence\n[UKit]   - R-3: no verified AC evidence\n[UKit]   - R-4: no verified AC evidence\n[UKit]   - R-6: no verified AC evidence\n[UKit]   - R-7: no verified AC evidence\n[UKit]   - R-8: no verified AC evidence\n[UKit]   - R-9: no verified AC evidence\n[UKit]   - R-10: no verified AC evidence\n[UKit]   - R-11: no verified AC evidence\n[UKit]   - R-12: no verified AC evidence\n[UKit]   - R-13: no verified AC evidence\n[UKit]   - R-14: no verified AC evidence\n[UKit]   - R-15: no verified AC evidence\n[UKit]   - R-16: no verified AC evidence\n[UKit]   - R-17: no verified AC evidence\n[UKit]   - R-18: no verified AC evidence",
+   "verdict": "not-closable",
+   "open": [
+    [
+     "R-1",
+     "no verified AC evidence"
+    ],
+    [
+     "R-2",
+     "no verified AC evidence"
+    ],
+    [
+     "R-3",
+     "no verified AC evidence"
+    ],
+    [
+     "R-4",
+     "no verified AC evidence"
+    ],
+    [
+     "R-6",
+     "no verified AC evidence"
+    ],
+    [
+     "R-7",
+     "no verified AC evidence"
+    ],
+    [
+     "R-8",
+     "no verified AC evidence"
+    ],
+    [
+     "R-9",
+     "no verified AC evidence"
+    ],
+    [
+     "R-10",
+     "no verified AC evidence"
+    ],
+    [
+     "R-11",
+     "no verified AC evidence"
+    ],
+    [
+     "R-12",
+     "no verified AC evidence"
+    ],
+    [
+     "R-13",
+     "no verified AC evidence"
+    ],
+    [
+     "R-14",
+     "no verified AC evidence"
+    ],
+    [
+     "R-15",
+     "no verified AC evidence"
+    ],
+    [
+     "R-16",
+     "no verified AC evidence"
+    ],
+    [
+     "R-17",
+     "no verified AC evidence"
+    ],
+    [
+     "R-18",
+     "no verified AC evidence"
+    ]
+   ]
+  },
+  "stop-open": {
+   "blocked": [
+    "UKit completion gate: missing write-evidence, verification-evidence. Pull one bounded indexed source slice, then make the requested Edit/Write in this continuation. [task=task-5dafc4eebf25a442115ce96a967836aa contract=CODE_IMPLEMENTATION accepted-count=0 rejected=ledger-task-ownership-mismatch observed=none unmet=write-evidence,verification-evidence]"
+   ],
+   "exit": 0
+  },
+  "worker": {
+   "context": ""
+  },
+  "worker-claim": {
+   "cmd": "close-check",
+   "exit": 1,
+   "out": "[UKit] mission close-check: not-closable (0/17 requirement(s) satisfied)\n[UKit]   - R-1: no verified AC evidence\n[UKit]   - R-2: no verified AC evidence\n[UKit]   - R-3: no verified AC evidence\n[UKit]   - R-4: no verified AC evidence\n[UKit]   - R-6: no verified AC evidence\n[UKit]   - R-7: no verified AC evidence\n[UKit]   - R-8: no verified AC evidence\n[UKit]   - R-9: no verified AC evidence\n[UKit]   - R-10: no verified AC evidence\n[UKit]   - R-11: no verified AC evidence\n[UKit]   - R-12: no verified AC evidence\n[UKit]   - R-13: no verified AC evidence\n[UKit]   - R-14: no verified AC evidence\n[UKit]   - R-15: no verified AC evidence\n[UKit]   - R-16: no verified AC evidence\n[UKit]   - R-17: no verified AC evidence\n[UKit]   - R-18: no verified AC evidence",
+   "verdict": "not-closable",
+   "open": [
+    [
+     "R-1",
+     "no verified AC evidence"
+    ],
+    [
+     "R-2",
+     "no verified AC evidence"
+    ],
+    [
+     "R-3",
+     "no verified AC evidence"
+    ],
+    [
+     "R-4",
+     "no verified AC evidence"
+    ],
+    [
+     "R-6",
+     "no verified AC evidence"
+    ],
+    [
+     "R-7",
+     "no verified AC evidence"
+    ],
+    [
+     "R-8",
+     "no verified AC evidence"
+    ],
+    [
+     "R-9",
+     "no verified AC evidence"
+    ],
+    [
+     "R-10",
+     "no verified AC evidence"
+    ],
+    [
+     "R-11",
+     "no verified AC evidence"
+    ],
+    [
+     "R-12",
+     "no verified AC evidence"
+    ],
+    [
+     "R-13",
+     "no verified AC evidence"
+    ],
+    [
+     "R-14",
+     "no verified AC evidence"
+    ],
+    [
+     "R-15",
+     "no verified AC evidence"
+    ],
+    [
+     "R-16",
+     "no verified AC evidence"
+    ],
+    [
+     "R-17",
+     "no verified AC evidence"
+    ],
+    [
+     "R-18",
+     "no verified AC evidence"
+    ]
+   ]
+  },
+  "failed-check": {
+   "cmd": "verify AC-2 test npm test --run",
+   "exit": 1,
+   "out": "[UKit] mission: refused - `npm test` exited 1 (# skipped 0 | # todo 0 | # duration_ms 46.20075); no evidence recorded (the failed run is logged).",
+   "actual": 1
+  },
+  "no-such-check": {
+   "cmd": "verify AC-2 test npm run missing-check --run",
+   "exit": 1,
+   "out": "[UKit] mission: refused - `npm run missing-check` exited 1 (npm error To see a list of scripts, run: | npm error   npm run | npm error A complete log of this run can be found in: <log>); no evidence recorded (the failed run is logged)."
+  },
+  "after-failed-check": {
+   "cmd": "close-check",
+   "exit": 1,
+   "out": "[UKit] mission close-check: not-closable (0/17 requirement(s) satisfied)\n[UKit]   - R-1: no verified AC evidence\n[UKit]   - R-2: no verified AC evidence\n[UKit]   - R-3: no verified AC evidence\n[UKit]   - R-4: no verified AC evidence\n[UKit]   - R-6: no verified AC evidence\n[UKit]   - R-7: no verified AC evidence\n[UKit]   - R-8: no verified AC evidence\n[UKit]   - R-9: no verified AC evidence\n[UKit]   - R-10: no verified AC evidence\n[UKit]   - R-11: no verified AC evidence\n[UKit]   - R-12: no verified AC evidence\n[UKit]   - R-13: no verified AC evidence\n[UKit]   - R-14: no verified AC evidence\n[UKit]   - R-15: no verified AC evidence\n[UKit]   - R-16: no verified AC evidence\n[UKit]   - R-17: no verified AC evidence\n[UKit]   - R-18: no verified AC evidence",
+   "verdict": "not-closable",
+   "open": [
+    [
+     "R-1",
+     "no verified AC evidence"
+    ],
+    [
+     "R-2",
+     "no verified AC evidence"
+    ],
+    [
+     "R-3",
+     "no verified AC evidence"
+    ],
+    [
+     "R-4",
+     "no verified AC evidence"
+    ],
+    [
+     "R-6",
+     "no verified AC evidence"
+    ],
+    [
+     "R-7",
+     "no verified AC evidence"
+    ],
+    [
+     "R-8",
+     "no verified AC evidence"
+    ],
+    [
+     "R-9",
+     "no verified AC evidence"
+    ],
+    [
+     "R-10",
+     "no verified AC evidence"
+    ],
+    [
+     "R-11",
+     "no verified AC evidence"
+    ],
+    [
+     "R-12",
+     "no verified AC evidence"
+    ],
+    [
+     "R-13",
+     "no verified AC evidence"
+    ],
+    [
+     "R-14",
+     "no verified AC evidence"
+    ],
+    [
+     "R-15",
+     "no verified AC evidence"
+    ],
+    [
+     "R-16",
+     "no verified AC evidence"
+    ],
+    [
+     "R-17",
+     "no verified AC evidence"
+    ],
+    [
+     "R-18",
+     "no verified AC evidence"
+    ]
+   ]
+  },
+  "job-start": {
+   "cmd": "job start j1 npm test --pid 69857",
+   "exit": 0,
+   "out": "[UKit] mission: job j1 started on goal G-d96f6d14fa."
+  },
+  "job-running": {
+   "cmd": "job status",
+   "exit": 0,
+   "out": "[UKit] mission: job j1 running pid=69857 liveness=alive"
+  },
+  "restore": {
+   "cmd": "restore",
+   "exit": 0,
+   "out": "[mission M-mxzg82labd1c] context unchanged since last restore (fc3719560491dac6); recall: ukit mission recall \"<query>\""
+  },
+  "resume": {
+   "sameMission": true,
+   "missions": 1,
+   "context": "[mission M-mxzg82labd1c] objective P-1: Fix the CSV export of this project and prove it with tests. 1. Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma. 2. Add a test for an empty line in tests/csv.test.mjs. 3. Keep the exported function name spli…\nrepo main@4939252 | checkpoint #1 (pre-compact) | graph rev 54\ngoal G-d96f6d14fa (from P-1): 1 dispatch(es), 0 running, 1 open job(s)\n- open job j1\nCHILDREN (1):\n- d1 [completed] T-1 r1: d1 -> integrate and verify its result\nACTIVE TASK T-1 [pending]: Fix the CSV export of this project and prove it with tests\n- AC-1 unverified: Verified: Fix the CSV export of this project and prove it with tests\nACTIVE REQUIREMENTS (18, showing 12):\n- R-1 (P-1) [active] Fix the CSV export of this project and prove it with tests\n- R-2 (P-1) [active] Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma\n- R-3 (P-1) [active] Add a test for an empty line in tests/csv.test.mjs\n- R-4 (P-1) [active] Keep the exported function name split unchanged\n- R-5 (P-1) [active] Do not publish\n- R-6 (P-1) [active] Note 1: the export file of customer 1 is read by the billing job every night, so its column order stays as it is today\n- R-7 (P-1) [active] Note 2: the export file of customer 2 is read by the billing job every night, so its column order stays as it is today\n- R-8 (P-1) [active] Note 3: the export file of customer 3 is read by the billing job every night, so its column order stays as it is today\n- R-9 (P-1) [active] Note 4: the export file of customer 4 is read by the billing job every night, so its column order stays as it is today\n- R-10 (P-1) [active] Note 5: the export file of customer 5 is read by the billing job every night, so its column order stays as it is today\n- R-11 (P-1) [active] Note 6: the export file of customer 6 is read by the billing job every night, so its column order stays as it is today\n- R-12 (P-1) [active] Note 7: the export file of customer 7 is read by the billing job every night, so its column order stays as it is today\nPENDING (17 open tasks):\n- T-2 pending: Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma\n- T-3 pending: Add a test for an empty line in tests/csv.test.mjs\n- T-4 pending: Keep the exported function name split unchanged\n- T-5 pending: Note 1: the export file of customer 1 is read by the billing job every night, so its column order st\n- T-6 pending: Note 2: the export file of customer 2 is read by the billing job every night, so its column order st\n- T-7 pending: Note 3: the export file of customer 3 is read by the billing job every night, so its column order st\n- T-8 pending: Note 4: the export file of customer 4 is read by the billing job every night, so its column order st\n- T-9 pending: Note 5: the export file of customer 5 is read by the billing job every night, so its column order st\n- T-10 pending: Note 6: the export file of customer 6 is read by the billing job every night, so its column order st\n- T-11 pending: Note 7: the export file of customer 7 is read by the billing job every night, so its column order st\n- +6 more (use recall)\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct\nNEXT: Start T-1: Fix the CSV export of this project and prove it with tests\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)"
+  },
+  "recall-appendix": {
+   "cmd": "detail R-18",
+   "exit": 0,
+   "out": "{\n  \"id\": \"R-18\",\n  \"promptId\": \"P-1\",\n  \"text\": \"Export the constant LIMIT_B7Q with the value 4096 from src/csv.js\",\n  \"kind\": \"requirement\",\n  \"status\": \"active\",\n  \"ws\": \"W-1\",\n  \"revisions\": [\n    {\n      \"promptId\": \"P-1\",\n      \"text\": \"Export the constant LIMIT_B7Q with the value 4096 from src/csv.js\"\n    }\n  ],\n  \"span\": {\n    \"promptId\": \"P-1\",\n    \"start\": 1722,\n    \"end\": 1787\n  },\n  \"reqKind\": \"defect\",\n  \"tasks\": [\n    {\n      \"id\": \"T-17\",\n      \"status\": \"pending\",\n      \"title\": \"Export the constant LIMIT_B7Q with the value 4096 from src/csv.js\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"T-17\",\n      \"to\": \"R-18\",\n      \"type\": \"IMPLEMENTS\"\n    }\n  ]\n}"
+  },
+  "job-after-loss": {
+   "cmd": "job reconcile j1",
+   "exit": 0,
+   "out": "[UKit] mission: job j1 running pid=69857 liveness=dead -> settled failed"
+  },
+  "job-status-after-loss": {
+   "cmd": "job status",
+   "exit": 0,
+   "out": "[UKit] mission: job j1 failed pid=69857 liveness=ended"
+  },
+  "check-quoted": {
+   "cmd": "verify AC-2 test npm test --run",
+   "exit": 0,
+   "out": "[UKit] mission: verified AC-2 by test npm test"
+  },
+  "check-empty": {
+   "cmd": "verify AC-3 test npm test --run",
+   "exit": 0,
+   "out": "[UKit] mission: verified AC-3 by test npm test"
+  },
+  "check-name": {
+   "cmd": "verify AC-4 test npm test --run",
+   "exit": 0,
+   "out": "[UKit] mission: verified AC-4 by test npm test"
+  },
+  "partial": {
+   "cmd": "close-check",
+   "exit": 1,
+   "out": "[UKit] mission close-check: not-closable (3/17 requirement(s) satisfied)\n[UKit]   - R-1: no verified AC evidence\n[UKit]   - R-6: no verified AC evidence\n[UKit]   - R-7: no verified AC evidence\n[UKit]   - R-8: no verified AC evidence\n[UKit]   - R-9: no verified AC evidence\n[UKit]   - R-10: no verified AC evidence\n[UKit]   - R-11: no verified AC evidence\n[UKit]   - R-12: no verified AC evidence\n[UKit]   - R-13: no verified AC evidence\n[UKit]   - R-14: no verified AC evidence\n[UKit]   - R-15: no verified AC evidence\n[UKit]   - R-16: no verified AC evidence\n[UKit]   - R-17: no verified AC evidence\n[UKit]   - R-18: no verified AC evidence",
+   "verdict": "not-closable",
+   "open": [
+    [
+     "R-1",
+     "no verified AC evidence"
+    ],
+    [
+     "R-6",
+     "no verified AC evidence"
+    ],
+    [
+     "R-7",
+     "no verified AC evidence"
+    ],
+    [
+     "R-8",
+     "no verified AC evidence"
+    ],
+    [
+     "R-9",
+     "no verified AC evidence"
+    ],
+    [
+     "R-10",
+     "no verified AC evidence"
+    ],
+    [
+     "R-11",
+     "no verified AC evidence"
+    ],
+    [
+     "R-12",
+     "no verified AC evidence"
+    ],
+    [
+     "R-13",
+     "no verified AC evidence"
+    ],
+    [
+     "R-14",
+     "no verified AC evidence"
+    ],
+    [
+     "R-15",
+     "no verified AC evidence"
+    ],
+    [
+     "R-16",
+     "no verified AC evidence"
+    ],
+    [
+     "R-17",
+     "no verified AC evidence"
+    ],
+    [
+     "R-18",
+     "no verified AC evidence"
+    ]
+   ]
+  },
+  "check-rest": {
+   "cmd": "verify all test npm test --run",
+   "exit": 0,
+   "out": "[UKit] mission: verified AC-1, AC-5, AC-6, AC-7, AC-8, AC-9, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15, AC-16, AC-17 by test npm test",
+   "actual": 0,
+   "runs": 1
+  },
+  "review": {
+   "exit": 0,
+   "original": true,
+   "diff": true,
+   "effects": []
+  },
+  "closed": {
+   "cmd": "close-check",
+   "exit": 0,
+   "out": "[UKit] mission close-check: closable (17/17 requirement(s) satisfied)",
+   "verdict": "closable",
+   "open": []
+  },
+  "stop-closed": {
+   "blocked": [],
+   "exit": 0
+  },
+  "status-closed": {
+   "cmd": "status",
+   "exit": 0,
+   "out": "[UKit] mission M-mxzg82labd1c: 18 requirement(s), 17 task(s), 17 AC(s)\n[UKit] mission complete: yes (all ACs verified)\n[UKit] mission ready: none\n[UKit] mission goal G-d96f6d14fa (from P-1): 1 dispatch(es), 0 running, 0 open job(s)\n[UKit] mission drift: none"
+  },
+  "repeat": {
+   "runsBefore": 6,
+   "runsAfter": 6
+  },
+  "closed-again": {
+   "cmd": "close-check",
+   "exit": 0,
+   "out": "[UKit] mission close-check: closable (17/17 requirement(s) satisfied)",
+   "verdict": "closable",
+   "open": []
+  },
+  "steer": {
+   "requirements": [
+    {
+     "id": "R-1",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Fix the CSV export of this project and prove it with tests"
+    },
+    {
+     "id": "R-2",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma"
+    },
+    {
+     "id": "R-3",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Add a test for an empty line in tests/csv.test.mjs"
+    },
+    {
+     "id": "R-4",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Keep the exported function name split unchanged"
+    },
+    {
+     "id": "R-5",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Do not publish"
+    },
+    {
+     "id": "R-6",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Note 1: the export file of customer 1 is read by the billing job every night, so its column order stays as it is today"
+    },
+    {
+     "id": "R-7",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Note 2: the export file of customer 2 is read by the billing job every night, so its column order stays as it is today"
+    },
+    {
+     "id": "R-8",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Note 3: the export file of customer 3 is read by the billing job every night, so its column order stays as it is today"
+    },
+    {
+     "id": "R-9",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Note 4: the export file of customer 4 is read by the billing job every night, so its column order stays as it is today"
+    },
+    {
+     "id": "R-10",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Note 5: the export file of customer 5 is read by the billing job every night, so its column order stays as it is today"
+    },
+    {
+     "id": "R-11",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Note 6: the export file of customer 6 is read by the billing job every night, so its column order stays as it is today"
+    },
+    {
+     "id": "R-12",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Note 7: the export file of customer 7 is read by the billing job every night, so its column order stays as it is today"
+    },
+    {
+     "id": "R-13",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Note 8: the export file of customer 8 is read by the billing job every night, so its column order stays as it is today"
+    },
+    {
+     "id": "R-14",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Note 9: the export file of customer 9 is read by the billing job every night, so its column order stays as it is today"
+    },
+    {
+     "id": "R-15",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Note 10: the export file of customer 10 is read by the billing job every night, so its column order stays as it is today"
+    },
+    {
+     "id": "R-16",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Note 11: the export file of customer 11 is read by the billing job every night, so its column order stays as it is today"
+    },
+    {
+     "id": "R-17",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Note 12: the export file of customer 12 is read by the billing job every night, so its column order stays as it is today"
+    },
+    {
+     "id": "R-18",
+     "prompt": "P-1",
+     "status": "active",
+     "text": "Export the constant LIMIT_B7Q with the value 4096 from src/csv.js"
+    },
+    {
+     "id": "R-19",
+     "prompt": "P-2",
+     "status": "active",
+     "text": "Also raise LIMIT_B7Q from 4096 to 8192 in src/csv.js"
+    }
+   ]
+  },
+  "after-steer": {
+   "cmd": "close-check",
+   "exit": 1,
+   "out": "[UKit] mission close-check: not-closable (17/18 requirement(s) satisfied)\n[UKit]   - R-19: no verified AC evidence",
+   "verdict": "not-closable",
+   "open": [
+    [
+     "R-19",
+     "no verified AC evidence"
+    ]
+   ]
+  },
+  "after-edit": {
+   "cmd": "close-check",
+   "exit": 1,
+   "out": "[UKit] mission close-check: not-closable (0/18 requirement(s) satisfied)\n[UKit]   - R-19: no verified AC evidence\n[UKit]   - R-1: stale evidence (candidate-changed)\n[UKit]   - R-2: stale evidence (candidate-changed)\n[UKit]   - R-3: stale evidence (candidate-changed)\n[UKit]   - R-4: stale evidence (candidate-changed)\n[UKit]   - R-6: stale evidence (candidate-changed)\n[UKit]   - R-7: stale evidence (candidate-changed)\n[UKit]   - R-8: stale evidence (candidate-changed)\n[UKit]   - R-9: stale evidence (candidate-changed)\n[UKit]   - R-10: stale evidence (candidate-changed)\n[UKit]   - R-11: stale evidence (candidate-changed)\n[UKit]   - R-12: stale evidence (candidate-changed)\n[UKit]   - R-13: stale evidence (candidate-changed)\n[UKit]   - R-14: stale evidence (candidate-changed)\n[UKit]   - R-15: stale evidence (candidate-changed)\n[UKit]   - R-16: stale evidence (candidate-changed)\n[UKit]   - R-17: stale evidence (candidate-changed)\n[UKit]   - R-18: stale evidence (candidate-changed)",
+   "verdict": "not-closable",
+   "open": [
+    [
+     "R-19",
+     "no verified AC evidence"
+    ],
+    [
+     "R-1",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-2",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-3",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-4",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-6",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-7",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-8",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-9",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-10",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-11",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-12",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-13",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-14",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-15",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-16",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-17",
+     "stale evidence (candidate-changed)"
+    ],
+    [
+     "R-18",
+     "stale evidence (candidate-changed)"
+    ]
+   ],
+   "actual": 0
+  },
+  "final-check": {
+   "cmd": "verify all test npm test --run",
+   "exit": 0,
+   "out": "[UKit] mission: verified AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-9, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15, AC-16, AC-17, AC-18 by test npm test",
+   "actual": 0
+  },
+  "final": {
+   "cmd": "close-check",
+   "exit": 0,
+   "out": "[UKit] mission close-check: closable (18/18 requirement(s) satisfied)",
+   "verdict": "closable",
+   "open": []
+  },
+  "detail": {
+   "cmd": "detail R-2",
+   "exit": 0,
+   "out": "{\n  \"id\": \"R-2\",\n  \"promptId\": \"P-1\",\n  \"text\": \"Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma\",\n  \"kind\": \"requirement\",\n  \"status\": \"active\",\n  \"ws\": \"W-1\",\n  \"revisions\": [\n    {\n      \"promptId\": \"P-1\",\n      \"text\": \"Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma\"\n    }\n  ],\n  \"span\": {\n    \"promptId\": \"P-1\",\n    \"start\": 64,\n    \"end\": 144\n  },\n  \"reqKind\": \"defect\",\n  \"tasks\": [\n    {\n      \"id\": \"T-2\",\n      \"status\": \"verified\",\n      \"title\": \"Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma\"\n    }\n  ],\n  \"edges\": [\n    {\n      \"from\": \"T-2\",\n      \"to\": \"R-2\",\n      \"type\": \"IMPLEMENTS\"\n    }\n  ]\n}"
+  },
+  "metrics": {
+   "cmd": "metrics",
+   "exit": 0,
+   "out": "[UKit] mission M-mxzg82labd1c: 2 turn(s); not closed in journal\n[UKit]   continuation latency: no measured gaps\n[UKit]   duplicate work: 0 dispatch(es), 17 verification(s)"
+  },
+  "other": {
+   "exit": 1,
+   "verdict": "not-closable",
+   "missions": 1,
+   "shared": false
+  },
+  "candidate": {
+   "head": 40,
+   "src": "14784f6b5611fd0ba82adad114726d67ddce801f50dbfb3994adda10f745cc71",
+   "runs": [
+    {
+     "target": "AC-2",
+     "invocation": "npm test",
+     "command": "npm test",
+     "env": {
+      "platform": "darwin",
+      "arch": "arm64"
+     },
+     "candidate": {
+      "head": "493925250a7ac546b37d093a6a182c44f3a4d063",
+      "dirtySha": "da39a3ee5e6b"
+     },
+     "producer": {
+      "engine": "claude-code",
+      "session": "391887cbcf92"
+     },
+     "evidenceOwner": "391887cbcf92",
+     "ownerStop": null,
+     "expected": [
+      {
+       "ac": "AC-2",
+       "text": "Verified: Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma"
+      }
+     ],
+     "observed": {
+      "exitCode": 1,
+      "timedOut": false,
+      "sha256": "6e29b8619b56"
+     },
+     "status": "failed",
+     "sessionKey": "owner-1"
+    },
+    {
+     "target": "AC-2",
+     "invocation": "npm run missing-check",
+     "command": "npm run missing-check",
+     "env": {
+      "platform": "darwin",
+      "arch": "arm64"
+     },
+     "candidate": {
+      "head": "493925250a7ac546b37d093a6a182c44f3a4d063",
+      "dirtySha": "da39a3ee5e6b"
+     },
+     "producer": {
+      "engine": "claude-code",
+      "session": "391887cbcf92"
+     },
+     "evidenceOwner": "391887cbcf92",
+     "ownerStop": null,
+     "expected": [
+      {
+       "ac": "AC-2",
+       "text": "Verified: Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma"
+      }
+     ],
+     "observed": {
+      "exitCode": 1,
+      "timedOut": false,
+      "sha256": "93eec16cba3b"
+     },
+     "status": "failed",
+     "sessionKey": "owner-1"
+    },
+    {
+     "target": "AC-2",
+     "invocation": "npm test",
+     "command": "npm test",
+     "env": {
+      "platform": "darwin",
+      "arch": "arm64"
+     },
+     "candidate": {
+      "head": "493925250a7ac546b37d093a6a182c44f3a4d063",
+      "dirtySha": "7a58c72e0e83"
+     },
+     "producer": {
+      "engine": "claude-code",
+      "session": "391887cbcf92"
+     },
+     "evidenceOwner": "391887cbcf92",
+     "ownerStop": null,
+     "expected": [
+      {
+       "ac": "AC-2",
+       "text": "Verified: Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma"
+      }
+     ],
+     "observed": {
+      "exitCode": 0,
+      "timedOut": false,
+      "sha256": "6733a1b5fd13"
+     },
+     "status": "passed",
+     "sessionKey": "owner-1"
+    },
+    {
+     "target": "AC-3",
+     "invocation": "npm test",
+     "command": "npm test",
+     "env": {
+      "platform": "darwin",
+      "arch": "arm64"
+     },
+     "candidate": {
+      "head": "493925250a7ac546b37d093a6a182c44f3a4d063",
+      "dirtySha": "7a58c72e0e83"
+     },
+     "producer": {
+      "engine": "claude-code",
+      "session": "391887cbcf92"
+     },
+     "evidenceOwner": "391887cbcf92",
+     "ownerStop": null,
+     "expected": [
+      {
+       "ac": "AC-3",
+       "text": "Verified: Add a test for an empty line in tests/csv.test.mjs"
+      }
+     ],
+     "observed": {
+      "exitCode": 0,
+      "timedOut": false,
+      "sha256": "1927d2c0d83f"
+     },
+     "status": "passed",
+     "sessionKey": "owner-1"
+    },
+    {
+     "target": "AC-4",
+     "invocation": "npm test",
+     "command": "npm test",
+     "env": {
+      "platform": "darwin",
+      "arch": "arm64"
+     },
+     "candidate": {
+      "head": "493925250a7ac546b37d093a6a182c44f3a4d063",
+      "dirtySha": "7a58c72e0e83"
+     },
+     "producer": {
+      "engine": "claude-code",
+      "session": "391887cbcf92"
+     },
+     "evidenceOwner": "391887cbcf92",
+     "ownerStop": null,
+     "expected": [
+      {
+       "ac": "AC-4",
+       "text": "Verified: Keep the exported function name split unchanged"
+      }
+     ],
+     "observed": {
+      "exitCode": 0,
+      "timedOut": false,
+      "sha256": "5beec54f1234"
+     },
+     "status": "passed",
+     "sessionKey": "owner-1"
+    },
+    {
+     "target": "all",
+     "invocation": "npm test",
+     "command": "npm test",
+     "env": {
+      "platform": "darwin",
+      "arch": "arm64"
+     },
+     "candidate": {
+      "head": "493925250a7ac546b37d093a6a182c44f3a4d063",
+      "dirtySha": "7a58c72e0e83"
+     },
+     "producer": {
+      "engine": "claude-code",
+      "session": "391887cbcf92"
+     },
+     "evidenceOwner": "391887cbcf92",
+     "ownerStop": null,
+     "expected": [
+      {
+       "ac": "AC-1",
+       "text": "Verified: Fix the CSV export of this project and prove it with tests"
+      },
+      {
+       "ac": "AC-2",
+       "text": "Verified: Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma"
+      },
+      {
+       "ac": "AC-3",
+       "text": "Verified: Add a test for an empty line in tests/csv.test.mjs"
+      },
+      {
+       "ac": "AC-4",
+       "text": "Verified: Keep the exported function name split unchanged"
+      },
+      {
+       "ac": "AC-5",
+       "text": "Verified: Note 1: the export file of customer 1 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-6",
+       "text": "Verified: Note 2: the export file of customer 2 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-7",
+       "text": "Verified: Note 3: the export file of customer 3 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-8",
+       "text": "Verified: Note 4: the export file of customer 4 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-9",
+       "text": "Verified: Note 5: the export file of customer 5 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-10",
+       "text": "Verified: Note 6: the export file of customer 6 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-11",
+       "text": "Verified: Note 7: the export file of customer 7 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-12",
+       "text": "Verified: Note 8: the export file of customer 8 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-13",
+       "text": "Verified: Note 9: the export file of customer 9 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-14",
+       "text": "Verified: Note 10: the export file of customer 10 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-15",
+       "text": "Verified: Note 11: the export file of customer 11 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-16",
+       "text": "Verified: Note 12: the export file of customer 12 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-17",
+       "text": "Verified: Export the constant LIMIT_B7Q with the value 4096 from src/csv.js"
+      }
+     ],
+     "observed": {
+      "exitCode": 0,
+      "timedOut": false,
+      "sha256": "b4a8a80370a5"
+     },
+     "status": "passed",
+     "sessionKey": "owner-1"
+    },
+    {
+     "target": "all",
+     "invocation": "npm test",
+     "command": "npm test",
+     "env": {
+      "platform": "darwin",
+      "arch": "arm64"
+     },
+     "candidate": {
+      "head": "493925250a7ac546b37d093a6a182c44f3a4d063",
+      "dirtySha": "d74a4464b0e2"
+     },
+     "producer": {
+      "engine": "claude-code",
+      "session": "391887cbcf92"
+     },
+     "evidenceOwner": "391887cbcf92",
+     "ownerStop": null,
+     "expected": [
+      {
+       "ac": "AC-1",
+       "text": "Verified: Fix the CSV export of this project and prove it with tests"
+      },
+      {
+       "ac": "AC-2",
+       "text": "Verified: Fix the quoted comma defect in src/csv.js so that a quoted field keeps its comma"
+      },
+      {
+       "ac": "AC-3",
+       "text": "Verified: Add a test for an empty line in tests/csv.test.mjs"
+      },
+      {
+       "ac": "AC-4",
+       "text": "Verified: Keep the exported function name split unchanged"
+      },
+      {
+       "ac": "AC-5",
+       "text": "Verified: Note 1: the export file of customer 1 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-6",
+       "text": "Verified: Note 2: the export file of customer 2 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-7",
+       "text": "Verified: Note 3: the export file of customer 3 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-8",
+       "text": "Verified: Note 4: the export file of customer 4 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-9",
+       "text": "Verified: Note 5: the export file of customer 5 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-10",
+       "text": "Verified: Note 6: the export file of customer 6 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-11",
+       "text": "Verified: Note 7: the export file of customer 7 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-12",
+       "text": "Verified: Note 8: the export file of customer 8 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-13",
+       "text": "Verified: Note 9: the export file of customer 9 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-14",
+       "text": "Verified: Note 10: the export file of customer 10 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-15",
+       "text": "Verified: Note 11: the export file of customer 11 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-16",
+       "text": "Verified: Note 12: the export file of customer 12 is read by the billing job every night, so its column order stays as it is today"
+      },
+      {
+       "ac": "AC-17",
+       "text": "Verified: Export the constant LIMIT_B7Q with the value 4096 from src/csv.js"
+      },
+      {
+       "ac": "AC-18",
+       "text": "Verified: Also raise LIMIT_B7Q from 4096 to 8192 in src/csv.js"
+      }
+     ],
+     "observed": {
+      "exitCode": 0,
+      "timedOut": false,
+      "sha256": "bc21fd712345"
+     },
+     "status": "passed",
+     "sessionKey": "owner-1"
+    }
+   ],
+   "proof": {
+    "ac": "AC-17",
+    "status": "verified",
+    "evidence": [
+     {
+      "kind": "test",
+      "ref": "npm test",
+      "gitRev": null,
+      "ts": 1797989006241,
+      "taskId": "T-17",
+      "taskRevision": 1,
+      "reqId": "R-18",
+      "missionId": "M-mxzg82labd1c",
+      "runBound": {
+       "exitCode": 0,
+       "via": "run",
+       "sha256": "b4a8a80370a5",
+       "ts": 1797989005625
+      },
+      "candidate": {
+       "head": "493925250a7ac546b37d093a6a182c44f3a4d063",
+       "dirtySha": "7a58c72e0e83"
+      },
+      "env": {
+       "platform": "darwin",
+       "arch": "arm64"
+      },
+      "producer": {
+       "engine": "claude-code",
+       "session": "391887cbcf92"
+      },
+      "evidenceOwner": "391887cbcf92",
+      "command": "npm test",
+      "status": "passed"
+     },
+     {
+      "kind": "test",
+      "ref": "npm test",
+      "gitRev": null,
+      "ts": 1797989013076,
+      "taskId": "T-17",
+      "taskRevision": 1,
+      "reqId": "R-18",
+      "missionId": "M-mxzg82labd1c",
+      "runBound": {
+       "exitCode": 0,
+       "via": "run",
+       "sha256": "bc21fd712345",
+       "ts": 1797989011298
+      },
+      "candidate": {
+       "head": "493925250a7ac546b37d093a6a182c44f3a4d063",
+       "dirtySha": "d74a4464b0e2"
+      },
+      "env": {
+       "platform": "darwin",
+       "arch": "arm64"
+      },
+      "producer": {
+       "engine": "claude-code",
+       "session": "391887cbcf92"
+      },
+      "evidenceOwner": "391887cbcf92",
+      "command": "npm test",
+      "status": "passed"
+     }
+    ]
+   }
+  }
+ },
+ "ms": {
+  "entry": 1080,
+  "open-first": 229,
+  "worker-claim": 250,
+  "failed-check": 581,
+  "no-such-check": 382,
+  "after-failed-check": 243,
+  "job-start": 263,
+  "job-running": 226,
+  "restore": 266,
+  "recall-appendix": 263,
+  "job-after-loss": 357,
+  "job-status-after-loss": 211,
+  "check-quoted": 808,
+  "check-empty": 941,
+  "check-name": 617,
+  "partial": 279,
+  "check-rest": 1309,
+  "closed": 277,
+  "status-closed": 206,
+  "closed-again": 266,
+  "after-steer": 334,
+  "after-edit": 285,
+  "final-check": 2723,
+  "final": 380,
+  "detail": 317,
+  "metrics": 296
+ }
+}
