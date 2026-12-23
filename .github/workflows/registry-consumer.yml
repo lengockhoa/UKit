@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, windows-11-arm, ubuntu-latest]
+        os: [windows-latest, windows-11-arm, ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
         # spaced = HOME, npm prefix and project under paths with spaces and Vietnamese diacritics.
         layout: [simple, spaced]
     steps:
@@ -54,11 +54,15 @@ jobs:
           FROM: ${{ inputs.from }}
         run: node scripts/e2e/registry-consumer.mjs ${FROM:+--from=$FROM} --layout=${{ matrix.layout }} --out=registry-consumer-${{ matrix.os }}-${{ matrix.layout }}.json
 
+      # A first-time user on this machine; also compares the installed native program with the one the package promises.
+      - name: Registry first install
+        run: node scripts/e2e/registry-consumer.mjs --fresh --layout=${{ matrix.layout }} --out=registry-fresh-${{ matrix.os }}-${{ matrix.layout }}.json
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: registry-consumer-${{ matrix.os }}-${{ matrix.layout }}
-          path: registry-consumer-${{ matrix.os }}-${{ matrix.layout }}.json
+          path: registry-*-${{ matrix.os }}-${{ matrix.layout }}.json
           if-no-files-found: ignore
 
   candidate:
@@ -97,6 +101,8 @@ jobs:
           yarn vitest run \
             tests/trace/b48/l2-platform.test.js \
             tests/trace/b48/l3-binding.test.js \
+            tests/trace/b48/l3-invalid-config-dispatch.test.js \
+            tests/trace/b48/l3-installed-dispatch-guidance.test.js \
             tests/trace/b48/l1-graph-change.test.js \
             tests/trace/b48/l1-io-pressure.test.js \
             tests/mission/registryDestinationUnknown.test.js \

@@ -133,6 +133,14 @@ jobs:
           fi
           node .github/ci/assert-native-ran.mjs "$RUNNER_TEMP/native-report.json"
 
+      # Which tests ran on this machine, by name: scripts/release/platform-runs.mjs reads it.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-gates-${{ matrix.os }}
+          path: ${{ runner.temp }}/native-report.json
+          if-no-files-found: warn
+
       - name: Artifact checks (npm pack contents, exclusions, path separators)
         run: yarn test:artifact
 
