@@ -937,7 +937,9 @@
     "r915": "test:tests/release/uveBefore.test.js#UVE:035 listing the cases",
     "r916": "test:tests/release/uveBefore.test.js#UVE:036, UVE-P2:L547 running",
     "r917": "test:tests/release/uveBefore.test.js#UVE:039 the report states",
-    "r918": "test:tests/release/uveBefore.test.js#UVE:622 the Bazel"
+    "r918": "test:tests/release/uveBefore.test.js#UVE:622 the Bazel",
+    "r919": "test:tests/trace/b48/l7-graph-concurrency.test.js#UVE:555 a graph computation of another project",
+    "r920": "test:tests/trace/b48/l7-first-start.test.js#UVE:773 every supported system has a first start"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1494,7 +1496,7 @@
     {"id":"552","textSha":"51c4597062890cdc","status":"done","evidence":["r910"],"gap":""},
     {"id":"553","textSha":"51e5fee702b83c9e","status":"done","evidence":["r911"],"gap":""},
     {"id":"554","textSha":"7b37a8dfe4d045fd","status":"done","evidence":["r428","r430","r427"],"gap":""},
-    {"id":"555","textSha":"7bc1ad1676b0d13e","status":"partial","evidence":[],"gap":"The graph is computed in one thread; no computation runs next to another."},
+    {"id":"555","textSha":"7bc1ad1676b0d13e","status":"done","evidence":["r919"],"gap":""},
     {"id":"556","textSha":"20a281619421ddd8","status":"partial","evidence":[],"gap":"Two sessions that index the same sources share one build of the index. The impact and select request over it is still computed once per session; what they store is identical (UVE:254)."},
     {"id":"557","textSha":"115ae9c558de074a","status":"done","evidence":["r133","r391"],"gap":""},
     {"id":"558","textSha":"1cdff15a770f3578","status":"done","evidence":["r471"],"gap":""},
@@ -1712,7 +1714,7 @@
     {"id":"770","textSha":"e6c6c28c66a803c9","status":"partial","evidence":["r131","r33"],"gap":"No evidence for darwin-x64, and musl was only run in a local container. Needs the published package installed and run on every supported target."},
     {"id":"771","textSha":"4bdd64ceb9ac1752","status":"done","evidence":["r525","r564","r565","r566","r132","r4"],"gap":""},
     {"id":"772","textSha":"b16201c44cfca1f0","status":"done","evidence":["r173","r174","r133","r134"],"gap":""},
-    {"id":"773","textSha":"47e941dde272d5e2","status":"partial","evidence":["r135","r136"],"gap":"Start-up times were measured on one machine that already had the file in its caches. Needs a measurement on a machine that never ran the executable, next to one that did."},
+    {"id":"773","textSha":"47e941dde272d5e2","status":"done","evidence":["r920","r135","r136"],"gap":""},
     {"id":"774","textSha":"d74e47f2bb8179d8","status":"done","evidence":["r176","r175","r137","r138"],"gap":""},
     {"id":"775","textSha":"9148b2bac80bb5c3","status":"done","evidence":["r139","r35"],"gap":""},
     {"id":"776","textSha":"4a37e8059e4ebaaf","status":"done","evidence":["r135","r136"],"gap":""},
