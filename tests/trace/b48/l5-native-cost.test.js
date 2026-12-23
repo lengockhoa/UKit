@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { NATIVE_OPS } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
 import { REPO, commitAll, mkBase, packPrefix, project, readJson } from './l5-installed.js';
 import { cargo, FILES } from './l5-cargo.js';
-import { available, base, index, setup, teardown } from './l5-installed-native.js';
+import { LARGE, available, base, index, setup, teardown } from './l5-installed-native.js';
 import { runBatches, tryDefect } from './l5-op-defects.mjs';
 
 const E = readJson(path.join(REPO, 'docs/release/evidence/v5-b48-l5-native-cost.json'));
@@ -59,8 +59,8 @@ describe.skipIf(!available)('b48 l5: the expensive work in the installed index b
   };
   it('V5-16:202 that work is deterministic, is done once per source file in JavaScript, and is what the native path takes over', () => {
     const js = [1, 2].map(() => calls({ UKIT_NATIVE: '0' }, 'stripCommentsStringAware')); const native = calls({}, 'stripCommentsStringAware');
-    expect(js[0].n).toBeGreaterThanOrEqual(60); expect(js[1]).toEqual(js[0]); // same input: same calls and the same index
-    expect(native.n).toBe(js[0].n - 60); expect(native.content).toEqual(js[0].content);
+    expect(js[0].n).toBeGreaterThanOrEqual(LARGE); expect(js[1]).toEqual(js[0]); // same input: same calls and the same index
+    expect(native.n).toBe(js[0].n - LARGE); expect(native.content).toEqual(js[0].content);
   }, 60_000);
 });
 

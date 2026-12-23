@@ -1,0 +1,105 @@
+{
+ "startedAt": "2026-12-23T10:41:09.190Z",
+ "node": "v22.22.1",
+ "host": "darwin-arm64",
+ "load": 20.18310546875,
+ "command": "node tests/trace/b48/l1-registry-native.mjs 5.2.84",
+ "published": {
+  "integrity": "sha512-TErcmP6JeMjTG+IzQH+YHMKouCtVB3LApDRj3HG5sQhAR2BIYqo7b1v5xkj0WXo4GJh/X3fXzezptKspeqGYTA==",
+  "tarball": "https://registry.npmjs.org/@ngockhoale/ukit/-/ukit-5.2.84.tgz",
+  "fileCount": 931
+ },
+ "runs": [
+  {
+   "kind": "live-registry",
+   "spec": "@ngockhoale/ukit@5.2.84",
+   "version": "5.2.84",
+   "lock": {
+    "resolved": "https://registry.npmjs.org/@ngockhoale/ukit/-/ukit-5.2.84.tgz",
+    "integrity": "sha512-TErcmP6JeMjTG+IzQH+YHMKouCtVB3LApDRj3HG5sQhAR2BIYqo7b1v5xkj0WXo4GJh/X3fXzezptKspeqGYTA=="
+   },
+   "exits": {
+    "npmInstall": 0,
+    "ukitInstall": 0,
+    "doctor": 0,
+    "nativeBuild": 0,
+    "jsBuild": 0
+   },
+   "binary": {
+    "key": "darwin-arm64",
+    "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "manifestSha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "manifestVersion": "5.2.84",
+    "startedFrom": [
+     ".claude/ukit/native/ukit-native"
+    ]
+   },
+   "native": [
+    {
+     "op": "discover",
+     "code": 0,
+     "ok": true
+    },
+    {
+     "op": "handshake",
+     "code": 0,
+     "ok": true
+    },
+    {
+     "op": "strip",
+     "code": 0,
+     "ok": true
+    }
+   ],
+   "nativeWhenOff": 0,
+   "sameIndex": true,
+   "files": 281
+  },
+  {
+   "kind": "local-replay",
+   "spec": "$WORK/ngockhoale-ukit-5.2.84.tgz",
+   "version": "5.2.84",
+   "lock": {
+    "resolved": "file:../../ngockhoale-ukit-5.2.84.tgz",
+    "integrity": "sha512-nOaubk5hyIXfg5sSiTa+J1rCWbNpNLXvUe0z7n8fHYqV9WX71i5NBnmHd1c7NmHH0RUWw/sI+M+cbBOGyYhNqA=="
+   },
+   "exits": {
+    "npmInstall": 0,
+    "ukitInstall": 0,
+    "doctor": 0,
+    "nativeBuild": 0,
+    "jsBuild": 0
+   },
+   "binary": {
+    "key": "darwin-arm64",
+    "sha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "manifestSha256": "64b6221b033dec02d4596ab2d9b4754dacc3b8da0f82d0a9b30d18d5d6d2151c",
+    "manifestVersion": "5.2.84",
+    "startedFrom": [
+     ".claude/ukit/native/ukit-native"
+    ]
+   },
+   "native": [
+    {
+     "op": "discover",
+     "code": 0,
+     "ok": true
+    },
+    {
+     "op": "handshake",
+     "code": 0,
+     "ok": true
+    },
+    {
+     "op": "strip",
+     "code": 0,
+     "ok": true
+    }
+   ],
+   "nativeWhenOff": 0,
+   "sameIndex": true,
+   "files": 281,
+   "packedFrom": "ab3c1d579782d5cd2a27dd69558e342dacea4e78"
+  }
+ ]
+}

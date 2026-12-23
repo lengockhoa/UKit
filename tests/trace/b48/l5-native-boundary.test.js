@@ -14,7 +14,8 @@ const OPS = 'node tools/ops.mjs';
 const OPS_JS = `import fs from 'node:fs';import path from 'node:path';
 const lib = '../.claude/ukit/index/lib/'; const n = await import(lib + 'native.mjs'); const core = await import(lib + 'index-core.mjs'); const { computeImpact } = await import(lib + 'impact.mjs');
 const root = process.cwd(); const files = fs.readdirSync('edge').sort().map((f) => 'edge/' + f); const text = (f) => fs.readFileSync(f, 'utf8');
-const js = async (fn) => { process.env.UKIT_NATIVE = '0'; n.resetNativeBackendCache(); try { return await fn(); } finally { process.env.UKIT_NATIVE = ''; n.resetNativeBackendCache(); } };
+const js = async (fn) => { process.env.UKIT_NATIVE = '0'; n.resetNativeBackendCache(); try { return await fn(); } finally { process.env.UKIT_NATIVE = '1'; n.resetNativeBackendCache(); } };
+process.env.UKIT_NATIVE = '1'; // the seven edge files are below the native size of discover; parity asks for native
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b); const maxBytes = 1 << 20; const out = {};
 const put = (op, cases, bad) => { out[op] = { cases, bad }; };
 const found = async () => (await core.discoverProjectFiles(root)).map((f) => [path.relative(root, f.absolutePath), f.sha256]).sort();

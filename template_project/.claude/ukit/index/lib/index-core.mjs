@@ -440,7 +440,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
     ? discoverySnapshot.files
     // Discovery precedes every artifact write, so a deadline expiry here aborts
     // the build before any prior index artifact can be replaced.
-    : await discoverProjectFiles(absoluteRoot, { signal, deadlineMs });
+    : await discoverProjectFiles(absoluteRoot, { signal, deadlineMs, knownFiles: previousFiles?.items?.length });
   const sourceFingerprint = createSourceFingerprint(absoluteRoot, discoveredFiles);
   const styleFilePaths = discoveredFiles
     .map((entry) => {
@@ -6079,10 +6079,10 @@ function normalizeTestStem(testBase) {
 // enumerations and the fallback walk) and hash them. `signal` cancels early. Throws
 // IndexDiscoveryTimeoutError on expiry. Native and JS return the same records; the
 // discovery policy lives only here.
-export async function discoverProjectFiles(rootDir, { signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
+export async function discoverProjectFiles(rootDir, { signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS, knownFiles = null } = {}) {
   const budget = createDiscoveryBudget({ signal, deadlineMs });
   assertDiscoveryAlive(budget, 'start');
-  const nativeFiles = await discoverWithNativeBackend(rootDir, budget);
+  const nativeFiles = await discoverWithNativeBackend(rootDir, budget, knownFiles);
   if (nativeFiles) return nativeFiles;
   const files = (await collectGitTrackedFiles(rootDir, budget)) ?? (await collectFiles([rootDir], budget));
   // Hash in one native batch when the backend reports `hash`; any file it does
@@ -6102,13 +6102,13 @@ export async function discoverProjectFiles(rootDir, { signal = null, deadlineMs 
   }, budget.signal, 'hash');
 }
 
-// How many files the project has, without starting a process: the last index says it, else the header of
+// How many files the project has, without starting a process: the caller's last index says it, else the header of
 // the git index, else a bounded walk (null = more than the bound, or unknown: native stays the choice).
 // Only the cost of discovery depends on it, never the result, so an outdated number is harmless.
+// The walk is part of discovery and stops at the same deadline.
 const SIZE_WALK_MAX_ENTRIES = 5_000;
-async function estimateProjectFiles(rootDir) {
-  const recorded = (await readArtifactIfExists(rootDir, INDEX_ARTIFACTS.meta))?.artifactItemCounts?.[INDEX_ARTIFACTS.files];
-  if (Number.isInteger(recorded) && recorded > 0) return recorded;
+async function estimateProjectFiles(rootDir, knownFiles, budget) {
+  if (Number.isInteger(knownFiles) && knownFiles > 0) return knownFiles;
   try {
     let gitDir = path.join(rootDir, '.git');
     if ((await fs.stat(gitDir)).isFile()) gitDir = path.resolve(rootDir, (await fs.readFile(gitDir, 'utf8')).replace(/^gitdir:\s*/, '').trim());
@@ -6124,7 +6124,7 @@ async function estimateProjectFiles(rootDir) {
   let entries = 0;
   for (const queue = [rootDir]; queue.length > 0;) {
     const dir = queue.pop();
-    for (const entry of await fs.readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    for (const entry of await resolveDiscoveryOperation(() => fs.readdir(dir, { withFileTypes: true }).catch(() => []), budget, 'readdir')) {
       if ((entries += 1) > SIZE_WALK_MAX_ENTRIES) return null;
       if (entry.isDirectory()) {
         if (!shouldSkipDirectory(entry.name)) queue.push(path.join(dir, entry.name));
@@ -6134,8 +6134,8 @@ async function estimateProjectFiles(rootDir) {
   return files;
 }
 
-async function discoverWithNativeBackend(rootDir, budget) {
-  if (!chooseNativeForSize('discover', { files: await estimateProjectFiles(path.resolve(rootDir)) }).native) return null;
+async function discoverWithNativeBackend(rootDir, budget, knownFiles) {
+  if (!chooseNativeForSize('discover', { files: await estimateProjectFiles(path.resolve(rootDir), knownFiles, budget) }).native) return null;
   const remainingMs = Math.max(1, Math.ceil(remainingDiscoveryMs(budget)));
   const result = await runNativeOp('discover', {
     root: path.resolve(rootDir),
@@ -6978,7 +6978,7 @@ async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, e
   // Exactly one enumeration per inspection. In the refresh flow this snapshot is
   // handed to buildCodeIndex, so stale-check + rebuild enumerates the repository
   // once instead of twice.
-  const discoveredFiles = await discoverProjectFiles(absoluteRoot, { signal, deadlineMs });
+  const discoveredFiles = await discoverProjectFiles(absoluteRoot, { signal, deadlineMs, knownFiles: metaArtifact?.artifactItemCounts?.[INDEX_ARTIFACTS.files] });
   const fingerprint = createSourceFingerprint(absoluteRoot, discoveredFiles);
 
   return {

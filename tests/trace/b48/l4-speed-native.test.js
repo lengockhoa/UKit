@@ -44,7 +44,7 @@ describe('V5-12 native path', () => {
     expect(med(N.hash.native)).toBeLessThan(med(F['cand-native'].map((r) => r.ms))); expect(med(N.hash.js)).toBeLessThan(med(F['cand-js'].map((r) => r.ms))); expect(N.hash.native.length).toBeGreaterThanOrEqual(3); expect(N.hash.js).toHaveLength(N.hash.native.length);
   });
   it('V5-12:347 A27 has its changed caller and equal result: the index build, native and JavaScript', () => {
-    const a = CHG.a27; const c = a.changedCaller; expect(row(a.item).textSha).toBe(a.textSha); const src = (rev) => git('show', `${rev}:${c.file}`).stdout; expect(src(`${c.commit}^`)).not.toContain(`${c.function}(`); expect(src(c.commit)).toContain(`${c.function}(`); expect(src('HEAD')).toContain(`await ${c.function}(rootDir, pendingHash`);
+    const a = CHG.a27; const c = a.changedCaller; expect(row(a.item).textSha).toBe(a.textSha); const src = (rev) => git('show', `${rev}:${c.file}`).stdout; expect(src(`${c.commit}^`)).not.toContain(`${c.function}(`); expect(src(c.commit)).toContain(`${c.function}(`); const now = src('HEAD'); expect(now).toContain('await hashInBatch(rootDir, pendingHash'); expect(/async function hashInBatch\([\s\S]*?\n\}/.exec(now)[0]).toContain(`${c.function}(root, relPaths`);
     expect(at(a.parity)).toEqual([]); expect(at(a.effect)).toBe(F); expect(F['cand-native'].every((r) => /refresh\] completed/.test(r.out))).toBe(true); expect(o.index.js.symbols).toEqual(o.index.native.symbols);
   });
   it('V5-12:348 the measured caller is the installed module, with the version of the package', () => {
