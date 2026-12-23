@@ -915,7 +915,7 @@ export function makeContext(args, root) {
   fs.writeFileSync(samplerFile, NODE_SAMPLER);
   return {
     root, config, storage, runId, runDir, pluginDir, samplerFile, tmpDir: pluginDir,
-    clock: { preflightMs: 0, collectionMs: 0, executionMs: 0 }, cliFilter: args.extra.length > 0,
+    clock: { preflightMs: 0, collectionMs: 0, analysisMs: 0, modelMs: 0, rankingMs: 0, schedulingMs: 0, executionMs: 0 }, cliFilter: args.extra.length > 0,
     extra: args.extra.length ? args.extra : (config.extraArgs ?? []),
     python: args.python ?? config.python ?? null,
     resourceWarnings: args.resourceWarnings || config.resourceWarnings === true,
@@ -1031,8 +1031,10 @@ function discoverAndPlan(ctx, adapter) {
   const history = readHistory(ctx.storage);
   const devChanged = gitChangedFiles(ctx.root);
   const newFiles = gitNewFiles(ctx.root);
+  const t0 = performance.now();
   const batches = serializeShared(planBatches(inventory, { focus: ctx.focus, order: ctx.onlyFiles, devChanged, newFiles, batchFiles: ctx.batchFiles, batchCases: ctx.batchCases, budgets: resolveBudgets(ctx.config), config: ctx.config, history, sizes, workers: ctx.workers, splitOversized: ctx.splitOversized && adapter.selectsIds === true,
     ...(ctx.fixtureAffinity || ctx.persistentWorkers ? { affinity: buildAffinity(ctx.root, inventory.files) } : {}), persistent: Boolean(ctx.persistentWorkers && adapter.reuseArgs) }), ctx.config);
+  if (ctx.clock) ctx.clock.schedulingMs += performance.now() - t0;
   const check = verifyPlan(inventory, batches);
   if (check.missing.length || check.duplicated.length || check.extra.length) return { error: `internal plan invariant broken: ${JSON.stringify(check)}`, version: discovered.version };
   const failFirst = failFirstSummary(batches, priorityTiers(inventory.files, { history, focus: ctx.focus, devChanged, newFiles }));
@@ -1506,7 +1508,7 @@ export async function detectLeaks(ctx, framework, file) {
 export function renderSummary(s) {
   const e = s.environment ?? {};
   const t = s.timing; const c = s.collection; const sec = (ms) => `${(ms / 1000).toFixed(1)} s`;
-  const spent = t && s.verdict !== 'PLANNED' ? [`  time ${sec(t.wallMs)}: finding tests ${sec(t.collectionMs)}${c ? ` (cases listed again for ${c.listed} of ${c.wanted} files)` : ''}, running ${sec(t.executionMs)}, checks ${sec(t.preflightMs)}, other ${sec(t.otherMs)}`] : [];
+  const spent = t && s.verdict !== 'PLANNED' ? [`  time ${sec(t.wallMs)}: finding tests ${sec(t.collectionMs)}${c ? ` (cases listed again for ${c.listed} of ${c.wanted} files)` : ''}, finding dependencies ${sec(t.analysisMs)}, asking the model ${sec(t.modelMs)}, ordering ${sec(t.rankingMs)}, making batches ${sec(t.schedulingMs)}, running ${sec(t.executionMs)}, checks ${sec(t.preflightMs)}, other ${sec(t.otherMs)}`] : [];
   return [renderResult(s), ...spent, ...(e.failures ?? []).map((f) => `  ENVIRONMENT ${f.id}: ${f.detail} - ${f.remedy}`), ...(e.regenerated?.length ? [`  environment: rebuilt ${e.regenerated.join(', ')}`] : []), ...(e.warnings ?? []).map((f) => `  warn environment ${f.id}: ${f.detail} - ${f.remedy}`)].join('\n');
 }
 function renderResult(s) {
@@ -1596,6 +1598,7 @@ export async function uveChanged(ctx, args, framework, root) {
   let plan;
   if (!ch.ok) plan = await uve.planWithUve({ root, universe, changed: [], runner, index: { ok: false, reason: ch.reason } });
   else plan = await uve.planWithUve({ root, universe, changed: ch.files, base: ch.base, head: ch.head, runner });
+  for (const [k, v] of Object.entries(plan.cost ?? {})) if (ctx.clock) ctx.clock[k] += v;
   if (ch.ok) cov.applyCoverage(plan, { root, coverageMap: cov.readCoverageMap(root) }); // add-only runtime-coverage lane
   const gate = uve.gateForPurpose(uve.readGate(root), uve.purposeFromEnv());
   const selection = uve.selectExecution(plan, gate);
@@ -1733,10 +1736,10 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
     }
     if (environment && !result.environment) result.environment = environment;
     if (args.mode === 'run' && args.changed) noteReuse(ctx.storage, result);
-    // Wall time is the whole command; `other` is planning, hashing, waiting for a slot and writing evidence.
+    // Wall time is the whole command; `other` is hashing, waiting for a slot and writing evidence.
     if (args.mode === 'run' || args.mode === 'plan') {
-      const t = { ...ctx.clock, wallMs: performance.now() - started }; t.otherMs = Math.max(0, t.wallMs - t.preflightMs - t.collectionMs - t.executionMs);
-      result.timing = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v)]));
+      const t = { ...ctx.clock, wallMs: performance.now() - started }; t.otherMs = Math.max(0, t.wallMs - Object.values(ctx.clock).reduce((a, b) => a + b, 0));
+      result.timing = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Math.round(v * 100) / 100]));
       const file = path.join(ctx.runDir, 'summary.json');
       try { if (fs.existsSync(file)) fs.writeFileSync(file, `${JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), timing: result.timing }, null, 2)}\n`); } catch { /* the result still carries it */ }
     }

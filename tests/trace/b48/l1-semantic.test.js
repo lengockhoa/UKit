@@ -23,10 +23,10 @@ const open = []; afterEach(async () => { for (const x of open.splice(0)) await x
 async function gateway(answer) {
   const seen = [];
   const server = http.createServer((req, res) => {
-    let text = ''; req.on('data', (d) => { text += d; }).on('end', () => {
+    let text = ''; req.on('data', (d) => { text += d; }).on('end', async () => {
       const body = JSON.parse(text); const fields = Object.keys(body.tools[0].function.parameters.properties);
       seen.push({ url: req.url, headers: req.headers, text, body, state: JSON.parse(body.messages[0].content), asked: fields.map((f) => f.slice(KEY.length)) });
-      const a = answer(fields, body);
+      const a = await answer(fields, body);
       if (a === 'hang') return;
       res.writeHead(a?.status ?? 200, { 'content-type': 'application/json' });
       res.end(typeof a === 'string' ? a : JSON.stringify({ model: 'judge-7', choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'decide', arguments: JSON.stringify(a) } }] } }] }));
@@ -68,6 +68,21 @@ describe('model suggestions around a deterministic plan', () => {
     expect(proof(helped)).toEqual(proof(alone)); // the proof stays the graph's
     expect(g.seen.map((r) => r.asked)).toEqual([[PLAIN, HIDDEN]]); // a required test is not up for a vote
     expect(helped.semantic).toMatchObject({ status: 'applied', added: [HIDDEN], cached: false });
+  }, 120_000);
+
+  it('UVE:215 the time a model answer takes is measured on its own and is part of the wall time of the run', async () => {
+    let held = 0; const g = await gateway(async (fields) => { const t0 = performance.now(); await new Promise((r) => setTimeout(r, 150)); held += performance.now() - t0; return add()(fields); });
+    const p = await scene(); const { timing, semantic } = (await p.json(['run', '--changed'], g.env)).body;
+    expect([semantic?.status ?? 'applied', g.seen.length]).toEqual(['applied', 1]);
+    expect(timing.modelMs).toBeGreaterThanOrEqual(Math.floor(held)); expect(timing.wallMs).toBeGreaterThanOrEqual(timing.modelMs + timing.executionMs);
+    p.semantic(false); await p.edit({ 'src/session.js': src('session', 'again') });
+    expect((await p.json(['run', '--changed'], g.env)).body.timing.modelMs).toBeLessThan(held / 2); expect(g.seen).toHaveLength(1);
+  }, 120_000);
+
+  it('UVE:138 a test added by the model is linked as a proposal, apart from the links that imports prove', async () => {
+    const g = await gateway(add(HIDDEN)); const plan = await (await scene()).plan(g);
+    expect(plan.files[HIDDEN].links).toEqual([{ from: HIDDEN, to: null, source: 'model proposal', confidence: 'proposed' }]);
+    expect(plan.files[DEEP].links.map((l) => l.confidence)).toEqual(['verified', 'verified']);
   }, 120_000);
 
   it('UVE:719 UVE:720 UVE:721 UVE:190 UVE:197 invented tests and symbols are refused and what the model said stays on record with its model and context', async () => {

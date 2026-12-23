@@ -144,10 +144,11 @@ export function applyCoverage(plan, { root, coverageMap }) {
     if (!e) continue;
     const staticLink = e.reasons.some((r) => r.includes(source) && !/^no import path/.test(r));
     if (!staticLink) missingEdges.push({ test, source });
+    const links = [...(e.links ?? []), { from: test, to: source, source: 'runtime coverage', confidence: 'observed' }];
     if (e.status === 'unaffected' || e.status === 'cached') {
-      plan.files[test] = { ...e, status: 'required', reasons: [`${reason} (was ${e.status})`, ...e.reasons] };
+      plan.files[test] = { ...e, links, status: 'required', reasons: [`${reason} (was ${e.status})`, ...e.reasons] };
       promoted.push(test);
-    } else if (!e.reasons.includes(reason)) plan.files[test] = { ...e, reasons: [...e.reasons, reason] }; // explain only
+    } else if (!e.reasons.includes(reason)) plan.files[test] = { ...e, links, reasons: [...e.reasons, reason] }; // explain only
   }
   const uniq = [...new Set(promoted)];
   if (uniq.length) {

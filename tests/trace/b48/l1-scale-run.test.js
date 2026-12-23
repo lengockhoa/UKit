@@ -27,6 +27,7 @@ describe('recorded sizes', () => {
   const measured = (size) => { expect(at(size).testFiles * doc.casesPerFile).toBe(size); complete(at(size)); };
   it('UVE:381 every step was measured on a project of 1,000 test cases', () => measured(1000));
   it('UVE:382 every step was measured on a project of 5,000 test cases', () => measured(5000));
+  it('UVE:383 every step was measured on a project of 10,000 test cases', () => measured(10000));
 
   it('UVE:390 the cold run starts without evidence and executes every file', () => {
     for (const s of every('cold-cache')) expect(s.files).toEqual({ executed: s.total, cached: 0, unaffected: 0, required: 0 });

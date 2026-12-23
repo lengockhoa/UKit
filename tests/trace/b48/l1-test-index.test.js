@@ -160,7 +160,7 @@ describe('test index', () => {
     expect(timing.executionMs).toBeGreaterThanOrEqual(1500);
     expect(timing.wallMs).toBeGreaterThanOrEqual(timing.collectionMs + timing.executionMs + timing.preflightMs);
     expect(JSON.parse(fs.readFileSync(path.join(p.runDir(run), 'summary.json'), 'utf8')).timing).toEqual(timing);
-    expect((await p.cli(['run'])).stdout).toMatch(/time [\d.]+ s: finding tests [\d.]+ s \(cases listed again for \d of 2 files\), running/);
+    expect((await p.cli(['run'])).stdout).toMatch(/time [\d.]+ s: finding tests [\d.]+ s \(cases listed again for \d of 2 files\), finding dependencies [\d.]+ s, .*running/);
   }, 120_000);
 
   it('UVE:176 only a file that spells out every case is exempt from listing again', () => {
