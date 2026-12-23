@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { getPackedFiles } from '../../helpers/packageArtifactFixture.mjs';
 import { installed } from './_l3-installed.js';
 
 const REPO = path.resolve(import.meta.dirname, '../../..');
@@ -20,7 +21,9 @@ const files = () => {
   return out;
 };
 
-export async function drive({ cli, tag = 'l3-jrn-' }) {
+// `parts` limits a run to some sections, so each test file drives only what it reads; without it the whole sequence runs
+export async function drive({ cli, tag = 'l3-jrn-', parts = ['writers', 'heavy', 'proof', 'stop'] }) {
+  const on = (x) => parts.includes(x);
   const I = installed(files(), tag, cli); const O = { steps: {} }; const S = O.steps;
   const real = (p) => fs.realpathSync(p); const gitIn = (dir, ...a) => { const r = spawnSync('git', ['-c', 'user.name=f', '-c', 'user.email=f@example.invalid', '-c', 'commit.gpgsign=false', ...a], { cwd: dir, encoding: 'utf8' }); if (r.status) throw new Error(`git ${a.join(' ')}: ${r.stderr}`); return r.stdout.trim(); };
   const inst = I.ukit('install'); O.install = { exit: inst.exit, version: I.ukit('--version').out.trim() };
@@ -43,20 +46,21 @@ export async function drive({ cli, tag = 'l3-jrn-' }) {
     // A. the owner's request, with the owner's own uncommitted change in the main tree
     I.put('README.md', 'journey\nowner note, not committed\n');
     S.request = { exits: I.say(A, PROMPT).exit };
+    let trees = []; let dst = null; let shared = null; if (on('writers')) {
     // B. one owner for the shared contract; the dependent writer waits, then starts from the landed revision
     const owner = wt(A, 'w-contract', base);
     S.owner = start(A, 'c-owner', 'Implement src/contract.js version 2: label returns the name in square brackets.', { cwd: owner.dir });
     S.sameFile = start(A, 'c-second', 'Update src/contract.js so that label returns upper case.', { cwd: owner.dir });
     S.reader = start(A, 'c-reader', 'Read src/contract.js and report its exports. Do not change any file.', { agent_id: 'agent-other' }); end(A, 'c-reader', 'exports VERSION and label');
-    S.generated = [start(A, 'g-one', 'Regenerate dist/bundle.js and package-lock.json.'), start(A, 'g-two', 'Rebuild dist/bundle.js with source maps.'), start(A, 'g-three', 'Update package-lock.json for the new version.')]; end(A, 'g-one'); S.generated.push(start(A, 'g-four', 'Rebuild dist/bundle.js with source maps.')); end(A, 'g-four');
-    const dst = wt(A, 'w-main', base);
+    S.generated = [start(A, 'g-one', 'Regenerate dist/bundle.js and package-lock.json.'), start(A, 'g-two', 'Rebuild dist/bundle.js with source maps.'), start(A, 'g-three', 'Update package-lock.json for the new version.')]; for (const g of S.generated) if (!g.denied) end(A, g.id); S.generated.push(start(A, 'g-four', 'Rebuild dist/bundle.js with source maps.')); end(A, 'g-four');
+    dst = wt(A, 'w-main', base);
     const w0 = await worker(owner.dir, 'contract', 'src/contract.js', "export const VERSION = 2;\nexport const label = (name) => `[${name}]`;\n");
     S.ownerEnd = end(A, 'c-owner');
-    const l0 = land('TASK-100', owner.dir, dst.dir, base, ['src/contract.js']); gitIn(dst.dir, 'add', '-A'); gitIn(dst.dir, 'commit', '--allow-empty', '-qm', 'land contract'); const shared = gitIn(dst.dir, 'rev-parse', 'HEAD');
+    const l0 = land('TASK-100', owner.dir, dst.dir, base, ['src/contract.js']); gitIn(dst.dir, 'add', '-A'); gitIn(dst.dir, 'commit', '--allow-empty', '-qm', 'land contract'); shared = gitIn(dst.dir, 'rev-parse', 'HEAD');
     S.contract = { worker: w0, land: l0, shared, ownerBase: base };
     S.afterOwner = start(A, 'c-second2', 'Update src/contract.js so that label returns upper case.', { cwd: owner.dir }); end(A, 'c-second2', 'no change needed');
     // C. eight at once in their own claimed worktrees, one launched by a worker; the ninth is refused, then admitted when a slot frees
-    const trees = WORDS.map((w) => wt(A, `w-${w}`, shared)); S.trees = trees.map((t) => ({ exit: t.exit, denied: t.denied, base: gitIn(t.dir, 'rev-parse', 'HEAD') }));
+    trees = WORDS.map((w) => wt(A, `w-${w}`, shared)); S.trees = trees.map((t) => ({ exit: t.exit, denied: t.denied, base: gitIn(t.dir, 'rev-parse', 'HEAD') }));
     const running = []; S.eight = [];
     for (let i = 0; i < 8; i += 1) {
       const r = start(A, `f-${WORDS[i]}`, `Implement src/f${i + 1}.js in this worktree.`, { cwd: trees[i].dir, ...(i === 7 ? { agent_id: 'agent-alpha', agent_type: 'general-purpose' } : {}) });
@@ -82,6 +86,10 @@ export async function drive({ cli, tag = 'l3-jrn-' }) {
     // one controller of the shared record: another session is refused while the lease is held and adds scoped evidence after its release
     const seen = (r) => ({ exit: r.exit, out: r.out.slice(0, 400) }); const bProof = () => seen(mission(B, 'verify', 'AC-2', 'test', 'node --check src/contract.js', '--run', '--files', 'src/contract.js'));
     S.control = { hold: seen(mission(A, 'controller', 'acquire')), takeover: seen(mission(B, 'controller', 'acquire')), held: bProof(), status: seen(mission(B, 'controller', 'status')), release: seen(mission(A, 'controller', 'release')), afterRelease: bProof(), handBack: seen(mission(B, 'controller', 'release')), claims: mission(A, 'worktree', 'status', '--json').out };
+    }
+    if (on('heavy')) {
+    // a shell is recorded once the session has a Goal, and the first worker opens it; in the full run section A did that
+    if (!on('writers')) { start(A, 'h-first', 'Read src/contract.js. Do not change any file.'); end(A, 'h-first', 'read'); }
     // E. one heavy budget: the primary's own suite is running, eight slots are free, a second suite is refused, light work goes on
     const runDir = path.join(I.root, 'suite'); const command = `node .claude/ukit/index/test-batches.mjs run --framework vitest --workers 1 --critical-free-mb 0 --out ${runDir} --json`;
     I.event(A, 'PreToolUse', { tool_name: 'Bash', tool_use_id: 'suite-1', tool_input: { command, run_in_background: true } });
@@ -95,8 +103,8 @@ export async function drive({ cli, tag = 'l3-jrn-' }) {
     const sample = () => { const rows = spawnSync('ps', ['-axo', 'pid=,ppid=,rss=,pcpu='], { encoding: 'utf8' }).stdout.split('\n').map((l) => l.trim().split(/\s+/).map(Number)).filter((r) => r.length === 4); const mine = kids(suite.pid, rows); if (mine.length) samples.push({ at: Date.now() - suiteT0, processes: mine.length, rssMb: Math.round(mine.reduce((n, r) => n + r[2], 0) / 1024), cpu: Math.round(mine.reduce((n, r) => n + r[3], 0)) }); };
     const breath = () => new Promise((r) => setTimeout(r, 20));
     sample(); S.heavy = start(A, 'h-second', 'Run the full test suite with `node .claude/ukit/index/test-batches.mjs run`.'); S.heavy.whileSuite = suiteEnd === null; await breath(); sample();
-    S.light = start(A, 'l-read', 'Read src/contract.js and report its exports. Do not change any file.'); const light = await worker(trees[2].dir, 'light', 'notes.txt', 'light work\n'); await breath(); S.light.endedWhileSuite = suiteEnd === null; S.light.worker = light; end(A, 'l-read', 'VERSION and label'); await breath(); sample(); S.light.recordedWhileSuite = suiteEnd === null; I.put('../light.done', '1');
-    S.suite = { exit: await done, ms: suiteEnd - suiteT0, command }; try { S.suite.result = JSON.parse(so); } catch { S.suite.raw = so.slice(-600) + se.slice(-600); }
+    S.light = start(A, 'l-read', 'Read src/contract.js and report its exports. Do not change any file.'); const light = await worker(trees[2]?.dir ?? wt(A, 'w-light', base).dir, 'light', 'notes.txt', 'light work\n'); await breath(); S.light.endedWhileSuite = suiteEnd === null; S.light.worker = light; end(A, 'l-read', 'VERSION and label'); await breath(); sample(); S.light.recordedWhileSuite = suiteEnd === null; I.put('../light.done', '1');
+    const timer = setInterval(sample, 150); const code = await done; clearInterval(timer); S.suite = { exit: code, ms: suiteEnd - suiteT0, command }; try { S.suite.result = JSON.parse(so); } catch { S.suite.raw = so.slice(-600) + se.slice(-600); }
     try { S.suite.summary = JSON.parse(fs.readFileSync(path.join(runDir, 'summary.json'), 'utf8')); } catch { /* reported by the test */ }
     const bytes = (d) => fs.readdirSync(d, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).reduce((n, e) => n + fs.statSync(path.join(e.parentPath, e.name)).size, 0);
     S.samples = samples; S.disk = { runDirBytes: fs.existsSync(runDir) ? bytes(runDir) : null, swapBeforeMb: swapBefore, swapAfterMb: swapUsed() }; I.event(A, 'UserPromptSubmit', { prompt: '<task-notification>\n<task-id>bg-suite-1</task-id>\n<status>completed</status>\n<summary>Background command completed (exit code 0)</summary>\n</task-notification>' });
@@ -106,23 +114,38 @@ export async function drive({ cli, tag = 'l3-jrn-' }) {
     // H. a suite under a memory limit that cannot be met: never green, and the run says which one it was
     I.put('.ukit/storage/test-batches.json', JSON.stringify({ criticalFreeMb: 99999999, lowMemWaitMs: 300 })); const gateDir = path.join(I.root, 'gated'); const g0 = Date.now(); const g = I.run(process.execPath, [I.file('.claude/ukit/index/test-batches.mjs'), 'run', '--framework', 'vitest', '--out', gateDir, '--json']); S.gated = { exit: g.exit, ms: Date.now() - g0 }; try { S.gated.result = JSON.parse(g.out.slice(g.out.indexOf('{'))); } catch { S.gated.raw = g.out.slice(-800); } try { S.gated.summary = JSON.parse(fs.readFileSync(path.join(gateDir, 'summary.json'), 'utf8')); } catch { /* reported by the test */ }
     const suiteCmd = 'node .claude/ukit/index/test-batches.mjs run --framework vitest --workers 1'; S.gatedProof = mission(A, 'verify', 'AC-3', 'test', suiteCmd, '--run'); fs.rmSync(I.file('.ukit/storage/test-batches.json')); S.suiteProof = mission(A, 'verify', 'AC-3', 'test', suiteCmd, '--run'); S.suiteCmd = suiteCmd;
+    }
+    if (on('proof')) {
     // I. the combined result is the recorded proof of the requirements; a later change makes it stale
     for (let i = 1; i <= 8; i += 1) fs.copyFileSync(path.join(dst.dir, `src/f${i}.js`), I.file(`src/f${i}.js`)); fs.copyFileSync(path.join(dst.dir, 'src/contract.js'), I.file('src/contract.js'));
     I.put('check.mjs', "import { VERSION } from './src/contract.js';\nimport f1 from './src/f1.js';\nif (VERSION !== 2 || !f1.startsWith('[')) process.exit(1);\nconsole.log('combined ok');\n");
     const proof = () => mission(A, 'verify', 'all', 'test', 'node check.mjs', '--run', '--files', 'src/contract.js,src/f1.js,check.mjs');
     S.proof = proof(); S.proven = mission(A, 'close-check', '--json').out; I.put('src/contract.js', "export const VERSION = 2;\nexport const label = (name) => `[${name}!]`;\n"); S.stale = mission(A, 'close-check', '--json').out; S.reproof = proof(); S.fresh = mission(A, 'close-check', '--json').out;
+    }
+    if (on('stop')) {
     // G. owner STOP with work running, waiting and nested; another session is not touched; explicit resume
     S.beforeStop = [start(A, 's-run', 'Read src/f1.js. Do not change any file.'), start(A, 's-nested', 'Read src/f2.js. Do not change any file.', { agent_id: 'agent-run' }), start(A, 's-writer', 'Update src/f5.js so that it exports epsilon in capitals.'), start(A, 's-wait', 'Update src/f5.js so that it also exports its length.')];
     S.stop = { exits: I.say(A, 'STOP').exit }; S.whileStopped = [start(A, 's-new', 'Read src/f3.js. Do not change any file.'), start(A, 's-new-nested', 'Read src/f4.js. Do not change any file.', { agent_id: 'agent-run' })];
     S.stopNow = evidence(A); S.restoreStopped = mission(A, 'restore').out; S.late = end(A, 's-run', 'late result'); end(A, 's-nested', 'late nested result'); end(A, 's-writer', 'stopped early'); S.endsOnce = events().filter((e) => e.kind === 'dispatch.end' && e.data.toolUseId === 's-run').length; S.lateAgain = end(A, 's-run', 'late result'); S.endsTwice = events().filter((e) => e.kind === 'dispatch.end' && e.data.toolUseId === 's-run').length; S.stoppedView = evidence(A);
     conf({ hostSubagentLimits: { claude: 2 } }); S.resume = { exits: I.say(A, 'Resume the task now and finish the feature modules.').exit }; S.afterResume = start(A, 's-after', 'Read src/f3.js. Do not change any file.'); S.overLive = start(A, 's-over', 'Read src/f4.js. Do not change any file.'); S.resumedView = evidence(A); S.waitAgain = start(A, 's-wait2', 'Update src/f5.js so that it also exports its length.'); end(A, 's-after'); end(A, 's-over'); S.waitDone = start(A, 's-wait3', 'Update src/f5.js so that it also exports its length.'); end(A, 's-wait3');
+    }
     // J. what another session, and another project, see
     S.report = evidence(A); S.reportText = mission(A, 'schedule-report', '--evidence').out; S.reportPlain = mission(A, 'schedule-report').out; S.restore = mission(A, 'restore').out; S.otherSession = mission(B, 'restore').out; O.events = events();
-    const other = installed({ 'package.json': '{"name":"other"}' }, `${tag}o-`, cli); try { other.ukit('install'); other.say(A, 'Add src/other.js that exports 1.'); const r = other.event(A, 'PreToolUse', { tool_name: 'Agent', tool_use_id: 'o-1', tool_input: { description: 'o', subagent_type: 'general-purpose', prompt: 'Implement src/contract.js.' } }); O.otherProject = { denied: deny(r.out), exits: r.exit }; } finally { other.clean(); }
+    if (on('stop')) { const other = installed({ 'package.json': '{"name":"other"}' }, `${tag}o-`, cli); try { other.ukit('install'); other.say(A, 'Add src/other.js that exports 1.'); const r = other.event(A, 'PreToolUse', { tool_name: 'Agent', tool_use_id: 'o-1', tool_input: { description: 'o', subagent_type: 'general-purpose', prompt: 'Implement src/contract.js.' } }); O.otherProject = { denied: deny(r.out), exits: r.exit }; } finally { other.clean(); } }
     O.base = base; O.shared = shared; O.host = { platform: process.platform, node: process.version, load: os.loadavg() };
     // no path of this machine leaves the driver
     return JSON.parse(JSON.stringify(O).replaceAll(I.root, '<root>').replaceAll(REPO, '<repo>').replaceAll(real(os.tmpdir()), '<tmp>'));
   } catch (e) { e.observed = O; throw e; } finally { I.clean(); }
 }
+
+// this tree, packed and installed into an empty prefix under `work`, then driven through that package
+export async function installAndDrive(work, parts) {
+  const [meta] = await getPackedFiles({ dryRun: false, packDestination: work }); const prefix = path.join(work, 'prefix'); fs.mkdirSync(prefix);
+  const r = spawnSync('npm', ['install', '--prefix', prefix, '--no-audit', '--no-fund', '--ignore-scripts', '--prefer-offline', path.join(work, meta.filename)], { encoding: 'utf8', shell: process.platform === 'win32', env: { ...process.env, npm_config_cache: path.join(work, 'cache') } }); if (r.status) throw new Error(r.stderr.slice(-800));
+  const root = fs.realpathSync(path.join(prefix, 'node_modules/@ngockhoale/ukit')); return { ...await drive({ cli: path.join(root, 'bin/ukit'), parts }), packageRoot: root };
+}
+// readers over one observation
+export const readers = (O) => ({ row: (id, view = O.steps.report) => view.dispatchRows.find((x) => x.toolUseId === id), start: (id) => O.events.find((e) => e.kind === 'dispatch' && e.data.toolUseId === id), endOf: (id) => O.events.find((e) => e.kind === 'dispatch.end' && e.data.toolUseId === id), runs: (cmd) => O.events.filter((e) => e.kind === 'verify.run' && e.data.command === cmd) });
+export const verdict = (json) => { const c = JSON.parse(json); return [c.verdict, `${c.requirements.satisfied}/${c.requirements.total}`]; };
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(import.meta.filename)) { const o = await drive({ cli: path.resolve(process.argv[2]), tag: 'l3-jrc-' }).catch((e) => ({ error: String(e.stack), ...e.observed })); fs.writeFileSync(process.argv[3], `${JSON.stringify(o, null, 1)}\n`); }
