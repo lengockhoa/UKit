@@ -104,7 +104,7 @@ describe('UVE protocol under failure', () => {
     const holder = p.start(['run', '--batch-files', '1'], { L1_LOG: log('holder'), ...env });
     await until(() => lines(log('holder')).length);
     const waiter = p.start(['run'], { L1_LOG: log('waiter'), ...env });
-    await new Promise((r) => setTimeout(r, 2500)); waiter.child.kill('SIGINT'); queued = await waiter.done;
+    const queue = path.join(p.home, '.ukit', 'uve', 'slots', 'queue'); await until(() => fs.existsSync(queue) && fs.readdirSync(queue).some((n) => n.endsWith('.q'))); waiter.child.kill('SIGINT'); queued = await waiter.done;
     holder.child.kill('SIGTERM'); await holder.done;
   }, 120_000);
   afterAll(() => p?.cleanup());

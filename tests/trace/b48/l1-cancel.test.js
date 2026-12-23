@@ -5,9 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { project, until } from './l1-kit.js';
 
 const H = "import fs from 'node:fs';\nimport { spawn } from 'node:child_process';\nimport { it } from 'vitest';\nconst log = (o) => fs.appendFileSync(process.env.L1_LOG, JSON.stringify({ at: Date.now(), pid: process.pid, ppid: process.ppid, ...o }) + '\\n');\n";
-const SLOW = `${H}it('slow', async () => { const kid = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' }); log({ t: 'slow', kid: kid.pid }); await new Promise(() => {}); }, 90000);\n`;
+const SLOW = `${H}it('slow', async () => { const kid = spawn(process.execPath, ['-e', 'require("node:net").createServer().listen(0)'], { stdio: 'ignore' }); log({ t: 'slow', kid: kid.pid }); await new Promise(() => {}); }, 90000);\n`;
 const QUICK = `${H}it('quick', () => { log({ t: 'quick' }); });\n`;
-const SPAN = `${H}it('span', async () => { log({ t: 'start' }); await new Promise((r) => setTimeout(r, 1500)); log({ t: 'end' }); });\n`;
+// Holds its resource until the other run has started too, or for four seconds if it cannot.
+const SPAN = `${H}it('span', async () => { log({ t: 'start' }); const both = () => fs.readFileSync(process.env.L1_LOG, 'utf8').split('"start"').length > 2; for (let i = 0; i < 160 && !both(); i += 1) await new Promise((r) => setTimeout(r, 25)); log({ t: 'end' }); });\n`;
 const lines = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : []);
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const parsed = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.json')).map((f) => [f, JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))]) : []);

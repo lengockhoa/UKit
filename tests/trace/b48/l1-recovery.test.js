@@ -48,8 +48,8 @@ describe('recovery from processes that died', () => {
     const c = spawn(process.execPath, [CLI, 'run', '--changed', '--json', '--root', p.root], { cwd: p.root, env: { ...process.env, ...p.env }, stdio: 'ignore', detached: true });
     const gone = new Promise((r) => c.on('close', r));
     await until(() => p.segments().length === 2, 90_000); process.kill(-c.pid, 'SIGKILL'); await gone;
-    await new Promise((r) => setTimeout(r, 3000)); // the lock stays held until a helper that outlived the run has given up on it
-    expect(fs.readFileSync(p.pointerFile(), 'utf8')).toBe(before);
+    // The lock stays held until a helper that outlived the run has given up on it; the pointer never moves in that time.
+    for (let i = 0; i < 120; i += 1) { expect(fs.readFileSync(p.pointerFile(), 'utf8')).toBe(before); await new Promise((r) => setTimeout(r, 25)); }
     expect(JSON.parse(before).segment).toBe(`segments/${first}`);
     fs.rmSync(lock);
     expect((await p.plan()).plan.native.reasons).not.toContain('checkpoint-corrupt'); // the last verified state still answers
@@ -106,7 +106,7 @@ describe('recovery from processes that died', () => {
   }, 120_000);
 
   it('UVE:663 UVE:664 UVE:666 a killed coordinator leaves no invented result, no slot and no lock that holds up the next run', async () => {
-    const p = await gated({ [B]: test('w', "import fs from 'node:fs';\nif (fs.existsSync('.ukit/slow')) { fs.writeFileSync('.ukit/started', ''); await new Promise((r) => setTimeout(r, 20_000)); }\n") });
+    const p = await gated({ [B]: test('w', "import fs from 'node:fs';\nif (fs.existsSync('.ukit/slow')) { fs.writeFileSync('.ukit/started', ''); for (let i = 0; i < 400 && fs.existsSync('.ukit/slow'); i += 1) await new Promise((r) => setTimeout(r, 50)); }\n") });
     p.config({ limits: { unit: 1 } }); p.write('.ukit/slow', '');
     const run = p.start(['run', '--changed']); await until(() => fs.existsSync(path.join(p.root, '.ukit/started')), 90_000);
     run.child.kill('SIGKILL'); await run.done; fs.rmSync(path.join(p.root, '.ukit/slow'));

@@ -74,7 +74,7 @@ describe('UVE worker reuse in the shipped runner', () => {
   }, 120_000);
 
   it('UVE:626 UVE:649 UVE:646 UVE:621 without any option the runner itself picks separate processes, so module, global and timer state cannot carry over, and says why', async () => {
-    const timer = "import { it, expect } from 'vitest';\nimport { leak, state } from '../src/leak.js';\nit('starts clean', () => { const s = [...state(), process.getActiveResourcesInfo().filter((x) => x === 'Timeout').length > 5]; leak('module'); leak('global'); for (let i = 0; i < 9; i += 1) setInterval(() => {}, 1e6); expect(s).toEqual([0, 0, false]); });\n";
+    const timer = "import { it, expect } from 'vitest';\nimport { leak, state } from '../src/leak.js';\nit('starts clean', () => { const s = [...state(), process.getActiveResourcesInfo().filter((x) => x === 'Timeout').length > 5]; leak('module'); leak('global'); for (let i = 0; i < 9; i += 1) setTimeout(() => {}, 1e6); expect(s).toEqual([0, 0, false]); });\n";
     const p = await scene({ ...LEAKY, 'tests/a.test.js': timer, 'tests/b.test.js': timer });
     const r = await p.go();
     expect([r.verdict, groups(r)]).toEqual(['PASS', ['a+b']]);
@@ -93,7 +93,7 @@ describe('UVE worker reuse in the shipped runner', () => {
   });
 
   it('UVE:645 no worker, and nothing a test started in it, is still running after a reused run ends', async () => {
-    const helper = "import { appendFileSync } from 'node:fs';\nimport { spawn } from 'node:child_process';\nexport const db = () => { const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e6)'], { stdio: 'ignore' }); appendFileSync(process.env.L1_LOG, `${process.pid} w\\n${c.pid} c\\n`); return 1; };\n";
+    const helper = "import { appendFileSync } from 'node:fs';\nimport { spawn } from 'node:child_process';\nexport const db = () => { const c = spawn(process.execPath, ['-e', 'require(\"node:net\").createServer().listen(0)'], { stdio: 'ignore' }); appendFileSync(process.env.L1_LOG, `${process.pid} w\\n${c.pid} c\\n`); return 1; };\n";
     const p = await scene({ ...SHARED, 'tests/helpers/db.js': helper });
     const r = await p.go('--persistent-workers');
     expect(r.persistentWorkers.reusedBatches).toBe(1);
