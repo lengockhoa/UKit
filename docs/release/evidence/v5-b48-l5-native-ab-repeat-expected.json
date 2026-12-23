@@ -1,0 +1,11 @@
+{
+ "batch": 48,
+ "lane": 5,
+ "topic": "native-ab-repeat",
+ "writtenAt": "2026-12-24",
+ "writtenBefore": "the 45-round neighbour run; this file was committed first",
+ "knownThen": "The run of 2026-12-24 with the program 41cb3adbfe01 met the expectations cold, warm and outcome and MISSED the expectation neighbour: median time of the job 1004 ms beside the native build against 903 ms beside the JavaScript build (11.2% above, at most 10% allowed) in 9 rounds, 835 ms alone with single rounds from 749 to 1240 ms.",
+ "why": "nine rounds do not separate 10% from 11.2% at that spread; one longer run decides",
+ "rounds": 45,
+ "rule": "same project, same installed package, same driver, same limit. The 45-round run decides once: a median at most 10% above confirms the expectation, anything above it is a miss and the rows V5-15:321 and V5-15:331 are opened again. The missed first run stays in the record."
+}
