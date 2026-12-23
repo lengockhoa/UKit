@@ -27,7 +27,7 @@ export function resolveHeavyCap(config = null) {
 // carries no destructive risk, whatever paths and verbs it mentions. Only a total ban counts: one limited to some files or
 // a time ("any file outside src", "until the test fails"), or followed by a write order, is not a read-only brief.
 const BAN_VERB = '(?:edit|modify|writ(?:e|ing)|creat(?:e|ing)|chang(?:e|ing)|delet(?:e|ing)|remov(?:e|ing)|touch|updat(?:e|ing)|renam(?:e|ing)|modifying|prun(?:e|ing)|tick(?:ing)?|(?:re)?classify(?:ing)?|mark(?:ing)?|mov(?:e|ing)|add(?:ing)?|fix(?:ing)?|commit(?:ting)?)';
-const TOTAL_BAN = new RegExp(`(?:\\b(?:do\\s+not|don['’]t|never|must\\s+not|without)\\s+(?:${BAN_VERB}(?:ing)?(?:\\s*,\\s*(?:or\\s+|and\\s+)?|\\s+or\\s+|\\s+and\\s+|\\s+))+(?:any\\s+(?:files?|code)|anything|files?)|\\b${BAN_VERB}\\s+(?:nothing|no\\s+(?:files?|code)))(?=\\s*(?:[.,;:!)\\n]|$))(?!\\s*[,(]?\\s*(?:except|other\\s+than|apart|but|unless|until|before|outside|then)\\b)[^.\\n;]*(?:\\.(?=\\w)[^.\\n;]*)*`, 'gi');
+const TOTAL_BAN = new RegExp(`(?:\\b(?:do\\s+not|don['’]t|never|must\\s+not|without)\\s+(?:${BAN_VERB}(?:ing)?(?:\\s*,\\s*(?:or\\s+|and\\s+)?|\\s+or\\s+|\\s+and\\s+|\\s+))+(?:any\\s+(?:files?|code)|anything|files?)|\\b${BAN_VERB}\\s+(?:nothing|no\\s+(?:files?|code)))(?:\\s+in\\s+(?:the|this)\\s+(?:project|repo(?:sitory)?|codebase|worktree))?(?:\\s+or\\s+(?:the\\s+)?git\\s+state)?(?=\\s*(?:[.,;:!)(\\n]|$))(?!\\s*[,(]?\\s*(?:except|other\\s+than|apart|but|unless|until|before|outside|then)\\b)[^.\\n;]*(?:\\.(?=\\w)[^.\\n;]*)*`, 'gi');
 const WRITE_ORDER = /(?:^|[\n.;:,!]\s*|\b(?:then|and|please|must|should|you\s+to|is\s+to)\s+)[-*\d.)\s]*(?:edit|modify|write|implement|fix|update|refactor|create|change|patch|rewrite|rename|delete|remove|apply|add|append|insert|extend|replace|move|generate|convert|migrate|save)\s+(?!nothing\b|no\b)\S/i;
 // "do not create files" alone still allows editing the ones that exist, so it bans nothing here.
 const BANS_EDIT = /\b(?:edit|modify|writ|chang|touch|updat)/i;
@@ -48,9 +48,11 @@ const GUIDE_FILE = /(?:^|\/)(?:SKILL|AGENTS|CLAUDE)\.md$/;
 const READ_BEFORE = /\b(?:read|follow|load|see|consult|open)(?:\s+(?:the|first))*:?[\s"'`(\[]*$/i;
 // A file the brief only points at ("per docs/spec.md", "require ./contract.js", "node test/m1.js") or forbids ("do not edit
 // docs/spec.md") is not a write target. Naming the same file again as a target still counts.
-const REFERENCE_BEFORE = /\b(?:per|against|according\s+to|(?:described|defined|specified|documented|listed)\s+(?:in|by)|requires?|imports?|match(?:es|ing)?|node|run|see)(?:\s+the)?[\s"'`(\[]*$/i;
-const FORBIDDEN_BEFORE = new RegExp(`\\b(?:do\\s+not|don['’]t|never|must\\s+not|without)\\s+${BAN_VERB}\\b(?:(?!\\b(?:except|outside|other\\s+than|apart|but|unless|until|before|then)\\b)[^;\\n:](?!\\.\\s))*$`, 'i');
-const pointedAt = (before) => REFERENCE_BEFORE.test(before.slice(-60)) || FORBIDDEN_BEFORE.test(before.slice(-240));
+const REFERENCE_BEFORE = /\b(?:per|against|according\s+to|(?:described|defined|specified|documented|listed)\s+(?:in|by)|requires?|imports?|match(?:es|ing)?(?:\s+the(?:\s+\w+)?\s+style\s+(?:of|in))?|node|run|see)(?:\s+the)?[\s"'`(\[]*$/i;
+const FORBIDDEN_BEFORE = new RegExp(`\\b(?:(?:do\\s+not|don['’]t|never|must\\s+not|without)\\s+${BAN_VERB}|no\\s+(?:edits?|changes?)\\s+to)\\b(?:(?!\\b(?:except|outside|other\\s+than|apart|but|unless|until|before|then)\\b)[^;\\n:](?!\\.\\s))*$`, 'i');
+// "Another agent is editing src/a.js at the same time: leave that alone", "npm test fails for an unrelated reason (src/b.js is missing)".
+const ELSEWHERE_BEFORE = /\b(?:(?:another|an?\s+other|the\s+other|a\s+different|other)\s+(?:agent|worker|subagent|writer|session)s?\s+(?:is|are|was|will|has|have|owns?|handles?|edits?|writes?|creates?)\b|(?:fails?|failing)\s+for\s+an?\s+unrelated\s+reason\b)(?:(?!(?:,|\b(?:and|so|then|now|but|while|you)\b)[^.;:\n]*\b(?:edit|fix|update|create|change|write|implement|modify|rewrite)\b)[^.;:\n]|\.(?=\S))*$/i;
+const pointedAt = (before) => REFERENCE_BEFORE.test(before.slice(-60)) || ELSEWHERE_BEFORE.test(before) || FORBIDDEN_BEFORE.test(before.slice(-240));
 const normPath = (p) => String(p).trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+/g, '/').slice(0, 200);
 export function declaredFiles(input = {}, text = '') {
   const explicit = [input.files, input.target_files, input.ukit_files].find((x) => Array.isArray(x) && x.length);

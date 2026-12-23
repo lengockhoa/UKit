@@ -91,4 +91,20 @@ describe('worktree workers named only in the brief', () => {
     say(stop); say(stop);
     expect(say(stop)).toMatch(/CIRCUIT BREAKER/); expect(readActiveExhaustedBreaker({ projectRoot: c.projectRoot, payload })).not.toBeNull();
   });
+  it('two parallel writers are both admitted when one brief only says the other file belongs to another agent', async () => {
+    const live = JSON.parse(fs.readFileSync(new URL('../../../docs/release/evidence/v5-b48-l3-routing.json', import.meta.url), 'utf8')).run.timeline;
+    const sent = (re) => live.find((x) => x.agent && re.test(x.description)).prompt;
+    const [pages, m2, root, look, review] = [/Repair offset/, /Create src\/m2/, /Root-cause/, /List users/, /Review pages/].map(sent);
+    expect(pages).toMatch(/Another agent is creating `?src\/m2\.js/i);
+    expect(declaredFiles({}, m2)).toEqual(['src/m2.js']); expect(declaredFiles({}, pages)).toContain('src/pages.js'); expect(declaredFiles({}, pages)).not.toContain('src/m2.js');
+    for (const p of [root, look, review]) expect(declaredFiles({}, p)).toEqual([]);
+    const c = await project(1);
+    expect(await start(c, 'pages', pages)).toBeNull(); expect(await start(c, 'm2', m2)).toBeNull();
+    expect(await start(c, 'm2-again', m2)).toMatch(/^File src\/m2\.js is being written by running dispatch m2;/);
+  });
+  it('an order to write still counts next to a word about another agent, and a partial ban is no total ban', () => {
+    for (const text of ['Another agent wrote the plan. Edit src/a.js.', 'Another agent is done, now fix src/a.js.', 'The other worker has finished and you should update src/a.js', 'npm test fails for an unrelated reason. Fix src/a.js.',
+      'Do not edit any file in the project except src/a.js, and fix it.', 'Another agent is editing src/a.js at the same time: leave that alone. Later update src/a.js.']) expect(declaredFiles({}, text), text).toEqual(['src/a.js']);
+    expect(declaredFiles({}, 'Another agent is editing src/b.js and src/c.js. Fix src/a.js.')).toEqual(['src/a.js']);
+  });
 });
