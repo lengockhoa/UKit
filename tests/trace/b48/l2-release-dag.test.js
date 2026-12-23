@@ -44,6 +44,16 @@ describe.skipIf(process.platform === 'win32')('UVE part 2: independent release p
     const [dead] = partners('Dead-code check');
     expect(dead).toEqual(expect.arrayContaining([expect.stringMatching(/^(Test design audit|Rendered instructions|Live documentation preflight|Skill audit)/)]));
   });
+  it('UVE-P2:L351 different kinds of release work run at the same time, never more than the four allowed, and the total is far below one after the other', () => {
+    const kind = (l) => (/^Core test suite/.test(l) ? 'verification' : /^(Artifact smoke)/.test(l) ? 'build' : /^Local package/.test(l) ? 'package' : 'static');
+    const pairs = new Set(phases.flatMap((p) => { const [a, b] = span(p); return phases.filter((q) => q !== p && span(q)[0] < b && a < span(q)[1]).map((q) => [kind(p.label), kind(q.label)].sort().join('+')); }));
+    expect([...pairs].filter((x) => new Set(x.split('+')).size === 2).length).toBeGreaterThanOrEqual(2);
+    for (const k of ['verification', 'build', 'package', 'static']) expect([...pairs].some((x) => x.split('+').includes(k)), k).toBe(true);
+    const at = phases.map((p) => phases.filter((q) => span(q)[0] <= span(p)[0] && span(p)[0] < span(q)[1]).length);
+    expect(Math.max(...at)).toBeGreaterThanOrEqual(2); expect(Math.max(...at)).toBeLessThanOrEqual(4);
+    const sum = phases.reduce((n, p) => n + span(p)[1] - span(p)[0], 0); const whole = Math.max(...phases.map((p) => span(p)[1])) - Math.min(...phases.map((p) => span(p)[0]));
+    expect(whole).toBeLessThan(sum / 1.5);
+  });
   it('UVE-P2:L357 package preparation: the pack dry-run does not wait for the test lanes to finish', () => {
     expect(partners('Local package dry-run')[0].length).toBeGreaterThan(0);
   });

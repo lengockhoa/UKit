@@ -38,6 +38,17 @@ describe('the semantic analyzer on realistic changes, live', () => {
       expect(x.added).toEqual(expect.arrayContaining(truth));
     }
   }, 120_000);
+
+  it('UVE-P2:L076 the examples are realistic: eight different one-line edits of eight working source files, each breaking real tests of a suite that was green, each asked live at least three times', () => {
+    expect(failingNow(shop)).toEqual([]);
+    expect(new Set(SCENARIOS.map((s) => s.file)).size).toBe(8);
+    for (const s of SCENARIOS) {
+      const file = path.join(shop.root, s.file); const was = fs.readFileSync(file, 'utf8'); const undo = applyScenario(shop, s);
+      try { expect(fs.readFileSync(file, 'utf8'), s.id).toBe(was.replace(s.from, () => s.to)); expect(s.to, s.id).not.toBe(s.from); expect(s.to, s.id).not.toContain('\n'); expect(failingNow(shop).length, s.id).toBeGreaterThan(0); } finally { undo(); }
+      expect(fs.readFileSync(file, 'utf8'), s.id).toBe(was);
+      const live = ev.rows.find((r) => r.id === s.id).runs; expect(live.length, s.id).toBeGreaterThanOrEqual(3); expect(live.every((x) => x.calls.length > 0 && x.modelId), s.id).toBe(true);
+    }
+  }, 240_000);
 });
 
 describe('what the evaluation reports', () => {

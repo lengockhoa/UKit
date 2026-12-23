@@ -818,7 +818,11 @@
     "r796": "test:tests/trace/b48/l1-lean-inventory.test.js#UVE:451 lists worktrees and recursive copies with their line, not the",
     "r797": "test:tests/trace/b48/l1-lean-inventory.test.js#UVE:451 judges the paths that make or copy a tree, each found by the s",
     "r798": "test:tests/trace/b48/l1-lean-inventory.test.js#UVE:452 finds a copied function under another name, spacing and commen",
-    "r799": "test:tests/trace/b48/l1-lean-inventory.test.js#UVE:452 names the copied discovery rules and staleness checks, and the"
+    "r799": "test:tests/trace/b48/l1-lean-inventory.test.js#UVE:452 names the copied discovery rules and staleness checks, and the",
+    "r800": "test:tests/trace/b48/l2-parent-obligations.test.js#UVE:019 the timing and benchmark figures in the UVE document are the recorded ones, with what they do not show",
+    "r801": "test:tests/trace/b48/l2-parent-obligations.test.js#UVE:019 the recovery and measured-run figures are the recorded ones, and the runs without a record claim nothing",
+    "r802": "test:tests/trace/b48/l2-parent-obligations.test.js#UVE:019 no other sentence of the document gives a time or a saving than the ones checked here",
+    "r803": "test:tests/trace/b48/l2-parent-obligations.test.js#UVE:019 correctness decides, not speed: one missed failure closes the gate however much time the selection saves"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -839,7 +843,7 @@
     {"id":"016","textSha":"d53ef60a0bb089bb","status":"done","evidence":["r453","r448","r1","r195","r196"],"gap":""},
     {"id":"017","textSha":"a1e04cc82d7db043","status":"done","evidence":["r454","r376","r1","r195","r196"],"gap":""},
     {"id":"018","textSha":"8e7c1db9e0d92b29","status":"partial","evidence":["r1","r195","r196"],"gap":"No check that the Director rather than UVE makes the implementation decision in a real session; UVE only returns a plan and results."},
-    {"id":"019","textSha":"8792847e322d0452","status":"partial","evidence":["r1","r195","r196"],"gap":"A priority for the whole work; the benchmark report states that its own 10-minute goal was not met, but no check covers every published speed claim."},
+    {"id":"019","textSha":"8792847e322d0452","status":"done","evidence":["r800","r801","r802","r803","r1","r195","r196"],"gap":""},
     {"id":"020","textSha":"03c0efd7cbdbdf9e","status":"partial","evidence":["r1","r195","r196"],"gap":"Decided at the end of the release: needs the published package and the final gates."},
     {"id":"021","textSha":"7f2fedcbc5490d55","status":"partial","evidence":["r292"],"gap":"The record of the repository as it was (docs/release/evidence/v5-b48-l1-baseline.json) was made afterwards from commit 21ec6d0d, the parent of the first UVE commit 7af614c9 that followed it by an hour. No design or audit document with an earlier date shows that the repository was inspected before the structure was chosen; that cannot be made up for now."},
     {"id":"022","textSha":"3a2e714689a31d17","status":"partial","evidence":["r292"],"gap":"Version, package identity and release process at the start are recorded and checked (docs/release/evidence/v5-b48-l1-baseline.json, l1-baseline.test.js). Which branches were active at that time was not written down, and today's branch list does not show it."},

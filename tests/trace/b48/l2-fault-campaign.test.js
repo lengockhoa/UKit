@@ -108,6 +108,12 @@ describe.skipIf(!NATIVE)('UVE part 2: intelligent selection against the full sui
     expect(narrow.reduce((s, r) => s + r.selMs, 0)).toBeLessThan(narrow.reduce((s, r) => s + r.fullMs, 0)); // measured wall time
   });
 
+  it('UVE-P2:L147 all sixteen kinds of fault were planted: sixteen different real edits, each of which makes the full suite fail', () => {
+    expect(Object.keys(R)).toHaveLength(16); expect(Object.keys(R)).toEqual(Object.keys(FAULTS));
+    const edits = Object.values(FAULTS).map(([file, mutate]) => { const was = PRODUCT[file]; const now = mutate(was); expect(now, file).not.toBe(was); return `${file}\n${now}`; });
+    expect(new Set(edits).size).toBe(16);
+    for (const [k, r] of Object.entries(R)) { expect([k, r.full.verdict]).toEqual([k, 'FAIL']); expect(r.failing.length, k).toBeGreaterThan(0); }
+  });
   it('UVE-P2:L148 a wrong arithmetic result is caught, with the workflows built on it', () => caught('arithmetic'));
   it('UVE-P2:L149 an inverted conditional is caught', () => caught('conditional'));
   it('UVE-P2:L150 a missing null check is caught', () => caught('nullCheck'));

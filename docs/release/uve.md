@@ -61,13 +61,12 @@ writer could have written), no pass/fail fields in the segment, no stray lock/tm
 Recovery never produced a `provenUnaffected` entry or test results (`evidence = {testResults:null, source:'graph-state-only'}`) in any run.
 
 Stale owner lock (req 667). Before the fix, a SIGKILLed owner's `checkpoint-<id>.lock` made recovery wait for the 10 s age timeout
-(measured 10.35 s, 7 attempts, native, 300 files: `recovery-stale-lock-native-2026-12-07.json`, kept as the "before" artifact; the interim JS-only run
-also measured native at 10.01 s). The lock now records `{pid, host, token, at}` in both engines, readable by each other (token = linux boot id + `/proc`
+(measured 10.35 s, 7 attempts, native, 300 files: `recovery-stale-lock-native-2026-12-07.json`, kept as the "before" artifact). The lock now records `{pid, host, token, at}` in both engines, readable by each other (token = linux boot id + `/proc`
 starttime, unix other `ps -o lstart`; no token / no probe on win32). A lock is reclaimed at once only when its owner is provably gone: same host and
 `kill(pid,0)` gives ESRCH, or the pid is alive but its start token differs (pid reuse). Unknown / alive / other host / legacy lock without host / win32 => the
 10 s age timeout stays as fallback. Native (`OwnerLock::acquire` in `native/crates/ukit-core/src/impact.rs`) probes via `extern "C" kill/gethostname`
 (libc was not a direct dependency; no new crate added) and has 5 Rust unit tests (`impact::tests::lock_owner`); full `cargo test --locked` passes (33 tests).
-Scenario (e) (`dead-owner-lock-reclaim`, dead pid, 5000 files, same raw artifact): **JS twin 181 ms, native 145 ms, 1 attempt each** (native was 10.01 s before the port).
+Scenario (e) (`dead-owner-lock-reclaim`, dead pid, 5000 files, same raw artifact): **JS twin 181 ms, native 145 ms, 1 attempt each** (against 10.35 s in the "before" artifact, measured with 300 files).
 All 8 prebuilds were rebuilt with `build-all-local.mjs` (no `--only`; zig from Homebrew, cargo-zigbuild for linux, cargo-xwin for win32, native x86_64 build for darwin-x64, all rustup targets already installed) and placed with `collect-prebuilds.mjs --from`
 (manifest digests and SHA256SUMS rewritten by that script, `--verify` clean, 0 failures). Only darwin-arm64 was executed here (bench, native `--handshake` of darwin-x64 also run); the linux and win32 binaries are cross-built and
 never executed on this host, so their lock-reclaim behaviour is covered by the shared Rust unit tests on macOS only, and win32 has no pid probe (timeout fallback) by design. The leftover lock is timing-dependent:
@@ -111,6 +110,7 @@ Raw wall seconds per core batch. Every batch exited rc=1 in this worktree becaus
 | after, cold history (size heuristic) | 56 s | 99 s | 71 s | 108 s | 108 s |
 | after, with recorded history | 20 s | 73 s | 99 s | 83 s | 99 s |
 
+No raw record of these runs was kept, so the table is history and not a claim about speed.
 Not demonstrated: a before/after comparison on a green full suite. The bail truncation hides the balance
 improvement, so no speedup is claimed. Re-measure on a clean candidate with `yarn release:verify`.
 Failing files seen before: 14 distinct; after: 13 distinct (the verify-release step-order test, fixed here, was one of them).
@@ -218,6 +218,7 @@ opens only when the entry for the platform it runs on is open (a record without 
   test-discovery-config) is covered on each platform. **`gate.json` is OPEN on all 5 platforms**, with `superseded: []`. No declaration was needed: the pre-fix misses are no longer
   counted because of the rulesHash change, not because a rule retired them. Detected counts vary by platform, because a mutation counts as detected only when a selected test fails on that platform.
   This proves selection recall on these 24 seeded mutations per platform. The measured time saving is in the next item.
+  Note, 2026-12-23: the selection rules changed after this run, so these comparisons no longer count. The gate is closed until they are recorded again, and every test runs.
 - **Measured run with the gate open** (2026-12-10, `uve-evidence/measured-run-2026-12-10.json`, darwin-arm64, 10 CPUs, one worktree, sequential). Command:
   `test-batches.mjs run --changed --since HEAD~1`. Run 1 makes a one-line comment edit in the leaf module `src/bug/triageBug.js`. It is the first run after the index
   build, so native impact is uncertain and all 1239 runnable files execute (3 cached): 18320 passed, PASS, 1829 s wall, and the native impact checkpoint is committed.

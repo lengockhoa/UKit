@@ -48,7 +48,7 @@ function makeProject(dir) {
 beforeAll(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'b22-upd-'));
   const home = path.join(tmp, 'home'); fs.mkdirSync(home);
-  env = { ...process.env, HOME: home, USERPROFILE: home, CI: '1' };
+  env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), CI: '1' };
   delete env.CLAUDE_PROJECT_DIR;
   proj = path.join(tmp, 'proj'); fresh = path.join(tmp, 'fresh');
   makeProject(proj); makeProject(fresh);
