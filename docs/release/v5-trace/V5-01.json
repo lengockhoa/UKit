@@ -581,7 +581,10 @@
     "r567": "test:tests/trace/b48/l5-admission-live.test.js#V5-01:259 V5-01:411 only a review that showed a real Codex session counts as live; a stand",
     "r568": "test:tests/trace/b48/l5-admission-live.test.js#V5-01:387 V5-01:388 V5-01:411 V5-01:434 V5-01:442 V5-01:455 the owner report keeps the live run apart from the replay, takes each ",
     "r569": "test:tests/trace/b48/l5-admission-live.test.js#V5-01:413 V5-01:427 host, mode, configuration and permission limits and the elapsed time o",
-    "r570": "test:tests/trace/b48/l5-admission-live.test.js#V5-01:421 V5-01:422 V5-01:442 V5-01:443 from the command to dispatch, checks and closure: each binding require"
+    "r570": "test:tests/trace/b48/l5-admission-live.test.js#V5-01:421 V5-01:422 V5-01:442 V5-01:443 from the command to dispatch, checks and closure: each binding require",
+    "r571": "test:tests/trace/b48/l5-dependents.test.js#V5-01:255 every test that depends on a changed file",
+    "r572": "doc:docs/release/evidence/v5-b48-l5-dependents.json",
+    "r573": "test:tests/trace/b48/l5-dependents.test.js#V5-01:458 the run kept failure"
   },
   "requirements": [
     {"id":"001","textSha":"55c5d8b5d8842734","status":"done","evidence":["r534","r1","r2","r386","r381"],"gap":""},
@@ -838,7 +841,7 @@
     {"id":"252","textSha":"cb8cb9feed187b92","status":"done","evidence":["r2","r334","r335"],"gap":""},
     {"id":"253","textSha":"c8ac2168b1949cfa","status":"done","evidence":["r564","r561","r562","r4"],"gap":""},
     {"id":"254","textSha":"296473a017c944ac","status":"done","evidence":["r563","r561","r562","r4"],"gap":""},
-    {"id":"255","textSha":"a15af635c342a8d0","status":"partial","evidence":["r4"],"gap":"needs a real installed /ukit:sol-review run in a disposable consumer on a live host with captured host version; only source-level fixtures exist"},
+    {"id":"255","textSha":"a15af635c342a8d0","status":"done","evidence":["r571","r572","r4"],"gap":""},
     {"id":"256","textSha":"a02634bd43d96f78","status":"done","evidence":["r54","r18"],"gap":""},
     {"id":"257","textSha":"8f394fdc5992904d","status":"done","evidence":["r174"],"gap":""},
     {"id":"258","textSha":"20402b2fb59750db","status":"done","evidence":["r564","r561","r562","r4"],"gap":""},
@@ -1041,7 +1044,7 @@
     {"id":"455","textSha":"147dce165277b359","status":"done","evidence":["r568","r561","r562","r4"],"gap":""},
     {"id":"456","textSha":"bc7265907c2c44ed","status":"done","evidence":["r546","r548","r547","r4"],"gap":""},
     {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r519","r508","r509","r4"],"gap":""},
-    {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":["r4"],"gap":"no integrated V5-01 journey through normal entry points with recorded environment/result"},
+    {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":["r4","r573","r572"],"gap":"failure, compatibility, migration and consumer coverage passed on commit 3b6e0dfeb, and the installed package passed on macOS and Linux; no Windows run (win32-x64, win32-arm64) exists on the current native programs"},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r271"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"partial","evidence":["r4"],"gap":"no integrated V5-01 journey through normal entry points with recorded environment/result"},
     {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r493","r4","r381","r387"],"gap":""},
@@ -1070,7 +1073,7 @@
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r4","r354","r352"],"gap":""},
     {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r4","r356","r352"],"gap":""},
     {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r281"],"gap":""},
-    {"id":"487","textSha":"16cf56c338b400da","status":"partial","evidence":["r563","r561","r562","r4"],"gap":"waits for V5-01:255: the recorded regression run of every test that names a changed file"},
+    {"id":"487","textSha":"16cf56c338b400da","status":"done","evidence":["r571","r572","r563","r561","r562","r4"],"gap":""},
     {"id":"488","textSha":"c0dd8fbc19574ad4","status":"done","evidence":["r282"],"gap":""},
     {"id":"489","textSha":"c4d067b21ce4fbdc","status":"done","evidence":["r283"],"gap":""},
     {"id":"490","textSha":"b7e9f8c51eb98371","status":"done","evidence":["r284"],"gap":""},
