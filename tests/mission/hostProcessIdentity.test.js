@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
-import { processIdentity, processLiveness } from '../../template_project/.claude/ukit/runtime/mission/hostproc.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { processIdentity, processLiveness, procProbe } from '../../template_project/.claude/ukit/runtime/mission/hostproc.mjs';
 import { goalStatus, jobStart, jobLiveness, reconcileJobs } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
@@ -56,5 +59,28 @@ describe('job start/status/reconcile with pid', () => {
     expect(rec.filter((j) => j.settled).map((j) => j.taskId).sort()).toEqual(['dead', 'reused']);
     const st = Object.fromEntries(goalStatus(c.projectRoot, c.missionId, c.sessionKey).jobs.map((j) => [j.taskId, j.status]));
     expect(st).toEqual({ alive: 'running', reused: 'failed', dead: 'failed', nopid: 'running' });
+  });
+
+  it('without a POSIX ps (Alpine BusyBox) the start time comes from /proc; an ended, unreaped or unreadable process is not called alive', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-proc-')); const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true }); fs.writeFileSync(path.join(root, rel), text); };
+    const stat = (pid, state, ticks) => put(`${pid}/stat`, `${pid} (odd) S 9 name) ${state} ${Array(18).fill(1).join(' ')} ${ticks} 0 0\n`);
+    try {
+      expect(procProbe(41, root)).toBe(null); // no /proc here: the caller keeps its own answer
+      put('sys/kernel/random/boot_id', 'abcdef01-2222\n'); put('self/stat', 'x'); stat(41, 'S', 777); stat(42, 'Z', 778); put('43/stat', 'garbage');
+      const probe = (pid) => procProbe(pid, root); const id = processIdentity(41, { probe });
+      expect(id).toEqual({ pid: 41, start: 'proc:abcdef01:777', status: 'verified' }); expect(processLiveness(id, { probe })).toBe('alive');
+      expect([probe(42), probe(43), probe(44)]).toEqual([{ exists: false, start: null }, { exists: null, start: null }, { exists: false, start: null }]);
+      stat(41, 'S', 900); expect(processLiveness(id, { probe })).toBe('reused');
+      expect(processLiveness({ pid: 41, start: 'Wed Dec 23 07:00:01 2026', status: 'verified' }, { probe })).toBe('unknown'); // recorded by ps, asked through /proc
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it.skipIf(process.platform === 'win32')('a ps that refuses the option is not proof that the process ended', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bb-')); fs.writeFileSync(path.join(dir, 'ps'), '#!/bin/sh\necho "ps: unrecognized option: p" >&2\nexit 1\n', { mode: 0o755 });
+    const before = process.env.PATH; process.env.PATH = `${dir}:${before}`;
+    try {
+      const recorded = { pid: process.pid, start: 'Wed Dec 23 07:00:01 2026', status: 'verified' }; expect(processLiveness(recorded)).toBe('unknown');
+      const own = processIdentity(process.pid); if (process.platform === 'linux') { expect(own.start).toMatch(/^proc:/); expect(processLiveness(own)).toBe('alive'); } else expect(own).toEqual({ pid: process.pid, start: null, status: 'unknown' });
+    } finally { process.env.PATH = before; fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });

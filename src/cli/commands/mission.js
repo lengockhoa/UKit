@@ -334,7 +334,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     const rejected = flag(args, '--rejected') === true; const scope = flag(args, '--scope');
     const str = (v) => (typeof v === 'string' ? v : '');
     const taskId = str(flag(args, '--task')); const reqId = str(flag(args, '--req')); const files = str(flag(args, '--files')).split(',').filter(Boolean);
-    done(await plan.recordDecision({ ...ctx, id: args[0], decision: args.slice(1).join(' '), scope: str(scope), rejected, taskId, reqId, files }), `decision ${args[0]} recorded`);
+    done(await plan.recordDecision({ ...ctx, id: args[0], decision: args.slice(1).join(' '), scope: str(scope), rejected, taskId, reqId, files, decisionScope: await load(projectRoot, 'decision-scope.mjs') }), `decision ${args[0]} recorded`);
     return;
   }
   if (sub === 'grant') {

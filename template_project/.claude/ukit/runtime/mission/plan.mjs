@@ -24,7 +24,7 @@
 //        receipt are keyed on id+attempt (racing duplicates collapse to one); the intent records the candidate it was made
 //        on and, for a session caller, its producer {session, generation?} (receipt: receiptBy).
 //   recordDecision({..., id, decision, scope?, rejected?, taskId?, reqId?, candidate?})   scoped decisions incl. rejected (binds the task revision)
-//   decisionValidity({projectRoot, missionId}) -> [{id, valid, reasons}]   stale after candidate / task-revision / requirement change
+//   decisionValidity({projectRoot, missionId, decisionScope?}) -> [{id, valid, reasons}]   stale after candidate / task-revision / requirement change
 //        experiments; bound to the task/requirement it serves and the candidate it was made on (default: current), so a
 //        later candidate change marks it stale (read-time) instead of silently reusing it.
 //   recordRelease({..., version, tag?, gitHead?, gitTags?, integrity?, candidate?, verifiedRef?, consumerRef?})   idempotent per version+tag;
@@ -77,7 +77,6 @@ import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
 import { ROLES, selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
 import { loadGraph, taskRevision } from './graph.mjs';
-import { expansionOf, scopeOf } from './decision-scope.mjs';
 
 export const PLAN_VERSION = 1;
 export const DEFAULT_MAX_JOB_ATTEMPTS = 2;
@@ -304,7 +303,7 @@ export async function confirmMutation({ projectRoot, missionId, id, outcome, ref
   }
   return { ok: Boolean(r?.ok), reason: r?.reason };
 }
-export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false, taskId = '', reqId = '', candidate, files = [], sessionKey = null, controllerGeneration = null } = {}) {
+export async function recordDecision({ projectRoot, missionId, id, decision, scope = '', rejected = false, taskId = '', reqId = '', candidate, files = [], decisionScope = null, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !decision) return { ok: false, reason: 'invalid' };
   // V5-12/V5-04: a decision whose validity depends on the task, requirement and candidate names them.
@@ -318,13 +317,16 @@ export async function recordDecision({ projectRoot, missionId, id, decision, sco
   if (boundTask) { try { const g = await loadGraph({ projectRoot, missionId }); const t = g.state.tasks[boundTask]; if (t) taskRev = taskRevision(t); } catch { /* unbound */ } }
   // The files a change was chosen for: recording it again without naming them reassesses the same ones.
   const over = files.length ? files : (prev?.basis?.files || []).map((f) => f.file);
-  const basis = over.length ? await scopeOf({ projectRoot, files: over, plan: cur }) : null;
+  // `decisionScope` is the ./decision-scope.mjs module, handed in by the caller: it reads the code index (and so the index settings),
+  // which this module must not do itself. Without it named files are refused and an earlier basis is kept as it was.
+  if (files.length && !decisionScope) return { ok: false, reason: 'scope-reader-missing' };
+  const basis = over.length ? (decisionScope ? await decisionScope.scopeOf({ projectRoot, files: over, plan: cur }) : prev.basis) : null;
   if (basis?.error) return { ok: false, reason: basis.error };
   return emit(projectRoot, missionId, 'decision.record', { id: clean(id, 60), decision: clean(decision, 400), scope: clean(scope, 240), rejected: rejected === true, ...(taskId ? { taskId: clean(taskId, 40) } : {}), ...(reqId ? { reqId: clean(reqId, 40) } : {}), ...(cand ? { candidate: cand } : {}), ...(taskRev ? { taskRev } : {}), ...(basis ? { basis } : {}) });
 }
 // Validity of every decision against the CURRENT candidate, task revision and requirement (the inputs its validity depends on).
 // -> [{id, valid, reasons: ['candidate-changed'|'task-revised'|'task-cancelled'|'requirement-not-live'|'callers-added: ...'|'behavior-added: ...'|'authority-widened: ...']}]
-export async function decisionValidity({ projectRoot, missionId } = {}) {
+export async function decisionValidity({ projectRoot, missionId, decisionScope = null } = {}) {
   const st = readPlan(projectRoot, missionId);
   if (!st) return [];
   let g = null;
@@ -338,7 +340,7 @@ export async function decisionValidity({ projectRoot, missionId } = {}) {
     if (t && t.status === 'cancelled') reasons.push('task-cancelled');
     const r = d.reqId ? g?.state.reqs[d.reqId] : null;
     if (d.reqId && g && Object.keys(g.state.reqs).length && (!r || (r.status !== 'active' && r.status !== 'conflict'))) reasons.push('requirement-not-live');
-    if (!d.rejected) reasons.push(...await expansionOf({ projectRoot, decision: d, plan: st, cache }));
+    if (!d.rejected && decisionScope) reasons.push(...await decisionScope.expansionOf({ projectRoot, decision: d, plan: st, cache }));
     out.push({ id: d.id, valid: reasons.length === 0, reasons });
   }
   return out;

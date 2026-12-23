@@ -13,6 +13,7 @@ import { isLiveReq, loadGraph, revisionStale, taskRevision } from './graph.mjs';
 import { getPrompt, listPrompts, masterBindings, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
 import { decisionValidity, readPlan, standingOwnerStop } from './plan.mjs';
+import * as decisionScope from './decision-scope.mjs';
 import { appendEvent, missionDir, readActive, readEvents, readEventsOfKinds, readJsonl } from './store.mjs';
 import { guardController } from './controller.mjs';
 import { listMaterials } from './materials.mjs';
@@ -254,7 +255,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     rep.ownerStop = standingOwnerStop(listPrompts(projectRoot, mid));
     // A goal left stopped without a standing journal STOP (e.g. a resume prompt whose goal.resume never landed) is still open.
     rep.goalStopped = gs?.stopped && !rep.ownerStop ? { goalId: gs.goalId, ts: gs.stopped.ts } : null;
-    const sd = (await decisionValidity({ projectRoot, missionId: mid })).filter((d) => !d.valid);
+    const sd = (await decisionValidity({ projectRoot, missionId: mid, decisionScope })).filter((d) => !d.valid);
     if (sd.length) rep.staleDecisions = sd; // advisory: decisions whose task/requirement/candidate changed must be re-decided
     rep.blockers = (plan?.blockers || []).map((b) => ({ id: b.id, cause: b.cause }));
     // V5-09: each remaining blocker is named with its actual cause and the safe resume trigger (its prerequisite).
