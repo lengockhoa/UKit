@@ -13,7 +13,9 @@ never linked into `ukit-native`). Single machine, single run per size (bench med
   Since the ops below exist, its proof is one input of `select`, which gives every test its class.
 - **One kernel decides, JavaScript applies.** `select` classifies every test, stored passes included: it walks the reverse
   dependencies from the changed files, opens the evidence store itself and checks key, signature, age, schema and project.
-  `schedule` turns ranked tests, their recorded cost and the resource limits into the executable batches of the run. `judge` turns
+  `schedule` turns ranked tests, their recorded cost and the resource limits into the executable batches of the run. Among
+  tests of equal priority the longest chain starts first; a chain is one file, or all files of one exclusive resource, which can
+  only run one after another. Each batch takes one link of a chain and fills the other lanes with free files. `judge` turns
   what the batches reported into the counts, the verdict and the receipt per file. `uve.mjs` and `test-batches.mjs` collect the
   facts, call the op and use its answer; `tests/consistency/kernelArchitectureGate.test.js` rejects a version that does not.
 - **No API-based early cutoff for tests.** While the index is refreshed, rows that parse equal leave what is derived from them
@@ -94,7 +96,11 @@ Not added as a dependency.
   without the native file too; generated runs compare both, and the summary names the one that answered.
 - **Stores of sibling worktrees.** A linked git worktree has the project identity of its repository. `select` reads the evidence
   stores of the other worktrees too, and accepts a pass from one of them only under the same key, signature, age, schema and
-  project checks. It never writes there. Two sessions that plan at the same moment share one index build, not the plan itself.
+  project checks. It never writes there.
+- **Sessions of one worktree that ask at the same moment.** They share one index build and one run of `impact` and `select`
+  when program, request and rules are the same (`uve-inflight.mjs`). The answer is signed with the per-user key, and the waiting
+  session takes it only when nothing the program reads changed since the first session asked; otherwise it asks for itself.
+  Each session builds its own plan from the answer. Sessions in different worktrees do not share runs.
 - **No stored reverse index.** `impact` and `select` build the reverse adjacency from the edges of the request and query it from
   the changed files, so a test the query does not return is never examined for reachability. The planner needs all import rows
   anyway for the evidence keys, and the edges travel with each request. An index the kernel would keep and update between

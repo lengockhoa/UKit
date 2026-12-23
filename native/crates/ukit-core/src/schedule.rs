@@ -6,14 +6,16 @@
 //! than one), cases per batch (`caseCap` of a file), predicted peak memory
 //! (`memoryMb`), workers side by side, and resources only so many files may
 //! use at the same time (`shared`). Priorities: `tier` (0 = failed last time
-//! ... 5 = nothing known) and `rank` (place in the order of the plan).
+//! ... 5 = nothing known) and `rank` (place in the order of the plan). Among
+//! equals the longest chain starts first: a chain is one file, or all files
+//! of one exclusive resource, because those can only run one after another.
 //!
 //! It never drops a file: each one is in exactly one batch, or its cases are
 //! spread over consecutive parts. `planBatches` in test-batches.mjs answers
 //! the same request where no native binary runs; parity tests compare both.
 
 use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -22,6 +24,9 @@ use crate::protocol::{error, PROTOCOL_VERSION};
 
 pub const MAX_FILES: usize = 200_000;
 const MAX_WORKERS: usize = 1024;
+/// About what one more test process costs. Below that much gain the files of an
+/// exclusive resource stay in the batch of the others.
+const EXTRA_PROCESS_MS: f64 = 2000.0;
 /// The tier of a file nothing is known about; lower runs earlier.
 const REST: u32 = 5;
 
@@ -124,6 +129,17 @@ struct Batch {
     ms: f64,
     mems: Vec<f64>,
     ests: Vec<f64>,
+    /// The longest chain that starts with this batch.
+    chain: f64,
+}
+
+/// What is placed at once: a file, or short files of one chain in a row.
+struct Link {
+    files: Vec<(usize, f64)>,
+    /// Which exclusive resource the files hold; `None` for a free file.
+    holds: Option<usize>,
+    /// This link and everything of its chain after it.
+    chain: f64,
 }
 
 /// JavaScript orders strings by UTF-16 unit; both planners must agree.
@@ -252,8 +268,73 @@ impl Planner<'_> {
             })
             .collect()
     }
-    /// Files of similar length together, so the long ones run side by side
-    /// and all lanes of a batch end at about the same time.
+    /// The exclusive resource of each file of the pool, where at least two of
+    /// them hold it. Resources with a file in common count as one.
+    fn holders(&self, pool: &[(usize, f64)]) -> Vec<Option<usize>> {
+        let mut held: Vec<Option<usize>> = vec![None; pool.len()];
+        for (r, s) in self.req.shared.iter().enumerate().filter(|(_, s)| s.most == 1) {
+            let users: Vec<usize> =
+                (0..pool.len()).filter(|&k| s.prefixes.iter().any(|p| self.file(pool[k].0).file.starts_with(p.as_str()))).collect();
+            if users.len() < 2 {
+                continue;
+            }
+            let joined: HashSet<usize> = users.iter().filter_map(|&k| held[k]).collect();
+            for h in held.iter_mut() {
+                if h.map_or(false, |x| joined.contains(&x)) {
+                    *h = Some(r);
+                }
+            }
+            for k in users {
+                held[k] = Some(r);
+            }
+        }
+        held
+    }
+    /// The pool as links, the longest chain first. `lane`: a lane with less
+    /// work than this is not worth a batch, so short files of a chain are
+    /// joined up to it.
+    fn links(&self, pool: &[(usize, f64)], lane: f64) -> VecDeque<Link> {
+        let mut held = self.holders(pool);
+        let free: f64 = pool.iter().zip(&held).filter(|(_, h)| h.is_none()).fold(0.0, |sum, (f, _)| sum + f.1);
+        if free - free / self.w as f64 <= EXTRA_PROCESS_MS {
+            held.iter_mut().for_each(|h| *h = None);
+        }
+        let mut out: Vec<Link> = Vec::new();
+        let mut last: HashMap<usize, (usize, Batch)> = HashMap::new();
+        for (&(i, ms), &holds) in pool.iter().zip(&held) {
+            if let Some((at, b)) = holds.and_then(|h| last.get_mut(&h)) {
+                if b.ms < lane && self.fits(b, self.file(i)) {
+                    out[*at].files.push((i, ms));
+                    self.add(b, i, Some(ms));
+                    continue;
+                }
+            }
+            if let Some(h) = holds {
+                let mut b = self.open(self.file(i));
+                self.add(&mut b, i, Some(ms));
+                last.insert(h, (out.len(), b));
+            }
+            out.push(Link { files: vec![(i, ms)], holds, chain: 0.0 });
+        }
+        let mut rest: HashMap<usize, f64> = HashMap::new();
+        for l in out.iter_mut().rev() {
+            let own = l.files.iter().fold(0.0, |sum, f| sum + f.1);
+            l.chain = match l.holds {
+                None => own,
+                Some(h) => {
+                    let sum = rest.entry(h).or_insert(0.0);
+                    *sum += own;
+                    *sum
+                }
+            };
+        }
+        out.sort_by(|a, b| number(b.chain, a.chain));
+        out.into()
+    }
+    /// Batches run one after another, so a batch costs its fullest lane. The
+    /// longest chain leads each batch; files of similar length fill the other
+    /// lanes, so all lanes end at about the same time. Two links of one chain
+    /// never share a batch: that would leave it with one worker.
     fn by_duration(&self, info: &[usize], out: &mut Vec<Batch>) {
         let mut known: Vec<f64> =
             info.iter().filter(|&&i| !self.is_solo(self.file(i))).filter_map(|&i| self.file(i).ms).collect();
@@ -268,33 +349,49 @@ impl Planner<'_> {
                 pool.push((i, f.ms.unwrap_or(median * f.weight)));
             }
         }
-        pool.sort_by(|a, b| number(b.1, a.1).then_with(|| text_order(&self.file(a.0).file, &self.file(b.0).file)));
-        let mut cur: Option<Batch> = None;
-        let (mut lane, mut lanes) = (0.0, vec![0.0f64; self.w]);
-        let shortest = |lanes: &[f64]| {
-            let mut at = 0;
-            for (i, x) in lanes.iter().enumerate() {
-                if *x < lanes[at] {
-                    at = i;
-                }
-            }
-            at
-        };
-        for (i, ms) in pool {
-            let room = f64::max(lane, self.req.limits.min_batch_ms / self.w as f64);
-            if cur.as_ref().map_or(false, |b| !self.fits(b, self.file(i)) || lanes[shortest(&lanes)] + ms > room) {
-                out.extend(cur.take().map(|b| self.close(b)));
-            }
-            let b = cur.get_or_insert_with(|| {
-                lane = ms;
-                lanes = vec![0.0; self.w];
-                self.open(self.file(i))
-            });
-            let at = shortest(&lanes);
-            lanes[at] += ms;
-            self.add(b, i, Some(ms));
+        // A file of unknown length may be the longest of all.
+        for b in out.iter_mut() {
+            b.chain = self.file(b.files[0]).ms.unwrap_or(f64::INFINITY);
         }
-        out.extend(cur.map(|b| self.close(b)));
+        pool.sort_by(|a, b| number(b.1, a.1).then_with(|| text_order(&self.file(a.0).file, &self.file(b.0).file)));
+        let floor = self.req.limits.min_batch_ms / self.w as f64;
+        let mut todo = self.links(&pool, floor);
+        while let Some(first) = todo.pop_front() {
+            let mut b = self.open(self.file(first.files[0].0));
+            b.chain = first.chain;
+            // A row of short files needs the batch for itself.
+            let row = first.files.len() > 1;
+            for &(i, ms) in &first.files {
+                self.add(&mut b, i, Some(ms));
+            }
+            let mut lanes = vec![0.0f64; self.w];
+            lanes[0] = first.files[0].1;
+            let mut longest = lanes[0];
+            let mut held: Vec<usize> = first.holds.into_iter().collect();
+            let mut later: Vec<Link> = Vec::new();
+            while let Some(l) = if row { None } else { todo.pop_front() } {
+                if l.files.len() > 1 || l.holds.map_or(false, |h| held.contains(&h)) {
+                    later.push(l);
+                    continue;
+                }
+                let (i, ms) = l.files[0];
+                let at = (1..self.w).fold(0, |m, k| if lanes[k] < lanes[m] { k } else { m });
+                let over = lanes[at] > 0.0 && lanes[at] + ms > longest.max(floor);
+                if over || !self.fits(&b, self.file(i)) {
+                    later.push(l);
+                    break;
+                }
+                lanes[at] += ms;
+                longest = longest.max(ms);
+                held.extend(l.holds);
+                self.add(&mut b, i, Some(ms));
+            }
+            for l in later.into_iter().rev() {
+                todo.push_front(l);
+            }
+            out.push(self.close(b));
+        }
+        out.sort_by(|a, b| number(b.chain, a.chain));
     }
     fn in_order(&self, info: &[usize], out: &mut Vec<Batch>) {
         let mut ordered = info.to_vec();
@@ -508,6 +605,18 @@ mod tests {
         let r = plan(json!({ "files": [file("t/a.py", json!({ "cases": 101, "ids": 101, "caseCap": 40 }))], "limits": limits(2, 4, 1600), "splitOversized": true }));
         let ids: Vec<(u64, u64)> = r["batches"].as_array().unwrap().iter().map(|b| serde_json::from_value(b["ids"].clone()).unwrap()).collect();
         assert_eq!(ids, vec![(0, 34), (34, 68), (68, 101)]);
+    }
+
+    #[test]
+    fn the_longest_chain_starts_first_and_leaves_the_other_lanes_to_free_files() {
+        let long = |name: &str, ms: u64| file(name, json!({ "ms": ms }));
+        let fs = vec![long("u/a.js", 90000), long("u/b.js", 40000), long("u/c.js", 40000), long("db/a.js", 50000), long("db/b.js", 50000), long("db/c.js", 50000)];
+        let ask = |shared: Value| plan(json!({ "files": fs, "limits": limits(2, 10, 16000), "shared": shared }));
+        let r = ask(json!([{ "prefixes": ["db/"], "most": 1 }]));
+        assert_eq!(files(&r), vec![vec!["db/a.js", "u/a.js", "u/b.js"], vec!["db/b.js", "u/c.js"], vec!["db/c.js"]]);
+        let side: Vec<u64> = r["batches"].as_array().unwrap().iter().map(|b| b["workers"].as_u64().unwrap()).collect();
+        assert_eq!(side, vec![2, 2, 1]);
+        assert_eq!(files(&ask(json!([])))[0], vec!["u/a.js", "db/a.js"]);
     }
 
     #[test]
