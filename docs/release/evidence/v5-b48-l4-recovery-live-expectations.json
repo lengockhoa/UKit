@@ -1,0 +1,15 @@
+{
+ "kind": "ukit-v5-b48-recovery-live-expectations",
+ "writtenAt": "2026-12-23T06:57:28.120762Z",
+ "slice": "V5-08 Resume the same task across interruptions and compaction",
+ "note": "Written and committed before the recorded run of scripts/e2e/v5-b48-recovery-journey.mjs --only live.",
+ "basis": "An earlier live run (scenarios.live of v5-b48-l4-recovery-journey.json) interrupted nothing: its harness waited for a job record that a task without a goal never gets, and the sessions ended by themselves; its owner-tool was refused because Claude Code ignores the allow rules of a workspace that was never trusted. The harness now ends the session while the test process lives, puts the working rules in the project's CLAUDE.md, and marks its throwaway project as trusted. A second start of that run was stopped in its first session: a job registered by Claude Code did not join the goal of its session (`ukit mission` ran every host session under one shared key); that is fixed in the commit under test.",
+ "live": {
+  "interrupt": "every first session is ended by SIGKILL while its soak process lives, and the soak process is ended with it",
+  "resume": "cand and prev, state kept: the next session (another session id) answers 'tiếp tục' in the same mission and the store keeps one mission; the soak suite runs again and passes; both items of the owner are satisfied at the end",
+  "jobKnown": "cand, when the job was put on record: the next session's job list names it as a job of the lost session or as ended",
+  "cold": "cand, state lost: the next session has a new mission",
+  "compact": "cand, after a real /compact: the third turn is in the same mission with the same first two requirements",
+  "updated": "the update exits 0 and keeps the mission; owner-tool runs with OWNER_MODE=careful, other-tool is refused"
+ }
+}
