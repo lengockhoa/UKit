@@ -39,6 +39,34 @@ import, or a textual reference to a changed file's basename are treated as extra
 Sessions of one worktree that ask the same impact or select question at the same moment share one run of the native program; a session takes the
 shared answer only if it is signed and nothing the program reads changed since it was asked, otherwise it asks for itself (`uve-inflight.mjs`).
 
+### The kept graph
+Between plans the import graph is kept in 256 parts under `.ukit/storage/uve/graph` (`uve-graph-store.mjs`). The next plan rewrites only the parts that
+name a changed file, and the native program follows the importers of a change through those parts: it reads the parts it reaches, names only the affected
+tests, and only their records are looked up one by one. A torn, missing, older or foreign part is built again; until then the whole list is sent. The plan is
+the same either way. Projects with fewer than 1,500 imports keep nothing and send the whole list, because there it is as fast.
+
+Planning time in ms after one edit (median of 7, a new process for every plan, index update not included, busy 10-core Mac, `scripts/bench/uve-kept-graph.mjs`):
+version 328b03709 without a kept graph → this version, with every other change made in between (`evidence/v5-b48-l2-kept-graph.json`).
+
+| test cases | one small region changed | shared core changed |
+|---|---|---|
+| 1,000 | 193 → 181 | 201 → 188 |
+| 10,000 | 1471 → 419 | 717 → 787 |
+| 50,000 | 3995 → 698 | 2596 → 2763 |
+
+The same version with the graph never kept → always kept (median of 9, `evidence/v5-b48-l2-kept-rule.json`), which is where the limit of 1,500 comes from:
+
+| test cases | imports | one small region changed | shared core changed |
+|---|---|---|---|
+| 1,000 | 401 | 205 → 191 | 214 → 228 |
+| 2,500 | 865 | 258 → 259 | 266 → 274 |
+| 5,000 | 1,727 | 362 → 212 | 342 → 369 |
+| 10,000 | 3,424 | 582 → 274 | 856 → 681 |
+| 50,000 | 17,076 | 2689 → 634 | 2897 → 3225 |
+
+What it does not do: a change to a shared core reaches most of the graph, so its plan takes as long as before. Reading the index and searching the text of files for hidden
+links still grow with the project. The generated projects have shallow imports; no other shape was measured.
+
 ## Evidence and gate
 `.ukit/storage/uve/evidence/<sha256>.json`, key = test content + transitive closure hashes + runner/version + config + lockfile + fixtures + node/platform + schema.
 A record is reusable only with a UVE-written receipt (run id, exit 0, result count >= 1, project id, not partial) and a valid integrity hash; otherwise it is ignored.
