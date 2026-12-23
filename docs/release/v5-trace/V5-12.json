@@ -679,7 +679,9 @@
     "r664": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:490 the same cases pass with less total work, and no time winner is named where the ranges overlap",
     "r665": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:491 the scoped check answers with a third of the case runs, and the whole suite still ran and passed after it",
     "r666": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:492 a repeated request costs less, while a made-up proof, an open goal and really new work are treated as before",
-    "r667": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:493 V5-12:495 the other parts of the proof have their cases, and before and after are stated with workload and conditions that compare"
+    "r667": "test:tests/trace/b48/l4-speed-report.test.js#V5-12:493 V5-12:495 the other parts of the proof have their cases, and before and after are stated with workload and conditions that compare",
+    "r668": "test:tests/trace/b48/l4-reply-language.test.js#V5-12:017 live sessions: every finished candidate reply is Vietnamese for both request languages",
+    "r669": "test:tests/trace/b48/l4-reply-language.test.js#V5-12:017 a stop that the completion gate continues also asks for the bound language, and only for it"
   },
   "requirements": [
     {"id":"001","textSha":"17739bda0cc7358e","status":"done","evidence":["r656","r657","r282"],"gap":""},
@@ -698,7 +700,7 @@
     {"id":"014","textSha":"ecec70455268c264","status":"done","evidence":["r10","r11"],"gap":""},
     {"id":"015","textSha":"f21196c31e911ad6","status":"done","evidence":["r12","r279","r280"],"gap":""},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"done","evidence":["r282","r285","r284"],"gap":""},
-    {"id":"017","textSha":"b86517e6a5950f53","status":"partial","evidence":[],"gap":"no test asserts the V5-12 owner-facing final report is delivered in Vietnamese for English input"},
+    {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r668","r669"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r576","r13","r321"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r282","r290","r291"],"gap":""},
     {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r282","r291"],"gap":"Integration, the release verification and delivery happen on the merged candidate, which does not exist yet. The implementation and its installed journey are in docs/release/evidence/v5-b48-l4-speed-journey.json and v5-b48-l4-loop-journey.json."},

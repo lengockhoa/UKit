@@ -1,5 +1,5 @@
 // The last words of a turn that UKit continued keep the language bound to the mission. Three recorded live sessions with an
-// English request (v5-b48-l4-speed-journey.json) ended in English after this continuation. Cases: 4, light (one starts
+// English request (v5-b48-l4-speed-journey.json) ended in English after this continuation. Cases: 5, light (one starts
 // the real Stop command). A turn continued by the completion gate gets the same reminder, added where the block is written.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, feed, setup } from '../../mission/_wp3-helpers.js';
+import { detectLanguage } from '../../../template_project/.claude/ukit/runtime/mission/language.mjs';
 import { evaluateCompletion } from '../../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 import { evaluateMissionGate } from '../../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
 
@@ -44,5 +45,16 @@ describe('language of the reply after a continuation', () => {
     const missing = (after) => evaluateCompletion({ state, ledger: { taskInstanceId: 't', requestKey: 'r', playbookId: 'bug-fix', writeSucceeded: true, receipts: [r(1, false, `NOTE='old failure' LABEL="a b" npx vitest run a.test.js`), r(2, true, after)] } }).missingEvidence;
     expect(missing('npx vitest run a.test.js')).not.toContain('repro-after');
     expect(missing('npx vitest run b.test.js')).toContain('repro-after');
+  });
+  it('V5-12:017 live sessions: every finished candidate reply is Vietnamese for both request languages', () => {
+    const J = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../../../docs/release/evidence/v5-b48-l4-reply-language.json', import.meta.url)), 'utf8'));
+    const cand = J.sessions.filter((x) => x.arm === 'cand'); const finished = cand.filter((x) => x.reply);
+    for (const x of J.sessions) { expect(x.candidateCommit).toMatch(/^[a-f0-9]{40}$/); expect(x.hostCommand).toMatch(/^claude /); expect(x.fixVerified).toBe('PASS'); if (x.reply) expect(detectLanguage(x.reply).lang).toBe(x.replyLanguage); else expect(x.turns).toBeGreaterThan(30); }
+    expect(finished.filter((x) => x.input === 'en').length).toBeGreaterThanOrEqual(5); expect(finished.filter((x) => x.input === 'vi').length).toBeGreaterThanOrEqual(2);
+    expect(finished.map((x) => detectLanguage(x.reply).lang)).toEqual(finished.map(() => 'vi'));
+    expect(finished.filter((x) => x.input === 'vi').every((x) => detectLanguage(x.prompt).lang === 'vi')).toBe(true);
+    // The same task on the published version still ends in English at times, so the check can tell the two apart.
+    expect(J.sessions.some((x) => x.arm === 'prev' && x.reply && detectLanguage(x.reply).lang === 'en')).toBe(true);
+    expect(J.limits.join(' ')).toMatch(/Claude Code only/);
   });
 });
