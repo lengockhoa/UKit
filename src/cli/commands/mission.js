@@ -736,7 +736,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const rows = rest[0] === 'reconcile' ? await gm.reconcileJobs({ projectRoot, missionId, sessionKey }) : (gm.taskJobs ?? gm.jobLiveness)({ projectRoot, missionId, sessionKey, ended: true });
         if (!rows.length) log('[UKit] mission: no goal jobs.');
         const short = (x) => (x ? `${x.promptId} (${x.sha256.slice(0, 12)})` : 'none');
-        for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId}${r.session ? ` (started by session ${String(r.session).slice(0, 40)})` : ''} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.stillAlive ? ' STILL ALIVE after owner STOP - kill it, then `job end <id> killed`' : ''}${r.masterMoved ? ` started under master ${short(r.masterMoved.from)}, accepted now: ${short(r.masterMoved.to)} - check its result against the new text` : ''}${r.settled ? ' -> settled failed' : ''}`));
+        for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId}${r.session ? ` (started by session ${String(r.session).slice(0, 40)})` : ''} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.stillAlive ? ' STILL ALIVE after owner STOP - kill it, then `job end <id> killed`' : r.mayStillRun ? ' MAY STILL RUN after owner STOP - check whether that pid is this job; if so kill it, then `job end <id> killed`' : ''}${r.masterMoved ? ` started under master ${short(r.masterMoved.from)}, accepted now: ${short(r.masterMoved.to)} - check its result against the new text` : ''}${r.settled ? ' -> settled failed' : ''}`));
         return;
       }
       const pidFlag = flag(rest, '--pid');

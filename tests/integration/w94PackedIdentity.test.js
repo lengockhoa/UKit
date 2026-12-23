@@ -53,8 +53,12 @@ describe('packed managed artifacts versus edited source', { timeout: 60000 }, ()
     expect(rec.terminal).toBe('pass');
     expect(rec.environment.shasum).toBe(art.meta.shasum);
     expect(rec.observed.text).toBe('[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.');
-    // the same record on a non-stopped session observes a different terminal status, so the record is not fixed
-    const r2 = p.ukit('mission', 'guard', '--session', 's9', 'npm', 'publish');
+    // the STOP belongs to the mission: a session that never spoke in it gets the same refusal
+    const other = p.ukit('mission', 'guard', '--session', 's9', 'npm', 'publish');
+    expect([other.code, other.out.includes(expected.text)]).toEqual([1, true]);
+    // the same record in a project nobody stopped observes a different terminal status, so the record is not fixed
+    const free = installedProject(art); free.install(); free.say('Fix the retry limit in src/retry.js and add tests.');
+    const r2 = free.ukit(...invocation);
     expect(r2.code === expected.exit && r2.out.includes(expected.text)).toBe(false);
   });
 });
