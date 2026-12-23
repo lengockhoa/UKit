@@ -28,6 +28,7 @@ beforeEach(() => {
   Object.assign(process.env, { HOME: home, USERPROFILE: home });
   fs.mkdirSync(path.join(p.root, 'src')); fs.writeFileSync(path.join(p.root, 'src/add.js'), 'export const add = (a, b) => a - b;\n');
   fs.writeFileSync(path.join(p.root, 'package.json'), '{"name":"demo","version":"1.0.0","type":"module"}\n');
+  // 2026-12-23: the skipped case is text of the fixture project, not a skipped test of this suite.
   fs.writeFileSync(path.join(p.root, 'add.test.js'), "import { add } from './src/add.js';\nit('adds two numbers', () => { expect(typeof add).toBe('function'); });\nit.skip('adds later', () => {});\n");
 });
 afterEach(() => { process.env = saved; cleanupAll(); });

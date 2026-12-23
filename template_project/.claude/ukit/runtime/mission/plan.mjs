@@ -143,14 +143,14 @@ export async function setCandidate({ projectRoot, missionId, id, version = '', r
   // `by` names the session that set the candidate (its evidence owner), like evidence/intent/receipt records.
   return emit(projectRoot, missionId, 'candidate.set', { id: clean(id, 80), version: clean(version, 40), ref: clean(ref, 200), ...byOf(projectRoot, missionId, sessionKey) });
 }
-export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', candidate, sessionKey = null, controllerGeneration = null } = {}) {
+export async function addEvidence({ projectRoot, missionId, kind, ref, ok = true, summary = '', command = '', candidate, sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!kind || !ref) return { ok: false, reason: 'invalid' };
   // V5-08: evidence written by a session keeps its producer (session + controller generation when a lease is held), so
   // results of a prior controller stay distinguishable from the current one's after a takeover.
   const lease = sessionKey ? controllerStatus(projectRoot, missionId) : null;
   const by = sessionKey ? { session: clean(sessionKey, 80), ...(lease?.held && lease.owner === sessionKey ? { generation: lease.generation } : {}) } : null;
-  return emit(projectRoot, missionId, 'evidence.add', { kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), candidate: candidate === undefined ? null : clean(candidate, 80), ...(by ? { by } : {}) });
+  return emit(projectRoot, missionId, 'evidence.add', { kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), ...(command ? { command: clean(command, 160) } : {}), candidate: candidate === undefined ? null : clean(candidate, 80), ...(by ? { by } : {}) });
 }
 // V5-09: a STOP stands on the journal whether or not a plan exists (a plan-less mission, e.g. a Codex CLI intent, must refuse too).
 const stopStands = (projectRoot, missionId, st) => Boolean(st ? st.ownerStop : (projectRoot && missionId && lastOwnerStop(projectRoot, missionId)));
@@ -470,7 +470,7 @@ function applyPlanEvents(st, events) {
         else if ((d.version && d.version !== st.candidate.version) || (d.ref && d.ref !== st.candidate.ref)) st.candidate = { ...st.candidate, version: d.version || st.candidate.version, ref: d.ref || st.candidate.ref };
         break;
       case 'evidence.add':
-        st.evidence = capEvidence([...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ...(d.by ? { by: d.by } : {}), ts: e.ts }]);
+        st.evidence = capEvidence([...st.evidence, { kind: d.kind, ref: d.ref, ok: d.ok, summary: d.summary, ...(d.command ? { command: d.command } : {}), candidate: d.candidate === null ? (st.candidate?.id || '') : d.candidate, ...(d.by ? { by: d.by } : {}), ts: e.ts }]);
         break;
       case 'job.start': st.jobs = [...st.jobs, { ...d, status: 'running' }].slice(-40); break;
       case 'job.end': { const j = st.jobs.find((x) => x.jobId === d.jobId); if (j && j.status === 'running') { j.status = d.outcome; j.ref = d.ref; j.endedAt = e.ts; if (d.reported) j.reported = d.reported; if (d.scope) j.executedScope = d.scope; if (d.scopeMismatch) j.scopeMismatch = d.scopeMismatch; if (d.scopeUnverified) j.executedScope = 'unknown'; if (d.candidateMismatch) j.candidateMismatch = d.candidateMismatch; if (d.ownerMismatch) j.ownerMismatch = d.ownerMismatch; if (d.commandMismatch) j.commandMismatch = d.commandMismatch; } break; }

@@ -253,7 +253,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'candidate') { done(await plan.setCandidate({ ...ctx, id: args[0], version: args[1] || '' }), `candidate ${String(args[0] || '').slice(0, 12)}`); return; }
   if (sub === 'evidence') {
     const failed = flag(args, '--fail') === true;
-    done(await plan.addEvidence({ ...ctx, kind: args[0], ref: args[1], ok: !failed, summary: args.slice(2).join(' ') }), `evidence ${args[0]}`);
+    done(await plan.addEvidence({ ...ctx, kind: args[0], ref: args[1], ok: !failed, summary: args.slice(2).join(' '), command: `ukit mission plan evidence ${args[0]}${failed ? ' --fail' : ''}` }), `evidence ${args[0]}`);
     return;
   }
   if (sub === 'job') {
@@ -611,7 +611,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const releases = missionId && plan ? (plan.readPlan(projectRoot, missionId)?.releases || []) : [];
         const lits = String(arg('--literals') || '').split(',').map((x) => x.trim()).filter(Boolean);
         const r = lang.checkOwnerReport({ reply: replyText, delivery: st?.binding.delivery || 'vi', requiredLiterals: lits, closure: rep, releases });
-        if (r.ok) { log('[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records.'); return; }
+        // V5-10: without a task record there is nothing to hold the counts and open items against; say so instead of "consistent with the ledger".
+        if (r.ok) { log(rep?.requirements ? '[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records.' : '[UKit] mission reply-check: owner report in the delivery language; this session has no task record, so its counts and open items were NOT checked.'); return; }
         for (const f of r.findings) log(safe(`[UKit] mission reply-check: owner report ${f.code}: ${f.detail}`));
         process.exitCode = 1;
         return;
@@ -996,6 +997,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const goalMod = await load(projectRoot, 'goal.mjs');
       const goalLine = goalMod ? goalMod.renderGoal(goalMod.goalStatus(projectRoot, missionId, sessionKey)) : '';
       if (goalLine) log(`[UKit] mission ${safe(goalLine)}`);
+      const reviewLog = await load(projectRoot, 'review-log.mjs');
+      if (reviewLog) for (const line of reviewLog.reviewLines(projectRoot, missionId, (await load(projectRoot, 'plan.mjs'))?.readPlan(projectRoot, missionId))) log(`[UKit] mission ${safe(line)}`);
       log(`[UKit] mission drift: ${drift.length ? drift.slice(0, 3).map((f) => `${f.code} ${f.ref}`).join(', ') : 'none'}`);
       return;
     }
