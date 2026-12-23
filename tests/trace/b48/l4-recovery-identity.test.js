@@ -36,7 +36,7 @@ describe('V5-08 task, project and checkout on the installed package', () => {
 describe('V5-08 older state and hosts that report less', () => {
   it('V5-08:117 proof written before revisions were recorded stays valid until its requirement is changed, then it has to be produced again', () => {
     expect(old.stripped).toEqual([false, false]); expect(old.legacy.rows).toEqual(old.before.rows); expect(old.before.rows).toMatchObject({ 'R-2': 'satisfied', 'R-3': 'satisfied' });
-    expect(old.steered.map((r) => [r.rows['R-1'], r.rows['R-2']])).toEqual([['satisfied', 'satisfied'], ['satisfied', 'satisfied'], ['unverified', 'satisfied'], ['satisfied', 'satisfied']]); expect(old.revisions[0]).toEqual(['T-1', 2]);
+    expect(old.steered.map((r) => [r.rows['R-1'], r.rows['R-2']])).toEqual([['satisfied', 'satisfied'], ['satisfied', 'satisfied'], ['unverified', 'satisfied'], ['satisfied', 'satisfied'], ['stale', 'satisfied']]); expect(old.steered[4].stale).toMatchObject([{ id: 'R-1', reason: 'revision-unknown' }]); expect(old.revisions[0]).toEqual(['T-1', 2]);
   });
 
   it('V5-08:156 a session without hooks and a project without git still see changed files; what they cannot see is called unknown', () => {
