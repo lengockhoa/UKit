@@ -65,7 +65,7 @@ function snapshot(root) {
   const dir = path.join(root, '.cache', 'index');
   const out = {};
   for (const name of fs.readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
-    const text = fs.readFileSync(path.join(dir, name), 'utf8').split(root).join('<ROOT>');
+    const text = fs.readFileSync(path.join(dir, name), 'utf8').split(JSON.stringify(root).slice(1, -1)).join('<ROOT>'); // as JSON writes it: Windows paths are escaped
     const json = JSON.parse(text);
     delete json.generatedAt;
     // The digests cover generatedAt, so they differ per build: compare which files they cover and that each one is right.

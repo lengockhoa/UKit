@@ -22,7 +22,7 @@ const pkg = path.join(prefix, 'lib/node_modules/@ngockhoale/ukit');
 const ukit = (...args) => run(path.join(prefix, 'bin/ukit'), args);
 fs.mkdirSync(`${root}/src`);
 fs.writeFileSync(`${root}/package.json`, '{"name":"consumer","type":"module"}');
-for (let i = 0; i < 30; i += 1) fs.writeFileSync(`${root}/src/m${i}.js`, `import { f0 } from './m0.js';\r\n/* "q" é */ export function g${i}(a) { return 'a//b' + a; } // tail 😀\nexport const f${i} = f0;\n`);
+for (let i = 0; i < 260; i += 1) fs.writeFileSync(`${root}/src/m${i}.js`, `import { f0 } from './m0.js';\r\n/* "q" é */ export function g${i}(a) { return 'a//b' + a; } // tail 😀\nexport const f${i} = f0;\n/* ${'plain words about nothing\n'.repeat(200)} */\n`); // 260 files of 5 KB: from this size the shipped rule picks native without an override
 spawnSync('git', ['init', '-q'], { cwd: root });
 must('ukit install', ukit('install'));
 

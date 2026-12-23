@@ -40,7 +40,7 @@ describe('V5-16 native slice', () => {
   });
 
   it('V5-16:161 the state of the prebuilt matrix before the change was recorded for every target, with the effect expected of it', () => {
-    const before = json('docs/release/evidence/v5-b48-l5-platform-cells.json');
+    const before = JSON.parse(git('show', `${s.matrix.baseline.commit}:docs/release/evidence/v5-b48-l5-platform-cells.json`)); // as it was then: it is recorded again for every package
     expect(s.matrix.baseline).toMatchObject({ release: before.version, targets: NATIVE_TARGETS.length }); expect(JSON.parse(git('show', `${s.matrix.baseline.commit}:package.json`)).engines.node).toBe(s.matrix.baseline.node);
     expect(Object.keys(JSON.parse(git('show', `${s.matrix.baseline.commit}:prebuilds/manifest.json`)).targets).sort()).toEqual(NATIVE_TARGETS.map((t) => t.key).sort());
     // the state written down is the one the builds without the settings still show: only the Linux programs are the same from two folders
