@@ -619,7 +619,7 @@
     "r604": "test:tests/trace/b48/l3-first-correction.test.js#V5-02:037",
     "r605": "test:tests/trace/b48/l3-reconcile.test.js#V5-02:077",
     "r606": "test:tests/trace/b48/l3-english-work.test.js#V5-02:016",
-    "r607": "evidence:docs/release/evidence/v5-b48-l3-english-work.json"
+    "r607": "doc:docs/release/evidence/v5-b48-l3-english-work.json"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
