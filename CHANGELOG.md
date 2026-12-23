@@ -30,6 +30,7 @@ All notable changes to UKit are documented here.
 - **Projects without the native engine**: the test suggestion after an edit names the related tests again; it could come back empty there.
 - **Triage** never suggests test fixtures, mocks or helpers as the cause.
 - **Workers**: a start reads the host's own subagent limit.
+- **CI check report**: `/ukit:ci-check` counts the tests of each platform again; it said "tests n/a" and a total of 0.
 - **Sessions**: a new session told only to go on takes the open Sol task along, and Sol gets the original prompt; mission commands know the session of the host; the same text sent in two sessions counts once per session.
 - **Sol advisor**: a refused `/ukit:sol-review` says in plain text why and what to do.
 - **Workers**: a worker of an ended host frees its slot and files when the host reconnects; job liveness works on Alpine.
