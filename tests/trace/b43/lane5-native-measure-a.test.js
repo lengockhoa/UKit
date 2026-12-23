@@ -206,7 +206,7 @@ if (!registering) {
         },
       });
       const art = readArtifact('370');
-      if (art.limits.owner.strayWrites.length !== 0 || art.limits.operation.ops.length !== 9 || Object.keys(art.limits.operation.answers).length !== 9) throw new Error('the persisted 370 evidence does not carry the verified limits');
+      if (art.limits.owner.strayWrites.length !== 0 || art.limits.operation.ops.length !== 11 || Object.keys(art.limits.operation.answers).length !== 11) throw new Error('the persisted 370 evidence does not carry the verified limits');
     });
 
     it(title('371', SENTENCES['371'], 'driven: resolve the installed artifact through the real runtime loader in the installed-consumer layout (bin path, source=installed) and bind the artifact version to the installed manifest and the shipped package version'), { timeout: 300_000 }, async () => {
