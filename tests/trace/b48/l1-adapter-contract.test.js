@@ -38,9 +38,11 @@ describe('the contract, recorded', () => {
     const all = Object.values(lab.project); expect([...new Set(all.map((r) => r.adapter))].sort()).toEqual(Object.keys(ADAPTERS).sort());
     for (const r of all) {
       expect(r.repository).toMatch(/^https:\/\/github\.com\//); expect(r.commit).toMatch(/^[0-9a-f]{40}$/); expect(r.adapterHash, `${r.repository}: run it again`).toBe(adapterHash(r.adapter));
-      expect([r.own.exit, r.ukit.exit, r.ukit.verdict, r.ukit.problems, r.sourcesUntouched]).toEqual([0, 0, 'PASS', [], true]);
-      expect(r.own.counts[0]).toBeGreaterThan(30); expect(r.own.counts.slice(1)).toEqual([0, 0]);
-      expect(r.ukit.reported ?? r.ukit.counts[0]).toBe(r.own.counts[0]); expect(r.ukit.counts.slice(1)).toEqual([0, 0]); // two cases with one name are one id
+      // One test of the Playwright project fails under its own command too when one worker runs all tests; the runner has to say the same.
+      const bad = r.adapter === 'playwright' ? 1 : 0; expect([r.own.exit, r.ukit.exit, r.ukit.verdict, r.ukit.problems, r.sourcesUntouched]).toEqual([bad, bad, bad ? 'FAIL' : 'PASS', [], true]);
+      if (bad) { expect(r.own.failing).toHaveLength(1); expect(r.ukit.failing).toEqual(r.own.failing); }
+      expect(r.own.counts[0]).toBeGreaterThan(30); expect(r.own.counts.slice(1)).toEqual([bad, 0]);
+      expect(r.ukit.reported ?? r.ukit.counts[0]).toBe(r.own.counts[0]); expect(r.ukit.counts.slice(1)).toEqual([bad, 0]); // two cases with one name are one id
     }
   });
 

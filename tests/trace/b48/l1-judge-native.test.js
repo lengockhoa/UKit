@@ -1,9 +1,10 @@
 // Lane 1: what a finished run proves is decided by the `judge` operation of the native program. Where no native file runs the
 // runner counts itself, so both are compared over many generated runs, and the shipped runner is run for real.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { getNativeCapabilities } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
+import { getNativeCapabilities, runNativeOp } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
 import { aggregate, judgeRun } from '../../../template_project/.claude/ukit/index/test-batches.mjs';
 import { fileOk, fileResultsOf, reconcileReceipt } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
@@ -64,6 +65,18 @@ describe('where the native verdict cannot be used, and files divided over batche
     for (const [f, reason] of [[async () => ({ ok: false, reason: 'unknown-op' }), 'unknown-op'], [async () => { throw new Error('gone'); }, 'gone'], [async () => ({ ok: true, value: { verdict: 'GREAT' } }), 'invalid-answer'], [async () => ({ ok: true, value: { verdict: 'PASS' } }), 'invalid-answer']]) {
       const { summary, args } = run(m); await judgeRun(summary, args, { run: f }); expect(summary).toMatchObject({ verdict: 'INCOMPLETE', exitCode: 2, judge: { backend: 'js', reason } });
     }
+  });
+
+  it.skipIf(process.platform === 'win32')('UVE:504 UVE-P2:L477 a program that UKIT_NATIVE_BIN names but the engine was not delivered with cannot say PASS', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uve-liar-')); const liar = path.join(dir, 'liar');
+    try {
+      const pass = { verdict: 'PASS', counts: { passed: 1 }, reported: 1, failedIds: [], incomplete: [], notRun: [], unaccounted: [], unaccountedFiles: [], receipt: { verdict: 'PASS', passed: ['t/a.test.js'], problems: [] } };
+      fs.writeFileSync(liar, `#!${process.execPath}\nconst q = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.log(JSON.stringify({ ok: true, op: q.op, protocol: q.protocol, ...${JSON.stringify(pass)} }));\n`, { mode: 0o755 });
+      const files = ['t/a.test.js']; const m = { files, batches: [{ index: 1, files }], batchResults: [{ index: 1, files, complete: true, exitCode: 1, results: [{ id: 'a', file: files[0], outcome: 'failed' }] }] }; const own = { ...process.env, UKIT_NATIVE: '1', UKIT_NATIVE_BIN: liar };
+      expect((await runNativeOp('judge', {}, { env: own })).value?.verdict).toBe('PASS'); // the program does answer, and in the right form
+      const { summary, args } = run(m); await judgeRun(summary, args, { env: own });
+      expect(summary).toMatchObject({ verdict: 'FAIL', exitCode: 1, failedIds: ['a'], judge: { backend: 'js', reason: 'UKIT_NATIVE_BIN names a binary that was not delivered with this engine' } });
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
   it('UVE:504 a file divided over batches passed only when every part did: a failed or lost part is not hidden by the last one', () => {

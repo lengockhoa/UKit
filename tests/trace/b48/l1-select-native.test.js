@@ -4,13 +4,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { getNativeCapabilities } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
 import { buildPlan, canonical, evidenceDir, integrityKeyPath, integrityOf, readEvidence, recordEvidence } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { BASIC, makeProject, nativeProvesAll, universeOf } from '../../helpers/uveFixture.mjs';
 import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
 
-const BIN = resolveHostBinary(); const able = (await getNativeCapabilities({ env: { ...process.env, UKIT_NATIVE: '1', UKIT_NATIVE_BIN: BIN ?? 'none' } })).includes('select');
+const ENGINE = fileURLToPath(new URL('../../../template_project/.claude/ukit/index/', import.meta.url)); const BIN = resolveHostBinary(); const able = (await getNativeCapabilities({ env: { ...process.env, UKIT_NATIVE: '1', UKIT_NATIVE_BIN: BIN ?? 'none' } })).includes('select');
 const NAMES = ['HOME', 'USERPROFILE', 'UKIT_NATIVE', 'UKIT_NATIVE_BIN']; const had = Object.fromEntries(NAMES.map((k) => [k, process.env[k]])); let home; const open = [];
 beforeAll(() => { home = fs.mkdtempSync(path.join(os.tmpdir(), 'uve-home-')); Object.assign(process.env, { HOME: home, USERPROFILE: home }); });
 afterEach(() => { while (open.length) open.pop().cleanup(); });
@@ -18,9 +19,9 @@ afterAll(() => { for (const [k, v] of Object.entries(had)) if (v === undefined) 
 
 const RUNNER = { name: 'vitest', version: '3.0.0' }; const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((n) => `tests/${n}.test.js`);
 const mk = (files = {}) => { const p = makeProject({ 'package.json': '{"type":"module"}\n', 'yarn.lock': 'a@1\n', 'vitest.config.js': 'export default {};\n', ...BASIC, ...files }); open.push(p); return p; };
-function plan(p, { bin = BIN, off = false, ...more } = {}) {
+function plan(p, { bin = BIN, off = false, build = buildPlan, ...more } = {}) {
   process.env.UKIT_NATIVE = off ? '0' : '1'; process.env.UKIT_NATIVE_BIN = bin; const universe = universeOf(p.root);
-  return buildPlan({ root: p.root, universe, changed: ['src/leaf.js'], index: p.index(), lastEnv: null, runner: RUNNER, impact: nativeProvesAll(universe), ...more });
+  return build({ root: p.root, universe, changed: ['src/leaf.js'], index: p.index(), lastEnv: null, runner: RUNNER, impact: nativeProvesAll(universe), ...more });
 }
 const statuses = (pl) => Object.fromEntries(Object.entries(pl.files).map(([f, r]) => [f, r.status]));
 function pass(p) { const pl = plan(p); const ran = Object.keys(pl.files).filter((f) => pl.files[f].status === 'required'); const ok = { count: 1, passed: 1, failed: 0, batchComplete: true, batchExit: 0 };
@@ -31,6 +32,12 @@ function standIn(p, body) {
   fs.writeFileSync(js, `import fs from 'node:fs'; import { spawnSync } from 'node:child_process';\nconst input = fs.readFileSync(0, 'utf8'); const q = JSON.parse(input); const a = JSON.parse(spawnSync(${JSON.stringify(BIN)}, [], { input, encoding: 'utf8', timeout: 20000 }).stdout);\nif (q.op === 'select') { ${body} }\nprocess.stdout.write(JSON.stringify(a));\n`);
   fs.writeFileSync(sh, `#!/bin/sh\nexec "${process.execPath}" "${js}"\n`, { mode: 0o755 }); return sh;
 }
+/** The engine believes only a program it was delivered with, so the stand-in is delivered: a copy of the engine whose manifest names it. */
+async function delivered(p, body) {
+  const bin = standIn(p, body); const at = path.join(p.root, '.ukit', 'engine'); fs.cpSync(ENGINE, path.join(at, 'index'), { recursive: true }); fs.mkdirSync(path.join(at, 'native'));
+  fs.writeFileSync(path.join(at, 'native', 'manifest.json'), JSON.stringify({ sha256: crypto.createHash('sha256').update(fs.readFileSync(bin)).digest('hex') }));
+  return { bin, build: (await import(pathToFileURL(path.join(at, 'index', 'uve.mjs')).href)).buildPlan };
+}
 
 describe.skipIf(!able)('the native program classifies every test', () => {
   it('UVE:221 UVE:510 the three classes come from the native answer: reached tests run, a valid stored pass stands for them, untouched tests are left out', () => {
@@ -40,13 +47,18 @@ describe.skipIf(!able)('the native program classifies every test', () => {
     expect(statuses(plan(p))).toEqual({ [A]: 'cached', [B]: 'cached', [C]: 'unaffected', [D]: 'unaffected' });
   });
 
-  it.skipIf(process.platform === 'win32')('UVE:221 UVE:504 the planner has no opinion of its own: when the native answer differs, the plan is the native answer', () => {
+  it.skipIf(process.platform === 'win32')('UVE:221 UVE:504 the planner has no opinion of its own: when the native answer differs, the plan is the native answer', async () => {
     const p = mk(); pass(p);
-    const careful = plan(p, { bin: standIn(p, "for (const t of a.tests) { t.class = 'required'; t.why = t.chain ? 'reached' : 'not-proven'; delete t.run; }") });
+    const careful = plan(p, await delivered(p, "for (const t of a.tests) { t.class = 'required'; t.why = t.chain ? 'reached' : 'not-proven'; delete t.run; }"));
     expect(new Set(Object.values(statuses(careful)))).toEqual(new Set(['required'])); expect(careful.selector.backend).toBe('native');
     // The other way round: only the native answer makes `c` a test that has to run, although no import leads there.
-    const other = plan(p, { bin: standIn(p, `const c = q.tests.findIndex((t) => q.names[t.node] === '${C}'); a.tests[c] = { class: 'required', why: 'not-proven' };`) });
+    const q = mk(); pass(q); const other = plan(q, await delivered(q, `const c = q.tests.findIndex((t) => q.names[t.node] === '${C}'); a.tests[c] = { class: 'required', why: 'not-proven' };`));
     expect(statuses(other)).toEqual({ [A]: 'cached', [B]: 'cached', [C]: 'required', [D]: 'unaffected' });
+  });
+
+  it.skipIf(process.platform === 'win32')('UVE:221 UVE-P2:L477 a program that UKIT_NATIVE_BIN names but the engine was not delivered with selects nothing: every test runs', () => {
+    const p = mk(); pass(p); const says = "for (const t of a.tests) { t.class = 'unaffected'; t.why = 'not-reached'; }"; const pl = plan(p, { bin: standIn(p, says) });
+    expect(new Set(Object.values(statuses(pl)))).toEqual(new Set(['required'])); expect(pl.selector).toEqual({ backend: null, reason: 'UKIT_NATIVE_BIN names a binary that was not delivered with this engine' });
   });
 
   it('UVE:510 UVE:221 without the native answer nothing is selected in its place: every test runs, whatever the portable analysis or the evidence store says', () => {
@@ -66,10 +78,10 @@ describe.skipIf(!able)('the native program classifies every test', () => {
     const pl = plan(p, { changed: ['tools/write.js'] }); expect(statuses(pl)).toEqual({ [A]: 'unaffected', [B]: 'unaffected', [C]: 'required', [D]: 'unaffected' }); expect(pl.files[C].reasons.join()).toContain('names a generated file');
   });
 
-  it.skipIf(process.platform === 'win32')('UVE:221 the question says whether the impact answer is certain', () => {
-    const p = mk(); const bin = standIn(p, "for (const t of a.tests) { t.class = q.certain ? 'unaffected' : 'required'; t.why = 'not-proven'; }");
-    expect(statuses(plan(p, { bin }))).toMatchObject({ [C]: 'unaffected', [D]: 'unaffected' });
-    const impact = { ...nativeProvesAll(universeOf(p.root)), uncertain: true }; expect(statuses(plan(p, { bin, impact }))).toMatchObject({ [C]: 'required', [D]: 'required' });
+  it.skipIf(process.platform === 'win32')('UVE:221 the question says whether the impact answer is certain', async () => {
+    const p = mk(); const own = await delivered(p, "for (const t of a.tests) { t.class = q.certain ? 'unaffected' : 'required'; t.why = 'not-proven'; }");
+    expect(statuses(plan(p, own))).toMatchObject({ [C]: 'unaffected', [D]: 'unaffected' });
+    const impact = { ...nativeProvesAll(universeOf(p.root)), uncertain: true }; expect(statuses(plan(p, { ...own, impact }))).toMatchObject({ [C]: 'required', [D]: 'required' });
   });
 
   it('UVE:221 a test the change reaches through something its key does not cover is never served from the store', () => {

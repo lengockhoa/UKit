@@ -76,3 +76,22 @@ Raw data: `docs/release/evidence/v5-b48-l2-scale.json` (shipped commands, genera
 
 - Generated projects whose tests only import what they test: the same narrow change runs 5 test files at 1,121 and at 110,516 cases (2 to 12 s). At one size, 5,541 cases, a narrow change takes 7 s, one inside a module 59 s, one in the shared core 162 s.
 - UKit repository itself: a change to one source file still selects nearly every test file. 513 of them start processes and 427 list folders, so what they read cannot be named beforehand, and a full run takes 12.8 to 14.3 minutes. A project whose tests do the same gets the same answer: correct, but not faster.
+
+## Starting the native program on a new machine
+
+Six hosted machines were created for the measurement and started the program before anything else of this repository
+(`v5-b48-l7-first-start.json`, `scripts/bench/uve-first-start.mjs`). Times in milliseconds: the first start ever on that machine,
+the median of the fifty starts that follow, the first start of a fresh copy of the file, and the median start of a plain system
+program for comparison.
+
+| System | First start | Later starts | Fresh copy | System program |
+|---|---|---|---|---|
+| darwin-x64 | 4.1 | 4.73 | 4.33 | 6.08 |
+| darwin-arm64 | 3.95 | 4.84 | 7.65 | 5.52 |
+| linux-arm64-gnu | 1.05 | 0.94 | 1.01 | 1.02 |
+| linux-x64-gnu | 1.6 | 1.49 | 1.57 | 1.72 |
+| win32-arm64 | 21.61 | 8.53 | 28.33 | 18.27 |
+| win32-x64 | 11 | 6.29 | 22.14 | 13.37 |
+
+On macOS and Linux a first start costs about as much as any later one. On Windows it is slower than later starts (22 against
+9 ms on arm64, 11 against 6 ms on x64); a fresh copy costs more there because the system checks a file it has not seen.

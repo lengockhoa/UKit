@@ -65,6 +65,11 @@ c.on('close', () => { for (const l of out.split('\\n').filter(Boolean)) { const 
     expect(spawnSync('git', ['diff', '--name-only', 'HEAD'], { cwd: p.root, encoding: 'utf8', env: { ...process.env, GIT_DIR: dir } }).stdout).toBe(''); // git itself is fooled
     const { status, body } = await p.json(['run', '--changed'], { GIT_DIR: dir, GIT_WORK_TREE: p.root, GIT_INDEX_FILE: path.join(dir, 'index') });
     expect([status, body.verdict, body.failedIds]).toEqual([1, 'FAIL', [`${A} > holds`]]); expect(body.plan.changed).toEqual(['src/v.js']);
+    // and one that knows no file and ignores every one
+    const blind = path.join(p.home, 'blind'); spawnSync('git', ['init', '-q', blind]); fs.mkdirSync(path.join(blind, '.git/info'), { recursive: true }); fs.writeFileSync(path.join(blind, '.git/info/exclude'), '*\n');
+    spawnSync('git', ['-c', 'user.name=x', '-c', 'user.email=a@b.c', 'commit', '--allow-empty', '-qm', 'nothing'], { cwd: blind });
+    const plan = async (env) => { const { body: b } = await p.json(['plan', '--changed'], env); return [b.plan.changed, b.plan.candidate, b.plan.files]; };
+    expect(await plan({ GIT_DIR: path.join(blind, '.git'), GIT_WORK_TREE: p.root })).toEqual(await plan({}));
   }, 240_000);
 
   it.skipIf(!NATIVE).each([['a variable the test reads', 'process.env.L2_MODE', 'L2_MODE'], ['a variable the runner reads', 'process.env.NODE_ENV', 'NODE_ENV']])('UVE-P2:L477 a pass is not used again after the value of %s changed', async (_, read, name) => {

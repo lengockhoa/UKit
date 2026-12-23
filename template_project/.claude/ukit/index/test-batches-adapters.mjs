@@ -665,6 +665,14 @@ export default class {
 }
 `;
 
+/** Major version of the runner that will start: vitest 4 dropped `--minWorkers` and `--poolOptions` and refuses to start with them. */
+const vitestMajor = (root) => {
+  for (let dir = path.resolve(root); ; dir = path.dirname(dir)) { // a workspace may keep it in a folder above
+    try { return Number.parseInt(JSON.parse(fs.readFileSync(path.join(dir, 'node_modules', 'vitest', 'package.json'), 'utf8')).version, 10) || 0; } catch { /* look above */ }
+    if (path.dirname(dir) === dir) return 0;
+  }
+};
+
 const vitest = {
   name: 'vitest',
   discover(ctx) {
@@ -690,8 +698,9 @@ const vitest = {
     return { ok: true, version, files, tests };
   },
   batchCommand(ctx, files, report) {
-    const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
-    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--disableConsoleIntercept', '--reporter=json', ...(ctx.reporterFile ? [`--reporter=${ctx.reporterFile}`] : []), `--outputFile=${report}`, ...(workersOf(ctx) > 1 ? [`--maxWorkers=${workersOf(ctx)}`, '--minWorkers=1'] : ['--no-file-parallelism']), '--passWithNoTests', ...(ctx.reuse ? this.reuseArgs : []), ...batchExtra(ctx.extra)], env: {} };
+    const bin = nodeBin(ctx, 'vitest', 'vitest.mjs'); const v4 = vitestMajor(ctx.root) >= 4;
+    const workers = workersOf(ctx) > 1 && !(ctx.reuse && v4) ? [`--maxWorkers=${workersOf(ctx)}`, ...(v4 ? [] : ['--minWorkers=1'])] : ['--no-file-parallelism'];
+    return { cmd: bin.cmd, args: [...bin.pre, 'run', ...files, '--disableConsoleIntercept', '--reporter=json', ...(ctx.reporterFile ? [`--reporter=${ctx.reporterFile}`] : []), `--outputFile=${report}`, ...workers, '--passWithNoTests', ...(ctx.reuse ? (v4 ? ['--pool=forks', '--no-isolate'] : this.reuseArgs) : []), ...batchExtra(ctx.extra)], env: {} };
   },
   // Persistent worker: ONE forked worker runs every file of the batch with module/global state shared (no isolate).
   // Only used for batches the planner marked `reuse`; the runner verifies hygiene and falls back to a fresh process.

@@ -1,4 +1,5 @@
 // The evidence store through the shipped CLI: real vitest runs in a throwaway repo, an open reuse gate, two processes at a time.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -104,7 +105,8 @@ describe('reuse of a recorded pass', () => {
   it('UVE:248 evidence made by another version of the verification policy or an adapter is not reused', async () => {
     await run();
     const copy = path.join(p.home, 'ukit'); fs.cpSync(path.join(REPO, 'template_project', '.claude', 'ukit'), copy, { recursive: true });
-    const cli = { json: async (args) => { const r = await sh([path.join(copy, 'index', 'test-batches.mjs'), ...args, '--json', '--root', p.root], p.root, { ...p.env, UKIT_NATIVE_BIN: resolveHostBinary() ?? '' }); // the copy is not beside the prebuilt programs
+    const bin = resolveHostBinary() ?? ''; if (bin) { fs.mkdirSync(path.join(copy, 'native'), { recursive: true }); fs.writeFileSync(path.join(copy, 'native', 'manifest.json'), JSON.stringify({ sha256: crypto.createHash('sha256').update(fs.readFileSync(bin)).digest('hex') })); } // delivered with the copy
+    const cli = { json: async (args) => { const r = await sh([path.join(copy, 'index', 'test-batches.mjs'), ...args, '--json', '--root', p.root], p.root, { ...p.env, UKIT_NATIVE_BIN: bin }); // the copy is not beside the prebuilt programs
       return { body: JSON.parse(r.stdout) }; } };
     const plan = async () => (await cli.json(['plan', '--changed'])).body;
     expect(status(await plan())).toEqual(REUSED);
