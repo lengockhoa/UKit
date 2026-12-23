@@ -79,7 +79,7 @@ describe('UVE part 2: dynamic behaviour stays conservatively covered', () => {
   it('UVE-P2:L062 a module that only writes global state is covered for the reader of that state', () => caught('global', 'tests/global.test.js'));
   it('UVE-P2:L063 a workspace package consumed by its package name is covered although no import edge leads to it', () => {
     caught('pkg', 'tests/pkg.test.js');
-    expect(R.pkg.plan.files['tests/pkg.test.js'].reasons.join('\n')).toContain('workspace package');
+    expect(R.pkg.plan.files['tests/pkg.test.js'].links.map((l) => l.source)).toContain('workspace package');
   });
   it('UVE-P2:L065 renaming a response field is covered by the serialization test', () => caught('api', 'tests/serialize.test.js'));
   it('UVE-P2:L067 flipping a feature flag in a data file is covered', () => caught('flag', 'tests/flags.test.js'));

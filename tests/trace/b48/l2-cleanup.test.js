@@ -88,9 +88,10 @@ describe('UVE part 2: resource leaks and cleanup', () => {
   it.skipIf(!posix)('UVE-P2:L264 files a test never closed, itself or through a helper, do not outlive its batch', () => { expect([pid('fds'), pid('holder')].filter(alive)).toEqual([]); });
 
   it.skipIf(!posix)('UVE-P2:L270 a cancelled run ends its batch, its helpers, its scratch files and its slot, for every cancelling signal', async () => {
+    // the run cleans up, writes its INCOMPLETE summary and exits 2 by itself instead of dying from the signal
     for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
       const x = await cancelled(sig);
-      expect({ sig, ...x }).toEqual({ sig, how: { code: null, signal: sig }, left: [] });
+      expect({ sig, ...x }).toEqual({ sig, how: { code: 2, signal: null }, left: [] });
       expect(slotFiles()).toEqual([]);
       expect(scratch()).toEqual([]);
     }

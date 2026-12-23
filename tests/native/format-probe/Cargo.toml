@@ -1,0 +1,16 @@
+# Measurement only: outside the native workspace, never linked into ukit-native and never packed.
+[package]
+name = "format-probe"
+version = "0.1.0"
+edition = "2021"
+publish = false
+[workspace]
+[dependencies]
+blake3 = "1"
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rmp-serde = "1"
+bincode = "1"
+[profile.release]
+opt-level = 3

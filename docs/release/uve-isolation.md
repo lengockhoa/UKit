@@ -50,10 +50,26 @@ only showed absence of observed dependence, not independence. So the default sta
 `isolationPolicy('vitest', { evidence })` would only switch once a manifest is flipped on broader evidence. Persistent
 reuse is NOT wired into `runSuite` execution; only the decision and diagnostics are.
 
-## Principles borrowed
-- Bazel persistent workers: reuse a process only for hermetic actions, with a protocol, cancellation and recycle limits.
-- cargo-nextest: process-per-test gives the strongest isolation and clean timeouts; cost is startup.
-- Pants `batch_compatibility_tag`: batch only actions that are declared compatible; unknown means not batched together.
+## Designs of other systems: what was taken over and what was not
+Evaluated on 2026-12-23, after the code was written, against the public documentation: nexte.st (how it works, why process per test),
+pantsbuild.org (Python test goal), bazel.build (persistent workers), buck2.build (modern DICE). No code and no component of them is
+used. "Held by" names the test that fails when the statement stops being true.
+
+| Design | Principle there | In UVE | Why | Held by |
+|---|---|---|---|---|
+| nextest | every test has its own process, so global state and environment never cross | partly: a new process per batch, and one of its own for a file that left state changed | start-up: see the measurement below and the batch benchmark above; only what was seen leaking pays for it | l1-events#UVE:631 the report names the file |
+| nextest | a crash or a timeout ends one test, not its neighbours | partly: it ends the batch; files without a result are never passed | same cost; safety comes from accounting, not from the process | l1-adapter-contract#UVE:407 |
+| nextest | list first, then run exactly what was listed | taken | a runner that skips something must be noticed | l1-adapter-contract#UVE:407 |
+| nextest | sharing in-process locks between tests stops working, so limits belong to the runner | taken: exclusive resources are declared and held by the runner, across projects | a port or database is shared by processes, too | l1-cancel#UVE:272 only runs that need |
+| Pants | one file is one process and one cache entry | partly: one file is one unit of selection and evidence, not of processes | a framework start per file is the largest cost of small files | l1-protocol#UVE:613 |
+| Pants | files share a process only when both carry the same `batch_compatibility_tag` | not taken as a tag: the runner compares state before and after each file and repeats the later files in a new process when it changed | nobody has to know the tag; a changed plain variable in a module is not seen, a tag would cover it | l1-events#UVE:625 the files after one |
+| Pants | unknown compatibility means not together | taken for reused processes: other fixtures, other configuration or an unknown runner get a new one | reuse is an optimisation, never needed | l1-reuse#UVE:636 |
+| Pants | a batch is cached as a whole, so a small batch is worth more later | not taken: results are stored per file, also from a shared process | a change of one file costs one file; a file that passes only thanks to an earlier one is found by the state check or by the next full run, not by the key | l1-records#UVE:637 |
+| Bazel | a worker answers framed requests on a channel of its own; anything else written there is an error | taken | test output must not look like a result | l1-worker#UVE:618 a malformed |
+| Bazel | workers keep warm state and may carry it over; sandboxing is optional | not taken by default: no process is reused unless asked for and proven | measured gain too small and one lost report, see above | l1-reuse#UVE:626 |
+| Buck2 DICE | typed keys; the dependencies read by a computation are recorded while it runs | partly: files, tests and actions have keys; dependencies come from the index and, in a learning run, from observation | a computation graph of our own is not justified by the measured share of graph time | l1-reads#UVE:144 vitest |
+| Buck2 DICE | a recomputed value that is equal stops the invalidation | not taken: equality is decided on the bytes of a file | an equal parse result does not prove equal behaviour | l1-graph-change#UVE:548 |
+| Buck2 DICE | one owner process, one transaction per command, requests in flight shared | not taken: every command is a short process; writes are made safe by content names and compare-and-swap | a warm process saves nothing here, see UVE-KERNEL-DECISIONS.md | l1-evidence#UVE:254 |
 
 ## Persistent reuse + fixture affinity in the batch runner (requirements 779-780, 787)
 Code: `test-batches.mjs` (`fileAffinity`, `buildAffinity`, `planBatches({affinity, persistent})`, `runWithReuseGate`),
@@ -83,3 +99,52 @@ limit 50 actions), so the gain is confounded with the smaller batches and cache 
 Limitations: single run per mode, no warm-up pass; the 67 baseline failures were not investigated; batch 14's missing
 report was not root-caused; affinity is a static import scan (dynamic imports and non-relative helpers are not seen);
 the Windows/Codex/omp paths use the same Node runner (no engine-specific code) but were not run separately.
+
+## Files that share one process: limits, state and leaks
+- File limit: `--file-timeout-ms` (or `fileTimeoutMs` in `.ukit/storage/test-batches.json`; off by default). A file that runs
+  longer ends its batch with `file-timeout` and its name. Vitest and pytest only; Jest and cargo keep the batch limit.
+- State: the pytest plugin compares environment, working directory, `sys.path`, replaced modules, threads and open
+  connections before and after each file. When a file left them changed, the files after it run again in a new process and
+  that result counts (warning `state-left-changed`); from the next run on that file has a process of its own, until it is
+  clean again. A changed ordinary variable inside a module is NOT seen.
+- `detect-leaks` names open files, sockets, sqlite connections, servers, timers, threads and child processes per file.
+- Timing is split into process start-up, and per file loading, fixtures and cases (`startupMs`, `fileSplit`).
+- `load` says per batch whether it was bound by processor, memory, input/output or waiting. It is a figure of the whole
+  process; a file gets it in the history only when it ran alone.
+- `run --events` prints one JSON line per step (`run-start`, `batch-start`, `file-start`, `file-end`, `batch-end`, `result`).
+- Problems of a run are listed in `problems` with an area and a stable code (`ERROR_TAXONOMY` in `test-batches.mjs`).
+
+## Adapters: what ran, and where
+
+Every adapter passes the same contract against the real framework: it finds the test files, runs them, counts passes, failures and
+skips, names the failing test, never passes a file that cannot be loaded, stops a test that does not end, leaves no process behind,
+and its requests and receipts are valid protocol v1. The contract is `tests/trace/b48/l1-adapter-contract.js`; Jest is no dependency
+of this repository, so its run is recorded with `scripts/bench/uve-adapter-lab.mjs` in `evidence/v5-b48-l1-adapter-lab.json`, and a
+test asks for a new run when the code of an adapter changes. Every adapter also ran a project written by others (vitest: `ufo`,
+Jest: `commander` 14, pytest: `itsdangerous`, cargo: `semver`) with the result of the own command of that project. Two cases of
+one file with the same name count once in UKit, with the worse outcome; Jest and vitest count them twice.
+
+Framework versions with a recorded run; everything else is not recorded, not refused:
+
+| adapter | darwin | linux | win32 |
+|---|---|---|---|
+| `vitest` | 2.1.9, 4.1.5 | not recorded | not recorded |
+| `jest` | 30.5.2, 29.7.0 | not recorded | not recorded |
+| `pytest` | 9.1.1, 9.2.0 | not recorded | not recorded |
+| `cargo` | 1.100.1 | not recorded | not recorded |
+
+`commander` showed a real fault: Jest runs tests in its own process when it runs them in order, so a test that parses `process.argv`
+saw the flags of the adapter and ended the process. Jest now gets the flags as a parameter and the tests see a bare `jest`.
+
+**pytest-testmon 2.4.2: not adopted.** Seven projects with one kind of dependency each, one edit that breaks exactly one test. testmon
+chose the broken test for an imported function, a fixture in `conftest.py` and a module imported by a computed name. It missed a
+module constant, a data file, a script started as a process and a new file in a listed folder. UVE requires all seven tests after each of these
+edits: it misses none, because it does not narrow a pytest project at all. testmon could only ever be a hint for the order of tests.
+
+**cargo-nextest 0.9.154: not adopted.** Five runs each in turns, everything built beforehand, on a busy machine (load 60 to 75, so
+no quiet measurement). Many small tests cost nextest one process each; nothing here was faster with it.
+
+| workspace | tests | `cargo test`, median | `nextest`, median |
+|---|---|---|---|
+| semver | 34 | 0.23 s | 0.46 s |
+| this repository, native/ | 41 | 1.86 s | 2.14 s |

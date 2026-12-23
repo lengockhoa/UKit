@@ -45,7 +45,7 @@ describe('UVE adapters on the real host OS', () => {
     expect(res.error).toBeUndefined();
     expect(res.status).toBe(0);
     expect(parsed.ok).toBe(true);
-    expect(parsed.results).toEqual([{ id: 'tests/sub dir/ok ü.test.js > adds', file: 'tests/sub dir/ok ü.test.js', outcome: 'passed' }]);
+    expect(parsed.results).toEqual([{ id: 'tests/sub dir/ok ü.test.js > adds', file: 'tests/sub dir/ok ü.test.js', outcome: 'passed', ms: expect.any(Number) }]);
     expect(parsed.fileErrors).toEqual([]);
   }, 60_000);
 

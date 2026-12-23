@@ -49,6 +49,8 @@
     "!scripts/audit/field-telemetry.mjs",
     "!scripts/audit/field-replay.mjs",
     "!scripts/audit/test-speed-inventory.mjs",
+    "!scripts/audit/uve-lean-inventory.mjs",
+    "!scripts/e2e/v5-uve-director-live.mjs",
     "!scripts/install/generate-semantic-engine.mjs",
     "!scripts/install/sync-installed-mirror.mjs",
     "!scripts/test/run-handoff-isolated.mjs",

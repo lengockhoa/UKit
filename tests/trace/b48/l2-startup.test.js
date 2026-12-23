@@ -63,13 +63,13 @@ describe('UVE part 2: files loaded by the test runner', () => {
   it('a setup file that reads files it does not name stops reuse; one that loads by a computed name makes every test required', () => {
     expect(r.opaqueRun.verdict).toBe('PASS');
     expect(r.opaque.files['tests/a.test.js']).toMatchObject({ status: 'required' });
-    expect(r.opaque.files['tests/a.test.js'].reasons.join()).toContain('the test runner loads tools/boot.js');
+    expect(r.opaque.files['tests/a.test.js'].evidence).toContain('the test runner loads tools/boot.js');
     expect(required(r.dynamic)).toEqual(ALL);
     expect(r.dynamic.forcedAll.join()).toContain('the test runner loads tools/boot.js for every test');
   });
   it('UVE-P2:L229 case lists are kept while the runner configuration and its local plugins are unchanged, and dropped with either', () => {
-    expect(r.same).toMatchObject({ verdict: 'PASS', discovery: { files: 3, collected: 0, reused: 3 } });
-    expect(r.plugin).toMatchObject({ verdict: 'PASS', discovery: { files: 3, collected: 3, reused: 0 } });
+    expect(r.same).toMatchObject({ verdict: 'PASS', collection: { files: 3, listed: 0, reused: 3 } });
+    expect(r.plugin).toMatchObject({ verdict: 'PASS', collection: { files: 3, listed: 3, reused: 0 } });
   });
 });
 
@@ -83,7 +83,7 @@ describe('UVE part 2: the cost of starting the framework and of finding tests', 
   const batchMs = (j) => j.batchDetail.reduce((s, b) => s + b.durationMs, 0);
   beforeAll(async () => {
     p = await makeRepo(files);
-    r.cold = await go(['run']); r.shared = await go(['run']); r.single = await go(['run', '--batch-files', '1']); r.changed = await go(['run', '--changed']);
+    r.cold = await go(['run']); r.coldBaseline = JSON.parse(p.read('.ukit/storage/uve/full-run-baseline.json')); r.shared = await go(['run']); r.single = await go(['run', '--batch-files', '1']); r.changed = await go(['run', '--changed']);
   }, 600_000);
   afterAll(() => p?.cleanup());
 
@@ -95,12 +95,11 @@ describe('UVE part 2: the cost of starting the framework and of finding tests', 
   });
   it('UVE-P2:L231 every end-to-end time contains the time spent finding the tests, which is also reported by itself', () => {
     const j = r.cold.json;
-    expect(j.discovery.ms).toBeGreaterThanOrEqual(WAIT);
-    expect(j.durationMs).toBeGreaterThanOrEqual(j.discovery.ms + batchMs(j));
-    expect(j.durationMs).toBeLessThanOrEqual(r.cold.wall);
+    expect(j.timing.collectionMs).toBeGreaterThanOrEqual(WAIT);
+    for (const whole of [j.timing.wallMs, r.coldBaseline.durationMs]) { expect(whole).toBeGreaterThanOrEqual(j.timing.collectionMs + batchMs(j)); expect(whole).toBeLessThanOrEqual(r.cold.wall); }
     const c = r.changed.json;
-    expect(c.discovery.ms).toBeGreaterThanOrEqual(WAIT);
-    expect(c.report.elapsedMs).toBeGreaterThanOrEqual(c.discovery.ms + WAIT);
+    expect(c.timing.collectionMs).toBeGreaterThanOrEqual(WAIT);
+    expect(c.report.elapsedMs).toBeGreaterThanOrEqual(c.timing.collectionMs + WAIT);
     expect(c.report.elapsedMs).toBeLessThanOrEqual(r.changed.wall);
     expect(r.changed.wall - c.report.elapsedMs).toBeLessThan(WAIT); // only the start of node itself is outside
     const baseline = JSON.parse(p.read('.ukit/storage/uve/full-run-baseline.json')); // what later savings are measured against

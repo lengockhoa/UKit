@@ -42,6 +42,7 @@ const ALLOWLIST = {
   'docs/AI_HANDOFF/RUN.md': 'runtime handoff run cursor created per cycle in the consumer project and deleted at close, never shipped',
   '.ukit/playbooks/': 'project-level playbook dir seeded/managed at runtime, not a packed file',
   '.ukit/storage/test-batches.json': 'optional user-created test-batches.mjs project config (budgets/categories/exceptions), never shipped',
+  'tests/smoke/': 'example of a consumer project\'s own mandatory tests in the test-batches.json documentation, never shipped',
   '.ukit/storage/test-batches/runs/': 'runtime-generated test-batches.mjs run reports dir, created by a run',
   '.ukit/storage/memory/v2/records.json': 'runtime-generated memory store, created at session time',
   '.ukit/storage/learning/tuned.json': 'runtime-generated self-improve overlay written by src/learning/tunedOverlay.js (TUNED_REL), never shipped',

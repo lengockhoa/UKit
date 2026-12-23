@@ -92,7 +92,7 @@ describe('learnFromBatches (only complete single-file observations)', () => {
   it('coverageEnv only instruments single-file node batches of a learning run', () => {
     const p = mk({ 'x': '' }); const pluginDir = path.join(p.root, '.plugin'); fs.mkdirSync(pluginDir);
     const ctx = { learnCoverage: true, pluginDir };
-    expect(coverageEnv(ctx, { name: 'pytest' }, { files: ['a'] }, p.root).dir).toBeNull();
+    expect(coverageEnv(ctx, { name: 'cargo' }, { files: ['a'] }, p.root).dir).toBeNull(); // no observation inside a compiled test binary
     expect(coverageEnv(ctx, { name: 'vitest' }, { files: ['a', 'b'] }, p.root).dir).toBeNull();
     expect(coverageEnv({ ...ctx, learnCoverage: false }, { name: 'vitest' }, { files: ['a'] }, p.root).dir).toBeNull();
     const on = coverageEnv(ctx, { name: 'vitest' }, { files: ['a'] }, p.root);

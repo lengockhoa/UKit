@@ -448,9 +448,10 @@ describe('install pipeline integration (5/7)', { timeout: 60_000 }, () => {
       { cwd: currentDir() },
     );
 
-    // A damaged artifact is rebuilt before the answer; "no matches" for a symbol that exists was a wrong answer (V5-13:057).
+    // A damaged artifact is noticed by its digest and rebuilt, so the question is answered instead of coming back empty.
     expect(stdout).toContain('[ukit:index:query] stale index refreshed');
     expect(stdout).toMatch(/1\. src\/core\/fileOps\.js /);
+    expect(JSON.parse(await fs.readFile(path.join(currentDir(), '.cache', 'index', 'files.json'), 'utf8')).items.map((f) => f.filePath)).toContain('src/core/fileOps.js');
   });
 
   itc('auto-routes installed webapp-testing, debugging-toolkit, and research skills from natural prompt + target signals', async () => {

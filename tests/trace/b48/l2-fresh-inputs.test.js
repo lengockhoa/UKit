@@ -71,7 +71,7 @@ describe('UVE part 2: inputs nobody announced', () => {
   it('a pass recorded with older data is not reused when only the source returns to its older state', () => {
     expect(R.second.verdict).toBe('PASS');
     expect(status(R.backPlan, 'limit-scenario')).toBe('required');
-    expect(R.backPlan.files['tests/opaque-scenario.test.js'].reasons.join()).toContain('not cacheable: tests/opaque-scenario.test.js uses "node:fs"');
+    expect(R.backPlan.files['tests/opaque-scenario.test.js'].evidence).toMatch(/not reusable: depends on filesystem \(imports .*fs.* in tests\/opaque-scenario\.test\.js\)/);
     expect(R.back.failedIds.join()).toContain('limit-scenario');
     expect(R.back.failedIds.join()).toContain('opaque-scenario');
   });

@@ -48,7 +48,7 @@ describe('ranker features (w181)', () => {
     const b = rank(['b.test.js', 'c.test.js', 'a.test.js'], {});
     expect(a.order).toEqual(['a.test.js', 'b.test.js', 'c.test.js']);
     expect(b.order).toEqual(a.order);
-    for (const f of a.order) expect(a.explain[f]).toEqual({ score: 0, depth: null, dep: 0, hist: 0, ms: null });
+    for (const f of a.order) expect(a.explain[f]).toEqual({ score: 0, depth: null, dep: 0, hist: 0, ms: null, startMs: null });
   });
   it('ranking is stateless: repeating with the same inputs gives the same order and explain (nothing is retrained or persisted)', () => {
     const ctx = { changed: ['src/x.js'], imports, failures: { 't/far.test.js': [1000] }, now: 2000 };

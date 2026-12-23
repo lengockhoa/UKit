@@ -114,6 +114,13 @@ export function tmpFreeDiskMb(dir = os.tmpdir(), statfs = fs.statfsSync) {
   try { const s = statfs(dir); return Math.floor((Number(s.bavail) * Number(s.bsize)) / 1048576); } catch { return null; }
 }
 
+/** Percent of the last 10 s in which some task waited for I/O (Linux pressure stall information); null where the system does not say. */
+export function ioStalledPct({ platform = process.platform, readFile = (f) => fs.readFileSync(f, 'utf8') } = {}) {
+  if (platform !== 'linux') return null;
+  try { const v = Number(/^some\b.*\bavg10=([\d.]+)/m.exec(readFile('/proc/pressure/io'))?.[1] ?? NaN); return Number.isFinite(v) ? v : null; } catch { return null; }
+}
+export const IO_STALLED_LIMIT_PCT = 50; // waiting half of the time: more readers and writers only lengthen the queue
+
 /**
  * Machine profile. Static fields (cores, quotas) are cached in ~/.ukit/machine-profile.json under the key
  * host|cpuModel|version; memory and load are always read live. All OS access is injectable for tests.
@@ -143,7 +150,7 @@ export function machineProfile({
   const totalMemMb = Math.floor(totalmem / 1048576);
   const memLimit = stat.cgroupMemMaxMb ? Math.min(stat.cgroupMemMaxMb, totalMemMb) : totalMemMb;
   const availableMemMb = Math.min(Math.floor(freemem / 1048576), memLimit);
-  return { key, host, cpuModel, ...stat, totalMemMb, memLimitMb: memLimit, availableMemMb, availableDiskMb: freeDiskMb, budget: budgetOf(stat), source };
+  return { key, host, cpuModel, ...stat, totalMemMb, memLimitMb: memLimit, availableMemMb, availableDiskMb: freeDiskMb, ioStalledPct: ioStalledPct({ platform, readFile }), budget: budgetOf(stat), source };
 }
 
 // ---------------------------------------------------------------- leases
@@ -188,7 +195,7 @@ export function liveLeases(dir, { host = os.hostname(), reclaim = true } = {}) {
  * Pure grant decision. At least `min` (>=1) always (no starvation); alone: up to the budget; with other holders: at most
  * the fair share floor(budget / (holders + 1)) and at most what is free; overloaded host or low memory: min.
  */
-export function decideSlots({ requested, budget, held = 0, holders = 0, min = 1, load1 = 0, logicalCores = 1, availableMemMb = Infinity, perWorkerMb = DEFAULT_WORKER_MB, availableDiskMb = Infinity, perWorkerDiskMb = DEFAULT_WORKER_DISK_MB }) {
+export function decideSlots({ requested, budget, held = 0, holders = 0, min = 1, load1 = 0, logicalCores = 1, availableMemMb = Infinity, perWorkerMb = DEFAULT_WORKER_MB, availableDiskMb = Infinity, perWorkerDiskMb = DEFAULT_WORKER_DISK_MB, ioStalled = 0 }) {
   const floor = Math.max(1, min);
   const want = Math.max(floor, Math.floor(requested) || floor);
   if (load1 > logicalCores * 1.5) return { slots: floor, reason: `load ${load1.toFixed(1)} > ${logicalCores}x1.5` };
@@ -202,6 +209,7 @@ export function decideSlots({ requested, budget, held = 0, holders = 0, min = 1,
   if (Number.isFinite(byMem) && byMem < slots) { slots = byMem; reason = `memory ${availableMemMb} MB / ${perWorkerMb} MB per worker`; }
   const byDisk = Math.floor(availableDiskMb / Math.max(1, perWorkerDiskMb));
   if (Number.isFinite(byDisk) && byDisk < slots) { slots = byDisk; reason = `disk ${availableDiskMb} MB / ${perWorkerDiskMb} MB per worker`; }
+  if (ioStalled >= IO_STALLED_LIMIT_PCT && slots > 1) { slots = Math.floor(slots / 2); reason = `I/O stalled ${ioStalled} % of the last 10 s`; }
   return { slots: Math.max(floor, slots), reason };
 }
 
@@ -223,7 +231,7 @@ export function acquireLease({
   const decision = withLock(dir, () => {
     const others = liveLeases(dir, { host });
     const held = others.reduce((a, l) => a + (Number(l.slots) || 0), 0);
-    const d = decideSlots({ requested: requested ?? budget, budget, held, holders: others.length, min, load1: loadavg()[0], logicalCores: prof.logicalCores, availableMemMb: prof.availableMemMb, perWorkerMb, availableDiskMb: prof.availableDiskMb ?? Infinity });
+    const d = decideSlots({ requested: requested ?? budget, budget, held, holders: others.length, min, load1: loadavg()[0], logicalCores: prof.logicalCores, availableMemMb: prof.availableMemMb, perWorkerMb, availableDiskMb: prof.availableDiskMb ?? Infinity, ioStalled: prof.ioStalledPct ?? 0 });
     // `token` duplicates startToken because lockOwnerProvablyDead (shared with impact.mjs) reads that field name.
     const rec = { pid, host, startToken: token, token, slots: d.slots, project, at: new Date().toISOString() };
     const fd = fs.openSync(file, 'wx');

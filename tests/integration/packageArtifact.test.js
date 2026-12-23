@@ -669,6 +669,10 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/audit/field-telemetry.mjs',
     '!scripts/audit/field-replay.mjs',
     '!scripts/audit/test-speed-inventory.mjs',
+    // Read-only maintainer inventory of repeated verification work; no shipped importer.
+    '!scripts/audit/uve-lean-inventory.mjs',
+    // maintainer-only installed-project UVE observation (isolated HOME, loopback registry)
+    '!scripts/e2e/v5-uve-director-live.mjs',
     // 3.5.3: the repo-only Release Policy overlay (rendered into this checkout's own CLAUDE.md/AGENTS.md).
     // It must never reach installed projects; the renderer skips the overlay when the file is absent.
     '!template_project/instructions/overlays/repo.md',

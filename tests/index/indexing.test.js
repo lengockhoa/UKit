@@ -225,7 +225,8 @@ describe('code index pipeline', () => {
           .sort();
 
         // edit-graph.json: the digest check reads the previous graph before rebuilding it.
-        expect(artifactReads).toEqual(['edit-graph.json', 'files.json', 'hotspots.json']);
+        // meta.json: it records which files.json its build published.
+        expect(artifactReads).toEqual(['edit-graph.json', 'files.json', 'hotspots.json', 'meta.json']);
       } finally {
         readSpy.mockRestore();
       }

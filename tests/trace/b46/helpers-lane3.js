@@ -496,13 +496,17 @@ export const batchesDrive = memoSync(() => {
   const synthetic = { files: syntheticFiles, caseCounts: new Map(syntheticFiles.map((f) => [f, 2])), ids: null, duplicates: [] };
   const w1 = tbMod.planBatches(synthetic, { workers: 1, batchFiles: 2 });
   const w4 = tbMod.planBatches(synthetic, { workers: 4, batchFiles: 2 });
+  const memoryKnown = { files: Object.fromEntries(syntheticFiles.map((f) => [f, { isolatedPeakMb: 100 }])) };
+  const w4Known = tbMod.planBatches(synthetic, { workers: 4, batchFiles: 2, history: memoryKnown });
   const maxFiles = (bs) => Math.max(...bs.map((b) => b.files.length));
   const workers = {
     serialRespectsCap: maxFiles(w1) <= 2,
     serialNoWorkersField: w1.every((b) => b.workers === undefined),
     parallelWidened: maxFiles(w4) > 2,
     parallelCap: maxFiles(w4) <= 2 * 4, // batchFiles is a per-worker cap: cap = batchFiles × workers
-    parallelRecordsWorkers: w4.filter((b) => b.files.length > 1).every((b) => b.workers === Math.min(4, b.files.length) && b.workers >= 2),
+    // files whose memory is known run at the requested level; never-measured files are held to what the memory budget covers
+    parallelRecordsWorkers: w4Known.filter((b) => b.files.length > 1).every((b) => b.workers === Math.min(4, b.files.length) && b.workers >= 2)
+      && w4.filter((b) => b.files.length > 1).every((b) => b.workers === Math.min(4, b.files.length, 3)),
     serialShape: w1.map((b) => b.files.length),
     parallelShape: w4.map((b) => ({ files: b.files.length, workers: b.workers, estMs: b.estMs ?? null })),
   };

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { makeShop, applyScenario, SCENARIOS, summarize } from '../../../scripts/bench/uve-semantic-live.mjs';
+import { makeShop, applyScenario, FILES, SCENARIOS, summarize } from '../../../scripts/bench/uve-semantic-live.mjs';
 import { planWithUve, repoPrebuiltBin } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { collectEvidence, createContractDecide, SEMANTIC_LIMITS } from '../../../template_project/.claude/ukit/index/uve-semantic.mjs';
 import { REPO } from './l2-project.mjs';
@@ -18,11 +18,19 @@ const stateOf = (body) => { const text = body.messages.map((m) => (typeof m.cont
 const reply = (body) => {
   // Answers in the shape the request asked for: the combined decide tool, or one tool per question.
   const fns = body.tools.map((x) => x.function);
+  // the second request (what else the change may touch) offers other choices: answered with the harmless one
+  const of = (k, spec) => { const a = answer(k.split('#')[1] ?? k); return !spec?.enum || spec.enum.includes(a) ? a : spec.enum.find((x) => ['independent', 'not_affected', 'none', 'covered'].includes(x)); };
   const calls = fns.length === 1 && fns[0].name === 'decide'
-    ? [{ id: 'c0', type: 'function', function: { name: 'decide', arguments: JSON.stringify(Object.fromEntries(Object.keys(fns[0].parameters.properties).map((k) => [k, answer(k.split('#')[1] ?? k)]))) } }]
-    : fns.map((f, i) => ({ id: `c${i}`, type: 'function', function: { name: f.name, arguments: JSON.stringify({ value: answer(f.name.split('#')[1]) }) } }));
+    ? [{ id: 'c0', type: 'function', function: { name: 'decide', arguments: JSON.stringify(Object.fromEntries(Object.entries(fns[0].parameters.properties).map(([k, spec]) => [k, of(k, spec)]))) } }]
+    : fns.map((f, i) => ({ id: `c${i}`, type: 'function', function: { name: f.name, arguments: JSON.stringify({ value: of(f.name, f.parameters?.properties?.value) }) } }));
   return { model: 'stub-model', choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', tool_calls: calls } }] };
 };
+
+// The graph now follows the shop's own loader (code made at run time), so its consumers are required without a question. What stays
+// for the lane is a consumer that names the rules only to another program: no import, no path and no loader leads to them.
+const PORTAL = 'tests/portal.test.js';
+FILES['src/portal.js'] = "export const menu = (send) => send('src/permission', 'rules');\n";
+FILES[PORTAL] = "import { it, expect } from 'vitest';\nimport { menu } from '../src/portal.js';\nit('asks for the menu', () => { expect(menu((...x) => x.length)).toBe(2); });\n";
 
 beforeAll(() => {
   shop = makeShop(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'l2-sem-'))));
@@ -46,15 +54,16 @@ const during = async (id, fn) => { const s = scenario(id); const undo = applySce
 describe.skipIf(!NATIVE)('the semantic lane as shipped', () => {
   it('UVE-P2:L389 asks with the changed code and each test\'s linking lines, using the key from the home file, and runs what was discovered', async () => {
     await during('permission-rule', async (s) => {
-      answer = (id) => (id === 'tests/admin-panel.test.js' ? 'add' : 'no_change');
-      expect((await plan(s, { semanticEnabled: false })).files['tests/admin-panel.test.js'].status).toBe('unaffected');
+      answer = (id) => (id === PORTAL ? 'add' : 'no_change');
+      const graph = (await plan(s, { semanticEnabled: false })).files;
+      expect([graph['tests/admin-panel.test.js'].status, graph[PORTAL].status]).toEqual(['required', 'unaffected']);
       const p = await plan(s);
-      expect(p.semantic).toMatchObject({ status: 'applied', added: ['tests/admin-panel.test.js'], modelId: 'stub-model', cached: false });
-      expect(p.files['tests/admin-panel.test.js'].status).toBe('required');
+      expect(p.semantic).toMatchObject({ status: 'applied', added: [PORTAL], modelId: 'stub-model', cached: false });
+      expect(p.files[PORTAL].status).toBe('required');
       expect(JSON.stringify(requests[0].headers)).toContain(KEY);
       const sent = requests.map((r) => stateOf(r.body)).join('\n');
       expect(sent).toContain("refund: ['manager', 'staff']"); // the changed hunk, not only the path
-      expect(sent).toContain("load('src/permission', 'rules')"); // found one import away from the test
+      expect(sent).toContain("send('src/permission', 'rules')"); // found one import away from the test
     });
   });
 
@@ -64,18 +73,18 @@ describe.skipIf(!NATIVE)('the semantic lane as shipped', () => {
     await during('permission-rule', async (s) => {
       const p = await planWithUve({ root: shop.root, universe: shop.tests, changed: [s.file, 'vitest.config.js'] });
       expect(p.counts.required).toBe(shop.tests.length);
-      expect(p.semantic).toMatchObject({ status: 'skipped', reason: 'nothing-to-add' });
+      expect(p.semantic).toMatchObject({ status: 'skipped', reason: 'all-required' });
     });
     expect(requests).toHaveLength(0);
   });
 
   it('UVE-P2:L092 repeats no call for the same change, and asks again once the code differs', async () => {
     await during('permission-rule', async (s) => {
-      answer = (id) => (id === 'tests/admin-panel.test.js' ? 'add' : 'no_change');
+      answer = (id) => (id === PORTAL ? 'add' : 'no_change');
       await plan(s); const first = requests.length; expect(first).toBeGreaterThan(0);
       const again = await plan(s);
       expect(requests).toHaveLength(first);
-      expect(again.semantic).toMatchObject({ cached: true, modelId: 'stub-model', added: ['tests/admin-panel.test.js'], calls: [] });
+      expect(again.semantic).toMatchObject({ cached: true, modelId: 'stub-model', added: [PORTAL], calls: [] });
       fs.appendFileSync(path.join(shop.root, s.file), 'export const audit = true;\n'); shop.refresh(s.file);
       expect((await plan(s)).semantic.cached).toBe(false);
       expect(requests.length).toBeGreaterThan(first);
@@ -84,9 +93,9 @@ describe.skipIf(!NATIVE)('the semantic lane as shipped', () => {
 
   it('UVE-P2:L633 records which shared terms, in which file, support an addition and marks one that has none', async () => {
     await during('permission-rule', async (s) => {
-      answer = (id) => (['tests/admin-panel.test.js', 'tests/util/slug.test.js'].includes(id) ? 'add' : 'no_change');
+      answer = (id) => ([PORTAL, 'tests/util/slug.test.js'].includes(id) ? 'add' : 'no_change');
       const { semantic, files } = await plan(s);
-      expect(semantic.links['tests/admin-panel.test.js']).toContainEqual({ term: 'rules', file: 'src/admin-panel.js' });
+      expect(semantic.links[PORTAL]).toContainEqual({ term: 'rules', file: 'src/portal.js' });
       expect(semantic.unexplained).toEqual(['tests/util/slug.test.js']);
       expect(files['tests/util/slug.test.js'].status).toBe('required'); // add-only: doubt runs more, never less
       expect(semantic.contextDigest).toMatch(/^[0-9a-f]{64}$/);

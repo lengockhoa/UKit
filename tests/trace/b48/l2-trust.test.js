@@ -92,7 +92,7 @@ describe('UVE part 2: hostile project, tampered cache, secrets', () => {
       expect(discoverTests({ root: p.root, extra: [arg] }, { discover: () => { asked.push(arg); return { ok: true }; } })).toMatchObject({ ok: false });
       expect(asked).toEqual([]);
     }
-    for (const extra of [['tests/b.test.js'], ['-c', '../shared.ini'], ['--config=../x.js'], ['-t', 'name']]) expect(discoverTests({ root: p.root, extra }, { discover: () => ({ ok: true }) })).toEqual({ ok: true });
+    for (const extra of [['tests/b.test.js'], ['-c', '../shared.ini'], ['--config=../x.js'], ['-t', 'name']]) expect(discoverTests({ root: p.root, extra }, { discover: () => ({ ok: true }) })).toMatchObject({ ok: true });
   }, 120_000);
   it('UVE-P2:L471 a test title that claims a verdict, a forged history and a forged record do not keep a failing test from running or failing', async () => {
     const f = path.join(EV(), record('tests/a.test.js')); const good = fs.readFileSync(f, 'utf8');
