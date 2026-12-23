@@ -318,7 +318,14 @@ describe('b40 lane 4 (b/3) — sol-review admission recorded evidence artifacts 
     expect(warmState).toEqual(coldState);
     expect(coldState).toEqual(foldPlan(events, { now: NOW }));
     // the resource effect of the fold cache is real: the cached re-read is not slower than the cold fold
-    expect(warm.ms, `cached ${warm.ms}ms vs cold ${cold.ms}ms`).toBeLessThanOrEqual(cold.ms);
+    // Medians of 9 pairs: the snapshot write no longer waits for the disk, so one sample of a few ms is too noisy to compare.
+    const medianColdWarm = (file, read) => {
+      const ms = { cold: [], warm: [] };
+      for (let i = 0; i < 9; i += 1) { fs.rmSync(file); ms.cold.push(measureMs(read).ms); expect(fs.existsSync(file)).toBe(true); ms.warm.push(measureMs(read).ms); }
+      return Object.fromEntries(Object.entries(ms).map(([k, v]) => [k, v.sort((a, b) => a - b)[4]]));
+    };
+    const planMedian = medianColdWarm(path.join(root, '.ukit/storage/mission', MID, 'plan-fold.json'), () => readPlan(root, MID, { now: NOW }));
+    expect(planMedian.warm, `cached ${planMedian.warm}ms vs cold ${planMedian.cold}ms`).toBeLessThanOrEqual(planMedian.cold);
 
     // ---- resume: representative goal store (activation + 1200 goal.job events through the writer)
     const groot = tmp('b40-l4-389-goal-');
@@ -342,7 +349,8 @@ describe('b40 lane 4 (b/3) — sol-review admission recorded evidence artifacts 
     expect(goalCold.value.jobs).toHaveLength(1200);
     expect(goalCold.value.jobs).toEqual(goalBaseline.value.jobs);
     expect(goalWarm.value.goalId).toBe(goalId);
-    expect(goalWarm.ms, `goal cached ${goalWarm.ms}ms vs cold ${goalCold.ms}ms`).toBeLessThanOrEqual(goalCold.ms);
+    const goalMedian = medianColdWarm(path.join(groot, '.ukit/storage/mission', MID, 'goal-fold.json'), () => goalStatus(groot, MID, 's1'));
+    expect(goalMedian.warm, `goal cached ${goalMedian.warm}ms vs cold ${goalMedian.cold}ms`).toBeLessThanOrEqual(goalMedian.cold);
 
     // all measured numbers are recorded in the plan evidence (the recorded comparison artifact)
     const summary = `b40-389 measured resume/durable-recovery comparison vs equivalent representative workloads: durable cold ${cold.ms}ms / cached ${warm.ms}ms / baseline ${baseline.ms}ms (1200 events); goal resume cold ${goalCold.ms}ms / cached ${goalWarm.ms}ms / full-fold baseline ${goalBaseline.ms}ms (1201 events); outputs equal across all three computations of each view`;

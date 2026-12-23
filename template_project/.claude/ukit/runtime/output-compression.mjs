@@ -307,7 +307,7 @@ function matchesAnyPattern(line, patterns = []) {
   return patterns.some((pattern) => pattern.test(line));
 }
 
-function detectOutputProfile(command) {
+export function detectOutputProfile(command) {
   const commandText = String(command ?? '').trim();
   return OUTPUT_PROFILES.find((profile) => matchesAnyPattern(commandText, profile.commandPatterns)) ?? null;
 }
@@ -683,6 +683,7 @@ function isTailSummaryLine(line, profile = null) {
 }
 
 function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKENS, maxLines = DEFAULT_MAX_OUTPUT_LINES, forceFirstCount = 1 } = {}) {
+  const hardTokenCap = Math.max(maxTokens, Math.ceil(maxTokens * 2));
   const sourceLines = Array.isArray(lines) ? lines : [];
   const selected = [];
   const seen = new Set();
@@ -698,19 +699,24 @@ function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKE
 
     const tokens = estimateTokenCount(compressed);
     const forceLine = nonEmptyCount < forceFirstCount;
-    const wouldOverflow = selected.length > 0 && (usedTokens + tokens) > maxTokens;
     const wouldExceedLines = nonEmptyCount >= maxLines;
 
-    if (!forceLine && (wouldOverflow || wouldExceedLines)) {
-      break;
-    }
-    if (forceLine && wouldExceedLines) {
+    if (wouldExceedLines || (!forceLine && selected.length > 0 && (usedTokens + tokens) > maxTokens)) {
       break;
     }
 
-    selected.push(compressed);
+    const selectedLine = forceLine && (usedTokens + tokens) > hardTokenCap
+      ? truncateToTokenBudget(compressed, hardTokenCap - usedTokens)
+      : compressed;
+    const selectedTokens = estimateTokenCount(selectedLine);
+
+    if (!selectedLine) {
+      break;
+    }
+
+    selected.push(selectedLine);
     seen.add(dedupeKey);
-    usedTokens += tokens;
+    usedTokens += selectedTokens;
     nonEmptyCount += 1;
   }
 
@@ -719,6 +725,17 @@ function buildCompactedSummaryLines(lines, { maxTokens = DEFAULT_MAX_OUTPUT_TOKE
   }
 
   return selected;
+}
+
+function truncateToTokenBudget(line, maxTokens) {
+  if (maxTokens <= 0) return '';
+  const maxChars = Math.max(1, (maxTokens * 4) - 4);
+  const value = String(line ?? '');
+  if (value.length <= maxChars) return value;
+  let end = Math.max(1, maxChars - 1);
+  // Never cut between the halves of a surrogate pair (emoji): a lone high surrogate is invalid UTF-16.
+  if (end < value.length && /[\ud800-\udbff]/.test(value[end - 1] ?? '') && /[\udc00-\udfff]/.test(value[end] ?? '')) end -= 1;
+  return `${value.slice(0, Math.max(1, end)).trimEnd()}…`;
 }
 
 function findMissingAnchors(summary, anchorLines) {
@@ -1186,7 +1203,7 @@ function selectCandidateLines(lines, profile = null) {
   };
 }
 
-function compressToolOutput({
+export function compressToolOutput({
   command = '',
   stdout = '',
   stderr = '',
@@ -1362,7 +1379,7 @@ function buildOutputHistoryDedupeKey(entry) {
   ].join('\n').trim().toLowerCase();
 }
 
-function normalizeOutputHistoryDocument(raw) {
+export function normalizeOutputHistoryDocument(raw) {
   const candidates = Array.isArray(raw?.entries)
     ? raw.entries
     : Array.isArray(raw)
@@ -1378,7 +1395,7 @@ function normalizeOutputHistoryDocument(raw) {
   };
 }
 
-async function appendOutputHistory(projectRoot, entry) {
+export async function appendOutputHistory(projectRoot, entry) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   // The read-merge-write cycle runs under the state-file lock: concurrent tool-output
   // captures (parallel subagents fire hooks in separate processes) otherwise read the

@@ -1,0 +1,961 @@
+{
+ "schema": 1,
+ "kind": "uve-scale-hosted",
+ "ciRun": 51343498030,
+ "note": "Hosted Linux runners that did nothing else; every job is the output of scripts/bench/uve-scale-shipped.mjs unchanged.",
+ "jobs": [
+  {
+   "job": "size-25k-50k",
+   "schema": 1,
+   "measured": "shipped test-batches.mjs / refresh-index.mjs",
+   "date": "2026-12-23",
+   "commit": "1cb66ec4e9e1a01e55b464dfe46220f4836947c5",
+   "node": "v22.24.0",
+   "platform": "linux-x64",
+   "cores": 4,
+   "ramGB": 16,
+   "command": "node scripts/bench/uve-scale-shipped.mjs --workers 4 --sizes 25000,50000 --full-max 50000 --shared-max 50000",
+   "loadAvgStart": [
+    0.5,
+    0.1,
+    0
+   ],
+   "note": "shared machine; peakRssMb is the largest single process",
+   "sizes": [
+    {
+     "cases": 27641,
+     "testFiles": 1255,
+     "modules": 790,
+     "importEdges": 5914,
+     "scenarios": {
+      "coldPlan": {
+       "wallMs": 1678,
+       "cpuS": 2.2,
+       "peakRssMb": 169,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 1255,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "coldRun": {
+       "wallMs": 405430,
+       "cpuS": 1122.18,
+       "peakRssMb": 245,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 1255,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "warmUnchanged": {
+       "wallMs": 2336,
+       "cpuS": 3.04,
+       "peakRssMb": 206,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 0,
+       "cached": 0,
+       "unaffected": 1255,
+       "selectionRatio": 0
+      },
+      "isolatedPlan": {
+       "file": "src/zone/rate.js",
+       "indexUpdate": {
+        "wallMs": 611,
+        "cpuS": 0.93,
+        "peakRssMb": 120,
+        "exitCode": 0
+       },
+       "wallMs": 2448,
+       "cpuS": 3.17,
+       "peakRssMb": 211,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 5,
+       "cached": 0,
+       "unaffected": 1250,
+       "selectionRatio": 0.00398
+      },
+      "isolatedRun": {
+       "file": "src/zone/rate.js",
+       "indexUpdate": {
+        "wallMs": 593,
+        "cpuS": 0.9,
+        "peakRssMb": 125,
+        "exitCode": 0
+       },
+       "wallMs": 5153,
+       "cpuS": 8.82,
+       "peakRssMb": 257,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 5,
+       "cached": 0,
+       "unaffected": 1250,
+       "selectionRatio": 0.00398
+      },
+      "localizedPlan": {
+       "file": "src/l5/m156.js",
+       "indexUpdate": {
+        "wallMs": 602,
+        "cpuS": 0.91,
+        "peakRssMb": 121,
+        "exitCode": 0
+       },
+       "wallMs": 2349,
+       "cpuS": 3.09,
+       "peakRssMb": 192,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 7,
+       "cached": 248,
+       "unaffected": 1000,
+       "selectionRatio": 0.00558
+      },
+      "localizedRun": {
+       "file": "src/l5/m156.js",
+       "indexUpdate": {
+        "wallMs": 592,
+        "cpuS": 0.9,
+        "peakRssMb": 120,
+        "exitCode": 0
+       },
+       "wallMs": 6423,
+       "cpuS": 12.12,
+       "peakRssMb": 248,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 7,
+       "cached": 248,
+       "unaffected": 1000,
+       "selectionRatio": 0.00558
+      },
+      "moduleRun": {
+       "file": "src/l3/m0.js",
+       "indexUpdate": {
+        "wallMs": 608,
+        "cpuS": 0.92,
+        "peakRssMb": 120,
+        "exitCode": 0
+       },
+       "wallMs": 8210,
+       "cpuS": 17.19,
+       "peakRssMb": 255,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 13,
+       "cached": 414,
+       "unaffected": 828,
+       "selectionRatio": 0.01036
+      },
+      "sharedPlan": {
+       "file": "src/core/util0.js",
+       "indexUpdate": {
+        "wallMs": 601,
+        "cpuS": 0.9,
+        "peakRssMb": 123,
+        "exitCode": 0
+       },
+       "wallMs": 1901,
+       "cpuS": 2.47,
+       "peakRssMb": 185,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 1247,
+       "cached": 1,
+       "unaffected": 7,
+       "selectionRatio": 0.99363
+      },
+      "sharedRun": {
+       "file": "src/core/util0.js",
+       "indexUpdate": {
+        "wallMs": 593,
+        "cpuS": 0.9,
+        "peakRssMb": 123,
+        "exitCode": 0
+       },
+       "wallMs": 408571,
+       "cpuS": 1158.96,
+       "peakRssMb": 271,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 1247,
+       "cached": 1,
+       "unaffected": 7,
+       "selectionRatio": 0.99363
+      },
+      "configPlan": {
+       "file": "vitest.config.js",
+       "indexUpdate": {
+        "wallMs": 622,
+        "cpuS": 0.94,
+        "peakRssMb": 119,
+        "exitCode": 0
+       },
+       "wallMs": 1735,
+       "cpuS": 2.26,
+       "peakRssMb": 182,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 1255,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "dependencyPlan": {
+       "file": "package.json",
+       "indexUpdate": {
+        "wallMs": 603,
+        "cpuS": 0.92,
+        "peakRssMb": 124,
+        "exitCode": 0
+       },
+       "wallMs": 1748,
+       "cpuS": 2.28,
+       "peakRssMb": 182,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 1255,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "discoveryPlan": {
+       "file": "tests/added.test.js",
+       "indexUpdate": {
+        "wallMs": 1078,
+        "cpuS": 1.78,
+        "peakRssMb": 205,
+        "exitCode": 0
+       },
+       "wallMs": 1940,
+       "cpuS": 2.52,
+       "peakRssMb": 191,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 1,
+       "cached": 1247,
+       "unaffected": 8,
+       "selectionRatio": 0.0008
+      }
+     },
+     "indexFull": {
+      "wallMs": 1283,
+      "cpuS": 1.95,
+      "peakRssMb": 142,
+      "exitCode": 0
+     },
+     "gateOpen": true
+    },
+    {
+     "cases": 55266,
+     "testFiles": 2505,
+     "modules": 1570,
+     "importEdges": 11810,
+     "scenarios": {
+      "coldPlan": {
+       "wallMs": 2886,
+       "cpuS": 3.77,
+       "peakRssMb": 251,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 2505,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "coldRun": {
+       "wallMs": 869577,
+       "cpuS": 2372.17,
+       "peakRssMb": 396,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 2505,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "warmUnchanged": {
+       "wallMs": 4694,
+       "cpuS": 5.95,
+       "peakRssMb": 332,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 0,
+       "cached": 0,
+       "unaffected": 2505,
+       "selectionRatio": 0
+      },
+      "isolatedPlan": {
+       "file": "src/zone/rate.js",
+       "indexUpdate": {
+        "wallMs": 1111,
+        "cpuS": 1.74,
+        "peakRssMb": 152,
+        "exitCode": 0
+       },
+       "wallMs": 5005,
+       "cpuS": 6.35,
+       "peakRssMb": 375,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 5,
+       "cached": 0,
+       "unaffected": 2500,
+       "selectionRatio": 0.002
+      },
+      "isolatedRun": {
+       "file": "src/zone/rate.js",
+       "indexUpdate": {
+        "wallMs": 1025,
+        "cpuS": 1.65,
+        "peakRssMb": 153,
+        "exitCode": 0
+       },
+       "wallMs": 8125,
+       "cpuS": 12.7,
+       "peakRssMb": 443,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 5,
+       "cached": 0,
+       "unaffected": 2500,
+       "selectionRatio": 0.002
+      },
+      "localizedPlan": {
+       "file": "src/l5/m312.js",
+       "indexUpdate": {
+        "wallMs": 1056,
+        "cpuS": 1.69,
+        "peakRssMb": 150,
+        "exitCode": 0
+       },
+       "wallMs": 4855,
+       "cpuS": 6.24,
+       "peakRssMb": 377,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 2,
+       "cached": 98,
+       "unaffected": 2405,
+       "selectionRatio": 0.0008
+      },
+      "localizedRun": {
+       "file": "src/l5/m312.js",
+       "indexUpdate": {
+        "wallMs": 1016,
+        "cpuS": 1.64,
+        "peakRssMb": 159,
+        "exitCode": 0
+       },
+       "wallMs": 7837,
+       "cpuS": 11.35,
+       "peakRssMb": 438,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 2,
+       "cached": 98,
+       "unaffected": 2405,
+       "selectionRatio": 0.0008
+      },
+      "moduleRun": {
+       "file": "src/l3/m0.js",
+       "indexUpdate": {
+        "wallMs": 1028,
+        "cpuS": 1.65,
+        "peakRssMb": 156,
+        "exitCode": 0
+       },
+       "wallMs": 30948,
+       "cpuS": 75.18,
+       "peakRssMb": 415,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 66,
+       "cached": 178,
+       "unaffected": 2261,
+       "selectionRatio": 0.02635
+      },
+      "sharedPlan": {
+       "file": "src/core/util0.js",
+       "indexUpdate": {
+        "wallMs": 1067,
+        "cpuS": 1.7,
+        "peakRssMb": 157,
+        "exitCode": 0
+       },
+       "wallMs": 3460,
+       "cpuS": 4.45,
+       "peakRssMb": 299,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 2499,
+       "cached": 0,
+       "unaffected": 6,
+       "selectionRatio": 0.9976
+      },
+      "sharedRun": {
+       "file": "src/core/util0.js",
+       "indexUpdate": {
+        "wallMs": 1064,
+        "cpuS": 1.69,
+        "peakRssMb": 153,
+        "exitCode": 0
+       },
+       "wallMs": 868878,
+       "cpuS": 2424.99,
+       "peakRssMb": 405,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 2499,
+       "cached": 0,
+       "unaffected": 6,
+       "selectionRatio": 0.9976
+      },
+      "configPlan": {
+       "file": "vitest.config.js",
+       "indexUpdate": {
+        "wallMs": 1013,
+        "cpuS": 1.64,
+        "peakRssMb": 152,
+        "exitCode": 0
+       },
+       "wallMs": 2767,
+       "cpuS": 3.54,
+       "peakRssMb": 238,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 2505,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "dependencyPlan": {
+       "file": "package.json",
+       "indexUpdate": {
+        "wallMs": 1014,
+        "cpuS": 1.63,
+        "peakRssMb": 157,
+        "exitCode": 0
+       },
+       "wallMs": 2746,
+       "cpuS": 3.52,
+       "peakRssMb": 239,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 2505,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "discoveryPlan": {
+       "file": "tests/added.test.js",
+       "indexUpdate": {
+        "wallMs": 2544,
+        "cpuS": 4.26,
+        "peakRssMb": 253,
+        "exitCode": 0
+       },
+       "wallMs": 3436,
+       "cpuS": 4.41,
+       "peakRssMb": 307,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 1,
+       "cached": 2499,
+       "unaffected": 6,
+       "selectionRatio": 0.0004
+      }
+     },
+     "indexFull": {
+      "wallMs": 3321,
+      "cpuS": 5.63,
+      "peakRssMb": 308,
+      "exitCode": 0
+     },
+     "gateOpen": true
+    }
+   ],
+   "calibration": {
+    "open": true,
+    "stats": {
+     "evidenceFiles": 1,
+     "comparisons": 35,
+     "errored": 0,
+     "detected": 22,
+     "misses": 0,
+     "kinds": [
+      "contract",
+      "fixture",
+      "function",
+      "shared-core",
+      "test-discovery-config"
+     ]
+    },
+    "reasons": [],
+    "wallMs": 918043,
+    "snapshotMs": 41
+   },
+   "loadAvgEnd": [
+    5.2,
+    6.3,
+    6.3
+   ]
+  },
+  {
+   "job": "size-100k",
+   "schema": 1,
+   "measured": "shipped test-batches.mjs / refresh-index.mjs",
+   "date": "2026-12-23",
+   "commit": "1cb66ec4e9e1a01e55b464dfe46220f4836947c5",
+   "node": "v22.24.0",
+   "platform": "linux-x64",
+   "cores": 4,
+   "ramGB": 16,
+   "command": "node scripts/bench/uve-scale-shipped.mjs --workers 4 --sizes 100000 --full-max 100000 --shared-max 0",
+   "loadAvgStart": [
+    0.5,
+    0.1,
+    0
+   ],
+   "note": "shared machine; peakRssMb is the largest single process",
+   "sizes": [
+    {
+     "cases": 110516,
+     "testFiles": 5005,
+     "modules": 3130,
+     "importEdges": 23619,
+     "scenarios": {
+      "coldPlan": {
+       "wallMs": 4160,
+       "cpuS": 5.44,
+       "peakRssMb": 372,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 5005,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "coldRun": {
+       "wallMs": 1363106,
+       "cpuS": 3630.79,
+       "peakRssMb": 571,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 5005,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "warmUnchanged": {
+       "wallMs": 6740,
+       "cpuS": 8.66,
+       "peakRssMb": 501,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 0,
+       "cached": 0,
+       "unaffected": 5005,
+       "selectionRatio": 0
+      },
+      "isolatedPlan": {
+       "file": "src/zone/rate.js",
+       "indexUpdate": {
+        "wallMs": 1326,
+        "cpuS": 2.25,
+        "peakRssMb": 201,
+        "exitCode": 0
+       },
+       "wallMs": 7048,
+       "cpuS": 9,
+       "peakRssMb": 608,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 5,
+       "cached": 0,
+       "unaffected": 5000,
+       "selectionRatio": 0.001
+      },
+      "isolatedRun": {
+       "file": "src/zone/rate.js",
+       "indexUpdate": {
+        "wallMs": 1444,
+        "cpuS": 2.4,
+        "peakRssMb": 202,
+        "exitCode": 0
+       },
+       "wallMs": 10685,
+       "cpuS": 15.19,
+       "peakRssMb": 719,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 5,
+       "cached": 0,
+       "unaffected": 5000,
+       "selectionRatio": 0.001
+      },
+      "localizedPlan": {
+       "file": "src/l5/m624.js",
+       "indexUpdate": {
+        "wallMs": 1362,
+        "cpuS": 2.23,
+        "peakRssMb": 204,
+        "exitCode": 0
+       },
+       "wallMs": 7066,
+       "cpuS": 9.05,
+       "peakRssMb": 611,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 4,
+       "cached": 200,
+       "unaffected": 4801,
+       "selectionRatio": 0.0008
+      },
+      "localizedRun": {
+       "file": "src/l5/m624.js",
+       "indexUpdate": {
+        "wallMs": 1360,
+        "cpuS": 2.3,
+        "peakRssMb": 202,
+        "exitCode": 0
+       },
+       "wallMs": 11010,
+       "cpuS": 15.8,
+       "peakRssMb": 721,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 4,
+       "cached": 200,
+       "unaffected": 4801,
+       "selectionRatio": 0.0008
+      },
+      "moduleRun": {
+       "file": "src/l3/m0.js",
+       "indexUpdate": {
+        "wallMs": 1367,
+        "cpuS": 2.24,
+        "peakRssMb": 205,
+        "exitCode": 0
+       },
+       "wallMs": 10644,
+       "cpuS": 14.66,
+       "peakRssMb": 720,
+       "exitCode": 0,
+       "verdict": "PASS",
+       "required": 3,
+       "cached": 469,
+       "unaffected": 4533,
+       "selectionRatio": 0.0006
+      },
+      "sharedPlan": {
+       "file": "src/core/util0.js",
+       "indexUpdate": {
+        "wallMs": 1346,
+        "cpuS": 2.29,
+        "peakRssMb": 203,
+        "exitCode": 0
+       },
+       "wallMs": 4859,
+       "cpuS": 6.25,
+       "peakRssMb": 441,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 4996,
+       "cached": 1,
+       "unaffected": 8,
+       "selectionRatio": 0.9982
+      },
+      "configPlan": {
+       "file": "vitest.config.js",
+       "indexUpdate": {
+        "wallMs": 1349,
+        "cpuS": 2.29,
+        "peakRssMb": 201,
+        "exitCode": 0
+       },
+       "wallMs": 3762,
+       "cpuS": 4.8,
+       "peakRssMb": 329,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 5005,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "dependencyPlan": {
+       "file": "package.json",
+       "indexUpdate": {
+        "wallMs": 1346,
+        "cpuS": 2.2,
+        "peakRssMb": 203,
+        "exitCode": 0
+       },
+       "wallMs": 3791,
+       "cpuS": 4.84,
+       "peakRssMb": 347,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 5005,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "discoveryPlan": {
+       "file": "tests/added.test.js",
+       "indexUpdate": {
+        "wallMs": 5492,
+        "cpuS": 9.2,
+        "peakRssMb": 366,
+        "exitCode": 0
+       },
+       "wallMs": 6983,
+       "cpuS": 8.94,
+       "peakRssMb": 611,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 1,
+       "cached": 293,
+       "unaffected": 4712,
+       "selectionRatio": 0.0002
+      }
+     },
+     "indexFull": {
+      "wallMs": 6778,
+      "cpuS": 11.39,
+      "peakRssMb": 419,
+      "exitCode": 0
+     },
+     "gateOpen": true
+    }
+   ],
+   "calibration": {
+    "open": true,
+    "stats": {
+     "evidenceFiles": 1,
+     "comparisons": 35,
+     "errored": 0,
+     "detected": 22,
+     "misses": 0,
+     "kinds": [
+      "contract",
+      "fixture",
+      "function",
+      "shared-core",
+      "test-discovery-config"
+     ]
+    },
+    "reasons": [],
+    "wallMs": 732650,
+    "snapshotMs": 159
+   },
+   "loadAvgEnd": [
+    2.6,
+    4.8,
+    4.9
+   ]
+  },
+  {
+   "job": "size-150k",
+   "schema": 1,
+   "measured": "shipped test-batches.mjs / refresh-index.mjs",
+   "date": "2026-12-23",
+   "commit": "1cb66ec4e9e1a01e55b464dfe46220f4836947c5",
+   "node": "v22.24.0",
+   "platform": "linux-x64",
+   "cores": 4,
+   "ramGB": 16,
+   "command": "node scripts/bench/uve-scale-shipped.mjs --workers 4 --sizes 150000 --full-max 0 --run-max 100000",
+   "loadAvgStart": [
+    1.5,
+    0.4,
+    0.1
+   ],
+   "note": "shared machine; peakRssMb is the largest single process",
+   "sizes": [
+    {
+     "cases": 165766,
+     "testFiles": 7505,
+     "modules": 4695,
+     "importEdges": 35443,
+     "scenarios": {
+      "coldPlan": {
+       "wallMs": 5613,
+       "cpuS": 7.27,
+       "peakRssMb": 538,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 7505,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "isolatedPlan": {
+       "file": "src/zone/rate.js",
+       "indexUpdate": {
+        "wallMs": 1887,
+        "cpuS": 3.15,
+        "peakRssMb": 239,
+        "exitCode": 0
+       },
+       "wallMs": 5873,
+       "cpuS": 7.54,
+       "peakRssMb": 551,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 7505,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "localizedPlan": {
+       "file": "src/l5/m937.js",
+       "indexUpdate": {
+        "wallMs": 1880,
+        "cpuS": 3.15,
+        "peakRssMb": 241,
+        "exitCode": 0
+       },
+       "wallMs": 5901,
+       "cpuS": 7.56,
+       "peakRssMb": 552,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 7505,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "modulePlan": {
+       "file": "src/l3/m0.js",
+       "indexUpdate": {
+        "wallMs": 1863,
+        "cpuS": 3.12,
+        "peakRssMb": 239,
+        "exitCode": 0
+       },
+       "wallMs": 5869,
+       "cpuS": 7.56,
+       "peakRssMb": 549,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 7505,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "sharedPlan": {
+       "file": "src/core/util0.js",
+       "indexUpdate": {
+        "wallMs": 1881,
+        "cpuS": 3.15,
+        "peakRssMb": 242,
+        "exitCode": 0
+       },
+       "wallMs": 6360,
+       "cpuS": 8.12,
+       "peakRssMb": 594,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 7505,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "configPlan": {
+       "file": "vitest.config.js",
+       "indexUpdate": {
+        "wallMs": 1899,
+        "cpuS": 3.18,
+        "peakRssMb": 242,
+        "exitCode": 0
+       },
+       "wallMs": 5294,
+       "cpuS": 6.63,
+       "peakRssMb": 424,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 7505,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "dependencyPlan": {
+       "file": "package.json",
+       "indexUpdate": {
+        "wallMs": 1835,
+        "cpuS": 3.09,
+        "peakRssMb": 242,
+        "exitCode": 0
+       },
+       "wallMs": 5274,
+       "cpuS": 6.61,
+       "peakRssMb": 425,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 7505,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1
+      },
+      "discoveryPlan": {
+       "file": "tests/added.test.js",
+       "indexUpdate": {
+        "wallMs": 10426,
+        "cpuS": 16.98,
+        "peakRssMb": 453,
+        "exitCode": 0
+       },
+       "wallMs": 5814,
+       "cpuS": 7.48,
+       "peakRssMb": 552,
+       "exitCode": 0,
+       "verdict": "PLANNED",
+       "required": 7506,
+       "cached": 0,
+       "unaffected": 0,
+       "selectionRatio": 1.00013
+      }
+     },
+     "indexFull": {
+      "wallMs": 12052,
+      "cpuS": 19.68,
+      "peakRssMb": 521,
+      "exitCode": 0
+     },
+     "gateOpen": true
+    }
+   ],
+   "calibration": {
+    "open": true,
+    "stats": {
+     "evidenceFiles": 1,
+     "comparisons": 35,
+     "errored": 0,
+     "detected": 22,
+     "misses": 0,
+     "kinds": [
+      "contract",
+      "fixture",
+      "function",
+      "shared-core",
+      "test-discovery-config"
+     ]
+    },
+    "reasons": [],
+    "wallMs": 674591,
+    "snapshotMs": 42
+   },
+   "loadAvgEnd": [
+    2,
+    2.9,
+    2
+   ]
+  }
+ ]
+}

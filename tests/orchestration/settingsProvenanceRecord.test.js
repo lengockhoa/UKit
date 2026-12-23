@@ -8,7 +8,7 @@ describe('settings provenance record wiring', () => {
   it('pipeline records shipped defaults on create and metadata preserves them', () => {
     const pipeline = read('runInstallPipeline.js');
     expect(pipeline).toMatch(/entry\.action === 'create'[\s\S]*settingsShippedDefaults = \{/);
-    expect(pipeline).toMatch(/settingsShippedDefaults,\n\s*\}\);/);
+    expect(pipeline).toMatch(/writeInstallMetadata\([\s\S]*?\n\s*settingsShippedDefaults,\n[\s\S]*?\}\);/);
     expect(read('metadata.js')).toMatch(/metadata\.settingsShippedDefaults = shippedDefaults/);
   });
 });

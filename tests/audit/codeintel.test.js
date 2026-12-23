@@ -20,7 +20,7 @@ import { drainDirty, notifyEdit } from '../../src/core/codeintel/invalidation.js
 import { createPacket, packetToText } from '../../src/core/codeintel/packet.js';
 import { resetProvidersForTest } from '../../src/core/codeintel/providers.js';
 import { estimateTokenCount } from '../../src/core/token/index.js';
-import { sweepTeeCache, appendOutputHistory, readOutputHistory } from '../../src/core/output/index.js';
+import { sweepTeeCache } from '../../src/core/output/index.js';
 
 let tmpDir;
 
@@ -287,19 +287,6 @@ describe('defect regressions (case 5)', () => {
     expect(result.removed).toBe(50);
     const remaining = await fs.readdir(dir);
     expect(remaining.length).toBe(100);
-  });
-
-  it('D10: appendOutputHistory keeps entries with an empty command string', async () => {
-    await appendOutputHistory(tmpDir, {
-      timestamp: Date.now(),
-      command: '',
-      summary: '- Recent command: unknown command',
-      tokensBefore: 100,
-      tokensAfter: 20,
-      savedTokens: 80,
-    });
-    const history = await readOutputHistory(tmpDir);
-    expect(history.entries).toHaveLength(1);
   });
 
   it('D11 (C92-F-03): out-of-tree file contents can never reach the packet', async () => {

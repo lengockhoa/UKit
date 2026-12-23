@@ -83,8 +83,8 @@ describe('b38 lane5 — measured comparisons (V5-13 resource controls / native r
     const w = d;
     if (!w.ownerProvenLive) throw new Error('the one owner (runNativeOp) is not proven live by a real measured op');
     if (!Array.isArray(w.rewireMap) || !w.rewireMap.every((e) => e.owner === 'lib/native.mjs')) throw new Error(`the rewire map does not route every supported caller through the one owner: ${JSON.stringify(w.rewireMap)}`);
-    if (w.rewireMap.map((e) => e.caller).sort().join(',') !== 'lib/index-core.mjs,uve.mjs') throw new Error(`the rewire map callers changed: ${w.rewireMap.map((e) => e.caller).join(', ')}`);
-    if (w.callers.join(', ') !== 'lib/index-core.mjs, lib/native.mjs, uve.mjs') throw new Error(`the supported caller set changed: ${w.callers.join(', ')}`);
+    if (w.rewireMap.map((e) => e.caller).sort().join(',') !== 'lib/index-core.mjs,test-batches.mjs,uve.mjs') throw new Error(`the rewire map callers changed: ${w.rewireMap.map((e) => e.caller).join(', ')}`);
+    if (w.callers.join(', ') !== 'lib/index-core.mjs, lib/native.mjs, test-batches.mjs, uve.mjs') throw new Error(`the supported caller set changed: ${w.callers.join(', ')}`);
     if (!w.callers.includes('lib/native.mjs')) throw new Error('the owner itself is not in the proven-live caller set');
   });
 

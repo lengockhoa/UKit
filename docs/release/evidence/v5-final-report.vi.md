@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9695 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9699 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -30,6 +30,7 @@ Trong 10000 điều kiện có 9695 điều kiện đạt và 80 điều kiện 
 - Hợp đồng dùng chung chỉ được sửa một lần, các module phụ thuộc làm tiếp trên bản cuối đó rồi mới kiểm tra chung.
 - Còn bảy chỗ trống cũng không mở thêm bộ test đầy đủ thứ hai khi bộ đầu đang chạy.
 - Khi RAM bị giới hạn, đúng những ca test bắt buộc đó vẫn được lên lịch, và ca hỏng vẫn bị báo hỏng.
+- Tín hiệu kết thúc trễ hoặc lặp chỉ tính một lần; STOP không làm việc khác bị dừng theo.
 - Cùng một khối lượng việc, cả hai lượt chạy với mức trần tám worker đều cho kết quả đã tích hợp sớm hơn mọi lượt chạy một worker; mức bốn worker chưa tách biệt rõ nên không kết luận.
 
 ### V5-05 Vai trò và model
@@ -276,10 +277,9 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 225 điều kiện chưa đủ bằng chứng.
+- Còn 221 điều kiện chưa đủ bằng chứng.
 - V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 255.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421.
-- V5-04: chưa kết luận được câu "Tín hiệu kết thúc trễ hoặc lặp chỉ tính một lần; STOP không làm việc khác bị dừng theo." vì còn điều kiện mở: 216.
 - V5-07: chưa kết luận được câu "Sol tìm ra yêu cầu trong phụ lục mà bộ test xanh vẫn bỏ sót; bản không đổi thì không bị soát lại." vì còn điều kiện mở: 422, 224.
 - V5-09: chưa kết luận được câu "Chữ "stop" nằm trong nội dung công việc không còn chặn nhầm, còn những gì 5.2.83 từ chối đúng thì vẫn bị từ chối." vì còn điều kiện mở: 422.
 - V5-10: chưa kết luận được câu "Mỗi yêu cầu được báo là đạt đều nối tới đúng lần kiểm tra đã chứng minh nó; mục chưa đạt được liệt kê riêng." vì còn điều kiện mở: 407.

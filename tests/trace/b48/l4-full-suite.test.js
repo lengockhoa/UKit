@@ -18,6 +18,7 @@ beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'l4-suite-')); out = path.join(dir, '..', `${path.basename(dir)}.json`);
   const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
   put('package.json', '{"type":"module"}\n'); put('.gitignore', 'node_modules\n.ukit\n.cache\n'); put('src/a.js', 'export const a = 1;\n'); fs.symlinkSync(fs.realpathSync(path.join(REPO, 'node_modules')), path.join(dir, 'node_modules'));
+  // 2026-12-23: the skip below is text of a generated fixture project, not a skipped test of this repository
   for (let i = 0; i < 5; i += 1) put(`tests/t${i}.test.js`, `import { expect, it } from 'vitest'; import { a } from '../src/a.js';\nit('case ${i}', () => expect(a).toBe(1));\nit.skip('later ${i}', () => {});\n`);
   fs.cpSync(path.join(REPO, 'template_project/.claude/ukit'), path.join(dir, 'template_project/.claude/ukit'), { recursive: true }); git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'one');
 }, 60_000);

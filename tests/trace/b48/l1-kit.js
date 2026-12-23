@@ -42,7 +42,7 @@ export const A = 'tests/subject.test.js'; export const O = 'tests/aside.test.js'
 export const BASE = { 'src/subject.js': 'export const subject = 1;\n', 'src/aside.js': 'export const aside = 1;\n', [O]: t("import { aside } from '../src/aside.js';", 'aside'), 'src/v.js': 'export const v = 1;\n' };
 
 /** A project whose tests all passed once, so that its checkpoint describes this very tree. */
-export async function passed(files, prepare = () => {}, open = []) {
+export async function passed(files, prepare = () => {}, open = [], from = 'unaffected,unaffected') {
   const p = await project({ ...BASE, ...files }, { index: false }); open.push(p); p.env.UKIT_NATIVE_BIN = resolveHostBinary(); await prepare(p);
   p.pass = async () => { const { body } = await p.json(['run', '--changed']); if (body.verdict !== 'PASS' || body.uve?.checkpoint?.committed === false) throw new Error(`setup run: ${JSON.stringify(body).slice(0, 2000)}`); return body; };
   p.edit = async (edits) => { for (const [f, s] of Object.entries(edits)) p.write(f, s); return p.refresh(); };
@@ -50,7 +50,7 @@ export async function passed(files, prepare = () => {}, open = []) {
   p.status = async (edits) => { await p.edit(edits); const plan = await p.plan(); return { plan, a: plan.files[A].status, o: plan.files[O].status, why: plan.files[A].reasons.join('; ') }; };
   await p.refresh(); await p.pass();
   const before = await p.plan(); const start = [before.files[A].status, before.files[O].status].join();
-  if (start !== 'unaffected,unaffected') throw new Error(`the starting point is not "nothing moved": ${start}`);
+  if (start !== from) throw new Error(`the starting point is not "nothing moved": ${start}`);
   return p;
 }
 

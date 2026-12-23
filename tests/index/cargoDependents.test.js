@@ -17,7 +17,7 @@ const workspace = async () => {
   await write('crates/core/Cargo.toml', '[package]\nname = "core-lib"\n');
   await write('crates/core/src/parser.rs', 'pub fn parse() {}\n');
   await write('crates/app/Cargo.toml', '[package]\nname = "app"\n\n[dependencies]\ncore-lib = { path = "../core" }\n');
-  await write('crates/app/src/lib.rs', 'pub fn run() {}\n');
+  await write('crates/app/src/lib.rs', 'pub fn run() {}\n#[test]\nfn runs() {}\n');
   await write('crates/cli/Cargo.toml', '[package]\nname = "cli"\n\n[dev-dependencies.core-lib]\npath = "../core"\n');
   await write('crates/other/Cargo.toml', '[package]\nname = "other"\n\n[dependencies]\nserde = "1"\n[package.metadata]\nnote = "core-lib = { path = ../core }"\n');
   await write('crates/other/src/lib.rs', 'pub fn o() {}\n');

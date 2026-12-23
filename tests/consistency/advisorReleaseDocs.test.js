@@ -61,7 +61,7 @@ describe('3.4.14 release docs', () => {
   });
 
   it('maps the advisor-plan catalog path to a shipped template file and a manifest item', () => {
-    const catalog = read('src/index/routeCatalog.js');
+    const catalog = read('template_project/.claude/ukit/index/route-catalog.mjs');
     expect(catalog).toContain(`path: '${SKILL_PATH}'`);
     expect(exists(`template_project/${SKILL_PATH}`)).toBe(true);
     const manifest = read('manifests/platform.full.yaml');

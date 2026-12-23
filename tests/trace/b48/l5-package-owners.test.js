@@ -56,8 +56,8 @@ describe('b48 l5: package and install contents by owner', () => {
     expect(packed.filter((f) => sha256(path.join(prefix.pkg, f)) !== sha256(path.join(REPO, f)))).toEqual([]);
     // the other direction: what install, hooks and commands need is all in the package
     const need = listed.filter((f) => /^(bin|template_project|manifests)\//.test(f) && fs.existsSync(path.join(REPO, f)));
-    // kept back on purpose: the pack filter itself, and what only renders this repository's own instruction files
-    expect(need.filter((f) => !packed.includes(f))).toEqual(['manifests/instructionRules.yaml', 'template_project/.npmignore', 'template_project/instructions/overlays/repo.md']);
+    // kept back on purpose: this repository's own document registry, the pack filter itself, and what CLAUDE.md, AGENTS.md and RULES.md are rendered from (the rendered files ship)
+    expect(need.filter((f) => !packed.includes(f))).toEqual(['manifests/documentation.yaml', 'manifests/instructionRules.yaml', 'template_project/.npmignore', ...listed.filter((f) => f.startsWith('template_project/instructions/'))]);
     expect(items.filter((i) => !fs.existsSync(path.join(prefix.pkg, 'template_project', i.sourceTemplate))).map((i) => i.id)).toEqual([]);
   }, 60_000);
 

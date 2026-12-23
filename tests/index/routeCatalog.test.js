@@ -185,13 +185,12 @@ describe('advisor-plan route entry (TASK-C94-005)', () => {
     expect(order['repo-maintenance']).toBe(13);
   });
 
-  it('keeps the template mirror byte-identical and skill-router-core.mjs importing it', async () => {
-    const [src, mirror, router] = await Promise.all([
-      fs.readFile(path.join(PROJECT_ROOT, 'src', 'index', 'routeCatalog.js')),
-      fs.readFile(path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-catalog.mjs')),
+  it('keeps one catalog: src only re-exports the template file, and skill-router-core.mjs imports it', async () => {
+    const [src, router] = await Promise.all([
+      fs.readFile(path.join(PROJECT_ROOT, 'src', 'index', 'routeCatalog.js'), 'utf8'),
       fs.readFile(path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'skill-router-core.mjs'), 'utf8'),
     ]);
-    expect(Buffer.compare(src, mirror)).toBe(0);
+    expect(src.replace(/^\/\/.*\n/gm, '')).toBe("export * from '../../template_project/.claude/ukit/index/route-catalog.mjs';\n");
     expect(router).toContain('route-catalog.mjs');
     expect(router).not.toContain("id: 'advisor-plan'");
   });

@@ -666,7 +666,7 @@ function rawPlanCached(projectRoot, missionId, { persist = true } = {}) {
   // Persist only when no segment rotated during the read (otherwise a missed segment could be cached forever).
   const sigAfter = segmentSig(projectRoot, missionId);
   if (seq > 0 && typeof anchorId === 'string' && sigBefore !== null && sigBefore === sigAfter) {
-    if (persist) try { writeJsonAtomicFile(file, { v: PLAN_FOLD_VERSION, seq, anchorId, state: st }); } catch { /* cache is best effort */ }
+    if (persist) try { writeJsonAtomicFile(file, { v: PLAN_FOLD_VERSION, seq, anchorId, state: st }, { sync: false }); } catch { /* cache is best effort */ }
   } else if (trusted && sigBefore !== sigAfter) {
     // The warm read raced a rotation: answer from a full fold instead of a possibly incomplete tail.
     return applyPlanEvents(null, readEventsOfKinds(projectRoot, missionId, PLAN_KIND_LIST));

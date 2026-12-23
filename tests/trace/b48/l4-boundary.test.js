@@ -48,6 +48,7 @@ describe.skipIf(process.platform === 'win32')('b48 l4: verification through the 
   }, 240_000);
 
   it('V5-15:135 V5-15:393 other worker, batch and memory limits change how the runner works, and keep what its callers read from it', () => {
+    // 2026-12-23: the skip below is text of a generated fixture project, not a skipped test of this repository
     const root = path.join(base, 'limits'); fs.cpSync(seed, root, { recursive: true, verbatimSymlinks: true }); linkDeps(root); write(root, 'package.json', '{"name":"shop","type":"module","devDependencies":{"vitest":"*"}}\n'); const names = ['a', 'b', 'c'].map((k) => `tests/unit/${k}.test.js`); const files = (bad) => names.forEach((f, i) => write(root, f, `import { expect, it } from 'vitest';\nit('case ${i}', () => expect(${bad && i === 1 ? 2 : 1}).toBe(1));\nit.skip('later ${i}', () => {});\n`));
     const settings = path.join(root, '.ukit/storage/test-batches.json'); const go = (config) => { fs.writeFileSync(settings, JSON.stringify(config)); const r = batches(root, ['run', '--json', '--', ...names]); return { r, seen: { code: r.code, verdict: r.json.verdict, exitCode: r.json.exitCode, counts: r.json.counts, failedIds: r.json.failedIds }, work: [r.json.batches?.completed, r.json.workers] }; };
     // what the callers read: the exit code (mission verify), and verdict, counts and failed cases (release check, reports)
