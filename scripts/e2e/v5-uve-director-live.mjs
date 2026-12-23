@@ -55,6 +55,17 @@ export function readSession(lines) {
   return { init, calls, texts, result, questionsToUser: calls.filter((c) => c.name === 'AskUserQuestion').length };
 }
 
+/** Where the time went that the user waited: the whole of both prompts, and the parts that can be told apart. Parts overlap (a session works while a tool runs), so they do not add up to the total. */
+export function waitingTime(r) {
+  const sessions = [r.implement, r.decide]; const calls = sessions.flatMap((s) => s.calls); const spent = (list) => list.reduce((a, c) => a + (c.endMs - c.startMs), 0); const uve = (k) => r.uveRuns.reduce((a, u) => a + (u.timing?.[k] ?? 0), 0);
+  return {
+    totalMs: sessions.reduce((a, s) => a + s.waitedMs, 0), modelMs: sessions.reduce((a, s) => a + s.result.apiMs, 0), reviewMs: spent(calls.filter((c) => c.by === 'director' && c.name === 'Agent')),
+    testRunMs: spent(calls.filter((c) => c.by === 'director' && c.name === 'Bash' && /test-batches\.mjs run|vitest run|npm test/.test(c.input))),
+    uve: { preparingMs: Math.round(uve('preflightMs') + uve('collectionMs')), schedulingMs: uve('schedulingMs'), executionMs: Math.round(uve('executionMs')), wallMs: Math.round(uve('wallMs')) },
+    indexingMs: r.separately?.indexingMs ?? null, packagingMs: r.separately?.packagingMs ?? null,
+  };
+}
+
 async function main() {
   const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; };
   const [candidate, predecessor, out] = ['--candidate', '--predecessor', '--out'].map((n) => path.resolve(arg(n))); const scratch = path.resolve(arg('--scratch')); fs.mkdirSync(scratch); const W = fs.realpathSync(scratch);
@@ -82,11 +93,13 @@ async function main() {
     return { prompt, command: `claude ${args.slice(0, -1).join(' ').replace(resume ?? '-', resume ? '<session>' : '-')} <prompt>`, status, waitedMs: Date.now() - t0, ...s };
   };
   const implement = await session(PROMPTS.implement); const diff = (await git('diff', '--', 'src', 'tests')).out; const decide = await session(PROMPTS.decide, implement.result?.sessionId);
+  // The session packs inside a longer command and the index is refreshed by hooks, so these two are timed once more on the project it left.
+  const separately = { indexingMs: (await sh('node', ['.claude/ukit/index/refresh-index.mjs', '--force'])).ms, packagingMs: (await sh('npm', ['pack', '--dry-run'])).ms };
   const runs = path.join(root, '.ukit/storage/test-batches/runs'); const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
   const uveRuns = (fs.existsSync(runs) ? fs.readdirSync(runs).sort() : []).map((r) => { const s = read(path.join(runs, r, 'summary.json')); return { run: r, verdict: s?.verdict ?? null, startedAt: s?.startedAt, finishedAt: s?.finishedAt, files: Object.keys(s?.fileResults ?? {}), counts: s?.counts, timing: s?.timing, candidate: s?.candidate ?? null }; });
   const decision = path.join(root, 'RELEASE_DECISION.md');
-  const doc = { schema: 1, kind: 'uve-director-live', testFiles: 12 + regions, date: new Date().toISOString(), candidate: { version: m.version, commit: arg('--commit'), integrity }, predecessor: manifest(predecessor).version, host: (await sh('claude', ['--version'])).out.trim(), update: { command: 'ukit update', status: update.status, ms: update.ms, before: manifest(predecessor).version, after: globalVersion, out: update.out.slice(-600) }, implement, diff, decide, uveRuns, decisionFile: fs.existsSync(decision) ? fs.readFileSync(decision, 'utf8') : null, packages: fs.readdirSync(root).filter((f) => f.endsWith('.tgz')), commits: (await git('log', '--format=%s')).out.trim().split('\n') };
-  delete doc.implement.result?.sessionId; delete doc.decide.result?.sessionId;
+  const doc = { schema: 1, kind: 'uve-director-live', testFiles: 12 + regions, date: new Date().toISOString(), candidate: { version: m.version, commit: arg('--commit'), integrity }, predecessor: manifest(predecessor).version, host: (await sh('claude', ['--version'])).out.trim(), update: { command: 'ukit update', status: update.status, ms: update.ms, before: manifest(predecessor).version, after: globalVersion, out: update.out.slice(-600) }, implement, diff, decide, separately, uveRuns, decisionFile: fs.existsSync(decision) ? fs.readFileSync(decision, 'utf8') : null, packages: fs.readdirSync(root).filter((f) => f.endsWith('.tgz')), commits: (await git('log', '--format=%s')).out.trim().split('\n') };
+  doc.waiting = waitingTime(doc); delete doc.implement.result?.sessionId; delete doc.decide.result?.sessionId;
   fs.writeFileSync(out, `${JSON.stringify(redactDeep(doc, { root: W }), null, 1)}\n`); console.error('[live] done');
 }
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) await main();

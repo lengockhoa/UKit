@@ -121,8 +121,12 @@ skips, names the failing test, never passes a file that cannot be loaded, stops 
 and its requests and receipts are valid protocol v1. The contract is `tests/trace/b48/l1-adapter-contract.js`; Jest is no dependency
 of this repository, so its run is recorded with `scripts/bench/uve-adapter-lab.mjs` in `evidence/v5-b48-l1-adapter-lab.json`, and a
 test asks for a new run when the code of an adapter changes. Every adapter also ran a project written by others (vitest: `ufo`,
-Jest: `commander` 14, pytest: `itsdangerous`, cargo: `semver`) with the result of the own command of that project. Two cases of
+Jest: `commander` 14, pytest: `itsdangerous`, cargo: `semver`, Go: `Masterminds/semver`) with the result of the own command of that project. Two cases of
 one file with the same name count once in UKit, with the worse outcome; Jest and vitest count them twice.
+
+Go builds one program per package, so a file that does not build is reported for every test file of its package, and any change in
+a Go project requires all its tests: files of a package use each other without an import, which the index does not know. A project
+that has another supported runner as well runs its Go tests with `--framework go`; without the option the other runner is taken.
 
 Framework versions with a recorded run; everything else is not recorded, not refused:
 
@@ -132,6 +136,7 @@ Framework versions with a recorded run; everything else is not recorded, not ref
 | `jest` | 30.5.2, 29.7.0 | not recorded | not recorded |
 | `pytest` | 9.1.1, 9.2.0 | not recorded | not recorded |
 | `cargo` | 1.100.1 | not recorded | not recorded |
+| `go` | 1.27.1 | not recorded | not recorded |
 
 `commander` showed a real fault: Jest runs tests in its own process when it runs them in order, so a test that parses `process.argv`
 saw the flags of the adapter and ended the process. Jest now gets the flags as a parameter and the tests see a bare `jest`.

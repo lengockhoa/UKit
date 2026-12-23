@@ -1055,6 +1055,9 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
   const hidden = hiddenRelations(root, graph, text); plan.index.generated = hidden.generated;
   for (const [source, count] of hidden.count) (plan.index.relations[source] ??= { confidence: EDGE_SOURCES[source], count: 0 }).count += count;
 
+  // The files of a Go package use each other without an import, and go.mod is no source: no edge says what a change reaches.
+  if (universe.some((f) => f.endsWith('.go'))) return all(`go-package-relations-not-indexed: ${examined[0]}`);
+
   // Changed-file classification.
   const seedsReal = [];
   const directTests = new Map();

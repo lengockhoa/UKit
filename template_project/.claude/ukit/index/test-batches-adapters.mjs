@@ -484,6 +484,128 @@ const cargo = {
   },
 };
 
+// ------------------------------------------------------------------ go (go test)
+
+const GO_SKIP_DIRS = new Set(['vendor', 'testdata', 'node_modules']);
+// What `go test` runs: TestX, FuzzX (its stored inputs) and examples; the rune after the prefix must not be a lower-case letter.
+const GO_CASE = /^func\s+((?:Test(?=[\p{L}\p{N}_]*\s*\(\s*\w*\s*\*\s*(?:\w+\.)?T\s*\))|Fuzz(?=[\p{L}\p{N}_]*\s*\(\s*\w*\s*\*\s*(?:\w+\.)?F\s*\))|Example(?=[\p{L}\p{N}_]*\s*\(\s*\)))(?!\p{Ll})[\p{L}\p{N}_]*)\s*\(/gmu;
+const GO_OUTPUT = /^\s*\/\/\s*(?:unordered\s+)?output:/im; // an example without it is compiled, not run
+
+export function goCases(source) {
+  const names = [...String(source).matchAll(GO_CASE)].map((m) => m[1]);
+  return GO_OUTPUT.test(source) ? names : names.filter((n) => !n.startsWith('Example'));
+}
+
+function goModules(root) {
+  const out = [];
+  const walk = (dir, depth) => {
+    let entries; try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    if (entries.some((e) => e.isFile() && e.name === 'go.mod')) out.push(dir);
+    if (depth < 6) for (const e of entries) if (e.isDirectory() && !GO_SKIP_DIRS.has(e.name) && !/^[._]/.test(e.name)) walk(path.join(dir, e.name), depth + 1);
+  };
+  walk(root, 0);
+  return out;
+}
+
+/** Packages with tests, asked from the go command so that build tags and file names count: { packages: [{ dir, path, files: { file: names } }], error }. */
+function goPackages(ctx) {
+  const packages = []; const root = fs.realpathSync(ctx.root);
+  for (const dir of goModules(root)) {
+    const r = run('go', ['list', '-e', '-json=Dir,ImportPath,TestGoFiles,XTestGoFiles', './...'], { cwd: dir, timeoutMs: 120 * 1000 });
+    let listed;
+    try {
+      if (r.code !== 0) throw new Error(tail(r.stderr || r.stdout));
+      listed = r.stdout.split(/^(?=\{)/m).filter((s) => s.startsWith('{')).map((s) => JSON.parse(s)); // one object after another
+      const lost = listed.find((q) => !q.Dir); if (lost) throw new Error(`${lost.ImportPath} is a name the go command keeps for itself; give the module another name`);
+    } catch (e) { return { packages, error: `go list failed in ${rel(root, dir) || '.'}: ${e.message}` }; }
+    for (const p of listed) {
+      const files = {};
+      for (const f of [...(p.TestGoFiles ?? []), ...(p.XTestGoFiles ?? [])]) { const abs = path.join(p.Dir, f); const names = goCases(readText(abs) ?? ''); if (names.length) files[rel(root, abs)] = names; }
+      if (Object.keys(files).length) packages.push({ dir, path: p.ImportPath, files });
+    }
+  }
+  return { packages, error: null };
+}
+
+// Runs the planned `go test` commands one after the other; every one appends its events to the report.
+const GO_WRAPPER = `const { spawnSync } = require('child_process');
+const fs = require('fs');
+const [report, plan] = process.argv.slice(1);
+const { runs, packages } = JSON.parse(plan);
+const out = fs.openSync(report, 'a');
+fs.writeSync(out, JSON.stringify({ packages }) + '\\n');
+let code = 0;
+for (const { cwd, args } of runs) {
+  const r = spawnSync('go', args, { cwd, stdio: ['ignore', out, 'inherit'], windowsHide: true });
+  if (r.error) { fs.writeSync(out, '\\n' + JSON.stringify({ spawnError: r.error.code || r.error.message }) + '\\n'); process.exit(127); }
+  if (r.status !== 0) code = Math.max(code, r.status ?? 2);
+}
+process.exit(code);
+`;
+
+/** Events of `go test -json`; the first line of the report names the packages and their files. A package that fails without a failed test is an error of its files. */
+export function parseGoEvents(text, wanted) {
+  const packages = {}; const cases = new Map(); const output = new Map(); const ended = new Map(); let spawnError = null;
+  const END = { pass: 'passed', fail: 'failed', skip: 'skipped' };
+  for (const line of String(text).split(/\r?\n/)) {
+    if (!line.startsWith('{')) continue;
+    let e; try { e = JSON.parse(line); } catch { continue; }
+    if (e.packages) Object.assign(packages, e.packages);
+    else if (e.spawnError) spawnError = e.spawnError;
+    else if (e.Action === 'output' || e.Action === 'build-output') { if (!e.Test) { const k = e.Package ?? String(e.ImportPath).split(' ')[0].replace(/\.test$/, ''); output.set(k, `${output.get(k) ?? ''}${e.Output}`.slice(-4000)); } }
+    else if (e.Package && !e.Test) { if (END[e.Action]) ended.set(e.Package, e.Action); }
+    else if (e.Package && (e.Action === 'run' || END[e.Action])) cases.set(`${e.Package}\0${e.Test}`, { pkg: e.Package, name: e.Test, outcome: END[e.Action] ?? null });
+  }
+  const keep = new Set(wanted); const results = []; const fileErrors = []; const failed = new Set();
+  for (const c of cases.values()) {
+    const outcome = c.outcome ?? 'failed'; // begun and never ended: the program died in it
+    if (outcome === 'failed') failed.add(c.pkg);
+    const files = packages[c.pkg] ?? {}; const top = c.name.split('/')[0];
+    // A package and its _test package may use one name for two tests: the event does not say which, so both files get it.
+    const owners = Object.keys(files).filter((f) => files[f].includes(top));
+    for (const f of owners.length ? owners : Object.keys(files).filter((x) => keep.has(x)).slice(0, 1)) if (keep.has(f)) results.push({ id: `${f}::${c.name}`, file: f, outcome });
+  }
+  for (const [pkg, files] of Object.entries(packages)) {
+    const end = ended.get(pkg);
+    if (end === 'pass' || end === 'skip' || (end === 'fail' && failed.has(pkg))) continue;
+    const why = (output.get(pkg) ?? '').trim() || 'no result for this package';
+    for (const f of Object.keys(files)) if (keep.has(f)) fileErrors.push({ file: f, message: `${pkg}: ${why}` });
+  }
+  return { results, fileErrors, spawnError };
+}
+
+const go = {
+  name: 'go',
+  discover(ctx) {
+    const ver = run('go', ['env', 'GOVERSION'], { cwd: ctx.root, timeoutMs: 60 * 1000 });
+    const version = (`${ver.stdout}`.match(/go(\d+(?:\.\d+)*)/) ?? [])[1] ?? null;
+    if (!version) return { ok: false, version, error: `go toolchain unavailable: install Go and make go reachable on PATH\n${tail(ver.stdout + ver.stderr)}` };
+    const { packages, error } = goPackages(ctx);
+    if (error) return { ok: false, version, error };
+    // Subtests exist only while a test runs: file-level inventory (tests: null).
+    return { ok: true, version, files: packages.flatMap((p) => Object.keys(p.files)).sort(), tests: null, listsCases: false };
+  },
+  batchCommand(ctx, files, report) {
+    const wanted = new Set(files); const whole = new Map(); const runs = []; const packages = {};
+    const flags = ['test', '-json', '-count=1', '-timeout=0', `-p=${workersOf(ctx)}`]; // never a result stored by go, no second time limit
+    for (const p of goPackages(ctx).packages) {
+      const mine = Object.keys(p.files).filter((f) => wanted.has(f)); if (!mine.length) continue;
+      packages[p.path] = p.files;
+      if (mine.length === Object.keys(p.files).length) whole.set(p.dir, [...(whole.get(p.dir) ?? []), p.path]);
+      else runs.push({ cwd: p.dir, args: [...flags, `-run=^(${[...new Set(mine.flatMap((f) => p.files[f]))].join('|')})$`, ...ctx.extra, p.path] });
+    }
+    for (const [cwd, paths] of whole) runs.unshift({ cwd, args: [...flags, ...ctx.extra, ...paths] });
+    return { cmd: process.execPath, args: ['-e', GO_WRAPPER, report, JSON.stringify({ runs, packages })], env: {} };
+  },
+  parseReport(ctx, files, report) {
+    const text = readText(report);
+    if (text == null) return { ok: false, results: [], fileErrors: [], error: 'no result file written (go died before finishing?)' };
+    const { results, fileErrors, spawnError } = parseGoEvents(text, files);
+    if (spawnError) return { ok: false, results: [], fileErrors: [], error: `go toolchain unavailable (${spawnError}): install Go and make go reachable on PATH` };
+    return { ok: true, results, fileErrors };
+  },
+};
+
 // ------------------------------------------------------------------ vitest / jest (shared JSON report shape)
 
 // Explains the common "framework not installed locally" failure instead of a bare npx error.
@@ -654,7 +776,7 @@ if (out) {
 }
 `;
 
-export const ADAPTERS = Object.freeze({ pytest, vitest, jest, cargo });
+export const ADAPTERS = Object.freeze({ pytest, vitest, jest, cargo, go });
 
 // ------------------------------------------------------------------ capability manifests (UVE worker protocol v1)
 //
@@ -693,6 +815,13 @@ export const ADAPTER_MANIFESTS = Object.freeze({
     instrumentation: { coverage: 'llvm-cov (not wired)', learning: false, dependencyGraph: 'cargo metadata (not wired)' },
     control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'stdout-scrape' },
   }),
+  go: manifest({
+    discovery: { granularity: 'file', cost: 'static' },
+    execution: { granularity: 'file', selectsIds: false },
+    isolation: { default: 'process-per-batch', fileIsolation: 'none', reuseSafe: false, reason: 'go test builds one program per package; its cases share that process' },
+    instrumentation: { coverage: 'go test -cover (opt-in via ctx.extra)', learning: false, dependencyGraph: 'go list -deps (not wired)' },
+    control: { cancel: 'process-tree-kill', timeout: 'process-tree-kill', progress: false, structuredResult: 'test2json' },
+  }),
   // Detectable but without a runner adapter: manifest only, so a future adapter starts from conservative facts.
   'node:test': manifest({
     implemented: false,
@@ -701,14 +830,6 @@ export const ADAPTER_MANIFESTS = Object.freeze({
     isolation: { default: 'process-per-file', fileIsolation: 'process-per-file', reuseSafe: false, reason: 'node --test already spawns one process per file' },
     instrumentation: { coverage: 'NODE_V8_COVERAGE', learning: false, dependencyGraph: false },
     control: { ...NO_CONTROL, structuredResult: 'tap/spec reporter' },
-  }),
-  go: manifest({
-    implemented: false,
-    discovery: { granularity: 'case', cost: 'compiles' },
-    execution: { granularity: 'case', selectsIds: true },
-    isolation: { default: 'process-per-package', fileIsolation: 'process-per-package', reuseSafe: false, reason: 'go test builds one binary per package; cases share its process' },
-    instrumentation: { coverage: 'go test -cover', learning: false, dependencyGraph: 'go list -deps' },
-    control: { ...NO_CONTROL, structuredResult: 'test2json' },
   }),
 });
 

@@ -227,6 +227,7 @@ function runnerProblem(root, framework, { python, env }) {
     return onPath(name, env) ? null : { detail: `${name} is not installed in this tree or on PATH`, remedy: 'install the project dependencies, then run again' };
   }
   if (framework === 'cargo') return onPath('cargo', env) ? null : { detail: 'cargo is not on PATH', remedy: 'install a Rust toolchain or put cargo on PATH' };
+  if (framework === 'go') return onPath('go', env) ? null : { detail: 'go is not on PATH', remedy: 'install Go or put go on PATH' };
   if (framework === 'pytest') {
     const r = spawnSync(python, ['-c', 'import pytest'], { cwd: root, encoding: 'utf8', timeout: 30_000, windowsHide: true });
     if (r.error?.code === 'ENOENT') return { detail: `${python} was not found`, remedy: 'install Python or pass --python <interpreter>' };

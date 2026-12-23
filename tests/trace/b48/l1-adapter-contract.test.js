@@ -13,7 +13,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const lab = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/release/evidence/v5-b48-l1-adapter-lab.json'), 'utf8'));
 const doc = fs.readFileSync(path.join(ROOT, 'docs/release/uve-isolation.md'), 'utf8').split('\n## Adapters: what ran, and where\n')[1].split('\n## ')[0];
 const has = (cmd, args) => spawnSync(cmd, args, { stdio: 'ignore' }).status === 0;
-const REAL = { vitest: true, pytest: has('python3', ['-m', 'pytest', '--version']), cargo: has('cargo', ['--version']) };
+const REAL = { vitest: true, pytest: has('python3', ['-m', 'pytest', '--version']), cargo: has('cargo', ['--version']), go: has('go', ['version']) };
 const JEST = process.env.UKIT_TEST_JEST_MODULES;
 
 describe('the contract, live', () => {

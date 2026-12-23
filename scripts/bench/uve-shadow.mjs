@@ -13,7 +13,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { confirmMisses } from './uve-shadow-confirm.mjs';
-import { runBlindSelection } from './uve-shadow-select.mjs';
+import { changedPaths, runBlindSelection } from './uve-shadow-select.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const arg = (n, d = null) => { const i = process.argv.indexOf(n); return i >= 0 ? process.argv[i + 1] : d; };
@@ -137,7 +137,7 @@ for (const m of MUTATIONS) {
     fs.writeFileSync(abs, orig.replace(m.from, () => m.to));
     refreshIndex(m.file); // the normal flow: index refreshed after an edit
     // changed = the mutated file + any non-generated dirt (generated outputs are filtered by uve.mjs itself)
-    const changed = (sh('git', ['diff', '--name-only']).stdout.split('\n').filter(Boolean)).concat(sh('git', ['ls-files', '--others', '--exclude-standard']).stdout.split('\n').filter(Boolean)).filter((f) => !f.startsWith('.ukit/') && !f.startsWith('.cache/') && f !== 'node_modules'); // the harness's own node_modules symlink: `node_modules/` in .gitignore does not match a symlink, so it would force every plan to run all tests
+    const changed = changedPaths(sh('git', ['diff', '--name-only']).stdout, sh('git', ['ls-files', '--others', '--exclude-standard']).stdout);
     fs.rmSync(path.join(scratch, '.ukit', 'storage', 'uve', 'evidence'), { recursive: true, force: true }); // no cached test evidence in shadow (the native impact checkpoint is kept)
     const plan = await runBlindSelection(uve, { root: scratch, universe, changed }); // blind boundary: scripts/bench/uve-shadow-select.mjs
     const selected = new Set(Object.keys(plan.files).filter((f) => plan.files[f].status === 'required'));

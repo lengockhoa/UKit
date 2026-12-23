@@ -87,7 +87,7 @@ describe('UVE worker reuse in the shipped runner', () => {
 
   it('UVE:633 every runner without a proven reuse mode, and an unknown one, stays on fresh processes even when reuse is requested', () => {
     const names = Object.keys(ADAPTERS).filter((n) => n !== 'vitest');
-    expect(names.sort()).toEqual(['cargo', 'jest', 'pytest']);
+    expect(names.sort()).toEqual(['cargo', 'go', 'jest', 'pytest']);
     for (const n of [...names, 'some-new-runner']) expect([n, isolationPolicy(n, { persistent: true }).mode]).toEqual([n, 'fresh-process-batch']);
     expect(isolationPolicy('some-new-runner', { persistent: true }).reasons).toEqual(['no capability manifest for some-new-runner: unknown isolation, fresh process']);
   });

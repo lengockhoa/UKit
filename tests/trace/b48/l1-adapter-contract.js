@@ -18,6 +18,7 @@ const jsFiles = (head, ext) => ({
   [`tests/bad.test.${ext}`]: js(head, "it('wrong', () => { expect(1).toBe(2); });\nit.skip('later', () => {});\n"),
 });
 const crate = { 'Cargo.toml': '[package]\nname = "fx"\nversion = "0.1.0"\nedition = "2021"\n', 'src/lib.rs': 'pub fn one() -> i32 { 1 }\n' };
+const GO = 'package tests\n\nimport (\n\t"testing"\n\n\t"fx"\n)\n\n';
 /** Per adapter: the files that run, one that cannot be loaded, one that never ends, and the test that fails. */
 export const KITS = {
   vitest: { files: jsFiles(VI, 'js'), broken: { 'tests/broken.test.js': "import './nowhere.js';\n" }, hang: { 'tests/hang.test.js': VI + HANG }, wrong: 'tests/bad.test.js > wrong' },
@@ -26,13 +27,16 @@ export const KITS = {
     broken: { 'tests/test_broken.py': 'import nowhere_at_all\n' }, hang: { 'tests/test_hang.py': 'def test_hangs():\n    while True:\n        pass\n' }, wrong: 'tests/test_bad.py::test_wrong' },
   cargo: { files: { ...crate, 'tests/good.rs': '#[test] fn one() { assert_eq!(fx::one(), 1); }\n#[test] fn two() {}\n', 'tests/bad.rs': '#[test] fn wrong() { assert_eq!(fx::one(), 2); }\n#[test] #[ignore] fn later() {}\n' },
     broken: { 'tests/broken.rs': 'use nowhere::x;\n' }, hang: { 'tests/hang.rs': '#[test] fn hangs() { loop { std::hint::spin_loop(); } }\n' }, wrong: /tests\/bad\.rs.*wrong/ },
+  // One package: a file that does not build takes the others with it. `.gotmp` keeps the built test program in the project, where a left one is seen.
+  go: { files: { 'go.mod': 'module fx\n\ngo 1.21\n', 'fx.go': 'package fx\n\nfunc One() int { return 1 }\n', '.gotmp/keep': '', 'tests/good_test.go': `${GO}func TestOne(t *testing.T) {\n\tif fx.One() != 1 {\n\t\tt.Fatal("one")\n\t}\n}\nfunc TestTwo(t *testing.T) {}\n`, 'tests/bad_test.go': `${GO}func TestWrong(t *testing.T) {\n\tif fx.One() != 2 {\n\t\tt.Fatal("two")\n\t}\n}\nfunc TestLater(t *testing.T) { t.Skip("later") }\n` },
+    broken: { 'tests/broken_test.go': 'package tests\n\nimport "fx/nowhere"\n\nvar _ = nowhere.X\n\nfunc TestBroken(t *testing.T) {}\n' }, hang: { 'tests/hang_test.go': 'package tests\n\nimport "testing"\n\nfunc TestHangs(t *testing.T) {\n\tfor {\n\t}\n}\n' }, wrong: 'tests/bad_test.go::TestWrong' },
 };
 const testsOf = (o) => Object.keys(o).filter((f) => f.startsWith('tests/')).sort();
 
 /** Changes when the code of one adapter changes; a record made with other code no longer counts. */
 export function adapterHash(name) {
   const cut = (from, to) => { const i = SOURCE.indexOf(from); const j = SOURCE.indexOf(to, i); if (i < 0 || j < 0) throw new Error(`not in the adapter module: ${from}`); return SOURCE.slice(i, j); };
-  const parts = [cut(`\nconst ${name} = {`, '\n};'), ...(['vitest', 'jest'].includes(name) ? [cut('\nexport function parseJestLikeReport', '\n}')] : []), ...(name === 'jest' ? [cut('\nconst JEST_START', "join(' ')")] : []), ...(name === 'pytest' ? [cut('\nexport const PYTEST_PLUGIN', '\n`;'), cut('\nexport const PYTEST_COLLECT_PLUGIN', '\n`;')] : [])];
+  const parts = [cut(`\nconst ${name} = {`, '\n};'), ...(['vitest', 'jest'].includes(name) ? [cut('\nexport function parseJestLikeReport', '\n}')] : []), ...(name === 'jest' ? [cut('\nconst JEST_START', "join(' ')")] : []), ...(name === 'pytest' ? [cut('\nexport const PYTEST_PLUGIN', '\n`;'), cut('\nexport const PYTEST_COLLECT_PLUGIN', '\n`;')] : []), ...(name === 'go' ? [cut('\nconst GO_SKIP_DIRS', '\nconst go = {')] : [])];
   return crypto.createHash('sha256').update(parts.join('\n')).digest('hex');
 }
 
@@ -40,7 +44,7 @@ export function adapterHash(name) {
 export async function runContract(name, { modules = null, env = {} } = {}) {
   const kit = KITS[name]; const p = await project(kit.files, { index: false });
   try {
-    Object.assign(p.env, { RUSTUP_HOME: process.env.RUSTUP_HOME ?? path.join(os.homedir(), '.rustup'), RUSTUP_AUTO_INSTALL: '0' }, env); p.config({ framework: name });
+    Object.assign(p.env, { RUSTUP_HOME: process.env.RUSTUP_HOME ?? path.join(os.homedir(), '.rustup'), RUSTUP_AUTO_INSTALL: '0', ...(name === 'go' ? { GOTMPDIR: path.join(p.root, '.gotmp'), GOTOOLCHAIN: 'local', GOFLAGS: '-modcacherw' } : {}) }, env); p.config({ framework: name });
     if (modules) { const at = path.join(p.root, 'node_modules'); fs.unlinkSync(at); fs.symlinkSync(modules, at); }
     if (name !== 'vitest') fs.unlinkSync(path.join(p.root, 'vitest.config.js'));
     const drop = (o) => Object.keys(o).forEach((f) => fs.unlinkSync(path.join(p.root, f)));

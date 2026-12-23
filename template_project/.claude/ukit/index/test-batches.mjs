@@ -168,6 +168,8 @@ export function detectFrameworks(root) {
   if (deps.vitest || hasConfig('vitest.config')) found.push('vitest');
   if (deps.jest || hasConfig('jest.config') || pkg.jest) found.push('jest');
   if (exists(root, 'Cargo.toml')) found.push('cargo');
+  // Go projects often carry a second runner that was the only one found so far: go is chosen alone, or by name.
+  if (!found.length && exists(root, 'go.mod')) found.push('go');
   return found;
 }
 
@@ -175,7 +177,7 @@ export function chooseFramework(root, explicit) {
   if (explicit) return { framework: explicit };
   const found = detectFrameworks(root);
   if (found.length === 1) return { framework: found[0] };
-  if (!found.length) return { error: 'no supported test framework detected (pytest, vitest, jest, cargo); pass --framework or see the adapter contract in .claude/skills/testing-quality/memory-safe-tests.md' };
+  if (!found.length) return { error: 'no supported test framework detected (pytest, vitest, jest, cargo, go); pass --framework or see the adapter contract in .claude/skills/testing-quality/memory-safe-tests.md' };
   return { error: `several test frameworks detected (${found.join(', ')}); pass --framework <name> and run once per framework` };
 }
 
@@ -865,7 +867,7 @@ function spawnBatch({ cmd, args, env, cwd, logFile, timeoutMs, wrap, signal: abo
 
 // V8 compile cache for node-based adapters (vitest/jest): batch processes re-load the same framework code every
 // time; Node >= 22.1 reuses compiled bytecode from NODE_COMPILE_CACHE (older Node ignores the variable). Measured on a
-// 1-file vitest project: median 692 vs 899 ms (warm, 6 reps). Never overrides a user-set value; cache-only, no test effect.
+// 1-file vitest project: median 367 vs 387 ms (warm, 9 alternating reps, busy machine; 692 vs 899 ms at its release). Never overrides a user-set value; cache-only, no test effect.
 const COMPILE_CACHE_ADAPTERS = new Set(['vitest', 'jest']);
 export function compileCacheEnv(ctx, adapter, env = process.env) {
   if (!COMPILE_CACHE_ADAPTERS.has(adapter?.name) || env.NODE_COMPILE_CACHE || env.UKIT_NODE_COMPILE_CACHE === '0' || !ctx?.root) return {};
