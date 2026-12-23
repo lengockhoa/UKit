@@ -11,6 +11,7 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { nativePlatformKey } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
+import { prebuildKeyFor } from '../../../src/native/prebuilds.js';
 import { REPO } from './l2-project.mjs';
 
 const win = process.platform === 'win32';
@@ -46,7 +47,7 @@ describe('UVE part 2: the installed engine on this platform', () => {
   beforeAll(async () => {
     dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'l2 nền tảng ')));
     root = path.join(dir, 'dự án chấm công'); fs.mkdirSync(root); fs.mkdirSync(path.join(dir, 'home')); fs.mkdirSync(path.join(dir, 'box'));
-    fs.cpSync(path.join(REPO, 'node_modules/yaml'), path.join(dir, 'box/package'), { recursive: true, dereference: true });
+    fs.cpSync(path.join(REPO, 'node_modules/yaml'), path.join(dir, 'box/package'), { recursive: true, dereference: true, filter: () => true }); // with a filter Node copies in JavaScript; its native copy loses non-ASCII folders on Windows
     execFileSync('tar', ['-czf', 'yaml.tgz', 'package'], { cwd: path.join(dir, 'box'), stdio: 'pipe' });
     const yaml = fs.readFileSync(path.join(dir, 'box/yaml.tgz')); const y = JSON.parse(fs.readFileSync(path.join(dir, 'box/package/package.json'), 'utf8'));
     server = http.createServer((q, s) => {
@@ -87,7 +88,7 @@ describe('UVE part 2: the installed engine on this platform', () => {
   });
   it('UVE-P2:L498 UVE-P2:L499 the binary for this platform is the one the package promises, and it starts', async () => {
     const at = path.join(root, '.claude/ukit/native'); const file = path.join(at, win ? 'ukit-native.exe' : 'ukit-native');
-    expect(sha(file)).toBe(JSON.parse(fs.readFileSync(path.join(REPO, 'prebuilds/manifest.json'), 'utf8')).targets[nativePlatformKey()].sha256);
+    expect(sha(file)).toBe(JSON.parse(fs.readFileSync(path.join(REPO, 'prebuilds/manifest.json'), 'utf8')).targets[prebuildKeyFor()].sha256); // the Linux files are named by their C library too
     const r = await run(process.execPath, ['--input-type=module', '-e', "const m = await import('./.claude/ukit/index/lib/native.mjs'); const b = m.resolveNativeBackend(); const h = await m.runNativeOp('handshake', {}); console.log(JSON.stringify({ file: b.bin, source: b.source, version: b.version, ok: h.ok, protocols: h.value?.protocols }));"]);
     const hs = JSON.parse(r.out); step('handshake', { ok: hs.ok, version: hs.version, protocols: hs.protocols });
     expect(hs).toMatchObject({ ok: true, source: 'installed', version: pkg.version }); expect(hs.protocols).toContain(2); expect(fs.realpathSync.native(hs.file)).toBe(fs.realpathSync.native(file));
@@ -115,7 +116,7 @@ describe('UVE part 2: the installed engine on this platform', () => {
     write('tests/turn.test.js', "import { it, expect } from 'vitest';\nimport fs from 'node:fs';\nit('turn', async () => { fs.appendFileSync('.cache/turns', 'start '); await new Promise((r) => setTimeout(r, 1500)); fs.appendFileSync('.cache/turns', 'end '); expect(1).toBe(1); });\n");
     const both = await Promise.all([engine('run'), engine('run')]); const turns = fs.readFileSync(path.join(root, '.cache/turns'), 'utf8').trim(); step('lock', turns);
     fs.rmSync(path.join(root, 'tests/turn.test.js'));
-    expect(both.map((r) => r.json?.verdict)).toEqual(['PASS', 'PASS']); expect(turns).toBe('start end start end');
+    expect(both.map((r) => r.json?.verdict), both.map((r) => r.err + r.out.slice(0, 3000)).join('\n')).toEqual(['PASS', 'PASS']); expect(turns).toBe('start end start end');
   }, 200_000);
   it('UVE-P2:L503 a comparison runs in its own snapshot and leaves the working tree as it was', async () => {
     write('src/manday.js', `${FILES['src/manday.js']}// my unsaved work\n`); const before = git('status', '--porcelain', '-uall');

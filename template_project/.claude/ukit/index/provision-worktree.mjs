@@ -229,7 +229,8 @@ if (fs.existsSync(dstCache)) {
 } else if (!fs.existsSync(srcCache)) {
   fail(`main tree has no .cache/index directory to copy: ${srcCache}`);
 } else {
-  fs.cpSync(srcCache, dstCache, { recursive: true });
+  // The filter keeps the copy in JavaScript: without one, Node on Windows copies into a wrong folder when the path has non-ASCII letters.
+  fs.cpSync(srcCache, dstCache, { recursive: true, filter: () => true });
   console.log('provisioned .cache/index');
 }
 

@@ -352,16 +352,6 @@ export function runUkit(bin, args, opts = {}) {
   };
 }
 
-// Real global prefix (the user's actual npm -g destination), for update drives.
-let _globalPrefix = null;
-export function globalPrefix() {
-  if (_globalPrefix) return _globalPrefix;
-  const res = npmSync(['config', 'get', 'prefix']);
-  must(res.code === 0 && res.stdout.trim().length > 0, 'npm config get prefix failed: ' + res.stderr.slice(0, 200));
-  _globalPrefix = res.stdout.trim();
-  return _globalPrefix;
-}
-
 // --- installed-module child -----------------------------------------------------
 
 const CHILD_MARKER = 'B46CHILD:';
@@ -708,13 +698,14 @@ export function authorityDrive() {
 export function authorityWaitDrive() {
   return memoDrive('authorityWait', async () => {
     const facts = registryFacts();
-    const gPrefix = globalPrefix();
-    const realBin = path.join(gPrefix, 'bin', 'ukit');
-    const realPkgRoot = pkgRootIn(gPrefix);
-    must(fs.existsSync(realBin), 'real global ukit bin missing at ' + realBin);
-
+    // A published install in its own global prefix: the update must never
+    // reach the global installation of the person running the tests.
+    const gPrefix = newTmp('prefixWait');
     const home = newTmp('homeWait');
-    const env = isolatedEnv(home);
+    const env = { ...isolatedEnv(home), npm_config_prefix: gPrefix };
+    exactInstallDrive(gPrefix, facts.latest, env);
+    const realBin = binIn(gPrefix);
+    const realPkgRoot = pkgRootIn(gPrefix);
     const proj = newTmp('projWait');
     const settingsPath = path.join(proj, '.ukit', 'storage', 'config.json');
     fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
