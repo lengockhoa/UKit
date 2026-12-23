@@ -3,6 +3,7 @@
 // The real prepare-release-worktree command on a copy of this repository: one command makes the environment a release verification
 // needs, and the same command makes it whole again after its parts were lost. Nothing is prepared by hand in between.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,7 +11,7 @@ import { hostless, REPO } from './l5-installed.js';
 
 const shallow = spawnSync('git', ['rev-parse', '--is-shallow-repository'], { cwd: REPO, encoding: 'utf8' }).stdout?.trim() !== 'false'; // the consistency check needs the history
 describe.skipIf(process.platform === 'win32' || shallow)('UVE part 2: the release environment is rebuilt by one command', () => {
-  let base; let dir; let sha; let first; let again; let lost; const seen = {};
+  let base; let tmp; let dir; let sha; let first; let again; let lost; const seen = {};
   const has = (rel) => fs.existsSync(path.join(dir, rel));
   const PARTS = ['node_modules/vitest/package.json', 'node_modules/.ukit-lock-hash', '.claude/settings.json', '.claude/ukit/index/test-batches.mjs', '.codex', '.omp/hooks/pre/ukit-bridge.js', '.cache/index/tests-map.json', '.ukit/storage/config.json', 'CLAUDE.md', 'src'];
   const state = () => ({ parts: PARTS.filter(has), realModules: !fs.lstatSync(path.join(dir, 'node_modules')).isSymbolicLink(), head: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).stdout.trim(), product: spawnSync('git', ['status', '--porcelain', '--', 'src', 'scripts', 'tests', 'package.json'], { cwd: dir, encoding: 'utf8' }).stdout });
@@ -24,7 +25,8 @@ describe.skipIf(process.platform === 'win32' || shallow)('UVE part 2: the releas
     git(['add', '-A']); git(['-c', 'user.name=x', '-c', 'user.email=x@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'the working tree']);
     const link = path.join(source, 'node_modules'); const modules = fs.realpathSync(path.join(REPO, 'node_modules')); fs.rmSync(link, { recursive: true, force: true });
     spawnSync('cp', ['-R', modules, link]); sha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: source, encoding: 'utf8' }).stdout.trim();
-    fs.mkdirSync(path.join(base, 'home')); fs.mkdirSync(path.join(base, 'tmp')); const env = { ...hostless(), HOME: path.join(base, 'home'), CODEX_HOME: path.join(base, 'home/.codex'), TMPDIR: path.join(base, 'tmp') };
+    fs.mkdirSync(path.join(base, 'home')); tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-env-')); // outside this repository: hooks of a sandbox below it would read this repository's git state
+    const env = { ...hostless(), HOME: path.join(base, 'home'), CODEX_HOME: path.join(base, 'home/.codex'), TMPDIR: tmp };
     for (const k of Object.keys(env)) if (/^(VITEST|NODE_ENV$|TEST$|UKIT_(?!CODEX_PLUGIN))/.test(k)) delete env[k];
     const prepare = () => new Promise((ok) => { const c = spawn(process.execPath, [path.join(REPO, 'scripts/release/prepare-release-worktree.mjs'), '--ref', sha, '--dir', dir, '--source', source], { cwd: source, env }); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; }); c.on('close', (status) => ok({ status, out })); });
     first = await prepare(); if (first.status !== 0) return; seen.first = state();
@@ -32,7 +34,7 @@ describe.skipIf(process.platform === 'win32' || shallow)('UVE part 2: the releas
     fs.appendFileSync(path.join(dir, 'package.json'), 'left over from an earlier attempt'); lost = PARTS.filter((f) => !has(f));
     again = await prepare(); if (again.status === 0) seen.again = state();
   }, 1_500_000);
-  afterAll(() => { if (base) fs.rmSync(base, { recursive: true, force: true }); });
+  afterAll(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }); if (base) fs.rmSync(base, { recursive: true, force: true }); });
 
   it('UVE-P2:L323 one command makes a complete release environment of a commit, and its own check passes there', () => {
     expect(first.status, first.out.slice(-3000)).toBe(0); expect(first.out).toContain('preflight PASS');

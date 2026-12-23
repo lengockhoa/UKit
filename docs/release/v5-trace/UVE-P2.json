@@ -506,7 +506,9 @@
     "r493": "test:tests/trace/b48/l2-auto-calibration.test.js#UVE-P2:L390 UVE-P2:L398 a pass recorded before is used again without a request once the gate is open",
     "r494": "test:tests/trace/b48/l2-hosted-scale.test.js#UVE-P2:L205 the speed targets are shown as targets beside what was measured, met or not, and the page promises none",
     "r495": "test:tests/trace/b48/l2-hosted-scale.test.js#UVE-P2:L209 a change inside a module was run with 25,000, 50,000 and 100,000 cases and answered within three minutes, with every other test accounted for",
-    "r496": "test:tests/trace/b48/l2-hosted-scale.test.js#UVE-P2:L211 a change of the shared core is verified within ten minutes up to 27,641 cases; at 55,266 four cores have more work than ten minutes hold"
+    "r496": "test:tests/trace/b48/l2-hosted-scale.test.js#UVE-P2:L211 a change of the shared core is verified within ten minutes up to 27,641 cases; at 55,266 four cores have more work than ten minutes hold",
+    "r497": "test:tests/trace/b48/l2-release-environment.test.js#UVE-P2:L323 one command makes a complete release environment of a commit, and its own check passes there",
+    "r498": "test:tests/trace/b48/l2-release-environment.test.js#UVE-P2:L323 after packages, tools, index, settings and a source file were lost or damaged, the same command restores all of them"
   },
   "requirements": [
     {"id":"L001","textSha":"260a98bfd8226521","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — Section heading; no obligation of its own. (\"# UKit V5 — CAPABILITY 21\")"},
@@ -831,7 +833,7 @@
     {"id":"L320","textSha":"38735da3482c3e5f","status":"done","evidence":["r177","r1"],"gap":""},
     {"id":"L321","textSha":"ce4dc98fa629bc22","status":"done","evidence":["r178","r1"],"gap":""},
     {"id":"L322","textSha":"4660b04a592b392d","status":"done","evidence":["r179","r1"],"gap":""},
-    {"id":"L323","textSha":"3cacb6dfb11c1e2a","status":"partial","evidence":["r1"],"gap":"The environment check reports and rebuilds single parts on request; rebuilding a whole release environment without manual steps is not shown."},
+    {"id":"L323","textSha":"3cacb6dfb11c1e2a","status":"done","evidence":["r497","r498","r1"],"gap":""},
     {"id":"L324","textSha":"d935b498175221d6","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — Section heading; no obligation of its own. (\"### 15. CACHE CORRECTNESS AND SECURITY\")"},
     {"id":"L325","textSha":"f071ac91d5854385","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — List intro or scenario label (\"Test:\"); every obligation is carried by the lines under it. (\"Test:\")"},
     {"id":"L326","textSha":"a759cbfec01048aa","status":"done","evidence":["r1","r15","r133","r131"],"gap":""},
