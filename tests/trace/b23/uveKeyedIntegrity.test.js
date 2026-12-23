@@ -22,7 +22,7 @@ afterEach(() => {
   p.cleanup(); fs.rmSync(home, { recursive: true, force: true });
 });
 const plainSha = (rec) => { const { integrity, ...b } = rec; return crypto.createHash('sha256').update(canonical(b)).digest('hex'); }; // eslint-disable-line no-unused-vars
-const rec = (over = {}) => ({ schema: UVE_SCHEMA, key: KEY, testFile: 'tests/a.test.js', result: 'pass', durationMs: 1, candidate: 'c', createdAt: 'x',
+const rec = (over = {}) => ({ schema: UVE_SCHEMA, key: KEY, testFile: 'tests/a.test.js', result: 'pass', durationMs: 1, candidate: 'c', createdAt: new Date().toISOString(),
   receipt: { runId: 'r1', exitCode: 0, resultCount: 1, projectId: projectId(p.root), partial: false }, ...over });
 const rawWrite = (obj) => { const d = evidenceDir(p.root); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, `${KEY}.json`), JSON.stringify(obj)); };
 const storeFiles = () => { const out = []; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else out.push(f); } }; walk(path.join(p.root, '.ukit')); return out; };

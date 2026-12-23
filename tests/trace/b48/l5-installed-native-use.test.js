@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { project, readJson, sha256, write } from './l5-installed.js';
-import { available, setup, teardown, base, prefix, root, hook, bin, reference, key, NAME, NATIVE, INDEX, source, content, index, setManifest, install } from './l5-installed-native.js';
+import { available, setup, teardown, base, prefix, root, hook, bin, reference, key, NAME, NATIVE, INDEX, bulky, source, content, index, setManifest, install } from './l5-installed-native.js';
 
 describe.skipIf(!available)('b48 l5: installed native backend in use', () => {
   beforeAll(setup, 240_000);
@@ -69,7 +69,7 @@ process.stdout.write(JSON.stringify(JSON.parse(r.stdout), (k, v) => (k === 'file
       const r = spawnSync(process.execPath, ['--import', pathToFileURL(hook).href, path.join(root, '.claude/ukit/index/refresh-index.mjs')], { cwd: root, env: { ...prefix.env, UKIT_NATIVE: '', UKIT_NATIVE_BIN: '', ...env, L5_OBS: obs }, encoding: 'utf8' });
       expect(r.status).toBe(0);
       const rec = content(root)['files.json'];
-      fs.writeFileSync(path.join(root, 'src/m1.js'), source(1));
+      fs.writeFileSync(path.join(root, 'src/m1.js'), bulky(1));
       return { rec, ops: fs.existsSync(obs) ? fs.readFileSync(obs, 'utf8') : '' };
     };
     const js = warm({ UKIT_NATIVE: '0' }); const nat = warm({});
@@ -84,7 +84,7 @@ process.stdout.write(JSON.stringify(JSON.parse(r.stdout), (k, v) => (k === 'file
     for (const [name, dir] of [['normal', root], ['edge', edge]]) {
       const js = []; const nat = [];
       for (let i = 0; i < 3; i += 1) {
-        const a = index('build-index.mjs', { dir, env: { UKIT_NATIVE: '0' } }); const b = index('build-index.mjs', { dir });
+        const a = index('build-index.mjs', { dir, env: { UKIT_NATIVE: '0' } }); const b = index('build-index.mjs', { dir, env: name === 'edge' ? { UKIT_NATIVE: '1' } : {} }); // four files are below the native size
         expect(b.ops, name).toContain('strip'); expect(a.ops, name).toEqual([]);
         expect(b.content, name).toEqual(a.content);
         js.push(a.ms); nat.push(b.ms);

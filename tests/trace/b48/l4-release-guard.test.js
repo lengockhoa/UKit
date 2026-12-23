@@ -37,7 +37,7 @@ function matrix(opts = {}) {
   out.candidateChanged = { ...again, decision: fs.readFileSync(decisionPath(root), 'utf8') !== kept };
   return { out, root, v, red, receipt, result, decision, before, fp, kept };
 }
-const line = (r) => (/^\[release:publish-guard\].*$/m.exec(r.out)?.[0] ?? '').replace(/[0-9a-f]{64}|\/\S+/g, '<x>').slice(0, 90);
+const line = (r) => (/^\[release:publish-guard\].*$/m.exec(r.out)?.[0] ?? '').replace(/[0-9a-f]{64}|\/\S+/g, '<x>').replace(/\(\d+ official/, '(15 official').slice(0, 90); // the number of phases may grow
 
 beforeAll(() => {
   if (process.env.L4_BASE_CORE) { // records the predecessor's own decisions; never runs in a normal test run

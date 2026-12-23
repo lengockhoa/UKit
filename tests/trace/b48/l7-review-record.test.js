@@ -47,6 +47,8 @@ const me = crypto.createHash('sha256').update(SID).digest('hex').slice(0, 12);
 const plan = async () => { put('.ukit/plan.json', '{"objective":"ship 1.0.1","milestones":[{"id":"M1","title":"ship"}]}'); expect((await cli('plan', 'set', path.join(tmp, '.ukit/plan.json'))).code).toBe(0); };
 const lines = async () => (await cli('status')).out.split('\n').filter((l) => /mission review/.test(l));
 
+const CAND = { head: expect.stringMatching(/^[0-9a-f]{40}$/), dirtySha: expect.stringMatching(/^[0-9a-f]{12}$/) }; // UVE:098: a review names the exact candidate it read
+
 describe('V5-10 a review in the task record', () => {
   it('V5-10:329 each review leaves its command, its session and how it really ended, with or without a goal', async () => {
     await say('1. Fix add() in src/add.js.\n'); put('note.txt', 'work\n');
@@ -54,9 +56,9 @@ describe('V5-10 a review in the task record', () => {
     next(V('CẦN SỬA', [F()])); expect(run('final').verdict).toBe('CẦN SỬA'); put('src/add.js', 'export const add = (a, b) => a + b;\n'); expect(run('final').status).toBe('counter-review-required');
     put('.ukit/c.json', JSON.stringify([{ id: sol.readSolState(tmp, SID).tasks.T1.review.final.findings[0].id, decision: 'ACCEPTED', evidence: 'add(1, 2) is 3 now', action: 'fixed' }])); next({ __exit: 'ERROR: 401 Unauthorized' }); const bad = run('final', '--counter-file', '.ukit/c.json');
     expect(bad.code).toBe(3); expect(kept()).toEqual([
-      { reviewer: 'sol', command: 'sol-review.mjs advise --stage debugging', evidenceOwner: me, status: 'done', outcome: 'adjust', open: 1, gate: 'none', ref: expect.stringMatching(/^advise:/) },
-      { reviewer: 'sol', command: 'sol-review.mjs final', evidenceOwner: me, status: 'done', outcome: 'CHANGES_REQUESTED', open: 1, gate: 'none', ref: '' },
-      { reviewer: 'sol', command: 'sol-review.mjs final', evidenceOwner: me, status: bad.status, outcome: bad.status, open: 0, gate: 'none', ref: '' },
+      { reviewer: 'sol', command: 'sol-review.mjs advise --stage debugging', evidenceOwner: me, status: 'done', outcome: 'adjust', open: 1, gate: 'none', ref: expect.stringMatching(/^advise:/), candidate: CAND },
+      { reviewer: 'sol', command: 'sol-review.mjs final', evidenceOwner: me, status: 'done', outcome: 'CHANGES_REQUESTED', open: 1, gate: 'none', ref: '', candidate: CAND },
+      { reviewer: 'sol', command: 'sol-review.mjs final', evidenceOwner: me, status: bad.status, outcome: bad.status, open: 0, gate: 'none', ref: '', candidate: CAND },
     ]);
   }, 60_000);
 

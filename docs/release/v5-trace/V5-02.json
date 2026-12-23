@@ -622,7 +622,17 @@
     "r613": "test:tests/trace/b48/l7-delivery-measure.test.js#V5-02:437",
     "r614": "test:tests/trace/b48/l7-delivery-measure.test.js#V5-02:438",
     "r615": "test:tests/trace/b48/l7-delivery-measure.test.js#V5-02:440",
-    "r616": "doc:docs/release/evidence/v5-na-review-2026-12-23.json"
+    "r616": "doc:docs/release/evidence/v5-na-review-2026-12-23.json",
+    "r617": "test:tests/trace/b48/l3-a04-a05.test.js#V5-02:422 A04 one regular command started one Goal, and the nested wor",
+    "r618": "test:tests/trace/b48/l3-a04-a05.test.js#V5-02:422 A05 a distinct task of another session got its own Goal and ",
+    "r619": "test:tests/trace/b48/l3-a04-a05.test.js#V5-02:422 both cases ran the installed package through the commands th",
+    "r620": "test:tests/trace/b48/l3-first-dispatch-live.test.js#V5-02:241 a real first dispatch activated one Goal owned by the task, ",
+    "r621": "test:tests/trace/b48/l3-first-dispatch-live.test.js#V5-02:242 an ordinary long request ran through the normal entry of the",
+    "r622": "test:tests/trace/b48/l3-nested-live.test.js#V5-02:322 the worker, the suite and the review ran in one task at the ",
+    "r623": "test:tests/trace/b48/l3-nested-live.test.js#V5-02:323 all three point to the same parent and each came back by its",
+    "r624": "test:tests/trace/b48/l3-isolation-live.test.js#V5-02:314 a requirement added to the first task leaves the Goal and th",
+    "r625": "test:tests/trace/b48/l3-isolation-live.test.js#V5-02:317 two real host sessions in the disposable project ran at the ",
+    "r626": "test:tests/trace/b48/l3-binding.test.js#V5-02:231 the registered hook command leads to the installed mission h"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -1046,7 +1056,7 @@
     {"id":"419","textSha":"a2b6668659d90691","status":"done","evidence":["r549","r524","r525"],"gap":""},
     {"id":"420","textSha":"3b2fe36982d7b35b","status":"done","evidence":["r550","r524","r525"],"gap":""},
     {"id":"421","textSha":"4c4f6d42a2a32e5b","status":"partial","evidence":[],"gap":"Measured live in v5-b48-l3-delivery: the candidate had a median of 68.0 s against 53.3 s for 5.2.63, ratio 1.276, over the limit of 1.25 set before the run. The delivery time is therefore not proved comparable. Needs a new candidate that meets a line set beforehand, on a quiet machine."},
-    {"id":"422","textSha":"b2fd439d1544c892","status":"partial","evidence":["r40"],"gap":"The ledger master text names the A-cases but the owner prompt file does not define them. Live lifecycle and delivery runs exist, but cannot be matched to A04 and A05. Needs the definitions and a run of each on the host paths that they name."},
+    {"id":"422","textSha":"b2fd439d1544c892","status":"done","evidence":["r617","r618","r619","r620","r621","r622","r623","r624","r625","r626","r40"],"gap":""},
     {"id":"423","textSha":"294941eab5569f82","status":"done","evidence":["r554","r524","r525","r552","r553","r316","r317"],"gap":""},
     {"id":"424","textSha":"33885b66c5059e98","status":"done","evidence":["r173"],"gap":""},
     {"id":"425","textSha":"dcfe4efdad94a874","status":"done","evidence":["r174"],"gap":""},

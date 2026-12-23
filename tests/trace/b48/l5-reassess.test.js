@@ -33,6 +33,16 @@ describe('b48 l5: the chosen change is reassessed when it grows', () => {
     expect(stale(prefix, root)).toEqual({ D1: ['authority-widened: gate release-verify dropped, effect push, exclusion docs/private lifted'] });
   }, 120_000);
 
+  it('V5-16:173 a new prebuilt target or a lifted platform limit names the decision for reassessment; a dropped target or a new limit does not', () => {
+    const root = project(base, 'matrix', { 'package.json': '{"name":"x","type":"module","os":["darwin","linux"]}', 'a.js': 'export const a = 1;\n', 'prebuilds/darwin-arm64/x': '1', 'prebuilds/linux-x64-gnu/x': '1' }, prefix);
+    mission(prefix, root, 'capture', 'Ship the prebuilt matrix.'); plan(prefix, root); decide(prefix, root, 'D1', 'ship two targets', '--files', 'a.js');
+    fs.rmSync(path.join(root, 'prebuilds/linux-x64-gnu'), { recursive: true }); write(root, 'package.json', '{"name":"x","type":"module","os":["darwin"],"cpu":["arm64"]}');
+    expect(stale(prefix, root)).toEqual({}); // fewer targets, one more limit
+    write(root, 'prebuilds/win32-arm64/x', '1'); expect(stale(prefix, root)).toEqual({ D1: ['support-added: the project now also supports prebuilt win32-arm64'] });
+    write(root, 'package.json', '{"name":"x","type":"module"}'); expect(stale(prefix, root)).toEqual({ D1: ['support-added: the project now also supports os any, prebuilt win32-arm64'] });
+    decide(prefix, root, 'D2', 'ship the wider matrix', '--files', 'a.js'); expect(Object.keys(stale(prefix, root))).toEqual(['D1']); // decided on the wider list
+  }, 120_000);
+
   it('a file outside the project is refused, and callers that could not be read are never reported as new', () => {
     const root = project(base, 'blind', { 'package.json': '{"name":"x","type":"module"}', 'a.js': 'export const a = 1;\n' }, prefix);
     mission(prefix, root, 'capture', 'Change a.js.'); plan(prefix, root);

@@ -95,6 +95,7 @@ same rules stands, open or closed. State and output: `.ukit/storage/uve/auto-cal
 `.ukit/storage/test-batches.json` may hold `"mandatory": ["tests/smoke/**"]` (always selected by `--changed`, add-only) and
 `"requires": {"env": ["DATABASE_URL", "TZ=UTC"], "services": ["127.0.0.1:5432"]}`. `test-batches.mjs run` checks `requires` before discovery;
 if one does not hold, or a declared check cannot be performed, the run is INCOMPLETE (exit 2), names the cause and starts no test. Values are never printed.
+`"fileAccess": "restricted"` closes files outside the project to the tests (macOS, Linux with bubblewrap); see `uve-isolation.md`, "Files outside the project".
 `plan --changed --explain` lists the changed symbols, dependency edges and export contracts. Tests: `tests/trace/b48/l2-preflight.test.js`, `l2-change.test.js`.
 
 ## Runtime coverage lane (5.2.15, requirements 141-160)

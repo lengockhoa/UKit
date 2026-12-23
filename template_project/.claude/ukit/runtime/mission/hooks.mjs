@@ -25,6 +25,7 @@ import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles, isReadOnlyBrief, withoutWriteBan } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
 import { agentHostProcess } from './hostproc.mjs';
+import { recordWorkerReview } from './review-log.mjs';
 import { goalStatus, reconcileNote, dispatchStart, dispatchEnd, dispatchAsync, settleEndedHosts, resolveEffectiveCap, resolveCriticalFreeMb, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
 import { keepsOwnerStop, readPlan, standingOwnerStop } from './plan.mjs';
 import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, planEffortApplication, dispatchConfigProblems, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
@@ -200,7 +201,9 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const whole = readPromptText(projectRoot, r.missionId, r.prompt);
     // A later capture of the same master file is a revision of it: its unchanged requirements keep their record and evidence.
     const earlier = r.prompt.masterFile ? listPrompts(projectRoot, r.missionId, { origin: 'user' }).filter((p) => p.masterFile === r.prompt.masterFile && p.promptId !== r.prompt.promptId).map((p) => p.promptId) : [];
-    const { graph: g, value: applied } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt, { revisionOf: earlier }));
+    // The same words from another session are that owner task's own request, not a repeat of this one (V5-01 #263).
+    const otherTask = listPrompts(projectRoot, r.missionId, { origin: 'user' }).filter((p) => p.textSha256 === r.prompt.textSha256 && p.sessionKey !== r.prompt.sessionKey).map((p) => p.promptId);
+    const { graph: g, value: applied } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt, { revisionOf: earlier, otherTask }));
     const rev = applied?.masterRevision;
     const revLine = rev ? clip(`[mission] ${r.prompt.masterFile} revised: ${rev.added.length} new requirement(s)${rev.added.length ? ` (${rev.added.join(', ')})` : ''}, ${rev.kept.length} unchanged${rev.gone.length ? `; no longer in the file but still open until the owner drops them: ${rev.gone.join(', ')}` : ''}.`, 400) : '';
     const scope = Object.values(g.state.reqs).filter((q) => q.promptId === r.prompt.promptId && q.kind !== 'question').map((q) => q.id); // a plain "continue" keeps the earlier scope
@@ -455,11 +458,12 @@ export function assignmentDepthCues(text) {
   return { ambiguity: AMBIGUITY_CUE_RE.test(t) && !SETTLED_CUE_RE.test(t), crossModule: CROSS_MODULE_CUE_RE.test(t) };
 }
 const WRITE_LANES = new Set(['tiny-fix', 'local-fix', 'local-build', 'shared-edit']);
-// The role bounds the lane: a reviewer reviews, an implementer builds or fixes, a debugger looks for a cause and the
+// The role bounds the lane: a reviewer reviews, an implementer builds or fixes, a debugger looks for a cause, a
+// small-chores worker does chores and the
 // read-only explorer never writes, whatever error, fix or build words the brief quotes. Only the lane moves; risk and
 // depth still set tier and effort.
 // Codex has no agent field: its dispatch note opens with the role ("feature-implementer: Fix add()").
-function namedRole(text) { return /^\s*(code-reviewer|feature-implementer|bug-debugger|Explore)\s*:/.exec(text)?.[1] || ''; }
+function namedRole(text) { return /^\s*(code-reviewer|feature-implementer|bug-debugger|ukit-small-task-maintainer|Explore)\s*:/.exec(text)?.[1] || ''; }
 function roleLane(subagentType, mode, text) {
   if (subagentType === 'code-reviewer') return 'review-release';
   if (subagentType === 'feature-implementer' && ['find-cause', 'local-fix', 'informational'].includes(mode)) {
@@ -468,6 +472,8 @@ function roleLane(subagentType, mode, text) {
     return fix.test(text) ? 'local-fix' : 'local-build';
   }
   if (subagentType === 'bug-debugger' && mode === 'informational') return 'find-cause';
+  // "Audit which entries are done" sent to the small-chores worker is a chore, not a code review or a root-cause hunt.
+  if (subagentType === 'ukit-small-task-maintainer' && ['review-release', 'find-cause'].includes(mode)) return isReadOnlyBrief(text) ? 'informational' : 'tiny-fix';
   if (subagentType === 'Explore' && WRITE_LANES.has(mode)) return 'map-impact';
   return mode;
 }
@@ -587,11 +593,11 @@ export function englishBriefAdvisory(projectRoot, missionId, sessionKey = null) 
 }
 
 // Text of a failed dispatch result (host error field / tool response) for capacity classification.
-function failureText(payload, r) {
+function failureText(payload, r, max = 4000) {
   const parts = [payload?.error, payload?.error_message, typeof r === 'string' ? r : null, r?.error, r?.message, r?.result];
   if (Array.isArray(r?.content)) for (const c of r.content) parts.push(c?.text);
   else if (typeof r?.content === 'string') parts.push(r.content);
-  return parts.filter((x) => typeof x === 'string').join('\n').slice(0, 4000);
+  return parts.filter((x) => typeof x === 'string').join('\n').slice(0, max);
 }
 
 // V5-02 #082/#102: the host's native Goal state is read before the goal is attached (lazily: only on activation).
@@ -712,6 +718,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       if (isAsyncLaunch(r)) { for (const id of ids) last = await dispatchAsync({ projectRoot, missionId, toolUseId: id, sessionKey }); return last; }
       const resultText = endStatus === 'failed' ? failureText(payload, r) : '';
       for (const id of ids) last = await dispatchEnd({ projectRoot, missionId, toolUseId: id, sessionKey, status: endStatus, observedModel, resultText, cooldownMs: routeCooldownMs(cfg) }).then((x) => { const n = reconcileNote(id, x?.reconcile); if (n) notes.push(n); return x; });
+      if (endStatus === 'completed') for (const id of ids) await recordWorkerReview({ projectRoot, missionId, sessionKey, toolUseId: id, text: failureText(payload, r, 60_000) });
       return notes.length ? { ...last, note: notes.join('\n') } : last;
     }
     if (engine === 'claude') await settleEndedWorkers({ projectRoot, missionId, sessionKey, payload });
@@ -1109,6 +1116,7 @@ async function notificationStep({ projectRoot, sessionKey, text }) {
       const toolUseId = b[1].match(/<tool-use-id>([^<>]+)<\/tool-use-id>/)?.[1]?.trim();
       const status = b[1].match(/<status>(completed|failed|killed|stopped)<\/status>/)?.[1]?.replace('stopped', 'killed');
       const taskId = b[1].match(/<task-id>([^<>]+)<\/task-id>/)?.[1]?.trim();
+      if (toolUseId && status === 'completed') await recordWorkerReview({ projectRoot, missionId, sessionKey, toolUseId, text: b[1] });
       if (toolUseId && status) {
         const r = noted(toolUseId, await dispatchEnd({ projectRoot, missionId, toolUseId, status, sessionKey, force: true }));
         if (r?.reason === 'unknown-dispatch' || r?.reason === 'foreign-dispatch') { // omp batch: ids are toolUseId:index (a bare id may belong to another session)

@@ -1,7 +1,7 @@
 # Topic: src/index
-<!-- ukit-topic dir=src/index fingerprint=f951c91bbeb4d2667156d6a530c82d97351b834f files=22 -->
+<!-- ukit-topic dir=src/index fingerprint=d751d0f2c95bbc6f832657b45cf3994e04880d3d files=22 -->
 
-Generated skeleton for `src/index` (22 files, built 2026-12-21). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `src/index` (22 files, built 2026-12-23). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build src/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `src/index/buildIndex.js`: Thin adapter: the index build algorithm lives once in the installed runtime (template_project/.claude/ukit/index/lib/index-core.mjs). Only CLI-only glue stays here.
@@ -44,7 +44,7 @@ Generated skeleton for `src/index` (22 files, built 2026-12-21). Facts below com
 - mirror: `src/index/semanticLane.js` -> `template_project/.claude/ukit/index/lib/semantic-lane.mjs`
 - mirror: `src/index/taskRouting.js` -> `template_project/.claude/ukit/index/route-task.mjs`
 - mirror: `src/index/verificationPlan.js` -> `template_project/.claude/ukit/index/lib/index-core.mjs`
-- tests (79): `tests/audit/cli.test.js`, `tests/audit/codeintel.test.js`, `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/testHealth.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, `tests/cli/indexTools.test.js`, ...
+- tests (80): `tests/audit/cli.test.js`, `tests/audit/codeintel.test.js`, `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/indexRouting.test.js`, `tests/audit/testHealth.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, `tests/cli/indexTools.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:15] [2026-11-15] Index vector lane 3.5.6: src/index/semanticLane.js has a byte-identical mirror template_project/.claude/ukit/index/lib/semantic-lane.mjs; opt-in by UKIT_INDEX_EMBED_URL, built only by embed-index.mjs, reached only ...

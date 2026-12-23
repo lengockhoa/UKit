@@ -1,0 +1,438 @@
+{
+ "kind": "v5-b48-l5-admission-runs",
+ "recordedAt": "2026-12-23T12:10:01.097Z",
+ "commit": "43b20c4e4486bfbfd268aad599c12a80a56a6ef1",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "command": "npx vitest run --maxWorkers=2 --reporter=json --outputFile=<report> tests/trace/b48/l5-admission-intake.test.js tests/trace/b48/l5-admission-steering.test.js tests/trace/b48/l5-admission-prior.test.js tests/trace/b48/l5-recovery.test.js tests/trace/b48/l5-recovery-stop.test.js tests/trace/b48/l5-long-master-restore.test.js tests/trace/b48/l5-admission-review.test.js tests/trace/b48/l5-sol-next-session.test.js tests/trace/b48/l5-sol-takeover-context.test.js tests/trace/b48/l5-claim-proof.test.js tests/trace/b48/l5-admission-authority.test.js",
+ "exit": 0,
+ "totals": {
+  "files": 11,
+  "cases": 63,
+  "passed": 63,
+  "failed": 0,
+  "skipped": 0
+ },
+ "scope": {
+  "installed admission": [
+   "l5-admission-intake.test.js"
+  ],
+  "owner steering": [
+   "l5-admission-steering.test.js",
+   "l5-admission-prior.test.js"
+  ],
+  "resume and durable recovery": [
+   "l5-recovery.test.js",
+   "l5-recovery-stop.test.js",
+   "l5-long-master-restore.test.js"
+  ],
+  "sol and verification packets": [
+   "l5-admission-review.test.js",
+   "l5-sol-next-session.test.js",
+   "l5-sol-takeover-context.test.js"
+  ],
+  "end-to-end closure": [
+   "l5-claim-proof.test.js",
+   "l5-admission-authority.test.js"
+  ]
+ },
+ "sha256": {
+  "l5-admission-intake.test.js": "5b8897b757fdcc1f6bb7cf439959c40232a438fdfc62e51871852703cb170fbc",
+  "l5-admission-steering.test.js": "43caac66dec415eada585e2dcc841b387acf5011aebf16a12c15cbc26ba5893e",
+  "l5-admission-prior.test.js": "c4ed9b69fa8139266372ae3adb4174fe1b00e370d18dc3b130efe7411cb6d856",
+  "l5-recovery.test.js": "532361890773574e9e627ee9dc6eb8b2ae328e773e4a31825f13f5062f0fc2ed",
+  "l5-recovery-stop.test.js": "3173fc4c102bef803a3ded999ca7f8453156fb3bfa5dd9f57168b6259e009ba0",
+  "l5-long-master-restore.test.js": "7128ec03b8783cc30fc1c8f2aa0107c21bd472bc9096a30fa3361dcee5d31a0c",
+  "l5-admission-review.test.js": "7ef39ad3d5e414c4f509f61e56a2d0c4ecf05e3746c18a0a14aabca5563ff380",
+  "l5-sol-next-session.test.js": "1a7ca35e9e23d14108f80baa331fbaab3c14380365582d39a9ac64df1f5e2f6c",
+  "l5-sol-takeover-context.test.js": "644f68d80f3799326ee8a75736e36111333adc282b2b1e7398f71ee2ba81ba69",
+  "l5-claim-proof.test.js": "d7e9809eff9e55cd3fe1c1e3a08b54791cff809bad9506895725c526063a3907",
+  "l5-admission-authority.test.js": "d6591e7ceed0a1b59a4634fb3ca3b212b0f5f7ecf8a361681848a60cfd70605f"
+ },
+ "cases": [
+  {
+   "file": "l5-admission-authority.test.js",
+   "title": "V5-01:035 writes and external effects have a named owner, a recorded permission and one active controller",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-admission-authority.test.js",
+   "title": "V5-01:470 a worker, the real check and the plan finish while the approval is missing; only the publish waits",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-authority.test.js",
+   "title": "V5-01:469 the grant is reused for the same action, version, candidate and channel, and for nothing else",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-authority.test.js",
+   "title": "V5-01:471 a source, version or channel change asks for the proof and the grant again",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-authority.test.js",
+   "title": "V5-01:295 a task graph damaged inside the fixture is reported with its condition and rebuilt without losing a requirement",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-admission-authority.test.js",
+   "title": "V5-01:129 the session that reserved the English view is its only producer; another session is refused and changes nothing",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-admission-authority.test.js",
+   "title": "V5-01:124 the stored view names its original, prompt, mission and owner session, and the next dispatch is pointed at it",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-authority.test.js",
+   "title": "V5-01:060 work in flight keeps the session and controller generation it was started under after another session takes over",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-admission-authority.test.js",
+   "title": "V5-01:046 the installed diagnostic says what UKit received and that earlier host changes cannot be observed",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-intake.test.js",
+   "title": "V5-01:001 V5-01:041 V5-01:049 the installed command admits every requirement of the master before any work starts",
+   "status": "passed",
+   "ms": 3
+  },
+  {
+   "file": "l5-admission-intake.test.js",
+   "title": "V5-01:061 V5-01:079 V5-01:080 V5-01:276 the stored master carries its source reference, hash, session and host, and other processes read the same bytes",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-admission-intake.test.js",
+   "title": "V5-01:053 the diagnostic of the admitted prompt points at the one journal record its session produced",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-intake.test.js",
+   "title": "V5-01:261 a fresh session retrieves the original by its identity; an altered copy is named as altered and not passed off as the original",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-admission-intake.test.js",
+   "title": "V5-01:293 V5-01:294 restore, detail, recall and close-check show each requirement, its criterion and the restriction that needs none",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-admission-intake.test.js",
+   "title": "V5-01:102 the admitted master directs the task under the policy that was there before it, and under the owner STOP",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-intake.test.js",
+   "title": "V5-01:263 the same text given to two owner tasks makes two missions; stopping one leaves the other working",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-intake.test.js",
+   "title": "V5-01:109 V5-01:110 a master naming a file that is not there keeps that dependency open by name and takes the file in once it exists",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-intake.test.js",
+   "title": "V5-01:114 the missing and the later available file are linked to the journal records of the prompts that named and supplied it",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-intake.test.js",
+   "title": "V5-01:021 V5-01:422 a bare \"go on\" of a new session orders nothing new, so the appendix rule stays one requirement",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-prior.test.js",
+   "title": "V5-01:117 V5-01:178 V5-01:310 V5-01:457 the older version's mission continues: same identity, requirements, proof and original",
+   "status": "passed",
+   "ms": 2
+  },
+  {
+   "file": "l5-admission-prior.test.js",
+   "title": "V5-01:379 V5-01:444 the open finding of the older version keeps its id and is closed only after a counter and a new review",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-prior.test.js",
+   "title": "V5-01:239 V5-01:356 steering on top of the older state replaces only the rule it names; the older decision is named for review",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-prior.test.js",
+   "title": "V5-01:333 the same drive on 5.2.83 and on this package gives the same facts except the three corrected ones",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-admission-review.test.js",
+   "title": "V5-01:201 the review packet carries the exact appendix rule, the restriction, the current source and the run it is judged on, read only",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-admission-review.test.js",
+   "title": "V5-01:402 V5-01:403 V5-01:404 the missed appendix rule is a blocking finding; the behaviour is wrong before and right after the primary corrects it",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-admission-review.test.js",
+   "title": "V5-01:411 V5-01:434 each round and each resolution says whether a live reviewer session was observed",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-review.test.js",
+   "title": "V5-01:418 the resolved finding is linked to its one requirement, and the others stay open",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-review.test.js",
+   "title": "V5-01:231 V5-01:232 V5-01:437 V5-01:440 the closure goes from refused to closable only with the proof of every requirement",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-review.test.js",
+   "title": "V5-01:438 V5-01:439 V5-01:449 closure keeps the original, is taken back when the source or the stored master changes, and publishes or commits nothing",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-steering.test.js",
+   "title": "V5-01:141 V5-01:348 V5-01:359 the installed dispatcher gives a worker the goal, its requirement and the way to the full original",
+   "status": "passed",
+   "ms": 2
+  },
+  {
+   "file": "l5-admission-steering.test.js",
+   "title": "V5-01:361 V5-01:371 V5-01:180 V5-01:370 steering replaces exactly the rule it names, under the same Goal, and no other project",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-admission-steering.test.js",
+   "title": "V5-01:169 V5-01:222 after steering the closure is refused with the one missing result and names the decision to look at again",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-steering.test.js",
+   "title": "V5-01:099 V5-01:068 V5-01:160 V5-01:190 V5-01:236 another role adds evidence under its own name and changes neither requirement, plan nor original",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-admission-steering.test.js",
+   "title": "V5-01:181 V5-01:375 a new session finds the same mission, the open worker and the unfinished side effect, and does not repeat it",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-admission-steering.test.js",
+   "title": "V5-01:451 the owner STOP outlives the session and the compaction; only the next owner order ends it",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-claim-proof.test.js",
+   "title": "a stale test result stays stale after a later free-text receipt and is renewed only by running the check again",
+   "status": "passed",
+   "ms": 23106
+  },
+  {
+   "file": "l5-long-master-restore.test.js",
+   "title": "restore gives the real number of requirements of a long master, and where the full text is",
+   "status": "passed",
+   "ms": 2272
+  },
+  {
+   "file": "l5-recovery-stop.test.js",
+   "title": "V5-08:161 V5-08:170 a STOP given in one session holds in the next one until the owner writes to go on",
+   "status": "passed",
+   "ms": 3
+  },
+  {
+   "file": "l5-recovery-stop.test.js",
+   "title": "V5-08:372 V5-08:169 the reconnected session gets the stopped task back, starts nothing and is told what still runs",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery-stop.test.js",
+   "title": "V5-08:172 a second STOP between permission and action stops what was allowed a moment ago, and names jobs of every session",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery-stop.test.js",
+   "title": "V5-08:375 the task record keeps STOP, resume and what was recorded in between with command, session and result",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-recovery-stop.test.js",
+   "title": "V5-08:370 the STOP covers its own project only",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery-stop.test.js",
+   "title": "V5-08:101 V5-08:109 a run of another project, an unknown job and a foreign checkout prove nothing here",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery-stop.test.js",
+   "title": "V5-08:108 V5-08:316 the next caller gets either the accepted result or the exact thing that is missing",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-recovery-stop.test.js",
+   "title": "V5-08:111 V5-08:318 after the source changed neither the old result nor a claim repeated in words renews the proof",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery-stop.test.js",
+   "title": "V5-08:317 V5-08:490 an accepted result says where it comes from and what it is valid for",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery.test.js",
+   "title": "V5-08:001 V5-08:241 V5-08:254 compaction, a new session and a new controller keep the same task, its words and its requirements",
+   "status": "passed",
+   "ms": 2
+  },
+  {
+   "file": "l5-recovery.test.js",
+   "title": "V5-08:285 V5-08:281 V5-08:084 an effect that never ran, one that ran unrecorded and one recorded are each settled from the real remote",
+   "status": "passed",
+   "ms": 2
+  },
+  {
+   "file": "l5-recovery.test.js",
+   "title": "V5-08:292 V5-08:296 an effect without a receipt stays open and names what has to be looked at",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery.test.js",
+   "title": "V5-08:090 V5-08:100 V5-08:093 each effect keeps the session, generation and candidate that began it and the one that confirmed it",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery.test.js",
+   "title": "V5-08:321 V5-08:096 only the session that holds the lease may record, dispatch or schedule an effect; the old one is refused afterwards",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery.test.js",
+   "title": "V5-08:068 V5-08:099 a late worker result counts for its own requirement and only the present controller can record it",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery.test.js",
+   "title": "V5-08:021 the job started by the lost session is found alive once, not started again, and its real end is noticed",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery.test.js",
+   "title": "V5-08:343 V5-08:341 V5-08:145 V5-08:354 V5-08:297 a changed file and a new condition reopen the proof they touch and the proof that names no files; proof bound to other files stays",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery.test.js",
+   "title": "V5-08:289 the reopened proof is accepted again only after the check has really run on the changed file",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-recovery.test.js",
+   "title": "V5-08:393 the neighbour project with the same words keeps its own task, untouched by all of this",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-sol-next-session.test.js",
+   "title": "V5-01:381 a new session that only hears \"tiếp tục\" takes the open Sol task along: goals, finding and history, bound to its own route",
+   "status": "passed",
+   "ms": 3
+  },
+  {
+   "file": "l5-sol-next-session.test.js",
+   "title": "V5-01:401 the finding raised in the first session is settled by a review of the final source in the second one",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-sol-next-session.test.js",
+   "title": "V5-01:381 it stays where it is after another request, while its review still runs, once cancelled or stopped, and never reaches another project",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-sol-takeover-context.test.js",
+   "title": "V5-01:401 the advisor of the second session reads the complete original master, the steering and the restrictions",
+   "status": "passed",
+   "ms": 2
+  },
+  {
+   "file": "l5-sol-takeover-context.test.js",
+   "title": "V5-01:401 its final review gets the same owner words",
+   "status": "passed",
+   "ms": 0
+  },
+  {
+   "file": "l5-sol-takeover-context.test.js",
+   "title": "V5-01:401 the finding of the first session is settled in the second one, once, and the earlier ledger is left alone",
+   "status": "passed",
+   "ms": 1
+  },
+  {
+   "file": "l5-sol-takeover-context.test.js",
+   "title": "V5-01:381 what the first session is told after the takeover stays out, and a session that took nothing over sees none of it",
+   "status": "passed",
+   "ms": 1
+  }
+ ],
+ "notRun": [
+  "the full test suite",
+  "Windows and Linux",
+  "a live host or a live reviewer: these cases drive the packed package with scripted hook payloads and a stand-in reviewer",
+  "the published 5.2.84 package"
+ ]
+}

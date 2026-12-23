@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkStaleManagedFiles, findDuplicateHooks } from '../../../scripts/e2e/lib/update-hygiene.mjs';
 import { closeCheck, events } from './l5-cargo.js';
-import { NAME, NATIVE, OBSERVER, available, content, key, source } from './l5-installed-native.js';
+import { NAME, NATIVE, OBSERVER, LARGE, available, bulky, content, key } from './l5-installed-native.js';
 import { REPO, mkBase, readJson, sha256, write } from './l5-installed.js';
 import { OLD, PKG, RETIRED, RETIRED_EDITED, RETIRED_HOOK, ledger, owned, read, tree, updateLab, world } from './l5-update.js';
 
@@ -29,8 +29,9 @@ function tool(dir, script, args = [], env = {}, cold = true) {
   return { code: r.status, out: r.stdout, err: r.stderr, ops: log.filter((l) => l.start).map((l) => l.start), cmds: [...new Set(log.filter((l) => l.start).map((l) => fs.realpathSync(l.cmd)))], ok: log.filter((l) => 'end' in l).every((l) => l.ok) };
 }
 const build = (dir, env) => { const r = tool(dir, 'build-index.mjs', [], env); return { ...r, content: r.code === 0 ? content(dir) : null }; };
-// the rare caller: a lookup for text that is no symbol, answered by scanning file contents
-const search = (dir, env) => tool(dir, 'query-index.mjs', ['error: "rare needle phrase 7731" not found'], env, false);
+// the rare caller: a lookup for text that is no symbol, answered by scanning file contents; this project is below the native
+// size for that scan, so the native arm asks for it
+const search = (dir, env = { UKIT_NATIVE: '1' }) => tool(dir, 'query-index.mjs', ['error: "rare needle phrase 7731" not found'], env, false);
 /** The project's own Edit hooks for one edit, exactly as its settings register them. */
 function editHooks(dir, rel) {
   const s = readJson(path.join(dir, SETTINGS));
@@ -63,7 +64,7 @@ describe.skipIf(!POSIX)('b48 l5 ordinary update retires the old native and hook 
     lab.reg.published[PKG] = [lab.old];
     w = await world(lab, 'main');
     const files = { 'src/auth.js': 'export const allowed = (user) => user.role === "admin";\r\n', 'src/notes.js': '// rare needle phrase 7731\nexport const z = 1;\n', '.gitignore': 'node_modules\n.claude/\n.codex/\n.agents/\n.omp/\n.ukit/\n.cache/\n' };
-    for (let i = 0; i < 12; i += 1) files[`src/m${i}.js`] = source(i);
+    for (let i = 0; i < LARGE; i += 1) files[`src/m${i}.js`] = bulky(i);
     app = await w.project('work', files);
     S.edited = await w.project('edited', files);
     fs.appendFileSync(path.join(app, RETIRED_EDITED), 'owner line\n');
