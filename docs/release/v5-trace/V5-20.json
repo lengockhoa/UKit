@@ -346,7 +346,12 @@
     "r332": "test:tests/trace/b48/l7-installed-language.test.js#V5-20:298 V5-20:394 V5-20:252 compaction, a new session and an update read the same stored selection without a",
     "r333": "test:tests/trace/b48/l7-language-slice.test.js#V5-20:328 V5-20:351 V5-20:374 V5-20:397 each inapplicable case holds under the condition written next to it",
     "r334": "test:tests/trace/b48/l7-installed-language.test.js#V5-20:330 V5-20:353 V5-20:376 V5-20:399 what the commands reported, what is on disk and what was asked agree",
-    "r335": "test:tests/trace/b48/l7-installed-language.test.js#V5-20:451 V5-20:443 the final review sees original, steering and diff; an owner STOP then blocks effects and k"
+    "r335": "test:tests/trace/b48/l7-installed-language.test.js#V5-20:451 V5-20:443 the final review sees original, steering and diff; an owner STOP then blocks effects and k",
+    "r336": "test:tests/trace/b48/l7-installed-language.test.js#V5-20:242",
+    "r337": "test:tests/trace/b48/l7-language-slice.test.js#V5-20:034",
+    "r338": "test:tests/trace/b48/l7-installed-language.test.js#V5-20:322",
+    "r339": "test:tests/trace/b48/l7-installed-language.test.js#V5-20:330",
+    "r340": "test:tests/trace/b48/l7-installed-language.test.js#V5-20:276"
   },
   "requirements": [
     {"id":"001","textSha":"a3e7c593e41acc76","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -377,7 +382,7 @@
     {"id":"026","textSha":"ec60e23bc10f46e6","status":"done","evidence":["r312","r1"],"gap":""},
     {"id":"027","textSha":"6ae8f996b8cd2fcb","status":"done","evidence":["r310","r1"],"gap":""},
     {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r313","r1"],"gap":""},
-    {"id":"029","textSha":"23719e0a8250ad7d","status":"partial","evidence":["r1"],"gap":"No recorded matched EN/VI installed run with normalization traces across fan-out/resume; baseline step lacks artifact."},
+    {"id":"029","textSha":"23719e0a8250ad7d","status":"done","evidence":["r336","r337","r1"],"gap":""},
     {"id":"030","textSha":"bca766c709743f1d","status":"done","evidence":["r1","r286","r293","r294","r292"],"gap":""},
     {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"done","evidence":["r314","r1","r302","r300"],"gap":""},
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r1","r289","r286"],"gap":""},
@@ -680,7 +685,7 @@
     {"id":"329","textSha":"1bc387a33774475e","status":"done","evidence":["r330","r1","r258"],"gap":""},
     {"id":"330","textSha":"112ed2b648682c20","status":"done","evidence":["r334","r1","r260"],"gap":""},
     {"id":"331","textSha":"b543d65dd0e8f8b6","status":"done","evidence":["r62"],"gap":""},
-    {"id":"332","textSha":"aa4b7b3e20914eba","status":"partial","evidence":["r1"],"gap":"No inspection of generated Goal/worker/Sol/verification artifacts for English context."},
+    {"id":"332","textSha":"aa4b7b3e20914eba","status":"done","evidence":["r338","r339","r340","r1"],"gap":""},
     {"id":"333","textSha":"a57657c7f0732dfe","status":"done","evidence":["r313","r1"],"gap":""},
     {"id":"334","textSha":"3e860c9dfa0e7f3b","status":"done","evidence":["r165"],"gap":""},
     {"id":"335","textSha":"842ad74646bc60fd","status":"done","evidence":["r326","r1","r260"],"gap":""},

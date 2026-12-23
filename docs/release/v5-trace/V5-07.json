@@ -473,7 +473,15 @@
     "r459": "test:tests/trace/b48/l7-review-rest.test.js#V5-07:311 a refused or unusable answer is kept as what it was, says what to do n",
     "r460": "test:tests/trace/b48/l7-review-rest.test.js#V5-07:339 the open decision is shown with its finding, and doing what it says en",
     "r461": "test:tests/trace/b48/l7-review-rest.test.js#V5-07:430 a finding that is fixed and accepted leaves the dependent requirement",
-    "r462": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482"
+    "r462": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482",
+    "r463": "test:tests/trace/b48/l7-review-route.test.js#V5-07:247",
+    "r464": "test:tests/trace/b48/l7-review-live.test.js#V5-07:241",
+    "r465": "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:290",
+    "r466": "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:371",
+    "r467": "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:271",
+    "r468": "test:tests/trace/b48/l7-review-rest.test.js#V5-07:295",
+    "r469": "test:tests/trace/b48/l7-review-rest.test.js#V5-07:218",
+    "r470": "test:tests/trace/b48/l7-review-rest.test.js#V5-07:133"
   },
   "requirements": [
     {"id":"001","textSha":"1cc8fc0c64aef677","status":"partial","evidence":["r323"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -722,9 +730,9 @@
     {"id":"244","textSha":"dc9be7b68039a0de","status":"done","evidence":["r177"],"gap":""},
     {"id":"245","textSha":"b598bac76e062395","status":"done","evidence":["r178"],"gap":""},
     {"id":"246","textSha":"9961581e16d7437c","status":"done","evidence":["r179"],"gap":""},
-    {"id":"247","textSha":"539001a6f8da8a86","status":"partial","evidence":[],"gap":"No record of installed host, plugin configuration class and verified call path from a real session"},
+    {"id":"247","textSha":"539001a6f8da8a86","status":"done","evidence":["r463","r464"],"gap":""},
     {"id":"248","textSha":"8b65ed912d310252","status":"done","evidence":["r430","r433","r14"],"gap":""},
-    {"id":"249","textSha":"c19897cde23d2bd0","status":"partial","evidence":["r180","r124","r17","r347"],"gap":"Batch 27 kept partial — remaining gap: \"Only the sol-review command half is provable here (failure injection is covered by the V5-07:318/293 tests); plugin routing and Director dispatch to the Codex plugin need a live host with the plugin installed, which no in-process or temp-project fixture can supply honestly.\""},
+    {"id":"249","textSha":"c19897cde23d2bd0","status":"done","evidence":["r465","r466","r467","r468","r469","r470","r180","r124","r17","r347"],"gap":""},
     {"id":"250","textSha":"27e11e44985d8e56","status":"done","evidence":["r181"],"gap":""},
     {"id":"251","textSha":"77a95794de9f566d","status":"done","evidence":["r43","r182"],"gap":""},
     {"id":"252","textSha":"123f4028c45d9877","status":"done","evidence":["r183"],"gap":""},

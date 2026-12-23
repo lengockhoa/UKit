@@ -514,7 +514,10 @@
     "r499": "test:tests/trace/b48/l4-source-owner.test.js#V5-18:483 every changed behaviour names one shipped source file, and the answer reported f",
     "r500": "test:tests/trace/b48/l4-source-lookup.test.js#it('[V5-18:103] a member of one class",
     "r501": "test:tests/trace/b48/l4-source-lookup.test.js#it('[V5-18:301] a definition in a language without a parser",
-    "r502": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482"
+    "r502": "test:tests/trace/b48/l7-acceptance-map.test.js#V5-01:482 V5-02:482 V5-04:482",
+    "r503": "test:tests/trace/b21/v5-10-plan-jobs.test.js#[V5-10:035]",
+    "r504": "test:tests/mission/controllerFencePlan.test.js#non-controller plan writes",
+    "r505": "test:tests/trace/b48/l7-installed-guard.test.js#V5-14:321"
   },
   "requirements": [
     {"id":"001","textSha":"d48b37e40cc665ff","status":"partial","evidence":["r213"],"gap":"Title sentence of the workstream: it follows from the other V5-18 rows, of which integration, release and the final report are open."},
@@ -551,7 +554,7 @@
     {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r213","r329","r326"],"gap":""},
     {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r17","r18","r19","r20"],"gap":""},
     {"id":"034","textSha":"8a33d9ed64867170","status":"done","evidence":["r498","r213"],"gap":""},
-    {"id":"035","textSha":"ac555530df205e35","status":"partial","evidence":["r213","r215"],"gap":"plan.mjs records the owner, controller and version grant, but an ordinary mutation intent is accepted without checking a grant; the check exists only where the plan names a release gate."},
+    {"id":"035","textSha":"ac555530df205e35","status":"done","evidence":["r503","r504","r505","r213","r215"],"gap":""},
     {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r213","r331","r332","r333"],"gap":""},
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r213","r334","r335","r333"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r213","r330","r326"],"gap":""},
