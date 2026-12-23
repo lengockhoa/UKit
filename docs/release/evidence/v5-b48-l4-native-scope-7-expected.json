@@ -1,0 +1,11 @@
+{
+ "batch": 48,
+ "lane": 4,
+ "topic": "native-scope, repeated with the thread limit of background index work",
+ "writtenAt": "2026-12-24",
+ "writtenBefore": "the capture v5-b48-l4-native-scope-7.json; this file was committed first",
+ "rule": "v5-b48-l4-native-scope-4-expected.json, unchanged: arms, rounds, quiet condition, contract, margin and decision.",
+ "whyAgain": "The capture v5-b48-l4-native-scope-6.json met the rule on commit c298aa48a. After it lib/native.mjs changed: the requests of discover, hash and strip carry `threads`, a quarter of the processors, 1 to 4 (2 on this machine), where they took every processor before. The driver runs the installed index build, which sends its requests through that file, so the native arms are timed with fewer threads and the earlier result does not describe the shipped code. The Rust sources are the same.",
+ "knownThen": "The whole of v5-b48-l4-native-scope-6.json: ratio discover 0.993, strip 0.748, mentions 0.662; within 0.75 of the same round 0, 6 and 14 of 15; index equal. No timing of the index build with the thread limit by this lane.",
+ "final": "The result of this capture is the result for the shipped code, whatever it is. If the rule is missed, V5-13:174 stays partial with these numbers. A stop because the machine is not quiet decides nothing and is named in the record of this lane."
+}
