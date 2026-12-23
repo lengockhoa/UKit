@@ -5,7 +5,7 @@ Câu không có nhãn là kết quả đã kiểm chứng: mọi điều kiện 
 ## A. Tóm tắt
 
 - Phần 1: 800 điều kiện, 772 đạt, 6 không áp dụng (có lý do), 22 còn mở.
-- Phần 2: 691 điều kiện, 531 đạt, 91 không áp dụng (có lý do), 69 còn mở.
+- Phần 2: 691 điều kiện, 532 đạt, 91 không áp dụng (có lý do), 68 còn mở.
 - UKit chọn đúng phần test cần chạy lại sau mỗi thay đổi, dùng lại kết quả còn hợp lệ, và không bao giờ giấu một test nào khỏi phần kiểm đếm.
 - Việc này chạy ngay trên máy người dùng: không cần máy chủ và không cần cài Rust.
 
@@ -59,6 +59,7 @@ Câu không có nhãn là kết quả đã kiểm chứng: mọi điều kiện 
 ## G. Độ đúng khi chọn test
 
 - Đã cấy 35 lỗi vào dự án mẫu khoảng 1.000 ca test. Có 22 lỗi làm hỏng test, và phần được chọn không bỏ sót lỗi nào.
+- Kết quả của phần được chọn đã được so với lần chạy toàn bộ. Test liên quan nào bị bỏ sót thì tính là lỗi đúng sai và phải sửa.
 
 ## H. Phần phân tích bằng LLM
 
@@ -125,7 +126,6 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 - Chưa kết luận được câu "File native dựng và cài được trên các hệ máy được hỗ trợ." vì còn điều kiện mở: L488, L489, L491, L492, L493, L494, L495, L497, L498, L499, L500, L501, L502, L503, L504, L505, L506, L507, L508, L509, L510, L511, L583.
 - Chưa kết luận được câu "Hệ máy nào chưa chạy thật thì báo là chưa kiểm chứng, không tính là đạt." vì còn điều kiện mở: L514.
-- Chưa kết luận được câu "Kết quả của phần được chọn đã được so với lần chạy toàn bộ. Test liên quan nào bị bỏ sót thì tính là lỗi đúng sai và phải sửa." vì còn điều kiện mở: L123.
 - Chưa kết luận được câu "Gói tải từ npm đã được cài và chạy thử sau khi đăng." vì còn điều kiện mở: L585.
 - Giới hạn: mục tiêu kiểm tra UKit trong 10 phút chưa đạt. Trong 8 lần đo, nhanh nhất là 12,8 phút, mức giữa là 14,3 phút.
 - Giới hạn: các số đo ở phần J và K lấy trên một máy Mac ARM64 đang chạy nhiều việc khác; thời gian trên máy khác sẽ khác.
@@ -145,4 +145,4 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.2.85: còn 70 điều kiện mở; bản này chưa được xác nhận trên npm.
+**CHƯA PASS** cho bản 5.2.85: còn 69 điều kiện mở; bản này chưa được xác nhận trên npm.

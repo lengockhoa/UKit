@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **314** (partial 314, open 0).
+Tổng mục chưa xong: **313** (partial 313, open 0).
 
 ## Nhóm
 
@@ -13,8 +13,8 @@ Tổng mục chưa xong: **314** (partial 314, open 0).
 | owner | 2 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
 | report | 116 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
-| test | 8 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 87 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| test | 6 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
+| live | 88 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 17 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
 | unclassified | 84 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
@@ -24,7 +24,7 @@ Tổng mục chưa xong: **314** (partial 314, open 0).
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | UVE | 1 | 0 | 0 | 0 | 10 | 5 | 0 | 6 | 22 |
-| UVE-P2 | 0 | 22 | 0 | 2 | 14 | 4 | 0 | 27 | 69 |
+| UVE-P2 | 0 | 22 | 0 | 0 | 15 | 4 | 0 | 27 | 68 |
 | V5-01 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 3 | 7 |
 | V5-02 | 0 | 0 | 0 | 0 | 3 | 2 | 0 | 2 | 7 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
@@ -74,18 +74,16 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-11 · Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the cost scenario of docs/release
 - … 18 lý do khác, 18 mục
 
-### test — 8 mục, 8 lý do khác nhau
+### test — 6 mục, 6 lý do khác nhau
 
-- 1 · UVE-P2 · Checked with planted faults in generated projects only (N comparisons, N detected, none missed); the corpus on the UKit repository itself wa
 - 1 · V5-08 · Integration, the release verification and delivery happen on the merged candidate, which does not exist yet; this lane neither pushes nor pu
 - 1 · V5-09 · no report test carries remaining workstream proof for permission, release, adapters and final acceptance
 - 1 · V5-10 · no report test carries the rest of workstream proof
 - 1 · V5-15 · no test body demonstrating this behaviour: 'Prove intended result delivered with traceable constraints and verified benefit at the actual su
 - 1 · V5-09 · no test exercises AN-AN equivalent scopes together; scenarios exist in aNScenario and vNJourney
 - 1 · V5-10 · no test records AN/AN without inventing approval or policy
-- 1 · UVE-P2 · The recorded comparisons of selection against the full suite on clean snapshots of this repository (docs/release/uve-evidence/shadow-*.json:
 
-### live — 87 mục, 61 lý do khác nhau
+### live — 88 mục, 62 lý do khác nhau
 
 - 12 · V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
 - 7 · UVE-P2 · Instruction about how the work is carried out; no authentic record with a check that reads it exists. Needs the closing record of the whole 
@@ -100,9 +98,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-12 · All VN-N outcomes have to be checked against the integrated release candidate, which does not exist yet. On this branch lN-speed-*.test.js c
 - 1 · V5-03 · All VN-N outcomes have to be checked against the integrated release candidate, which does not exist yet. On this branch the journey, slice a
 - 1 · V5-16 · AN and the update half of AN are recorded for macOS armN, glibc and musl Linux armN from N.N.N and N.N.N-rc.N. Missing: an update of this ca
+- 1 · UVE-P2 · CI run N repeated the corpus on this repository under the present selection rules: N faults each on linux-xN-gnu and linux-armN-gnu, N detec
 - 1 · V5-11 · Claims are bound to requirements and scenarios (VN-N:N), but the outcome of the slice includes the npm release of the final integrated versi
-- 1 · V5-07 · Evidence bound to HEAD and diff hash; no test ties Sol evidence to the final integrated source and packed artifact
-- … 46 lý do khác, 46 mục
+- … 47 lý do khác, 47 mục
 
 ### measure — 17 mục, 17 lý do khác nhau
 
