@@ -3,13 +3,13 @@
   "version": "5.2.85",
   "targets": {
     "darwin-arm64": {
-      "sha256": "d950ca4187bdb87a77315fc34f4b4dc234884eecc657116265532bd6a221fe39",
-      "size": 1215808,
+      "sha256": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+      "size": 1232352,
       "triple": "aarch64-apple-darwin"
     },
     "darwin-x64": {
-      "sha256": "9a61be4839de3f80df5e206e0ebef4febeeb617bff0dd76b17797a53ae2ddba0",
-      "size": 1398944,
+      "sha256": "a8b3f8821c58c47d9fbce59f09fe7f1e72a7fd54416c7d9c1018980a7849b50c",
+      "size": 1407208,
       "triple": "x86_64-apple-darwin"
     },
     "linux-x64-gnu": {
