@@ -215,7 +215,7 @@ if (!registering) {
       const lim = rec.limits;
       if (lim.project.deadlineMs !== 30000 || lim.project.extensions !== 25 || lim.project.excludedDirs !== 18) throw new Error(`the project limits are not the real contract (${JSON.stringify(lim.project)})`);
       if (lim.owner.strayWrites.length !== 0 || lim.owner.guardRoots[0] !== '.') throw new Error(`the owner write scope escaped .claude/ukit/native (${JSON.stringify(lim.owner)})`);
-      if (JSON.stringify(lim.operation.ops) !== JSON.stringify(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute'])) throw new Error(`the operation surface differs from the shipped contract (${JSON.stringify(lim.operation.ops)})`);
+      if (JSON.stringify(lim.operation.ops) !== JSON.stringify(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute', 'mentions'])) throw new Error(`the operation surface differs from the shipped contract (${JSON.stringify(lim.operation.ops)})`);
       if (lim.operation.unknownOpRefusal !== 'unknown-op') throw new Error('the unknown-op limit is not enforced by the real binary');
       if (rec.suite.run1.exitCode !== 0 || rec.suite.run2.exitCode !== 0) throw new Error(`the measured suite runs do not respect the exit limit (${rec.suite.run1.exitCode}/${rec.suite.run2.exitCode})`);
       if (!isSaneMs(rec.suite.run1.wallMs, 180_000) || !isSaneMs(rec.suite.run2.wallMs, 180_000)) throw new Error(`the suite run walls are not sane bounded numbers (${rec.suite.run1.wallMs}/${rec.suite.run2.wallMs})`);

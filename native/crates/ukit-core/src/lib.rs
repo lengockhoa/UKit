@@ -9,6 +9,7 @@
 //! - `grep`: find the lines holding every literal needle in an explicit file list.
 //! - `impact` (v1 flat or v2 envelope): candidate-bound impact plan over the
 //!   import graph with a persisted content-identity checkpoint.
+//! - `mentions`: how often given words occur as whole tokens in given files.
 //! - `schedule`: the batches of one test run, from priorities and limits.
 //! - `select`: what happens to each test of a plan (runs, a stored pass stands
 //!   for it, or unaffected), from the import graph and the evidence store.
@@ -25,6 +26,7 @@ pub mod hash;
 pub mod impact;
 pub mod judge;
 pub mod kept;
+pub mod mentions;
 pub mod process;
 pub mod protocol;
 pub mod schedule;

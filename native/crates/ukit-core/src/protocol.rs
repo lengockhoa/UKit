@@ -10,6 +10,7 @@ use crate::grep::{grep, GrepRequest};
 use crate::hash::{hash, HashRequest};
 use crate::impact::{impact, Ctx, ImpactRequest};
 use crate::judge::{judge, JudgeRequest};
+use crate::mentions::{mentions, MentionsRequest};
 use crate::schedule::{schedule, ScheduleRequest};
 use crate::select::{select, SelectRequest};
 use crate::strip::{strip, StripRequest};
@@ -18,7 +19,7 @@ use crate::strip::{strip, StripRequest};
 /// an artifact whose handshake reports a different protocol.
 pub const PROTOCOL_VERSION: u32 = 1;
 
-pub const CAPABILITIES: &[&str] = &["discover", "hash", "grep", "strip", "impact", "schedule", "select", "judge", "execute"];
+pub const CAPABILITIES: &[&str] = &["discover", "hash", "grep", "strip", "impact", "schedule", "select", "judge", "execute", "mentions"];
 /// Protocol versions this binary can speak. `protocol` in the handshake stays
 /// 1 (legacy loaders compare it for equality); v2 clients read `protocols`.
 pub const SUPPORTED_PROTOCOLS: &[u32] = &[1, 2];
@@ -200,6 +201,10 @@ fn handle_v1(raw: &[u8], ctx: &Ctx, inbox: Option<&Receiver<Value>>) -> Value {
         "impact" => match serde_json::from_slice::<ImpactRequest>(raw) {
             Ok(req) => impact(&req, ctx),
             Err(e) => error("bad-request", format!("invalid impact request: {e}")),
+        },
+        "mentions" => match serde_json::from_slice::<MentionsRequest>(raw) {
+            Ok(req) => mentions(&req),
+            Err(e) => error("bad-request", format!("invalid mentions request: {e}")),
         },
         "strip" => match serde_json::from_slice::<StripRequest>(raw) {
             Ok(req) => strip(&req),

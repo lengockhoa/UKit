@@ -15,10 +15,11 @@ let runNativeOp = () => ({ ok: false, reason: 'not-installed' });
 let nativeHashFiles = async () => null;
 let nativeGrepFiles = async () => null;
 let nativeStripFiles = async () => null;
+let nativeMentionCounts = async () => null;
 let chooseNativeForSize = () => ({ native: false, reason: 'not-installed' });
 export let describeNativeChoices = () => '';
 try {
-  ({ runNativeOp, nativeHashFiles, nativeGrepFiles, nativeStripFiles, chooseNativeForSize, describeNativeChoices } = await import('./native.mjs'));
+  ({ runNativeOp, nativeHashFiles, nativeGrepFiles, nativeStripFiles, nativeMentionCounts, chooseNativeForSize, describeNativeChoices } = await import('./native.mjs'));
 } catch {
   // keep the JS fallback
 }
@@ -3830,6 +3831,13 @@ async function hashInBatch(root, relPaths, options) {
   return chooseNativeForSize('hash', { files: relPaths.length }).native ? nativeHashFiles(root, relPaths, options) : null;
 }
 
+/** One native request that counts source names in the test files, when they hold enough text; null = the edit graph counts in JS. */
+async function countMentionsInBatch(root, testPaths, names, options, records) {
+  const wanted = new Set(testPaths);
+  const bytes = records.reduce((sum, file) => sum + (wanted.has(file.filePath) ? file.size : 0), 0);
+  return chooseNativeForSize('mentions', { files: testPaths.length, bytes }).native ? nativeMentionCounts(root, testPaths, names, options) : null;
+}
+
 export function extractImports(filePath, content, preStripped = null) {
   const out = [];
   const stripped = preStripped ?? stripCommentsStringAware(content);
@@ -4159,6 +4167,7 @@ async function refreshEditGraph(rootDir, indexDigest, fileRecords, codeFiles, im
       files: fileRecords,
       imports: buildResolvedImportMap(rootDir, imports, new Set(codeFiles.map((f) => f.filePath)), aliasContext),
       declaredMirrors: IMPACT_MIRROR_PAIRS,
+      countMentions: (root, tests, names, options) => countMentionsInBatch(root, tests, names, options, fileRecords),
     }),
   });
 }

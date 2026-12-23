@@ -641,7 +641,9 @@
     "r632": "test:tests/trace/b48/l3-owner-reports.test.js#V5-02:489 how the goal continues is reported per host from its own act",
     "r633": "test:tests/trace/b48/l3-owner-reports.test.js#V5-02:493 V5-05:493 V5-06:493 every remaining part named by the row is",
     "r634": "doc:docs/release/evidence/v5-b48-l3-remaining.json",
-    "r635": "test:tests/trace/b48/l3-owner-reports.test.js#V5-02:495 the goal report states both sides of the delivery comparison"
+    "r635": "test:tests/trace/b48/l3-owner-reports.test.js#V5-02:495 the goal report states both sides of the delivery comparison",
+    "r636": "test:tests/trace/b48/l4-delivery-share.test.js#V5-02:421 the recorded 1.276 is within the noise",
+    "r637": "test:tests/trace/b48/l4-delivery-local.test.js#V5-02:421 the edit hooks and the end of a turn start no git process"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -1064,7 +1066,7 @@
     {"id":"418","textSha":"f072c2319ddd04b6","status":"done","evidence":["r548","r524","r525"],"gap":""},
     {"id":"419","textSha":"a2b6668659d90691","status":"done","evidence":["r549","r524","r525"],"gap":""},
     {"id":"420","textSha":"3b2fe36982d7b35b","status":"done","evidence":["r550","r524","r525"],"gap":""},
-    {"id":"421","textSha":"4c4f6d42a2a32e5b","status":"partial","evidence":[],"gap":"Measured live in v5-b48-l3-delivery: the candidate had a median of 68.0 s against 53.3 s for 5.2.63, ratio 1.276, over the limit of 1.25 set before the run. The delivery time is therefore not proved comparable. Needs a new candidate that meets a line set beforehand, on a quiet machine."},
+    {"id":"421","textSha":"4c4f6d42a2a32e5b","status":"partial","evidence":["r636","r637"],"gap":"The recorded 1.276 is within the noise of five runs, and no UKit part explains it. Needs a new live capture against 5.2.63 with the limit 1.25 set beforehand: 20 rounds per arm in turn (30 to be safe) on a quiet machine."},
     {"id":"422","textSha":"b2fd439d1544c892","status":"done","evidence":["r617","r618","r619","r620","r621","r622","r623","r624","r625","r626","r40"],"gap":""},
     {"id":"423","textSha":"294941eab5569f82","status":"done","evidence":["r554","r524","r525","r552","r553","r316","r317"],"gap":""},
     {"id":"424","textSha":"33885b66c5059e98","status":"done","evidence":["r173"],"gap":""},

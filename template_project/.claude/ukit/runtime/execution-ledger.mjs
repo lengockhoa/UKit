@@ -8,7 +8,7 @@ import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readBoundWorktree } from './safe-patch-core.mjs';
+import { primaryCheckout, readBoundWorktree } from './safe-patch-core.mjs';
 import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
 import { cronOperationReceipt, bashOperationReceipt, releaseOperationReceipt, preservesNativeOperationExit } from './cron-operation-adapter.mjs';
 import * as playbookExecution from './playbook-execution.mjs';
@@ -1607,6 +1607,8 @@ function bashWorkspaceScope(command, projectRoot, shellCwd, sessionKey) {
   const cwdDir = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : null;
   if ((!match && !cwdDir) || !projectRoot) return here;
   const real = (dir) => { try { return fsSync.realpathSync(dir); } catch { return null; } };
+  // The shell stands in the project's own primary checkout and the command moves nowhere: that is `here`.
+  if (!match && cwdDir && real(cwdDir) && real(cwdDir) === real(projectRoot) && primaryCheckout(cwdDir) === real(cwdDir)) return here;
   const commonDir = (dir) => {
     const out = gitOutput(['rev-parse', '--git-common-dir'], dir);
     return out ? real(path.resolve(dir, out)) : null;

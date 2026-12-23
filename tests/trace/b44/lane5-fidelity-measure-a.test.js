@@ -125,7 +125,7 @@ if (!registering) {
       const stray = rec.prebuild.guardDiff.filter((c) => !underNativeDir(c));
       if (rec.prebuild.guardDiff.length !== 2 || stray.length > 0) throw new Error(`the owner write scope escaped .claude/ukit/native (${JSON.stringify(rec.prebuild.guardDiff)})`);
       if (rec.prebuild.guardRoots[0] !== '.') throw new Error('the guard did not watch the whole project root');
-      if (JSON.stringify(rec.loader.nativeOps) !== JSON.stringify(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute'])) throw new Error(`the operation surface differs from the shipped contract (${JSON.stringify(rec.loader.nativeOps)})`);
+      if (JSON.stringify(rec.loader.nativeOps) !== JSON.stringify(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute', 'mentions'])) throw new Error(`the operation surface differs from the shipped contract (${JSON.stringify(rec.loader.nativeOps)})`);
       if (rec.parity.report.malformedRequest.native.unknownOp !== 'unknown-op') throw new Error('the unknown-op limit is not enforced by the real binary');
       persistRowEvidence('393', {
         limits: {

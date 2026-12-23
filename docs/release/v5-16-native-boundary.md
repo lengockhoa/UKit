@@ -1,8 +1,8 @@
 # V5-16 native boundary decision record
 
 Decision: keep the prebuilt standalone CLI (`ukit-native`, one JSON request per batch, protocol 1/2) and do not add a
-Node-API binding. Rust is not asserted to be faster in general; it is used for the batch ops discover, hash, grep and
-strip, where one spawn replaces many per-file reads, and for the four decisions of a verification run (impact, select, schedule, judge),
+Node-API binding. Rust is not asserted to be faster in general; it is used for the batch ops discover, hash, grep,
+strip and mentions, where one spawn replaces many per-file reads, and for the four decisions of a verification run (impact, select, schedule, judge),
 and the op `execute` runs the test processes of such a run. The four decisions are native at every size because one program has to own the decision, not because they are faster; what they cost is in
 `docs/design/UVE-KERNEL-DECISIONS.md`. `execute` is native so that one program starts, limits, stops and repeats the test processes and ends
 them when its caller dies; no speed is claimed for it. Cargo workflows themselves stay JS-planned (the hot path
@@ -100,6 +100,7 @@ process. Each batch is decided on its own:
 | content hashing | 250 files |
 | comment stripping | 512 KB in total and 4 KB per file on average |
 | content search | 600 files and 8 KB per file on average |
+| counting source names in the test files | 512 KB in total |
 
 - The project size for discovery comes from the last index, else the header of the git index, else a walk of at most 5000 entries. It
   only affects cost: both paths give the same index.

@@ -170,8 +170,12 @@ function runBounded(cmd, args, { timeout, cwd, env, shell } = {}) {
     : { cmd: "ukit", pre: [], shell: true };
   if (cli.reason) return;
 
-  const probe = await runBounded(cli.cmd, [...cli.pre, "--version"], { timeout: 2000, shell: cli.shell });
-  if (!probe.ok) return;
+  // Only a PATH `ukit` needs the probe: the recorded CLI was just checked (its files and its package name),
+  // and one more start of it is a third of what the end of a session costs.
+  if (cli.pre.length === 0) {
+    const probe = await runBounded(cli.cmd, ["--version"], { timeout: 2000, shell: cli.shell });
+    if (!probe.ok) return;
+  }
 
   await runBounded(cli.cmd, [...cli.pre, "memory", "episode"], {
     timeout: 4000,
