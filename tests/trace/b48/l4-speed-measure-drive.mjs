@@ -23,5 +23,7 @@ export function measureDrive() {
   o.replay = metrics(B, '--replay'); o.mixed = cmp(base, at2('replay.json', o.replay)); o.workload = cmp(base, at2('else.json', metrics(C))); o.open = cmp(base, at2('open.json', { ...open, completion: { closed: true, closedAt: 1, turnsToCompletion: 1 } })); o.foreign = cmp(base, o.a.missionId); o.incomplete = cmp(base, at2('part.json', { ...o.b, latency: null, duplicates: null })); o.partText = B.mis('metrics', '--compare', base, 'else.json').out;
   o.unreadable = B.mis('metrics', '--compare', base, 'none.json'); o.one = B.mis('metrics', '--compare', base);
   o.evidence = js(B.mis('detail', 'AC-1')).evidence; o.closed = js(B.mis('close-check', '--json')); o.otherSession = js(at(W.w, B.p).mis('s-late', 'metrics', '--json', '--all'));
+  // the very same check, run again on unchanged code
+  prove(C); o.firstRun = metrics(C).duplicates; prove(C); o.sameRunAgain = metrics(C).duplicates; o.rerunEvidence = js(C.mis('detail', 'AC-1')).evidence.length;
   o.missionIds = [o.a.missionId, o.b.missionId]; o.requirement = js(B.mis('detail', 'R-1')); o.ask = ASK; return o;
 }

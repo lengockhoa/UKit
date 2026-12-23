@@ -109,8 +109,8 @@ export function continuationEfficiency({ projectRoot, missionId } = {}) {
       const d = e.data || {};
       if (e.kind === 'task.revise' && d.id) rev.set(d.id, revOf(d.id) + 1);
       else if (e.kind === 'ac.add' && d.ac?.id) acTask.set(d.ac.id, d.ac.taskId);
-      else if (e.kind === 'ac.update' && d.evidence && acTask.has(d.id)) {
-        const key = `${d.id}|${d.evidence.kind}@${acTask.get(d.id)}r${revOf(acTask.get(d.id))}`;
+      else if (e.kind === 'ac.update' && (d.evidence || d.rerun) && acTask.has(d.id)) {
+        const key = `${d.id}|${d.rerun || d.evidence.kind}@${acTask.get(d.id)}r${revOf(acTask.get(d.id))}`;
         const n = (evSeen.get(key) || 0) + 1; evSeen.set(key, n);
         if (n > 1) { out.duplicates.verifications += 1; dupItems.push({ type: 'verification', key, seq: e.seq }); }
       } else if (e.kind === 'dispatch' || e.kind === 'dispatch.end') {

@@ -9,8 +9,14 @@ describe('measured work in an installed project', () => {
     expect(o.again).toEqual(o.same); expect(o.same).toMatchObject({ comparable: true, caveats: [] }); expect(o.keptBaseline).toBe(true); expect(o.twice[0]).toEqual(o.twice[1]); expect(o.same.baseline.missionId).toBe(o.a.missionId);
     for (const [r, why] of [[o.host, 'host-differs'], [o.workload, 'workload-differs'], [o.mixed, 'observation-differs']]) { expect(r.comparable, why).toBe(false); expect(r.caveats).toEqual([why]); }
   });
+  it('V5-12:324 the same check run again on unchanged code is counted as a repeat and adds no proof', () => {
+    expect(o.firstRun).toMatchObject({ verifications: 0 }); expect(o.sameRunAgain).toMatchObject({ verifications: 1, items: [{ type: 'verification', key: 'AC-1|test@T-1r1' }] }); expect(o.rerunEvidence).toBe(1);
+  });
   it('V5-12:190 the journal owns the numbers: a reader derives them, changes no byte of it, and another session reads the same', () => {
     expect(o.readOnly).toBe(true); expect(o.otherSession).toEqual([o.b]); expect(o.b.duplicates).toEqual({ dispatches: 0, verifications: 0, items: [] }); expect(o.a.duplicates).toMatchObject({ verifications: 1, items: [{ type: 'verification', key: 'AC-1|test@T-1r1' }] });
+  });
+  it('V5-12:196 what callers of the numbers relied on is still there: the text form, a comparison by id and a file saved by an older version', () => {
+    expect(o.text).toMatch(/duplicate verifications -1/); expect(o.byId.delta).toMatchObject({ duplicateVerifications: 1 }); expect(o.noHost.delta).toEqual(o.same.delta); expect(o.noHost.candidate.completion).toEqual(o.same.candidate.completion); expect(o.b).toMatchObject({ missionId: expect.any(String), completion: expect.any(Object), duplicates: expect.any(Object) });
   });
   it('V5-12:195 each count points at the journal entry that made it, and the proof names who produced it', () => {
     expect(o.a.duplicates.items[0].seq).toBeGreaterThan(0); const [e] = o.evidence; expect(o.evidence).toHaveLength(1); expect(e.missionId).toBe(o.b.missionId); expect(e.producer.session).toMatch(/^[0-9a-f]{12}$/); expect(e.evidenceOwner).toBe(e.producer.session); expect(e.runBound).toMatchObject({ exitCode: 0, via: 'run' });

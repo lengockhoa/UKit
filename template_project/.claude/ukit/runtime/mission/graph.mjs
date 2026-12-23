@@ -282,7 +282,10 @@ export function createGraph(snap) {
           // (`--run`, exit 0) is fresh proof for the current candidate/revision and is recorded below.
           const curRev = taskRevision(s.tasks[ac.taskId]);
           const live = same.some((e) => !(Number.isInteger(e.taskRevision) && e.taskRevision < curRev) && !(root && evidenceStale(root, e)));
-          if (ac.status === 'verified' && live) return true;
+          if (ac.status === 'verified' && live) {
+            if (evidence.runBound?.via === 'run') emit('ac.update', { id: acId, patch: {}, rerun: evidence.kind }); // no new proof, but the metrics see the repeated run
+            return true;
+          }
           if (evidence.runBound?.via !== 'run' || evidence.runBound.exitCode !== 0) return reject('replayed-stale-evidence');
         }
         const mid = evidence.missionId || g.missionId || null;
