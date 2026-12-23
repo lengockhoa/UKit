@@ -9,7 +9,7 @@ import { detectProviders } from '../context/detectProviders.js';
 import { buildTemplateVariables } from '../render/buildVariables.js';
 import { buildInstallPlan } from './buildPlan.js';
 import { diffInstallPlan, SETTINGS_DEFAULTS_MIGRATION_ID } from './diffPlan.js';
-import { applyDiffResults, pruneOldBackups } from './applyPlan.js';
+import { OWNER_BACKUP_SUFFIX, applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata, writeCliLocator, readInstallMetadata, backfillInstallMetadata } from './metadata.js';
 import { InstallJournal, readJournal, describeInterruption, newOperation, withInstallLock } from './installJournal.js';
@@ -86,6 +86,24 @@ function buildTrackedManagedRelativePathSet(plan, projectRoot) {
       .map((entry) => normalizeRelativePath(path.relative(projectRoot, entry.targetPath)))
       .filter(Boolean),
   );
+}
+
+// A run that was cut off after it had replaced an owner-edited file never got to name it, and this run sees UKit's own bytes
+// there. The backup it wrote (`<file>.<ms>.edited.bak`, not older than that run) is the evidence, so the file is named now.
+async function ownerBackupsOfInterruptedRun({ interruptedRun, planned, replaced, pathConfig }) {
+  const since = Date.parse(interruptedRun?.startedAt ?? '');
+  if (!Number.isFinite(since)) return [];
+  const known = new Set((replaced ?? []).map((r) => r.file));
+  const found = [];
+  for (const file of planned) {
+    if (known.has(file)) continue;
+    const at = path.join(pathConfig.backupRoot, file);
+    const names = await fs.readdir(path.dirname(at)).catch(() => []);
+    const mine = names.filter((n) => n.startsWith(`${path.basename(at)}.`) && n.endsWith(OWNER_BACKUP_SUFFIX)
+      && Number(n.slice(path.basename(at).length + 1, -OWNER_BACKUP_SUFFIX.length)) >= since).sort();
+    if (mine.length) found.push({ file, backup: path.join(path.dirname(at), mine[0]), ownerEdited: true });
+  }
+  return found;
 }
 
 export function adjustSummaryForSkips(plannedSummary, skippedByAction, skippedUpdates) {
@@ -896,7 +914,7 @@ async function runPipeline({
       codexPlugin,
       userLayer,
       prune: pruneResult,
-      replacedManaged: replaced ?? [],
+      replacedManaged: [...(await ownerBackupsOfInterruptedRun({ interruptedRun, planned: resumedPlanned, replaced, pathConfig })), ...(replaced ?? [])],
       interruptedRun,
     };
   }
