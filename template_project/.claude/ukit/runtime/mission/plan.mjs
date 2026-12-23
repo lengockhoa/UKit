@@ -69,7 +69,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
-import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, missionDir, writeJsonAtomicFile } from './store.mjs';
+import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, readScopeRef, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts } from './journal.mjs';
 import { classifyKind } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
@@ -237,7 +237,7 @@ export async function recordRelease({ projectRoot, missionId, version, tag = 'la
   const st = readPlan(projectRoot, missionId);
   const prev = st?.releases.find((r) => r.version === version && r.tag === tag);
   if (prev && (prev.verifiedRef || !verifiedRef) && (prev.consumerRef || !consumerRef)) return { ok: true, duplicate: true };
-  return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), gitTags: (Array.isArray(gitTags) && gitTags.length ? gitTags : (prev?.gitTags || [])).map((t) => clean(t, 80)).filter(Boolean).slice(0, 8), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef || prev?.verifiedRef || '', 200), consumerRef: clean(consumerRef || prev?.consumerRef || '', 200) });
+  return emit(projectRoot, missionId, 'release.record', { version: clean(version, 40), tag: clean(tag, 20), gitHead: clean(gitHead || prev?.gitHead || '', 64), gitTags: (Array.isArray(gitTags) && gitTags.length ? gitTags : (prev?.gitTags || [])).map((t) => clean(t, 80)).filter(Boolean).slice(0, 8), integrity: clean(integrity || prev?.integrity || '', 120), candidate: candidate === undefined ? (prev?.candidate ?? st?.candidate?.id ?? '') : clean(candidate, 80), verifiedRef: clean(verifiedRef || prev?.verifiedRef || '', 200), consumerRef: clean(consumerRef || prev?.consumerRef || '', 200), ...(prev?.scopeRef ? { scopeRef: prev.scopeRef } : scopeOf(projectRoot, missionId, sessionKey)) });
 }
 export async function intendMutation({ projectRoot, missionId, id, action, target = '', head = '', sessionKey = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
@@ -252,9 +252,15 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
   // (one intent, never two replays); it names the candidate it was made on and the session/controller that owns it.
   const mid = clean(id, 80);
   const attempt = (Number(prev?.attempt) || (prev ? 1 : 0)) + 1;
-  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.intent', dedupeKey: `mutation.intent:${mid}:${attempt}`, data: { id: mid, action: clean(action, 200), target: clean(target, 200), head: clean(head, 64), attempt, candidate: st?.candidate?.id || '', ...byOf(projectRoot, missionId, sessionKey) } });
+  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.intent', dedupeKey: `mutation.intent:${mid}:${attempt}`, data: { id: mid, action: clean(action, 200), target: clean(target, 200), head: clean(head, 64), attempt, candidate: st?.candidate?.id || '', ...scopeOf(projectRoot, missionId, sessionKey), ...byOf(projectRoot, missionId, sessionKey) } });
   if (r?.duplicate) return { ok: false, reason: 'unreconciled-intent' };
   return { ok: Boolean(r?.ok), reason: r?.reason, attempt };
+}
+// V5-10: the requirement and owner prompt an effect was made for (the session's work order in this mission), on the
+// record itself, so an artifact, publish or consumer record can be followed back without reading prose.
+function scopeOf(projectRoot, missionId, sessionKey) {
+  const s = sessionKey ? readScopeRef(projectRoot, sessionKey) : null;
+  return s?.missionId === missionId ? { scopeRef: { promptId: s.promptId, requirements: s.requirements || [], tasks: s.tasks || [] } } : {};
 }
 // Producer attribution for plan writes made by a session: session + controller generation when it holds the lease.
 function byOf(projectRoot, missionId, sessionKey) {
@@ -274,7 +280,7 @@ export async function confirmMutation({ projectRoot, missionId, id, outcome, ref
     return prev.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${prev.status}` };
   }
   // Keyed on id+attempt: of two racing receipts for one intent exactly one is applied; the loser sees the settled status.
-  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.receipt', dedupeKey: `mutation.receipt:${prev.id}:${Number(prev.attempt) || 1}`, data: { id: prev.id, outcome, ref: clean(ref, 200), ...byOf(projectRoot, missionId, sessionKey) } });
+  const r = await appendEvent(projectRoot, missionId, { kind: 'mutation.receipt', dedupeKey: `mutation.receipt:${prev.id}:${Number(prev.attempt) || 1}`, data: { id: prev.id, outcome, ref: clean(ref, 200), ...scopeOf(projectRoot, missionId, sessionKey), ...byOf(projectRoot, missionId, sessionKey) } });
   if (r?.duplicate) {
     const now = readPlan(projectRoot, missionId)?.mutations.find((m) => m.id === prev.id);
     return now?.status === outcome ? { ok: true, duplicate: true } : { ok: false, reason: `already-${now?.status || 'unknown'}` };
@@ -480,12 +486,12 @@ function applyPlanEvents(st, events) {
       }
       case 'mutation.intent': {
         const rest = st.mutations.filter((m) => m.id !== d.id);
-        st.mutations = [...rest, { id: d.id, action: d.action, target: d.target, head: d.head || '', status: 'unknown', ts: e.ts, ...(d.attempt ? { attempt: d.attempt } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(d.by ? { by: d.by } : {}) }].slice(-40);
+        st.mutations = [...rest, { id: d.id, action: d.action, target: d.target, head: d.head || '', status: 'unknown', ts: e.ts, ...(d.attempt ? { attempt: d.attempt } : {}), ...(d.candidate ? { candidate: d.candidate } : {}), ...(d.scopeRef ? { scopeRef: d.scopeRef } : {}), ...(d.by ? { by: d.by } : {}) }].slice(-40);
         break;
       }
       case 'mutation.receipt': {
         const m = st.mutations.find((x) => x.id === d.id);
-        if (m && m.status === 'unknown') { m.status = d.outcome; m.ref = d.ref; m.endedAt = e.ts; if (d.by) m.receiptBy = d.by; }
+        if (m && m.status === 'unknown') { m.status = d.outcome; m.ref = d.ref; m.endedAt = e.ts; if (d.by) m.receiptBy = d.by; if (d.scopeRef) m.receiptScopeRef = d.scopeRef; }
         break;
       }
       case 'decision.record': {

@@ -457,7 +457,10 @@
     "r443": "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:391 every outcome written down before the first step is the outcome observed",
     "r444": "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:347 an unchanged candidate is not reviewed twice and a verdict on an older diff is discarded",
     "r445": "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:393 approval proves no requirement: closure waits for the checks, and no result claims to be a gate",
-    "r446": "test:tests/trace/b48/l7-release-scope.test.js#V5-09:020 an owed publish the wording d"
+    "r446": "test:tests/trace/b48/l7-release-scope.test.js#V5-09:020 an owed publish the wording d",
+    "r447": "test:tests/trace/b48/l7-effect-scope.test.js#V5-07:189 a finding",
+    "r448": "test:tests/trace/b48/l7-effect-scope.test.js#V5-10:189 a release",
+    "r449": "test:tests/trace/b48/l7-effect-scope.test.js#V5-07:220 the advisor"
   },
   "requirements": [
     {"id":"001","textSha":"1cc8fc0c64aef677","status":"partial","evidence":["r323"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -648,7 +651,7 @@
     {"id":"186","textSha":"275f912f55b9843f","status":"done","evidence":["r143","r25","r11"],"gap":""},
     {"id":"187","textSha":"d0f5fec4ab6fd90d","status":"done","evidence":["r8","r144","r145","r146"],"gap":""},
     {"id":"188","textSha":"8922ca68f4a8d498","status":"done","evidence":["r147"],"gap":""},
-    {"id":"189","textSha":"fd3a95aaac571165","status":"partial","evidence":["r342"],"gap":"Batch 26 kept partial — remaining gap: \"sol-review --resolve/--dismiss (markFindings) changes finding status by id only; findings carry no requirement id or scope, and an unmatched id still replies 'findings updated'. Retaining requirement/scope refs through the review/release gate needs a finding schema change in sol-advisor.mjs (not lan\""},
+    {"id":"189","textSha":"fd3a95aaac571165","status":"done","evidence":["r447","r448","r342"],"gap":""},
     {"id":"190","textSha":"2a5693c313eabbc3","status":"done","evidence":["r418","r407"],"gap":""},
     {"id":"191","textSha":"f4f3791b04828b65","status":"done","evidence":["r148","r354","r353"],"gap":""},
     {"id":"192","textSha":"b64af14eeb5e20da","status":"done","evidence":["r149"],"gap":""},
@@ -679,7 +682,7 @@
     {"id":"217","textSha":"7daf2dd5d4ccb1b4","status":"done","evidence":["r168"],"gap":""},
     {"id":"218","textSha":"66259b432dab6eec","status":"partial","evidence":["r342"],"gap":"Batch 26 kept partial — remaining gap: \"No product code was found that validates advisor (Sol/Codex) compatibility, such as reviewer model or CLI version support, before the advisory call runs. Proving it would need a live Codex CLI or a product addition outside lane B's files.\""},
     {"id":"219","textSha":"3717664d1e537cbb","status":"done","evidence":["r123","r169"],"gap":""},
-    {"id":"220","textSha":"c11492345a93e904","status":"partial","evidence":["r342"],"gap":"Batch 26 kept partial — remaining gap: \"Neither src/cli/commands/advisor.js nor sol-review.mjs persists requirement ids or task/file scope on advisor/review records (binding is promptRevs + candidate rev only), so changing either entry cannot be shown to retain them; both modules are outside lane C.\""},
+    {"id":"220","textSha":"c11492345a93e904","status":"done","evidence":["r449","r447","r342"],"gap":""},
     {"id":"221","textSha":"47449c2c844b4a88","status":"done","evidence":["r428","r22","r170"],"gap":""},
     {"id":"222","textSha":"41d483d9b66b5c1b","status":"partial","evidence":["r22","r170"],"gap":"Per-round, remediation and total time are computed; no test compares review and remediation time across equivalent review requirements"},
     {"id":"223","textSha":"63b655c9946ebdcf","status":"done","evidence":["r86","r113","r22","r171"],"gap":""},

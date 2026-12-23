@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **3471** (partial 3469, open 2).
+Tổng mục chưa xong: **3467** (partial 3465, open 2).
 
 ## Nhóm
 
@@ -17,7 +17,7 @@ Tổng mục chưa xong: **3471** (partial 3469, open 2).
 | live | 1170 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 337 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 329 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 752 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 748 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
@@ -31,10 +31,10 @@ Tổng mục chưa xong: **3471** (partial 3469, open 2).
 | V5-04 | 1 | 10 | 0 | 6 | 31 | 21 | 0 | 62 | 131 |
 | V5-05 | 0 | 6 | 0 | 6 | 116 | 2 | 0 | 21 | 151 |
 | V5-06 | 0 | 10 | 0 | 19 | 134 | 3 | 0 | 22 | 188 |
-| V5-07 | 0 | 3 | 0 | 2 | 12 | 0 | 0 | 13 | 30 |
+| V5-07 | 0 | 3 | 0 | 2 | 12 | 0 | 0 | 11 | 28 |
 | V5-08 | 0 | 10 | 0 | 25 | 66 | 13 | 0 | 18 | 132 |
 | V5-09 | 0 | 1 | 0 | 4 | 1 | 0 | 0 | 7 | 13 |
-| V5-10 | 0 | 1 | 0 | 8 | 12 | 1 | 0 | 16 | 38 |
+| V5-10 | 0 | 1 | 0 | 8 | 12 | 1 | 0 | 14 | 36 |
 | V5-11 | 0 | 2 | 0 | 12 | 102 | 6 | 0 | 96 | 218 |
 | V5-12 | 2 | 13 | 0 | 18 | 42 | 39 | 0 | 63 | 177 |
 | V5-13 | 0 | 2 | 0 | 3 | 40 | 23 | 0 | 68 | 136 |
@@ -168,9 +168,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 7 · UVE · Worker protocol contract tested in isolation; no production runner invokes uve-worker-protocol.mjs to establish this behavior. Native impact
 - … 18 lý do khác, 19 mục
 
-### unclassified — 752 mục, 543 lý do khác nhau
+### unclassified — 748 mục, 543 lý do khác nhau
 
-- 191 · UVE, V5-01, V5-02, V5-03, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19 · Batch N kept partial — remaining gap: "…"
+- 187 · UVE, V5-01, V5-02, V5-03, V5-04, V5-05, V5-06, V5-07, V5-08, V5-09, V5-10, V5-11, V5-12, V5-13, V5-14, V5-15, V5-16, V5-17, V5-18, V5-19 · Batch N kept partial — remaining gap: "…"
 - 6 · V5-10, V5-13, V5-15 · Batch N proof rejected by the independent audit — remaining gap: "…"
 - 5 · V5-04, V5-11, V5-13, V5-16 · Reopened (bN full trace run): the delivery-scope determination now refuses to call a slice final while the ledger has open rows, so the earl
 - 4 · V5-02, V5-18, V5-19, V5-20 · Strict re-audit (bN) reopened: Name the shipped files implementing VN-N and show those exact files in the verified candidate and in the publ

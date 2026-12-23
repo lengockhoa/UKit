@@ -467,7 +467,9 @@
     "r456": "test:tests/trace/b48/l7-native-exit.test.js#V5-10:174",
     "r457": "test:tests/trace/b48/l7-native-exit.test.js#V5-10:166",
     "r458": "test:tests/trace/b48/l7-native-exit.test.js#V5-10:370 V5-10:374 V5-10:397",
-    "r459": "test:tests/trace/b48/l7-release-scope.test.js#V5-09:020 an owed publish the wording d"
+    "r459": "test:tests/trace/b48/l7-release-scope.test.js#V5-09:020 an owed publish the wording d",
+    "r460": "test:tests/trace/b48/l7-effect-scope.test.js#V5-10:098 an effect",
+    "r461": "test:tests/trace/b48/l7-effect-scope.test.js#V5-10:189 a release"
   },
   "requirements": [
     {"id":"001","textSha":"33b1f854b9ba9200","status":"partial","evidence":["r294"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -567,7 +569,7 @@
     {"id":"095","textSha":"99f67ffaa4c45151","status":"done","evidence":["r74","r75"],"gap":""},
     {"id":"096","textSha":"097db18327cc9fcc","status":"done","evidence":["r76"],"gap":""},
     {"id":"097","textSha":"72db4e9c30278b44","status":"done","evidence":["r317","r312"],"gap":""},
-    {"id":"098","textSha":"af7cf47d48c827bd","status":"partial","evidence":["r312"],"gap":"Batch 26 kept partial — remaining gap: \"plan reconcile and mutation intents/receipts carry id/action/target/head but no requirement id or source prompt id; only recordDecision keeps reqId/taskId, which is not an operation effect. Needs reqId/taskId on mutation records (plan.mjs, lane B).\""},
+    {"id":"098","textSha":"af7cf47d48c827bd","status":"done","evidence":["r460","r312"],"gap":""},
     {"id":"099","textSha":"d8aa4e11df2b1245","status":"done","evidence":["r386","r378"],"gap":""},
     {"id":"100","textSha":"4ea96f4bfa4e5499","status":"done","evidence":["r69"],"gap":""},
     {"id":"101","textSha":"b80dcf4846ab7ca6","status":"done","evidence":["r294","r387","r378"],"gap":""},
@@ -658,7 +660,7 @@
     {"id":"186","textSha":"dbbddcd0615056df","status":"done","evidence":["r54","r319","r320"],"gap":""},
     {"id":"187","textSha":"4c0afd11de5a4bcb","status":"done","evidence":["r121","r147"],"gap":""},
     {"id":"188","textSha":"4c95a212bc483ca8","status":"done","evidence":["r446","r312"],"gap":""},
-    {"id":"189","textSha":"e5de0cbccfc664ac","status":"partial","evidence":["r312"],"gap":"Batch 26 kept partial — remaining gap: \"intendMutation/confirmMutation/recordRelease records carry no requirement id or scope; the publish requirement is tied to them only by closure's PUBLISH_RE prose match, which the proof bar forbids for gate behaviour. Needs reqId on release/mutation records (plan.mjs, lane B).\""},
+    {"id":"189","textSha":"e5de0cbccfc664ac","status":"done","evidence":["r461","r312"],"gap":""},
     {"id":"190","textSha":"bd15b1984a197459","status":"done","evidence":["r442","r404","r397"],"gap":""},
     {"id":"191","textSha":"703d04c737d0e863","status":"done","evidence":["r148"],"gap":""},
     {"id":"192","textSha":"67d897858743ce68","status":"done","evidence":["r149"],"gap":""},

@@ -10,7 +10,7 @@ import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanText } from './sensitive-value-scanner.mjs';
 import { URL_CRED_RE, redactBearer } from './mission/redact.mjs';
-import { userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, sensitivePath } from './sol-advisor.mjs';
+import { sessionScope, userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, sensitivePath } from './sol-advisor.mjs';
 
 const SCHEMA = 'ukit-sol-review/1';
 const HINT = 'Trong lúc đó task vẫn chạy tiếp theo default của UKit.';
@@ -895,7 +895,7 @@ export function validateCounter(list) {
   return null;
 }
 
-const newFinding = (o, round) => ({ id: `R-${sha8(`${normKey(`${o.rootCause} ${o.issue}`)}|${round}|${o.n || 0}`)}`, severity: o.severity, blocking: Boolean(o.blocking), rootCause: o.rootCause, issue: o.issue, evidence: o.evidence || '', ...(o.verify ? { verify: o.verify } : {}), ...(o.raisedOn ? { raisedOn: o.raisedOn } : {}), status: o.status || 'OPEN', round, history: o.history || [], counter: null, ...(o.synthetic ? { synthetic: true } : {}) });
+const newFinding = (o, round) => ({ id: `R-${sha8(`${normKey(`${o.rootCause} ${o.issue}`)}|${round}|${o.n || 0}`)}`, severity: o.severity, blocking: Boolean(o.blocking), rootCause: o.rootCause, issue: o.issue, evidence: o.evidence || '', ...(o.verify ? { verify: o.verify } : {}), ...(o.raisedOn ? { raisedOn: o.raisedOn } : {}), ...(o.scopeRef ? { scopeRef: o.scopeRef } : {}), status: o.status || 'OPEN', round, history: o.history || [], counter: null, ...(o.synthetic ? { synthetic: true } : {}) });
 
 // Legacy (pre-ledger) state: tasks[x].plan.attempts / final.attempt with grounds strings and no t.review.
 function ensureLedger(t, phase) {
@@ -955,7 +955,7 @@ function applyCounters(ph, counter) {
 }
 
 // Deterministic application of Sol's answer to the ledger. Returns { dropped }.
-function applyRound(ph, out, { round, mode, material, candidateChanged = material, raisedOn = null }) {
+function applyRound(ph, out, { round, mode, material, candidateChanged = material, raisedOn = null, scopeRef = null }) {
   const approves = out.verdict === 'ĐỒNG Ý' || out.verdict === 'ĐẠT';
   const items = out.findings.length || approves ? out.findings : [{ synthetic: true, ref: 'new', status: 'open', severity: 'major', blocking: true, root_cause: out.grounds.join(' ') || 'reviewer objection without itemised findings', issue: out.grounds.join(' ') || 'reviewer objection without itemised findings', evidence: '', new_evidence: '' }];
   const dropped = []; const mentioned = new Set(); const newEvidenceIds = new Set();
@@ -991,7 +991,7 @@ function applyRound(ph, out, { round, mode, material, candidateChanged = materia
           const confirmed = sev === 'critical' && it.new_evidence.trim().length >= 15;
           if (!confirmed && !it.synthetic) { status = 'DEFERRED'; blocking = false; }
         }
-        const nf = newFinding({ severity: sev, blocking, rootCause: it.root_cause, issue: it.issue, evidence: it.evidence, verify: it.verify, raisedOn, status, n: idx, synthetic: it.synthetic }, round);
+        const nf = newFinding({ severity: sev, blocking, rootCause: it.root_cause, issue: it.issue, evidence: it.evidence, verify: it.verify, raisedOn, scopeRef, status, n: idx, synthetic: it.synthetic }, round);
         while (ph.findings.some((g) => g.id === nf.id)) nf.id = `R-${sha8(nf.id + idx)}`;
         ph.findings.push(nf); mentioned.add(nf.id); return;
       }
@@ -1012,7 +1012,7 @@ function applyRound(ph, out, { round, mode, material, candidateChanged = materia
   // Insufficient evidence is never converted into approval: it must leave an effectively-blocking open item.
   if (out.verdict === 'CHƯA ĐỦ BẰNG CHỨNG' && !ph.findings.some((f) => effBlocking(f) && OPEN_S.includes(f.status))) {
     const txt = `insufficient evidence: ${out.grounds.join(' ') || 'reviewer could not verify'}`;
-    const nf = newFinding({ severity: 'major', blocking: true, rootCause: txt, issue: txt, n: 9999, synthetic: true }, round);
+    const nf = newFinding({ severity: 'major', blocking: true, rootCause: txt, issue: txt, n: 9999, scopeRef, synthetic: true }, round);
     while (ph.findings.some((g) => g.id === nf.id)) nf.id = `R-${sha8(`${nf.id}x`)}`;
     ph.findings.push(nf);
   }
@@ -1127,6 +1127,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
   if (cerr) return { status: 'usage', reason: cerr };
   let counters = counter || [];
   const goalText = `${goalsSection(t0)}${await userGoalSection(projectRoot, sessionId)}`;
+  const scopeRef = await sessionScope(projectRoot, sessionId);
   const qNorm = ws(question);
   const key = crypto.createHash('sha256').update(`${phase === 'plan' ? planHash : startFp}|${crypto.createHash('sha256').update(String(goalText)).digest('hex')}${qNorm ? `|q:${qNorm}` : ''}${String(evidenceText || '').trim() ? `|e:${crypto.createHash('sha256').update(String(evidenceText)).digest('hex')}` : ''}`).digest('hex');
   const candidate = phase === 'plan' ? planHash : startFp;
@@ -1200,7 +1201,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
       t.final = { ...(t.final || {}), attempt: (t.final?.attempt || 0) + 1, fingerprint: null, verdict: null, grounds: [], findings: [], at: null };
       attempt = t.final.attempt;
     }
-    t.jobs.push({ id: jobId, phase, attempt, pid: null, startedAt: new Date(now()).toISOString(), status: 'running', reason: null });
+    t.jobs.push({ id: jobId, phase, attempt, pid: null, startedAt: new Date(now()).toISOString(), status: 'running', reason: null, ...(scopeRef ? { scopeRef } : {}) });
   });
   if (early) return early;
   const setJob = (patch) => mutate(projectRoot, sessionId, (s) => {
@@ -1279,7 +1280,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
       const ph = ensureLedger(t, phase);
       const material = ph.lastKey !== key;
       const candidateChanged = ph.lastCandidate !== candidate;
-      const { dropped, newEvidenceIds } = applyRound(ph, verdict, { round: snap.round, mode: snap.mode, material, candidateChanged, raisedOn: snap.raisedOn });
+      const { dropped, newEvidenceIds } = applyRound(ph, verdict, { round: snap.round, mode: snap.mode, material, candidateChanged, raisedOn: snap.raisedOn, scopeRef });
       ph.rounds += 1; ph.roundsSinceApproval += 1; ph.lastKey = key; ph.lastCandidate = candidate; ph.failStreak = 0; ph.failKey = null; ph.failUnavailable = false; if (t[phase]) delete t[phase].reviewerUnavailable;
       const openB = ph.findings.filter((f) => effBlocking(f) && OPEN_S.includes(f.status));
       const nonBlk = ph.findings.some((f) => f.status === 'DEFERRED' || (!effBlocking(f) && OPEN_S.includes(f.status)));
