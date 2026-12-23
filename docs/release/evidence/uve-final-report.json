@@ -1,0 +1,553 @@
+{
+ "schema": 1,
+ "kind": "uve-final-report",
+ "delivery": "docs/release/evidence/v5284-provenance.json",
+ "platforms": "docs/release/evidence/uve-platforms.json",
+ "files": [
+  {
+   "path": "template_project/.claude/ukit/index/uve.mjs",
+   "vi": "lõi của bộ máy: lập kế hoạch, chạy, lưu kết quả."
+  },
+  {
+   "path": "template_project/.claude/ukit/index/uve-change.mjs",
+   "vi": "đọc xem thay đổi đụng tới hàm, giao diện và cấu hình nào."
+  },
+  {
+   "path": "template_project/.claude/ukit/index/uve-test-index.mjs",
+   "vi": "danh sách test được lưu và cập nhật từng phần."
+  },
+  {
+   "path": "template_project/.claude/ukit/index/uve-semantic.mjs",
+   "vi": "phần hỏi LLM để tìm thêm test liên quan."
+  },
+  {
+   "path": "template_project/.claude/ukit/index/uve-rank.mjs",
+   "vi": "xếp thứ tự test."
+  },
+  {
+   "path": "template_project/.claude/ukit/index/uve-resources.mjs",
+   "vi": "giới hạn theo CPU và bộ nhớ của máy."
+  },
+  {
+   "path": "template_project/.claude/ukit/index/uve-slots.mjs",
+   "vi": "chia lượt giữa các phiên UKit trên cùng máy."
+  },
+  {
+   "path": "template_project/.claude/ukit/index/uve-candidate.mjs",
+   "vi": "cố định bản mã nguồn đang được kiểm tra."
+  },
+  {
+   "path": "template_project/.claude/ukit/index/uve-evidence-inputs.mjs",
+   "vi": "những gì làm một kết quả cũ hết hiệu lực."
+  },
+  {
+   "path": "template_project/.claude/ukit/index/uve-shadow.mjs",
+   "vi": "so phần được chọn với lần chạy toàn bộ."
+  },
+  {
+   "path": "template_project/.claude/ukit/index/test-batches.mjs",
+   "vi": "lệnh chạy test theo từng nhóm."
+  },
+  {
+   "path": "template_project/.claude/ukit/index/test-batches-adapters.mjs",
+   "vi": "cách nói chuyện với từng công cụ test."
+  },
+  {
+   "path": "native/crates/ukit-core",
+   "vi": "phần lõi viết bằng Rust."
+  },
+  {
+   "path": "src/native/prebuilds.js",
+   "vi": "chọn và kiểm tra file native theo hệ máy."
+  },
+  {
+   "path": "scripts/release/verify-release.mjs",
+   "vi": "các bước kiểm tra trước khi phát hành."
+  }
+ ],
+ "sections": [
+  {
+   "id": "A",
+   "title": "Tóm tắt",
+   "claims": [
+    {
+     "vi": "UKit chọn đúng phần test cần chạy lại sau mỗi thay đổi, dùng lại kết quả còn hợp lệ, và không bao giờ giấu một test nào khỏi phần kiểm đếm.",
+     "rows": "L021-L037 L564-L567"
+    },
+    {
+     "vi": "Việc này chạy ngay trên máy người dùng: không cần máy chủ và không cần cài Rust.",
+     "rows": "L611-L613"
+    }
+   ]
+  },
+  {
+   "id": "B",
+   "title": "Kiến trúc đã làm",
+   "claims": [
+    {
+     "vi": "Mỗi thay đổi đi qua cùng một đường: đọc phần mã đã đổi, lần theo phụ thuộc trực tiếp và gián tiếp, thêm phần chưa rõ và phần bắt buộc, rồi mới lập kế hoạch chạy.",
+     "rows": "L039-L053"
+    },
+    {
+     "vi": "Chỗ nào không chứng minh được là không ảnh hưởng (nạp module động, plugin, mã sinh tự động, đổi cấu hình, đổi thư viện) thì test liên quan vẫn phải chạy.",
+     "rows": "L054-L073"
+    },
+    {
+     "vi": "Danh sách test được lưu lại và chỉ cập nhật phần đã đổi, nên không phải dò lại toàn bộ mỗi lần.",
+     "rows": "L221-L232"
+    }
+   ]
+  },
+  {
+   "id": "C",
+   "title": "File và module đã thay đổi"
+  },
+  {
+   "id": "D",
+   "title": "Các phần sẵn có của UKit đã nối vào",
+   "claims": [
+    {
+     "vi": "Quy trình phát hành chạy song song các bước độc lập, và không đăng gói khi còn một bước bắt buộc chưa đạt.",
+     "rows": "L349-L365"
+    },
+    {
+     "vi": "Agent chính vẫn là bên quyết định; lệnh STOP, quyền và ý kiến duyệt độc lập giữ nguyên hiệu lực.",
+     "rows": "L367-L379"
+    },
+    {
+     "vi": "Cập nhật từ v4 hoặc từ bản v5 cũ giữ nguyên cấu hình, trạng thái dự án, lịch sử test và kết quả đã kiểm.",
+     "rows": "L427-L445"
+    }
+   ]
+  },
+  {
+   "id": "E",
+   "title": "Phân phối phần Rust",
+   "claims": [
+    {
+     "vi": "Gói npm mang sẵn file chạy cho từng hệ máy, và mỗi file được đối chiếu mã băm trước khi dùng.",
+     "rows": "L596 L603"
+    },
+    {
+     "vi": "File native dựng và cài được trên các hệ máy được hỗ trợ.",
+     "rows": "L488-L511 L583"
+    }
+   ]
+  },
+  {
+   "id": "F",
+   "title": "Hệ điều hành và loại máy được hỗ trợ",
+   "claims": [
+    {
+     "vi": "Hệ máy nào chưa chạy thật thì báo là chưa kiểm chứng, không tính là đạt.",
+     "rows": "L512-L515 L606"
+    }
+   ]
+  },
+  {
+   "id": "G",
+   "title": "Độ đúng khi chọn test",
+   "claims": [
+    {
+     "vi": "Đã cấy {planted} lỗi vào dự án mẫu khoảng 1.000 ca test. Có {failed} lỗi làm hỏng test, và phần được chọn không bỏ sót lỗi nào.",
+     "rows": "L133-L139 L146 L148-L163 L165-L171 L557-L558",
+     "figures": {
+      "planted": {
+       "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+       "at": "/rows/[item=UVE-P2:L558]/value/planted"
+      },
+      "failed": {
+       "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+       "at": "/rows/[item=UVE-P2:L558]/value/failedATest"
+      }
+     }
+    },
+    {
+     "vi": "Kết quả của phần được chọn đã được so với lần chạy toàn bộ. Test liên quan nào bị bỏ sót thì tính là lỗi đúng sai và phải sửa.",
+     "rows": "L122-L131 L140-L144"
+    }
+   ]
+  },
+  {
+   "id": "H",
+   "title": "Phần phân tích bằng LLM",
+   "claims": [
+    {
+     "vi": "LLM chỉ được thêm test, không được loại test. Trong {scenarios} tình huống thử nhiều lần với model thật, nó tìm ra {found} trên {missing} test liên quan mà phần phân tích mã chưa thấy, kèm {fp} gợi ý thừa.",
+     "rows": "L075-L098 L389 L627-L633",
+     "figures": {
+      "scenarios": {
+       "record": "docs/release/evidence/v5-b48-l2-semantic.json",
+       "at": "/summary/scenarios"
+      },
+      "found": {
+       "record": "docs/release/evidence/v5-b48-l2-semantic.json",
+       "at": "/summary/discovered"
+      },
+      "missing": {
+       "record": "docs/release/evidence/v5-b48-l2-semantic.json",
+       "at": "/summary/missingBeforeSemantic"
+      },
+      "fp": {
+       "record": "docs/release/evidence/v5-b48-l2-semantic.json",
+       "at": "/summary/falsePositives"
+      }
+     }
+    },
+    {
+     "vi": "Mỗi lần hỏi mất khoảng {p50} giây ở mức giữa, lâu nhất {max} giây. Hỏi lại cùng một thay đổi thì dùng kết quả cũ.",
+     "rows": "L090-L092",
+     "figures": {
+      "p50": {
+       "record": "docs/release/evidence/v5-b48-l2-semantic.json",
+       "at": "/summary/latencyMs/p50",
+       "div": 1000
+      },
+      "max": {
+       "record": "docs/release/evidence/v5-b48-l2-semantic.json",
+       "at": "/summary/latencyMs/max",
+       "div": 1000
+      }
+     }
+    },
+    {
+     "vi": "Khi LLM không dùng được hoặc trả lời sai định dạng, việc kiểm tra vẫn chạy đủ theo phần phân tích mã.",
+     "rows": "L097-L098 L524-L525"
+    }
+   ]
+  },
+  {
+   "id": "I",
+   "title": "Xếp thứ tự test",
+   "claims": [
+    {
+     "vi": "Đã so sáu cách xếp thứ tự. Học từ lịch sử lỗi không tìm ra lỗi sớm hơn cách xếp theo phụ thuộc, nên UKit giữ quy tắc cố định và không kèm model học máy.",
+     "rows": "L100-L120"
+    }
+   ]
+  },
+  {
+   "id": "J",
+   "title": "So sánh tốc độ",
+   "claims": [
+    {
+     "vi": "Với một thay đổi nhỏ, thời gian kiểm tra không tăng theo tổng số test của dự án.",
+     "rows": "L217-L219 L643-L645"
+    },
+    {
+     "vi": "Các mức 1.000, 5.000, 10.000, 25.000, 50.000 và 100.000 ca test đều đã đo bằng test có việc thật để làm.",
+     "rows": "L173-L203"
+    }
+   ],
+   "tables": [
+    {
+     "vi": "Dự án mẫu {cases} ca test, đo trên Mac ARM64",
+     "figures": {
+      "cases": {
+       "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+       "at": "/rows/[item=UVE-P2:L549]/value/cases"
+      }
+     },
+     "columns": [
+      "Tình huống",
+      "Thời gian",
+      "CPU"
+     ],
+     "lines": [
+      [
+       "Chạy lần đầu, chưa có gì để dùng lại",
+       {
+        "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+        "at": "/rows/[item=UVE-P2:L549]/value/wallMs",
+        "unit": "phút",
+        "div": 60000
+       },
+       {
+        "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+        "at": "/rows/[item=UVE-P2:L549]/value/cpuS",
+        "unit": "giây CPU"
+       }
+      ],
+      [
+       "Chạy lại, không đổi gì",
+       {
+        "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+        "at": "/rows/[item=UVE-P2:L550]/value/wallMs",
+        "unit": "giây",
+        "div": 1000
+       },
+       {
+        "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+        "at": "/rows/[item=UVE-P2:L550]/value/cpuS",
+        "unit": "giây CPU"
+       }
+      ],
+      [
+       "Đổi một chỗ nhỏ",
+       {
+        "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+        "at": "/rows/[item=UVE-P2:L551]/value/wallMs",
+        "unit": "giây",
+        "div": 1000
+       },
+       {
+        "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+        "at": "/rows/[item=UVE-P2:L551]/value/cpuS",
+        "unit": "giây CPU"
+       }
+      ]
+     ]
+    },
+    {
+     "vi": "Trước và sau trên chính bộ test của UKit",
+     "columns": [
+      "Đo gì",
+      "Trước",
+      "Sau"
+     ],
+     "lines": [
+      [
+       "Số ca test",
+       {
+        "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+        "at": "/rows/[item=UVE-P2:L543]/value/cases"
+       },
+       {
+        "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+        "at": "/rows/[item=UVE-P2:L544]/value/cases"
+       }
+      ],
+      [
+       "Tìm file test (mức giữa của 5 lần)",
+       {
+        "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+        "at": "/rows/[item=UVE-P2:L545]/value/medianWallMs",
+        "unit": "giây",
+        "div": 1000
+       },
+       {
+        "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+        "at": "/rows/[item=UVE-P2:L546]/value/medianWallMs",
+        "unit": "giây",
+        "div": 1000
+       }
+      ],
+      [
+       "Liệt kê toàn bộ ca test",
+       {
+        "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+        "at": "/rows/[item=UVE-P2:L545]/value/caseListingMs",
+        "unit": "phút",
+        "div": 60000
+       },
+       {
+        "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+        "at": "/rows/[item=UVE-P2:L546]/value/caseListingMs",
+        "unit": "phút",
+        "div": 60000
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "K",
+   "title": "So sánh tài nguyên và bộ nhớ",
+   "claims": [
+    {
+     "vi": "Số việc chạy cùng lúc được giới hạn theo CPU và bộ nhớ còn trống của máy, tính chung cho mọi phiên UKit đang mở.",
+     "rows": "L274-L285"
+    },
+    {
+     "vi": "Chạy lâu và lặp nhiều lần không để lại tiến trình, file mở, kết nối hay thư mục tạm; UKit cũng không đụng tới tiến trình của ứng dụng khác.",
+     "rows": "L256-L272 L539"
+    }
+   ],
+   "tables": [
+    {
+     "vi": "Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đang bận",
+     "columns": [
+      "Cách chạy",
+      "Thời gian",
+      "Bộ nhớ cao nhất",
+      "Tới lỗi đầu tiên"
+     ],
+     "lines": [
+      [
+       "Lần lượt từng file",
+       {
+        "record": "docs/release/evidence/v5-b48-l2-scheduling.json",
+        "at": "/run/scheduling/arms/sequential/wallMs",
+        "unit": "giây",
+        "div": 1000
+       },
+       {
+        "record": "docs/release/evidence/v5-b48-l2-scheduling.json",
+        "at": "/run/scheduling/arms/sequential/peakTreeRssMb",
+        "unit": "MB"
+       },
+       {
+        "record": "docs/release/evidence/v5-b48-l2-scheduling.json",
+        "at": "/run/scheduling/arms/sequential/timeToFirstRegressionMs",
+        "unit": "giây",
+        "div": 1000
+       }
+      ],
+      [
+       "Để công cụ test tự chạy song song",
+       {
+        "record": "docs/release/evidence/v5-b48-l2-scheduling.json",
+        "at": "/run/scheduling/arms/naiveParallel/wallMs",
+        "unit": "giây",
+        "div": 1000
+       },
+       {
+        "record": "docs/release/evidence/v5-b48-l2-scheduling.json",
+        "at": "/run/scheduling/arms/naiveParallel/peakTreeRssMb",
+        "unit": "MB"
+       },
+       {
+        "record": "docs/release/evidence/v5-b48-l2-scheduling.json",
+        "at": "/run/scheduling/arms/naiveParallel/timeToFirstRegressionMs",
+        "unit": "giây",
+        "div": 1000
+       }
+      ],
+      [
+       "Theo tài nguyên còn trống (cách của UKit)",
+       {
+        "record": "docs/release/evidence/v5-b48-l2-scheduling.json",
+        "at": "/run/scheduling/arms/resourceAware/wallMs",
+        "unit": "giây",
+        "div": 1000
+       },
+       {
+        "record": "docs/release/evidence/v5-b48-l2-scheduling.json",
+        "at": "/run/scheduling/arms/resourceAware/peakTreeRssMb",
+        "unit": "MB"
+       },
+       {
+        "record": "docs/release/evidence/v5-b48-l2-scheduling.json",
+        "at": "/run/scheduling/arms/resourceAware/timeToFirstRegressionMs",
+        "unit": "giây",
+        "div": 1000
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "L",
+   "title": "Nhiều agent làm cùng lúc",
+   "claims": [
+    {
+     "vi": "Agent này sửa mã trong khi agent khác đang kiểm tra: bản đang kiểm tra không đổi, và kết quả không bị gán nhầm sang bản khác.",
+     "rows": "L288-L305 L635-L637"
+    },
+    {
+     "vi": "Bản bị huỷ hoặc bị bản mới thay thế thì kết quả đến muộn không được tính.",
+     "rows": "L294-L295 L581"
+    }
+   ]
+  },
+  {
+   "id": "M",
+   "title": "Bảo mật và chuyển đổi dữ liệu",
+   "claims": [
+    {
+     "vi": "Đã thử các kiểu tấn công như nội dung độc hại trong repo, kết quả test giả, sửa bộ nhớ đệm, đường dẫn lắt léo và hồ sơ phát hành giả; không kiểu nào được chấp nhận.",
+     "rows": "L467-L483"
+    },
+    {
+     "vi": "Bộ nhớ đệm hỏng, cũ hoặc của máy khác bị bỏ và dựng lại; không lưu bí mật dạng chữ rõ.",
+     "rows": "L326-L347 L639-L641"
+    },
+    {
+     "vi": "Dữ liệu cũ được chuyển sang định dạng mới một cách an toàn khi gián đoạn giữa chừng, và lùi về bản trước được.",
+     "rows": "L436-L442"
+    }
+   ]
+  },
+  {
+   "id": "N",
+   "title": "Dọn gọn mã nguồn",
+   "claims": [
+    {
+     "vi": "Chỉ còn một nơi dò test, một nơi lưu kết quả dùng lại và một file cấu hình cho bộ máy này.",
+     "rows": "L448-L458"
+    },
+    {
+     "vi": "Không xoá test để chạy nhanh hơn: mỗi file test bị xoá đều đi cùng phần mã đã bỏ, và ca test trong file bị tách vẫn còn.",
+     "rows": "L462-L463"
+    },
+    {
+     "vi": "Đường kiểm tra cũ đã được chuyển hết sang bộ máy mới và gỡ bỏ.",
+     "rows": "L459-L461 L464"
+    }
+   ]
+  },
+  {
+   "id": "O",
+   "title": "Giới hạn còn lại",
+   "notes": [
+    {
+     "kind": "limit",
+     "vi": "mục tiêu kiểm tra UKit trong 10 phút chưa đạt. Trong 8 lần đo, nhanh nhất là 12,8 phút, mức giữa là 14,3 phút.",
+     "source": "docs/release/uve-benchmark-report.md",
+     "quote": "lần nhanh nhất là 12.8 phút, p50 14.3 phút"
+    },
+    {
+     "kind": "limit",
+     "vi": "các số đo ở phần J và K lấy trên một máy Mac ARM64 đang chạy nhiều việc khác; thời gian trên máy khác sẽ khác.",
+     "source": "docs/release/evidence/v5-b48-l2-scheduling.json",
+     "quote": "One run per arm on a shared machine"
+    },
+    {
+     "kind": "limit",
+     "vi": "trên máy đang bận, cách chạy của UKit chậm hơn để công cụ test tự chạy song song; đổi lại nó dùng ít bộ nhớ hơn và không giành tài nguyên của việc khác.",
+     "source": "docs/release/evidence/v5-b48-l2-scheduling.json",
+     "quote": "\"resourceAware\""
+    },
+    {
+     "kind": "limit",
+     "vi": "sửa một phần dùng chung thì gần như mọi test vẫn phải chạy, khoảng {share}% số file trong dự án mẫu.",
+     "source": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+     "quote": "\"shared\"",
+     "figures": {
+      "share": {
+       "record": "docs/release/evidence/v5-b48-l2-measurement-table.json",
+       "at": "/rows/[item=UVE-P2:L556]/value/11066/shared",
+       "times": 100
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "P",
+   "title": "Commit và bản phát hành",
+   "claims": [
+    {
+     "vi": "Bản đã kiểm tra, bản được duyệt và bản đóng gói là cùng một mã nguồn; gói khác đi thì bước phát hành từ chối.",
+     "rows": "L591-L595 L597 L647-L649"
+    }
+   ]
+  },
+  {
+   "id": "Q",
+   "title": "Tình trạng trên npm",
+   "claims": [
+    {
+     "vi": "Gói tải từ npm đã được cài và chạy thử sau khi đăng.",
+     "rows": "L585 L598-L602 L605"
+    }
+   ]
+  },
+  {
+   "id": "R",
+   "title": "Kết luận"
+  }
+ ]
+}

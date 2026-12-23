@@ -42,7 +42,7 @@ describe('environment preflight', () => {
     expect([clean.ok, ids(clean.warnings).filter((x) => x !== 'root-in-tmp')]).toEqual([true, ['node-modules-symlink']]); // the fixture links its dependencies
     seen.add('node-modules-symlink');
     for (const [id, build] of Object.entries(BUILD)) { expect(ids([...clean.failures, ...clean.warnings]), id).not.toContain(id); build(); check(id); reset(); }
-    fs.rmSync(at('node_modules')); check('runner-missing', { env: { PATH: p.home } });
+    fs.rmSync(at('node_modules')); check('runner-missing', { env: { PATH: p.home } }); reset();
     // A native executable whose manifest does not describe it.
     const dir = path.join(p.home, 'native'); fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, process.platform === 'win32' ? 'ukit-native.exe' : 'ukit-native'), 'binary'); fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({ protocol: 1, platform: nativePlatformKey(), sha256: 'no' }));

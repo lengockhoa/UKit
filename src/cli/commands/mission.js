@@ -148,13 +148,17 @@ async function originResolves(projectRoot, missionId, origin, store, planMod, wb
 
 const lastLines = (text) => String(text).trim().split('\n').slice(-3).join(' | ');
 // The kept tail must still say what passed and failed when a runner prints notes after its counts.
+const FAILED_LINE = /^\s*(?:FAIL(?:ED)?|not ok|[✖×✗])\s+\S/;
 const COUNTS_LINE = /\b\d+ (?:passed|failed)\b|\b(?:passed|failed) \d+/i;
 export function outputTail(text, max = 240) {
   const tail = lastLines(text);
   const kept = tail.slice(-max);
   if (COUNTS_LINE.test(kept)) return kept;
-  const counts = String(text).trim().split('\n').findLast((l) => COUNTS_LINE.test(l))?.trim().slice(0, 120);
-  return counts ? `${counts} | … ${tail.slice(-(max - counts.length - 5))}` : kept;
+  const lines = String(text).trim().split('\n');
+  const counts = lines.findLast((l) => COUNTS_LINE.test(l))?.trim().slice(0, 90);
+  const failed = lines.find((l) => FAILED_LINE.test(l))?.trim().slice(0, 90); // and which one failed
+  const head = [counts, failed].filter(Boolean).join(' | ');
+  return head ? `${head} | … ${tail.slice(-(max - head.length - 5))}` : kept;
 }
 function runVerificationCommand(projectRoot, ref) {
   const startedAt = Date.now();
