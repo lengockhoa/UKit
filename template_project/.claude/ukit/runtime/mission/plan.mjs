@@ -72,7 +72,7 @@ import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, readScopeRef, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts, readPromptText } from './journal.mjs';
-import { bannedEffect, buttonAnswers, commandEffects, standingEffectBans } from './effect-ban.mjs';
+import { bannedEffect, buttonAnswers, commandEffects, EFFECTS, standingEffectBans } from './effect-ban.mjs';
 import { classifyKind } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
@@ -459,26 +459,44 @@ function lastOwnerStop(projectRoot, missionId) {
 }
 
 /** Effects (commit/push/tag/publish) the owner's own prompts still forbid in this mission: effect-ban.mjs. Fail-open. */
-export function ownerEffectBans(projectRoot, missionId, answers = []) {
+export function ownerEffectBans(projectRoot, missionId) {
   try {
     const said = listPrompts(projectRoot, missionId).map((p) => (p.truncated ? { ...p, text: readPromptText(projectRoot, missionId, p).text } : p));
+    const answers = savedAnswers(projectRoot, missionId);
     return standingEffectBans(answers.length ? [...said, ...answers].sort((a, b) => +new Date(a.ts ?? 0) - +new Date(b.ts ?? 0)) : said);
   } catch { return {}; }
 }
+// What the owner answered with the host's question buttons since a prohibition. The hooks see the transcript, `mission guard`
+// and `plan intent` do not: the answers are kept with the mission so that all of them give the same answer.
+const answersFile = (projectRoot, missionId) => path.join(missionDir(projectRoot, missionId), 'owner-answers.json');
+function savedAnswers(projectRoot, missionId) {
+  try { const list = JSON.parse(fs.readFileSync(answersFile(projectRoot, missionId), 'utf8')); return Array.isArray(list) ? list.filter((x) => x && typeof x.text === 'string') : []; } catch { return []; }
+}
+function saveAnswers(projectRoot, missionId, transcriptPath, since) {
+  const have = savedAnswers(projectRoot, missionId);
+  const seen = new Set(have.map((x) => `${x.ts}|${x.text}|${x.asked}`));
+  const more = buttonAnswers(fileTail(transcriptPath), since).map((x) => ({ ...x, promptId: 'question', text: clean(x.text) })).filter((x) => !seen.has(`${x.ts}|${x.text}|${x.asked}`));
+  if (more.length) writeJsonAtomicFile(answersFile(projectRoot, missionId), [...have, ...more].slice(-50), { sync: false });
+}
 /**
  * Before a shell command runs (owner-stop-gate.mjs, omp bridge): the reason it may not, or null. Only a command that would
- * commit, push, tag or publish reads the journal; the transcript is read only when it is about to be refused. Fail-open.
+ * commit, push, tag or publish, or asks `ukit mission` whether it may, reads the journal; the transcript is read only when a
+ * prohibition stands in its way. Fail-open.
  */
 export function ownerProhibits(projectRoot, sessionIds, command, { transcriptPath = null } = {}) {
   try {
     const effects = commandEffects(command);
-    if (!effects.length) return null;
+    const about = /\bmission\s+(?:guard|plan\s+intent)\b/.test(command) ? EFFECTS : effects;
+    if (!about.length) return null;
     const sessions = readActive(projectRoot)?.sessions;
     for (const raw of sessionIds) {
       if (typeof raw !== 'string' || !raw.trim()) continue;
       const mid = sessions?.[raw.trim().replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80)]?.missionId;
-      let said = mid && bannedEffect(ownerEffectBans(projectRoot, mid), effects);
-      if (said && transcriptPath) said = bannedEffect(ownerEffectBans(projectRoot, mid, buttonAnswers(fileTail(transcriptPath), +new Date(said.ts ?? 0))), effects);
+      if (!mid) continue;
+      let bans = ownerEffectBans(projectRoot, mid);
+      const since = Math.min(...about.filter((e) => bans[e]).map((e) => +new Date(bans[e].ts ?? 0)));
+      if (transcriptPath && Number.isFinite(since)) { saveAnswers(projectRoot, mid, transcriptPath, since); bans = ownerEffectBans(projectRoot, mid); }
+      const said = bannedEffect(bans, effects);
       if (said) return `The owner said "${said.text}" (${said.promptId}), so "${said.effect}" may not run until a later owner message asks for it in plain words or says yes to your question about it. Do not retry or work around it: finish the rest and say in the reply that this step waits for the owner.`;
     }
   } catch { /* fail-open */ }

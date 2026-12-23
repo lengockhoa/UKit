@@ -6,11 +6,11 @@ All notable changes to UKit are documented here.
 
 ### Security
 - **Native engine without known advisories**: the Rust engine is rebuilt with a `serde_json` that no longer carries RUSTSEC-2026-0649, -0650 and -0659.
-- **Release check**: `yarn release:verify` looks up every shipped npm and Rust dependency for known advisories and reads every packed file for credentials. A finding or an unreachable advisory source refuses the release.
+- **Release check**: `yarn release:verify` looks up every shipped npm and Rust dependency for known advisories and reads every packed file for credentials. A credential, a high or critical npm advisory, any Rust advisory or an unreachable advisory source refuses the release; lower npm advisories are listed.
 - **Secret files on omp**: reading a secret file is refused there as on Claude Code.
 
 ### Owner orders
-- **"Do not publish / push / tag / commit" holds without the word STOP**: on Claude Code and omp the matching command is refused before it runs; on Codex `ukit mission guard` gives the same answer. A later message that asks for it lifts it, and so does a yes to a question about it.
+- **"Do not publish / push / tag / commit" holds without the word STOP**: on Claude Code and omp the matching command is refused before it runs; on Codex `ukit mission guard` gives the same answer. It holds in later sessions of the project too, until a later message asks for it or you say yes to a question about it. A message that only mentions a commit or a release changes nothing.
 - **Two installs that meet after a killed one** no longer run at the same time.
 - **An owner STOP holds for the whole task**, also for a session that joins later; a running job that cannot be identified is named "MAY STILL RUN" instead of being counted as stopped.
 - `mission close-check` names each owner restriction that still lacks proof.
@@ -43,7 +43,7 @@ All notable changes to UKit are documented here.
 - The test index is kept between runs, damaged index files are rebuilt, the test list is read once per run, and the native engine is chosen by project size. Go, JUnit (Maven, Gradle) and Playwright projects have their own adapter. Waiting for memory has a limit (`lowMemWaitMs`).
 - **Selection in the native engine**: which tests a change reaches, and which stored passes may be reused, is decided by the Rust program; without it nothing is skipped or reused. Worktrees of one repository share their stored passes, and a test runs again when an environment variable it reads has changed.
 - **The native engine also starts and supervises the test batches**: time limits, cancelling and ending the whole process tree on macOS, Linux and Windows. It follows the imports that decide which stored pass is still valid, and counts the word matches of the edit graph. The JavaScript runner is used where no native program fits; without one, no test is skipped.
-- The dependency graph of a project is kept between runs; the index is rebuilt once after the update. Building it in the background uses at most a quarter of the processors.
+- The dependency graph of a project is kept between runs; the index is rebuilt once after the update. Reading and hashing files in the background uses at most a quarter of the processors.
 - **Restricted file access (opt-in)**: tests can be run so that they cannot read or change files in home folders and on other disks (macOS sandbox, Linux bubblewrap).
 - **Background calibration (opt-in, `autoCalibrate`)** after a green selective run.
 - `ukit mission results` lists the test, review and build results of the present code state and marks those of an older one.

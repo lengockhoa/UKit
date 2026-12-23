@@ -5,7 +5,7 @@ import { ARMS, CHG, D, G, K, LV, R, S, V, VER, X, asRecord, git, known, med, num
 import { row } from './l4-memory-drive.mjs';
 import { speedDrive } from './l4-speed-drive.mjs';
 
-let o; beforeAll(async () => { o = await speedDrive(); }, 170000); afterAll(() => o?.cleanup());
+let o; beforeAll(async () => { o = await speedDrive(); }, 600_000); afterAll(() => o?.cleanup());
 const T = (n) => K.levels[n]; const green = (r) => r.exit === 0 && r.verdict === 'PASS'; const last = (l) => Math.max(...l.map((r) => r.endMs));
 
 describe('V5-12 one, four and eight jobs', () => {

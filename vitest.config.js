@@ -68,6 +68,7 @@ export default defineConfig({
       '**/.cache/**',
       '**/.claude/worktrees/**',
       '**/.worktrees/**',
+      '**/.ukit/**',
       '**/tests/handoff/**',
       // Fixture suites are `node:test` files spawned by the benchmark scorer tests
       // (spawnSync `node --test`); some require SOLUTION_ROOT and none are Vitest

@@ -1,56 +1,79 @@
 // V5 (:035) owner permission for external effects: a commit, push, tag or publish the owner told us not to do stays
 // refused until a later owner message asks for it. Pure; built only from the owner's own prompts.
 //   standingEffectBans([{promptId, origin, text, asked}]) -> { commit?: {promptId, text, ts}, push?: ..., tag?: ..., publish?: ... }
-//   askedEffects(agentText)   the effects the agent's own question names; a bare "ok" lifts only those (`asked`)
+//   askedEffects(agentText)   the effects the agent's own question offers to do; a bare "ok" lifts only those (`asked`)
 //   commandEffects(command) -> ['commit', 'publish', ...]   the effects a shell command would really cause
 // Enforced before the command runs by owner-stop-gate.mjs (Claude Code) and the omp bridge; Codex has no hook, so there
 // `ukit mission guard` answers when it is asked. This is not an approval step: without an explicit owner prohibition
-// nothing is refused. A sentence that only narrows the effect ("until the tests pass", "to main", "without asking",
-// "không cần publish") is no prohibition. Mentioning an effect ("update the release notes", "review the last commit") is
-// no order for it. Words are compared with their Vietnamese marks: "đừng", "dùng" and "đúng" fold to one word.
+// nothing is refused. A prohibition, an order and an offer are each a whole clause of known words ("push the changes to
+// origin when CI is green"); one unknown word ("push the item onto the stack") and it is about something else. A clause that
+// is missed keeps what stood: the refusal quotes the owner, and a yes to a question about it is enough.
+// A sentence that only narrows the effect ("until the tests pass", "to main", "without asking", "không cần publish") is no
+// prohibition. Words are compared with their Vietnamese marks: "đừng", "dùng" and "đúng" fold to one word.
 const EFFECT_WORDS = [
-  ['publish', String.raw`(?:npm\s+)?publish(?:ing)?|phát\s+hành|xuất\s+bản|release|ship`],
-  ['commit', String.raw`(?:git\s+)?commit(?:ting)?`],
-  ['push', String.raw`(?:git\s+)?push(?:ing)?|đẩy(?:\s+code)?\s+lên`],
-  ['tag', String.raw`(?:git\s+)?tag(?:ging)?`],
+  ['publish', String.raw`(?:npm\s+)?publish(?:ing|es)?|phát\s+hành|xuất\s+bản|releas(?:e|es|ing)|ship(?:ping)?`],
+  ['commit', String.raw`(?:git\s+)?commit(?:s|ting)?`],
+  ['push', String.raw`(?:git\s+)?push(?:es|ing)?|đẩy(?:\s+code)?\s+lên`],
+  ['tag', String.raw`(?:git\s+)?tag(?:s|ging)?`],
 ];
 const ANY = EFFECT_WORDS.map(([, re]) => re).join('|');
-const NEG = String.raw`(?:do\s+not|don'?t|must\s+not|mustn'?t|never|hold\s+off\s+on|i\s+(?:do\s+not|don'?t)\s+want\s+(?:you\s+)?to|không\s+được|không\s+muốn(?:\s+em)?|không|đừng(?:\s+(?:có|vội))?|cấm|khoan(?:\s+hãy)?|chưa\s+được)`;
-const JOIN = String.raw`(?:\s*[,/]\s*(?:(?:and|or|và|hoặc|hay)\s+)?|\s+(?:and|or|nor|và|hoặc|hay)\s+)`;
-const AGAIN = String.raw`(?:(?:${NEG})\s+)?`;
-const TAIL = String.raw`(?:\s+(?:yet|now|right|just|today|for|anything|it|this|them|please|at\s+all|the\s+package|the\s+code|the\s+changes?|to\s+(?:npm|github|git|origin|remote)|lên\s+(?:npm|github|git)|npm|code|gì(?:\s+cả)?|cả|nhé|nha|nhe|nghe|em|hết|vội|đã|nữa|luôn|liền|bây\s+giờ|lúc\s+này|hôm\s+nay))*`;
-// What may still follow: the owner's reason, or a wait for the owner's own word. "until the tests pass" is neither.
-const WHY = String.raw`(?:\s+(?:(?:because|since|vì|để|i'll|i\s+will|let\s+me)|(?:until|till|before|unless)\s+(?:i|we)|without\s+my|(?:cho\s+(?:đến|tới)\s+khi|(?:đến|tới|trước|chừng\s+nào)\s+khi|khi)\s+(?:chưa\s+có\s+)?(?:anh|tôi|mình))(?![\p{L}]).*)?`;
-const LEAD_NO = String.raw`(?:(?:please|and|but|ok|okay|also|just|you|for\s+now|remember|và|nhưng|mà|vui\s+lòng|nhớ(?:\s+là)?|tạm\s+thời|hiện\s+tại|em|anh|tôi)\s+)*`;
-const BAN = new RegExp(String.raw`^${LEAD_NO}${NEG}\s+(?:run\s+|chạy\s+|ever\s+|tự\s+(?:ý\s+)?|(?:make|create|do|cut|tạo|làm)\s+(?:a\s+|any\s+|the\s+)?)?((?:${ANY})(?:${JOIN}${AGAIN}(?:${ANY}))*)${TAIL}${WHY}\s*$`, 'u');
-const NEGATED = new RegExp(String.raw`(?<![\p{L}])(?:${NEG}|chưa|without|no|not)(?![\p{L}])`, 'u');
 const word = (re) => new RegExp(String.raw`(?<![\p{L}\p{N}_-])(?:${re})(?![\p{L}\p{N}_-])`, 'u');
 const EFFECT_RE = EFFECT_WORDS.map(([effect, re]) => [effect, word(re)]);
-const EFFECTS = EFFECT_WORDS.map(([effect]) => effect);
+export const EFFECTS = EFFECT_WORDS.map(([effect]) => effect);
+const JOIN = String.raw`(?:\s*[,/]\s*(?:(?:and|or|và|hoặc|hay)\s+)?|\s+(?:and|or|nor|và|hoặc|hay)\s+)`;
 
-// An order does the effect: the word opens the instruction after polite or permitting words, or closes it ("sửa xong
-// commit luôn"), or is the thing allowed ("commit is fine"). The same word as a noun ("commit hook", "the push is slow") is no order.
+// What an effect is done to, and the small words around it. Shared by prohibition and order.
+const THING = String.raw`(?:it|this|that|them|these|those|all|everything|anything|code|npm|(?:(?:this|that|the|my|your|our|these|those|any|all|a|an|new|latest|current|next|npm)\s+)+(?:versions?|releases?|packages?|changes?|code|work|fix(?:es)?|files?|builds?|updates?|branch|commits?|tags?|repo(?:sitory)?)|v?\d+(?:\.\d+)+(?:-[\w.]+)?|(?:các\s+|những\s+)?(?:bản|phiên\s+bản|version|gói|code|file|thay\s+đổi)(?:\s+(?:này|mới|đó|hiện\s+tại|vá))*)`;
+const TO = String.raw`(?:(?:to|on|lên|vào)\s+(?:the\s+)?(?:remote|registry|npm(?:js)?|github|gitlab|git|origin|upstream))`;
+const SOFT = String.raw`(?:now|right|today|please|pls|again|for\s+me|nhé|nha|nhe|nghe|em|hết|luôn|liền|bây\s+giờ|hôm\s+nay)`;
+
+// A prohibition: "do not", the effects, their object, and perhaps a reason or a wait for the owner's own word.
+const NEG = String.raw`(?:do\s+not|don'?t|must\s+not|mustn'?t|should\s+not|shouldn'?t|you\s+(?:(?:may|can)\s+not|cannot|can'?t)|never|avoid|stop|skip|postpone|hold(?:\s+off(?:\s+on)?)?|wait\s+with|i\s+(?:do\s+not|don'?t)\s+want\s+(?:you\s+)?to|i(?:'d|\s+would)\s+rather\s+(?:you\s+)?(?:not|didn'?t)|không\s+(?:được|nên)|không\s+muốn(?:\s+em)?|không|đừng(?:\s+(?:có|vội))?|cấm|khoan(?:\s+hãy)?|chưa(?:\s+(?:được|muốn|nên|vội))?)`;
+const BEFORE = String.raw`(?:(?:please|and|but|ok|okay|also|just|you|we|for\s+now|remember|và|nhưng|mà|vui\s+lòng|nhớ(?:\s+là)?|tạm\s+thời|hiện\s+tại|em|anh|tôi)\s+)*`;
+const TAIL = String.raw`(?:\s+(?:${THING}|${TO}|${SOFT}|yet|just|for(?:\s+(?:now|today|the\s+moment|this\s+(?:one|task)))?|at\s+all|gì(?:\s+cả)?|cả|vội|đã|nữa|lúc\s+này))*`;
+// What may still follow: the owner's reason, or a wait for the owner's own word. "until the tests pass" is neither.
+const WHY = String.raw`(?:\s+(?:(?:because|since|vì|để|i'll|i\s+will|let\s+me)|(?:until|till|before|unless)\s+(?:i|we)|without\s+my|(?:cho\s+(?:đến|tới)\s+khi|(?:đến|tới|trước|chừng\s+nào)\s+khi|khi)\s+(?:chưa\s+có\s+)?(?:anh|tôi|mình))(?![\p{L}]).*)?`;
+const DOING = String.raw`(?:run\s+|chạy\s+|ever\s+|tự\s+(?:ý\s+)?|the\s+|(?:make|create|do|cut|tạo|làm)\s+(?:a\s+|any\s+|the\s+)?)?`;
+const BAN = new RegExp(String.raw`^${BEFORE}(${NEG}|no)\s+${DOING}((?:${ANY})(?:${JOIN}(?:(?:${NEG})\s+)?(?:${ANY}))*)(${TAIL}${WHY})\s*$`, 'u');
+const NEGATED = new RegExp(String.raw`(?<![\p{L}])(?:${NEG}|without|no|not)(?![\p{L}])`, 'u');
+function banIn(clause) {
+  const m = BAN.exec(clause);
+  // "chưa commit" and "no commits yet" say how things are; "chưa commit vội" and "no commits please" ask for it.
+  if (!m || (m[1] === 'chưa' && !/(?:vội|nhé|nha)$/u.test(clause)) || (m[1] === 'no' && /^\s+yet$/.test(m[3]))) return null;
+  return m[2];
+}
+
+// An order or an offer: polite words, the effects, their object, and perhaps the condition it waits for ("when CI is green").
 const LIST = String.raw`(?:${ANY}|deploy)(?:(?:${JOIN}|\s+)(?:${ANY}|deploy))*`;
 const POLITE = String.raw`(?:can|could|would|will)\s+you|please|pls|nhờ|giúp`;
-const LEAD_YES = String.raw`(?:(?:${POLITE}|ok|okay|oke|yes|yep|sure|now|then|so|also|and|next|finally|just|go\s+ahead|you\s+(?:can|may|should)|you(?:'re|\s+are)\s+(?:allowed|free)\s+to|let'?s|let\s+us|i\s+(?:want|need)(?:\s+you)?\s+to|i(?:'d|\s+would)\s+like\s+you\s+to|i\s+(?:allow|approve|permit|authorize)(?:\s+you\s+to)?|feel\s+free\s+to|it(?:'s|\s+is)\s+(?:ok|okay|fine)\s+to|run|do|make|create|cut|start|a|the|hãy|giờ|bây\s+giờ|thì|xong|cứ|được|có\s+thể|cho\s+phép|cho|(?:anh|tôi|mình)\s+(?:muốn|cho\s+phép)|em|tiếp\s+tục|làm|chạy|anh|tôi|nhớ|vui\s+lòng|luôn|ừ|có|đúng|đồng\s+ý|full)\s+)*`;
-const NOUN = String.raw`(?:hooks?|notes?|logs?|history|messages?|msgs?|scripts?|guards?|gates?|steps?|workflows?|flow|errors?|fail(?:s|ed|ure|ures)?|bugs?|issues?|tests?|dates?|names?|notifications?|components?|inputs?|lists?|filters?|colou?rs?|buttons?|pages?|sections?|tables?|fields?|labels?|events?|endpoints?|queues?|arrays?|branch(?:es)?|process|checks?|code\s+review|is|was|are|were|has|had|bị|của|trước|cũ|lỗi|thế\s+nào|ra\s+sao|kiểu|này(?=\s+(?!đi|luôn|nhé|nha|lên|giúp)\p{L})|(?:xong\s+)?rồi(?:\s+(?:mà|à|hả|nhé))?\s*$)`;
-const ORDER = new RegExp(String.raw`^${LEAD_YES}(${LIST})(?![\p{L}\p{N}_-])(?!\s+${NOUN}(?![\p{L}]))`, 'u');
+const LEAD = String.raw`(?:(?:${POLITE}|ok|okay|oke|yes|yep|sure|now|then|so|also|and|next|finally|just|go\s+ahead|you\s+(?:can|may|should)|you(?:'re|\s+are)\s+(?:allowed|free)\s+to|let'?s|let\s+us|i\s+(?:want|need)(?:\s+you)?\s+to|i(?:'d|\s+would)\s+like\s+you\s+to|i\s+(?:allow|approve|permit|authorize)(?:\s+you\s+to)?|feel\s+free\s+to|it(?:'s|\s+is)\s+(?:ok|okay|fine)\s+to|run|do|make|create|cut|start|a|the|hãy|giờ|bây\s+giờ|thì|xong|cứ|được|có\s+thể|cho\s+phép|cho|(?:anh|tôi|mình)\s+(?:muốn|cho\s+phép)|em|tiếp\s+tục|làm|chạy|anh|tôi|nhớ|vui\s+lòng|luôn|ừ|có|đúng|đồng\s+ý|full)\s+)*`;
+const FILE = String.raw`(?:(?:in\s+|for\s+)?[\w@./-]*\w\.[a-z]\w{0,4})`;
+const BRANCH = String.raw`(?:(?:to|lên|vào)\s+(?:(?:the\s+)?(?:remote|origin|upstream)\s+)?(?:main|master|develop|dev|production|prod|staging|[\w.-]+\/[\w./-]+)(?:\s+branch)?|(?:origin|upstream)\s+[\w./-]+)`;
+const MESSAGE = String.raw`(?:with\s+(?:a\s+|the\s+|this\s+)?(?:commit\s+)?message(?![\p{L}]).*)`;
+const READY = String.raw`(?:(?:when|once|after|if|khi|sau\s+khi|nếu)\s+(?:(?:the|all|your)\s+)*(?:tests?|ci|builds?|checks?|suite|review|everything|it|you|that)(?:\s+(?:is|are|has|have|been|pass(?:es|ed)?|green|done|ok|finish(?:es|ed)?|succeeds?|works?|xong|đều|chạy|qua|run))+)`;
+const OBJECT = String.raw`(?:\s+(?:${BRANCH}|${THING}|${TO}|${SOFT}|${FILE}|${MESSAGE}|${READY}|đi|giúp|dùm|nào|lên|anh|tôi|as\s+well|too|directly|first))*`;
+const ORDER = new RegExp(String.raw`^(${LEAD})(${LIST})(${OBJECT})\s*$`, 'u');
+// "sửa xong thì commit luôn": Vietnamese puts the effect last, after what comes before it.
+const CLOSING = new RegExp(String.raw`(?<![\p{L}])(?:xong|rồi|thì|pass|xanh)\s+(${LIST})${OBJECT}\s*$`, 'u');
+const GRANTED = new RegExp(String.raw`^(${LIST})\s+(?:(?:is|are)\s+(?:now\s+)?(?:ok|okay|fine|allowed|approved)(?:\s+now)?|được\s+(?:rồi|luôn|nhé))(?:\s+(?:em|nhé|nha))*$`, 'u');
+const ONLY_THE = new RegExp(String.raw`^(?:a|an|the)\s+(?:${ANY}|deploy)$`, 'u');
+const ONLY_LIST = new RegExp(String.raw`^${LIST}$`, 'u');
 const POLITE_RE = new RegExp(String.raw`(?<![\p{L}])(?:${POLITE})(?![\p{L}])`, 'u');
-const CLOSING = new RegExp(String.raw`(?<![\p{L}\p{N}_-])(?<!(?:lỗi|bug|hook|sửa|xem(?:\s+lại)?|kiểm\s+tra|review)\s+)(${LIST})(?:\s+(?:code|it|lên\s+(?:main|npm|git|github)|hết))?\s+(?:đi|luôn|giúp|dùm|nào|nhé|nha|nghe)(?:\s+(?:em|anh|tôi|nhé|nha|nghe|luôn|đi))*$`, 'u');
-const GRANTED = new RegExp(String.raw`^(?:the\s+)?(${LIST})s?\s+(?:(?:is|are)\s+(?:now\s+)?(?:ok|okay|fine|allowed|approved)(?:\s+now)?|được\s+(?:rồi|luôn|nhé))(?:\s+(?:em|nhé|nha))*$`, 'u');
 // "publish when I say so" still waits; a question about the effect ("commit chưa") asks for nothing.
 const WAITS = /(?<![\p{L}])(?:when|once|after|until|unless|if)\s+(?:i|we)(?![\p{L}])|(?<![\p{L}])(?:khi|chờ|đợi|sau\s+khi)(?:\s+nào)?\s+(?:anh|tôi|mình)(?![\p{L}])/u;
 const ASKS = /(?<![\p{L}])(?:chưa|không|hả|à|sao)$/u;
-const ONLY_LIST = new RegExp(String.raw`^${LIST}$`, 'u');
-// A short answer to our own question lifts only what that question named.
+// Our own offer: "shall I …", "do you want me to …", "reply ok and I will …", "anh có muốn em …", "… được không".
+const OFFER = /^(?:(?:so|and|also|then|now|if\s+(?:so|yes)|or)\s+)*(?:(?:shall|should|may|can|could)\s+(?:i|we)(?:\s+(?:now|also|then|go\s+ahead\s+and|proceed\s+to|proceed\s+and))*|(?:do\s+you\s+want|would\s+you\s+like|want)\s+(?:me|us)\s+to|(?:is\s+it\s+)?(?:ok|okay|ready)(?:\s+for\s+me)?\s+to|(?:i|we)(?:'ll|\s+will|\s+can)(?:\s+(?:now|then))?|let\s+me|(?:anh|bạn)\s+(?:có\s+)?(?:muốn|cho\s+phép|đồng\s+ý)(?:\s+(?:cho\s+)?em)?|(?:có\s+)?cho(?:\s+phép)?\s+em|em\s+sẽ|em|có(?:\s+nên)?)\s+/u;
+const ASK_END = /\s+(?:(?:hay|or)\s+(?:không|chưa|not)|(?:được|có|luôn)\s+(?:không|chưa)|không|chưa|được\s+không\s+anh|hả|à|ạ)$/u;
+// A short answer to our own question lifts only what that question offered.
 const YES = /^(?:ok|okay|oke|yes|yep|sure|go ahead|do it|có|ừ|được|đồng ý|làm đi|cứ làm)(?:\s+(?:ok|em|anh|nhé|nha|đi|please|luôn|làm|đồng ý|do it|go ahead))*$/u;
 
-const plain = (text) => String(text ?? '').normalize('NFC').toLowerCase().replace(/’/g, "'")
+const plain = (text) => String(text ?? '').normalize('NFC').toLowerCase().replace(/’/g, "'").replace(/\((?:recommended|đề xuất|khuyên dùng)\)/gu, ' ')
   .replace(/```[^]*?```|~~~[^]*?~~~/g, ' ').replace(/^[ \t]*>.*$/gm, '').replace(/"[^"\n]*"|“[^”\n]*”/g, ' ').replace(/[`*_]/g, '');
-const tidy = (c) => c.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '').trim().replace(/[,.]+$/, '').trim();
-// -> [{text, asks}] ; `asks`: the sentence ended with a question mark
+const tidy = (c) => c.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '').trim().replace(/[,.]+$/, '').trim().replace(/\s+/g, ' ');
+// -> [{text, asks, title}] ; `asks`: the sentence ended with a question mark; `title`: a colon follows ("Release: the page …")
 const clausesOf = (text) => (plain(text).match(/[^\n;!?.:]+(?:[.:](?!\s|$)[^\n;!?.:]*)*[\n;!?.:]*/g) || [])
-  .flatMap((s) => { const asks = /\?/.test(s); return s.replace(/[\n;!?.:]+$/, '').split(/\s+(?:then|but|however|nhưng|sau đó)\s+|\s+rồi\s+(?!mà|à|hả|nhé|nha|thì|nên|sao|vẫn)/u).flatMap(splitCommas).map((t) => ({ text: tidy(t), asks })); })
+  .flatMap((s) => { const asks = /\?/.test(s); const title = /:\s*$/.test(s); return s.replace(/[\n;!?.:]+$/, '').split(/,?\s+(?:then|but|however|nhưng|sau đó)\s+|\s+rồi\s+(?!mà|à|hả|nhé|nha|thì|nên|sao|vẫn|em)/u).flatMap(splitCommas).map((t) => ({ text: tidy(t), asks, title })); })
   .filter((c) => c.text);
 // "do not commit, push or tag" is one prohibition; "fix it, do not commit" is an order and a prohibition.
 function splitCommas(clause) {
@@ -60,37 +83,37 @@ function splitCommas(clause) {
 // The prohibition a clause opens with, and what follows its comma: "do not push yet, I want to review first".
 const NARROWS = /^(?:until|till|unless|before|except|without|if|to|trừ|nếu|cho (?:đến|tới) khi)(?![\p{L}])/u;
 function banOf(clause) {
-  const whole = BAN.exec(clause);
-  if (whole) return { said: whole[1], rest: '' };
+  const whole = banIn(clause);
+  if (whole) return whole;
   for (let at = clause.lastIndexOf(','); at > 0; at = clause.lastIndexOf(',', at - 1)) {
-    const m = BAN.exec(clause.slice(0, at).trim());
+    const said = banIn(clause.slice(0, at).trim());
     const rest = clause.slice(at + 1).trim();
-    if (m) return NARROWS.test(rest) && !new RegExp(`^${WHY.slice(6, -2)}$`, 'u').test(rest) ? null : { said: m[1], rest };
+    if (said) return NARROWS.test(rest) && !new RegExp(`^${WHY.slice(6, -2)}$`, 'u').test(rest) ? null : said;
   }
   return null;
 }
 const effectsIn = (text) => EFFECT_RE.filter(([, re]) => re.test(text)).map(([effect]) => effect);
 // A release needs its commit, tag and push, so an order to release or publish allows them all.
-const ordered = (text) => (word('release|ship|deploy|publish|phát\\s+hành|xuất\\s+bản').test(text) ? EFFECTS : effectsIn(text));
+const ordered = (text) => (word('releas(?:e|ing)|ship(?:ping)?|deploy|publish(?:ing)?|phát\\s+hành|xuất\\s+bản').test(text) ? EFFECTS : effectsIn(text));
 function orderedEffects(clause, asks) {
   const out = [];
-  let negated = false;
+  let other = false; // an earlier part of the clause named an effect without asking for it, or waits: a bare "push" after it goes on with that
   for (const part of clause.split(/\s*,\s*|\s+(?:and|và|xong)\s+/u).map(tidy).filter(Boolean)) {
-    if (NEGATED.test(part)) { negated = true; continue; }
-    if ((negated && ONLY_LIST.test(part)) || WAITS.test(part) || ASKS.test(part)) continue;
-    const m = GRANTED.exec(part) || ORDER.exec(part) || CLOSING.exec(part);
-    if (m && (!asks || POLITE_RE.test(part))) out.push(...ordered(m[1]));
+    if (WAITS.test(part)) return out;
+    const m = !NEGATED.test(part) && !ASKS.test(part) && !ONLY_THE.test(part) && !(other && ONLY_LIST.test(part)) && (GRANTED.exec(part)?.[1] || ORDER.exec(part)?.[2] || CLOSING.exec(part)?.[1]);
+    if (!m) { other ||= NEGATED.test(part) || word(ANY).test(part); continue; }
+    if (!asks || POLITE_RE.test(part)) out.push(...ordered(m));
   }
   return out;
 }
 
-/** The effects the agent's own question names ("Shall I publish it now?"): what a bare "ok" to it allows. */
+/** The effects the agent's own question offers to do ("Shall I publish it now?"): what a bare "ok" to it allows. */
 export function askedEffects(agentText) {
   const all = clausesOf(agentText);
   const asked = all.some((c) => c.asks) ? all.filter((c) => c.asks) : all.slice(-1);
-  return [...new Set(asked.filter((c) => !NEGATED.test(c.text.replace(/\s+(?:hay\s+)?(?:không|chưa)$/u, ''))).flatMap((c) => ordered(c.text)))];
+  return [...new Set(asked.flatMap(({ text }) => orderedEffects(text.replace(ASK_END, '').split(/\s*,\s*|\s+(?:and|và)\s+/u).map((part) => part.replace(OFFER, '')).filter(Boolean).join(', '), false)))];
 }
-export const isBareYes = (text) => YES.test(plain(text).replace(/\((?:recommended|đề xuất|khuyên dùng)\)/gu, ' ').replace(/[\s.!,]+/g, ' ').trim());
+export const isBareYes = (text) => YES.test(plain(text).replace(/[\s.!,]+/g, ' ').trim());
 
 export function standingEffectBans(prompts = []) {
   const bans = {};
@@ -98,10 +121,10 @@ export function standingEffectBans(prompts = []) {
   for (const p of prompts || []) {
     if (!p || (p.origin !== 'user' && p.origin != null)) continue;
     if (isBareYes(p.text)) { lift(p.asked); continue; }
-    for (const { text: clause, asks } of clausesOf(p.text)) {
-      const ban = banOf(clause);
-      if (ban) for (const effect of effectsIn(ban.said)) bans[effect] = { promptId: p.promptId, text: clause.slice(0, 160), ts: p.ts ?? null };
-      else lift(orderedEffects(clause, asks));
+    for (const { text: clause, asks, title } of clausesOf(p.text)) {
+      const said = banOf(clause);
+      if (said) for (const effect of effectsIn(said)) bans[effect] = { promptId: p.promptId, text: clause.slice(0, 160), ts: p.ts ?? null };
+      else if (!title) lift(orderedEffects(clause, asks));
     }
   }
   return bans;
@@ -125,18 +148,98 @@ export function buttonAnswers(jsonl, since = 0) {
   return out;
 }
 
-// Quoted text is an argument, not a command; a listing or a dry run changes nothing. `sh -c "…"` runs its argument.
-export function commandEffects(command) {
-  const raw = String(command ?? '');
-  const text = /\b(?:ba|z|da)?sh\s+(?:-\w+\s+)*-\w*c\b|\beval\b/.test(raw) ? raw.replace(/['"]/g, ' ') : raw.replace(/'[^']*'|"(?:\\.|[^"\\])*"/g, ' Q ');
+// The simple commands of a shell text, as lists of words. A quoted text is one word; a comment, a here-document and what they
+// say is no command, except the here-document a shell reads as its script. `$(…)` holds commands of its own.
+function shellCommands(text) {
+  const all = []; let words = []; let cur = null; const docs = [];
+  const word_ = () => { if (cur !== null) { words.push(cur); cur = null; } };
+  const end = () => { word_(); if (words.length) all.push(words); words = []; };
+  const closing = (from) => { // index after the `)` that closes a `$(` opened before `from`
+    let depth = 1;
+    for (let i = from; i < text.length; i += 1) {
+      if (text[i] === '\\') i += 1;
+      else if (text[i] === "'") { const q = text.indexOf("'", i + 1); if (q < 0) return text.length; i = q; }
+      else if (text[i] === '(') depth += 1;
+      else if (text[i] === ')' && (depth -= 1) === 0) return i;
+    }
+    return text.length;
+  };
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '\\') { i += 1; if (text[i] !== '\n') cur = (cur ?? '') + (text[i] ?? ''); }
+    else if (ch === "'") { const q = text.indexOf("'", i + 1); const to = q < 0 ? text.length : q; cur = (cur ?? '') + text.slice(i + 1, to); i = to; }
+    else if (ch === '"') {
+      cur ??= '';
+      for (i += 1; i < text.length && text[i] !== '"'; i += 1) {
+        if (text[i] === '\\') { i += 1; cur += text[i] ?? ''; }
+        else if (text[i] === '$' && text[i + 1] === '(') { const to = closing(i + 2); all.push(...shellCommands(text.slice(i + 2, to))); i = to; }
+        else cur += text[i];
+      }
+    } else if (ch === '#' && cur === null) { while (i + 1 < text.length && text[i + 1] !== '\n') i += 1; }
+    else if (ch === '<' && /^<<-?\s*['"\\]?[\w.-]/.test(text.slice(i, i + 40))) {
+      const m = /^<<-?\s*(?:'([^']*)'|"([^"]*)"|\\?([\w.-]+))/.exec(text.slice(i));
+      word_();
+      if (m) { docs.push({ mark: m[1] ?? m[2] ?? m[3], words }); i += m[0].length - 1; }
+    } else if (ch === '\n') {
+      end();
+      while (docs.length) { // the bodies start on the next line, in order
+        const doc = docs.shift(); const lines = [];
+        while (i + 1 < text.length) {
+          const nl = text.indexOf('\n', i + 1); const line = text.slice(i + 1, nl < 0 ? text.length : nl);
+          i = nl < 0 ? text.length : nl;
+          if (line.trim() === doc.mark) break;
+          lines.push(line);
+        }
+        if (doc.words.length < 3 && SHELL.test(doc.words[0] ?? '')) all.push(...shellCommands(lines.join('\n')));
+      }
+    } else if (/[;|&()`]/.test(ch)) end();
+    else if (/\s/.test(ch)) word_();
+    else cur = (cur ?? '') + ch;
+  }
+  end();
+  return all;
+}
+const SHELL = /(?:^|\/)(?:ba|z|da|k)?sh$/;
+const SAYS = /^(?:echo|printf|cat|grep|rg|ag|sed|awk|less|head|tail|man|which|type|ls)$/;
+const ASKS_FIRST = /\bmission (?:guard|plan intent) /; // `ukit mission guard npm publish` asks whether it may
+const TOOL = /(?:^|\/)(?:git|npm|yarn|pnpm|gh)$/;
+/** The words after a tool's own options, e.g. `-C dir push origin` -> [push, origin]. `valued`: options that take the next word. */
+function afterOptions(words, valued) {
+  let i = 0;
+  while (i < words.length && words[i].startsWith('-')) i += valued.test(words[i]) ? 2 : 1;
+  return words.slice(i);
+}
+const GIT_VALUED = /^(?:-C|-c|--git-dir|--work-tree|--namespace|--exec-path|--super-prefix|--config-env)$/;
+const NPM_VALUED = /^(?:-C|-w|--workspace|--prefix|--dir|--cwd|--registry|--tag|--otp|--filter|-F|--access|--loglevel|--userconfig|--cache)$/;
+const GH_VALUED = /^(?:-R|--repo)$/;
+
+// A listing or a dry run changes nothing; `sh -c "…"` and `eval` run their argument.
+export function commandEffects(command, depth = 0) {
   const out = new Set();
-  for (const part of text.split(/&&|\|\||[;|\n&()]/)) {
-    if (/(?:^|\s)--(?:dry-run|help)\b/.test(part)) continue;
-    const git = /\bgit(?:\s+(?:-[Cc]\s+\S+|-\S+))*\s+(commit|push|tag)\b(.*)$/.exec(part);
-    if (git && !(git[1] === 'tag' && (/^\s*$/.test(git[2]) || /(?:^|\s)(?:-l|--list|-n\d*|--contains|--points-at|--sort\S*|-v|--verify)(?:\s|=|$)/.test(git[2])))) out.add(git[1]);
-    if (/\b(?:npm|yarn|pnpm)\s+(?:-\S+\s+(?:[^-\s]\S*\s+)?)*publish\b/.test(part)) out.add('publish');
-    if (/\bgh\s+release\s+create\b/.test(part)) { out.add('tag'); out.add('publish'); }
-    if (/\b(?:npm|yarn|pnpm)\s+version\s+(?:-\S+\s+)*[\w$]/.test(part) && !/--no-git-tag-version\b/.test(part)) { out.add('commit'); out.add('tag'); }
+  for (const words of shellCommands(String(command ?? ''))) {
+    const first = words.find((w) => !/^\w+=/.test(w)) ?? '';
+    if (SAYS.test(first) || ASKS_FIRST.test(words.join(' '))) continue;
+    const script = words.findIndex((w) => SHELL.test(w)) >= 0 ? words[words.findIndex((w, i) => i > 0 && /^-\w*c$/.test(w)) + 1] : null;
+    if (depth < 3 && script && SHELL.test(words.slice(0, words.indexOf(script)).find((w) => SHELL.test(w)) ?? '')) { for (const e of commandEffects(script, depth + 1)) out.add(e); continue; }
+    if (depth < 3 && first === 'eval') { for (const e of commandEffects(words.slice(words.indexOf('eval') + 1).join(' '), depth + 1)) out.add(e); continue; }
+    const at = words.findIndex((w) => TOOL.test(w));
+    if (at < 0 || words.some((w) => /^--(?:dry-run|help)$/.test(w))) continue;
+    const tool = words[at].replace(/^.*\//, '');
+    if (tool === 'git') {
+      const [sub, ...rest] = afterOptions(words.slice(at + 1), GIT_VALUED);
+      if (sub === 'commit' || (sub === 'push' && !rest.includes('-n'))) out.add(sub);
+      if (sub === 'tag' && rest.length && !rest.some((w) => /^(?:-l|--list|-n\d*|--contains|--points-at|--sort.*|-v|--verify)$/.test(w))) out.add('tag');
+    } else if (tool === 'gh') {
+      const rest = afterOptions(words.slice(at + 1), GH_VALUED);
+      if (rest[0] === 'release' && afterOptions(rest.slice(1), GH_VALUED)[0] === 'create') { out.add('tag'); out.add('publish'); }
+    } else {
+      let rest = afterOptions(words.slice(at + 1), NPM_VALUED);
+      if (rest[0] === 'workspace') rest = afterOptions(rest.slice(2), NPM_VALUED);
+      if (rest[0] === 'npm') rest = afterOptions(rest.slice(1), NPM_VALUED);
+      if (rest[0] === 'publish') out.add('publish');
+      const bump = rest.slice(1).some((w) => !w.startsWith('-') || (tool === 'yarn' && /^--(?:major|minor|patch|premajor|preminor|prepatch|prerelease|new-version)/.test(w)));
+      if (rest[0] === 'version' && bump && !rest.includes('--no-git-tag-version')) { out.add('commit'); out.add('tag'); }
+    }
   }
   return [...out];
 }

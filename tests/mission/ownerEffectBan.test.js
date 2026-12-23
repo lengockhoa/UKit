@@ -8,6 +8,7 @@ import { runHook as capture } from '../../template_project/.claude/hooks/mission
 import { runHook as gate } from '../../template_project/.claude/hooks/owner-stop-gate.mjs';
 import { runToolCall } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 import { askedEffects, bannedEffect, buttonAnswers, commandEffects, isBareYes, standingEffectBans } from '../../template_project/.claude/ukit/runtime/mission/effect-ban.mjs';
+import { intendMutation, ownerEffectBans } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { installed } from '../trace/b48/_l3-installed.js';
 
 const bans = (...texts) => Object.keys(standingEffectBans(texts.map((text, i) => ({ promptId: `P-${i + 1}`, origin: 'user', ...(typeof text === 'string' ? { text } : text) })))).sort();
@@ -48,12 +49,17 @@ describe('standingEffectBans', () => {
     ['Do not push yet because CI is red', 'push'], ['Do not publish, until I approve', 'publish'], ['khoan hãy commit', 'commit'],
     ["I don't want you to publish yet", 'publish'], ["Do not commit and do not push", 'commit,push'],
     ['Do not publish. Update the release notes.', 'publish'], ['Fix a.js and b.js, but please do not commit yet.', 'commit'],
+    ['Do not publish this version.', 'publish'], ['do not publish 5.2.85', 'publish'], ['do not push my changes', 'push'], ['do not commit these files', 'commit'],
+    ["please don't push to the remote yet", 'push'], ['đừng publish bản này', 'publish'], ['chưa commit vội', 'commit'], ['anh chưa muốn publish', 'publish'],
+    ['No commits please', 'commit'], ['no push for now', 'push'], ['hold off pushing', 'push'], ['You should not push', 'push'], ['Don’t push', 'push'],
+    ['Hold the release', 'publish'], ['never publish without my approval', 'publish'], ["I'd rather you not publish", 'publish'], ['không commit gì cả', 'commit'],
   ], (text, want) => expect(bans(text).join()).toBe(want));
   table('not a restriction: %s', [
     'không cần publish', "Don't push to main", 'Do not publish until the tests pass', 'dùng npm publish', 'đúng, commit đi', 'Never force-push',
     'Do not push without asking', 'do not commit secrets', 'Explain why "do not publish" fails', 'Do not publish, until the tests pass',
     'do not release the lock', 'không push được, xem giúp anh', 'do not commit the .env file', 'anh push rồi mà', 'không commit được',
     'Do not tag users in comments',
+    'chưa commit', 'no commits yet', 'cannot commit', 'stop pushing notifications',
   ], (text) => expect(bans(text)).toEqual([]));
   table('mentioning an effect is not asking for it: %s', [
     'ok', 'ừ', 'review the last commit and explain it', 'the git push hook is slow, profile it', 'Update the release notes.', 'did you publish?',
@@ -62,11 +68,15 @@ describe('standingEffectBans', () => {
     'publish thế nào?', 'add a tag filter', 'do not run tests, commit or push', 'I will push it myself', 'should we publish?', 'để anh commit',
     'commit này bị sai', 'release notes thiếu phần này', 'xem lại commit đi', 'Then review the commit', 'create a commit button',
     'describe the release process', 'fix lỗi publish nhé',
+    'release the lock after writing', 'Release the file handle in close()', 'ship the fix for the login bug in the form', 'run the release verification',
+    'Push the item onto the stack in parser.js', 'please push back on this design', 'commit 3e655b71d broke the tests, find why',
+    'tag the user in the comment component', 'when I say so, publish', 'push code lên thì lỗi', 'fix it, then push the button', 'Release: fix the page',
   ], (text) => expect(bans(ALL, text)).toEqual(EVERY));
   table('asking for the release lifts all: %s', [
     'publish it', 'ship it', 'phát hành luôn', 'Now publish it to npm.', 'ok release đi', 'Go ahead and publish', 'làm release đi',
     'can you publish it now?', 'You can publish now', 'publish is fine now', 'Bump the version and publish', 'deploy it',
     'sửa xong thì phát hành luôn nhé', 'cho phép phát hành', 'anh muốn release bản này', 'publish được rồi em', 'create the release', 'please ship',
+    'publish 5.2.85', 'publish bản này đi em', 'release it once the tests pass',
   ], (text) => expect(bans(ALL, text)).toEqual([]));
   table('asking for the commit lifts only that: %s', [
     'commit đi', 'commit it', 'ok, commit', 'Fix it and commit', 'sửa xong commit luôn', 'Commit when tests pass', 'em commit giúp anh nhé',
@@ -76,6 +86,9 @@ describe('standingEffectBans', () => {
   table('what a question of the agent asks for: %s', [
     ['Shall I publish it now?', 'commit,publish,push,tag'], ['Also update the docs? I did not publish.', ''], ['Anh có muốn em commit luôn không?', 'commit'],
     ['Xong. Commit và push nhé?', 'commit,push'], ['Reply ok and I will push.', 'push'], ['Docs are done.', ''],
+    ['Do you want me to push it to origin now?', 'push'], ['Có cho em phát hành không?', 'commit,publish,push,tag'],
+    ...['Should I write the release notes first?', 'Do you want me to hold the release?', 'Do you want me to fix the publish script test?',
+      'Do you want me to review the last commit?', 'Should I wait before I publish?', 'Anh có muốn em xem lại commit không?'].map((q) => [q, '']),
   ], (text, want) => expect(askedEffects(text).sort().join()).toBe(want));
   it('a yes is a yes only when it is nothing else', () => {
     expect(['ok', 'Có (Đề xuất)', 'yes'].every(isBareYes)).toBe(true);
@@ -86,6 +99,10 @@ describe('standingEffectBans', () => {
     ['git log --grep "git commit"', []], ['git tag -l "v*"', []], ['npm publish --dry-run', []], ['git tag v1', ['tag']],
     ['npm publish --dry-run && npm publish', ['publish']], ['git add . && git commit -m "x; git push"', ['commit']], ['bash -c "git push"', ['push']],
     ['gh release create v1', ['tag', 'publish']], ['npm version patch', ['commit', 'tag']], ['npm version --no-git-tag-version patch', []], ['npm version', []],
+    ['git -c user.name="x" commit -m y', ['commit']], ['git --work-tree /x push', ['push']], ['git -C /a\\ b push', ['push']], ['yarn version --patch', ['commit', 'tag']],
+    ['git \\\n  push', ['push']], ["cat > notes.md <<'EOF'\ngit push\nnpm publish\nEOF\nls", []], ['# git push\nls', []], ["sh <<'E'\ngit push\nE", ['push']],
+    ["git commit -m \"$(cat <<'EOF'\nnpm publish was failing\nEOF\n)\"", ['commit']], ['echo "$(git push)"', ['push']], ['yarn npm publish', ['publish']],
+    ['ukit mission guard npm publish', []], ['ukit mission guard npm publish && npm publish', ['publish']], ['echo x | xargs git push', ['push']], ['git stash push', []],
   ])('commandEffects: %s', (command, want) => expect(commandEffects(command)).toEqual(want));
 });
 
@@ -118,6 +135,21 @@ describe('before the command runs', () => {
     expect(denied(await run('git push'))).toBe(true);
     answer('Push to origin now?', 'Yes (Recommended)');
     expect(denied(await run('git push'))).toBe(false);
+  });
+
+  it('the guard and the intent know an answer the hook saw, whether it was for the guard or the command itself', async () => {
+    const { missionId } = JSON.parse(fs.readFileSync(path.join(root, '.ukit/storage/mission/active.json'), 'utf8')).sessions.s1;
+    const bansNow = () => Object.keys(ownerEffectBans(root, missionId));
+    row({ type: 'user', timestamp: new Date().toISOString(), toolUseResult: { questions: [{ question: 'What next?' }], answers: { 'What next?': 'Commit and push (Recommended)' } } });
+    expect(bansNow()).toEqual(['push']);
+    expect(denied(await run('ukit mission guard git push'))).toBe(false);
+    expect(bansNow()).toEqual([]);
+    expect(await intendMutation({ projectRoot: root, missionId, id: 'p-1', action: 'git push' })).toMatchObject({ ok: true });
+    await say('Do not push.');
+    expect(bansNow()).toEqual(['push']);
+    expect(denied(await run('ukit mission guard git push'))).toBe(false);
+    expect(denied(await run('ukit mission guard git push && git push'))).toBe(true);
+    expect(await intendMutation({ projectRoot: root, missionId, id: 'p-2', action: 'git push' })).toMatchObject({ ok: false, reason: 'owner-prohibited' });
   });
 
   it('a typed yes counts for the question the agent asked last', async () => {

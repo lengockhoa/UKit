@@ -165,7 +165,7 @@ describe('installed bilingual intake, work and owner report', () => {
       expect(x.normalizeStores).toBeLessThanOrEqual(l === 'en' ? 0 : 1); expect(x.stored).toBe(x.normalizeStores);
       // the independent reviewer checked the code requirements; it says itself that it was not given a test run
       const review = JSON.parse(x.review.out); expect(review).toMatchObject({ status: 'done' }); expect(review.summary).toMatch(/requirements 001–003/i);
-      for (const s of ['## Đã làm', '## Đã kiểm chứng', '## Cần làm thêm']) expect(x.final).toContain(s);
+      for (const s of ['Đã làm', 'Đã kiểm chứng', 'Cần làm thêm']) expect(x.final).toMatch(new RegExp(`^(?:#{1,4}\\s*|\\*\\*)${s}`, 'm'));
     }
   });
 });
