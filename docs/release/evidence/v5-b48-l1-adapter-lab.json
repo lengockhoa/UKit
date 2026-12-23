@@ -196,7 +196,7 @@
    "date": "2026-12-23",
    "platform": "darwin-arm64",
    "adapter": "vitest",
-   "adapterHash": "c983353fe7ff3d50d679be6095ef0661dd337ae3d581c75a27f6db97a2470922",
+   "adapterHash": "5c3af4aaa20515203500c6d767cf1b28cfddb530d1a9c277ef5a8bc70a041b5e",
    "frameworkVersion": "2.1.9",
    "facts": {
     "discovered": true,
@@ -486,7 +486,7 @@
    "repository": "https://github.com/unjs/ufo",
    "commit": "f06c800d0c59f2a4a1b9ba65eb6cb61a84419be6",
    "frameworkVersion": "4.1.5",
-   "adapterHash": "c983353fe7ff3d50d679be6095ef0661dd337ae3d581c75a27f6db97a2470922",
+   "adapterHash": "5c3af4aaa20515203500c6d767cf1b28cfddb530d1a9c277ef5a8bc70a041b5e",
    "adapter": "vitest",
    "command": "npx vitest run",
    "own": {
