@@ -512,7 +512,12 @@
     "r499": "test:tests/trace/b48/l2-language.test.js#UVE-P2:L386 UVE-P2:L387 UVE-P2:L388 every host let the engine find the change, its impact and the tests it needs, on its own",
     "r500": "test:tests/trace/b48/l2-language.test.js#UVE-P2:L391 UVE-P2:L393 every host executed what the engine called mandatory, and the last such run passed",
     "r501": "test:tests/trace/b48/l2-language.test.js#UVE-P2:L394 every host ended with a result for the user: the cause, the correction and what was checked, without words of the stop check",
-    "r502": "test:tests/trace/b48/l2-parent-obligations.test.js#UVE-P2:L518 all seventeen areas have a test file that the release suite runs and that passed in the recorded run"
+    "r502": "test:tests/trace/b48/l2-parent-obligations.test.js#UVE-P2:L518 all seventeen areas have a test file that the release suite runs and that passed in the recorded run",
+    "r503": "doc:docs/design/UVE-KERNEL-DECISIONS.md",
+    "r504": "test:tests/trace/b48/l1-kernel-division.test.js#UVE:507 UVE-P2:L683 dependency closure",
+    "r505": "test:tests/trace/b48/l1-kernel-division.test.js#UVE:507 UVE-P2:L683 reverse dependencies",
+    "r506": "test:tests/trace/b48/l1-kernel-division.test.js#UVE:507 UVE-P2:L683 selection",
+    "r507": "test:tests/trace/b48/l1-kernel-division.test.js#UVE:507 UVE-P2:L683 without a native answer to"
   },
   "requirements": [
     {"id":"L001","textSha":"260a98bfd8226521","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — Section heading; no obligation of its own. (\"# UKit V5 — CAPABILITY 21\")"},
@@ -1197,7 +1202,7 @@
     {"id":"L680","textSha":"245387834e165aa6","status":"done","evidence":["r16","r7","r364","r1"],"gap":""},
     {"id":"L681","textSha":"478225f264c0d51b","status":"done","evidence":["r365","r366","r151","r1"],"gap":""},
     {"id":"L682","textSha":"2b7d3f13bbab2f76","status":"done","evidence":["r471","r1"],"gap":""},
-    {"id":"L683","textSha":"b912b2c95ad78208","status":"partial","evidence":["r1"],"gap":"Dependency closure, reverse dependencies, impact, selection, reuse, scheduling and execution are computed by the Rust program; reading one source file into import rows is the evidence of its language adapter (docs/design/UVE-KERNEL-DECISIONS.md, tests/trace/b48/l1-kernel-division.test.js). The native programs shipped in prebuilds/ are still built from the source before `closure`; close with that test once they are renewed."},
+    {"id":"L683","textSha":"b912b2c95ad78208","status":"done","evidence":["r503","r504","r505","r506","r507","r1"],"gap":""},
     {"id":"L684","textSha":"749062c2ede6d707","status":"done","evidence":["r367","r368","r369","r1"],"gap":""},
     {"id":"L685","textSha":"728330d677928c4e","status":"done","evidence":["r466","r468","r469","r1"],"gap":""},
     {"id":"L686","textSha":"83f59b81e075f7eb","status":"done","evidence":["r370","r371","r372","r1"],"gap":""},

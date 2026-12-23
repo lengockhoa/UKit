@@ -13,6 +13,7 @@ import { summarize, summarizeBeside, tape } from './l5-native-ab.mjs';
 const DIR = path.join(REPO, 'docs/release/evidence');
 const EXPECTED = readJson(path.join(DIR, 'v5-b48-l5-native-ab-expected.json'));
 const E = readJson(path.join(DIR, 'v5-b48-l5-native-ab.json'));
+const NOW = readJson(path.join(DIR, 'v5-b48-l5-native-ab-current.json')); // the same comparison with the program that ships now
 const verdicts = (runs) => {
   const wins = (s) => s.medians.native.wallMs < s.medians.js.wallMs && s.nativeLessCpuPairs > s.pairs / 2;
   const cold = summarize(runs.cold.samples); const warm = summarize(runs.warm.samples); const near = summarizeBeside(runs.neighbour.samples);
@@ -53,7 +54,14 @@ describe('b48 l5: the recorded comparison', () => {
     expect(s.sameJobResult).toBe(true); expect(s.sameIndex).toBe(true); expect(s.jobMs.native).toBeLessThanOrEqual(s.jobMs.js * 1.1); expect(s.indexMs.native).toBeLessThan(s.indexMs.js);
     // the operation itself is named: what ran, with which binary, and that binary is the one checked separately on this platform
     expect(E.candidate.native).toMatchObject({ source: 'installed', version: '5.2.84' });
-    expect(fs.readFileSync(path.join(DIR, 'v5-b48-l5-platform-cells.json'), 'utf8')).toContain(`darwin-arm64 node v22.22.1 package c941378c533f binary ${E.candidate.native.sha256.slice(0, 12)}`);
+    // the program changed since: the comparison was repeated with the shipped one, under the expectations written before both
+    expect(NOW.expectations).toEqual(E.expectations); expect(Date.parse(NOW.expectations.committedAt)).toBeLessThan(Date.parse(NOW.fresh.cold.startedAt));
+    expect([summarize(NOW.fresh.cold.samples).pairs, summarize(NOW.fresh.warm.samples).pairs, summarizeBeside(NOW.fresh.neighbour.samples).rounds]).toEqual([10, 10, 45]);
+    // two runs without the thread bound missed the neighbour limit; they stay on record
+    const missed = readJson(path.join(REPO, NOW.earlierMisses)).runs.map((r) => summarizeBeside(r.record.samples)); expect(missed.map((m) => [m.rounds, m.jobMs.native > m.jobMs.js * 1.1])).toEqual([[9, true], [45, true]]);
+    expect(verdicts(NOW.fresh)).toEqual({ cold: true, warm: true, outcome: true, neighbour: true }); expect(NOW.candidate.native.source).toBe('installed');
+    expect(NOW.candidate.native.sha256).toBe(sha256(path.join(REPO, 'prebuilds/darwin-arm64/ukit-native')));
+    expect(fs.readFileSync(path.join(DIR, 'v5-b48-l5-platform-cells.json'), 'utf8')).toContain(`darwin-arm64 node v22.22.1 package ${NOW.candidate.package.sha256.slice(0, 12)} binary ${NOW.candidate.native.sha256.slice(0, 12)}`);
     expect(E.fresh.commands).toHaveLength(3); for (const c of E.fresh.commands) expect(c).toMatch(/^node l5-native-ab\.mjs <project> \d+/);
   });
 
