@@ -7,7 +7,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BASIC, makeProject, nativeProvesAll, universeOf } from '../helpers/uveFixture.mjs';
-import { resolveHostBinary } from '../native/helpers/hostBinary.js';
+import { deliverBinary, resolveHostBinary } from '../native/helpers/hostBinary.js';
 
 const INDEX = path.resolve('template_project/.claude/ukit/index'); const BIN = resolveHostBinary(); const DECISIONS = ['impact', 'hash', 'select', 'schedule', 'judge'];
 const KEYS = ['HOME', 'USERPROFILE', 'UKIT_NATIVE', 'UKIT_NATIVE_BIN']; const had = Object.fromEntries(KEYS.map((k) => [k, process.env[k]])); let base;
@@ -38,7 +38,7 @@ async function kernelViolations(dir, bin) {
 /** The shipped modules with one of them changed the way a violating architecture would write it. */
 function variant(name, file, from, to) {
   const dir = path.join(base, name, 'index'); fs.cpSync(path.dirname(INDEX), path.dirname(dir), { recursive: true, filter: (f) => !f.includes(`${path.sep}native${path.sep}`) });
-  const at = path.join(dir, file); const text = fs.readFileSync(at, 'utf8'); expect(text.split(from).length, `${name}: the changed line exists once`).toBe(2); fs.writeFileSync(at, text.replace(from, to)); return dir;
+  deliverBinary(path.dirname(dir), BIN); const at = path.join(dir, file); const text = fs.readFileSync(at, 'utf8'); expect(text.split(from).length, `${name}: the changed line exists once`).toBe(2); fs.writeFileSync(at, text.replace(from, to)); return dir;
 }
 
 describe.skipIf(!BIN)('Capability #21: one canonical kernel', () => {
@@ -51,7 +51,7 @@ describe.skipIf(!BIN)('Capability #21: one canonical kernel', () => {
 
   it.each([
     ['a selector in the planner', 'uve.mjs', "const noSelector = (why) => ({ status: 'required',", "const noSelector = (why) => ({ status: 'unaffected',", 'a second selector leaves tests out when the kernel does not answer'],
-    ['a planner that does not ask', 'uve.mjs', "const r = runNativeOpSync('select', request, { timeoutMs: 20_000, env: nativeEnv(root) });", "const r = { ok: false, reason: 'own-rules' };", 'the selection does not come from the kernel'],
+    ['a planner that does not ask', 'uve.mjs', "const r = nativeIsOurs({ env }) ? runNativeOpSync('select', request, { timeoutMs: 20_000, env }) : { ok: false, reason: NOT_OURS };", "const r = { ok: false, reason: 'own-rules' };", 'the selection does not come from the kernel'],
     ['a scheduler in the runner', 'test-batches.mjs', 'if (r.ok) {\n      const idsOf', 'if (!r.ok) {\n      const idsOf', 'the run does not execute the batches of the kernel'],
     ['a verdict in the runner', 'test-batches.mjs', 'const v = r.ok ? r.value : null;', 'const v = null;', 'the verdict of the kernel does not decide the run'],
   ])('UVE:530 the gate rejects %s', async (name, file, from, to, violation) => {
