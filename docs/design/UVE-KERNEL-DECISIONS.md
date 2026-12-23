@@ -116,12 +116,31 @@ changed files and limits and reads the verdict; it cannot set one.
 | Dependency computation | import and test rows: the JavaScript index build (native discovery, hashing and comment stripping); reverse dependencies and closure: `impact`, `select` | parsing source into import rows |
 | Impact selection | `impact`, `select` | nothing; without the kernel everything runs |
 | Caching | `select` decides whether a stored pass counts | the evidence key of a test and writing the record |
-| Scheduling | `schedule` | starting the next batch when a slot is free, and its memory check at that moment |
-| Execution coordination | JavaScript (`test-batches.mjs`) | starting, watching, cancelling and repeating test processes |
-| Evidence aggregation | `judge` | reading the reporter files and writing the summary |
+| Scheduling | `schedule` divides the files into batches, `execute` starts the next one when a slot, its exclusive resources and the free memory allow it | the machine-wide slot a run waits for before it starts |
+| Execution coordination | `execute` starts, watches, times out, cancels and repeats the test processes and ends their trees | the command line of a framework (its adapter) and reading its report |
+| Evidence aggregation | `judge` counts the results, gives the verdict and names each file whose pass may be stored | reading the reporter files, writing the summary and the records of the files `judge` named |
 
-The primary controller of a run is therefore still JavaScript. That is a limit of the present state, not a decision by the owner
-to replace the Rust controller UVE:501 asks for.
+The native program is therefore the controller of a run on every platform it is delivered for. The JavaScript loop in
+`test-batches.mjs` runs only where there is no such program, or it is switched off (`UKIT_NATIVE=0`), older than the op, or not the
+one delivered with the engine; `summary.execution` names which of the two ran and why. Both give the same verdicts
+(`tests/trace/b48/l1-native-executor.test.js` compares them over every way a batch can end).
+
+### How `execute` works
+- **One session.** The request holds the batches, the limits and the rules for shared state. For each process the program asks
+  for the command (`need`), and the caller answers with program, arguments, folder, changed environment, log file and time
+  limits. After the process ended the caller reads the framework's report and answers what it says. The program decides
+  everything else: order, side by side or not, time limits, repetition, early end. No shell is used and no message repeats the environment.
+- **Trees.** Unix: every process leads a group of its own. Windows: every process is put in a job object before its first
+  instruction runs, and closing the job ends what is in it. A leftover process is ended with its batch.
+- **Ends.** Cancel line, SIGINT/SIGTERM/SIGHUP to the program, time limit: first a request to end, then the kill. When the caller
+  dies its pipe closes and the program ends every tree at once. When the program itself dies, the caller ends the trees it was
+  told about and the run is incomplete; it is never repeated another way.
+- **Not covered:** on Unix, caller and program killed in the same instant leave the running batch behind until its own end.
+- **Windows limits.** A run inside a job (a CI agent, a container) reads its memory, process, affinity and CPU limits and lowers
+  the workers and the batches side by side to fit, never below one. Where the outer job forbids a nested one the tree is ended
+  by `taskkill` and the run goes on.
+- **Side by side.** `parallelBatches` in `.ukit/storage/test-batches.json` (default 1). Two batches that name the same exclusive
+  resource never overlap. With a machine-wide worker lease it stays 1. The JavaScript loop always runs one at a time.
 
 ## Digest and message formats (measured 2026-12-23)
 Raw data: `docs/release/evidence/v5-b48-l1-digest-and-ipc-formats.json` (`tests/native/format-probe <dir>`, not shipped) and
@@ -163,9 +182,10 @@ process. The program needs no Node headers or ABI and serves every caller the sa
   changed module (worst case), not the real distribution.
 - Progress frames: protocol and bridge support them, but `impact` currently emits a single `hash` progress frame only.
 - v2 cancellation is a stdin `cancel` line + SIGKILL of the process group after a grace period; no ack frame yet.
-- K5 (worker protocol/isolation): done since this list was written. The kernel starts no test process; its plan and its commit are
-  the two ends of the exchange with the test adapters. Contract and tests: `docs/release/uve-isolation.md`.
-- The kernel does not talk to test workers; the worker protocol (`uve-worker-protocol.mjs`) is JavaScript on both ends.
+- K5 (worker protocol/isolation): done since this list was written. The kernel starts and ends the test processes (`execute`); what a
+  process reports is still read by the framework adapter. Contract and tests: `docs/release/uve-isolation.md`.
+- The worker protocol (`uve-worker-protocol.mjs`) is JavaScript on both ends.
+- `execute` was built for all targets; it was run here on macOS arm64 only.
 
 ## Syntax tree or pattern scanner for imports (2026-12-23, UVE:122, UVE:562)
 

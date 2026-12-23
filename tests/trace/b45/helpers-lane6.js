@@ -690,7 +690,7 @@ const buildRecord = async () => {
     operation: { ops: rec.loader.nativeOps, unknownOpRefusal: report1.malformedRequest.native.unknownOp, nativeRespOk: nativeResp.ok },
   };
   must(rec.limits.owner.strayWrites.length === 0, 'the install write scope stays inside .claude/ukit/native');
-  must(JSON.stringify(rec.limits.operation.ops) === JSON.stringify(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge']), `the operation surface is the shipped contract (${JSON.stringify(rec.limits.operation.ops)})`);
+  must(JSON.stringify(rec.limits.operation.ops) === JSON.stringify(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute']), `the operation surface is the shipped contract (${JSON.stringify(rec.limits.operation.ops)})`);
 
   return rec;
 };

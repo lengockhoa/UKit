@@ -6560,7 +6560,7 @@
       "evidence": [
         "r2"
       ],
-      "gap": "The Rust program selects, schedules and judges every run, one request each. The controller that starts, times out, cancels and retries processes is test-batches.mjs in JavaScript; no later mandate replaces the requirement."
+      "gap": "The native operation `execute` starts, limits, times out, cancels, ends and repeats the batches of a run (tests/trace/b48/l1-native-executor.test.js, l1-native-execute-op.test.js), tried with a local build on macOS; the native programs shipped in prebuilds/ are still built from the source before `execute`; close with the tests named here once they are renewed."
     },
     {
       "id": "502",
@@ -6592,7 +6592,7 @@
       "evidence": [
         "r2"
       ],
-      "gap": "The Rust program is the authority for which tests run, in which batches, and what the run is worth (l1-select-native, l1-schedule-native, l1-judge-native). Starting, timing out, cancelling and retrying processes is decided in test-batches.mjs (UVE:501), so it is not the whole execution authority."
+      "gap": "Which tests run, in which batches, how they run and what the run is worth are decided in the Rust program (`select`, `schedule`, `execute`, `judge`); the native programs shipped in prebuilds/ are still built from the source before `execute`; close with the tests named here once they are renewed."
     },
     {
       "id": "505",
@@ -6622,7 +6622,7 @@
       "evidence": [
         "r2"
       ],
-      "gap": "In Rust: impact, caching (the store is read and every stored pass is authorized there), scheduling, and the decision on evidence (verdict, counts, receipt per file). In JavaScript: the execution controller, and the writing of evidence. Graph construction is JavaScript as well."
+      "gap": "In Rust: impact propagation, caching decisions, scheduling, execution coordination, and which files a run is evidence for (JavaScript stores what was decided). Not in Rust: reading the imports of a source file, the first step of dependency computation. Also the native programs shipped in prebuilds/ are still built from the source before `execute`; close with the tests named here once they are renewed."
     },
     {
       "id": "508",
@@ -8586,7 +8586,7 @@
       "evidence": [
         "r14"
       ],
-      "gap": "Windows job objects are neither read nor handled, and nothing was observed on Windows."
+      "gap": "The native operation `execute` puts each batch into its own job object that ends with the program, and lowers the parallelism to the limits of an enclosing job (native/crates/ukit-core/src/process.rs). It is compile-checked for both Windows targets; no run on Windows has been observed."
     },
     {
       "id": "692",

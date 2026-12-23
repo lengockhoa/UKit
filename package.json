@@ -39,6 +39,7 @@
     "!scripts/audit/unused-exports.mjs",
     "!scripts/e2e/lib/**",
     "!scripts/e2e/v5-*.mjs",
+    "!scripts/e2e/uve-migration.mjs",
     "!scripts/native/build-all-local.mjs",
     "!src/index/importResolution.js",
     "!scripts/audit/twin-trace.mjs",

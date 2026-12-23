@@ -552,6 +552,8 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // pre-existing: SMB/network-copy temp files must never ship
     '!template_project/**/.smbdelete*',
     '!template_project/.smbdelete*',
+    // maintainer-only migration trial: its import scripts/e2e/lib/update-world.mjs is not packaged, so the script cannot run from a package
+    '!scripts/e2e/uve-migration.mjs',
     // Generated runtime state from the maintainer checkout's own template_project
     // sandbox (session route state, hook-latency transcripts, observability
     // segments). Consumers must seed a clean install and generate their own

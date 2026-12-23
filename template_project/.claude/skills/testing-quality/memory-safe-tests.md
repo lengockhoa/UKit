@@ -92,8 +92,8 @@ Options: `--framework pytest|vitest|jest`, `--batch-files N` (default 10), `--ba
 
 Guarantees:
 - Native discovery (pytest `--collect-only` node ids, `vitest list`, `jest --listTests`); batches are whole
-  files sorted deterministically; no name-regex filtering. One batch at a time, one fresh process each, no
-  parallel workers added; leftover child processes of a batch are reaped before the next one.
+  files sorted deterministically; no name-regex filtering. One batch at a time unless the project sets
+  `"parallelBatches": N`, one fresh process each, no parallel workers added; leftover child processes of a batch are reaped before the next one.
 - Every file runs. RAM thresholds only **flag** heavy batches; they never skip, filter or kill tests.
 - Low memory before a batch → bounded wait (2 min), then the run stops as `INCOMPLETE` (never green).
 - Verdicts / exit codes: `PASS` 0 · `FAIL` 1 (test failures/errors, file import errors) · `INCOMPLETE` 2

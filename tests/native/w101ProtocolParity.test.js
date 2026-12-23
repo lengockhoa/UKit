@@ -53,7 +53,7 @@ describe('JS loader constants mirror the Rust protocol source', () => {
     expect(ws).toContain('"crates/ukit-native"');
     expect(fs.readFileSync(path.join(root, 'native/crates/ukit-native/Cargo.toml'), 'utf8')).toMatch(/ukit-core\s*=\s*\{\s*path\s*=\s*"\.\.\/ukit-core"/);
     const main = fs.readFileSync(path.join(root, 'native/crates/ukit-native/src/main.rs'), 'utf8');
-    expect(main).toContain('ukit_core::handle_request_ctx');
+    expect(main).toContain('ukit_core::handle_session');
     expect(main).toContain('ukit_core::protocol::handshake');
   });
 });

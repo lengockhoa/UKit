@@ -118,6 +118,8 @@ jobs:
             tests/native/w59WinPersistence.test.js \
             tests/index/uve/w59WinCoordinator.test.js \
             tests/scripts/w59WinAdapters.test.js \
+            tests/trace/b48/l1-native-executor.test.js \
+            tests/trace/b48/l1-native-execute-op.test.js \
             -t '^(?!.*keeps the dev mirror byte-identical)' \
             --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/native-report.json"
 

@@ -81,8 +81,10 @@ describe('the native program runs the batches', () => {
     const r = await both(['hang', 'pass'], { more: ['--focus', 'tests/hang.test.js'], during: async (x) => { await started(x); x.child.kill('SIGINT'); }, after: (x) => ended(pids(x)) });
     expect(r).toMatchObject({ status: 2, body: { verdict: 'INCOMPLETE', cancelled: { signal: 'SIGINT', completedBatches: [], notRun: [2] }, batchDetail: [{ error: 'cancelled by SIGINT', receipt: { resourcesReleasable: true } }] } });
   }, 120_000);
-  posix('UVE:501 a passing test that leaves processes behind passes, and they are gone before the run ends', async () => {
-    const r = await both(['nested'], { after: (x) => { expect(pids(x)).toHaveLength(3); return ended(pids(x)); } });
+  it('UVE:501 UVE:691 a passing test that leaves processes behind passes, and they are gone before the run ends', async () => {
+    // Windows: only the job object of the native program knows a process whose parent has ended; the JavaScript path has no such record.
+    const r = await (process.platform === 'win32' ? run(['nested'], NATIVE).done : both(['nested'], { after: (x) => { expect(pids(x)).toHaveLength(3); return ended(pids(x)); } }));
+    expect(pids(r)).toHaveLength(3); await ended(pids(r));
     expect(r.body.verdict).toBe('PASS');
   }, 120_000);
   it('UVE:504 batches run side by side only when the project allows it, and never two that need the same exclusive resource', async () => {
@@ -92,7 +94,7 @@ describe('the native program runs the batches', () => {
     expect(await order({ parallelBatches: 2, exclusiveResources: { 'port:5432': ['tests/db/'] } })).toMatchObject({ order: 'in out in out', execution: { parallel: 2 } });
     p.config({});
   }, 120_000);
-  posix('UVE:501 when the calling process is killed, the native program ends every process of the batch and removes its scratch folder', async () => {
+  it('UVE:501 UVE:691 when the calling process is killed, the native program ends every process of the batch and removes its scratch folder', async () => {
     const r = run(['hang'], NATIVE); await started(r); const tree = pids(r);
     const runs = path.join(p.storage, 'runs'); const scratch = () => fs.readdirSync(runs).map((d) => path.join(runs, d, 'batch-001', 'tmp')).filter((d) => fs.existsSync(d));
     expect(tree.every(alive)).toBe(true); expect(scratch()).toHaveLength(1);
