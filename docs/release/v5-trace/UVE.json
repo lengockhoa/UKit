@@ -7048,7 +7048,7 @@
       "textSha": "a6e8a7d729823df3",
       "status": "partial",
       "evidence": [],
-      "gap": "UVE uses the imports of the shared index; it reads the sources a second time by itself for environment, network and dynamic loading."
+      "gap": "Imports, symbols and the test map come from the shared index, and uve-change.mjs uses the shared extractors. Two import scanners of its own remain: importsOf in uve-semantic.mjs (its hash is bound to the readiness record, so a change needs new model runs) and fileAffinity in test-batches.mjs. Environment, network and dynamic-loading facts are not in the index at all: they need new facts per file, a schema change and stale checks."
     },
     {
       "id": "562",

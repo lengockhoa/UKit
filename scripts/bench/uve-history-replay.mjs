@@ -64,6 +64,7 @@ export async function replay({ repo, scratch, commits, log = () => {} }) {
       const fixed = runTests(root, c.tests);
       const start = await uve.planWithUve({ root, universe, changed: [], runner: { name: 'vitest' }, semanticEnabled: false });
       row.checkpoint = await uve.commitImpactCheckpoint(start);
+      row.environment = uve.recordEnvironment(root, universe, { runner: { name: 'vitest' } }); // the state before the change counts as verified, with its environment
       const patch = path.join(root, '.git', 'ukit-replay.diff');
       fs.writeFileSync(patch, git(root, 'diff', '--binary', `${c.sha}^`, c.sha, '--', ...c.sources));
       git(root, 'apply', '-R', patch);

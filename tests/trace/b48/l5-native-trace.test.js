@@ -80,6 +80,7 @@ describe.skipIf(!cargo || !prebuilt)('b48 l5: native trace producer, real run', 
     expect(Object.keys(ops).sort()).toEqual(['discover', 'grep', 'hash', 'strip']);
     for (const [op, d] of Object.entries(ops)) {
       expect(d.mismatches, op).toBe(0);
+      expect(one.bench.roots.repo.ops[op].files, op).toBeGreaterThan(0); // and it was measured on files, not on an empty list
       const m = one.bench.roots.repo.ops[op];
       const floor = Math.max(m.jsMedianMs / m.jsMinMs, m.nativeMedianMs / m.nativeMinMs);
       expect(d.noiseFloor, op).toBeCloseTo(floor, 2);

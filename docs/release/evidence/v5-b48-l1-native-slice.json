@@ -1,0 +1,170 @@
+{
+ "kind": "ukit-v5-16-native-slice",
+ "recordedAt": "2026-12-23",
+ "checkout": {
+  "repository": "@ngockhoale/ukit development checkout (git worktree)",
+  "branch": "opus/l1",
+  "baselineRelease": "5.2.84",
+  "startedFrom": "bd3f40d90a4e4bb4c2aa2559cb6cc67a735824f5"
+ },
+ "master": {
+  "row": "V5-16",
+  "source": "UKit-v5-ALL-PROMPTS.txt#L7572-8071",
+  "sha256": "a4447cc3dfbe4a46f905f0948581c929c10f86d5d1f6c441f489f0a4f5a69062",
+  "requirements": 500
+ },
+ "acceptance": {
+  "A24": {
+   "applied": "the native planner has to return the batches of the same files and cases as the portable one, on a smaller machine too",
+   "test": "tests/trace/b48/l1-schedule-native.test.js"
+  },
+  "A26": {
+   "applied": "dependent crates get the check they need, with toolchain, feature and target kept",
+   "test": "tests/trace/b48/l1-native-journey.test.js"
+  },
+  "A27": {
+   "applied": "each native batch is used only from the size at which it was measured to be cheaper, with the same index either way",
+   "test": "tests/trace/b48/l1-native-size.test.js"
+  },
+  "A29": {
+   "applied": "the native answer for renamed, deleted and edited files and for several worktrees is what a plan uses",
+   "test": "tests/trace/b48/l1-worktrees.test.js"
+  },
+  "A34": {
+   "applied": "eight prebuilt targets, no Rust needed by the consumer",
+   "test": "tests/trace/b48/l5-native-platforms.test.js"
+  }
+ },
+ "changes": [
+  {
+   "commit": "4203c9b97af498bb5e85b5ddcdd9a8fd7462db17",
+   "requirements": [
+    "V5-16:002",
+    "V5-16:018"
+   ],
+   "referencesIn": "76902de75",
+   "scope": "the index build, refresh and content search ask for the size of a batch before they start the native helper",
+   "files": [
+    "template_project/.claude/ukit/index/build-index.mjs",
+    "template_project/.claude/ukit/index/lib/index-core.mjs",
+    "template_project/.claude/ukit/index/lib/native.mjs",
+    "template_project/.claude/ukit/index/refresh-index.mjs"
+   ],
+   "rewired": [
+    {
+     "file": "template_project/.claude/ukit/index/lib/index-core.mjs",
+     "from": "const nativeHashes = await nativeHashFiles(rootDir, pendingHash",
+     "to": "const nativeHashes = await hashInBatch(rootDir, pendingHash"
+    },
+    {
+     "file": "template_project/.claude/ukit/index/lib/index-core.mjs",
+     "from": "const nativeStyleHashes = await nativeHashFiles(",
+     "to": "const nativeStyleHashes = await hashInBatch("
+    }
+   ],
+   "retired": [],
+   "test": "tests/trace/b48/l1-native-size.test.js"
+  },
+  {
+   "commit": "76902de75298dd71807520df5c7c9330ab2bd749",
+   "requirements": [
+    "V5-16:002",
+    "V5-16:018",
+    "V5-16:259",
+    "V5-16:321"
+   ],
+   "scope": "the size estimate reads no index file of its own; a dependent crate without a test is checked, not tested",
+   "files": [
+    "template_project/.claude/ukit/index/lib/index-core.mjs",
+    "template_project/.claude/ukit/index/verification-plan.mjs",
+    "template_project/.claude/ukit/runtime/mission/decision-scope.mjs"
+   ],
+   "rewired": [],
+   "retired": [],
+   "test": "tests/trace/b48/l1-native-journey.test.js"
+  },
+  {
+   "commit": "32fa886b94bbc9677f81c1198d5485a7e425bfb4",
+   "requirements": [
+    "V5-16:163",
+    "UVE:261",
+    "UVE:716",
+    "UVE:221",
+    "UVE:510",
+    "UVE:504"
+   ],
+   "scope": "three operations of the native program and two linker settings; no new crate and no new dependency",
+   "files": [
+    "native/.cargo/config.toml",
+    "native/Cargo.lock",
+    "native/crates/ukit-core/src/judge.rs",
+    "native/crates/ukit-core/src/lib.rs",
+    "native/crates/ukit-core/src/protocol.rs",
+    "native/crates/ukit-core/src/schedule.rs",
+    "native/crates/ukit-core/src/select.rs"
+   ],
+   "rewired": [],
+   "retired": [],
+   "test": "tests/native/nativeCraftedJson.test.js"
+  },
+  {
+   "commit": "22744669d912523fd4a235b19e2a32c57a167101",
+   "requirements": [
+    "UVE:221",
+    "UVE:261",
+    "UVE:504",
+    "UVE:510",
+    "UVE:716",
+    "V5-16:379"
+   ],
+   "scope": "the installed runner takes batches, selection and verdict from the native program",
+   "nativeFiles": [
+    "template_project/.claude/ukit/index/lib/native.mjs",
+    "template_project/.claude/ukit/index/test-batches.mjs",
+    "template_project/.claude/ukit/index/uve.mjs"
+   ],
+   "rewired": [
+    {
+     "file": "template_project/.claude/ukit/index/test-batches.mjs",
+     "from": "const batches = serializeShared(planBatches(inventory, { focus: ctx.focus",
+     "to": "await (deps.scheduleBatches ?? scheduleBatches)(inventory, { focus: ctx.focus"
+    },
+    {
+     "file": "template_project/.claude/ukit/index/test-batches.mjs",
+     "from": "const planned = discoverAndPlan(ctx, adapter);",
+     "to": "await judgeRun(summary, {"
+    }
+   ],
+   "retired": [
+    {
+     "file": "template_project/.claude/ukit/index/uve.mjs",
+     "what": "the reverse closure of the JavaScript selector",
+     "text": "for (const p of graph.rev.get(queue[i]) ?? []) if (!parent.has(p)) { parent.set(p, queue[i]); queue.push(p); }"
+    },
+    {
+     "file": "template_project/.claude/ukit/index/uve.mjs",
+     "what": "the JavaScript decision that a stored pass stands for a test",
+     "text": "const reused = (f, why) => {"
+    },
+    {
+     "file": "template_project/.claude/ukit/index/uve.mjs",
+     "what": "the JavaScript decision that a test is not affected",
+     "text": "const unaffected = (f, why) =>"
+    }
+   ],
+   "test": "tests/trace/b48/l1-select-native.test.js"
+  }
+ ],
+ "matrix": {
+  "baseline": {
+   "release": "5.2.84",
+   "commit": "bd3f40d90a4e4bb4c2aa2559cb6cc67a735824f5",
+   "targets": 8,
+   "node": ">=20",
+   "delivery": "all eight programs inside the one npm package, chosen by platform, architecture and C library; no install script",
+   "state": "the Linux programs came out identical from two folders; the macOS and Windows programs did not"
+  },
+  "expectedEffect": "with the two linker settings every target is byte-identical from two folders, so that a published hash can be checked by building again; no behaviour change",
+  "expectationWrittenIn": "native/.cargo/config.toml"
+ }
+}

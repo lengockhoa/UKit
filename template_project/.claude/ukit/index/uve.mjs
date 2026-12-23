@@ -1052,7 +1052,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     const request = { names, edges, links: links.map(([dir, users]) => [dir, [...users].map(id)]), hidden: hidden.map(([from, to, r]) => [id(from), id(to), r]), relations,
       seeds: seeds.map((s) => ({ node: id(s.file), changed: s.changed, covered: s.covered })), support: support.map(id), tests, certain: auth.native && !auth.uncertain, proven: [...auth.proven].filter((f) => U.has(f)).map(id),
       store: { root: path.resolve(root), others: otherWorktrees(root), keyFile: integrityKeyPath(), schema: UVE_SCHEMA, projectId: projectId(root), now: Date.now(), maxAgeMs: EVIDENCE_MAX_AGE_MS } };
-    const r = runNativeOpSync('select', request, { timeoutMs: 20_000, env: nativeEnv(root) });
+    const env = nativeEnv(root); const r = nativeIsOurs({ env }) ? runNativeOpSync('select', request, { timeoutMs: 20_000, env }) : { ok: false, reason: NOT_OURS };
     plan.selector = r.ok ? { backend: 'native', reason: null } : { backend: null, reason: r.reason };
     cost.cachingMs += performance.now() - t0;
     if (!r.ok) return null;
@@ -1261,7 +1261,8 @@ function orderRequired(plan, graph, history, now) {
 }
 
 // UKIT_NATIVE_BIN may choose the binary, but whoever sets a variable must not be able to say which tests need no run: only a
-// binary this engine was delivered with, or that its own source tree built, may prove that.
+// binary this engine was delivered with, or that its own source tree built, may prove that, select tests or judge a run.
+export const NOT_OURS = 'UKIT_NATIVE_BIN names a binary that was not delivered with this engine';
 const nativeTrust = new Map();
 export function nativeIsOurs(options = {}) {
   const b = resolveNativeBackend(options); if (!b.ok || b.source !== 'override') return true;
@@ -1276,7 +1277,7 @@ export function nativeIsOurs(options = {}) {
 export async function resolveImpact({ root, changed, index, universe = [], nativeImpactImpl = nativeImpact, options = {}, persist = false }) {
   if (!index?.ok) return null;
   if (!stateDirSafe(root, path.join(root, '.ukit', 'storage', 'uve', 'impact'))) return { ok: false, backend: null, reason: 'state-dir-unsafe' };
-  if (nativeImpactImpl === nativeImpact && !nativeIsOurs(options)) return { ok: false, backend: null, reason: 'UKIT_NATIVE_BIN names a binary that was not delivered with this engine' };
+  if (nativeImpactImpl === nativeImpact && !nativeIsOurs(options)) return { ok: false, backend: null, reason: NOT_OURS };
   try {
     // The native op only judges files it knows as tests. The tests map lists a test under the source it is named after, so
     // every other indexed test the runner discovered is declared here; otherwise it could never be proven unaffected.

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { buildCodeIndex, inspectIndexStaleness } from '../../../template_project/.claude/ukit/index/lib/index-core.mjs';
 import { getNativeCapabilities } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
-import { buildPlan, evidenceDir, keepProjectId, otherWorktrees, projectId, recordEvidence } from '../../../template_project/.claude/ukit/index/uve.mjs';
+import { buildPlan, evidenceDir, keepProjectId, otherWorktrees, projectId, recordEnvironment, recordEvidence } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { BASIC, makeProject, nativeProvesAll, universeOf } from '../../helpers/uveFixture.mjs';
 import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
 
@@ -50,7 +50,9 @@ describe('a worktree is the same project as its repository', () => {
 
 describe.skipIf(!able)('a pass of one worktree counts in the others', () => {
   it('UVE:104 what one worktree proved for the same contents is not run again in another, and the reason says where it comes from', () => {
-    const p = repo(); const tree = worktree(p.top, path.join(away(), 'w')); expect(statuses(plan(p, tree))).toEqual({ [A]: 'required', [B]: 'required', [C]: 'unaffected', [D]: 'unaffected' });
+    const p = repo(); const tree = worktree(p.top, path.join(away(), 'w'));
+    expect(new Set(Object.values(statuses(plan(p, tree))))).toEqual(new Set(['required'])); // this worktree has no pass with the present environment yet
+    expect(recordEnvironment(tree, [C, D], { runner: RUNNER, index: p.index() })).toBe(true); expect(statuses(plan(p, tree))).toEqual({ [A]: 'required', [B]: 'required', [C]: 'unaffected', [D]: 'unaffected' });
     pass(p, p.root); const pl = plan(p, tree); expect(statuses(pl)).toEqual({ [A]: 'cached', [B]: 'cached', [C]: 'unaffected', [D]: 'unaffected' });
     expect(pl.files[A].reasons[0]).toMatch(/\(run run-1, recorded in another worktree of this repository\)$/); expect(plan(p, p.root).files[A].reasons[0]).toMatch(/\(run run-1\)$/);
     fs.appendFileSync(path.join(tree, 'src/mid.js'), '// other contents\n'); expect(statuses(plan(p, tree))[A]).toBe(BASIC[A].includes('mid') ? 'required' : 'cached'); expect(plan(p, tree).files[B].status).toBe('required');

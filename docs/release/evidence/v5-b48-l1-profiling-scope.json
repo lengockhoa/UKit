@@ -1,0 +1,438 @@
+{
+ "kind": "live",
+ "requirement": "V5-16:113",
+ "commit": "d39acd5a3a026f0beb98970a4ea6adbe05e1e8a8",
+ "test": "tests/trace/b48/l5-native-trace.test.js",
+ "otherFiles": [
+  "docs/release/v5-trace/V5-13.json",
+  "docs/release/v5-trace/V5-16.json",
+  "tests/trace/b48/l5-installed-native-state.test.js",
+  "tests/trace/b48/l5-installed-native-use.test.js",
+  "tests/trace/b48/l5-native-trace.test.js"
+ ],
+ "hunks": [
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "at": 26,
+   "removed": [
+    "  commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).stdout?.trim() || UNKNOWN,"
+   ],
+   "added": [
+    "  commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8', timeout: 30_000 }).stdout?.trim() || UNKNOWN,"
+   ]
+  },
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "at": 161,
+   "removed": [
+    "        : { files: j.files ?? j.js?.files, jsMedianMs: j.js.medianMs, nativeMedianMs: j.native.medianMs, speedup: j.speedup, mismatches: j.mismatches ?? 0 };"
+   ],
+   "added": [
+    "        : { files: j.files ?? j.js?.files, jsMedianMs: j.js.medianMs, jsMinMs: j.js.minMs, nativeMedianMs: j.native.medianMs, nativeMinMs: j.native.minMs, speedup: j.speedup, mismatches: j.mismatches ?? null };"
+   ]
+  },
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "at": 219,
+   "removed": [
+    "const coldCache = () => fs.rmSync(path.join(repo, '.cache', 'index'), { recursive: true, force: true });"
+   ],
+   "added": [
+    "const coldCache = () => fs.rmSync(path.join(repo, '.cache', 'index'), { recursive: true, force: true, maxRetries: 5 });"
+   ]
+  },
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "at": 230,
+   "removed": [
+    "  return rounded(median(xs), 0);"
+   ],
+   "added": [
+    "  return { medianMs: rounded(median(xs), 0), minMs: rounded(Math.min(...xs), 0) };"
+   ]
+  },
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "at": 232,
+   "removed": [
+    "const coldBuildWallMs = { producedBy, runs: 3, jsMedianMs: coldWall({ UKIT_NATIVE: '0' }), nativeMedianMs: coldWall({ UKIT_NATIVE: '', UKIT_NATIVE_BIN: bin }) };"
+   ],
+   "added": [
+    "const coldJs = coldWall({ UKIT_NATIVE: '0' });",
+    "const coldNative = coldWall({ UKIT_NATIVE: '', UKIT_NATIVE_BIN: bin });",
+    "const coldBuildWallMs = { producedBy, runs: 3, jsMedianMs: coldJs.medianMs, jsMinMs: coldJs.minMs, nativeMedianMs: coldNative.medianMs, nativeMinMs: coldNative.minMs };"
+   ]
+  },
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "at": 239,
+   "removed": [],
+   "added": [
+    "const { decideNewNative, decideOp } = await import('./native-trace-decision.mjs');"
+   ]
+  },
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "at": 245,
+   "removed": [
+    "  const d = m.mismatches > 0 ? 'fix-parity-before-use' : m.speedup >= 1.1 ? 'keep-native' : m.speedup < 1 ? 'native-slower-keep-js-default-review' : 'marginal-keep-either';",
+    "  decisionOps[op] = { decision: d, jsMedianMs: m.jsMedianMs, nativeMedianMs: m.nativeMedianMs, speedup: m.speedup, mismatches: m.mismatches };"
+   ],
+   "added": [
+    "  decisionOps[op] = { ...decideOp({ js: { medianMs: m.jsMedianMs, minMs: m.jsMinMs }, native: { medianMs: m.nativeMedianMs, minMs: m.nativeMinMs }, mismatches: m.mismatches }), jsMedianMs: m.jsMedianMs, nativeMedianMs: m.nativeMedianMs };"
+   ]
+  },
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "at": 250,
+   "removed": [],
+   "added": [
+    "const { newNativeReplacement, candidate } = decideNewNative({ residual, totalSampledMs: profiles.nativeEnabledCold.totalSampledMs, buildTimings: coldNative });"
+   ]
+  },
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "at": 258,
+   "removed": [
+    "  newNativeReplacement: 'none',"
+   ],
+   "added": [
+    "  newNativeReplacement, newNativeCandidate: candidate,"
+   ]
+  },
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "at": 264,
+   "removed": [
+    "  rationale: `The cold-build JS profile puts its largest single cost inside the existing '${hotOp}' op (${hotOpMs} ms inclusive of ${jsCold.totalSampledMs} ms sampled), which is already native and measured above; no new native op is selected. With native enabled the top remaining frame is ${residual.frame.split(' ')[0]} (userland JS, ${residual.selfMs} ms self), not file I/O; whether a native port of it would pay off is UNKNOWN (not tried), so it stays JS.`,"
+   ],
+   "added": [
+    "  rationale: `${hotOp ? `The cold-build JS profile puts ${hotOpMs} ms of ${jsCold.totalSampledMs} ms sampled inside the existing '${hotOp}' op, which is already native and measured above.` : 'No existing native op shows up in the cold-build JS profile.'} With native enabled the top remaining frame is ${residual.frame.split(' ')[0]} (${residual.category}, ${residual.selfMs} ms self): ${candidate.status} - ${candidate.reason}.${newNativeReplacement === 'none' ? ' So no new native op is selected.' : ''}`,"
+   ]
+  },
+  {
+   "file": "scripts/bench/native-trace-decision.mjs",
+   "at": 1,
+   "removed": [],
+   "added": [
+    "// Pure decisions for native-rust-trace.mjs: every threshold is derived from the spread of the run it judges.",
+    "const r = (n, d = 3) => +Number(n).toFixed(d);",
+    "export const UNKNOWN = 'UNKNOWN';",
+    "",
+    "/** Run-to-run noise of one side: how far its median sits above its best run (>= 1). */",
+    "const noiseOf = (t) => (t?.medianMs > 0 && t?.minMs > 0 ? t.medianMs / t.minMs : null);",
+    "",
+    "/**",
+    " * native vs JS for one op. The noise floor is the larger median/min ratio of the two sides, so a gain only counts when",
+    " * it is bigger than what the same code shows between two of its own runs.",
+    " */",
+    "export function decideOp({ js, native, mismatches } = {}) {",
+    "  if (!Number.isInteger(mismatches)) return { decision: UNKNOWN, reason: 'parity was not measured' };",
+    "  if (mismatches > 0) return { decision: 'fix-parity-before-use', mismatches };",
+    "  const noise = [noiseOf(js), noiseOf(native)];",
+    "  if (noise.some((n) => n === null)) return { decision: UNKNOWN, reason: 'timings are missing or below clock resolution', mismatches };",
+    "  const noiseFloor = Math.max(...noise);",
+    "  const speedup = js.medianMs / native.medianMs;",
+    "  const decision = speedup > noiseFloor ? 'keep-native' : speedup < 1 / noiseFloor ? 'native-slower-keep-js-default-review' : 'marginal-keep-either';",
+    "  return { decision, speedup: r(speedup), noiseFloor: r(noiseFloor), mismatches };",
+    "}",
+    "",
+    "/**",
+    " * Should the hottest frame left after the existing native ops become a new native op? Even a port that costs nothing",
+    " * cannot beat 1 / (1 - share) on the whole build; inside the build's own noise the frame is ruled out. Above it, it is",
+    " * selected only when a port of that frame was measured (`port`: decideOp input) and wins; an unmeasured port stays open.",
+    " */",
+    "export function decideNewNative({ residual, totalSampledMs, buildTimings, port = null } = {}) {",
+    "  const noiseFloor = noiseOf(buildTimings);",
+    "  if (!residual?.frame || !(totalSampledMs > 0) || noiseFloor === null) {",
+    "    return { newNativeReplacement: UNKNOWN, candidate: { status: UNKNOWN, reason: 'residual profile or build timings are missing' } };",
+    "  }",
+    "  const share = Math.min(1, residual.selfMs / totalSampledMs);",
+    "  const bestCaseSpeedup = share < 1 ? r(1 / (1 - share)) : null; // null: unbounded",
+    "  const basis = { frame: residual.frame, shareOfSampled: r(share), bestCaseSpeedup, noiseFloor: r(noiseFloor) };",
+    "  if (bestCaseSpeedup !== null && bestCaseSpeedup <= noiseFloor) {",
+    "    return { newNativeReplacement: 'none', candidate: { status: 'ruled-out', ...basis, reason: 'even a free port of the hottest remaining frame stays within build noise' } };",
+    "  }",
+    "  if (!port) {",
+    "    return { newNativeReplacement: 'none', candidate: { status: 'port-not-measured', ...basis, reason: 'a port could pay off at best by bestCaseSpeedup, but none was measured, so none is selected' } };",
+    "  }",
+    "  const measured = decideOp(port);",
+    "  return measured.decision === 'keep-native'",
+    "    ? { newNativeReplacement: residual.frame, candidate: { status: 'selected', ...basis, port: measured, reason: 'the measured port is faster than JS beyond the noise of both sides' } }",
+    "    : { newNativeReplacement: 'none', candidate: { status: 'port-rejected', ...basis, port: measured, reason: `measured port verdict: ${measured.decision}` } };",
+    "}"
+   ]
+  },
+  {
+   "file": "scripts/native/bench-discover.mjs",
+   "at": 27,
+   "removed": [
+    "  let count = 0;"
+   ],
+   "added": [
+    "  let last = [];"
+   ]
+  },
+  {
+   "file": "scripts/native/bench-discover.mjs",
+   "at": 32,
+   "removed": [
+    "    count = files.length;"
+   ],
+   "added": [
+    "    last = files;"
+   ]
+  },
+  {
+   "file": "scripts/native/bench-discover.mjs",
+   "at": 38,
+   "removed": [
+    "  return { label, backend, files: count, medianMs: +samples[Math.floor(samples.length / 2)].toFixed(1), minMs: +samples[0].toFixed(1) };"
+   ],
+   "added": [
+    "  return { last, label, backend, files: last.length, medianMs: +samples[Math.floor(samples.length / 2)].toFixed(1), minMs: +samples[0].toFixed(1) };"
+   ]
+  },
+  {
+   "file": "scripts/native/bench-discover.mjs",
+   "at": 43,
+   "removed": [
+    "console.log(JSON.stringify({ root, runs, js, native: nat, speedup: +(js.medianMs / nat.medianMs).toFixed(2) }, null, 2));"
+   ],
+   "added": [
+    "// Parity of the two result sets: files present on one side only, or with another size/hash/mtime. Node reads mtimes as",
+    "// doubles, so a time within ~120 ns of the next millisecond rounds up there and not in Rust: that 1 ms is reported apart.",
+    "const byPath = (list) => new Map(list.map((f) => [f.absolutePath, f]));",
+    "const a = byPath(js.last); const b = byPath(nat.last);",
+    "const rest = ({ mtimeMs, ...f }) => JSON.stringify(f);",
+    "let mismatches = [...b.keys()].filter((p) => !a.has(p)).length;",
+    "let mtimeRoundingOnly = 0;",
+    "for (const [p, f] of a) {",
+    "  const g = b.get(p);",
+    "  const drift = g ? Math.abs(f.mtimeMs - g.mtimeMs) : NaN;",
+    "  if (!g || rest(f) !== rest(g) || !(drift <= 1)) mismatches += 1;",
+    "  else if (drift === 1) mtimeRoundingOnly += 1;",
+    "}",
+    "delete js.last; delete nat.last;",
+    "console.log(JSON.stringify({ root, runs, mismatches, mtimeRoundingOnly, js, native: nat, speedup: +(js.medianMs / nat.medianMs).toFixed(2) }, null, 2));"
+   ]
+  }
+ ],
+ "cuts": [
+  {
+   "name": "unmeasured parity",
+   "file": "scripts/bench/native-trace-decision.mjs",
+   "from": "if (!Number.isInteger(mismatches)) return",
+   "to": "if (false) return",
+   "pure": true,
+   "failed": [
+    "an op gain counts only beyond the spread"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "parity failure",
+   "file": "scripts/bench/native-trace-decision.mjs",
+   "from": "if (mismatches > 0) return",
+   "to": "if (false) return",
+   "pure": true,
+   "failed": [
+    "an op gain counts only beyond the spread"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "missing timings",
+   "file": "scripts/bench/native-trace-decision.mjs",
+   "from": "if (noise.some((n) => n === null)) return",
+   "to": "if (false) return",
+   "pure": true,
+   "failed": [
+    "an op gain counts only beyond the spread"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "noise floor",
+   "file": "scripts/bench/native-trace-decision.mjs",
+   "from": "const noiseFloor = Math.max(...noise);",
+   "to": "const noiseFloor = 1;",
+   "pure": true,
+   "failed": [
+    "an op gain counts only beyond the spread, a new native op is ruled out, left open,"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "noise of a side",
+   "file": "scripts/bench/native-trace-decision.mjs",
+   "from": "t.medianMs / t.minMs : null",
+   "to": "1 : null",
+   "pure": true,
+   "failed": [
+    "an op gain counts only beyond the spread, a new native op is ruled out, left open,"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "missing profile",
+   "file": "scripts/bench/native-trace-decision.mjs",
+   "from": "if (!residual?.frame || !(totalSampledMs > 0) || noiseFloor === null) {",
+   "to": "if (false) {",
+   "pure": true,
+   "failed": [
+    "a new native op is ruled out, left open,"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "best case bound",
+   "file": "scripts/bench/native-trace-decision.mjs",
+   "from": "if (bestCaseSpeedup !== null && bestCaseSpeedup <= noiseFloor) {",
+   "to": "if (false) {",
+   "pure": true,
+   "failed": [
+    "a new native op is ruled out, left open,"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "unmeasured port",
+   "file": "scripts/bench/native-trace-decision.mjs",
+   "from": "if (!port) {",
+   "to": "if (false) {",
+   "pure": true,
+   "failed": [
+    "a new native op is ruled out, left open,"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "verdict of a measured port",
+   "file": "scripts/bench/native-trace-decision.mjs",
+   "from": "return measured.decision === 'keep-native'",
+   "to": "return true",
+   "pure": true,
+   "failed": [
+    "a new native op is ruled out, left open,"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "best run and parity of an op",
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "from": "jsMinMs: j.js.minMs",
+   "to": "jsMinMs: undefined",
+   "pure": false,
+   "failed": [
+    "V5-16:104 each native candidate is one n"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "best run of a cold build",
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "from": "minMs: rounded(Math.min(...xs), 0)",
+   "to": "minMs: undefined",
+   "pure": false,
+   "failed": [
+    "V5-16:314 a material input change is mea"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "the op verdict comes from the rule",
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "from": "...decideOp({",
+   "to": "...((x) => ({ decision: 'keep-native', mismatches: x.mismatches }))({",
+   "pure": false,
+   "failed": [
+    "V5-16:104 each native candidate is one n"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "the new-op verdict comes from the rule",
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "from": "newNativeReplacement, newNativeCandidate: candidate",
+   "to": "newNativeReplacement: 'none'",
+   "pure": false,
+   "failed": [
+    "V5-16:314 a material input change is mea"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "parity is counted in the discovery bench",
+   "file": "scripts/native/bench-discover.mjs",
+   "from": "JSON.stringify({ root, runs, mismatches,",
+   "to": "JSON.stringify({ root, runs,",
+   "pure": false,
+   "failed": [
+    "V5-16:104 each native candidate is one n"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "the compared list is filled",
+   "file": "scripts/native/bench-discover.mjs",
+   "from": "    last = files;",
+   "to": "",
+   "pure": false,
+   "failed": [
+    "V5-16:104 each native candidate is one n"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "the compared list is handed on",
+   "file": "scripts/native/bench-discover.mjs",
+   "from": "return { last, label,",
+   "to": "return { last: [], label,",
+   "pure": false,
+   "failed": [
+    "V5-16:104 each native candidate is one n"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "best cold run reaches the record",
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "from": ", nativeMinMs: coldNative.minMs }",
+   "to": " }",
+   "pure": false,
+   "failed": [
+    "V5-16:314 a material input change is mea"
+   ],
+   "setupFailed": false
+  },
+  {
+   "name": "the hottest frame is judged",
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "from": "totalSampledMs: profiles.nativeEnabledCold.totalSampledMs, buildTimings: coldNative",
+   "to": "totalSampledMs: 0, buildTimings: coldNative",
+   "pure": false,
+   "failed": [
+    "V5-16:314 a material input change is mea"
+   ],
+   "setupFailed": false
+  }
+ ],
+ "declared": [
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "line": "timeout: 30_000 }).stdout?.trim()",
+   "reason": "repository rule: every started process has a time limit; not part of the contract"
+  },
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "line": "force: true, maxRetries: 5 }",
+   "reason": "repository rule: a folder in use is removed again; not part of the contract"
+  },
+  {
+   "file": "scripts/bench/native-rust-trace.mjs",
+   "line": "rationale: `",
+   "reason": "the sentence that explains the decision; no reader takes a value from it"
+  }
+ ]
+}
