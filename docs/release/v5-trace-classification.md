@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **596** (partial 596, open 0).
+Tổng mục chưa xong: **587** (partial 587, open 0).
 
 ## Nhóm
 
@@ -17,14 +17,14 @@ Tổng mục chưa xong: **596** (partial 596, open 0).
 | live | 151 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 64 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 1 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 199 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 190 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | UVE | 3 | 0 | 0 | 7 | 13 | 21 | 1 | 57 | 102 |
-| UVE-P2 | 1 | 22 | 6 | 8 | 19 | 10 | 0 | 54 | 120 |
+| UVE-P2 | 1 | 22 | 6 | 8 | 19 | 10 | 0 | 45 | 111 |
 | V5-01 | 0 | 3 | 0 | 1 | 29 | 5 | 0 | 9 | 47 |
 | V5-02 | 0 | 3 | 0 | 0 | 5 | 2 | 0 | 1 | 11 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
@@ -142,11 +142,10 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 
 - 1 · UVE · Measured in docs/release/evidence/vN-bN-lN-schedule-bench.json: on a busy machine the worker budget holds processor use down (N of N asked w
 
-### unclassified — 199 mục, 140 lý do khác nhau
+### unclassified — 190 mục, 139 lý do khác nhau
 
 - 25 · V5-01, V5-02, V5-04, V5-05, V5-06, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
-- 9 · UVE-P2 · No dated inspection record of the state before Part N with this category exists that a test reads; the trace shows today's open rows only.
 - 5 · V5-04, V5-11, V5-13, V5-16 · Reopened (bN full trace run): the delivery-scope determination now refuses to call a slice final while the ledger has open rows, so the earl
 - 4 · UVE-P2 · The engine uses uve-worker-protocol.mjs for requests and receipts, but its executeRequest, executeWithPolicy and runProcess still start a ba
 - 3 · UVE-P2 · Nothing shipped starts `uve shadow`, so a new project runs every test until someone opens the gate; needs an owner decision on starting that
@@ -159,5 +158,6 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · A failed release phase leads to a new run of all phases; no phase result is carried over.
 - 1 · UVE · A run takes a machine-wide slot for collecting and executing. Collection outside a run (plan, list) takes none, and package installations ar
 - 1 · UVE-P2 · A statement of priorities over the whole work; cross-platform use and a full compatibility run are still open (LN-LN, LN).
-- … 125 lý do khác, 125 mục
+- 1 · UVE · A test that reads outside its declared environment is not stopped; it is only refused for reuse when the access is visible in its sources.
+- … 124 lý do khác, 124 mục
 
