@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "kind": "uve-index-threads",
+  "date": "2026-12-24",
+  "note": "Index of a generated project (makeProject of scripts/bench/uve-scale-shipped.mjs) built in full and updated after one edit, wall ms per round, on a shared, busy machine. all = no limit (before de59104b6), quarter = as shipped now (2 threads on 10 processors), one = the number a machine with 4 processors gets. Same native program in all three; the order changes every round.",
+  "commit": "f2ab871556a0f0a3d19bb9c29f9ad9adb508be65",
+  "before": "26c019bdc",
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "cores": 10,
+  "loadAvgStart": [22,29,34],
+  "sizes": [
+    {
+      "cases": 27641,
+      "testFiles": 1255,
+      "failed": 0,
+      "all": {
+        "full": [716,865,896,798,913,1031,1675,1324,947],
+        "update": [323,227,387,271,327,343,614,341,377]
+      },
+      "quarter": {
+        "full": [750,942,1075,927,1030,2299,1364,1124,1149],
+        "update": [250,274,314,364,311,916,392,303,470]
+      },
+      "one": {
+        "full": [806,1015,1075,1101,1067,1324,1400,1724,2417],
+        "update": [292,394,504,294,365,436,394,404,512]
+      }
+    },
+    {
+      "cases": 110516,
+      "testFiles": 5005,
+      "failed": 0,
+      "all": {
+        "full": [7254,5425,5777,7575,6584,8105,9835,10450,8609],
+        "update": [885,809,817,748,792,1064,1386,1295,1655]
+      },
+      "quarter": {
+        "full": [6174,6245,6806,6358,5604,7377,7828,10360,13891],
+        "update": [761,709,1034,744,713,1693,1603,853,2153]
+      },
+      "one": {
+        "full": [6148,5852,7532,5805,6515,8381,12690,10279,11529],
+        "update": [751,765,887,752,725,843,1657,1697,1388]
+      }
+    }
+  ],
+  "loadAvgEnd": [91,60,46]
+}

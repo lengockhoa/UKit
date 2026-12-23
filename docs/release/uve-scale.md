@@ -146,6 +146,23 @@ machines with 4 cores and 16 GB that did nothing else. Seconds from the edit to 
 Larger stress case: 165,766 cases in 7,505 files, planned only. A full index takes 12.1 s, an update after one edit at most 1.9 s (10.4 s
 when a test file is added), a plan 5.3 to 6.4 s with at most 594 MB. It had no earlier run, so every test stayed required.
 
+## Index times and the limit on index work
+
+The records of the hosted runs, the local ones (`v5-b48-l2-scale.json`) and the ones of real projects (`v5-b48-l2-real-repo.json`) are older than the limit on
+index work: since then an index build or update uses a quarter of the processors, 1 to 4, where it used all of them. The effect was
+measured afterwards on generated projects (`docs/release/evidence/v5-b48-l2-index-threads.json`, 10 processors, busy machine, 9 rounds,
+fastest round in seconds):
+
+| Cases | Step | All processors | A quarter (2 threads, as shipped) | One thread (what 4 processors get) |
+|---|---|---|---|---|
+| 27,641 | full index | 0.72 | 0.75 | 0.81 |
+| 27,641 | update after one edit | 0.23 | 0.25 | 0.29 |
+| 110,516 | full index | 5.4 | 5.6 | 5.8 |
+| 110,516 | update after one edit | 0.75 | 0.71 | 0.72 |
+
+So the limit adds at most 0.4 s to a full index and less than 0.1 s to an update here, less than the rounds differ among themselves; no
+target below depends on it. The hosted machines were not measured again.
+
 ## Speed targets
 
 These are engineering targets, not guarantees. How long a change takes depends on how many tests it really affects, on what the tests do
