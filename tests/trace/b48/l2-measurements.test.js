@@ -12,6 +12,7 @@ const at = (rec, n) => rec.sizes.find((s) => s.cases >= n && s.cases < n * 1.5);
 const small = at(now, 1000); const big = at(now, 100_000);
 const median = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];
 const row = (id) => { const r = table.filter((x) => x.item === `UVE-P2:${id}`); expect(r, id).toHaveLength(1); return r[0]; };
+const lastRun = (list) => { for (const f of list) expect(suites.files[f]?.commit, f).toBe(suites.runs.at(-1).commit); return list; }; // after the last engine change
 const passed = (list) => list.map((f) => { const r = suites.files[f]; expect(r, f).toMatchObject({ status: 'passed', failed: 0 }); expect(r.passed, f).toBeGreaterThan(0); return r; });
 
 describe('UVE part 2: measurements', () => {
@@ -98,17 +99,17 @@ describe('UVE part 2: measurements', () => {
   it('UVE-P2:L517 the existing suites around the engine, the index, the native part and the release gate were run and every file ended green, including those that first failed', () => {
     const all = Object.keys(suites.files); expect(all.length).toBeGreaterThan(300); passed(all);
     for (const dir of ['tests/index/', 'tests/index/uve/', 'tests/native/', 'tests/trace/']) expect(all.some((f) => f.startsWith(dir)), dir).toBe(true);
-    expect(suites.failedInFirstRun.length).toBeGreaterThan(0); expect(suites.runs.map((r) => r.dirty)).toEqual(['', '']);
+    expect(suites.failedInFirstRun.length).toBeGreaterThan(0); expect(suites.runs.map((r) => r.dirty)).toEqual(['', '', '']);
     for (const f of suites.failedInFirstRun) expect(suites.files[f.file].commit, f.file).not.toBe(f.commit);
   });
   it('UVE-P2:L573 the selection and cache suites all passed in the recorded run', () => {
-    const files = Object.keys(suites.files).filter((f) => /(uve|testImpact|impact|evidence|cache|l2-(shadow|conservative|semantic|ranking|lean))/i.test(f)); expect(files.length).toBeGreaterThan(20); passed(files);
+    const files = Object.keys(suites.files).filter((f) => /(uve|testImpact|impact|evidence|cache|l2-(shadow|conservative|semantic|ranking|lean))/i.test(f)); expect(files.length).toBeGreaterThan(20); passed(lastRun(files));
   });
   it('UVE-P2:L581 the concurrency, cancellation, corruption and migration suites all passed in the recorded run', () => {
-    passed(['tests/trace/b48/l2-concurrent.test.js', 'tests/index/uve/uveConcurrentRuns.test.js', 'tests/index/w78TestRunConcurrency.test.js', // two sessions at once
+    passed(lastRun(['tests/trace/b48/l2-concurrent.test.js', 'tests/index/uve/uveConcurrentRuns.test.js', 'tests/index/w78TestRunConcurrency.test.js', // two sessions at once
       'tests/trace/b48/l2-cleanup.test.js', // cancelled, crashed and failed runs
       'tests/native/impactRecovery.test.js', 'tests/native/impactLockOwner.test.js', 'tests/index/uve/uveTrust.test.js', // damaged stores and locks
-      'tests/trace/b48/l2-rollback.test.js', 'tests/trace/b22/uveUpdatePreservesState.test.js']); // updates and state kept over them
+      'tests/trace/b48/l2-rollback.test.js', 'tests/trace/b22/uveUpdatePreservesState.test.js'])); // updates and state kept over them
   });
   it('UVE-P2:L611 UVE-P2:L613 the installed package served a Node project of 10,000 cases with no Rust compiler and no network', () => {
     expect(ten.platform).toMatch(/^darwin-/); expect(ten.project.cases).toBeGreaterThanOrEqual(10_000); expect(ten.ukitInstall.exit).toBe(0); expect(ten.candidate.installed).toContain('npm pack');

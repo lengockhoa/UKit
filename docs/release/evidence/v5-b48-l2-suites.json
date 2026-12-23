@@ -17,9 +17,16 @@
    "started": "2026-12-22T16:51:55.302Z",
    "ended": "2026-12-22T17:05:52.943Z",
    "files": 8
+  },
+  {
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
+   "dirty": "",
+   "started": "2026-12-23T00:02:17.400Z",
+   "ended": "2026-12-23T00:07:21.832Z",
+   "files": 92
   }
  ],
- "note": "8 files per fresh vitest process, two workers. Files that failed in the first run were fixed and run again; the second run also covers the files that changed since.",
+ "note": "8 files per fresh vitest process, two workers. Files that failed in the first run were fixed and run again; the second run also covers the files that changed since. The third run repeats the selection, cache, isolation, concurrency, cancellation, damage and update suites after the last engine change.",
  "failedInFirstRun": [
   {
    "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
@@ -54,7 +61,7 @@
  ],
  "files": {
   "tests/bench/uveBenchmarkLeakage.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 6,
    "failed": 0,
@@ -62,7 +69,7 @@
    "failures": []
   },
   "tests/bench/uveBenchmarkScorer.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 8,
    "failed": 0,
@@ -70,7 +77,7 @@
    "failures": []
   },
   "tests/bench/uveShadowConfirm.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 10,
    "failed": 0,
@@ -294,7 +301,7 @@
    "failures": []
   },
   "tests/index/impactCallers.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 6,
    "failed": 0,
@@ -302,7 +309,7 @@
    "failures": []
   },
   "tests/index/impactCatalog.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 5,
    "failed": 0,
@@ -310,7 +317,7 @@
    "failures": []
   },
   "tests/index/impactContext.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 6,
    "failed": 0,
@@ -942,7 +949,7 @@
    "failures": []
   },
   "tests/index/s35TriageCacheCargo.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 1,
    "failed": 0,
@@ -1030,7 +1037,7 @@
    "failures": []
   },
   "tests/index/semanticQueryCache.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 16,
    "failed": 0,
@@ -1198,7 +1205,7 @@
    "failures": []
   },
   "tests/index/uve/postEditSelectionOptIn.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 2,
    "failed": 0,
@@ -1206,7 +1213,7 @@
    "failures": []
   },
   "tests/index/uve/postEditSelectionParity.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 5,
    "failed": 0,
@@ -1214,15 +1221,15 @@
    "failures": []
   },
   "tests/index/uve/uveAdversarial.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
-   "passed": 36,
+   "passed": 40,
    "failed": 0,
-   "skipped": 1,
+   "skipped": 0,
    "failures": []
   },
   "tests/index/uve/uveAuthority.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 9,
    "failed": 0,
@@ -1230,7 +1237,7 @@
    "failures": []
   },
   "tests/index/uve/uveCachedSafety.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 5,
    "failed": 0,
@@ -1238,7 +1245,7 @@
    "failures": []
   },
   "tests/index/uve/uveCliRun.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 6,
    "failed": 0,
@@ -1246,7 +1253,7 @@
    "failures": []
   },
   "tests/index/uve/uveConcurrentRuns.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 2,
    "failed": 0,
@@ -1254,7 +1261,7 @@
    "failures": []
   },
   "tests/index/uve/uveCoverage.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 6,
    "failed": 0,
@@ -1262,7 +1269,7 @@
    "failures": []
   },
   "tests/index/uve/uveCoverageLane.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 8,
    "failed": 0,
@@ -1270,7 +1277,7 @@
    "failures": []
   },
   "tests/index/uve/uveDiscoveryConfig.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 2,
    "failed": 0,
@@ -1278,7 +1285,7 @@
    "failures": []
   },
   "tests/index/uve/uveEmptyInventory.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 1,
    "failed": 0,
@@ -1286,7 +1293,7 @@
    "failures": []
   },
   "tests/index/uve/uveEvidence.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 21,
    "failed": 0,
@@ -1294,7 +1301,7 @@
    "failures": []
   },
   "tests/index/uve/uveFlakyPolicy.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 7,
    "failed": 0,
@@ -1302,7 +1309,7 @@
    "failures": []
   },
   "tests/index/uve/uveFullRunFrozenKeys.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 5,
    "failed": 0,
@@ -1310,7 +1317,7 @@
    "failures": []
   },
   "tests/index/uve/uveGateCli.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 4,
    "failed": 0,
@@ -1318,7 +1325,7 @@
    "failures": []
   },
   "tests/index/uve/uveGateEvaluate.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 20,
    "failed": 0,
@@ -1326,7 +1333,7 @@
    "failures": []
   },
   "tests/index/uve/uveGatePlatform.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 6,
    "failed": 0,
@@ -1334,7 +1341,7 @@
    "failures": []
   },
   "tests/index/uve/uveGateSupersede.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 26,
    "failed": 0,
@@ -1342,7 +1349,7 @@
    "failures": []
   },
   "tests/index/uve/uveGeneratedPaths.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 14,
    "failed": 0,
@@ -1350,7 +1357,7 @@
    "failures": []
   },
   "tests/index/uve/uveMidRunInvalidation.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 3,
    "failed": 0,
@@ -1358,7 +1365,7 @@
    "failures": []
   },
   "tests/index/uve/uveNativeReal.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 1,
    "failed": 0,
@@ -1366,7 +1373,7 @@
    "failures": []
   },
   "tests/index/uve/uvePlanInvariant.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 11,
    "failed": 0,
@@ -1374,7 +1381,7 @@
    "failures": []
   },
   "tests/index/uve/uvePrebuiltKey.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 1,
    "failed": 0,
@@ -1382,7 +1389,7 @@
    "failures": []
   },
   "tests/index/uve/uveRankOrder.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 2,
    "failed": 0,
@@ -1390,7 +1397,7 @@
    "failures": []
   },
   "tests/index/uve/uveReceiptGate.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 16,
    "failed": 0,
@@ -1398,7 +1405,7 @@
    "failures": []
   },
   "tests/index/uve/uveResources.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 24,
    "failed": 0,
@@ -1406,7 +1413,7 @@
    "failures": []
   },
   "tests/index/uve/uveSafetyPolicy.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 13,
    "failed": 0,
@@ -1414,7 +1421,7 @@
    "failures": []
   },
   "tests/index/uve/uveSemanticLane.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 5,
    "failed": 0,
@@ -1422,7 +1429,7 @@
    "failures": []
   },
   "tests/index/uve/uveTriggers.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 28,
    "failed": 0,
@@ -1430,7 +1437,7 @@
    "failures": []
   },
   "tests/index/uve/uveTrust.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 25,
    "failed": 0,
@@ -1438,7 +1445,7 @@
    "failures": []
   },
   "tests/index/uve/uveVerificationPlanContract.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 4,
    "failed": 0,
@@ -1446,7 +1453,7 @@
    "failures": []
   },
   "tests/index/uve/w181Classification.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 18,
    "failed": 0,
@@ -1454,7 +1461,7 @@
    "failures": []
   },
   "tests/index/uve/w181EvidenceReuse.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 11,
    "failed": 0,
@@ -1462,7 +1469,7 @@
    "failures": []
   },
   "tests/index/uve/w181RankFeatures.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 9,
    "failed": 0,
@@ -1470,7 +1477,7 @@
    "failures": []
   },
   "tests/index/uve/w181SemanticLane.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 12,
    "failed": 0,
@@ -1478,7 +1485,7 @@
    "failures": []
   },
   "tests/index/uve/w182ProtocolContract.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 8,
    "failed": 0,
@@ -1486,7 +1493,7 @@
    "failures": []
   },
   "tests/index/uve/w182ResourceHygiene.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 17,
    "failed": 0,
@@ -1494,7 +1501,7 @@
    "failures": []
   },
   "tests/index/uve/w182WorkerProcess.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 7,
    "failed": 0,
@@ -1502,7 +1509,7 @@
    "failures": []
   },
   "tests/index/uve/w191Receipt.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 5,
    "failed": 0,
@@ -1510,7 +1517,7 @@
    "failures": []
   },
   "tests/index/uve/w191Selection.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 12,
    "failed": 0,
@@ -1518,7 +1525,7 @@
    "failures": []
   },
   "tests/index/uve/w55EvidenceReuse.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 11,
    "failed": 0,
@@ -1526,7 +1533,7 @@
    "failures": []
   },
   "tests/index/uve/w59WinCoordinator.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 11,
    "failed": 0,
@@ -1534,7 +1541,7 @@
    "failures": []
   },
   "tests/index/uveCoordinator.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 13,
    "failed": 0,
@@ -1542,7 +1549,7 @@
    "failures": []
   },
   "tests/index/uveMemory.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 13,
    "failed": 0,
@@ -1550,7 +1557,7 @@
    "failures": []
   },
   "tests/index/uvePreflight.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 11,
    "failed": 0,
@@ -1558,7 +1565,7 @@
    "failures": []
   },
   "tests/index/uveRank.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 19,
    "failed": 0,
@@ -1566,7 +1573,7 @@
    "failures": []
   },
   "tests/index/uveRunSuite.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 5,
    "failed": 0,
@@ -1574,7 +1581,7 @@
    "failures": []
   },
   "tests/index/uveSemantic.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 31,
    "failed": 0,
@@ -1582,7 +1589,7 @@
    "failures": []
   },
   "tests/index/uveSlots.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 11,
    "failed": 0,
@@ -1590,7 +1597,7 @@
    "failures": []
   },
   "tests/index/uveWorkerOrphanSafety.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 1,
    "failed": 0,
@@ -1598,7 +1605,7 @@
    "failures": []
   },
   "tests/index/uveWorkerProtocol.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 40,
    "failed": 0,
@@ -1606,7 +1613,7 @@
    "failures": []
   },
   "tests/index/uveWorkerReceipts.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 11,
    "failed": 0,
@@ -1726,7 +1733,7 @@
    "failures": []
   },
   "tests/index/w171CargoWorkflowImpact.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 1,
    "failed": 0,
@@ -1862,7 +1869,7 @@
    "failures": []
   },
   "tests/index/w78TestRunConcurrency.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 4,
    "failed": 0,
@@ -1950,7 +1957,7 @@
    "failures": []
   },
   "tests/index/worktreeSnapshot.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 13,
    "failed": 0,
@@ -1966,7 +1973,7 @@
    "failures": []
   },
   "tests/native/impactCheckpoint.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 8,
    "failed": 0,
@@ -1974,7 +1981,7 @@
    "failures": []
   },
   "tests/native/impactLockOwner.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 15,
    "failed": 0,
@@ -1982,7 +1989,7 @@
    "failures": []
   },
   "tests/native/impactParity.js.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 13,
    "failed": 0,
@@ -1990,7 +1997,7 @@
    "failures": []
   },
   "tests/native/impactParity.native.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 10,
    "failed": 0,
@@ -1998,7 +2005,7 @@
    "failures": []
   },
   "tests/native/impactRecovery.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 14,
    "failed": 0,
@@ -2006,7 +2013,7 @@
    "failures": []
   },
   "tests/native/impactRenameRace.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 4,
    "failed": 0,
@@ -2014,7 +2021,7 @@
    "failures": []
   },
   "tests/native/impactScopedUncertainty.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 14,
    "failed": 0,
@@ -2230,7 +2237,7 @@
    "failures": []
   },
   "tests/native/w88PrebuildEvidence.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 4,
    "failed": 0,
@@ -2382,7 +2389,7 @@
    "failures": []
   },
   "tests/trace/b22/uveNonExecutedExplanations.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 3,
    "failed": 0,
@@ -2390,7 +2397,7 @@
    "failures": []
   },
   "tests/trace/b22/uvePreflightEnvironmentClasses.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 6,
    "failed": 0,
@@ -2398,7 +2405,7 @@
    "failures": []
   },
   "tests/trace/b22/uveRankHarness.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 3,
    "failed": 0,
@@ -2406,7 +2413,7 @@
    "failures": []
   },
   "tests/trace/b22/uveSemanticRole.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 6,
    "failed": 0,
@@ -2414,7 +2421,7 @@
    "failures": []
   },
   "tests/trace/b22/uveStatusAuthority.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 9,
    "failed": 0,
@@ -2422,7 +2429,7 @@
    "failures": []
   },
   "tests/trace/b22/uveUpdatePreservesState.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 8,
    "failed": 0,
@@ -2430,7 +2437,7 @@
    "failures": []
   },
   "tests/trace/b23/uveEnvValueKey.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 2,
    "failed": 0,
@@ -2438,7 +2445,7 @@
    "failures": []
   },
   "tests/trace/b23/uveKeyedIntegrity.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 9,
    "failed": 0,
@@ -2446,7 +2453,7 @@
    "failures": []
   },
   "tests/trace/b23/uveNonExecutedBothClasses.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 1,
    "failed": 0,
@@ -2454,7 +2461,7 @@
    "failures": []
   },
   "tests/trace/b23/uvePredictivePriority.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 7,
    "failed": 0,
@@ -2462,7 +2469,7 @@
    "failures": []
   },
   "tests/trace/b23/uveStoreSecurityBoundaries.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 12,
    "failed": 0,
@@ -2486,7 +2493,7 @@
    "failures": []
   },
   "tests/trace/b48/l2-cleanup.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 8,
    "failed": 0,
@@ -2494,7 +2501,7 @@
    "failures": []
   },
   "tests/trace/b48/l2-concurrent.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 9,
    "failed": 0,
@@ -2502,7 +2509,7 @@
    "failures": []
   },
   "tests/trace/b48/l2-conservative-triggers.test.js": {
-   "commit": "a07cf10a8f91db42f5a917952da93d27b993ee42",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 9,
    "failed": 0,
@@ -2550,7 +2557,7 @@
    "failures": []
   },
   "tests/trace/b48/l2-lean.test.js": {
-   "commit": "a07cf10a8f91db42f5a917952da93d27b993ee42",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 9,
    "failed": 0,
@@ -2582,7 +2589,7 @@
    "failures": []
   },
   "tests/trace/b48/l2-preflight.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 5,
    "failed": 0,
@@ -2590,7 +2597,7 @@
    "failures": []
   },
   "tests/trace/b48/l2-ranking.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 13,
    "failed": 0,
@@ -2646,7 +2653,7 @@
    "failures": []
   },
   "tests/trace/b48/l2-rollback.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 2,
    "failed": 0,
@@ -2662,7 +2669,7 @@
    "failures": []
   },
   "tests/trace/b48/l2-semantic-live.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 21,
    "failed": 0,
@@ -2670,7 +2677,7 @@
    "failures": []
   },
   "tests/trace/b48/l2-semantic.test.js": {
-   "commit": "9f7e143d9b6e6b1d1d3ef44a5e6358e0c9d77833",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 10,
    "failed": 0,
@@ -2678,7 +2685,7 @@
    "failures": []
   },
   "tests/trace/b48/l2-shadow-gate.test.js": {
-   "commit": "a07cf10a8f91db42f5a917952da93d27b993ee42",
+   "commit": "6fb99c5d019369e6b0dc1ca2fc5deb33e7bfd6ef",
    "status": "passed",
    "passed": 13,
    "failed": 0,
