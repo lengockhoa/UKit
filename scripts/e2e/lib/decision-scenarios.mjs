@@ -27,14 +27,15 @@ if(m.mode==='slow'){log({});setTimeout(()=>process.exit(0),20000);return;}
 if(m.mode==='live'){const r=spawnSync(process.execPath,[m.adapter,...process.argv.slice(2)],{input:s,encoding:'utf8',env:{...process.env,HOME:m.home,UKIT_DECISION_CLI_PATH:''},timeout:30000});let a=null;try{a=JSON.parse(r.stdout)}catch{};log({exit:r.status,status:a&&a.status,observedModel:a&&a.observedModel,answers:a&&a.answers});process.stdout.write(r.stdout||'');process.exitCode=r.status??1;return;}
 const a=(b.questions||[]).map(q=>({decisionKey:q.decisionKey,validationStatus:'valid',confidence:0.95,value:(q.candidates||q.options||[])[0],...(m.answers||{})[q.decisionKey]}));const out={status:'accepted',contractVersion:b.contractVersion,observedModel:'stub',answers:a};log({answers:a});process.stdout.write(JSON.stringify(out));});`;
 
-/** An installed project with a real defect, its own decision CLI and a call log. */
-export function project(w, name, { config, files = FILES } = {}) {
+/** An installed project with a real defect, its own decision CLI and a call log. The hook gets a wide time limit so that a busy machine
+ *  does not decide which answer is seen; the timing part passes `deadline: null` and keeps the shipped limits. */
+export function project(w, name, { config, files = FILES, deadline = '15000' } = {}) {
   const dir = path.join(w.root, name); for (const [f, t] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), t); }
   const git = (...a) => sh('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=t', ...a], { cwd: dir, env: envFor(w) });
   fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules/\n'); git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'shop');
   const inst = ukit(w, dir, ['install']); if (inst.exit !== 0) throw new Error(`install ${name}: ${cap(inst.out, 500)}`);
   const d = path.join(w.root, `${name}-cli`); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'cli.cjs'), CLI); fs.writeFileSync(path.join(d, 'calls.jsonl'), ''); fs.writeFileSync(path.join(d, 't.jsonl'), '');
-  const world = { ...w, extra: { ...w.extra, UKIT_DECISION_CLI_PATH: path.join(d, 'cli.cjs'), UKIT_DECISION_BASE_URL: 'http://127.0.0.1:9' }, payload: { transcript_path: path.join(d, 't.jsonl') } };
+  const world = { ...w, extra: { ...w.extra, UKIT_DECISION_CLI_PATH: path.join(d, 'cli.cjs'), UKIT_DECISION_BASE_URL: 'http://127.0.0.1:9', ...(deadline ? { UKIT_HOOK_DEADLINE_MS: deadline } : {}) }, payload: { transcript_path: path.join(d, 't.jsonl') } };
   const p = { w: world, dir, git, mode: (mode, answers, extra = {}) => fs.writeFileSync(path.join(d, 'mode.json'), JSON.stringify({ mode, answers, adapter: path.join(dir, '.claude/ukit/index/unic-decision.mjs'), ...extra })), calls: () => lines(path.join(d, 'calls.jsonl')), installMs: inst.ms };
   p.config = (fn) => { const f = path.join(dir, '.ukit/storage/config.json'); const c = readJson(f) || {}; fn(c); fs.writeFileSync(f, JSON.stringify(c, null, 2)); };
   p.state = () => readJson(path.join(dir, '.claude/ukit/skill-router-state.json'));
@@ -43,7 +44,7 @@ export function project(w, name, { config, files = FILES } = {}) {
   p.node = (...a) => sh('node', a, { cwd: dir, env: envFor(world) });
   p.mode('stub'); if (config) p.config(config); return p;
 }
-export const inline = (c) => { c.decisionPlane = { ...c.decisionPlane, accept: { ...c.decisionPlane?.accept, hookInline: true } }; };
+export const inline = (c, ms = 8000) => { c.decisionPlane = { ...c.decisionPlane, accept: { ...c.decisionPlane?.accept, hookInline: true, hookInlineMs: ms } }; };
 
 /** One owner prompt through the registered UserPromptSubmit hooks, and what it changed. */
 export function ask(p, session, text) {
