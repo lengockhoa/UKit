@@ -57,7 +57,8 @@ describe('b26 lane A: exact recovery or fallback condition on a material failure
     expect((await cli(c.projectRoot, 's1', 'plan', 'candidate', 'cand-a', '1.0.0')).code).toBe(0);
     // material failure: the verification receipt for the candidate does not exist
     const refused = await cli(c.projectRoot, 's1', 'guard', 'npm', 'publish', '--tag', 'latest');
-    expect(refused).toEqual({ out: '[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify). Do not publish.', code: 1 });
+    expect([refused.out.split('\n')[0], refused.code]).toEqual(['[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify). Do not publish.', 1]);
+    expect(refused.out.split('\n').slice(1).join('\n')).toMatch(/release-verify: /); // and says why
     // no unsafe effect: nothing was accepted as released
     expect(readPlan(c.projectRoot, c.missionId).releases || []).toEqual([]);
     // recovery: recording exactly the named prerequisite turns the refusal into acceptance

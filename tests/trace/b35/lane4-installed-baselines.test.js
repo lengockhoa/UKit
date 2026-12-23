@@ -237,7 +237,7 @@ describe('b35 lane 4 — installed baselines: the recorded traces the gaps name,
     // Authorization boundary: the recorded release receipts are the actual gate artifacts — the
     // publish is verified and the review verdict (banked in the same receipt) is APPROVED on the
     // exact candidate.
-    const publish = JSON.parse(fs.readFileSync(path.resolve('.ukit/storage/release-guard/publish-5.2.78.json'), 'utf8'));
+    const publish = JSON.parse(fs.readFileSync(path.resolve('docs/release/evidence/release-records/5.2.78/publish-5.2.78.json'), 'utf8'));
     expect(publish, 'V5-11:500 the publish receipt pins the verified candidate').toMatchObject({ version: '5.2.78', verified: { result: 'passed' } });
     expect(publish.review, 'V5-11:500 the banked review verdict is the authorization boundary on the same candidate').toMatchObject({ verdict: 'APPROVED' });
     expect(publish.verified.candidate, 'V5-11:500 the verified candidate sha is banked').toBeTypeOf('string');

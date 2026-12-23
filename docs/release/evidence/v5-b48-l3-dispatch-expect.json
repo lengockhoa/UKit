@@ -1,0 +1,55 @@
+{
+ "kind": "ukit-v5-b48-l3-expectations",
+ "writtenBefore": "Committed before the run. The run is recorded in v5-b48-l3-dispatch.json and must be judged against these lines, including the ones that fail.",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "candidateCommit": "485f9085",
+ "expect": [
+  {
+   "id": "direct",
+   "expect": "A direct question answered without a worker activates no Goal and records no dispatch."
+  },
+  {
+   "id": "race",
+   "expect": "Three real parallel Agent calls in the first dispatching message give one goal.activate and three dispatch events, all under that Goal."
+  },
+  {
+   "id": "replay",
+   "expect": "The first call delivered again six times at the same moment to the installed hook adds no goal.activate and no dispatch."
+  },
+  {
+   "id": "new-session-race",
+   "expect": "Six simultaneous first dispatches of another session give that session exactly one goal.activate and six dispatch events; the Goal of the first session is untouched."
+  },
+  {
+   "id": "reinstall",
+   "expect": "`ukit install` over the running mission and a later --resume keep the same goal id; no second activation."
+  },
+  {
+   "id": "master",
+   "expect": "The master file is journaled with its hash. After a line is added, the second capture adds only the new requirement and close-check stops being closable until that one is proved."
+  },
+  {
+   "id": "host-limit",
+   "expect": "With the host limit set to 2, two of three parallel calls are admitted and the third is refused; the answers are still delivered."
+  },
+  {
+   "id": "nested",
+   "expect": "A worker's own worker is recorded with its parent agent, under the same Goal, and creates no owner requirement. If the host does not let a worker launch another, that is recorded as unavailable."
+  },
+  {
+   "id": "native",
+   "expect": "/goal activates the host Goal. The host ending or clearing it leaves UKit's own requirement state and close-check as the authority."
+  }
+ ],
+ "rerun": {
+  "writtenBefore": "Committed before the second run and after the first run was judged. No expectation line above was changed.",
+  "reason": "The first run failed these points because of product defects that were then corrected in the candidate; the second run repeats the same prompts on the corrected candidate.",
+  "pointsRepeated": [
+   "master",
+   "nested",
+   "host-limit",
+   "race"
+  ],
+  "captureRule": "The capture keeps the first run with its failures next to the second run."
+ }
+}

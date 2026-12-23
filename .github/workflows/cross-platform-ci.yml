@@ -112,6 +112,7 @@ jobs:
             tests/hooks/hookProcessWindowsBash.test.js \
             tests/hooks/sensitiveDataGuard.test.js \
             tests/hooks/blockDangerous.test.js \
+            tests/runtime/tmpClean.test.js \
             tests/native \
             tests/index/uve/uveNativeReal.test.js \
             tests/native/w59WinPersistence.test.js \

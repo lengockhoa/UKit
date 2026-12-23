@@ -1,4 +1,5 @@
 // @test-size medium — 10 driving cases (rows 11-20 of batch-47 lane 6, class=measure, mixed
+// @test-serial
 // grammar keyed the full item id: V5-08 continuity/identity workstream + V5-12 heavy-runner
 // measurement). The heavy driving machinery lives in ./helpers-lane6.js; each it() below drives
 // the real surfaces through the memoized serialized records and asserts every operative clause of

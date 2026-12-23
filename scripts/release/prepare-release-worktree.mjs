@@ -58,7 +58,7 @@ function run(cmd, args, opts = {}) {
 const hashFile = (f) => (fs.existsSync(f) ? crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') : '');
 const step = (m) => console.log(`[prepare-release-worktree] ${m}`);
 
-function ensureWorktree({ source, dir, ref }) {
+export function ensureWorktree({ source, dir, ref }) {
   const sha = run('git', ['-C', source, 'rev-parse', '--verify', `${ref}^{commit}`], { quiet: true }).stdout.trim();
   if (fs.existsSync(path.join(dir, '.git'))) {
     step(`updating worktree ${dir} -> ${sha.slice(0, 8)}`);

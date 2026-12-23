@@ -6,7 +6,7 @@ import { cleanRoots, setup } from './_wp3-helpers.js';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
 import { recall, detail, raw } from '../../template_project/.claude/ukit/runtime/mission/recall.mjs';
 import { renderRestore } from '../../template_project/.claude/ukit/runtime/mission/restore.mjs';
-import { classifyTaskStatus } from '../../template_project/.claude/ukit/runtime/handoff-queue.mjs';
+import { classifyTaskStatus } from '../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
 
 afterEach(cleanRoots);
 const MASTER = 'Add the export button to the report page. Also keep the CSV format unchanged.';

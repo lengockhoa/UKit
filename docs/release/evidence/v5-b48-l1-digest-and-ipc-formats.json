@@ -1,0 +1,79 @@
+{
+ "generatedAt": "2026-12-22T17:07:17.606Z",
+ "host": {
+  "platform": "darwin",
+  "arch": "arm64",
+  "node": "v22.22.1"
+ },
+ "probe": "tests/native/format-probe (measurement only, not shipped)",
+ "note": "Medians of 9 rounds on a shared, busy machine. Files: template_project of commit ae2c31ad.",
+ "nodeBlake3": [],
+ "digest": {
+  "blake3Mb16Ms": 92.335,
+  "blake3Ms": 9.475,
+  "bytes": 9352570,
+  "files": 613,
+  "sha256Mb16Ms": 388.717,
+  "sha256Ms": 139.532,
+  "nodeSha256Ms": 6.33
+ },
+ "ipc": [
+  {
+   "bincode": {
+    "bytes": 2399413,
+    "decodeMs": 25.316,
+    "encodeMs": 0.571
+   },
+   "edges": 34000,
+   "json": {
+    "bytes": 2543430,
+    "decodeMs": 14.998,
+    "encodeMs": 2.16
+   },
+   "messagepack": {
+    "bytes": 2077413,
+    "decodeMs": 95.886,
+    "encodeMs": 1.814
+   },
+   "tests": 10000
+  },
+  {
+   "bincode": {
+    "bytes": 12263413,
+    "decodeMs": 241.297,
+    "encodeMs": 9.512
+   },
+   "edges": 170000,
+   "json": {
+    "bytes": 12983430,
+    "decodeMs": 363.114,
+    "encodeMs": 85.222
+   },
+   "messagepack": {
+    "bytes": 10653415,
+    "decodeMs": 364.62,
+    "encodeMs": 14.154
+   },
+   "tests": 50000
+  },
+  {
+   "bincode": {
+    "bytes": 24793413,
+    "decodeMs": 585.181,
+    "encodeMs": 16.684
+   },
+   "edges": 340000,
+   "json": {
+    "bytes": 26233430,
+    "decodeMs": 744.108,
+    "encodeMs": 161.961
+   },
+   "messagepack": {
+    "bytes": 21573417,
+    "decodeMs": 756.538,
+    "encodeMs": 160.319
+   },
+   "tests": 100000
+  }
+ ]
+}

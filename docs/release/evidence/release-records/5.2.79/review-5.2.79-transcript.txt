@@ -1,0 +1,44 @@
+# Independent release review — @ngockhoale/ukit 5.2.79
+
+**Candidate identity (independently reproduced).** Worktree HEAD `b8c962ee`, clean tree, no untracked files. I re-ran `candidateFingerprint()` from `scripts/release/candidate-state.mjs` at HEAD read-only: `d3d8ea54…87aaf`, identical to the verified candidate. The only commit after the verify gitHead `689bac24` is `docs/memory/topics/template-project-claude-ukit-index-1707d4.md`, a path the fingerprint deliberately excludes (`candidate-state.mjs:9`) and not in the pack. Tag `v5.2.79` is a lightweight tag on HEAD (same type as `v5.2.78`).
+
+## a) package.json — OK
+Version 5.2.79 (`package.json:3`). Diff vs `v5.2.78` is exactly two lines: the version bump and `"scripts/bench/speed-compare.mjs"` at `package.json:86`, an ordered reinclusion placed after `"!scripts/bench/**"` (line 81). name/bin/engines/files/prepublishOnly/publishConfig otherwise byte-unchanged.
+
+## b) CHANGELOG 5.2.79 claims vs code
+| Claim | Result |
+|---|---|
+| Comparator 22,684 → 21,655 bytes | Exact: `git show v5.2.78:scripts/bench/speed-compare.mjs` = 22,684; HEAD = 21,655; pack entry = 21,655 |
+| `speed-evidence.mjs` import inlined, loads standalone | No `import`/`require` remains in the file; inlined `validateWorkload` messages identical to `scripts/bench/speed-evidence.mjs:20-23` |
+| 24 exports preserved | HEAD has 24 = v5.2.78's 22 + the 2 inlined (`UNKNOWN` :14, `validateWorkload` :17); nothing dropped |
+| Pinned messages preserved | No test pins any of the 4 throw messages that were shortened (grep over `tests/` = 0 hits); no test changed. See finding N2 |
+| Packed-loadable, gates run from the tarball | `tests/trace/b35/lane3-094-shipping.test.js:109-123` does a real `npm pack`, `tar -xzf`, and `import()`s `package/scripts/bench/speed-compare.mjs` |
+| Reconcile probes (`git rev-parse -q --verify refs/tags/<tag>`, `npm view <spec> version`) | `plan.mjs:780`, `:791`; steering text at `:884-886`; CLI binds on every run at `src/cli/commands/mission.js:326` (guarded by `typeof === 'function'`); no-destination byte-identity pinned at `lane4-reconcile-452.test.js:112-114` |
+| Ledger: 75 items, 63 closed, 12 publish-gated, 6690→6753, 5028→4965 | `v5-batch35-closures.json` stats: 75/63/0 rejected/12 keep-partial, lanes 24+20+17+14, accepted 24+8+17+14 = 63. `v5-trace-summary.md:33`: 11789 = 6753 done + 4965 partial + 2 open + 69 na. All 12 `:461`/`:462` rows of V5-01/12/14/15/18/19 are still `partial` with publish-gated gaps. Four audits APPROVED |
+| Ceiling 12,700,000 / measured 12,610,618 / headroom 89,382 | Ceiling present (`packageArtifact.test.js:539`) and holds. The measured figure is stale — see finding N1 |
+| Runner hygiene | `test-batches.mjs:906-912`; the second `const bad` at `:917` is pre-existing code in a separate `for` block (present at v5.2.78) — no redeclaration |
+
+## c) Batch-35 shipped diff surface — no defects
+8 shipped files changed. Secret/debug scan of all added lines: clean (sole `console.log` hit is the repo-only instrument's designed stdout, `release-flow-measure.mjs:235`). `scripts/bench/release-flow-measure.mjs` is repo-only — not in the 932-entry pack listing, header says so (`:4-5`), recursive-spawn guard at `:225`. Every relative import in the 15 shipped `scripts/release/*` modules resolves to a sibling that is also packed. `publish-guard.mjs` is a fail-closed dispatcher (dynamic import of the excluded core; exit 1 in an installed copy, `:13-18`). Template and active copies of `plan.mjs` and `test-batches.mjs` are byte-identical. The pack listing from verify-r2 matches HEAD file-for-file (932 entries, 0 size mismatches).
+
+## d) Release-chain integrity — unchanged and correct
+`scripts/release/` has zero diff since `v5.2.78`. `verify-release.mjs` runs the 15 official steps from `release-steps.mjs`; I re-bound `verify-r2/result.json` against the official list and the HEAD candidate programmatically: 15/15 labels+args match, all `native-exit`/0/`signal:null`, no candidate drift, timestamps consistent, `result: passed`, `exitCode: 0`. `publish-guard-core.mjs` order: local evidence (`:250-274`) → independent subagent review (`:276-360`) → `checkRemoteProvenance` (`:365`, requires tag on origin AND `gh release view`, any failure refuses, `:94-118`) → decision record (`:401`) → npm upload. `--check-remote` is read-only (`:231-236`). `--post-publish --source-parity` checks registry/tag/HEAD/GitHub parity (`verify-release.mjs:25-90`).
+
+Ship-chain state observed (read-only): branch `b33/int` and tag `v5.2.79` are on origin at `b8c962ee`; GitHub Release `v5.2.79` exists (Latest, not draft/prerelease); `npm view` = 5.2.78. §4.2 steps 1-2 are done in order; only the guarded publish remains.
+
+## e) prebuilds/manifest.json — coherent
+`version: 5.2.79`, protocol 1, 8 targets. I hashed all 8 binaries: sha256 and size match both `manifest.json` and `SHA256SUMS` (0 mismatches). Pinned by `tests/consistency/prebuildManifestPin.test.js`.
+
+## Required (blocking) findings
+None.
+
+## Non-blocking findings
+- **N1 — stale measured figure in the shipped CHANGELOG (`CHANGELOG.md:9`) and test comment (`packageArtifact.test.js:537`).** By the test's own formula (`unpackedSize − prebuild binaries`, `:48`), the verify-r2 pack listing gives 18,744,066 − 6,121,768 = **12,622,298**, so real headroom is **77,702 bytes (≈ 75.9 KiB)**, not 12,610,618 / 89,382 / 87.3 KiB. The figure first appears at `88ec2763`, before the 5.2.79 entry existed, and was never refreshed. The ceiling still holds with genuine room; the 689bac24 arithmetic fix is internally consistent. Suggest folding the corrected number into the already-planned post-publish docs-sync commit.
+- **N2 — wording precision (`CHANGELOG.md:9`).** "all 24 exports" is 22 prior + 2 inlined; "pinned messages preserved" is true for every test-pinned message, but four `throw` messages were in fact shortened (e.g. `provenance needs…` at `speed-compare.mjs:36`). No behaviour or test impact.
+- **N3 — lane-test list (`CHANGELOG.md:11`).** `lane{1,2,3,4}-helpers.test.js` are tracked as `.mjs` helper modules, and `runner-history-baseline.test.js` (the regression test for the runner fix) is not listed.
+- **N4 — "code-only floor 17,609 bytes"** appears only in the CHANGELOG; no test or script anchors it (unverifiable, not contradicted).
+- **N5 — `apply-b35.mjs` is not in the candidate.** Not tracked in any history on this branch, not referenced by any tracked file outside the out-of-scope GLM report, not present at that path in the main checkout (same for an `apply-b34`). Nothing to review for ledger math there; the math above was verified from the evidence JSON and ledgers directly. The post-publish 12-row flip will need that tool restored or re-created. The CHANGELOG itself only cites `--published-version`, so it is not contradicted.
+- **N6 — reconcile nuance (`plan.mjs:833-850`).** A new advisory line ("plan records release X but the consulted registry does not serve it") can also appear *without* a destination when `--registry-version` is passed and differs from `--version`; it is additive (legacy texts unchanged) and conservative. Also the registry probe does not apply `npmRegistryEnv()` (mirror stripping) like the release scripts do, and a publish-type unknown mutation triggers a second `npm view` after the top-level one. Advisory-only, fail-soft to legacy text in every error path.
+
+final verdict: APPROVED
+candidate: d3d8ea54d79068e3d55cdd6b7bc8eaefca0d917af90944aa8e4593d778b87aaf

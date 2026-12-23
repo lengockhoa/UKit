@@ -37,7 +37,7 @@ describe('V5-12 / V5-07 one primary integration owner, task-wide cap and lower h
     expect(admitted(await pre(c, 'a1', {}, {}, 'sA'))).toBe(true);
     expect((await acquireController({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'sA' })).ok).toBe(true);
     const other = await pre(c, 'b1', {}, {}, 'sB');
-    expect(reason(other)).toMatch(/Another session holds the controller lease for this mission: only it may dispatch/);
+    expect(reason(other)).toMatch(/Another session holds the controller lease for this mission \(session sA, generation 1\): only it may dispatch/);
     expect(startedIds(c)).not.toContain('b1');
 
     // task-wide cap 4 (custom): a1 + 3 more run, the 5th is denied

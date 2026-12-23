@@ -2,6 +2,7 @@ import path from 'node:path';
 import os from 'node:os';
 import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
 import { ensureDir, writeJson, readJsonIfExists } from './fileOps.js';
 
 // M5-S4: install intent journal. Written BEFORE the first mutation of an install/update
@@ -13,6 +14,81 @@ import { ensureDir, writeJson, readJsonIfExists } from './fileOps.js';
 export const JOURNAL_SCHEMA_VERSION = 1;
 export const journalPathFor = (installMetaPath) =>
   path.join(path.dirname(installMetaPath), 'install.journal.json');
+
+/** Exit code of an install refused because another live run owns this project's managed files. */
+export const INSTALL_BUSY_EXIT = 75;
+const LOCK_WAIT_MS = 180_000;
+
+/**
+ * Who is changing the project: one id per install/update run. `ukit update` hands its own id to the
+ * install it starts, so the refresh is recorded as part of that update and not as a separate run.
+ */
+export function newOperation(env = process.env) {
+  const handed = /^(update)-([0-9a-f-]{8,36})$/.exec(env.UKIT_UPDATE_OPERATION ?? '');
+  const kind = handed ? 'update' : 'install';
+  return { id: handed ? handed[0] : `install-${randomUUID().slice(0, 13)}`, kind, controllerPid: handed ? process.ppid : process.pid, pid: process.pid };
+}
+
+const pidAlive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (error) { return error?.code === 'EPERM'; }
+};
+const describeHolder = (h) => `${h?.operation?.id ?? 'an unidentified run'}${h?.pid ? `, pid ${h.pid}` : ''}`;
+
+/**
+ * One install/update at a time per project: two runs used to interleave their writes, prunes and journal.
+ * A second run waits for the live holder, then works on the finished state. A lock left by a dead process
+ * is taken over. If the lock itself cannot be kept (read-only or odd filesystem) the install still runs.
+ */
+export async function withInstallLock(installMetaPath, operation, fn, { waitMs = Number(process.env.UKIT_INSTALL_LOCK_WAIT_MS) || LOCK_WAIT_MS, pollMs = 200 } = {}) {
+  const file = path.join(path.dirname(installMetaPath), 'install.lock');
+  const deadline = Date.now() + waitMs;
+  let held = false;
+  let made;
+  let vanished = 0;
+  let told = false;
+  let unreadable = 0;
+  for (;;) {
+    try {
+      made = (await fs.mkdir(path.dirname(file), { recursive: true })) ?? made;
+      await fs.writeFile(file, JSON.stringify({ pid: process.pid, operation, startedAt: new Date().toISOString() }), { flag: 'wx' });
+      held = true;
+      break;
+    } catch (error) {
+      // ENOENT: a refused install just removed the empty folder between our two calls; make it again.
+      if (error?.code === 'ENOENT' && (vanished += 1) < 5) continue;
+      if (error?.code !== 'EEXIST') break;
+    }
+    let holder = null;
+    try { holder = JSON.parse(await fs.readFile(file, 'utf8')); } catch { /* being written or torn */ }
+    // An unreadable lock is given time to be written before it counts as abandoned.
+    if (holder ? !pidAlive(holder.pid) : (unreadable += 1) > 10) {
+      await fs.rm(file, { force: true }).catch(() => {});
+      unreadable = 0;
+      if (fsSync.existsSync(file)) break;
+      continue;
+    }
+    if (Date.now() >= deadline) {
+      const error = new Error(`another UKit install/update (${describeHolder(holder)}) is still changing this project. Nothing was changed by this run; wait for it to finish, then run \`ukit install\`.`);
+      error.exitCode = INSTALL_BUSY_EXIT;
+      throw error;
+    }
+    if (holder && !told) {
+      told = true;
+      console.log(`[UKit] Waiting for another install/update of this project (${describeHolder(holder)}) to finish.`);
+    }
+    await new Promise((resolve) => { setTimeout(resolve, pollMs); });
+  }
+  try {
+    return await fn();
+  } finally {
+    if (held) await fs.rm(file, { force: true }).catch(() => {});
+    // A refused install leaves no empty folders of its own behind (rmdir never removes a folder with content).
+    for (let dir = path.dirname(file); held && made && dir.startsWith(made); dir = path.dirname(dir)) {
+      try { await fs.rmdir(dir); } catch { break; }
+    }
+  }
+}
 
 // The fault seam may only fire in a disposable consumer: a project that lives under the OS temp dir. Anywhere else
 // (a real checkout or setup) it is ignored, so an exported UKIT_TEST_FAULT_AT can never interrupt a real update.
@@ -45,6 +121,7 @@ export function describeInterruption(journal) {
     phase: journal.phase ?? 'unknown',
     startedAt: journal.startedAt ?? null,
     version: journal.version ?? null,
+    ...(journal.operation ? { operation: journal.operation } : {}),
     plannedWrites: Array.isArray(journal.planned) ? journal.planned.length : 0,
     prunedPaths: (journal.pruned ?? []).filter((e) => e?.done).map((e) => e.p),
   };
@@ -91,6 +168,7 @@ export async function rewindJournalPrunes(installMetaPath, keepPaths = []) {
 
 export class InstallJournal {
   constructor(installMetaPath, previous = null) {
+    this.interrupted = previous && previous.status !== 'complete' ? [...(previous.resumes ?? []), ...(previous.operation ? [previous.operation] : [])] : [];
     this.file = journalPathFor(installMetaPath);
     // Paths a prior interrupted run already unlinked: never unlink them again.
     this.alreadyPruned = new Set(
@@ -111,13 +189,17 @@ export class InstallJournal {
     }
   }
 
-  async begin({ version, planned }) {
+  async begin({ version, planned, operation = null, provenance = null }) {
     this.state = {
       schemaVersion: JOURNAL_SCHEMA_VERSION,
       status: 'in-progress',
       phase: 'intent',
       startedAt: new Date().toISOString(),
       version,
+      operation,
+      // Interrupted runs whose work this one finishes, oldest first: their writes stay attributable to them.
+      ...(this.interrupted.length ? { resumes: this.interrupted } : {}),
+      ...(provenance ? { provenance } : {}),
       planned,
       pruned: [...this.carried], // survives repeated interruptions
     };

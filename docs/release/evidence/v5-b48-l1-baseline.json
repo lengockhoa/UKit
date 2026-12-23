@@ -1,0 +1,987 @@
+{
+ "schema": "ukit-uve-baseline/1",
+ "baseline": {
+  "commit": "21ec6d0d120bcd5185e51ca5861a1d1e127be48a",
+  "date": "2026-12-07T11:29:43+07:00",
+  "subject": "fix(router): require defect signal for local-fix bug-fix fallback; review minors"
+ },
+ "firstUveCommit": {
+  "commit": "7af614c91415054099b2f439ef774f1cdef38ba3",
+  "date": "2026-12-07T12:28:48+07:00",
+  "subject": "feat(uve): universal verification engine - conservative impact, evidence store, plan/run --changed"
+ },
+ "madeAfterwards": true,
+ "madeOn": "2026-12-23",
+ "how": "node scripts/bench/uve-baseline.mjs <checkout of the baseline commit>; cases: npx vitest list --json --disableConsoleIntercept in the same checkout",
+ "discovered": {
+  "vitestFiles": 1092,
+  "listed": {
+   "files": 1027,
+   "cases": 16871
+  },
+  "casesByDirectory": {
+   "tests/audit": 261,
+   "tests/bench": 107,
+   "tests/benchmarks": 59,
+   "tests/ci": 60,
+   "tests/cli": 474,
+   "tests/consistency": 1279,
+   "tests/context": 23,
+   "tests/contract": 42,
+   "tests/core": 3281,
+   "tests/decision": 359,
+   "tests/docs": 14,
+   "tests/e2e": 31,
+   "tests/fixtures": 4,
+   "tests/hooks": 5639,
+   "tests/index": 2296,
+   "tests/integration": 277,
+   "tests/learning": 19,
+   "tests/liveness": 198,
+   "tests/manifest": 268,
+   "tests/memory": 32,
+   "tests/mission": 462,
+   "tests/native": 73,
+   "tests/observability": 24,
+   "tests/orchestration": 133,
+   "tests/release": 65,
+   "tests/render": 13,
+   "tests/rescue": 83,
+   "tests/scripts": 293,
+   "tests/security": 514,
+   "tests/stack": 27,
+   "tests/techIntel": 191,
+   "tests/uiux": 270
+  },
+  "notListed": {
+   "tests/handoff (excluded by the vitest configuration; run by the handoff phase)": 46,
+   "tests/fixtures (excluded; started by the tests that own them, or sample projects)": 15,
+   "every case skipped without its opt-in or tool": [
+    "tests/bench/editHintHistory.test.js",
+    "tests/e2e/realV3Upgrade.test.js",
+    "tests/release/migrationE2e.test.js"
+   ],
+   "left out of the listing: needs the Python environment to load": [
+    "tests/scripts/c91ThumbnailArgs.test.js"
+   ]
+  }
+ },
+ "inventory": {
+  "identity": {
+   "name": "@ngockhoale/ukit",
+   "version": "5.0.14",
+   "node": ">=20",
+   "bin": {
+    "ukit": "bin/ukit"
+   }
+  },
+  "release": {
+   "phases": [
+    {
+     "label": "Rendered instructions up to date (fix: yarn docs:render)",
+     "command": "yarn docs:render:check"
+    },
+    {
+     "label": "Live documentation preflight (headers, budgets, current status)",
+     "command": "yarn vitest run tests/consistency/liveStateDocs.test.js tests/consistency/advisorStatusDocs.test.js"
+    },
+    {
+     "label": "Skill audit (template skills: frontmatter, names, triggers, references)",
+     "command": "yarn skill:audit:template"
+    },
+    {
+     "label": "Test design audit (files changed since last tag)",
+     "command": "yarn test:audit-cycle"
+    },
+    {
+     "label": "Consistency suite (template<->active sync, watchdog coverage, render parity)",
+     "command": "yarn vitest run tests/consistency"
+    },
+    {
+     "label": "Artifact smoke",
+     "command": "yarn test:artifact"
+    },
+    {
+     "label": "Doc contracts",
+     "command": "yarn vitest run tests/consistency/docContracts.test.js"
+    },
+    {
+     "label": "Handoff isolated lane",
+     "command": "yarn test:handoff"
+    },
+    {
+     "label": "Core test suite (batch 1/4)",
+     "command": "yarn test:release-core-batch 1 4"
+    },
+    {
+     "label": "Core test suite (batch 2/4)",
+     "command": "yarn test:release-core-batch 2 4"
+    },
+    {
+     "label": "Core test suite (batch 3/4)",
+     "command": "yarn test:release-core-batch 3 4"
+    },
+    {
+     "label": "Core test suite (batch 4/4)",
+     "command": "yarn test:release-core-batch 4 4"
+    },
+    {
+     "label": "Local package dry-run",
+     "command": "npm pack --dry-run --json --cache"
+    }
+   ],
+   "scripts": [
+    "audit-template-skills.mjs",
+    "candidate-state.mjs",
+    "freeze.mjs",
+    "heavy-first.mjs",
+    "migration-check.mjs",
+    "migration-e2e.mjs",
+    "progress-reporter.mjs",
+    "publish-guard-core.mjs",
+    "publish-guard.mjs",
+    "release-steps.mjs",
+    "run-core-batch.mjs",
+    "staged-release-core.mjs",
+    "staged-release.mjs",
+    "verify-release.mjs"
+   ],
+   "beforePublish": "node ./scripts/release/publish-guard.mjs",
+   "workflows": [
+    "cross-platform-ci.yml",
+    "native-prebuilds.yml",
+    "native-rust-ci.yml"
+   ]
+  },
+  "capabilities": [
+   "V5-01 intact master intake",
+   "V5-02 one Goal at first dispatch",
+   "V5-03 / V5-14 Auto Decision",
+   "V5-04 primary + 8 subagents",
+   "V5-05 lane/effort per assignment",
+   "V5-06 Playbooks drive work",
+   "V5-07 Sol via Codex plugin",
+   "V5-08 durable identity/jobs",
+   "V5-09 STOP whole task",
+   "V5-10 reconcile vs whole master",
+   "V5-11 update + npm delivery",
+   "V5-12 measured speed",
+   "V5-13 Lean Code",
+   "V5-16 Rust first-class",
+   "V5-17 memory + index",
+   "V5-18 source index",
+   "V5-19 telemetry",
+   "V5-20 language policy",
+   "V5-15 worktree binding + scope"
+  ],
+  "tests": {
+   "frameworks": {
+    "vitest": "^2",
+    "cargo": true,
+    "pythonHarness": [
+     "requirements-test.txt",
+     "setup-test-venv.mjs"
+    ]
+   },
+   "vitestFiles": 1092,
+   "vitestDirectories": {
+    "tests/audit": 17,
+    "tests/bench": 16,
+    "tests/benchmarks": 8,
+    "tests/ci": 2,
+    "tests/cli": 31,
+    "tests/consistency": 100,
+    "tests/context": 2,
+    "tests/contract": 1,
+    "tests/core": 221,
+    "tests/decision": 24,
+    "tests/docs": 3,
+    "tests/e2e": 7,
+    "tests/fixtures": 16,
+    "tests/handoff": 46,
+    "tests/hooks": 254,
+    "tests/index": 120,
+    "tests/integration": 15,
+    "tests/learning": 3,
+    "tests/liveness": 13,
+    "tests/manifest": 20,
+    "tests/memory": 5,
+    "tests/mission": 33,
+    "tests/native": 8,
+    "tests/observability": 3,
+    "tests/orchestration": 14,
+    "tests/release": 3,
+    "tests/render": 1,
+    "tests/rescue": 8,
+    "tests/scripts": 43,
+    "tests/security": 30,
+    "tests/stack": 1,
+    "tests/techIntel": 13,
+    "tests/uiux": 11
+   },
+   "rustTests": 18,
+   "scripts": {
+    "test:python:setup": "node tests/python/setup-test-venv.mjs",
+    "test:artifact": "vitest run tests/integration/packageArtifact.test.js tests/integration/artifactReferenceIntegrity.test.js",
+    "test:release-core": "vitest run --exclude tests/integration/packageArtifact.test.js",
+    "test:release-core-batch": "node ./scripts/release/run-core-batch.mjs",
+    "test": "vitest run",
+    "test:liveness": "vitest run tests/liveness/",
+    "test:handoff": "node ./scripts/test/run-handoff-isolated.mjs",
+    "test:watch": "vitest",
+    "test:audit-cycle": "node template_project/.claude/ukit/index/test-batches.mjs audit --changed --since last-tag"
+   },
+   "selection": [
+    "template_project/.claude/ukit/index/impact-context.mjs",
+    "template_project/.claude/ukit/index/test-batches-adapters.mjs",
+    "template_project/.claude/ukit/index/test-batches.mjs",
+    "template_project/.claude/ukit/index/verification-map.mjs",
+    "template_project/.claude/ukit/index/verification-plan.mjs",
+    "template_project/.claude/ukit/index/verify-context.mjs",
+    "src/index/impactCatalog.js",
+    "src/index/impactContext.js",
+    "src/index/relatedTests.js",
+    "src/index/verificationMap.js",
+    "src/index/verificationPlan.js",
+    "scripts/release/run-core-batch.mjs",
+    "scripts/release/heavy-first.mjs"
+   ],
+   "runnerAdapters": [
+    "pytest",
+    "cargo",
+    "vitest",
+    "jest"
+   ],
+   "fixtures": [
+    "advisor-eval",
+    "advisor-sessions",
+    "doc-benchmark",
+    "gitRepo.js",
+    "heldOutRouteCorpus.js",
+    "laneDevCorpus.js",
+    "managedTemplateMerge.3.5.6.mjs",
+    "mappingFingerprint.js",
+    "memory-baseline",
+    "memory-baseline.test.js",
+    "mission",
+    "observability",
+    "omp",
+    "orchestrationLadderCases.js",
+    "p0",
+    "p1",
+    "projectImportant",
+    "rescue",
+    "solution-discipline",
+    "stateDiagnosisPrompts.json",
+    "subagent-cost",
+    "v3-settings",
+    "v3RouteCorpus.js"
+   ]
+  },
+  "index": {
+   "scripts": [
+    "build-index.mjs",
+    "edit-graph.mjs",
+    "embed-index.mjs",
+    "query-index.mjs",
+    "refresh-index.mjs",
+    "resolve-context.mjs",
+    "triage.mjs"
+   ],
+   "runnerState": [
+    "history.json",
+    "manifest.json",
+    "report.json",
+    "summary.json"
+   ],
+   "runnerFunctions": [
+    "buildInventory",
+    "planBatches",
+    "verifyPlan",
+    "readHistory",
+    "updateHistory",
+    "planOnly",
+    "scanTestFiles"
+   ]
+  },
+  "native": {
+   "crates": [
+    "ukit-core",
+    "ukit-native"
+   ],
+   "sources": [
+    "native/crates/ukit-core/src/discover.rs",
+    "native/crates/ukit-core/src/grep.rs",
+    "native/crates/ukit-core/src/hash.rs",
+    "native/crates/ukit-core/src/lib.rs",
+    "native/crates/ukit-core/src/protocol.rs",
+    "native/crates/ukit-core/src/strip.rs",
+    "native/crates/ukit-native/src/main.rs"
+   ],
+   "targets": {
+    "darwin-arm64": {
+     "triple": "aarch64-apple-darwin",
+     "size": 520400
+    },
+    "darwin-x64": {
+     "triple": "x86_64-apple-darwin",
+     "size": 540856
+    },
+    "linux-x64-gnu": {
+     "triple": "x86_64-unknown-linux-gnu",
+     "size": 621792
+    },
+    "linux-arm64-gnu": {
+     "triple": "aarch64-unknown-linux-gnu",
+     "size": 555920
+    },
+    "linux-x64-musl": {
+     "triple": "x86_64-unknown-linux-musl",
+     "size": 649592
+    },
+    "linux-arm64-musl": {
+     "triple": "aarch64-unknown-linux-musl",
+     "size": 588736
+    },
+    "win32-x64": {
+     "triple": "x86_64-pc-windows-msvc",
+     "size": 445440
+    },
+    "win32-arm64": {
+     "triple": "aarch64-pc-windows-msvc",
+     "size": 393728
+    }
+   },
+   "optionalDependencies": null,
+   "loadedBy": [
+    "src/native/prebuilds.js",
+    "template_project/.claude/ukit/index/lib/native.mjs"
+   ]
+  },
+  "agents": {
+   "agents": [
+    "bug-debugger.md",
+    "code-reviewer.md",
+    "feature-implementer.md",
+    "handoff-planner.md",
+    "ukit-deep-reasoner.md",
+    "ukit-small-task-maintainer.md",
+    "ukit-vision-analyst.md"
+   ],
+   "hooks": [
+    "auto-allow-bash.mjs",
+    "auto-prune-bash.sh",
+    "block-dangerous.mjs",
+    "completion-gate.sh",
+    "compress-output.mjs",
+    "compress-output.sh",
+    "context-hardcap-gate.mjs",
+    "context-window-guard.sh",
+    "delegation-gate.mjs",
+    "edit-hint.mjs",
+    "handoff-model-guard.mjs",
+    "handoff-model-guard.sh",
+    "handoff-resume.sh",
+    "mission-capture.mjs",
+    "observability-emit.mjs",
+    "owner-stop-gate.mjs",
+    "post-compact-observe.mjs",
+    "post-edit-verify.sh",
+    "pre-edit-backup.mjs",
+    "project-important-subagent.mjs",
+    "project-important.sh",
+    "protect-files.mjs",
+    "record-execution.mjs",
+    "record-execution.sh",
+    "reinject-context.sh",
+    "reset-compact-pressure.sh",
+    "security-batch-guard.mjs",
+    "sensitive-data-guard.mjs",
+    "sensitive-data-guard.sh",
+    "session-episode-start.mjs",
+    "session-episode.sh",
+    "session-start.md",
+    "shell-watch.mjs",
+    "skill-router.sh",
+    "sol-review-gate.mjs",
+    "stale-spec-guard.mjs",
+    "stop-failure-rescue.mjs",
+    "task-watchdog.sh",
+    "verification-guard.mjs",
+    "vision-router.sh"
+   ],
+   "hookEvents": {
+    "PreToolUse": 6,
+    "PostToolUse": 6,
+    "PostToolUseFailure": 1,
+    "UserPromptExpansion": 2,
+    "UserPromptSubmit": 1,
+    "StopFailure": 1,
+    "PostCompact": 1,
+    "PreCompact": 1,
+    "SessionStart": 1,
+    "SubagentStart": 1,
+    "SessionEnd": 1
+   },
+   "routing": [
+    "lane-signals.mjs",
+    "playbook-registry.mjs",
+    "route-catalog.mjs",
+    "route-resolver.mjs",
+    "route-task.mjs",
+    "tier-lane.mjs",
+    "tier-selection.mjs"
+   ],
+   "lifecycle": [
+    "template_project/.claude/ukit/runtime/decision-lease.mjs",
+    "template_project/.claude/ukit/runtime/dispatch-record.mjs",
+    "template_project/.claude/ukit/runtime/execution-ledger.mjs",
+    "template_project/.claude/ukit/runtime/handoff-intent.mjs",
+    "template_project/.claude/ukit/runtime/handoff-provenance.mjs",
+    "template_project/.claude/ukit/runtime/handoff-queue.mjs",
+    "template_project/.claude/ukit/runtime/handoff-task-scope.mjs",
+    "template_project/.claude/ukit/runtime/mission/checkpoint.mjs",
+    "template_project/.claude/ukit/runtime/mission/classify.mjs",
+    "template_project/.claude/ukit/runtime/mission/closure.mjs",
+    "template_project/.claude/ukit/runtime/mission/drift.mjs",
+    "template_project/.claude/ukit/runtime/mission/evidence.mjs",
+    "template_project/.claude/ukit/runtime/mission/goal.mjs",
+    "template_project/.claude/ukit/runtime/mission/graph.mjs",
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+    "template_project/.claude/ukit/runtime/mission/journal.mjs",
+    "template_project/.claude/ukit/runtime/mission/language.mjs",
+    "template_project/.claude/ukit/runtime/mission/metrics.mjs",
+    "template_project/.claude/ukit/runtime/mission/plan.mjs",
+    "template_project/.claude/ukit/runtime/mission/recall.mjs",
+    "template_project/.claude/ukit/runtime/mission/redact.mjs",
+    "template_project/.claude/ukit/runtime/mission/restore.mjs",
+    "template_project/.claude/ukit/runtime/mission/store.mjs",
+    "template_project/.claude/ukit/runtime/mission/working.mjs",
+    "template_project/.claude/ukit/runtime/omp-task-dispatch-guard.mjs",
+    "template_project/.claude/ukit/runtime/plan-dispatch.mjs"
+   ]
+  },
+  "worktrees": [
+   "allocate-task-worktree.mjs",
+   "cleanup-task-worktree.mjs",
+   "land-worktree.mjs",
+   "provision-worktree.mjs",
+   "source-snapshot.mjs",
+   "worktree-sweep.mjs"
+  ],
+  "generated": {
+   "mirrors": {
+    "instructions": [
+     "core.md",
+     "layout.yaml",
+     "overlays",
+     "repo-vars.yaml"
+    ],
+    "adapters": [
+     ".claude",
+     ".codex",
+     ".omp"
+    ],
+    "rootFiles": [
+     "AGENTS.md",
+     "CLAUDE.md",
+     "PROJECT_IMPORTANT.md"
+    ],
+    "manifests": [
+     "documentation.yaml",
+     "engineConformance.yaml",
+     "hostCapabilities.yaml",
+     "instructionRules.yaml",
+     "platform.full.yaml",
+     "platform.user.yaml"
+    ]
+   },
+   "placeholders": {
+    "template_project/.claude/settings.json": [
+     "compact.autoCompactWindow",
+     "compact.maxContextTokens"
+    ],
+    "template_project/.claude/skills/delivery/SKILL.md": [
+     "project.name",
+     "project.stack"
+    ],
+    "template_project/.claude/skills/docs-manager/init-project-docs.sh": [
+     "AUTHOR",
+     "DATE",
+     "PROJECT_NAME"
+    ],
+    "template_project/.claude/skills/docs-manager/templates/README.md.template": [
+     "DATE",
+     "PROJECT_NAME"
+    ],
+    "template_project/.claude/skills/docs-manager/templates/memory.md.template": [
+     "DATE"
+    ],
+    "template_project/.claude/skills/docs-manager/templates/project.md.template": [
+     "PROJECT_NAME"
+    ],
+    "template_project/.codex/README.md": [
+     "project.name",
+     "project.stack",
+     "runtime.packageManager"
+    ],
+    "template_project/.codex/settings.json": [
+     "runtime.packageManager",
+     "verification.requiredBeforeCompletion"
+    ],
+    "template_project/.omp/README.md": [
+     "project.name",
+     "project.stack",
+     "runtime.packageManager"
+    ],
+    "template_project/.omp/config.yml": [
+     "omp.compactionThresholdTokens",
+     "omp.evalApproval"
+    ],
+    "template_project/AGENTS.md": [
+     "codegraphSection",
+     "project.name",
+     "project.root",
+     "project.stack",
+     "providers.unic",
+     "runtime.nodeVersion",
+     "runtime.os",
+     "runtime.packageManager",
+     "ukit.version"
+    ],
+    "template_project/CLAUDE.md": [
+     "codegraphSection",
+     "project.name",
+     "project.root",
+     "project.stack",
+     "providers.unic",
+     "runtime.nodeVersion",
+     "runtime.os",
+     "runtime.packageManager",
+     "ukit.version"
+    ],
+    "template_project/docs/CODE_MAP.md": [
+     "project.name"
+    ],
+    "template_project/docs/PROJECT.md": [
+     "project.name",
+     "providers.unic",
+     "runtime.nodeVersion",
+     "runtime.os",
+     "runtime.packageManager",
+     "stack.backendApi",
+     "stack.frontend",
+     "stack.postgres"
+    ],
+    "template_project/instructions/core.md": [
+     "project.name",
+     "project.root",
+     "project.stack",
+     "providers.unic",
+     "runtime.nodeVersion",
+     "runtime.os",
+     "runtime.packageManager",
+     "ukit.version"
+    ],
+    "template_project/instructions/layout.yaml": [
+     "codegraphSection",
+     "project.name",
+     "ukit.version"
+    ],
+    "template_project/ukit/storage/config.json": [
+     "ukit.version"
+    ]
+   },
+   "environmentFiles": [
+    "template_project/.claude/settings.json",
+    "template_project/.codex/settings.json",
+    "template_project/.omp/config.yml",
+    "template_project/adapter-presets/claude/settings.local.json",
+    "template_project/adapter-presets/codex/settings.local.json"
+   ]
+  }
+ },
+ "contracts": [
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-01 intact master intake",
+   "file": "template_project/.claude/ukit/runtime/mission/journal.mjs",
+   "anchor": "export function readPromptText(",
+   "contract": "read the full stored prompt by id; a hash mismatch yields the visibly clipped text"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-02 one Goal at first dispatch",
+   "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+   "anchor": "export async function dispatchStart(",
+   "contract": "a dispatch is registered under the mission lock before the worker starts"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-03 / V5-14 Auto Decision",
+   "file": "src/decision/registry.js",
+   "anchor": "export function getDecision(",
+   "contract": "every decision key is registered with its options, constraints and whether its answer may be applied; an unknown key has no decision"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-04 primary + 8 subagents",
+   "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+   "anchor": "export const MAX_SUBAGENTS = 8",
+   "contract": "the cap counts running dispatches; configuration can only lower it"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-05 lane/effort per assignment",
+   "file": "template_project/.claude/ukit/runtime/dispatch-record.mjs",
+   "anchor": "export function buildDispatchRecord(",
+   "contract": "requested and observed model of a dispatch are recorded; the lane is advice"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-06 Playbooks drive work",
+   "file": "template_project/.claude/ukit/runtime/playbook-reply.mjs",
+   "anchor": "export function checkReply(",
+   "contract": "a reply is compared with the Reply part of its playbook; the result is a note, never a block"
+  },
+  {
+   "rows": [
+    "023",
+    "031"
+   ],
+   "about": "V5-07 Sol via Codex plugin",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "anchor": "export async function runReview(",
+   "contract": "an advisor: its verdict holds no gate, and being unavailable is a named state"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-08 durable identity/jobs",
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "anchor": "export async function intendMutation(",
+   "contract": "a side effect has an intent before and a receipt after; without the receipt it is not replayed"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-09 STOP whole task",
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "anchor": "export function missionOwnerStopFor(",
+   "contract": "one question answers whether an owner STOP stands for a session"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-10 reconcile vs whole master",
+   "file": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+   "anchor": "export async function closureCheck(",
+   "contract": "a mission closes only with every live requirement covered and verified"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-11 update + npm delivery",
+   "file": "scripts/release/migration-check.mjs",
+   "anchor": "Predecessor -> candidate migration check",
+   "contract": "the published predecessor updates to the candidate tarball and rolls back"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-12 measured speed",
+   "file": "scripts/bench/e2e-completion.mjs",
+   "anchor": "p50",
+   "contract": "speed claims come from repeated runs on a disposable project"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-13 Lean Code",
+   "file": "docs/release/v5-lean-audit.md",
+   "anchor": "caller",
+   "contract": "a module without a production caller is removed and the removal is written down"
+  },
+  {
+   "rows": [
+    "023",
+    "028"
+   ],
+   "about": "V5-16 Rust first-class",
+   "file": "template_project/.claude/ukit/index/lib/native.mjs",
+   "anchor": "export function runNativeOp(",
+   "contract": "one JSON request on stdin, one JSON answer on stdout, a deadline and a cancel signal; any failure is a reason, and the caller falls back to JavaScript"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-17 memory + index",
+   "file": "src/core/memory/bm25Cache.js",
+   "anchor": "bm25-index.json",
+   "contract": "a persisted ranking index, refreshed per record by content hash"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-18 source index",
+   "file": "template_project/.claude/ukit/index/lib/index-core.mjs",
+   "anchor": "export async function buildCodeIndex(",
+   "contract": "the shared module behind query, triage and resolve-context"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-19 telemetry",
+   "file": "template_project/.claude/ukit/runtime/hook-span.mjs",
+   "anchor": "export async function startSpan(",
+   "contract": "a hook step is a span under the trace of its session and goal"
+  },
+  {
+   "rows": [
+    "023"
+   ],
+   "about": "V5-20 language policy",
+   "file": "template_project/.claude/ukit/runtime/mission/language.mjs",
+   "anchor": "export function bindDelivery(",
+   "contract": "the delivery language is bound once per mission"
+  },
+  {
+   "rows": [
+    "023",
+    "032"
+   ],
+   "about": "V5-15 worktree binding + scope",
+   "file": "template_project/.claude/ukit/index/post-edit-verify.mjs",
+   "anchor": "Path escapes project root",
+   "contract": "an edit in another worktree than the bound one is refused"
+  },
+  {
+   "rows": [
+    "024"
+   ],
+   "about": "the runner every project uses",
+   "file": "template_project/.claude/ukit/index/test-batches-adapters.mjs",
+   "anchor": "export const ADAPTERS = Object.freeze({ pytest, vitest, jest, cargo })",
+   "contract": "an adapter lists tests, builds one command per batch and parses its report"
+  },
+  {
+   "rows": [
+    "024"
+   ],
+   "about": "verdict of a run",
+   "file": "template_project/.claude/ukit/index/test-batches.mjs",
+   "anchor": "PASS: 0, FAIL: 1, INCOMPLETE: 2, UNSAFE: 3",
+   "contract": "PASS only when every listed test is accounted for"
+  },
+  {
+   "rows": [
+    "024"
+   ],
+   "about": "selection by context",
+   "file": "template_project/.claude/ukit/index/verification-plan.mjs",
+   "anchor": "export async function deriveVerificationPlan(",
+   "contract": "names related tests and commands for a change; it starts nothing"
+  },
+  {
+   "rows": [
+    "026"
+   ],
+   "about": "release:verify stages",
+   "file": "scripts/release/release-steps.mjs",
+   "anchor": "export const releaseSteps = [",
+   "contract": "an ordered list of commands; the publish guard compares a run with this list"
+  },
+  {
+   "rows": [
+    "026"
+   ],
+   "about": "a verification run",
+   "file": "scripts/release/verify-release.mjs",
+   "anchor": "path.join(runDirectory, 'result.json')",
+   "contract": "candidate, phases, exit codes and result of one run"
+  },
+  {
+   "rows": [
+    "026"
+   ],
+   "about": "the core suite in batches",
+   "file": "scripts/release/run-core-batch.mjs",
+   "anchor": "core batch partition does not cover the full test file list",
+   "contract": "the files are listed by vitest at run time; batches that do not cover the list are an error"
+  },
+  {
+   "rows": [
+    "027"
+   ],
+   "about": "test inventory",
+   "file": "template_project/.claude/ukit/index/test-batches.mjs",
+   "anchor": "export function buildInventory(",
+   "contract": "made again on every run; nothing about discovery was kept between runs"
+  },
+  {
+   "rows": [
+    "027"
+   ],
+   "about": "history of a test file",
+   "file": "template_project/.claude/ukit/index/test-batches.mjs",
+   "anchor": "export function readHistory(",
+   "contract": "peak memory, duration and the last failure per file, in history.json"
+  },
+  {
+   "rows": [
+    "027"
+   ],
+   "about": "source index build",
+   "file": "template_project/.claude/ukit/index/refresh-index.mjs",
+   "anchor": "inspectIndexStaleness",
+   "contract": "rebuilds the source index when it is stale"
+  },
+  {
+   "rows": [
+    "028"
+   ],
+   "about": "operations of the binary",
+   "file": "native/crates/ukit-core/src/protocol.rs",
+   "anchor": "CAPABILITIES: &[&str] = &[\"discover\", \"hash\", \"grep\", \"strip\"]",
+   "contract": "a protocol number and a list of operations; an operation that is not listed is not called"
+  },
+  {
+   "rows": [
+    "029"
+   ],
+   "about": "delivery of the binary",
+   "file": "package.json",
+   "anchor": "\"prebuilds/\"",
+   "contract": "eight prebuilt binaries travel inside the npm package; there are no optional dependencies"
+  },
+  {
+   "rows": [
+    "029"
+   ],
+   "about": "choice of the binary",
+   "file": "src/native/prebuilds.js",
+   "anchor": "export async function installNativePrebuild(",
+   "contract": "the install step copies the binary of this platform after comparing its hash with the manifest"
+  },
+  {
+   "rows": [
+    "030"
+   ],
+   "about": "Director: choice of route and tier",
+   "file": "template_project/.claude/ukit/index/route-resolver.mjs",
+   "anchor": "export function buildResolvedRouteFields(",
+   "contract": "turns a prompt into skills, tier, risk floor and verification"
+  },
+  {
+   "rows": [
+    "030"
+   ],
+   "about": "model routing",
+   "file": "template_project/.claude/ukit/index/tier-lane.mjs",
+   "anchor": "export function classifyModelTier(",
+   "contract": "maps a model name to lite, code or smart"
+  },
+  {
+   "rows": [
+    "030"
+   ],
+   "about": "agent hooks",
+   "file": "template_project/.claude/settings.json",
+   "anchor": "PostToolUse",
+   "contract": "the events a host calls; a hook that fails lets the host go on"
+  },
+  {
+   "rows": [
+    "030"
+   ],
+   "about": "task lifecycle",
+   "file": "template_project/.claude/ukit/runtime/execution-ledger.mjs",
+   "anchor": "export async function recordLedgerEvent(",
+   "contract": "edits, commands and verification of a session, one record each"
+  },
+  {
+   "rows": [
+    "031"
+   ],
+   "about": "evidence for an approval",
+   "file": "scripts/release/publish-guard-core.mjs",
+   "anchor": "const RECEIPT_SCHEMA = 'ukit-release-review-receipt/1'",
+   "contract": "final verdict exactly APPROVED, by a reviewer other than the executor, in a transcript whose hash is in the receipt and which names the candidate fingerprint; open required findings block"
+  },
+  {
+   "rows": [
+    "031"
+   ],
+   "about": "the reviewer agent",
+   "file": "template_project/.claude/agents/code-reviewer.md",
+   "anchor": "MUST differ from the executor",
+   "contract": "read-only tools; each finding names file, line and failure"
+  },
+  {
+   "rows": [
+    "032"
+   ],
+   "about": "creating a worktree",
+   "file": "template_project/.claude/ukit/index/allocate-task-worktree.mjs",
+   "anchor": "allocateTaskWorktree(",
+   "contract": "one worktree per task, answered as JSON"
+  },
+  {
+   "rows": [
+    "032"
+   ],
+   "about": "preparing a worktree",
+   "file": "template_project/.claude/ukit/index/provision-worktree.mjs",
+   "anchor": "usage: provision-worktree.mjs <worktree-path>",
+   "contract": "brings the ignored but needed parts of the main checkout into the worktree"
+  },
+  {
+   "rows": [
+    "032"
+   ],
+   "about": "removing a worktree",
+   "file": "template_project/.claude/ukit/index/cleanup-task-worktree.mjs",
+   "anchor": "fail-closed contract",
+   "contract": "removes only what it can prove is finished"
+  },
+  {
+   "rows": [
+    "032"
+   ],
+   "about": "release candidate",
+   "file": "scripts/release/candidate-state.mjs",
+   "anchor": "export function candidateFingerprint(",
+   "contract": "one hash over every tracked and untracked file with mode and content; runtime state is left out"
+  },
+  {
+   "rows": [
+    "033"
+   ],
+   "about": "generated mirrors",
+   "file": "package.json",
+   "anchor": "docs:render:check",
+   "contract": "the instruction files are rendered from template_project/instructions; the first release phase fails when they differ"
+  }
+ ]
+}

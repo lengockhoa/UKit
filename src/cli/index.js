@@ -17,7 +17,7 @@ import { runVm } from './commands/vm.js';
 import { runMarkerStore } from './commands/markerStore.js';
 import { runAdvisor } from './commands/advisor.js';
 import { runRescue } from './commands/rescue.js';
-import { runMission } from './commands/mission.js';
+import { hostSessionOf, runMission } from './commands/mission.js';
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
 export async function runCli({ argv, packageRoot, projectRoot, packageVersion }) {
@@ -127,7 +127,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
   }
 
   if (command === 'mission') {
-    await runMission({ projectRoot, argv: commandArgv });
+    await runMission({ projectRoot, argv: commandArgv, hostSession: hostSessionOf() });
     return;
   }
 

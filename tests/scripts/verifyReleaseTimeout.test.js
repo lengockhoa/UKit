@@ -1,4 +1,5 @@
 // @test-size medium (spawns the real verify-release.mjs with fake yarn/npm/ps binaries)
+// @test-serial compares real wall times: the release suite runs it alone (scripts/release/core-plan.mjs)
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';

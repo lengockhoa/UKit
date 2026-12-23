@@ -21,7 +21,7 @@ import { search, getContextInjection } from '../../../src/core/memory/retrieval.
 import { resolveProjectIdentity } from '../../../src/core/memory/projectIdentity.js';
 import { checkRecordWrite } from '../../../src/core/memory/writeGate.js';
 import { fileFingerprint } from '../../../src/core/memory/memoryFreshness.js';
-import { resolveRecordFreshness as shippedFreshness } from '../../../.claude/ukit/runtime/memory-freshness.mjs';
+import { resolveRecordFreshness as shippedFreshness } from '../../../template_project/.claude/ukit/runtime/memory-freshness.mjs';
 import { ensureMission } from '../../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { setPlan, addEvidence, recordDecision, readPlan, startJob, endJob } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 

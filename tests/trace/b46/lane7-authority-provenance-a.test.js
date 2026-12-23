@@ -1,3 +1,4 @@
+// @test-serial
 /**
  * b46 lane 7 — file A (rows 1-10 of lane7-rows.json: V5-11 x10).
  * Class=live: real registry reads, real `npm install -g` of the published

@@ -5,7 +5,8 @@
 // aggregates per-skill counters:
 //   triggers  = audit rows listing the skill
 //   joined    = those matched to a ledger
-//   accuracy  = joined === 0 ? null : writeOk / joined
+//   accuracy  = writeOk / (joined routes that owed or made a write), null when there is none;
+//               a report-only route (taskKind READ_ONLY) that wrote nothing did its job and is not a miss
 //   verifyOk/verifyFail/rescue reported separately for nuance.
 // Skills with triggers >= 2 && accuracy !== null && accuracy < 0.5 are also
 // copied into `lowAccuracy` for quick scanning.
@@ -206,6 +207,7 @@ export async function collectSkillAccuracy(projectRoot, { limitLedgers = 500 } =
         if (!ledger) continue;
         bucket.joined += 1;
         if (ledger.writeSucceeded === true) bucket.writeOk += 1;
+        else if (entry.taskKind === 'READ_ONLY' && ledger.writeAttempted !== true) bucket.reportOnly = (bucket.reportOnly ?? 0) + 1;
         else if (ledger.writeAttempted === true || ledger.writeSucceeded === false) {
           bucket.writeFail += 1;
         }
@@ -217,7 +219,8 @@ export async function collectSkillAccuracy(projectRoot, { limitLedgers = 500 } =
     }
 
     for (const [id, bucket] of Object.entries(result.skills)) {
-      bucket.accuracy = bucket.joined === 0 ? null : bucket.writeOk / bucket.joined;
+      const scored = bucket.joined - (bucket.reportOnly ?? 0);
+      bucket.accuracy = scored === 0 ? null : bucket.writeOk / scored;
       if (bucket.triggers >= 2 && bucket.accuracy !== null && bucket.accuracy < 0.5) {
         result.lowAccuracy.push({ id, accuracy: bucket.accuracy });
       }

@@ -1,3 +1,4 @@
+// @test-serial
 // lane5-intake-baseline-a.test.js — b47 LANE 5 file A (rows 1-10 of rows-json order, V5-01 intake
 // + measured-baseline rows). MEASURE class: every it() drives the real surfaces through the shared
 // record (helpers-lane5.js) and asserts the measured/logged slice its master sentence names.

@@ -1,0 +1,89 @@
+{
+  "kind": "ukit-v5-14-guard-installed",
+  "package": "@ngockhoale/ukit",
+  "version": "5.2.83",
+  "spec": "@ngockhoale/ukit@5.2.83",
+  "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "observedAt": "2026-12-22T11:26:05.487Z",
+  "observation": "installed-cli",
+  "outcomes": {
+    "no-mission-plan": {
+      "exit": 0,
+      "out": "[UKit] mission guard: allowed (git command; no STOP, gates met)."
+    },
+    "nothing-proved": {
+      "exit": 1,
+      "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review, release-grant). Do not publish."
+    },
+    "review-without-grant": {
+      "exit": 1,
+      "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-grant). Do not publish."
+    },
+    "grant-other-version": {
+      "exit": 1,
+      "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-grant). Do not publish."
+    },
+    "grant-other-channel": {
+      "exit": 1,
+      "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-grant). Do not publish."
+    },
+    "grant-exact-next": {
+      "exit": 0,
+      "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+    },
+    "grant-exact": {
+      "exit": 0,
+      "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+    },
+    "channel-unsettled": {
+      "exit": 1,
+      "out": "[UKit] mission guard: REFUSED - effective publish channel cannot be verified (shell expansion); pass an explicit literal --tag <channel>. Do not publish."
+    },
+    "inapplicable-test": {
+      "exit": 0,
+      "out": "[UKit] mission guard: allowed."
+    },
+    "inapplicable-pack": {
+      "exit": 0,
+      "out": "[UKit] mission guard: allowed."
+    },
+    "candidate-changed": {
+      "exit": 1,
+      "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review, release-grant). Do not publish."
+    },
+    "candidate-restored": {
+      "exit": 0,
+      "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+    },
+    "policy-tightened": {
+      "exit": 1,
+      "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: legal). Do not publish."
+    },
+    "version-corrected": {
+      "exit": 0,
+      "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+    },
+    "policy-without-grant": {
+      "exit": 0,
+      "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+    },
+    "push-allowed": {
+      "exit": 0,
+      "out": "[UKit] mission guard: allowed (git command; no STOP, gates met)."
+    },
+    "owner-stop-publish": {
+      "exit": 1,
+      "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it."
+    },
+    "owner-stop-push": {
+      "exit": 1,
+      "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it."
+    },
+    "owner-stop-inapplicable": {
+      "exit": 0,
+      "out": "[UKit] mission guard: allowed."
+    }
+  }
+}

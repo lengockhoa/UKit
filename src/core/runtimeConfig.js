@@ -86,13 +86,8 @@ export function resolveModelRoles(config = null) {
 export const DIRECTOR_ENGINES = new Set(['claude-code', 'codex', 'omp']);
 export const DEFAULT_DIRECTOR = Object.freeze({ engine: 'claude-code', model: null });
 
-export function resolveDirector(config = null) {
-  const raw = config?.orchestration?.director;
-  const engine = isPlainObject(raw) && DIRECTOR_ENGINES.has(raw.engine) ? raw.engine : DEFAULT_DIRECTOR.engine;
-  const model = isPlainObject(raw) && DIRECTOR_ENGINES.has(raw.engine)
-    && typeof raw.model === 'string' && raw.model.trim() !== '' ? raw.model : null;
-  return { engine, model };
-}
+// One resolver: status, doctor and the dispatch hooks read the Director through the same shipped function.
+export { resolveDirectorBinding as resolveDirector } from '../../template_project/.claude/ukit/runtime/mission/route-fallback.mjs';
 
 const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -214,7 +209,7 @@ function validateRouteFallback(errors, orchestration) {
     if (!isPlainObject(rf.unavailable)) errors.push('orchestration.routeFallback.unavailable must be an object of tier -> reason.');
     else for (const [tier, reason] of Object.entries(rf.unavailable)) {
       if (!tiers.has(tier)) errors.push(`orchestration.routeFallback.unavailable.${tier} is not a worker tier (${tierList}).`);
-      else if (reason !== false && !ROUTE_UNAVAILABLE_REASONS.has(reason)) errors.push(`orchestration.routeFallback.unavailable.${tier} must be false or one of: ${[...ROUTE_UNAVAILABLE_REASONS].join(', ')}.`);
+      else if (typeof reason !== 'boolean' && !ROUTE_UNAVAILABLE_REASONS.has(reason)) errors.push(`orchestration.routeFallback.unavailable.${tier} must be false or one of: ${[...ROUTE_UNAVAILABLE_REASONS].join(', ')}.`);
     }
   }
   if (rf.prohibited !== undefined) {
@@ -1214,6 +1209,10 @@ export function validateRuntimeConfig(config) {
     const heavyCap = config.orchestration.heavyJobCap;
     if (heavyCap !== undefined && !(Number.isInteger(heavyCap) && heavyCap >= 1 && heavyCap <= 8)) {
       errors.push('orchestration.heavyJobCap must be an integer between 1 and 8.');
+    }
+    const criticalFree = config.orchestration.criticalFreeMb;
+    if (criticalFree !== undefined && !(Number.isInteger(criticalFree) && criticalFree >= 0)) {
+      errors.push('orchestration.criticalFreeMb must be an integer of 0 or more (0 = off).');
     }
     if (config.orchestration.allowUnsafeEval !== undefined) {
       pushBooleanError(errors, config.orchestration.allowUnsafeEval, 'orchestration.allowUnsafeEval');

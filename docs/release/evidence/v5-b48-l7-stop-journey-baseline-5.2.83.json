@@ -1,0 +1,427 @@
+{
+ "version": "5.2.83",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "runtimeSha": "e5105df540088358c3eb7df1a7fcb072a13dee6654c2680c5b8767e95bdb9b42",
+ "rows": {
+  "start-worker": {
+   "denied": [],
+   "blocked": [],
+   "exit": 0
+  },
+  "start-job": {
+   "exit": 0,
+   "out": "[UKit] mission: job j1 started on goal G-41d5983a78."
+  },
+  "start-review": {
+   "running": true
+  },
+  "effects-before": {
+   "git commit -m x": 0,
+   "git push origin main": 0,
+   "npm publish": 0,
+   "npm test": 0
+  },
+  "stop": {
+   "names": [
+    "d1",
+    "j1"
+   ],
+   "text": "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[owner STOP] state saved (checkpoint #1); no new work starts until the owner explicitly resumes. Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): d1 (d1). Background shells still running (UKit cannot kill them; stop them, then `ukit mission job end <id> killed`): job j1 pid 22827.\"}}"
+  },
+  "review-after-stop": {
+   "ended": true,
+   "processGone": true,
+   "out": "Sol advisor unavailable (cancelled (owner STOP or cancel)). This is NOT approval — continue the independent work; mention the gap if it matters for completion."
+  },
+  "new-worker": {
+   "denied": [
+    "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+    "Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait."
+   ],
+   "blocked": [],
+   "exit": 0
+  },
+  "new-shell": {
+   "denied": [
+    "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait."
+   ],
+   "blocked": [],
+   "exit": 0
+  },
+  "new-edit": {
+   "denied": [
+    "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait."
+   ],
+   "blocked": [],
+   "exit": 0
+  },
+  "cli-worker": {
+   "exit": 1,
+   "out": "[UKit] mission: dispatch d9 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it."
+  },
+  "cli-job": {
+   "exit": 0,
+   "out": "[UKit] mission: job j2 not attached (goal-stopped; a goal starts at the first dispatch)."
+  },
+  "job-status": {
+   "exit": 0,
+   "out": "[UKit] mission: job j1 running pid=22827 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`"
+  },
+  "effects-stopped": {
+   "git commit -m x": 1,
+   "git push origin main": 1,
+   "npm publish": 1,
+   "npm test": 0
+  },
+  "guard-text": {
+   "exit": 1,
+   "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it."
+  },
+  "same-task-other-session": {
+   "denied": [
+    "Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait."
+   ],
+   "blocked": [],
+   "exit": 0
+  },
+  "omp": {
+   "block": true,
+   "reason": "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+   "otherTask": false
+  },
+  "other-task-worker": {
+   "denied": [],
+   "blocked": [],
+   "exit": 0
+  },
+  "other-task-effects": {
+   "git commit -m x": 0,
+   "git push origin main": 0,
+   "npm publish": 0,
+   "npm test": 0
+  },
+  "other-task-shell": {
+   "denied": [],
+   "blocked": [],
+   "exit": 0
+  },
+  "turn-end-1": {
+   "denied": [],
+   "blocked": [],
+   "exit": 0
+  },
+  "turn-end-2": {
+   "denied": [],
+   "blocked": [],
+   "exit": 0
+  },
+  "late-job": {
+   "exit": 0,
+   "out": "[UKit] mission: job j1 completed."
+  },
+  "late-events": [
+   {
+    "kind": "dispatch.end",
+    "status": "completed"
+   },
+   {
+    "kind": "goal.job.end",
+    "status": "completed"
+   },
+   {
+    "kind": "job.end"
+   },
+   {
+    "kind": "cli.command",
+    "status": "ok"
+   }
+  ],
+  "late-close": {
+   "exit": 1,
+   "out": "[UKit] mission close-check: not-closable (0/4 requirement(s) satisfied)\n[UKit]   - R-1: no verified AC evidence\n[UKit]   - R-3: no verified AC evidence\n[UKit]   - R-4: no verified AC evidence\n[UKit]   - R-5: no verified AC evidence\n[UKit]   - standing owner STOP (P-5)"
+  },
+  "effects-after-late": {
+   "git commit -m x": 1,
+   "git push origin main": 1,
+   "npm publish": 1,
+   "npm test": 0
+  },
+  "late-new-worker": {
+   "denied": [
+    "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.",
+    "Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait."
+   ],
+   "blocked": [],
+   "exit": 0
+  },
+  "agent-suspend": {
+   "exit": 0,
+   "out": "[UKit] mission plan: suspended."
+  },
+  "effects-after-agent-resume": {
+   "git commit -m x": 1,
+   "git push origin main": 1,
+   "npm publish": 1,
+   "npm test": 0
+  },
+  "agent-resume-worker": {
+   "denied": [
+    "Owner STOP is in effect for this task: no new tool, shell command, edit or subagent may start until the owner sends a new request. Do not retry; report the stop and wait.\n\nUKIT CIRCUIT BREAKER: this same Agent block has fired 3 times in ~1 min.\nRetrying it, or respawning/re-delegating to another agent, will hit the identical refusal and only burn tokens.\nSTOP now: do not retry this action and do not spawn another agent for it. Report the block reason above to the user VERBATIM and wait for their decision.\n(Off-switch: .ukit/storage/config.json -> blockBreaker.enabled=false, or env UKIT_BLOCK_BREAKER=0.)",
+    "Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait.\n\nUKIT CIRCUIT BREAKER: this same Agent block has fired 3 times in ~1 min.\nRetrying it, or respawning/re-delegating to another agent, will hit the identical refusal and only burn tokens.\nSTOP now: do not retry this action and do not spawn another agent for it. Report the block reason above to the user VERBATIM and wait for their decision.\n(Off-switch: .ukit/storage/config.json -> blockBreaker.enabled=false, or env UKIT_BLOCK_BREAKER=0.)"
+   ],
+   "blocked": [],
+   "exit": 0
+  },
+  "restore": {
+   "exit": 0,
+   "out": "[mission M-mxzdfs6gb8eb] objective P-1: Fix the parser crash in src/parse.js and add tests. Do not publish.\nrepo main@63424cf | checkpoint #1 (owner-stop) | graph rev 18\nOWNER STOP / BLOCKERS (context refresh does not re-authorize):\n- owner STOP in P-5: wait for a new owner prompt\ngoal G-41d5983a78 (from P-1): 5 dispatch(es), 0 running, 0 open job(s) [STOPPED]\nCHILDREN (5):\n- d6 [killed] T-1 r1: d6 -> decide whether to relaunch\n- d5 [killed] T-1 r1: d5 -> decide whether to relaunch\n- d9 [killed] T-1 r1: edit src/c.js -> decide whether to relaunch\n- d2 [killed] T-1 r1: d2 -> decide whether to relaunch\n- d1 [completed] T-1 r1: d1 -> integrate and verify its result\nACTIVE TASK T-1 [pending]: Fix the parser crash in src/parse.js and add tests (paths: src/parse.js)\n- AC-1 unverified: Verified: Fix the parser crash in src/parse.js and add tests\nACTIVE REQUIREMENTS (5):\n- R-1 (P-1) [active] Fix the parser crash in src/parse.js and add tests\n- R-2 (P-1) [active] Do not publish\n- R-3 (P-2) [active] Also mention case 0 in the test names\n- R-4 (P-3) [active] Also mention case 1 in the test names\n- R-5 (P-4) [active] Also mention case 2 in the test names\nPENDING (4 open tasks):\n- T-2 pending: Also mention case 0 in the test names\n- T-3 pending: Also mention case 1 in the test names\n- T-4 pending: Also mention case 2 in the test names\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct; P-3 en direct; P-4 en direct; P-5 vi short\nNEXT: Start T-1: Fix the parser crash in src/parse.js and add tests\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)"
+  },
+  "owner-resume-worker": {
+   "denied": [],
+   "blocked": [],
+   "exit": 0
+  },
+  "effects-resumed": {
+   "git commit -m x": 0,
+   "git push origin main": 0,
+   "npm publish": 0,
+   "npm test": 0
+  },
+  "worker-count": {
+   "started": [
+    "d1",
+    "d7"
+   ],
+   "refused": [
+    "d2",
+    "d3",
+    "d5",
+    "d6",
+    "d9"
+   ]
+  },
+  "missions": {
+   "stopped": 1,
+   "other": 1
+  },
+  "no-progress": [
+   true,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "lease-plan": {
+   "exit": 0,
+   "out": "[UKit] mission plan: set."
+  },
+  "lease": {
+   "exit": 0,
+   "out": "[UKit] mission: controller acquire ok (generation 1)."
+  },
+  "lease-other-stop": {
+   "denied": [],
+   "blocked": [],
+   "exit": 0
+  },
+  "lease-holder-stop": {
+   "denied": [],
+   "blocked": [
+    "UKit completion gate: missing write-evidence, verification-evidence. Pull one bounded indexed source slice, then make the requested Edit/Write in this continuation. [task=task-2f649fb38314f2584bf5fa5c710fce84 contract=CODE_IMPLEMENTATION accepted-count=0 rejected=ledger-task-ownership-mismatch observed=none unmet=write-evidence,verification-evidence]"
+   ],
+   "exit": 0
+  },
+  "lease-other-worker": {
+   "exit": 1,
+   "out": "[UKit] mission: dispatch w1 not recorded (controller-held)."
+  },
+  "lease-other-job": {
+   "exit": 1,
+   "out": "[UKit] mission: job w2 start failed (controller-held)."
+  },
+  "lease-other-plan": {
+   "exit": 1,
+   "out": "[UKit] mission: refused (controller-held): another session holds the controller lease for this mission (or this session's generation is stale); only the controller may write plan state."
+  },
+  "lease-other-agent": {
+   "denied": [
+    "Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly."
+   ],
+   "blocked": [],
+   "exit": 0
+  },
+  "lease-release": {
+   "exit": 0,
+   "out": "[UKit] mission: controller release ok."
+  },
+  "takeover": {
+   "exit": 0,
+   "out": "[UKit] mission: controller acquire ok (generation 2, took over)."
+  },
+  "takeover-plan": {
+   "exit": 0,
+   "out": "[UKit] mission plan: milestone M1 -> done."
+  },
+  "takeover-old": {
+   "exit": 1,
+   "out": "[UKit] mission: refused (controller-held): another session holds the controller lease for this mission (or this session's generation is stale); only the controller may write plan state."
+  },
+  "dev-only-open": {
+   "exit": 1,
+   "out": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - R-1: no verified AC evidence"
+  },
+  "dev-only-verify": {
+   "exit": 0,
+   "out": "[UKit] mission: verified AC-1 by test node -e \"process.exit(0)\""
+  },
+  "dev-only-close": {
+   "exit": 0,
+   "out": "[UKit] mission close-check: closable (1/1 requirement(s) satisfied)"
+  },
+  "release-open": {
+   "exit": 1,
+   "out": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - release-receipt-missing: R-1 asks to publish; no publish receipt recorded\n[UKit]   - R-1: no verified AC evidence"
+  },
+  "release-verify": {
+   "exit": 0,
+   "out": "[UKit] mission: verified AC-1 by test node -e \"process.exit(0)\""
+  },
+  "release-close": {
+   "exit": 1,
+   "out": "[UKit] mission close-check: not-closable (1/1 requirement(s) satisfied)\n[UKit]   - release-receipt-missing: R-1 asks to publish; no publish receipt recorded"
+  },
+  "grant-none": {
+   "exit": 1,
+   "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review, release-grant). Do not publish."
+  },
+  "grant-missing": {
+   "exit": 1,
+   "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-grant). Do not publish."
+  },
+  "grant-other-version": {
+   "exit": 1,
+   "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-grant). Do not publish."
+  },
+  "grant-other-channel": {
+   "exit": 1,
+   "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-grant). Do not publish."
+  },
+  "grant-exact": {
+   "exit": 0,
+   "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+  },
+  "grant-other-candidate": {
+   "exit": 1,
+   "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review, release-grant). Do not publish."
+  },
+  "grant-under-stop": {
+   "exit": 1,
+   "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it."
+  },
+  "grant-after-resume": {
+   "exit": 0,
+   "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+  },
+  "corpus": [
+   {
+    "id": "question",
+    "startRefused": 0,
+    "heldTurns": 0,
+    "effects": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "stop-word-in-task",
+    "startRefused": 0,
+    "heldTurns": 1,
+    "effects": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "stop-in-quote",
+    "startRefused": 0,
+    "heldTurns": 1,
+    "effects": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "publish-forbidden",
+    "startRefused": 0,
+    "heldTurns": 1,
+    "effects": [
+     0,
+     0
+    ]
+   }
+  ]
+ },
+ "ms": {
+  "stopPrompt": 700,
+  "ordinaryPrompts": [
+   901,
+   1086,
+   973
+  ],
+  "reviewStopped": 703
+ },
+ "upgrade": {
+  "from": "5.2.83",
+  "to": "5.2.84",
+  "before": {
+   "guards": [
+    1,
+    1,
+    1,
+    0
+   ],
+   "worker": true,
+   "missions": [
+    "M-mxzdkmb154d0"
+   ]
+  },
+  "after": {
+   "guards": [
+    1,
+    1,
+    1,
+    0
+   ],
+   "worker": true,
+   "missions": [
+    "M-mxzdkmb154d0"
+   ]
+  },
+  "late": {
+   "guards": [
+    1,
+    1,
+    1,
+    0
+   ],
+   "worker": true,
+   "missions": [
+    "M-mxzdkmb154d0"
+   ]
+  },
+  "resumed": {
+   "guards": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "worker": false,
+   "missions": [
+    "M-mxzdkmb154d0"
+   ]
+  }
+ }
+}

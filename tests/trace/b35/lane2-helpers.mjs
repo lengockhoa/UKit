@@ -12,18 +12,19 @@
 //   scripts/release/delivery-scope-determination.mjs — the SHIPPED generator (npm pack lists it),
 //     driven as a REAL subprocess against the ALREADY-PUBLISHED 5.2.78 candidate
 //     (--version 5.2.78 --candidate b3409efe…, the candidate recorded in
-//     .ukit/storage/release-guard/publish-5.2.78.json). The 461/462 rows are TWO-PHASE gated: the
+//     docs/release/evidence/release-records/5.2.78/publish-5.2.78.json). The 461/462 rows are TWO-PHASE gated: the
 //     tests run green NOW against 5.2.78; the rows record keep-partial-with-gated-basis at
 //     pre-ship apply and flip post-publish (the batch-34 :461 handling — publishGate.required is
 //     the gate the flip satisfies).
 //   docs/release/registry-consumer-evidence/local-5.2.78-*.json — the 4 REAL consumer records
 //     (kind ukit-registry-consumer, ok:true, real 5.2.77 install → 5.2.78 registry update and
 //     fresh-install modes, layouts simple/spaced).
-//   .ukit/storage/release-guard/publish-5.2.78.json + .ukit/storage/release/review-5.2.78.json —
+//   docs/release/evidence/release-records/5.2.78/publish-5.2.78.json + review-5.2.78.json —
 //     the recorded publish decision + independent APPROVED review receipt (candidate-bound).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import { finishedLedgerArgs } from '../../helpers/finishedLedger.mjs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -61,8 +62,8 @@ export const GENERATOR = 'scripts/release/delivery-scope-determination.mjs';
 // The generator's own default evidence pointer (the audited batch-34 closures doc) — the
 // rule-gated reuse of independent unaffected workstream proof (family 450).
 export const DEFAULT_EVIDENCE = 'docs/release/evidence/v5-batch34-closures.json';
-export const PUBLISH_DECISION = '.ukit/storage/release-guard/publish-5.2.78.json';
-export const REVIEW_RECEIPT = '.ukit/storage/release/review-5.2.78.json';
+export const PUBLISH_DECISION = 'docs/release/evidence/release-records/5.2.78/publish-5.2.78.json';
+export const REVIEW_RECEIPT = 'docs/release/evidence/release-records/5.2.78/review-5.2.78.json';
 export const CONSUMER_EVIDENCE_DIR = 'docs/release/registry-consumer-evidence';
 
 // The 4 real 5.2.78 consumer records (upgrade mode: 5.2.77 → 5.2.78; fresh mode: clean install).
@@ -116,6 +117,16 @@ export const generatorRecord = (tmp, extraArgs = [], { env } = {}) => {
   const run = runGenerator(['--version', PUBLISHED_VERSION, '--candidate', PUBLISHED_CANDIDATE, '--out', out, ...extraArgs], { env });
   assert(run.status === 0, `the real generator subprocess exited ${run.status}: ${run.stderr || run.stdout}`);
   return JSON.parse(fs.readFileSync(out, 'utf8'));
+};
+
+// --final for one slice: refused on the real ledger while the slice has open rows, granted once they are
+// closed and the owner recorded it for this candidate.
+export const finalGeneratorRecord = (tmp, ws) => {
+  if (generatorRecord(tmp).slices.find((s) => s.workstream === ws).openItems.length) {
+    const refused = runGenerator(['--version', PUBLISHED_VERSION, '--candidate', PUBLISHED_CANDIDATE, '--final', ws]);
+    assert(refused.status !== 0 && /cannot be final/.test(refused.stderr + refused.stdout), `${ws}: --final is refused while its own rows are open`);
+  }
+  return generatorRecord(tmp, ['--final', ws, ...finishedLedgerArgs(tmp('ukit-b35-l2-final-'), [ws], { version: PUBLISHED_VERSION, candidate: PUBLISHED_CANDIDATE })]);
 };
 
 export const publishDecision = () => readRepoJson(PUBLISH_DECISION);

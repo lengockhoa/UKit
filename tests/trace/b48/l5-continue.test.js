@@ -66,7 +66,7 @@ describe('b48 l5: another session continues from the recorded state', () => {
       ['the callers of what a hook runs', callers('template_project/.claude/ukit/runtime/mission/hooks.mjs'), ['template_project/.claude/ukit/runtime/mission/hooks.mjs'], /hooks\/sol-review-gate\.mjs/],
       ['the callers of a host adapter', callers('src/core/codexPlugin.js'), ['src/core/codexPlugin.js'], /src\//],
       ['the callers of the renderer of generated assets', callers('src/render/renderTemplate.js'), ['src/render/renderTemplate.js'], /src\//],
-      ['the callers of a test helper', callers('tests/native/helpers/hostBinary.js'), ['tests/native/helpers/hostBinary.js'], /tests\/index\/uve\/uveNativeReal\.test\.js/],
+      ['the callers of a test helper', callers('tests/native/helpers/hostBinary.js'), ['tests/native/helpers/hostBinary.js'], /scripts\/native\/bench-impact\.mjs/],
     ];
     handOver('Caller and ownership inventory', cells, { change: ['src/cli/index.js', "from './commands/diff.js'", "from './commands/diff-gone.js'"], after: { shows: /^callers: (?!.*src\/cli\/index\.js)/ } });
   }, 400_000);

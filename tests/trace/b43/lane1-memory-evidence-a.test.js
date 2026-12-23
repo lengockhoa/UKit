@@ -464,7 +464,7 @@ it(rowTitle('V5-02:021', SENTENCES['V5-02:021'], 'driven: first dispatch of an o
   assert.ok(memCli.stdout.includes(marker), 'the memory CLI must surface the seeded rule');
 
   // (b) installed sol-review invocation: the real runtime script as a child process, output recorded verbatim.
-  const solPath = path.join(ROOT, '.claude', 'ukit', 'runtime', 'sol-review.mjs');
+  const solPath = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'sol-review.mjs');
   assert.ok(fs.existsSync(solPath), 'the installed sol-review runtime script must exist');
   const solHome = mkTmp('b43l1-orka-solhome-');
   const argv = ['advise', '--stage', 'review', '--question', `Baseline trace probe for V5-02:021 (${marker}): confirm the first-dispatch trace records one ordinary long request; give the assessment only.`, '--file', path.join(ROOT, 'package.json')];

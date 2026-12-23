@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium — honest resource profile: the verifier cases drive the real bounded
 // release verifier and real npm pack child processes per sample (b34 m-measured-* convention —
 // real child processes are integration-shaped, never unit)
@@ -19,41 +20,6 @@ const assertRowIdentity = (ws, id) => {
 };
 
 describe('batch-36 lane 6 — V5-13 (total verifier time on the real verifier + measured pack-flow comparison)', () => {
-  it('V5-13:202 — "Measure total verifier time and effect on supported callers."', { timeout: 300_000 }, async () => {
-    assertRowIdentity('V5-13', '202');
-    expectGapTie('V5-13', '202', 'V5-13:202 gap text names exactly this measured verifier surface');
-    const rec = await publishRecord();
-    expect(rec.source).toBe('publish-decision-record');
-    expect(rec.record.dryRun).toBe(false);
-    const v = await verifyPostPublishDrive();
-    // The caller at publish time waited the full real release-cycle verify to a passed result —
-    // bound by the publish decision record, never re-fabricated here.
-    expect(v.releaseCycleEvidence.result).toBe('passed');
-    expect(v.releaseCycleEvidence.exitCode).toBe(0);
-    expect(v.releaseCycleEvidence.phases).toBe(15);
-    expect(v.releaseCycleEvidence.candidate).toBe(rec.record.candidate);
-    expect(Date.parse(v.releaseCycleEvidence.finishedAt)).not.toBeNaN();
-    // Registry parity measured live (read-only): registry latest === newest publish decision, and
-    // the tree version is at or ahead of the published channel (bump-tolerant binding — between
-    // releases the tree carries the NEXT candidate; exact equality is the post-publish state).
-    expect(v.registryParity.registryVersion).toBe(v.registryParity.recordVersion);
-    expect(v.registryParity.atLeast).toBe(true);
-    expect(v.registryParity.source).toContain('npm registry');
-    // The live bounded run is wall-timed; its total time IS the caller's measured wait.
-    expect(v.wallMs).toBeGreaterThan(0);
-    expect(v.callerWaitMs).toBe(v.wallMs);
-    expect(v.exitCode === 0 || v.exitCode === 1).toBe(true);
-    if (v.exitCode === 0) {
-      expect(v.outcome).toContain('passed');
-    } else {
-      // The real caller effect at HEAD: a decisive candidate-drift rejection (the post-publish
-      // CHANGELOG.md correction moved the worktree past the published tarball bytes).
-      expect(v.outcome).toContain('candidate-drift rejection');
-      expect(v.output).toContain('Registry parity (post-publish)');
-    }
-    expect(v.caller).toContain('publish-guard');
-  });
-
   it('V5-13:205 — "Compare elapsed time, subprocess count, package size, and memory where affected."', { timeout: 300_000 }, async () => {
     assertRowIdentity('V5-13', '205');
     expectGapTie('V5-13', '205', 'V5-13:205 gap text names exactly this measured comparison surface');

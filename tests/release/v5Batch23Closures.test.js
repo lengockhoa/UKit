@@ -11,6 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const relC = 'docs/release/evidence/v5-batch23-closures.json';
 const relN = 'docs/release/evidence/v5-batch23-na-decisions.json';
 const closures = JSON.parse(fs.readFileSync(path.join(ROOT, relC), 'utf8'));
+const review = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/release/evidence/v5-na-review-2026-12-23.json'), 'utf8'));
 const decisions = JSON.parse(fs.readFileSync(path.join(ROOT, relN), 'utf8'));
 const rows = new Map();
 const rowOf = (item) => {
@@ -43,8 +44,17 @@ describe('batch 23 rewrites of the audit-rejected items', () => {
     }
   });
 
-  it('no rejected or keep-partial item is closed', () => {
-    for (const e of closures.entries.filter((x) => x.outcome !== 'accepted')) expect(reqOf(e.item)?.status, e.item).not.toBe('done');
+  // Later proof may close such an item, but only a test written after this batch whose title names the row itself.
+  it('a rejected or keep-partial item is closed only by a later test that names the row', () => {
+    for (const e of closures.entries.filter((x) => x.outcome !== 'accepted')) {
+      const q = reqOf(e.item);
+      if (q?.status !== 'done') continue;
+      const later = q.evidence.map((k) => rowOf(e.item).refs[k]).filter((r) => {
+        const [, batch, title] = r.match(/^test:tests\/trace\/b(\d+)\/[^#]+#(.*)$/s) ?? [];
+        return Number(batch) > 23 && title.includes(e.item);
+      });
+      expect(later, e.item).not.toEqual([]);
+    }
   });
 });
 
@@ -68,9 +78,15 @@ describe('batch 23 owner-class decisions', () => {
     }
   });
 
-  it('no artifact or product decision is marked na', () => {
+  it('an artifact or product decision is marked na only where the later review with the advisor accepted it', () => {
+    const ruled = Object.values(review.accepted).flat();
+    expect(ruled.filter((x) => review.refused.items.includes(x))).toEqual([]);
+    for (const x of review.refused.items) expect(reqOf(x)?.status, x).not.toBe('na');
     for (const d of decisions.decisions.filter((x) => !NA.has(x.verdict))) {
-      expect(reqOf(d.key)?.status, d.key).not.toBe('na');
+      if (reqOf(d.key)?.status === 'na') {
+        expect(ruled, d.key).toContain(d.key);
+        expect(reqOf(d.key).gap, d.key).toMatch(/reviewed 2026-12-23\): na:(condition-unmet|heading) /);
+      }
       expect(String(d.need ?? d.reason).length, d.key).toBeGreaterThan(0);
     }
   });

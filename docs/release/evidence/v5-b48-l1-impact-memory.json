@@ -1,0 +1,91 @@
+{
+ "generatedAt": "2026-12-22T17:20:47.069Z",
+ "host": {
+  "platform": "darwin",
+  "arch": "arm64"
+ },
+ "note": "Peak resident memory of the one-shot kernel process, request included. Wall times were taken on a shared, busy machine.",
+ "sizes": [
+  {
+   "tests": 10000,
+   "arms": [
+    {
+     "importsPerTest": 2,
+     "nodes": 12000,
+     "edges": 20000,
+     "coldMs": 1314,
+     "peakRssBytes": 60997632,
+     "warmMedianMs": 1887,
+     "oneChangeMs": 1826,
+     "oneChangeAffectedTests": 10
+    },
+    {
+     "importsPerTest": 6,
+     "nodes": 12000,
+     "edges": 60000,
+     "coldMs": 4564,
+     "peakRssBytes": 145866752,
+     "warmMedianMs": 4392,
+     "oneChangeMs": 4747,
+     "oneChangeAffectedTests": 25
+    }
+   ],
+   "bytesPerEdge": 2122,
+   "bytesPerNode": 1547
+  },
+  {
+   "tests": 50000,
+   "arms": [
+    {
+     "importsPerTest": 2,
+     "nodes": 60000,
+     "edges": 100000,
+     "coldMs": 11846,
+     "peakRssBytes": 266043392,
+     "warmMedianMs": 11438,
+     "oneChangeMs": 11780,
+     "oneChangeAffectedTests": 10
+    },
+    {
+     "importsPerTest": 6,
+     "nodes": 60000,
+     "edges": 300000,
+     "coldMs": 27575,
+     "peakRssBytes": 646021120,
+     "warmMedianMs": 30582,
+     "oneChangeMs": 30829,
+     "oneChangeAffectedTests": 25
+    }
+   ],
+   "bytesPerEdge": 1900,
+   "bytesPerNode": 1268
+  },
+  {
+   "tests": 100000,
+   "arms": [
+    {
+     "importsPerTest": 2,
+     "nodes": 120000,
+     "edges": 200000,
+     "coldMs": 24679,
+     "peakRssBytes": 453984256,
+     "warmMedianMs": 17284,
+     "oneChangeMs": 29005,
+     "oneChangeAffectedTests": 10
+    },
+    {
+     "importsPerTest": 6,
+     "nodes": 120000,
+     "edges": 600000,
+     "coldMs": 40117,
+     "peakRssBytes": 1155055616,
+     "warmMedianMs": 52969,
+     "oneChangeMs": 70114,
+     "oneChangeAffectedTests": 25
+    }
+   ],
+   "bytesPerEdge": 1753,
+   "bytesPerNode": 862
+  }
+ ]
+}

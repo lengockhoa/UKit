@@ -40,6 +40,9 @@ beforeAll(async () => {
   // Short-token substring: "category" contains "go".
   await write('src/misc/category.js', 'export function category() { return 3; }\n');
 
+  // Names whose one-character parts are not search tokens.
+  for (let i = 0; i < 12; i += 1) await write(`src/gen/part${i}.js`, Array.from({ length: 4 }, (_, k) => `export function fn_${i}_${k}() { return ${k}; }`).join('\n') + '\n');
+
   // Mirror pair with identical content.
   const body = 'export function mirroredUniqueSymbol() { return 4; }\n';
   await write('template_project/lib/mirrored.mjs', body);
@@ -63,6 +66,12 @@ describe.each([
   it('exact symbol match beats a file with many weak token hits', async () => {
     const results = await run('computeInvoiceTotal');
     expect(results[0].filePath).toBe('src/small/totals.js');
+  });
+
+  it('a name with one-character parts finds the file that defines exactly that name', async () => {
+    for (const i of [3, 7, 11]) expect((await run(`fn_${i}_3`))[0].filePath).toBe(`src/gen/part${i}.js`);
+    // A name nobody defines gets no exact match.
+    expect((await run('fn_99_3')).flatMap((r) => r.reasons || []).some((x) => x.startsWith('symbol_exact'))).toBe(false);
   });
 
   it('caps the per-file symbol contribution', async () => {

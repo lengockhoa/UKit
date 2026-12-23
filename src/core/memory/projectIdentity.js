@@ -17,7 +17,7 @@ import { maybeAutoPrune } from './registryPrune.js';
  * Registry shape (SPEC §7):
  *   {schemaVersion:1,
  *    projects:{<projectId>:{roots:[realpath], gitCommonDirs:[abs],
- *              aliases:[name], createdAt, updatedAt}},
+ *              aliases:[name], rootIds?:{<realpath>:<inode>}, createdAt, updatedAt}},
  *    aliasIndex:{<name>:[<projectId>|'ambiguous']}}
  */
 
@@ -49,6 +49,45 @@ async function writeStamp(projectRoot, projectId) {
   try {
     if ((await readStamp(projectRoot)) === projectId) return;
     await writeJson(stampPathFor(projectRoot), { schemaVersion: 1, projectId });
+  } catch { /* best effort */ }
+}
+
+/** Inode of a directory: a rename keeps it, a copy never has it. null when it cannot be read. */
+async function rootIdOf(root) {
+  try {
+    const { ino } = await fs.stat(root, { bigint: true });
+    return ino > 0n ? String(ino) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Is this root the project `entry` at a new path? Either no recorded root is left on disk, or the
+ * directory IS a recorded root (same inode), which stays true after a copy was bound meanwhile.
+ * The caller has already matched the repo-local stamp.
+ */
+async function isMovedRoot(entry, realRoot) {
+  const roots = Array.isArray(entry?.roots) ? entry.roots : [];
+  if (roots.length === 0) return false;
+  if (!(await Promise.all(roots.map(realpathOrNull))).some(Boolean)) return true;
+  const ids = entry.rootIds && typeof entry.rootIds === 'object' ? Object.values(entry.rootIds) : [];
+  if (ids.length === 0) return false;
+  const own = await rootIdOf(realRoot);
+  return own !== null && ids.includes(own);
+}
+
+/** Registries written before rootIds existed learn the inode of a root already on record (writers only). */
+async function rememberRootId(regPath, projectId, realRoot, rootId) {
+  if (!rootId) return;
+  try {
+    await withFileLock(regPath, async () => {
+      const fresh = await readRegistry(regPath);
+      const entry = fresh?.projects?.[projectId];
+      if (!entry?.roots?.includes(realRoot) || entry.rootIds?.[realRoot] === rootId) return;
+      entry.rootIds = { ...entry.rootIds, [realRoot]: rootId };
+      await writeJson(regPath, fresh);
+    });
   } catch { /* best effort */ }
 }
 
@@ -210,7 +249,12 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
 
   const byRoot = findByRoot(registry, realRoot);
   if (byRoot) {
-    if (mint) await writeStamp(projectRoot, byRoot);
+    if (mint) {
+      await writeStamp(projectRoot, byRoot);
+      if (!registry.projects[byRoot].rootIds?.[realRoot]) {
+        await rememberRootId(regPath, byRoot, realRoot, await rootIdOf(realRoot));
+      }
+    }
     return {
       projectId: byRoot,
       source: 'registry',
@@ -240,21 +284,22 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
   // denies (ambiguous) rather than letting a same-named repo inherit an id.
   const aliasHits = findByAlias(registry, aliases);
   if (aliasHits.size > 0) {
-    // V5-17 moved project: the alias names exactly one project and none of its
-    // recorded roots exist any more, so this root IS that project at a new
-    // path. A nearby copy leaves the original root on disk and stays denied.
+    // V5-17 moved project: the alias names exactly one project and this root is
+    // that project at a new path (isMovedRoot). A nearby copy leaves the original
+    // root on disk, has another inode, and stays denied.
     // Privacy: reuse requires the repo-local stamp to match that id, so an unrelated
     // same-named repo (no/foreign stamp) fails closed instead of inheriting it.
     const moved = aliasHits.size === 1 ? [...aliasHits][0] : null;
-    const roots = moved && moved !== 'ambiguous' && (await readStamp(projectRoot)) === moved
-      ? registry.projects[moved]?.roots : null;
-    if (Array.isArray(roots) && roots.length > 0 && !(await Promise.all(roots.map(realpathOrNull))).some(Boolean)) {
+    if (moved && moved !== 'ambiguous' && (await readStamp(projectRoot)) === moved
+      && await isMovedRoot(registry.projects[moved], realRoot)) {
       if (mint) {
+        const rootId = await rootIdOf(realRoot);
         await withFileLock(regPath, async () => {
           const fresh = await readRegistry(regPath);
           const entry = fresh?.projects?.[moved];
           if (!entry || entry.roots.includes(realRoot)) return;
           entry.roots.push(realRoot);
+          if (rootId) entry.rootIds = { ...entry.rootIds, [realRoot]: rootId };
           if (commonDir && !entry.gitCommonDirs.includes(commonDir)) entry.gitCommonDirs.push(commonDir);
           entry.updatedAt = new Date().toISOString();
           await writeJson(regPath, fresh);
@@ -270,6 +315,7 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
 
   // Mint under the registry file lock; re-check inside the critical section so
   // a concurrent minter cannot produce two ids for the same root.
+  const rootId = await rootIdOf(realRoot);
   const minted = await withFileLock(regPath, async () => {
     const fresh = await readRegistry(regPath);
     if (fresh === null) return null; // became corrupt between read and lock
@@ -283,6 +329,7 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
       roots: [realRoot],
       gitCommonDirs: commonDir ? [commonDir] : [],
       aliases,
+      ...(rootId ? { rootIds: { [realRoot]: rootId } } : {}),
       createdAt: now,
       updatedAt: now,
     };

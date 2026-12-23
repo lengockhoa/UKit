@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest';
+import { outputTail } from '../../src/cli/commands/mission.js';
+
+describe('the output kept with a check', () => {
+  const notes = ['  workers 1', '  duration 3 s', `  time 3.0 s: ${'finding dependencies 0.0 s, '.repeat(12)}`, '  warn environment node-modules-symlink: node_modules is a symlink'];
+  it('keeps the counts of a runner that prints notes after them', () => {
+    const kept = outputTail(['[test-batches] PASS', '  passed 12 · failed 0 · error 0', ...notes].join('\n'));
+    expect(kept).toMatch(/^passed 12 · failed 0 · error 0 \| … /);
+    expect(kept).toMatch(/node_modules is a symlink$/);
+    expect(kept.length).toBeLessThanOrEqual(240);
+  });
+  it('takes the last counts, and leaves output without counts or with them in the tail as it was', () => {
+    expect(outputTail(['Tests 1 failed', 'Tests 2 passed', ...notes].join('\n'))).toMatch(/^Tests 2 passed \| /);
+    expect(outputTail('a\nb\nc\nd')).toBe('b | c | d');
+    expect(outputTail('x\nTests  8 passed (8)\ntime')).toBe('x | Tests  8 passed (8) | time');
+  });
+});

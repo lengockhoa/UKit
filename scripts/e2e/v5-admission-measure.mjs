@@ -20,7 +20,7 @@ export const MESSAGES = [
 ];
 const [tgz, out, n = '5'] = process.argv.slice(2);
 if (out) {
-  const commit = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: path.resolve(import.meta.dirname, '../..'), encoding: 'utf8' }).stdout.trim(); // read before the tree is packed
+  const commit = spawnSync('git', ['rev-parse', 'HEAD'], { timeout: 60_000, cwd: path.resolve(import.meta.dirname, '../..'), encoding: 'utf8' }).stdout.trim(); // read before the tree is packed
   const base = mkBase('adm-ms'); const plan = path.join(base, 'expected.json'); fs.writeFileSync(plan, JSON.stringify({ at: new Date().toISOString(), requirements: EXPECTED.requirements, restated: EXPECTED.restated, appendix: EXPECTED.appendix, steered: EXPECTED.steered, messages: MESSAGES })); const expected = JSON.parse(fs.readFileSync(plan, 'utf8')); // on disk before the first run
   for (const d of ['a', 'b']) fs.mkdirSync(path.join(base, d)); const sides = { published: packPrefix(path.join(base, 'a'), tgz), candidate: packPrefix(path.join(base, 'b')) }; const got = { published: [], candidate: [] };
   const timed = (fn) => { const t = performance.now(); const r = fn(); return [Math.round(performance.now() - t), r]; };

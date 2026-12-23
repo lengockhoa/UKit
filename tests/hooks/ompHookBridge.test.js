@@ -155,9 +155,9 @@ describe('case 1: event table matches settings.json exactly', () => {
 // --- Case 2: a passing Edit gate chain allows the tool -----------------------
 
 describe('case 2: a passing Edit gate chain allows the tool', () => {
-  it('resolves to a non-blocking result and invokes all 9 Edit|Write scripts in declared order', async () => {
+  it('resolves to a non-blocking result and invokes all 10 Edit|Write scripts in declared order', async () => {
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
-    expect(scripts.length).toBe(9);
+    expect(scripts.length).toBe(10);
     const { pi, calls } = makeFakePi();
     const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
     expect(result.block).toBe(false);
@@ -829,6 +829,7 @@ describe('case 10: compaction lane maps both events in settings.json order', () 
       'session-episode-start.mjs',
       // 3.5.25: /ukit:sol-review records the main-session model (Claude Code only; no-op on omp).
       'sol-review-gate.mjs',
+      'tmp-clean.mjs',
     ]);
   });
 });
@@ -854,6 +855,7 @@ describe('TASK-042: project-important mandate wiring and exact-once compact deli
       'observability-emit.mjs',
       'session-episode-start.mjs',
       'sol-review-gate.mjs',
+      'tmp-clean.mjs',
     ]);
     expect(ADVISORY_SCRIPTS.has('project-important.sh')).toBe(true);
     expect(FAIL_CLOSED_SCRIPTS.has('project-important.sh')).toBe(false);
@@ -1095,6 +1097,7 @@ describe('classification tables', () => {
       'session-episode-start.mjs',
       // 3.5.25: /ukit:sol-review gate, fail-open (hookFailClosed=false), Claude-Code-only.
       'sol-review-gate.mjs',
+      'tmp-clean.mjs',
     ];
     expect([...FAIL_CLOSED_SCRIPTS].sort()).toEqual(expectedGate.sort());
     expect([...ADVISORY_SCRIPTS].sort()).toEqual(expectedAdvisory.sort());
@@ -1815,7 +1818,7 @@ describe('default export', () => {
   // `input` added (P0 owner-STOP): observation-only subscription that records the host's own input order so a
   // prompt queued before an owner STOP cannot be mistaken for a post-STOP request. It returns nothing.
   // `message_end` added (V5-08): omp 18.20.0 delivers a finished background job only as an async-result custom message.
-  it('is a function that wires the 11 consumed omp events onto pi.on', () => {
+  it('is a function that wires the 12 consumed omp events onto pi.on', () => {
     const registered = [];
     const fakePi = {
       on: (eventName) => registered.push(eventName),
@@ -1831,6 +1834,7 @@ describe('default export', () => {
         'message_end',
         'session.compacting',
         'session_compact',
+        'session_shutdown',
         'session_start',
         'session_stop',
         'session_switch',
@@ -2565,7 +2569,7 @@ describe('TASK-002 (cycle 45): session_stop → session-episode.sh chain', () =>
     expect(FAIL_CLOSED_SCRIPTS.has('session-episode.sh')).toBe(false);
     // V5-06: mission-capture.mjs (advisory) checks the session's last reply against the playbook Reply contract.
     expect(ADVISORY_SCRIPTS.has('mission-capture.mjs')).toBe(true);
-    expect(HOOK_EVENT_MAP.session_stop).toEqual(['session-episode.sh', 'mission-capture.mjs']);
+    expect(HOOK_EVENT_MAP.session_stop).toEqual(['session-episode.sh', 'mission-capture.mjs', 'tmp-clean.mjs']);
   });
 });
 

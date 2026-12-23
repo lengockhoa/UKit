@@ -24,7 +24,7 @@ describe('missing observations stay visible', () => {
     expect(await record(c, 'AC-1', { ref: 'unavailable: gateway timeout' })).toEqual({ ok: false, rej: 'unavailable-evidence' });
     const r = await check(c);
     expect(r.unverified).toContainEqual({ id: 'R-1', reason: 'unverified-ac' });
-    expect(r.items).toContain('R-1: no verified AC evidence');
+    expect(r.items).toContainEqual(expect.stringMatching(/^R-1: no verified AC evidence/));
   });
 
   // V5-01 #319 #320 #116

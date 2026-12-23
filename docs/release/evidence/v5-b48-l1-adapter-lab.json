@@ -1,0 +1,695 @@
+{
+ "testmon": {
+  "date": "2026-12-23",
+  "platform": "darwin-arm64",
+  "pytest": "9.2.0",
+  "testmon": "2.4.2",
+  "files": 7,
+  "cases": [
+   {
+    "kind": "imported function",
+    "test": "tests/test_import.py",
+    "seedPassed": true,
+    "brokenByTheEdit": [
+     "tests/test_import.py"
+    ],
+    "testmonRan": [
+     "tests/test_import.py"
+    ],
+    "testmonFound": true,
+    "planRequires": [
+     "tests/test_child.py",
+     "tests/test_constant.py",
+     "tests/test_data.py",
+     "tests/test_dynamic.py",
+     "tests/test_fixture.py",
+     "tests/test_import.py",
+     "tests/test_listing.py"
+    ],
+    "planFound": true
+   },
+   {
+    "kind": "module constant",
+    "test": "tests/test_constant.py",
+    "seedPassed": true,
+    "brokenByTheEdit": [
+     "tests/test_constant.py"
+    ],
+    "testmonRan": [],
+    "testmonFound": false,
+    "planRequires": [
+     "tests/test_child.py",
+     "tests/test_constant.py",
+     "tests/test_data.py",
+     "tests/test_dynamic.py",
+     "tests/test_fixture.py",
+     "tests/test_import.py",
+     "tests/test_listing.py"
+    ],
+    "planFound": true
+   },
+   {
+    "kind": "fixture in conftest",
+    "test": "tests/test_fixture.py",
+    "seedPassed": true,
+    "brokenByTheEdit": [
+     "tests/test_fixture.py"
+    ],
+    "testmonRan": [
+     "tests/test_fixture.py"
+    ],
+    "testmonFound": true,
+    "planRequires": [
+     "tests/test_child.py",
+     "tests/test_constant.py",
+     "tests/test_data.py",
+     "tests/test_dynamic.py",
+     "tests/test_fixture.py",
+     "tests/test_import.py",
+     "tests/test_listing.py"
+    ],
+    "planFound": true
+   },
+   {
+    "kind": "module imported by a computed name",
+    "test": "tests/test_dynamic.py",
+    "seedPassed": true,
+    "brokenByTheEdit": [
+     "tests/test_dynamic.py"
+    ],
+    "testmonRan": [
+     "tests/test_dynamic.py"
+    ],
+    "testmonFound": true,
+    "planRequires": [
+     "tests/test_child.py",
+     "tests/test_constant.py",
+     "tests/test_data.py",
+     "tests/test_dynamic.py",
+     "tests/test_fixture.py",
+     "tests/test_import.py",
+     "tests/test_listing.py"
+    ],
+    "planFound": true
+   },
+   {
+    "kind": "data file",
+    "test": "tests/test_data.py",
+    "seedPassed": true,
+    "brokenByTheEdit": [
+     "tests/test_data.py"
+    ],
+    "testmonRan": [],
+    "testmonFound": false,
+    "planRequires": [
+     "tests/test_child.py",
+     "tests/test_constant.py",
+     "tests/test_data.py",
+     "tests/test_dynamic.py",
+     "tests/test_fixture.py",
+     "tests/test_import.py",
+     "tests/test_listing.py"
+    ],
+    "planFound": true
+   },
+   {
+    "kind": "script started as a process",
+    "test": "tests/test_child.py",
+    "seedPassed": true,
+    "brokenByTheEdit": [
+     "tests/test_child.py"
+    ],
+    "testmonRan": [],
+    "testmonFound": false,
+    "planRequires": [
+     "tests/test_child.py",
+     "tests/test_constant.py",
+     "tests/test_data.py",
+     "tests/test_dynamic.py",
+     "tests/test_fixture.py",
+     "tests/test_import.py",
+     "tests/test_listing.py"
+    ],
+    "planFound": true
+   },
+   {
+    "kind": "new file in a listed folder",
+    "test": "tests/test_listing.py",
+    "seedPassed": true,
+    "brokenByTheEdit": [
+     "tests/test_listing.py"
+    ],
+    "testmonRan": [],
+    "testmonFound": false,
+    "planRequires": [
+     "tests/test_child.py",
+     "tests/test_constant.py",
+     "tests/test_data.py",
+     "tests/test_dynamic.py",
+     "tests/test_fixture.py",
+     "tests/test_import.py",
+     "tests/test_listing.py"
+    ],
+    "planFound": true
+   }
+  ]
+ },
+ "contract": {
+  "jest": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "adapter": "jest",
+   "adapterHash": "dea0a05d585a7b93012be71dfa2885cabce56f61da5cc35120c152286050d4be",
+   "frameworkVersion": "30.5.2",
+   "facts": {
+    "discovered": true,
+    "ranFiles": [
+     "tests/bad.test.js",
+     "tests/good.test.js"
+    ],
+    "mixed": {
+     "exit": 1,
+     "verdict": "FAIL",
+     "passed": 2,
+     "failed": 1,
+     "skipped": 1,
+     "named": true
+    },
+    "broken": {
+     "passes": false
+    },
+    "hang": {
+     "verdict": "INCOMPLETE",
+     "exitZero": false,
+     "timeouts": 1,
+     "left": 0
+    },
+    "good": {
+     "exit": 0,
+     "verdict": "PASS",
+     "passed": 2
+    },
+    "protocol": true
+   }
+  },
+  "vitest": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "adapter": "vitest",
+   "adapterHash": "50e23be1695b3c9337c91e7a64391dc8892e1a6ce61795ab086f0193368bf5cb",
+   "frameworkVersion": "2.1.9",
+   "facts": {
+    "discovered": true,
+    "ranFiles": [
+     "tests/bad.test.js",
+     "tests/good.test.js"
+    ],
+    "mixed": {
+     "exit": 1,
+     "verdict": "FAIL",
+     "passed": 2,
+     "failed": 1,
+     "skipped": 1,
+     "named": true
+    },
+    "broken": {
+     "passes": false
+    },
+    "hang": {
+     "verdict": "INCOMPLETE",
+     "exitZero": false,
+     "timeouts": 1,
+     "left": 0
+    },
+    "good": {
+     "exit": 0,
+     "verdict": "PASS",
+     "passed": 2
+    },
+    "protocol": true
+   }
+  },
+  "pytest": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "adapter": "pytest",
+   "adapterHash": "c4cab94cf1e72130bac59d3d3235ba4798246bc99cf8096c6d3557a288db9602",
+   "frameworkVersion": "9.1.1",
+   "facts": {
+    "discovered": true,
+    "ranFiles": [
+     "tests/test_bad.py",
+     "tests/test_good.py"
+    ],
+    "mixed": {
+     "exit": 1,
+     "verdict": "FAIL",
+     "passed": 2,
+     "failed": 1,
+     "skipped": 1,
+     "named": true
+    },
+    "broken": {
+     "passes": false
+    },
+    "hang": {
+     "verdict": "INCOMPLETE",
+     "exitZero": false,
+     "timeouts": 1,
+     "left": 0
+    },
+    "good": {
+     "exit": 0,
+     "verdict": "PASS",
+     "passed": 2
+    },
+    "protocol": true
+   }
+  },
+  "cargo": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "adapter": "cargo",
+   "adapterHash": "24e4a2eec9bf134c2d0853150eeffb182ce3f59bf9c56be1938f117d415130a4",
+   "frameworkVersion": "1.100.1",
+   "facts": {
+    "discovered": true,
+    "ranFiles": [
+     "tests/bad.rs",
+     "tests/good.rs"
+    ],
+    "mixed": {
+     "exit": 1,
+     "verdict": "FAIL",
+     "passed": 2,
+     "failed": 1,
+     "skipped": 1,
+     "named": true
+    },
+    "broken": {
+     "passes": false
+    },
+    "hang": {
+     "verdict": "INCOMPLETE",
+     "exitZero": false,
+     "timeouts": 1,
+     "left": 0
+    },
+    "good": {
+     "exit": 0,
+     "verdict": "PASS",
+     "passed": 2
+    },
+    "protocol": true
+   }
+  },
+  "go": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "adapter": "go",
+   "adapterHash": "d6f408f30d824fca3f3149f63e21b2168f967e62daae68e5d3ce921069f70755",
+   "frameworkVersion": "1.27.1",
+   "facts": {
+    "discovered": true,
+    "ranFiles": [
+     "tests/bad_test.go",
+     "tests/good_test.go"
+    ],
+    "mixed": {
+     "exit": 1,
+     "verdict": "FAIL",
+     "passed": 2,
+     "failed": 1,
+     "skipped": 1,
+     "named": true
+    },
+    "broken": {
+     "passes": false
+    },
+    "hang": {
+     "verdict": "INCOMPLETE",
+     "exitZero": false,
+     "timeouts": 1,
+     "left": 0
+    },
+    "good": {
+     "exit": 0,
+     "verdict": "PASS",
+     "passed": 2
+    },
+    "protocol": true
+   }
+  }
+ },
+ "project": {
+  "commander": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "repository": "https://github.com/tj/commander.js",
+   "commit": "395cf7145fe28122f5a69026b310e02df114f907",
+   "frameworkVersion": "29.7.0",
+   "adapterHash": "dea0a05d585a7b93012be71dfa2885cabce56f61da5cc35120c152286050d4be",
+   "adapter": "jest",
+   "command": "npx jest",
+   "own": {
+    "exit": 0,
+    "counts": [
+     1365,
+     0,
+     0
+    ]
+   },
+   "ukit": {
+    "exit": 0,
+    "verdict": "PASS",
+    "counts": [
+     1363,
+     0,
+     0
+    ],
+    "reported": 1365,
+    "batches": 11,
+    "workers": 1,
+    "problems": []
+   },
+   "sourcesUntouched": true
+  },
+  "commander, two workers": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "repository": "https://github.com/tj/commander.js",
+   "commit": "395cf7145fe28122f5a69026b310e02df114f907",
+   "frameworkVersion": "29.7.0",
+   "adapterHash": "dea0a05d585a7b93012be71dfa2885cabce56f61da5cc35120c152286050d4be",
+   "adapter": "jest",
+   "command": "npx jest",
+   "own": {
+    "exit": 0,
+    "counts": [
+     1365,
+     0,
+     0
+    ]
+   },
+   "ukit": {
+    "exit": 0,
+    "verdict": "PASS",
+    "counts": [
+     1363,
+     0,
+     0
+    ],
+    "reported": 1365,
+    "batches": 6,
+    "workers": 2,
+    "problems": []
+   },
+   "sourcesUntouched": true
+  },
+  "ufo": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "repository": "https://github.com/unjs/ufo",
+   "commit": "f06c800d0c59f2a4a1b9ba65eb6cb61a84419be6",
+   "frameworkVersion": "4.1.5",
+   "adapterHash": "50e23be1695b3c9337c91e7a64391dc8892e1a6ce61795ab086f0193368bf5cb",
+   "adapter": "vitest",
+   "command": "npx vitest run",
+   "own": {
+    "exit": 0,
+    "counts": [
+     489,
+     0,
+     0
+    ]
+   },
+   "ukit": {
+    "exit": 0,
+    "verdict": "PASS",
+    "counts": [
+     487,
+     0,
+     0
+    ],
+    "reported": 489,
+    "batches": 6,
+    "workers": 1,
+    "problems": []
+   },
+   "sourcesUntouched": true
+  },
+  "itsdangerous": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "repository": "https://github.com/pallets/itsdangerous",
+   "commit": "672971d66a2ef9f85151e53283113f33d642dabd",
+   "frameworkVersion": "9.2.0",
+   "adapterHash": "c4cab94cf1e72130bac59d3d3235ba4798246bc99cf8096c6d3557a288db9602",
+   "adapter": "pytest",
+   "command": "python3 -m pytest -q",
+   "own": {
+    "exit": 0,
+    "counts": [
+     297,
+     0,
+     0
+    ]
+   },
+   "ukit": {
+    "exit": 0,
+    "verdict": "PASS",
+    "counts": [
+     297,
+     0,
+     0
+    ],
+    "batches": 3,
+    "workers": 1,
+    "problems": []
+   },
+   "sourcesUntouched": true
+  },
+  "semver": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "repository": "https://github.com/dtolnay/semver",
+   "commit": "9e60e4c214ce1d6df47e0db031eb5bf9453789d4",
+   "frameworkVersion": "1.100.1",
+   "adapterHash": "24e4a2eec9bf134c2d0853150eeffb182ce3f59bf9c56be1938f117d415130a4",
+   "adapter": "cargo",
+   "command": "cargo test --tests",
+   "own": {
+    "exit": 0,
+    "counts": [
+     34,
+     0,
+     0
+    ]
+   },
+   "ukit": {
+    "exit": 0,
+    "verdict": "PASS",
+    "counts": [
+     34,
+     0,
+     0
+    ],
+    "batches": 1,
+    "workers": 1,
+    "problems": []
+   },
+   "sourcesUntouched": true
+  },
+  "semver, Go": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "repository": "https://github.com/Masterminds/semver",
+   "commit": "dd2b995c61c39ddd668b23ac919b04d607be35ab",
+   "frameworkVersion": "1.27.1",
+   "adapterHash": "d6f408f30d824fca3f3149f63e21b2168f967e62daae68e5d3ce921069f70755",
+   "adapter": "go",
+   "command": "go test -count=1 -v ./...",
+   "own": {
+    "exit": 0,
+    "counts": [
+     92,
+     0,
+     0
+    ]
+   },
+   "ukit": {
+    "exit": 0,
+    "verdict": "PASS",
+    "counts": [
+     92,
+     0,
+     0
+    ],
+    "batches": 1,
+    "workers": 1,
+    "problems": []
+   },
+   "sourcesUntouched": true
+  }
+ },
+ "nextest": {
+  "semver": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+   "nextest": "cargo-nextest 0.9.154 (9849ad241 2026-12-14)",
+   "cpus": 10,
+   "rounds": [
+    {
+     "arm": "cargo test",
+     "ms": 231,
+     "exit": 0,
+     "passed": 34,
+     "load": 63
+    },
+    {
+     "arm": "nextest",
+     "ms": 468,
+     "exit": 0,
+     "passed": 34,
+     "load": 63
+    },
+    {
+     "arm": "nextest",
+     "ms": 405,
+     "exit": 0,
+     "passed": 34,
+     "load": 63
+    },
+    {
+     "arm": "cargo test",
+     "ms": 147,
+     "exit": 0,
+     "passed": 34,
+     "load": 63
+    },
+    {
+     "arm": "cargo test",
+     "ms": 393,
+     "exit": 0,
+     "passed": 34,
+     "load": 63
+    },
+    {
+     "arm": "nextest",
+     "ms": 462,
+     "exit": 0,
+     "passed": 34,
+     "load": 63
+    },
+    {
+     "arm": "nextest",
+     "ms": 616,
+     "exit": 0,
+     "passed": 34,
+     "load": 63
+    },
+    {
+     "arm": "cargo test",
+     "ms": 182,
+     "exit": 0,
+     "passed": 34,
+     "load": 63
+    },
+    {
+     "arm": "cargo test",
+     "ms": 272,
+     "exit": 0,
+     "passed": 34,
+     "load": 63
+    },
+    {
+     "arm": "nextest",
+     "ms": 335,
+     "exit": 0,
+     "passed": 34,
+     "load": 63
+    }
+   ]
+  },
+  "this repository, native/": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+   "nextest": "cargo-nextest 0.9.154 (9849ad241 2026-12-14)",
+   "cpus": 10,
+   "rounds": [
+    {
+     "arm": "cargo test",
+     "ms": 1723,
+     "exit": 0,
+     "passed": 41,
+     "load": 74
+    },
+    {
+     "arm": "nextest",
+     "ms": 1799,
+     "exit": 0,
+     "passed": 41,
+     "load": 74
+    },
+    {
+     "arm": "nextest",
+     "ms": 2610,
+     "exit": 0,
+     "passed": 41,
+     "load": 74
+    },
+    {
+     "arm": "cargo test",
+     "ms": 1864,
+     "exit": 0,
+     "passed": 41,
+     "load": 74
+    },
+    {
+     "arm": "cargo test",
+     "ms": 1812,
+     "exit": 0,
+     "passed": 41,
+     "load": 74
+    },
+    {
+     "arm": "nextest",
+     "ms": 2229,
+     "exit": 0,
+     "passed": 41,
+     "load": 74
+    },
+    {
+     "arm": "nextest",
+     "ms": 1957,
+     "exit": 0,
+     "passed": 41,
+     "load": 74
+    },
+    {
+     "arm": "cargo test",
+     "ms": 1968,
+     "exit": 0,
+     "passed": 41,
+     "load": 75
+    },
+    {
+     "arm": "cargo test",
+     "ms": 2261,
+     "exit": 0,
+     "passed": 41,
+     "load": 75
+    },
+    {
+     "arm": "nextest",
+     "ms": 2137,
+     "exit": 0,
+     "passed": 41,
+     "load": 75
+    }
+   ]
+  }
+ }
+}

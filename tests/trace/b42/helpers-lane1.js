@@ -47,8 +47,8 @@ import { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot } from '..
 import { addEvidence, recordDecision, readPlan } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import {
   rankDocs, recallForHook, loadMarkdownDocs, normalizeMemorySources, RECALL_ENGINE_VERSION,
-} from '../../../.claude/ukit/runtime/memory-recall.mjs';
-import { captureAnchors, withValidity } from '../../../.claude/ukit/runtime/memory-validity.mjs';
+} from '../../../template_project/.claude/ukit/runtime/memory-recall.mjs';
+import { captureAnchors, withValidity } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
 import { evidenceOut } from '../evidenceOut.mjs';
 
 export {

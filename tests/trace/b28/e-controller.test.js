@@ -60,7 +60,7 @@ describe('b28 E: execution ownership acquisition verifies candidate and permissi
     expect(s1short).toMatchObject({ ok: true });
     const prevGen = s1short.generation;
     await new Promise((r) => setTimeout(r, 60));
-    const took = await acquireController({ projectRoot: c.root, missionId: c.mid, sessionKey: 's2', ttlMs: 300, claim: { task: c.mid } });
+    const took = await acquireController({ projectRoot: c.root, missionId: c.mid, sessionKey: 's2', ttlMs: 60_000, claim: { task: c.mid } });
     expect(took).toMatchObject({ ok: true, tookOver: true });
     expect(took.generation).toBe(prevGen + 1);
     expect((await s2('controller', 'status')).out).toMatch(/controller s2 generation \d+ active/);
@@ -104,8 +104,8 @@ describe('b28 E: worker cancel, owner fence and active-state restore vary with t
     expect((await c.cli('job', 'end', 'h2', 'completed')).out).toContain('job h2 completed');
     expect(readPlan(c.root, c.mid).jobs.find((j) => j.jobId === 'bash-h1')).toMatchObject({ status: 'cancelled' });
     expect(readPlan(c.root, c.mid).jobs.find((j) => j.jobId === 'bash-h2')).toMatchObject({ status: 'success' });
-    // owner fence: the lease holder fences every other session's new work (short real ttl so the restore step can run)
-    expect(await acquireController({ projectRoot: c.root, missionId: c.mid, sessionKey: 's1', ttlMs: 300 })).toMatchObject({ ok: true, generation: 1 });
+    // owner fence: the lease holder fences every other session's new work
+    expect(await acquireController({ projectRoot: c.root, missionId: c.mid, sessionKey: 's1', ttlMs: 60_000 })).toMatchObject({ ok: true, generation: 1 });
     const s2 = cliAs(c.root, 's2');
     expect((await s2('capture', WORK)).out).toContain('prompt captured');
     const fenced = await s2('dispatch', 'start', 's2d', 'some work');
@@ -116,7 +116,7 @@ describe('b28 E: worker cancel, owner fence and active-state restore vary with t
     expect(fencedJob.out).toContain('controller lease');
     // active-state restore: after the lease expires the new session takes over and its work runs
     // (expiry driven through the API's documented `now` parameter — no sleep, no renewal race)
-    const took = await acquireController({ projectRoot: c.root, missionId: c.mid, sessionKey: 's2', ttlMs: 300, now: Date.now() + 60000 });
+    const took = await acquireController({ projectRoot: c.root, missionId: c.mid, sessionKey: 's2', ttlMs: 60_000, now: Date.now() + 3_600_000 });
     expect(took).toMatchObject({ ok: true, tookOver: true });
     expect(took.generation).toBe(2);
     const ok2 = await s2('dispatch', 'start', 's2d', 'some work');

@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { makeResolver } from '../../../scripts/release/trace-master.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const record = (n) => JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/release/evidence', n), 'utf8'));
@@ -28,8 +29,10 @@ const same = (now, kept) => {
   for (const k of ['determination', 'reason', 'openItems', 'version', 'candidate']) expect(now[k], k).toEqual(kept[k]);
   for (const k of ['rows', 'total', 'proof']) expect(now.accepted[k], k).toEqual(kept.accepted[k]);
 };
+const resolve = makeResolver(ROOT); const resolves = (ref) => ref.startsWith('commit:') || resolve(ref).ok;
 const kept = (doc, ws) => doc.determination.slices.find((s) => s.workstream === ws);
-const finished = (doc, ws) => { const l = structuredClone(doc.ledgerAtTag[ws]); for (const r of l.requirements) if (r.status === 'partial') r.status = 'done'; return l; };
+// The slice with every row accepted. A proof that was renamed or removed since that release is left out, because the command refuses it.
+const finished = (doc, ws) => { const l = structuredClone(doc.ledgerAtTag[ws]); for (const r of l.requirements) if (r.status === 'partial') r.status = 'done'; for (const [k, v] of Object.entries(l.refs)) if (!resolves(v)) delete l.refs[k]; return l; };
 const ownerFile = (doc, ws) => { const f = path.join(dir, `owner-${ws}.json`); fs.writeFileSync(f, JSON.stringify({ authority: 'project-owner', statement: `${ws} is final`, recordedAt: '2026-12-22T00:00:00Z', slices: [ws], version: doc.published.version, candidate: doc.published.commit })); return f; };
 
 describe('delivery scope of the published candidate', () => {
@@ -55,7 +58,7 @@ describe('delivery scope of the published candidate', () => {
     expect(determine(doc, 'tag', doc.ledgerAtTag, [], 'ab12'.repeat(10)).slice(ws).candidate).toBe('ab12'.repeat(10));
     const end = determine(doc, 'done', { [ws]: finished(doc, ws) }, ['--final', ws, '--authorization', ownerFile(doc, ws)]).slice(ws);
     expect([end.openItems, end.determination]).toEqual([[], 'final-delivery']);
-    expect(end.accepted.proof).toEqual(expect.arrayContaining(slice.accepted.proof));
+    expect(end.accepted.proof).toEqual(expect.arrayContaining(accepted.flatMap((r) => r.evidence.map((e) => refs[e])).filter(resolves).map((v) => v.split('#')[0])));
   };
 
   it('V5-15:461 the published slice is still part of the open integration because its own rows are open', () => openSlice(old, 'V5-15', 151));

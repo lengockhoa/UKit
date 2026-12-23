@@ -2,26 +2,21 @@
 // (route-task.mjs finalizeTaskRoute) and the shipped hook (skill-router.sh). Reuses the pure
 // policy in decision-accept.mjs; adds only the cached-decision store.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolveAcceptPolicy, decideAcceptance } from './decision-accept.mjs';
+import { proposeConfirmation, readPendingConfirmation, renderProposal } from '../runtime/pending-confirmation.mjs';
 import { readActive } from '../runtime/mission/store.mjs';
 import { controllerStatus } from '../runtime/mission/controller.mjs';
 import { ROUTE_CONTRACT_VERSION, ROUTE_SHADOW_QUESTIONS, resolveDecisionPlaneStage } from './route-resolver.mjs';
 
-// v4 M3 S3 (hook/helper path): opt-in accept of the typed intent.kind decision.
-// A synchronous gateway call does not fit the hook latency budget, so the emitted route
-// never waits on the network here. Instead the detached `--decision-shadow` pass (which
-// already owns the decision deadline) asks the gateway and stores the raw accepted result
-// in .ukit/storage/cache/accept-decisions.json keyed by prompt hash + ROUTE_CONTRACT_VERSION;
-// V5-03/14: on a cache miss the hook first asks inline (fetchAcceptDecisionInline, bounded by the
-// remaining hook deadline), so a timely answer applies in the SAME turn; only a slower answer
-// falls back to the cached path, where the next route for the same prompt applies the most recent cached accepted decision through
-// the shared decideAcceptance policy (threshold, candidates, high-risk guard re-checked now).
-// Default config (accept disabled / stage off|shadow) never reads or writes the cache and
-// leaves the route byte-identical. Missing cache entry => typed 'unavailable' receipt.
+// The emitted route never waits on the gateway: the detached `--decision-shadow` pass stores the raw accepted
+// result in .ukit/storage/cache/accept-decisions.json (prompt hash + ROUTE_CONTRACT_VERSION) and the next route of
+// the same prompt applies it through decideAcceptance (threshold, candidates and high-risk guard re-checked now).
+// Accept disabled or stage off|shadow never touches the cache. No entry => typed 'unavailable' receipt.
 const ACCEPT_CACHE_MAX_ENTRIES = 20;
 export const ACCEPT_KEY = 'route.intent-kind.v1';
 
@@ -39,11 +34,17 @@ function acceptCacheKey(promptText) {
 // only 'accepted' entries are applied. Timeouts / 'unavailable' / 'invalid' are never cached (a later pass may retry).
 const DEFINITIVE_STATUSES = new Set(['accepted', 'abstained']);
 
+// V5-14: an answer counts only for the question it was given. When the handled options (or who they apply to) change, the
+// stored answer - and an owner choice kept on it - is reassessed by asking again. Entries from before this field still count.
+const questionDigest = () => crypto.createHash('sha256')
+  .update(JSON.stringify(ROUTE_SHADOW_QUESTIONS.find((q) => q.decisionKey === ACCEPT_KEY) ?? null)).digest('hex').slice(0, 16);
+const sameQuestion = (entry) => !entry?.question || entry.question === questionDigest();
+
 function readAcceptCacheEntry(rootDir, promptText) {
   try {
     const cache = JSON.parse(fs.readFileSync(acceptCachePath(rootDir), 'utf8'));
     const entry = cache?.entries?.[acceptCacheKey(promptText)];
-    return entry && typeof entry === 'object' && DEFINITIVE_STATUSES.has(entry.status) ? entry : null;
+    return entry && typeof entry === 'object' && DEFINITIVE_STATUSES.has(entry.status) && sameQuestion(entry) ? entry : null;
   } catch {
     return null;
   }
@@ -54,9 +55,12 @@ function readAcceptCachedResult(rootDir, promptText) {
   return entry?.status === 'accepted' ? entry : null;
 }
 
-// true once the gateway gave a definitive answer for this prompt -> no second gateway call.
-export function hasAcceptCachedResult(rootDir, promptText) {
-  return readAcceptCacheEntry(rootDir, promptText) !== null;
+// true once the gateway gave a definitive answer for this prompt -> no second gateway call. An answer that belongs to
+// another controller generation can never be applied again, so it does not count: the next pass asks once more.
+// `includeStale` keeps the late-apply path able to record the refusal (`controller-changed`) of such an answer.
+export function hasAcceptCachedResult(rootDir, promptText, { includeStale = false } = {}) {
+  const entry = readAcceptCacheEntry(rootDir, promptText);
+  return entry !== null && (includeStale || !controllerChanged(entry.controller, rootDir));
 }
 
 // V5-03 fence: active mission controller lease, or null (no lease -> unchanged).
@@ -89,6 +93,7 @@ export function writeAcceptCachedResult(rootDir, promptText, result, controller 
     entries[key] = {
       status: result.status,
       contractVersion: result.contractVersion ?? null,
+      question: questionDigest(),
       observedModel: result.observedModel ?? null,
       answers: (Array.isArray(result.answers) ? result.answers : []).filter((a) => a?.decisionKey === ACCEPT_KEY),
       controller: controller === undefined ? observeAcceptController(rootDir) : controller,
@@ -103,11 +108,52 @@ export function writeAcceptCachedResult(rootDir, promptText, result, controller 
   }
 }
 
-// V5-03/14 (same-turn hook accept): the hook path may ask the gateway inline, bounded by what is left
-// of its own deadline. Async spawn (never spawnSync) so the hook's self-deadline timer still fires;
-// the child is SIGKILLed at deadlineMs. Any failure / timeout leaves the cache untouched -> the
-// deterministic route stands and the detached --decision-shadow pass fills the cache as before.
-// Returns the typed result ({status,...}) or {status:'unavailable', fallbackCode}.
+// V5-14: a genuine tie is the owner's to settle. The prompt hook registers ONE short choice (recommended option first)
+// through the ordinary pending-confirmation record; the reply is stored on the same cached answer, bound to the
+// session that was asked: the same text elsewhere is still an open tie, and a newer gateway answer (which replaces
+// the entry) needs a fresh decision.
+const INTENT_LABELS = { informational: 'Chỉ trả lời', mutation: 'Sửa trực tiếp', investigation: 'Điều tra trước', review: 'Đánh giá', delivery: 'Bàn giao' };
+export function offerRouteChoice({ rootDir, sessionId, engine = 'claude', taskInstanceId = null, promptText = '', outcome } = {}) {
+  try {
+    const choice = outcome?.choice;
+    if (!rootDir || !sessionId || !choice) return null;
+    const open = readPendingConfirmation(rootDir, sessionId);
+    // never replaces another decision the owner is still asked for; an expired one no longer counts
+    if (open && open.kind !== 'route-choice' && Date.now() <= Number(open.expiresAt)) return null;
+    const scores = choice.difference?.scores ?? {};
+    return renderProposal(proposeConfirmation({
+      projectRoot: rootDir, sessionId, engine, taskInstanceId, kind: 'route-choice',
+      action: { decisionKey: ACCEPT_KEY, promptKey: acceptCacheKey(promptText), question: questionDigest() },
+      summary: 'Chọn cách xử lý yêu cầu này', impact: 'chỉ áp dụng cho yêu cầu hiện tại',
+      options: choice.options.map(({ value }) => ({ id: value, label: INTENT_LABELS[value] ?? value, difference: Number.isFinite(scores[value]) ? `điểm ${scores[value]}` : '' })),
+    }));
+  } catch {
+    return null; // advisory: deterministic route stands
+  }
+}
+const ownerChoiceFor = (result, sessionId) => (sessionId && result?.ownerChoice?.sessionId === sessionId ? result.ownerChoice.value : null);
+export function hasRouteOwnerChoice(rootDir, promptText, sessionId) {
+  return Boolean(ownerChoiceFor(readAcceptCachedResult(rootDir, promptText), sessionId));
+}
+export function recordRouteOwnerChoice(rootDir, action, value, sessionId) {
+  try {
+    if (action?.decisionKey !== ACCEPT_KEY || !sameQuestion(action)) return false; // asked with other options
+    const file = acceptCachePath(rootDir);
+    const cache = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const entry = cache?.entries?.[action.promptKey];
+    if (entry?.status !== 'accepted' || !sameQuestion(entry) || !sessionId) return false;
+    entry.ownerChoice = { value, sessionId };
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(cache));
+    fs.renameSync(tmp, file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Opt-in same-turn accept: async spawn (so the hook's own deadline still fires), SIGKILL at deadlineMs. Any failure
+// leaves the cache untouched and the deterministic route stands. Returns {status,...} or {status:'unavailable', fallbackCode}.
 const DEFAULT_CLI_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'unic-decision.mjs');
 export function buildAcceptBatch({ routeSummary, routingContext, deadlineMs, origin = 'inline' }) {
   const question = ROUTE_SHADOW_QUESTIONS.find((q) => q.decisionKey === ACCEPT_KEY);
@@ -196,11 +242,29 @@ async function logControllerRefusal(rootDir, outcome, stage) {
   }
 }
 
+// V5-03: the accepted kind settles which Playbook drives when deterministic routing left several.
+const KIND_PLAYBOOKS = {
+  mutation: ['small-feature', 'feature-implementation', 'bug-fix', 'refactor', 'performance', 'migration', 'prototype'],
+  investigation: ['investigation', 'runtime-forensics'],
+  informational: ['investigation'],
+  review: ['verification', 'skill-evaluation'],
+  delivery: ['release'],
+};
+function settlePlaybook(routeSummary, kind, rootDir) {
+  if (routeSummary.playbookId || routeSummary.playbookReason !== 'ambiguous-route') return;
+  const fit = (routeSummary.playbookCandidates ?? []).filter((id) => KIND_PLAYBOOKS[kind]?.includes(id));
+  if (fit.length !== 1) return; // still ambiguous: the agent picks from the listed candidates
+  const file = [path.join(rootDir, '.ukit'), path.join(os.homedir(), '.ukit')]
+    .map((dir) => path.join(dir, 'playbooks', `${fit[0]}.md`)).find((p) => fs.existsSync(p));
+  if (!file) return;
+  Object.assign(routeSummary, { playbookId: fit[0], workGroup: fit[0], playbookFile: file, playbookReason: 'accepted-intent' });
+}
+
 /**
  * Apply the accept policy to a finalized route summary (mutates intent.kind + decisionPlane.accept
  * only when applied/recorded). Returns the outcome or null when the policy is not enabled.
  */
-export function applyRouteDecisionAccept({ rootDir, config, routeSummary, promptText = '', cachedResult = undefined } = {}) {
+export function applyRouteDecisionAccept({ rootDir, config, routeSummary, promptText = '', cachedResult = undefined, sessionId = null } = {}) {
   const stage = resolveDecisionPlaneStage(config);
   const policy = resolveAcceptPolicy(config, stage);
   if (!policy.enabled || !routeSummary || typeof routeSummary !== 'object') return null;
@@ -208,12 +272,14 @@ export function applyRouteDecisionAccept({ rootDir, config, routeSummary, prompt
   const highRisk = routeSummary?.riskFloor?.floor === 'high-risk';
   const result = cachedResult === undefined ? readAcceptCachedResult(rootDir, promptText) : cachedResult;
   const fenced = cachedResult === undefined && result && controllerChanged(result.controller, rootDir);
+  // the owner's answer to this request's tie outranks a saved preference; the tie itself is re-checked now
+  const ownerChoice = fenced ? null : ownerChoiceFor(result, sessionId);
   const outcome = decideAcceptance({
     decisionKey: ACCEPT_KEY,
     deterministicValue: routeSummary?.intent?.kind ?? null,
     candidates: question?.candidates ?? [],
     result: fenced ? null : result,
-    policy,
+    policy: ownerChoice ? { ...policy, preferences: { ...policy.preferences, [ACCEPT_KEY]: ownerChoice } } : policy,
     // a model answer may never relax a high-risk route to read-only informational
     guard: (value) => !(highRisk && value === 'informational'),
   });
@@ -221,7 +287,15 @@ export function applyRouteDecisionAccept({ rootDir, config, routeSummary, prompt
     outcome.reason = 'controller-changed';
     outcome.receipt.reason = 'controller-changed';
   }
-  if (outcome.applied) routeSummary.intent = { ...routeSummary.intent, kind: outcome.value };
+  if (ownerChoice && outcome.reason === 'saved-preference') {
+    outcome.reason = 'owner-choice';
+    outcome.receipt.reason = 'owner-choice';
+    outcome.receipt.eligibility.source = 'owner-choice';
+  }
+  if (outcome.applied) {
+    routeSummary.intent = { ...routeSummary.intent, kind: outcome.value };
+    settlePlaybook(routeSummary, outcome.value, rootDir);
+  }
   routeSummary.decisionPlane = { ...(routeSummary.decisionPlane ?? { stage }), accept: outcome.receipt };
   // callers that can await (route-task) use outcome.logged; the hook fires and forgets.
   Object.defineProperty(outcome, 'logged', { value: fenced ? logControllerRefusal(rootDir, outcome, stage) : logAcceptOutcome(rootDir, outcome, stage), enumerable: false });

@@ -90,6 +90,21 @@ describe('v3 provenance prune (no recorded hash)', () => {
     expect(matchesPublishedV3Hash('constructor', sha('x'))).toBe(false);
   });
 
+  it('ships a published hash of the last v3 release for every hook wrapper that an update retires', async () => {
+    __setV3ProvenanceTableForTest(null);
+    const source = await fs.readFile(new URL('../../src/core/runInstallPipeline.js', import.meta.url), 'utf8');
+    const retired = [...source.matchAll(/^ {2}'(\.claude\/hooks\/[\w-]+\.sh)',$/gm)].map((m) => m[1]);
+    const table = JSON.parse(await fs.readFile(new URL('../../src/core/data/v3-published-hashes.json', import.meta.url), 'utf8'));
+    const last = table.versions.indexOf('3.10.4');
+    expect(retired).toHaveLength(7);
+    for (const rel of retired) {
+      const published = (table.files[rel] ?? []).find(([, versions]) => versions.includes(last));
+      expect(published?.[0], rel).toMatch(/^[a-f0-9]{64}$/);
+      expect(matchesPublishedV3Hash(rel, published[0])).toBe(true);
+      expect(matchesPublishedV3Hash(rel, sha('owner edit'))).toBe(false);
+    }
+  });
+
   it('is idempotent on a second run', async () => {
     await put(A, 'skill-v1');
     await put(B, 'edited');

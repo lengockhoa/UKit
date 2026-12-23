@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot } from '../../core/updateSafety.js';
 import { updateUkit, runInstallAfterUpdate, runAdvisorRefreshAfterUpdate, readInstalledGlobalVersion, verifyInstalledPackage, isGlobalUkitLinked, isPublishedVersion, rollbackGlobalPackage, UKIT_PACKAGE_NAME } from '../../core/update.js';
 import { recordGlobalRollback } from '../../core/installJournal.js';
@@ -100,7 +101,7 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
   }
 
   console.log('[UKit] Refreshing this project: ukit install');
-  const { ran, reason } = runInstallAfterUpdate({ projectRoot: cwd });
+  const { ran, reason } = runInstallAfterUpdate({ projectRoot: cwd, operationId: `update-${randomUUID().slice(0, 13)}` });
 
   if (ran) {
     console.log(`[UKit] Update complete — UKit ${installedVersion ?? 'latest'} installed and project refreshed.`);
@@ -122,6 +123,14 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
   if (reason === 'global-bin-not-found') {
     console.log('[UKit] Update complete, but the upgraded CLI could not be located.');
     console.log('[UKit] Run `ukit install` to refresh this project.');
+    return;
+  }
+  // Another live install owns the project files: this run changed none of them, so restoring the snapshot
+  // here would undo that other run's work.
+  if (reason === 'install-busy') {
+    console.log('[UKit] CLI upgraded. The project refresh did not start because another install/update of this project is still running.');
+    console.log('[UKit] When it finishes, run `ukit install` to make sure this project is on the new version.');
+    process.exitCode = 1;
     return;
   }
   // Roll the global CLI back to the previous version when that is safe: previous version known and

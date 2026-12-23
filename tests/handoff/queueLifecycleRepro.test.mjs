@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RUNTIME = path.join(ROOT, 'template_project/.claude/ukit/runtime');
-const coord = await import(pathToFileURL(path.join(RUNTIME, 'handoff-queue.mjs')).href);
+const coord = await import(pathToFileURL(path.join(RUNTIME, 'stop-coordinator.mjs')).href);
 const execFileAsync = promisify(execFile);
 
 const HEAD = '| ID | Title | Priority | Size | Status | Owner | Reviewer | File |\n|----|-------|----------|------|--------|-------|----------|------|\n';

@@ -44,12 +44,14 @@ export async function resolveHostModel(projectRoot) {
 // V5-05 #489: the seven canonical presets (Claude Code agent files). Valid = present, frontmatter `name` equals the file
 // stem and a model is declared; duplicate = the same frontmatter name declared by more than one file.
 export const CANONICAL_PRESETS = Object.freeze(['bug-debugger', 'code-reviewer', 'feature-implementer', 'handoff-planner', 'ukit-deep-reasoner', 'ukit-small-task-maintainer', 'ukit-vision-analyst']);
-export async function inspectPresets(projectRoot) {
+export async function inspectPresets(projectRoot) { return (await scanPresets(projectRoot)).summary; }
+const declaredName = (text) => /^name:\s*["']?([^\s"']+)["']?\s*$/m.exec(text.split('---')[1] ?? '')?.[1] ?? null;
+async function scanPresets(projectRoot) {
   const dir = path.join(projectRoot, '.claude', 'agents');
   let all = [];
   try { all = (await fs.readdir(dir)).filter((f) => f.endsWith('.md')).sort(); } catch { /* no agents dir */ }
   const files = all.filter((f) => CANONICAL_PRESETS.includes(f.slice(0, -3)));
-  const declared = new Map();
+  const declared = new Map(); // declared preset name -> files that declare it
   const invalid = [];
   // Every agent file is scanned for its declared name, so a custom file that re-declares a canonical preset name is a
   // duplicate; only the canonical files count toward valid/invalid.
@@ -57,14 +59,23 @@ export async function inspectPresets(projectRoot) {
     const stem = f.slice(0, -3);
     const canonical = CANONICAL_PRESETS.includes(stem);
     const fm = (await fs.readFile(path.join(dir, f), 'utf8').catch(() => '')).split('---')[1] ?? '';
-    const name = /^name:\s*[\"']?([^\s\"']+)[\"']?\s*$/m.exec(fm)?.[1] ?? null;
+    const name = declaredName(`---${fm}`);
     const hasModel = /^model:\s*\S+/m.test(fm);
-    if (canonical || CANONICAL_PRESETS.includes(name)) declared.set(name ?? `<${stem}>`, (declared.get(name ?? `<${stem}>`) ?? 0) + 1);
+    if (canonical || CANONICAL_PRESETS.includes(name)) declared.set(name ?? `<${stem}>`, [...(declared.get(name ?? `<${stem}>`) ?? []), f]);
     if (canonical && (name !== stem || !hasModel)) invalid.push(stem);
   }
-  const duplicates = [...declared].filter(([, n]) => n > 1).map(([k]) => k);
+  // omp reads only .omp/agents, so a duplicate there is counted on its own.
+  const ompDir = path.join(projectRoot, '.omp', 'agents');
+  const ompFiles = await fs.readdir(ompDir).then((l) => l.filter((f) => f.endsWith('.md')).sort(), () => []);
+  for (const f of ompFiles) {
+    const name = declaredName(await fs.readFile(path.join(ompDir, f), 'utf8').catch(() => ''));
+    if (CANONICAL_PRESETS.includes(name)) declared.set(`${name} on omp`, [...(declared.get(`${name} on omp`) ?? []), f]);
+  }
+  const duplicateFiles = Object.fromEntries([...declared].filter(([, names]) => names.length > 1));
+  const duplicates = Object.keys(duplicateFiles);
   const present = CANONICAL_PRESETS.filter((p) => files.includes(`${p}.md`) && !invalid.includes(p));
-  return { expected: CANONICAL_PRESETS.length, valid: present.length, missing: CANONICAL_PRESETS.filter((p) => !files.includes(`${p}.md`)), invalid, duplicates };
+  const summary = { expected: CANONICAL_PRESETS.length, valid: present.length, missing: CANONICAL_PRESETS.filter((p) => !files.includes(`${p}.md`)), invalid, duplicates };
+  return { summary, duplicateFiles };
 }
 
 function formatPrimaryAgent(agentKey) {
@@ -217,9 +228,13 @@ export async function buildStatusReport(projectRoot) {
   const adapters = await detectAdapterLabels(projectRoot, config.agent);
 
   // TASK-044 — typed projectImportant state + conditional adapter wiring (spec §13).
-  const installMeta = await readStatusJson(
-    path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json'),
-  );
+  const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
+  const installMeta = await readStatusJson(installMetaPath);
+  const installRecord = installMeta !== null || !(await pathExists(path.join(projectRoot, '.claude', 'ukit')))
+    ? null
+    : (await pathExists(installMetaPath))
+      ? 'unreadable - remove .claude/ukit/.ukit/install.json, then run `ukit install`'
+      : 'missing - run `ukit install` to rebuild .claude/ukit/.ukit/install.json';
   const trackedPaths = Array.isArray(installMeta?.files)
     ? installMeta.files
       .map((entry) => (typeof entry === 'string' ? entry : entry?.p))
@@ -242,9 +257,11 @@ export async function buildStatusReport(projectRoot) {
       : null,
   };
 
+  const presetScan = await scanPresets(projectRoot);
   return {
     version: config.version,
     projectName: projectContext.project.name,
+    installRecord,
     adapters,
     memoryCounts,
     lastCompact: compactSummary.lastCompact,
@@ -269,7 +286,8 @@ export async function buildStatusReport(projectRoot) {
     hostModel: await resolveHostModel(projectRoot),
     director: resolveDirector(config),
     directorTrace: buildDirectorTrace(rawConfigForTrace, config),
-    presets: await inspectPresets(projectRoot),
+    presets: presetScan.summary,
+    presetDuplicateFiles: presetScan.duplicateFiles,
     routeFallback: config?.orchestration?.routeFallback ?? null,
     configErrors: inspected?.errors ?? [],
     projectImportant,
@@ -301,11 +319,20 @@ function formatProjectImportantWiring(pi) {
   return parts.join(' / ');
 }
 
+// One line in the ordinary report, only when a preset needs attention: a duplicate name leaves two files competing for
+// one preset, so the files are named and the owner can choose which one stays.
+function formatPresetProblems(pr, files = {}) {
+  if (!pr || pr.missing.length === pr.expected) return []; // no preset files at all: an install without them, not a fault
+  const bad = [...pr.missing.map((m) => `missing ${m}`), ...pr.invalid.map((m) => `invalid ${m}`), ...pr.duplicates.map((m) => `duplicate ${m}${files[m] ? ` (${files[m].join(', ')})` : ''}`)];
+  return bad.length ? [`${padLabel('Presets')} ${pr.valid}/${pr.expected} valid; ${bad.join('; ')}`] : [];
+}
+
 export function formatStatusReport(report) {
   return [
     `UKit v${report.version} — Status`,
     '─────────────────────',
     `${padLabel('Project')} ${report.projectName}`,
+    ...(report.installRecord ? [`${padLabel('Install record')} ${report.installRecord}`] : []),
     `${padLabel('Project rules')} ${formatProjectImportantRules(report.projectImportant)}`,
     `${padLabel('Rule wiring')} ${formatProjectImportantWiring(report.projectImportant)}`,
     ...(report.projectImportant.opencodeSteer ? [report.projectImportant.opencodeSteer] : []),
@@ -323,6 +350,7 @@ export function formatStatusReport(report) {
     `${padLabel('Output lanes')} ${report.outputLanes}`,
     `${padLabel('Router model')} ${report.defaultModel} (router setting; not the Director model)`,
     ...(report.director ? [`${padLabel('Director')} ${report.director.engine} / model ${report.director.model ?? `host default${report.hostModel ? ` (${report.hostModel.source}: ${report.hostModel.value})` : ''}`}`] : []),
+    ...formatPresetProblems(report.presets, report.presetDuplicateFiles),
     ...(report.directorTrace?.dropped ? [`${padLabel('Dir. saved')} engine ${JSON.stringify(report.directorTrace.persisted.engine ?? null)} / model ${JSON.stringify(report.directorTrace.persisted.model ?? null)} (not usable; resolved value above applies)`] : []),
     ...(report.directorTrace ? [`${padLabel('Worker lanes')} ${['lite', 'code', 'smart'].map((t) => `${t} ${report.directorTrace.workers[t].claudeModel ?? '?'}|${report.directorTrace.workers[t].genericModel ?? '?'}|${report.directorTrace.workers[t].ompRole ?? '?'}`).join(' / ')}`] : []),
   ];

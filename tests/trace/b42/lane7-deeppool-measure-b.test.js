@@ -1,3 +1,4 @@
+// @test-serial
 // b42 lane 7 — file B: deep-pool continuation rows V5-15:310..379 (class=measure).
 // Drives real entry points (speed-compare gates, feedback CLI, prebuilds install, native-parity
 // harness, test-batches gates); every measured number comes from the real runs in helpers-lane7.js.

@@ -1,3 +1,4 @@
+// @test-serial
 // lane4-measure-a.test.js — b42 LANE 4 (class=measure), rows 1-10 in lane order.
 // Every driving it() runs the real entry points for its row (feedback CLI, src/decision/*,
 // npm pack installed copy, post-edit guards) and asserts the measured/logged outcomes.

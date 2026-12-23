@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size large — honest resource profile: 10 row drives over the real sol-review runtime
 // (.claude/ukit/runtime/sol-review.mjs — the copy this repo's hooks run), the real mission
 // dispatcher (goal.mjs dispatchStart→dispatchEnd over a seeded mission store), the real decision

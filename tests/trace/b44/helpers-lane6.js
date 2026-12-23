@@ -27,6 +27,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import {
   CACHE_STATES, baselineRecord, capacityChanges, captureResource, chooseApproach, comparisonRecord,
   fairComparison, optimizationGate, partitionByWorkload, resourceClaim, resourceRecord,
@@ -559,17 +560,23 @@ process.stdout.write(JSON.stringify({ count: files.length, wallMs: +(performance
   must(rec.packaged.allTargetsShaMatch, 'every packed prebuild binary matches its manifest sha256 (no stale bytes shipped)');
   must(rec.packaged.versionMatchesPackage && rec.packaged.packedPkgVersionMatchesPackage, 'the packed manifest and package versions match the repo package version');
 
-  // the packed npm layout loads standalone: real child importing the PACKED speed-compare module
-  // and exercising its gate semantics (a real npm-consumer-scope compatibility drive)
-  const packedChild = spawnSync(process.execPath, ['-e', `
-const m = await import('${path.join(pkgRoot, 'scripts/bench/speed-compare.mjs')}');
-const open = m.speedClaim({ claim: 'packed-layout negative control', baseline: null, candidate: null });
-const openRecord = m.comparisonRecord({ time: { status: 'open', gate: 'elapsed-time', prerequisite: 'unmeasured in packed child' }, resource: { status: 'open', gate: 'resource-usage', prerequisite: 'unmeasured in packed child' }, repeatedWork: { status: 'open', gate: 'repeated-work', prerequisite: 'unmeasured in packed child' } });
-process.stdout.write(JSON.stringify({ openClaimStatus: open.status, openClaimPrerequisite: open.prerequisite ?? null, openRecordComplete: openRecord.complete, variabilityUnobserved: m.variability([]).status, captured: typeof m.captureResource === 'function' }));
-`], { cwd: pkgRoot, encoding: 'utf8', timeout: 60_000, maxBuffer: 4 * 1024 * 1024 });
+  // the packed npm layout loads standalone: a real child imports the PACKED installer, delivers the packed binary
+  // into an empty consumer project and runs it (a real npm-consumer-scope compatibility drive)
+  const consumer = path.join(packDir, 'consumer');
+  fs.mkdirSync(consumer, { recursive: true });
+  const packedChild = spawnSync(process.execPath, ['--input-type=module', '-e', `
+import path from 'node:path'; import { spawnSync } from 'node:child_process';
+const m = await import(${JSON.stringify(pathToFileURL(path.join(pkgRoot, 'src/native/prebuilds.js')).href)});
+const [packageRoot, projectRoot] = ${JSON.stringify([pkgRoot, consumer])};
+const first = await m.installNativePrebuild({ packageRoot, projectRoot, env: {} });
+const again = await m.installNativePrebuild({ packageRoot, projectRoot, env: {} });
+const bin = path.join(projectRoot, '.claude/ukit/native', m.binaryNameFor(process.platform));
+const run = spawnSync(bin, [], { input: JSON.stringify({ op: 'handshake', protocol: m.NATIVE_PROTOCOL }), encoding: 'utf8', timeout: 20000 });
+process.stdout.write(JSON.stringify({ installStatus: first.status, repeatStatus: again.status, key: first.key, binSha: await m.sha256File(bin), binExit: run.status, handshake: JSON.parse(run.stdout) }));
+`], { cwd: consumer, encoding: 'utf8', timeout: 60_000, maxBuffer: 4 * 1024 * 1024 });
   must(packedChild.status === 0, `the packed-layout standalone child exits 0 (got ${packedChild.status}): ${String(packedChild.stderr).slice(-400)}`);
-  rec.packedLayout = { exitCode: packedChild.status, out: JSON.parse(packedChild.stdout) };
-  must(rec.packedLayout.out.openClaimStatus === 'open' && rec.packedLayout.out.openRecordComplete === false, 'the packed speed-compare module loads standalone and keeps its gate semantics');
+  rec.packedLayout = { exitCode: packedChild.status, out: JSON.parse(packedChild.stdout), manifestSha: packedManifest.targets[install.key].sha256 };
+  must(rec.packedLayout.out.installStatus === 'installed' && rec.packedLayout.out.repeatStatus === 'unchanged' && rec.packedLayout.out.binSha === rec.packedLayout.manifestSha && rec.packedLayout.out.binExit === 0 && rec.packedLayout.out.handshake.ok === true, `the packed installer delivers and runs the packed binary (${JSON.stringify(rec.packedLayout.out)})`);
 
   // ---- 9. A33 evidence at the actual supported scope (recorded artifact + real test files) ----
   const a33Evidence = path.join(ROOT, 'docs/release/evidence/a33-cross-version-memory-2026-12-10.txt');

@@ -87,7 +87,7 @@ describe('isolation and placement of a distinct task', () => {
     expect((await acquireController({ ...base(c, 'sA') })).ok).toBe(true);
     const before = kinds(c, 'dispatch').length;
     const r = await agent(c, 'b1', {}, 'sB');
-    expect(r.verdict).toEqual({ permissionDecision: 'deny', permissionDecisionReason: 'Another session holds the controller lease for this mission: only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.' });
+    expect(r.verdict).toEqual({ permissionDecision: 'deny', permissionDecisionReason: 'Another session holds the controller lease for this mission (session sA, generation 1): only it may dispatch. Do not retry; wait for its lease to expire or hand over explicitly.' });
     expect(kinds(c, 'dispatch')).toHaveLength(before);
     expect(status(c, 'sA').dispatches.map((d) => d.toolUseId)).toEqual(['a1']);
   });

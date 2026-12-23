@@ -162,7 +162,7 @@ describe('V5-17 uncertain operations and pending prerequisites', () => {
     expect((await loadGraph(c)).state.acs[q.ac.id].status).not.toBe('verified');
     const rep = await check(c);
     expect(rep.verdict).toBe('not-closable');
-    expect(rep.items).toContain(`${q.rq.id}: no verified AC evidence`);
+    expect(rep.items).toContain(`${q.rq.id}: no verified AC evidence; not observed yet: live index not reachable`);
     expect(rep.requirements.satisfied).toBe(0);
   });
 });

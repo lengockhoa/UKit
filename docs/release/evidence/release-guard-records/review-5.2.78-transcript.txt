@@ -1,0 +1,39 @@
+Independent release review receipt transcript - @ngockhoale/ukit 5.2.78 (batch 34)
+
+Candidate
+- Fingerprint (exact, verbatim): b3409efeb2ff096740624ebe8582f9b0a3b3bd32a6b21b960bd6edf76ab1f547
+- git HEAD c38dc7a8aa2d99ae3ca3f2dfb25f0613320b999b on b33/int, clean tree, package.json version 5.2.78
+- Fingerprint computed by candidateFingerprint over git ls-files --cached --others --exclude-standard; identical before and after every test run I executed
+
+Isolation
+- Reviewer model glm-5.4 differs from executor model glm-5.3-flash. The review was read-only: nothing was edited, staged or committed in the worktree.
+
+What was verified first-hand on this exact tree
+- Product change (publish-guard remote-provenance enforcement for the 4.2 ship order): scripts/release/publish-guard-core.mjs read in full. The remote check runs last, after every identity, receipt and finding check, before the decision record and PASS; it stops the publish on any git or gh error (fail-closed); --check-remote is read-only; the shipped dispatcher passes argv through and stops when the core is missing.
+- Round-1 defects (speed-compare re-inclusion: red pack-governance test, red unpacked-size ceiling, an unloadable shipped module) were fixed by withdrawing the re-inclusion. npm pack is 931 files, 6.8 MB, with no comparator and no docs; test:artifact 44/44 across its 4 files, packageArtifact 27/27 including the 12,600,000-byte ceiling and the reinclusion allowlist.
+- Closure evidence docs/release/evidence/v5-batch34-closures.json: 63 accepted / 17 keep-partial, the five x:461 rows honestly keep-partial naming --published-version, guards v5Batch34Closures and v5Batch25Closures green.
+- publishGuard test split: 55 cases, it()-title multiset identical to the former single file, bodies verbatim except the retired describe header; 76 ledger refs repointed as pure file-only swaps; 244 repo-wide citations resolve.
+- Guard-driver family: once the enforcement landed, guard runs from fixtures without an origin were correctly stopped by the guard. Earlier rounds requested changes on that gap three times (w44/w57, then w34/w67 and the b29 release-gate test, then the w101/w108 shared harnesses). Every fix is fixture-only: PATH-injected git/gh shims in a tmpdir outside the fixture that model the post-tag, post-release state, delegate all other git calls to the real binary, and exit 1 on any unexpected gh call. Titles and case counts unchanged; no assertion weakened. A transitive, extension-agnostic spawn audit over 2307 files under tests/ shows every guard spawn path is either shimmed (10 files) or refusal-only (7 drivers); 15 transitive consumers (110 cases) plus the direct driver files ran green with exit 0.
+- Release prep: prebuilds/manifest.json version line 5.2.77 -> 5.2.78 (one line, the same pattern as the 5.2.77 release commit). All 8 targets' sha256 and byte size were recomputed from the binaries on disk and match the manifest and SHA256SUMS; binaries unchanged; w65PackProvenance 4/4. The pack carries exactly two version-bearing files (package.json, prebuilds/manifest.json), both 5.2.78.
+- Docs: the STATUS.md history rotation is lossless (every removed line is present verbatim in the archive or restored); docRegistry, liveStateDocs and advisorStatusDocs 39/39 on HEAD.
+- release:verify run 10 PASS on this candidate, executor-run and reported by the coordinator; I did not run the full suite myself.
+
+Required findings
+- Required findings: none outstanding on this tree.
+
+Non-blocking notes (recorded for follow-up batches)
+- checkRemoteProvenance accepts a gh exit-0 empty output as ok with release null; it does not parse the JSON or refuse drafts.
+- --check-remote has no real-git, real-gh end-to-end path test.
+- v5-batch34-closures.json M audit text still reads "M-D1 fix verified" although that fix was later withdrawn; stale but a faithful round-2 record.
+- CHANGELOG lane-tests bullet keeps round-2 wording and lists four .mjs helpers with a brace .test.js suffix.
+- publishGuardRemoteCheck declares @test-size small while spawning subprocesses.
+- docRegistry file-time ratchet is environmental; the file is unchanged since v5.2.77.
+- The POSIX #!/bin/sh shim family (10 files) has no win32 guard; CI not dispatched since 5.2.71.
+- w67's per-case env spread sits after PATH in the guard spawn; no case passes PATH today.
+- Add a deterministic consistency pin that prebuilds/manifest.json version equals package.json version, and script the bump -> manifest -> render -> commit sequence.
+- Chunk composition varies between verify runs; a passed chunk is not a coverage claim.
+
+Binding
+- This assessment applies only to the fingerprint above. Any further change to the tree, including docs-only, needs a new review bound to a new fingerprint.
+
+final verdict: APPROVED

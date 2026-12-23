@@ -1,0 +1,511 @@
+{
+ "schema": 1,
+ "date": "2026-12-23",
+ "scope": "speed and size statements about UVE in docs/release/uve*.md, docs/design/UVE*.md and the changelogs",
+ "claims": [
+  {
+   "at": [
+    [
+     "docs/release/uve-coordinator.md",
+     "**Peak RSS sum: reduced**"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/evidence/uve-coordinator-contention.json",
+     "before": "cells.2.peakRssSumMb.median",
+     "after": "cells.3.peakRssSumMb.median",
+     "kind": "less%",
+     "stated": 30,
+     "tolerance": 1,
+     "same": [
+      [
+       "cells.2.n",
+       "cells.3.n"
+      ],
+      [
+       "cells.2.failures",
+       "cells.3.failures"
+      ]
+     ]
+    },
+    {
+     "record": "docs/release/evidence/uve-coordinator-contention.json",
+     "before": "cells.4.peakRssSumMb.median",
+     "after": "cells.5.peakRssSumMb.median",
+     "kind": "less%",
+     "stated": 47,
+     "tolerance": 1,
+     "same": [
+      [
+       "cells.4.n",
+       "cells.5.n"
+      ],
+      [
+       "cells.4.failures",
+       "cells.5.failures"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "at": [
+    [
+     "docs/archive/CHANGELOG-5.1.5-5.2.0.md",
+     "Real-workload coordinator contention bench"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/evidence/uve-coordinator-contention.json",
+     "before": "cells.0.p50Ms.median",
+     "after": "cells.1.p50Ms.median",
+     "kind": "less%",
+     "stated": 38,
+     "tolerance": 1,
+     "same": [
+      [
+       "cells.0.n",
+       "cells.1.n"
+      ],
+      [
+       "cells.0.failures",
+       "cells.1.failures"
+      ]
+     ]
+    },
+    {
+     "record": "docs/release/evidence/uve-coordinator-contention.json",
+     "before": "cells.2.p50Ms.median",
+     "after": "cells.3.p50Ms.median",
+     "kind": "less%",
+     "stated": 32,
+     "tolerance": 1,
+     "same": [
+      [
+       "cells.2.n",
+       "cells.3.n"
+      ],
+      [
+       "cells.2.failures",
+       "cells.3.failures"
+      ]
+     ]
+    },
+    {
+     "record": "docs/release/evidence/uve-coordinator-contention.json",
+     "before": "cells.4.p50Ms.median",
+     "after": "cells.5.p50Ms.median",
+     "kind": "less%",
+     "stated": 49,
+     "tolerance": 1,
+     "same": [
+      [
+       "cells.4.n",
+       "cells.5.n"
+      ],
+      [
+       "cells.4.failures",
+       "cells.5.failures"
+      ]
+     ]
+    },
+    {
+     "record": "docs/release/evidence/uve-coordinator-contention.json",
+     "before": "cells.0.peakRssSumMb.median",
+     "after": "cells.1.peakRssSumMb.median",
+     "kind": "less%",
+     "stated": 47,
+     "tolerance": 1,
+     "same": [
+      [
+       "cells.0.n",
+       "cells.1.n"
+      ],
+      [
+       "cells.0.failures",
+       "cells.1.failures"
+      ]
+     ]
+    },
+    {
+     "record": "docs/release/evidence/uve-coordinator-contention.json",
+     "before": "cells.2.peakRssSumMb.median",
+     "after": "cells.3.peakRssSumMb.median",
+     "kind": "less%",
+     "stated": 30,
+     "tolerance": 1,
+     "same": [
+      [
+       "cells.2.n",
+       "cells.3.n"
+      ],
+      [
+       "cells.2.failures",
+       "cells.3.failures"
+      ]
+     ]
+    }
+   ],
+   "statedAs": "32-49% earlier and 30-47%"
+  },
+  {
+   "at": [
+    [
+     "docs/release/uve-isolation.md",
+     "1.39x faster than the best per-batch"
+    ],
+    [
+     "docs/archive/CHANGELOG-5.1.0-5.1.4.md",
+     "reuse 1.39x faster"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/evidence/uve-isolation-bench.json",
+     "before": "decision.bestBatchMs",
+     "after": "decision.bestReuseMs",
+     "kind": "times",
+     "stated": 1.39,
+     "tolerance": 0.01,
+     "same": [
+      [
+       "modes.oneProcessPerBatch.tests",
+       "modes.persistentReuseReversed.tests"
+      ],
+      [
+       "modes.oneProcessPerBatch.failing",
+       "modes.persistentReuseReversed.failing"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "at": [
+    [
+     "docs/release/uve-isolation.md",
+     "| fixture affinity | 3215 (-6%)"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/evidence/uve-persistent-affinity-bench.json",
+     "before": "modes.fresh.wallMs",
+     "after": "modes.affinity.wallMs",
+     "kind": "less%",
+     "stated": 6,
+     "tolerance": 0.5
+    }
+   ],
+   "limits": "one run per side, inside the noise; the feature stayed off"
+  },
+  {
+   "at": [
+    [
+     "docs/release/uve-isolation.md",
+     "| affinity + persistent | 2509 (-27%)"
+    ],
+    [
+     "docs/release/uve-isolation.md",
+     "Persistent was faster but INCOMPLETE"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/evidence/uve-persistent-affinity-bench.json",
+     "before": "modes.fresh.wallMs",
+     "after": "modes.persistent.wallMs",
+     "kind": "less%",
+     "stated": 27,
+     "tolerance": 0.5
+    }
+   ],
+   "limits": "the second run was incomplete; the text says so and the feature stayed off"
+  },
+  {
+   "at": [
+    [
+     "docs/release/uve-scale.md",
+     "Small-change cost: 0.37 s (1k) to 1.8 s (100k)"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/uve-evidence/scale-2026-12-07.json",
+     "before": "results.0.scenarios.small-change.exec.wallMs",
+     "after": "results.5.scenarios.small-change.exec.wallMs",
+     "kind": "times-up",
+     "stated": 5,
+     "tolerance": 0.1
+    }
+   ],
+   "statedAs": "0.37 s to 1.8 s",
+   "limits": "generated projects; growth over size, not before and after"
+  },
+  {
+   "at": [
+    [
+     "docs/release/uve-scale.md",
+     "~6x cheaper than full hashing"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/uve-evidence/scale-2026-12-07.json",
+     "before": "results.5.e2e.scenarios.small-change.fullScanMs",
+     "after": "results.5.e2e.scenarios.small-change.incrementalScanMs",
+     "kind": "times",
+     "stated": 6,
+     "tolerance": 0.5
+    }
+   ]
+  },
+  {
+   "at": [
+    [
+     "docs/release/uve.md",
+     "**1464 s wall (-19.9%)**"
+    ],
+    [
+     "docs/archive/CHANGELOG-5.2.26-5.2.35.md",
+     "UVE measured on a green run with the gate open"
+    ],
+    [
+     "docs/release/uve.md",
+     "so a larger saving needs fewer"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/uve-evidence/measured-run-2026-12-10.json",
+     "before": "runs.0.wallSeconds.real",
+     "after": "runs.1.wallSeconds.real",
+     "kind": "less%",
+     "stated": 19.9,
+     "tolerance": 0.1,
+     "same": [
+      [
+       "runs.0.universe",
+       "runs.1.universe"
+      ],
+      [
+       "runs.0.verdict",
+       "runs.1.verdict"
+      ]
+     ]
+    }
+   ],
+   "limits": "one sample per side on one machine"
+  },
+  {
+   "at": [
+    [
+     "docs/design/UVE-KERNEL-DECISIONS.md",
+     "Native is only ~1.1x faster"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/evidence/impact-bench.json",
+     "before": "scale.2.jsTwin.coldMs",
+     "after": "scale.2.native.coldMs",
+     "kind": "times",
+     "stated": 1.1,
+     "tolerance": 0.05
+    }
+   ]
+  },
+  {
+   "at": [
+    [
+     "docs/design/UVE-KERNEL-DECISIONS.md",
+     "BLAKE3 is much faster than the"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/evidence/v5-b48-l1-digest-and-ipc-formats.json",
+     "before": "digest.sha256Ms",
+     "after": "digest.blake3Ms",
+     "kind": "times",
+     "stated": 15,
+     "tolerance": 1
+    }
+   ],
+   "statedAs": "140 ms and 9 ms"
+  },
+  {
+   "at": [
+    [
+     "docs/design/UVE-KERNEL-DECISIONS.md",
+     "MessagePack is up to 18% smaller"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/evidence/v5-b48-l1-digest-and-ipc-formats.json",
+     "before": "ipc.0.json.bytes",
+     "after": "ipc.0.messagepack.bytes",
+     "kind": "less%",
+     "stated": 18,
+     "tolerance": 0.5
+    }
+   ]
+  },
+  {
+   "at": [
+    [
+     "docs/archive/CHANGELOG-3.5.9-3.5.20.md",
+     "**Faster full-suite batches.**"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/evidence/v5-b48-l1-schedule-bench.json",
+     "before": "schedule.0.wallMs",
+     "after": "schedule.1.wallMs",
+     "kind": "times",
+     "stated": 4.4,
+     "tolerance": 0.1,
+     "same": [
+      [
+       "schedule.0.runs.0.passed",
+       "schedule.1.runs.0.passed"
+      ]
+     ]
+    }
+   ],
+   "statedAs": "no figure",
+   "limits": "three generated projects at once, 8 workers, busy machine; measured long after the release"
+  },
+  {
+   "at": [
+    [
+     "docs/archive/CHANGELOG-5.2.1-5.2.10.md",
+     "### Faster tests for installed projects"
+    ],
+    [
+     "docs/archive/CHANGELOG-5.2.1-5.2.10.md",
+     "vitest/jest batches get `NODE_COMPILE_CACHE`"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/evidence/v5-b48-l1-speed-measures.json",
+     "before": "startup.medianWithoutMs",
+     "after": "startup.medianWithMs",
+     "kind": "less%",
+     "stated": 5,
+     "tolerance": 0.5
+    }
+   ],
+   "statedAs": "692 ms vs 899 ms",
+   "limits": "the first figures were not kept as data; measured again on a busy machine the gain is 5 %, not 23 %"
+  },
+  {
+   "at": [
+    [
+     "docs/archive/CHANGELOG-5.2.1-5.2.10.md",
+     "Lane-balanced batch packing when `workers` > 1"
+    ]
+   ],
+   "figures": [
+    {
+     "record": "docs/release/evidence/v5-b48-l1-speed-measures.json",
+     "before": "packing.0.beforePct",
+     "after": "packing.0.afterPct",
+     "kind": "times",
+     "stated": 22,
+     "tolerance": 0.5,
+     "same": [
+      [
+       "packing.0.files",
+       "packing.0.files"
+      ]
+     ]
+    }
+   ],
+   "statedAs": "from about 25% to 9-17%, simulated",
+   "limits": "computed from the plans, not run; measured again it is 12-19.3 % before and 0.3-2.9 % now"
+  }
+ ],
+ "notClaims": [
+  {
+   "file": "docs/release/uve-benchmark-report.md",
+   "quote": "Hoặc giảm thời gian của từng file test",
+   "reason": "names something to do, says nothing was gained"
+  },
+  {
+   "file": "docs/release/uve-isolation.md",
+   "quote": "containing small batch vs 10.1 s",
+   "reason": "a comparison of batch sizes and its noise"
+  },
+  {
+   "file": "docs/release/uve-isolation.md",
+   "quote": "it measurably faster (>=20%) AND no order dependence",
+   "reason": "the rule that asks for a measurement"
+  },
+  {
+   "file": "docs/release/uve-isolation.md",
+   "quote": "noise of an unreplicated run",
+   "reason": "says why the difference is not a gain"
+  },
+  {
+   "file": "docs/release/uve-isolation.md",
+   "quote": "nothing here was faster with it",
+   "reason": "says there was no gain"
+  },
+  {
+   "file": "docs/release/uve-scale.md",
+   "quote": "| 100k | 2 | 132.5-139.5",
+   "reason": "a slowdown"
+  },
+  {
+   "file": "docs/release/uve-scale.md",
+   "quote": "A smaller, repeatable penalty **was** reproduced",
+   "reason": "a slowdown"
+  },
+  {
+   "file": "docs/release/uve.md",
+   "quote": "so no speedup is claimed",
+   "reason": "says there was no gain"
+  },
+  {
+   "file": "docs/release/uve.md",
+   "quote": "The measured time saving is in the next item",
+   "reason": "points to the measured run"
+  },
+  {
+   "file": "docs/design/UVE-ACCELERATION.md",
+   "quote": "gpu never faster up to 250k nodes",
+   "reason": "says there was no gain"
+  },
+  {
+   "file": "docs/design/UVE-ACCELERATION.md",
+   "quote": "compute is faster) | **unverified**",
+   "reason": "marked as unverified"
+  },
+  {
+   "file": "docs/design/UVE-GLOBAL-SPEEDUP.md",
+   "quote": "UVE global test speed-up (WP-14)",
+   "reason": "a heading"
+  },
+  {
+   "file": "docs/design/UVE-GLOBAL-SPEEDUP.md",
+   "quote": "Goal: faster verification",
+   "reason": "a goal"
+  },
+  {
+   "file": "docs/design/UVE-KERNEL-DECISIONS.md",
+   "quote": "bincode saves about 0.3 s of",
+   "reason": "a format that was not adopted"
+  },
+  {
+   "file": "docs/archive/CHANGELOG-5.1.5-5.2.0.md",
+   "quote": "100k shared-core investigation",
+   "reason": "a slowdown and a gap that did not come back"
+  }
+ ]
+}

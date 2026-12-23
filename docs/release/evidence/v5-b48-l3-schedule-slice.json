@@ -1,0 +1,265 @@
+{
+ "kind": "ukit-v5-b48-l3-schedule-slice",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "date": "2026-12-23",
+ "checkout": {
+  "branch": "opus/l3",
+  "startedFrom": "99c7f8c0",
+  "publishedBefore": "5.2.84",
+  "baselineRelease": "5.2.63"
+ },
+ "master": {
+  "row": "V5-04",
+  "source": "UKit-v5-ALL-PROMPTS.txt#L1536-2035",
+  "sha256": "aeb7f995013467f52d2c5ddd1a563616bc2e065c953144108fa2df92cf550dc1",
+  "requirements": 500
+ },
+ "hosts": [
+  {
+   "host": "Claude Code",
+   "version": "2.1.332",
+   "enforcement": "hook: PreToolUse for Agent and Task runs mission-capture.mjs, a refusal stops the launch",
+   "background": "the launch acknowledgement and the task notification are both seen",
+   "live": "observed"
+  },
+  {
+   "host": "omp",
+   "version": "18.20.0",
+   "enforcement": "bridge: ukit-bridge.js runs the same mission-capture.mjs before an Agent or Task call",
+   "background": "job notices are forwarded as messages",
+   "live": "not observed for eight at once"
+  },
+  {
+   "host": "Codex",
+   "version": "0.172.0",
+   "enforcement": "advisory: no hook; the session calls ukit mission dispatch start and reads the answer",
+   "background": "not seen by UKit",
+   "live": "not observed for eight at once"
+  }
+ ],
+ "workingBefore": {
+  "what": "one goal for parallel first calls, a refused start above the limit, and one nested worker counted with its parent",
+  "record": "docs/release/evidence/v5-b48-l3-dispatch.json",
+  "run": "run2",
+  "judged": [
+   "race",
+   "host-limit",
+   "nested"
+  ]
+ },
+ "representativeFailure": {
+  "record": "docs/release/evidence/v5-b48-l3-concurrency-expect.json",
+  "field": "firstSeries",
+  "what": "with 4 and 8 places allowed, real sessions got one module built, because every brief named the same document",
+  "correctedIn": "119ab9cd"
+ },
+ "changes": [
+  {
+   "commit": "aebdb045",
+   "requirements": [
+    "V5-04:045",
+    "V5-04:166"
+   ],
+   "areas": [
+    "effective concurrency",
+    "worker cancel, owner fence and active state restore",
+    "comparable concurrency measurement"
+   ],
+   "why": "the record showed only running or ended, admission did not look at memory, and the overlap measurement counted refused starts as finished work",
+   "smallest": "no new store and no scheduler process: the states are read from events that were already written, and the memory probe is the one the test runner had",
+   "files": {
+    "scripts/bench/v5-04-dispatch-overlap.mjs": [
+     5,
+     2
+    ],
+    "src/cli/commands/mission.js": [
+     2,
+     2
+    ],
+    "src/core/runtimeConfig.js": [
+     4,
+     0
+    ],
+    "template_project/.claude/ukit/runtime/mission/goal.mjs": [
+     19,
+     3
+    ],
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs": [
+     10,
+     2
+    ],
+    "template_project/.claude/ukit/runtime/mission/metrics.mjs": [
+     1,
+     1
+    ],
+    "template_project/.claude/ukit/runtime/mission/schedule.mjs": [
+     28,
+     4
+    ]
+   },
+   "expands": "supported behavior: a start can now be refused for memory; one setting is added",
+   "reassessed": {
+    "decision": "kept, with the wait counted as a wait and never as an owner question",
+    "by": [
+     "tests/trace/b48/l3-dispatch-states.test.js"
+    ],
+    "negative": "an unknown memory reading never refuses, and 0 switches the limit off"
+   }
+  },
+  {
+   "commit": "119ab9cd",
+   "requirements": [
+    "V5-04"
+   ],
+   "areas": [
+    "roles, lanes, and assignment packets",
+    "isolated writer and path ownership",
+    "heavy-job budgeting"
+   ],
+   "why": "the first live series: seven of eight workers with their own worktree were refused and the session was told to ask the owner",
+   "smallest": "the assignment fields stay the same; only how isolated and files are read from the brief changed, plus one optional wait time for the batch runner",
+   "files": {
+    "template_project/.claude/ukit/index/test-batches.mjs": [
+     3,
+     1
+    ],
+    "template_project/.claude/ukit/runtime/block-breaker.mjs": [
+     7,
+     1
+    ],
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs": [
+     2,
+     2
+    ],
+    "template_project/.claude/ukit/runtime/mission/schedule.mjs": [
+     9,
+     1
+    ],
+    "template_project/.claude/ukit/runtime/mission/worktree-binding.mjs": [
+     24,
+     0
+    ]
+   },
+   "expands": "supported behavior: a worktree that is only named in the brief now counts as isolation",
+   "reassessed": {
+    "decision": "kept only for one linked worktree of this repository that no other session holds; in every other case the old refusal stays",
+    "by": [
+     "tests/trace/b48/l3-worktree-briefs.test.js"
+    ],
+    "negative": "a main-tree file, two worktrees, or a worktree of another session in the brief is not isolation"
+   }
+  },
+  {
+   "commit": "75f91967",
+   "requirements": [
+    "V5-04:125"
+   ],
+   "areas": [
+    "coordinated write ownership and dependencies"
+   ],
+   "why": "5.2.63 and 5.2.84 let two workers rebuild one generated file or one lock file at the same time",
+   "smallest": "one more pattern in the function that already lists the files a brief writes",
+   "files": {
+    "template_project/.claude/ukit/runtime/mission/schedule.mjs": [
+     8,
+     1
+    ]
+   },
+   "expands": "supported behavior: two workers told to write the same generated file are now serialized",
+   "reassessed": {
+    "decision": "kept for direct orders to write; a file that is only mentioned, or forbidden, reserves nothing",
+    "by": [
+     "tests/trace/b48/l3-worktree-briefs.test.js"
+    ],
+    "negative": "\"do not update package.json\" and \"check package.json\" reserve nothing"
+   }
+  }
+ ],
+ "policyKept": {
+  "untouched": [
+   ".github/",
+   "package.json",
+   "native/",
+   "prebuilds/",
+   "template_project/.claude/settings.json"
+  ],
+  "defaults": {
+   "heavyJobCap": 1,
+   "maxSubagents": 8
+  }
+ },
+ "reused": {
+  "from": "99c7f8c0",
+  "why": "these functions decide who holds a file, a place or a heavy job and were not changed, so the earlier proof of them still holds and was not made again",
+  "functions": [
+   [
+    "template_project/.claude/ukit/runtime/mission/schedule.mjs",
+    "fileConflict"
+   ],
+   [
+    "template_project/.claude/ukit/runtime/mission/schedule.mjs",
+    "classifyHeavy"
+   ],
+   [
+    "template_project/.claude/ukit/runtime/mission/schedule.mjs",
+    "resolveHeavyCap"
+   ],
+   [
+    "template_project/.claude/ukit/runtime/mission/goal.mjs",
+    "resolveEffectiveCap"
+   ]
+  ],
+  "proof": [
+   "tests/mission/dispatchCap.test.js",
+   "tests/mission/dispatchSlotRace.test.js",
+   "tests/mission/readOnlyDispatch.test.js"
+  ]
+ },
+ "storedData": [
+  {
+   "what": "settings written before this change",
+   "depends": "criticalFreeMb is absent there and reads as 200 MB",
+   "needsMigration": false
+  },
+  {
+   "what": "mission journals of 5.2.63",
+   "depends": "they are read by the current report; memory refusals simply do not occur in them",
+   "needsMigration": false
+  },
+  {
+   "what": "generated copies",
+   "depends": "an installed project keeps its old behavior until ukit update replaces .claude/ukit",
+   "needsMigration": false
+  }
+ ],
+ "established": [
+  {
+   "area": "supported test runner and result aggregation",
+   "owner": "template_project/.claude/ukit/index/test-batches.mjs",
+   "symbols": [
+    "runSuite",
+    "aggregate",
+    "EXIT"
+   ],
+   "expected": "every collected case ends in the total; a file that dies, a batch not started or a missing case is never PASS",
+   "observedBy": [
+    "tests/trace/b48/l3-installed-heavy-journey.test.js",
+    "tests/trace/b48/l3-constrained-memory.test.js"
+   ]
+  },
+  {
+   "area": "worker cancel, owner fence and active state restore",
+   "owner": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+   "symbols": [
+    "stopGoal",
+    "resumeGoal",
+    "dispatchEnd"
+   ],
+   "expected": "STOP refuses every new start at once, running work is asked to end and shown as cancelling, a late end is counted once, an explicit resume counts only what was started after it",
+   "observedBy": [
+    "tests/trace/b48/l3-installed-schedule-journey.test.js"
+   ],
+   "live": "docs/release/evidence/v5-b48-l3-stop.json"
+  }
+ ]
+}

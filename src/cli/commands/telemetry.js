@@ -4,7 +4,7 @@
 //   collect          ingestStoredTelemetry → flush → maybeRefreshSupport (canary+)
 //   status [--json]  stage, segments, counters, support lag, crashes
 //   usage [--json]   read-only usage-readiness report over the segment store
-//   digest [--json]  rebuildIndex → anomalies + digest markdown
+//   digest [--json]  rebuildIndex → anomalies + task state + digest markdown
 //   export-support   projectSupport now (explicit user act — works below canary)
 //   import <path>    validateSupportBundle on a received bundle
 //   evaluate [--json] run the AI evaluator lane (provider-configured only)
@@ -36,6 +36,7 @@ import {
 } from '../../core/observability/analytics/usageReadiness.js';
 import { renderStoreDigest } from '../../core/observability/analytics/storeDigest.js';
 import { buildTimeline, renderTimeline } from '../../core/observability/support/timeline.js';
+import { readTaskState, renderTaskState } from '../../core/observability/support/taskState.js';
 import { renderTraceDigest } from '../../core/observability/analytics/digest.js';
 import {
   projectSupport,
@@ -226,6 +227,7 @@ async function collectCommand({ projectRoot, config, homeDir }) {
     projectRoot,
     recorder,
     deadlineMs: COLLECT_DEADLINE_MS,
+    flush: () => recorder.flush({ deadlineMs: FLUSH_DEADLINE_MS }),
   });
   if (!ingest || ingest.ok !== true) {
     console.log(`collect: failed reason=${ingest && ingest.reason ? ingest.reason : 'unknown'}`);
@@ -240,7 +242,7 @@ async function collectCommand({ projectRoot, config, homeDir }) {
     );
   }
 
-  const flushRes = await recorder.flush({ deadlineMs: FLUSH_DEADLINE_MS });
+  const flushRes = ingest.flush;
   const flushReason = flushRes.reason ? ` reason=${flushRes.reason}` : '';
   console.log(
     `  flush: ${flushRes.status} written=${flushRes.written ?? 0} ` +
@@ -301,6 +303,7 @@ async function digestCommand({ projectRoot, json }) {
   const anomalies = summaries
     .map((s) => ({ trace_id: s && s.trace_id ? s.trace_id : 'unknown', kinds: traceAnomalies(s) }))
     .filter((a) => a.kinds.length > 0);
+  const task = await readTaskState(projectRoot);
 
   if (json) {
     console.log(
@@ -310,6 +313,7 @@ async function digestCommand({ projectRoot, json }) {
           coverage: result.coverage ?? {},
           anomalies,
           traces_total: summaries.length,
+          task,
         },
         null,
         2,
@@ -328,6 +332,7 @@ async function digestCommand({ projectRoot, json }) {
       out.push(`- … truncated: ${anomalies.length - shown.length} anomalous trace(s) omitted`);
     }
   }
+  out.push('', renderTaskState(task));
   out.push('', renderStoreDigest(result));
 
   // Per-trace digests for anomalous traces only — the store digest already

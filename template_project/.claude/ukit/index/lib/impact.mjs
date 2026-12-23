@@ -210,8 +210,10 @@ export function releaseLock(lp, body) {
   return false;
 }
 
-function acquireLock(dir, project) {
-  const lp = path.join(cacheDir(dir), `checkpoint-${project}.lock`);
+const acquireLock = (dir, project) => acquireOwnerLock(path.join(cacheDir(dir), `checkpoint-${project}.lock`));
+
+/** Exclusive lock at `lp`, waited for up to about a second; a dead owner's lock is taken over. { lp, body } for releaseLock, or null. */
+export function acquireOwnerLock(lp) {
   const body = JSON.stringify({ pid: process.pid, host: os.hostname(), token: OWN_TOKEN(), at: Date.now() });
   sweepTombstones(lp);
   for (let i = 0; i < 40; i++) {

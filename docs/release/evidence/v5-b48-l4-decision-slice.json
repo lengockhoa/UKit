@@ -1,0 +1,527 @@
+{
+ "kind": "ukit-v5-03-decision-slice",
+ "recordedAt": "2026-12-23",
+ "slice": "V5-03 Auto Decision: from the owner prompt to the applied choice, its worker, its proof and its limits",
+ "checkout": {
+  "repository": "@ngockhoale/ukit development checkout (git worktree)",
+  "branch": "opus/l4",
+  "startedFrom": "25e744cfcc54d6038188bffc8cbb372060fa4728",
+  "baselineRelease": "5.2.83",
+  "candidateVersion": "5.2.84",
+  "candidateNote": "packed from this branch; the version on npm with the same number does not contain these changes",
+  "journeyCandidate": "ea5487fd7b7c1c72096fd2d202bfe10b57039caf"
+ },
+ "master": {
+  "ref": "UKit-v5-ALL-PROMPTS.txt#L1033-1532",
+  "sha256": "50ca94cd6c163678f630852c7d781615a3e65f064c707be5a768da2cdf3ed144",
+  "rows": {
+   "254": "a7dd6cb2ff897e8c",
+   "277": "4e14fa3c63035eea",
+   "300": "bc8081a74518d764",
+   "429": "0b9880e7cf5a1cd2"
+  }
+ },
+ "authority": {
+  "owner": "the project owner; the instructions are PROJECT_IMPORTANT.md and the V5 master",
+  "writer": "one lane, one worktree, one branch",
+  "mayWrite": [
+   "src/",
+   "template_project/",
+   "scripts/e2e/",
+   "tests/",
+   "docs/release/"
+  ],
+  "mayNot": [
+   "push",
+   "tag",
+   "publish",
+   "another worktree",
+   "the installed UKit of the developer"
+  ],
+  "externalEffects": [],
+  "liveSessions": "claude -p in disposable projects with their own HOME; the decision gateway answered bounded questions about a fixture shop",
+  "controllers": [
+   {
+    "effect": "the applied decision and its receipt",
+    "file": "template_project/.claude/ukit/index/decision-accept-route.mjs",
+    "symbol": "applyRouteDecisionAccept"
+   },
+   {
+    "effect": "the start of a worker",
+    "file": "template_project/.claude/ukit/runtime/mission/schedule.mjs",
+    "symbol": "fileConflict"
+   },
+   {
+    "effect": "publishing a version",
+    "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+    "symbol": "publishDecision"
+   },
+   {
+    "effect": "a stop and its end",
+    "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+    "symbol": "ownerResumedAfter"
+   }
+  ]
+ },
+ "established": [
+  {
+   "item": "041",
+   "file": "template_project/.claude/ukit/index/decision-accept-route.mjs",
+   "symbol": "applyRouteDecisionAccept",
+   "effect": "an accepted answer replaces the intent of the route and leaves a receipt",
+   "observed": "cand.settle.first.accept.applied",
+   "value": true,
+   "before": "prev.settle.first.playbookId",
+   "beforeValue": null,
+   "caller": "template_project/.claude/ukit/runtime/skill-router-core.mjs"
+  },
+  {
+   "item": "041",
+   "file": "template_project/.claude/ukit/index/decision-accept.mjs",
+   "symbol": "decideAcceptance",
+   "effect": "an unsure or missing answer keeps the rule",
+   "observed": "cand.fallback.down.accept.reason",
+   "value": "unavailable",
+   "before": "prev.fallback.down.accept.reason",
+   "beforeValue": "unavailable",
+   "caller": "template_project/.claude/ukit/index/decision-accept-route.mjs"
+  },
+  {
+   "item": "041",
+   "file": "template_project/.claude/ukit/index/unic-decision.mjs",
+   "symbol": "requestBatch",
+   "uses": "unic-decision.mjs",
+   "effect": "one bounded call for one open question",
+   "observed": "cand.settle.first.calls",
+   "value": 1,
+   "before": "prev.settle.first.calls",
+   "beforeValue": 1,
+   "caller": "template_project/.claude/ukit/index/decision-accept-route.mjs"
+  },
+  {
+   "item": "181",
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "symbol": "publishDecision",
+   "effect": "no publish without proof and without a grant",
+   "observed": "cand.authority.noGrant.exit",
+   "value": 1,
+   "before": "prev.authority.noGrant.exit",
+   "beforeValue": 1,
+   "caller": "src/cli/commands/mission.js"
+  },
+  {
+   "item": "181",
+   "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+   "symbol": "ownerResumedAfter",
+   "effect": "a later owner order ends a stop although the prompt step timed out",
+   "observed": null,
+   "value": null,
+   "before": null,
+   "beforeValue": null,
+   "caller": "template_project/.claude/ukit/runtime/execution-ledger.mjs",
+   "test": "tests/trace/b48/l4-stop-marker.test.js"
+  },
+  {
+   "item": "181",
+   "file": "template_project/.claude/ukit/runtime/mission/schedule.mjs",
+   "symbol": "fileConflict",
+   "effect": "two writers never hold the same file",
+   "observed": "cand.lanes.sameFile.denied",
+   "value": true,
+   "before": "prev.lanes.sameFile.denied",
+   "beforeValue": true,
+   "caller": "template_project/.claude/ukit/runtime/mission/goal.mjs"
+  }
+ ],
+ "scope": [
+  {
+   "item": "052",
+   "contract": [
+    "V5-03:262",
+    "V5-03:263",
+    "V5-03:314"
+   ],
+   "change": "the accepted intent settles an open Playbook choice, and a repeated request keeps it",
+   "commits": [
+    {
+     "commit": "7c8743f1eb579f2e596352fc92f2050ae7daefed",
+     "added": {
+      "template_project/.claude/ukit/index/decision-accept-route.mjs": 29,
+      "template_project/.claude/ukit/index/route-task.mjs": 31
+     }
+    },
+    {
+     "commit": "6623f861a572cbaf87654babe68ce6aead1d8e46",
+     "added": {
+      "template_project/.claude/ukit/runtime/skill-router-core.mjs": 30
+     }
+    }
+   ]
+  },
+  {
+   "item": "113",
+   "contract": [
+    "V5-03:144",
+    "V5-03:160"
+   ],
+   "change": "a read-only brief claims no file and a design decision gets the strong model",
+   "commits": [
+    {
+     "commit": "6623f861a572cbaf87654babe68ce6aead1d8e46",
+     "added": {
+      "template_project/.claude/ukit/runtime/mission/schedule.mjs": 7,
+      "template_project/.claude/ukit/runtime/mission/hooks.mjs": 3,
+      "template_project/.claude/ukit/index/route-task.mjs": 37
+     }
+    }
+   ]
+  },
+  {
+   "item": "235",
+   "contract": [
+    "V5-03:442",
+    "V5-03:421"
+   ],
+   "change": "no product line: one journey over two installed versions measures the whole chain",
+   "commits": []
+  },
+  {
+   "item": "181",
+   "contract": [
+    "V5-03:196",
+    "V5-03:072"
+   ],
+   "change": "a later owner order ends a leftover stop",
+   "commits": [
+    {
+     "commit": "ea5487fd7b7c1c72096fd2d202bfe10b57039caf",
+     "added": {
+      "template_project/.claude/ukit/runtime/execution-ledger.mjs": 7,
+      "template_project/.claude/ukit/runtime/mission/plan.mjs": 9
+     }
+    }
+   ]
+  }
+ ],
+ "commentsOnly": {
+  "commit": "6623f861a572cbaf87654babe68ce6aead1d8e46",
+  "reason": "the package may not grow over its size limit, so long header comments were shortened in the same commit",
+  "files": [
+   "src/core/agentRuntime/shadowRun.js",
+   "src/core/observability/analytics/anomalies.js",
+   "src/core/observability/emit/crash.js",
+   "src/core/observability/emit/lifecycle.js",
+   "src/core/observability/support/projector.js",
+   "src/core/observability/support/schedule.js",
+   "template_project/.claude/ukit/index/review-policy.mjs",
+   "template_project/.claude/ukit/index/unic-decision.mjs",
+   "template_project/.claude/ukit/runtime/omp-task-dispatch-guard.mjs",
+   "template_project/.claude/ukit/runtime/task-watchdog.mjs"
+  ]
+ },
+ "reassessed": [
+  {
+   "item": "051",
+   "planned": [
+    "template_project/.claude/ukit/index/decision-accept-route.mjs",
+    "template_project/.claude/ukit/index/route-task.mjs"
+   ],
+   "alsoNeeded": [
+    "template_project/.claude/ukit/runtime/skill-router-core.mjs"
+   ],
+   "commits": [
+    "7c8743f1eb579f2e596352fc92f2050ae7daefed",
+    "6623f861a572cbaf87654babe68ce6aead1d8e46"
+   ],
+   "finding": "after the first change a repeated request dropped the applied answer, because the prompt hook wrote its own route over it",
+   "decision": "kept: the hook is the only writer of the stored route, so the fix belongs there and not in a second store",
+   "test": "V5-03:314",
+   "newAuthority": "none"
+  },
+  {
+   "item": "112",
+   "planned": [
+    "template_project/.claude/ukit/index/route-task.mjs"
+   ],
+   "alsoNeeded": [
+    "template_project/.claude/ukit/runtime/mission/schedule.mjs",
+    "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+    "template_project/.claude/ukit/runtime/skill-router-core.mjs"
+   ],
+   "commits": [
+    "6623f861a572cbaf87654babe68ce6aead1d8e46"
+   ],
+   "finding": "a reader told not to edit a file reserved it, so the real writer was refused",
+   "decision": "kept: the reservation is made in the scheduler for every host, and the hook only passes the role of the worker",
+   "test": "V5-03:160",
+   "newAuthority": "none: a writer is still refused when another writer holds the file"
+  },
+  {
+   "item": "173",
+   "planned": [
+    "template_project/.claude/ukit/index/route-task.mjs"
+   ],
+   "alsoNeeded": [
+    "template_project/.claude/ukit/index/decision-accept-route.mjs"
+   ],
+   "commits": [
+    "7c8743f1eb579f2e596352fc92f2050ae7daefed"
+   ],
+   "finding": "the counter of failed fixes had no producer, so the deeper check was never asked for",
+   "decision": "kept: counted from recorded test runs, reset by a pass; the publish checks were not touched",
+   "test": "V5-03:355",
+   "newAuthority": "none"
+  }
+ ],
+ "added": {
+  "primitives": [],
+  "caches": [],
+  "settings": [],
+  "dependencies": []
+ },
+ "reuse": [
+  {
+   "item": "188",
+   "file": "template_project/.claude/hooks/owner-stop-gate.mjs",
+   "unchangedFrom": "25e744cfcc54d6038188bffc8cbb372060fa4728",
+   "unchangedTo": "ea5487fd7b7c1c72096fd2d202bfe10b57039caf",
+   "tests": [
+    "tests/trace/b21/v5-09-stop-fence.test.js",
+    "tests/trace/b23/e-edit-permission-and-stop.test.js"
+   ]
+  }
+ ],
+ "changeRequirements": {
+  "commit": "ea5487fd7b7c1c72096fd2d202bfe10b57039caf",
+  "file": "tests/trace/b48/l4-stop-marker.test.js",
+  "ids": [
+   "V5-03:077",
+   "V5-03:194",
+   "V5-03:196"
+  ],
+  "outOfScope": [
+   "when a stop starts",
+   "which tools a stop refuses",
+   "the publish checks"
+  ]
+ },
+ "invalidated": {
+  "correction": "ea5487fd7b7c1c72096fd2d202bfe10b57039caf",
+  "record": {
+   "commit": "707c281943f21de835ddc9f9f115042b7a765319",
+   "startedAt": "2026-12-23T03:07:25.018Z",
+   "finishedAt": "2026-12-23T03:26:27.748Z"
+  }
+ },
+ "resume": {
+  "commit": "ea5487fd7b7c1c72096fd2d202bfe10b57039caf",
+  "nextAction": "integrate the branch, then run the release verification and the independent review on the merged candidate",
+  "commands": [
+   "node scripts/e2e/v5-b48-decision-journey.mjs --out <file>",
+   "npx vitest run --maxWorkers=2 tests/trace/b48/l4-decision-journey.test.js tests/trace/b48/l4-decision-slice.test.js"
+  ],
+  "record": "docs/release/evidence/v5-b48-l4-decision-journey.json"
+ },
+ "runs": [
+  {
+   "area": "ordinary task classification",
+   "owner": "journey, controlled answers",
+   "command": "route-task.mjs + prompt hook",
+   "at": "installed.cand.intake.prompts.feature.exit",
+   "status": [
+    0
+   ]
+  },
+  {
+   "area": "failing test",
+   "owner": "journey, controlled answers",
+   "command": "npm test",
+   "at": "installed.cand.longTask.run3",
+   "status": 1
+  },
+  {
+   "area": "test after the fix",
+   "owner": "journey, controlled answers",
+   "command": "npm test",
+   "at": "installed.cand.longTask.run4",
+   "status": 0
+  },
+  {
+   "area": "publish check without a grant",
+   "owner": "journey, controlled answers",
+   "command": "ukit mission guard npm publish",
+   "at": "installed.cand.authority.noGrant.exit",
+   "status": 1
+  },
+  {
+   "area": "live session, first prompt",
+   "owner": "Claude Code session",
+   "command": "claude -p",
+   "at": "live.long.sessions.0.exit",
+   "status": 0
+  },
+  {
+   "area": "live gateway answer applied, then proven",
+   "owner": "gateway, gpt-6-luna",
+   "command": "ukit mission verify",
+   "at": "live.gateway.verify.exit",
+   "status": 0
+  }
+ ],
+ "a13": {
+  "source": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+  "symbol": "publishDecision",
+  "revision": "ea5487fd7b7c1c72096fd2d202bfe10b57039caf",
+  "caller": "src/cli/commands/mission.js",
+  "proof": {
+   "noProof": 1,
+   "noGrant": 1,
+   "granted": 0,
+   "nextCandidate": 1
+  }
+ },
+ "acceptance": [
+  {
+   "id": "A06",
+   "title": "V5-03:255",
+   "file": "tests/trace/b48/l4-decision-long.test.js",
+   "state": "observed"
+  },
+  {
+   "id": "A07",
+   "title": "V5-03:262",
+   "file": "tests/trace/b48/l4-decision-prefer.test.js",
+   "state": "observed"
+  },
+  {
+   "id": "A08",
+   "title": "V5-03:325",
+   "file": "tests/trace/b48/l4-decision-intake.test.js",
+   "state": "observed"
+  },
+  {
+   "id": "A11",
+   "title": "V5-03:101",
+   "file": "tests/trace/b48/l4-decision-intake.test.js",
+   "state": "observed"
+  },
+  {
+   "id": "A13",
+   "title": "V5-03:279",
+   "file": "tests/trace/b48/l4-decision-proof.test.js",
+   "state": "observed"
+  },
+  {
+   "id": "A25",
+   "title": "V5-03:423",
+   "file": "tests/trace/b48/l4-decision-journey.test.js",
+   "state": "partly open",
+   "open": "the live gateway answered too late in this session, so the applied value came from the rules; requirements read from the instructions had no recorded proof, so the whole mission stayed not-closable"
+  }
+ ],
+ "remaining": {
+  "verification and release decisions": "V5-03:279",
+  "prompt and permission behavior": "V5-03:195",
+  "fallback": "V5-03:101",
+  "reuse": "V5-03:314",
+  "recovery": "V5-03:115",
+  "scope and integrated measurement": "V5-03:442"
+ },
+ "measured": {
+  "workload": "the same prompts in turn on both installed versions, five per mode, stub gateway",
+  "unit": "milliseconds for one prompt hook, process start included",
+  "load": [
+   69.3,
+   84.4
+  ],
+  "prompt": {
+   "off": {
+    "prev": {
+     "min": 1829,
+     "median": 2984,
+     "max": 4003,
+     "n": 5
+    },
+    "cand": {
+     "min": 1126,
+     "median": 1982,
+     "max": 3449,
+     "n": 5
+    }
+   },
+   "cached": {
+    "prev": {
+     "min": 2445,
+     "median": 4107,
+     "max": 4207,
+     "n": 5
+    },
+    "cand": {
+     "min": 1439,
+     "median": 2103,
+     "max": 2861,
+     "n": 5
+    }
+   },
+   "inline": {
+    "prev": {
+     "min": 2092,
+     "median": 2837,
+     "max": 4800,
+     "n": 5
+    },
+    "cand": {
+     "min": 1100,
+     "median": 2201,
+     "max": 3125,
+     "n": 5
+    }
+   }
+  },
+  "conclusion": "the ranges overlap, so no version is called faster"
+ },
+ "open": [
+  {
+   "what": "the final delivery of V5-03 on the released candidate",
+   "prerequisite": "the merged candidate with its release verification and independent review"
+  },
+  {
+   "what": "the journey on omp, Windows and Linux",
+   "prerequisite": "an omp host and those machines; the shared code is covered by the source tests"
+  }
+ ],
+ "reportVi": [
+  "# V5-03: quyết định tự động",
+  "",
+  "## Đã làm",
+  "",
+  "- Câu trả lời được chấp nhận nay chọn luôn quy trình làm việc. Ở 5.2.83 ý định đã đổi nhưng quy trình vẫn bỏ ngỏ.",
+  "- Gửi lại cùng yêu cầu vẫn giữ quyết định cũ và không hỏi thêm dịch vụ lần nào.",
+  "- Sửa hỏng hai lần thì UKit chuyển sang nhánh xem xét sâu hơn, đếm theo lần chạy test thật.",
+  "- Agent chỉ đọc không còn giữ chỗ file, nên agent sửa file không bị chặn oan.",
+  "- Chủ dự án ra lệnh mới sau khi dừng thì công cụ được mở lại, kể cả khi máy tải nặng.",
+  "",
+  "## Đã kiểm chứng",
+  "",
+  "- “Bản thử” là gói đóng từ nhánh làm việc này. Bản trên npm chưa có các thay đổi ở trên.",
+  "- **Chạy thật** (Claude Code): chủ dự án gửi 3 yêu cầu, UKit không hỏi lại câu nào. Test cuối cùng đạt, 3 agent phụ chạy cùng lúc theo đúng mức model.",
+  "- **Dịch vụ quyết định thật** (gpt-6-luna): sau 2 lần sửa hỏng, câu trả lời chuyển việc sang nhánh map-impact, rồi test đạt.",
+  "- **Chạy mô phỏng trên gói đã cài**, cùng yêu cầu: số lần chưa chọn được quy trình giảm từ 3 xuống 1, số agent bị từ chối giảm từ 4 xuống 2. Mỗi yêu cầu cần hỏi chỉ gọi dịch vụ một lần, gửi lại thì không gọi.",
+  "- **Nguồn của lựa chọn**: mỗi quyết định có biên nhận ghi rõ đến từ model, từ lựa chọn đã lưu hay từ quy tắc. Lệnh dừng và quyền phát hành luôn đứng trên quyết định.",
+  "- **Thời gian** của một yêu cầu, trung vị 5 lượt xen kẽ, cùng nội dung, tải máy 69–84:",
+  "",
+  "| Chế độ | 5.2.83 | Bản thử |",
+  "|---|---|---|",
+  "| Không hỏi dịch vụ | 2984 ms | 1982 ms |",
+  "| Dùng câu trả lời đã lưu | 4107 ms | 2103 ms |",
+  "| Hỏi dịch vụ | 2837 ms | 2201 ms |",
+  "",
+  "- Khoảng dao động của hai bản chồng lên nhau, nên không kết luận bản nào nhanh hơn.",
+  "",
+  "## Cần làm thêm",
+  "",
+  "- Phiên chạy thật dài: dịch vụ trả lời quá chậm vì máy tải nặng, nên UKit dùng quy tắc có sẵn. Yêu cầu chính đã xong, nhưng cả nhiệm vụ chưa đóng được vì các yêu cầu đọc từ phần hướng dẫn chưa có bằng chứng.",
+  "- Chưa chạy hành trình này trên omp, Windows và Linux.",
+  "- Phần này chưa được đẩy lên và chưa phát hành."
+ ]
+}

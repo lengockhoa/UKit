@@ -1,0 +1,467 @@
+{
+ "kind": "ukit-v5-07-review-cost",
+ "recordedAt": "2026-12-23T02:06:06.208Z",
+ "versions": {
+  "baseline": "5.2.83",
+  "candidate": "5.2.84"
+ },
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "rounds": 7,
+ "workload": "one owner task with an appendix requirement, a missed requirement, one finding, one correction, one follow-up and one repeated call",
+ "reviewer": "stand-in; its answer time is excluded from any claim",
+ "summary": {
+  "start": {
+   "baseline": {
+    "medianMs": 1503,
+    "minMs": 1179,
+    "maxMs": 2283
+   },
+   "candidate": {
+    "medianMs": 1384,
+    "minMs": 1150,
+    "maxMs": 4263
+   }
+  },
+  "plan": {
+   "baseline": {
+    "medianMs": 283,
+    "minMs": 168,
+    "maxMs": 336
+   },
+   "candidate": {
+    "medianMs": 196,
+    "minMs": 178,
+    "maxMs": 266
+   }
+  },
+  "first": {
+   "baseline": {
+    "medianMs": 374,
+    "minMs": 242,
+    "maxMs": 476
+   },
+   "candidate": {
+    "medianMs": 302,
+    "minMs": 248,
+    "maxMs": 415
+   }
+  },
+  "follow": {
+   "baseline": {
+    "medianMs": 366,
+    "minMs": 229,
+    "maxMs": 647
+   },
+   "candidate": {
+    "medianMs": 322,
+    "minMs": 243,
+    "maxMs": 497
+   }
+  },
+  "repeat": {
+   "baseline": {
+    "medianMs": 205,
+    "minMs": 120,
+    "maxMs": 223
+   },
+   "candidate": {
+    "medianMs": 179,
+    "minMs": 115,
+    "maxMs": 298
+   }
+  },
+  "down": {
+   "baseline": {
+    "medianMs": 277,
+    "minMs": 230,
+    "maxMs": 399
+   },
+   "candidate": {
+    "medianMs": 251,
+    "minMs": 192,
+    "maxMs": 438
+   }
+  }
+ },
+ "rows": [
+  {
+   "round": 0,
+   "arm": "baseline",
+   "load": 33.5,
+   "ms": {
+    "start": 1409,
+    "plan": 227,
+    "first": 374,
+    "follow": 387,
+    "repeat": 206,
+    "down": 399
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 0,
+   "arm": "candidate",
+   "load": 37.1,
+   "ms": {
+    "start": 1384,
+    "plan": 212,
+    "first": 248,
+    "follow": 243,
+    "repeat": 115,
+    "down": 192
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 1,
+   "arm": "candidate",
+   "load": 28.9,
+   "ms": {
+    "start": 4263,
+    "plan": 266,
+    "first": 359,
+    "follow": 491,
+    "repeat": 246,
+    "down": 433
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 1,
+   "arm": "baseline",
+   "load": 38.7,
+   "ms": {
+    "start": 1594,
+    "plan": 283,
+    "first": 476,
+    "follow": 621,
+    "repeat": 223,
+    "down": 327
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 2,
+   "arm": "baseline",
+   "load": 30.1,
+   "ms": {
+    "start": 1266,
+    "plan": 291,
+    "first": 272,
+    "follow": 647,
+    "repeat": 211,
+    "down": 360
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 2,
+   "arm": "candidate",
+   "load": 22.6,
+   "ms": {
+    "start": 2425,
+    "plan": 236,
+    "first": 415,
+    "follow": 339,
+    "repeat": 179,
+    "down": 239
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 3,
+   "arm": "candidate",
+   "load": 20.7,
+   "ms": {
+    "start": 1345,
+    "plan": 196,
+    "first": 346,
+    "follow": 497,
+    "repeat": 298,
+    "down": 438
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 3,
+   "arm": "baseline",
+   "load": 33.3,
+   "ms": {
+    "start": 2283,
+    "plan": 318,
+    "first": 298,
+    "follow": 366,
+    "repeat": 205,
+    "down": 277
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 4,
+   "arm": "baseline",
+   "load": 27.2,
+   "ms": {
+    "start": 1503,
+    "plan": 172,
+    "first": 454,
+    "follow": 229,
+    "repeat": 124,
+    "down": 231
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 4,
+   "arm": "candidate",
+   "load": 23.6,
+   "ms": {
+    "start": 1831,
+    "plan": 183,
+    "first": 289,
+    "follow": 289,
+    "repeat": 129,
+    "down": 251
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 5,
+   "arm": "candidate",
+   "load": 20,
+   "ms": {
+    "start": 1231,
+    "plan": 186,
+    "first": 302,
+    "follow": 322,
+    "repeat": 186,
+    "down": 253
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 5,
+   "arm": "baseline",
+   "load": 16,
+   "ms": {
+    "start": 1660,
+    "plan": 336,
+    "first": 388,
+    "follow": 234,
+    "repeat": 120,
+    "down": 230
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 6,
+   "arm": "baseline",
+   "load": 29.8,
+   "ms": {
+    "start": 1179,
+    "plan": 168,
+    "first": 242,
+    "follow": 316,
+    "repeat": 137,
+    "down": 272
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  },
+  {
+   "round": 6,
+   "arm": "candidate",
+   "load": 24.9,
+   "ms": {
+    "start": 1150,
+    "plan": 178,
+    "first": 286,
+    "follow": 296,
+    "repeat": 143,
+    "down": 227
+   },
+   "reviewerCalls": {
+    "plan": 1,
+    "first": 1,
+    "follow": 1,
+    "repeat": 0
+   },
+   "verdicts": [
+    "ĐỒNG Ý",
+    "CẦN SỬA",
+    "ĐẠT",
+    "no-material-change",
+    "failed"
+   ],
+   "closed": "closable"
+  }
+ ]
+}

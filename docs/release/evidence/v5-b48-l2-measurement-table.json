@@ -1,0 +1,250 @@
+{
+ "schema": 1,
+ "kind": "uve-measurement-table",
+ "note": "Generated projects and UKit itself, on one shared Mac (10 cores, 24 GB). Every figure names its raw record v5-b48-l2-<source>.json.",
+ "rows": [
+  {
+   "item": "UVE-P2:L543",
+   "label": "Baseline test count",
+   "status": "measured",
+   "value": {
+    "commit": "faef95122cc4dc9872389dced82e808cba063298",
+    "files": 2394,
+    "cases": 27042,
+    "filesNotReadable": 7
+   },
+   "source": "real-repo"
+  },
+  {
+   "item": "UVE-P2:L544",
+   "label": "Final test count",
+   "status": "measured",
+   "value": {
+    "commit": "e95813a339c12c32ca2d518e9ef50a29599f8cc1",
+    "files": 2427,
+    "cases": 27309,
+    "filesNotReadable": 7
+   },
+   "source": "real-repo"
+  },
+  {
+   "item": "UVE-P2:L545",
+   "label": "Baseline discovery time",
+   "status": "measured",
+   "value": {
+    "commit": "faef95122cc4dc9872389dced82e808cba063298",
+    "medianWallMs": 6157,
+    "samples": 5,
+    "caseListingMs": 928112
+   },
+   "source": "real-repo"
+  },
+  {
+   "item": "UVE-P2:L546",
+   "label": "Final discovery time",
+   "status": "measured",
+   "value": {
+    "commit": "e95813a339c12c32ca2d518e9ef50a29599f8cc1",
+    "medianWallMs": 8517,
+    "samples": 5,
+    "caseListingMs": 561631
+   },
+   "source": "real-repo"
+  },
+  {
+   "item": "UVE-P2:L547",
+   "label": "Baseline verification time",
+   "status": "unavailable",
+   "value": null,
+   "why": "the full suite of the baseline commit was not timed"
+  },
+  {
+   "item": "UVE-P2:L548",
+   "label": "Final verification time",
+   "status": "unavailable",
+   "value": null,
+   "why": "the full suite may only run at the final candidate"
+  },
+  {
+   "item": "UVE-P2:L549",
+   "label": "Cold-cache performance",
+   "status": "measured",
+   "value": {
+    "cases": 110516,
+    "wallMs": 4434076,
+    "cpuS": 3118.09,
+    "peakRssMb": 415
+   },
+   "source": "scale"
+  },
+  {
+   "item": "UVE-P2:L550",
+   "label": "Warm-cache performance",
+   "status": "measured",
+   "value": {
+    "cases": 110516,
+    "wallMs": 1783,
+    "cpuS": 2.38,
+    "peakRssMb": 162
+   },
+   "source": "scale"
+  },
+  {
+   "item": "UVE-P2:L551",
+   "label": "Small-change performance",
+   "status": "measured",
+   "value": {
+    "cases": 110516,
+    "wallMs": 5025,
+    "cpuS": 7.75,
+    "peakRssMb": 217
+   },
+   "source": "scale"
+  },
+  {
+   "item": "UVE-P2:L552",
+   "label": "Shared-core performance",
+   "status": "measured",
+   "value": {
+    "cases": 11066,
+    "wallMs": 259459,
+    "cpuS": 277.26,
+    "peakRssMb": 187,
+    "required": 497,
+    "testFiles": 505
+   },
+   "source": "scale"
+  },
+  {
+   "item": "UVE-P2:L553",
+   "label": "Peak RAM",
+   "status": "measured",
+   "value": {
+    "largestProcessMb": 415
+   },
+   "source": "scale"
+  },
+  {
+   "item": "UVE-P2:L554",
+   "label": "CPU-seconds",
+   "status": "measured",
+   "value": {
+    "cases": 110516,
+    "cold": 3118.09,
+    "smallChange": 7.75
+   },
+   "source": "scale"
+  },
+  {
+   "item": "UVE-P2:L555",
+   "label": "Cache hit ratio",
+   "status": "measured",
+   "value": {
+    "cases": 11066,
+    "cached": 209,
+    "testFiles": 505,
+    "ratio": 0.4139
+   },
+   "source": "scale"
+  },
+  {
+   "item": "UVE-P2:L556",
+   "label": "Selection ratio",
+   "status": "measured",
+   "value": {
+    "1121": {
+     "isolated": 0.09091,
+     "shared": 0.90909
+    },
+    "5541": {
+     "isolated": 0.01961,
+     "shared": 0.97647
+    },
+    "11066": {
+     "isolated": 0.0099,
+     "shared": 0.98416
+    },
+    "27641": {
+     "isolated": 0.00398,
+     "shared": 0.99363
+    },
+    "55266": {
+     "isolated": 0.002,
+     "shared": 0.9976
+    },
+    "110516": {
+     "isolated": 0.001,
+     "shared": 0.9982
+    }
+   },
+   "source": "scale"
+  },
+  {
+   "item": "UVE-P2:L557",
+   "label": "Selection false negatives",
+   "status": "measured",
+   "value": {
+    "comparisons": 35,
+    "misses": 0,
+    "scope": "planted faults in a generated project of about 1,000 cases"
+   },
+   "source": "scale"
+  },
+  {
+   "item": "UVE-P2:L558",
+   "label": "Mutation detection results",
+   "status": "measured",
+   "value": {
+    "planted": 35,
+    "failedATest": 22,
+    "ofThoseMissedBySelection": 0
+   },
+   "source": "scale"
+  },
+  {
+   "item": "UVE-P2:L559",
+   "label": "Snapshot isolation results",
+   "status": "measured",
+   "value": {
+    "files": 2,
+    "passed": 22,
+    "failed": 0
+   },
+   "source": "suites"
+  },
+  {
+   "item": "UVE-P2:L560",
+   "label": "Environment failure results",
+   "status": "measured",
+   "value": {
+    "files": 3,
+    "passed": 22,
+    "failed": 0
+   },
+   "source": "suites"
+  },
+  {
+   "item": "UVE-P2:L561",
+   "label": "Cross-platform verification status",
+   "status": "measured",
+   "value": {
+    "darwin-arm64": "verified",
+    "darwin-x64": "unavailable for this candidate",
+    "linux-x64-gnu": "unavailable for this candidate",
+    "linux-x64-musl": "unavailable for this candidate",
+    "linux-arm64-gnu": "unavailable for this candidate",
+    "linux-arm64-musl": "unavailable for this candidate",
+    "win32-x64": "unavailable for this candidate",
+    "win32-arm64": "unavailable for this candidate"
+   },
+   "source": "platform-darwin-arm64"
+  },
+  {
+   "item": "UVE-P2:L562",
+   "label": "End-to-end release time",
+   "status": "unavailable",
+   "value": null,
+   "why": "no release was made from this lane"
+  }
+ ]
+}

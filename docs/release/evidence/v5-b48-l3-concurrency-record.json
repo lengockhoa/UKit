@@ -1,0 +1,149 @@
+{
+ "kind": "ukit-v5-b48-l3-concurrency-record",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "source": "docs/release/evidence/v5-b48-l3-concurrency.json",
+ "rule": "docs/release/evidence/v5-b48-l3-concurrency-expect.json",
+ "table": [
+  {
+   "run": "runM2-1",
+   "cap": 1,
+   "acceptedSeconds": 1669.63,
+   "meanOverlap": 1,
+   "peak": 1,
+   "moduleWindowSeconds": 627.074,
+   "spread": "noisy"
+  },
+  {
+   "run": "runM2-2",
+   "cap": 4,
+   "acceptedSeconds": 1076.603,
+   "meanOverlap": 1.98,
+   "peak": 4,
+   "moduleWindowSeconds": 102.252,
+   "spread": "noisy"
+  },
+  {
+   "run": "runM2-3",
+   "cap": 8,
+   "acceptedSeconds": 226.688,
+   "meanOverlap": 3.24,
+   "peak": 6,
+   "moduleWindowSeconds": 61.419,
+   "spread": "noisy"
+  },
+  {
+   "run": "runM2-4",
+   "cap": 8,
+   "acceptedSeconds": 362.616,
+   "meanOverlap": 3.83,
+   "peak": 7,
+   "moduleWindowSeconds": 65.412,
+   "spread": "noisy"
+  },
+  {
+   "run": "runM2-5",
+   "cap": 4,
+   "acceptedSeconds": 495.535,
+   "meanOverlap": 2.09,
+   "peak": 4,
+   "moduleWindowSeconds": 103.229,
+   "spread": "noisy"
+  },
+  {
+   "run": "runM2-6",
+   "cap": 1,
+   "acceptedSeconds": 854.12,
+   "meanOverlap": 1,
+   "peak": 1,
+   "moduleWindowSeconds": 267.797,
+   "spread": "noisy"
+  }
+ ],
+ "claims": [
+  {
+   "cap": 4,
+   "baselineCap": 1,
+   "verdict": "not separated",
+   "medianDeltaPct": -37.7,
+   "slowest": 1076.603,
+   "fastestOneWorker": 854.12,
+   "ruleHolds": false
+  },
+  {
+   "cap": 8,
+   "baselineCap": 1,
+   "verdict": "faster",
+   "medianDeltaPct": -76.6,
+   "slowest": 362.616,
+   "fastestOneWorker": 854.12,
+   "ruleHolds": true
+  }
+ ],
+ "preferred": {
+  "level": 8,
+  "why": "both runs with 8 were faster than both runs with 4"
+ },
+ "scope": "4 workers are not shown to be faster: one of the two runs was slower than the faster one-worker run. Two runs per level, one workload, one Mac with other work on it, one provider; most of the difference in total time is review time, which varies between runs, so the size of the gain is not a general number",
+ "master": {
+  "file": "UKit-v5-ALL-PROMPTS.txt",
+  "lines": "L1536-2035",
+  "sectionSha256": "aeb7f995013467f52d2c5ddd1a563616bc2e065c953144108fa2df92cf550dc1",
+  "fileSha256": "acaa1b8142e589b7eb30d862310681012db734325f74c527ddfb28d100a40f72",
+  "read": "2026-12-23, read only, from the project checkout"
+ },
+ "canonical": {
+  "producer": "host task events in runs[].timeline",
+  "diagnostic": "UKit dispatch events in runs[].events",
+  "link": "toolUseId"
+ },
+ "reconciled": [
+  {
+   "what": "package identity",
+   "mismatch": "first series",
+   "action": "not compared; a complete new series was measured on one package"
+  }
+ ],
+ "handoff": {
+  "verified": [
+   "runM2-1",
+   "runM2-2",
+   "runM2-3",
+   "runM2-4",
+   "runM2-5",
+   "runM2-6"
+  ],
+  "nextCaller": "npm test on main after the session, run by the runner"
+ },
+ "next": [
+  {
+   "open": "Codex and omp with four or eight workers at the same time",
+   "prerequisite": "a host turn on each engine with four and eight workers on the same package"
+  },
+  {
+   "open": "Windows and Linux",
+   "prerequisite": "a CI job with a logged-in host on each system"
+  },
+  {
+   "open": "a machine that is really short of memory",
+   "prerequisite": "a machine or container with little memory that can run the host"
+  }
+ ],
+ "decisions": [
+  {
+   "item": "071",
+   "measured": "time UKit still counted a background worker after the host had ended it",
+   "maxHeldSeconds": 22.1,
+   "medianHeldSeconds": 3,
+   "added": "read the queued end notice before admission",
+   "how": "the transcript reader that already existed is used; commit 41b0aefb",
+   "cache": "none",
+   "configuration": "none"
+  },
+  {
+   "item": "132",
+   "measured": "share of worktree setup in the time to the accepted result",
+   "maxSharePct": 0.7,
+   "decision": "no worktree cache, setting or wrapper"
+  }
+ ]
+}

@@ -1,62 +1,12 @@
 /**
- * lifecycle.js (TASK-005, SPEC §5 DF2-FR05, §6, §10) — the live recorder
- * for a `ukit` process.
- *
- *   getRecorder({ projectRoot, config, recorderOpts? }) → recorder
- *   startLifecycle({ projectRoot, config, recorder?, flushIntervalMs?,
- *                    exitDeadlineMs?, registerCrashCapture?,
- *                    projectionIntervalMs?, refreshSupport? }) → { stop() }
- *   recorderHealth({ projectRoot? }?) → counters
- *   resetForTests()
- *
- * Layout under the project (all bounded, covered by the existing `/.ukit/`
- * gitignore rule — no new ignore machinery):
- *
- *   .ukit/storage/observability/          observability root (crashes/)
- *   .ukit/storage/observability/segments/ segment root (active.jsonl + sealed)
- *
- * Contracts (SPEC §8):
- *   - getRecorder memoizes one recorder per (segment root, boot_id): the
- *     memo key is the resolved projectRoot and a recorder lives for the
- *     process boot, so the pair is one entry. The config object supplied
- *     on the FIRST call for a root is the one the recorder resolves
- *     against — pass the live runtime config object so stage flips (the
- *     kill switch) take effect; later calls with different config objects
- *     do not re-create the recorder.
- *   - Missing/invalid projectRoot → a memoized DISABLED recorder: emit()
- *     → { status:'dropped', reason:'recorder-disabled' }, flush() a typed
- *     no-op, health() zeroed. Callers (CLI, ingest, doctor) never special-
- *     case a null recorder.
- *   - startLifecycle wires an unref'd interval flush (default 30s, no
- *     deadline — reliability over latency), a `beforeExit` flush bounded
- *     by exitDeadlineMs (default 2s, runs at most once per start), and
- *     crash capture under the observability root. stop() clears every
- *     handle and awaits any in-flight flush so no timer/handler can leak
- *     or pin the event loop.
- *   - DF2-FR12 (TASK-012): startLifecycle also wires a second unref'd
- *     interval (default 15min — `observability.projector.min_interval_ms`
- *     lengthens it; `projectionIntervalMs` overrides wholesale for tests;
- *     the stamp gate in schedule.js always enforces the ≥15min floor
- *     between writes) calling the support-projection seam:
- *     `refreshSupport` when injected, else `maybeRefreshSupport` from
- *     ../support/schedule.js via dynamic import so the emit hot path
- *     never eagerly loads the projector graph. Refresh ticks are
- *     serialized by projectionInFlight and awaited by stop() like the
- *     flush lane.
- *   - Crash capture is stage-gated at start: with stage 'off' nothing is
- *     written anywhere — "off" is the kill switch for disk too. (A later
- *     runtime promotion mid-process does not retro-install capture; the
- *     stage is read at startLifecycle time.)
- *   - The exit flush is serialized through recorder.flush() itself, so a
- *     slow writer can only consume the deadline — the process never hangs
- *     on telemetry. The beforeExit handler self-guards against re-entry
- *     (beforeExit re-emits whenever an async handler keeps the loop alive,
- *     so an unguarded handler would flush forever and prevent exit).
- *   - recorderHealth() merges the recorder's own counters with lifecycle
- *     state and flat aliases: emitted (=accepted into queue), dropped
- *     (all drop counters summed), flushed (=written to disk). All values
- *     are 'unknown'-friendly: absent recorder → zeroed counters.
- *
+ * lifecycle.js (TASK-005) — the live recorder for a `ukit` process, under .ukit/storage/observability/{segments,crashes}.
+ *   - getRecorder memoizes one recorder per project root for the process; the FIRST config object is the one it resolves
+ *     against, so pass the live config for the kill switch to work. No/invalid root → a memoized DISABLED recorder.
+ *   - startLifecycle wires an unref'd interval flush (30 s), one `beforeExit` flush bounded by exitDeadlineMs (2 s,
+ *     guarded against re-entry: beforeExit re-emits while an async handler keeps the loop alive), crash capture, and an
+ *     unref'd support-projection tick (15 min; schedule.js enforces the floor; loaded lazily). stop() clears every handle
+ *     and awaits in-flight work.
+ *   - Stage 'off' at start writes nothing anywhere. recorderHealth() merges recorder counters with lifecycle state.
  * No LLM, no daemon, no sync fs on the hot path. The module never throws.
  */
 

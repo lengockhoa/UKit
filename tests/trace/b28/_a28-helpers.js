@@ -76,11 +76,12 @@ export function spawnLockHolder(root) {
 export async function waitHolderReady(readyDir, timeoutMs = 15000) {
   const ownerPath = path.join(readyDir, 'owner.json');
   const deadline = Date.now() + timeoutMs;
-  while (!fs.existsSync(ownerPath)) {
+  for (;;) {
+    // the holder may have created the file but not finished writing it
+    try { return JSON.parse(fs.readFileSync(ownerPath, 'utf8')); } catch { /* not ready yet */ }
     if (Date.now() > deadline) throw new Error('holder never signalled ready');
     await new Promise((r) => setTimeout(r, 10));
   }
-  return JSON.parse(fs.readFileSync(ownerPath, 'utf8'));
 }
 
 export const releaseHolder = (readyDir) => fs.writeFileSync(path.join(readyDir, 'go'), '1');

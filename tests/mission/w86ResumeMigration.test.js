@@ -50,13 +50,18 @@ describe('durable STOP across update, compaction and session transfer', () => {
   // V5-09 #117
   it('older fold snapshots left by a previous version are rebuilt from the journal and the STOP still holds', async () => {
     const c = await stopped();
+    plan(c); // the product writes its own format first
+    const version = () => JSON.parse(fs.readFileSync(path.join(dir(c), 'plan-fold.json'), 'utf8')).v;
+    const current = version();
+    expect(current).toBeGreaterThan(1);
     ageSnapshots(c);
+    expect(version()).toBe(1);
     expect(status(c).stopped).toMatchObject({ checkpoint: 1 });
     expect(status(c).dispatches.find((d) => d.toolUseId === 'w1')).toMatchObject({ status: 'running', stopRequested: true });
     expect(plan(c)).toMatchObject({ objective: 'csv export', ownerStop: { promptId: 'P-2' } });
     expect(nextStep(plan(c)).kind).toBe('stopped');
     expect(denied(await agent(c, 'w2'))).toBe(true);
-    expect(JSON.parse(fs.readFileSync(path.join(dir(c), 'plan-fold.json'), 'utf8')).v).toBe(2);
+    expect(version()).toBe(current);
   });
 
   // V5-09 #102

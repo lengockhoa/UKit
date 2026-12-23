@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // @test-size medium
 // b39 lane 7 — measured comparisons (test-suite workstream), V5-12 rows 308/312/313/314.
 // Every case drives the REAL measured comparison its ledger gap names: the same fixture suite

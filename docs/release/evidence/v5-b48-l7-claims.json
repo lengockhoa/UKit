@@ -1,0 +1,199 @@
+{
+ "kind": "ukit-v5-14-claims",
+ "journey": "scripts/e2e/v5-four-cases-installed.mjs",
+ "limits": {
+  "replay": "model, npm registry and git remote are local stand-ins in the journey",
+  "live": [
+   "v5-b48-l7-scanfix-live.json",
+   "v5-b48-l7-hosts.json"
+  ],
+  "platform": "darwin-arm64"
+ },
+ "claims": [
+  {
+   "workstream": "Decision precedence",
+   "claim": "the latest owner choice, then a saved valid default, then the current recommendation decides",
+   "observe": "precedence",
+   "tests": [
+    {
+     "file": "tests/trace/b48/l7-installed-recommend.test.js",
+     "id": "V5-14:079"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-recommend.test.js",
+     "id": "V5-14:120"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-reassess.test.js",
+     "id": "V5-14:051"
+    }
+   ]
+  },
+  {
+   "workstream": "Immediate eligible recommendation",
+   "claim": "a clear recommendation is applied and the change is made with no question",
+   "observe": "recommendation",
+   "tests": [
+    {
+     "file": "tests/trace/b48/l7-installed-recommend.test.js",
+     "id": "V5-14:263"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-recommend.test.js",
+     "id": "V5-14:280"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-four-cases.test.js",
+     "id": "V5-14:421"
+    }
+   ]
+  },
+  {
+   "workstream": "Genuine equivalent options",
+   "claim": "a saved default settles interchangeable options; a real tie without one is offered to the owner",
+   "observe": "equivalent",
+   "tests": [
+    {
+     "file": "tests/trace/b48/l7-installed-recommend.test.js",
+     "id": "V5-14:084"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-four-cases.test.js",
+     "id": "V5-14:287"
+    }
+   ]
+  },
+  {
+   "workstream": "Brief supported interaction",
+   "claim": "one question and one short reply settle a tie",
+   "observe": "interaction",
+   "tests": [
+    {
+     "file": "tests/trace/b48/l7-installed-recommend.test.js",
+     "id": "V5-14:308"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-hosts.test.js",
+     "id": "V5-14:182"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-hosts.test.js",
+     "id": "V5-14:290"
+    }
+   ]
+  },
+  {
+   "workstream": "Authentic effect authorization",
+   "claim": "publish is refused until verification, review and the exact owner grant are recorded",
+   "observe": "authorization",
+   "tests": [
+    {
+     "file": "tests/trace/b48/l7-installed-guard.test.js",
+     "id": "V5-14:321"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-permission-wait.test.js",
+     "id": "V5-14:325"
+    }
+   ]
+  },
+  {
+   "workstream": "Candidate and policy changes",
+   "claim": "a new commit, requirement or threshold reopens only what depended on it",
+   "observe": "changes",
+   "tests": [
+    {
+     "file": "tests/trace/b48/l7-installed-four-cases.test.js",
+     "id": "V5-14:228"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-reassess.test.js",
+     "id": "V5-14:215"
+    }
+   ]
+  },
+  {
+   "workstream": "Permission wait and independent progress",
+   "claim": "a missing grant holds the publish only; other work continues",
+   "observe": "wait",
+   "tests": [
+    {
+     "file": "tests/trace/b48/l7-installed-permission-wait.test.js",
+     "id": "V5-14:371"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-permission-wait.test.js",
+     "id": "V5-14:374"
+    }
+   ]
+  },
+  {
+   "workstream": "Existing host and policy behavior",
+   "claim": "installed host hooks deliver the decisions and owner STOP wins",
+   "observe": "hosts",
+   "tests": [
+    {
+     "file": "tests/trace/b48/l7-installed-hosts.test.js",
+     "id": "V5-14:381"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-hosts.test.js",
+     "id": "V5-14:217"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-guard.test.js",
+     "id": "V5-14:133"
+    }
+   ],
+   "records": [
+    "v5-b48-l7-hosts.json"
+   ]
+  },
+  {
+   "workstream": "Scope, performance, and evidence",
+   "claim": "evidence names requirement, command, result and candidate; impact is compared, with no speed gain claimed",
+   "observe": "evidence",
+   "tests": [
+    {
+     "file": "tests/trace/b48/l7-installed-four-cases.test.js",
+     "id": "V5-14:428"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-scanfix.test.js",
+     "id": "V5-14:412"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-scanfix.test.js",
+     "id": "V5-14:500"
+    },
+    {
+     "file": "tests/trace/b48/l7-impact-report.test.js",
+     "id": "V5-14:435"
+    }
+   ],
+   "records": [
+    "v5-b48-l7-four-cases-compare.json",
+    "v5-b48-l7-scanfix-replay.json",
+    "v5-b48-l7-impact.vi.md"
+   ]
+  },
+  {
+   "workstream": "Complete four-case acceptance",
+   "claim": "recommendation, default, owner tie and publish boundary all hold in one installed journey",
+   "observe": "acceptance",
+   "tests": [
+    {
+     "file": "tests/trace/b48/l7-installed-four-cases.test.js",
+     "id": "V5-14:437"
+    },
+    {
+     "file": "tests/trace/b48/l7-installed-four-cases.test.js",
+     "id": "V5-14:202"
+    }
+   ],
+   "records": [
+    "v5-b48-l7-four-cases-baseline-5.2.83.json"
+   ]
+  }
+ ]
+}

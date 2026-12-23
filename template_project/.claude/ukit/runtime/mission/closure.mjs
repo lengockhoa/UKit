@@ -9,12 +9,13 @@
 //   {promptId,start,end} when the extractor located the sentence: refusal then = overlap with a [REDACTED:..] marker in the stored
 //   text. Without a span, a prompt with redactions but a clean requirement text yields the warning 'span-unknown'.
 import { candidateOf, evidenceStale } from './evidence.mjs';
-import { isLiveReq, loadGraph, taskRevision } from './graph.mjs';
+import { isLiveReq, loadGraph, revisionStale, taskRevision } from './graph.mjs';
 import { getPrompt, listPrompts, masterBindings, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
 import { decisionValidity, readPlan, standingOwnerStop } from './plan.mjs';
 import * as decisionScope from './decision-scope.mjs';
-import { missionDir, readActive, readEvents, readEventsOfKinds, readJsonl } from './store.mjs';
+import { appendEvent, missionDir, readActive, readEvents, readEventsOfKinds, readJsonl } from './store.mjs';
+import { guardController } from './controller.mjs';
 import { listMaterials } from './materials.mjs';
 import { claimOwners } from './worktree-binding.mjs';
 import fs from 'node:fs';
@@ -22,7 +23,7 @@ import path from 'node:path';
 
 // A requirement that asks to publish/release to npm obliges a publish receipt; dev-only missions carry no such obligation.
 const normCmd = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
-const PUBLISH_RE = /\bnpm\s+publish\b|\bpublish\w*\b(?:[^.\n]|\.(?=\S)){0,40}\bnpm\b|\brelease\w*\s+(?:\w+\s+)?to\s+npm\b|(?:phát hành|xuất bản|đẩy|đăng)[^\n]{0,40}?\bnpm\b/iu;
+const PUBLISH_RE = /\bnpm\s+publish\b|\bpublish\w*\b(?:[^.\n]|\.(?=\S)){0,40}\bnpm\b|\brelease\w*\s+(?:[\w@/.-]+\s+)?to\s+npm\b|\brelease\w*\s+(?:[\w@/.-]+\s+){0,4}v?\d+\.\d[\w.-]*\s+to\s+npm\b|(?:phát hành|xuất bản|đẩy|đăng)[^\n]{0,40}?\bnpm\b/iu;
 const NEGATED_RE = /\b(?:don'?t|do not|never|without|no|not)\b[^.\n]{0,20}\bpublish|(?:không|đừng|chưa)\s[^.\n]{0,15}(?:publish|phát hành|xuất bản|đẩy|đăng)/iu;
 const CONSUMER_RE = /\bconsumer (?:install|update|upgrade|test)|\bukit update\b|\b(install|update|upgrade)[- ]test\b/i;
 const needsConsumerProof = (text, plan) => CONSUMER_RE.test(text || '') || (plan?.milestones || []).some((m) => CONSUMER_RE.test(`${m.title || ''}`)) || CONSUMER_RE.test(plan?.objective || '');
@@ -32,6 +33,32 @@ const HISTORIC_RE = /\b(?:was|were|been|got|already|previously|last|earlier)\b[^
 const ASKS_RE = /\bnpm\s+publish\b|\bpublish(?!ed)\w*\b|(?:hãy|cần|sẽ|nhớ)\s[^.\n]{0,20}(?:phát hành|xuất bản|đẩy|đăng)/iu;
 const historicOnly = (text) => HISTORIC_RE.test(text) && !ASKS_RE.test(text);
 export const wantsPublish = (text) => PUBLISH_RE.test(text || '') && !NEGATED_RE.test(text || '') && !historicOnly(text || '');
+
+// V5-09: whether a requirement owes a publish is a recorded decision with the owner prompt it rests on. The wording above
+// is read only while nothing is recorded, and the report says so (`basis: 'wording'`).
+export const RELEASE_SCOPES = Object.freeze(['publish', 'prepare', 'dry-run', 'owner-publishes', 'cancelled', 'none']);
+/** requirement id -> { kind, promptId, session, ts }: the latest decision of each requirement. */
+export function releaseScopes(projectRoot, missionId) {
+  const out = new Map();
+  for (const e of readEventsOfKinds(projectRoot, missionId, ['release.scope'])) if (e.data?.reqId) out.set(e.data.reqId, { kind: e.data.scope, promptId: e.data.promptId, session: e.sessionKey || null, ts: e.ts });
+  return out;
+}
+/**
+ * Record what a requirement owes the registry. Taking the duty away needs the owner's own words: a prompt of the owner no
+ * older than the requirement (a system message or an earlier prompt is refused), so an agent cannot wave a publish away.
+ */
+export async function setReleaseScope({ projectRoot, missionId, reqId, scope, promptId = null, sessionKey = null } = {}) {
+  if (!RELEASE_SCOPES.includes(scope)) return { ok: false, reason: 'invalid-scope' };
+  const gate = sessionKey ? await guardController({ projectRoot, missionId, sessionKey }) : { ok: true };
+  if (!gate.ok) return { ok: false, reason: gate.reason, controllerHeld: true, ...(gate.holder ? { holder: gate.holder } : {}) };
+  const req = (await loadGraph({ projectRoot, missionId })).state.reqs[reqId];
+  if (!req || !isLiveReq(req)) return { ok: false, reason: 'unknown-requirement' };
+  const ref = promptId || (scope === 'publish' ? req.promptId : null);
+  const prompt = ref ? getPrompt(projectRoot, missionId, ref) : null; const n = (id) => Number(/(\d+)$/.exec(String(id))?.[1] ?? 0);
+  if (!prompt || prompt.origin === 'system' || n(ref) < n(req.promptId)) return { ok: false, reason: 'owner-prompt-required' };
+  const r = await appendEvent(projectRoot, missionId, { kind: 'release.scope', dedupeKey: `release.scope:${reqId}:${scope}:${ref}:${Date.now()}`, ...(sessionKey ? { sessionKey } : {}), data: { reqId, scope, promptId: ref } });
+  return { ok: Boolean(r?.ok), reason: r?.reason, promptId: ref };
+}
 
 export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex' } = {}) {
   const rep = { verdict: 'not-closable', status: 'no-mission', missionId: missionId || null, requirements: { total: 0, satisfied: 0 }, unverified: [], refused: [], warnings: [], openJobs: [], ownerStop: null, goalStopped: null, blockers: [], items: [] };
@@ -62,13 +89,23 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
           cache = {
             runs: evs.filter((e) => e.kind === 'verify.run' && e.data?.status === 'passed' && sameCand(e.data.candidate)),
             dispatches: new Set(evs.filter((e) => e.kind === 'dispatch' && e.data?.toolUseId).map((e) => String(e.data.toolUseId))),
+            // work the controller gave to one named task proves that task only (an unnamed launch is bound to the active task as a guess)
+            named: new Map(evs.filter((e) => e.kind === 'dispatch' && e.data?.toolUseId && e.data?.taskNamed && e.data?.taskId).flatMap((e) => [[String(e.data.toolUseId), e.data.taskId], [`dispatch-${e.data.toolUseId}`, e.data.taskId]])),
             worktrees: new Set([
               ...evs.filter((e) => e.kind === 'dispatch' && e.data?.worktree).map((e) => String(e.data.worktree)),
               ...Object.keys(claimOwners(projectRoot)),
             ]),
             mutations: (plan?.mutations || []).filter((m) => m.status === 'success'),
+            // V5-08 (A16/A17): work whose recorded end is a failure, a timeout or a cancellation proves nothing, whatever a receipt
+            // written while it still ran says. Work that ended well at any point keeps its provenance.
+            failed: (() => {
+              const ends = evs.filter((e) => /^(job|goal\.job|dispatch)\.end$/.test(e.kind))
+                .map((e) => [String(e.data?.jobId || e.data?.taskId || e.data?.toolUseId || ''), /^(success|completed)$/.test(String(e.data?.outcome || e.data?.status || ''))]);
+              const good = new Set(ends.filter(([, ok]) => ok).map(([id]) => id));
+              return new Set(ends.filter(([id, ok]) => id && !ok && !good.has(id)).map(([id]) => id));
+            })(),
             planJobs: new Set([
-              ...evs.filter((e) => e.kind === 'job.start' && e.data?.jobId).map((e) => String(e.data.jobId)), // recorded jobs, plan or not
+              ...evs.filter((e) => e.kind === 'job.start' && e.data?.jobId).flatMap((e) => [String(e.data.jobId), String(e.data.hostId || e.data.jobId)]), // recorded jobs by either id, plan or not
               ...(plan?.jobs || []).map((j) => String(j.jobId || '')),
             ]),
           };
@@ -81,7 +118,8 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
           return journal().runs.find((e) => normCmd(e.data?.command || e.data?.invocation) === want
             || (e.data?.observed?.sha256 && String(ref).includes(e.data.observed.sha256))) || null;
         },
-        jobOf: (ref) => (journal().dispatches.has(String(ref)) || journal().planJobs.has(String(ref)) ? ref : null),
+        jobOf: (ref, taskId) => ((journal().dispatches.has(String(ref)) || journal().planJobs.has(String(ref))) && !journal().failed.has(String(ref))
+          && (!taskId || !journal().named.has(String(ref)) || journal().named.get(String(ref)) === taskId) ? ref : null),
         worktreeOf: (wt) => {
           const w = String(wt ?? '');
           if (journal().worktrees.has(w)) return w;
@@ -93,9 +131,9 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     const receiptBound = (e) => Boolean(
       (e.runBound && e.runBound.exitCode === 0)
       || (Array.isArray(e.files) && e.files.length > 0 && e.hashes)
-      || (e.jobId && receiptProvenance.jobOf(e.jobId))
+      || (e.jobId && receiptProvenance.jobOf(e.jobId, e.taskId))
       || (e.worktree && receiptProvenance.worktreeOf(e.worktree))
-      || receiptProvenance.runOf(e.ref) || receiptProvenance.jobOf(e.ref) || receiptProvenance.mutationOf(e.ref),
+      || receiptProvenance.runOf(e.ref) || receiptProvenance.jobOf(e.ref, e.taskId) || receiptProvenance.mutationOf(e.ref),
     );
     // A requirement whose verified ACs rest only on unbound receipts does not satisfy the audit: the acceptance
     // decision would rest on free-text claims instead of preserved relevant behavior (V5-09:438 / V5-10:415).
@@ -106,7 +144,10 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     // Per-file invalidation: an AC whose evidence covers a file that changed since is not verified.
     const staleAcs = new Map();
     for (const ac of Object.values(g.state.acs)) {
-      const evs = ac.evidence || [];
+      // An unbound receipt never keeps an AC fresh once a record with provenance exists beside it.
+      const proven = (ac.evidence || []).filter((e) => e.kind !== 'receipt' || receiptBound(e));
+      const evs = proven.length ? proven : ac.evidence || [];
+      const why = () => [...new Set((ac.evidence || []).map((e) => evidenceStale(projectRoot, e, curCand)?.reason).filter(Boolean))].join(',') || undefined;
       if (ac.status !== 'verified' || !evs.length) continue;
       // V5-08: a receipt without run provenance is a claim. It proves nothing by itself, so it cannot renew proof that is stale either.
       const proof = evs.filter((e) => e.kind !== 'receipt' || receiptBound(e));
@@ -114,13 +155,14 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       const verdicts = evs.map((e) => evidenceStale(projectRoot, e, curCand));
       // Evidence minted for an older revision of the task (steering bumped it since) no longer counts.
       const rev = taskRevision(g.state.tasks[ac.taskId]);
-      if (counted.every((e) => Number.isInteger(e.taskRevision) && e.taskRevision < rev)) {
-        staleAcs.set(ac.id, { files: [], reason: 'revision-changed' });
+      if (counted.every((e) => revisionStale(e, rev))) {
+        const known = counted.map((e) => e.taskRevision).filter(Number.isInteger);
+        staleAcs.set(ac.id, { files: [], reason: known.length ? 'revision-changed' : 'revision-unknown' });
         const t = g.state.tasks[ac.taskId];
-        (rep.recovery ||= []).push({ id: ac.reqId || t?.reqIds?.[0], taskId: ac.taskId, provenRevision: Math.max(...counted.map((e) => e.taskRevision)), currentRevision: rev, steeredBy: t?.revisedBy || null });
+        (rep.recovery ||= []).push({ id: ac.reqId || t?.reqIds?.[0], taskId: ac.taskId, provenRevision: known.length ? Math.max(...known) : null, currentRevision: rev, steeredBy: t?.revisedBy || null });
         continue;
       }
-      if (counted.every((e) => verdicts[evs.indexOf(e)])) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v?.files || []))], reason: [...new Set(verdicts.map((v) => v?.reason).filter(Boolean))].join(',') || undefined });
+      if (counted.every((e) => verdicts[evs.indexOf(e)])) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v?.files || []))], reason: why() });
       else if (evs.every((e) => !e.files?.length)) (rep.candidateUnbound ||= []).push(ac.id);
     }
     // V5-13: a check run later on the same state and failing outweighs an earlier pass, until a newer run or proof. Only a
@@ -200,7 +242,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     rep.audit = reqs.map((r) => {
       const outcome = outcomeOf(r.id);
       const results = outcome !== 'satisfied' ? [] : Object.values(g.state.acs).filter((a) => a.reqId === r.id && a.status === 'verified')
-        .flatMap((a) => (a.evidence || []).filter((e) => e.kind !== 'receipt' || receiptBound(e)).filter((e) => e.taskRevision === undefined || e.taskRevision >= taskRevision(g.state.tasks[a.taskId]))
+        .flatMap((a) => (a.evidence || []).filter((e) => e.kind !== 'receipt' || receiptBound(e)).filter((e) => !revisionStale(e, taskRevision(g.state.tasks[a.taskId])))
           .map((e) => ({ acId: a.id, kind: e.kind, ref: String(e.ref).slice(0, 120), taskRevision: e.taskRevision ?? null })));
       return { id: r.id, promptId: r.promptId, outcome, results };
     });
@@ -218,9 +260,13 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     rep.blockers = (plan?.blockers || []).map((b) => ({ id: b.id, cause: b.cause }));
     // V5-09: each remaining blocker is named with its actual cause and the safe resume trigger (its prerequisite).
     const resumeOf = new Map((plan?.blockers || []).map((b) => [b.id, b.prerequisite || '']));
-    const pubReq = reqs.find((r) => wantsPublish(r.text));
+    const scopes = releaseScopes(projectRoot, mid);
+    rep.releaseBasis = reqs.flatMap((r) => { const d = scopes.get(r.id); return d ? [{ requirement: r.id, applicable: d.kind === 'publish', scope: d.kind, basis: 'record', promptId: d.promptId }] : wantsPublish(r.text) ? [{ requirement: r.id, applicable: true, scope: 'publish', basis: 'wording', promptId: r.promptId }] : []; });
+    const owed = new Set(rep.releaseBasis.filter((x) => x.applicable).map((x) => x.requirement)); const pubReq = reqs.find((r) => owed.has(r.id));
     // V5-09: a requirement that only mentions an earlier npm release is recorded as inapplicable by scope, never silently dropped.
-    const hist = pubReq ? null : reqs.find((r) => PUBLISH_RE.test(r.text || '') && !NEGATED_RE.test(r.text || '') && historicOnly(r.text || ''));
+    const ruled = pubReq ? null : rep.releaseBasis.find((x) => x.basis === 'record');
+    if (ruled) rep.releaseScope = { applicable: false, requirement: ruled.requirement, reason: ruled.scope, promptId: ruled.promptId };
+    const hist = pubReq || ruled ? null : reqs.find((r) => PUBLISH_RE.test(r.text || '') && !NEGATED_RE.test(r.text || '') && historicOnly(r.text || ''));
     if (hist) rep.releaseScope = { applicable: false, requirement: hist.id, reason: 'historic-release-mention' };
     if (pubReq) {
       const pubs = (plan?.mutations || []).filter((m) => /publish/i.test(m.action));
@@ -249,10 +295,12 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     }
     if (!rep.requirements.total && !Object.keys(g.state.reqs).length) rep.items.push('no requirements recorded');
     for (const d of rep.dropped) rep.items.push(`${d.id}: dropped requirement (${d.reason}); satisfy, defer or cancel it with an owner-visible reason`);
-    for (const u of rep.unverified) rep.items.push(`${u.id}: ${u.reason === 'no-task' ? 'no task' : u.reason === 'receipt-without-run-proof' ? 'receipt evidence carries no run provenance (bind it: --files, --job on a recorded job, a recorded run ref or a verify-result sha) and verify again' : 'no verified AC evidence'}`);
+    // V5-10: an outcome recorded as not observable names what it needs until a later record of the same check exists.
+    const needs = (id) => { const t = [...new Set(g.tasksForReq(id).flatMap((k) => k.acIds || []).map((i) => g.state.acs[i]).filter((a) => a?.needs?.text && !(a.evidence || []).some((e) => e.ts > a.needs.ts)).map((a) => a.needs.text))]; return t.length ? `; not observed yet: ${t.join('; ')}` : ''; };
+    for (const u of rep.unverified) rep.items.push(`${u.id}: ${u.reason === 'no-task' ? 'no task' : u.reason === 'receipt-without-run-proof' ? 'receipt evidence carries no run provenance (bind it: --files, --job on a recorded job, a recorded run ref or a verify-result sha) and verify again' : 'no verified AC evidence'}${needs(u.id)}`);
     for (const x of rep.stale) {
       const rc = (rep.recovery || []).find((q) => q.id === x.id);
-      rep.items.push(`${x.id}: stale evidence (${[x.reason, ...x.files].filter(Boolean).join(', ')})${rc ? `; re-verify ${rc.taskId} on revision ${rc.currentRevision}${rc.steeredBy ? ` (steered by ${rc.steeredBy})` : ''}, the proof recorded for revision ${rc.provenRevision} is not reused` : ''}`);
+      rep.items.push(`${x.id}: stale evidence (${[x.reason, ...x.files].filter(Boolean).join(', ')})${rc ? `; re-verify ${rc.taskId} on revision ${rc.currentRevision}${rc.steeredBy ? ` (steered by ${rc.steeredBy})` : ''}, the proof recorded for revision ${rc.provenRevision} is not reused` : ''}${needs(x.id)}`);
     }
     for (const x of rep.refused) rep.items.push(`${x.id}: refused (${x.reason}, ${x.promptId})`);
     for (const j of rep.openJobs) rep.items.push(`open job ${j.id}`);

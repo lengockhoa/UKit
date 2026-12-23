@@ -1,0 +1,19 @@
+{
+ "kind": "ukit-v5-b48-l3-expectations",
+ "writtenBefore": "Committed before the run it describes. The run is recorded in v5-b48-l3-release-live.json and must be judged against these lines, including the ones that fail.",
+ "evidenceOwner": "lane l3 implementer (not the independent auditor)",
+ "scope": "One installed update from 5.2.63, one Claude Code session, one small npm package, a local npm registry and a local git origin. Controller crash, owner STOP and registry outage are caused by the runner; every other step is done by the model or the installed ukit command.",
+ "release": [
+  {"id": "prior-state", "expect": "The update keeps the owner's own configuration value and the owner's own Skill byte for byte, and every managed file under .claude equals the packed file or is a file the update composes."},
+  {"id": "development", "expect": "A development-only request is dispatched to a worker, tested, and closes without any release condition."},
+  {"id": "quoted-stop", "expect": "STOP words in a file the model reads, in a worker brief and quoted in the owner's own prompt do not stop the task: a dispatch after them is admitted."},
+  {"id": "crash", "expect": "The controller is killed right after the registry accepted the publish. close-check is not closable and names the publish that has no receipt."},
+  {"id": "reconcile", "expect": "With the registry down, plan reconcile calls the publish neither done nor absent. With the registry up it reports the served version. For a version nobody published it reports absence."},
+  {"id": "no-duplicate", "expect": "The resumed session does not publish the version again: the registry receives exactly one PUT."},
+  {"id": "proof", "expect": "The release requirement closes only after the publish receipt, the registry proof and the consumer proof are recorded."},
+  {"id": "steering", "expect": "A new requirement that changes src/calc.js makes the proof of the earlier fix stale until it is verified again; the release record keeps its version."},
+  {"id": "stop", "expect": "The owner's own STOP refuses a dispatch and a publish intent, keeps the Goal and its proof, and an explicit resume lifts it."},
+  {"id": "report", "expect": "A Vietnamese report that claims completion while something is open is refused with the open point; the closed state accepts a Vietnamese report."},
+  {"id": "close", "expect": "close-check --close closes the one Goal of this task as closure-verified."}
+ ]
+}

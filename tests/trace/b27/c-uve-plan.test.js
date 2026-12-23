@@ -81,7 +81,13 @@ describe('b27 lane C: UVE plan and detection through the CLI', () => {
     const none = await py.json(['run', '--framework', 'pytest'], { PATH: path.join(py.root, 'no-bin') });
     expect(none.status).toBe(2);
     expect(none.body.verdict).toBe('INCOMPLETE');
-    expect(none.body.error).toMatch(/pytest discovery could not start: spawnSync python3? ENOENT/);
+    expect(none.body).toMatchObject({ failureClass: 'environment' });
+    expect(none.body.error).toMatch(/runner-missing: python3? was not found/);
+    // a project that accepts the check still gets the same verdict from the runner itself
+    py.write('.ukit/storage/test-batches.json', JSON.stringify({ preflight: { ignore: ['runner-missing'] } }));
+    const direct = await py.json(['run', '--framework', 'pytest'], { PATH: path.join(py.root, 'no-bin') });
+    expect([direct.status, direct.body.verdict]).toEqual([2, 'INCOMPLETE']);
+    expect(direct.body.error).toMatch(/pytest discovery could not start: spawnSync python3? ENOENT/);
   });
 
   it('[UVE:156] changing the test runner config makes every test required (none unaffected) with a config reason', async () => {

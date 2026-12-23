@@ -1,0 +1,175 @@
+{
+ "kind": "ukit-v5-12-speed-report",
+ "recordedAt": "2026-12-23",
+ "master": {
+  "ref": "UKit-v5-ALL-PROMPTS.txt#L5560-6059",
+  "sha256": "bb098b8bc345d562216d232e61f06f283abdd1885c8b10c6384dc068263edcf1",
+  "rows": {
+   "227": "36efd3bb3e654724",
+   "482": "417f09b80b3c380d",
+   "487": "a00ab47ecc0b9bea",
+   "488": "c27a567e4f446f4e",
+   "489": "05eb4f9907463509",
+   "490": "033b1ca126be4c1f",
+   "491": "931b87b5924ae4da",
+   "492": "aed2f1d7058591db",
+   "493": "5409e7a287b97949",
+   "495": "fc402dd25a6efc52",
+   "001": "17739bda0cc7358e",
+   "035": "ac555530df205e35"
+  }
+ },
+ "checkout": {
+  "branch": "opus/l4",
+  "startedFrom": "25e744cfcc54d6038188bffc8cbb372060fa4728",
+  "speedCandidate": "cf0c350585c05f038548d66fc3a6e5ee47bd96b3",
+  "loopCandidate": "bb5489bb516adcb7f61ea7cc1260170dbb0894b5",
+  "commits": [
+   "a7533fa188324438aff60d497bdc8e491fe29c1d",
+   "386bb44695cf1a352d30e1ae54735c82a683dc84",
+   "81206f0236859783a456e26bf75afc6b8eccb1ae",
+   "2000dbfae1b186ee9c4ac53c9d871bf784e685a0",
+   "ce5ae6b7abec546864ccb36b51c4219002dbafd9"
+  ]
+ },
+ "authority": {
+  "owner": "the project owner; the instructions are PROJECT_IMPORTANT.md and the V5 master",
+  "writer": "one lane, one worktree, one branch",
+  "mayWrite": [
+   "src/",
+   "template_project/",
+   "scripts/e2e/",
+   "tests/",
+   "docs/release/"
+  ],
+  "mayNot": [
+   "push",
+   "tag",
+   "publish",
+   "another worktree",
+   "the installed UKit of the developer"
+  ],
+  "externalEffects": [],
+  "liveSessions": "claude -p in disposable projects with their own HOME",
+  "controllers": [
+   {
+    "effect": "the numbers of a goal",
+    "file": "template_project/.claude/ukit/runtime/mission/metrics.mjs",
+    "symbol": "continuationEfficiency"
+   },
+   {
+    "effect": "the verdict of a test run",
+    "file": "template_project/.claude/ukit/index/test-batches.mjs",
+    "symbol": "runSuite"
+   },
+   {
+    "effect": "the start of a worker",
+    "file": "template_project/.claude/ukit/runtime/mission/schedule.mjs",
+    "symbol": "fileConflict"
+   },
+   {
+    "effect": "publishing a version",
+    "file": "template_project/.claude/ukit/runtime/mission/plan.mjs",
+    "symbol": "publishDecision"
+   }
+  ]
+ },
+ "acceptance": [
+  {
+   "id": "A09",
+   "state": "tested",
+   "file": "tests/trace/b48/l4-speed-report.test.js",
+   "title": "V5-12:482 A09 eight real agents with one test file each overlapped",
+   "earlier": "docs/release/evidence/v5-04-live-8way-2026-12-09.json"
+  },
+  {
+   "id": "A10",
+   "state": "tested",
+   "file": "tests/e2e/journeys/v5AcceptanceA10.test.js",
+   "title": "[339-340,420] integrated verification runs on the combined candidate through bin/ukit"
+  },
+  {
+   "id": "A22",
+   "state": "tested",
+   "file": "tests/mission/a22Scenario.test.js",
+   "title": "duplicate failure notifications are one effective result and the goal stays open"
+  },
+  {
+   "id": "A23",
+   "state": "tested",
+   "file": "tests/audit/a23RemovalCandidate.test.js",
+   "title": "reports a module with no live caller and no regression test as removable"
+  },
+  {
+   "id": "A24",
+   "state": "tested",
+   "file": "tests/trace/b48/l4-speed-suite.test.js",
+   "title": "V5-12:082 the same work runs with one, four and eight jobs",
+   "earlier": "docs/release/uve-evidence/v5-a24-workers-2026-12-09.json"
+  },
+  {
+   "id": "A27",
+   "state": "observed",
+   "file": "tests/trace/b48/l4-speed-native.test.js",
+   "title": "V5-12:347 A27 has its changed caller and equal result",
+   "reading": "A27 asks for one native hot path compared with a prior implementation on realistic and edge inputs. The index refresh gives the same result as the JavaScript path and uses less processor time; the elapsed times overlap, so no gain in elapsed time is claimed. Measured on darwin-arm64 only."
+  }
+ ],
+ "remaining": {
+  "owner turns and no-progress work": [
+   "V5-12:161",
+   "V5-12:361"
+  ],
+  "measurement hygiene and variability": [
+   "V5-12:241",
+   "V5-12:436"
+  ],
+  "proof parity and final delivery time": [
+   "V5-12:431",
+   "V5-12:206"
+  ],
+  "optimization choice": [
+   "V5-12:222",
+   "V5-12:421"
+  ],
+  "owner report": [
+   "V5-12:227",
+   "V5-12:495"
+  ]
+ },
+ "notShipped": "this branch was not pushed, released or published",
+ "reportVi": [
+  "# V5-12: thời gian tới kết quả đã kiểm chứng",
+  "",
+  "## Đã làm",
+  "",
+  "- Mỗi lần chạy bộ test bớt một lần liệt kê danh sách test bị lặp.",
+  "- Chạy test cho vài file đã chọn thì mỗi file chạy đúng một lần. Ở 5.2.83, mỗi nhóm chạy lại tất cả.",
+  "- Nhắn “tiếp tục” hoặc gửi lại cùng yêu cầu không còn sinh thêm việc phải kiểm chứng.",
+  "- Chạy lại một kiểm tra khi code chưa đổi được đếm là việc lặp.",
+  "",
+  "## Đã kiểm chứng",
+  "",
+  "- “Bản thử” là gói đóng từ nhánh làm việc này, đã cài vào dự án riêng. Bản trên npm chưa có các thay đổi ở trên.",
+  "- **Mốc so sánh**: bản 5.2.83 tải từ npm. Cùng 23 file, 363 ca test, chạy xen kẽ 3 lần mỗi mức trên cùng máy Apple M4, tải máy 9–36. Mọi lần đều đạt đủ số ca.",
+  "",
+  "| Số nhóm test song song | Thời gian 5.2.83 | Thời gian bản thử | Bộ nhớ cao nhất 5.2.83 | Bộ nhớ cao nhất bản thử |",
+  "|---|---|---|---|---|",
+  "| 1 | 24,2–27,9 giây | 23,8–28,0 giây | 520–530 MB | 527–550 MB |",
+  "| 4 | 16,1–23,1 giây | 16,4–33,0 giây | 970–1055 MB | 822–986 MB |",
+  "| 8 | 14,9–39,8 giây | 15,3–45,1 giây | 1490–1613 MB | 1625–1638 MB |",
+  "",
+  "- **Thời gian cả bộ test**: các khoảng chồng lên nhau, nên không kết luận bản nào nhanh hơn. Ở mức 8, bản thử dùng nhiều bộ nhớ hơn một chút.",
+  "- **Tổng chi phí**: số lần liệt kê test giảm từ 3 xuống 2 ở mọi lần chạy. Đây là hiệu quả trực tiếp của thay đổi đầu tiên.",
+  "- **Phản hồi sau khi sửa một file**: 627 lượt test giảm còn 209, vẫn đủ 209 ca khác nhau. Từ lúc sửa tới lúc đạt mất 37,6–73,6 giây ở 5.2.83 và 20,7–48,9 giây ở bản thử. Hai khoảng này cũng chồng lên nhau. Sau đó bộ đầy đủ 363 ca vẫn chạy và đạt.",
+  "- **Yêu cầu lặp lại**: số yêu cầu phải chứng minh giảm từ 3 xuống 1, số lần kiểm chứng thừa giảm từ 2 xuống 0. Bằng chứng giả vẫn bị từ chối và việc mới vẫn mở lại nhiệm vụ.",
+  "- **Việc tốn thời gian nhất** khi sửa lỗi thật bằng Claude Code: chạy công cụ 56,6–237,5 giây, chờ model 50,6–111,2 giây. Khi lập chỉ mục mã nguồn, riêng một biểu thức tìm kiếm chiếm 1319 trong 3887 ms.",
+  "- **Tám việc độc lập** trên bản thử, mỗi việc đều đạt test: 26,7 giây khi chạy 1 việc cùng lúc, 11,6 giây khi chạy 4 việc cùng lúc, 8,8 giây khi chạy 8 việc cùng lúc. Mỗi mức mới đo một lần.",
+  "",
+  "## Cần làm thêm",
+  "",
+  "- Khi lần chạy test bị ngắt giữa chừng, UKit phải chạy lại toàn bộ; chưa thể chỉ chạy tiếp phần còn thiếu.",
+  "- Chưa đo trên Windows, Linux, Codex và omp.",
+  "- Phần này chưa được đẩy lên và chưa phát hành."
+ ]
+}

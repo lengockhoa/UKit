@@ -243,7 +243,7 @@ export const installedPackageRoot = () => {
   const untar = spawnSync('tar', ['-xzf', tgz, '-C', dir], { encoding: 'utf8', timeout: 60_000 });
   must(untar.status === 0, `the packed tarball extracts (got ${untar.status}): ${String(untar.stderr).slice(-400)}`);
   const pkg = path.join(dir, 'package');
-  must(fs.existsSync(path.join(pkg, 'scripts', 'bench', 'speed-compare.mjs')), 'the installed package ships scripts/bench/speed-compare.mjs');
+  must(!fs.existsSync(path.join(pkg, 'scripts', 'bench', 'speed-compare.mjs')), 'the measuring tool is repo-only and stays out of the installed package');
   must(fs.existsSync(path.join(pkg, 'template_project', '.claude', 'ukit', 'index', 'test-batches.mjs')), 'the installed package ships the template test-batches runner');
   must(fs.existsSync(path.join(pkg, 'src', 'native', 'prebuilds.js')), 'the installed package ships src/native/prebuilds.js');
   must(fs.existsSync(path.join(pkg, 'prebuilds', 'manifest.json')), 'the installed package ships the prebuilds manifest');

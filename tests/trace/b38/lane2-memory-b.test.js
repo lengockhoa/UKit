@@ -31,7 +31,7 @@ import {
 import { getPrompt, listPrompts, recordPrompt } from '../../../template_project/.claude/ukit/runtime/mission/journal.mjs';
 import { latestCheckpoint, writeCheckpoint } from '../../../template_project/.claude/ukit/runtime/mission/checkpoint.mjs';
 import { renderRestore } from '../../../template_project/.claude/ukit/runtime/mission/restore.mjs';
-import { captureAnchors, withValidity } from '../../../.claude/ukit/runtime/memory-validity.mjs';
+import { captureAnchors, withValidity } from '../../../template_project/.claude/ukit/runtime/memory-validity.mjs';
 
 import {
   ROOT, expectRowIdentity, mkHome, mkProject, must, recordsPathOf, runNodeChild,
@@ -594,7 +594,7 @@ it(title('195', 'driven: each persistent effect of the memory-format upgrade is 
     migrate: source('src/core/memory/migrate.js'),
     recordStore: source('src/core/memory/recordStore.js'),
     bm25: source('src/core/memory/bm25Cache.js'),
-    validity: source('.claude/ukit/runtime/memory-validity.mjs'),
+    validity: source('template_project/.claude/ukit/runtime/memory-validity.mjs'),
     runtimePaths: source('src/core/runtimePaths.js'),
   };
   const mapping = [

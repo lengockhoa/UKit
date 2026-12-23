@@ -35,6 +35,8 @@ export default defineConfig({
       // `ukit install` auto-installs the Codex plugin via the real `claude` CLI; keep every
       // install-driving test from spawning it (codexPlugin tests inject a fake spawn).
       UKIT_CODEX_PLUGIN: 'off',
+      // Session hooks sweep idle garbage out of the temp folder; a test must never sweep the machine's /tmp.
+      UKIT_TMP_ONLY: '1',
     },
     // P0 test isolation: every worker gets a throwaway HOME (tests/helpers/testHomeIsolation.mjs)
     // so installer/pipeline tests can never seed the developer's real ~/.ukit.

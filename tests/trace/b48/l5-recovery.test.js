@@ -43,7 +43,7 @@ describe('V5-08 recovery of one owner task on the installed package', () => {
 
   it('V5-08:021 the job started by the lost session is found alive once, not started again, and its real end is noticed', () => {
     expect(at.job.exit).toBe(0); expect(at.jobs.out).toContain(`job soak (started by session session-a) running pid=${at.pid} liveness=alive`); expect(at.jobStarts).toEqual([at.pid]); expect(at.jobAlive).toBe(true); expect(at.restore).toContain('- open job soak');
-    expect(at.jobGone.map((j) => j.out)).toEqual([expect.stringContaining('liveness=dead'), expect.stringContaining('-> settled failed'), '[UKit] mission: no goal jobs.']);
+    expect(at.jobGone.map((j) => j.out)).toEqual([expect.stringContaining('liveness=dead'), expect.stringContaining('-> settled failed'), expect.stringMatching(/^\[UKit\] mission: job soak \(started by session session-a\) failed pid=\d+ liveness=ended$/)]);
   });
 
   it('V5-08:343 V5-08:341 V5-08:145 V5-08:354 V5-08:297 a changed file and a new condition reopen the proof they touch and the proof that names no files; proof bound to other files stays', () => {

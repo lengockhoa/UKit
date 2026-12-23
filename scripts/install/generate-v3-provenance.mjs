@@ -2,8 +2,8 @@
 // Build-time generator (maintainer-run, NOT shipped) for src/core/data/v3-published-hashes.json.
 //
 // v3 never recorded content hashes in install.json, so prune could not prove an obsolete managed file was
-// unmodified. This table lists sha256 of managed skill files as actually published to npm, only for paths that
-// no longer exist in the current template. Hashes only — no content.
+// unmodified. This table lists sha256 of managed skill files and hook wrappers as actually published to npm, only for
+// paths that no longer exist in the current template. Hashes only — no content.
 //
 // Range (bounded, documented): every published 3.x version from 3.4.79 (first canvas-design fonts) to 3.10.4
 // (last v3 line), downloaded with `npm pack @ngockhoale/ukit@<v>` into a temp dir.
@@ -23,7 +23,7 @@ const PKG = '@ngockhoale/ukit';
 const FIRST = [3, 4, 79];
 const LAST = [3, 10, 4];
 const TEMPLATE = 'package/template_project/';
-const SCOPE = '.claude/skills/';
+const SCOPES = ['.claude/skills/', '.claude/hooks/'];
 
 const parse = (v) => v.split('.').map(Number);
 const cmp = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
@@ -55,10 +55,10 @@ function hashesForVersion(version, tmp, current) {
   const name = sh('npm', ['pack', `${PKG}@${version}`, '--silent', '--pack-destination', dir]).trim().split('\n').pop();
   const ex = path.join(dir, 'x');
   fs.mkdirSync(ex);
-  sh('tar', ['xzf', path.join(dir, name), '-C', ex, `${TEMPLATE}${SCOPE}`]);
+  sh('tar', ['xzf', path.join(dir, name), '-C', ex, ...SCOPES.map((s) => `${TEMPLATE}${s}`)]);
   const base = path.join(ex, TEMPLATE);
   const found = {};
-  for (const rel of walkFiles(path.join(base, SCOPE), base)) {
+  for (const rel of SCOPES.flatMap((s) => walkFiles(path.join(base, s), base))) {
     if (current.has(rel)) continue;
     found[rel] = crypto.createHash('sha256').update(fs.readFileSync(path.join(base, rel))).digest('hex');
   }

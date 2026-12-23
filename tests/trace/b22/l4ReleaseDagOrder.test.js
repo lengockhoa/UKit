@@ -1,3 +1,4 @@
+// @test-serial: it compares measured times
 // Batch 22 lane 4: the real release verifier runs its official phases as a dependency-aware DAG — concurrent where
 // independent, but no phase starts before every phase it depends on has finished.
 // Category: integration (spawns verify-release with fake yarn/npm on PATH, tmp git fixture, torn down). 1 case.

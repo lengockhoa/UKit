@@ -95,6 +95,7 @@ async function activate({ root, sid, payload, env, goal, deadlineMs, afterCommit
 
 const confirmationMessage = (status, p) => (status === 'confirmed' ? `Owner xác nhận đề xuất "${p.summary}": thực hiện bước đó qua luồng chính thức và tiếp tục cùng task (giữ tiến độ, ledger, plan).`
   : status === 'selected' ? `Owner chọn phương án "${p.options?.find((o) => o.id === p.selectedOption)?.label || p.selectedOption}" (${p.selectedOption}) cho đề xuất "${p.summary}": thực hiện đúng phương án đó và tiếp tục cùng task.`
+  : status === 'declined' && p.kind === 'route-choice' ? 'Owner không chọn phương án nào: giữ cách xử lý hiện tại và tiếp tục cùng task; không hỏi lại.'
   : status === 'declined' ? `Owner từ chối bước "${p.summary}": dừng bước đó, lưu tiến độ (docs/STATUS.md/mission), chờ hướng mới; không hỏi lại.`
     : status === 'expired' ? `Đề xuất "${p.summary}" đã hết hạn: KHÔNG thực hiện; báo owner là đề xuất đã hết hạn.`
       : status === 'wrong-task' ? `Câu trả lời không áp dụng cho đề xuất "${p.summary}" (task đã đổi): KHÔNG thực hiện bước đó.`
@@ -112,6 +113,10 @@ async function confirmationTurn(root, sid, payload, prompt) {
       return null; // STOP is handled by the router; the proposal is simply gone
     }
     const res = resolveConfirmation({ projectRoot: root, sessionId: sid, taskInstanceId: routeTaskAnyEngine(root, sid), reply: prompt });
+    if (res.status === 'selected' && p.kind === 'route-choice') {
+      const { recordRouteOwnerChoice } = await import('../ukit/index/decision-accept-route.mjs');
+      recordRouteOwnerChoice(root, p.action, res.option.id, sid);
+    }
     const msg = confirmationMessage(res.status, res.proposal || p);
     return msg ? `[ukit-confirm ${p.id}] ${msg}` : null;
   } catch { return null; }

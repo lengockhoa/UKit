@@ -342,6 +342,8 @@ export function appendTelemetryRow(projectRoot, sessionId, row, options = {}) {
     fs.mkdirSync(dir, { recursive: true });
     const filePath = path.join(dir, `${safeName(sessionId)}.jsonl`);
     const line = `${JSON.stringify(row)}\n`;
+    // Only a plain file is a log: opening a pipe or device here would block the hook until somebody reads it.
+    if (fs.statSync(filePath, { throwIfNoEntry: false })?.isFile() === false) return false;
     // C90-19: rotation and the append run under the session-file lock — an
     // unlocked append landing between the rotator's readFileSync and its
     // rename was the lost-row window. Lock budget expiry drops the row

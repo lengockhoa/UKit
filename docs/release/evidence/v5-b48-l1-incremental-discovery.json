@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "kind": "uve-incremental-discovery",
+  "requirements": [
+    "UVE:180",
+    "UVE:464"
+  ],
+  "command": "test-batches.mjs plan (vitest)",
+  "host": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "22.22.1",
+    "cpus": 10
+  },
+  "projects": [
+    {
+      "measuredAt": "2026-12-22T12:05:35.537Z",
+      "loadAverage": [
+        84,
+        79,
+        68
+      ],
+      "files": 100,
+      "testsPerFile": 100,
+      "tests": 10000,
+      "change": "1 case renamed, 1 added, 1 removed, 1 file moved, 1 deleted, 1 new",
+      "firstListing": {
+        "wallMs": 14158,
+        "tests": 10000,
+        "filesListed": 100,
+        "filesReused": 0
+      },
+      "unchanged": {
+        "wallMs": 2177,
+        "tests": 10000,
+        "filesListed": 0,
+        "filesReused": 100
+      },
+      "smallChange": {
+        "wallMs": 5513,
+        "tests": 9901,
+        "filesListed": 5,
+        "filesReused": 95
+      },
+      "fullListingAfterChange": {
+        "wallMs": 14964,
+        "tests": 9901,
+        "filesListed": 100,
+        "filesReused": 0
+      },
+      "identitiesLost": 0,
+      "sameCasesAsFullListing": true
+    },
+    {
+      "measuredAt": "2026-12-22T12:06:37.633Z",
+      "loadAverage": [
+        98,
+        84,
+        71
+      ],
+      "files": 100,
+      "testsPerFile": 500,
+      "tests": 50000,
+      "change": "1 case renamed, 1 added, 1 removed, 1 file moved, 1 deleted, 1 new",
+      "firstListing": {
+        "wallMs": 24089,
+        "tests": 50000,
+        "filesListed": 100,
+        "filesReused": 0
+      },
+      "unchanged": {
+        "wallMs": 3751,
+        "tests": 50000,
+        "filesListed": 0,
+        "filesReused": 100
+      },
+      "smallChange": {
+        "wallMs": 9556,
+        "tests": 49501,
+        "filesListed": 5,
+        "filesReused": 95
+      },
+      "fullListingAfterChange": {
+        "wallMs": 22171,
+        "tests": 49501,
+        "filesListed": 100,
+        "filesReused": 0
+      },
+      "identitiesLost": 0,
+      "sameCasesAsFullListing": true
+    }
+  ]
+}

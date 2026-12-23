@@ -44,7 +44,7 @@ import {
   addEvidence, recordDecision, grantRelease, readPlan, nextStep, jobRecovery, guardCommand,
   standingOwnerStop, keepsOwnerStop, isBareAcknowledgement, missionOwnerStopFor,
   DEFAULT_MAX_JOB_ATTEMPTS, foldPlan,
-} from '../../../.claude/ukit/runtime/mission/plan.mjs';
+} from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import {
   comparisonRecord, resourceClaim, repeatedWorkClaim, repeatedWorkRecord, captureResource,
   baselineRecord, variability, compareRuns, reproduce, comparisonRow, chooseApproach,

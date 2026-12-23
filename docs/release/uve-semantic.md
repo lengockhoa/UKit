@@ -1,6 +1,6 @@
 # UVE semantic test suggestions (M3) - EXPERIMENTAL
 
-Status: **EXPERIMENTAL, add-only. Not production-ready until an independent eval exists** (owner req 740).
+Status: **EXPERIMENTAL, add-only. Not production-ready until an independent eval exists** (owner req 740). The label comes from `semanticReadiness`: it changes only with a record in `docs/release/uve-evidence/semantic-evaluation.json` that names an evaluator other than the author, covers exactly the current module and at least 20 hidden dependencies from real changes, and lost no required test. No such record exists.
 
 Module: `template_project/.claude/ukit/index/uve-semantic.mjs`.
 
@@ -9,7 +9,11 @@ Module: `template_project/.claude/ukit/index/uve-semantic.mjs`.
 - Result separates `uncertain` (unknown, must run) from `provenUnaffected`.
 - Hypotheses `{testId, reason, modelId (observed or UNKNOWN), contextDigest (sha256 of redacted prompt), status}` are cached in a schema-versioned JSON store; same digest reuses the cached result.
 - Prompt: only relative in-root paths; sensitive files (existing `isSensitive` policy) and snippets with detected secrets (existing `sensitive-value-scanner`) are withheld.
+- Scope of one question set: only tests the plan does not already require, at most eight, chosen by the words their paths share with the changed paths (`pickCandidates`). When every test is already required the lane reports `skipped` / `all-required` and sends nothing.
+- Reuse: answers are kept in `.ukit/storage/uve/semantic.json` (newest 200), keyed by the prompt digest together with the candidate id, so any content change asks again.
 - Transport: existing decision contract only (`createContractDecide` over `unic-decision.mjs` `requestBatch`); remote inference, no local model.
+- Second request (`askImpact`, decision key `uve.impact.v1`): only after the first was answered, and only when the lane is on. It asks about the change as a whole: up to three business areas (headings of the project's own domain documents), up to two files no import connects to the change, old data and migrations, weakened protection, and whether the chosen tests would notice a mistake. It sends paths, headings and declared names, never file contents; headings and names with a detected secret are left out, and the packet is cut to 1,400 bytes.
+- What its answers do: a file called dependent becomes a link with confidence `proposed` (`plan.semantic.impact.missingLinks`) and the tests that reach that file run; a data or protection concern runs the tests named after it; affected business areas and a coverage doubt are shown in the plan as opinion. No answer lowers or skips a test. Answers are kept in `.ukit/storage/uve/semantic-impact.json` per content. The quality of these answers has not been evaluated live.
 
 Eval: `node scripts/uve/eval-semantic.mjs [--out <file>]` (names-only) and `--variant excerpts --merge <artifact>` (code-excerpt variant, 2 live passes) over `tests/fixtures/uve-semantic/` (5 hidden-dependency cases, universe of 6 tests). The fake-oracle number measures plumbing only. The live eval runs only when `UKIT_DECISION_BASE_URL` is set; otherwise it reports "live eval not run".
 

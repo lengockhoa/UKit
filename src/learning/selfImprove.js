@@ -142,8 +142,9 @@ async function collectTelemetry(projectRoot, config) {
   const { maybeRefreshSupport } = await import('../core/observability/support/schedule.js');
   await fs.mkdir(segmentsRoot(projectRoot), { recursive: true });
   const recorder = getRecorder({ projectRoot, config });
-  const ingest = await ingestStoredTelemetry({ projectRoot, recorder, deadlineMs: TELEMETRY_DEADLINE_MS });
-  const flush = await recorder.flush({ deadlineMs: FLUSH_DEADLINE_MS });
+  const store = () => recorder.flush({ deadlineMs: FLUSH_DEADLINE_MS });
+  const ingest = await ingestStoredTelemetry({ projectRoot, recorder, deadlineMs: TELEMETRY_DEADLINE_MS, flush: store });
+  const flush = ingest?.flush ?? (await store());
   const support = await maybeRefreshSupport({ projectRoot, config, recorder });
   const emitted = Object.values(ingest?.coverage ?? {})
     .reduce((sum, cov) => sum + (Number(cov?.emitted) || 0), 0);

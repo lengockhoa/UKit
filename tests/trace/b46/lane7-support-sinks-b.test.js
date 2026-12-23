@@ -1,3 +1,4 @@
+// @test-serial
 /**
  * b46 lane 7 — file B (rows 11-20 of lane7-rows.json: V5-19 x10).
  * Class=live: drives run the ordinary INSTALLED package (one real

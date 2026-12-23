@@ -66,16 +66,15 @@ describe('b29 C3: focused regression and mission dependencies', () => {
     await setPlan({ projectRoot: c.projectRoot, missionId: c.missionId, objective: 'handoff proof', milestones: [{ id: 'A' }] });
     // the primary session holds the controller lease
     const { acquireController } = await import('../../../template_project/.claude/ukit/runtime/mission/controller.mjs');
-    await acquireController({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 's1', ttlMs: 100 });
+    await acquireController({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 's1', ttlMs: 60_000 });
     // primary session writes evidence: attributed to s1 WITH the held lease generation
     await addEvidence({ projectRoot: c.projectRoot, missionId: c.missionId, kind: 'release-verify', ref: 'rv-1', sessionKey: 's1' });
     // worker session (no lease) cannot write results while the primary holds the lease: refused, nothing recorded
     const refused = await addEvidence({ projectRoot: c.projectRoot, missionId: c.missionId, kind: 'review', ref: 'rev-1', sessionKey: 'worker-2' });
     expect(refused).toMatchObject({ ok: false, reason: 'controller-held' });
-    // the worker takes over after the primary's short lease expires: a NEW generation is minted,
+    // the worker takes over after the primary's lease expires (driven through the documented `now`, no sleep): a NEW generation is minted,
     // the worker's result carries worker + its own generation (a live lease is never stolen)
-    await new Promise((r) => setTimeout(r, 150));
-    const takeover = await acquireController({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'worker-2', ttlMs: 60000 });
+    const takeover = await acquireController({ projectRoot: c.projectRoot, missionId: c.missionId, sessionKey: 'worker-2', ttlMs: 60000, now: Date.now() + 3_600_000 });
     expect(takeover).toMatchObject({ ok: true, tookOver: true });
     expect(takeover.generation).toBeGreaterThan(1);
     await addEvidence({ projectRoot: c.projectRoot, missionId: c.missionId, kind: 'review', ref: 'rev-1', sessionKey: 'worker-2' });

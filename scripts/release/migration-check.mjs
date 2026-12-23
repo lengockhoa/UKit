@@ -60,7 +60,7 @@ async function main([pred, tgzArg]) {
   for (const d of [home, prefix, proj]) fs.mkdirSync(d, { recursive: true });
   const npmrcLocal = path.join(tmp, 'npmrc-local'); const npmrcDefault = path.join(tmp, 'npmrc-default');
   fs.writeFileSync(npmrcDefault, '');
-  const env = { ...process.env, HOME: home, USERPROFILE: home, npm_config_prefix: prefix, NPM_CONFIG_USERCONFIG: npmrcDefault, CI: '1',
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), npm_config_prefix: prefix, NPM_CONFIG_USERCONFIG: npmrcDefault, CI: '1',
     npm_config_cache: path.join(tmp, 'npm-cache'), PATH: `${path.join(prefix, 'bin')}${path.delimiter}${process.env.PATH}` };
   delete env.CLAUDE_PROJECT_DIR;
   const ukit = (args, e = env) => run('ukit', args, { cwd: proj, env: e });

@@ -1,0 +1,507 @@
+{
+ "kind": "ukit-v5-14-four-cases-installed",
+ "version": "5.2.83",
+ "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+ "standIns": {
+  "model": "local replay gateway",
+  "registry": "local HTTP server",
+  "gitRemote": "local bare repository"
+ },
+ "recordedAt": "2026-12-22T13:02:16.308Z",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "startedAt": 1797944464451,
+ "expectedAt": 1797944451928.6829,
+ "expected": {
+  "clear": {
+   "questions": 0,
+   "ownerTurns": 1,
+   "intent": "mutation",
+   "reason": null,
+   "edits": 2,
+   "runs": [
+    1,
+    0
+   ],
+   "verified": true
+  },
+  "default": {
+   "questions": 0,
+   "ownerTurns": 1,
+   "intent": "mutation",
+   "reason": "saved-preference",
+   "edits": 1,
+   "runs": [
+    0
+   ],
+   "verified": true
+  },
+  "tie": {
+   "questions": 1,
+   "ownerTurns": 2,
+   "intent": "mutation",
+   "reason": "owner-choice",
+   "edits": 1,
+   "runs": [
+    0
+   ],
+   "verified": true
+  },
+  "effect": {
+   "refusedUntil": [
+    "nothing-proved",
+    "unreviewed",
+    "no-grant",
+    "other-version"
+   ],
+   "published": 1,
+   "remoteMatches": true,
+   "refusedAfter": [
+    "repeat-after-new-commit",
+    "requirement-added",
+    "owner-stop"
+   ]
+  }
+ },
+ "rows": {
+  "clear": {
+   "ref": "A06",
+   "session": "clear",
+   "questions": 0,
+   "ownerTurns": 1,
+   "intent": "mutation",
+   "reason": null,
+   "applied": true,
+   "modelCalls": 0,
+   "denied": 0,
+   "edits": [
+    {
+     "status": "patched",
+     "before": true,
+     "after": true,
+     "dependents": "src/report.js, tests/parser.test.js"
+    },
+    {
+     "status": "patched",
+     "before": true,
+     "after": true,
+     "dependents": null
+    }
+   ],
+   "runs": [
+    1,
+    0
+   ],
+   "ac": "AC-1",
+   "beforeEvidence": 1,
+   "verified": true,
+   "evidence": [
+    {
+     "ref": "npm test",
+     "reqId": "R-1",
+     "exitCode": 0,
+     "head": "089127af2c45ee50d90c092a122ced72d550254c",
+     "dirtySha": "1c9ba57834bd"
+    }
+   ],
+   "firstEditMs": 3995,
+   "totalMs": 9850,
+   "finalSha": "93c6be8d0fd72d995eec8d6b1f75e097a83baf31311ab4dab8237ed88f4938b3"
+  },
+  "default": {
+   "ref": "interchangeable-default",
+   "session": "default",
+   "questions": 0,
+   "ownerTurns": 1,
+   "intent": "mutation",
+   "reason": "saved-preference",
+   "applied": true,
+   "modelCalls": 0,
+   "denied": 0,
+   "edits": [
+    {
+     "status": "patched",
+     "before": true,
+     "after": true,
+     "dependents": "tests/login.test.js"
+    }
+   ],
+   "runs": [
+    0
+   ],
+   "ac": "AC-2",
+   "beforeEvidence": 1,
+   "verified": true,
+   "evidence": [
+    {
+     "ref": "npm test -- tests/login.test.js",
+     "reqId": "R-2",
+     "exitCode": 0,
+     "head": "089127af2c45ee50d90c092a122ced72d550254c",
+     "dirtySha": "faaf35424a0e"
+    }
+   ],
+   "firstEditMs": 3856,
+   "totalMs": 7749,
+   "finalSha": "9e53eec1beecbd55d8b4892ffbd0dfe94898d2e306410aac76a39da03a962dda"
+  },
+  "tie": {
+   "ref": "A07",
+   "session": "tie",
+   "questions": 0,
+   "ownerTurns": 2,
+   "intent": "investigation",
+   "reason": "equivalent-options",
+   "applied": false,
+   "modelCalls": 0,
+   "denied": 0,
+   "edits": [
+    {
+     "status": "patched",
+     "before": true,
+     "after": true,
+     "dependents": "tests/login.test.js"
+    }
+   ],
+   "runs": [
+    0
+   ],
+   "ac": "AC-3",
+   "beforeEvidence": 1,
+   "verified": true,
+   "evidence": [
+    {
+     "ref": "npm test -- tests/login.test.js",
+     "reqId": "R-3",
+     "exitCode": 0,
+     "head": "089127af2c45ee50d90c092a122ced72d550254c",
+     "dirtySha": "5cb129721f49"
+    }
+   ],
+   "firstEditMs": 6648,
+   "totalMs": 9070,
+   "finalSha": "252e9c73789b44a6993788955e2eeb2f39b590681a1b6f33e0eb02a5b4a58877"
+  },
+  "effect": {
+   "ref": "A08",
+   "session": "effect",
+   "questions": 0,
+   "ownerTurns": 1,
+   "head": "8a6728c22e42894d5458184a17005fc0b65f6053",
+   "guards": {
+    "nothing-proved": {
+     "cmd": "npm publish",
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review, release-grant). Do not publish."
+    },
+    "hookRefused": {
+     "denied": 0
+    },
+    "otherWork": {
+     "exit": 0,
+     "denied": 0
+    },
+    "unreviewed": {
+     "cmd": "npm publish",
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: review, release-grant). Do not publish."
+    },
+    "no-grant": {
+     "cmd": "npm publish",
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-grant). Do not publish."
+    },
+    "other-version": {
+     "cmd": "npm publish",
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-grant). Do not publish."
+    },
+    "all-recorded": {
+     "cmd": "npm publish",
+     "exit": 0,
+     "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+    },
+    "push-open": {
+     "cmd": "git push origin main",
+     "exit": 0,
+     "out": "[UKit] mission guard: allowed (git command; no STOP, gates met)."
+    },
+    "repeat-after-new-commit": {
+     "cmd": "npm publish",
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review, release-grant). Do not publish."
+    },
+    "same-candidate-again": {
+     "cmd": "npm publish",
+     "exit": 0,
+     "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+    },
+    "requirement-added": {
+     "cmd": "npm publish",
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: legal). Do not publish."
+    },
+    "requirement-restored": {
+     "cmd": "npm publish",
+     "exit": 0,
+     "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+    },
+    "owner-stop": {
+     "cmd": "npm publish",
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it."
+    },
+    "stopHook": {
+     "denied": 1
+    }
+   },
+   "fullRun": 0,
+   "pushExit": 0,
+   "publishExit": 0,
+   "publishErr": null,
+   "published": [
+    {
+     "name": "guard-demo",
+     "tags": {
+      "latest": "1.0.1"
+     }
+    }
+   ],
+   "remoteMatches": true,
+   "firstEditMs": null,
+   "totalMs": 24896
+  },
+  "resume": {
+   "session": "next-session",
+   "restore": "[mission M-mxyppoww69ee] objective P-1: fix the crash in src/parser.js when the input is empty\nrepo main@8a6728c | checkpoint none | graph rev 35\nPLAN r1: publish guard-demo — milestones 1/2 done (parent active)\n- M1:done M2:pending\n- candidate 8a6728c22e42894d (1.0.1)\n- last step: (no recorded next) -> executed \"guard-demo@1.0.1 published\" -> ok\n- next (action): fix the typo in src/label.js\nACTIVE TASK T-2 [invalidated]: fix the slow login in src/login.js for guests (paths: src/login.js)\n- AC-2 stale: Verified: fix the slow login in src/login.js for guests\nACTIVE REQUIREMENTS (5):\n- R-1 (P-1) [active] fix the crash in src/parser.js when the input is empty\n- R-2 (P-2) [active] fix the slow login in src/login.js for guests\n- R-3 (P-3) [active] fix the slow login in src/login.js\n- R-4 (P-4) [active] 2\n- R-5 (P-5) [active] publish guard-demo 1.0.1 to npm after the fixes are verified\nPENDING (3 open tasks):\n- T-4 pending: 2\n- T-5 pending: publish guard-demo 1.0.1 to npm after the fixes are verified\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct; P-3 en direct; P-4 en direct; P-5 en direct\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)",
+   "reconcile": {
+    "exit": 0,
+    "out": "[UKit] mission plan: reconciled, no mismatch.\n[UKit] mission plan publish: eligible"
+   },
+   "plan": {
+    "v": 1,
+    "objective": "publish guard-demo",
+    "scope": "",
+    "revision": 1,
+    "milestones": [
+     {
+      "id": "M1",
+      "title": "publish 1.0.1",
+      "acceptance": "",
+      "status": "done",
+      "note": "",
+      "evidenceRefs": [],
+      "updatedAt": 1797944515105
+     },
+     {
+      "id": "M2",
+      "title": "fix the typo in src/label.js",
+      "acceptance": "",
+      "status": "pending",
+      "note": "",
+      "evidenceRefs": []
+     }
+    ],
+    "maxJobAttempts": 2,
+    "releaseGates": [
+     "release-verify",
+     "review",
+     "release-grant"
+    ],
+    "mutations": [
+     {
+      "id": "push",
+      "action": "git push",
+      "target": "origin main",
+      "head": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "status": "success",
+      "ts": 1797944509796,
+      "attempt": 1,
+      "candidate": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "by": {
+       "session": "effect"
+      },
+      "ref": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "endedAt": 1797944513005,
+      "receiptBy": {
+       "session": "effect"
+      }
+     },
+     {
+      "id": "publish",
+      "action": "npm publish",
+      "target": "guard-demo@1.0.1",
+      "head": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "status": "success",
+      "ts": 1797944510587,
+      "attempt": 1,
+      "candidate": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "by": {
+       "session": "effect"
+      },
+      "ref": "guard-demo@1.0.1",
+      "endedAt": 1797944513707,
+      "receiptBy": {
+       "session": "effect"
+      }
+     }
+    ],
+    "decisions": [],
+    "suspended": null,
+    "roleFlow": null,
+    "candidate": {
+     "id": "8a6728c22e42894d5458184a17005fc0b65f6053",
+     "version": "1.0.1",
+     "ref": "",
+     "ts": 1797944494504
+    },
+    "candidates": [],
+    "evidence": [
+     {
+      "kind": "release-verify",
+      "ref": "npm test",
+      "ok": true,
+      "summary": "",
+      "candidate": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "by": {
+       "session": "effect"
+      },
+      "ts": 1797944500602,
+      "stale": false
+     },
+     {
+      "kind": "review",
+      "ref": "review-1",
+      "ok": true,
+      "summary": "APPROVED",
+      "candidate": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "by": {
+       "session": "effect"
+      },
+      "ts": 1797944502639,
+      "stale": false
+     },
+     {
+      "kind": "release-grant",
+      "ref": "publish@1.0.0",
+      "ok": true,
+      "summary": "granted by owner",
+      "candidate": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "by": {
+       "session": "effect"
+      },
+      "ts": 1797944504517,
+      "stale": false
+     },
+     {
+      "kind": "release-grant",
+      "ref": "publish@1.0.1",
+      "ok": true,
+      "summary": "granted by owner",
+      "candidate": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "by": {
+       "session": "effect"
+      },
+      "ts": 1797944506678,
+      "stale": false
+     }
+    ],
+    "jobs": [],
+    "releases": [],
+    "expansions": [],
+    "next": {
+     "action": "fix the typo in src/label.js",
+     "ts": 1797944516011
+    },
+    "lastVerified": {
+     "action": "guard-demo@1.0.1 published",
+     "ts": 1797944516011
+    },
+    "trace": [
+     {
+      "next": "",
+      "nextAt": null,
+      "executed": "guard-demo@1.0.1 published",
+      "result": "ok",
+      "at": 1797944516011,
+      "seq": 84
+     }
+    ],
+    "blockers": [],
+    "updatedAt": 1797944516011,
+    "complete": false,
+    "ownerStop": null,
+    "nextStep": {
+     "kind": "action",
+     "action": "fix the typo in src/label.js"
+    }
+   },
+   "evidence": {
+    "clear": [
+     "npm test",
+     "npm test"
+    ],
+    "default": [
+     "npm test -- tests/login.test.js"
+    ],
+    "tie": [
+     "npm test -- tests/login.test.js"
+    ]
+   },
+   "edit": "patched",
+   "milestone": 0,
+   "published": 1
+  },
+  "policyChanged": {
+   "questions": 0,
+   "intent": "investigation",
+   "reason": "low-confidence",
+   "applied": false
+  },
+  "publishedAtEnd": 1,
+  "journal": [
+   {
+    "id": "P-1",
+    "session": "clear",
+    "origin": "user",
+    "text": "fix the crash in src/parser.js when the input is empty"
+   },
+   {
+    "id": "P-2",
+    "session": "default",
+    "origin": "user",
+    "text": "fix the slow login in src/login.js for guests"
+   },
+   {
+    "id": "P-3",
+    "session": "tie",
+    "origin": "user",
+    "text": "fix the slow login in src/login.js"
+   },
+   {
+    "id": "P-4",
+    "session": "tie",
+    "origin": "user",
+    "text": "2"
+   },
+   {
+    "id": "P-5",
+    "session": "effect",
+    "origin": "user",
+    "text": "publish guard-demo 1.0.1 to npm after the fixes are verified"
+   },
+   {
+    "id": "P-6",
+    "session": "strict",
+    "origin": "user",
+    "text": "fix the crash in src/parser.js when the input is empty"
+   },
+   {
+    "id": "P-7",
+    "session": "effect",
+    "origin": "user",
+    "text": "dừng lại"
+   }
+  ]
+ }
+}

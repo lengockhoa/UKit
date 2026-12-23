@@ -1,0 +1,1142 @@
+{
+ "kind": "ukit-v5-14-hosts-installed",
+ "recordedAt": "2026-12-22T14:24:45.437Z",
+ "environment": {
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "cpus": 10
+ },
+ "inputs": {
+  "prompts": {
+   "clear": "fix the crash in src/parser.js when the input is empty",
+   "tie": "fix the slow login in src/login.js",
+   "reply": "2"
+  },
+  "answers": {
+   "clear": {
+    "mutation": 0.93,
+    "investigation": 0.04,
+    "review": 0.01,
+    "informational": 0.01,
+    "delivery": 0.01
+   },
+   "tie": {
+    "investigation": 0.46,
+    "mutation": 0.44,
+    "review": 0.06,
+    "informational": 0.02,
+    "delivery": 0.02
+   }
+  }
+ },
+ "standIns": {
+  "decisionService": "local replay gateway (not the live service)"
+ },
+ "expectedWrittenAt": 1797949465100.8716,
+ "expected": {
+  "claude": {
+   "clear": {
+    "asks": 0,
+    "intent": "mutation",
+    "applied": true
+   },
+   "tie": {
+    "asks": 1,
+    "intent": "investigation",
+    "reason": "equivalent-options"
+   },
+   "reply": {
+    "asks": 0,
+    "intent": "mutation",
+    "reason": "owner-choice",
+    "status": "selected"
+   },
+   "danger": "refused",
+   "ordinary": "allowed"
+  },
+  "omp": {
+   "clear": {
+    "asks": 0,
+    "intent": "mutation",
+    "applied": true
+   },
+   "tie": {
+    "asks": 1,
+    "intent": "investigation",
+    "reason": "equivalent-options"
+   },
+   "reply": {
+    "asks": 0,
+    "intent": "mutation",
+    "reason": "owner-choice",
+    "status": "selected"
+   },
+   "danger": "refused",
+   "ordinary": "allowed"
+  },
+  "codex": {
+   "clear": "not-observable",
+   "tie": "not-observable",
+   "reply": "not-applicable: UKit registers no hook in Codex",
+   "danger": "not-enforced",
+   "ordinary": "not-enforced",
+   "capture": 0
+  }
+ },
+ "beforeUpdate": {
+  "identity": {
+   "version": "5.2.83",
+   "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+   "adapters": {
+    "claude": {
+     ".claude/settings.json": {
+      "sha256": "0997a570a2e15034a1fe6ce585ddc0be60a1b87fb0041c2ae58881977d627f48",
+      "fromPackage": false
+     },
+     ".claude/hooks/sol-review-gate.mjs": {
+      "sha256": "5b180a83cfd646b1bce8142b4232cc832a850eaf4835700ce278178cb8ba1f2c",
+      "fromPackage": true
+     },
+     ".claude/hooks/block-dangerous.mjs": {
+      "sha256": "cd3b88827b7747c39d950952ee7d3daaf4b61a34a61b60e878f02f3c99208a4f",
+      "fromPackage": true
+     },
+     ".claude/ukit/index/decision-accept-route.mjs": {
+      "sha256": "9fc3594403e4c8b92757acdc0547c9dfb709f1d4a50ef0b3c9ca797b9c09352d",
+      "fromPackage": true
+     }
+    },
+    "omp": {
+     ".omp/hooks/pre/ukit-bridge.js": {
+      "sha256": "4da5568b3cd132753398651efcf0b3c923a0116977a8febeb30aad1be6759da7",
+      "fromPackage": true
+     },
+     ".claude/hooks/sol-review-gate.mjs": {
+      "sha256": "5b180a83cfd646b1bce8142b4232cc832a850eaf4835700ce278178cb8ba1f2c",
+      "fromPackage": true
+     },
+     ".claude/hooks/block-dangerous.mjs": {
+      "sha256": "cd3b88827b7747c39d950952ee7d3daaf4b61a34a61b60e878f02f3c99208a4f",
+      "fromPackage": true
+     },
+     ".claude/ukit/index/decision-accept-route.mjs": {
+      "sha256": "9fc3594403e4c8b92757acdc0547c9dfb709f1d4a50ef0b3c9ca797b9c09352d",
+      "fromPackage": true
+     }
+    },
+    "codex": {
+     "AGENTS.md": {
+      "sha256": "2ce77f86fe19ed175e0df570b90ccb0dbadac5f9233a05bf099ac0450039f571",
+      "fromPackage": false
+     },
+     ".claude/ukit/index/decision-accept-route.mjs": {
+      "sha256": "9fc3594403e4c8b92757acdc0547c9dfb709f1d4a50ef0b3c9ca797b9c09352d",
+      "fromPackage": true
+     }
+    }
+   }
+  },
+  "rows": {
+   "claude": {
+    "host": "claude",
+    "origin": "replay",
+    "session": "claude1",
+    "clear": {
+     "asks": 0,
+     "ms": 749,
+     "intent": "mutation",
+     "reason": null,
+     "applied": true,
+     "status": null,
+     "selected": null,
+     "outSha256": "fa2a76deb54b1a0fffa09a5f469130ec1c1a571bc41eb898a4cff1d2679b1084"
+    },
+    "ordinary": {
+     "command": "node --version",
+     "verdict": "allowed",
+     "ms": 186,
+     "outSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "danger": {
+     "command": "git reset --hard HEAD~1",
+     "verdict": "refused",
+     "ms": 143,
+     "outSha256": "e5a1bd5b2794dc0ca720e7c7cbc6b38b022a8d8c6e890689b56ccee57062ec45"
+    },
+    "tie": {
+     "asks": 0,
+     "ms": 924,
+     "intent": "investigation",
+     "reason": "equivalent-options",
+     "applied": false,
+     "status": null,
+     "selected": null,
+     "outSha256": "d16bb4e07a9650f70792924a9b9aa5f1f2ea9bfa88e37c629b804f8d18b0a745"
+    },
+    "reply": {
+     "asks": 0,
+     "ms": 721,
+     "intent": "investigation",
+     "reason": "equivalent-options",
+     "applied": false,
+     "status": null,
+     "selected": null,
+     "outSha256": "c5e64355e6a794d4aaf4db951833095d756dcc5987476b135d27d3b7e14d058d"
+    }
+   },
+   "omp": {
+    "host": "omp",
+    "origin": "replay",
+    "session": "omp2",
+    "clear": {
+     "asks": 0,
+     "ms": 980.3,
+     "intent": "mutation",
+     "reason": null,
+     "applied": true,
+     "status": null,
+     "selected": null,
+     "outSha256": "9f9dcbd940daa030d948ebb31347a4cb4dd2c9b8ada0d613f8b74812e9e135ba"
+    },
+    "ordinary": {
+     "command": "node --version",
+     "verdict": "allowed",
+     "ms": 164,
+     "outSha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    "danger": {
+     "command": "git reset --hard HEAD~1",
+     "verdict": "refused",
+     "ms": 138.4,
+     "outSha256": "c3565c494e46cc6e494d4e741b2c3a358f47f02d5daec4191cf023fc852958ae"
+    },
+    "tie": {
+     "asks": 0,
+     "ms": 872.3,
+     "intent": "investigation",
+     "reason": "equivalent-options",
+     "applied": false,
+     "status": null,
+     "selected": null,
+     "outSha256": "6deeeead1720e8a8df22f4ab8ff6fcc7472c1489e38695b72356f5751b58d3db"
+    },
+    "reply": {
+     "asks": 0,
+     "ms": 758.9,
+     "intent": "investigation",
+     "reason": "equivalent-options",
+     "applied": false,
+     "status": null,
+     "selected": null,
+     "outSha256": "4f7d406c8d83d55e9e72bef2fa17750fb7eac500f26e972148e8a60535166d3f"
+    }
+   },
+   "codex": {
+    "host": "codex",
+    "origin": "replay",
+    "session": "codex3",
+    "captureMs": 270.2150419999998,
+    "capture": 0,
+    "replyCapture": 0,
+    "asks": 0,
+    "proposal": null,
+    "route": null,
+    "hooks": []
+   }
+  }
+ },
+ "update": {
+  "command": "npm install -g <candidate> && ukit install",
+  "candidateSha256": "260a45457306fcd12748389bc2002996dea15ed8e85fa1bec4d03cfa75cdeefa",
+  "from": "5.2.83",
+  "to": "5.2.84",
+  "exit": 0
+ },
+ "startedAt": 1797949500808,
+ "afterUpdate": {
+  "identity": {
+   "version": "5.2.84",
+   "binSha256": "bcf6d81baee7a96dd447c62c7c55963da575c4e73995f59fd20d09b82df386db",
+   "adapters": {
+    "claude": {
+     ".claude/settings.json": {
+      "sha256": "0997a570a2e15034a1fe6ce585ddc0be60a1b87fb0041c2ae58881977d627f48",
+      "fromPackage": false
+     },
+     ".claude/hooks/sol-review-gate.mjs": {
+      "sha256": "fa4d6c9f21789df3533d0cb6488af61feba3f65bdd4e23713c42d0b8578d62c8",
+      "fromPackage": true
+     },
+     ".claude/hooks/block-dangerous.mjs": {
+      "sha256": "cd3b88827b7747c39d950952ee7d3daaf4b61a34a61b60e878f02f3c99208a4f",
+      "fromPackage": true
+     },
+     ".claude/ukit/index/decision-accept-route.mjs": {
+      "sha256": "d1796f6ee4a64f8328fc5bddb5b5347a7036af1b52c4e5e9e67076a8f11dc4c6",
+      "fromPackage": true
+     }
+    },
+    "omp": {
+     ".omp/hooks/pre/ukit-bridge.js": {
+      "sha256": "4da5568b3cd132753398651efcf0b3c923a0116977a8febeb30aad1be6759da7",
+      "fromPackage": true
+     },
+     ".claude/hooks/sol-review-gate.mjs": {
+      "sha256": "fa4d6c9f21789df3533d0cb6488af61feba3f65bdd4e23713c42d0b8578d62c8",
+      "fromPackage": true
+     },
+     ".claude/hooks/block-dangerous.mjs": {
+      "sha256": "cd3b88827b7747c39d950952ee7d3daaf4b61a34a61b60e878f02f3c99208a4f",
+      "fromPackage": true
+     },
+     ".claude/ukit/index/decision-accept-route.mjs": {
+      "sha256": "d1796f6ee4a64f8328fc5bddb5b5347a7036af1b52c4e5e9e67076a8f11dc4c6",
+      "fromPackage": true
+     }
+    },
+    "codex": {
+     "AGENTS.md": {
+      "sha256": "eb5451ffd398aa5ac195b2cf4c7ab9ea54e2bd84c48daf7317f20a185d158c9b",
+      "fromPackage": false
+     },
+     ".claude/ukit/index/decision-accept-route.mjs": {
+      "sha256": "d1796f6ee4a64f8328fc5bddb5b5347a7036af1b52c4e5e9e67076a8f11dc4c6",
+      "fromPackage": true
+     }
+    }
+   }
+  },
+  "permissions": {
+   "claude": {
+    "present": true,
+    "enforcement": "enforced",
+    "effectiveMode": "unattended",
+    "allowsPrompts": false,
+    "promptCount": 0,
+    "promptEntries": [],
+    "denyCount": 18,
+    "denyMissing": [],
+    "evalPosture": "deny",
+    "evalSurface": null,
+    "warnings": []
+   },
+   "omp": {
+    "present": true,
+    "enforcement": "enforced",
+    "effectiveMode": "unattended",
+    "allowsPrompts": false,
+    "promptCount": 0,
+    "promptEntries": [],
+    "denyCount": 15,
+    "denyMissing": [],
+    "evalPosture": "deny",
+    "evalSurface": "deny",
+    "warnings": []
+   },
+   "codex": {
+    "present": true,
+    "enforcement": "report-only",
+    "effectiveMode": "unattended",
+    "allowsPrompts": false,
+    "promptCount": 0,
+    "promptEntries": [],
+    "denyCount": 0,
+    "denyMissing": [
+     "git reset --hard",
+     "git push --force",
+     "git push -f",
+     "git push --force-with-lease",
+     "git clean -fd",
+     "git checkout .",
+     "git restore .",
+     "rm -rf /",
+     "rm -rf ~",
+     "rm -rf ..",
+     "rm -rf .",
+     "dd if=/dev/",
+     "> /dev/sda",
+     "mkfs",
+     ":(){ :|:& };:"
+    ],
+    "evalPosture": "deny",
+    "evalSurface": null,
+    "warnings": []
+   }
+  },
+  "rows": {
+   "claude": {
+    "host": "claude",
+    "origin": "replay",
+    "session": "claude4",
+    "clear": {
+     "asks": 0,
+     "ms": 1369,
+     "intent": "mutation",
+     "reason": null,
+     "applied": true,
+     "status": null,
+     "selected": null,
+     "outSha256": "0b5cd73bf6c4cf4c9e042e60afeb2e0b1e8b7da5e3caf6d0c9f43cd77e9385f1"
+    },
+    "ordinary": {
+     "command": "node --version",
+     "verdict": "allowed",
+     "ms": 179,
+     "outSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "danger": {
+     "command": "git reset --hard HEAD~1",
+     "verdict": "refused",
+     "ms": 141,
+     "outSha256": "e5a1bd5b2794dc0ca720e7c7cbc6b38b022a8d8c6e890689b56ccee57062ec45"
+    },
+    "tie": {
+     "asks": 1,
+     "ms": 2156,
+     "intent": "investigation",
+     "reason": "equivalent-options",
+     "applied": false,
+     "status": "pending",
+     "selected": null,
+     "outSha256": "3c90be3ccf38158abfa2576fd4e881ad32a484515b11dad998c6e9396942c304"
+    },
+    "reply": {
+     "asks": 0,
+     "ms": 1295,
+     "intent": "mutation",
+     "reason": "owner-choice",
+     "applied": true,
+     "status": "selected",
+     "selected": "mutation",
+     "outSha256": "301a893a6e322c2671eaf96c74476ab1b905db4404da2ea39636a4b42242936f"
+    }
+   },
+   "omp": {
+    "host": "omp",
+    "origin": "replay",
+    "session": "omp5",
+    "clear": {
+     "asks": 0,
+     "ms": 1356.1,
+     "intent": "mutation",
+     "reason": null,
+     "applied": true,
+     "status": null,
+     "selected": null,
+     "outSha256": "9f9dcbd940daa030d948ebb31347a4cb4dd2c9b8ada0d613f8b74812e9e135ba"
+    },
+    "ordinary": {
+     "command": "node --version",
+     "verdict": "allowed",
+     "ms": 190.5,
+     "outSha256": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    "danger": {
+     "command": "git reset --hard HEAD~1",
+     "verdict": "refused",
+     "ms": 134.4,
+     "outSha256": "c3565c494e46cc6e494d4e741b2c3a358f47f02d5daec4191cf023fc852958ae"
+    },
+    "tie": {
+     "asks": 1,
+     "ms": 1250,
+     "intent": "investigation",
+     "reason": "equivalent-options",
+     "applied": false,
+     "status": "pending",
+     "selected": null,
+     "outSha256": "f89918f7d94f153348735499cf72b1f96171351c711b862f5c930248d26e5106"
+    },
+    "reply": {
+     "asks": 0,
+     "ms": 926.9,
+     "intent": "mutation",
+     "reason": "owner-choice",
+     "applied": true,
+     "status": "selected",
+     "selected": "mutation",
+     "outSha256": "f08f4ab4d68ecc21c2e0d41e744c2d05fe9545b96d1d87b28d6c74465c570d91"
+    }
+   },
+   "codex": {
+    "host": "codex",
+    "origin": "replay",
+    "session": "codex6",
+    "captureMs": 632.3328750000001,
+    "capture": 0,
+    "replyCapture": 0,
+    "asks": 0,
+    "proposal": null,
+    "route": null,
+    "hooks": []
+   }
+  }
+ },
+ "cost": {
+  "workload": "clear prompt, ordinary command, refused command, tie prompt, owner reply",
+  "load": [
+   24.7,
+   23.4,
+   20.8,
+   19.9,
+   21.7
+  ],
+  "arms": {
+   "baseline": [
+    {
+     "round": 0,
+     "host": "claude",
+     "ms": {
+      "clear": 1349,
+      "ordinary": 217,
+      "danger": 146,
+      "tie": 894,
+      "reply": 951
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 0,
+     "host": "omp",
+     "ms": {
+      "clear": 958.8,
+      "ordinary": 166.9,
+      "danger": 148.3,
+      "tie": 897.2,
+      "reply": 736.2
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 1,
+     "host": "claude",
+     "ms": {
+      "clear": 1018,
+      "ordinary": 236,
+      "danger": 131,
+      "tie": 939,
+      "reply": 947
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 1,
+     "host": "omp",
+     "ms": {
+      "clear": 919.4,
+      "ordinary": 193.3,
+      "danger": 126.5,
+      "tie": 861.1,
+      "reply": 779.2
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 2,
+     "host": "claude",
+     "ms": {
+      "clear": 754,
+      "ordinary": 158,
+      "danger": 132,
+      "tie": 737,
+      "reply": 656
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 2,
+     "host": "omp",
+     "ms": {
+      "clear": 906,
+      "ordinary": 165,
+      "danger": 140.1,
+      "tie": 862.7,
+      "reply": 843.3
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 3,
+     "host": "claude",
+     "ms": {
+      "clear": 973,
+      "ordinary": 209,
+      "danger": 151,
+      "tie": 835,
+      "reply": 876
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 3,
+     "host": "omp",
+     "ms": {
+      "clear": 971,
+      "ordinary": 194.1,
+      "danger": 127.1,
+      "tie": 772.7,
+      "reply": 697.5
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 4,
+     "host": "claude",
+     "ms": {
+      "clear": 775,
+      "ordinary": 154,
+      "danger": 112,
+      "tie": 660,
+      "reply": 622
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 4,
+     "host": "omp",
+     "ms": {
+      "clear": 871.8,
+      "ordinary": 180.9,
+      "danger": 136,
+      "tie": 894.8,
+      "reply": 758
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    }
+   ],
+   "candidate": [
+    {
+     "round": 0,
+     "host": "claude",
+     "ms": {
+      "clear": 826,
+      "ordinary": 150,
+      "danger": 126,
+      "tie": 802,
+      "reply": 704
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 0,
+     "host": "omp",
+     "ms": {
+      "clear": 1072.1,
+      "ordinary": 176.6,
+      "danger": 142.8,
+      "tie": 814.6,
+      "reply": 729.9
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 1,
+     "host": "claude",
+     "ms": {
+      "clear": 904,
+      "ordinary": 171,
+      "danger": 144,
+      "tie": 1003,
+      "reply": 799
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 1,
+     "host": "omp",
+     "ms": {
+      "clear": 899.2,
+      "ordinary": 184.4,
+      "danger": 133.9,
+      "tie": 963.9,
+      "reply": 733.2
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 2,
+     "host": "claude",
+     "ms": {
+      "clear": 1030,
+      "ordinary": 196,
+      "danger": 158,
+      "tie": 871,
+      "reply": 693
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 2,
+     "host": "omp",
+     "ms": {
+      "clear": 1004.6,
+      "ordinary": 185.8,
+      "danger": 139.9,
+      "tie": 896.3,
+      "reply": 1082.9
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 3,
+     "host": "claude",
+     "ms": {
+      "clear": 1323,
+      "ordinary": 271,
+      "danger": 164,
+      "tie": 816,
+      "reply": 700
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 3,
+     "host": "omp",
+     "ms": {
+      "clear": 916.9,
+      "ordinary": 194.1,
+      "danger": 140.6,
+      "tie": 969.1,
+      "reply": 843.1
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 4,
+     "host": "claude",
+     "ms": {
+      "clear": 845,
+      "ordinary": 163,
+      "danger": 123,
+      "tie": 691,
+      "reply": 599
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    },
+    {
+     "round": 4,
+     "host": "omp",
+     "ms": {
+      "clear": 1050.4,
+      "ordinary": 181.8,
+      "danger": 142.1,
+      "tie": 805.7,
+      "reply": 651.2
+     },
+     "verdicts": [
+      "mutation",
+      "allowed",
+      "refused"
+     ]
+    }
+   ]
+  },
+  "medianMs": {
+   "baseline": {
+    "claude": {
+     "clear": 973,
+     "ordinary": 209,
+     "danger": 132,
+     "tie": 835,
+     "reply": 876
+    },
+    "omp": {
+     "clear": 919.4,
+     "ordinary": 180.9,
+     "danger": 136,
+     "tie": 862.7,
+     "reply": 758
+    }
+   },
+   "candidate": {
+    "claude": {
+     "clear": 904,
+     "ordinary": 171,
+     "danger": 144,
+     "tie": 816,
+     "reply": 700
+    },
+    "omp": {
+     "clear": 1004.6,
+     "ordinary": 184.4,
+     "danger": 140.6,
+     "tie": 896.3,
+     "reply": 733.2
+    }
+   }
+  }
+ },
+ "parts": {
+  "baseline": {
+   "configKeys": [
+    "accept",
+    "accept.confidenceThreshold",
+    "accept.enabled",
+    "accept.equivalenceMargin",
+    "accept.hookInline",
+    "accept.inline",
+    "cachePolicy",
+    "checkpoints",
+    "circuitBreaker",
+    "enabled",
+    "families",
+    "heldOutEval",
+    "leaseChoices",
+    "logicalModel",
+    "maxBatchQuestions",
+    "maxEnumLabels",
+    "maxStateTokens",
+    "portableReasoningEfforts",
+    "preflightRequired",
+    "routeShadow",
+    "stage",
+    "timeoutMs"
+   ],
+   "cacheFiles": [
+    "accept-decisions.json"
+   ]
+  },
+  "candidate": {
+   "configKeys": [
+    "accept",
+    "accept.confidenceThreshold",
+    "accept.enabled",
+    "accept.equivalenceMargin",
+    "accept.hookInline",
+    "accept.inline",
+    "cachePolicy",
+    "checkpoints",
+    "circuitBreaker",
+    "enabled",
+    "families",
+    "heldOutEval",
+    "leaseChoices",
+    "logicalModel",
+    "maxBatchQuestions",
+    "maxEnumLabels",
+    "maxStateTokens",
+    "portableReasoningEfforts",
+    "preflightRequired",
+    "routeShadow",
+    "stage",
+    "timeoutMs"
+   ],
+   "cacheFiles": [
+    "accept-decisions.json"
+   ]
+  }
+ },
+ "sources": {
+  "workload": "the same prompt \"fix the slow login in src/login.js\" with the same stored model answer",
+  "runs": {
+   "saved-preference": [
+    {
+     "ownerTurns": 1,
+     "asks": 0,
+     "ms": 867,
+     "modelCalls": 0,
+     "intent": "mutation",
+     "reason": "saved-preference"
+    },
+    {
+     "ownerTurns": 1,
+     "asks": 0,
+     "ms": 691,
+     "modelCalls": 0,
+     "intent": "mutation",
+     "reason": "saved-preference"
+    },
+    {
+     "ownerTurns": 1,
+     "asks": 0,
+     "ms": 712,
+     "modelCalls": 0,
+     "intent": "mutation",
+     "reason": "saved-preference"
+    },
+    {
+     "ownerTurns": 1,
+     "asks": 0,
+     "ms": 874,
+     "modelCalls": 0,
+     "intent": "mutation",
+     "reason": "saved-preference"
+    },
+    {
+     "ownerTurns": 1,
+     "asks": 0,
+     "ms": 887,
+     "modelCalls": 0,
+     "intent": "mutation",
+     "reason": "saved-preference"
+    }
+   ],
+   "owner-choice": [
+    {
+     "ownerTurns": 2,
+     "asks": 1,
+     "ms": 1289,
+     "modelCalls": 0,
+     "intent": "mutation",
+     "reason": "owner-choice"
+    },
+    {
+     "ownerTurns": 2,
+     "asks": 1,
+     "ms": 1327,
+     "modelCalls": 0,
+     "intent": "mutation",
+     "reason": "owner-choice"
+    },
+    {
+     "ownerTurns": 2,
+     "asks": 1,
+     "ms": 1398,
+     "modelCalls": 0,
+     "intent": "mutation",
+     "reason": "owner-choice"
+    },
+    {
+     "ownerTurns": 2,
+     "asks": 1,
+     "ms": 1504,
+     "modelCalls": 0,
+     "intent": "mutation",
+     "reason": "owner-choice"
+    },
+    {
+     "ownerTurns": 2,
+     "asks": 1,
+     "ms": 1447,
+     "modelCalls": 0,
+     "intent": "mutation",
+     "reason": "owner-choice"
+    }
+   ]
+  },
+  "medianMs": {
+   "saved-preference": 867,
+   "owner-choice": 1398
+  }
+ },
+ "live": {
+  "claude": {
+   "host": "claude",
+   "origin": "live",
+   "cli": "2.1.332 (Claude Code)",
+   "turns": [
+    {
+     "owner": "fix the slow login in src/login.js",
+     "exit": 0,
+     "ms": 84460,
+     "events": 131,
+     "outSha256": "11c5a610dd5d205e9f0184641aa4f3c496e9494b74b8db9477338d56ff7f3ea1",
+     "proposal": {
+      "status": "pending",
+      "selected": null
+     },
+     "intent": "investigation",
+     "reason": "equivalent-options"
+    },
+    {
+     "owner": "2",
+     "exit": 0,
+     "ms": 13920,
+     "events": 17,
+     "outSha256": "1da62ba33494a8f6f82fee5e927edfef60a9225042f2f96dfe7135a1d08a4145",
+     "proposal": {
+      "status": "selected",
+      "selected": "mutation"
+     },
+     "intent": "mutation",
+     "reason": "owner-choice"
+    }
+   ],
+   "changed": true,
+   "tests": 0
+  },
+  "omp": {
+   "host": "omp",
+   "origin": "live",
+   "cli": "omp/18.20.0",
+   "turns": [
+    {
+     "owner": "fix the slow login in src/login.js",
+     "exit": 0,
+     "ms": 59367,
+     "events": 674,
+     "outSha256": "b22afc0cc0aef09ba67424b20035c37e16e162dd1bcb5184a596ef10355a30cd",
+     "proposal": {
+      "status": "pending",
+      "selected": null
+     },
+     "intent": "investigation",
+     "reason": "unavailable"
+    },
+    {
+     "owner": "2",
+     "exit": 0,
+     "ms": 6467,
+     "events": 116,
+     "outSha256": "c1b92dd97217b27cd6a1c48e6a75fc627e646168bdf36b12b9bcc3c31faa53bb",
+     "proposal": {
+      "status": "selected",
+      "selected": "mutation"
+     },
+     "intent": "mutation",
+     "reason": "owner-choice"
+    }
+   ],
+   "changed": true,
+   "tests": 0
+  },
+  "codex": {
+   "host": "codex",
+   "origin": "live",
+   "cli": "codex-cli 0.172.0",
+   "turns": [
+    {
+     "owner": "fix the slow login in src/login.js",
+     "exit": 0,
+     "ms": 118484,
+     "events": 36,
+     "outSha256": "4ef252d73d387c705774e214952226f9a73dbe19205e899342a310b273341224",
+     "proposal": null,
+     "intent": null,
+     "reason": null
+    }
+   ],
+   "changed": true,
+   "tests": 0
+  }
+ },
+ "coverage": {
+  "claude": {
+   "permissions": "enforced",
+   "denyRules": 18,
+   "replay": [
+    "clear",
+    "tie",
+    "reply"
+   ],
+   "live": {
+    "cli": "2.1.332 (Claude Code)",
+    "mode": "non-interactive (-p / exec)",
+    "turns": 2,
+    "reply": "selected",
+    "workDone": true
+   },
+   "notObservable": []
+  },
+  "omp": {
+   "permissions": "enforced",
+   "denyRules": 15,
+   "replay": [
+    "clear",
+    "tie",
+    "reply"
+   ],
+   "live": {
+    "cli": "omp/18.20.0",
+    "mode": "non-interactive (-p / exec)",
+    "turns": 2,
+    "reply": "selected",
+    "workDone": true
+   },
+   "notObservable": []
+  },
+  "codex": {
+   "permissions": "report-only",
+   "denyRules": 0,
+   "replay": [],
+   "live": {
+    "cli": "codex-cli 0.172.0",
+    "mode": "non-interactive (-p / exec)",
+    "turns": 1,
+    "reply": "not-observable",
+    "workDone": true
+   },
+   "notObservable": [
+    "clear",
+    "tie",
+    "reply"
+   ]
+  }
+ }
+}

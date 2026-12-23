@@ -310,6 +310,24 @@ describe('ukit telemetry digest', () => {
     expect(Buffer.byteLength(r.stdout, 'utf8')).toBeLessThan(128 * 1024);
   });
 
+  it('names the task state from the mission record, and says no data when there is none', async () => {
+    const empty = await runTelemetry(['digest']);
+    expect(empty.stdout).toMatch(/## task state\n- no data \(no_mission_recorded\)/);
+    const rt = path.resolve(import.meta.dirname, '../../template_project/.claude/ukit/runtime/mission');
+    const [store, plan] = await Promise.all(['store.mjs', 'plan.mjs'].map((f) => import(path.join(rt, f))));
+    const { missionId } = store.ensureMission({ projectRoot: tmpDir, sessionKey: 's1' });
+    await plan.setPlan({ projectRoot: tmpDir, missionId, objective: 'fix totals', milestones: [{ id: 'M1', title: 'fix a.js' }], sessionKey: 's1' });
+    const secret = ['sk-ant-', 'api03-', 'PLANTEDKEY0123456789abcdef'].join('');
+    await store.appendEvent(tmpDir, missionId, { kind: 'delay.start', sessionKey: 's1', data: { id: 'q1', reason: 'quota', note: `limit ${secret}` } });
+    const r = await runTelemetry(['digest']);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/- owner STOP: not in effect\n- PLAN r\S+ fix totals/);
+    expect(r.stdout).toMatch(/- next \(milestone\): .*M1/);
+    expect(r.stdout).toMatch(/- waiting quota q1 0 min · limit/);
+    expect(r.stdout).not.toContain(secret);
+    expect(JSON.parse((await runTelemetry(['digest', '--json'])).stdout).task).toMatchObject({ status: 'recorded', next: { kind: 'milestone' }, stopped: false, waits: [{ reason: 'quota' }] });
+  });
+
   it('--json prints a parseable digest object', async () => {
     await seedSegments(tmpDir);
     const r = await runTelemetry(['digest', '--json']);

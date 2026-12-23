@@ -2,6 +2,7 @@
 // byte-identical (modulo timestamps/root) to the JS reference, for both builder twins,
 // across full build, incremental (--changed) refresh and style-hash paths.
 import { describe, it, expect, afterEach, beforeEach } from 'vitest';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -63,6 +64,8 @@ function snapshot(root) {
     const text = fs.readFileSync(path.join(dir, name), 'utf8').split(root).join('<ROOT>');
     const json = JSON.parse(text);
     delete json.generatedAt;
+    // The digests cover generatedAt, so they differ per build: compare which files they cover and that each one is right.
+    if (json.artifactDigests) json.artifactDigests = Object.fromEntries(Object.entries(json.artifactDigests).map(([n, d]) => [n, d === crypto.createHash('sha256').update(fs.readFileSync(path.join(dir, n))).digest('hex')]));
     out[name] = json;
   }
   return out;

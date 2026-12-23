@@ -1,0 +1,52 @@
+{
+ "kind": "ukit-v5-10-verify-slice",
+ "recordedAt": "2026-12-23",
+ "slice": "V5-10 closure of one owner task against its complete master",
+ "baselineRelease": "5.2.83",
+ "candidateVersion": "5.2.84",
+ "owner": "template_project/.claude/ukit/runtime/mission/closure.mjs",
+ "normalCaller": {
+  "command": "ukit mission close-check",
+  "seenFirst": "v5-b48-l7-verify-journey-baseline-5.2.83.json",
+  "why": "the published release is driven through the same steps, so the closure path in use is known before this slice changes it"
+ },
+ "changes": [
+  {
+   "commit": "ff2524b9e0fdfd8d0801fa9a7168b1251d96f086",
+   "adds": "later-run-failed",
+   "contract": "a check that fails later on the same state reopens the requirement",
+   "test": "tests/trace/b48/l5-lean-mission.test.js"
+  },
+  {
+   "commit": "c09e033eba583091824253943f8d5f5f9547fbf9",
+   "adds": "masterBindings",
+   "contract": "a master file edited after capture is named instead of being taken as satisfied",
+   "test": "tests/trace/b48/l5-master-binding.test.js"
+  },
+  {
+   "commit": "a4421b236b033d2d5129099cf6c265de39cea801",
+   "adds": "releaseScopes",
+   "contract": "whether a requirement owes a publish is a recorded decision, and the report says when it is only a reading of the wording",
+   "test": "tests/trace/b48/l7-release-scope.test.js"
+  }
+ ],
+ "scope": {
+  "newDependency": false,
+  "newConfiguration": false,
+  "newCache": false,
+  "newPrimitive": false,
+  "why": "One closure check takes about as long as any other mission command, most of it process start. The checks themselves are run once per command and shared by every requirement, so there is no repeated work for a cache to remove."
+ },
+ "coverage": {
+  "platform": "macOS arm64",
+  "mode": "controlled replay: hooks and commands of the installed package; the agent and the advisor are played by the script",
+  "configuration": "defaults written by ukit install",
+  "policy": "owner said not to publish; no external effect",
+  "real": ["the project tests", "the job process and its loss", "the git tree", "the stored records", "npm install of the package"]
+ },
+ "open": [
+  { "what": "this journey on Windows and Linux", "prerequisite": "the same test on those systems, started by the owner's manual CI check" },
+  { "what": "a published version checked by a separate consumer", "prerequisite": "a release of this candidate on npm" },
+  { "what": "a live agent session taking one long master to closure", "prerequisite": "a live run on the final candidate" }
+ ]
+}

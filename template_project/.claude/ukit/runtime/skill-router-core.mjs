@@ -35,7 +35,8 @@ setTimeout(() => {
   deadlineReached = true;
   if (!deadlineHandler) process.exit(0);
   setTimeout(() => process.exit(0), 400).unref();
-  try { Promise.resolve(deadlineHandler()).then(() => process.exit(0), () => process.exit(0)); } catch { process.exit(0); }
+  // In-process (omp) exit() throws its stop signal: swallow it here, or the host sees an unhandled rejection.
+  try { Promise.resolve(deadlineHandler()).then(() => process.exit(0), () => process.exit(0)).catch(() => {}); } catch { process.exit(0); }
 }, HOOK_DEADLINE_MS).unref();
 
 return (async () => {
@@ -387,7 +388,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     try {
       const mod = await import(pathToFileURL(routeCatalogPath).href);
       const base = Array.isArray(mod.ROUTE_CATALOG) ? mod.ROUTE_CATALOG : [];
-      // User-authored skills that declare frontmatter `triggers:` are routable (opt-in, bounded read budget).
+      // User-authored skills are routable by their frontmatter `triggers:`, else by their own name or a file they cover.
       const custom = typeof mod.loadCustomSkillEntries === 'function'
         ? await mod.loadCustomSkillEntries(projectRoot, base.map((entry) => entry.id)).catch(() => [])
         : [];
@@ -446,17 +447,10 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     return routeResolverModule;
   }
 
-  // v4 M3 S3: shared accept application (decision-accept-route.mjs). Default config (accept
-  // disabled / stage off|shadow) returns before loading anything: route unchanged.
-  // V5-03/14 same turn: on a cache miss the gateway is asked inline through an async child,
-  // bounded by what is left of HOOK_DEADLINE_MS (minus a publish reserve) and by
-  // accept.hookInlineMs (default 1500). A timely answer applies to THIS route; a timeout / failure
-  // keeps the deterministic value and the detached --decision-shadow pass fills the cache, so only
-  // the slow case is still one prompt late. accept.inline === false restores cache-only.
-  // V5-03 #460 (measured A/B, docs/release/evidence/v5-03-accept-ab-2026-12-09.json): the gateway
-  // (1.7-3 s) almost never fits the ~1.9 s left inside the 3 s hook deadline, so the inline ask
-  // delivered 0 of 4 same-turn yet cost ~1.8 s on every owner prompt; cache-only delivered sooner.
-  // The hook's inline ask is therefore opt-in (accept.hookInline === true); default = cache-only.
+  // Shared accept application (decision-accept-route.mjs); accept disabled or stage off|shadow returns before loading.
+  // Default = cache-only: the detached --decision-shadow pass fills the cache, so an answer applies on the next route.
+  // accept.hookInline === true asks in the same turn, bounded by accept.hookInlineMs (1500) and what is left of
+  // HOOK_DEADLINE_MS; measured, the gateway (1.7-3 s) rarely fits (docs/release/evidence/v5-03-accept-ab-2026-12-09.json).
   async function applyRouteAccept(routeSummary, routingContext, { promptEvent = false } = {}) {
     try {
       const accept = runtimeConfig?.decisionPlane?.accept;
@@ -478,33 +472,38 @@ function planRequiredEvidence(plan, routeSummary = {}) {
           deadlineMs: Math.min(cap, remaining),
         });
       }
-      mod.applyRouteDecisionAccept({
+      const outcome = mod.applyRouteDecisionAccept({
         rootDir: projectRoot,
         config: runtimeConfig,
         routeSummary,
         promptText,
+        sessionId: payload.session_id,
       });
+      // V5-14: only a genuine tie reaches the owner. The work never waits: the current route stands until a reply arrives.
+      if (outcome?.choice && promptEvent && runtimeConfig?.autonomy?.level !== 'vibecode') {
+        const ask = mod.offerRouteChoice?.({ rootDir: projectRoot, sessionId: payload.session_id, promptText, outcome });
+        if (ask) process.stdout.write(`[ukit-skill-router] ${ask}\n`);
+      }
     } catch {
       // advisory: deterministic route stands
     }
   }
 
-  // V5-03 late answer, same prompt: a PreToolUse in the same turn that carries the previous route
-  // forward (no re-route) applies a gateway answer that landed after the prompt's route was emitted.
-  // Keyed by the carried prompt (never another prompt), only when the earlier receipt was not
-  // applied, never under an owner STOP, never waits on the network (cache read only); the shared
-  // decideAcceptance policy (threshold, candidates, high-risk guard) re-runs now.
+  // Late answer, same prompt: a PreToolUse that carries the previous route forward applies a gateway answer that landed
+  // after that route was emitted. Keyed by the carried prompt, never under an owner STOP, cache read only.
   async function applyLateAcceptToCarriedRoute(routeSummary, promptText) {
     try {
       const accept = runtimeConfig?.decisionPlane?.accept;
       if (accept?.enabled !== true || !routeSummary || typeof routeSummary !== 'object') return;
-      if (!payload.tool_name || !String(promptText || '').trim()) return;
+      if (!String(promptText || '').trim()) return;
       if (routeSummary.decisionPlane?.accept?.applied === true || previous?.ownerControl?.kind === 'stop') return;
       const modulePath = path.join(projectRoot, '.claude', 'ukit', 'index', 'decision-accept-route.mjs');
       if (!(await pathExists(modulePath))) return;
       const mod = await import(pathToFileURL(modulePath).href);
-      if (!mod.hasAcceptCachedResult(projectRoot, promptText)) return;
-      mod.applyRouteDecisionAccept({ rootDir: projectRoot, config: runtimeConfig, routeSummary, promptText });
+      if (!mod.hasAcceptCachedResult(projectRoot, promptText, { includeStale: true })) return;
+      // a prompt event changes the carried route only when it is the owner's own answer to that route's tie
+      if (!payload.tool_name && !mod.hasRouteOwnerChoice?.(projectRoot, promptText, payload.session_id)) return;
+      mod.applyRouteDecisionAccept({ rootDir: projectRoot, config: runtimeConfig, routeSummary, promptText, sessionId: payload.session_id });
     } catch {
       // advisory: carried route stands
     }
@@ -579,6 +578,11 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   // from a "read playbooks/<id>.md" cue (relative path absent in projects).
   // Ambiguous routes list the candidates so the agent picks one instead of the
   // playbook silently vanishing. Prompt turns only; fail-open.
+  async function writeProjectPlaybookNote(skip) {
+    const registry = await loadPlaybookRegistry();
+    const note = typeof registry?.projectPlaybookNote === 'function' ? await registry.projectPlaybookNote({ projectRoot, skip }) : '';
+    if (note) process.stdout.write(`[ukit-skill-router] ${note}\n`);
+  }
   async function writePlaybookLines(summary) {
     try {
       // V5-06: record the injected playbook id on the mission and surface the previous turn's Reply-contract note.
@@ -600,6 +604,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
           : null;
         if (body) {
           process.stdout.write(`[ukit-skill-router] Playbook: ${summary.playbookId} — copy its numbered steps verbatim as your first todos; a step you skip stays with "skip: <reason>", a step that does not apply stays with "n/a: <reason>"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id="${summary.playbookId}">\n${body}\n</ukit-playbook>\n`);
+          await writeProjectPlaybookNote(summary.playbookId);
           return;
         }
       }
@@ -609,6 +614,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       if (!summary?.playbookId && summary?.playbookReason === 'ambiguous-route' && candidates.length > 1) {
         const dir = path.join(os.homedir(), '.ukit', 'playbooks');
         process.stdout.write(`[ukit-skill-router] Playbook candidates: ${candidates.join(', ')} — this prompt spans several intents: the one matching the primary intent drives; Read ${dir}/<id>.md for each and fold the others' check/test/evidence steps into one todo list, verified once after the last edit (or note "playbook: none — <reason>").\n`);
+        await writeProjectPlaybookNote(null);
       }
     } catch {
       // delivery is advisory — never break routing
@@ -2375,6 +2381,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     // A leading creative/refinement imperative ("Design a landing page ...", "Improve the workspace ...") is an order even when
     // a modal elsewhere in the prompt ("it should feel premium") looks like a question. Three copies - keep identical.
     if (!strongQuestion && !consultShape && /^(?:please\s+)?(?:design|redesign|improve|restyle|polish|revamp|rework|enhance)\b/.test(raw)) return false;
+    if (!strongQuestion && !consultShape && /(?:^|[.!;\n]\s*)(?:please\s+)?(?:optimi[sz]e|speed\s+up|toi\s+uu|tang\s+toc)\b/.test(folded)) return false; // "… is slow. Optimize it.": the statement's "is" is no question
     if (implementWords && !consultShape) return false;
     const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
     if (investigationWords && !consultShape) return false;
@@ -3650,16 +3657,10 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       }
     }
 
-    // Synchronous last-chance fold for the self-deadline kill path: process.on('exit')
-    // handlers run before exit without the event loop, so sync fs is legal here.
-    // Bounded spin-retry on the mkdir lock so the LAST exiting process still folds
-    // staged entries after the previous holder releases. The sidecar is claimed by
-    // rename (atomic): appends in flight land on the claimed inode and are read,
-    // appends after the claim create a fresh sidecar for the next fold.
-    // `fsSync` aliases the SAME fs module — used ONLY by process.on('exit')
-    // handlers below (event loop is gone; async cannot run). The C21-04 guard
-    // intentionally does not match this handle so normal-path sync fs stays
-    // forbidden while the exit-fold path is legal by construction.
+    // Synchronous last-chance fold for the self-deadline kill path: 'exit' handlers run without the event loop, so sync
+    // fs is legal here only. Bounded spin-retry on the mkdir lock; the sidecar is claimed by atomic rename, so an append
+    // in flight is read and a later one creates a fresh sidecar. `fsSync` aliases the same module so the C21-04 guard
+    // keeps sync fs forbidden on the normal path.
     function spillEvictedEntriesSync(evicted) {
       if (!evicted?.length) return;
       try {
@@ -4556,14 +4557,10 @@ function planRequiredEvidence(plan, routeSummary = {}) {
             coordinationTurn = true;
             return false;
           }
-          // Idle-session peer delivery (real host shape, host 2.1.322): queue-operation enqueue + dequeue (no
-          // content/origin) then ONE meta user entry stamped origin.kind 'peer' / turnOrigin 'peer' /
-          // promptSource 'system'. The hook payload prompt is the bare envelope block; the transcript entry
-          // holds the host's banner line + block + one-paragraph trailer. The branch requires the same
-          // session, the current turn (the assistant boundary above already cleared deliveryCurrent), the
-          // prompt occurring exactly once in the entry text, only the known banner line (or nothing) before
-          // it, and only a known single-line trailer (or nothing) after it. Any other extra text is not
-          // proof. A human paste leaves origin.kind 'human' / promptSource 'typed' and never matches.
+          // Idle-session peer delivery (host 2.1.322): enqueue + dequeue, then ONE meta user entry stamped origin.kind
+          // 'peer' / turnOrigin 'peer' / promptSource 'system' = the host's banner line + envelope block + one-paragraph
+          // trailer; the hook payload prompt is the bare block. Requires the same session and turn, the prompt exactly
+          // once in the entry, and nothing else around it. A human paste stays 'human' / 'typed' and never matches.
           if (deliveryCurrent && entry.isMeta === true && entry.promptSource === 'system' && entry.turnOrigin === 'peer'
             && entry.origin?.kind === 'peer' && sessionId && entry.sessionId === sessionId) {
             const at = text.indexOf(promptTrim);
@@ -4711,18 +4708,10 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     if (GUIDANCE_MUTATION_VERB.test(guidanceResidue)) return false;
     if (GUIDANCE_LOOKUP_ORDER.test(guidanceResidue.replace(/\b(?:sau|after)\s+[a-z]+/g, (temporal, offset, text) => (GUIDANCE_TEMPORAL_ORDER_HEAD.test(text.slice(offset)) ? temporal : ' ')))) return false;
     }
-    // Re-anchored linkage: "keep this work on the X" names X as the NOTE's topic. X binds only
-    // when EVERY content word of X matches the task's own explicit prompt. Scope reading is
-    // deterministic, not semantic: the phrase may contain slashes, ampersands, dotted FILE
-    // names (punctuation followed by an alphanumeric stays inside the scope, so
-    // "package.json" is one name, never truncated to "package") and quoted or parenthesized
-    // parts (parentheticals are asides and are stripped); it ends at punctuation, a NEWLINE
-    // or end of text. Words of 2-3 chars (API, CLI, MCP) count by EXACT equality; longer
-    // words match only as prefix + bound morphology suffix ("deployment" ~ "deploy"), so a
-    // prefix share alone never binds ("contractor" is not "contract", "production backlog"
-    // is not "deploy to production"). Quantifier and temporal fragments (only/just/also/
-    // for now/...) are never scope words. All this keeps the P0 isolation: receipt or
-    // backlog reading never inherits a deploy order.
+    // Re-anchored linkage: "keep this work on the X" names X as the NOTE's topic; it binds only when EVERY content
+    // word of X matches the task's own prompt (same deterministic scope reading as route-task.mjs): file names stay
+    // whole, parentheticals are stripped, 2-3 char words need equality, longer ones a bound suffix ("deployment" ~
+    // "deploy"). Receipt or backlog reading never inherits a deploy order.
     const reanchoredScope = folded.match(/\b(?:this|current)\s+(?:work|task|change|one)\s+(?:on|for|about|regarding|within|inside)\s+(?:the\s+|this\s+|our\s+)?([a-z0-9][a-z0-9 .\/_()&'-]*?)(?=[!?:;,]|\.(?![a-z0-9])|\r|\n|$)/);
     if (reanchoredScope) {
       const priorPrompt = String(previous.routingContext?.lastExplicitUserPromptText ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
@@ -5491,6 +5480,15 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     && previous?.routeSummary
     && now - previousTs < debounceMs
   ) {
+    // The provisional write above replaced the finished route of this same request: carry it forward.
+    if (previous.source === 'skill-router') {
+      const routeSummary = { ...previous.routeSummary, continuationState: provisionalRouteSummary.continuationState, ...(provisionalRouteSummary.historySignals ? { historySignals: provisionalRouteSummary.historySignals } : {}) };
+      if (routeSummary.decisionPlane?.accept?.applied !== true) await applyRouteAccept(routeSummary, routingContext);
+      const kept = { ...provisionalState, source: 'skill-router', routeSummary: compactRouteSummary(routeSummary), ...(previous.helpers ? { helpers: previous.helpers } : {}) };
+      kept.fingerprint = buildRouteStateFingerprint(kept);
+      await persistRouteState(JSON.stringify(kept));
+      if (routeSummary.playbookId !== previous.routeSummary.playbookId) await writePlaybookLines(routeSummary);
+    }
     await bindSolReview();
     process.exit(0);
   }
@@ -5534,6 +5532,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       });
       mergeResolverFields(rescuedRouteSummary, reusedSharedFields, { onlyMissing: true });
       inheritTaskPlaybook(rescuedRouteSummary, previous, taskInstanceId);
+      // an answer that landed after this route was cached still applies
+      if (rescuedRouteSummary.decisionPlane?.accept?.applied !== true) await applyRouteAccept(rescuedRouteSummary, routingContext);
     }
     const reusedState = {
       ...cachedRouteState,
@@ -5580,6 +5580,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       process.stdout.write(`[ukit-skill-router] Delegate: ${reusedState.routeSummary.delegateHint}\n`);
     }
     writeTierLaneLines(reusedState.routeSummary, reusedState.taskInstanceId || taskInstanceId);
+    if (rescuedRouteSummary?.playbookId !== cachedRouteState.routeSummary.playbookId) await writePlaybookLines(rescuedRouteSummary);
     if (
       reusedState.routeSummary?.helperHint
       && !reusedState.routeSummary?.nextActionCommand

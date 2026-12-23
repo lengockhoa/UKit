@@ -26,7 +26,7 @@ const PROBE = `const fs = require('node:fs'), c = require('node:crypto'); let b 
 const opt = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : null; }; const json = (t) => { try { return JSON.parse(t); } catch { return null; } }; const pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const out = opt('--out'); if (!out) { console.error('usage: v5-admission-live.mjs --out <f.json> [--spec <tgz>]'); process.exit(2); }
 
-const realCodex = process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex'); const codexBin = spawnSync('sh', ['-c', 'command -v codex'], { encoding: 'utf8' }).stdout.trim();
+const realCodex = process.env.CODEX_HOME ?? path.join(os.homedir(), '.codex'); const codexBin = spawnSync('sh', ['-c', 'command -v codex'], { timeout: 60_000, encoding: 'utf8' }).stdout.trim();
 const REPO = path.resolve(import.meta.dirname, '../..'); const git0 = (...x) => spawnSync('git', x, { cwd: REPO, encoding: 'utf8' }).stdout.trim();
 // read before packing: later commits are not what this run tested
 const candidate = git0('rev-parse', 'HEAD'); const dirty = git0('status', '--porcelain', '--', 'src', 'bin', 'template_project', 'native', 'prebuilds', 'package.json');
@@ -37,7 +37,7 @@ const bin = path.join(base, 'bin'); fs.mkdirSync(bin); fs.writeFileSync(path.joi
 const env = { ...prefix.env, PATH: `${bin}${path.delimiter}${path.dirname(prefix.pkg)}/.bin${path.delimiter}${prefix.env.PATH}` }; if (path.resolve(env.HOME) === path.resolve(os.homedir()) || path.resolve(env.CODEX_HOME) === path.resolve(realCodex)) throw new Error('the live run must not use the real HOME or CODEX_HOME');
 for (const k of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN', 'ANTHROPIC_DEFAULT_SONNET_MODEL']) if (process.env[k]) env[k] = process.env[k];
 const pkg = readJson(path.join(root, 'package.json')); write(root, 'package.json', `${JSON.stringify({ ...pkg, scripts: { ...pkg.scripts, soak: 'node soak.mjs' } })}\n`); write(root, 'soak.mjs', SOAK); fs.appendFileSync(path.join(root, '.gitignore'), 'soak/\n');
-for (const a of [['add', 'package.json', 'soak.mjs', '.gitignore'], ['-c', 'user.email=f@example.invalid', '-c', 'user.name=f', 'commit', '-q', '--amend', '--no-edit']]) spawnSync('git', a, { cwd: root });
+for (const a of [['add', 'package.json', 'soak.mjs', '.gitignore'], ['-c', 'user.email=f@example.invalid', '-c', 'user.name=f', 'commit', '-q', '--amend', '--no-edit']]) spawnSync('git', a, { timeout: 60_000, cwd: root });
 write(root, 'src/retry.js', CODE.missed); write(root, 'tests/retry.test.mjs', TESTS); const log = path.join(base, 'payloads.jsonl'); const probe = path.join(base, 'probe.cjs'); fs.writeFileSync(probe, PROBE);
 const local = path.join(root, '.claude/settings.local.json'); const cfg = fs.existsSync(local) ? readJson(local) : {}; const entry = [{ matcher: '', hooks: [{ type: 'command', command: `"${process.execPath}" "${probe}" "${log}"` }] }]; cfg.hooks = { ...cfg.hooks, UserPromptExpansion: entry, UserPromptSubmit: entry, SessionStart: entry }; fs.writeFileSync(local, JSON.stringify(cfg));
 const cj = path.join(env.HOME, '.claude.json'); const cc = (fs.existsSync(cj) && readJson(cj)) || {}; cc.projects = { ...cc.projects, [root]: { hasTrustDialogAccepted: true } }; fs.writeFileSync(cj, JSON.stringify(cc));

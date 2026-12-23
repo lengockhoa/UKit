@@ -1,0 +1,48 @@
+{
+ "kind": "ukit-v5-b48-l3-constrained-memory",
+ "observation": "installed replay",
+ "how": "the installed test-batches.mjs run by a script, once without a limit and once with a 96 MB V8 heap per process; the memory error is real, the machine itself was not short of memory",
+ "driver": "tests/trace/b48/l3-constrained-memory.test.js",
+ "heapLimitMb": 96,
+ "platform": "darwin arm64",
+ "free": {
+  "exit": 0,
+  "verdict": "PASS",
+  "counts": {
+   "passed": 12,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0,
+   "xfailed": 0,
+   "xpassed": 0
+  },
+  "inventory": {
+   "files": 3,
+   "tests": 12,
+   "idLevel": true,
+   "duplicateIds": []
+  },
+  "fileErrors": []
+ },
+ "tight": {
+  "exit": 1,
+  "verdict": "FAIL",
+  "counts": {
+   "passed": 10,
+   "failed": 0,
+   "error": 0,
+   "skipped": 2,
+   "xfailed": 0,
+   "xpassed": 0
+  },
+  "inventory": {
+   "files": 3,
+   "tests": 12,
+   "idLevel": true,
+   "duplicateIds": []
+  },
+  "fileErrors": [
+   "tests/hungry.test.js"
+  ]
+ }
+}

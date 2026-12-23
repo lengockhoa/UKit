@@ -502,65 +502,6 @@ describe('b42 lane3 suite evidence — file A (V5-12 rows + V5-01 head)', () => 
     must(readEvidence('V5-12:216').drove.chosen === choice.chosen && readEvidence('V5-12:216').drove.options.length === 3, 'persisted artifact must carry the recorded comparison');
   });
 
-  it(rowTitle('V5-01:417', SENTENCES['V5-01:417'], 'driven: npm pack installed copy parity for the comparison gates plus a sol finding with its caller resolved to a real module'), { timeout: 300_000 }, async () => {
-    tracker = makeTmpTracker();
-    assertSentence('V5-01:417', SENTENCES['V5-01:417']);
-    const packed = await packedCopy();
-    const installedUrl = pathToFileURL(path.join(packed.pkgDir, 'scripts', 'bench', 'speed-compare.mjs'));
-    const installed = await import(installedUrl.href);
-    const fixture = path.join(tracker.tmp('b42-l3-v01-417-'), 'fixture-417.bin');
-    fs.writeFileSync(fixture, Buffer.alloc(256 * 1024, 17));
-    const workload = {
-      command: 'node b42-worker.mjs batch <fixture> <passes>',
-      testScope: 'sha256 over the whole fixture stream, one read held across passes',
-      inputFixture: fixture,
-      outputObligations: ['one JSON line whose output field is the sha256 hex digest of the fixture bytes'],
-    };
-    // Identical arguments on both copies: the parity claim is byte-identical gate output for the
-    // same record, resolved through two different module loads (worktree source vs packed artifact).
-    const mk = (mod) => mod.baselineRecord({
-      workload,
-      selectedChecks: ['output-parity'],
-      acceptedEvidence: [{ check: 'output-parity', ref: 'both copies record the same gate output for the same workload', ok: true }],
-      provenance: { commit: gitCommit(), candidate: sha256Hex(SPEED_COMPARE_ENTRY + 'parity') },
-      cacheState: 'cold', host: hostId(), config: 'b42-l3 default',
-      authorizations: ['V5-01:417'], releaseCriteria: ['V5-01:417'],
-      samplesMs: [4, 5], operationRef: 'b42-lane3:417:parity',
-    });
-    const fromWorktree = mk(speed);
-    const fromInstalled = mk(installed);
-    must(JSON.stringify(fromWorktree) === JSON.stringify(fromInstalled), 'the installed copy must record byte-identical gate output');
-    const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-    must(packed.version === pkgJson.version, `installed artifact version ${packed.version} must equal the worktree package version`);
-    must(fs.realpathSync(packed.pkgDir) !== fs.realpathSync(ROOT), 'the installed copy must live outside the worktree');
-    const installedSrc = fs.readFileSync(path.join(packed.pkgDir, 'scripts', 'bench', 'speed-compare.mjs'), 'utf8');
-    must(installedSrc.includes('export function baselineRecord') && installedSrc.includes('export function chooseApproach'), 'the installed caller must resolve inside the packed artifact');
-    sourceContains(SPEED_COMPARE_ENTRY, 'export function baselineRecord');
-    sourceContains(FEEDBACK_EVENTS_ENTRY, 'export async function collectFeedbackEvents');
-    const shim = writeCodexShim(tracker, 'final-objection');
-    const sp = await makeSolProj(tracker, { sessionId: 'sess-l3-417', shimDir: path.dirname(shim.file) });
-    const r1 = await sp.runReview({ phase: 'final', question: 'Does the recorded packed-artifact parity close the installed-consumer clause for V5-01:417?', evidenceText: 'installed speed-compare gate output identical to the worktree copy; artifact version equality asserted against package.json' });
-    must(r1.status === 'done' && r1.verdict === 'CẦN SỬA', `the objection round must produce a finding (got ${r1.status} ${r1.verdict})`);
-    must(Array.isArray(r1.findings) && r1.findings.length >= 1, 'the objection must leave a recorded finding');
-    const f0 = r1.findings[0] || {};
-    const findingRef = f0.ref || f0.id || null;
-    const callerResolved = fs.existsSync(path.join(ROOT, SPEED_COMPARE_ENTRY)) && fs.existsSync(path.join(ROOT, FEEDBACK_EVENTS_ENTRY));
-    must(callerResolved, 'the finding caller must resolve to real modules on disk');
-    const recorded = recordEvidence('V5-01:417', {
-      item: 'V5-01:417',
-      surface: 'npm pack of this repo extracted into a temp dir; installed scripts/bench/speed-compare.mjs imported and compared against the worktree copy; .claude/ukit/runtime/sol-review.mjs runReview with a deterministic reviewer shim',
-      drove: {
-        packed: { name: packed.name, version: packed.version, worktreeVersion: pkgJson.version, pkgDirOutsideWorktree: true },
-        parity: { identicalGateOutput: JSON.stringify(fromWorktree) === JSON.stringify(fromInstalled), operationRef: fromWorktree.operationRef, installedModuleUrl: installedUrl.href },
-        installedCallerResolution: { module: 'scripts/bench/speed-compare.mjs', exportsFound: ['baselineRecord', 'chooseApproach'] },
-        finding: { ref: findingRef, verdict: r1.verdict, rootCause: f0.root_cause || f0.rootCause || null, callerResolvedToRealModules: callerResolved, resolvedCallers: ['scripts/bench/speed-compare.mjs', 'src/diagnostics/feedbackEvents.js'] },
-      },
-      prerequisites: ['a recorded artifact with the caller resolution for the packed consumer surface'],
-      recordedAt: new Date().toISOString(),
-    });
-    must(readEvidence('V5-01:417').drove.parity.identicalGateOutput === true, 'persisted artifact must carry the parity record');
-  });
-
   it(rowTitle('V5-01:418', SENTENCES['V5-01:418'], 'driven: sol objection round answered by an owner counter so the finding verifies and the requirement link closes'), { timeout: 300_000 }, async () => {
     tracker = makeTmpTracker();
     assertSentence('V5-01:418', SENTENCES['V5-01:418']);

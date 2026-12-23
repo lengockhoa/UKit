@@ -152,6 +152,25 @@ describe('Bash mutation evidence (verifiable workspace change only)', () => {
     expect(ledger.writeAttempted).toBe(false);
   });
 
+  it('credits the in-place edit of a command that edits and then runs the tests, also when they fail', async () => {
+    await read();
+    fs.writeFileSync(path.join(root, 'app.js'), 'export const a = 13;\n');
+    await bash("sed -i '' 's/1/13/' app.js && git diff; npm test", { exitCode: 1 });
+    let ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.writeSucceeded).toBe(true);
+    expect(ledger.directWrite).not.toBe(true);
+    expect(ledger.verificationSucceeded).not.toBe(true);
+    await bash('npm test');
+    ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(evaluateCompletion({ state: STATE, ledger, cwd: root }).complete).toBe(true);
+  });
+
+  it('credits nothing to an edit-and-test command that left the tree unchanged', async () => {
+    await read();
+    await bash("sed -i '' 's/zzz/y/' app.js && npm test");
+    expect((await readExecutionLedger(root, PAYLOAD)).writeAttempted).toBe(false);
+  });
+
   it('an inferred write never becomes directWrite nor satisfies verification-evidence', async () => {
     await read();
     fs.writeFileSync(path.join(root, 'app.js'), 'export const a = 13;\n');

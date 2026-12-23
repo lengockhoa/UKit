@@ -206,7 +206,7 @@ describe('b26 F2: update caller and ownership inventory', () => {
     expect(inventoryPaths()).toEqual(expect.arrayContaining([A, B]));
     put(A, 'a'); // the owner recreates A with identical bytes before the next run
     const r = await install('9.9.1-f2');
-    expect(r.interruptedRun).toEqual({ interrupted: true, phase: 'prune', startedAt: j.startedAt, version: '9.9.1-f2', plannedWrites: j.planned.length, prunedPaths: [A] });
+    expect(r.interruptedRun).toEqual({ interrupted: true, phase: 'prune', startedAt: j.startedAt, version: '9.9.1-f2', plannedWrites: j.planned.length, prunedPaths: [A], operation: j.operation });
     expect(warns).toContain('[UKit] Note: a previous install/update was interrupted (phase: prune). Resuming safely — owner files are never re-deleted.');
     expect(r.prune).toEqual({ removed: 1, paths: [B], keptModified: [] });
     expect(fs.readFileSync(path.join(proj, A), 'utf8')).toBe('a');

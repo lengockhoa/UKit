@@ -132,7 +132,8 @@ describe('b48 l5: each change is as large as its contract needs', () => {
     // one owner, no new file, no new export, nothing but the store it already used
     for (const c of [first, second]) { expect(c.files).toEqual([{ status: 'M', file: RT('closure') }]); }
     const now = [...fs.readFileSync(path.join(REPO, RT('closure')), 'utf8').matchAll(/^export (?:async )?(?:function|const|class) (\w+)/gm)].map((m) => m[1]).sort();
-    expect(now).toEqual(first.exportsBefore[RT('closure')]);
+    // later work may export more; these two changes added none, and every name from before them is still there
+    expect(now).toEqual(expect.arrayContaining(first.exportsBefore[RT('closure')])); expect([first, second].flatMap((c) => c.hunks).flatMap((h) => h.added).filter((l) => /^\s*export\b/.test(l))).toEqual([]);
     const imports = first.hunks.flatMap((h) => h.added).filter(importLine); expect(imports).toEqual(["import { readActive, readEvents, readEventsOfKinds } from './store.mjs';"]);
   }, 400_000);
 
