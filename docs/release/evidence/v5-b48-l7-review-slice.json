@@ -1,0 +1,164 @@
+{
+ "kind": "ukit-v5-07-review-slice",
+ "recordedAt": "2026-12-23",
+ "slice": "V5-07 one independent review inside the owner's task",
+ "baselineRelease": "5.2.83",
+ "candidateVersion": "5.2.84",
+ "master": {
+  "row": "V5-07",
+  "source": "UKit-v5-ALL-PROMPTS.txt#L3045-3544",
+  "sha256": "491dd820fcbb0365cf31bbdd74f6fe435322cdadcd4577f25b9962af6d2a195b",
+  "requirements": 500
+ },
+ "parts": {
+  "command": "template_project/.claude/commands/ukit/sol-review.md",
+  "gate": "template_project/.claude/hooks/sol-review-gate.mjs",
+  "runner": "template_project/.claude/ukit/runtime/sol-review.mjs",
+  "advisor": "template_project/.claude/ukit/runtime/sol-advisor.mjs"
+ },
+ "functions": {
+  "activation and task binding": {
+   "file": "template_project/.claude/hooks/sol-review-gate.mjs",
+   "symbol": "activate"
+  },
+  "evidence handed to the reviewer": {
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "symbol": "buildBundle"
+  },
+  "when a review is asked for": {
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "symbol": "naturalSolReviewRequest"
+  },
+  "reading the reviewer's answer": {
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "symbol": "validateVerdict"
+  },
+  "findings and their state": {
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "symbol": "ensureLedger"
+  },
+  "the primary's decisions": {
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "symbol": "applyCounters"
+  },
+  "reviewer availability": {
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "symbol": "preflight"
+  },
+  "identity of the candidate": {
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "symbol": "currentFingerprint"
+  },
+  "question to the advisor": {
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "symbol": "advise"
+  },
+  "time spent in review": {
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "symbol": "computeSolTiming"
+  }
+ },
+ "callers": {
+  "template_project/.claude/hooks/sol-review-gate.mjs": "activation, binding, STOP",
+  "template_project/.claude/ukit/runtime/execution-ledger.mjs": "lists open advice at Stop; optional import",
+  "template_project/.claude/ukit/runtime/pending-confirmation.mjs": "session identity only",
+  "template_project/.claude/ukit/runtime/skill-router-core.mjs": "plain-word activation and the one-line hint"
+ },
+ "changes": [
+  {
+   "commit": "f60d46de614a9e3d81639cd6063478c69d67305d",
+   "file": "template_project/.claude/hooks/sol-review-gate.mjs",
+   "adds": "recordRouteOwnerChoice",
+   "contract": "the owner's answer to a route question reaches the route; the review protocol is untouched",
+   "test": "tests/trace/b48/l7-installed-recommend.test.js"
+  },
+  {
+   "commit": "e0023e252c9c8357a8701276e907a934713eaeeb",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "const elsewhere",
+   "contract": "a decision on a plan finding sent with the final call is recorded on the plan instead of refusing the whole call",
+   "test": "tests/hooks/solReviewConvergence.test.js"
+  }
+ ],
+ "scope": {
+  "newDependency": false,
+  "newConfiguration": false,
+  "newCache": false,
+  "newPrimitive": false,
+  "newReviewer": false,
+  "why": "The runner already recognises an unchanged candidate and answers without the reviewer, so there is no repeated work for another cache or option to remove."
+ },
+ "authority": {
+  "reviewer": "read-only sandbox, ephemeral session, a copied bundle",
+  "externalEffects": [],
+  "live": "isolated HOME, npm prefix and project; no publish, push or account change",
+  "writes": "this worktree only"
+ },
+ "entryPoints": [
+  {
+   "name": "/ukit:sol-review",
+   "job": "one task taken to the end with the reviewer beside it",
+   "state": "review ledger of the session"
+  },
+  {
+   "name": "sol-review.mjs advise",
+   "job": "one question",
+   "state": "advisor calls only; the review ledger stays as it is"
+  }
+ ],
+ "playbookObligations": [
+  {
+   "playbook": "template_user/playbooks/feature-implementation.md",
+   "rule": "State the done condition as a checkable predicate before writing code",
+   "proof": "EXPECTED in scripts/e2e/v5-review-journey-installed.mjs, written to disk before the first step"
+  },
+  {
+   "playbook": "template_user/playbooks/feature-implementation.md",
+   "rule": "Verify against the predicate on the real artifact",
+   "proof": "tests/trace/b48/l7-installed-review-journey.test.js installs the packed tree"
+  }
+ ],
+ "notApplicable": [
+  {
+   "area": "primary remediation and closure",
+   "case": "a correction for the live plan finding in the product code",
+   "condition": "the live finding asked for test limits and call counts, so the tests changed and the product code did not need to"
+  },
+  {
+   "area": "stale candidates and targeted follow-up",
+   "case": "a stale verdict in the live session",
+   "condition": "the live session made one plan and one final call and changed nothing while either was running"
+  }
+ ],
+ "coverage": {
+  "platform": "macOS arm64",
+  "live": "one Claude Code session with the configured Codex reviewer",
+  "replay": "installed package with a stand-in reviewer"
+ },
+ "open": [
+  {
+   "what": "this journey on Windows and Linux",
+   "prerequisite": "the same test on those systems, started by the owner's manual CI check"
+  },
+  {
+   "what": "a live session in which the reviewer finds a defect the primary missed",
+   "prerequisite": "another live run; in the recorded one the primary found the missed requirement itself"
+  },
+  {
+   "what": "a live measurement of the time a review costs or saves",
+   "prerequisite": "several matched live sessions with and without the review"
+  }
+ ],
+ "releaseGate": {
+  "file": "scripts/release/publish-guard-core.mjs",
+  "needs": [
+   "release verification",
+   "independent review receipt"
+  ],
+  "advisorVerdict": "not read"
+ },
+ "acceptanceLabels": {
+  "defined": false,
+  "note": "A04, A14, A15 and A18 are named in the master without a definition; only what rows 327 and 347 say about A14 and A18 is claimed"
+ }
+}
