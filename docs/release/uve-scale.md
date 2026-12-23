@@ -160,3 +160,23 @@ and on the machine. No target is reached by leaving out a required test.
 | Release verification of UKit: under 10 minutes | not measured here; it is timed at the final release candidate | open |
 
 In UKit's own repository a change to one source file still selects nearly every test, so the first three rows do not describe it.
+
+## Static and runtime impact as inputs of a trained order
+
+`scripts/bench/uve-runtime-rank-study.mjs`, record `docs/release/evidence/v5-b48-l2-runtime-rank.json`. In 48 small tests of this repository
+40 single-line faults were planted in 30 source files, in functions that at least one of the tests executes, and the tests were run each
+time. 108 other faults were tried and not used: no test failed, or more than half did. Static impact is the import distance; runtime impact
+is the share of a file's executed functions that a test executes. For each file the model is trained on faults in other files only.
+
+| Order | Mean APFD |
+|---|---|
+| Shortest first | 0.507 |
+| Static impact | 0.955 |
+| Runtime impact | 0.974 |
+| Trained, static only | 0.951 |
+| Trained, runtime only | 0.974 |
+| Trained, both | 0.973 |
+
+The trained order is not kept: it is no better than runtime impact alone (difference -0.002, 95% interval -0.007 to 0.003). Runtime impact
+orders slightly better than static distance here, but it needs a coverage run of every test first, and the faults were chosen in executed
+code, which favours it. The shipped order stays the simple one.
