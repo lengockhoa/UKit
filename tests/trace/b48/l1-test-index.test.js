@@ -166,6 +166,7 @@ describe('test index', () => {
   it('UVE:176 only a file that spells out every case is exempt from listing again', () => {
     const lit = (s) => literalCases(`import { describe, it } from 'vitest';\n${s}`);
     expect(lit("describe('d', () => { it('a', async () => { for (const x of y) if (x) return; }); it.only('b', function () { return /[/)]/.test(`x${1}`); }); });\nit('c');")).toBe(3);
+    // 2026-12-23: the skipped case is source text of the fixture, not a case of this suite.
     for (const s of ["for (const x of y) it('a', f);", "if (x) it('a', f);", "if (x) { it('a', f); }", "if (x) f(); else it('a', f);", "x && it('a', f);", "x ? it('a', f) : 0;", 'it(`a${x}`, f);', "it('a' + x, f);", "it.each(t)('a %i', f);", "it.skipIf(x)('a', f);", "it.skip('a', f);", "it.runIf('a')('b', f);", "do it('a', f); while (x);", "y.forEach(() => { it('a', f); });", "const t = it; t('a', f);", "describe('d', () => { if (x) return; it('a', f); });", "describe('d', () => { if (x) { return; } it('a', f); });", "function g() { it('a', f); }", "it('a', f"]) expect(lit(s), s).toBe(null);
     expect(literalPythonCases('import os\n\ndef test_a():\n    if os.name: pass\n\nclass TestB:\n    def test_c(self): pass\n')).toBe(2);
     for (const s of ['if x:\n    def test_a(): pass\n', "@pytest.mark.parametrize('x', y)\ndef test_a(x): pass\n", 'class TestA:\n    if x:\n        def test_a(self): pass\n', "globals()['test_a'] = f\n"]) expect(literalPythonCases(s), s).toBe(null);

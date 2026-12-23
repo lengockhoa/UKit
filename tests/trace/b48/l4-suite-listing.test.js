@@ -33,7 +33,7 @@ describe('one listing per run', () => {
   it('a full run asks vitest for the file list once and for the case ids once, and accounts every case', () => {
     expect(o.full.lists).toEqual({ files: 1, cases: 1, versions: 1 });
     expect(o.full.body.verdict).toBe('PASS'); expect(o.full.body.counts).toMatchObject({ passed: 2 }); expect(Object.keys(o.full.body.fileResults).sort()).toEqual(['tests/a.test.js', 'tests/b.test.js']);
-    expect(o.evidence).toEqual(['tests/a.test.js', 'tests/b.test.js']);
+    expect(o.evidence).toEqual(['tests/a.test.js']); // b writes a file named by an environment variable: its pass is not reusable evidence
   });
   it('a test file that appears after the first listing is still planned and run', () => { expect(Object.keys(o.late.body.fileResults).sort()).toEqual(['tests/a.test.js', 'tests/b.test.js', 'tests/late.test.js']); expect(o.late.body.counts).toMatchObject({ passed: 3 }); });
   it('--changed lists once too', () => { expect(o.changed.body.verdict).toBe('PASS'); expect(o.changed.lists).toEqual({ files: 1, cases: 1, versions: 1 }); expect(o.changedPlan['tests/a.test.js'].status).toBe('executed'); });
@@ -50,8 +50,8 @@ describe('one listing per run', () => {
   it('a run that selected some files imports only those while collecting case ids', async () => {
     const tmpDir = fs.mkdtempSync(path.join(p.home, 'd-')); const base = { root: p.root, tmpDir, extra: [] }; const seen = path.join(p.home, 'seen.log'); vi.stubEnv('IMPORTED', seen);
     const known = { version: '2.1.9', files: ['tests/a.test.js', 'tests/b.test.js'] };
-    const one = ADAPTERS.vitest.discover({ ...base, known, onlyFiles: ['tests/a.test.js'] }); expect(one.tests.map((t) => t.id)).toEqual(['tests/a.test.js > ta']); expect(one.files).toEqual(known.files); expect(fs.existsSync(seen)).toBe(false);
-    const all = ADAPTERS.vitest.discover({ ...base, known }); expect(all.tests.map((t) => t.file).sort()).toEqual(known.files); expect(fs.existsSync(seen)).toBe(true); vi.unstubAllEnvs();
+    const one = ADAPTERS.vitest.discover({ ...base, universe: known, collectFiles: ['tests/a.test.js'] }); expect(one.tests.map((t) => t.id)).toEqual(['tests/a.test.js > ta']); expect(one.files).toEqual(known.files); expect(fs.existsSync(seen)).toBe(false);
+    const all = ADAPTERS.vitest.discover({ ...base, universe: known }); expect(all.tests.map((t) => t.file).sort()).toEqual(known.files); expect(fs.existsSync(seen)).toBe(true); vi.unstubAllEnvs();
   }, 60_000);
   it('a test file that cannot be imported fails the run; it is not lost with the shorter listing', async () => { await o.later(); expect(o.broken.status).not.toBe(0); expect(o.broken.body.verdict).not.toBe('PASS'); expect(JSON.stringify(o.broken.body)).toContain('tests/broken.test.js'); expect(o.broken.lists.cases).toBe(1); /* the listing that failed is not started again */ }, 60_000);
 });

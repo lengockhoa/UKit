@@ -562,14 +562,17 @@ const vitest = {
   name: 'vitest',
   discover(ctx) {
     const bin = nodeBin(ctx, 'vitest', 'vitest.mjs');
-    const ver = run(bin.cmd, [...bin.pre, '--version'], { cwd: ctx.root });
-    const version = (`${ver.stdout}`.match(/(\d+\.\d+\.\d+)/) ?? [])[1] ?? null;
-    const filesOut = path.join(ctx.tmpDir, 'vitest-files.json');
-    const fr = run(bin.cmd, [...bin.pre, 'list', '--filesOnly', `--json=${filesOut}`, ...ctx.extra], { cwd: ctx.root });
-    let fileList = null;
-    try { fileList = JSON.parse(fs.readFileSync(filesOut, 'utf8')); } catch { /* handled below */ }
-    if (!Array.isArray(fileList)) return { ok: false, version, error: `vitest list --filesOnly failed (exit ${fr.code})${missingHint(ctx, 'vitest')}:\n${tail(fr.stdout + fr.stderr)}` };
-    const files = [...new Set(fileList.map((r) => rel(ctx.root, r.file)))].sort();
+    let { version, files } = ctx.universe ?? {}; // the caller already asked for the version and the file list in this run
+    if (!files) {
+      const ver = run(bin.cmd, [...bin.pre, '--version'], { cwd: ctx.root });
+      version = (`${ver.stdout}`.match(/(\d+\.\d+\.\d+)/) ?? [])[1] ?? null;
+      const filesOut = path.join(ctx.tmpDir, 'vitest-files.json');
+      const fr = run(bin.cmd, [...bin.pre, 'list', '--filesOnly', `--json=${filesOut}`, ...ctx.extra], { cwd: ctx.root });
+      let fileList = null;
+      try { fileList = JSON.parse(fs.readFileSync(filesOut, 'utf8')); } catch { /* handled below */ }
+      if (!Array.isArray(fileList)) return { ok: false, version, error: `vitest list --filesOnly failed (exit ${fr.code})${missingHint(ctx, 'vitest')}:\n${tail(fr.stdout + fr.stderr)}` };
+      files = [...new Set(fileList.map((r) => rel(ctx.root, r.file)))].sort();
+    }
     if (ctx.filesOnly) return { ok: true, version, files, tests: null, listsCases: true }; // UVE plan: the file universe is enough
     // Case ids: `vitest list` collects (imports) files; skipped/todo cases are not listed — they are reported, not lost.
     const listOut = path.join(ctx.tmpDir, 'vitest-list.json'); fs.rmSync(listOut, { force: true });

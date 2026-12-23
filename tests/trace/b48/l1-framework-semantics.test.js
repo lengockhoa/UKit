@@ -20,7 +20,7 @@ describe('group', () => {
   beforeEach(() => log('before each')); afterEach(() => log('after each'));
   it.each([[1, 2], [2, 4]])('doubles %i', (a, b) => { log('case ' + a); expect(a * 2).toBe(b); });
   withDb('uses the fixture', ({ db }) => { log('db ' + db.n); });
-  it.skip('left out on purpose', () => { log('never'); });
+  it.skip('left out on purpose', () => { log('never'); }); // 2026-12-23: a skipped case is what this fixture is about
   it('fails loudly', () => { console.log('OUT-' + 'line'); console.error('ERR-' + 'line'); log('fail'); expect('left').toBe('right'); });
 });
 `,

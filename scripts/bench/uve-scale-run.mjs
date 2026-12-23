@@ -65,7 +65,7 @@ export function prepare(root, cases) {
   const linked = path.join(HERE, 'node_modules'); const own = path.join(root, 'node_modules'); fs.rmSync(own); fs.mkdirSync(own);
   for (const e of fs.readdirSync(linked)) if (e !== 'vitest') fs.symlinkSync(fs.realpathSync(path.join(linked, e)), path.join(own, e));
   fs.cpSync(fs.realpathSync(path.join(linked, 'vitest')), path.join(own, 'vitest'), { recursive: true });
-  const git = (...a) => { const r = spawnSync('git', a, { cwd: root, encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); };
+  const git = (...a) => { const r = spawnSync('git', a, { cwd: root, encoding: 'utf8', timeout: 600_000 }); if (r.status !== 0) throw new Error(r.stderr); };
   git('init', '-q'); git('config', 'user.email', 'bench@example.invalid'); git('config', 'user.name', 'bench');
   return { gen, git, write, read: (f) => fs.readFileSync(path.join(root, f), 'utf8') };
 }
@@ -91,7 +91,7 @@ function stepper({ root, row, git, env, log, runner }) {
 /** An existing project with its own tests, in a copy: nothing but a comment is added to one of its leaf modules and to its core module. */
 export async function measureReal({ name, dir, leaf, core }, root, env, log = () => {}) {
   fs.cpSync(dir, root, { recursive: true, verbatimSymlinks: true, filter: (f) => !['.ukit', '.cache'].includes(path.relative(dir, f)) });
-  const git = (...a) => { const r = spawnSync('git', a, { cwd: root, encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); return r.stdout.trim(); };
+  const git = (...a) => { const r = spawnSync('git', a, { cwd: root, encoding: 'utf8', timeout: 600_000 }); if (r.status !== 0) throw new Error(r.stderr); return r.stdout.trim(); };
   const row = { name, commit: git('rev-parse', 'HEAD'), steps: {} }; git('config', 'user.email', 'bench@example.invalid'); git('config', 'user.name', 'bench'); git('config', 'commit.gpgsign', 'false'); git('config', 'core.hooksPath', '/dev/null');
   fs.appendFileSync(path.join(root, '.git/info/exclude'), '\nnode_modules\n.cache\n.ukit\n'); await openGate(root); git('add', '-A'); git('commit', '-qm', 'gate');
   const jest = fs.existsSync(path.join(root, 'node_modules/jest')); row.runner = jest ? 'jest' : 'vitest';

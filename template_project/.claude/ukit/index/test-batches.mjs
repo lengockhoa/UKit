@@ -34,7 +34,7 @@ import { redactText } from '../runtime/sensitive-value-scanner.mjs';
 import { batchReceipt, batchRequest, confirmGone, negotiateProtocol, processTreeGone } from './uve-worker-protocol.mjs';
 import { ENVIRONMENT_FAILURES, environmentRecord, missingNeeds, runPreflight } from './uve-preflight.mjs';
 import { declaredNeeds } from './uve-evidence-inputs.mjs';
-import { discoverIndexed, forgetCases, recordObservations } from './uve-test-index.mjs';
+import { discoverIndexed, filesStamp, forgetCases, recordObservations } from './uve-test-index.mjs';
 import { candidateDrift, candidateIntact, candidateManifest, createSnapshot, writeCandidate } from './uve-candidate.mjs';
 
 export { ADAPTERS, adapterManifest };
@@ -1187,7 +1187,9 @@ function outsideProject(ctx) {
 export const discoverTests = (ctx, adapter, only = null) => outsideProject(ctx) ?? clocked(ctx, () => discoverIndexed(ctx, adapter, { only, config: ctx.config ?? {}, resources: Object.entries(resourceMap(ctx.config)), suiteOf: (f) => categoryFor(f, ctx.config), isolation: isolationPolicy(adapter.name, { persistent: Boolean(ctx.persistentWorkers) }).mode, persist: !ctx.cliFilter && Boolean(ctx.storage) }));
 // The files alone. Where a framework defines a test file by its cases, the index supplies them without a full collection.
 function discoverFiles(ctx, adapter) {
+  const stamp = filesStamp(ctx.root); // taken first: a file that appears during the listing makes planning list again
   const d = outsideProject(ctx) ?? clocked(ctx, () => adapter.discover({ ...ctx, filesOnly: true }));
+  if (d.ok) ctx.known = { ...d, stamp }; // planning does not list the same files again
   return d.ok && d.filesHaveCases ? discoverTests(ctx, adapter) : d;
 }
 

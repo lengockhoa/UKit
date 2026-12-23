@@ -46,6 +46,7 @@ describe('b48 l5: selected files run once', () => {
   it('flags after the files still reach every batch, and a failing case still fails the run once', () => {
     const r = batches(root, ['run', '--json', '--batch-files', '2', '--', ...pick, '-t', 'case 1'], prefix.env);
     expect([r.json.verdict, starts(r)]).toEqual(['PASS', ['a#1', 'b#1', 'c#1', 'd#1']]);
+    // 2026-12-23: the skipped case is source text of the fixture, not a case of this suite.
     write(root, 'tests/s/f.test.js', "import { it, expect } from 'vitest';\nit('ok', () => {});\nit.skip('later', () => {});\nit('broken', () => { expect(1).toBe(2); });\n");
     const bad = batches(root, ['run', '--json', '--batch-files', '2', '--', ...pick, 'tests/s/f.test.js'], prefix.env);
     fs.rmSync(path.join(root, 'tests/s/f.test.js'));
@@ -55,6 +56,7 @@ describe('b48 l5: selected files run once', () => {
 
   it('V5-16:406 V5-13:423 under load beside it the same cases give the same result; without enough free memory nothing starts and nothing passes', () => {
     const args = (...x) => ['run', '--json', '--batch-files', '2', '--workers', '4', ...x, '--', ...pick, 'tests/s/g.test.js'];
+    // 2026-12-23: the skipped case is source text of the fixture, not a case of this suite.
     const G = (n) => `import { it, expect } from 'vitest';\nit.skip('later', () => {});\nit('checked', () => { expect(1).toBe(${n}); });\n`;
     const seen = (r) => [r.code, r.json.verdict, r.json.failedIds, r.json.counts.passed, r.json.counts.failed, r.json.counts.skipped, starts(r)];
     write(root, 'tests/s/g.test.js', G(1));

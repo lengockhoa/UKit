@@ -18,7 +18,7 @@ import { project } from '../../tests/trace/b48/l1-kit.js';
 const CLI = path.resolve(import.meta.dirname, '../../template_project/.claude/ukit/index/test-batches.mjs');
 const { positionals: [what], values: o } = parseArgs({ allowPositionals: true, options: Object.fromEntries(['framework', 'modules', 'root', 'native', 'python', 'bin', 'rounds', 'out', 'name', 'workers'].map((k) => [k, { type: 'string' }])) });
 const BIG = 256 * 1024 * 1024;
-const sh = (cmd, args, opts = {}) => { const t0 = performance.now(); const r = spawnSync(cmd, args, { encoding: 'utf8', maxBuffer: BIG, ...opts }); return { status: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}`, stdout: r.stdout ?? '', ms: Math.round(performance.now() - t0) }; };
+const sh = (cmd, args, opts = {}) => { const t0 = performance.now(); const r = spawnSync(cmd, args, { encoding: 'utf8', timeout: 1_800_000, maxBuffer: BIG, ...opts }); return { status: r.status, out: `${r.stdout ?? ''}${r.stderr ?? ''}`, stdout: r.stdout ?? '', ms: Math.round(performance.now() - t0) }; };
 const plain = (s) => s.replace(/\u001b\[[0-9;]*m/g, '');
 const total = (s, re) => [...s.matchAll(re)].reduce((n, m) => n + Number(m[1]), 0);
 /** Cases that passed, failed and were skipped, read from what the framework itself prints. */

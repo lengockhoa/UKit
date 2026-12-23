@@ -14,7 +14,7 @@ const CODE = /\.(?:m?js|cjs)$/; const TEST = /\.test\.(?:m?js|cjs)$/;
 
 /** Tracked files, so a build folder or a local scratch file is never reported. */
 export function tracked(root) {
-  const r = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }); if (r.status !== 0) throw new Error('not a git repository');
+  const r = spawnSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8', timeout: 60_000, maxBuffer: 1 << 28 }); if (r.status !== 0) throw new Error('not a git repository');
   return r.stdout.split('\0').filter((f) => f && fs.existsSync(path.join(root, f)) && fs.statSync(path.join(root, f)).isFile());
 }
 
