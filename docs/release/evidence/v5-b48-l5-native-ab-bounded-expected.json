@@ -1,0 +1,15 @@
+{
+ "batch": 48,
+ "lane": 5,
+ "topic": "native-ab-bounded",
+ "writtenAt": "2026-12-24",
+ "writtenBefore": "any counted run with the bounded requests; this file was committed first",
+ "knownThen": "Both runs without a bound missed the expectation neighbour (11.2% in 9 rounds, 13.4% in 45 rounds; v5-b48-l5-native-neighbour-misses.json). Uncounted trials of 12 rounds each on the same project: no bound 972 against 858 ms, 4 threads 841 against 785 ms, 2 threads 841 against 837 ms, 1 thread 833 against 837 ms (native against JavaScript).",
+ "change": "discover, hash and strip ask for a quarter of the processors, 1 to 4 (backgroundThreads in lib/native.mjs); 2 on this machine. The programs themselves did not change.",
+ "rounds": {
+  "cold": 10,
+  "warm": 10,
+  "neighbour": 45
+ },
+ "rule": "same driver, same expectations and the same limit of 10% as v5-b48-l5-native-ab-expected.json, on the package built from the commit with the bound. One run decides; a miss opens the rows V5-15:321 and V5-15:331 again. The missed runs stay in the record."
+}
