@@ -14,6 +14,7 @@ All notable changes to UKit are documented here.
 - **Support re-export**: `ukit telemetry export-support` (and the automatic re-projection via rollout/schedule) no longer reaps a just-written empty `records.jsonl` that the manifest still lists — the re-projection now keeps the empty file so manifest and disk stay consistent on a same-dir re-export (`d7a23187`).
 - **Backup pruning**: same-run backups are never pruned — the real v3-upgrade regression caught by the cross-platform CI run (backup mtimes made newest-first eviction arbitrary enough to reap a `.bak` created by the run in flight) now has an explicit protect-set for backups created by the run currently in flight (`90180082`).
 
+- **Marker store migration**: on a Mac with many running programs the process list passed 1 MB, could not be read and the migration refused; it is now read in full.
 - **Publish guard**: the pushed tag is bound to the exact commit and a draft GitHub Release is refused; an unreachable registry is reported as unknown, not as "version absent".
 - **Memory**: recall masks stored secrets on the full text in every lane, before any snippet is cut.
 - **Index**: a query that names a compound symbol exactly ranks the file declaring it first.

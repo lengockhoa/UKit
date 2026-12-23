@@ -27,6 +27,8 @@ export function scanStore(store) {
   return { entries, invalid };
 }
 
+const PROCESS_LIST_MAX = 64 * 1024 * 1024; // Node stops at 1 MB by default; a busy machine lists more
+
 // Processes (other than this one) whose cwd is inside the project. null = could not be enumerated.
 export function liveProjectProcesses(projectRoot) {
   const root = fs.realpathSync(projectRoot);
@@ -40,13 +42,13 @@ export function liveProjectProcesses(projectRoot) {
       return found;
     }
     if (process.platform === 'win32') return null;
-    const ps = spawnSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8', timeout: 20000 });
+    const ps = spawnSync('ps', ['-axo', 'pid=,command='], { encoding: 'utf8', timeout: 20000, maxBuffer: PROCESS_LIST_MAX });
     if (ps.error || ps.status !== 0) return null;
     for (const line of ps.stdout.split('\n')) {
       const m = /^\s*(\d+)\s+(.*)$/.exec(line);
       if (m && Number(m[1]) !== process.pid && Number(m[1]) !== process.ppid && m[2].includes(root) && !m[2].includes('marker-store')) found.push(m[1]);
     }
-    const r = spawnSync('lsof', ['-a', '-d', 'cwd', '-Fpn'], { encoding: 'utf8', timeout: 20000 });
+    const r = spawnSync('lsof', ['-a', '-d', 'cwd', '-Fpn'], { encoding: 'utf8', timeout: 20000, maxBuffer: PROCESS_LIST_MAX });
     if (r.error || !r.stdout) return null;
     let pid = '';
     for (const line of r.stdout.split('\n')) {
