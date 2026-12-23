@@ -63,11 +63,19 @@ describe.skipIf(!real || process.platform === 'win32')('division between the imp
     expect(states(plan('src/leaf.js'))).toEqual({ [A]: 'required', [B]: 'unaffected', [KIT]: 'unaffected' });
     answer("if (q.op === 'select') { const [x, y] = [a.tests[0], a.tests[1]]; a.tests[0] = { ...y, node: x.node }; a.tests[1] = { ...x, node: y.node }; }");
     expect(states(plan('src/leaf.js'))).toEqual({ [A]: 'unaffected', [B]: 'required', [KIT]: 'unaffected' });
+    // the program withholds its proof for a test the change does not reach: that test runs, whatever the rows say
+    answer("if (q.op === 'select') a.tests = a.tests.map((t, i) => (q.names[q.tests[i].node] === 'tests/b.test.js' ? { ...t, class: 'required', why: 'not-proven' } : t));");
+    expect(states(plan('src/leaf.js'))).toEqual({ [A]: 'required', [B]: 'required', [KIT]: 'unaffected' });
   });
 
   it.each(['closure', 'select'])('UVE:507 UVE-P2:L683 without a native answer to `%s` no JavaScript takes the decision over: every test runs', (op) => {
     answer(`if (q.op === '${op}') return { ok: false, protocol: a.protocol, error: { code: 'graph', message: 'no' } };`);
     for (const changed of ['src/leaf.js', KIT, B]) expect(states(plan(changed)), changed).toEqual({ [A]: 'required', [B]: 'required', [KIT]: 'required' });
+    if (op === 'closure') { // only the question who depends on the changed test is refused
+      answer("if (q.op === 'closure' && q.back) return { ok: false, protocol: a.protocol, error: { code: 'graph', message: 'no' } };");
+      expect(states(plan(KIT))).toEqual({ [A]: 'required', [B]: 'required', [KIT]: 'required' });
+      answer("if (q.op === 'closure') return { ok: false, protocol: a.protocol, error: { code: 'graph', message: 'no' } };");
+    }
     if (op === 'closure') expect(key(A)).toMatchObject({ key: null, reason: expect.stringMatching(/^native-unavailable/) });
   });
 });
