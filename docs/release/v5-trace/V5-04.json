@@ -600,7 +600,8 @@
     "r586": "test:tests/trace/b48/l3-concurrency-scenario.test.js#V5-04:242 eight children really work at the same time and ea",
     "r587": "test:tests/trace/b48/l3-concurrency-scenario.test.js#V5-04:285 a freed place is used again within seconds without",
     "r588": "test:tests/trace/b48/l3-concurrency-scenario.test.js#V5-04:303 the lane is recorded for each assignment and the e",
-    "r589": "test:tests/trace/b48/l3-concurrency-scenario.test.js#V5-04:441 one journey through the normal prompt covers admis"
+    "r589": "test:tests/trace/b48/l3-concurrency-scenario.test.js#V5-04:441 one journey through the normal prompt covers admis",
+    "r590": "test:tests/trace/b48/l3-critical-path.test.js#V5-04:083 the task whose evidence unblocks the longest chain"
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"partial","evidence":["r318"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -685,7 +686,7 @@
     {"id":"080","textSha":"d4120c289e5bd6ea","status":"done","evidence":["r50"],"gap":""},
     {"id":"081","textSha":"846306e4dc514967","status":"done","evidence":["r51"],"gap":""},
     {"id":"082","textSha":"11a3e837a93edd52","status":"done","evidence":["r8","r318","r322","r320"],"gap":""},
-    {"id":"083","textSha":"aa3a050fe65ff2eb","status":"partial","evidence":["r393","r392"],"gap":"Strict re-audit (b48) reopened: Drive context-budget-policy.mjs nextDispatchable: seed ready tasks and assert evidence unblocking the longest dependent chain is dispatched first."},
+    {"id":"083","textSha":"aa3a050fe65ff2eb","status":"done","evidence":["r590","r393","r392"],"gap":""},
     {"id":"084","textSha":"f9803ebbbb9d5dad","status":"done","evidence":["r583","r52","r446","r445"],"gap":""},
     {"id":"085","textSha":"dfe73a09e47ade3a","status":"done","evidence":["r53"],"gap":""},
     {"id":"086","textSha":"76630be4be685739","status":"done","evidence":["r54"],"gap":""},

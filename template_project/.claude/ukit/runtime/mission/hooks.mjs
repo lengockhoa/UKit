@@ -348,16 +348,36 @@ export function assignmentKey(text) {
   return crypto.createHash('sha1').update((target || t.toLowerCase().replace(/\s+/g, ' ').slice(0, 120)).toLowerCase()).digest('hex').slice(0, 12);
 }
 
+// A fix worker that returned normally has still failed while the check that ran after it fails. Counted: ended workers that
+// wrote one of these files, when a check failed after the worker ended and the same command has not passed since.
+export function failedFixAttempts(dispatches, files, checks) {
+  const own = new Set(files || []);
+  const last = new Map();
+  for (const c of [...checks].sort((a, b) => a.ts - b.ts)) if (c.command) last.set(c.command, c);
+  const open = [...last.values()].filter((c) => !c.ok);
+  const tried = open.length && own.size ? (dispatches || []).filter((d) => d.status === 'completed' && (d.files || []).some((f) => own.has(f)) && open.some((c) => c.ts >= d.endedAt)) : [];
+  return { count: tried.length, check: tried.length ? open.at(-1).command : '' };
+}
+async function recordedChecks(projectRoot, missionId, payload) {
+  const out = [];
+  try { for (const e of readEventsOfKinds(projectRoot, missionId, ['verify.run'])) out.push({ ts: e.ts, command: str(e.data?.command), ok: e.data?.status === 'passed' }); } catch { /* none readable */ }
+  try {
+    const { readExecutionLedger } = await import(pathToFileURL(path.join(HERE, '..', 'execution-ledger.mjs')).href);
+    for (const r of (await readExecutionLedger(projectRoot, payload))?.receipts || []) if (r?.kind === 'verification' && r.command && r.exitStatusUnproven !== true) out.push({ ts: Number(r.ts) || 0, command: str(r.command), ok: r.success === true });
+  } catch { /* none readable */ }
+  return out;
+}
+
 // V5-05: lane for ONE assignment, from the existing router + contract map (no new classifier). Fail-open: null.
-// failures = earlier dispatches of this goal that ended failed on the same key; at orchestration.escalation.debugLoopThreshold the
+// failures = earlier dispatches of this goal that failed on the same target (host failure, or the check after them still fails); at orchestration.escalation.debugLoopThreshold the
 // tier rises exactly one rung (cap smart) via the router's own computeEscalation, with the recorded reason.
-async function assignmentLane(projectRoot, text, requestedModel, config, failures = 0, subagentType = '') {
+async function assignmentLane(projectRoot, text, requestedModel, config, failures = 0, subagentType = '', check = '') {
   const l = await baseAssignmentLane(projectRoot, text, requestedModel, config, subagentType);
   if (!l || !failures) return l;
   try {
     const { computeEscalation } = await import(pathToFileURL(path.join(HERE, '..', '..', 'index', 'route-task.mjs')).href);
     const e = computeEscalation({ modelTier: l.tier, repeatCount: failures, config, targetFile: null });
-    if (e && e.escalatedTier !== l.tier) return { ...l, tier: e.escalatedTier, escalatedFrom: l.tier, effort: e.escalatedTier === 'smart' ? 'high' : l.effort, reason: `escalated: ${e.escalationReason.replace(/ file=null$/, '')} failed=${failures}${l.reason ? `; ${l.reason}` : ''}` };
+    if (e && e.escalatedTier !== l.tier) return { ...l, tier: e.escalatedTier, escalatedFrom: l.tier, effort: e.escalatedTier === 'smart' ? 'high' : l.effort, reason: `escalated: ${e.escalationReason.replace(/ file=null$/, '')} failed=${failures}${check ? ` check=${check.replace(/\s+/g, ' ').slice(0, 40)}` : ''}${l.reason ? `; ${l.reason}` : ''}` };
   } catch { /* keep the base lane */ }
   return l;
 }
@@ -407,11 +427,17 @@ export function assignmentDepthCues(text) {
   return { ambiguity: AMBIGUITY_CUE_RE.test(t) && !SETTLED_CUE_RE.test(t), crossModule: CROSS_MODULE_CUE_RE.test(t) };
 }
 const WRITE_LANES = new Set(['tiny-fix', 'local-fix', 'local-build', 'shared-edit']);
-// The role bounds the lane: a reviewer reviews, an implementer builds or fixes and the read-only explorer never writes, whatever
-// error, fix or build words the brief quotes. Only the lane moves; risk and depth still set tier and effort.
+// The role bounds the lane: a reviewer reviews, an implementer builds or fixes, a debugger looks for a cause and the
+// read-only explorer never writes, whatever error, fix or build words the brief quotes. Only the lane moves; risk and
+// depth still set tier and effort.
 function roleLane(subagentType, mode, text) {
   if (subagentType === 'code-reviewer') return 'review-release';
-  if (subagentType === 'feature-implementer' && mode === 'find-cause') return /\b(?:fix(?:es|ed|ing)?|repair|bug)\b/i.test(text) ? 'local-fix' : 'local-build';
+  if (subagentType === 'feature-implementer' && ['find-cause', 'local-fix', 'informational'].includes(mode)) {
+    // Failure words alone ("the run fails while siblings are absent") make a fix only when the router already read one.
+    const fix = mode === 'local-fix' ? /\b(?:fix(?:es|ed|ing)?|repair\w*|bugs?|fails|failing|failed|broken|regressions?)\b/i : /\b(?:fix(?:es|ed|ing)?|repair\w*|bugs?)\b/i;
+    return fix.test(text) ? 'local-fix' : 'local-build';
+  }
+  if (subagentType === 'bug-debugger' && mode === 'informational') return 'find-cause';
   if (subagentType === 'Explore' && WRITE_LANES.has(mode)) return 'map-impact';
   return mode;
 }
@@ -623,7 +649,11 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const text = it.text;
       const model = it.model || str(input.model);
       const akey = assignmentKey(text);
-      const failures = (goalStatus(projectRoot, missionId, sessionKey)?.dispatches || []).filter((d) => d.status === 'failed' && d.key === akey).length;
+      const earlier = goalStatus(projectRoot, missionId, sessionKey)?.dispatches || [];
+      const dFiles = declaredFiles(batch ? p : input, it.text);
+      const redo = dFiles.length && earlier.some((d) => d.status === 'completed' && (d.files || []).some((f) => dFiles.includes(f)));
+      const unfixed = redo ? failedFixAttempts(earlier, dFiles, await recordedChecks(projectRoot, missionId, payload)) : { count: 0, check: '' };
+      const failures = earlier.filter((d) => d.status === 'failed' && d.key === akey).length + unfixed.count;
       let bound = {}; let derived = null;
       try {
         const gr = await loadGraph({ projectRoot, missionId });
@@ -643,7 +673,7 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
         const enx = named ? englishExcerpts(projectRoot, missionId, gr, named) : '';
         if (enx) advisory = { additionalContext: advisory ? `${advisory.additionalContext}\n${enx}` : enx };
       } catch { /* dispatch is recorded without a task binding */ }
-      let l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures, it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : ''));
+      let l = await applyRouteEscalation(projectRoot, payload, cfg, await assignmentLane(projectRoot, text, model, cfg, failures, it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : '', unfixed.check));
       // V5-05 runtime fallback: worker route only (the Director is never rerouted); provenance goes on the dispatch event.
       let observed = null;
       try { observed = observedUnavailable(readEventsOfKinds(projectRoot, missionId, ['route.unavailable', 'route.available'])); } catch { /* static config only */ }
@@ -656,7 +686,6 @@ export async function dispatchStep({ projectRoot, payload, config, managedSettin
       const agentRule = payload.hook_event_name === 'PreToolUse' ? agentPermissionRule(projectRoot, managedSettings) : 'ask';
       const plan = !wr.blocked && l?.tier ? planModelApplication({ engine, tier: l.tier, fromTier, requestedTier: l.requestedTier, explicitModel: model, permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1 }) : null;
       const effortPlan = wr.blocked ? null : planEffortApplication({ engine, effort: l?.effort, callerEffort: str(p.effort || input.effort), subagentType: str(input.subagent_type), hostVersion: engine === 'claude' && l?.effort === 'high' ? claudeHostVersion(payload) : '', permissionMode: str(payload.permission_mode), permissionRule: agentRule, batch: Boolean(batch) || parts.length !== 1 });
-      const dFiles = declaredFiles(batch ? p : input, it.text);
       res = await dispatchStart({ projectRoot, missionId, sessionKey, engine, toolUseId: ids[i], description: it.description, subagentType: it.known ? (it.agent || str(input.subagent_type) || str(input.agent)) : 'unknown-shape', model, background: it.background, cap, lane: l?.lane, tier: l?.tier, effort: l?.effort, reason: l?.reason, requestedTier: l?.requestedTier, key: akey, escalatedFrom: l?.escalatedFrom, routeFallback, routeBlocked, heavy: classifyHeavy(text), heavyCap: resolveHeavyCap(cfg), criticalFreeMb: resolveCriticalFreeMb(cfg), memoryProbe: availableMemory, files: dFiles, worktree: launchDir(payload), isolated: isolatedWorktreeOf({ projectRoot, sessionKey, cwd: launchDir(payload) }) || (dFiles.length ? namedWorktreeOf({ projectRoot, sessionKey, text: it.text }) : null), parentAgent: str(payload.agent_id) || null, capBound, userOwnedDirty: userDirtyFiles(projectRoot, dFiles), pathProblems: declaredPathProblems(projectRoot, dFiles), resources: {}, director: resolveDirectorBinding(cfg), modelApplied: plan, effortApplied: effortPlan, nativeGoal: nativeGoalProbe(engine, payload), invalidConfig: badConfig.length ? badConfig : null, packet: assignmentPacket({ supplied: { anchors: p.ukit_anchors || input.ukit_anchors, playbook: p.ukit_playbook || input.ukit_playbook, proof: p.ukit_proof || input.ukit_proof }, derived }), ...bound });
       if (res?.ok && res.pathProblems?.length) {
         const msg = `[paths] declared write target(s) outside the project or escaping it through a symlink: ${res.pathProblems.map((x) => `${x.file} (${x.problem})`).join(', ')}. They are not owned by this worker's project scope; confirm them with the owner before writing.`;

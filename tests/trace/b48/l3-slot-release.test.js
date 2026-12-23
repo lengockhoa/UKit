@@ -91,5 +91,8 @@ describe('freed worker slots', () => {
     await go(3, 'Explore', 'Build a list of every mismatch between docs/spec.md and src/m2.js and implement nothing else.'); await go(4, 'bug-debugger', 'Find the root cause of the crash in src/a.js.');
     expect(lanes[1]).toBe('local-build'); expect(['local-fix', 'tiny-fix']).toContain(lanes[2]);
     expect(['map-impact', 'informational', 'find-cause']).toContain(lanes[3]); expect(lanes[4]).toBe('find-cause');
+    await go(5, 'feature-implementer', 'Create src/m2.js with the two exported functions docs/spec.md lists, then run its own check.');
+    await go(6, 'bug-debugger', 'Read src/window.js and explain why the last page is empty. Do not edit any file.');
+    expect(lanes[5]).toBe('local-build'); expect(lanes[6]).toBe('find-cause');
   });
 });

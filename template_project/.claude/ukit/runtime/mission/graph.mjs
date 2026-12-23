@@ -22,7 +22,7 @@
 //     binds mission+task+job+worktree+issued task revision+candidate+file hashes; foreign missionId/taskId rejected
 //     (g.lastRejection='foreign-mission'|'foreign-task', persisted as ac.rejected[] with the true origin); same kind+ref twice credits once
 //        AC -> verified; task -> verified once all its ACs are verified.
-//   readySet() -> task[]   topological: pending/ready/invalidated, all DEPENDS_ON deps verified, no BLOCKS from unverified tasks, no blocker.
+//   readySet() -> task[]   critical path first, topological: pending/ready/invalidated, all DEPENDS_ON deps verified, no BLOCKS from unverified tasks, no blocker.
 //   invalidateByPaths(paths) -> taskIds   only verified/done_unverified tasks whose paths overlap are invalidated (their ACs go stale).
 //   isComplete() -> {complete, missing:[reqId]}  every active (active|conflict, non-question) requirement has >=1 AC and all ACs verified.
 //   bindTaskInstance(taskInstanceId, taskId) / getBinding(id) ; setBlocker(taskId,{code,reason,deniedOps[]}) / clearBlocker(taskId)
@@ -350,9 +350,23 @@ export function createGraph(snap) {
           if (e.type === 'BLOCKS') (blockedBy.get(e.to) || blockedBy.set(e.to, []).get(e.to)).push(e.from);
         }
         const done = (id) => s.tasks[id]?.status === 'verified' || s.tasks[id]?.status === 'cancelled' || !s.tasks[id];
+        // Critical path first: the ready task with the longest chain of open tasks waiting behind it; ties keep plan order.
+        const waiting = new Map();
+        const wait = (first, next) => { if (!done(next)) (waiting.get(first) || waiting.set(first, new Set()).get(first)).add(next); };
+        for (const [id, list] of deps) for (const d of list) wait(d, id);
+        for (const [id, list] of blockedBy) for (const b of list) wait(b, id);
+        const memo = new Map();
+        const chain = (id) => {
+          if (memo.has(id)) return memo.get(id);
+          memo.set(id, 0); // a cycle counts as no further chain
+          let n = 0;
+          for (const next of waiting.get(id) || []) n = Math.max(n, 1 + chain(next));
+          memo.set(id, n);
+          return n;
+        };
         return Object.values(s.tasks).filter((t) => READY_FROM.has(t.status) && !s.blockers[t.id]
           && (deps.get(t.id) || []).every(done) && (blockedBy.get(t.id) || []).every(done))
-          .sort((a, b) => num(a.id) - num(b.id));
+          .sort((a, b) => chain(b.id) - chain(a.id) || num(a.id) - num(b.id));
       } catch { return []; }
     },
     isComplete() {
