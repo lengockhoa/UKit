@@ -607,7 +607,13 @@
     "r592": "test:tests/trace/b48/l5-continue.test.js#V5-16:176 the prebuilt matrix: manifest, installation per target and p",
     "r593": "test:tests/trace/b48/l5-continue.test.js#V5-13:219 V5-16:219 the cleanup, the native tests, their harness and the batch s",
     "r594": "test:tests/trace/b48/l5-reassess.test.js#V5-16:112 the change chosen for end-to-end hotspot profiling is named for reassessment",
-    "r595": "test:tests/trace/b48/l5-reassess.test.js#a lifted exclusion, a dropped gate and an added effect widen authority"
+    "r595": "test:tests/trace/b48/l5-reassess.test.js#a lifted exclusion, a dropped gate and an added effect widen authority",
+    "r596": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-13:424 V5-16:423 the installed native stripper",
+    "r597": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-16:347 the changed caller",
+    "r598": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-16:347 cleanup",
+    "r599": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-13:424 V5-16:347 V5-16:423 the effect",
+    "r600": "doc:docs/release/evidence/v5-b48-l5-rust-replacement.json",
+    "r601": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-16:423 every way"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -956,7 +962,7 @@
     {"id":"344","textSha":"d59cfe1b1864b27e","status":"done","evidence":["r156"],"gap":""},
     {"id":"345","textSha":"cdcc88b20d38f870","status":"done","evidence":["r56"],"gap":""},
     {"id":"346","textSha":"b0bd7150dabe1a0d","status":"done","evidence":["r531","r210","r211","r214","r215","r213"],"gap":""},
-    {"id":"347","textSha":"24d5903b410a1cc4","status":"partial","evidence":["r224","r374","r359"],"gap":"Strict re-audit (b48) reopened: A27 outputs with a before/after measurement for the caller actually rewired, plus proof that the superseded code was removed."},
+    {"id":"347","textSha":"24d5903b410a1cc4","status":"done","evidence":["r596","r597","r598","r599","r600","r224","r374","r359"],"gap":""},
     {"id":"348","textSha":"84ecef62cd76b426","status":"done","evidence":["r540","r224","r375","r359"],"gap":""},
     {"id":"349","textSha":"dc61a5b6c9e6ba87","status":"partial","evidence":["r224","r376","r359"],"gap":"Strict re-audit (b48) reopened: Link the proof to the canonical-transition requirement it establishes, with a check that fails on a wrong link or a dropped remaining dependency."},
     {"id":"350","textSha":"f56fa4ba70e1829c","status":"done","evidence":["r533","r73","r253"],"gap":""},
@@ -1032,7 +1038,7 @@
     {"id":"420","textSha":"0f64a623e2d20084","status":"done","evidence":["r496","r224","r414","r401"],"gap":""},
     {"id":"421","textSha":"6aa501b66329e419","status":"done","evidence":["r224","r415","r401"],"gap":""},
     {"id":"422","textSha":"54f1a765c0dfc414","status":"done","evidence":["r171","r172","r173"],"gap":""},
-    {"id":"423","textSha":"2ab7fdd68cc11965","status":"partial","evidence":["r471","r454"],"gap":"Strict re-audit (b48) reopened: Timed JS-versus-native strip with zero mismatches (scripts/native/bench-strip.mjs) through its shipped index-build caller."},
+    {"id":"423","textSha":"2ab7fdd68cc11965","status":"done","evidence":["r596","r601","r599","r600","r471","r454"],"gap":""},
     {"id":"424","textSha":"15388996bf18f200","status":"done","evidence":["r174","r175"],"gap":""},
     {"id":"425","textSha":"21c16b62c7157c9e","status":"partial","evidence":[],"gap":"A33/A34 are memory/update cases; no native packaging update run for native artifact"},
     {"id":"426","textSha":"d8d758fc3150c33e","status":"partial","evidence":["r70"],"gap":"Final candidate integrity is checked by the manifest parity test for shipped prebuilds only"},

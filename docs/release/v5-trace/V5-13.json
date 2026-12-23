@@ -627,7 +627,11 @@
     "r613": "test:tests/trace/b48/l5-duplicates.test.js#V5-13:047 real shipped functions are grouped as duplicates by what the",
     "r614": "test:tests/trace/b48/l5-reassess.test.js#V5-13:051 the change chosen for caller and ownership inventory is named for reassessment",
     "r615": "test:tests/trace/b48/l5-reassess.test.js#V5-13:112 the change chosen for managed retirement and migration is named for reassessment",
-    "r616": "test:tests/trace/b48/l5-reassess.test.js#a lifted exclusion, a dropped gate and an added effect widen authority"
+    "r616": "test:tests/trace/b48/l5-reassess.test.js#a lifted exclusion, a dropped gate and an added effect widen authority",
+    "r617": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-13:424 V5-16:423 the installed native stripper",
+    "r618": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-16:423 every way",
+    "r619": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-13:424 V5-16:347 V5-16:423 the effect",
+    "r620": "doc:docs/release/evidence/v5-b48-l5-rust-replacement.json"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -1053,7 +1057,7 @@
     {"id":"421","textSha":"cb098a5cc065df1b","status":"partial","evidence":["r469","r414"],"gap":"Strict re-audit (b48) reopened: Final Lean candidate evidence: actual duplicate owners consolidated, retired files removed by `ukit update`, full test-batches.mjs PASS and yarn release:verify on that candidate."},
     {"id":"422","textSha":"7cb07bda94840849","status":"done","evidence":["r592","r589","r591","r152"],"gap":""},
     {"id":"423","textSha":"2661964a37240d09","status":"done","evidence":["r581"],"gap":""},
-    {"id":"424","textSha":"dc8f2b6e4989c9b2","status":"partial","evidence":["r470","r414"],"gap":"Strict re-audit (b48) reopened: lane6-tradeoffs-a.test.js:263 exercises parity and measured effect after chooseApproach picks native, but shipped decide() said keep-js; A27 text not located."},
+    {"id":"424","textSha":"dc8f2b6e4989c9b2","status":"done","evidence":["r617","r618","r619","r620","r470","r414"],"gap":""},
     {"id":"425","textSha":"568c0804ac73d7a5","status":"done","evidence":["r140"],"gap":""},
     {"id":"426","textSha":"d145611a54271357","status":"partial","evidence":["r93"],"gap":"packed-artifact tests exist; no verification of the exact final delivered artifact for this row"},
     {"id":"427","textSha":"3d21a59ffdad06c2","status":"partial","evidence":["r471","r414"],"gap":"Strict re-audit (b48) reopened: Closure tied to distinct-coverage evidence plus APPROVED review, release:verify PASS and verify-release.mjs --post-publish parity for the delivered candidate."},
