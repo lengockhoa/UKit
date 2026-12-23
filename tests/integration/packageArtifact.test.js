@@ -532,7 +532,9 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   Measured 12,567,680. Raised once 12,560,000 -> 12,600,000; packed ceiling unchanged.
     // 2026-12-22: the repo-only measured comparator stopped shipping (no installed module loads it). Raised once
     //   12,600,000 -> 12,700,000 with 5.2.79; packed ceiling unchanged.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_700_000);
+    // 2026-12-24 5.2.85: ~37 KB of new shipped runtime (caller of the native test execution, kept reverse-dependency graph,
+    //   typed evidence keys). Measured 12,736,704. Raised once 12,700,000 -> 12,800,000; packed ceiling unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_800_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
