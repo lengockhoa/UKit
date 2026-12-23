@@ -179220,7 +179220,7 @@
    "to": 87,
    "status": "done",
    "refs": [
-    "test:tests/audit/mirrorPayload.test.js#route-catalog.mjs is byte-identical to src/index/routeCatalog.js",
+    "test:tests/audit/mirrorPayload.test.js#route-catalog.mjs is the one implementation: src/index/routeCatalog.js",
     "test:tests/audit/w44TwinParity.test.js#the package ships the canonical modules"
    ],
    "gap": "",
@@ -180717,7 +180717,7 @@
    "to": 245,
    "status": "partial",
    "refs": [
-    "test:tests/audit/mirrorPayload.test.js#route-catalog.mjs is byte-identical to src/index/routeCatalog.js"
+    "test:tests/audit/mirrorPayload.test.js#route-catalog.mjs is the one implementation: src/index/routeCatalog.js"
    ],
    "gap": "route-catalog byte parity shows one mirror pair; no test identifies a managed duplicate and shows equivalent behavior beyond that file",
    "source": "UKit-v5-ALL-PROMPTS.txt#L6063-6562"

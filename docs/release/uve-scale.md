@@ -115,3 +115,48 @@ The gain does not come from faster arithmetic: a single impact query takes 94 ms
 repository. It comes from what the engine allows: only the native program may decide that a test can be left out or an earlier pass be
 used again. Without it every change runs every test. A first run and a change of the shared core gain nothing. The machine was busier
 during the runs with the program (load 88) than during the runs without it (load 37), so the difference is not made by the load.
+
+## Ranking on observed failures (offline, 2026-12-23)
+
+The study above used a stand-in label. This one runs the tests. For each commit of commander.js that changed code and tests, all tests
+ran on the code of the commit and again on the code before it; a test file that passed on the first and failed on the second is an
+observed failure. Of 700 commits, 94 commits gave one. A model for a commit is fitted only on earlier commits.
+
+| order | mean APFD |
+|---|---|
+| alphabetical | 0.62 |
+| the order UKit ships | 0.66 |
+| learned (two features) | 0.74 |
+
+The gain is 0.08 (95 % interval 0.03 to 0.14); the learned order was better on 44 commits and worse on 39. Limits: one repository,
+small test files, and failures that the commit itself repaired. The product does not use the learned order.
+Raw data: `docs/release/evidence/v5-b48-l7-verified-outcomes.json`; script: `scripts/bench/uve-verified-outcomes.mjs`.
+
+## Large projects on hosted runners
+
+Raw data: `docs/release/evidence/v5-b48-l2-scale-hosted.json` (CI run 51343498030, `scripts/bench/uve-scale-shipped.mjs`). Hosted Linux
+machines with 4 cores and 16 GB that did nothing else. Seconds from the edit to the verdict, index update included, one run per cell:
+
+| Cases | First run of everything | Nothing changed | Change of an isolated file | Change inside a module | Change of the shared core |
+|---|---|---|---|---|---|
+| 27,641 | 6.8 min | 2.3 | 5.7 | 8.8 | 6.8 min |
+| 55,266 | 14.5 min | 4.7 | 9.2 | 32.0 | 14.5 min |
+| 110,516 | 22.7 min | 6.7 | 12.1 | 12.0 | planned only |
+
+Larger stress case: 165,766 cases in 7,505 files, planned only. A full index takes 12.1 s, an update after one edit at most 1.9 s (10.4 s
+when a test file is added), a plan 5.3 to 6.4 s with at most 594 MB. It had no earlier run, so every test stayed required.
+
+## Speed targets
+
+These are engineering targets, not guarantees. How long a change takes depends on how many tests it really affects, on what the tests do
+and on the machine. No target is reached by leaving out a required test.
+
+| Target | Measured | Met |
+|---|---|---|
+| Narrow change, warm project: 15 to 60 seconds | 2.5 to 19.9 s at six sizes from 1,121 to 110,516 cases | yes |
+| Change inside a module: 1 to 3 minutes | 9.0 to 59.7 s up to 11,066 cases, 8.8 to 32.0 s from 27,641 to 110,516 | yes |
+| Broader change: 3 to 10 minutes where the hardware allows it | shared core, nearly every test: 28.8 s to 4.3 min up to 11,066 cases, 6.8 min at 27,641 | yes, up to 27,641 cases |
+| The same at 55,266 cases | 14.5 min on 4 cores; the tests alone need 40.4 minutes of processor time, so 4 cores cannot finish them in 10 | no |
+| Release verification of UKit: under 10 minutes | not measured here; it is timed at the final release candidate | open |
+
+In UKit's own repository a change to one source file still selects nearly every test, so the first three rows do not describe it.

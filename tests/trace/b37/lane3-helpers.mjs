@@ -141,7 +141,7 @@ export const TASK_ROUTING_PATH = path.join(ROOT, 'src', 'index', 'taskRouting.js
 export const CORPUS_PATH = path.join(ROOT, 'tests', 'fixtures', 'v3RouteCorpus.js');
 
 // The managed catalog ids, read from the real src catalog (never a hand-picked subset).
-export const managedCatalogIds = () => fs.readFileSync(ROUTE_CATALOG_PATH, 'utf8').match(/id: '([^']+)'/g)
+export const managedCatalogIds = () => fs.readFileSync(ROUTE_CATALOG_TWIN_PATH, 'utf8').match(/id: '([^']+)'/g)
   ?.map((m) => m.slice(5, -1)).filter(Boolean) ?? [];
 
 // A disposable fixture project with EVERY managed skill copied in (so activation is gated only

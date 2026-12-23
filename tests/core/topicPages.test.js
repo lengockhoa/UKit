@@ -169,13 +169,13 @@ describe('topic pages', () => {
     expect((await checkTopics(root, { scan: (t) => ({ labels: t.includes('SECRETMARK') ? ['x'] : [] }) })).violations.some((v) => v.code === 'secret-detected')).toBe(true);
   });
 
-  it('shipped mirror is byte-identical and imports only node: builtins', async () => {
+  it('the runtime file is the one implementation (src only re-exports it) and imports only node: builtins', async () => {
     const [a, b] = await Promise.all([
       fs.readFile(path.join(REPO, 'src/core/memory/topicPages.js'), 'utf8'),
       fs.readFile(path.join(REPO, 'template_project/.claude/ukit/runtime/memory-topics.mjs'), 'utf8'),
     ]);
-    expect(b).toBe(a);
-    expect([...a.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]).every((s) => s.startsWith('node:'))).toBe(true);
+    expect(a.replace(/^\/\/.*\n/gm, '')).toBe("export * from '../../../template_project/.claude/ukit/runtime/memory-topics.mjs';\n");
+    expect([...b.matchAll(/^import .* from '([^']+)'/gm)].map((m) => m[1]).every((s) => s.startsWith('node:'))).toBe(true);
   });
 
   it('recall flag: default on, config and env switch it off', () => {

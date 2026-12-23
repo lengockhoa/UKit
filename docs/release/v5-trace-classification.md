@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **353** (partial 353, open 0).
+Tổng mục chưa xong: **348** (partial 348, open 0).
 
 ## Nhóm
 
@@ -13,18 +13,18 @@ Tổng mục chưa xong: **353** (partial 353, open 0).
 | owner | 3 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
 | report | 116 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
-| test | 12 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
+| test | 11 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
 | live | 89 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 28 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| measure | 25 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 105 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 104 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| UVE | 2 | 0 | 0 | 4 | 11 | 10 | 0 | 20 | 47 |
-| UVE-P2 | 0 | 22 | 0 | 1 | 19 | 7 | 0 | 32 | 81 |
+| UVE | 2 | 0 | 0 | 3 | 11 | 9 | 0 | 20 | 45 |
+| UVE-P2 | 0 | 22 | 0 | 1 | 19 | 5 | 0 | 31 | 78 |
 | V5-01 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 3 | 7 |
 | V5-02 | 0 | 0 | 0 | 0 | 2 | 3 | 0 | 2 | 7 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
@@ -75,7 +75,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-11 · Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the cost scenario of docs/release
 - … 18 lý do khác, 18 mục
 
-### test — 12 mục, 12 lý do khác nhau
+### test — 11 mục, 11 lý do khác nhau
 
 - 1 · UVE · Callers use one engine inside this repository. Not shown: a run of a project from a N.N.x installation to the current one in which every UKi
 - 1 · V5-04 · config cap resolved; actual host/provider limits and resource bounds not resolved at admission
@@ -88,7 +88,6 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE-P2 · The environment check reports and rebuilds single parts on request; rebuilding a whole release environment without manual steps is not shown
 - 1 · UVE · The evaluation of existing designs is recorded in docs/release/uve-isolation.md (N-N-N), written after the code it judges. Only the native s
 - 1 · UVE · The kernel fills the lanes with the longest file first and keeps priorities and limits (UVE:N). No test depends on another test, so there is
-- 1 · UVE · The rank study (vN-bN-lN-rank-study.json) trains on the git history only, in order. Its label is "…", a stand-in for a caught regression; no
 
 ### live — 89 mục, 59 lý do khác nhau
 
@@ -109,9 +108,8 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-11 · Claims are bound to requirements and scenarios (VN-N:N), but the outcome of the slice includes the npm release of the final integrated versi
 - … 44 lý do khác, 44 mục
 
-### measure — 28 mục, 28 lý do khác nhau
+### measure — 25 mục, 25 lý do khác nhau
 
-- 1 · UVE-P2 · A rule on how to present the targets; the targets LN-LN are not all measured at the final candidate.
 - 1 · UVE-P2 · Measured at eNaN (median N ms of N samples on a loaded machine), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the re
 - 1 · UVE-P2 · Measured at eNaN (N files, N cases, N files not readable), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the release 
 - 1 · V5-02 · Measured live in vN-bN-lN-delivery: the candidate had a median of N.N s against N.N s for N.N.N, ratio N.N, over the limit of N.N set before
@@ -119,16 +117,17 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · No recorded comparison of features and integrations before and after the security changes on the final candidate.
 - 1 · UVE · No recorded comparison of product functions before and after the security changes on the final candidate.
 - 1 · V5-10 · no report test states before/after measurements
-- 1 · UVE · No stress size above the listed ones was measured with the shipped commands. Needed: uve-scale-run.mjs with a size above N,N on a machine wh
-- 1 · UVE-P2 · Not met on the measured machine, which was loaded: the shared-core run took about N minutes at N,N cases, but the full run took N minutes at
 - 1 · V5-19 · Overhead was measured on a package of a lane commit. Rerun scripts/eNe/vN-bN-telemetry-journey.mjs --only overhead on the integrated master 
 - 1 · UVE · Peak memory, processes, disk and CPU are measured for synthetic projects only, not for a release verification.
 - 1 · V5-16 · Strict re-audit (bN) reopened: A whole-suite test-batches run with elapsed time, peak RAM and warm/cold comparison.
 - 1 · V5-04 · Strict re-audit (bN) reopened: Comparison of real alternative cancel/fence/restore primitives in goal.mjs with repeated samples and a record
 - 1 · V5-04 · Strict re-audit (bN) reopened: Fair measured comparison of shipped write-ownership primitives in goal.mjs/schedule.mjs with identical owner 
-- … 13 lý do khác, 13 mục
+- 1 · V5-13 · Strict re-audit (bN) reopened: Measure an equivalent full suite before and after with time and resources showing lower overhead.
+- 1 · V5-13 · Strict re-audit (bN) reopened: Run the candidate's whole suite through test-batches.mjs run against a baseline configuration, with equal inv
+- 1 · UVE · The capability is not complete: open UVE rows remain, measured improvement comes from one busy or single host, not every platform has instal
+- … 10 lý do khác, 10 mục
 
-### unclassified — 105 mục, 65 lý do khác nhau
+### unclassified — 104 mục, 64 lý do khác nhau
 
 - 17 · V5-01, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
@@ -145,5 +144,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · Can only be shown on the published package (final list).
 - 1 · UVE-P2 · Checked with planted faults in generated projects only (N comparisons, N detected, none missed); the corpus on the UKit repository itself wa
 - 1 · V5-07 · Close-check binds requirements to evidence generally; no VN-N outcome record binding each claim to evidence
-- … 50 lý do khác, 50 mục
+- … 49 lý do khác, 49 mục
 

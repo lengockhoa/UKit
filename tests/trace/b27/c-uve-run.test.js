@@ -3,6 +3,7 @@
 // reuse and its integrity/schema recovery, and the evidence key binding. Cases: 4
 import fs from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
+import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
 import { repo, T } from './_uve-fixture.js';
 
 const repos = [];
@@ -76,15 +77,16 @@ describe('b27 lane C: UVE run verdicts and evidence', () => {
     expect(third.body.plan.files['tests/b.test.js'].key).not.toBe(keyB1); // runner config is part of the environment fingerprint
   });
 
-  it('[V5-10:320] the dirty source reaches only its dependent file: the other file is not marked as affected by that source (native index unavailable here, so it stays conservatively required)', async () => {
+  it('[V5-10:320] the dirty source reaches only its dependent file: the other file is not marked as affected by that source, and without the native program both run', async () => {
     const p = await mk();
     await touch(p);
-    const r = await p.json(['plan', '--changed'], { UKIT_NATIVE: '0' });
+    const r = await p.json(['plan', '--changed'], { UKIT_NATIVE_BIN: resolveHostBinary() });
     const a = r.body.plan.files['tests/a.test.js'];
     const b = r.body.plan.files['tests/b.test.js'];
     expect(a.reasons.join('\n')).toContain('src/v.js'); // the dependent is linked to the changed source
     expect(b.jsHint).toBe('unaffected'); // the other file has no path to the changed source
     expect(b.reasons.join('\n')).toContain('no import path to changed file(s) src/v.js');
-    expect(b.status).toBe('required'); // never skipped without native proof
+    const off = (await p.json(['plan', '--changed'], { UKIT_NATIVE: '0' })).body.plan.files; // never skipped without native proof
+    expect(Object.values(off).map((f) => f.status)).toEqual(['required', 'required']);
   });
 });

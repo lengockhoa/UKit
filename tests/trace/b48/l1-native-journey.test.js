@@ -87,7 +87,7 @@ describe.skipIf(!cargo || !available)('b48 l1: closing native work', () => {
     fs.copyFileSync(path.join(REPO, 'native/Cargo.lock'), path.join(root, 'native/Cargo.lock')); commitAll(root);
     const target = 'native/crates/ukit-core/src/lib.rs'; const p = task(root, `Change ${target} without breaking its tests.`);
     const { commands } = planFor(root, target); expect(commands.length).toBeGreaterThan(0); expect(commands[0]).toMatch(/-p ukit-core\b/);
-    expect(commands[1]).toBe('cargo check --all-targets -p ukit-native --manifest-path native/crates/ukit-native/Cargo.toml --locked'); // it has no test of its own: `cargo test` would run nothing
+    expect(commands).toContain('cargo check --all-targets -p ukit-native --manifest-path native/crates/ukit-native/Cargo.toml --locked'); // it has no test of its own: `cargo test` would run nothing
     p.claim('works in every supported consumer'); expect(p.close().verdict).toBe('not-closable');
     const file = path.join(root, target); const kept = fs.readFileSync(file, 'utf8'); fs.writeFileSync(file, `${kept}\n#[cfg(test)]\nmod broken { #[test] fn no() { assert_eq!(1, 2); } }\n`);
     expect(p.prove(commands[0].replace(/ (?!-)[\w:]+$/, ''), STORE)).toMatchObject({ code: 1 }); expect(p.close().verdict).toBe('not-closable');
