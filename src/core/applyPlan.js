@@ -54,6 +54,9 @@ export function isTccProtectedPath(filePath) {
 export const BACKUP_MAX_FILES = 100;
 export const BACKUP_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 export const BACKUP_SCAN_LIMIT = 5000;
+// The only copy of an owner's edit is not evicted by the count cap: one upgrade writes more than BACKUP_MAX_FILES backups of
+// UKit's own content, and the next install would then drop the owner's copy at random. The age bound still applies to it.
+export const OWNER_BACKUP_SUFFIX = '.edited.bak';
 
 async function collectBackupFiles(dir, out, budget) {
   let entries;
@@ -94,7 +97,7 @@ export async function pruneOldBackups(backupRoot, {
   let removed = 0;
   for (let i = 0; i < files.length; i += 1) {
     const file = files[i];
-    const overCount = i >= maxFiles;
+    const overCount = i >= maxFiles && !file.path.endsWith(OWNER_BACKUP_SUFFIX);
     const overAge = now - file.mtimeMs > maxAgeMs;
     if (!overCount && !overAge) continue;
     if (protect.has(path.resolve(file.path))) continue; // same-run backup — never prune
@@ -223,14 +226,14 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot, r
     ) {
       const relPath = path.relative(projectRoot, entry.targetPath);
       const timestamp = Date.now();
-      const backupPath = path.join(backupRoot, `${relPath}.${timestamp}.bak`);
+      // Owner-edited = the bytes on disk differ from what UKit last recorded for this file (no record: cannot prove untouched, so
+      // it counts as edited). Reported separately and in full; an unedited upgrade replacement is only summarised.
+      const existing = entry.existingContent;
+      const recorded = recordedManagedHashes?.get(entry.targetPath);
+      const ownerEdited = existing == null || !recorded || sha256Hex(Buffer.isBuffer(existing) ? existing : Buffer.from(String(existing), 'utf8')) !== recorded;
+      const backupPath = path.join(backupRoot, `${relPath}.${timestamp}${ownerEdited ? OWNER_BACKUP_SUFFIX : '.bak'}`);
       try {
         await copyFileSafe(entry.targetPath, backupPath);
-        // Owner-edited = the bytes on disk differ from what UKit last recorded for this file (no record: cannot prove untouched, so
-        // it counts as edited). Reported separately and in full; an unedited upgrade replacement is only summarised.
-        const existing = entry.existingContent;
-        const recorded = recordedManagedHashes?.get(entry.targetPath);
-        const ownerEdited = existing == null || !recorded || sha256Hex(Buffer.isBuffer(existing) ? existing : Buffer.from(String(existing), 'utf8')) !== recorded;
         replaced.push({ file: relPath.split(path.sep).join('/'), backup: backupPath, ownerEdited });
       } catch (backupError) {
         if (backupError.code === 'EPERM' || backupError.code === 'EACCES') {
