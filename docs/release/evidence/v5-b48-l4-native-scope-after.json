@@ -1,0 +1,246 @@
+{
+ "kind": "ukit-v5-b48-l4-index-after",
+ "command": "node tests/trace/b48/l4-index-after.mjs 7 7584cdefb4a6e73e79ead38a6c9841f5010813a9 <out>",
+ "before": {
+  "commit": "7584cdefb4a6e73e79ead38a6c9841f5010813a9",
+  "sha256": "ce0563becd27757f9070d10bccf99a9f6b090b05f1245d562937eeff43bcc1af"
+ },
+ "after": {
+  "sha256": "77beddf1687ef0a68d1bacd7277dc442d7c727b7c2f1d95216af965bda7116ad"
+ },
+ "host": {
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "cpus": 10
+ },
+ "startedAt": "2026-12-23T11:08:43.608Z",
+ "samples": [
+  {
+   "round": 0,
+   "arm": "before",
+   "wallMs": 8414,
+   "load": 35.4,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 0,
+   "arm": "after",
+   "wallMs": 6624,
+   "load": 42.2,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 0,
+   "arm": "after-js",
+   "wallMs": 11159,
+   "load": 46.4,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 1,
+   "arm": "after",
+   "wallMs": 7831,
+   "load": 51.9,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 1,
+   "arm": "after-js",
+   "wallMs": 11227,
+   "load": 57.6,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 1,
+   "arm": "before",
+   "wallMs": 9289,
+   "load": 59.6,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 2,
+   "arm": "after-js",
+   "wallMs": 11393,
+   "load": 60.5,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 2,
+   "arm": "before",
+   "wallMs": 11594,
+   "load": 71.9,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 2,
+   "arm": "after",
+   "wallMs": 10689,
+   "load": 74.4,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 3,
+   "arm": "before",
+   "wallMs": 11398,
+   "load": 79.4,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 3,
+   "arm": "after",
+   "wallMs": 9270,
+   "load": 79.7,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 3,
+   "arm": "after-js",
+   "wallMs": 12668,
+   "load": 85.9,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 4,
+   "arm": "after",
+   "wallMs": 6749,
+   "load": 86.2,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 4,
+   "arm": "after-js",
+   "wallMs": 12575,
+   "load": 84.3,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 4,
+   "arm": "before",
+   "wallMs": 10474,
+   "load": 83,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 5,
+   "arm": "after-js",
+   "wallMs": 9182,
+   "load": 79.9,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 5,
+   "arm": "before",
+   "wallMs": 8805,
+   "load": 79.1,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 5,
+   "arm": "after",
+   "wallMs": 5305,
+   "load": 75.1,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 6,
+   "arm": "before",
+   "wallMs": 5678,
+   "load": 73.1,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 6,
+   "arm": "after",
+   "wallMs": 5257,
+   "load": 68.3,
+   "index": "a3e98da8d860213e"
+  },
+  {
+   "round": 6,
+   "arm": "after-js",
+   "wallMs": 6542,
+   "load": 64.3,
+   "index": "a3e98da8d860213e"
+  }
+ ],
+ "profile": [
+  {
+   "name": "extractSymbols index-core.mjs",
+   "share": 0.217,
+   "self": 0.003
+  },
+  {
+   "name": "buildCodeIndexInner index-core.mjs",
+   "share": 0.189,
+   "self": 0.002
+  },
+  {
+   "name": "addMatches index-core.mjs",
+   "share": 0.153,
+   "self": 0.005
+  },
+  {
+   "name": "(garbage collector) ",
+   "share": 0.104,
+   "self": 0.104
+  },
+  {
+   "name": "buildEditGraph edit-graph.mjs",
+   "share": 0.102,
+   "self": 0.003
+  },
+  {
+   "name": "(idle) ",
+   "share": 0.091,
+   "self": 0.091
+  },
+  {
+   "name": "tokenCounts edit-graph.mjs",
+   "share": 0.09,
+   "self": 0.066
+  },
+  {
+   "name": "mentionCountsFor edit-graph.mjs",
+   "share": 0.083,
+   "self": 0.083
+  },
+  {
+   "name": "buildAnalogs index-core.mjs",
+   "share": 0.079,
+   "self": 0.001
+  },
+  {
+   "name": "extractFunctionCalls index-core.mjs",
+   "share": 0.067,
+   "self": 0.002
+  },
+  {
+   "name": "buildTestsMap index-core.mjs",
+   "share": 0.053,
+   "self": 0
+  },
+  {
+   "name": "extractFunctionBlocks index-core.mjs",
+   "share": 0.043,
+   "self": 0.001
+  }
+ ],
+ "finishedAt": "2026-12-23T11:12:30.871Z",
+ "result": {
+  "medianMs": {
+   "before": 9289,
+   "after": 6749
+  },
+  "ranges": {
+   "before": [
+    5678,
+    11594
+   ],
+   "after": [
+    5257,
+    10689
+   ],
+   "says": "no difference supported"
+  }
+ }
+}
