@@ -1,0 +1,11 @@
+{
+ "batch": 48,
+ "lane": 4,
+ "topic": "native-scope, repeated after a correction in the native program",
+ "writtenAt": "2026-12-24",
+ "writtenBefore": "the capture v5-b48-l4-native-scope-5.json; this file was committed first",
+ "rule": "v5-b48-l4-native-scope-4-expected.json, unchanged: arms, rounds, quiet condition, contract, margin and decision.",
+ "whyAgain": "The capture v5-b48-l4-native-scope-4.json ran to its end and failed: the times met the rule, the index did not. Every JavaScript sample had one index and every native sample another. The cause was older than this step: native cut a file time to whole milliseconds with integers, Node does it after rounding to a double, so a file written a few nanoseconds before a full millisecond (2 of 6,884 here) got a time that is 1 ms lower, and the digest of the file list changed. `discover` and `hash` now use the arithmetic of Node. Those are measured sources, and their change is the one reason the rule allows for a repetition.",
+ "knownThen": "The whole of v5-b48-l4-native-scope-4.json: ratio discover 0.955, strip 0.717, mentions 0.661; within 0.75 of the same round 1, 7 and 13 of 15; index unequal.",
+ "final": "The result of the repetition stands, whatever it is, unless measured sources change again."
+}

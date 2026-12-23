@@ -8,12 +8,11 @@ use std::fs;
 use std::path::{Component, Path};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
-use std::time::UNIX_EPOCH;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use crate::discover::{hash_file, is_contained};
+use crate::discover::{hash_file, is_contained, mtime_ms};
 use crate::protocol::{error, PROTOCOL_VERSION};
 
 /// Upper bound on files per request; the response is ~150 bytes per file.
@@ -76,12 +75,7 @@ fn hash_one(root: &Path, root_real: &Path, rel: &str, max_bytes: u64) -> Value {
         return result(rel, 0, -1, None, Some("not-file"));
     }
     let size = meta.len();
-    let mtime_ms = meta
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(-1);
+    let mtime_ms = mtime_ms(&meta);
     match fs::canonicalize(&abs) {
         Ok(real) if is_contained(root_real, &real) => {}
         Ok(_) => return result(rel, size, mtime_ms, None, Some("symlink-escape")),

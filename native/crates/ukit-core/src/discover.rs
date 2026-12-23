@@ -411,12 +411,7 @@ fn stat_one(
     if !is_contained(root_real, &real) {
         return None;
     }
-    let mtime_ms = meta
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(-1);
+    let mtime_ms = mtime_ms(&meta);
     let size = meta.len();
     let sha256 = if hash && size <= max_hash_bytes {
         hash_file(&abs)
@@ -429,6 +424,16 @@ fn stat_one(
         size,
         sha256,
     })
+}
+
+/// Modification time in whole milliseconds, by the arithmetic of Node (`Math.floor(stat.mtimeMs)`). A time a few
+/// nanoseconds before a full millisecond rounds up there, and the index must hold the same number either way.
+pub(crate) fn mtime_ms(meta: &fs::Metadata) -> i64 {
+    meta.modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| (d.as_secs() as f64 * 1000.0 + f64::from(d.subsec_nanos()) / 1e6).floor() as i64)
+        .unwrap_or(-1)
 }
 
 pub(crate) fn hash_file(path: &Path) -> Option<String> {
@@ -552,6 +557,27 @@ mod tests {
         let after = discover(&req(&d));
         assert_eq!(after["files"][0]["size"], 4);
         assert_ne!(after["files"][0]["sha256"], before);
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn mtime_rounds_as_node_does() {
+        let d = tmpdir("mtime");
+        let f = d.join("a.js");
+        write(&f, "a");
+        let at = |nanos| {
+            let time = UNIX_EPOCH + Duration::new(1_798_048_771, nanos);
+            let file = fs::File::options().write(true).open(&f).unwrap();
+            file.set_modified(time).unwrap();
+            discover(&req(&d))["files"][0]["mtimeMs"].as_i64().unwrap()
+        };
+        assert_eq!(at(180_999_000), 1_798_048_771_180);
+        assert_eq!(at(181_000_000), 1_798_048_771_181);
+        // Node reads 1798048771180.999917 as 1798048771181. A file system with coarse times stores 180.
+        let read = at(180_999_917);
+        let kept = fs::metadata(&f).unwrap().modified().unwrap();
+        let exact = kept.duration_since(UNIX_EPOCH).unwrap().subsec_nanos() == 180_999_917;
+        assert_eq!(read, 1_798_048_771_180 + i64::from(exact));
         fs::remove_dir_all(&d).unwrap();
     }
 

@@ -1,7 +1,7 @@
 // @test-size medium
 // b48 lane 4: counting the names of sources in the test files as one native batch (V5-13:174). The JavaScript count (tokenCounts) is the reference
 // and the answer for every file native leaves out. The cases that need the operation run on a program that has it; that the shipped
-// program has it is held by tests/native/w101ProtocolParity.test.js. Cases: 6.
+// program has it is held by tests/native/w101ProtocolParity.test.js. Cases: 7.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -9,7 +9,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildCodeIndex } from '../../../src/index/buildIndex.js';
 import { buildEditGraph, isTestSource, tokenCounts } from '../../../template_project/.claude/ukit/index/edit-graph.mjs';
-import { getNativeChoices, nativeMentionCounts, resetNativeBackendCache } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
+import { getNativeChoices, nativeMentionCounts, resetNativeBackendCache, runNativeOpSync } from '../../../template_project/.claude/ukit/index/lib/native.mjs';
 import { resolveHostBinary } from '../../native/helpers/hostBinary.js';
 
 const bin = resolveHostBinary(); const caps = bin ? JSON.parse(spawnSync(bin, [], { input: '{"op":"handshake"}\n', encoding: 'utf8' }).stdout).capabilities : [];
@@ -40,6 +40,12 @@ describe.skipIf(!has)('b48 l4: a program that has the operation', () => {
     for (const t of TESTS) expect([...native.get(t)], t).toEqual(count(t, WORDS)); expect(native.get('tests/b.test.js').get('token')).toBe(3); expect(native.get('tests/a.test.js').get('payment')).toBe(3);
     dir = import.meta.dirname; const rels = fs.readdirSync(dir).filter((f) => isTestSource(`tests/${f}`)); const words = ['native', 'index-core', 'edit-graph', 'mentions', 'protocol', 'payment']; const all = await nativeMentionCounts(dir, rels, words, { maxBytes: 1 << 19 });
     expect(rels.length).toBeGreaterThan(20); for (const t of rels) expect([...all.get(t)], t).toEqual(count(t, words));
+  });
+
+  it('V5-13:174 a file time just before a full millisecond is the same number in the native and the JavaScript index', async (ctx) => {
+    put('src/a.js', 'a\n'); const f = path.join(dir, 'src/a.js'); spawnSync('touch', ['-d', '2026-12-23T17:59:31.180999917', f]); const js = Math.floor(fs.statSync(f).mtimeMs);
+    if (BigInt(js) === fs.statSync(f, { bigint: true }).mtimeNs / 1000000n) return ctx.skip('no such time on this file system'); env('', bin);
+    expect(runNativeOpSync('discover', { root: dir, extensions: ['.js'], noGit: true }).value.files.map((x) => [x.path, x.mtimeMs])).toEqual([['src/a.js', js]]); expect(JSON.stringify(runNativeOpSync('hash', { root: dir, files: ['src/a.js'] }).value)).toContain(`"mtimeMs":${js},`);
   });
 
   it('V5-13:174 files native may not or cannot read are left to JavaScript: too large, missing, a directory, a link that leaves the project, a path outside it', async () => {

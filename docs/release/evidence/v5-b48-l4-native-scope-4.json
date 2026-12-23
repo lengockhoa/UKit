@@ -1,0 +1,627 @@
+{
+ "kind": "ukit-v5-b48-l4-native-step",
+ "command": "node tests/trace/b48/l4-native-step.mjs 15 <out> <program>",
+ "commit": "2475fb9a6a5eafb3b1b1348791c155c279b1aabd",
+ "changed": [],
+ "host": {
+  "platform": "darwin-arm64",
+  "node": "v22.22.1",
+  "cpus": 10
+ },
+ "program": {
+  "build": "cargo build --release --locked --offline",
+  "sha256": "c2dff398e535c999d2ae4b0c5d046ca90f84069ee885cca34f083dabf0fe0a98",
+  "sourceHash": "21f30b59103aa95c4ad4d5c8ffe2f74d387f6cdeaabd321b36da1de72006b61f"
+ },
+ "startedAt": "2026-12-23T17:47:29.574Z",
+ "unquiet": null,
+ "profiles": {
+  "js": {
+   "wallMs": 6069,
+   "load": 12.7,
+   "functions": [
+    {
+     "name": "extractImports index-core.mjs",
+     "share": 0.255,
+     "self": 0.034
+    },
+    {
+     "name": "stripCommentsStringAware index-core.mjs",
+     "share": 0.2,
+     "self": 0.038
+    },
+    {
+     "name": "extractSymbols index-core.mjs",
+     "share": 0.178,
+     "self": 0.002
+    },
+    {
+     "name": "buildCodeIndexInner index-core.mjs",
+     "share": 0.171,
+     "self": 0.003
+    },
+    {
+     "name": "isRegexLiteralStart index-core.mjs",
+     "share": 0.162,
+     "self": 0
+    },
+    {
+     "name": "addMatches index-core.mjs",
+     "share": 0.122,
+     "self": 0.005
+    },
+    {
+     "name": "(garbage collector) ",
+     "share": 0.108,
+     "self": 0.108
+    },
+    {
+     "name": "tokenCounts edit-graph.mjs",
+     "share": 0.061,
+     "self": 0.044
+    },
+    {
+     "name": "extractFunctionCalls index-core.mjs",
+     "share": 0.056,
+     "self": 0.002
+    },
+    {
+     "name": "buildAnalogs index-core.mjs",
+     "share": 0.054,
+     "self": 0.002
+    },
+    {
+     "name": "buildTestsMap index-core.mjs",
+     "share": 0.044,
+     "self": 0
+    },
+    {
+     "name": "extractFunctionBlocks index-core.mjs",
+     "share": 0.039,
+     "self": 0.001
+    },
+    {
+     "name": "(idle) ",
+     "share": 0.036,
+     "self": 0.036
+    },
+    {
+     "name": "scoreTestMatch index-core.mjs",
+     "share": 0.032,
+     "self": 0.032
+    },
+    {
+     "name": "buildResolvedImportMap index-core.mjs",
+     "share": 0.029,
+     "self": 0.001
+    }
+   ]
+  },
+  "mentions": {
+   "wallMs": 3939,
+   "load": 13.6,
+   "functions": [
+    {
+     "name": "extractSymbols index-core.mjs",
+     "share": 0.273,
+     "self": 0.003
+    },
+    {
+     "name": "buildCodeIndexInner index-core.mjs",
+     "share": 0.233,
+     "self": 0.001
+    },
+    {
+     "name": "addMatches index-core.mjs",
+     "share": 0.19,
+     "self": 0.003
+    },
+    {
+     "name": "(idle) ",
+     "share": 0.125,
+     "self": 0.125
+    },
+    {
+     "name": "(garbage collector) ",
+     "share": 0.101,
+     "self": 0.101
+    },
+    {
+     "name": "buildAnalogs index-core.mjs",
+     "share": 0.087,
+     "self": 0.001
+    },
+    {
+     "name": "extractFunctionCalls index-core.mjs",
+     "share": 0.081,
+     "self": 0.001
+    },
+    {
+     "name": "buildTestsMap index-core.mjs",
+     "share": 0.07,
+     "self": 0
+    },
+    {
+     "name": "scoreTestMatch index-core.mjs",
+     "share": 0.051,
+     "self": 0.051
+    },
+    {
+     "name": "extractFunctionBlocks index-core.mjs",
+     "share": 0.048,
+     "self": 0.002
+    },
+    {
+     "name": "extractImports index-core.mjs",
+     "share": 0.042,
+     "self": 0.001
+    },
+    {
+     "name": "accumulateAnalogCandidates index-core.mjs",
+     "share": 0.035,
+     "self": 0.022
+    },
+    {
+     "name": "buildResolvedImportMap index-core.mjs",
+     "share": 0.033,
+     "self": 0.002
+    },
+    {
+     "name": "resolveImportSpecifier index-core.mjs",
+     "share": 0.032,
+     "self": 0.007
+    },
+    {
+     "name": "writeArtifact index-core.mjs",
+     "share": 0.031,
+     "self": 0.022
+    }
+   ]
+  }
+ },
+ "samples": [
+  {
+   "round": 0,
+   "arm": "js",
+   "wallMs": 4977,
+   "load": 10.4,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 0,
+   "arm": "discover",
+   "wallMs": 4833,
+   "load": 10.5,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 0,
+   "arm": "strip",
+   "wallMs": 3733,
+   "load": 9.8,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 0,
+   "arm": "mentions",
+   "wallMs": 3148,
+   "load": 9.8,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 1,
+   "arm": "discover",
+   "wallMs": 6362,
+   "load": 9.3,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 1,
+   "arm": "strip",
+   "wallMs": 4145,
+   "load": 9,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 1,
+   "arm": "mentions",
+   "wallMs": 3927,
+   "load": 9,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 1,
+   "arm": "js",
+   "wallMs": 5945,
+   "load": 8.7,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 2,
+   "arm": "strip",
+   "wallMs": 5415,
+   "load": 11.6,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 2,
+   "arm": "mentions",
+   "wallMs": 4280,
+   "load": 12.9,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 2,
+   "arm": "js",
+   "wallMs": 5355,
+   "load": 13.6,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 2,
+   "arm": "discover",
+   "wallMs": 5380,
+   "load": 13.4,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 3,
+   "arm": "mentions",
+   "wallMs": 4319,
+   "load": 12.6,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 3,
+   "arm": "js",
+   "wallMs": 8815,
+   "load": 12.9,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 3,
+   "arm": "discover",
+   "wallMs": 13466,
+   "load": 16.9,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 3,
+   "arm": "strip",
+   "wallMs": 8964,
+   "load": 22,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 4,
+   "arm": "js",
+   "wallMs": 5759,
+   "load": 14.2,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 4,
+   "arm": "discover",
+   "wallMs": 4772,
+   "load": 13.4,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 4,
+   "arm": "strip",
+   "wallMs": 3646,
+   "load": 12.4,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 4,
+   "arm": "mentions",
+   "wallMs": 3632,
+   "load": 12.4,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 5,
+   "arm": "discover",
+   "wallMs": 5680,
+   "load": 12.2,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 5,
+   "arm": "strip",
+   "wallMs": 4406,
+   "load": 11.9,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 5,
+   "arm": "mentions",
+   "wallMs": 4356,
+   "load": 12.8,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 5,
+   "arm": "js",
+   "wallMs": 6748,
+   "load": 12.4,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 6,
+   "arm": "strip",
+   "wallMs": 14160,
+   "load": 14.7,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 6,
+   "arm": "mentions",
+   "wallMs": 9974,
+   "load": 21.7,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 6,
+   "arm": "js",
+   "wallMs": 12059,
+   "load": 27,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 6,
+   "arm": "discover",
+   "wallMs": 6462,
+   "load": 28.3,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 7,
+   "arm": "mentions",
+   "wallMs": 4011,
+   "load": 14.2,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 7,
+   "arm": "js",
+   "wallMs": 6103,
+   "load": 13.7,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 7,
+   "arm": "discover",
+   "wallMs": 5719,
+   "load": 13.1,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 7,
+   "arm": "strip",
+   "wallMs": 3811,
+   "load": 12.4,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 8,
+   "arm": "js",
+   "wallMs": 5746,
+   "load": 11.9,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 8,
+   "arm": "discover",
+   "wallMs": 5180,
+   "load": 11.3,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 8,
+   "arm": "strip",
+   "wallMs": 4130,
+   "load": 11.1,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 8,
+   "arm": "mentions",
+   "wallMs": 3531,
+   "load": 16.6,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 9,
+   "arm": "discover",
+   "wallMs": 5430,
+   "load": 14.5,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 9,
+   "arm": "strip",
+   "wallMs": 4396,
+   "load": 14,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 9,
+   "arm": "mentions",
+   "wallMs": 3592,
+   "load": 13.2,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 9,
+   "arm": "js",
+   "wallMs": 5562,
+   "load": 12.9,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 10,
+   "arm": "strip",
+   "wallMs": 4072,
+   "load": 12.4,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 10,
+   "arm": "mentions",
+   "wallMs": 3915,
+   "load": 15,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 10,
+   "arm": "js",
+   "wallMs": 6868,
+   "load": 14.6,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 10,
+   "arm": "discover",
+   "wallMs": 7336,
+   "load": 14.3,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 11,
+   "arm": "mentions",
+   "wallMs": 3794,
+   "load": 14.5,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 11,
+   "arm": "js",
+   "wallMs": 5676,
+   "load": 14.5,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 11,
+   "arm": "discover",
+   "wallMs": 5949,
+   "load": 13.6,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 11,
+   "arm": "strip",
+   "wallMs": 4796,
+   "load": 13.3,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 12,
+   "arm": "js",
+   "wallMs": 6472,
+   "load": 13,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 12,
+   "arm": "discover",
+   "wallMs": 5911,
+   "load": 15,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 12,
+   "arm": "strip",
+   "wallMs": 4260,
+   "load": 14.2,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 12,
+   "arm": "mentions",
+   "wallMs": 3630,
+   "load": 15.2,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 13,
+   "arm": "discover",
+   "wallMs": 5448,
+   "load": 14.4,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 13,
+   "arm": "strip",
+   "wallMs": 4228,
+   "load": 13.8,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 13,
+   "arm": "mentions",
+   "wallMs": 3989,
+   "load": 13.2,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 13,
+   "arm": "js",
+   "wallMs": 5471,
+   "load": 12.5,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 14,
+   "arm": "strip",
+   "wallMs": 4727,
+   "load": 14.7,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 14,
+   "arm": "mentions",
+   "wallMs": 4046,
+   "load": 14,
+   "index": "8d2aac049b760765"
+  },
+  {
+   "round": 14,
+   "arm": "js",
+   "wallMs": 6014,
+   "load": 13.7,
+   "index": "854943c3fb5a1993"
+  },
+  {
+   "round": 14,
+   "arm": "discover",
+   "wallMs": 5200,
+   "load": 13.3,
+   "index": "8d2aac049b760765"
+  }
+ ],
+ "files": 6671,
+ "decision": {
+  "wall": {
+   "js": 5945,
+   "discover": 5680,
+   "strip": 4260,
+   "mentions": 3927
+  },
+  "ratio": {
+   "discover": 0.955,
+   "strip": 0.717,
+   "mentions": 0.661
+  },
+  "within": {
+   "discover": 1,
+   "strip": 7,
+   "mentions": 13
+  },
+  "same": false,
+  "complete": true,
+  "smallest": null
+ },
+ "finishedAt": "2026-12-23T17:57:29.803Z"
+}
