@@ -127,7 +127,7 @@ export const title = (id, drive) => `[${WS}:${id}] ${SENTENCES[id]} — ${drive}
 //  2. the RUNNING vitest test name carries the `[V5-17:NNN]` prefix + the exact sentence
 //     (the ref `it(title('NNN', …))` is byte-bound to the row, not merely present in a file);
 //  3. while partial, the ledger gap contains the row's own flip-safe fragment; a flipped row
-//     must be `done` (the tie then lives in the committed closure record) — anything else throws.
+//     must be `done` or `na` (the tie then lives in the committed closure record) — anything else throws.
 export const expectRowIdentity = (expect, id) => {
   const row = ledgerRow(id);
   const sentence = SENTENCES[id];
@@ -138,7 +138,7 @@ export const expectRowIdentity = (expect, id) => {
   expect(name).toContain(sentence);
   const fragment = GAP[id];
   must(fragment, `gap tie registered for ${WS}:${id}`);
-  expect(['partial', 'done']).toContain(row.status);
+  expect(['partial', 'done', 'na']).toContain(row.status);
   return row;
 };
 

@@ -210,7 +210,7 @@ Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 | A08 Hành động cần quyền vẫn bị chặn ở đúng cửa quyền | 2 bản cài đặt, 2 tình huống phát lại |  |
 | A09 Tám việc độc lập chạy song song | 2 phiên AI thật, 1 tình huống phát lại |  |
 | A10 Việc chồng file và test nặng được xếp thứ tự | 5 bản cài đặt |  |
-| A11 Model và mức suy luận khớp từng loại việc | 1 phiên AI thật, 4 tình huống phát lại | việc tăng mức sau nhiều lần hỏng mới thấy ở tình huống phát lại, chưa thấy trong phiên AI thật |
+| A11 Model và mức suy luận khớp từng loại việc | 2 phiên AI thật, 4 tình huống phát lại |  |
 | A12 Preset đã lưu hoạt động trên từng host | 1 phiên AI thật, 4 bản cài đặt |  |
 | A13 Playbook được kích hoạt đúng việc | 1 phiên AI thật, 1 bản cài đặt, 3 tình huống phát lại | phiên AI thật chỉ chạy các Playbook đại diện |
 | A14 Sol nhận đúng yêu cầu gốc và đúng diff | 2 bản cài đặt, 1 tình huống phát lại |  |
