@@ -2160,6 +2160,8 @@ function carriedEvidenceLedger(fresh, current) {
     stopProgressFingerprint: current.stopProgressFingerprint || fresh.stopProgressFingerprint || undefined,
     releasePreflight: current.releasePreflight || fresh.releasePreflight || undefined,
     lastContinuationAt: Math.max(Number(fresh.lastContinuationAt || 0), Number(current.lastContinuationAt || 0)) || undefined,
+    ...(current.scopeRef ? { scopeRef: current.scopeRef } : {}),
+    ...(current.priorScopes ? { priorScopes: current.priorScopes } : {}),
     parentSessionId: current.parentSessionId || fresh.parentSessionId || null,
     taskPrompt: current.taskPrompt || fresh.taskPrompt || null,
     operationBank: current.operationBank || {},
@@ -3581,6 +3583,18 @@ function predecessorLinkMatches(state, ledger, cwd) {
     && typeof link.workspace === 'string' && path.resolve(link.workspace) === path.resolve(cwd);
 }
 
+// V5-09: the ledger names the requirement and owner prompt it works for. Evidence adopted from an earlier task keeps that
+// task's reference in `priorScopes`; without a mission the ledger stays as it was.
+async function currentScopeRef(projectRoot, payload) {
+  try { return (await import('./mission/store.mjs')).readScopeRef(projectRoot, sessionIdentity(payload)); } catch { return null; }
+}
+function withScopeRef(ledger, scope) {
+  if (!ledger || !scope) return ledger;
+  const old = ledger.scopeRef; const same = old?.missionId === scope.missionId && old?.promptId === scope.promptId;
+  if (same) return ledger;
+  return { ...ledger, scopeRef: scope, ...(old ? { priorScopes: [old, ...(ledger.priorScopes || [])].slice(0, 8) } : {}) };
+}
+
 function reconcilePredecessorLedger(state, ledger, cwd) {
   if (!predecessorLinkMatches(state, ledger, cwd)) return null;
   // Only a satisfying verdict is a content anchor; a later unproven launch verdict anchors nothing.
@@ -3596,6 +3610,8 @@ function reconcilePredecessorLedger(state, ledger, cwd) {
     receipts: (ledger.receipts || []).filter((r) => r?.kind === 'verification' && r.backgroundTaskId && !r.backgroundCompletion).slice(-MAX_RECEIPTS),
     adoptedFrom: ledger.taskInstanceId,
     adoptionStale: true,
+    ...(ledger.scopeRef ? { scopeRef: ledger.scopeRef } : {}),
+    ...(ledger.priorScopes ? { priorScopes: ledger.priorScopes } : {}),
   };
   const adopted = {
     ...ledger,
@@ -3804,7 +3820,7 @@ export async function recordLedgerEvent(event, {
     const state = liveState || lockedRouteState;
     lockedRouteState = state || null;
     const current = await readExecutionLedger(projectRoot, payload);
-    let ledger = liveBaseLedger(event, current, payload, state, harness, fallbackLedger, projectRoot);
+    let ledger = withScopeRef(liveBaseLedger(event, current, payload, state, harness, fallbackLedger, projectRoot), await currentScopeRef(projectRoot, payload));
     await spoolOutgoingEpisode(target, current, ledger);
     // Reconcile pending journaled events first — inside this caller's acquired lock and
     // before its own evidence, so a timed-out writer's receipt is never stranded.

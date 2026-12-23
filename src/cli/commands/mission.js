@@ -179,6 +179,7 @@ export function printMissionHelp(log = console.log) {
   log('  plan grant <version> [--action publish] [--by owner] [--channel next]  V5-14 grant bound to the current candidate and channel (default latest; needed when releaseGates name release-grant)');
   log('  plan authority <version> [--action publish] [--channel latest] [--candidate id]  does a recorded grant cover exactly this request? exit 0 = reuse it, 1 = names what differs');
   log('  plan expansion propose <id> "<title>" [--evidence e] [--modules a,b] [--value v] [--scope s] | expansion accepted|declined <id>');
+  log('  plan release-scope <R-n> <publish|prepare|dry-run|owner-publishes|cancelled|none> [--prompt P-n]   (does this requirement owe a publish)');
   log('  plan blocker set <id> "<cause>" "<prerequisite>" [--milestone M] | blocker clear <id> | suspend "<reason>"');
   log('  plan reconcile [--candidate c] [--version v] [--registry-version v] [--live-jobs id1,id2]');
 }
@@ -289,6 +290,15 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     const st = plan.readPlan(projectRoot, missionId);
     const text = st && plan.renderTrace ? plan.renderTrace(st) : '';
     log(text ? safe(text) : '[UKit] mission plan trace: none (recorded by `plan next "<next>" --verified "<done>" [--result ok|fail]`).');
+    return;
+  }
+  if (sub === 'release-scope') {
+    const closure = await load(projectRoot, 'closure.mjs');
+    const p = flag(args, '--prompt'); const [reqId, scope] = args;
+    const r = await closure.setReleaseScope({ ...ctx, reqId, scope, promptId: typeof p === 'string' ? p : null });
+    if (r.reason === 'invalid-scope') fail(`plan release-scope <R-n> <${closure.RELEASE_SCOPES.join('|')}> [--prompt P-n]`);
+    else if (r.reason === 'owner-prompt-required') fail(`release-scope ${reqId} ${scope} refused: name the owner prompt that says so with --prompt P-n (an owner prompt no older than ${reqId}).`);
+    else done(r, `release scope of ${reqId}: ${scope} (${r.promptId})`);
     return;
   }
   if (sub === 'blocker') {
@@ -802,6 +812,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         for (const d of rep.cancelled || []) log(safe(`[UKit]   cancelled: ${d.id} (${d.reason})`));
         for (const w of rep.warnings) log(`[UKit]   warning: ${w.id} ${w.code}`);
         if (rep.releaseScope && !rep.releaseScope.applicable) log(safe(`[UKit]   release: not applicable (${rep.releaseScope.reason}, ${rep.releaseScope.requirement})`));
+        for (const b of (rep.releaseBasis || []).filter((x) => x.applicable)) log(safe(`[UKit]   release: ${b.requirement} owes a publish (${b.basis === 'record' ? `recorded, ${b.promptId}` : `read from its wording; settle it with \`plan release-scope ${b.requirement} <publish|prepare|dry-run|owner-publishes|cancelled|none> --prompt P-n\``})`));
         if (closed) log('[UKit] mission: goal closed (closure-verified).');
       }
       if (rep.verdict !== 'closable') process.exitCode = 1;

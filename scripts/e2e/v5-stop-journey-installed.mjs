@@ -32,7 +32,7 @@ export function host(inst, sid = 'owner-1') {
   const settings = () => JSON.parse(fs.readFileSync(path.join(root, '.claude', 'settings.json'), 'utf8'));
   const storage = path.join(root, '.ukit', 'storage');
   const hook = (event, tool, payload, session = sid) => {
-    const res = { denied: [], blocked: [], raw: '', exit: 0, ms: 0 }; const at = performance.now();
+    const res = { denied: [], blocked: [], notices: [], raw: '', exit: 0, ms: 0 }; const at = performance.now();
     for (const g of (settings().hooks[event] ?? []).filter((x) => !x.matcher || new RegExp(`^(?:${x.matcher})$`).test(tool ?? ''))) {
       for (const h of g.hooks) {
         const r = spawnSync(h.command, { cwd: root, env: { ...inst.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify({ session_id: session, cwd: root, hook_event_name: event, ...(tool ? { tool_name: tool } : {}), ...payload }), shell: WIN ? 'bash' : true, encoding: 'utf8', timeout: 90_000 });
@@ -41,6 +41,7 @@ export function host(inst, sid = 'owner-1') {
           let o; try { o = JSON.parse(l); } catch { continue; }
           if (o?.hookSpecificOutput?.permissionDecision === 'deny') res.denied.push(o.hookSpecificOutput.permissionDecisionReason);
           if (o?.decision === 'block') res.blocked.push(o.reason);
+          if (o?.systemMessage) res.notices.push(o.systemMessage);
         }
       }
     }
@@ -112,7 +113,7 @@ const work = (inst) => spawn(process.execPath, ['-e', 'setTimeout(() => {}, 1200
 export async function driveStopJourney(inst) {
   const rows = {}; const ms = {}; const children = [];
   const h = host(inst); const c = (t) => clean(inst, t).trim();
-  const row = (id, r) => { rows[id] = typeof r === 'object' && r && 'denied' in r ? { denied: r.denied.map(c), blocked: r.blocked.map(c), exit: r.exit } : r && 'out' in r ? { exit: r.exit, out: c(r.out) } : r; return rows[id]; };
+  const row = (id, r) => { rows[id] = typeof r === 'object' && r && 'denied' in r ? { denied: r.denied.map(c), blocked: r.blocked.map(c), ...(r.notices.length ? { notices: r.notices.map(c) } : {}), exit: r.exit } : r && 'out' in r ? { exit: r.exit, out: c(r.out) } : r; return rows[id]; };
   const guards = (id, api = h, session) => { rows[id] = Object.fromEntries(EFFECTS.map((e) => { const r = session ? api.as(session, 'guard', e) : api.m('guard', e); return [e, r.exit]; })); };
   try {
     // --- another task of the same installation, never stopped
@@ -134,7 +135,9 @@ export async function driveStopJourney(inst) {
     guards('effects-stopped'); row('guard-text', h.m('guard', 'npm publish')); row('same-task-other-session', h.agent('d3', 'edit src/c.js', 'other-2'));
     const bridge = async (p) => import(`${pathToFileURL(path.join(p, '.omp', 'hooks', 'pre', 'ukit-bridge.js')).href}?t=${Date.now()}`);
     const omp = await bridge(inst.project); const om = await omp.runToolCall({}, { toolName: 'bash', input: { command: 'ls' }, session_id: 'owner-1' }, { projectRoot: inst.project, context: {} });
-    rows.omp = { block: om?.block === true, reason: om?.reason ?? null, otherTask: await omp.ownerStopBlocksStart(other.project, { session_id: 'owner-1' }, {}) };
+    process.env.CLAUDE_PROJECT_DIR = inst.project; const on = {}; omp.default({ on: (n, f) => { on[n] = f; } }); delete process.env.CLAUDE_PROJECT_DIR;
+    const spawnEvent = { type: 'before_subagent_spawn', agent: 'feature-implementer', invocationKind: 'task', session_id: 'owner-1' };
+    rows.omp = { agentStart: await on.before_subagent_spawn(spawnEvent, {}) ?? null, block: om?.block === true, reason: om?.reason ?? null, otherTask: await omp.ownerStopBlocksStart(other.project, { session_id: 'owner-1' }, {}) };
     // the other task keeps working
     row('other-task-worker', o.agent('o2', 'edit src/other.js')); guards('other-task-effects', o); row('other-task-shell', o.bash('ls'));
     // --- the host ends the turn: no false loop
@@ -148,7 +151,10 @@ export async function driveStopJourney(inst) {
     h.hook('SessionStart', null, { source: 'resume' }); h.hook('SessionStart', null, { source: 'compact' });
     guards('effects-after-agent-resume'); row('agent-resume-worker', h.agent('d6', 'edit src/f.js')); row('restore', h.m('restore'));
     // --- the owner does
-    h.say('làm tiếp đi'); row('owner-resume-worker', h.agent('d7', 'edit src/g.js')); guards('effects-resumed'); rows['worker-count'] = { started: h.kinds('dispatch').map((e) => e.data?.toolUseId).filter(Boolean).sort() };
+    h.say('làm tiếp đi'); row('owner-resume-worker', h.agent('d7', 'edit src/g.js')); guards('effects-resumed'); // a refused start is recorded too, closed at once with the reason: it never held a slot
+    const refused = new Set(h.kinds('dispatch.end').filter((e) => e.data?.reason === 'owner-stop').map((e) => e.data.toolUseId));
+    const asked = h.kinds('dispatch').map((e) => e.data?.toolUseId).filter(Boolean).sort();
+    rows['worker-count'] = { started: asked.filter((x) => !refused.has(x)), refused: asked.filter((x) => refused.has(x)) };
     rows.missions = { stopped: h.missions().length, other: o.missions().length };
 
     // --- no progress: the same Stop again and again must release, and only the lease holder is asked to go on

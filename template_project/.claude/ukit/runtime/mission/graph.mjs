@@ -30,7 +30,7 @@
 //   edges() -> all edges incl. derived IMPLEMENTS (task->req, from task.reqIds) and VERIFIED_BY (task->ac)
 //   snapshot() -> {v,rev,lastSeq,counters,reqs,tasks,acs,edges,workstreams} open items only; closedItems() -> archive candidates
 //   drainEvents() -> pending events (used by persistGraph)
-import { classifyKind, classifyPrompt, isRestrictionReq } from './classify.mjs';
+import { classifyKind, classifyPrompt, isBareGoOn, isRestrictionReq } from './classify.mjs';
 import {
   appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readSnapshot, writeSnapshot,
 } from './store.mjs';
@@ -392,6 +392,7 @@ export function createGraph(snap) {
           || classifyPrompt({ text: prompt.text, requirements: reqsNow });
         const relation = cls.relation;
         const extracted = cls.extracted || { requirements: [] };
+        if (isBareGoOn(prompt.text)) return { relation, reqIds: [], taskIds: [], acIds: [] }; // orders nothing new
         const pid = prompt.promptId;
         const targets = (relation.targets || []).filter((id) => s.reqs[id]);
         const target = targets[0] ? s.reqs[targets[0]] : null;

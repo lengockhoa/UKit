@@ -13,7 +13,8 @@ import { isLiveReq, loadGraph, taskRevision } from './graph.mjs';
 import { getPrompt, listPrompts, masterBindings, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
 import { decisionValidity, readPlan, standingOwnerStop } from './plan.mjs';
-import { readActive, readEvents, readEventsOfKinds } from './store.mjs';
+import { appendEvent, readActive, readEvents, readEventsOfKinds } from './store.mjs';
+import { guardController } from './controller.mjs';
 import { listMaterials } from './materials.mjs';
 import { claimOwners } from './worktree-binding.mjs';
 import fs from 'node:fs';
@@ -30,6 +31,32 @@ const HISTORIC_RE = /\b(?:was|were|been|got|already|previously|last|earlier)\b[^
 const ASKS_RE = /\bnpm\s+publish\b|\bpublish(?!ed)\w*\b|(?:hãy|cần|sẽ|nhớ)\s[^.\n]{0,20}(?:phát hành|xuất bản|đẩy|đăng)/iu;
 const historicOnly = (text) => HISTORIC_RE.test(text) && !ASKS_RE.test(text);
 export const wantsPublish = (text) => PUBLISH_RE.test(text || '') && !NEGATED_RE.test(text || '') && !historicOnly(text || '');
+
+// V5-09: whether a requirement owes a publish is a recorded decision with the owner prompt it rests on. The wording above
+// is read only while nothing is recorded, and the report says so (`basis: 'wording'`).
+export const RELEASE_SCOPES = Object.freeze(['publish', 'prepare', 'dry-run', 'owner-publishes', 'cancelled', 'none']);
+/** requirement id -> { kind, promptId, session, ts }: the latest decision of each requirement. */
+export function releaseScopes(projectRoot, missionId) {
+  const out = new Map();
+  for (const e of readEventsOfKinds(projectRoot, missionId, ['release.scope'])) if (e.data?.reqId) out.set(e.data.reqId, { kind: e.data.scope, promptId: e.data.promptId, session: e.sessionKey || null, ts: e.ts });
+  return out;
+}
+/**
+ * Record what a requirement owes the registry. Taking the duty away needs the owner's own words: a prompt of the owner no
+ * older than the requirement (a system message or an earlier prompt is refused), so an agent cannot wave a publish away.
+ */
+export async function setReleaseScope({ projectRoot, missionId, reqId, scope, promptId = null, sessionKey = null } = {}) {
+  if (!RELEASE_SCOPES.includes(scope)) return { ok: false, reason: 'invalid-scope' };
+  const gate = sessionKey ? await guardController({ projectRoot, missionId, sessionKey }) : { ok: true };
+  if (!gate.ok) return { ok: false, reason: gate.reason, controllerHeld: true, ...(gate.holder ? { holder: gate.holder } : {}) };
+  const req = (await loadGraph({ projectRoot, missionId })).state.reqs[reqId];
+  if (!req || !isLiveReq(req)) return { ok: false, reason: 'unknown-requirement' };
+  const ref = promptId || (scope === 'publish' ? req.promptId : null);
+  const prompt = ref ? getPrompt(projectRoot, missionId, ref) : null; const n = (id) => Number(/(\d+)$/.exec(String(id))?.[1] ?? 0);
+  if (!prompt || prompt.origin === 'system' || n(ref) < n(req.promptId)) return { ok: false, reason: 'owner-prompt-required' };
+  const r = await appendEvent(projectRoot, missionId, { kind: 'release.scope', dedupeKey: `release.scope:${reqId}:${scope}:${ref}:${Date.now()}`, ...(sessionKey ? { sessionKey } : {}), data: { reqId, scope, promptId: ref } });
+  return { ok: Boolean(r?.ok), reason: r?.reason, promptId: ref };
+}
 
 export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex' } = {}) {
   const rep = { verdict: 'not-closable', status: 'no-mission', missionId: missionId || null, requirements: { total: 0, satisfied: 0 }, unverified: [], refused: [], warnings: [], openJobs: [], ownerStop: null, goalStopped: null, blockers: [], items: [] };
@@ -202,9 +229,13 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     rep.blockers = (plan?.blockers || []).map((b) => ({ id: b.id, cause: b.cause }));
     // V5-09: each remaining blocker is named with its actual cause and the safe resume trigger (its prerequisite).
     const resumeOf = new Map((plan?.blockers || []).map((b) => [b.id, b.prerequisite || '']));
-    const pubReq = reqs.find((r) => wantsPublish(r.text));
+    const scopes = releaseScopes(projectRoot, mid);
+    rep.releaseBasis = reqs.flatMap((r) => { const d = scopes.get(r.id); return d ? [{ requirement: r.id, applicable: d.kind === 'publish', scope: d.kind, basis: 'record', promptId: d.promptId }] : wantsPublish(r.text) ? [{ requirement: r.id, applicable: true, scope: 'publish', basis: 'wording', promptId: r.promptId }] : []; });
+    const owed = new Set(rep.releaseBasis.filter((x) => x.applicable).map((x) => x.requirement)); const pubReq = reqs.find((r) => owed.has(r.id));
     // V5-09: a requirement that only mentions an earlier npm release is recorded as inapplicable by scope, never silently dropped.
-    const hist = pubReq ? null : reqs.find((r) => PUBLISH_RE.test(r.text || '') && !NEGATED_RE.test(r.text || '') && historicOnly(r.text || ''));
+    const ruled = pubReq ? null : rep.releaseBasis.find((x) => x.basis === 'record');
+    if (ruled) rep.releaseScope = { applicable: false, requirement: ruled.requirement, reason: ruled.scope, promptId: ruled.promptId };
+    const hist = pubReq || ruled ? null : reqs.find((r) => PUBLISH_RE.test(r.text || '') && !NEGATED_RE.test(r.text || '') && historicOnly(r.text || ''));
     if (hist) rep.releaseScope = { applicable: false, requirement: hist.id, reason: 'historic-release-mention' };
     if (pubReq) {
       const pubs = (plan?.mutations || []).filter((m) => /publish/i.test(m.action));

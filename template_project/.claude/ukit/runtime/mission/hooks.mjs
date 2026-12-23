@@ -18,7 +18,7 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { getPrompt, listPrompts, readPromptText, recordPrompt } from './journal.mjs';
 import { loadGraph, mutateGraph, taskRevision } from './graph.mjs';
-import { appendEvent, readEvents, readEventsOfKinds, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe } from './store.mjs';
+import { appendEvent, readEvents, readEventsOfKinds, readKeyedEvents, readActive, ensureMission, missionDir, withMissionLock, reservedSafe, writeScopeRef } from './store.mjs';
 import { writeCheckpoint, latestCheckpoint } from './checkpoint.mjs';
 import { detectDrift } from './drift.mjs';
 import { activeTaskOf, buildWorkingMemory } from './working.mjs';
@@ -157,6 +157,8 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     const { graph: g } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => {
       gr.applyPrompt(whole.complete ? { ...r.prompt, text: whole.text } : r.prompt);
     });
+    const scope = Object.values(g.state.reqs).filter((q) => q.promptId === r.prompt.promptId && q.kind !== 'question').map((q) => q.id); // a plain "continue" keeps the earlier scope
+    if (scope.length) writeScopeRef(projectRoot, { missionId: r.missionId, sessionKey, promptId: r.prompt.promptId, requirements: scope, tasks: scope.flatMap((id) => g.tasksForReq(id).map((t) => t.id)) });
     // V5-01: appendix referenced by the master but unreadable now -> recorded on this mission; one that has since appeared joins it.
     try {
       await refreshMaterials({

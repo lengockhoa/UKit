@@ -57,6 +57,21 @@ export function readActive(projectRoot) {
   return a;
 }
 
+// V5-09: the requirement and prompt a session works for, kept next to the mission so that other stores (execution ledger,
+// Stop continuation) can carry the reference without loading the graph.
+const scopeFile = (projectRoot, missionId, sessionKey) => path.join(missionDir(projectRoot, missionId), `scope-${reservedSafe(sessionKey || 'default')}.json`);
+export function writeScopeRef(projectRoot, { missionId, sessionKey, promptId, requirements = [], tasks = [] }) {
+  try { writeJsonAtomic(scopeFile(projectRoot, missionId, sessionKey), { missionId, promptId, requirements: requirements.slice(0, 20), tasks: tasks.slice(0, 20) }); } catch { /* advisory */ }
+}
+/** `{ missionId, promptId, requirements, tasks }` of the session's latest work order, or null. Never throws. */
+export function readScopeRef(projectRoot, sessionKey) {
+  try {
+    const mid = readActive(projectRoot).sessions[reservedSafe(sessionKey || 'default')]?.missionId;
+    const s = mid ? readJson(scopeFile(projectRoot, mid, sessionKey), null) : null;
+    return s?.missionId === mid && s.promptId ? s : null;
+  } catch { return null; }
+}
+
 export function ensureMission({ projectRoot, sessionKey } = {}) {
   try {
     const file = path.join(missionRoot(projectRoot), 'active.json');
