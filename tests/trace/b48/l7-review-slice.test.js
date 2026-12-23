@@ -1,5 +1,5 @@
 // V5-07 record of the slice: the review path and its owners, what changed since 5.2.83, the measured comparison and the
-// Vietnamese report, each checked against the tree and the recorded runs. Plan: 7 cases, no fixture; reads committed files only.
+// Vietnamese report, each checked against the tree and the recorded runs. Plan: 8 cases, no fixture; reads committed files only.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,6 +67,13 @@ describe('V5-07 slice record', () => {
     }
     for (const [step, v] of Object.entries(cost.summary)) for (const [arm, rows] of [['baseline', b], ['candidate', c]]) expect(v[arm].medianMs, step).toBeCloseTo(med(rows.map((r) => r.ms[step])), 0);
     expect(cost.reviewer).toContain('excluded'); expect(s.scope).toMatchObject({ newCache: false, newPrimitive: false });
+  });
+
+  it('V5-07:222 review time and correction time are compared for the same requirements: same verdicts, same reviewer calls, no speed claimed', () => {
+    const work = (r) => ({ calls: r.reviewerCalls, review: r.verdicts.slice(0, 4), closed: r.closed }); for (const [x, y] of b.map((r, i) => [r, c[i]])) expect(work(x)).toEqual(work(y));
+    const time = (rows, step) => med(rows.map((r) => r.ms[step])); for (const step of ['first', 'follow']) { expect(cost.summary[step].baseline.medianMs).toBeCloseTo(time(b, step), 0); expect(cost.summary[step].candidate.medianMs).toBeCloseTo(time(c, step), 0); }
+    const range = (arm, step) => [cost.summary[step][arm].minMs, cost.summary[step][arm].maxMs]; for (const step of ['first', 'follow']) { const [p, q] = [range('baseline', step), range('candidate', step)]; expect(p[0] < q[1] && q[0] < p[1], step).toBe(true); }
+    expect(cost.workload).toMatch(/one finding, one correction, one follow-up/); expect(report).toContain('không kết luận bản nào nhanh hơn');
   });
 
   it('V5-07:328 V5-07:351 each inapplicable case holds under the condition written next to it', () => {

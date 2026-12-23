@@ -97,6 +97,13 @@ async function findJournalRunProof(projectRoot, missionId, ref, store, evMod) {
   return null;
 }
 
+// V5-10: which requirement a run was made for and what governed it (Playbook, task type, policy).
+function workOf(store, projectRoot, missionId, sessionKey) {
+  const at = store.readScopeRef?.(projectRoot, sessionKey);
+  const governing = store.readGoverning?.(projectRoot, missionId, sessionKey) || {};
+  return { ...(at?.missionId === missionId ? { scopeRef: { promptId: at.promptId, requirements: at.requirements, tasks: at.tasks } } : {}), ...(Object.keys(governing).length ? { governing } : {}) };
+}
+
 // b30: a receipt ref that names a recorded dispatch/job id cites provenance the mission actually stores.
 async function refCitesRecordedWork(projectRoot, missionId, ref, store, planMod) {
   let events = [];
@@ -140,7 +147,7 @@ function runVerificationCommand(projectRoot, ref) {
   const out = `${res.stdout || ''}${res.stderr || ''}`;
   const timedOut = Boolean(res.error && res.error.code === 'ETIMEDOUT');
   const exitCode = typeof res.status === 'number' ? res.status : (timedOut ? 124 : 1);
-  return { exitCode, timedOut, startedAt, durationMs, sha: createHash('sha256').update(out).digest('hex').slice(0, 12), tail: lastLines(out).slice(0, 240), output: lastLines(res.stdout || out).slice(-240) };
+  return { exitCode, timedOut, startedAt, durationMs, sha: createHash('sha256').update(out).digest('hex').slice(0, 12), tail: lastLines(out).slice(0, 240), raw: out, output: lastLines(res.stdout || out).slice(-240) };
 }
 
 export function printMissionHelp(log = console.log) {
@@ -875,6 +882,9 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (kind === 'test' && !/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) {
         if (runIt) {
           const run = runVerificationCommand(projectRoot, ref);
+          // V5-10: exit 0 with every test filtered out or skipped proves nothing.
+          const executed = (await load(projectRoot, 'test-selection.mjs'))?.executedTests(run.raw) ?? null;
+          const nothingRan = run.exitCode === 0 && executed === 0;
           // V5-10 #446: every executed evaluator run (pass AND fail) is recorded in the mission journal with its
           // environment, invocation, expected result, observed result and terminal status. A record is never evidence.
           try {
@@ -890,16 +900,21 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
                 env: evRun ? evRun.envOf() : { platform: process.platform, arch: process.arch },
                 ...(evRun ? { candidate: evRun.candidateOf(projectRoot) } : {}),
                 ...(producer ? { producer, evidenceOwner } : {}),
+                ...(workOf(store, projectRoot, missionId, sessionKey)),
                 ownerStop,
                 expected: ids.slice(0, 20).map((id) => ({ ac: id, text: safe(g0.acText(st0.acs[id])).slice(0, 200) })),
-                observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha, output: safe(run.output), startedAt: run.startedAt, durationMs: run.durationMs },
-                status: run.exitCode === 0 ? 'passed' : 'failed',
+                observed: { exitCode: run.exitCode, timedOut: run.timedOut, sha256: run.sha, output: safe(run.output), startedAt: run.startedAt, durationMs: run.durationMs, ...(executed === null ? {} : { executedTests: executed }) },
+                status: run.exitCode === 0 && !nothingRan ? 'passed' : 'failed', ...(nothingRan ? { reason: 'no-test-executed' } : {}),
               },
             });
           } catch { /* the record is best-effort; the verdict below never depends on it */ }
           if (run.exitCode !== 0) {
             log(safe(`[UKit] mission: refused - \`${ref}\` ${run.timedOut ? 'timed out' : `exited ${run.exitCode}`}${run.tail ? ` (${run.tail})` : ''}; no evidence recorded (the failed run is logged).`));
             process.exitCode = 1; return;
+          }
+          if (nothingRan) {
+            fail(`refused: \`${ref}\` exited 0 but executed no test (none selected, or all skipped); no evidence recorded. Check the file and name filter, then run it again.`);
+            return;
           }
           runBound = { exitCode: 0, via: 'run', sha256: run.sha, ts: Date.now() };
         } else {

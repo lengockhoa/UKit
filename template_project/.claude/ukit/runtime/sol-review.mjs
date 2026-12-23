@@ -635,7 +635,7 @@ function pidAlive(pid) {
 }
 
 // Reviewer-unavailable (timeout, Codex missing, quota/rate-limit/auth/network): never approval, but never a hostage either.
-const UNAVAILABLE_RE = /quota|rate.?limit|\b429\b|insufficient_quota|too many requests|unauthori[sz]ed|\bauth|not logged in|login|ECONN\w*|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|network|connection/i;
+const UNAVAILABLE_RE = /quota|usage.?limit|rate.?limit|\b429\b|insufficient_quota|too many requests|unauthori[sz]ed|\bauth|not logged in|login|ECONN\w*|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|network|connection/i;
 export function isReviewerUnavailable(reason) {
   const r = String(reason || '');
   return r === 'timeout' || r === 'spawn-error' || (/^exit-/.test(r) && UNAVAILABLE_RE.test(r));
@@ -645,7 +645,7 @@ export function reviewerUnavailableCode(reason) {
   const r = String(reason || '');
   if (r === 'timeout') return 'timeout';
   if (r === 'spawn-error') return 'no-cli';
-  if (/quota|rate.?limit|\b429\b|insufficient_quota|too many requests/i.test(r)) return 'quota';
+  if (/quota|usage.?limit|rate.?limit|\b429\b|insufficient_quota|too many requests/i.test(r)) return 'quota';
   if (/unauthori[sz]ed|\bauth|not logged in|login/i.test(r)) return 'auth';
   return 'error';
 }
@@ -1475,6 +1475,10 @@ export function reviewerStatus(s) {
     if (un && last && last.status !== 'done' && !t.final?.verdict) return { state: 'unavailable', nextAction: `Reviewer unavailable (${reviewerUnavailableCode(un.reason)}): continue with your own verification.` };
     if (open.length) return { state: 'findings-open', nextAction: `Resolve or dismiss ${open.length} open finding${open.length > 1 ? 's' : ''} (${open.slice(0, 5).join(', ')}) with --resolve/--dismiss.` };
     if (t.final?.verdict) return { state: 'done', nextAction: `Final review verdict ${t.final.verdict}: no further reviewer action.` };
+    // V5-07: an attempt that ended without a usable answer is shown as that, not as "nothing asked yet".
+    if (last && ['failed', 'rejected'].includes(last.status)) return isReviewerUnavailable(last.reason)
+      ? { state: 'unavailable', nextAction: `Reviewer unavailable (${reviewerUnavailableCode(last.reason)}): continue with your own verification.` }
+      : { state: 'failed', nextAction: `The last ${last.phase} review gave no usable answer (${redactReason(last.reason || last.status)}): run it again, or continue with your own verification.` };
     return { state: 'idle', nextAction: t.plan?.verdict ? 'Plan reviewed: implement, then request the final review.' : 'Request a plan review.' };
   } catch { return { state: 'idle', nextAction: 'Reviewer status unavailable: continue with your own verification.' }; }
 }

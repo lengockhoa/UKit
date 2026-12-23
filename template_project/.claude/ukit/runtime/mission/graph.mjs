@@ -268,7 +268,12 @@ export function createGraph(snap) {
         // V5-20: proof stated for another requirement (e.g. the pre-steering one) never verifies this AC's requirement.
         if (evidence.reqId && ac.reqId && evidence.reqId !== ac.reqId) return reject('foreign-requirement');
         // A38: a result recorded as UNKNOWN/unavailable (live run, gateway, ...) is the absence of evidence, never proof.
-        if (/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) { g.lastRejection = 'unavailable-evidence'; return false; }
+        if (/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) { 
+          // V5-10: what the missing observation needs stays with the check, so close-check can name it.
+          const text = ref.replace(/^\s*\w+\s*:?\s*/, '').trim().slice(0, 200);
+          if (text) emit('ac.update', { id: acId, patch: { needs: { text, ts: Date.now() } } });
+          g.lastRejection = 'unavailable-evidence'; return false;
+        }
         const root = g.projectRoot;
         // Replay: same kind+ref on this AC credits once. Exception: when every earlier record of it is stale only
         // because it came from another environment, the same check re-run here is fresh proof and is recorded

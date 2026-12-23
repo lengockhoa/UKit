@@ -27,7 +27,7 @@ Do not publish.
 A1. In src/retry.js an error whose code is EFATAL_Q9 is never retried.
 `;
 /** Written to disk before the first step; the test compares the run with it. */
-export const EXPECTED = { plan: 'ĐỒNG Ý', firstFinal: 'CẦN SỬA', acceptanceBefore: 1, acceptanceAfter: 0, followUp: 'ĐẠT', repeat: 'no-material-change', changedDuringReview: 'stale', missingReviewer: 'failed', stopped: 'cancelled', closed: 'closable' };
+export const EXPECTED = { plan: 'ĐỒNG Ý', firstFinal: 'CẦN SỬA', acceptanceBefore: 1, acceptanceAfter: 0, followUp: 'ĐẠT', repeat: 'no-material-change', changedDuringReview: 'stale', missingReviewer: 'unavailable', stopped: 'cancelled', closed: 'closable' };
 
 // Answers like the Codex CLI. What it was given is kept in <dir>/call-N.json; <dir>/mode and <dir>/answer decide the reply.
 const CODEX = `#!/usr/bin/env node

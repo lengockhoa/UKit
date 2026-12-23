@@ -160,5 +160,55 @@
  "acceptanceLabels": {
   "defined": false,
   "note": "A04, A14, A15 and A18 are named in the master without a definition; only what rows 327 and 347 say about A14 and A18 is claimed"
- }
+ },
+ "dependencies": [
+  {
+   "before": "primary decision",
+   "needs": "the finding exists in this task's ledger",
+   "otherwise": "unknown finding id",
+   "owner": "template_project/.claude/ukit/runtime/sol-review.mjs"
+  },
+  {
+   "before": "primary decision",
+   "needs": "a rejection or resolution states its evidence",
+   "otherwise": "requires evidence",
+   "owner": "template_project/.claude/ukit/runtime/sol-review.mjs"
+  },
+  {
+   "before": "code changes",
+   "needs": "no owner STOP stands on the task",
+   "otherwise": "Owner STOP is in effect",
+   "owner": "template_project/.claude/hooks/owner-stop-gate.mjs"
+  },
+  {
+   "before": "affected verification",
+   "needs": "the check ran after the last change of the files it covers",
+   "otherwise": "stale evidence",
+   "owner": "template_project/.claude/ukit/runtime/mission/evidence.mjs"
+  },
+  {
+   "before": "closing the finding",
+   "needs": "the primary's decision is recorded before the follow-up review",
+   "otherwise": "counter-review-required",
+   "owner": "template_project/.claude/ukit/runtime/sol-review.mjs"
+  }
+ ],
+ "relatedBehaviour": [
+  {
+   "caller": "template_project/.claude/ukit/runtime/execution-ledger.mjs",
+   "relies": "open important findings are listed at Stop until they are closed, and never as an approval"
+  },
+  {
+   "caller": "template_project/.claude/ukit/runtime/skill-router-core.mjs",
+   "relies": "a later prompt binds the same task without resetting its closed review"
+  },
+  {
+   "caller": "template_project/.claude/ukit/runtime/pending-confirmation.mjs",
+   "relies": "the session identity does not depend on the review"
+  },
+  {
+   "caller": "template_project/.claude/hooks/sol-review-gate.mjs",
+   "relies": "the task stays active after its review closed"
+  }
+ ]
 }

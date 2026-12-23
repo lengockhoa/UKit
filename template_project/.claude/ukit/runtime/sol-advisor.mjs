@@ -662,7 +662,7 @@ export function spawnCodex(args, spawnImpl, env, cwd, platform = process.platfor
 
 export function classifyFailure(stderr) {
   const t = String(stderr || '');
-  if (/quota|rate.?limit|\b429\b|insufficient/i.test(t)) return 'quota';
+  if (/quota|usage.?limit|rate.?limit|\b429\b|insufficient/i.test(t)) return 'quota';
   if (/\b40[13]\b|unauthori[sz]ed|not logged in|login/i.test(t)) return 'auth';
   if (/model.*(not found|unknown|unavailable)|\b404\b/i.test(t)) return 'model-unavailable';
   if (/context|too long|maximum.*tokens/i.test(t)) return 'context-limit';

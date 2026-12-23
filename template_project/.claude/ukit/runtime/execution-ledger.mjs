@@ -12,6 +12,7 @@ import { readBoundWorktree } from './safe-patch-core.mjs';
 import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
 import { cronOperationReceipt, bashOperationReceipt, releaseOperationReceipt, preservesNativeOperationExit } from './cron-operation-adapter.mjs';
 import * as playbookExecution from './playbook-execution.mjs';
+import { executedTests } from './mission/test-selection.mjs';
 import { operationCompletionPolicy, foldOperationEvidence, compactOperation, conditionalAbsenceGoal, contractOperationGoals, operationAttempted } from './operation-evidence.mjs';
 // Optional sibling: a missing/broken sol-review.mjs (partial install, staged sandbox) must never make the
 // completion evaluator fail to load — the Sol gate is simply inactive then (activation needs that module anyway).
@@ -4241,6 +4242,11 @@ export async function recordExecutionReceipt({
       receipt.success = false;
       receipt.exitStatusUnproven = true;
       noteUnprovenExitStatus(`${receipt.command} (native exit payload malformed)`);
+    } else if (receipt.success && recognizedRunner && executedTests(bashStdoutText(toolResponse)) === 0) {
+      // V5-10: a clean exit with every test filtered out or skipped proves nothing.
+      receipt.success = false;
+      receipt.exitStatusUnproven = true;
+      try { ledgerMessageEmitter?.(`${JSON.stringify({ systemMessage: `UKit execution-ledger: \`${receipt.command.slice(0, 160)}\` exited 0 but executed no test (none selected, or all skipped); it is NOT counted as passing verification. Check the file and name filter, then run it again.` })}\n`); } catch { /* an emitter failure never loses the ledger event */ }
     }
     // WS-C routed-verification receipt: a command counts as "targeted" when it matches the
     // routed plan (preferredOrder / primaryCommands). Off-plan verification still records

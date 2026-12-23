@@ -264,10 +264,12 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     }
     if (!rep.requirements.total && !Object.keys(g.state.reqs).length) rep.items.push('no requirements recorded');
     for (const d of rep.dropped) rep.items.push(`${d.id}: dropped requirement (${d.reason}); satisfy, defer or cancel it with an owner-visible reason`);
-    for (const u of rep.unverified) rep.items.push(`${u.id}: ${u.reason === 'no-task' ? 'no task' : u.reason === 'receipt-without-run-proof' ? 'receipt evidence carries no run provenance (bind it: --files, --job on a recorded job, a recorded run ref or a verify-result sha) and verify again' : 'no verified AC evidence'}`);
+    // V5-10: an outcome recorded as not observable names what it needs until a later record of the same check exists.
+    const needs = (id) => { const t = [...new Set(g.tasksForReq(id).flatMap((k) => k.acIds || []).map((i) => g.state.acs[i]).filter((a) => a?.needs?.text && !(a.evidence || []).some((e) => e.ts > a.needs.ts)).map((a) => a.needs.text))]; return t.length ? `; not observed yet: ${t.join('; ')}` : ''; };
+    for (const u of rep.unverified) rep.items.push(`${u.id}: ${u.reason === 'no-task' ? 'no task' : u.reason === 'receipt-without-run-proof' ? 'receipt evidence carries no run provenance (bind it: --files, --job on a recorded job, a recorded run ref or a verify-result sha) and verify again' : 'no verified AC evidence'}${needs(u.id)}`);
     for (const x of rep.stale) {
       const rc = (rep.recovery || []).find((q) => q.id === x.id);
-      rep.items.push(`${x.id}: stale evidence (${[x.reason, ...x.files].filter(Boolean).join(', ')})${rc ? `; re-verify ${rc.taskId} on revision ${rc.currentRevision}${rc.steeredBy ? ` (steered by ${rc.steeredBy})` : ''}, the proof recorded for revision ${rc.provenRevision} is not reused` : ''}`);
+      rep.items.push(`${x.id}: stale evidence (${[x.reason, ...x.files].filter(Boolean).join(', ')})${rc ? `; re-verify ${rc.taskId} on revision ${rc.currentRevision}${rc.steeredBy ? ` (steered by ${rc.steeredBy})` : ''}, the proof recorded for revision ${rc.provenRevision} is not reused` : ''}${needs(x.id)}`);
     }
     for (const x of rep.refused) rep.items.push(`${x.id}: refused (${x.reason}, ${x.promptId})`);
     for (const j of rep.openJobs) rep.items.push(`open job ${j.id}`);

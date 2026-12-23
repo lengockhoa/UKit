@@ -72,6 +72,17 @@ export function readScopeRef(projectRoot, sessionKey) {
   } catch { return null; }
 }
 
+/** What governs the session's current work: `{ playbook, taskType, mode, policy }`, each only when known. Never throws. */
+export function readGoverning(projectRoot, missionId, sessionKey) {
+  const out = {};
+  const put = (k, v) => { if (typeof v === 'string' && v) out[k] = v.slice(0, 60); };
+  put('playbook', readJson(path.join(missionDir(projectRoot, missionId), 'playbook-active.json'), null)?.id);
+  const side = `${String(sessionKey || 'default').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`;
+  const route = readJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', side), null)?.routeSummary;
+  put('taskType', route?.executionContract?.taskKind); put('mode', route?.executionMode); put('policy', route?.executionContract?.verificationPolicy);
+  return out;
+}
+
 export function ensureMission({ projectRoot, sessionKey } = {}) {
   try {
     const file = path.join(missionRoot(projectRoot), 'active.json');

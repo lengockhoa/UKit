@@ -96,7 +96,7 @@ describe('installed review journey', () => {
   });
 
   it('V5-07:371 without a reviewer the exact state is shown and edits, tests and closure go on', () => {
-    expect(at.down).toMatchObject({ status: 'failed', reason: expect.stringContaining('usage limit reached'), reviewerCalls: 1 });
+    expect(at.down).toMatchObject({ status: 'unavailable', unavailableReason: 'quota', reason: expect.stringContaining('usage limit reached'), reviewerCalls: 1 });
     expect(at.silent).toMatchObject({ status: 'unavailable', unavailableReason: 'timeout' });
     expect(at.waiting).toEqual({ state: 'unavailable', nextAction: 'Reviewer unavailable (timeout): continue with your own verification.' });
     expect(at.downWork).toEqual({ denied: 0, suite: 0, closure: { exit: 0, verdict: 'closable' }, run: 0, after: { exit: 0, verdict: 'closable' } });
@@ -121,7 +121,8 @@ describe('installed review journey', () => {
 
   it('V5-07:356 what the published 5.2.83 did with the same task is what this candidate does', () => {
     expect(base).toMatchObject({ version: '5.2.83', origin: 'replay' });
-    expect(observed(base.rows)).toEqual(observed(at));
+    // the one intended difference: a used-up account is named as an unavailable reviewer, not as a failed review
+    expect(base.rows.down.status).toBe('failed'); expect({ ...observed(base.rows), missingReviewer: 'unavailable' }).toEqual(observed(at));
     for (const k of ['packet', 'followPacket', 'before', 'after', 'downWork', 'waiting', 'ordinary', 'resume', 'advise']) expect(base.rows[k]).toEqual(at[k]);
     const shape = (r) => r.record.map((t) => ({ jobs: t.jobs.map((j) => [j.phase, j.status]), final: t.findings.final.map((f) => [f.id, f.status, f.decision]) }));
     expect(shape(base.rows)).toEqual(shape(at));

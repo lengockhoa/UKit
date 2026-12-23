@@ -104,7 +104,7 @@ export function dispatchConfigProblems(config) {
     if (!isObj(rf[k])) { out.push(`orchestration.routeFallback.${k} must be an object`); continue; }
     for (const [t, v] of Object.entries(rf[k])) {
       if (!order.includes(t)) out.push(`orchestration.routeFallback.${k}.${t} is not a worker tier`);
-      else if (k === 'unavailable' && v !== false && v !== 'unavailable' && !UNAVAILABLE_REASONS.includes(v)) out.push(`orchestration.routeFallback.unavailable.${t} must be false or one of: ${[...UNAVAILABLE_REASONS, 'unavailable'].join(', ')}`);
+      else if (k === 'unavailable' && typeof v !== 'boolean' && v !== 'unavailable' && !UNAVAILABLE_REASONS.includes(v)) out.push(`orchestration.routeFallback.unavailable.${t} must be false or one of: ${[...UNAVAILABLE_REASONS, 'unavailable'].join(', ')}`);
       else if (k === 'substitute' && (!order.includes(v) || v === t)) out.push(`orchestration.routeFallback.substitute.${t} must name a different worker tier`);
     }
   }
