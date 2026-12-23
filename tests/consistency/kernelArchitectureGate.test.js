@@ -1,13 +1,14 @@
 // UVE:530 - Capability #21 acceptance gate, run by the mandatory "Consistency suite" phase of the release verification.
 // One kernel (the shipped native program) selects, reuses, schedules and judges. The planner and the runner apply its answers;
 // without it they run everything. The gate looks at what the shipped modules do, then has to reject four architectures that break the rule.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BASIC, makeProject, nativeProvesAll, universeOf } from '../helpers/uveFixture.mjs';
-import { deliverBinary, resolveHostBinary } from '../native/helpers/hostBinary.js';
+import { resolveHostBinary } from '../native/helpers/hostBinary.js';
 
 const INDEX = path.resolve('template_project/.claude/ukit/index'); const BIN = resolveHostBinary(); const DECISIONS = ['impact', 'hash', 'select', 'schedule', 'judge'];
 const KEYS = ['HOME', 'USERPROFILE', 'UKIT_NATIVE', 'UKIT_NATIVE_BIN']; const had = Object.fromEntries(KEYS.map((k) => [k, process.env[k]])); let base;
@@ -35,10 +36,11 @@ async function kernelViolations(dir, bin) {
   if ((await judgeRun(summary, { inventory, batches, batchResults: [] }, { run: answer(failed) })).verdict !== 'FAIL') out.push('the verdict of the kernel does not decide the run');
   return out;
 }
-/** The shipped modules with one of them changed the way a violating architecture would write it. */
+/** An installation delivered with the program BIN (its manifest names it), one module changed the way a violating architecture would write it. */
 function variant(name, file, from, to) {
   const dir = path.join(base, name, 'index'); fs.cpSync(path.dirname(INDEX), path.dirname(dir), { recursive: true, filter: (f) => !f.includes(`${path.sep}native${path.sep}`) });
-  deliverBinary(path.dirname(dir), BIN); const at = path.join(dir, file); const text = fs.readFileSync(at, 'utf8'); expect(text.split(from).length, `${name}: the changed line exists once`).toBe(2); fs.writeFileSync(at, text.replace(from, to)); return dir;
+  fs.mkdirSync(path.join(dir, '..', 'native')); fs.writeFileSync(path.join(dir, '..', 'native', 'manifest.json'), JSON.stringify({ sha256: createHash('sha256').update(fs.readFileSync(BIN)).digest('hex') }));
+  const at = path.join(dir, file); const text = fs.readFileSync(at, 'utf8'); expect(text.split(from).length, `${name}: the changed line exists once`).toBe(2); fs.writeFileSync(at, text.replace(from, to)); return dir;
 }
 
 describe.skipIf(!BIN)('Capability #21: one canonical kernel', () => {

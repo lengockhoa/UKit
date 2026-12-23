@@ -1826,6 +1826,8 @@ const READ_ONLY_BASH = new Set([
 // One command that edits in place and then runs the tests is a verification receipt; its own edit still counts as a
 // write when the tree moved, also when the test part failed.
 const IN_PLACE_EDIT = /(?:^|[;&|\n]\s*)(?:g?sed|perl|ruby)\s+(?:-\S+\s+)*(?:-[a-zA-Z]*i|--in-place)|(?:^|[;&|\n]\s*)(?:git\s+apply|patch)\s/;
+// The same for an inline script that writes a file (node -e / python heredoc) and for `cat > file <<`.
+const INLINE_SCRIPT_EDIT = /(?:^|[;&|\n]\s*)(?:(?:node|bun|python3?)\s+(?:-\S+\s+)*(?:-[ec]|-|<<)[\s\S]*?(?:\b(?:writeFile|appendFile)(?:Sync)?\(|\.write_(?:text|bytes)\(|\bopen\([^()\n]*,\s*(?:mode\s*=\s*)?["'][wax])|cat\s+>{1,2}\s*[^\s&|;<]+\s*<<)/;
 const READ_ONLY_GIT = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'blame', 'describe', 'merge-base']);
 
 function isReadOnlyBashCommand(command) {
@@ -4362,7 +4364,7 @@ export async function recordExecutionReceipt({
       if (Number.isFinite(ct) && ct > 0) receipt.workspaceHeadTs = ct * 1000;
     }
     if (toolName === 'Bash' && isReadOnlyBashCommand(toolInput.command)) receipt.bashReadOnly = true;
-    if (toolName === 'Bash' && IN_PLACE_EDIT.test(String(toolInput.command || ''))) receipt.bashEdits = true;
+    if (toolName === 'Bash' && [IN_PLACE_EDIT, INLINE_SCRIPT_EDIT].some((edit) => edit.test(String(toolInput.command || '')))) receipt.bashEdits = true;
   }
   if (evidence) {
     receipt.evidence = evidence;

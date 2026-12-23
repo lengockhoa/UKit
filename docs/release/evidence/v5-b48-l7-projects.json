@@ -1,0 +1,1567 @@
+{
+ "schema": 1,
+ "kind": "uve-projects",
+ "projects": [
+  {
+   "name": "ufo",
+   "repo": "unjs/ufo",
+   "commit": "f06c800d0c59f2a4a1b9ba65eb6cb61a84419be6",
+   "runner": "vitest"
+  },
+  {
+   "name": "commander",
+   "repo": "tj/commander.js",
+   "commit": "395cf7145fe28122f5a69026b310e02df114f907",
+   "runner": "jest"
+  },
+  {
+   "name": "defu",
+   "repo": "unjs/defu",
+   "commit": "82632b66f5914e9946edce300e10633a3d5c0cb7",
+   "runner": "vitest"
+  }
+ ],
+ "command": "node scripts/bench/uve-schedule-bench.mjs --reps 3 --real <ufo>,<commander>,<defu> --out <file>",
+ "ukitCommit": "5d87091fb",
+ "runs": [
+  {
+   "where": "developer machine, macOS, with other work running",
+   "machine": {
+    "cpu": "Apple M4",
+    "cores": 10,
+    "memGB": 24,
+    "node": "v22.22.1"
+   },
+   "workersAsked": 8,
+   "date": "2026-12-23T13:59:28.599Z",
+   "schedule": [
+    {
+     "rep": 1,
+     "arm": "sequential",
+     "status": 0,
+     "wallMs": 21362,
+     "cpuS": 24.79,
+     "loadBefore": 19.7,
+     "samples": 80,
+     "processesSeen": 71,
+     "processesPeak": 8,
+     "treeRssPeakMB": 558,
+     "diskReadMB": 5.3,
+     "diskWrittenMB": 14.8,
+     "runs": [
+      {
+       "startedAt": 1798034368636,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 1,
+       "lease": null,
+       "batches": 6,
+       "readyMs": 4461,
+       "timing": {
+        "preflightMs": 20.17,
+        "collectionMs": 1196.16,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.4,
+        "executionMs": 2195,
+        "wallMs": 4420.63,
+        "otherMs": 1007.9
+       }
+      },
+      {
+       "startedAt": 1798034373098,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 1,
+       "lease": null,
+       "batches": 11,
+       "readyMs": 19317,
+       "timing": {
+        "preflightMs": 28.48,
+        "collectionMs": 893.65,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 2.95,
+        "executionMs": 11947,
+        "wallMs": 14816.74,
+        "otherMs": 1944.67
+       }
+      },
+      {
+       "startedAt": 1798034387953,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 1,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 21321,
+       "timing": {
+        "preflightMs": 17.57,
+        "collectionMs": 1069.81,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.06,
+        "executionMs": 351,
+        "wallMs": 1968.02,
+        "otherMs": 528.58
+       }
+      }
+     ],
+     "lowestAvailableMb": 12517,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 1,
+     "arm": "fixed",
+     "status": 0,
+     "wallMs": 8291,
+     "cpuS": 26.38,
+     "loadBefore": 18.7,
+     "samples": 31,
+     "processesSeen": 67,
+     "processesPeak": 23,
+     "treeRssPeakMB": 1576,
+     "diskReadMB": 4.5,
+     "diskWrittenMB": 11.6,
+     "runs": [
+      {
+       "startedAt": 1798034390110,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 8,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 3881,
+       "timing": {
+        "preflightMs": 28.04,
+        "collectionMs": 1908.38,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.43,
+        "executionMs": 1187,
+        "wallMs": 3828.91,
+        "otherMs": 704.06
+       }
+      },
+      {
+       "startedAt": 1798034390112,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 8,
+       "lease": null,
+       "batches": 2,
+       "readyMs": 8249,
+       "timing": {
+        "preflightMs": 33.1,
+        "collectionMs": 1021.42,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 3.49,
+        "executionMs": 6503,
+        "wallMs": 8205.03,
+        "otherMs": 644.02
+       }
+      },
+      {
+       "startedAt": 1798034390112,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 8,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 3339,
+       "timing": {
+        "preflightMs": 35.64,
+        "collectionMs": 1803.59,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.28,
+        "executionMs": 697,
+        "wallMs": 3286.49,
+        "otherMs": 748.97
+       }
+      }
+     ],
+     "lowestAvailableMb": 11562,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 1,
+     "arm": "scheduler",
+     "status": 0,
+     "wallMs": 17042,
+     "cpuS": 28.53,
+     "loadBefore": 17.6,
+     "samples": 63,
+     "processesSeen": 84,
+     "processesPeak": 17,
+     "treeRssPeakMB": 835,
+     "diskReadMB": 0.2,
+     "diskWrittenMB": 9.4,
+     "runs": [
+      {
+       "startedAt": 1798034398584,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 1,
+       "lease": "load 17.4 > 10x1.5",
+       "batches": 6,
+       "readyMs": 7208,
+       "timing": {
+        "preflightMs": 32.36,
+        "collectionMs": 1729.19,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.74,
+        "executionMs": 2605,
+        "wallMs": 7158.55,
+        "otherMs": 2790.26
+       }
+      },
+      {
+       "startedAt": 1798034398585,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 1,
+       "lease": "load 17.4 > 10x1.5",
+       "batches": 11,
+       "readyMs": 16991,
+       "timing": {
+        "preflightMs": 34.3,
+        "collectionMs": 816.98,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 4.12,
+        "executionMs": 14203,
+        "wallMs": 16945.28,
+        "otherMs": 1886.89
+       }
+      },
+      {
+       "startedAt": 1798034398586,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 1,
+       "lease": "load 17.4 > 10x1.5",
+       "batches": 1,
+       "readyMs": 2594,
+       "timing": {
+        "preflightMs": 30.15,
+        "collectionMs": 1558.89,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.07,
+        "executionMs": 426,
+        "wallMs": 2553.75,
+        "otherMs": 537.65
+       }
+      }
+     ],
+     "lowestAvailableMb": 11680,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 2,
+     "arm": "scheduler",
+     "status": 0,
+     "wallMs": 13782,
+     "cpuS": 24.14,
+     "loadBefore": 14.9,
+     "samples": 51,
+     "processesSeen": 72,
+     "processesPeak": 18,
+     "treeRssPeakMB": 987,
+     "diskReadMB": 0.1,
+     "diskWrittenMB": 2.3,
+     "runs": [
+      {
+       "startedAt": 1798034415803,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 1,
+       "lease": "fair share 2 of 4, 3 held by 1",
+       "batches": 6,
+       "readyMs": 6014,
+       "timing": {
+        "preflightMs": 24.82,
+        "collectionMs": 1029.65,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 3.22,
+        "executionMs": 2847,
+        "wallMs": 5971.97,
+        "otherMs": 2067.28
+       }
+      },
+      {
+       "startedAt": 1798034415804,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 2,
+       "lease": "fair share 2 of 4, 1 held by 1",
+       "batches": 6,
+       "readyMs": 13706,
+       "timing": {
+        "preflightMs": 24.27,
+        "collectionMs": 824.91,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 23.93,
+        "executionMs": 9657,
+        "wallMs": 13660.97,
+        "otherMs": 3130.86
+       }
+      },
+      {
+       "startedAt": 1798034415804,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 3,
+       "lease": "memory 1817 MB / 512 MB per worker",
+       "batches": 1,
+       "readyMs": 2035,
+       "timing": {
+        "preflightMs": 23.05,
+        "collectionMs": 791.93,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.95,
+        "executionMs": 334,
+        "wallMs": 1986.74,
+        "otherMs": 835.81
+       }
+      }
+     ],
+     "lowestAvailableMb": 11829,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 2,
+     "arm": "fixed",
+     "status": 0,
+     "wallMs": 5488,
+     "cpuS": 24.24,
+     "loadBefore": 17.6,
+     "samples": 21,
+     "processesSeen": 56,
+     "processesPeak": 25,
+     "treeRssPeakMB": 1920,
+     "diskReadMB": 2.6,
+     "diskWrittenMB": 2.4,
+     "runs": [
+      {
+       "startedAt": 1798034429724,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 8,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 2802,
+       "timing": {
+        "preflightMs": 31.75,
+        "collectionMs": 1056.23,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 5.7,
+        "executionMs": 797,
+        "wallMs": 2758.22,
+        "otherMs": 867.54
+       }
+      },
+      {
+       "startedAt": 1798034429725,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 8,
+       "lease": null,
+       "batches": 2,
+       "readyMs": 5445,
+       "timing": {
+        "preflightMs": 31.98,
+        "collectionMs": 668.48,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 29.26,
+        "executionMs": 3864,
+        "wallMs": 5402.53,
+        "otherMs": 808.82
+       }
+      },
+      {
+       "startedAt": 1798034429725,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 8,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 2230,
+       "timing": {
+        "preflightMs": 31.92,
+        "collectionMs": 869.47,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.41,
+        "executionMs": 420,
+        "wallMs": 2181.73,
+        "otherMs": 858.92
+       }
+      }
+     ],
+     "lowestAvailableMb": 11680,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 2,
+     "arm": "sequential",
+     "status": 0,
+     "wallMs": 21320,
+     "cpuS": 26.76,
+     "loadBefore": 18,
+     "samples": 79,
+     "processesSeen": 79,
+     "processesPeak": 13,
+     "treeRssPeakMB": 627,
+     "diskReadMB": 7.2,
+     "diskWrittenMB": 9,
+     "runs": [
+      {
+       "startedAt": 1798034435388,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 1,
+       "lease": null,
+       "batches": 6,
+       "readyMs": 5627,
+       "timing": {
+        "preflightMs": 18.34,
+        "collectionMs": 1110.38,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 4.58,
+        "executionMs": 3110,
+        "wallMs": 5586.02,
+        "otherMs": 1342.73
+       }
+      },
+      {
+       "startedAt": 1798034441015,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 1,
+       "lease": null,
+       "batches": 11,
+       "readyMs": 19628,
+       "timing": {
+        "preflightMs": 35.07,
+        "collectionMs": 814.45,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 26.4,
+        "executionMs": 11105,
+        "wallMs": 13956.8,
+        "otherMs": 1975.88
+       }
+      },
+      {
+       "startedAt": 1798034455016,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 1,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 21282,
+       "timing": {
+        "preflightMs": 30.76,
+        "collectionMs": 720.22,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.32,
+        "executionMs": 340,
+        "wallMs": 1615.52,
+        "otherMs": 523.23
+       }
+      }
+     ],
+     "lowestAvailableMb": 11642,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 3,
+     "arm": "sequential",
+     "status": 0,
+     "wallMs": 17646,
+     "cpuS": 24.06,
+     "loadBefore": 16.8,
+     "samples": 66,
+     "processesSeen": 68,
+     "processesPeak": 13,
+     "treeRssPeakMB": 730,
+     "diskReadMB": 4.2,
+     "diskWrittenMB": 4,
+     "runs": [
+      {
+       "startedAt": 1798034456837,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 1,
+       "lease": null,
+       "batches": 6,
+       "readyMs": 4003,
+       "timing": {
+        "preflightMs": 21.09,
+        "collectionMs": 830.29,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 2.31,
+        "executionMs": 2115,
+        "wallMs": 3964.15,
+        "otherMs": 995.46
+       }
+      },
+      {
+       "startedAt": 1798034460840,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 1,
+       "lease": null,
+       "batches": 11,
+       "readyMs": 16170,
+       "timing": {
+        "preflightMs": 20.15,
+        "collectionMs": 638.05,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 18.55,
+        "executionMs": 9711,
+        "wallMs": 12128.26,
+        "otherMs": 1740.51
+       }
+      },
+      {
+       "startedAt": 1798034473006,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 1,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 17607,
+       "timing": {
+        "preflightMs": 23.02,
+        "collectionMs": 641.46,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.34,
+        "executionMs": 306,
+        "wallMs": 1399.25,
+        "otherMs": 427.42
+       }
+      }
+     ],
+     "lowestAvailableMb": 11880,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 3,
+     "arm": "fixed",
+     "status": 0,
+     "wallMs": 5577,
+     "cpuS": 24.12,
+     "loadBefore": 18.4,
+     "samples": 21,
+     "processesSeen": 66,
+     "processesPeak": 30,
+     "treeRssPeakMB": 2029,
+     "diskReadMB": 0.9,
+     "diskWrittenMB": 1.9,
+     "runs": [
+      {
+       "startedAt": 1798034474524,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 8,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 2718,
+       "timing": {
+        "preflightMs": 24.36,
+        "collectionMs": 1129.94,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 2.59,
+        "executionMs": 737,
+        "wallMs": 2670.41,
+        "otherMs": 776.52
+       }
+      },
+      {
+       "startedAt": 1798034474526,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 8,
+       "lease": null,
+       "batches": 2,
+       "readyMs": 5534,
+       "timing": {
+        "preflightMs": 26.07,
+        "collectionMs": 782.73,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 29.95,
+        "executionMs": 3732,
+        "wallMs": 5481.18,
+        "otherMs": 910.43
+       }
+      },
+      {
+       "startedAt": 1798034474526,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 8,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 2207,
+       "timing": {
+        "preflightMs": 21.71,
+        "collectionMs": 969.6,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 2.7,
+        "executionMs": 340,
+        "wallMs": 2158.63,
+        "otherMs": 824.62
+       }
+      }
+     ],
+     "lowestAvailableMb": 11082,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 3,
+     "arm": "scheduler",
+     "status": 0,
+     "wallMs": 16460,
+     "cpuS": 27.48,
+     "loadBefore": 18.2,
+     "samples": 61,
+     "processesSeen": 78,
+     "processesPeak": 15,
+     "treeRssPeakMB": 787,
+     "diskReadMB": 6.3,
+     "diskWrittenMB": 4.1,
+     "runs": [
+      {
+       "startedAt": 1798034480347,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 1,
+       "lease": "load 18.2 > 10x1.5",
+       "batches": 6,
+       "readyMs": 5730,
+       "timing": {
+        "preflightMs": 26.97,
+        "collectionMs": 979.67,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 2.39,
+        "executionMs": 2780,
+        "wallMs": 5681.61,
+        "otherMs": 1892.59
+       }
+      },
+      {
+       "startedAt": 1798034480348,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 1,
+       "lease": "load 18.2 > 10x1.5",
+       "batches": 11,
+       "readyMs": 16412,
+       "timing": {
+        "preflightMs": 28.69,
+        "collectionMs": 684.68,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 30.92,
+        "executionMs": 11979,
+        "wallMs": 16354.9,
+        "otherMs": 3631.62
+       }
+      },
+      {
+       "startedAt": 1798034480349,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 1,
+       "lease": "load 18.2 > 10x1.5",
+       "batches": 1,
+       "readyMs": 1896,
+       "timing": {
+        "preflightMs": 26.25,
+        "collectionMs": 835.48,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.58,
+        "executionMs": 347,
+        "wallMs": 1847.99,
+        "otherMs": 637.69
+       }
+      }
+     ],
+     "lowestAvailableMb": 11142,
+     "worstPressure": "normal"
+    }
+   ]
+  },
+  {
+   "where": "GitHub-hosted ubuntu runner, nothing else running",
+   "ciRun": 51349601157,
+   "machine": {
+    "cpu": "Intel(R) Xeon(R) 6973P-C",
+    "cores": 4,
+    "memGB": 16,
+    "node": "v22.24.0"
+   },
+   "workersAsked": 8,
+   "date": "2026-12-23T13:57:50.144Z",
+   "schedule": [
+    {
+     "rep": 1,
+     "arm": "sequential",
+     "status": 0,
+     "wallMs": 21166,
+     "cpuS": 29.97,
+     "loadBefore": 1.9,
+     "samples": 84,
+     "processesSeen": 76,
+     "processesPeak": 8,
+     "treeRssPeakMB": 501,
+     "diskReadMB": 0.2,
+     "diskWrittenMB": 66.4,
+     "runs": [
+      {
+       "startedAt": 1798034270196,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 1,
+       "lease": null,
+       "batches": 6,
+       "readyMs": 4377,
+       "timing": {
+        "preflightMs": 11.56,
+        "collectionMs": 1337.13,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.92,
+        "executionMs": 2846,
+        "wallMs": 4327.73,
+        "otherMs": 131.11
+       }
+      },
+      {
+       "startedAt": 1798034274573,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 1,
+       "lease": null,
+       "batches": 11,
+       "readyMs": 19555,
+       "timing": {
+        "preflightMs": 11.7,
+        "collectionMs": 593.76,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 4.74,
+        "executionMs": 14245,
+        "wallMs": 15130.65,
+        "otherMs": 275.46
+       }
+      },
+      {
+       "startedAt": 1798034289752,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 1,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 21106,
+       "timing": {
+        "preflightMs": 9.31,
+        "collectionMs": 861.19,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.75,
+        "executionMs": 522,
+        "wallMs": 1503.21,
+        "otherMs": 108.96
+       }
+      }
+     ],
+     "lowestAvailableMb": 14137,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 1,
+     "arm": "fixed",
+     "status": 0,
+     "wallMs": 10336,
+     "cpuS": 32.57,
+     "loadBefore": 1.8,
+     "samples": 41,
+     "processesSeen": 76,
+     "processesPeak": 16,
+     "treeRssPeakMB": 1275,
+     "diskReadMB": 0,
+     "diskWrittenMB": 67.3,
+     "runs": [
+      {
+       "startedAt": 1798034291468,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 8,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 4671,
+       "timing": {
+        "preflightMs": 15.48,
+        "collectionMs": 2260.65,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 3.08,
+        "executionMs": 2001,
+        "wallMs": 4583.94,
+        "otherMs": 303.72
+       }
+      },
+      {
+       "startedAt": 1798034291471,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 8,
+       "lease": null,
+       "batches": 2,
+       "readyMs": 10276,
+       "timing": {
+        "preflightMs": 14.71,
+        "collectionMs": 1001.05,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 12.96,
+        "executionMs": 8944,
+        "wallMs": 10216.79,
+        "otherMs": 244.06
+       }
+      },
+      {
+       "startedAt": 1798034291472,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 8,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 2590,
+       "timing": {
+        "preflightMs": 14.15,
+        "collectionMs": 1449.44,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 2.3,
+        "executionMs": 806,
+        "wallMs": 2506.67,
+        "otherMs": 234.78
+       }
+      }
+     ],
+     "lowestAvailableMb": 13589,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 1,
+     "arm": "scheduler",
+     "status": 0,
+     "wallMs": 16366,
+     "cpuS": 33.81,
+     "loadBefore": 3,
+     "samples": 65,
+     "processesSeen": 71,
+     "processesPeak": 9,
+     "treeRssPeakMB": 739,
+     "diskReadMB": 0,
+     "diskWrittenMB": 55.4,
+     "runs": [
+      {
+       "startedAt": 1798034302021,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 2,
+       "lease": "alone",
+       "batches": 3,
+       "readyMs": 3426,
+       "timing": {
+        "preflightMs": 12.19,
+        "collectionMs": 1451.08,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.92,
+        "executionMs": 1760,
+        "wallMs": 3359.43,
+        "otherMs": 134.24
+       }
+      },
+      {
+       "startedAt": 1798034302024,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 2,
+       "lease": "alone",
+       "batches": 6,
+       "readyMs": 16309,
+       "timing": {
+        "preflightMs": 15.86,
+        "collectionMs": 711.12,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 4.92,
+        "executionMs": 10766,
+        "wallMs": 16258.17,
+        "otherMs": 4760.28
+       }
+      },
+      {
+       "startedAt": 1798034302025,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 2,
+       "lease": "alone",
+       "batches": 1,
+       "readyMs": 4554,
+       "timing": {
+        "preflightMs": 12.2,
+        "collectionMs": 989.43,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.58,
+        "executionMs": 382,
+        "wallMs": 4492.17,
+        "otherMs": 3106.96
+       }
+      }
+     ],
+     "lowestAvailableMb": 14015,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 2,
+     "arm": "scheduler",
+     "status": 0,
+     "wallMs": 15000,
+     "cpuS": 26.1,
+     "loadBefore": 3.1,
+     "samples": 60,
+     "processesSeen": 64,
+     "processesPeak": 11,
+     "treeRssPeakMB": 792,
+     "diskReadMB": 0,
+     "diskWrittenMB": 14.8,
+     "runs": [
+      {
+       "startedAt": 1798034318568,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 2,
+       "lease": "alone",
+       "batches": 3,
+       "readyMs": 3196,
+       "timing": {
+        "preflightMs": 9.32,
+        "collectionMs": 1469.14,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 3.56,
+        "executionMs": 1508,
+        "wallMs": 3133.19,
+        "otherMs": 143.19
+       }
+      },
+      {
+       "startedAt": 1798034318571,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 2,
+       "lease": "alone",
+       "batches": 6,
+       "readyMs": 14935,
+       "timing": {
+        "preflightMs": 11.97,
+        "collectionMs": 723.8,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 25.97,
+        "executionMs": 9845,
+        "wallMs": 14871.24,
+        "otherMs": 4264.5
+       }
+      },
+      {
+       "startedAt": 1798034318572,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 2,
+       "lease": "alone",
+       "batches": 1,
+       "readyMs": 4452,
+       "timing": {
+        "preflightMs": 9.61,
+        "collectionMs": 936.72,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.95,
+        "executionMs": 322,
+        "wallMs": 4379.25,
+        "otherMs": 3108.96
+       }
+      }
+     ],
+     "lowestAvailableMb": 13947,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 2,
+     "arm": "fixed",
+     "status": 0,
+     "wallMs": 8731,
+     "cpuS": 30.11,
+     "loadBefore": 2.9,
+     "samples": 34,
+     "processesSeen": 85,
+     "processesPeak": 24,
+     "treeRssPeakMB": 1803,
+     "diskReadMB": 0,
+     "diskWrittenMB": 6.2,
+     "runs": [
+      {
+       "startedAt": 1798034333806,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 8,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 4553,
+       "timing": {
+        "preflightMs": 12.28,
+        "collectionMs": 2454.56,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 13.84,
+        "executionMs": 1743,
+        "wallMs": 4478.81,
+        "otherMs": 255.13
+       }
+      },
+      {
+       "startedAt": 1798034333808,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 8,
+       "lease": null,
+       "batches": 2,
+       "readyMs": 8664,
+       "timing": {
+        "preflightMs": 11.51,
+        "collectionMs": 839.55,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 54.31,
+        "executionMs": 7448,
+        "wallMs": 8598.37,
+        "otherMs": 244.99
+       }
+      },
+      {
+       "startedAt": 1798034333810,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 8,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 2893,
+       "timing": {
+        "preflightMs": 9.28,
+        "collectionMs": 1416.76,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 5.73,
+        "executionMs": 1098,
+        "wallMs": 2818.67,
+        "otherMs": 288.89
+       }
+      }
+     ],
+     "lowestAvailableMb": 13458,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 2,
+     "arm": "sequential",
+     "status": 0,
+     "wallMs": 19781,
+     "cpuS": 28.17,
+     "loadBefore": 3.9,
+     "samples": 79,
+     "processesSeen": 75,
+     "processesPeak": 7,
+     "treeRssPeakMB": 426,
+     "diskReadMB": 0,
+     "diskWrittenMB": 39.9,
+     "runs": [
+      {
+       "startedAt": 1798034342628,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 1,
+       "lease": null,
+       "batches": 6,
+       "readyMs": 4229,
+       "timing": {
+        "preflightMs": 9.12,
+        "collectionMs": 1353.64,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 3.25,
+        "executionMs": 2670,
+        "wallMs": 4175.86,
+        "otherMs": 139.85
+       }
+      },
+      {
+       "startedAt": 1798034346857,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 1,
+       "lease": null,
+       "batches": 11,
+       "readyMs": 18292,
+       "timing": {
+        "preflightMs": 8.79,
+        "collectionMs": 612.79,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 25.32,
+        "executionMs": 13077,
+        "wallMs": 14013.7,
+        "otherMs": 289.79
+       }
+      },
+      {
+       "startedAt": 1798034360920,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 1,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 19723,
+       "timing": {
+        "preflightMs": 8.37,
+        "collectionMs": 879.88,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.9,
+        "executionMs": 392,
+        "wallMs": 1384.25,
+        "otherMs": 102.1
+       }
+      }
+     ],
+     "lowestAvailableMb": 13977,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 3,
+     "arm": "sequential",
+     "status": 0,
+     "wallMs": 19698,
+     "cpuS": 28.29,
+     "loadBefore": 3.2,
+     "samples": 78,
+     "processesSeen": 77,
+     "processesPeak": 7,
+     "treeRssPeakMB": 433,
+     "diskReadMB": 0,
+     "diskWrittenMB": 38.9,
+     "runs": [
+      {
+       "startedAt": 1798034362650,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 1,
+       "lease": null,
+       "batches": 6,
+       "readyMs": 4394,
+       "timing": {
+        "preflightMs": 8.99,
+        "collectionMs": 1409.39,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 4.11,
+        "executionMs": 2783,
+        "wallMs": 4345.85,
+        "otherMs": 140.37
+       }
+      },
+      {
+       "startedAt": 1798034367044,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 1,
+       "lease": null,
+       "batches": 11,
+       "readyMs": 18172,
+       "timing": {
+        "preflightMs": 8.74,
+        "collectionMs": 619.98,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 25.26,
+        "executionMs": 12776,
+        "wallMs": 13728.08,
+        "otherMs": 298.1
+       }
+      },
+      {
+       "startedAt": 1798034380822,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 1,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 19640,
+       "timing": {
+        "preflightMs": 9,
+        "collectionMs": 859.33,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 2.04,
+        "executionMs": 441,
+        "wallMs": 1416.18,
+        "otherMs": 104.82
+       }
+      }
+     ],
+     "lowestAvailableMb": 14186,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 3,
+     "arm": "fixed",
+     "status": 0,
+     "wallMs": 8971,
+     "cpuS": 30.76,
+     "loadBefore": 3,
+     "samples": 35,
+     "processesSeen": 95,
+     "processesPeak": 26,
+     "treeRssPeakMB": 1734,
+     "diskReadMB": 0,
+     "diskWrittenMB": 7.7,
+     "runs": [
+      {
+       "startedAt": 1798034382440,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 8,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 4788,
+       "timing": {
+        "preflightMs": 10.89,
+        "collectionMs": 2613.05,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 8.87,
+        "executionMs": 1788,
+        "wallMs": 4699.74,
+        "otherMs": 278.93
+       }
+      },
+      {
+       "startedAt": 1798034382442,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 8,
+       "lease": null,
+       "batches": 2,
+       "readyMs": 8908,
+       "timing": {
+        "preflightMs": 11.55,
+        "collectionMs": 1071.44,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 129.04,
+        "executionMs": 7345,
+        "wallMs": 8842.12,
+        "otherMs": 285.08
+       }
+      },
+      {
+       "startedAt": 1798034382444,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 8,
+       "lease": null,
+       "batches": 1,
+       "readyMs": 2695,
+       "timing": {
+        "preflightMs": 12.1,
+        "collectionMs": 1311.19,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 3.22,
+        "executionMs": 1039,
+        "wallMs": 2613.59,
+        "otherMs": 248.08
+       }
+      }
+     ],
+     "lowestAvailableMb": 13525,
+     "worstPressure": "normal"
+    },
+    {
+     "rep": 3,
+     "arm": "scheduler",
+     "status": 0,
+     "wallMs": 15295,
+     "cpuS": 25.79,
+     "loadBefore": 4.5,
+     "samples": 61,
+     "processesSeen": 64,
+     "processesPeak": 10,
+     "treeRssPeakMB": 765,
+     "diskReadMB": 0,
+     "diskWrittenMB": 13.2,
+     "runs": [
+      {
+       "startedAt": 1798034391545,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 487,
+       "workers": 2,
+       "lease": "alone",
+       "batches": 3,
+       "readyMs": 4704,
+       "timing": {
+        "preflightMs": 11.52,
+        "collectionMs": 1471.38,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 3.69,
+        "executionMs": 1522,
+        "wallMs": 4642.24,
+        "otherMs": 1633.66
+       }
+      },
+      {
+       "startedAt": 1798034391548,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 1363,
+       "workers": 2,
+       "lease": "alone",
+       "batches": 6,
+       "readyMs": 15237,
+       "timing": {
+        "preflightMs": 11.13,
+        "collectionMs": 767.74,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 25.99,
+        "executionMs": 9605,
+        "wallMs": 15166.48,
+        "otherMs": 4756.62
+       }
+      },
+      {
+       "startedAt": 1798034391549,
+       "status": 0,
+       "verdict": "PASS",
+       "passed": 23,
+       "workers": 2,
+       "lease": "alone",
+       "batches": 1,
+       "readyMs": 1448,
+       "timing": {
+        "preflightMs": 9.64,
+        "collectionMs": 938.57,
+        "analysisMs": 0,
+        "cachingMs": 0,
+        "modelMs": 0,
+        "rankingMs": 0,
+        "schedulingMs": 1.98,
+        "executionMs": 320,
+        "wallMs": 1387.05,
+        "otherMs": 116.86
+       }
+      }
+     ],
+     "lowestAvailableMb": 13948,
+     "worstPressure": "normal"
+    }
+   ]
+  }
+ ]
+}
