@@ -849,7 +849,18 @@
     "r827": "test:tests/trace/b48/l1-one-package.test.js#UVE:762 the package needs no second package of its own and carries the",
     "r828": "test:tests/trace/b48/l1-one-package.test.js#UVE:762 stopped at any npm call, before or after it took effect, the r",
     "r829": "test:tests/release/stagedRelease.test.js#npm publish exits non-zero but the version landed",
-    "r830": "doc:docs/release/v4-native-prebuilds.md"
+    "r830": "doc:docs/release/v4-native-prebuilds.md",
+    "r831": "test:tests/trace/b48/l1-go.test.js#UVE:409 tests, fuzz targets and checked examples count, look-alikes do",
+    "r832": "test:tests/trace/b48/l1-go.test.js#UVE:409 a Go module is found by itself, and never takes over a project",
+    "r833": "test:tests/trace/b48/l1-go.test.js#UVE:409 without the go command the run says so and passes nothing",
+    "r834": "test:tests/trace/b48/l1-go.test.js#UVE:409 a passed Go test is never kept as evidence, because what it re",
+    "r835": "test:tests/trace/b48/l1-go.test.js#UVE:409 a test and its subtests belong to the file that declares the t",
+    "r836": "test:tests/trace/b48/l1-go.test.js#UVE:409 a test that began and never ended is a failure",
+    "r837": "test:tests/trace/b48/l1-go.test.js#UVE:409 a package that did not build, ended badly after passing tests",
+    "r838": "test:tests/trace/b48/l1-go.test.js#UVE:409 every module and package is found, files the build leaves out",
+    "r839": "test:tests/trace/b48/l1-go.test.js#UVE:409 files of one package in different batches run only their own t",
+    "r840": "test:tests/trace/b48/l1-go.test.js#UVE:409 a module whose tests the go command does not list is an error,",
+    "r841": "test:tests/trace/b48/l1-go.test.js#UVE:409 a changed Go file requires every test: files of a package use"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1260,7 +1271,7 @@
     {"id":"406","textSha":"88669e4522689c80","status":"done","evidence":["r339","r363","r349","r342","r511"],"gap":""},
     {"id":"407","textSha":"86ee16b2e8278318","status":"done","evidence":["r698","r699","r700","r701","r697"],"gap":""},
     {"id":"408","textSha":"da5e70301ca4192b","status":"done","evidence":["r702","r697","r15"],"gap":""},
-    {"id":"409","textSha":"43c9c85d49950825","status":"partial","evidence":[],"gap":"Go is known to the dependency detection only; there is no Go adapter that lists and runs tests."},
+    {"id":"409","textSha":"43c9c85d49950825","status":"done","evidence":["r831","r832","r833","r834","r835","r836","r837","r838","r839","r840","r841","r698","r699","r700","r701","r703","r697"],"gap":""},
     {"id":"410","textSha":"3e62f7ce3bc787a9","status":"partial","evidence":[],"gap":"No adapter for a JVM test runner exists."},
     {"id":"411","textSha":"92bca929e2f2ab21","status":"partial","evidence":[],"gap":"No Playwright adapter exists; browser tests run only through a runner that is already supported."},
     {"id":"412","textSha":"e537e4b58dbd3348","status":"done","evidence":["r216"],"gap":""},

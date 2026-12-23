@@ -42,7 +42,7 @@ describe('UVE adapter capability manifests against real behaviour', () => {
     expect(adapterManifest('mocha')).toBeNull();
     const r = await P.vitest.cli(['run', '--framework', 'mocha']);
     expect(r.status).not.toBe(0);
-    expect(`${r.stdout}${r.stderr}`).toMatch(/--framework must be one of: pytest, vitest, jest, cargo/);
+    expect(`${r.stdout}${r.stderr}`).toMatch(/--framework must be one of: pytest, vitest, jest, cargo, go/);
   });
   it('UVE:594 the declared discovery granularity is the one discovery really delivers', () => {
     for (const n of NAMES) expect([n, plan[n].tests === null ? 'file' : 'case']).toEqual([n, adapterManifest(n).discovery.granularity]);

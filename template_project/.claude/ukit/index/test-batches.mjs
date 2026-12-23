@@ -160,6 +160,8 @@ export function detectFrameworks(root) {
   if (deps.vitest || hasConfig('vitest.config')) found.push('vitest');
   if (deps.jest || hasConfig('jest.config') || pkg.jest) found.push('jest');
   if (exists(root, 'Cargo.toml')) found.push('cargo');
+  // Go projects often carry a second runner that was the only one found so far: go is chosen alone, or by name.
+  if (!found.length && exists(root, 'go.mod')) found.push('go');
   return found;
 }
 
@@ -167,7 +169,7 @@ export function chooseFramework(root, explicit) {
   if (explicit) return { framework: explicit };
   const found = detectFrameworks(root);
   if (found.length === 1) return { framework: found[0] };
-  if (!found.length) return { error: 'no supported test framework detected (pytest, vitest, jest, cargo); pass --framework or see the adapter contract in .claude/skills/testing-quality/memory-safe-tests.md' };
+  if (!found.length) return { error: 'no supported test framework detected (pytest, vitest, jest, cargo, go); pass --framework or see the adapter contract in .claude/skills/testing-quality/memory-safe-tests.md' };
   return { error: `several test frameworks detected (${found.join(', ')}); pass --framework <name> and run once per framework` };
 }
 

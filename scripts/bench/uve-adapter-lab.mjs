@@ -27,6 +27,7 @@ const COUNT = {
   vitest: (s) => { const l = /^\s*Tests\s.*$/m.exec(s)?.[0] ?? ''; return [total(l, /(\d+) passed/g), total(l, /(\d+) failed/g), total(l, /(\d+) (?:skipped|todo)/g)]; },
   pytest: (s) => { const l = s.trim().split('\n').pop(); return [total(l, /(\d+) passed/g), total(l, /(\d+) (?:failed|errors?)/g), total(l, /(\d+) skipped/g)]; },
   cargo: (s) => ['passed', 'failed', 'ignored'].map((k) => total(s, new RegExp(`(\\d+) ${k};`, 'g'))),
+  go: (s) => ['PASS', 'FAIL', 'SKIP'].map((k) => (s.match(new RegExp(`^\\s*--- ${k}: `, 'gm')) ?? []).length), // subtests are cases
 };
 
 async function realProject() {

@@ -7,7 +7,7 @@
 // installJournal.js closure is genuinely site-free, but verify-release.mjs:167's non-literal dynamic
 // import (pathToFileURL(path.join(rootDir, 'template_project/.claude/ukit/index/test-batches.mjs')))
 // reaches test-batches.mjs's closure, which contains REAL config.json read sites (uve.mjs:829
-// semanticEnabledIn — the audit-named site — plus uve-resources.mjs:256, semantic-lane.mjs and
+// semanticEnabledIn — the audit-named site — plus uve-resources.mjs (resourceCoordinator), semantic-lane.mjs and
 // unic-decision.mjs). The tests then drive the real entry points: the real install journal
 // (event identity + operation provenance records) in-process with the builtin fs instrumented, and the
 // REAL verify-release.mjs entry point in a child run (temp candidate repo) with the child's fs
@@ -103,9 +103,11 @@ describe('b30 lane cfg: verify-release.mjs + installJournal.js consume zero conf
     const uveLines = fs.readFileSync(path.join(REPO, 'template_project/.claude/ukit/index/uve.mjs'), 'utf8').split('\n');
     const from = uveLines.findIndex((l) => l.includes('function semanticEnabledIn'));
     const semanticSite = from + 1 + uveLines.slice(from).findIndex((l) => l.includes('config.json'));
+    const coordinatorSite = fs.readFileSync(path.join(REPO, 'template_project/.claude/ukit/index/uve-resources.mjs'), 'utf8').split('\n').findIndex((l) => l.includes("'config.json'))?.uve?.resourceCoordinator")) + 1;
+    expect(coordinatorSite).toBeGreaterThan(0);
     expect([...new Set(sites.map((s) => s.file))].sort()).toEqual(VERIFY_SITE_FILES);
     expect(sites.filter((s) => s.file.endsWith('uve.mjs')).map((s) => s.line)).toEqual([semanticSite]);
-    expect(sites.filter((s) => s.file.endsWith('uve-resources.mjs')).map((s) => s.line)).toContain(256);
+    expect(sites.filter((s) => s.file.endsWith('uve-resources.mjs')).map((s) => s.line)).toContain(coordinatorSite);
     // a minimal real candidate repo: the verifier needs a git checkout + package.json
     const root = mkTmp('ukit-b30cfg-verify-');
     const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' });

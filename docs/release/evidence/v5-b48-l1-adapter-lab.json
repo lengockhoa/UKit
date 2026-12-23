@@ -302,6 +302,43 @@
     },
     "protocol": true
    }
+  },
+  "go": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "adapter": "go",
+   "adapterHash": "d6f408f30d824fca3f3149f63e21b2168f967e62daae68e5d3ce921069f70755",
+   "frameworkVersion": "1.27.1",
+   "facts": {
+    "discovered": true,
+    "ranFiles": [
+     "tests/bad_test.go",
+     "tests/good_test.go"
+    ],
+    "mixed": {
+     "exit": 1,
+     "verdict": "FAIL",
+     "passed": 2,
+     "failed": 1,
+     "skipped": 1,
+     "named": true
+    },
+    "broken": {
+     "passes": false
+    },
+    "hang": {
+     "verdict": "INCOMPLETE",
+     "exitZero": false,
+     "timeouts": 1,
+     "left": 0
+    },
+    "good": {
+     "exit": 0,
+     "verdict": "PASS",
+     "passed": 2
+    },
+    "protocol": true
+   }
   }
  },
  "project": {
@@ -454,6 +491,37 @@
     "verdict": "PASS",
     "counts": [
      34,
+     0,
+     0
+    ],
+    "batches": 1,
+    "workers": 1,
+    "problems": []
+   },
+   "sourcesUntouched": true
+  },
+  "semver, Go": {
+   "date": "2026-12-23",
+   "platform": "darwin-arm64",
+   "repository": "https://github.com/Masterminds/semver",
+   "commit": "dd2b995c61c39ddd668b23ac919b04d607be35ab",
+   "frameworkVersion": "1.27.1",
+   "adapterHash": "d6f408f30d824fca3f3149f63e21b2168f967e62daae68e5d3ce921069f70755",
+   "adapter": "go",
+   "command": "go test -count=1 -v ./...",
+   "own": {
+    "exit": 0,
+    "counts": [
+     92,
+     0,
+     0
+    ]
+   },
+   "ukit": {
+    "exit": 0,
+    "verdict": "PASS",
+    "counts": [
+     92,
      0,
      0
     ],
