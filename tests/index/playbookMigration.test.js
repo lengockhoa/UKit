@@ -230,6 +230,16 @@ describe('case 5 (edge — boundary): dataMove signal discriminates, not the ver
     expect(resolution.workGroup).toBe('migration');
   });
 
+  it.each([
+    ['Migrate data/orders.json from the v1 shape to the v2 shape described in docs/orders-v2.md.', true],
+    ['migrate the customer records to the new layout', true],
+    ['migrate to vite for faster builds', false],
+    ['migrate the data fetching to react-query', false],
+    ['migrate package.json to pnpm', false],
+  ])('stored data that changes shape is a migration, a tool switch is not: "%s"', async (promptText, isMigration) => {
+    expect((await resolve(promptText)).playbookId === 'migration').toBe(isMigration);
+  });
+
   it('a bare rename never routes migration — identical behavior is refactor', async () => {
     const resolution = await resolve('rename `uid` to `user_id`');
     expect(resolution.playbookId).toBe('refactor');

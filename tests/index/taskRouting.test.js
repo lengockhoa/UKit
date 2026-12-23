@@ -621,6 +621,14 @@ describe('deriveTaskRoute', () => {
       'postgres',
     ]);
 
+    // "explain" is an ordinary word: only the SQL statement asks for a SQL skill.
+    const plainWord = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Why does total() in src/cart.js return NaN when the cart has a line without a quantity? Read-only, explain only.',
+      commandNamespace: '.codex',
+    });
+    expect(plainWord.activeSkills.map((item) => item.id).filter((id) => /sql|postgres/.test(id))).toEqual([]);
+
     const frontendDesignRoute = await deriveTaskRoute({
       rootDir: tmpDir,
       promptText: 'Build a premium landing page with a pixel-perfect hero, strong visual direction, and design system polish',
