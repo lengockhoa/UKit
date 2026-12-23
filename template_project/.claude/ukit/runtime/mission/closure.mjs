@@ -9,7 +9,7 @@
 //   {promptId,start,end} when the extractor located the sentence: refusal then = overlap with a [REDACTED:..] marker in the stored
 //   text. Without a span, a prompt with redactions but a clean requirement text yields the warning 'span-unknown'.
 import { candidateOf, evidenceStale } from './evidence.mjs';
-import { isLiveReq, loadGraph, taskRevision } from './graph.mjs';
+import { isLiveReq, loadGraph, revisionStale, taskRevision } from './graph.mjs';
 import { getPrompt, listPrompts, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
 import { decisionValidity, readPlan, standingOwnerStop } from './plan.mjs';
@@ -109,10 +109,11 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
       const verdicts = evs.map((e) => evidenceStale(projectRoot, e, curCand));
       // Evidence minted for an older revision of the task (steering bumped it since) no longer counts.
       const rev = taskRevision(g.state.tasks[ac.taskId]);
-      if (evs.every((e) => Number.isInteger(e.taskRevision) && e.taskRevision < rev)) {
-        staleAcs.set(ac.id, { files: [], reason: 'revision-changed' });
+      if (evs.every((e) => revisionStale(e, rev))) {
+        const known = evs.map((e) => e.taskRevision).filter(Number.isInteger);
+        staleAcs.set(ac.id, { files: [], reason: known.length ? 'revision-changed' : 'revision-unknown' });
         const t = g.state.tasks[ac.taskId];
-        (rep.recovery ||= []).push({ id: ac.reqId || t?.reqIds?.[0], taskId: ac.taskId, provenRevision: Math.max(...evs.map((e) => e.taskRevision)), currentRevision: rev, steeredBy: t?.revisedBy || null });
+        (rep.recovery ||= []).push({ id: ac.reqId || t?.reqIds?.[0], taskId: ac.taskId, provenRevision: known.length ? Math.max(...known) : null, currentRevision: rev, steeredBy: t?.revisedBy || null });
         continue;
       }
       if (verdicts.every(Boolean)) staleAcs.set(ac.id, { files: [...new Set(verdicts.flatMap((v) => v.files))], reason: [...new Set(verdicts.map((v) => v.reason).filter(Boolean))].join(',') || undefined });
@@ -175,7 +176,7 @@ export async function closureCheck({ projectRoot, missionId, sessionKey = 'codex
     rep.audit = reqs.map((r) => {
       const outcome = outcomeOf(r.id);
       const results = outcome !== 'satisfied' ? [] : Object.values(g.state.acs).filter((a) => a.reqId === r.id && a.status === 'verified')
-        .flatMap((a) => (a.evidence || []).filter((e) => e.taskRevision === undefined || e.taskRevision >= taskRevision(g.state.tasks[a.taskId]))
+        .flatMap((a) => (a.evidence || []).filter((e) => !revisionStale(e, taskRevision(g.state.tasks[a.taskId])))
           .map((e) => ({ acId: a.id, kind: e.kind, ref: String(e.ref).slice(0, 120), taskRevision: e.taskRevision ?? null })));
       return { id: r.id, promptId: r.promptId, outcome, results };
     });

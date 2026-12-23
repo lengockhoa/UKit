@@ -400,6 +400,15 @@ export function ownerResumedAfter(projectRoot, sessionId, ts) {
   const stop = users.findLastIndex((p) => p.ownerStop);
   return stop >= 0 && users.slice(stop + 1).some((p) => +new Date(p.ts) > at && !keepsOwnerStop(p.text));
 }
+// The standing STOP with the session and engine it was given in (a refusal in another session names its owner).
+export function standingStopOf(projectRoot, missionId) {
+  try {
+    const all = listPrompts(projectRoot, missionId);
+    const s = standingOwnerStop(all);
+    const p = s && all.find((x) => x.promptId === s.promptId);
+    return p ? { promptId: p.promptId, sessionKey: p.sessionKey || null, engine: p.engine || null, ts: p.ts ?? null } : null;
+  } catch { return null; }
+}
 function lastOwnerStop(projectRoot, missionId) {
   try { return standingOwnerStop(listPrompts(projectRoot, missionId)); } catch { return null; }
 }

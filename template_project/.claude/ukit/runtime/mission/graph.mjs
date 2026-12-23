@@ -47,6 +47,9 @@ const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit', 'review']);
 const BIND_LRU = 2000;
 // Effective prompt revision of a task (absent = 1, the original). Content identity (id/title/reqIds) never changes.
 export const taskRevision = (t) => (Number.isInteger(t?.revision) && t.revision > 0 ? t.revision : 1);
+// Evidence minted for an older task revision. A record written before evidence carried a revision has an UNKNOWN one: it only
+// counts while the task was never steered (V5-08 #117). -> null | 'revision-changed' | 'revision-unknown'
+export const revisionStale = (e, rev) => (Number.isInteger(e?.taskRevision) ? (e.taskRevision < rev ? 'revision-changed' : null) : rev > 1 ? 'revision-unknown' : null);
 const STEER_TYPES = new Set(['refines', 'defect', 'supersedes']);
 const steerKeyOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\s+/g, ' ').trim().toLowerCase()).digest('hex').slice(0, 16);
 const num = (id) => Number(String(id).replace(/\D/g, '')) || 0;
@@ -281,7 +284,7 @@ export function createGraph(snap) {
           // revision) a bare replay is not proof: it is refused with a reason, while a check executed now
           // (`--run`, exit 0) is fresh proof for the current candidate/revision and is recorded below.
           const curRev = taskRevision(s.tasks[ac.taskId]);
-          const live = same.some((e) => !(Number.isInteger(e.taskRevision) && e.taskRevision < curRev) && !(root && evidenceStale(root, e)));
+          const live = same.some((e) => !revisionStale(e, curRev) && !(root && evidenceStale(root, e)));
           if (ac.status === 'verified' && live) {
             if (evidence.runBound?.via === 'run') emit('ac.update', { id: acId, patch: {}, rerun: evidence.kind }); // no new proof, but the metrics see the repeated run
             return true;

@@ -705,7 +705,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const rest = argv.slice(1); const op = rest[0] || 'status';
       if (!missionId) { fail('controller needs an active mission.'); return; }
       const base = { projectRoot, missionId, sessionKey };
-      if (op === 'status') { const st = ctl.controllerStatus(projectRoot, missionId); log(safe(st.held ? `[UKit] mission: controller ${st.owner} generation ${st.generation} ${st.active ? 'active' : 'expired'}` : '[UKit] mission: no controller lease (unfenced).')); return; }
+      if (op === 'status') { const st = ctl.controllerStatus(projectRoot, missionId); log(safe(st.held ? `[UKit] mission: controller ${st.owner} generation ${st.generation} ${st.active ? 'active' : 'expired'}${st.claim ? `; claim ${Object.entries(st.claim).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}${st.source?.head ? `; granted on ${st.source.branch || 'detached'}@${st.source.head.slice(0, 10)}` : ''}` : '[UKit] mission: no controller lease (unfenced).')); return; }
       const min = Number(flag(rest, '--ttl-min'));
       // V5-08 #122: --task/--project/--worktree assert which task, repository and worktree this session means to control; a mismatch is refused.
       const claim = {}; for (const k of ['task', 'project', 'worktree']) { const v = flag(rest, `--${k}`); if (typeof v === 'string' && v) claim[k] = v; }
@@ -882,7 +882,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const evs = a.evidence || [];
         if (!evMod || !evs.length) return false;
         const rev = graphMod.taskRevision ? graphMod.taskRevision(st.tasks[a.taskId]) : 1;
-        return evs.every((e) => (Number.isInteger(e.taskRevision) && e.taskRevision < rev) || Boolean(evMod.evidenceStale(projectRoot, e, curOf())));
+        return evs.every((e) => Boolean(graphMod.revisionStale?.(e, rev)) || Boolean(evMod.evidenceStale(projectRoot, e, curOf())));
       };
       const m = await graphMod.mutateGraph({ projectRoot, missionId }, (g) => {
         const st = g.state;

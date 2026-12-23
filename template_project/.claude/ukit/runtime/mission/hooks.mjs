@@ -25,7 +25,7 @@ import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
 import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resolveEffectiveCap, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
-import { keepsOwnerStop } from './plan.mjs';
+import { keepsOwnerStop, standingOwnerStop } from './plan.mjs';
 import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
@@ -98,6 +98,23 @@ async function stopStep({ projectRoot, missionId, sessionKey }) {
   return clip(`[owner STOP] state saved${seq ? ` (checkpoint #${seq})` : ''}; no new work starts until the owner explicitly resumes.${running.length ? ` Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): ${list}.` : ''}${alive ? ` Background shells still running (UKit cannot kill them; stop them, then \`ukit mission job end <id> killed\`): ${alive}.` : ''}`, 900);
 }
 
+// V5-08 #168: an owner resume is a record of its own: which STOP it lifts, from which session and engine, and the checkout then
+// and now. A checkout that differs is returned as a condition to reconcile; nothing is blocked.
+async function resumeRecordStep({ projectRoot, missionId, sessionKey, engine, prompt }) {
+  try {
+    const before = listPrompts(projectRoot, missionId).filter((p) => p.promptId !== prompt.promptId);
+    const stop = standingOwnerStop(before);
+    if (!stop) return '';
+    const by = before.find((p) => p.promptId === stop.promptId);
+    const cp = latestCheckpoint(projectRoot, missionId);
+    const was = cp?.trigger === 'owner-stop' ? cp.git : null;
+    const now = gitInfo(projectRoot);
+    const reconcile = ['head', 'branch'].filter((k) => was?.[k] && now?.[k] && was[k] !== now[k]).map((k) => `${k} ${String(was[k]).slice(0, 12)} -> ${String(now[k]).slice(0, 12)}`);
+    await appendEvent(projectRoot, missionId, { kind: 'owner.resume', dedupeKey: `owner.resume:${prompt.promptId}`, sessionKey, engine, data: { stopPromptId: stop.promptId, stopSession: by?.sessionKey || null, resumePromptId: prompt.promptId, atStop: was ? { head: was.head, branch: was.branch } : null, atResume: { head: now?.head || null, branch: now?.branch || null }, reconcile } });
+    return reconcile.length ? `[owner resume] ${stop.promptId} lifted by ${prompt.promptId}, but the checkout changed since the STOP (${reconcile.join('; ')}): reconcile before using results from before it.` : '';
+  } catch { return ''; }
+}
+
 // V5-01: master file reference (--master <path> | @path) -> text. Confined to the project root (realpath), regular file, <= 4 MB.
 export const MASTER_FILE_MAX = 4 * 1024 * 1024;
 export function parseMasterRef(args) {
@@ -140,7 +157,11 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
     if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey });
-    if (!keepsOwnerStop(text)) await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
+    let resumeNote = '';
+    if (!keepsOwnerStop(text)) {
+      resumeNote = await resumeRecordStep({ projectRoot, missionId: r.missionId, sessionKey, engine, prompt: r.prompt });
+      await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
+    }
     // Requirements are extracted from the whole prompt: a long master keeps its tail requirements (V5-01).
     const whole = readPromptText(projectRoot, r.missionId, r.prompt);
     const { graph: g } = await mutateGraph({ projectRoot, missionId: r.missionId }, (gr) => {
@@ -183,7 +204,7 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
       const b = bindDelivery({ projectRoot, missionId: r.missionId, config: config ?? readConfig(projectRoot) });
       lang = languageInstruction({ lang: r.prompt.lang, cached: Boolean(getNormalized(projectRoot, r.missionId, r.prompt.textSha256)), promptId: r.prompt.promptId, delivery: b.delivery, short: whole.complete && isShortPrompt(whole.text) });
     } catch { /* advisory */ }
-    return [playbookNote, driftLine, lang].filter(Boolean).join('\n');
+    return [resumeNote, playbookNote, driftLine, lang].filter(Boolean).join('\n');
   } catch { return ''; }
 }
 
