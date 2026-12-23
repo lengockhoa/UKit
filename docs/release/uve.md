@@ -83,6 +83,14 @@ Regression tests: `tests/native/impactRecovery.test.js` (14 cases: corruption ki
 No gate written; larger seeded set needed. Index must be refreshed after each edit or everything is `required` (by design). Python/cargo adapters use the
 file universe but the import graph is JS/TS only, so non-JS projects fall to all-required. Plain `run` records receipts only, not a UVE plan.
 
+## Calibration without a request: `autoCalibrate`
+The gate opens only after `uve shadow` (planted faults in a private clone, selection against the full suite). `"autoCalibrate": true` in
+`.ukit/storage/test-batches.json` lets a green `run --changed` with a closed gate start it by itself; `{ "minutes": 90 }` changes the time
+limit (60). It is off by default because it runs the whole suite about 25 times. Bounds: a detached process at the lowest priority that takes
+no run slot, so no run waits for it; once per commit and rule set and never two at a time; nothing on CI or for a release; nothing when
+25 times the measured run is longer than the limit; it stops itself when the time is over and removes its clone. A recorded result of the
+same rules stands, open or closed. State and output: `.ukit/storage/uve/auto-calibrate.json` and `.log`. The criteria of the gate are the same.
+
 ## Project policy: mandatory tests and required environment
 `.ukit/storage/test-batches.json` may hold `"mandatory": ["tests/smoke/**"]` (always selected by `--changed`, add-only) and
 `"requires": {"env": ["DATABASE_URL", "TZ=UTC"], "services": ["127.0.0.1:5432"]}`. `test-batches.mjs run` checks `requires` before discovery;

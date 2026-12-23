@@ -2018,7 +2018,9 @@ export async function uveChanged(ctx, args, framework, root) {
   // planStillCurrent re-hashes only the planned changed set; a file edited mid-run outside that set (whose dependents were
   // skipped/cached) would be persisted as verified by the commit's whole-tree hash, so the changed-file set must also match.
   if (rec.verdict === 'PASS' && !out.uveEvidence?.invalidated?.length && stable) out.uveImpactCheckpoint = await verified();
+  if (rec.verdict === 'PASS' && !gate.open && ctx.config.autoCalibrate) out.calibration = (await import('./uve-shadow.mjs')).autoCalibrate(root, { setting: ctx.config.autoCalibrate, suiteMs: Date.now() - startedMs, framework });
   const uvePlanText = report({ verdict: rec.verdict, executed: selection.execute, failedIds: summary.failedIds, fileErrors: summary.fileErrors, problems: rec.problems, stable, invalidated: out.uveEvidence?.invalidated ?? [] });
+  if (out.calibration) process.stderr.write(`[test-batches] calibration: ${out.calibration.reason}\n`);
   if (rec.verdict === 'PASS' && selection.execute.length === universe.length) writeFullBaseline(root, { framework, files: universe.length, durationMs: out.report.elapsedMs });
   if (ctx.clock) ctx.clock.cachingMs += performance.now() - stored;
   return { ...out, runId: summary.runId, runDir: '', candidate: summary.candidate, batchDetail: summary.batchDetail, ...(summary.collection ? { collection: summary.collection } : {}), ...(summary.warnings?.length ? { warnings: summary.warnings } : {}), counts: summary.counts, failedIds: summary.failedIds, ...(summary.cancelled ? { cancelled: summary.cancelled } : {}), verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText };
@@ -2096,7 +2098,7 @@ export async function main(argv = process.argv.slice(2), cwd = process.cwd()) {
   }
   if (args.mode === 'uve') {
     if (args.uveSub === 'shadow') {
-      const { runShadow } = await import('./uve-shadow.mjs');
+      const { runShadow, boundAuto } = await import('./uve-shadow.mjs'); boundAuto();
       const s = await runShadow(root, { framework: args.framework, out: args.out ? path.resolve(args.out) : null, ...(args.limit > 0 ? { limit: args.limit } : {}), log: (m) => process.stderr.write(`[uve shadow] ${m}\n`) });
       if (!s.ok) { process.stderr.write(`[uve shadow] ${s.error}\n`); return EXIT.INCOMPLETE; }
       process.stderr.write(`[uve shadow] ${JSON.stringify(s.summary)} -> ${s.file}\n`);
