@@ -100,6 +100,10 @@ describe('V5-04 slice record', () => {
 
   it('V5-04:158 V5-04:164 what decides file, place and heavy ownership is unchanged, so its earlier proof is used; no CI, host or package policy moved', () => {
     for (const [f, n] of s.reused.functions) expect(fn(text(f), n), n).toBe(fn(git('show', `${s.reused.from}:${f}`), n));
+    // extended later by another row: without a limit read from the host it gives the earlier source's answer for every setting
+    const x = s.reused.extended; const [file, name] = x.function; expect(git('log', '-1', '--format=%s', x.by)).toContain(x.requirement);
+    const earlier = git('show', `${s.reused.from}:${file}`); const was = new Function(`const MAX_SUBAGENTS = 8;\n${['resolveSubagentCap', name].map((n) => fn(earlier, n).replace(/^export /, '')).join('\n')}\nreturn ${name};`)();
+    for (const own of [undefined, 0, 1, 3, 8, 20]) for (const host of [undefined, 0, 2, 5, 12]) for (const engine of ['claude', 'codex', 'omp', null]) { const c = { orchestration: { maxConcurrentSubagents: own, hostSubagentLimits: { claude: host, codex: host } } }; expect(resolveEffectiveCap(c, engine, null), JSON.stringify([own, host, engine])).toEqual(was(c, engine)); }
     for (const f of s.reused.proof) expect(text(f), f).toMatch(/^\s*(?:it|test)\(/m);
     const all = s.changes.flatMap((c) => Object.keys(numstat(c.commit))); for (const p of s.policyKept.untouched) expect(all.filter((f) => f === p || f.startsWith(p)), p).toEqual([]);
     expect({ heavyJobCap: resolveHeavyCap({}), maxSubagents: resolveEffectiveCap({}).cap }).toEqual(s.policyKept.defaults);

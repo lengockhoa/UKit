@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **348** (partial 348, open 0).
+Tổng mục chưa xong: **344** (partial 344, open 0).
 
 ## Nhóm
 
@@ -13,11 +13,11 @@ Tổng mục chưa xong: **348** (partial 348, open 0).
 | owner | 3 | Chỉ owner quyết: câu quy trình/ứng xử của agent, tiêu đề, bước báo cáo — không có sản phẩm nào chứng minh được; owner chốt n/a có lý do, hoặc chỉ định bằng chứng chấp nhận |
 | report | 116 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
-| test | 11 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
+| test | 10 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
 | live | 89 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 25 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| measure | 23 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 104 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 103 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
@@ -28,7 +28,7 @@ Tổng mục chưa xong: **348** (partial 348, open 0).
 | V5-01 | 0 | 0 | 0 | 0 | 4 | 0 | 0 | 3 | 7 |
 | V5-02 | 0 | 0 | 0 | 0 | 2 | 3 | 0 | 2 | 7 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
-| V5-04 | 0 | 0 | 0 | 1 | 0 | 2 | 0 | 3 | 6 |
+| V5-04 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2 |
 | V5-05 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 2 | 3 |
 | V5-06 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 2 | 3 |
 | V5-07 | 0 | 1 | 0 | 0 | 4 | 0 | 0 | 6 | 11 |
@@ -75,10 +75,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-11 · Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the cost scenario of docs/release
 - … 18 lý do khác, 18 mục
 
-### test — 11 mục, 11 lý do khác nhau
+### test — 10 mục, 10 lý do khác nhau
 
 - 1 · UVE · Callers use one engine inside this repository. Not shown: a run of a project from a N.N.x installation to the current one in which every UKi
-- 1 · V5-04 · config cap resolved; actual host/provider limits and resource bounds not resolved at admission
 - 1 · V5-08 · Integration, the release verification and delivery happen on the merged candidate, which does not exist yet; this lane neither pushes nor pu
 - 1 · V5-09 · no report test carries remaining workstream proof for permission, release, adapters and final acceptance
 - 1 · V5-10 · no report test carries the rest of workstream proof
@@ -108,7 +107,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-11 · Claims are bound to requirements and scenarios (VN-N:N), but the outcome of the slice includes the npm release of the final integrated versi
 - … 44 lý do khác, 44 mục
 
-### measure — 25 mục, 25 lý do khác nhau
+### measure — 23 mục, 23 lý do khác nhau
 
 - 1 · UVE-P2 · Measured at eNaN (median N ms of N samples on a loaded machine), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the re
 - 1 · UVE-P2 · Measured at eNaN (N files, N cases, N files not readable), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the release 
@@ -120,14 +119,14 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-19 · Overhead was measured on a package of a lane commit. Rerun scripts/eNe/vN-bN-telemetry-journey.mjs --only overhead on the integrated master 
 - 1 · UVE · Peak memory, processes, disk and CPU are measured for synthetic projects only, not for a release verification.
 - 1 · V5-16 · Strict re-audit (bN) reopened: A whole-suite test-batches run with elapsed time, peak RAM and warm/cold comparison.
-- 1 · V5-04 · Strict re-audit (bN) reopened: Comparison of real alternative cancel/fence/restore primitives in goal.mjs with repeated samples and a record
-- 1 · V5-04 · Strict re-audit (bN) reopened: Fair measured comparison of shipped write-ownership primitives in goal.mjs/schedule.mjs with identical owner 
 - 1 · V5-13 · Strict re-audit (bN) reopened: Measure an equivalent full suite before and after with time and resources showing lower overhead.
 - 1 · V5-13 · Strict re-audit (bN) reopened: Run the candidate's whole suite through test-batches.mjs run against a baseline configuration, with equal inv
 - 1 · UVE · The capability is not complete: open UVE rows remain, measured improvement comes from one busy or single host, not every platform has instal
-- … 10 lý do khác, 10 mục
+- 1 · UVE · The capability is not complete: open UVE rows remain, the reuse gate has to be measured again on the integrated commit, and the N-minute goa
+- 1 · UVE-P2 · The end-to-end time of a release (verification, publication, check of the registry copy) can only be measured on a real release of the final
+- … 8 lý do khác, 8 mục
 
-### unclassified — 104 mục, 64 lý do khác nhau
+### unclassified — 103 mục, 63 lý do khác nhau
 
 - 17 · V5-01, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
@@ -144,5 +143,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · Can only be shown on the published package (final list).
 - 1 · UVE-P2 · Checked with planted faults in generated projects only (N comparisons, N detected, none missed); the corpus on the UKit repository itself wa
 - 1 · V5-07 · Close-check binds requirements to evidence generally; no VN-N outcome record binding each claim to evidence
-- … 49 lý do khác, 49 mục
+- … 48 lý do khác, 48 mục
 

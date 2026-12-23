@@ -7,6 +7,8 @@
 //       unknown = no verified identity recorded, or the probe cannot tell. UNKNOWN is never reported as alive or dead.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 const clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
@@ -70,4 +72,41 @@ export function agentHostProcess(from = process.ppid) {
     }
   } catch { /* unknown */ }
   return null;
+}
+
+// V5-04 #42: the concurrent-subagent limit this host itself is running with, read (never written) from where the host reads it:
+//   claude  CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS (the hook inherits the host environment)
+//   codex   [agents] max_concurrent_threads_per_session | max_threads in the project's .codex/config.toml, else $CODEX_HOME/config.toml
+//   omp     task.maxConcurrency in the project's .omp/config.yml, else the agent directory's config.yml
+// `queues` = the host holds extra workers back by itself (omp), so the limit is recorded but a larger batch is not refused.
+// null = not set there or not readable: the host's own default applies and UKit's cap stays the bound.
+const readText = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch { return ''; } };
+const THREADS = '(?:max_concurrent_threads_per_session|max_threads)';
+function codexLimit(text) {
+  let section = '';
+  for (const line of text.split(/\r?\n/)) {
+    const head = line.match(/^\s*\[+\s*([^\]]+?)\s*\]+/);
+    if (head) { section = head[1]; continue; }
+    const m = line.match(new RegExp(`^\\s*(agents\\s*\\.\\s*)?${THREADS}\\s*=\\s*(\\d+)\\s*(?:#|$)`));
+    if (m && (m[1] ? section === '' : section === 'agents')) return m[2];
+  }
+  return null;
+}
+function ompLimit(text) {
+  const block = text.match(/^task:[ \t]*(?:#.*)?\r?\n((?:[ \t]+.*(?:\r?\n|$)|[ \t]*(?:#.*)?\r?\n)*)/m)?.[1] || '';
+  return block.match(/^[ \t]+maxConcurrency:[ \t]*(\d+)[ \t]*(?:#.*)?$/m)?.[1] ?? text.match(/^["']?task\.maxConcurrency["']?:[ \t]*(\d+)[ \t]*(?:#.*)?$/m)?.[1] ?? null;
+}
+export function observedHostLimit(engine, { projectRoot = null, env = process.env } = {}) {
+  try {
+    const home = env.HOME || env.USERPROFILE || os.homedir();
+    const valid = (raw, source, more = {}) => { const n = /^\d+$/.test(String(raw ?? '').trim()) ? Number(raw) : 0; return n >= 1 ? { limit: n, source, ...more } : null; };
+    if (engine === 'claude') return valid(env.CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS, 'env');
+    if (engine !== 'codex' && engine !== 'omp') return null;
+    const [dir, name, user, parse] = engine === 'codex'
+      ? ['.codex', 'config.toml', env.CODEX_HOME || path.join(home, '.codex'), codexLimit]
+      : ['.omp', 'config.yml', env.PI_CODING_AGENT_DIR || path.join(home, '.omp', 'agent'), ompLimit];
+    const more = engine === 'omp' ? { queues: true } : {};
+    const own = projectRoot ? parse(readText(path.join(projectRoot, dir, name))) : null;
+    return own !== null ? valid(own, 'project-config', more) : valid(parse(readText(path.join(user, name))), 'user-config', more);
+  } catch { return null; }
 }
