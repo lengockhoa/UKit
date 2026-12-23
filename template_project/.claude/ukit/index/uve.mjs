@@ -15,6 +15,7 @@ import { isBuiltin } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { RANK_MODEL, rank } from './uve-rank.mjs';
+import { WAIT_MS, askTogether, askTogetherSync, questionKey, untouchedSince } from './uve-inflight.mjs';
 import { nativeImpact, resolveNativeBackend, runNativeOpSync } from './lib/native.mjs';
 import { isJvmFile } from './lib/batch-kit.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
@@ -1052,8 +1053,9 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
     const request = { names, edges, links: links.map(([dir, users]) => [dir, [...users].map(id)]), hidden: hidden.map(([from, to, r]) => [id(from), id(to), r]), relations,
       seeds: seeds.map((s) => ({ node: id(s.file), changed: s.changed, covered: s.covered })), support: support.map(id), tests, certain: auth.native && !auth.uncertain, proven: [...auth.proven].filter((f) => U.has(f)).map(id),
       store: { root: path.resolve(root), others: otherWorktrees(root), keyFile: integrityKeyPath(), schema: UVE_SCHEMA, projectId: projectId(root), now: Date.now(), maxAgeMs: EVIDENCE_MAX_AGE_MS } };
-    const env = nativeEnv(root); const r = nativeIsOurs({ env }) ? runNativeOpSync('select', request, { timeoutMs: 20_000, env }) : { ok: false, reason: NOT_OURS };
-    plan.selector = r.ok ? { backend: 'native', reason: null } : { backend: null, reason: r.reason };
+    const env = nativeEnv(root); const { now: asOf, ...asked } = request.store; // the moment differs between two sessions, the question does not
+    const { value: r, joined } = nativeIsOurs({ env }) ? askTogetherSync(together(root, 'select', { env }, { ...request, store: { ...asked, rules: rulesHash() } }, [asked.keyFile, ...[root, ...asked.others].map(evidenceDir)].map((f) => [f, ['.']])), () => runNativeOpSync('select', { ...request, store: { ...asked, now: asOf } }, { timeoutMs: 20_000, env })) : { value: { ok: false, reason: NOT_OURS } };
+    plan.selector = r.ok ? { backend: 'native', reason: null, ...(joined ? { sharedWith: 'another session' } : {}) } : { backend: null, reason: r.reason };
     cost.cachingMs += performance.now() - t0;
     if (!r.ok) return null;
     const rows = new Map(universe.map((f, i) => {
@@ -1273,6 +1275,22 @@ export function nativeIsOurs(options = {}) {
   nativeTrust.set(b.bin, ours); return ours;
 }
 
+// Equivalent questions of sessions that run at the same time are asked once (uve-inflight.mjs). `reads`: what the answer depends on
+// besides the request.
+function together(root, op, options, request, reads) {
+  const dir = path.join(root, '.ukit', 'storage', 'uve', 'inflight'); const b = resolveNativeBackend(options);
+  return { dir, waitMs: Math.min(WAIT_MS, (options.timeoutMs ?? 30_000) / 2), key: b.ok && !options.signal && stateDirSafe(root, dir) ? questionKey(op, b.bin, request) : null, sign: integrityOf, valid: integrityValid,
+    share: (r) => (op === 'impact' ? r?.backend === 'native' && r.ok !== false : r?.ok === true),
+    untouched: (since) => (typeof reads === 'function' ? reads() : reads).every(([base, files]) => untouchedSince(realOf(base), files, since)) };
+}
+// The files the impact op hashes, those of its checkpoint included, and the checkpoint itself.
+function impactReads(q) {
+  const pointer = path.join(q.stateDir, 'cache', `checkpoint-${q.projectId}.json`);
+  const stored = readJson(path.join(q.stateDir, 'cache', 'segments', `${readJson(pointer)?.segmentSha256}.json`))?.entries ?? {};
+  const files = new Set([...q.files, ...q.changed, ...q.edges.map((e) => e.from), ...q.testsMap.flatMap((t) => [t.sourceFile, ...(t.tests ?? [])]), ...Object.keys(stored).map((k) => k.slice(q.projectId.length + 1))]);
+  return [[q.root, [...files]], [path.dirname(pointer), [path.basename(pointer)]]];
+}
+
 /** Ask the native impact op (protocol v2). Never throws; resolves a classifyImpact-compatible object. */
 export async function resolveImpact({ root, changed, index, universe = [], nativeImpactImpl = nativeImpact, options = {}, persist = false }) {
   if (!index?.ok) return null;
@@ -1285,13 +1303,16 @@ export async function resolveImpact({ root, changed, index, universe = [], nativ
     const testsMap = [...index.testsMap, ...universe.map(toPosix).filter((f) => indexed.has(f) && !mapped.has(f)).map((f) => ({ sourceFile: f, tests: [f] }))];
     const request = { root, projectId: projectId(root), stateDir: path.join(root, '.ukit', 'storage', 'uve', 'impact'), changed, edges: index.imports, testsMap, files: index.files.map((f) => f.filePath).filter((f) => !isGeneratedPath(f)), persist, snapshotId: index.meta.generatedAt,
       parserVersion: `index-${index.meta.schemaVersion}`, policyVersion: rulesHash().slice(0, 16) };
-    const r = await nativeImpactImpl(request, { candidateId: 'uve-plan', ...options });
-    if (r?.backend === 'native' && r.ok !== false) {
+    const ask = async () => {
+      const r = await nativeImpactImpl(request, { candidateId: 'uve-plan', ...options });
+      if (r?.backend !== 'native' || r.ok === false) return r;
       const { runNativeOp } = await import('./lib/native.mjs');
       const hs = await runNativeOp('handshake', {}, { timeoutMs: 5_000, ...options });
-      return { ...r, producerVersion: hs?.value?.version ?? null, protocol: 2, request };
-    }
-    return { ...r, request };
+      return { ...r, producerVersion: hs?.value?.version ?? null, protocol: 2 };
+    };
+    if (nativeImpactImpl !== nativeImpact || persist) return { ...await ask(), request }; // storing a checkpoint is an act, not a question
+    const { value, joined } = await askTogether(together(root, 'impact', options, request, () => impactReads(request)), ask);
+    return { ...value, request, ...(joined ? { joined: true } : {}) };
   } catch (e) { return { ok: false, backend: null, reason: String(e?.message ?? e) }; }
 }
 

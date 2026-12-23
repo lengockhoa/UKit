@@ -1002,7 +1002,16 @@
     "r980": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 the longest chain starts first",
     "r981": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 a single file that is longer",
     "r982": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 short files of one resource",
-    "r983": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 UVE:273 a real run follows the chain"
+    "r983": "test:tests/trace/b48/l1-schedule-native.test.js#UVE:274 UVE:273 a real run follows the chain",
+    "r984": "test:tests/trace/b48/l1-inflight.test.js#UVE:556 the",
+    "r985": "test:tests/trace/b48/l1-inflight.test.js#UVE:556 a session that comes after a file was edited does not take the",
+    "r986": "test:tests/trace/b48/l1-inflight.test.js#UVE:556 same question: one run; another question, a touched file, a fo",
+    "r987": "test:tests/trace/b48/l1-inflight.test.js#UVE:556 a leader that fails, died or does not finish holds nobody back",
+    "r988": "test:tests/trace/b48/l1-inflight.test.js#UVE:556 a store that cannot be written costs only the sharing",
+    "r989": "test:tests/trace/b48/l1-inflight.test.js#UVE:556 a changed, removed, added or replaced file is noticed, also wh",
+    "r990": "test:tests/trace/b48/l1-worktrees.test.js#UVE:556 a session that waited for another one to index the same source",
+    "r991": "test:tests/trace/b48/l1-worktrees.test.js#UVE:556 an index another session published for other sources is not ta",
+    "r992": "test:tests/trace/b48/l1-worktrees.test.js#UVE:556 two refresh commands started together build the index once"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1560,7 +1569,7 @@
     {"id":"553","textSha":"51e5fee702b83c9e","status":"done","evidence":["r911"],"gap":""},
     {"id":"554","textSha":"7b37a8dfe4d045fd","status":"done","evidence":["r428","r430","r427"],"gap":""},
     {"id":"555","textSha":"7bc1ad1676b0d13e","status":"done","evidence":["r919"],"gap":""},
-    {"id":"556","textSha":"20a281619421ddd8","status":"partial","evidence":[],"gap":"Two sessions that index the same sources share one build of the index. The impact and select request over it is still computed once per session; what they store is identical (UVE:254)."},
+    {"id":"556","textSha":"20a281619421ddd8","status":"done","evidence":["r984","r985","r986","r987","r988","r989","r990","r991","r992"],"gap":""},
     {"id":"557","textSha":"115ae9c558de074a","status":"done","evidence":["r133","r391"],"gap":""},
     {"id":"558","textSha":"1cdff15a770f3578","status":"done","evidence":["r471"],"gap":""},
     {"id":"559","textSha":"2bea37a041c91c4b","status":"done","evidence":["r868"],"gap":""},

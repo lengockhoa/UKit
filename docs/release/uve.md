@@ -15,6 +15,8 @@ All tests become `required` when: index missing/inconsistent/older than a change
 deleted; package.json, lockfiles, vitest/jest config, test setup, `tests/helpers|fixtures`, `.env*`, `native/`, `prebuilds/`, claude settings, node-version
 pins; non-literal `import()`/`require()` in a changed file; node/platform change since the last UVE run. Files with a non-literal dynamic load, an unresolved
 import, or a textual reference to a changed file's basename are treated as extra seeds. A test the runner lists but the index lacks is `required`.
+Sessions of one worktree that ask the same impact or select question at the same moment share one run of the native program; a session takes the
+shared answer only if it is signed and nothing the program reads changed since it was asked, otherwise it asks for itself (`uve-inflight.mjs`).
 
 ## Evidence and gate
 `.ukit/storage/uve/evidence/<sha256>.json`, key = test content + transitive closure hashes + runner/version + config + lockfile + fixtures + node/platform + schema.

@@ -96,7 +96,11 @@ Not added as a dependency.
   without the native file too; generated runs compare both, and the summary names the one that answered.
 - **Stores of sibling worktrees.** A linked git worktree has the project identity of its repository. `select` reads the evidence
   stores of the other worktrees too, and accepts a pass from one of them only under the same key, signature, age, schema and
-  project checks. It never writes there. Two sessions that plan at the same moment share one index build, not the plan itself.
+  project checks. It never writes there.
+- **Sessions of one worktree that ask at the same moment.** They share one index build and one run of `impact` and `select`
+  when program, request and rules are the same (`uve-inflight.mjs`). The answer is signed with the per-user key, and the waiting
+  session takes it only when nothing the program reads changed since the first session asked; otherwise it asks for itself.
+  Each session builds its own plan from the answer. Sessions in different worktrees do not share runs.
 - **No stored reverse index.** `impact` and `select` build the reverse adjacency from the edges of the request and query it from
   the changed files, so a test the query does not return is never examined for reachability. The planner needs all import rows
   anyway for the evidence keys, and the edges travel with each request. An index the kernel would keep and update between
