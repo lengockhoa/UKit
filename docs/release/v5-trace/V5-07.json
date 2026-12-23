@@ -456,7 +456,8 @@
     "r442": "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:275 the open finding survives a new install and a compaction; the separate advisor call leaves it alone;",
     "r443": "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:391 every outcome written down before the first step is the outcome observed",
     "r444": "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:347 an unchanged candidate is not reviewed twice and a verdict on an older diff is discarded",
-    "r445": "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:393 approval proves no requirement: closure waits for the checks, and no result claims to be a gate"
+    "r445": "test:tests/trace/b48/l7-installed-review-journey.test.js#V5-07:393 approval proves no requirement: closure waits for the checks, and no result claims to be a gate",
+    "r446": "test:tests/trace/b48/l7-release-scope.test.js#V5-09:020 an owed publish the wording d"
   },
   "requirements": [
     {"id":"001","textSha":"1cc8fc0c64aef677","status":"partial","evidence":["r323"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -478,7 +479,7 @@
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r323","r327","r325"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r423","r375"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r330","r331"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r331"],"gap":"Batch 25 kept partial — remaining gap: \"Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-a\""},
+    {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r446","r331"],"gap":""},
     {"id":"021","textSha":"eff46fdd54244bc7","status":"done","evidence":["r421","r424","r14","r1"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r323","r328","r325"],"gap":""},
     {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r335","r331"],"gap":""},

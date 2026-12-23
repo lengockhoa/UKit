@@ -28,7 +28,7 @@ function determine(name, rows, extra = [], candidate = commit) {
 }
 const owner = (ws) => { const f = path.join(dir, `owner-${ws}.json`); fs.writeFileSync(f, JSON.stringify({ authority: 'project-owner', statement: `${ws} is final`, recordedAt: '2026-12-22T00:00:00Z', slices: [ws], version, candidate: commit })); return ['--final', ws, '--authorization', f]; };
 /** The slice with every row accepted and only proof files that are in the tree. */
-const finished = (ws, keepMissing = false) => { const l = structuredClone(doc.ledgerAtTag[ws]); for (const r of l.requirements) if (r.status !== 'na') r.status = 'done'; if (!keepMissing) for (const [k, v] of Object.entries(l.refs)) if (kept(ws).accepted.missingProof.includes(v.split('#')[0])) delete l.refs[k]; return l; };
+const finished = (ws, keepMissing = false) => { const l = structuredClone(doc.ledgerAtTag[ws]); for (const r of l.requirements) if (r.status !== 'na') r.status = 'done'; if (!keepMissing) for (const [k, v] of Object.entries(l.refs)) if (/^(test|file|doc):/.test(v) && !fs.existsSync(path.join(ROOT, v.split('#')[0].replace(/^\w+:/, '')))) delete l.refs[k]; return l; };
 
 describe('delivery scope of the published candidate', () => {
   for (const ws of ['V5-01', 'V5-12', 'V5-14', 'V5-18', 'V5-19']) {
