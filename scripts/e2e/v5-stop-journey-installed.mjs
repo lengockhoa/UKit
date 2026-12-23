@@ -33,7 +33,7 @@ export function host(inst, sid = 'owner-1') {
   const storage = path.join(root, '.ukit', 'storage');
   const hook = (event, tool, payload, session = sid) => {
     const res = { denied: [], blocked: [], notices: [], raw: '', exit: 0, ms: 0 }; const at = performance.now();
-    for (const g of (settings().hooks[event] ?? []).filter((x) => !x.matcher || new RegExp(`^(?:${x.matcher})$`).test(tool ?? ''))) {
+    for (const g of (settings().hooks[event] ?? []).filter((x) => !x.matcher || new RegExp(`^(?:${x.matcher})$`).test(tool ?? payload.command_name ?? ''))) {
       for (const h of g.hooks) {
         const r = spawnSync(h.command, { cwd: root, env: { ...inst.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify({ session_id: session, cwd: root, hook_event_name: event, ...(tool ? { tool_name: tool } : {}), ...payload }), shell: WIN ? 'bash' : true, encoding: 'utf8', timeout: 90_000 });
         res.raw += r.stdout + r.stderr; res.exit = res.exit || r.status;

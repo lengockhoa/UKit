@@ -1125,7 +1125,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
   let attempt = 0; let planVersion = 0; let early = null; let snap = null;
   const cerr = counter == null ? null : validateCounter(counter);
   if (cerr) return { status: 'usage', reason: cerr };
-  const counters = counter || [];
+  let counters = counter || [];
   const goalText = `${goalsSection(t0)}${await userGoalSection(projectRoot, sessionId)}`;
   const qNorm = ws(question);
   const key = crypto.createHash('sha256').update(`${phase === 'plan' ? planHash : startFp}|${crypto.createHash('sha256').update(String(goalText)).digest('hex')}${qNorm ? `|q:${qNorm}` : ''}${String(evidenceText || '').trim() ? `|e:${crypto.createHash('sha256').update(String(evidenceText)).digest('hex')}` : ''}`).digest('hex');
@@ -1137,10 +1137,17 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     const busy = (t.jobs || []).find((j) => j.phase === phase && j.status === 'running' && (j.pid ? pidAlive(j.pid) : now() - Date.parse(j.startedAt) < cfg.timeoutMs + 60000));
     if (busy) { early = { status: 'busy', job: busy.id }; return NOWRITE; }
     const ph = ensureLedger(t, phase);
+    // The next call after a plan review is usually `final`: a decision on a finding of the other phase is recorded there.
+    const otherPh = t.review?.[phase === 'plan' ? 'final' : 'plan'];
+    const elsewhere = counters.filter((c) => !ph.findings.some((f) => f.id === c.id) && otherPh?.findings?.some((f) => f.id === c.id));
+    counters = counters.filter((c) => !elsewhere.includes(c));
     const unknown = counters.filter((c) => !ph.findings.some((f) => f.id === c.id)).map((c) => c.id);
     if (unknown.length) { early = { status: 'usage', reason: `unknown finding id(s) in counter: ${unknown.join(', ')}` }; return NOWRITE; }
     const bce = blockerCounterError(ph, counters);
+    const bce2 = elsewhere.length ? blockerCounterError(otherPh, elsewhere) : null;
+    if (bce2) { early = { status: 'usage', reason: bce2 }; return NOWRITE; }
     if (bce) { early = { status: 'usage', reason: bce }; return NOWRITE; }
+    if (elsewhere.length) applyCounters(otherPh, elsewhere);
     // A specific new --question is a new exchange (allowed after the cap); without one, the cap asks for the primary's decisions.
     if (PENDING_OUTCOMES.includes(ph.outcome) && !qNorm) {
       // After the cap the primary agent decides; the owner is never needed to break a tie. Every open blocker needs the
