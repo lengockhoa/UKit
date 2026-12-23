@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9593 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9606 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-02 Goal và tự nối tiếp
 
@@ -263,12 +263,12 @@ Số đo trước và sau:
 
 ## Cần làm thêm
 
-- Còn 327 điều kiện chưa đủ bằng chứng.
-- V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 241, 247, 253, 254, 255, 258, 259, 260.
-- V5-01: chưa kết luận được câu "Lời chỉnh thêm chỉ thay đúng quy tắc nó nêu, vẫn trong cùng một Goal; worker đang chạy theo bản cũ bị đánh dấu là đã lỗi thời." vì còn điều kiện mở: 368, 378.
-- V5-01: chưa kết luận được câu "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy." vì còn điều kiện mở: 381, 382, 387, 388, 193.
-- V5-01: chưa kết luận được câu "Một lỗi mà Sol tìm ra chỉ được đóng khi bản sửa đã nằm trong mã nguồn cuối cùng." vì còn điều kiện mở: 401, 411, 412, 413, 417, 214, 216.
-- V5-01: chưa kết luận được câu "Mỗi yêu cầu chỉ đóng bằng bằng chứng của chính nó; biên nhận thuộc bản khác hoặc ghi UNKNOWN đều bị từ chối." vì còn điều kiện mở: 421, 422, 427, 434, 437.
+- Còn 314 điều kiện chưa đủ bằng chứng.
+- V5-01: chưa kết luận được câu "Yêu cầu dài đưa vào bằng file được giữ nguyên bản, kèm mã băm và cả yêu cầu nằm ở cuối; lệnh thật đọc lại đúng bản gốc đó." vì còn điều kiện mở: 241, 247, 253, 254, 255, 258, 259.
+- V5-01: chưa kết luận được câu "Lời chỉnh thêm chỉ thay đúng quy tắc nó nêu, vẫn trong cùng một Goal; worker đang chạy theo bản cũ bị đánh dấu là đã lỗi thời." vì còn điều kiện mở: 378.
+- V5-01: chưa kết luận được câu "Mở phiên mới vẫn đọc lại được yêu cầu gốc đầy đủ và không chạy lại worker đang chạy." vì còn điều kiện mở: 381, 382, 387, 388.
+- V5-01: chưa kết luận được câu "Một lỗi mà Sol tìm ra chỉ được đóng khi bản sửa đã nằm trong mã nguồn cuối cùng." vì còn điều kiện mở: 401, 411, 413, 417, 214.
+- V5-01: chưa kết luận được câu "Mỗi yêu cầu chỉ đóng bằng bằng chứng của chính nó; biên nhận thuộc bản khác hoặc ghi UNKNOWN đều bị từ chối." vì còn điều kiện mở: 421, 422, 427, 434.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421, 422.
 - V5-04: chưa kết luận được câu "Việc đọc đi làn nhẹ, việc viết mã đi làn chính, việc rủi ro đi làn mạnh; mô hình thật sự chạy được ghi lại lúc kết thúc." vì còn điều kiện mở: 301, 308, 312.
 - V5-04: chưa kết luận được câu "Tín hiệu kết thúc trễ hoặc lặp chỉ tính một lần; STOP không làm việc khác bị dừng theo." vì còn điều kiện mở: 216.

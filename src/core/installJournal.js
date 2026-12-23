@@ -31,7 +31,11 @@ export function newOperation(env = process.env) {
 
 const pidAlive = (pid) => {
   if (!Number.isInteger(pid) || pid <= 0) return false;
-  try { process.kill(pid, 0); return true; } catch (error) { return error?.code === 'EPERM'; }
+  try { process.kill(pid, 0); } catch (error) { return error?.code === 'EPERM'; }
+  // In a container whose first process does not collect ended children, a killed run keeps its pid for good. It holds
+  // nothing any more: state Z, the field after the parenthesised name, which may itself contain ")".
+  if (process.platform !== 'linux') return true;
+  try { const stat = fsSync.readFileSync(`/proc/${pid}/stat`, 'utf8'); return stat.slice(stat.lastIndexOf(')') + 2, stat.lastIndexOf(')') + 3) !== 'Z'; } catch { return true; }
 };
 const describeHolder = (h) => `${h?.operation?.id ?? 'an unidentified run'}${h?.pid ? `, pid ${h.pid}` : ''}`;
 
