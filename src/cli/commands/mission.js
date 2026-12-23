@@ -476,13 +476,14 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       // The guard reads the plan of `missionId`, so it reads the STOP of the same mission, also from a session that never spoke in it.
       const jm = missionId && plan.standingOwnerStop ? await load(projectRoot, 'journal.mjs') : null;
       const stop = Boolean(missionId && (plan.missionOwnerStopFor(projectRoot, [sessionKey]) || (jm && plan.standingOwnerStop(jm.listPrompts(projectRoot, missionId)))));
+      const by = stop ? plan.standingStopOf?.(projectRoot, missionId) : null;
       // No explicit --tag: npm's own resolved default is the channel; yarn/pnpm resolve theirs differently, so fail closed.
       const untagged = /\b(?:npm|yarn|pnpm)\b[^;&|]*\bpublish\b/.test(cmd) && !/(?:^|\s)--tag\b/.test(cmd);
       const configChannel = !untagged ? null : /\b(?:yarn|pnpm)\b/.test(cmd) ? false : await configuredPublishTag(projectRoot);
       const v = plan.guardCommand(cmd, { st, stop, configChannel });
       if (v.allowed) { log(`[UKit] mission guard: allowed${v.kind ? ` (${v.kind} command; no STOP, gates met)` : ''}.`); return; }
       log(safe(v.reason === 'owner-stop'
-        ? '[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.'
+        ? `[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.${by && by.sessionKey !== sessionKey ? ` (STOP ${by.promptId} was given in session ${by.sessionKey || 'unknown'}.)` : ''}`
         : v.reason === 'excluded' || v.reason === 'effect-not-authorized' ? `[UKit] mission guard: REFUSED - ${v.reason}: "${v.effect}" (${v.reason === 'excluded' ? `plan excludes ${v.detail}` : `plan authorizes only ${v.detail}`}). Do not run it.`
         : v.reason === 'channel-unverified' ? `[UKit] mission guard: REFUSED - effective publish channel cannot be verified (${v.detail || 'unknown'}); pass an explicit literal --tag <channel>. Do not publish.`
         : `[UKit] mission guard: REFUSED - release gate unmet (${v.decision}${v.missing?.length ? `; missing: ${v.missing.join(', ')}` : ''}). Do not publish.`));
@@ -702,7 +703,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const [gm, hp] = await Promise.all([load(projectRoot, 'goal.mjs'), load(projectRoot, 'hostproc.mjs')]);
         if (!gm?.jobLiveness || !hp) { fail('job runtime unavailable (run `ukit install`).'); return; }
         if (!missionId) { fail('job status needs an active mission.'); return; }
-        const rows = rest[0] === 'reconcile' ? await gm.reconcileJobs({ projectRoot, missionId, sessionKey }) : (gm.taskJobs ?? gm.jobLiveness)({ projectRoot, missionId, sessionKey });
+        const rows = rest[0] === 'reconcile' ? await gm.reconcileJobs({ projectRoot, missionId, sessionKey }) : (gm.taskJobs ?? gm.jobLiveness)({ projectRoot, missionId, sessionKey, ended: true });
         if (!rows.length) log('[UKit] mission: no goal jobs.');
         const short = (x) => (x ? `${x.promptId} (${x.sha256.slice(0, 12)})` : 'none');
         for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId}${r.session ? ` (started by session ${String(r.session).slice(0, 40)})` : ''} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.stillAlive ? ' STILL ALIVE after owner STOP - kill it, then `job end <id> killed`' : ''}${r.masterMoved ? ` started under master ${short(r.masterMoved.from)}, accepted now: ${short(r.masterMoved.to)} - check its result against the new text` : ''}${r.settled ? ' -> settled failed' : ''}`));

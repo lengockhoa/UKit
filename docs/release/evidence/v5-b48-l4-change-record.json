@@ -229,7 +229,7 @@
    "scope": "Reporting only: job status also names jobs other sessions started, status asks close-check before it says complete, usage says which calls its store can hold. A session with its own jobs and a fresh receipt prints what it printed before.",
    "symbols": {
     "src/cli/commands/mission.js": [
-     "started by other sessions:",
+     "(started by session ",
      "same judgement as close-check"
     ],
     "src/core/observability/analytics/usageReadiness.js": [
