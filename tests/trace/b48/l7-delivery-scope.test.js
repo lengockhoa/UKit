@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { makeResolver } from '../../../scripts/release/trace-master.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const doc = JSON.parse(fs.readFileSync(path.join(ROOT, 'docs/release/evidence/v5-b48-l7-delivery-scope.json'), 'utf8'));
@@ -27,8 +28,10 @@ function determine(name, rows, extra = [], candidate = commit) {
   return { code: r.status, err: r.stderr, slice: (ws) => JSON.parse(r.stdout).slices.find((s) => s.workstream === ws) };
 }
 const owner = (ws) => { const f = path.join(dir, `owner-${ws}.json`); fs.writeFileSync(f, JSON.stringify({ authority: 'project-owner', statement: `${ws} is final`, recordedAt: '2026-12-22T00:00:00Z', slices: [ws], version, candidate: commit })); return ['--final', ws, '--authorization', f]; };
-/** The slice with every row accepted and only proof files that are in the tree. */
-const finished = (ws, keepMissing = false) => { const l = structuredClone(doc.ledgerAtTag[ws]); for (const r of l.requirements) if (r.status !== 'na') r.status = 'done'; if (!keepMissing) for (const [k, v] of Object.entries(l.refs)) if (/^(test|file|doc):/.test(v) && !fs.existsSync(path.join(ROOT, v.split('#')[0].replace(/^\w+:/, '')))) delete l.refs[k]; return l; };
+/** The slice with every row accepted and only proof that is still in the tree. */
+const resolve = makeResolver(ROOT);
+const finished = (ws, keepMissing = false) => { const l = structuredClone(doc.ledgerAtTag[ws]); for (const r of l.requirements) if (r.status !== 'na') r.status = 'done'; if (!keepMissing) for (const [k, v] of Object.entries(l.refs)) if (!v.startsWith('commit:') && !resolve(v).ok) delete l.refs[k]; return l; };
+const stillProved = (ws, accepted) => [...new Set(accepted.flatMap((r) => r.evidence.map((e) => doc.ledgerAtTag[ws].refs[e])).filter((v) => v.startsWith('commit:') || resolve(v).ok).map((v) => v.split('#')[0]))];
 
 describe('delivery scope of the published candidate', () => {
   for (const ws of ['V5-01', 'V5-12', 'V5-14', 'V5-18', 'V5-19']) {
@@ -63,7 +66,7 @@ describe('delivery scope of the published candidate', () => {
       expect(determine('tag', doc.ledgerAtTag, [], 'ab12'.repeat(10)).slice(ws).candidate).toBe('ab12'.repeat(10));
       const end = determine('done', { [ws]: finished(ws) }, owner(ws)).slice(ws);
       expect([end.openItems, end.determination, end.accepted.missingProof]).toEqual([[], 'final-delivery', []]);
-      expect(end.accepted.proof).toEqual(expect.arrayContaining(slice.accepted.proof.filter((p) => !slice.accepted.missingProof.includes(p) )));
+      expect(end.accepted.proof).toEqual(expect.arrayContaining(stillProved(ws, accepted)));
     });
   }
 });

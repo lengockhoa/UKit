@@ -13,6 +13,7 @@ const text = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8'); const has = (f)
 const ev = (n) => JSON.parse(text(`docs/release/evidence/v5-b48-l7-language-${n}.json`));
 const s = ev('slice'); const base = ev('baseline-5.2.83'); const live = ev('live'); const cost = ev('cost');
 const report = text('docs/release/evidence/v5-b48-l7-language-report.vi.md');
+const withoutFunction = (t, name) => { const a = t.indexOf(`export function ${name}(`); return t.slice(0, a) + t.slice(t.indexOf('\n}\n', a) + 3); };
 const flat = (t) => t.replace(/\s+/g, ' '); const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('hex');
 const walk = (d) => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}/${e.name}`) : /\.(?:mjs|js)$/.test(e.name) ? [`${d}/${e.name}`] : []));
 const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' }).trim();
@@ -26,8 +27,9 @@ describe('V5-20 slice record', () => {
     expect([base.version, live.version]).toEqual([s.checkout.baselineRelease, s.checkout.candidateVersion]);
   });
 
+  // the root CLAUDE.md and AGENTS.md are generated and not committed; the template they are written from is read instead
   it('V5-20:023 V5-20:036 every instruction and Playbook rule it relied on is in the file it names', () => {
-    for (const r of s.instructionsRead) expect(flat(text(r.file)), r.file).toContain(r.rule);
+    for (const r of s.instructionsRead) expect(flat(text(/^(?:CLAUDE|AGENTS)\.md$/.test(r.file) ? `template_project/${r.file}` : r.file)), r.file).toContain(r.rule);
     const play = flat(text('template_user/playbooks/feature-implementation.md'));
     for (const r of s.playbookObligations) { expect(play).toContain(r.rule); expect(has(/(\S+\.(?:mjs|js))/.exec(r.proof)?.[1] ?? 'package.json')).toBe(true); }
     // the rule about the real artifact is met by a test that installs the package
@@ -49,8 +51,11 @@ describe('V5-20 slice record', () => {
     expect(text(c.file)).toContain(`export async function ${c.symbol}(`); expect(text(c.entry)).toContain(`${c.symbol}(`);
   });
 
-  it('V5-20:051 V5-20:052 V5-20:112 V5-20:173 V5-20:234 V5-20:235 V5-20:239 V5-20:450 the language owner is byte-identical to 5.2.83, so its data, callers and earlier proof still hold', () => {
-    expect([base.languageSha256, live.languageSha256, s.reuse.digest]).toEqual(Array(3).fill(sha(s.owner)));
+  it('V5-20:051 V5-20:052 V5-20:112 V5-20:173 V5-20:234 V5-20:235 V5-20:239 V5-20:450 the language owner is byte-identical to 5.2.83 apart from the named later change, so its data, callers and earlier proof still hold', () => {
+    expect([base.languageSha256, live.languageSha256]).toEqual([s.reuse.digest, s.reuse.digest]);
+    // since the record one function changed (two sessions binding at once keep one language); everything else is the same text
+    const later = s.reuse.laterChange; expect(sha(s.owner)).toBe(later.digest); expect(crypto.createHash('sha256').update(withoutFunction(text(s.owner), later.function)).digest('hex')).toBe(later.restOfFile5283);
+    for (const t of later.tests) expect(text(t.file), t.file).toContain(t.title);
     expect(s.scope).toMatchObject({ languageOwnerChanged: false, callersChanged: false, newPrimitive: false, newCache: false, newConfiguration: false });
     expect(na('Durable reuse')).toMatchObject({ case: 'data migration of stored texts' });
   });

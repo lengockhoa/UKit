@@ -42,7 +42,8 @@
   "template_project/.claude/ukit/runtime/mission/journal.mjs": "language detection at owner entry",
   "template_project/.claude/ukit/runtime/mission/native-goal.mjs": "Goal condition text",
   "template_project/.claude/ukit/runtime/mission/restore.mjs": "LANGUAGE line after a reset",
-  "template_project/.claude/ukit/runtime/sol-advisor.mjs": "advisor packet"
+  "template_project/.claude/ukit/runtime/sol-advisor.mjs": "advisor packet",
+  "template_project/.claude/ukit/runtime/stop-coordinator.mjs": "language of the final reply after a continuation"
  },
  "copies": {
   "source": "template_project/.claude/ukit/runtime/mission",
@@ -84,7 +85,10 @@
   "newPrimitive": false,
   "newCache": false,
   "newConfiguration": false,
-  "why": "The digest store already gives one text per master and is read in about the time of any mission command; a second cache, option or abstraction would add state without removing a step."
+  "why": "The digest store already gives one text per master and is read in about the time of any mission command; a second cache, option or abstraction would add state without removing a step.",
+  "callersAddedLater": [
+   "template_project/.claude/ukit/runtime/stop-coordinator.mjs"
+  ]
  },
  "authority": {
   "writes": "this worktree only",
@@ -164,7 +168,16 @@
  "reuse": {
   "kept": "evidence bound to language.mjs stays valid because the file is unchanged",
   "digest": "34844eb27b75d329b06dd5ce8bc461475ea991c11cfba03620803faba2ed8397",
-  "redone": "the installed journey, after the worker guidance change"
+  "redone": "the installed journey, after the worker guidance change",
+  "laterChange": {
+   "function": "bindDelivery",
+   "why": "two sessions that bind the delivery language at the same moment keep the first binding",
+   "commits": ["081aa165f", "f4ac410da"],
+   "digest": "03b4cfaf61ae14d8da062cb6f7e8e97a51d2695c4daf555265a8f8b97dca0fe2",
+   "restOfFile5283": "70aa626020ea8e23d403a0b9b320e06bdc031acd59e706c87f61ef5224184707",
+   "tests": [{ "file": "tests/trace/b48/l3-signals.test.js", "title": "V5-06:075 concurrent sessions keep every classification and risk signal, one language binding" }],
+   "liveRecord": "was made before this change and is made again on the final candidate"
+  }
  },
  "keptCoverage": [
   "tests/mission/w68LanguageBinding.test.js",

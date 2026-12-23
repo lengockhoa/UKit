@@ -36,7 +36,7 @@ describe('a master file captured again', () => {
   });
   it('an unchanged file adds nothing', async () => {
     const c = await setup('s1'); const a = await capture(c, V1); const b = await capture(c, V1);
-    expect(texts(b.graph)).toEqual(texts(a.graph)); expect(b.out).toContain('0 new requirement(s), 3 unchanged');
+    expect(texts(b.graph)).toEqual(texts(a.graph)); expect(b.out).toMatch(/is already admitted as P-\d+, unchanged; nothing captured/);
   });
   it('a requirement that left the file stays open and is named; only the owner may drop it', async () => {
     const c = await setup('s1'); await capture(c, V1);

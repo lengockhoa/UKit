@@ -16,7 +16,7 @@ const ledgerWith = (ws, change) => { const dir = fs.mkdtempSync(path.join(tmp, '
 describe('V5-05 and V5-06 candidate and proof carried forward', () => {
   it.each(['V5-05', 'V5-06'])('%s:462 the current candidate and its proof go to the open v5 integration while related rows are open', (ws) => {
     const L = JSON.parse(fs.readFileSync(path.join(LEDGER, `${ws}.json`), 'utf8')); const e = real.slices.find((s) => s.workstream === ws);
-    const open = L.requirements.filter((r) => !['done', 'n/a'].includes(r.status) && !['461', '462'].includes(r.id)).map((r) => `${ws}:${r.id}`);
+    const open = L.requirements.filter((r) => !['done', 'na'].includes(r.status) && !['461', '462'].includes(r.id)).map((r) => `${ws}:${r.id}`);
     expect(open.length).toBeGreaterThan(0); expect(e.openItems).toEqual(open); expect(e.determination).toBe('carried-forward'); expect(e.reason).toContain(real.integrationTask);
     expect([e.candidate, e.version]).toEqual([candidate, '5.2.84']); expect(e.accepted.rows + open.length).toBeGreaterThanOrEqual(e.accepted.total - 2);
     // the proof is what the accepted rows cite, as it is in this tree
@@ -28,7 +28,7 @@ describe('V5-05 and V5-06 candidate and proof carried forward', () => {
     const dir = ledgerWith(ws, (c) => { gone = `ref-gone`; c.refs[gone] = `test:tests/trace/b48/l3-carry-forward.test.js#${['a test that', 'was renamed'].join(' ')}`; c.requirements.find((r) => r.id === done.id).evidence = [gone]; });
     const lost = JSON.parse(run('--ledger', dir).stdout).slices.find((s) => s.workstream === ws); expect(lost.proof.unproved).toEqual([`${ws}:${done.id}`]);
     const final = run('--final', ws); expect(final.status).toBe(2); expect(final.stderr).toMatch(new RegExp(`${ws} cannot be final: ${open.length} open row`));
-    const allDone = ledgerWith(ws, (c) => { for (const r of c.requirements) if (!['done', 'n/a'].includes(r.status)) { r.status = 'done'; r.evidence = []; } c.refs['ref-gone'] = 'doc:docs/release/no-such-proof.json'; c.requirements.find((r) => r.id === done.id).evidence = ['ref-gone']; });
+    const allDone = ledgerWith(ws, (c) => { for (const r of c.requirements) if (!['done', 'na'].includes(r.status)) { r.status = 'done'; r.evidence = []; } c.refs['ref-gone'] = 'doc:docs/release/no-such-proof.json'; c.requirements.find((r) => r.id === done.id).evidence = ['ref-gone']; });
     const refused = run('--final', ws, '--ledger', allDone); expect(refused.status).toBe(2); expect(refused.stderr).toMatch(new RegExp(`the proof of 1 accepted row\\(s\\) is gone, first ${ws}:${done.id}`));
   });
 });
