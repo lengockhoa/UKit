@@ -113,6 +113,14 @@ describe.skipIf(!able)('the kept dependency graph', () => {
     const plan = await agree(p, ['lib/pkg/index.js'], spec); expect(plan.files['tests/use.test.js'].status).toBe('required'); expect(plan.counts.unaffected).toBeGreaterThan(0);
   }, 60_000);
 
+  it('UVE:586 the shipped size rule: a project with fewer imports than the rule keeps nothing and sends the whole list, one with more keeps its graph', async () => {
+    const p = await project('rule', 10, 8); const f = p.sources()[3]; await settle(p); fs.rmSync(PARTS(p), { recursive: true }); fs.appendFileSync(path.join(p.root, f), '// e\n'); p.refresh();
+    const plan = () => { Object.assign(KEPT_RULE, rule); return planWithUve({ root: p.root, universe: p.tests(), changed: [f], runner: RUNNER }); };
+    const small = await plan(); expect(rule.minImports).toBe(800); expect(loadIndex(p.root).imports.length).toBeLessThan(800); expect(small.counts.unaffected).toBeGreaterThan(0); expect(small.asked?.shardsRead ?? null).toBe(null); expect(fs.existsSync(PARTS(p))).toBe(false);
+    for (let i = 0; i < 200; i += 1) p.module(`src/wide/w${i}.js`, [0, 1, 2, 3].map((n) => p.sources()[n])); p.refresh(); expect(loadIndex(p.root).imports.length).toBeGreaterThanOrEqual(800); await settle(p); fs.appendFileSync(path.join(p.root, f), '// f\n'); p.refresh();
+    const large = await plan(); expect(typeof large.asked?.shardsRead).toBe('number'); expect(fs.existsSync(PARTS(p))).toBe(true);
+  }, 60_000);
+
   it('UVE:587 the question about one leaf names a few tests and reads a few parts, however many tests there are', async () => {
     const p = await project('part', 9, 8); for (let i = 0; i < 300; i += 1) { p.write(`src/far/f${i}.js`, `export const f = ${i};\n`); p.test(`tests/far${i}.test.js`, [`src/far/f${i}.js`]); }
     p.refresh(); await settle(p); const f = 'src/far/f17.js'; fs.appendFileSync(path.join(p.root, f), '// e\n'); p.refresh(); const plan = await agree(p, [f], 'leaf');

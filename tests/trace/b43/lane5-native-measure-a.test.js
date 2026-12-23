@@ -194,7 +194,7 @@ if (!registering) {
       if (rec.prebuild.guardRoots[0] !== '.') throw new Error('the guard did not watch the whole project root');
       if (JSON.stringify(rec.loader.nativeOps) !== JSON.stringify(['discover', 'hash', 'grep', 'strip', 'impact', 'schedule', 'select', 'judge', 'execute', 'mentions', 'closure'])) throw new Error(`the operation surface differs from the shipped contract (${JSON.stringify(rec.loader.nativeOps)})`);
       if (JSON.stringify(rec.loader.capabilities) !== JSON.stringify(rec.loader.nativeOps)) throw new Error(`the installed artifact does not offer exactly the contract (${JSON.stringify(rec.loader.capabilities)})`);
-      const wantedAnswers = { discover: ['a.js'], hash: true, grep: [1], strip: 'const keep = 1; \n', schedule: [['a.js']], select: ['required', 'unaffected'], judge: ['FAIL', ['a']], impact: ['cold-state'], execute: [null, [], '42'], mentions: [[1, 1]], closure: [[0, 1, 2]] };
+      const wantedAnswers = { discover: ['a.js'], hash: true, grep: [1], strip: 'const keep = 1; \n', schedule: [['a.js']], select: ['required', 'unaffected'], judge: ['FAIL', ['a']], mentions: [[1, 1]], closure: [[0, 1, 2]], impact: ['cold-state'], execute: [null, [], '42'] };
       if (JSON.stringify(rec.loader.opAnswers) !== JSON.stringify(wantedAnswers)) throw new Error(`an operation did not give its real answer (${JSON.stringify(rec.loader.opAnswers)})`);
       if (rec.loader.unknownOp !== 'unknown-op') throw new Error(`the loader accepted an operation outside the contract (${rec.loader.unknownOp})`);
       if (rec.parity.report.malformedRequest.native.unknownOp !== 'unknown-op') throw new Error('the unknown-op limit is not enforced by the real binary');
@@ -206,7 +206,7 @@ if (!registering) {
         },
       });
       const art = readArtifact('370');
-      if (art.limits.owner.strayWrites.length !== 0 || art.limits.operation.ops.length !== 9 || Object.keys(art.limits.operation.answers).length !== 9) throw new Error('the persisted 370 evidence does not carry the verified limits');
+      if (art.limits.owner.strayWrites.length !== 0 || art.limits.operation.ops.length !== 11 || Object.keys(art.limits.operation.answers).length !== 11) throw new Error('the persisted 370 evidence does not carry the verified limits');
     });
 
     it(title('371', SENTENCES['371'], 'driven: resolve the installed artifact through the real runtime loader in the installed-consumer layout (bin path, source=installed) and bind the artifact version to the installed manifest and the shipped package version'), { timeout: 300_000 }, async () => {

@@ -24,8 +24,9 @@ async function kernelViolations(dir, bin) {
   const p = makeProject({ 'package.json': '{"type":"module"}\n', 'vitest.config.js': 'export default {};\n', ...BASIC });
   try {
     const universe = universeOf(p.root); const runner = { name: 'vitest', version: '3.0.0' }; const index = p.index();
+    const use = (on) => Object.assign(process.env, { UKIT_NATIVE: on ? '1' : '0', UKIT_NATIVE_BIN: bin }); use(true); // the kernel also follows the imports the note is made of
     if (!recordEnvironment(p.root, universe, { runner, index })) out.push('the engine cannot note the environment of a pass'); // a note of another engine version is not valid for this one
-    const plan = (on) => { Object.assign(process.env, { UKIT_NATIVE: on ? '1' : '0', UKIT_NATIVE_BIN: bin }); return buildPlan({ root: p.root, universe, changed: ['src/leaf.js'], index, lastEnv: null, runner, impact: nativeProvesAll(universe) }); };
+    const plan = (on) => { use(on); return buildPlan({ root: p.root, universe, changed: ['src/leaf.js'], index, lastEnv: null, runner, impact: nativeProvesAll(universe) }); };
     const spared = (pl) => Object.values(pl.files).filter((r) => r.status !== 'required').length;
     const own = plan(true); if (own.selector?.backend !== 'native' || !spared(own)) out.push('the selection does not come from the kernel');
     if (spared(plan(false))) out.push('a second selector leaves tests out when the kernel does not answer');
@@ -63,6 +64,6 @@ describe.skipIf(!BIN)('Capability #21: one canonical kernel', () => {
   }, 60_000);
 
   it('UVE:530 the gate rejects an installation whose kernel cannot take the decisions', async () => {
-    const out = await kernelViolations(INDEX, path.join(base, 'no-such-program')); expect(out).toEqual([...DECISIONS.map((op) => `the kernel does not own ${op}`), 'the selection does not come from the kernel']);
+    const out = await kernelViolations(INDEX, path.join(base, 'no-such-program')); expect(out).toEqual([...DECISIONS.map((op) => `the kernel does not own ${op}`), 'the engine cannot note the environment of a pass', 'the selection does not come from the kernel']);
   }, 60_000);
 });
