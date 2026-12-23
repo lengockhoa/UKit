@@ -33,6 +33,10 @@ describe('aggregate UserPromptSubmit cap (WP-R3)', () => {
   it('leaves short text untouched', () => {
     expect(capPromptInjection('hello', 4000)).toBe('hello');
   });
+  it('a JSON answer longer than the cap stays one readable JSON document', () => {
+    const answer = `${JSON.stringify({ hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: 'line\n'.repeat(1500) } })}\n`;
+    expect(capPromptInjection(answer, 4000)).toBe(answer);
+  });
   it('end to end: the runner caps a UserPromptSubmit chain per config', () => {
     const root = mk({ git: false });
     const hooks = path.join(root, '.claude', 'hooks');
