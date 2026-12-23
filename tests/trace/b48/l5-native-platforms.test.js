@@ -12,11 +12,10 @@ import { commitAll, mkBase, packPrefix, project, readJson, REPO, ukit, write } f
 
 const SCRIPT = 'tests/trace/b48/l5-platform-cell.mjs';
 const E = readJson(path.join(REPO, 'docs/release/evidence/v5-b48-l5-platform-cells.json'));
-const CI = readJson(path.join(REPO, 'docs/release/evidence/w21-windows-native-ci.json'));
 const prebuilt = readJson(path.join(REPO, 'prebuilds/manifest.json')).targets;
 const LINE = /^PASS (\S+) node v(\S+) package (\w{12}) binary (\w{12}); live: native index = JavaScript index, bash (true|false), adapters (\S+); injected: foreign-platform manifest$/;
-const cells = E.runs.filter((r) => r.how !== 'live-ci').map((r) => { const m = LINE.exec(r.output); return { ...r, target: m?.[1], node: m?.[2], pkg: m?.[3], binary: m?.[4], bash: m?.[5] === 'true', adapters: m?.[6].split('+') }; });
-const ci = E.runs.filter((r) => r.how === 'live-ci');
+const cells = E.runs.map((r) => { const m = LINE.exec(r.output); return { ...r, target: m?.[1], node: m?.[2], pkg: m?.[3], binary: m?.[4], bash: m?.[5] === 'true', adapters: m?.[6].split('+') }; });
+const notRun = new Map(E.notRun.map((n) => [n.target, n])); // targets nobody ran with the programs of this package
 
 describe.skipIf(!available || process.platform === 'win32')('b48 l5: native platforms', () => {
   let base, prefix, tgz;
@@ -29,14 +28,14 @@ describe.skipIf(!available || process.platform === 'win32')('b48 l5: native plat
   }, 300_000);
   afterAll(() => { if (base) fs.rmSync(base, { recursive: true, force: true }); });
 
-  it('V5-16:362 V5-16:223 every shipped target was installed from a package on its own platform, with the binary this package ships', () => {
+  it('V5-16:362 V5-16:223 every shipped target was installed from a package on its own platform with the binary this package ships, or is named as not run', () => {
     // the script that made the evidence is the one in this checkout
     expect(crypto.createHash('sha256').update(fs.readFileSync(path.join(REPO, SCRIPT))).digest('hex')).toBe(E.script.sha256);
-    const windows = CI.jobs.filter((j) => ci.some((r) => r.output.includes(`job ${j.id} `))).map((j) => j.expectedTarget);
-    expect([...new Set([...cells.map((c) => c.target), ...windows])].sort()).toEqual(NATIVE_TARGETS.map((t) => t.key).sort());
+    expect([...new Set(cells.map((c) => c.target)), ...notRun.keys()].sort()).toEqual(NATIVE_TARGETS.map((t) => t.key).sort());
+    // what an older program did elsewhere is no run of this one: the entry names the program it is about, and says why it has no run
+    for (const [target, n] of notRun) { expect([target, n.binary]).toEqual([target, prebuilt[target].sha256.slice(0, 12)]); expect(n.why).toMatch(/older programs/); }
     for (const c of cells) expect([c.target, c.binary, c.pkg]).toEqual([c.target, prebuilt[c.target].sha256.slice(0, 12), E.package.sha256.slice(0, 12)]);
     for (const c of cells) expect(c.adapters).toEqual(c.bash ? ['claude', 'codex', 'omp'] : ['codex', 'omp']);
-    expect(CI.packedConsumer.method).toMatch(/npm pack .*npm install .*ukit install into a fresh project/);
   });
 
   it('V5-16:324 V5-16:373 the oldest supported, the middle and the newest Node, and both C libraries, gave the same result', () => {
@@ -54,10 +53,7 @@ describe.skipIf(!available || process.platform === 'win32')('b48 l5: native plat
     const root = project(base, 'task', { 'package.json': '{"name":"task"}', '.gitignore': '.claude/\n.codex/\n.agents/\n.omp/\n.ukit/\n' }, prefix); commitAll(root);
     const m = (...a) => { const r = ukit(prefix, root, ['mission', ...a]); return { code: r.status, out: `${r.stdout}${r.stderr}` }; };
     expect(m('capture', 'Check the packed UKit on this platform.').code).toBe(0);
-    // The recorded script (its hash is part of the record) builds a 30-file project, which is now below the native size. The copy run
-    // here differs only in the project: 260 files of 5 KB, so that the shipped rule picks native without an override.
-    const text = fs.readFileSync(path.join(REPO, SCRIPT), 'utf8'); const large = text.replace('i < 30;', 'i < 260;').replace('= f0;\\n`);', "= f0;\\n/* ${'plain words about nothing\\n'.repeat(200)} */\\n`);");
-    expect(large.length - text.length).toBeGreaterThan(50); const script = write(base, 'cell.mjs', large);
+    const script = path.join(REPO, SCRIPT);
     const cell = (want, dir) => `"${process.execPath}" "${script}" "${tgz}" ${want} "${path.join(base, dir)}"`;
     // a target npm did not select here establishes nothing for this requirement, and it stays open
     const other = NATIVE_TARGETS.find((t) => t.key !== key).key;
@@ -75,9 +71,9 @@ describe.skipIf(!available || process.platform === 'win32')('b48 l5: native plat
   it('V5-16:436 the written coverage names exactly the platforms and Node versions that ran, and what did not', () => {
     const doc = fs.readFileSync(path.join(REPO, 'docs/release/v5-16-native-boundary.md'), 'utf8').split('## What native support was checked on')[1];
     const rows = Object.fromEntries([...doc.matchAll(/^\| ((?:darwin|linux|win32)\S+) \| ([^|]+) \| ([^|]+) \|$/gm)].map((x) => [x[1], [x[2], x[3]]]));
-    const want = Object.fromEntries(NATIVE_TARGETS.map(({ key: k }) => [k, [...new Set(cells.filter((c) => c.target === k).map((c) => c.node))].sort().join(', ') || '22']));
+    const want = Object.fromEntries(NATIVE_TARGETS.map(({ key: k }) => [k, [...new Set(cells.filter((c) => c.target === k).map((c) => c.node))].sort().join(', ') || 'none']));
     expect(Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v[0]]))).toEqual(want);
-    for (const [k, [, how]] of Object.entries(rows)) { const c = cells.find((x) => x.target === k); expect([k, how.includes('emulated'), how.includes('CI')]).toEqual([k, Boolean(c?.how.includes('emulated')), !c]); }
+    for (const [k, [, how]] of Object.entries(rows)) { const c = cells.find((x) => x.target === k); expect([k, how.includes('emulated'), how.startsWith('not installed from a package yet')]).toEqual([k, Boolean(c?.how.includes('emulated')), notRun.has(k)]); }
     for (const part of ['Mode:', 'Configuration:', 'Policy:', 'Not covered:']) expect(doc).toContain(`- ${part}`);
     expect(doc).toContain(E.candidateCommit.slice(0, 8));
   });

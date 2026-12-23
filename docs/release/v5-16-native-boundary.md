@@ -46,8 +46,10 @@ the host process and one more artifact chain, so the CLI stays; the decision res
 
 ## What native support was checked on, and what it was not
 
-From `docs/release/evidence/v5-b48-l5-platform-cells.json` (package 5.2.84 built from commit 44ca2953, installed by npm from a
-local tarball) and GitHub Actions run 49291246555 for Windows (commit 81cdce9c, same binaries).
+From `docs/release/evidence/v5-b48-l5-platform-cells.json` (package 5.2.85 built from commit 7c8ab8d1, installed by npm from a
+local tarball). The programs for Windows were not installed from a package yet:
+GitHub Actions run 51373636422 (commit 445444c1) ran them from the checkout in the native tests, then failed on a test defect
+before the packed install; the last Windows jobs that installed a package (run 49291246555, commit 81cdce9c) had the older ones.
 
 | Platform | Node versions run | How |
 |---|---|---|
@@ -57,8 +59,8 @@ local tarball) and GitHub Actions run 49291246555 for Windows (commit 81cdce9c, 
 | linux-x64-gnu | 22.22.1 | live, emulated container |
 | linux-arm64-musl | 22.23.5 | live, container, with and without bash |
 | linux-x64-musl | 22.23.5 | live, emulated container |
-| win32-x64 | 22 | CI job |
-| win32-arm64 | 22 | CI job |
+| win32-x64 | none | not installed from a package yet |
+| win32-arm64 | none | not installed from a package yet |
 
 - Mode: the native path and the JavaScript path (`UKIT_NATIVE=0`) gave the same index on every macOS and Linux row. The case of a
   binary for another platform was injected by editing the installed manifest; it takes the JavaScript path.
@@ -66,7 +68,7 @@ local tarball) and GitHub Actions run 49291246555 for Windows (commit 81cdce9c, 
 - Policy: installs ran with npm `--ignore-scripts`. Hosts that forbid running unsigned executables were not tried.
 - Without bash (stock Alpine) the Claude Code shell hooks do not run; `ukit doctor` says so.
 - Not covered: a download from the npm registry, real x64 hardware for darwin-x64 and linux-x64, a model session on these platforms,
-  whole-index parity on Windows (its CI job skips the cases that need `/bin/sh`), and speed.
+  an installed package on Windows with these programs, and speed.
 
 ## Measured gain, and where there is none
 
