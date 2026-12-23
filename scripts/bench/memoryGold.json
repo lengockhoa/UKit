@@ -297,7 +297,7 @@
   ],
   "topicNote": "3.5.5 module-orientation set: 'where do I change Y / how does module X work'. A question is answered when one of the first 3 rendered recall lines names expectFile (a key file of the module). Reported separately; the headline numbers never include it. Run with UKIT_MEMORY_TOPICS=0 and =1 to see what topic pages change.",
   "topicQuestions": [
-    { "id": "t01", "query": "where do I change how compaction thresholds are derived", "expectFile": "src/core/compact/threshold.js" },
+    { "id": "t01", "query": "where do I change how compaction thresholds are derived", "expectFile": "template_project/.claude/ukit/runtime/compact-threshold.mjs" },
     { "id": "t02", "query": "which file computes the compact context budget and auto compact window", "expectFile": "src/core/compact/contextBudget.js" },
     { "id": "t03", "query": "where is the index build lock timeout handled", "expectFile": "src/index/buildIndex.js" },
     { "id": "t04", "query": "which hook blocks dangerous shell commands before they run", "expectFile": "template_project/.claude/hooks/block-dangerous.mjs" },

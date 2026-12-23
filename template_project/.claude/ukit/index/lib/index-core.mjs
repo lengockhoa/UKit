@@ -147,7 +147,7 @@ const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 // Bump whenever extraction output changes, so older artifacts are never reused.
-export const INDEX_SCHEMA_VERSION = 14;
+export const INDEX_SCHEMA_VERSION = 15;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
 export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;
@@ -3593,11 +3593,11 @@ export function extractSymbols(filePath, content) {
       addSymbol('default', 'default-export');
     }
 
-    for (const match of content.matchAll(/export\s*\{([^}]+)\}/g)) {
+    for (const match of content.matchAll(/export\s*\{([^}]+)\}(\s*from\b)?/g)) {
       for (const part of (match[1] ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
         const parsed = part.match(/^([A-Za-z_$][A-Za-z0-9_$]*)(?:\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*))?$/);
         if (!parsed) continue;
-        addSymbol(parsed[2] ?? parsed[1], 'named-export', match.index);
+        addSymbol(parsed[2] ?? parsed[1], match[2] ? 're-export' : 'named-export', match.index);
       }
     }
   }
@@ -4352,6 +4352,7 @@ const PATH_SUFFIX_SCORE = 48;
 const PATH_BASENAME_SCORE = 40;
 const SYMBOL_EXACT_SCORE = 40;
 const LOCAL_SYMBOL_FACTOR = 0.85; // unexported symbols (local function/class, method, unexported type) rank below an exported symbol of the same name
+const RE_EXPORT_FACTOR = 0.6; // a barrel line only forwards a name: the file that defines it ranks first
 const SYMBOL_DECAY = 0.35; // k-th best symbol of a file adds score * SYMBOL_DECAY^k
 const SYMBOL_REASON_LIMIT = 3;
 const MIN_SUBSTRING_TOKEN_LENGTH = 3;
@@ -4513,14 +4514,14 @@ function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, search
   const symbolHits = [];
   for (const symbolDescriptor of searchDescriptor.symbols) {
     if (lossyQuery && symbolDescriptor.name === literalQuery) {
-      symbolHits.push({ score: (SYMBOL_EXACT_SCORE + 1) * (symbolDescriptor.local ? LOCAL_SYMBOL_FACTOR : 1), reasons: [`symbol_exact:${symbolDescriptor.name}`] });
+      symbolHits.push({ score: (SYMBOL_EXACT_SCORE + 1) * symbolDescriptor.factor, reasons: [`symbol_exact:${symbolDescriptor.name}`] });
       continue;
     }
     if (
       queryDescriptor.compact.length >= 4
       && symbolDescriptor.descriptor.compact === queryDescriptor.compact
     ) {
-      symbolHits.push({ score: SYMBOL_EXACT_SCORE * (symbolDescriptor.local ? LOCAL_SYMBOL_FACTOR : 1), reasons: [`symbol_exact:${symbolDescriptor.name}`] });
+      symbolHits.push({ score: SYMBOL_EXACT_SCORE * symbolDescriptor.factor, reasons: [`symbol_exact:${symbolDescriptor.name}`] });
       continue;
     }
 
@@ -4565,7 +4566,7 @@ function scoreDirectFileMatch({ queryDescriptor, rawQuery = '', filePath, search
     }
 
     if (symbolScore > 0) {
-      symbolHits.push({ score: symbolScore * (symbolDescriptor.local ? LOCAL_SYMBOL_FACTOR : 1), reasons: symbolReasons });
+      symbolHits.push({ score: symbolScore * symbolDescriptor.factor, reasons: symbolReasons });
     }
   }
 
@@ -5264,7 +5265,7 @@ function createFileSearchDescriptor({ filePath, symbols }) {
     path: buildTextSearchDescriptor(filePath),
     symbols: symbols.map((symbol) => ({
       name: symbol.name,
-      local: isLocalSymbolRow(symbol),
+      factor: symbol.type === 're-export' ? RE_EXPORT_FACTOR : isLocalSymbolRow(symbol) ? LOCAL_SYMBOL_FACTOR : 1,
       descriptor: buildTextSearchDescriptor(symbol.name),
     })),
   };

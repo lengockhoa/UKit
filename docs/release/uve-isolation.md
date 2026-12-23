@@ -88,6 +88,11 @@ used. "Held by" names the test that fails when the statement stops being true.
 | Buck2 DICE | a recomputed value that is equal stops the invalidation | partly: in the index, yes (rows parsed equal leave what is derived from them alone); for the choice of tests, no, there equality is decided on the bytes of a file | an equal parse result does not prove equal behaviour | l1-graph-change#UVE:548 |
 | Buck2 DICE | one owner process, one transaction per command, requests in flight shared | not taken: every command is a short process; writes are made safe by content names and compare-and-swap | a warm process saves nothing here, see UVE-KERNEL-DECISIONS.md | l1-evidence#UVE:254 |
 
+Order of the work for DICE: these three rows were committed on 2026-12-23 at 11:38 (`20bc7e114`). The program that decides which stored
+results stay valid, `select`, was written afterwards (`32fa886b9`, 19:30) and replaced the selection in JavaScript; there is no second
+selector. It follows the rows: every test has a key made of what it reads, a doubt means "run", and equality is decided on bytes. The
+older `impact` walk (2026-12-07) was written without this evaluation. It is one input of `select` and cannot spare a test by itself.
+
 ## Persistent reuse + fixture affinity in the batch runner (requirements 779-780, 787)
 Code: `test-batches.mjs` (`fileAffinity`, `buildAffinity`, `planBatches({affinity, persistent})`, `runWithReuseGate`),
 vitest adapter `reuseArgs`. Flags (CLI or `.ukit/storage/test-batches.json`): `--fixture-affinity` / `fixtureAffinity`,

@@ -69,7 +69,7 @@ function registerSuite() {
       must(seam.runtimeDecide.model.decidedBy === 'model' && seam.runtimeDecide.model.action === 'continue_observe' && seam.runtimeDecide.model.confidence === 0.9, 'model invocation behavior matches the typed baseline');
       must(seam.runtimeDecide.known.action === 'direct' && !('decidedBy' in seam.runtimeDecide.known), 'known signal baseline behavior (zero transport)');
       must(seam.parse.legendLabel === 'accepted' && seam.parse.ordinal === 'invalid' && seam.parse.wrongName === 'invalid' && seam.parse.decodedOrdinal === 3, 'result validation matches the baseline contract (label→ordinal, out-of-enum, wrong name)');
-      must(seam.counts.observedGatewayRequests === seam.counts.intendedModelItems && seam.counts.intendedModelItems === 2 + 8 * MODEL_LOOP_ITERS + 400, `exactly one request per model item (intended ${seam.counts.intendedModelItems} == observed ${seam.counts.observedGatewayRequests})`);
+      must(seam.counts.observedGatewayRequests === seam.counts.intendedModelItems && seam.counts.intendedModelItems === 2 + (5 + 3 * seam.counts.rerunAttempts) * MODEL_LOOP_ITERS + 400, `exactly one request per model item (intended ${seam.counts.intendedModelItems} == observed ${seam.counts.observedGatewayRequests})`);
       must(seam.samples.model.length === 3 && seam.samples.parse.length === 3, 'three measured samples per path');
       const g = seam.gates;
       must(g.variabilityModel.n === 3 && ['stable', 'noisy'].includes(g.variabilityModel.status), 'model-path variability measured');
@@ -232,7 +232,7 @@ function registerSuite() {
       must(base.report.scenarios.every((sc) => sc.eligible === corpus.intended[sc.id] * 9), 'per-scenario observed == eligibleTransitions x 9');
       must(base.totals.satisfied === 27 && base.totals.forbiddenFailures === 27 && base.totals.intended === 72, `totals measured (satisfied=${base.totals.satisfied}, forbidden=${base.totals.forbiddenFailures}, intended=${base.totals.intended})`);
       const seam = await seamDrive();
-      must(seam.counts.intendedModelItems === 2 + 8 * MODEL_LOOP_ITERS + 400 && seam.counts.observedGatewayRequests === seam.counts.intendedModelItems, `intended ${2 + 8 * MODEL_LOOP_ITERS + 400} model items, observed ${seam.counts.observedGatewayRequests} gateway requests`);
+      must(seam.counts.intendedModelItems === 2 + (5 + 3 * seam.counts.rerunAttempts) * MODEL_LOOP_ITERS + 400 && seam.counts.observedGatewayRequests === seam.counts.intendedModelItems, `intended ${2 + (5 + 3 * seam.counts.rerunAttempts) * MODEL_LOOP_ITERS + 400} model items, observed ${seam.counts.observedGatewayRequests} gateway requests`);
       must(seam.counts.duplicateKeyViolations === 0 && seam.counts.payloadSampleCap === 64, 'no duplicate decision keys across the sampled requests');
       must(seam.gates.repeatedWork.verdict === 'equal', 'two identical passes do equal gateway work');
       must(seam.runtimeDecide.known && !('decidedBy' in seam.runtimeDecide.known), 'known pass-through makes zero side-effect requests');

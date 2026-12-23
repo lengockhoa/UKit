@@ -7,6 +7,27 @@ Single engine: `template_project/.claude/ukit/index/uve.mjs` (dependency-free ES
 Every test file the runner lists gets exactly one status: `executed`, `cached`, `unaffected` or `required`. `assertInvariant` throws if the sum differs from
 the universe or a file is dropped/unknown. A ranker can only add `required`; removals are ignored and recorded.
 
+## Where verification data is stored
+
+Everything stays on this machine. UVE keeps data in the project and in one folder of the user:
+
+| Data | Place | Why there |
+|---|---|---|
+| Stored passes, run history, coverage, reports | `.ukit/storage/` of the project | They describe this checkout. They go away with it and git ignores them. |
+| Source index | `.cache/` of the project | Can be built again at any time. |
+| Signing key of stored passes, machine profile, worker slots | `.ukit` in the user's home folder | They belong to the user and the machine, not to one project. |
+| Copy of the tree while a run checks a snapshot | The system's temporary folder | Needed during the run only. |
+
+The home folder is `$HOME` on macOS and Linux and `%USERPROFILE%` on Windows. A dot-folder there is the application-data place that the
+tools UKit works with use on all three systems (`.claude`, `.codex`, `.omp`, `.npm`, `.cargo`). Reasons for not using
+`~/Library/Application Support`, `$XDG_DATA_HOME` and `%LOCALAPPDATA%`:
+
+- Existing installations already hold their key and profile in `~/.ukit`; a second place would leave two sources of truth.
+- One path per user works the same in all three supported agents and in containers that only set `HOME`.
+- What those folders give is kept: per user, local, no roaming copy (`%USERPROFILE%\.ukit` is outside `AppData\Roaming`), the key readable by the user only.
+
+`ukit uninstall` leaves `~/.ukit`, because other projects of the user may use it.
+
 ## Impact model
 Changed files = git (staged + unstaged + untracked) vs `--since`/HEAD, minus UKit-generated paths (`docs/memory/topics/**`, `.cache/**`,
 `.ukit/storage/**` except `config.json`). Reverse import closure over `.cache/index/imports.json` selects affected tests.
@@ -80,10 +101,15 @@ Not simulated: reboot, power loss / lost un-fsynced writes, disk errors, other O
 Lock-owner tests: `tests/native/impactLockOwner.test.js` (5 cases: dead pid < 1 s, live owner not stolen, no token / other host / legacy fall back, pid-reuse token mismatch).
 Regression tests: `tests/native/impactRecovery.test.js` (14 cases: corruption kinds, cache deletion, dead-owner lock, no pass/fail evidence, racing/killed writers; both engines).
 
-## Open gaps
-(Dated note, 2026-12-09: this paragraph is from the first 2026-12-07 run. A gate record now exists, `uve-evidence/gate.json`, and it is CLOSED on every platform; see "Gate production" below.)
-No gate written; larger seeded set needed. Index must be refreshed after each edit or everything is `required` (by design). Python/cargo adapters use the
-file universe but the import graph is JS/TS only, so non-JS projects fall to all-required. Plain `run` records receipts only, not a UVE plan.
+## What a project gets, and from when
+Every project with a supported UKit installation has the engine after `ukit install` or `ukit update`; there is nothing to switch on.
+- **At once:** the test index, the impact plan of a change, `run --changed` with its reasons, the advice after an edit, and the machine-wide slots.
+- **After its own calibration:** reuse of stored passes. It starts when the project's gate record is open: `uve shadow` followed by
+  `uve gate --evaluate`, or `autoCalibrate` below. Until then every selected test runs. UKit's own gate record is not passed on: it says
+  nothing about the tests of another project.
+- **Without the native program** (a platform without a prebuilt one, or `UKIT_NATIVE=0`): the index and the advice work, no test is skipped.
+
+The limits that remain are in `uve-scale.md`.
 
 ## Calibration without a request: `autoCalibrate`
 The gate opens only after `uve shadow` (planted faults in a private clone, selection against the full suite). `"autoCalibrate": true` in

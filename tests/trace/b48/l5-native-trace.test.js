@@ -97,7 +97,7 @@ describe.skipIf(!cargo || !prebuilt)('b48 l5: native trace producer, real run', 
     // the residual frame points at a real function in the shipped index code
     const [fn, where] = one.decision.residualHotSpotWithNative.frame.split(' ');
     const [file, line] = where.split(/:(?=\d+$)/);
-    if (file.startsWith('template_project/')) expect(fs.readFileSync(path.join(copy, file), 'utf8').split('\n')[Number(line) - 1]).toContain(fn);
+    if (file.startsWith('template_project/')) expect(fs.readFileSync(path.join(copy, file), 'utf8').split('\n')[Number(line) - 1]).toContain(fn === '(anonymous)' ? '=>' : fn);
     expect(one.coldBuildWallMs.jsMedianMs).toBeGreaterThan(0);
   });
 

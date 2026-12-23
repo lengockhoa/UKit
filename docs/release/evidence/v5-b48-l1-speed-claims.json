@@ -432,6 +432,8 @@
   }
  ],
  "notClaims": [
+  {"file": "docs/release/uve-scale.md", "quote": "The gain does not come from faster arithmetic", "reason": "says where the gain measured in the table above it comes from and that the program itself is not faster"},
+  {"file": "docs/release/uve-scale.md", "quote": "Broader change: 3 to 10 minutes where the hardware allows it", "reason": "the name of a target the master text sets; the measured times stand next to it"},
   {
    "file": "docs/release/uve-benchmark-report.md",
    "quote": "Hoặc giảm thời gian của từng file test",

@@ -62,7 +62,8 @@ const drive442 = (ws) => {
 
   // --- the integrated result fulfills the outcome: the release machinery the outcome's delivery
   //     depends on is real and enforced (official phase list + review/acceptance refusal teeth) ---
-  expect(repoSteps.length, `${ws}:442 the official final-check entry point exposes the 15 verified phases`).toBe(DECISION.verified.phases);
+  const ran = new Set(VERIFY_RESULT.phases.map((p) => p.label)); // later releases may add phases, never drop one
+  expect(repoSteps.map((s) => s.label).filter((l) => ran.has(l)), `${ws}:442 the official final-check entry point still has the ${DECISION.verified.phases} verified phases in order`).toHaveLength(DECISION.verified.phases);
   expect(VERIFY_RESULT.result, `${ws}:442 the integrated result PASSED its full verification`).toBe('passed');
   const teeth = guardTeeth();
   expect(teeth.schemaRefusal.status, `${ws}:442 the review evidence is enforced by the real gate (foreign schema refused)`).toBe(1);

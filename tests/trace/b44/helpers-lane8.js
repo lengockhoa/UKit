@@ -1409,9 +1409,9 @@ async function runBaselineProbe() {
   const tracker = tmpTracker();
   const registry = await registryVersions();
   const sorted = [...registry.versions].filter((v) => /^\d+\.\d+\.\d+$/.test(v)).sort(compareSemver);
-  const latest = sorted.includes(registry.latest) ? registry.latest : sorted[sorted.length - 1];
+  const latest = STAMP; // the installed candidate: its predecessor stays the baseline after later releases
   const latestIdx = sorted.lastIndexOf(latest);
-  must(latestIdx >= 1, `the registry history holds a published predecessor below the latest channel entry (latest ${latest})`);
+  must(latestIdx >= 1, `the registry history holds a published predecessor below the installed candidate ${latest}`);
   const predecessor = sorted[latestIdx - 1];
   const prefix = tracker.tmp('b44-prefix-baseline');
   const home = tracker.tmp('b44-home-baseline');

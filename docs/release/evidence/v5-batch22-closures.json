@@ -706,8 +706,8 @@
       "item": "UVE-P2:L477",
       "lane": 2,
       "textSha": "5aa533dedddc3fd8",
-      "ref": "test:tests/index/uveWorkerProtocol.test.js#env is an allow-list",
-      "basis": "If untrusted parent env vars (SECRET_TOKEN) were passed to the worker, buildEnv output would differ from the allow-listed set and the test fails.",
+      "ref": "test:tests/trace/b48/l2-environment.test.js#UVE-P2:L477 control paths of the engine that the caller sets are replaced, and nothing is read from or written to them",
+      "basis": "The first test checked the allow-list of the worker environment; tests of the whole run replaced it. If a caller could set the control paths of the engine, this test would find files read or written there.",
       "audit": {
         "verdict": "accepted"
       }

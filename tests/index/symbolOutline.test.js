@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 
 import { extractSymbols, extractScriptContent, buildCodeIndex } from '../../src/index/buildIndex.js';
-import { getFileOutline } from '../../src/index/queryIndex.js';
+import { getFileOutline, queryCodeIndex } from '../../src/index/queryIndex.js';
 
 let tmpDir;
 
@@ -49,6 +49,20 @@ describe('extractSymbols records line and signature', () => {
 
     const exportedDelta = symbols.find((s) => s.name === 'exportedDelta' && s.type === 'named-export');
     expect(exportedDelta.line).toBe(14);
+  });
+});
+
+describe('a barrel file that only forwards a name', () => {
+  it('ranks the defining file ahead of the file that re-exports the name', async () => {
+    const forwarded = extractSymbols('src/barrel.js', "export {\n  clampDistance,\n} from './deep/clamp.js';\n");
+    expect(forwarded.map(({ name, type }) => [name, type])).toEqual([['clampDistance', 're-export']]);
+
+    await fs.mkdir(path.join(tmpDir, 'src/deep'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'src/barrel.js'), "export {\n  clampDistance,\n  distanceLimit,\n} from './deep/clamp.js';\n");
+    await fs.writeFile(path.join(tmpDir, 'src/deep/clamp.js'), 'export const distanceLimit = 9;\nexport function clampDistance(a) {\n  return Math.min(a, distanceLimit);\n}\n');
+    await buildCodeIndex({ rootDir: tmpDir });
+    const results = await queryCodeIndex({ rootDir: tmpDir, query: 'clampDistance' });
+    expect(results.slice(0, 2).map((row) => row.filePath)).toEqual(['src/deep/clamp.js', 'src/barrel.js']);
   });
 });
 

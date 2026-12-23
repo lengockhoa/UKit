@@ -180,8 +180,9 @@ export async function runRealV3Upgrade({ log = console.log, keep = false } = {})
     check('second update exits 0', up2.status === 0, up2.status === 0 ? '' : up2.out.slice(-300));
     const snap2 = hashTree(proj);
     // install.json / cli.json carry run timestamps; compare them with ISO timestamps and epoch-ms
-    // numbers masked, so only a real content change (hashes, file list, version) counts.
-    const mask = (s) => s.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'T').replace(/\b1[67]\d{11}\b/g, 'N').replace(/"(create|update|unchanged|skip)": \d+/g, '"$1": N');
+    // numbers masked, so only a real content change (hashes, file list, version) counts. The record of which
+    // run wrote the file (id, install or update, process numbers) differs by design.
+    const mask = (s) => s.replace(/"id": "(?:install|update)-[\w-]+"/g, '"id": "RUN"').replace(/"kind": "(?:install|update)"/g, '"kind": "RUN"').replace(/"(controllerPid|pid)": \d+/g, '"$1": N').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'T').replace(/\b1[67]\d{11}\b/g, 'N').replace(/"(create|update|unchanged|skip)": \d+/g, '"$1": N');
     const stateAfter = { install: fs.readFileSync(path.join(proj, '.claude', 'ukit', '.ukit', 'install.json'), 'utf8'), cli: fs.readFileSync(path.join(proj, '.ukit', 'storage', 'cli.json'), 'utf8') };
     const diffLines = (a, b) => { const x = mask(a).split('\n'); const y = mask(b).split('\n'); const d = []; for (let k = 0; k < Math.max(x.length, y.length); k++) if (x[k] !== y[k]) d.push(`${k}: ${(x[k] ?? '').trim().slice(0, 80)} => ${(y[k] ?? '').trim().slice(0, 80)}`); return d.slice(0, 4).join(' | '); };
     const sd = [diffLines(stateBefore.install, stateAfter.install), diffLines(stateBefore.cli, stateAfter.cli)].filter(Boolean).join(' || ');

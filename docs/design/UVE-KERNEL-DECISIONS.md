@@ -166,3 +166,33 @@ process. The program needs no Node headers or ABI and serves every caller the sa
 - K5 (worker protocol/isolation): done since this list was written. The kernel starts no test process; its plan and its commit are
   the two ends of the exchange with the test adapters. Contract and tests: `docs/release/uve-isolation.md`.
 - The kernel does not talk to test workers; the worker protocol (`uve-worker-protocol.mjs`) is JavaScript on both ends.
+
+## Syntax tree or pattern scanner for imports (2026-12-23, UVE:122, UVE:562)
+
+Rule: where the project's own toolchain already reads the language reliably, UVE uses that program. A scanner of our own is used only
+where no such program is at hand, and only as long as it reads no import less than a parser does.
+
+| Question | What answers it |
+|---|---|
+| Which tests a pytest, Vitest, Jest or Playwright project has | the runner's own collection or listing |
+| Which packages and test files a Go module has | `go list -json` |
+| Which imports a JavaScript or TypeScript file has | the import scanner of the shipped index |
+| Which files a Python module name can mean | a scanner that takes every project file with that name, so a wrong guess only widens the set |
+
+A parser with a syntax tree for JavaScript is not part of Node. Taking one along means a new runtime dependency in every project that
+installs UKit (the TypeScript compiler alone is 24 MB on disk). `scripts/bench/uve-import-parser.mjs` compares the scanner with two
+parsers, Rollup's syntax tree and the TypeScript compiler, on this repository, ufo, defu and commander
+(`docs/release/evidence/uve-import-parser.json`):
+
+- Of 23,691 imports that the syntax tree names in 4,187 JavaScript files, the scanner misses none. That is the direction that matters: a
+  missed import could leave a test out.
+- It names 325 more than the parser, nearly all inside text that holds program code. They can only make a test run without need.
+- The TypeScript compiler's quick import listing names two more, both inside a string; its result is not a syntax tree. In the 31
+  TypeScript files of the three projects the scanner misses nothing.
+- Scanner and syntax tree take about the same time (2.6 s and 2.7 s for the 4,015 files of this repository).
+
+So a parser would cost a dependency and find no import more. `tests/release/uveImportParser.test.js` repeats the comparison on the code
+of this repository; the first missed import fails it, and then this decision has to be made again.
+
+Limits: equal results on four projects do not prove that a scanner is as good as a parser on every program. Python was not compared
+with Python's own parser. Sol raised the first point; the answer is the repeated check, not a claim of equality.

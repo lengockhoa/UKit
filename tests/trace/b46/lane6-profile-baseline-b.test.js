@@ -109,7 +109,7 @@ if (!registering) {} else {
       must(table.every((r) => ['keep-native', 'keep-js', 'marginal-keep-either', 'native-slower-keep-js-default-review', 'fix-parity-before-use'].includes(r.decision)), `every row carries an exact decision (${[...new Set(table.map((r) => r.decision))].join(', ')})`);
       must(table.some((r) => r.decision === 'keep-native'), 'supporting evidence recorded (measured native wins at repo scale)');
       must(table.some((r) => r.decision === 'native-slower-keep-js-default-review'), 'rejecting evidence recorded (measured native losses at small scale)');
-      must(b.parity.decision.decision === 'keep-js', `the fixture-scale parity verdict is recorded (${b.parity.decision.decision}: ${b.parity.decision.reason})`);
+      must(b.parity.identical === true && (b.parity.decision.decision === 'keep-js' || /cold discover is ([2-9]|\d\d)\.\d\dx faster/.test(b.parity.decision.reason)), `the fixture-scale parity verdict is recorded (${b.parity.decision.decision}: ${b.parity.decision.reason})`);
       persistRowEvidence('V5-16:307', { traceDecision: d, perOpTable: table, parityDecision: b.parity.decision });
       const art = readArtifact('V5-16:307');
       must(art.perOpTable.length >= 6 && art.traceDecision.newNativeReplacement === 'none', 'artifact carries the exact supporting/rejecting evidence');

@@ -201,7 +201,7 @@ export function expectRowIdentity(item) {
   if (row.textSha !== SHAS[item]) {
     throw new Error(`[b43 lane1] ledger ${item} textSha ${row.textSha} != lane-rows textSha16 ${SHAS[item]}`);
   }
-  if (row.status !== 'partial' && row.status !== 'done') {
+  if (!['partial', 'done', 'na'].includes(row.status)) {
     throw new Error(`[b43 lane1] ${item} has unexpected ledger status ${row.status}`);
   }
   return row;

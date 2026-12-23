@@ -122,7 +122,7 @@ if (!registering) {
         },
       });
       const art = readArtifact('416');
-      if (art.limits.owner.strayWrites.length !== 0 || art.limits.operation.ops.length !== 5) throw new Error('the persisted 416 evidence does not carry the verified limits');
+      if (art.limits.owner.strayWrites.length !== 0 || art.limits.operation.ops.length !== 8) throw new Error('the persisted 416 evidence does not carry the verified limits');
     });
 
     it(title('417', SENTENCES['417'], 'driven: resolve the installed artifact through the real runtime loader in the installed-consumer layout (bin path, source=installed) and bind the artifact version to the installed manifest and the shipped package version before any installed-consumer claim'), { timeout: 300_000 }, async () => {

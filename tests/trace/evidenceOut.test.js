@@ -8,7 +8,7 @@ import { evidenceOut, REPO_ROOT } from './evidenceOut.mjs';
 
 const TRACE = path.join(REPO_ROOT, 'tests', 'trace');
 // These only READ committed evidence through a *_DIR constant; their writes go to temp roots.
-const READ_ONLY = new Set(['b35/lane2-helpers.mjs', 'b41/helpers-lane2.js']);
+const READ_ONLY = new Set(['b35/lane2-helpers.mjs', 'b41/helpers-lane2.js', 'b48/l4-full-suite.test.js', 'b48/l4-release-guard.test.js']);
 
 const WRITE = /\b(writeFileSync|appendFileSync|renameSync|cpSync|copyFileSync|writeFile|appendFile)\s*\(/;
 // A file path built below an evidence/artifact directory constant (or an alias of one).

@@ -24,7 +24,7 @@ const STANDALONE = { 'Cargo.toml': pkg('solo'), 'src/lib.rs': 'pub mod parser;\n
 const WORKSPACE = {
   'Cargo.toml': '[workspace]\nmembers = ["crates/*"]\n',
   'crates/core/Cargo.toml': pkg('core-lib'), 'crates/core/src/lib.rs': '', 'crates/core/src/parser.rs': '',
-  'crates/app/Cargo.toml': pkg('app', '[dependencies]\ncore-lib = { path = "../core" }\n'), 'crates/app/src/main.rs': '',
+  'crates/app/Cargo.toml': pkg('app', '[dependencies]\ncore-lib = { path = "../core" }\n'), 'crates/app/src/main.rs': '#[test]\nfn t() {}\n',
 };
 const MIXED = {
   'package.json': '{"name":"web"}\n', 'web/a.js': '',

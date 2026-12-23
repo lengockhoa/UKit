@@ -15,6 +15,8 @@ All notable changes to UKit are documented here.
 - `mission close-check` names each owner restriction that still lacks proof.
 
 ### Fixes
+- **Code search**: a file that only forwards a name (`export { x } from './y'`) no longer ranks above the file that defines it; the index is rebuilt once after the update.
+- **Python, Rust and Go tests**: a test is checked again when the version of a package it imports changes in `pyproject.toml`, `Cargo.toml` or `go.mod`, not only for `package.json`.
 - **omp prompt hook**: the skill router's time limit could be passed on long prompts; it is kept now.
 - **Windows**: the worktree index is copied for paths with non-ASCII characters.
 - **Hung-shell notice**: only processes that work in this project are reported or cleaned up; a test run of another project on the same machine is left alone.
@@ -25,6 +27,7 @@ All notable changes to UKit are documented here.
 - **Same request in two sessions**: repeating a prompt in a second session no longer changes the task of the first one or leaves a replaced request open.
 - **Long failure lines**: a very long error line is cut to the output budget instead of being passed on whole.
 - **Inline-script edits**: a shell command that edits files through an inline script counts as an edit.
+- **Projects without the native engine**: the test suggestion after an edit names the related tests again; it could come back empty there.
 - **Triage** never suggests test fixtures, mocks or helpers as the cause.
 - **Workers**: a start reads the host's own subagent limit.
 - **Sessions**: a new session told only to go on takes the open Sol task along, and Sol gets the original prompt; mission commands know the session of the host; the same text sent in two sessions counts once per session.

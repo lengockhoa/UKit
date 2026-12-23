@@ -110,7 +110,10 @@ export async function deriveVerificationPlan({
     // Test selection comes from the canonical UVE plan (native-impact authority, dependency-distance order).
     // Only when no index exists (no plan possible) do the context-declared tests stand in, and that is recorded.
     const uveSel = await selectTestsViaUve({ rootDir: absoluteRoot, changed: [...primaryTargets], uvePlan });
-    const relatedTests = uveSel.ok
+    // Without the native program the plan may require every test for safety, which names none as related to the change:
+    // then the tests the index context links to it stand in.
+    const traced = uveSel.ok && !(uveSel.tests.length === 0 && uveSel.authority === 'conservative-fallback');
+    const relatedTests = traced
       ? uveSel.tests
       : unique([
         ...(context.relatedTests ?? []),
@@ -122,7 +125,7 @@ export async function deriveVerificationPlan({
     const notes = [];
     const docsOnly = primaryTargets.length > 0
       && primaryTargets.every((filePath) => filePath.startsWith('docs/'));
-    const impactTests = uveSel.ok ? [] : unique(impactContext?.recommendedTestFiles ?? []);
+    const impactTests = traced ? [] : unique(impactContext?.recommendedTestFiles ?? []);
     const impactRisk = Boolean(
       impactContext?.requiresImpactCheck
       || (impactContext?.riskLabels ?? []).length > 0,

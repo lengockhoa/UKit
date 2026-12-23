@@ -13,8 +13,8 @@
 // published candidate (5.2.79) supplying the real published version + candidate fingerprint.
 //
 // Clause coverage per row (every clause of the exact master sentence):
-//   [Applicable npm delivery]   — the record names @ngockhoale/ukit and the generator SHIPS in the
-//                                 npm package (pack contents bound in lane2-pack-binding.test.js);
+//   [Applicable npm delivery]   — the record names @ngockhoale/ukit and the generator is a
+//                                 repository tool (it is not in the npm package);
 //   Determine whether …         — the determination is RECORDED per slice (a machine-checkable
 //                                 ukit-delivery-scope-determination/1 entry, driven both ways);
 //   still part of the open v5 integration task — the default determination is carried-forward and

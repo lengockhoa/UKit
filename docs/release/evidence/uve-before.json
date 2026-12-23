@@ -297,5 +297,22 @@
     "load1": 100.8
    }
   ]
+ },
+ "invalidation": {
+  "evaluation": {
+   "commit": "20bc7e114a424f624247fb61f8d9b13373729296",
+   "file": "docs/release/uve-isolation.md",
+   "design": "Buck2 DICE",
+   "principles": 3
+  },
+  "implementation": {
+   "commit": "32fa886b94bbc9677f81c1198d5485a7e425bfb4",
+   "file": "native/crates/ukit-core/src/select.rs"
+  },
+  "earlier": {
+   "file": "native/crates/ukit-core/src/impact.rs",
+   "since": "2026-12-07",
+   "use": "names the files a change can reach; its answer is one input of select"
+  }
  }
 }
