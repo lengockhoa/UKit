@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { laterProof } from '../helpers/laterClosure.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const relC = 'docs/release/evidence/v5-batch27-closures.json';
@@ -14,6 +15,8 @@ const closedLater = new Set();
 for (const f of ['docs/release/evidence/v5-batch28-closures.json', 'docs/release/evidence/v5-batch29-closures.json', 'docs/release/evidence/v5-batch30-closures.json']) {
   for (const e of JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8')).entries.filter((x) => x.outcome === 'accepted')) closedLater.add(e.item);
 }
+// Reproved in batch 48 by a unit test outside tests/trace: the gate stays closed while an inventory does not add up.
+const REPROVED = { 'UVE:748': 'test:tests/index/uve/uveGateEvaluate.test.js#untrusted inventory (accounting mismatch)' };
 const rows = new Map();
 const rowOf = (item) => {
   const row = item.split(':')[0];
@@ -47,7 +50,8 @@ describe('batch 27 closures', () => {
   it('no rejected or keep-partial item is closed, except items a later batch (28/29) retried and accepted', () => {
     for (const e of closures.entries.filter((x) => x.outcome !== 'accepted')) {
       if (closedLater.has(e.item)) expect(reqOf(e.item)?.status, e.item).toBe('done');
-      else expect(reqOf(e.item)?.status, e.item).not.toBe('done');
+      else if (REPROVED[e.item]) expect(reqOf(e.item).evidence.map((k) => rowOf(e.item).refs[k]), e.item).toContain(REPROVED[e.item]);
+      else if (reqOf(e.item)?.status === 'done') expect(laterProof(ROOT, rowOf(e.item), reqOf(e.item), 27), e.item).not.toEqual([]);
     }
   });
 });

@@ -51,7 +51,7 @@ const RECORDED_OUTSIDE_SHIPPED = [
 const RECORDED_DEV_SCRIPT_CALLERS = [
   { module: 'scripts/bench/native-parity.mjs', entry: 'discoverProjectFiles', excludedBy: '!scripts/bench/**' },
   { module: 'scripts/native/bench-discover.mjs', entry: 'discoverProjectFiles', excludedBy: '!scripts/native/bench-*.mjs' },
-  { module: 'scripts/e2e/v5-rust-installed.mjs', entry: 'deriveCargoCommands', excludedBy: '!scripts/e2e/v5-*-installed.mjs' },
+  { module: 'scripts/e2e/v5-rust-installed.mjs', entry: 'deriveCargoCommands', excludedBy: '!scripts/e2e/v5-*.mjs' },
 ];
 
 const shippedModules = (dir, acc = []) => {
@@ -160,7 +160,7 @@ describe('b31 lane g16: the real project/workspace discovery change did not wide
     const globCovers = {
       '!scripts/bench/**': (m) => m.startsWith('scripts/bench/'),
       '!scripts/native/bench-*.mjs': (m) => /^scripts\/native\/bench-[^/]*\.mjs$/.test(m),
-      '!scripts/e2e/v5-*-installed.mjs': (m) => /^scripts\/e2e\/v5-[^/]*-installed\.mjs$/.test(m),
+      '!scripts/e2e/v5-*.mjs': (m) => /^scripts\/e2e\/v5-[^/]*\.mjs$/.test(m),
     };
     for (const rec of RECORDED_DEV_SCRIPT_CALLERS) {
       const src = fs.readFileSync(path.join(REPO, rec.module), 'utf8');

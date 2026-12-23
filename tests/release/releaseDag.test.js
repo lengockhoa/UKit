@@ -19,14 +19,14 @@ const labelIndex = (prefix) => releaseSteps.findIndex((s) => s.label.startsWith(
 
 describe('release DAG edges', () => {
   const edges = buildEdges(releaseSteps);
-  const cheap = ['Test design audit', 'Dead-code check', 'Rendered instructions', 'Live documentation', 'Skill audit', 'Consistency suite', 'Doc contracts'].map(labelIndex);
+  const cheap = ['Test design audit', 'Security check', 'Dead-code check', 'Rendered instructions', 'Live documentation', 'Skill audit', 'Consistency suite', 'Doc contracts'].map(labelIndex);
 
   it('cheap deterministic gates have no dependencies', () => {
     for (const i of cheap) expect(edges[i]).toEqual([]);
   });
   it('every heavy phase waits for the whole cheap stage', () => {
     releaseSteps.forEach((_, i) => {
-      if (!cheap.includes(i)) expect([...edges[i]].sort()).toEqual(cheap.filter((c) => c !== labelIndex('Test design audit')).sort());
+      if (!cheap.includes(i)) expect([...edges[i]].sort()).toEqual(cheap.filter((c) => ![labelIndex('Test design audit'), labelIndex('Security check')].includes(c)).sort());
     });
   });
   it('covers every official phase and never references itself', () => {

@@ -47,6 +47,7 @@ This executes the checks below in sequence and stops on first failure. Its real 
 6. Handoff isolated lane (`yarn test:handoff`)
 7. Core test suite batches
 8. Local package dry-run, which is `npm pack --dry-run --json` and is NOT `npm publish --dry-run`
+9. Security check (`yarn security:check`): known advisories of every shipped npm package and native crate, and credentials in packed files; a source that cannot be reached fails the step
 
 That keeps release verification faster without dropping coverage and avoids touching npmjs during the normal release-ready lane.
 
