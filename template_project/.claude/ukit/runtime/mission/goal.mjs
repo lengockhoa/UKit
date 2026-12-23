@@ -239,7 +239,9 @@ export function jobLiveness({ projectRoot, missionId, sessionKey, probe } = {}) 
   return (g?.jobs || []).map((j) => {
     const liveness = j.status === 'running' ? processLiveness(j.proc, probe ? { probe } : {}) : 'ended';
     // V5-09: UKit cannot kill a host process; a job the owner STOP asked to stop whose pid is still alive is reported, never hidden.
-    return { taskId: j.taskId, status: j.status, pid: j.proc?.pid ?? null, liveness, stopRequested: j.stopRequested === true, stillAlive: j.stopRequested === true && liveness === 'alive', ...(masterMoved(j.accepted, now) ? { masterMoved: { from: j.accepted.master ?? null, to: now?.master ?? null } } : {}) };
+    return { taskId: j.taskId, status: j.status, pid: j.proc?.pid ?? null, liveness, stopRequested: j.stopRequested === true, stillAlive: j.stopRequested === true && liveness === 'alive',
+      // no start time (an older UKit started it, Windows, a `ps` without one): after a STOP that is said, silence would read as "ended"
+      ...(j.stopRequested === true && j.status === 'running' && j.proc?.pid && liveness === 'unknown' ? { mayStillRun: true } : {}), ...(masterMoved(j.accepted, now) ? { masterMoved: { from: j.accepted.master ?? null, to: now?.master ?? null } } : {}) };
   });
 }
 
