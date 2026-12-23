@@ -28,6 +28,20 @@ never linked into `ukit-native`). Single machine, single run per size (bench med
   10 min TTL) segments + anything younger than 60 s. Recovery is graph state only: no test pass records are ever produced.
   Invalid pointer/segment/digest/schema/parser|policy version => cold rebuild with a named reason, never an error.
 
+## Cost of the decisions of a run (`schedule`, `select`, `judge`)
+Medians in ms of 9 rounds, process start included, synthetic projects on darwin-arm64, 1-minute load of 16.6 to 19.2. Raw samples:
+`docs/release/evidence/v5-b48-l1-kernel-ops.json` (`node tests/trace/b48/l1-kernel-ops.mjs 9`).
+
+| Test files | Cases | plan with `select` | plan without native: all tests run | `schedule` | same plan in JavaScript | `judge` | same verdict in JavaScript |
+|---|---|---|---|---|---|---|---|
+| 50 | 500 | 34.4 | 35.8 | 3.1 | 0.1 | 2.9 | 0.1 |
+| 500 | 5000 | 120.9 | 152.7 | 6.6 | 0.4 | 8 | 0.9 |
+| 2000 | 20000 | 432.6 | 603.7 | 21.5 | 1.6 | 27.3 | 3.9 |
+
+`schedule` and `judge` are in the kernel because one program has to be the authority for a run (UVE 504, 716), not because of time: no speed is gained,
+they add 49 ms to a run of 2000 test files, which takes minutes. What `select` can save is the tests it leaves out, not planning time.
+The size rule of the index (V5-16) is therefore not applied to them.
+
 ## Salsa vs explicit graph (decision: explicit graph, Salsa not adopted)
 Same DAG (2 deps/node), one input changed at the root (worst case, everything affected):
 

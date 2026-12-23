@@ -61,6 +61,17 @@ describe.skipIf(!able)('the native program classifies every test', () => {
     const mixed = plan(p, { impact: portable }); expect([mixed.files[C].status, mixed.files[D].status]).toEqual(['required', 'required']);
   });
 
+  it('UVE:221 a link that no import shows is part of the question: a change in the file that writes a generated one reaches the tests of the generated one', () => {
+    const p = mk({ 'src/out.js': '// @generated\nexport const out = 1;\n', 'tools/write.js': "export const target = 'out.js';\n", [C]: "import { out } from '../src/out.js';\n" });
+    const pl = plan(p, { changed: ['tools/write.js'] }); expect(statuses(pl)).toEqual({ [A]: 'unaffected', [B]: 'unaffected', [C]: 'required', [D]: 'unaffected' }); expect(pl.files[C].reasons.join()).toContain('names a generated file');
+  });
+
+  it.skipIf(process.platform === 'win32')('UVE:221 the question says whether the impact answer is certain', () => {
+    const p = mk(); const bin = standIn(p, "for (const t of a.tests) { t.class = q.certain ? 'unaffected' : 'required'; t.why = 'not-proven'; }");
+    expect(statuses(plan(p, { bin }))).toMatchObject({ [C]: 'unaffected', [D]: 'unaffected' });
+    const impact = { ...nativeProvesAll(universeOf(p.root)), uncertain: true }; expect(statuses(plan(p, { bin, impact }))).toMatchObject({ [C]: 'required', [D]: 'required' });
+  });
+
   it('UVE:221 a test the change reaches through something its key does not cover is never served from the store', () => {
     const p = mk({ [C]: "import { other } from '../src/other.js';\nconst name = 'leaf.js';\n" }); pass(p); const row = plan(p).files[C];
     expect(row.status).toBe('required'); expect(row.reasons[0]).toContain('not cacheable: linked via non-import-closure seed (references "leaf.js" as text');

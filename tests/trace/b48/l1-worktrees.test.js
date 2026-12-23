@@ -79,6 +79,11 @@ describe('sessions that need the same index', () => {
     // Asked again afterwards, nobody else built anything meanwhile: it is a build of its own.
     expect((await buildCodeIndex({ rootDir: p.root, discoverySnapshot: await snap() })).mode).not.toBe('joined');
   });
+  it('UVE:556 an index another session published for other sources is not taken for this one', async () => {
+    const p = repo(); const snap = async () => (await inspectIndexStaleness({ rootDir: p.root })).snapshot;
+    const before = await snap(); fs.writeFileSync(path.join(p.root, 'src/later.js'), 'export const later = 1;\n');
+    await buildCodeIndex({ rootDir: p.root, discoverySnapshot: await snap() }); expect((await buildCodeIndex({ rootDir: p.root, discoverySnapshot: before })).mode).not.toBe('joined');
+  });
   it('UVE:556 two refresh commands started together build the index once', async () => {
     const p = repo(); const run = () => new Promise((done, fail) => { const c = spawn(process.execPath, [path.join(REPO, 'template_project/.claude/ukit/index/refresh-index.mjs'), '--root', p.root], { cwd: p.root, timeout: 20000, env: { ...process.env, UKIT_MEMORY_TOPICS: '0' } }); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; }); c.on('error', fail); c.on('close', () => done(out)); });
     const outs = await Promise.all([run(), run()]); const built = outs.filter((o) => /^mode: (?!joined)/m.test(o) && /^parsed: [1-9]/m.test(o)); expect(built, outs.join('\n---\n')).toHaveLength(1);
