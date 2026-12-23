@@ -49,7 +49,7 @@ prompt('own', '2'); assert.deepEqual(route('own'), ['mutation', 'owner-choice', 
 on({ 'route.intent-kind.v1': 'investigation' }); prompt('def', SLOW); assert.deepEqual(route('def'), ['investigation', 'saved-preference', true]);
 prompt('own', SLOW); prompt('late', SLOW); assert.equal(route('late')[1], 'saved-preference');` },
   { id: 'V5-14:277', scope: [ROUTER, '.claude/hooks/block-dangerous.mjs'], ac: 'AC-1: a clear recommendation is applied and the next action is dispatched without a question.',
-    breaks: { rel: ROUTER, from: 'if (outcome.applied) routeSummary.intent = { ...routeSummary.intent, kind: outcome.value };', to: '' },
+    breaks: { rel: ROUTER, from: 'routeSummary.intent = { ...routeSummary.intent, kind: outcome.value };', to: '' },
     check: `on(); await prime(CLEAR, CRASH); const out = prompt('s', CRASH); assert.deepEqual(route('s'), ['mutation', null, true]); assert.doesNotMatch(out, /ukit-confirm/);
 const next = (command) => /"permissionDecision":\\s*"deny"/.test(hook('PreToolUse', 's', { tool_name: 'Bash', tool_input: { command } }));
 assert.equal(next('npm test'), false); assert.equal(next(['git', 'reset', '--hard', 'HEAD~1'].join(' ')), true);` },

@@ -32,7 +32,7 @@ export function makeProject(dir, cases) {
   const tests = fs.readdirSync(path.join(dir, 'tests'));
   const golden = path.join(dir, 'golden.mjs');
   fs.writeFileSync(golden, `import fs from 'node:fs';const out={};for(const f of fs.readdirSync('tests')){const s=fs.readFileSync('tests/'+f,'utf8');out[f]=[];for(const m of s.matchAll(/import \\{ (\\w+) as m\\d+ \\} from '\\.\\.\\/(.+?)'/g))out[f].push((await import(process.cwd()+'/'+m[2]))[m[1]](3));}process.stdout.write(JSON.stringify(out));`);
-  const g0 = spawnSync(process.execPath, [golden], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 }); if (g0.status !== 0) throw new Error(`golden: ${g0.stderr.slice(0, 300)}`);
+  const g0 = spawnSync(process.execPath, [golden], { timeout: 600_000, cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 }); if (g0.status !== 0) throw new Error(`golden: ${g0.stderr.slice(0, 300)}`);
   const want = JSON.parse(g0.stdout); fs.rmSync(golden);
   tests.forEach((f, i) => {
     const p = path.join(dir, 'tests', f); const s = fs.readFileSync(p, 'utf8');
@@ -66,7 +66,7 @@ export function timed(cwd, home, args) {
 
 export function measureSize({ dir, cases, ledger = null, full = true, home }) {
   const g = makeProject(dir, cases);
-  const git = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const git = (...a) => spawnSync('git', a, { timeout: 60_000, cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 });
   git('init', '-q'); git('config', 'user.email', 'a@example.invalid'); git('config', 'user.name', 'x'); git('add', '-A'); git('commit', '-qm', 'base');
   const cli = (...a) => timed(dir, home, [path.join(IDX, 'test-batches.mjs'), a[0], '--framework', 'vitest', '--root', dir, '--json', ...a.slice(1)]);
   const index = (rel) => timed(dir, home, [path.join(IDX, 'refresh-index.mjs'), '--root', dir, ...(rel ? ['--changed', rel] : [])]);
@@ -100,11 +100,11 @@ function main() {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'uve-scale-')));
   const home = path.join(tmp, 'home'); fs.mkdirSync(home);
   const outFile = path.resolve(arg('--out', path.join(tmp, 'out.json')));
-  const out = { schema: 1, measured: 'shipped test-batches.mjs / refresh-index.mjs', date: new Date().toISOString().slice(0, 10), commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim(), node: process.version, platform: `${process.platform}-${process.arch}`, cores: os.cpus().length, ramGB: Math.round(os.totalmem() / 2 ** 30), command: `node scripts/bench/uve-scale-shipped.mjs ${process.argv.slice(2).filter((a, i, l) => a !== '--out' && l[i - 1] !== '--out').join(' ')}`, loadAvgStart: os.loadavg().map((x) => Math.round(x * 10) / 10), note: 'shared machine; peakRssMb is the largest single process', sizes: [] };
+  const out = { schema: 1, measured: 'shipped test-batches.mjs / refresh-index.mjs', date: new Date().toISOString().slice(0, 10), commit: spawnSync('git', ['rev-parse', 'HEAD'], { timeout: 60_000, cwd: ROOT, encoding: 'utf8' }).stdout.trim(), node: process.version, platform: `${process.platform}-${process.arch}`, cores: os.cpus().length, ramGB: Math.round(os.totalmem() / 2 ** 30), command: `node scripts/bench/uve-scale-shipped.mjs ${process.argv.slice(2).filter((a, i, l) => a !== '--out' && l[i - 1] !== '--out').join(' ')}`, loadAvgStart: os.loadavg().map((x) => Math.round(x * 10) / 10), note: 'shared machine; peakRssMb is the largest single process', sizes: [] };
   const save = () => fs.writeFileSync(outFile, `${JSON.stringify(out, null, 2)}\n`);
   try {
     const cal = path.join(tmp, 'cal'); makeProject(cal, 1000);
-    const git = (...a) => spawnSync('git', a, { cwd: cal, encoding: 'utf8' });
+    const git = (...a) => spawnSync('git', a, { timeout: 60_000, cwd: cal, encoding: 'utf8' });
     git('init', '-q'); git('config', 'user.email', 'a@example.invalid'); git('config', 'user.name', 'x'); git('add', '-A'); git('commit', '-qm', 'base');
     timed(cal, home, [path.join(IDX, 'refresh-index.mjs'), '--root', cal]);
     const c = timed(cal, home, [path.join(IDX, 'test-batches.mjs'), 'uve', 'shadow', '--limit', '36', '--framework', 'vitest', '--root', cal, '--json']);

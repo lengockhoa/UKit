@@ -26,7 +26,7 @@ export const mean = (l) => (l.length ? r2(l.reduce((a, b) => a + b, 0) / l.lengt
 const envFor = (home, extra = {}) => { const e = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), UKIT_UVE_SLOTS: '0', ...extra }; for (const k of ['VITEST', 'NODE_ENV', 'UKIT_RELEASE_VERIFY', 'UKIT_TEST_FOCUS', 'VITEST_WORKER_ID', 'VITEST_POOL_ID']) delete e[k]; return e; };
 
 function tree(pid) {
-  const out = spawnSync('ps', ['-axo', 'pid=,ppid=,rss='], { encoding: 'utf8' }).stdout ?? '';
+  const out = spawnSync('ps', ['-axo', 'pid=,ppid=,rss='], { timeout: 60_000, encoding: 'utf8' }).stdout ?? '';
   const kids = new Map(); const rss = new Map();
   for (const l of out.split('\n')) { const [p, pp, r] = l.trim().split(/\s+/).map(Number); if (!p) continue; rss.set(p, r); if (!kids.has(pp)) kids.set(pp, []); kids.get(pp).push(p); }
   const all = []; const q = [pid]; while (q.length) { const p = q.pop(); if (rss.has(p)) all.push(p); q.push(...(kids.get(p) ?? [])); }
@@ -54,7 +54,7 @@ export async function prepare(dir, cases) {
   const g = makeProject(dir, cases); const env = envFor(home);
   const git = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8', env, maxBuffer: 1 << 28 });
   git('init', '-q'); git('config', 'user.email', 'a@example.invalid'); git('config', 'user.name', 'x'); git('add', '-A'); git('commit', '-qm', 'base');
-  spawnSync(process.execPath, [path.join(IDX, 'refresh-index.mjs'), '--root', dir], { env });
+  spawnSync(process.execPath, [path.join(IDX, 'refresh-index.mjs'), '--root', dir], { timeout: 600_000, env });
   const cli = (args, extra = {}) => observe(dir, { ...env, ...extra }, [path.join(IDX, 'test-batches.mjs'), args[0], '--framework', 'vitest', '--root', dir, '--json', ...args.slice(1)]);
   const index = uve.loadIndex(dir); const graph = uve.buildGraph(dir, index);
   const items = []; for (const [from, tos] of graph.fwd) for (const to of tos) items.push({ from, to });
@@ -180,7 +180,7 @@ async function main() {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'uve-order-'))); const log = (m) => process.stderr.write(`${m}\n`);
   const outFile = path.resolve(arg('--out', path.join(tmp, 'out.json')));
   const load = () => os.loadavg().map((x) => Math.round(x * 10) / 10);
-  const out = { schema: 1, date: new Date().toISOString().slice(0, 10), commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout.trim(), command: `node scripts/bench/uve-order-arms.mjs ${process.argv.slice(2).filter((a, i, l) => a !== '--out' && l[i - 1] !== '--out').join(' ')}`, node: process.version, platform: `${process.platform}-${process.arch}`, cores: os.cpus().length, ramGB: Math.round(os.totalmem() / 2 ** 30), note: 'shared machine', loadAvgStart: load() };
+  const out = { schema: 1, date: new Date().toISOString().slice(0, 10), commit: spawnSync('git', ['rev-parse', 'HEAD'], { timeout: 60_000, cwd: ROOT, encoding: 'utf8' }).stdout.trim(), command: `node scripts/bench/uve-order-arms.mjs ${process.argv.slice(2).filter((a, i, l) => a !== '--out' && l[i - 1] !== '--out').join(' ')}`, node: process.version, platform: `${process.platform}-${process.arch}`, cores: os.cpus().length, ramGB: Math.round(os.totalmem() / 2 ** 30), note: 'shared machine', loadAvgStart: load() };
   try {
     const p = await prepare(path.join(tmp, 'p'), Number(arg('--cases', '1200')));
     if (process.argv.includes('--totals-only')) { out.totals = await totalsBench(p, { log }); return; }

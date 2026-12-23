@@ -44,15 +44,19 @@ export async function withInstallLock(installMetaPath, operation, fn, { waitMs =
   const file = path.join(path.dirname(installMetaPath), 'install.lock');
   const deadline = Date.now() + waitMs;
   let held = false;
+  let made;
+  let vanished = 0;
   let told = false;
   let unreadable = 0;
   for (;;) {
     try {
-      await fs.mkdir(path.dirname(file), { recursive: true });
+      made = (await fs.mkdir(path.dirname(file), { recursive: true })) ?? made;
       await fs.writeFile(file, JSON.stringify({ pid: process.pid, operation, startedAt: new Date().toISOString() }), { flag: 'wx' });
       held = true;
       break;
     } catch (error) {
+      // ENOENT: a refused install just removed the empty folder between our two calls; make it again.
+      if (error?.code === 'ENOENT' && (vanished += 1) < 5) continue;
       if (error?.code !== 'EEXIST') break;
     }
     let holder = null;
@@ -79,6 +83,10 @@ export async function withInstallLock(installMetaPath, operation, fn, { waitMs =
     return await fn();
   } finally {
     if (held) await fs.rm(file, { force: true }).catch(() => {});
+    // A refused install leaves no empty folders of its own behind (rmdir never removes a folder with content).
+    for (let dir = path.dirname(file); held && made && dir.startsWith(made); dir = path.dirname(dir)) {
+      try { await fs.rmdir(dir); } catch { break; }
+    }
   }
 }
 

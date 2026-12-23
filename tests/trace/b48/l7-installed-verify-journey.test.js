@@ -72,7 +72,7 @@ describe('installed verification journey', () => {
   it('V5-10:230 after an interruption the next session gets the same task, what is still open and how to read the rest', () => {
     expect(at.resume).toMatchObject({ sameMission: true, missions: 1 });
     expect(at.resume.context).toContain('open job j1');
-    expect(at.resume.context).toMatch(/ACTIVE REQUIREMENTS \(\d+, showing \d+\)/); // a shortened list says so
+    expect(at.resume.context).toMatch(/ACTIVE REQUIREMENTS \(\d+, showing \d+; the full text: ukit mission raw P-1\)/); // a shortened list says so
     expect(at.resume.context).toContain('ukit mission recall');
     expect(JSON.parse(at['recall-appendix'].out).text).toContain('LIMIT_B7Q'); // the requirement below the cut is still there
     // the open verdict names the exact prerequisite, one line per requirement
@@ -144,9 +144,12 @@ describe('installed verification journey', () => {
 
   it('V5-10:456 the time of each closure check, the text it adds and the repeated runs are measured on both versions', () => {
     for (const m of [ms, base.ms]) for (const id of CHECKS) expect(m[id]).toBeGreaterThan(0);
-    const text = (rows) => CHECKS.reduce((n, id) => n + rows[id].out.length, 0);
+    // One line is new since 5.2.83: the restriction the count leaves out ("Do not publish") is now named instead of missing.
+    const limit = /\n\[UKit\] {3}restriction, no proof of its own: R-5 \(P-1\); its text: ukit mission detail R-5$/;
+    const text = (rows) => CHECKS.reduce((n, id) => n + rows[id].out.replace(limit, '').length, 0);
+    expect(at.closed.out).toMatch(limit);
     expect(text(at)).toBeLessThanOrEqual(text(base.rows));
-    expect(at.closed.out.length).toBeLessThan(120);
+    expect(at.closed.out.length).toBeLessThan(200);
     expect(at.repeat).toEqual(base.rows.repeat);
   });
 });

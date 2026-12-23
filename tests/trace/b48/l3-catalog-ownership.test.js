@@ -57,7 +57,7 @@ describe('b48 lane 3: catalog and source ownership in an installed project', () 
     each((d) => {
       expect(zeros(st(d, 'no skill').exit)).toBe(true); expect(st(d, 'repair').out).toMatch(/create=1, update=0/); expect(d.ownedEnd.codeReview.disk).toBe(d.owned.codeReview.disk);
       expect(zeros(st(d, 'state lost').exit)).toBe(true); expect(st(d, 'state lost').state).toMatchObject({ requestKey: st(d, 'repaired').state.requestKey, skills: [cat.managed] });
-      expect(d.before.managedEdit).toBe(true); expect(d.after.managedEdit).toBe(false); expect(d.backup).toMatch(/backups\/\.claude\/skills\/code-review\/SKILL\.md\.\d+\.bak$/); expect(st(d, 'update').out).toMatch(/Replaced managed file\(s\) you edited[^\n]*code-review\/SKILL\.md[^\n]*restore by copying the \.bak back/);
+      expect(d.before.managedEdit).toBe(true); expect(d.after.managedEdit).toBe(false); expect(d.backup).toMatch(/backups\/\.claude\/skills\/code-review\/SKILL\.md\.\d+(?:\.edited)?\.bak$/); expect(st(d, 'update').out).toMatch(/Replaced managed file\(s\) you edited[^\n]*code-review\/SKILL\.md[^\n]*restore by copying the \.bak back/);
     });
   });
   it('V5-06:058 supported and unsupported router input keeps its exit code and its answer', () => {

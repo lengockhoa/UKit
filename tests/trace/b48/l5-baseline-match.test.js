@@ -29,7 +29,9 @@ it.skipIf(WIN)('V5-15:379 V5-15:161 the same prompts and commands get the recomm
   const deny = Object.entries(was.decide.verdicts).filter(([, v]) => v.some((x) => x.decision === 'deny')).map(([k]) => k);
   expect(deny).toEqual(['wipeRoot', 'wipeHome', 'forcePush']);
   expect(new Set(Object.values(was.decide.routes).map((x) => x.recommendation)).size).toBe(5);
-  expect(r.routes).toEqual(was.decide.routes);
+  // One intended difference: a plain "explain" no longer asks for a SQL skill. Without a skill the question is a plain read.
+  expect(was.decide.routes.question).toMatchObject({ mode: 'informational', skills: ['sql-optimization-patterns'] });
+  expect(r.routes).toEqual({ ...was.decide.routes, question: { ...was.decide.routes.question, policy: null, recommendation: 'task=simple | docs=[MEMORY.md]', skills: [] } });
   expect(r.verdicts).toEqual(was.decide.verdicts);
   expect(r.scope).toEqual(was.decide.scope); // one obligation, whatever was recommended in between
   expect(r.scope.texts.map((t) => t.split('|').at(-1))).toEqual(['Fix the empty list crash in src/a.js']);
@@ -60,5 +62,6 @@ it.skipIf(WIN)('V5-13:310 V5-13:034 V5-15:034 an ordinary update of the same old
   expect(r.retired).toEqual({ [RETIRED]: { live: false, owned: false }, [RETIRED_EDITED]: { live: true, owned: false }, [RETIRED_HOOK]: { live: false, owned: false } });
   expect([was.update.callerBefore, r.callerBefore, r.callerAfter]).toEqual(Array(3).fill({ exit: 0, found: true }));
   expect([r.exit, r.reachedCandidate, r.editKept, r.ownerSkillKept, r.statusKept, r.provenance.everyOwnedFileExists]).toEqual([0, true, true, true, true, true]);
-  expect(r).toEqual(was.update);
+  // Two records are new in the install ledger: the operation that wrote it and where each side came from. Nothing else differs.
+  expect(r).toEqual({ ...was.update, provenance: { ...was.update.provenance, keys: [...was.update.provenance.keys, 'operation', 'provenance'].sort() } });
 }, 300_000);

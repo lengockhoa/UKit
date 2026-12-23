@@ -22,7 +22,7 @@ const argv = process.argv.slice(2); const opt = (n) => { const i = argv.indexOf(
 const out = path.resolve(opt('--out')); const edits = opt('--edit').split(','); const roots = argv.map((d) => fs.realpathSync(d));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'uve-real-'));
 const load = () => Math.round(os.loadavg()[0] * 10) / 10;
-const git = (root, ...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' }).stdout.trim();
+const git = (root, ...a) => spawnSync('git', a, { timeout: 60_000, cwd: root, encoding: 'utf8' }).stdout.trim();
 const idx = (root, f) => path.join(root, 'template_project/.claude/ukit/index', f);
 const cost = (r) => ({ exit: r.status, wallMs: r.wallMs, cpuS: r.cpuS, peakRssMb: r.peakRssMb, load: load() });
 const rec = { schema: 1, kind: 'uve-real-repo', date: new Date().toISOString(), node: process.version, platform: `${process.platform}-${process.arch}`, cores: os.cpus().length, note: 'shared machine; `load` is the one-minute load average after each sample', checkouts: roots.map((root) => ({ commit: git(root, 'rev-parse', 'HEAD'), dirty: git(root, 'status', '--porcelain', '--untracked-files=no'), discovery: [], caseListing: [], edits: {} })) };

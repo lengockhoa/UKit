@@ -76,7 +76,7 @@ const nativeEnv = () => ({ ...process.env, UKIT_NATIVE_BIN: process.env.UKIT_NAT
 export function makeShop(root) {
   for (const [rel, text] of Object.entries(FILES)) { const f = path.join(root, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); }
   fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(root, 'node_modules'), process.platform === 'win32' ? 'junction' : undefined);
-  const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' });
+  const git = (...a) => spawnSync('git', a, { timeout: 60_000, cwd: root, encoding: 'utf8' });
   git('init', '-q'); git('config', 'user.email', 'a@example.invalid'); git('config', 'user.name', 'x'); git('add', '-A'); git('commit', '-qm', 'base');
   const refresh = (rel) => spawnSync(process.execPath, [path.join(IDX, 'refresh-index.mjs'), '--root', root, ...(rel ? ['--changed', rel] : [])], { cwd: root, encoding: 'utf8' });
   refresh();
@@ -156,7 +156,7 @@ async function main() {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'uve-sem-live-')));
   try {
     const res = await measure(makeShop(root), { passes: Number(arg('--passes', 2)) });
-    const out = { kind: 'uve-semantic-live', date: new Date().toISOString(), commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: REPO, encoding: 'utf8' }).stdout.trim(),
+    const out = { kind: 'uve-semantic-live', date: new Date().toISOString(), commit: spawnSync('git', ['rev-parse', 'HEAD'], { timeout: 60_000, cwd: REPO, encoding: 'utf8' }).stdout.trim(),
       command: `node scripts/bench/uve-semantic-live.mjs --passes ${arg('--passes', 2)}`, node: process.version, platform: `${process.platform}-${process.arch}`, tests: Object.keys(FILES).filter((f) => f.endsWith('.test.js')).length, ...res };
     const add = (k) => usage.reduce((n, u) => n + (u[k] ?? 0), 0);
     out.summary.gatewayUsage = usage.length ? { responses: usage.length, inputTokens: add('input'), outputTokens: add('output'), perPlan: Math.round((add('input') + add('output')) / out.summary.planned) } : null;

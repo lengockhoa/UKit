@@ -80,6 +80,13 @@
    "test": "tests/hooks/solReviewConvergence.test.js"
   },
   {
+   "commit": "8d8e8b82f5ab514f3627ed9757b44ed18f9a49c0",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "0 and negatives address process groups",
+   "contract": "a recorded pid of 0 or below is not a running review, so nothing signals a process group",
+   "test": "tests/trace/b48/l5-duplicates.test.js"
+  },
+  {
    "commit": "680258a9b974651a8f354da19a57adbad4fc7f5d",
    "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
    "adds": "scopeRef",
@@ -108,11 +115,32 @@
    "test": "tests/trace/b48/l7-review-rest.test.js"
   },
   {
+   "commit": "22230e7146ae600f88391203ab172dcc526c198e",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "observedReviewer",
+   "contract": "each round says whether a live Codex session answered it; the verdict still opens and closes nothing",
+   "test": "tests/trace/b48/l5-admission-review.test.js"
+  },
+  {
    "commit": "e853e506d846b841c5e1aab3ca37059d3cf7a90d",
    "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
    "adds": "recordReviewRun",
    "contract": "the task record keeps each reviewer call; the verdict still opens and closes nothing",
    "test": "tests/trace/b48/l7-review-record.test.js"
+  },
+  {
+   "commit": "f17d70aa8c2d5f7c2afd3fef3f9ad14b68f1045e",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "observedReviewer",
+   "contract": "the same change as 22230e714, integrated by a second lane",
+   "test": "tests/trace/b48/l5-admission-review.test.js"
+  },
+  {
+   "commit": "314de990104a9c4383368da5c2433b8d049faa1c",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "The route of this session is not written yet",
+   "contract": "a review asked before the route exists names the next step instead of asking the owner to retype",
+   "test": "tests/trace/b48/l5-expansion-deadline.test.js"
   }
  ],
  "scope": {
