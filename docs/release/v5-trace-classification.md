@@ -123,13 +123,14 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-13 · The time of the changed tests and of the installed check commands is measured with its callers; the total time of the release verifier (veri
 - … 2 lý do khác, 2 mục
 
-### unclassified — 88 mục, 48 lý do khác nhau
+### unclassified — 88 mục, 47 lý do khác nhau
 
 - 17 · V5-01, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 15 · UVE-P2 · Needs a run on the target platform (every supported target; one step of the same file); the platform-neutral test is tests/trace/bN/lN-platf
 - 4 · V5-02, V5-04, V5-05, V5-06 · Integration, full verification and delivery belong to the final candidate. Needs release:verify on it and the post-publish check that Git, G
 - 4 · V5-02, V5-04, V5-05, V5-06 · Needs every mandatory row of VN-N done or n/a, then the full suite and the ledger check on the final merged candidate.
 - 3 · V5-11, V5-13, V5-16 · Reopened (bN full trace run): the delivery-scope determination now refuses to call a slice final while the ledger has open rows, so the earl
+- 2 · UVE, UVE-P2 · Dependency closure, reverse dependencies, impact, selection, reuse, scheduling and execution are computed by the Rust program; reading one s
 - 2 · UVE-P2 · Needs a run on the target platform (every supported target); the platform-neutral test is tests/trace/bN/lN-platform.test.js.
 - 2 · UVE-P2 · Needs the full suite, timed, at the final candidate; this lane may run targeted tests only.
 - 1 · UVE-P2 · A statement of priorities over the whole work; cross-platform use and a full compatibility run are still open (LN-LN, LN).
@@ -139,6 +140,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-07 · Close-check binds requirements to evidence generally; no VN-N outcome record binding each claim to evidence
 - 1 · UVE · Decided at the end of the release: needs all final gates and the publication.
 - 1 · UVE · Decided at the end of the release: needs the published package and the final gates.
-- 1 · UVE-P2 · Depends on the open platform, compatibility and release rows; reuse also needs a calibration that nobody starts automatically.
-- … 33 lý do khác, 33 mục
+- … 32 lý do khác, 32 mục
 
