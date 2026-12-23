@@ -103,7 +103,7 @@ export async function runRealV3Upgrade({ log = console.log, keep = false } = {})
   const realHome = os.homedir();
   const snapshotReal = () => ['.ukit', '.claude'].map((d) => { try { return fs.statSync(path.join(realHome, d)).mtimeMs; } catch { return null; } });
   const realBefore = snapshotReal();
-  const baseEnv = { ...process.env, HOME: home, USERPROFILE: home, npm_config_prefix: prefix, npm_config_cache: cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false' };
+  const baseEnv = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), npm_config_prefix: prefix, npm_config_cache: cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false' };
   for (const k of Object.keys(baseEnv)) if (/^npm_config_.*registry$/i.test(k)) delete baseEnv[k];
   const binDir = process.platform === 'win32' ? prefix : path.join(prefix, 'bin');
   const ukit = path.join(globalRootOf(prefix), PKG, 'bin', 'ukit');

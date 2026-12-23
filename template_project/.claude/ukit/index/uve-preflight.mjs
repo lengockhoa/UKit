@@ -1,6 +1,7 @@
 // UVE environment preflight: pure checks for known release-verify environment failures.
 // Failures are ENVIRONMENT errors (class: 'environment'), never test failures.
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 
 // Managed instructions AND managed configuration (settings.json, config.yml, ...) can carry unrendered tokens.
@@ -69,3 +70,52 @@ export function checkVerifyEnvironment(rootDir) {
 
 // KEEP (test-only export): covered by uvePreflight.test.js as the failing-checks view of checkVerifyEnvironment.
 export const environmentFailures = (rootDir) => checkVerifyEnvironment(rootDir).filter((c) => !c.ok);
+
+// ---------------------------------------------------------------- what the project says its tests need
+
+const SERVICE_TIMEOUT_MS = 1500;
+const reachable = (host, port, timeoutMs) => new Promise((resolve) => {
+  const sock = net.connect({ host, port });
+  const done = (ok) => { sock.destroy(); resolve(ok); };
+  sock.setTimeout(timeoutMs, () => done(false));
+  sock.once('connect', () => done(true));
+  sock.once('error', () => done(false));
+});
+
+/**
+ * `"requires": { "env": ["DATABASE_URL", "TZ=UTC"], "services": ["127.0.0.1:5432"] }` in .ukit/storage/test-batches.json,
+ * checked before the first test starts. A check that cannot be performed (unreadable config, unknown kind, malformed
+ * entry) is a failure, never a pass. Values of environment variables are never put in the result.
+ */
+export async function checkRequirements(rootDir, { env = process.env, timeoutMs = SERVICE_TIMEOUT_MS } = {}) {
+  const file = path.join(path.resolve(rootDir), '.ukit/storage/test-batches.json');
+  let raw;
+  try { raw = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return []; raw = ''; }
+  const fail = (id, detail, remedy) => ({ id, ok: false, detail, remedy, class: 'environment' });
+  const notRun = (id, why) => fail(id, `required check was not performed: ${why}`, 'fix .ukit/storage/test-batches.json');
+  let config;
+  try { config = JSON.parse(raw); } catch { return [notRun('project-config', '.ukit/storage/test-batches.json is not readable JSON')]; }
+  const requires = config?.requires;
+  if (requires === undefined) return [];
+  if (!requires || typeof requires !== 'object' || Array.isArray(requires)) return [notRun('requires', '"requires" is not an object')];
+  const jobs = [];
+  for (const [kind, list] of Object.entries(requires)) {
+    if (!['env', 'services'].includes(kind) || !Array.isArray(list)) { jobs.push(notRun(`requires.${kind}`, `unknown kind or not a list (known: env, services)`)); continue; }
+    for (const entry of list) {
+      if (kind === 'env') {
+        const [, name, want] = /^([A-Za-z_][A-Za-z0-9_]*)(?:=(.*))?$/s.exec(String(entry)) ?? [];
+        const id = `env:${name ?? '?'}`;
+        if (!name) jobs.push(notRun(id, 'an env entry is "NAME" or "NAME=value"'));
+        else if (!env[name]) jobs.push(fail(id, `environment variable ${name} is not set`, `set ${name} before running the tests`));
+        else if (want !== undefined && env[name] !== want) jobs.push(fail(id, `environment variable ${name} differs from the value this project declares`, `set ${name} to the value in .ukit/storage/test-batches.json`));
+        else jobs.push({ id, ok: true });
+      } else {
+        const [, host, port] = /^(?:\[?([^\]\s]+?)\]?):(\d{1,5})$/.exec(String(entry)) ?? [];
+        const id = `service:${host ? `${host}:${port}` : '?'}`;
+        if (!host || Number(port) < 1 || Number(port) > 65535) jobs.push(notRun(id, 'a service entry is "host:port"'));
+        else jobs.push(reachable(host, Number(port), timeoutMs).then((ok) => (ok ? { id, ok } : fail(id, `nothing answers at ${host}:${port}`, 'start the service, then rerun'))));
+      }
+    }
+  }
+  return Promise.all(jobs);
+}

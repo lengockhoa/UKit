@@ -88,7 +88,7 @@ Options: `--framework pytest|vitest|jest`, `--batch-files N` (default 10), `--ba
 `--heavy-mb N` (flag only, default 1024), `--critical-free-mb N` (default 200), `--timeout-ms N`,
 `--resource-warnings` (pytest `-W error::ResourceWarning`), `--split-oversized` (pytest only, see below),
 `--python <path>`, `--out <dir>`, `--json`,
-`-- <framework args>`. Project defaults: `.ukit/storage/test-batches.json`.
+`-- <framework args>`. Project defaults: `.ukit/storage/test-batches.json`. Two project rules live there: `"mandatory": ["tests/smoke/**"]` (always selected by `--changed`) and `"requires": {"env": ["DATABASE_URL", "TZ=UTC"], "services": ["127.0.0.1:5432"]}` (checked first; if one does not hold the run is INCOMPLETE and starts no test).
 
 Guarantees:
 - Native discovery (pytest `--collect-only` node ids, `vitest list`, `jest --listTests`); batches are whole

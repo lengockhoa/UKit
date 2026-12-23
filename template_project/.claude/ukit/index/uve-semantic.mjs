@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { isSensitive } from './lib/semantic-lane.mjs';
 import { scanText } from '../runtime/sensitive-value-scanner.mjs';
 
@@ -13,6 +14,9 @@ export const SEMANTIC_SCHEMA_VERSION = 1;
 export const SEMANTIC_DECISION_KEY = 'uve.add-test.v1';
 const MAX_SNIPPET = 2000;
 const MAX_CANDIDATES = 8;
+const MAX_STORED = 200;
+/** Bounds of one lane run: at most batches x perBatch tests asked, each batch's state within stateTokens. */
+export const SEMANTIC_LIMITS = Object.freeze({ batches: 4, perBatch: 8, stateTokens: 2048, changedChars: 1500, testChars: 450, readBytes: 65536 });
 
 const TRIGGERS = [
   ['contract', /(^|\/)(contracts?|protocol|interfaces?)(\/|\.|$)|\.d\.ts$|\.proto$|openapi|swagger/i],
@@ -131,7 +135,7 @@ function suggestionsOf(res) {
  */
 export async function suggestAdditionalTests({
   change = {}, universe = [], symbols = [], decide, snippets = {}, testSnippets = {}, maxSnippet = MAX_SNIPPET, root = null,
-  storePath = null, deadlineMs = 15000, force = false, provenUnaffected = [], selected = [], now = () => new Date().toISOString(),
+  asked = null, storePath = null, deadlineMs = 15000, force = false, provenUnaffected = [], selected = [], now = () => new Date().toISOString(),
 } = {}) {
   const uni = normUniverse(universe);
   const mandatory = [...uni.values()].filter((u) => u.mandatory).map((u) => u.id);
@@ -146,12 +150,13 @@ export async function suggestAdditionalTests({
   if (!trigger.invoke && !force) return { ...base, status: 'skipped', uncertain: [] };
   if (typeof decide !== 'function') return { ...base, status: 'unavailable', uncertain: uncertainOf([]) };
 
-  const prompt = buildPrompt({ change, universe, symbols, snippets, testSnippets, maxSnippet, root });
+  // `asked` narrows what the model is shown; answers are still validated against the whole universe.
+  const prompt = buildPrompt({ change, universe: Array.isArray(asked) ? asked.filter((id) => uni.has(id)) : universe, symbols, snippets, testSnippets, maxSnippet, root });
   const store = storePath ? readStore(storePath) : null;
   const hit = store?.byDigest[prompt.contextDigest];
   if (hit) {
     const added = hit.hypotheses.filter((h) => h.status === 'validated').map((h) => h.testId);
-    return { ...base, status: 'ok', cached: true, added, hypotheses: hit.hypotheses, contextDigest: prompt.contextDigest,
+    return { ...base, status: 'ok', cached: true, added, hypotheses: hit.hypotheses, contextDigest: prompt.contextDigest, modelId: hit.modelId ?? 'UNKNOWN',
       rejected: hit.hypotheses.filter((h) => h.status === 'rejected').length, uncertain: uncertainOf(added) };
   }
 
@@ -177,29 +182,149 @@ export async function suggestAdditionalTests({
     if (valid && !added.includes(testId)) added.push(testId);
     if (hypotheses.length >= MAX_CANDIDATES * 25) break;
   }
-  if (store) { store.byDigest[prompt.contextDigest] = { modelId, hypotheses }; try { writeStore(storePath, store); } catch { /* cache best-effort */ } }
+  // A partial answer is used but never cached: the unanswered tests must be asked again.
+  if (store && res.status !== 'partial') {
+    store.byDigest[prompt.contextDigest] = { modelId, hypotheses, at: now() };
+    const keys = Object.keys(store.byDigest);
+    for (const k of keys.slice(0, Math.max(0, keys.length - MAX_STORED))) delete store.byDigest[k];
+    try { writeStore(storePath, store); } catch { /* cache best-effort */ }
+  }
   return { ...base, status: 'ok', added, rejected, ignored, hypotheses, contextDigest: prompt.contextDigest, modelId, uncertain: uncertainOf(added) };
+}
+
+// ---------------------------------------------------------------- bounded code evidence
+
+const IMPORT_RE = /(?:from\s*|import\s*\(\s*|import\s+|require\s*\(\s*)['"](\.{1,2}\/[^'"]+)['"]/g;
+const TERM_RE = /[A-Za-z_$][\w$]*(?:[.\-/][\w$]+)*/g;
+const COMMON = new Set('const export import from return function async await class this true false null undefined default describe test expect toBe toEqual require module exports string number object'.split(' '));
+const termsOf = (text) => new Set((String(text).match(TERM_RE) ?? []).filter((t) => t.length >= 4 && !COMMON.has(t)));
+
+/** Text of a regular, non-sensitive file inside root ('' otherwise): no symlinks, bounded bytes. */
+function readInside(root, rel, bytes = SEMANTIC_LIMITS.readBytes) {
+  const p = norm(rel);
+  if (path.isAbsolute(p) || p.split('/').includes('..') || isSensitive(p)) return '';
+  let fd;
+  try {
+    const abs = path.join(root, p);
+    if (!fs.lstatSync(abs).isFile() || fs.realpathSync(abs) !== path.join(fs.realpathSync(root), p)) return '';
+    fd = fs.openSync(abs, 'r');
+    const buf = Buffer.alloc(bytes);
+    const text = buf.toString('utf8', 0, fs.readSync(fd, buf, 0, bytes, 0));
+    return text.includes('\0') ? '' : text;
+  } catch { return ''; } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch { /* closed */ } }
+}
+
+/** The changed hunks against `base` (default HEAD); the head of the file when git shows none (new file, no repository). */
+function changedRegion(root, rel, base) {
+  const text = readInside(root, rel);
+  if (!text && (isSensitive(norm(rel)) || fs.existsSync(path.join(root, rel)))) return ''; // withheld or unreadable
+  const d = spawnSync('git', ['diff', '--no-color', '--no-ext-diff', '-U3', base || 'HEAD', '--', rel], { cwd: root, encoding: 'utf8', timeout: 10000 });
+  const at = d.status === 0 ? d.stdout.indexOf('\n@@') : -1;
+  return at >= 0 ? d.stdout.slice(at + 1) : text;
+}
+
+function importsOf(root, rel, text) {
+  const out = [];
+  for (const m of text.matchAll(IMPORT_RE)) {
+    const base = path.posix.join(path.posix.dirname(norm(rel)), m[1]);
+    const hit = [base, `${base}.js`, `${base}.ts`, `${base}.mjs`, `${base}.tsx`, `${base}/index.js`, `${base}/index.ts`].find((f) => {
+      try { return fs.statSync(path.join(root, f)).isFile(); } catch { return false; }
+    });
+    if (hit && !out.includes(hit)) out.push(hit);
+  }
+  return out.slice(0, 6);
+}
+
+/**
+ * Bounded code evidence for the model. Candidates are ranked by the rare terms they share with the change, in the test itself or
+ * in a module it imports directly; the best batches x perBatch are asked, each with the lines that carry those terms.
+ * links[test] names the shared terms and the file they were found in, so an addition can be checked without the model.
+ */
+export function collectEvidence({ root, changed = [], base = null, candidates = [], limits = SEMANTIC_LIMITS } = {}) {
+  const paths = toList(changed).map(norm);
+  const snippets = {}; const wanted = new Set();
+  const each = Math.max(300, Math.floor(limits.changedChars / Math.max(1, Math.min(paths.length, 5))));
+  for (const p of paths.slice(0, 5)) {
+    const region = changedRegion(root, p, base);
+    if (region) snippets[p] = region.slice(0, each);
+    for (const t of termsOf(`${readInside(root, p)}\n${region}`)) wanted.add(t);
+    const stem = path.posix.basename(p).replace(/\.[^.]+$/, ''); if (stem.length >= 3) wanted.add(stem);
+  }
+  const cache = new Map();
+  const load = (f) => { if (!cache.has(f)) { const text = readInside(root, f); cache.set(f, { text, terms: termsOf(text) }); } return cache.get(f); };
+  const rows = toList(candidates).map((id) => {
+    const own = load(id); const files = [id, ...importsOf(root, id, own.text)];
+    const hits = new Map();
+    for (const f of files) for (const t of load(f).terms) if (wanted.has(t) && !hits.has(t)) hits.set(t, f);
+    return { id, files, hits };
+  });
+  const seen = new Map();
+  for (const r of rows) for (const t of r.hits.keys()) seen.set(t, (seen.get(t) ?? 0) + 1);
+  const weight = (t) => Math.log(1 + rows.length / seen.get(t));
+  for (const r of rows) r.score = [...r.hits.keys()].reduce((n, t) => n + weight(t), 0);
+  rows.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : 1));
+  const asked = rows.slice(0, limits.batches * limits.perBatch);
+  const testSnippets = {}; const links = {};
+  for (const r of asked) {
+    const terms = [...r.hits.keys()].sort((a, b) => weight(b) - weight(a) || (a < b ? -1 : 1)).slice(0, 6);
+    links[r.id] = terms.map((t) => ({ term: t, file: r.hits.get(t) }));
+    const lines = [];
+    for (const f of r.files) {
+      const tag = f === r.id ? '' : `${f}: `;
+      for (const l of load(f).text.split('\n')) if (terms.some((t) => l.includes(t))) lines.push(tag + l.trim().slice(0, 160));
+    }
+    const head = load(r.id).text.split('\n').filter((l) => /^\s*(import|describe|it|test)\b|require\(/.test(l)).map((l) => l.trim().slice(0, 120));
+    const text = [...new Set([...lines.slice(0, 6), ...head])].join('\n').slice(0, limits.testChars);
+    if (text) testSnippets[r.id] = text;
+  }
+  return { snippets, testSnippets, asked: asked.map((r) => r.id), links, candidates: rows.length };
+}
+
+const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => obj?.[k] !== undefined).map((k) => [k, obj[k]]));
+const tokensOf = (v) => { const s = JSON.stringify(v); return Math.max(Math.ceil(s.length / 4), Math.ceil(Buffer.byteLength(s) / 3)); };
+
+/** Shorten excerpts (never the paths or test ids) until the state fits the token budget the gateway client enforces. */
+function fitState(packet, budget) {
+  let p = packet;
+  for (let i = 0; i < 8 && tokensOf(p) > budget; i++) {
+    const cut = (o) => Object.fromEntries(Object.entries(o ?? {}).map(([k, v]) => [k, v.slice(0, Math.floor(v.length * 0.7))]));
+    p = { ...p, excerpts: cut(p.excerpts), ...(p.testExcerpts ? { testExcerpts: cut(p.testExcerpts) } : {}) };
+  }
+  return p;
 }
 
 /**
  * Bridge to the existing decision contract (unic-decision.mjs requestBatch): one `choice` question
- * per candidate test (add | no_change), at most 8 per batch. Only 'add' answers become suggestions.
- * Never throws; non-ok outcomes surface as their status so the caller reports `unavailable`.
+ * per candidate test (add | no_change), at most 8 per batch, `batches` batches in parallel. Only 'add' answers become suggestions.
+ * Never throws; when no batch answered, the first outcome's status surfaces so the caller reports `unavailable`.
  */
-export function createContractDecide(requestBatch, opts = {}) {
+export function createContractDecide(requestBatch, opts = {}, { batches = 1, stateTokens = null, onCall = null } = {}) {
   return async function decide({ statePacket, deadlineMs }) {
-    const tests = (statePacket?.tests ?? []).slice(0, 8);
-    if (!tests.length) return { status: 'invalid' };
-    const questions = tests.map((t) => ({
-      decisionKey: `${SEMANTIC_DECISION_KEY}#${t}`, kind: 'choice',
-      instruction: 'Given the changed paths/symbols, should this test be ADDED to the run (hidden dependency)? Never remove tests.',
-      candidates: ['add', 'no_change'],
-    }));
-    try {
-      const r = await requestBatch({ boundary: 'uve-semantic', statePacket, questions, deadlineMs }, opts);
+    const all = statePacket?.tests ?? [];
+    if (!all.length) return { status: 'invalid' };
+    const groups = [];
+    for (let i = 0; i < all.length && groups.length < batches; i += MAX_CANDIDATES) groups.push(all.slice(i, i + MAX_CANDIDATES));
+    const ask = async (tests) => {
+      const part = groups.length === 1 && tests.length === all.length ? statePacket
+        : { ...statePacket, tests, ...(statePacket.testExcerpts ? { testExcerpts: pick(statePacket.testExcerpts, tests) } : {}) };
+      const state = stateTokens ? fitState(part, stateTokens) : part;
+      const questions = tests.map((t) => ({
+        decisionKey: `${SEMANTIC_DECISION_KEY}#${t}`, kind: 'choice',
+        instruction: 'Given the changed paths/symbols, should this test be ADDED to the run (hidden dependency)? Never remove tests.',
+        candidates: ['add', 'no_change'],
+      }));
+      const t0 = Date.now();
+      let r = null;
+      try { r = await requestBatch({ boundary: 'uve-semantic', statePacket: state, questions, deadlineMs }, opts); } catch { /* unavailable */ }
       const answers = (r?.answers ?? []).filter((a) => a?.validationStatus === 'valid');
-      return { status: r?.status === 'accepted' || r?.status === 'partial' ? r.status : (r?.status ?? 'unavailable'),
-        observedModel: r?.observedModel, answers: answers.map((a) => ({ ...a, value: a.value })) };
-    } catch { return { status: 'unavailable' }; }
+      const status = r?.status ?? 'unavailable';
+      onCall?.({ questions: questions.length, validAnswers: answers.length, status, fallbackCode: r?.fallbackCode ?? null, stateTokens: tokensOf(state), ms: Date.now() - t0 });
+      return { status, answers, observedModel: r?.observedModel, answered: status === 'accepted' || status === 'partial' };
+    };
+    const done = await Promise.all(groups.map(ask));
+    const good = done.filter((d) => d.answered);
+    if (!good.length) return { status: done[0].status, observedModel: done[0].observedModel, answers: [] };
+    return { status: done.every((d) => d.status === 'accepted') ? 'accepted' : 'partial',
+      observedModel: good.find((d) => d.observedModel)?.observedModel, answers: good.flatMap((d) => d.answers) };
   };
 }

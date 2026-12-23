@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { isBuiltin } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 // Instrumentation identity: a map recorded by a different tool or Node major is ignored (revalidated by a new learning run).
@@ -157,5 +158,134 @@ export function applyCoverage(plan, { root, coverageMap }) {
     plan.order = [...(plan.order ?? []), ...uniq.filter((f) => !(plan.order ?? []).includes(f)).sort()];
   }
   plan.coverage = { status: 'applied', seeds: seeds.length, promoted: uniq, missingEdges };
+  return plan;
+}
+
+// ---------------------------------------------------------------- hidden links (add-only)
+
+const JS_FILE = /\.[cm]?[jt]sx?$|\.vue$|\.svelte$/;
+const GLOB_LOAD = /import\.meta\.glob(Eager)?\s*[(<]|\brequire\.context\s*\(/;
+const RUNS_SCRIPT = /process\.execPath|\bfork\s*\(|new\s+Worker\s*\(|['"`]node['"`]/;
+const SPAWNS = new Set(['child_process', 'node:child_process', 'worker_threads', 'node:worker_threads']);
+const pkgName = (spec) => spec.split('/').slice(0, spec.startsWith('@') ? 2 : 1).join('/');
+
+/**
+ * Files whose real dependencies the import graph cannot show: a bundler alias or workspace package (a bare specifier
+ * that is not an installed external package), a bundler glob import, and source code that starts another script.
+ * Returns Map(file -> reason). `reverseReach` (everything that reaches a changed file) narrows spawns with a spelled target.
+ */
+export function hiddenLinkNodes({ root, index, reverseReach }) {
+  const out = new Map();
+  let declared = new Set();
+  try { const j = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); declared = new Set(['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].flatMap((k) => Object.keys(j[k] ?? {}))); } catch { /* no manifest: nothing is declared */ }
+  const memo = new Map();
+  const external = (spec) => { // installed (or at least declared) third-party package, resolved outside the repo sources
+    const name = pkgName(spec);
+    if (!memo.has(name)) {
+      let real = null;
+      try { real = fs.realpathSync(path.join(root, 'node_modules', name)); } catch { /* not installed */ }
+      const rel = real ? posix(path.relative(fs.realpathSync(root), real)) : null;
+      memo.set(name, real ? rel.startsWith('..') || path.isAbsolute(rel) || rel.split('/').includes('node_modules') : declared.has(name));
+    }
+    return memo.get(name);
+  };
+  const spawners = new Set();
+  for (const e of index.imports) {
+    if (typeof e.to !== 'string' || !JS_FILE.test(e.from)) continue;
+    if (SPAWNS.has(e.to)) spawners.add(e.from);
+    if (e.to.startsWith('.') || out.has(e.from) || isBuiltin(e.to) || /[\s$<>{}]|^[a-z]+:\/\//.test(e.to) || !e.to) continue;
+    if (!external(e.to)) out.set(e.from, `import "${e.to}" is an alias or workspace package, not an installed dependency`);
+  }
+  const byBase = new Map();
+  for (const f of index.files) { const b = path.posix.basename(f.filePath); if (!byBase.has(b)) byBase.set(b, []); byBase.get(b).push(f.filePath); }
+  for (const { filePath: f } of index.files) {
+    if (out.has(f) || !JS_FILE.test(f)) continue;
+    let text; try { text = fs.readFileSync(path.join(root, f), 'utf8'); } catch { continue; }
+    if (GLOB_LOAD.test(text)) { out.set(f, 'loads modules through a bundler glob'); continue; }
+    if (!spawners.has(f) || !RUNS_SCRIPT.test(text)) continue;
+    const targets = [...text.matchAll(/([\w.-]+\.[cm]?[jt]s)\b/g)].flatMap((m) => byBase.get(m[1]) ?? []).filter((t) => t !== f && !/\.(test|spec)\.[cm]?[jt]sx?$/.test(t)); // a test named in a comment is not a target
+    if (!targets.length) out.set(f, 'starts a script whose path is computed');
+    else { const hit = targets.find((t) => reverseReach.has(t)); if (hit) out.set(f, `starts ${hit}, which reaches a changed file`); }
+  }
+  return out;
+}
+
+/**
+ * Tests the tests map does not list under a source whose code can read files or run programs: Map(test -> reason).
+ * Their import closure alone does not prove them unaffected; a file whose every read is a literal path is left
+ * to the plan, which selects whatever names a changed file in its text. Other languages are treated as able to, since only
+ * JavaScript imports are judged here.
+ */
+function fileReaders(tests, { graph }) {
+  const out = new Map();
+  for (const t of tests) {
+    if (graph.mapped.has(t)) continue;
+    const seen = new Set([t]);
+    for (const f of seen) {
+      if (/\.json$/.test(f)) continue;
+      const r = graph.reader(f);
+      if (r?.opaque || !JS_FILE.test(f)) { out.set(t, `${f} ${r ? `uses "${r.opaque}"` : 'is not JavaScript'}, so it can depend on files no import names`); break; }
+      for (const n of graph.fwd.get(f) ?? []) seen.add(n);
+    }
+  }
+  return out;
+}
+
+/**
+ * Add-only plan merge: a test that reaches a hidden-link file cannot be proven unaffected, and cached evidence (keyed by
+ * the static closure) cannot vouch for it. Never demotes. `graph` is uve.buildGraph() of the same index.
+ */
+export function applyHiddenLinks(plan, { root, index, graph }) {
+  if (plan.forcedAll || !plan.changed?.length || !index?.ok) { plan.hiddenLinks = { status: 'skipped', promoted: [] }; return plan; }
+  const reverse = (starts) => {
+    const from = new Map(starts.map((s) => [s, s]));
+    const queue = [...starts];
+    for (let i = 0; i < queue.length; i += 1) for (const p of graph.rev.get(queue[i]) ?? []) if (!from.has(p)) { from.set(p, from.get(queue[i])); queue.push(p); }
+    return from;
+  };
+  const nodes = hiddenLinkNodes({ root, index, reverseReach: reverse(plan.changed) });
+  const reached = reverse([...nodes.keys()].sort());
+  const promoted = [];
+  for (const [f, e] of Object.entries(plan.files)) {
+    if ((e.status !== 'unaffected' && e.status !== 'cached') || !reached.has(f)) continue;
+    const via = reached.get(f);
+    plan.files[f] = { ...e, status: 'required', reasons: [`hidden link in ${via}: ${nodes.get(via)} (was ${e.status})`, ...e.reasons] };
+    promoted.push(f);
+  }
+  for (const [f, why] of fileReaders(Object.keys(plan.files).filter((x) => plan.files[x].status === 'unaffected'), { graph })) {
+    plan.files[f] = { ...plan.files[f], status: 'required', reasons: [`not provable: ${why} (was unaffected)`, ...plan.files[f].reasons] };
+    promoted.push(f);
+  }
+  if (promoted.length) {
+    plan.counts = { executed: 0, cached: 0, unaffected: 0, required: 0 };
+    for (const v of Object.values(plan.files)) plan.counts[v.status] += 1;
+    plan.order = [...(plan.order ?? []), ...promoted.sort().filter((f) => !(plan.order ?? []).includes(f))];
+  }
+  plan.hiddenLinks = { status: 'applied', nodes: nodes.size, promoted };
+  return plan;
+}
+
+// ---------------------------------------------------------------- mandatory tests (add-only)
+
+const globRe = (g) => new RegExp(`^${posix(String(g)).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/|\*\*|\*|\?/g, (m) => ({ '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' })[m])}$`);
+
+/** `"mandatory": ["tests/smoke/*.test.js"]` in .ukit/storage/test-batches.json: these run on every change, whatever the impact says. */
+export function applyMandatory(plan, globs) {
+  const res = (Array.isArray(globs) ? globs : []).filter((g) => typeof g === 'string' && g).map((g) => [g, globRe(g)]);
+  const promoted = [];
+  const matched = new Set();
+  for (const [f, e] of Object.entries(plan.files)) {
+    const hit = res.filter(([, re]) => re.test(f));
+    for (const [g] of hit) matched.add(g);
+    if (!hit.length || !['unaffected', 'cached'].includes(e.status)) continue;
+    plan.files[f] = { ...e, status: 'required', reasons: [`mandatory by project policy ${hit[0][0]} (was ${e.status})`, ...e.reasons] };
+    promoted.push(f);
+  }
+  if (promoted.length) {
+    plan.counts = { executed: 0, cached: 0, unaffected: 0, required: 0 };
+    for (const v of Object.values(plan.files)) plan.counts[v.status] += 1;
+    plan.order = [...(plan.order ?? []), ...promoted.sort().filter((f) => !(plan.order ?? []).includes(f))];
+  }
+  plan.mandatory = { promoted, unmatched: res.map(([g]) => g).filter((g) => !matched.has(g)) };
   return plan;
 }

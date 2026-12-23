@@ -48,7 +48,7 @@ Tests: `tests/index/uve/uveTrust.test.js` (trust boundaries), `tests/index/uve/u
 - Evidence/gate integrity is a keyed MAC (HMAC-SHA256, `~/.ukit/uve-integrity.key`, 0600): a store-only writer cannot sign, but a same-user attacker who can read the key or run code as the user can still sign a plausible record. Run journal not implemented.
 - `rulesHash` covers `uve.mjs` only, not `uve-*.mjs` siblings, `lib/impact.mjs` or the native binary.
 - Test children can read the control-channel path and append frames with correct ids; only completeness rules limit damage.
-- `uve.mjs` `writeGate` / ledger writes do not use `stateDirSafe`: a symlinked `docs/release/uve-evidence` is followed (todo in uveAdversarial; needs a `uve.mjs` change, not fixed in this change). Impact is limited to a local writer who already controls the repo; `readGate` still demands integrity + ledger evidence.
+- A linked ledger directory (`docs/release/uve-evidence`, `.ukit/storage/uve/shadow` or a parent of either) is refused: `ledgerLinked` stops `uve shadow`, `writeGate` and `evaluateGate` before anything is written and keeps the gate closed; records are written next to the target and renamed, so a link planted at `gate.json` is replaced (uveAdversarial). Residual: a process that swaps the directory for a link between the check and the rename; it needs a local writer who already controls the repo.
 - `stateDirSafe` is check-then-use (TOCTOU) and Windows junctions are untested.
 - Native binary resolved via `UKIT_NATIVE_BIN` override skips manifest checks by design (explicit operator choice).
 - Secret scanner is format-based; unformatted secrets in snippets could reach the prompt (remote decision lane is default off).

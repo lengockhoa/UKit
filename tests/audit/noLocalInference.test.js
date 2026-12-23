@@ -72,6 +72,8 @@ describe('no local inference runtime', () => {
       'template_project/.claude/ukit/security/acquire.mjs': '/ukit:security pinned scanner download from the registry URL, sha256-verified, allowNetwork gate',
       'template_project/.claude/ukit/security/runtime-probe.mjs': '/ukit:security owner-approved target only (scope allowlist, redirect/request/byte caps)',
       'template_project/.claude/ukit/security/security.mjs': '/ukit:security CLI injects fetch into intel/acquire/probe (no call of its own)',
+      'template_project/.claude/ukit/index/uve-preflight.mjs': 'connect-and-close reachability check of the services the project itself declares in .ukit/storage/test-batches.json (requires.services); sends no data',
+      'scripts/bench/uve-semantic-live.mjs': 'maintainer measurement: wraps fetch to count the token usage of the configured gateway calls, makes no call of its own (not packaged)',
       'template_project/.claude/ukit/security/scope.mjs': 'node:net used only for isIP target classification; opens no socket',
     };
     const re = /globalThis\.fetch|\bfetch\(|from 'node:(?:https?|net|dgram)'|from '(?:https?|net|undici|axios|node-fetch)'|require\(['"](?:node:)?(?:https?|net)['"]\)/;

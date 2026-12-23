@@ -50,11 +50,12 @@ const ENTRIES_JOURNAL = ['src/core/installJournal.js'];
 const ENTRIES_VERIFY = ['scripts/release/verify-release.mjs'];
 // the TRUE enumerated config.json read-site files over the verify-release closure (audit fix round:
 // the old assertion of zero sites for verify-release.mjs was false — its non-literal dynamic import
-// at line 167 pulls test-batches.mjs, whose closure reaches uve.mjs:829 and other real read sites)
+// at line 167 pulls test-batches.mjs, whose closure reaches uve.mjs and other real read sites)
 const VERIFY_SITE_FILES = [
   'template_project/.claude/ukit/index/lib/semantic-lane.mjs',
   'template_project/.claude/ukit/index/unic-decision.mjs',
   'template_project/.claude/ukit/index/uve-resources.mjs',
+  'template_project/.claude/ukit/index/uve-shadow.mjs', // copies the project config into the calibration sandbox
   'template_project/.claude/ukit/index/uve.mjs',
 ];
 
@@ -95,11 +96,15 @@ describe('b30 lane cfg: verify-release.mjs + installJournal.js consume zero conf
   });
 
   it('[V5-19:120-verify] the REAL verify-release.mjs entry point records its run identity/provenance and consumes zero config.json reads in a real child run', async () => {
-    // true closure set: the audit-named uve.mjs:829 (behind verify-release.mjs:167's non-literal
+    // true closure set: the audit-named uve.mjs read (behind verify-release.mjs:167's non-literal
     // dynamic import into test-batches.mjs) plus the rest of the reachable index-lane reads
     const { sites } = enumerateConfigSites(REPO, ENTRIES_VERIFY);
     expect([...new Set(sites.map((s) => s.file))].sort()).toEqual(VERIFY_SITE_FILES);
-    expect(sites.filter((s) => s.file.endsWith('uve.mjs')).map((s) => s.line)).toContain(829);
+    // every line of uve.mjs that joins and reads the project config, no more and no fewer
+    const uveFile = 'template_project/.claude/ukit/index/uve.mjs';
+    const reads = fs.readFileSync(path.join(REPO, uveFile), 'utf8').split('\n').flatMap((l, i) => (/readJson\(path\.join\(root, '\.ukit', 'storage', 'config\.json'\)\)/.test(l) ? [i + 1] : []));
+    expect(reads).toHaveLength(2);
+    expect(sites.filter((s) => s.file === uveFile).map((s) => s.line)).toEqual(reads);
     expect(sites.filter((s) => s.file.endsWith('uve-resources.mjs')).map((s) => s.line)).toContain(256);
     // a minimal real candidate repo: the verifier needs a git checkout + package.json
     const root = mkTmp('ukit-b30cfg-verify-');
