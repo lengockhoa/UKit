@@ -7,7 +7,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { writeEvidence, readEvidence, evidenceDir, integrityOf, projectId, evaluateGate, readGate, gatePath, resolveImpact, UVE_SCHEMA } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { computeImpact } from '../../../template_project/.claude/ukit/index/lib/impact.mjs';
-import { assembleResponse, readFrames, makeRequest, MAX_MESSAGE_BYTES } from '../../../template_project/.claude/ukit/index/uve-worker-protocol.mjs';
+import { readFrames, makeRequest, MAX_MESSAGE_BYTES } from '../../../template_project/.claude/ukit/index/uve-worker-protocol.mjs';
+import { answer } from '../../helpers/uveBatchWorker.js';
 import { buildPrompt } from '../../../template_project/.claude/ukit/index/uve-semantic.mjs';
 import { makeProject, BASIC } from '../../helpers/uveFixture.mjs';
 import { writeShadow, goodResults } from '../../helpers/uveGateLedger.mjs';
@@ -113,7 +114,7 @@ describe('worker control channel: forged frames', () => {
   const ids = { protocol: 1, requestId: req.requestId, attemptId: req.attemptId, actionId: req.actionId, snapshotId: req.snapshotId, candidateId: req.candidateId };
   const lines = (...fr) => `${fr.map((f) => JSON.stringify(f)).join('\n')}\n`;
   const good = [{ ...ids, type: 'chunk', seq: 0, results: [{ id: 't1', outcome: 'passed' }, { id: 't2', outcome: 'passed' }] }, { ...ids, type: 'final', status: 'ok', chunks: 1, executed: ['t1', 't2'] }];
-  it('control: the untampered stream is accepted', () => { expect(assembleResponse(req, lines(...good)).status).toBe('ok'); });
+  it('control: the untampered stream is accepted', () => { expect(answer(req, lines(...good)).status).toBe('ok'); });
   it.each([
     ['a final frame for another candidate', [good[0], { ...good[1], candidateId: 'cand-evil' }], /no final frame/],
     ['a replayed stream from another request', good.map((f) => ({ ...f, requestId: 'req-old' })), /no final frame/],
@@ -123,7 +124,7 @@ describe('worker control channel: forged frames', () => {
     ['a forged timeout final status', [good[0], { ...good[1], status: 'timeout' }], /invalid final status/],
     ['a chunk gap', [{ ...good[0], seq: 1 }, good[1]], /chunks incomplete/],
   ])('%s is rejected as infra-failure', (_n, frames, re) => {
-    const r = assembleResponse(req, lines(...frames));
+    const r = answer(req, lines(...frames));
     expect(r.status).toBe('infra-failure'); expect(r.error).toMatch(re);
   });
   it('unknown frame types, non-v1 protocol, malformed and oversize lines never reach the verdict', () => {

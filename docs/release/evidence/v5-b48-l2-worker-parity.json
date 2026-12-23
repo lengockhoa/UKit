@@ -1,0 +1,84 @@
+{
+ "kind": "uve-worker-parity",
+ "schema": 1,
+ "removedAfter": "3089dc9ee4e24dd03d0d2000a81a8f90fa1fb820",
+ "answers": {
+  "every test passes": {
+   "status": "ok",
+   "outcomes": [
+    "passed",
+    "passed"
+   ],
+   "incomplete": false
+  },
+  "one test fails": {
+   "status": "test-failure",
+   "outcomes": [
+    "passed",
+    "failed"
+   ],
+   "incomplete": false
+  },
+  "a failing test and exit 0": {
+   "status": "test-failure",
+   "outcomes": [
+    "passed",
+    "failed"
+   ],
+   "incomplete": false
+  },
+  "every test passes, the framework exits 1": {
+   "status": "test-failure",
+   "outcomes": [
+    "passed",
+    "passed"
+   ],
+   "incomplete": false
+  },
+  "every test passes, the framework exits 2": {
+   "status": "infra-failure",
+   "outcomes": [],
+   "incomplete": false
+  },
+  "the framework crashes": {
+   "status": "infra-failure",
+   "outcomes": [],
+   "incomplete": false
+  },
+  "the framework is killed": {
+   "status": "infra-failure",
+   "outcomes": [],
+   "incomplete": false
+  },
+  "no report": {
+   "status": "infra-failure",
+   "outcomes": [],
+   "incomplete": false
+  },
+  "an unreadable report": {
+   "status": "infra-failure",
+   "outcomes": [],
+   "incomplete": false
+  },
+  "a report without tests": {
+   "status": "infra-failure",
+   "outcomes": [],
+   "incomplete": false
+  },
+  "one file is missing in the report": {
+   "status": "infra-failure",
+   "outcomes": [],
+   "incomplete": true
+  },
+  "time is up": {
+   "status": "timeout",
+   "outcomes": [],
+   "incomplete": false
+  },
+  "the caller cancels": {
+   "status": "cancelled",
+   "outcomes": [],
+   "incomplete": false
+  }
+ }
+}
