@@ -92,6 +92,19 @@ describe.skipIf(process.platform === 'win32')('UVE part 2: release rehearsal of 
     expect(log).toHaveLength(2); // nothing is written twice
   }, 400_000);
 
+  it('UVE-P2:L588 UVE-P2:L589 UVE-P2:L678 with the tag on the origin and a GitHub Release, users still get the old version and the release still fails its own check, until npm serves the new one', async () => {
+    reset(); const at = candidate('tag-only');
+    const user = async () => { const r = await run('npm', ['view', pkg.name, 'version'], dir); return r.out.trim(); }; // what `ukit update` and `npm install` resolve
+    const check = () => run(process.execPath, [path.join(REPO, 'scripts/release/verify-release.mjs'), '--post-publish', '--source-parity'], at);
+    expect(execFileSync('git', ['ls-remote', '--tags', 'origin'], { cwd: at, encoding: 'utf8' })).toContain(`refs/tags/v${pkg.version}`);
+    expect((await run('gh', ['release', 'view', `v${pkg.version}`], at)).out).toContain(`"tagName":"v${pkg.version}"`);
+    const before = await check(); expect(before.status).toBe(1); expect(before.out).toContain(`FAILED: registry version ${PREVIOUS} !== package.json ${pkg.version}`); expect(await user()).toBe(PREVIOUS);
+    const r = await release(at, 'tag-only'); expect(r.status, r.out).toBe(0);
+    const after = await check(); expect(after.status, after.out).toBe(0); expect(after.out).toContain('All release checks passed'); expect(await user()).toBe(pkg.version);
+    const box = path.join(dir, 'user'); fs.mkdirSync(box); const i = await run('npm', ['install', '--prefix', box, '--no-audit', '--no-fund', pkg.name], box); expect(i.status, i.out).toBe(0); // a user, without a source checkout
+    const v = await run(process.execPath, [path.join(box, 'node_modules', pkg.name, 'bin/ukit'), '--version'], box); expect(v.status).toBe(0); expect(v.out).toContain(pkg.version);
+  }, 400_000);
+
   const refused = async (name, change, why) => {
     reset(); const r = await release(candidate(name, change), name);
     expect(r.status).toBe(1); expect(r.out).toMatch(why); expect(r.out).toContain('STOPPED at verify-next'); expect(r.out).not.toContain('promoted to latest');
@@ -113,13 +126,13 @@ describe.skipIf(process.platform === 'win32')('UVE part 2: release rehearsal of 
     expect(log).toEqual([]); expect(store.tags).toEqual({ latest: PREVIOUS });
   }, 200_000);
   // What a maintainer has at that point: a verification run and an independent review, both of this very candidate.
-  const evidence = (at, { verdict = 'APPROVED', drop = 0 } = {}) => {
+  const evidence = (at, { verdict = 'APPROVED', drop = 0, without = '' } = {}) => {
     const fp = candidateFingerprint(at); const sha = (x) => crypto.createHash('sha256').update(x).digest('hex'); const past = (s) => new Date(Date.now() - s * 1000).toISOString();
     const out = path.join(at, '.ukit/storage/release-guard'); fs.mkdirSync(out, { recursive: true });
     const words = `Independent final delta review — ${pkg.name} ${pkg.version}\ncandidate fingerprint: ${fp}\nfinal delta verdict: ${verdict}\n`;
     const sessionId = crypto.randomUUID(); const agentId = 'l2rehearsal01'; const uuid = crypto.randomUUID(); const said = path.join(env.HOME, '.claude/projects/rehearsal', sessionId, 'subagents', `agent-${agentId}.jsonl`); fs.mkdirSync(path.dirname(said), { recursive: true });
     fs.writeFileSync(said, `${JSON.stringify({ type: 'assistant', uuid, sessionId, cwd: at, timestamp: past(30), agentId, message: { role: 'assistant', model: 'unic-opus-review', content: words } })}\n`);
-    const phases = releaseSteps.slice(drop).map((s, i) => ({ label: s.label, pid: 5000 + i, nativeExitCode: 0, signal: null, terminationReason: 'native-exit', elapsedMs: 100, candidateBefore: fp, candidateAfter: fp }));
+    const phases = releaseSteps.slice(drop).filter((s) => s.label !== without).map((s, i) => ({ label: s.label, pid: 5000 + i, nativeExitCode: 0, signal: null, terminationReason: 'native-exit', elapsedMs: 100, candidateBefore: fp, candidateAfter: fp }));
     const files = { 'result.json': JSON.stringify({ pid: 1, candidate: fp, startedAt: past(120), phases, expectedPhases: phases.length, result: 'passed', exitCode: 0, finishedAt: past(60) }), 'transcript.md': words,
       'receipt.json': JSON.stringify({ schema: 'ukit-release-review-receipt/1', candidate: fp, version: pkg.version, verdict, reviewedAt: past(20), reviewer: { model: 'unic-opus-review', executorModel: 'unic-sonnet-executor' }, findings: { required: [] }, evidence: { transcript: 'transcript.md', transcriptSha256: sha(words), reviewSession: { transcript: said, messageUuid: uuid, host: 'claude-code', contentSha256: sha(words) } } }) };
     for (const [f, x] of Object.entries(files)) fs.writeFileSync(path.join(out, f), x);
@@ -142,6 +155,16 @@ describe.skipIf(process.platform === 'win32')('UVE part 2: release rehearsal of 
     expect(store.tags).toEqual({ next: pkg.version, latest: pkg.version });
     const decision = read(path.join(at, '.ukit/storage/release-guard', `publish-${pkg.version}.json`)); expect(decision).toMatchObject({ version: pkg.version, candidate: candidateFingerprint(at), verified: { result: 'passed', phases: releaseSteps.length }, review: { verdict: 'APPROVED' } });
   }, 400_000);
+  it('UVE-P2:L447 lean code is part of done: the gate refuses a release whose verification left out the dead-code check, and that check fails on one unused module', async () => {
+    const step = releaseSteps.find((s) => /dead-code/i.test(s.label)); expect(step.args.join(' ')).toContain('dead-code:strict');
+    const at = candidate('lean', guarded, true); const guard = (extra) => run(process.execPath, ['scripts/release/publish-guard.mjs'], at, extra);
+    const without = await guard(evidence(at, { without: step.label })); expect(without.status).not.toBe(0); expect(without.out).toMatch(/REFUSED/); expect(without.out).toContain(step.label);
+    const whole = await guard(evidence(at)); expect(whole.status, whole.out).toBe(0);
+    const [, script] = /^node (\S+) --strict$/.exec(pkg.scripts['dead-code:strict']); fs.mkdirSync(path.join(at, path.dirname(script)), { recursive: true }); fs.copyFileSync(path.join(REPO, script), path.join(at, script));
+    const check = () => run(process.execPath, [script, '--strict'], at); const before = await check();
+    fs.writeFileSync(path.join(at, 'src/nobodyNeedsThis.js'), 'export const x = 1;\n'); const after = await check();
+    expect(before.out).not.toContain('nobodyNeedsThis'); expect(after.status).toBe(1); expect(after.out).toContain('src/nobodyNeedsThis.js');
+  }, 200_000);
   it('UVE-P2:L606 the report calls a native platform verified only when a passing record names it', async () => {
     const targets = Object.keys(read(path.join(REPO, 'prebuilds/manifest.json')).targets); const [proven, failed, ...rest] = targets;
     reset(); const r = await release(candidate('platforms', (at) => {
