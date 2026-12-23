@@ -38,7 +38,7 @@ describe('V5-10 slice record', () => {
     for (const r of cost.rows) { expect(r.verdicts).toEqual(b[0].verdicts); expect(r.runs).toBe(7); expect(r.repeat).toEqual({ runsBefore: 6, runsAfter: 6 }); }
     const steps = { closure: ['open-first', 'worker-claim', 'after-failed-check', 'partial', 'closed', 'closed-again', 'after-steer', 'after-edit', 'final'] };
     for (const [arm, rows] of [['baseline', b], ['candidate', c]]) expect(cost.summary.closure[arm].medianMs).toBeCloseTo(med(rows.map((r) => med(steps.closure.map((id) => r.ms[id])))), 0);
-    for (const v of Object.values(cost.summary)) { expect(v.candidate.minMs).toBeLessThanOrEqual(v.baseline.maxMs); expect(Math.abs(v.candidate.medianMs - v.baseline.medianMs)).toBeLessThanOrEqual(13); } // the report states this largest difference
+    for (const v of Object.values(cost.summary)) { const d = v.candidate.medianMs - v.baseline.medianMs; expect(d).toBeGreaterThanOrEqual(0); expect(d).toBeLessThanOrEqual(13); } // what the report states: never faster, 13 ms at most
     // a closure check costs about what a status command does: the evaluation itself is not where the time goes
     for (const rows of [b, c]) expect(med(rows.map((r) => r.ms.closed)) - med(rows.map((r) => r.ms['status-closed']))).toBeLessThan(250);
     expect(s.scope).toMatchObject({ newDependency: false, newConfiguration: false, newCache: false, newPrimitive: false });
@@ -57,6 +57,6 @@ describe('V5-10 slice record', () => {
     const rows = { 'Nhận yêu cầu dài': 'entry', 'Một lần xét đóng': 'closure', 'Một lần kiểm tra có chạy test': 'check', 'Kết luận việc nền bị mất': 'job', 'Khôi phục sau khi nén': 'restore' };
     const shown = proof.split('\n').filter((l) => / ms \|$/.test(l)).map((l) => l.split('|').map((x) => x.trim()).filter(Boolean)); expect(shown.map((r) => r[0])).toEqual(Object.keys(rows));
     for (const [name, b, c] of shown) { const v = cost.summary[rows[name]]; for (const [cell, x] of [[b, v.baseline], [c, v.candidate]]) expect(Math.abs(parseFloat(cell) - x.medianMs), name).toBeLessThanOrEqual(0.5); }
-    expect(proof).toContain('không kết luận bản nào nhanh hơn'); for (const w of ['Windows', 'Linux', 'npm', 'phiên thật']) expect(open).toContain(w);
+    expect(proof).toContain('Bản mới không nhanh hơn'); for (const k of ['closure', 'restore']) expect(cost.summary[k].candidate.medianMs - cost.summary[k].baseline.medianMs).toBeGreaterThanOrEqual(2); for (const w of ['Windows', 'Linux', 'npm', 'phiên thật']) expect(open).toContain(w);
   });
 });

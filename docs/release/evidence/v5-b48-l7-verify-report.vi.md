@@ -20,7 +20,7 @@
 | Kết luận việc nền bị mất | 156 ms | 156 ms |
 | Khôi phục sau khi nén | 156 ms | 159 ms |
 
-- Chênh lệch trung vị lớn nhất là 13 ms. Riêng bước xét đóng, bản mới chậm hơn khoảng 2 ms và hai khoảng dao động chỉ chạm nhau. Mức này quá nhỏ, nên không kết luận bản nào nhanh hơn.
+- Bản mới không nhanh hơn. Chênh lệch trung vị lớn nhất là 13 ms ở bước nhận yêu cầu. Hai bước xét đóng và khôi phục chậm hơn đều đặn khoảng 2–3 ms, mức người dùng không nhận ra.
 
 ## Cần làm thêm
 
