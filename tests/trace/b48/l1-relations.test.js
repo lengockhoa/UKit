@@ -1,6 +1,7 @@
 // Relations between files that no import shows: declared ones, generated files and what writes them, database and flag
 // files, registries. The shipped CLI over fixture projects.
 import { afterEach, describe, expect, it } from 'vitest';
+import { buildGraph, createHasher, evidenceFingerprint, loadIndex, madeCode, sharedInputs } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { A, O, passed as start, t } from './l1-kit.js';
 
 const open = []; afterEach(async () => { for (const x of open.splice(0)) await x.cleanup(); });
@@ -35,6 +36,26 @@ describe('generated files', () => {
     expect(plan.files[A].links).toEqual([link(A, 'src/head.js', 'import', 'verified'), link('src/head.js', 'tools/write.js', 'names a generated file', 'heuristic')]);
     expect([plan.files['tests/place.test.js'].status, plan.files[O].status]).toEqual(['unaffected', 'unaffected']);
   }, 240_000);
+});
+
+describe('code that no source shows', () => {
+  it('UVE:584 a test behind code made at run time or a build-time macro runs on every change, says why, and never reuses a result', async () => {
+    const of = (name) => `import { x } from '../src/${name}.js';\nimport { it, expect } from 'vitest';\nit('holds', () => { expect(x).toBeTruthy(); });\n`;
+    const p = await passed({ 'src/made.js': "export const x = new Function('return 1')();\n", 'tests/made.test.js': of('made'), 'src/plain.js': "export const x = /a/.exec('a');\n", 'tests/plain.test.js': of('plain'), 'src/mac.js': "// built with: import one from './one.macro';\nexport const x = 1;\n", 'tests/mac.test.js': of('mac'), 'src/v.js': X, [A]: uses('src/v.js') });
+    const { plan } = await p.status({ 'src/v.js': X2 }); const f = plan.files;
+    expect([f['tests/made.test.js'], f['tests/mac.test.js'], f['tests/plain.test.js'], f[O]].map((e) => e.status)).toEqual(['required', 'required', 'unaffected', 'unaffected']);
+    expect(f['tests/made.test.js'].reasons[0]).toContain('runs code made at run time in src/made.js'); expect(f['tests/mac.test.js'].reasons[0]).toContain('a macro runs while the file is compiled in src/mac.js');
+    expect(f['tests/made.test.js'].links.at(-1)).toEqual(link('src/made.js', null, 'made code', 'heuristic')); expect(f['tests/made.test.js'].evidence).toMatch(/^not reusable: runs code made at run time/);
+    const h = createHasher(p.root); const reason = (file) => evidenceFingerprint(file, buildGraph(p.root, loadIndex(p.root)), h, sharedInputs(p.root, h)).reason; expect([reason('tests/made.test.js'), reason('tests/plain.test.js')]).toEqual(['runs code made at run time in src/made.js', null]); // no such pass is stored for reuse either
+  }, 240_000);
+
+  it('UVE:584 reflection and macros are told from ordinary calls with similar names', () => {
+    const made = (f, ...texts) => texts.map((s) => madeCode(f, s) !== null);
+    expect(made('a.js', 'eval(s)', 'new Function(s)', 'vm.runInNewContext(s)', 'new vm.Script(s)', "import t from 'twin.macro'", "import b from 'babel/macro.js'", "import { r } from './r.ts' with { type: 'macro' }")).toEqual(Array(7).fill(true));
+    expect(made('a.js', '/x/.exec(s)', 'execFileSync(s)', 'page.eval(s)', 'evaluate(s)', 'function Script() {}', "import m from './macroscope.js'", "import d from './d.json' with { type: 'json' }")).toEqual(Array(7).fill(false));
+    expect(made('a.py', 'exec(src)', 'eval(src)', "getattr(sys.modules['m'], n)", "globals()[n]()", 'entry_points(group=g)', 'cursor.exec(q)', 'model.eval()')).toEqual([true, true, true, true, true, false, false]);
+    expect(made('a.rs', 'include!(concat!(env!("OUT_DIR"), "/b.rs"))', 'include_str!("b.txt")')).toEqual([true, false]);
+  });
 });
 
 describe('contracts between parts that do not import each other', () => {

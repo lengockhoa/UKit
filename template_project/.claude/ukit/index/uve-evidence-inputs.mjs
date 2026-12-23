@@ -112,9 +112,16 @@ export const inPaths = (list, f) => list.some((x) => (x.endsWith('/') ? f.starts
 // Services and programs a test needs, declared by the project in the same file. Nothing here starts one of them.
 //   "needs": [{ "kind": "database", "name": "orders", "tests": ["tests/db/"], "check": { "port": "127.0.0.1:5432" },
 //               "exclusive": true, "version": "postgres 16", "remedy": "docker compose up -d db" }]
+// "connections": { "limit": 20, "perWorker": 2, "atSetup": 5 } keeps the workers of a run below the connections the service
+// accepts; atSetup is what one worker opens while its fixtures start, since all workers may start at once.
 // check: env (a variable that must be set), command (on PATH), port (accepts a connection), container (is running).
 export const NEED_KINDS = Object.freeze(['database', 'cache', 'browser', 'queue', 'container', 'service']);
 export const NEED_CHECKS = Object.freeze(['env', 'command', 'port', 'container']);
+/** How many workers may use a service at once, or null when the declaration is unusable. */
+function connectionsOf(c) {
+  const { limit, perWorker = 1, atSetup = perWorker } = c ?? {};
+  return [limit, perWorker, atSetup].every((x) => Number.isInteger(x) && x > 0) ? Math.floor(limit / Math.max(perWorker, atSetup)) || null : null;
+}
 export function declaredNeeds(root, config = readJson(path.join(root, '.ukit', 'storage', 'test-batches.json'))) {
   const list = config?.needs; const needs = []; const problems = [];
   if (list === undefined) return { needs, problems };
@@ -123,9 +130,10 @@ export function declaredNeeds(root, config = readJson(path.join(root, '.ukit', '
     const checks = Object.entries(n?.check ?? {});
     const bad = !NEED_KINDS.includes(n?.kind) ? `kind is not one of ${NEED_KINDS.join(', ')}` : typeof n.name !== 'string' || !n.name.trim() ? 'it has no name'
       : !Array.isArray(n.tests) || !n.tests.length || n.tests.some((t) => typeof t !== 'string' || !t) ? '"tests" is not a list of paths'
-        : checks.some(([k, v]) => !NEED_CHECKS.includes(k) || typeof v !== 'string' || !v || (k === 'port' && !/^(?:.+:)?\d{1,5}$/.test(v)) || (k !== 'port' && !/^[\w.-]+$/.test(v))) ? `check is not one of ${NEED_CHECKS.join(', ')} with a usable value` : null;
+        : checks.some(([k, v]) => !NEED_CHECKS.includes(k) || typeof v !== 'string' || !v || (k === 'port' && !/^(?:.+:)?\d{1,5}$/.test(v)) || (k !== 'port' && !/^[\w.-]+$/.test(v))) ? `check is not one of ${NEED_CHECKS.join(', ')} with a usable value`
+          : n.connections !== undefined && !connectionsOf(n.connections) ? 'connections is not { limit, perWorker, atSetup } in whole numbers, with room for one worker' : null;
     if (bad) problems.push(`need ${i + 1}: ${bad}`);
-    else needs.push({ kind: n.kind, name: n.name.trim(), tests: n.tests, check: Object.fromEntries(checks), exclusive: n.exclusive === true, version: typeof n.version === 'string' && n.version.trim() ? n.version.trim() : null, remedy: typeof n.remedy === 'string' ? n.remedy : null });
+    else needs.push({ kind: n.kind, name: n.name.trim(), tests: n.tests, check: Object.fromEntries(checks), exclusive: n.exclusive === true, version: typeof n.version === 'string' && n.version.trim() ? n.version.trim() : null, remedy: typeof n.remedy === 'string' ? n.remedy : null, ...(n.connections ? { workers: connectionsOf(n.connections) } : {}) });
   });
   return { needs, problems };
 }

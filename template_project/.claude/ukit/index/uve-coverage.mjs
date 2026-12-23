@@ -165,6 +165,50 @@ export function coverageSeeds({ root, changedFiles, coverageMap, requireInstrume
   return seeds.sort((a, b) => (a.test + a.source < b.test + b.source ? -1 : 1));
 }
 
+/** After promotions: counts and order follow the files. Returns the promoted files once each. */
+function recount(plan, promoted) {
+  const uniq = [...new Set(promoted)];
+  if (!uniq.length) return uniq;
+  const c = { executed: 0, cached: 0, unaffected: 0, required: 0 };
+  for (const v of Object.values(plan.files)) c[v.status] += 1;
+  plan.counts = c;
+  plan.order = [...(plan.order ?? []), ...uniq.filter((f) => !(plan.order ?? []).includes(f)).sort()];
+  return uniq;
+}
+
+const FAILED_WITH = 20; // changed files remembered per test, and the widest change a failure is still pinned on
+/**
+ * What a failure says about relations: a test that passed before, fails while some files are changed, and has no link to any of
+ * them depends on one of them in a way nothing else saw. Returns { test: [changed files] } for the history.
+ */
+export function hiddenFailures(plan, failed, history) {
+  const changed = (plan?.changed ?? []).map(posix); const out = {};
+  if (!changed.length || changed.length > FAILED_WITH || plan.forcedAll) return out;
+  for (const f of failed) {
+    const h = history?.files?.[f]; if (!plan.files?.[f] || changed.includes(f) || !h?.msRuns?.length || h.failed) continue; // new, edited or already failing: says nothing
+    if (!(plan.files[f].links ?? []).some((l) => changed.includes(l.to))) out[f] = changed;
+  }
+  return out;
+}
+export const rememberFailedWith = (known, files, at) => Object.fromEntries(Object.entries({ ...known, ...Object.fromEntries(files.map((f) => [f, at])) }).sort((a, b) => (a[1] < b[1] ? 1 : a[1] > b[1] ? -1 : 0)).slice(0, FAILED_WITH));
+
+export const readFailureHistory = (root) => { try { return JSON.parse(fs.readFileSync(path.join(root, '.ukit', 'storage', 'test-batches', 'history.json'), 'utf8')); } catch { return null; } };
+
+/** Add-only like `applyCoverage`: a test that once failed with a file it has no link to runs again when that file changes. */
+export function applyFailureHistory(plan, history) {
+  const changed = new Set((plan.changed ?? []).map(posix)); const promoted = [];
+  for (const [test, h] of Object.entries(history?.files ?? {})) {
+    const e = plan.files?.[test]; const hit = Object.keys(h?.failedWith ?? {}).filter((f) => changed.has(f)).sort();
+    if (!e || !hit.length) continue;
+    const links = [...(e.links ?? []), ...hit.map((to) => ({ from: test, to, source: 'failure history', confidence: 'heuristic' }))];
+    const reason = `failure history: ${test} failed before when ${hit.join(', ')} changed, though nothing links them`;
+    if (e.status !== 'unaffected' && e.status !== 'cached') { plan.files[test] = { ...e, links, reasons: [...e.reasons, reason] }; continue; }
+    plan.files[test] = { ...e, links, status: 'required', reasons: [`${reason} (was ${e.status})`, ...e.reasons] }; promoted.push(test);
+  }
+  plan.failureHistory = { promoted: recount(plan, promoted) };
+  return plan;
+}
+
 /**
  * Add-only plan merge: a test whose recorded run executed or read a changed file is promoted to required (cached evidence is
  * keyed by the static closure, so it cannot vouch for a runtime-only edge). Records plan.coverage with the dynamic edges
@@ -187,13 +231,7 @@ export function applyCoverage(plan, { root, coverageMap }) {
       promoted.push(test);
     } else if (!e.reasons.includes(reason)) plan.files[test] = { ...e, links, reasons: [...e.reasons, reason] }; // explain only
   }
-  const uniq = [...new Set(promoted)];
-  if (uniq.length) {
-    const c = { executed: 0, cached: 0, unaffected: 0, required: 0 };
-    for (const v of Object.values(plan.files)) c[v.status] += 1;
-    plan.counts = c;
-    plan.order = [...(plan.order ?? []), ...uniq.filter((f) => !(plan.order ?? []).includes(f)).sort()];
-  }
+  const uniq = recount(plan, promoted);
   plan.coverage = { status: 'applied', seeds: seeds.length, promoted: uniq, missingEdges };
   return plan;
 }

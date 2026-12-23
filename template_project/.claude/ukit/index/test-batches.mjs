@@ -1016,7 +1016,7 @@ export function readHistory(storage) {
 
 // Only single-file batches give per-file memory truth; multi-file peaks stay batch-level evidence.
 // Per-file durations come from the framework report of any completed batch (planning hint for balancing).
-export function updateHistory(history, batchResults) {
+export function updateHistory(history, batchResults, plan = null) {
   const next = { schema: HISTORY_SCHEMA, files: { ...(history.files ?? {}) }, batchPeakMb: { ...(history.batchPeakMb ?? {}) }, updatedAt: new Date().toISOString() };
   for (const b of batchResults) {
     if (!b.complete || !b.fileMs) continue;
@@ -1034,16 +1034,19 @@ export function updateHistory(history, batchResults) {
     const left = new Set((b.dirty ?? []).map((x) => x.file));
     for (const file of b.ran) if (left.has(file)) next.files[file] = { ...next.files[file], leavesState: true }; else if (next.files[file]?.leavesState) next.files[file] = { ...next.files[file], leavesState: false };
   }
+  const failedNow = [];
   for (const b of batchResults) { // failure flag: only complete batches are authoritative, others keep the previous flag
     if (!b.complete) continue;
     const bad = new Set((b.results ?? []).filter((r) => r.outcome === 'failed' || r.outcome === 'error').map((r) => r.file ?? String(r.id).split('::')[0])); // jest/vitest ids are `file > suite > test`
     for (const fe of b.fileErrors ?? []) if (fe.file) bad.add(fe.file);
     for (const file of b.files) {
+      if (bad.has(file)) failedNow.push(file);
       if (bad.has(file)) next.files[file] = { ...(next.files[file] ?? {}), failed: true, failedAt: [...new Set([...(next.files[file]?.failedAt ?? []), next.updatedAt])].slice(-HIST_FAILURES) };
       else if (b.split || b.selectors) continue;
       else if (next.files[file]?.failed) next.files[file] = { ...next.files[file], failed: false }; // clear only; never create entries
     }
   }
+  for (const [file, changed] of Object.entries(cov.hiddenFailures(plan, failedNow, history))) next.files[file].failedWith = cov.rememberFailedWith(next.files[file].failedWith, changed, next.updatedAt);
   for (const b of batchResults) {
     // Planning estimate only (never blamed on a file): the largest process seen while this file's batch ran.
     if (b.complete && b.files.length > 1 && b.peakRss != null) for (const f of b.files) next.batchPeakMb[f] = toMb(b.peakRss);
@@ -1070,16 +1073,18 @@ export function pruneRuns(storage, keep = DEFAULTS.keepRuns) {
 // these prefixes). Resource → prefixes.
 export function resourceMap(config) {
   const raw = config?.exclusiveResources ?? [];
-  const shared = declaredNeeds('', config ?? {}).needs.filter((n) => n.exclusive).map((n) => [`${n.kind}:${n.name}`, n.tests]);
+  const shared = declaredNeeds('', config ?? {}).needs.filter((n) => n.exclusive || n.workers).map((n) => [`${n.kind}:${n.name}`, n.tests]);
   const entries = Array.isArray(raw) ? raw.map((name) => [name, ['']]) : typeof raw === 'object' ? Object.entries(raw).map(([name, at]) => [name, [at].flat().filter((x) => typeof x === 'string')]) : [];
   return Object.fromEntries([...shared, ...entries].filter(([name]) => typeof name === 'string' && name.trim()).map(([name, at]) => [name.trim(), at]));
 }
 
 // Two files that need the same exclusive resource must not run side by side: a batch holding both runs with one worker.
+// A service with a connection limit is held by one run at a time too, and that run keeps its workers below the limit.
 function serializeShared(batches, config) {
-  const uses = Object.values(resourceMap(config));
-  const clash = (b) => uses.some((at) => b.files.filter((f) => at.some((x) => f.startsWith(x))).length > 1);
-  return batches.map((b) => (b.workers > 1 && clash(b) ? { ...b, workers: 1 } : b));
+  const limited = declaredNeeds('', config ?? {}).needs.filter((n) => n.workers && !n.exclusive); const most = new Map(limited.map((n) => [`${n.kind}:${n.name}`, n.workers]));
+  const uses = Object.entries(resourceMap(config)).map(([name, at]) => [at, most.get(name) ?? 1]);
+  const room = (b) => Math.min(b.workers, ...uses.filter(([at, n]) => b.files.filter((f) => at.some((x) => f.startsWith(x))).length > n).map(([, n]) => n));
+  return batches.map((b) => (b.workers > 1 && room(b) < b.workers ? { ...b, workers: room(b) } : b));
 }
 
 // Time spent finding tests counts as verification time: every discovery of a run adds to ctx.clock.
@@ -1288,7 +1293,7 @@ async function runCandidate(ctx, framework, deps = {}) {
   summary.batchDetail = batchResults.map((b) => ({ index: b.index, files: b.files.length, cases: b.cases, reported: b.results.length, durationMs: b.durationMs, msPerTest: b.msPerTest, ...(b.startupMs != null ? { startupMs: b.startupMs } : {}), ...(b.fileSplit ? { fileSplit: b.fileSplit } : {}), ...(b.load ? { load: b.load } : {}), ...(b.rerun ? { rerun: b.rerun } : {}), peakMb: toMb(b.peakRss), peakSource: b.peakRssSource, complete: b.complete, error: b.error, ...(b.receipt ? { receipt: b.receipt } : {}), silentFiles: b.silentFiles }));
   fs.mkdirSync(ctx.storage, { recursive: true });
   const history = path.join(ctx.storage, 'history.json'); const next = `${history}.${process.pid}.tmp`; // replaced whole: a crash here keeps the old measurements
-  fs.writeFileSync(next, `${JSON.stringify(updateHistory(readHistory(ctx.storage), batchResults), null, 2)}\n`); fs.renameSync(next, history);
+  fs.writeFileSync(next, `${JSON.stringify(updateHistory(readHistory(ctx.storage), batchResults, ctx.plan), null, 2)}\n`); fs.renameSync(next, history);
   try { recordObservations(ctx.storage, framework, batchResults, { candidate: ctx.snapshotId ?? null }); } catch { /* history is a convenience, never a verdict */ }
   if (ctx.clock) ctx.clock.executionMs += batchResults.reduce((n, b) => n + (b.durationMs ?? 0), 0);
   fs.writeFileSync(path.join(ctx.runDir, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
@@ -1739,6 +1744,7 @@ export async function uveChanged(ctx, args, framework, root) {
   else plan = await uve.planWithUve({ root, universe, changed: ch.files, base: ch.base, head: ch.head, runner });
   for (const [k, v] of Object.entries(plan.cost ?? {})) if (ctx.clock) ctx.clock[k] += v;
   if (ch.ok) cov.applyCoverage(plan, { root, coverageMap: cov.readCoverageMap(root) }); // add-only runtime-coverage lane
+  if (ch.ok) cov.applyFailureHistory(plan, readHistory(ctx.storage)); // add-only: links that only a failure showed
   const gate = uve.gateForPurpose(uve.readGate(root), uve.purposeFromEnv());
   const selection = uve.selectExecution(plan, gate);
   const out = { framework, frameworkVersion: disc.version, plan, selection: { execute: selection.execute.length, wouldSkip: selection.wouldSkip.length, skipped: selection.skipped.length, cached: selection.cached.length, gateOpen: gate.open, gateReason: gate.reason } };
@@ -1755,7 +1761,7 @@ export async function uveChanged(ctx, args, framework, root) {
     if (plan.checkpointBehind && uve.planStillCurrent(root, plan) && changedSetStable(root, args, plan)) out.uveImpactCheckpoint = await uve.commitImpactCheckpoint(plan);
     out.verdict = 'PASS'; out.exitCode = EXIT.PASS; out.note = 'nothing required: every test is cached or proven unaffected'; return out;
   }
-  const runCtx = { ...ctx, onlyFiles: selection.execute, candidateId: plan.candidate };
+  const runCtx = { ...ctx, onlyFiles: selection.execute, candidateId: plan.candidate, plan };
   const summary = await runSuite(runCtx, framework, { onBatch: progressLine(ctx) });
   if (summary.error) return { ...out, ...summary, uvePlanText: text };
   const rec = uve.reconcileReceipt(selection.execute, summary);

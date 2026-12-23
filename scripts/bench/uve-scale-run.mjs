@@ -2,6 +2,7 @@
 // What a UVE verification costs in projects of 1,000 to 100,000 test cases, measured on the shipped commands themselves:
 // refresh-index and `test-batches run --changed`, next to plain vitest over the whole project. (uve-scale.mjs models selection with code of its own.)
 //   node scripts/bench/uve-scale-run.mjs --scratch <new dir> --out <file> [--sizes 1000,5000] [--reps 1]
+// --sizes none --real <name>=<clone>=<leaf module>=<core module>,... measures existing projects with their own tests instead.
 // macOS only: disk I/O and processes come from proc_pid_rusage, sampled every 250 ms over the process tree, so the last
 // quarter second of a short process can be missing. Needs a native binary (UKIT_NATIVE_BIN or prebuilds/).
 import { spawn, spawnSync } from 'node:child_process';
@@ -68,20 +69,43 @@ export function prepare(root, cases) {
   return { gen, git, write, read: (f) => fs.readFileSync(path.join(root, f), 'utf8') };
 }
 
-export async function measureSize(root, cases, env, log = () => {}) {
-  const { gen, git, write, read } = prepare(root, cases);
-  writeShadow(root, goodResults()); await uve.evaluateGate(root, { nativeProbe: async () => true }); // a project whose gate is open
-  git('add', '-A'); git('commit', '-qm', 'base');
-  const out = path.join(root, '.git', 'bench-out'); const row = { cases, testFiles: gen.files, modules: gen.modules, edges: gen.edges, steps: {} };
+const openGate = async (root) => { writeShadow(root, goodResults()); await uve.evaluateGate(root, { nativeProbe: async () => true }); }; // a project whose gate is open
+
+/** The steps of one project: `verify` refreshes the index and runs the affected tests, `plain` runs its own runner over everything. */
+function stepper({ root, row, git, env, log, runner }) {
+  const out = path.join(root, '.git', 'bench-out'); const label = row.name ?? row.cases;
   const refresh = (files) => measure([path.join(INDEX, 'refresh-index.mjs'), '--root', root, ...(files?.length ? ['--changed', files.join(',')] : [])], root, env, out);
   const verifyStep = async (name, files) => {
     const index = await refresh(files); const run = await measure([path.join(INDEX, 'test-batches.mjs'), 'run', '--changed', '--json', '--root', root], root, env, out);
     let body; try { body = JSON.parse(fs.readFileSync(out, 'utf8')); } catch { body = {}; }
     row.steps[name] = { changed: files ?? [], index, run, feedbackMs: index.wallMs + run.wallMs, verdict: body.verdict ?? null, error: body.error ?? null, casesRun: body.counts?.passed ?? null, files: body.plan?.counts ?? null, forcedAll: body.plan?.forcedAll ?? null, timing: body.timing ?? null, gateOpen: body.selection?.gateOpen ?? null };
-    log(`${cases} ${name}: ${row.steps[name].verdict} ${row.steps[name].casesRun} cases, ${Math.round(row.steps[name].feedbackMs / 1000)} s`);
+    log(`${label} ${name}: ${row.steps[name].verdict} ${row.steps[name].casesRun} cases, ${Math.round(row.steps[name].feedbackMs / 1000)} s`);
   };
-  const verify = async (name, files) => { await verifyStep(name, files); git('add', '-A'); if (files?.length) git('commit', '-qm', name); };
-  const plain = async (name) => { row.steps[name] = { run: await measure([path.join(root, 'node_modules/vitest/vitest.mjs'), 'run', '--reporter=dot'], root, env, out) }; log(`${cases} ${name}: status ${row.steps[name].run.status}, ${Math.round(row.steps[name].run.wallMs / 1000)} s`); };
+  return {
+    verify: async (name, files) => { await verifyStep(name, files); git('add', '-A'); if (files?.length) git('commit', '-qm', name); },
+    plain: async (name) => { row.steps[name] = { run: await measure([path.join(root, runner[0]), ...runner.slice(1)], root, env, out) }; log(`${label} ${name}: status ${row.steps[name].run.status}, ${Math.round(row.steps[name].run.wallMs / 1000)} s`); },
+  };
+}
+
+/** An existing project with its own tests, in a copy: nothing but a comment is added to one of its leaf modules and to its core module. */
+export async function measureReal({ name, dir, leaf, core }, root, env, log = () => {}) {
+  fs.cpSync(dir, root, { recursive: true, verbatimSymlinks: true, filter: (f) => !['.ukit', '.cache'].includes(path.relative(dir, f)) });
+  const git = (...a) => { const r = spawnSync('git', a, { cwd: root, encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); return r.stdout.trim(); };
+  const row = { name, commit: git('rev-parse', 'HEAD'), steps: {} }; git('config', 'user.email', 'bench@example.invalid'); git('config', 'user.name', 'bench'); git('config', 'commit.gpgsign', 'false'); git('config', 'core.hooksPath', '/dev/null');
+  fs.appendFileSync(path.join(root, '.git/info/exclude'), '\nnode_modules\n.cache\n.ukit\n'); await openGate(root); git('add', '-A'); git('commit', '-qm', 'gate');
+  const jest = fs.existsSync(path.join(root, 'node_modules/jest')); row.runner = jest ? 'jest' : 'vitest';
+  const { verify, plain } = stepper({ root, row, git, env, log, runner: jest ? ['node_modules/jest/bin/jest.js', '--silent'] : ['node_modules/vitest/vitest.mjs', 'run', '--reporter=dot'] });
+  const touch = (f) => { fs.appendFileSync(path.join(root, f), '\n// measured\n'); return [f]; };
+  await plain('plain'); await verify('cold-cache'); await verify('warm-unchanged', []); await verify('small-change', touch(leaf)); await verify('shared-core-change', touch(core)); await plain('plain-again');
+  return row;
+}
+
+export async function measureSize(root, cases, env, log = () => {}) {
+  const { gen, git, write, read } = prepare(root, cases);
+  await openGate(root);
+  git('add', '-A'); git('commit', '-qm', 'base');
+  const row = { cases, testFiles: gen.files, modules: gen.modules, edges: gen.edges, steps: {} };
+  const { verify, plain } = stepper({ root, row, git, env, log, runner: ['node_modules/vitest/vitest.mjs', 'run', '--reporter=dot'] });
   const module = (layer, i = 0) => gen.mods.filter((m) => m.layer === layer)[i].f;
   const rename = (f, api) => { write(f, read(f).replace(/\) % 1000003;/, `) % 1000003 + 0;${api ? '\nexport const added = 1;' : ''}`)); return f; };
   await plain('plain-vitest');
@@ -104,7 +128,13 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
   const home = path.join(scratch, 'home'); fs.mkdirSync(home, { recursive: true });
   Object.assign(process.env, { HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex') }); process.env.UKIT_NATIVE_BIN ??= uve.repoPrebuiltBin(HERE);
   const doc = { schema: 1, kind: 'uve-scale-run', date: new Date().toISOString(), machine: { cpu: os.cpus()[0].model, cores: os.cpus().length, memGB: Math.round(os.totalmem() / 2 ** 30), node: process.version }, rulesHash: uve.rulesHash(), casesPerFile: 20, filesReadingTheFilesystem: '1 in 10', note: 'synthetic projects, one after the other on a machine that was also doing other work (loadBefore)', results: [] };
-  for (const size of arg('--sizes', '1000,5000,10000,25000,50000,100000').split(',').map(Number)) for (let rep = 1; rep <= Number(arg('--reps', '1')); rep += 1) {
+  const sizes = arg('--sizes', '1000,5000,10000,25000,50000,100000');
+  for (const spec of (arg('--real') ?? '').split(',').filter(Boolean)) {
+    const [name, dir, leaf, core] = spec.split('=');
+    doc.results.push(await measureReal({ name, dir: fs.realpathSync(dir), leaf, core }, path.join(fs.realpathSync(scratch), `real-${name}`), process.env, (l) => console.error(`[scale] ${l}`)));
+    fs.writeFileSync(outFile, `${JSON.stringify(doc, null, 1)}\n`);
+  }
+  for (const size of sizes === 'none' ? [] : sizes.split(',').map(Number)) for (let rep = 1; rep <= Number(arg('--reps', '1')); rep += 1) {
     const root = path.join(fs.realpathSync(scratch), `p${size}-${rep}`);
     doc.results.push({ rep, ...await measureSize(root, size, process.env, (l) => console.error(`[scale] ${l}`)) });
     fs.writeFileSync(outFile, `${JSON.stringify(doc, null, 1)}\n`); fs.rmSync(root, { recursive: true, force: true });

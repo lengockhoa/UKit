@@ -213,6 +213,19 @@ const REQ_RE = /(?<![.\w$])require\s*\(\s*(?!(['"])[^'"`$]*\1\s*\))/;
 const PY_DYN_RE = /\b__import__\s*\(|\bimportlib\.import_module\s*\(/;
 export const hasNonLiteralLoad = (text) => DYN_RE.test(text) || REQ_RE.test(text) || PY_DYN_RE.test(text);
 
+// Code that only exists while the program runs or is built: names in it are in no source, so nothing says what it uses.
+const JS_MADE_RE = /(?<![.\w$])eval\s*\(|\bnew\s+Function\s*\(|\bvm\.(?:runIn\w+|compileFunction)\s*\(|\bnew\s+(?:vm\.)?(?:Script|SourceTextModule)\s*\(/;
+const JS_MACRO_RE = /(?:from\s*|require\s*\(\s*)['"][^'"\n]*[./]macros?(?:\.[cm]?[jt]sx?)?['"]|\b(?:with|assert)\s*\{\s*type\s*:\s*['"]macro['"]/;
+const PY_MADE_RE = /(?<![.\w])(?:exec|eval)\s*\(|\bsys\.modules\s*\[|\bglobals\s*\(\s*\)\s*\[|\bentry_points\s*\(/;
+const RS_MACRO_RE = /\binclude(?:_str|_bytes)?!\s*[([{]\s*(?!")/;
+/** Why the relations of a file cannot be complete, or null: code made at run time, reflection over loaded modules, build-time macros. */
+export function madeCode(file, text) {
+  const ext = path.extname(file);
+  if (ext === '.py') return PY_MADE_RE.test(text) ? 'runs code or looks up modules by a computed name' : null;
+  if (ext === '.rs') return RS_MACRO_RE.test(text) ? 'a macro includes a file by a computed name' : null;
+  return JS_MADE_RE.test(text) ? 'runs code made at run time' : JS_MACRO_RE.test(text) ? 'a macro runs while the file is compiled' : null;
+}
+
 // Code whose result depends on which files a directory holds. BUNDLED ones also load the files they find.
 const BUNDLED_GLOB_RE = /\bimport\.meta\.glob(?:Eager)?\s*[(<]|\brequire\.context\s*\(/;
 const LISTING_RE = /\b(?:readdir|opendir|glob)(?:Sync)?\s*\(|\bos\.(?:listdir|walk|scandir)\s*\(|\bi?glob\.i?glob\s*\(|\.rglob\s*\(/;
@@ -225,7 +238,7 @@ export function envFingerprint() {
 export const EDGE_SOURCES = Object.freeze({
   import: 'verified', 'workspace package': 'verified', 'runtime coverage': 'observed', 'model proposal': 'proposed',
   ...Object.fromEntries(RELATION_KINDS.map((k) => [`declared ${k}`, 'declared'])), 'names a generated file': 'heuristic',
-  'tests map': 'heuristic', 'text reference': 'heuristic', 'child process': 'heuristic', 'directory listing': 'heuristic', 'computed load': 'heuristic', 'unknown specifier': 'heuristic', 'unresolved import': 'heuristic',
+  'tests map': 'heuristic', 'failure history': 'heuristic', 'text reference': 'heuristic', 'child process': 'heuristic', 'directory listing': 'heuristic', 'computed load': 'heuristic', 'made code': 'heuristic', 'unknown specifier': 'heuristic', 'unresolved import': 'heuristic',
 });
 export const edge = (from, to, source) => ({ from, to, source, confidence: EDGE_SOURCES[source] });
 /** Every relation the graph holds, each with its source: files that import files, files that name a package of this project, and names that lead nowhere known. */
@@ -362,6 +375,7 @@ export function evidenceFingerprint(testFile, graph, hasher, shared) {
     // Edges came from the indexed text: a file edited since then may import something the closure does not know about.
     if (graph.indexedSha?.get(n) && graph.indexedSha.get(n) !== h) reason ??= `${n} changed after it was indexed`;
     if (hasNonLiteralLoad(hasher.text(n) ?? '')) reason ??= `non-literal dynamic load in ${n}`;
+    const made = madeCode(n, hasher.text(n) ?? ''); if (made) reason ??= `${made} in ${n}`;
     files[n] = h;
   }
   const own = hasher.file(testFile);
@@ -966,6 +980,7 @@ export function buildPlan({ root, universe, changed, base = 'HEAD', head = null,
       if (seeds.has(n)) continue;
       const t = text(n);
       if (hasNonLiteralLoad(t)) { seed(n, `non-literal dynamic load in ${n}`, 'computed load'); continue; }
+      const made = madeCode(n, t); if (made) { seed(n, `${made} in ${n}`, 'made code'); continue; }
       if (graph.aliases.has(n)) { seed(n, `import "${graph.aliases.get(n)}" in ${n} is no known file or package`, 'unknown specifier', graph.aliases.get(n)); continue; }
       if (BUNDLED_GLOB_RE.test(t) || ((membership || isTestPath(n)) && LISTING_RE.test(t))) { seed(n, `lists a directory in ${n}`, 'directory listing'); continue; }
       if (graph.unresolved.has(n)) { seed(n, `unresolved import in ${n}: ${[...graph.unresolved.get(n)][0]}`, 'unresolved import', [...graph.unresolved.get(n)][0]); continue; }

@@ -5,6 +5,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { declaredNeeds } from '../../../template_project/.claude/ukit/index/uve-evidence-inputs.mjs';
+import { resourceMap } from '../../../template_project/.claude/ukit/index/test-batches.mjs';
 import { runPreflight } from '../../../template_project/.claude/ukit/index/uve-preflight.mjs';
 import { A, O, passed as start, project, t } from './l1-kit.js';
 
@@ -69,6 +70,24 @@ describe('declared needs', () => {
     fs.rmSync(log); p.config({}); const both = [0, 1].map(() => p.start(['run', '--workers', '1'], { L1_LOG: log })); for (const r of both) expect((await r.done).body.verdict).toBe('PASS');
     const dirs = new Set(spans().map((s) => s[2])); expect([spans().length, dirs.size]).toEqual([4, 2]); for (const d of dirs) expect(fs.existsSync(d)).toBe(false);
   }, 240_000);
+
+  it('UVE:704 the workers of a run stay below the connections a database accepts, counting what each opens while its fixtures start', async () => {
+    let now = 0; let most = 0; const s = net.createServer((c) => { now += 1; most = Math.max(most, now); c.on('error', () => {}).on('close', () => { now -= 1; }); c.write('hi'); }); await new Promise((r) => s.listen(0, '127.0.0.1', r)); open.push({ cleanup: () => new Promise((r) => s.close(r)) });
+    // Every file opens two connections while it starts, keeps one, and waits until another file has started too, or for three seconds.
+    const body = "import fs from 'node:fs';\nimport net from 'node:net';\nimport { afterAll, beforeAll, it } from 'vitest';\nconst open = () => new Promise((r) => { const c = net.connect(Number(process.env.L1_PORT), '127.0.0.1'); c.once('data', () => r(c)); });\nconst shut = (c) => new Promise((r) => { c.once('close', r); c.destroy(); });\nlet kept;\nbeforeAll(async () => { const extra = await open(); kept = await open(); await new Promise((r) => setTimeout(r, 150)); await shut(extra); });\nafterAll(() => shut(kept));\nit('uses it', async () => { fs.appendFileSync(process.env.L1_LOG, 'x'); for (let i = 0; i < 120 && fs.readFileSync(process.env.L1_LOG, 'utf8').length < 2; i += 1) await new Promise((r) => setTimeout(r, 25)); });\n";
+    const files = Object.fromEntries(['a', 'b', 'c', 'd'].map((n) => [`tests/db/${n}.test.js`, body])); const p = await make({ ...files, 'tests/plain.test.js': LOGGED });
+    const go = async (connections) => { most = 0; p.config({ workers: 4, needs: [need('database', {}, { connections })] }); const { body: b } = await run(p, [], { L1_PORT: String(s.address().port) }); expect([b.verdict, b.batchDetail.length]).toEqual(['PASS', 1]); return [JSON.parse(fs.readFileSync(path.join(p.runDir(b), 'batch-001', 'request.json'), 'utf8')).inputs.runtime.workers, most]; };
+    const [w2, m2] = await go({ limit: 5, perWorker: 1, atSetup: 2 }); expect(w2).toBe(2); expect(m2).toBeGreaterThan(2); expect(m2).toBeLessThanOrEqual(4);
+    expect(await go({ limit: 3, atSetup: 2 })).toEqual([1, 2]);
+    expect((await go(undefined))[0]).toBe(4); // without a limit all four workers start
+  }, 240_000);
+
+  it('UVE:704 a connection limit that is no whole number or leaves no room for one worker is refused, and a service with a limit is held by one run at a time', () => {
+    const of = (connections) => declaredNeeds('', { needs: [need('database', {}, { connections })] });
+    for (const c of [5, {}, { limit: 0 }, { limit: 2.5 }, { limit: 4, perWorker: 5 }, { limit: 4, atSetup: 5 }, { limit: 4, perWorker: 0 }, null]) expect(of(c).problems, JSON.stringify(c)).toEqual([expect.stringContaining('need 1: connections is not')]);
+    expect([of({ limit: 9, perWorker: 2 }), of({ limit: 9, perWorker: 2, atSetup: 4 }), of({ limit: 9 })].map((x) => x.needs[0].workers)).toEqual([4, 2, 9]); expect(of(undefined).needs[0].workers).toBeUndefined();
+    expect(resourceMap({ needs: [need('database', {}, { connections: { limit: 9 } }), need('cache', {})] })).toEqual({ 'database:orders': ['tests/db/'] });
+  });
 });
 
 describe('installed packages', () => {

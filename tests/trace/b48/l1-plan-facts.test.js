@@ -1,7 +1,7 @@
 // What a verification plan says about itself: where each relation came from, which changes count as high impact, what the
 // runner configuration hides, and where the time went. The shipped CLI over fixture projects.
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildGraph, computedRunnerFiles, createHasher, evidenceFingerprint, highImpactOf, loadIndex, sharedInputs } from '../../../template_project/.claude/ukit/index/uve.mjs';
+import { buildGraph, computedRunnerFiles, createHasher, evidenceFingerprint, highImpactOf, loadIndex, planWithUve, sharedInputs } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { A, O, passed as start, t } from './l1-kit.js';
 
 const open = []; afterEach(async () => { for (const x of open.splice(0)) await x.cleanup(); });
@@ -74,5 +74,7 @@ describe('where the time goes', () => {
     expect(m.analysisMs).toBeGreaterThan(m.rankingMs); expect(Math.abs(parts.reduce((n, k) => n + m[k], 0) - m.wallMs)).toBeLessThan(5); // the parts make up the wall time
     await p.edit({ 'src/v.js': 'export const v = 3;\n' });
     expect((await p.cli(['run', '--changed'])).stdout).toMatch(/finding dependencies [\d.]+ ?s, looking up and storing results [\d.]+ ?s, asking the model [\d.]+ ?s, ordering [\d.]+ ?s, making batches [\d.]+ ?s/);
+    // planning alone looks results up and freezes their keys; storing them comes on top
+    const { cost } = await planWithUve({ root: p.root, universe: [A], changed: ['src/v.js'], runner: { kind: 'vitest' }, lastEnv: null, semanticEnabled: false }); expect(cost.cachingMs).toBeGreaterThan(0); expect(cost.analysisMs).toBeGreaterThan(0);
   }, 240_000);
 });

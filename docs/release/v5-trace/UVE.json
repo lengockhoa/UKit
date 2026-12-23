@@ -670,7 +670,7 @@
     "r648": "test:tests/trace/b48/l1-plan-facts.test.js#UVE:349 the words are matched as whole words of the path",
     "r649": "test:tests/trace/b48/l1-plan-facts.test.js#UVE:156 a setup file named by an expression or loaded by a plugin at r",
     "r650": "test:tests/trace/b48/l1-plan-facts.test.js#UVE:156 only values that are no fixed path count as computed",
-    "r651": "test:tests/trace/b48/l1-plan-facts.test.js#UVE:397 discovery, dependency analysis, model, ranking and scheduling",
+    "r651": "test:tests/trace/b48/l1-plan-facts.test.js#UVE:397 UVE:486 discovery, dependency analysis, result caching, model, ranking and scheduling",
     "r652": "test:tests/trace/b48/l1-semantic.test.js#UVE:215 the time a model answer takes is measured on its own and is pa",
     "r653": "test:tests/trace/b48/l1-rank-study.test.js#UVE:201 the trained arm learns from features the fixed rules do not re",
     "r654": "doc:docs/release/evidence/v5-b48-l1-rank-study.json",
@@ -773,7 +773,12 @@
     "r751": "doc:docs/release/evidence/v5-b48-l1-schedule-bench.json",
     "r752": "test:tests/trace/b48/l1-schedule-bench.test.js#UVE:340 parallel runs were ready several times earlier, without memory",
     "r753": "test:tests/trace/b48/l1-schedule-bench.test.js#UVE:648 batches of 2 and of 24 files were measured cold, warm and with",
-    "r754": "test:tests/trace/b48/l1-schedule-bench.test.js#UVE:648 the measured projects differ only in the shared helper and the"
+    "r754": "test:tests/trace/b48/l1-schedule-bench.test.js#UVE:648 the measured projects differ only in the shared helper and the",
+    "r755": "test:tests/trace/b48/l1-failure-history.test.js#UVE:583 a test that failed without any link to the change is run again",
+    "r756": "test:tests/trace/b48/l1-failure-history.test.js#UVE:583 a linked, new, edited or already failing test, a forced run an",
+    "r757": "test:tests/trace/b48/l1-failure-history.test.js#UVE:583 the newest twenty files are remembered, and a required test st",
+    "r758": "test:tests/trace/b48/l1-relations.test.js#UVE:584 a test behind code made at run time or a build-time macro runs",
+    "r759": "test:tests/trace/b48/l1-relations.test.js#UVE:584 reflection and macros are told from ordinary calls with simila"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1358,8 +1363,8 @@
     {"id":"580","textSha":"f6e3187bb2b02e95","status":"partial","evidence":[],"gap":"Symbols have no identity of their own; a file is the smallest unit."},
     {"id":"581","textSha":"b3f90788d9be9cc7","status":"partial","evidence":[],"gap":"Interface and implementation changes are not told apart; every change of a file reaches its importers."},
     {"id":"582","textSha":"2b29b9f4d18beadb","status":"done","evidence":["r665","r664"],"gap":""},
-    {"id":"583","textSha":"eac217e0e6cd1824","status":"partial","evidence":[],"gap":"Recorded coverage adds dependencies; test history only orders tests and adds none."},
-    {"id":"584","textSha":"e7e27ef834a80bf5","status":"partial","evidence":[],"gap":"Generated files without a known generator, computed test setups and computed container loads are explicit in the plan and force tests (l1-relations UVE:584). Reflection and macros are not detected, so a link hidden behind them stays silent."},
+    {"id":"583","textSha":"eac217e0e6cd1824","status":"done","evidence":["r755","r756","r757"],"gap":""},
+    {"id":"584","textSha":"e7e27ef834a80bf5","status":"done","evidence":["r661","r758","r759"],"gap":""},
     {"id":"585","textSha":"05e3f39b6a122446","status":"done","evidence":["r468","r467"],"gap":""},
     {"id":"586","textSha":"312e1d935f644b24","status":"partial","evidence":[],"gap":"Transitive impact is computed from the whole edge list on every request; no reverse index is kept and updated."},
     {"id":"587","textSha":"e8da3edf8cc68969","status":"partial","evidence":[],"gap":"The native op reads all test records for every request."},
