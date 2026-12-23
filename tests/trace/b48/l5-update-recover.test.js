@@ -45,6 +45,15 @@ describe('b48 l5 ukit update: failure, retry and changed inputs', () => {
     expect([w.globalVersion(), ledger(app).version, have()]).toEqual([lab.cand.version, lab.cand.version, [false, false, false]]);
   }, 180_000);
 
+  it('V5-13:387 an install cut off after it replaced an owner-edited file: the next one names the file and its backup, and later installs keep that copy', async () => {
+    fs.appendFileSync(path.join(app, LIVE_CHANGED), 'owner line kept\n'); const { run } = await import('./l5-update.js'); expect((await run(NPM, ['install', '-g', `${PKG}@${lab.cand.version}`], { cwd: w.root, env: w.env })).code).toBe(0);
+    const cut = await w.ukit(app, ['install'], { UKIT_TEST_FAULT_AT: 'prune' }); expect([cut.code, cut.out.includes('you edited'), read(app, LIVE_CHANGED).includes('owner line kept')]).toEqual([1, false, false]);
+    const other = readJson(path.join(app, JOURNAL)).planned.find((x) => x !== LIVE_CHANGED); expect(other).toBeTruthy(); write(path.join(app, '.claude/ukit/.ukit/backups'), `${other}.1000.edited.bak`, 'kept by a much older run\n');
+    const next = await w.ukit(app, ['install']); expect(next.code, next.out).toBe(0); const named = next.out.split('\n').find((l) => l.includes('you edited')); expect(named).toContain(LIVE_CHANGED); expect(named).not.toContain(other); // an older backup is not this run's
+    const dir = path.join(app, '.claude/ukit/.ukit/backups', path.dirname(LIVE_CHANGED)); for (let i = 0; i < 120; i += 1) fs.writeFileSync(path.join(dir, `ukit-own.${i}.bak`), 'x'); const last = await w.ukit(app, ['install']); expect(last.out).not.toContain('you edited');
+    const left = fs.readdirSync(dir); expect(left.filter((n) => n.startsWith('ukit-own')).length).toBeLessThan(120); expect(left.filter((n) => n.endsWith('.edited.bak')).map((n) => fs.readFileSync(path.join(dir, n), 'utf8').endsWith('owner line kept\n'))).toEqual([true]);
+  }, 180_000);
+
   it('V5-13:311 Capture actual error and recovery status when managed retirement cannot reach its passing outcome', async () => {
     const r = await w.ukit(app, ['update'], { UKIT_TEST_FAULT_AT: 'prune' });
     expect(r.code).toBe(1);
