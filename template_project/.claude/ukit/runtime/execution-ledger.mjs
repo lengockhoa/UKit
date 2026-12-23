@@ -1606,6 +1606,37 @@ function workspaceFingerprintRaw(cwd) {
   }
 }
 
+// New files git does not track yet: path, size and mtime of everything not ignored, minus agent runtime folders,
+// living docs, generated output and process droppings. Kept apart from `workspaceFp` (release preflight and
+// playbook records compare that one). Null = unknown, and unknown never creates evidence.
+const UNTRACKED_NOT_WORK = /^(?:\.ukit|\.claude|\.codex|\.omp|\.agents|\.cache|docs\/memory)\/|(?:^|\/)(?:node_modules|dist|build|out|target|coverage|tmp|__pycache__|\.[\w-]*cache)\/|\.(?:log|tmp|pid|pyc|lock|sqlite\w*|db)(?:-\w+)?$/;
+const UNTRACKED_MAX = 2000;
+function untrackedFingerprint(cwd) {
+  if (!cwd) return null;
+  return memoGit(`untracked\0${cwd}`, () => {
+    try {
+      const files = String(execFileSync('git', ['ls-files', '-o', '--exclude-standard', '-z'], {
+        cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 1500, maxBuffer: 4 * 1024 * 1024,
+      })).split('\0').filter((p) => p && !fingerprintExcluded(p) && !UNTRACKED_NOT_WORK.test(p)).sort();
+      if (files.length > UNTRACKED_MAX) return null;
+      const hash = crypto.createHash('sha256');
+      for (const p of files) {
+        let st = null;
+        try { st = fsSync.lstatSync(path.join(cwd, p)); } catch { /* gone meanwhile */ }
+        if (st) hash.update(`${p}\0${st.size}\0${st.mtimeMs}\0`);
+      }
+      return hash.digest('hex').slice(0, 16);
+    } catch { return null; }
+  });
+}
+
+// What the checkout looks like when a request starts. The router stores it with the new task, so the FIRST shell
+// command of that task can be credited with the files it wrote (otherwise it would only seed the comparison).
+export function captureWorkspaceBaseline(cwd) {
+  const fp = workspaceFingerprint(cwd);
+  return fp ? { fp, untracked: untrackedFingerprint(cwd) } : null;
+}
+
 // Verification currency excludes UKit's mutable receipts/router state and the living
 // bookkeeping docs (never test inputs; the project rules REQUIRE agents to update them after
 // work, so counting them made every wrap-up edit invalidate a still-valid verdict). Source,
@@ -2179,6 +2210,7 @@ function carriedEvidenceLedger(fresh, current) {
     // Workspace baseline for Bash-mutation attribution: same-prompt re-keys keep it (the router
     // re-keys on every tool call); a different prompt returns `fresh` above and re-seeds.
     workspaceFp: current.workspaceFp || fresh.workspaceFp || null,
+    workspaceUntracked: current.workspaceUntracked || fresh.workspaceUntracked || null,
     workspaceFps: { ...(current.workspaceFps || {}), ...(fresh.workspaceFps || {}) },
     inferredWrite: fresh.inferredWrite === true || current.inferredWrite === true,
     directWrite: fresh.directWrite === true || current.directWrite === true,
@@ -2345,6 +2377,8 @@ function freshLedger(payload, routeState, harness) {
     verificationSucceeded: false,
     verificationFailed: false,
     receipts: [],
+    ...(routeState?.workspaceBaseline?.fp && routeState.workspaceBaseline.taskInstanceId === routeState.taskInstanceId
+      ? { workspaceFp: routeState.workspaceBaseline.fp, workspaceUntracked: routeState.workspaceBaseline.untracked || null } : {}),
     receiptSequence: 0,
     operationBank: {},
     blocker: null,
@@ -2538,7 +2572,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceUntracked', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -3244,7 +3278,9 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
     const prior = rootKey ? ledger?.workspaceFps?.[rootKey] || null : ledger?.workspaceFp || null;
     base = rootKey
       ? { ...ledger, workspaceFps: { ...(ledger?.workspaceFps || {}), [rootKey]: fp } }
-      : { ...ledger, workspaceFp: fp };
+      : { ...ledger, workspaceFp: fp, workspaceUntracked: receipt.workspaceUntracked || ledger?.workspaceUntracked || null };
+    const newFiles = Boolean(!rootKey && receipt.workspaceUntracked && ledger?.workspaceUntracked
+      && receipt.workspaceUntracked !== ledger.workspaceUntracked);
     if (rootKey) {
       const keys = Object.keys(base.workspaceFps);
       for (const key of keys.slice(0, Math.max(0, keys.length - 8))) delete base.workspaceFps[key];
@@ -3253,7 +3289,7 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
     // than this session's ledger (never a historical commit, never a read-only command).
     const firstSeenNewCommit = Boolean(rootKey && !prior && receipt.workspaceHeadTs > 0
       && ledger?.startedAt > 0 && receipt.workspaceHeadTs >= Math.floor(ledger.startedAt / 1000) * 1000); // %ct has 1 s resolution
-    if ((firstSeenNewCommit || (prior && prior !== fp)) && receipt.kind === 'workspace' && receipt.toolName === 'Bash' && receipt.success === true && receipt.bashReadOnly !== true) {
+    if ((firstSeenNewCommit || newFiles || (prior && prior !== fp)) && receipt.kind === 'workspace' && receipt.toolName === 'Bash' && receipt.success === true && receipt.bashReadOnly !== true) {
       const applied = applyReceiptCore(base, {
         ts: receipt.ts,
         kind: 'write',
@@ -3261,7 +3297,7 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
         toolUseId: receipt.toolUseId,
         success: true,
         exitCode: receipt.exitCode,
-        file: `bash-workspace:${fp}`,
+        file: `bash-workspace:${fp}${newFiles ? `:${receipt.workspaceUntracked}` : ''}`,
         detail: 'bash-workspace-delta',
         ...(receipt.agentId ? { agentId: receipt.agentId, agentType: receipt.agentType } : {}),
       }, options);
@@ -4265,7 +4301,10 @@ export async function recordExecutionReceipt({
   if (workspaceFp) {
     // A background completion is judged against the tree that was tested at LAUNCH, never today's tree.
     receipt.workspaceFp = bgCompletion && !bgCompletion.rejected && bgCompletion.workspaceFp ? bgCompletion.workspaceFp : workspaceFp;
-    if (workspaceRoot !== projectRoot) {
+    if (workspaceRoot === projectRoot) {
+      const untracked = untrackedFingerprint(projectRoot);
+      if (untracked) receipt.workspaceUntracked = untracked;
+    } else {
       receipt.workspaceRoot = workspaceRoot;
       const ct = Number(gitOutput(['log', '-1', '--format=%ct'], workspaceRoot));
       if (Number.isFinite(ct) && ct > 0) receipt.workspaceHeadTs = ct * 1000;

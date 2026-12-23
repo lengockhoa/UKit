@@ -27,7 +27,7 @@ export { buildTierLane, classifyModelTier, resolveMainTier };
 import { detectUnicGateway } from './unic-gateway.mjs';
 import { withAsyncLock } from '../runtime/async-lock.mjs';
 import { recordDispatchFromAudit } from '../runtime/dispatch-record.mjs';
-import { appendDecisionReceipt, recordLedgerEvent, rotateAppendLogSync } from '../runtime/execution-ledger.mjs';
+import { appendDecisionReceipt, captureWorkspaceBaseline, recordLedgerEvent, rotateAppendLogSync } from '../runtime/execution-ledger.mjs';
 import {
   RESUMABLE_RUN_SCHEMA_VERSION,
   readResumableRun,
@@ -6830,6 +6830,16 @@ export async function persistSharedRouteState(filePath, state, { expectedRouteBy
     // This is a persistence revision, not handoff ownership or generation.
     // Stamp every publication so an A → B → A route cannot recreate its old bytes.
     const published = sidecar ? { ...state, routePersistenceRevision: crypto.randomUUID() } : state;
+    // One look at the checkout per new task, kept by every later publication of that task.
+    if (sidecar && state.taskInstanceId) {
+      let kept = null;
+      try { kept = current === null ? null : JSON.parse(current)?.workspaceBaseline; } catch { /* unreadable: look again */ }
+      if (kept?.taskInstanceId !== state.taskInstanceId) {
+        const seen = captureWorkspaceBaseline(root);
+        kept = seen ? { ...seen, taskInstanceId: state.taskInstanceId } : null;
+      }
+      if (kept) published.workspaceBaseline = kept; else delete published.workspaceBaseline;
+    }
     // The pending marker is the only record of this session while the publication is in flight, so it must carry
     // the owner STOP. A standing STOP on the committed sidecar survives an interrupted publication unless the new
     // publication itself carries a control. Fail-closed: a stranded marker keeps the STOP, never drops it.
