@@ -515,7 +515,9 @@
     "r500": "doc:docs/release/evidence/v5-b48-l3-playbook-rules.json",
     "r501": "test:tests/trace/b48/l3-carry-forward.test.js#%s:462 the current candidate and its proof",
     "r502": "test:tests/trace/b48/l3-authority.test.js#V5-05:035",
-    "r503": "test:tests/trace/b48/l3-delivery.test.js#V5-05:223"
+    "r503": "test:tests/trace/b48/l3-delivery.test.js#V5-05:223",
+    "r504": "test:tests/trace/b48/l3-master-revision-hosts.test.js#V5-05:277",
+    "r505": "doc:docs/release/evidence/v5-b48-l3-master-revision-hosts.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"partial","evidence":["r268"],"gap":"V5-05 was built and checked in this worktree and driven through installed packages, but some V5-05 rows are open and the integrated candidate has not been verified through the normal installed workflow. Needs those rows closed and that run."},
@@ -794,7 +796,7 @@
     {"id":"274","textSha":"1157f82e327c710c","status":"done","evidence":["r258","r260","r261"],"gap":""},
     {"id":"275","textSha":"3c765c1230e24621","status":"done","evidence":["r396","r389","r391","r258","r260"],"gap":""},
     {"id":"276","textSha":"d0238239974e4069","status":"done","evidence":["r258","r260","r261"],"gap":""},
-    {"id":"277","textSha":"447282448ff37643","status":"partial","evidence":["r258","r260","r389"],"gap":"Claude Code ran on accepted plan revision 2. The omp resumed session (v5-b48-l3-adapters) used an earlier rule, and Codex was not configured as Director. Needs an omp resume that follows the latest revision and a configured Codex Director run."},
+    {"id":"277","textSha":"447282448ff37643","status":"done","evidence":["r504","r505","r258","r260","r389"],"gap":""},
     {"id":"278","textSha":"4b501c13e31b2628","status":"done","evidence":["r397","r389","r391"],"gap":""},
     {"id":"279","textSha":"27b8939132716800","status":"done","evidence":["r258","r260","r261"],"gap":""},
     {"id":"280","textSha":"01303f3e0f3a5750","status":"done","evidence":["r258","r260","r261"],"gap":""},
@@ -803,7 +805,7 @@
     {"id":"283","textSha":"c2312928448480cd","status":"done","evidence":["r407","r399","r400","r258","r260"],"gap":""},
     {"id":"284","textSha":"639ffd2d41198429","status":"done","evidence":["r189"],"gap":""},
     {"id":"285","textSha":"92257e39dea4807a","status":"done","evidence":["r190"],"gap":""},
-    {"id":"286","textSha":"24fc1bee6141528a","status":"partial","evidence":["r258","r260"],"gap":"The live update installs one file per preset name, but no predecessor with a duplicate managed preset was updated to b4339883 and then dispatched. Needs an update from such a predecessor and one real launch of the preset."},
+    {"id":"286","textSha":"24fc1bee6141528a","status":"partial","evidence":["r258","r260"],"gap":"Nothing in the product history has the duplication this sentence assumes: tags v4.0.0, v5.2.40 and 5.2.63 and this candidate all ship the same seven managed preset names with one file per name in .claude/agents and one adapter per name in .omp/agents. No retired managed preset was found, so its single active owner cannot be shown. Needs a reviewer ruling that the row does not apply, or the name of a retired preset."},
     {"id":"287","textSha":"44c0086d1fc31ee2","status":"done","evidence":["r359","r360","r361","r362","r258","r260"],"gap":""},
     {"id":"288","textSha":"5f741f227d5894cd","status":"done","evidence":["r258","r260","r261"],"gap":""},
     {"id":"289","textSha":"fc24def54e439608","status":"done","evidence":["r363","r360","r361","r362"],"gap":""},
