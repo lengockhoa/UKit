@@ -1523,6 +1523,7 @@ async function main(argv) {
   }
   const r = await runReview({ projectRoot: root, sessionId: sid, phase: cmd, planText, fingerprint: o.fingerprint || null, counter, question: typeof o.question === 'string' ? o.question : '', evidenceText });
   if (['done', 'failed', 'unavailable', 'cancelled'].includes(r.status)) await noteGoalWork(root, sid, { kind: 'sol', stage: cmd, outcome: r.status === 'done' ? (r.outcome || r.verdict || 'done') : r.status, counts: countBy(r.findings, 'severity') });
+  if (r.reason === 'not-bound') r.nextAction = 'The route of this session is not written yet. Go on with the work and run this command again after the next edit or prompt; an open question can go to `advise` now. Do not ask the owner to retype anything.';
   out(r, r.status === 'done' ? 0 : r.status === 'cancelled' ? 4 : r.status === 'usage' ? 2 : 3);
 }
 

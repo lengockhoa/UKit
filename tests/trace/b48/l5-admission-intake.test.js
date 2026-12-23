@@ -26,6 +26,11 @@ describe('V5-01 installed admission of an owner master', () => {
     expect(f.closure).toMatchObject({ exit: 1, verdict: 'not-closable', missionId: f.mission });
   });
 
+  it('V5-01:053 the diagnostic of the admitted prompt points at the one journal record its session produced', () => {
+    const d = JSON.parse(f.promptDetail); expect(f.record).toMatchObject({ promptId: 'P-1', sessionKey: 'owner-1', engine: 'claude' });
+    expect(d).toMatchObject({ id: f.record.promptId, origin: f.record.origin, observed: { boundary: 'mission-capture', engine: f.record.engine, receivedSha256: f.record.textSha256 } }); expect(d.requirements.map((r) => r.id ?? r)).toEqual(f.reqs.map((r) => r.id));
+  });
+
   it('V5-01:261 a fresh session retrieves the original by its identity; an altered copy is named as altered and not passed off as the original', () => {
     expect(f.raw.fresh).toMatchObject({ exit: 0, sha: sha(PROMPT), mission: f.mission });
     expect(f.tampered.file).toBe('journal.jsonl'); expect(f.tampered.exit).toBe(1); expect(f.tampered.sha).not.toBe(sha(PROMPT)); expect(f.tampered.note).toContain('no longer matches the hash taken when it was captured');
@@ -55,6 +60,11 @@ describe('V5-01 installed admission of an owner master', () => {
     expect(f.partial.before).toEqual([{ ref: 'docs-in/rules.md', status: 'missing', promptId: 'P-1', by: null }]);
     expect(f.partial.closure.materials).toEqual([{ ref: 'docs-in/rules.md', promptId: 'P-1', reason: 'ENOENT' }]); expect(f.partial.closure.items.join('\n')).toContain('missing material docs-in/rules.md (referenced by P-1');
     expect(f.partial.after).toEqual([{ ref: 'docs-in/rules.md', status: 'available', promptId: 'P-1', by: 'P-3' }]); expect(f.partial.reqs.map((r) => r.text)).toContain('The parser must accept an empty line');
+  });
+
+  it('V5-01:114 the missing and the later available file are linked to the journal records of the prompts that named and supplied it', () => {
+    const by = (id) => f.partial.journal.find((r) => r.promptId === id); const named = by(f.partial.closure.materials[0].promptId); const supplied = by(f.partial.after[0].by);
+    expect(named).toEqual({ promptId: 'P-1', missionId: f.partial.mission, session: 'owner-1', engine: 'claude', sha: sha('/ukit:sol-review Implement the parser as described in the attached appendix docs-in/rules.md and add tests.') }); expect(supplied).toMatchObject({ missionId: f.partial.mission, session: 'owner-1', engine: 'claude', sha: sha('The parser must accept an empty line.\n') });
   });
 
   it('V5-01:021 V5-01:422 a bare "go on" of a new session orders nothing new, so the appendix rule stays one requirement', () => {
