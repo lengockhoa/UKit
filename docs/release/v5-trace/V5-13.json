@@ -636,7 +636,12 @@
     "r654": "test:tests/trace/b48/l4-lean-journey.test.js#V5-13:441 V5-15:441 V5-15:002 one task goes from the prompt to a closed goal through the installed commands, by the shortest path that holds, and touches only its own file",
     "r655": "test:tests/trace/b48/l4-lean-live.test.js#V5-13:259 the real use of the duplicate was found before it was removed, and the live record is not a replay",
     "r656": "test:tests/trace/b48/l4-lean-live.test.js#V5-13:388 the update left no stale copy in the project in use, observed before and after a real session",
-    "r657": "test:tests/trace/b48/l4-lean-live.test.js#V5-13:434 one owner is reused, the duplicate is gone and the answers are the same, live and in the labelled replay"
+    "r657": "test:tests/trace/b48/l4-lean-live.test.js#V5-13:434 one owner is reused, the duplicate is gone and the answers are the same, live and in the labelled replay",
+    "r658": "test:tests/trace/b48/l4-native-scope.test.js#V5-13:162 the whole cold command was profiled first; the largest remaining cost was a JavaScript loop, so nothing more was moved to native code",
+    "r659": "test:tests/trace/b48/l4-native-scope.test.js#V5-13:162 V5-15:208 after the correction the stored index is the same and the profile no longer names that loop; what the time shows is recomputed from alternating whole commands",
+    "r660": "test:tests/trace/b48/l4-native-scope.test.js#V5-13:162 the decision can go the other way, and the shares count a recursive function once",
+    "r661": "test:tests/trace/b48/l4-tests-map.test.js#V5-13:162 each source file gets its own tests, the closest name first, and none when there is none",
+    "r662": "test:tests/trace/b48/l4-tests-map.test.js#V5-13:162 a test that is added later appears for its own source only"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -800,7 +805,7 @@
     {"id":"159","textSha":"e32a3a108daaa197","status":"done","evidence":["r525","r252"],"gap":""},
     {"id":"160","textSha":"053f18ed0b2411d9","status":"done","evidence":["r496","r252"],"gap":""},
     {"id":"161","textSha":"48f9c95fb2da4c35","status":"done","evidence":["r275","r273"],"gap":""},
-    {"id":"162","textSha":"22c82e817008a41d","status":"partial","evidence":["r276","r273"],"gap":"Strict re-audit (b48) reopened: An authentic end-to-end index-refresh profile dated before the native substitution, naming the measured bottleneck."},
+    {"id":"162","textSha":"22c82e817008a41d","status":"done","evidence":["r658","r659","r660","r661","r662","r276","r273"],"gap":""},
     {"id":"163","textSha":"9f2b48143d73ffd1","status":"done","evidence":["r90"],"gap":""},
     {"id":"164","textSha":"da754e7989acf885","status":"done","evidence":["r626","r252"],"gap":""},
     {"id":"165","textSha":"1d2958014f029616","status":"done","evidence":["r277","r273"],"gap":""},
