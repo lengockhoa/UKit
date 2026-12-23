@@ -1,0 +1,24 @@
+{
+  "schema": "ukit-release-review-receipt/1",
+  "version": "5.2.83",
+  "candidate": "2af36d28098bf78ad21c03a3012f7e52d61574666cbad0ff8ea9721c739252e3",
+  "verdict": "APPROVED",
+  "reviewer": {
+    "model": "claude-sonnet-5-5",
+    "executorModel": "unic-opus"
+  },
+  "reviewedAt": "2026-12-20T17:12:40.180Z",
+  "findings": {
+    "required": []
+  },
+  "evidence": {
+    "transcript": "<release-storage>/review-5.2.83.md",
+    "transcriptSha256": "8323b807b040c79bfc675cf8cfd17568ec804b89bc3dc97727b28fa6e6c00a8b",
+    "reviewSession": {
+      "host": "claude-code",
+      "transcript": "<host-sessions>/75d833b3-b78a-4d9e-8e54-dd9a622aa600/subagents/agent-a6ef79f11478759e8.jsonl",
+      "messageUuid": "6284588b-8a7a-494c-a414-41368bdf576e",
+      "contentSha256": "8323b807b040c79bfc675cf8cfd17568ec804b89bc3dc97727b28fa6e6c00a8b"
+    }
+  }
+}

@@ -136,7 +136,8 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
 
     const reqs = b.activeReqIds.slice(0, 12).map((id) => g.state.reqs[id]).filter(Boolean);
     if (reqs.length) {
-      L.push(`ACTIVE REQUIREMENTS (${b.activeReqIds.length}${b.activeReqIds.length > 12 ? ', showing 12' : ''}):`);
+      const total = b.activeReqCount ?? b.activeReqIds.length; // the id list is capped; a long master has more (V5-01)
+      L.push(`ACTIVE REQUIREMENTS (${total}${total > 12 ? `, showing 12; the full text: ukit mission raw ${reqs.at(-1).promptId}` : ''}):`);
       for (const r of reqs) L.push(`- ${r.id} (${r.promptId}) [${r.status}] ${clip(r.text, 140)}`);
     }
     const sup = Object.values(g.state.reqs).filter((r) => r.status === 'superseded').slice(0, 5);

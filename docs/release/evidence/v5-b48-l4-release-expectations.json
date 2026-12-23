@@ -1,0 +1,23 @@
+{
+  "purpose": "Expected outcome of every release drive in tests/trace/b48/l4-release-guard.test.js and l4-staged-release.test.js, written and committed before the first run of those drives.",
+  "recordedAt": "2026-12-22",
+  "guard": {
+    "valid": { "status": 0, "says": "PASS", "decision": true },
+    "noEvidence": { "status": 2, "says": "npm publish stays blocked until", "decision": false },
+    "noReview": { "status": 1, "says": "independent review evidence is mandatory", "decision": false },
+    "changesRequested": { "status": 1, "says": "must be exactly APPROVED", "decision": false },
+    "reviewOfOtherCandidate": { "status": 1, "says": "receipt fingerprint drift", "decision": false },
+    "reviewOfOtherVersion": { "status": 1, "says": "candidate identity mismatch", "decision": false },
+    "reviewFromOtherProject": { "status": 1, "says": "neither the publishing repo nor a linked worktree", "decision": false },
+    "selfReview": { "status": 1, "says": "self-review is not an independent review", "decision": false },
+    "mainSessionReview": { "status": 1, "says": "review is not independent", "decision": false },
+    "verifierFailed": { "status": 1, "says": "not 'passed'", "decision": false },
+    "candidateChanged": { "status": 1, "says": "candidate drift", "decision": false }
+  },
+  "staged": {
+    "lostAcknowledgment": { "status": 0, "publishes": 1, "ledger": "usable" },
+    "refusedPublish": { "status": 1, "publishes": 1, "ledger": "failed" },
+    "otherBytesOnRegistry": { "status": 1, "publishes": 0, "ledger": "failed" },
+    "concurrentRuns": { "publishes": 1, "ledger": "usable" }
+  }
+}

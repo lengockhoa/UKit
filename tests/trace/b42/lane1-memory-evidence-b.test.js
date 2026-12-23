@@ -44,18 +44,16 @@ it(title('417', SENTENCES['417'], 'driven: installed-consumer caller/artifact-ve
   assert.equal(ver.stdout.trim(), `ukit ${PKG_VERSION}`);
   assert.equal(installJson.version, PKG_VERSION);
 
-  // Artifact version binding: the consumer's served runtime mirrors are byte-identical to BOTH
-  // shipped copies of this revision (dev runtime + template_project), so the diagnosis lane the
+  // Artifact version binding: the consumer's served runtime mirrors are byte-identical to
+  // the tracked shipped source of this revision (template_project), so the diagnosis lane the
   // consumer runs IS this worktree's code.
   const mirrorRels = ['.claude/ukit/runtime/memory-recall.mjs', '.claude/ukit/runtime/memory-validity.mjs'];
   const mirrorSha = {};
   for (const rel of mirrorRels) {
     const consumer = sha256File(path.join(c.root, rel));
-    const dev = sha256File(path.join(ROOT, rel));
     const shipped = sha256File(path.join(ROOT, 'template_project', rel));
-    assert.equal(consumer, dev, `${rel} consumer mirror must match the dev runtime byte-for-byte`);
     assert.equal(consumer, shipped, `${rel} consumer mirror must match template_project byte-for-byte`);
-    mirrorSha[rel] = { consumer, dev, shipped, identical: true };
+    mirrorSha[rel] = { consumer, shipped, identical: true };
   }
 
   // The diagnosis lane itself, driven in the installed consumer with sensitive fixture data planted
@@ -412,7 +410,7 @@ it(title('429', SENTENCES['429'], 'driven: real CLI user retrieval on the accept
 
   // Compatible source/artifact scope: the consumer serves THIS revision's runtime, byte-identical.
   const rel = '.claude/ukit/runtime/memory-recall.mjs';
-  const identical = sha256File(path.join(c.root, rel)) === sha256File(path.join(ROOT, rel));
+  const identical = sha256File(path.join(c.root, rel)) === sha256File(path.join(ROOT, 'template_project', rel));
   assert.equal(identical, true, 'the consumer runtime mirror must be byte-identical to this revision');
   const store = JSON.parse(fs.readFileSync(path.join(c.root, '.ukit', 'storage', 'memory', 'v2', 'records.json'), 'utf8'));
   assert.equal(store.schemaVersion, 2);

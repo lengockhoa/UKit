@@ -1,0 +1,49 @@
+{
+  "schema": "ukit-release-publish-decision/1",
+  "package": "@ngockhoale/ukit",
+  "version": "5.2.54",
+  "candidate": "ec049163b1f4afd4b82cfeb03b483ba03c212acdb6cc481a6d2194df0660ad6a",
+  "dryRun": false,
+  "channel": "latest",
+  "effect": "npm publish",
+  "source": {
+    "gitHead": "0309eadf26d78987741b82134cd1fa89c0295746",
+    "tags": [
+      "v5.2.54"
+    ]
+  },
+  "verified": {
+    "result": "passed",
+    "exitCode": 0,
+    "candidate": "ec049163b1f4afd4b82cfeb03b483ba03c212acdb6cc481a6d2194df0660ad6a",
+    "finishedAt": "2026-12-14T04:55:05.902Z",
+    "phases": 15,
+    "resultSha256": "46b6e49b11eee1e9201347b3634f1f8ef634e2c9aefe42c058b2a2d947deca22"
+  },
+  "review": {
+    "verdict": "APPROVED",
+    "reviewedAt": "2026-12-14T04:43:18.666Z",
+    "reviewer": {
+      "model": "claude-opus-5-5",
+      "executorModel": "Claude Fable 5"
+    },
+    "fallback": null,
+    "requiredFindings": [],
+    "transcript": "<release-storage>/review-5.2.54.md",
+    "transcriptSha256": "a8d47f1e885bf2e623a6c85758cc137dcb099e35bf85b70b9a7e211241be41c7",
+    "receiptSha256": "54bf71d5bdbe349e6dddf36d5905f71e3d7de5c16475df2fc880d4119bed6aa9",
+    "nativeReviewMessage": {
+      "host": "claude-code",
+      "transcript": "<host-sessions>/573997f4-a661-4c28-a1b9-4e74a3995ea5/subagents/agent-a20c74ec7ed2e4554.jsonl",
+      "messageUuid": "f6192067-45a9-4deb-bd58-0b1c46d04f96",
+      "layout": "subagent",
+      "sessionId": "573997f4-a661-4c28-a1b9-4e74a3995ea5",
+      "agentId": "a20c74ec7ed2e4554",
+      "timestamp": "2026-12-14T04:43:18.666Z",
+      "observedModel": "claude-opus-5-5",
+      "contentSha256": "a8d47f1e885bf2e623a6c85758cc137dcb099e35bf85b70b9a7e211241be41c7"
+    }
+  },
+  "decidedAt": "2026-12-14T04:56:17.254Z",
+  "guard": "scripts/release/publish-guard-core.mjs"
+}

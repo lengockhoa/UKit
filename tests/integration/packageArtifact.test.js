@@ -621,8 +621,13 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/e2e/v5-director-playbook-itemmap.json',
     // maintainer-only installed-project evidence harnesses (V5 S23-S36 records; isolated HOME, loopback registry)
     '!scripts/e2e/v5-*-installed.mjs',
+    // maintainer-only V5-11/V5-17/V5-19 journeys and the temporary world they share; no shipped file imports them
+    '!scripts/e2e/v5-*-journey.mjs',
+    '!scripts/e2e/lib/update-world.mjs',
     // maintainer-only predecessor->candidate migration check (V5-11; loopback registry, isolated HOME)
     '!scripts/release/migration-check.mjs',
+    // maintainer-only: reads the repo ledger (docs/release/v5-trace), which never ships; no shipped file names it
+    '!scripts/release/delivery-scope-determination.mjs',
     // batch-31 owner-report renderer: renders docs/release/v5-owner-summary-vi.md from committed
     // proof — a maintainer release artifact (the rendered docs ship, the renderer does not).
     // No shipped src/bin/runtime import; driven by repo tests (tests/trace/b31/vi-*) and the

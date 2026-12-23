@@ -1,0 +1,204 @@
+{
+ "purpose": "How the memory slice was worked: which failure was reproduced on the published release, which files own the stored records and the index, what was chosen on which measurement and what is still open. tests/trace/b48/l4-memory-journey*.test.js check each statement against the source tree, the capture and a new drive.",
+ "recordedAt": "2026-12-22",
+ "acceptance": [
+  {
+   "item": "V5-17:123",
+   "textSha": "539fbe10c75f615d",
+   "expectation": "ownership.projectForgetOfUserRecord"
+  },
+  {
+   "item": "V5-17:261",
+   "textSha": "e84220db94d92377",
+   "expectation": "identity.movedOriginal"
+  },
+  {
+   "item": "V5-17:281",
+   "textSha": "77216cb2a3f954e9",
+   "expectation": "precedence.ownerNote"
+  },
+  {
+   "item": "V5-17:289",
+   "textSha": "d4abc5580ec8462d",
+   "expectation": "precedence.correctedNote"
+  },
+  {
+   "item": "V5-17:301",
+   "textSha": "954a19583cf4ddae",
+   "expectation": "live.claim"
+  },
+  {
+   "item": "V5-17:304",
+   "textSha": "6e2e448e688a6030",
+   "expectation": "live.worker"
+  },
+  {
+   "item": "V5-17:306",
+   "textSha": "25974f082d9e77fb",
+   "expectation": "perf.claim"
+  },
+  {
+   "item": "V5-17:341",
+   "textSha": "992644969a8ae990",
+   "expectation": "perf.claim"
+  },
+  {
+   "item": "V5-17:344",
+   "textSha": "0f4f3336b9451a90",
+   "expectation": "perf.claim"
+  },
+  {
+   "item": "V5-17:360",
+   "textSha": "36cbd371eb039110",
+   "expectation": "gate.afterMemoryChange"
+  },
+  {
+   "item": "V5-17:362",
+   "textSha": "e5dba833e572286c",
+   "expectation": "recovery.afterCompact"
+  },
+  {
+   "item": "V5-17:376",
+   "textSha": "ce0c75911770dbff",
+   "expectation": "recovery.writes"
+  },
+  {
+   "item": "V5-17:433",
+   "textSha": "a680f6e7dc3b1507",
+   "expectation": "gate.typedClaim"
+  }
+ ],
+ "expectations": {
+  "file": "docs/release/evidence/v5-b48-l4-memory-expectations.json",
+  "sha256": "7c1f2015c5e9b503cfcfd5f1430a4f1ec081f5e991d386fdfaa8944cd63cd8e9"
+ },
+ "coverage": {
+  "A28": {
+   "meaning": "project memory: owner, project scope, precedence, forgetting",
+   "requirements": [
+    "V5-17:261",
+    "V5-17:123",
+    "V5-17:281"
+   ],
+   "scenarios": [
+    "identity",
+    "ownership",
+    "precedence"
+   ]
+  },
+  "A02": {
+   "meaning": "an active task survives compaction",
+   "requirements": [
+    "V5-17:362"
+   ],
+   "scenarios": [
+    "recovery"
+   ]
+  }
+ },
+ "reproduced": {
+  "on": "5.2.83",
+  "capture": "precedence.previous",
+  "failure": "the owner wrote cluster-green in docs/MEMORY.md and named the record as superseded; recall and search still answered the retired cluster-blue, and after the note was corrected to cluster-teal the task route still showed cluster-green"
+ },
+ "owners": {
+  "primary": {
+   "file": ".ukit/storage/memory/v2/records.json",
+   "writtenBy": [
+    "src/core/memory/storeV2.js"
+   ],
+   "command": "ukit memory approve"
+  },
+  "index": {
+   "file": ".ukit/storage/memory/bm25-index.json",
+   "writtenBy": [
+    "src/core/memory/bm25Cache.js"
+   ],
+   "command": "ukit memory search"
+  },
+  "ownerNotes": "docs/MEMORY.md",
+  "userStore": "<HOME>/.ukit",
+  "taskState": ".ukit/storage/mission",
+  "controller": "the owner approves, forgets and purges by command; a session that was stopped starts no worker"
+ },
+ "indexContract": {
+  "trigger": "a lookup (`ukit memory search` or `recall`) on a store that has records",
+  "input": "the query text and records.json, bound by its content fingerprint and the format number",
+  "returns": "the ranked records; the same list with the index absent, damaged, unwritable or switched off",
+  "sideEffects": [
+   ".ukit/storage/memory/bm25-index.json",
+   ".ukit/storage/memory/v2/anchors.json"
+  ],
+  "sideEffectNote": "anchors.json holds the source version seen at the first lookup of a record that names a file; both files are derived and a second lookup writes neither",
+  "inapplicable": {
+   "case": "a query made only of words the ranking ignores (\"the of\")",
+   "condition": "no term is left to look up, so neither a warm nor a cold index can give an answer",
+   "answer": "[UKit] No memory matches found."
+  }
+ },
+ "choices": [
+  {
+   "id": "saved term index",
+   "against": "counting every term of every record at each lookup (UKIT_MEMORY_BM25_CACHE=0)",
+   "capture": "perf.sizes.10000.modes",
+   "gain": "warm index 810 ms CPU and 144 MB against 950 ms and 151 MB without it; same answer"
+  },
+  {
+   "id": "packed term index",
+   "against": "the index of 5.2.83",
+   "capture": "perf.sizes.10000.modes",
+   "gain": "peak memory of the first lookup 157 MB against 237 MB, CPU 990 ms against 1120 ms, index 26 percent smaller; same answer",
+   "noGain": "the warm lookup costs the same CPU as on 5.2.83, and on 200 records the candidate uses 3 to 5 MB more"
+  },
+  {
+   "id": "no identity cache",
+   "against": "keeping the resolved project identity between processes",
+   "capture": "identity.cacheQuestion",
+   "gain": "none worth it: one resolution is 0.4 ms of a 292 ms recall"
+  },
+  {
+   "id": "owner note retires a record by its id",
+   "against": "5.2.83, where the note and the record both answered",
+   "capture": "precedence.cost",
+   "gain": "correct answer; 210 ms against 220 ms CPU is inside the spread, no speed gain is claimed"
+  }
+ ],
+ "measured": {
+  "liveReuse": {
+   "pairs": 3,
+   "claim": "medians with the approved record: 3 calls instead of 5, 2 tools instead of 4, 98 thousand summed context tokens instead of 164 thousand; in the first of the three pairs the run with the record was the more expensive one"
+  },
+  "worker": {
+   "claim": "a delegated search kept 12 thousand tokens in the worker, but the main session peaked at 34.6 thousand against 34.0 thousand without delegation, so no context saving is claimed"
+  },
+  "recovery": {
+   "claim": "one compact and restart cycle takes about 1.2 s (6 runs)"
+  }
+ },
+ "limits": {
+  "platform": "darwin-arm64",
+  "host": "Claude Code 2.1.332",
+  "machine": "10 cores shared with other work, load about 52: times are compared inside one interleaved run and never between runs",
+  "identity": "after a move, and until `ukit install` runs in the new place, a byte copy whose original is gone is still answered as the moved project; a move to another volume changes the inode",
+  "open": [
+   "other platforms",
+   "Codex and omp model sessions for the live reuse comparison",
+   "expiry by validUntil through the installed command: both fixture records were rejected as invalid, so the capture says nothing about it",
+   "a source edit that is not committed is not marked as changed"
+  ],
+  "unmeasured": [
+   {
+    "what": "warm and cold lookup on Windows and Linux",
+    "prerequisite": "a runner of that platform with the packed candidate"
+   },
+   {
+    "what": "live token use in Codex and omp",
+    "prerequisite": "an authenticated model session of that host in an isolated home"
+   }
+  ]
+ },
+ "followUp": {
+  "resume": "node scripts/e2e/v5-b48-memory-journey.mjs",
+  "prerequisite": "the exact candidate of the release has to run the journey again after the lanes are merged"
+ }
+}

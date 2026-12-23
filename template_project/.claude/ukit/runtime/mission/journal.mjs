@@ -141,7 +141,8 @@ export function readPromptText(projectRoot, missionId, recordOrId) {
     if (!p) return { text: null, complete: false };
     // V5-01 (265): a record belongs to ONE mission; a foreign record (or its digest) never reads this mission's files.
     if (p.missionId && p.missionId !== missionId) return { text: null, complete: false };
-    if (!p.truncated) return { text: p.text, complete: true };
+    // V5-01 (261): a text stored whole is checked against the hash taken at capture; a redacted one never had that hash.
+    if (!p.truncated) return { text: p.text, complete: !p.textSha256 || (p.redactions || []).length > 0 || crypto.createHash('sha256').update(String(p.text ?? '')).digest('hex') === p.textSha256 };
     if (p.fullRef && /^prompts\/P-\d+\.txt$/.test(p.fullRef)) {
       // A lost side file falls back to the inline prefix (also when looked up by id), never to text:null.
       let buf = null;

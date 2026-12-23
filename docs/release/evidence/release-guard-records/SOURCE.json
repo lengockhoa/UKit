@@ -1,0 +1,139 @@
+{
+  "purpose": "Release-guard decisions, staged-release ledgers and the 5.2.78 review receipt exactly as the shipped guard wrote them during the real releases; only machine paths are replaced by <release-storage> / <host-sessions>.",
+  "copiedAt": "2026-12-22",
+  "originalLocation": ".ukit/storage/release-guard and .ukit/storage/release of the release checkout (gitignored)",
+  "files": {
+    "publish-5.2.53.json": {
+      "originalSha256": "6ace5abb72e9929bde247af09ef5dc83115cefeae0865369efdb914fcb79e9fb",
+      "redacted": true
+    },
+    "publish-5.2.54.json": {
+      "originalSha256": "fbd0146751f52f5bbdf4cd2af6622375fc99a3460e9aaa5e0aff525c8b394079",
+      "redacted": true
+    },
+    "publish-5.2.55.json": {
+      "originalSha256": "f9e1c7f1008db80b53e9135285b66f8f895321460613882be31fa2541097ac4d",
+      "redacted": true
+    },
+    "publish-5.2.56.json": {
+      "originalSha256": "fda2b5f3fd21532995a46c342dc6840f933811e0e38624895a10acb12385f056",
+      "redacted": true
+    },
+    "publish-5.2.57.json": {
+      "originalSha256": "574d47081db4ff6d36b1979fb3d8c36b89b99ba0dc7a0a67be7ac8281e1b65ea",
+      "redacted": true
+    },
+    "publish-5.2.58.json": {
+      "originalSha256": "4e0c9c71bb5243c2305b5fbbd71271190aee5b0bb6d60b5c4ef1179dddbf66c8",
+      "redacted": true
+    },
+    "publish-5.2.59.json": {
+      "originalSha256": "a98b6c247e7faa7c3a27d69fa03304254b5aa4c896d2266ed1150a0c8c4cb054",
+      "redacted": true
+    },
+    "publish-5.2.60.json": {
+      "originalSha256": "e9fac82b2b83437108e0afb7d8766944b6f17e4c2965dd79665d0cfff25d3f47",
+      "redacted": true
+    },
+    "publish-5.2.61.json": {
+      "originalSha256": "a84c84dd10ea437dab1fbd3d85c3b99a1491f9cfb711ee2ad4ff2a4f7d39d7e3",
+      "redacted": true
+    },
+    "publish-5.2.62.json": {
+      "originalSha256": "49f2ac3cba296e52003802f0b2d9b0b468337bf44c61f6f566253019bc3e1e0f",
+      "redacted": true
+    },
+    "publish-5.2.63.json": {
+      "originalSha256": "a2c4dac22c1e810f773b0386746bda3385cf0707ff29ff5585de70ddab5db052",
+      "redacted": true
+    },
+    "publish-5.2.73.json": {
+      "originalSha256": "7be1a8468bbe5b8fa1a315eb5a206efe9eb8d6b398246ff9c453960b7261e240",
+      "redacted": true
+    },
+    "publish-5.2.75.json": {
+      "originalSha256": "7c3a94b87e12d71ad4ea969da53ef9319a87bc83640fcc61d01e6ec59e5098ab",
+      "redacted": true
+    },
+    "publish-5.2.77.json": {
+      "originalSha256": "24cfbbc413151d3365d6bf5cdbfef481e4ae7acf2c7707d168f62aa60ff690d2",
+      "redacted": true
+    },
+    "publish-5.2.78.json": {
+      "originalSha256": "2406f93402e4659316fbb9f234872f7ff2654a995b2150573024ab19feab98e7",
+      "redacted": true
+    },
+    "publish-5.2.79.json": {
+      "originalSha256": "bbc570ecca34ffd485ebfc12c20e25ce7fd9a0c09a07713ad4caa6f38dcb68ae",
+      "redacted": true
+    },
+    "publish-5.2.80.json": {
+      "originalSha256": "e766100609c7a727dda0d391533bf2c06c8f37ce4b9c624ec316e9eab6e65de3",
+      "redacted": true
+    },
+    "publish-5.2.81.json": {
+      "originalSha256": "470726872d4ae7ec52f4aa9431bd0e5c826028ea5ba5a84f803eb8edaa9a55d0",
+      "redacted": true
+    },
+    "publish-5.2.82.json": {
+      "originalSha256": "ea6a154a13ac8312d249d40bacd824373916c0f980e4d7d3f22eaed81d095b60",
+      "redacted": true
+    },
+    "publish-5.2.83.json": {
+      "originalSha256": "6ae2583f33c2a5e91544ea5dfeb6b617936537ca2aedb335c23719a1c4c54e07",
+      "redacted": true
+    },
+    "staged-5.2.57.json": {
+      "originalSha256": "c97fc279aeab60ef50c6c009bc39c6da8974bb59f2aabdfcba68e7819cca776e",
+      "redacted": false
+    },
+    "staged-5.2.58.json": {
+      "originalSha256": "d27de5ab17ebd498aa83b7ef86921975106bfce0102596ac07e44ddb082e1c15",
+      "redacted": false
+    },
+    "staged-5.2.59.json": {
+      "originalSha256": "a7e3071cd243a18213e6658d5c5b639128dcaed32545893e0454cfc7ddec5776",
+      "redacted": false
+    },
+    "staged-5.2.60.json": {
+      "originalSha256": "ca16421b29135d55f4b733de05e0081ae5375f644fb2c8f52cd0bf173a2e0d42",
+      "redacted": false
+    },
+    "staged-5.2.61.json": {
+      "originalSha256": "b5eee159d2bb8fae8aaf0e4746b884da811b0fac87c5d7c3d7a62e94a6da6a0c",
+      "redacted": false
+    },
+    "staged-5.2.62.json": {
+      "originalSha256": "37e5007c4625191b2b240ddbb5fa002453d1e1fe5c9a08a43213815734fe4806",
+      "redacted": false
+    },
+    "staged-5.2.63.json": {
+      "originalSha256": "5bf93c18d1f048dfac59212af4de92f2d0631e30a01ea2dd7c0ea50c013b5a6f",
+      "redacted": false
+    },
+    "review-5.2.78-transcript.txt": {
+      "originalSha256": "90fa336339782fcb7b78e7d89bce5b72896ecdb67e3941f2a43a4631d12d613e",
+      "redacted": false
+    },
+    "review-5.2.78.json": {
+      "originalSha256": "0357cdb5acf35baff6ed5cd1fcf7947ed21c2a9a89c97a2f8ea26c64a6c59998",
+      "redacted": true
+    },
+    "review-5.2.82.json": {
+      "originalSha256": "5a7f2e0cad347e1751762033e44b96577fbca042ebf8d02f871e139035fbe013",
+      "redacted": true
+    },
+    "review-5.2.82.md": {
+      "originalSha256": "d886f8f9839677abbd9b122bf417ce91e04ba2e39b3706fa24df13b0494d1331",
+      "redacted": false
+    },
+    "review-5.2.83.json": {
+      "originalSha256": "d81ff72cb2e2c10715376f7d15166c2eb1fb37bce87dc28e6977fc141fa8b4bf",
+      "redacted": true
+    },
+    "review-5.2.83.md": {
+      "originalSha256": "8323b807b040c79bfc675cf8cfd17568ec804b89bc3dc97727b28fa6e6c00a8b",
+      "redacted": false
+    }
+  }
+}

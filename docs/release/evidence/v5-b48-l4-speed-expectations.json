@@ -1,0 +1,79 @@
+{
+ "purpose": "Outcomes expected of scripts/e2e/v5-b48-speed-journey.mjs, written and committed before its first full run. tests/trace/b48/l4-speed-*.test.js compare the capture with this file. No faster version is predicted: every timing is reported as measured.",
+ "arms": {
+  "comparator": "npmjs 5.2.83",
+  "candidate": "npm pack of the committed tree",
+  "workload": "a disposable copy of UKit's own source with a fixed set of its own test files"
+ },
+ "suite": {
+  "levels": [
+   1,
+   4,
+   8
+  ],
+  "verdict": "PASS with the same case ids at every level and in both versions",
+  "brokenSource": "FAIL naming the same failing cases at every level",
+  "customSettings": "the owner's test-batches.json is the same bytes after an update and still decides the batch size",
+  "sampled": [
+   "wall",
+   "cpu",
+   "peak RSS of the process tree",
+   "swap before, during and after",
+   "processes started and when"
+  ]
+ },
+ "tasks": {
+  "count": 8,
+  "levels": [
+   1,
+   4,
+   8
+  ],
+  "sameOutcome": "every task passes its own test at every level",
+  "overlap": "never above the level",
+  "integrationReady": "only after the last of the eight tasks is verified",
+  "conflict": "the second task that edits the same line is refused, nothing of it lands, and it lands after being rebased",
+  "revalidation": "the whole suite passes on the integrated tree"
+ },
+ "loop": {
+  "leafEdit": "a strict subset of the suite is selected and passes",
+  "sharedEdit": "more test files than the leaf edit",
+  "docsEdit": "no test applies, distinct from a missing index",
+  "brokenEdit": "the selected tests fail",
+  "finalGate": "the whole suite passes after the scoped check"
+ },
+ "native": {
+  "sameIndex": "the native and the JavaScript backend write the same index",
+  "missingBinary": "falls back to JavaScript and names the reason",
+  "corruptBinary": "falls back to JavaScript and names the reason",
+  "restored": "the native backend is used again",
+  "materialFiles": "missing and over-cap files get the same answer from both"
+ },
+ "mission": {
+  "evidenceReadBack": "command, producer and result are read back from the mission record",
+  "closeWithoutEvidence": "refused",
+  "closeWithEvidence": "accepted",
+  "repeatedVerification": "counted as a duplicate",
+  "secondSession": "a fresh process gets the goal and the next action"
+ },
+ "delivery": {
+  "steps": [
+   "pack",
+   "install",
+   "project install",
+   "update from the comparator",
+   "consumer check"
+  ],
+  "settings": "the owner's settings and edits survive the update"
+ },
+ "live": {
+  "claim": "none in advance: dispatch-to-verified time is split into provider, tool and verification time and the largest segment is named",
+  "fix": "the real defect test passes afterwards on both versions, run by the harness and not by the model"
+ },
+ "ownerTurns": {
+  "task": "one request, then 'tiếp tục', then the same request again, all before any proof",
+  "5.2.83": "three requirements, so two verifications more than the request needs, and a later 'go on' leaves the closed goal open again",
+  "candidate": "one requirement, no extra verification, and a later 'go on' leaves it closed",
+  "writtenAfter": "a smoke run of the 5.2.83 behaviour; the candidate figures were set before the candidate ran"
+ }
+}

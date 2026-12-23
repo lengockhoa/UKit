@@ -161,7 +161,7 @@ export function printMissionHelp(log = console.log) {
   log('  checkpoint  write a semantic checkpoint now');
   log('  capture "<prompt>" | --master <file>  journal a prompt or master file (Codex has no hooks)');
   log('  handoff-context <file>  keep a textual handoff (a summary from another session/tool, file inside the project) as an unverified hypothesis with its source; never evidence');
-  log('  metrics [--all] [--json] | metrics --compare <a> <b> [--json]  continuation efficiency from the journal: turns to completion, idle gaps after terminal events, duplicate dispatches/verifications');
+  log('  metrics [--all] [--json] [--replay] | metrics --compare <a> <b> [--json]  continuation efficiency from the journal: turns to completion, idle gaps after terminal events, duplicate dispatches/verifications');
   log('  reply-check [--playbook <id>] --file <reply.md> | "<text>"  check a final reply against the playbook Reply contract (Codex: no hooks)');
   log('  reply-check --owner-report [--literals a,b] --file <report.md>  check the final owner report: delivery language, sections, exact literals, ledger counts, release claims');
   log('  close-check [--json] [--close]  reconcile the whole master; exit 0 only when closable; --close closes the goal (reason closure-verified) only then');
@@ -176,7 +176,7 @@ export function printMissionHelp(log = console.log) {
   log('  job status | job reconcile  liveness by pid+start time (alive|dead|reused|unknown); reconcile settles dead/reused jobs as failed');
   log('  worktree claim <path> | status [--json] | cleanup [--dry-run] [--json]   claim/report this session\'s worktrees; cleanup removes none (reports each claimed worktree as kept: ownership-unproven)');
   log('  controller acquire [--ttl-min N] [--task id] [--project path] [--worktree path] | renew | release | status   session-level controller lease: only the holder may dispatch/close; takeover after expiry bumps the generation');
-  log('  delay start <id> <quota|approval|provider|worktree|resource|verification|other> [note] | delay end <id> | delay report   record/summarize quota, approval, provider, worktree, resource or verification waits (UNKNOWN when unrecorded)');
+  log('  delay start <id> <quota|approval|preference|confirmation|provider|worktree|resource|verification|other> [note] | delay end <id> | delay report   record/summarize quota, approval, provider, worktree, resource or verification waits (UNKNOWN when unrecorded)');
   log('  diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>"   diagnosis time = failure observed to cause recorded');
   log('  plan [show|json]    durable multi-step plan: milestones, candidate, jobs, releases, next action');
   log('  plan set <file.json> | milestone <id> <status> [note] | candidate <id> [version]');
@@ -473,7 +473,9 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const cmd = argv.slice(1).join(' ').trim();
       if (!cmd) { fail('guard needs the command: ukit mission guard <command>'); return; }
       const st = missionId ? plan.readPlan(projectRoot, missionId) : null;
-      const stop = Boolean(missionId && plan.missionOwnerStopFor(projectRoot, [sessionKey]));
+      // The guard reads the plan of `missionId`, so it reads the STOP of the same mission, also from a session that never spoke in it.
+      const jm = missionId && plan.standingOwnerStop ? await load(projectRoot, 'journal.mjs') : null;
+      const stop = Boolean(missionId && (plan.missionOwnerStopFor(projectRoot, [sessionKey]) || (jm && plan.standingOwnerStop(jm.listPrompts(projectRoot, missionId)))));
       // No explicit --tag: npm's own resolved default is the channel; yarn/pnpm resolve theirs differently, so fail closed.
       const untagged = /\b(?:npm|yarn|pnpm)\b[^;&|]*\bpublish\b/.test(cmd) && !/(?:^|\s)--tag\b/.test(cmd);
       const configChannel = !untagged ? null : /\b(?:yarn|pnpm)\b/.test(cmd) ? false : await configuredPublishTag(projectRoot);
@@ -598,6 +600,9 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const src = journal.readPromptText ? journal.readPromptText(projectRoot, missionId, rec) : null;
       // The result stays attributed to the controller generation recorded when this session reserved it (not the one now current).
       const mine = lang.reservationOf?.(projectRoot, missionId, rec.textSha256);
+      // V5-01 (129): while another session is producing the view, a second author cannot put its own text in its place.
+      const held = mine?.binding && (mine.binding.sessionKey ?? null) !== (sessionKey || null) && Date.now() - Number(mine.ts || 0) <= 30 * 60 * 1000;
+      if (held && !cached) { fail(`normalize refused: ${pid} is reserved by ${mine.owner}; wait for its result, or work from the original (ukit mission raw ${pid}).`); return; }
       // Exact session match (a prefix test would let session `abc` adopt the reservation of `abc-def`).
       const gen = mine?.binding && (mine.binding.sessionKey ?? null) === (sessionKey || null) ? mine.binding.controllerGeneration : undefined;
       const res = lang.putNormalized({ projectRoot, missionId, sha: rec.textSha256, english: redact.redactText(english).text, model, source: src?.text, producer: `${sessionKey || 'cli'}-${process.pid}`, binding: { promptId: rec.promptId, sessionKey: rec.sessionKey, controllerGeneration: gen } });
@@ -697,10 +702,10 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const [gm, hp] = await Promise.all([load(projectRoot, 'goal.mjs'), load(projectRoot, 'hostproc.mjs')]);
         if (!gm?.jobLiveness || !hp) { fail('job runtime unavailable (run `ukit install`).'); return; }
         if (!missionId) { fail('job status needs an active mission.'); return; }
-        const rows = rest[0] === 'reconcile' ? await gm.reconcileJobs({ projectRoot, missionId, sessionKey }) : gm.jobLiveness({ projectRoot, missionId, sessionKey });
+        const rows = rest[0] === 'reconcile' ? await gm.reconcileJobs({ projectRoot, missionId, sessionKey }) : (gm.taskJobs ?? gm.jobLiveness)({ projectRoot, missionId, sessionKey });
         if (!rows.length) log('[UKit] mission: no goal jobs.');
         const short = (x) => (x ? `${x.promptId} (${x.sha256.slice(0, 12)})` : 'none');
-        for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.stillAlive ? ' STILL ALIVE after owner STOP - kill it, then `job end <id> killed`' : ''}${r.masterMoved ? ` started under master ${short(r.masterMoved.from)}, accepted now: ${short(r.masterMoved.to)} - check its result against the new text` : ''}${r.settled ? ' -> settled failed' : ''}`));
+        for (const r of rows) log(safe(`[UKit] mission: job ${r.taskId}${r.session ? ` (started by session ${String(r.session).slice(0, 40)})` : ''} ${r.status} pid=${r.pid ?? 'none'} liveness=${r.liveness}${r.stillAlive ? ' STILL ALIVE after owner STOP - kill it, then `job end <id> killed`' : ''}${r.masterMoved ? ` started under master ${short(r.masterMoved.from)}, accepted now: ${short(r.masterMoved.to)} - check its result against the new text` : ''}${r.settled ? ' -> settled failed' : ''}`));
         return;
       }
       const pidFlag = flag(rest, '--pid');
@@ -732,7 +737,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         if (!missionId) { fail('job start needs an active mission (capture the prompt first).'); return; }
         const r = await goalMod.jobStart({ projectRoot, missionId, sessionKey, engine: 'codex', taskId: id, command: text, pid: typeof pidFlag === 'string' ? Number(pidFlag) : null });
         if (!r?.ok) { fail(`job ${id} start failed (${r?.reason || 'error'})${heldBy(r)}.`); return; }
-        log(r.skipped ? `[UKit] mission: job ${id} not attached (${r.skipped}; a goal starts at the first dispatch).` : `[UKit] mission: job ${id} ${r.duplicate ? 'already open' : 'started'} on goal ${r.goalId}.`);
+        log(r.skipped ? `[UKit] mission: job ${id} not attached (${r.skipped}; ${r.skipped === 'owner-stop' ? 'start nothing until the owner explicitly resumes' : 'a goal starts at the first dispatch'}).` : `[UKit] mission: job ${id} ${r.duplicate ? 'already open' : 'started'} on goal ${r.goalId}.`);
         return;
       }
       // Host tool-use ids are unique; CLI ids are chosen by the agent. A reused id of an ENDED dispatch (e.g. one refused over
@@ -782,7 +787,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const rest = argv.slice(1); const op = rest[0] || 'status';
       if (!missionId) { fail('controller needs an active mission.'); return; }
       const base = { projectRoot, missionId, sessionKey };
-      if (op === 'status') { const st = ctl.controllerStatus(projectRoot, missionId); log(safe(st.held ? `[UKit] mission: controller ${st.owner} generation ${st.generation} ${st.active ? 'active' : 'expired'}` : '[UKit] mission: no controller lease (unfenced).')); return; }
+      if (op === 'status') { const st = ctl.controllerStatus(projectRoot, missionId); log(safe(st.held ? `[UKit] mission: controller ${st.owner} generation ${st.generation} ${st.active ? 'active' : 'expired'}${st.claim ? `; claim ${Object.entries(st.claim).map(([k, v]) => `${k} ${v}`).join(', ')}` : ''}${st.source?.head ? `; granted on ${st.source.branch || 'detached'}@${st.source.head.slice(0, 10)}` : ''}` : '[UKit] mission: no controller lease (unfenced).')); return; }
       const min = Number(flag(rest, '--ttl-min'));
       // V5-08 #122: --task/--project/--worktree assert which task, repository and worktree this session means to control; a mismatch is refused.
       const claim = {}; for (const k of ['task', 'project', 'worktree']) { const v = flag(rest, `--${k}`); if (typeof v === 'string' && v) claim[k] = v; }
@@ -798,13 +803,14 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       // Continuation efficiency derived from the recorded journal (turns, idle gaps, duplicate work). `--all` = every mission.
       const mm = await load(projectRoot, 'metrics.mjs');
       if (!mm?.continuationEfficiency) { fail('metrics runtime unavailable (run `ukit install`).'); return; }
+      const here = mm.measuredOn?.(argv.includes('--replay'));
       const ci = argv.indexOf('--compare');
       if (ci >= 0) {
         // Two recorded runs: mission ids (derived from their journals) or JSON files saved from `metrics --json`.
         const refs = argv.slice(ci + 1, ci + 3);
         if (refs.length !== 2 || refs.some((r) => r.startsWith('--'))) { fail('metrics --compare <baseline> <candidate> (mission ids or saved `metrics --json` files)'); return; }
         const load1 = async (r) => {
-          if (/^M-/.test(r)) return mm.continuationEfficiency({ projectRoot, missionId: r });
+          if (/^M-/.test(r)) return { ...mm.continuationEfficiency({ projectRoot, missionId: r }), ...here };
           try { return JSON.parse(await fsp.readFile(path.resolve(projectRoot, r), 'utf8')); } catch { return null; }
         };
         const [a, b] = await Promise.all(refs.map(load1));
@@ -821,7 +827,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       let ids = missionId ? [missionId] : [];
       if (argv.includes('--all')) { try { ids = (await fsp.readdir(store.missionRoot(projectRoot), { withFileTypes: true })).filter((d) => d.isDirectory() && /^M-/.test(d.name)).map((d) => d.name).sort(); } catch { ids = []; } }
       if (!ids.length) { log('[UKit] mission: none active (nothing captured yet).'); return; }
-      const rows = ids.map((id) => mm.continuationEfficiency({ projectRoot, missionId: id }));
+      const rows = ids.map((id) => ({ ...mm.continuationEfficiency({ projectRoot, missionId: id }), ...here }));
       if (argv.includes('--json')) { log(safe(JSON.stringify(argv.includes('--all') ? rows : rows[0], null, 2))); return; }
       for (const r of rows) {
         log(`[UKit] mission ${r.missionId}: ${r.turns} turn(s); ${r.completion.closed ? `closed after ${r.completion.turnsToCompletion} turn(s)` : 'not closed in journal'}`);
@@ -847,6 +853,9 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         for (const i of rep.items) log(safe(`[UKit]   - ${i}`));
         for (const d of rep.deferred || []) log(safe(`[UKit]   deferred: ${d.id} (${d.reason})`));
         for (const d of rep.cancelled || []) log(safe(`[UKit]   cancelled: ${d.id} (${d.reason})`));
+        for (const d of rep.superseded || []) log(safe(`[UKit]   replaced: ${d.id}${d.by ? ` by ${d.by}` : ''}`));
+        for (const d of rep.restrictions || []) log(safe(`[UKit]   restriction, no proof of its own: ${d.id} (${d.promptId}); its text: ukit mission detail ${d.id}`));
+        for (const d of rep.staleDecisions || []) log(safe(`[UKit]   decision to reassess: ${d.id} (${d.reasons.join('; ')})`));
         for (const w of rep.warnings) log(`[UKit]   warning: ${w.id} ${w.code}`);
         if (rep.releaseScope && !rep.releaseScope.applicable) log(safe(`[UKit]   release: not applicable (${rep.releaseScope.reason}, ${rep.releaseScope.requirement})`));
         for (const b of (rep.releaseBasis || []).filter((x) => x.applicable)) log(safe(`[UKit]   release: ${b.requirement} owes a publish (${b.basis === 'record' ? `recorded, ${b.promptId}` : `read from its wording; settle it with \`plan release-scope ${b.requirement} <publish|prepare|dry-run|owner-publishes|cancelled|none> --prompt P-n\``})`));
@@ -956,6 +965,10 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
           runBound = { exitCode: 0, via: proof.source, ts: Date.now() };
         }
       }
+      // V5-11: a review/receipt/commit record keeps the exact status its reference reports. A reference whose own record
+      // says the check failed, was rejected or is still open proves nothing, so it is refused like a failed test run.
+      const observed = !runBound && kind !== 'test' && evMod?.observedRefStatus ? evMod.observedRefStatus(projectRoot, kind, ref) : null;
+      if (observed?.failed) { fail(`refused: ${observed.source} reports "${observed.status}" - that is not proof of a passing result; no evidence recorded.`); return; }
       let ok = []; let refused = []; let unknown = false; let left = 0;
       // V5-10: `all` also re-targets verified ACs whose every evidence record went stale (changed file/candidate or older
       // task revision), so re-verification after a corrective change records fresh proof instead of being skipped.
@@ -967,7 +980,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const evs = a.evidence || [];
         if (!evMod || !evs.length) return false;
         const rev = graphMod.taskRevision ? graphMod.taskRevision(st.tasks[a.taskId]) : 1;
-        return evs.every((e) => (Number.isInteger(e.taskRevision) && e.taskRevision < rev) || Boolean(evMod.evidenceStale(projectRoot, e, curOf())));
+        return evs.every((e) => Boolean(graphMod.revisionStale?.(e, rev)) || Boolean(evMod.evidenceStale(projectRoot, e, curOf())));
       };
       // An AC resting only on free-text receipts does not satisfy the closure audit: `all` proves it with the real run.
       const claimOnly = (a) => Boolean(a.evidence?.length) && a.evidence.every((e) => e.kind === 'receipt' && e.runBound?.exitCode !== 0 && !e.files?.length && !e.jobId && !e.worktree);
@@ -986,7 +999,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         for (const id of ids) {
           if (g.recordEvidence(id, {
             kind, ref, ...(runBound ? { runBound } : {}), files: files || undefined, missionId, ...origin,
-            ...(producer ? { producer, command: ref, status: runBound ? (runBound.exitCode === 0 ? 'passed' : 'failed') : null } : {}),
+            ...(producer ? { producer, command: ref, status: runBound ? (runBound.exitCode === 0 ? 'passed' : 'failed') : (observed?.status ?? null), ...(observed?.source ? { statusSource: { ref: observed.source, sha256: observed.sha256 } } : {}) } : {}),
             ...(ownerStop ? { ownerStop } : {}),
           })) ok.push(id);
           else refused.push(`${id} (${g.lastRejection || 'rejected'})`);
@@ -1047,7 +1060,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const r = journal?.readPromptText ? journal.readPromptText(projectRoot, missionId, pid) : null;
       if (!r || r.text == null) { fail(`prompt ${pid} not found.`); return; }
       log(safe(r.text));
-      if (!r.complete) { log(`[UKit] mission: ${pid} original is incomplete (side file missing or changed); the text above is the stored prefix.`); process.exitCode = 1; }
+      if (!r.complete) { log(`[UKit] mission: ${pid} original is incomplete (side file missing or changed); the text above is the stored ${journal.getPrompt?.(projectRoot, missionId, pid)?.truncated === false ? 'text, which no longer matches the hash taken when it was captured' : 'prefix'}.`); process.exitCode = 1; }
       return;
     }
     if (sub === 'recall' || sub === 'detail') {
@@ -1122,7 +1135,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       if (sub === 'diagnosis' && op === 'failure') { ok(await dl.recordFailure({ ...ctx, text: rest.join(' ') }), `failure ${id}`); return; }
       if (sub === 'diagnosis' && op === 'cause') { ok(await dl.recordCause({ ...ctx, text: rest.join(' ') }), `cause ${id}`); return; }
       if (op === 'report' || op === undefined) { log(safe(JSON.stringify(dl.summarizeMissionDelays(projectRoot, missionId), null, 2))); return; }
-      fail('usage: delay start <id> <quota|approval|provider|worktree|resource|verification|other> [note] | delay end <id> | diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>" | delay report');
+      fail('usage: delay start <id> <quota|approval|preference|confirmation|provider|worktree|resource|verification|other> [note] | delay end <id> | diagnosis failure <id> "<what>" | diagnosis cause <id> "<cause>" | delay report');
       return;
     }
     if (sub === 'plan') {

@@ -67,7 +67,8 @@ export function findNearDuplicate(text, candidates, tokenize, threshold = NEAR_D
 
 // Markdown supersession convention (honoured by recallEngine.parseMarkdownBullets):
 //   [id: slug]          names a bullet (slug = [a-z0-9][a-z0-9._-]*)
-//   [supersedes: slug]  the bullet replaces the bullet(s) so named
+//   [supersedes: slug]  the bullet replaces the bullet(s) so named; a record id (mem_…) retires that stored record
+const RECORD_REF_RE = /^(?:mem_[0-9a-f]{12}|v1-[0-9a-f]{40})$/;
 const MD_ID_RE = /\[id:\s*([a-z0-9][a-z0-9._-]*)\s*\]/gi;
 // dir/file paths, or a bare file name with a known extension
 const PATH_WORD_RE = /(?<![\w./@-])(?:[\w@.-]+\/)+[\w@.-]+(?::\d+)?|(?<![\w./@-])[\w-]+\.(?:m?js|cjs|json|md|sh|ya?ml|ts|py)\b/g;
@@ -198,7 +199,7 @@ export async function checkMemorySources(projectRoot, { sources, engine, scan = 
   }
   for (const doc of all) {
     for (const slug of doc.supersedesSlugs ?? []) {
-      if (!slugs.has(slug)) add(violations, doc.rel, doc.line, 'unknown-supersedes', `supersedes "${slug}" but no bullet has [id: ${slug}]`);
+      if (!slugs.has(slug) && !RECORD_REF_RE.test(slug)) add(violations, doc.rel, doc.line, 'unknown-supersedes', `supersedes "${slug}" but no bullet has [id: ${slug}]`);
     }
     if (scan && focus(doc.rel)) {
       let labels = [];

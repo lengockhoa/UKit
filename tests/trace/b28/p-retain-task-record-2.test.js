@@ -65,8 +65,8 @@ describe('command, evidence owner and exact status stay in the existing task rec
     const rev = receipt(root, /^verify all review/);
     expect(rev[0]).toMatchObject({ sessionKey: KEY, data: { status: 'ok', exitCode: 0 } });
     const ev = (await graph(root)).state.acs['AC-1'].evidence[0];
-    expect(ev.kind).toBe('review'); // a review record carries its producer too, but no invented run status
-    expect(ev.status).toBeUndefined();
+    expect(ev.kind).toBe('review'); // a review record carries its producer too; words alone are 'claimed', never an observed result
+    expect(ev.status).toBe('claimed');
     expect(ev.producer.session).toBe(sessionDigest(KEY));
     expect(events(root, 'cli.command').find((e) => /^plan set/.test(e.data.command)).data.status).toBe('ok');
   });

@@ -2,6 +2,7 @@
 // (route-task.mjs finalizeTaskRoute) and the shipped hook (skill-router.sh). Reuses the pure
 // policy in decision-accept.mjs; adds only the cached-decision store.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
@@ -12,17 +13,10 @@ import { readActive } from '../runtime/mission/store.mjs';
 import { controllerStatus } from '../runtime/mission/controller.mjs';
 import { ROUTE_CONTRACT_VERSION, ROUTE_SHADOW_QUESTIONS, resolveDecisionPlaneStage } from './route-resolver.mjs';
 
-// v4 M3 S3 (hook/helper path): opt-in accept of the typed intent.kind decision.
-// A synchronous gateway call does not fit the hook latency budget, so the emitted route
-// never waits on the network here. Instead the detached `--decision-shadow` pass (which
-// already owns the decision deadline) asks the gateway and stores the raw accepted result
-// in .ukit/storage/cache/accept-decisions.json keyed by prompt hash + ROUTE_CONTRACT_VERSION;
-// V5-03/14: on a cache miss the hook first asks inline (fetchAcceptDecisionInline, bounded by the
-// remaining hook deadline), so a timely answer applies in the SAME turn; only a slower answer
-// falls back to the cached path, where the next route for the same prompt applies the most recent cached accepted decision through
-// the shared decideAcceptance policy (threshold, candidates, high-risk guard re-checked now).
-// Default config (accept disabled / stage off|shadow) never reads or writes the cache and
-// leaves the route byte-identical. Missing cache entry => typed 'unavailable' receipt.
+// The emitted route never waits on the gateway: the detached `--decision-shadow` pass stores the raw accepted
+// result in .ukit/storage/cache/accept-decisions.json (prompt hash + ROUTE_CONTRACT_VERSION) and the next route of
+// the same prompt applies it through decideAcceptance (threshold, candidates and high-risk guard re-checked now).
+// Accept disabled or stage off|shadow never touches the cache. No entry => typed 'unavailable' receipt.
 const ACCEPT_CACHE_MAX_ENTRIES = 20;
 export const ACCEPT_KEY = 'route.intent-kind.v1';
 
@@ -158,11 +152,8 @@ export function recordRouteOwnerChoice(rootDir, action, value, sessionId) {
   }
 }
 
-// V5-03/14 (same-turn hook accept): the hook path may ask the gateway inline, bounded by what is left
-// of its own deadline. Async spawn (never spawnSync) so the hook's self-deadline timer still fires;
-// the child is SIGKILLed at deadlineMs. Any failure / timeout leaves the cache untouched -> the
-// deterministic route stands and the detached --decision-shadow pass fills the cache as before.
-// Returns the typed result ({status,...}) or {status:'unavailable', fallbackCode}.
+// Opt-in same-turn accept: async spawn (so the hook's own deadline still fires), SIGKILL at deadlineMs. Any failure
+// leaves the cache untouched and the deterministic route stands. Returns {status,...} or {status:'unavailable', fallbackCode}.
 const DEFAULT_CLI_PATH = path.join(path.dirname(fileURLToPath(import.meta.url)), 'unic-decision.mjs');
 export function buildAcceptBatch({ routeSummary, routingContext, deadlineMs, origin = 'inline' }) {
   const question = ROUTE_SHADOW_QUESTIONS.find((q) => q.decisionKey === ACCEPT_KEY);
@@ -251,6 +242,24 @@ async function logControllerRefusal(rootDir, outcome, stage) {
   }
 }
 
+// V5-03: the accepted kind settles which Playbook drives when deterministic routing left several.
+const KIND_PLAYBOOKS = {
+  mutation: ['small-feature', 'feature-implementation', 'bug-fix', 'refactor', 'performance', 'migration', 'prototype'],
+  investigation: ['investigation', 'runtime-forensics'],
+  informational: ['investigation'],
+  review: ['verification', 'skill-evaluation'],
+  delivery: ['release'],
+};
+function settlePlaybook(routeSummary, kind, rootDir) {
+  if (routeSummary.playbookId || routeSummary.playbookReason !== 'ambiguous-route') return;
+  const fit = (routeSummary.playbookCandidates ?? []).filter((id) => KIND_PLAYBOOKS[kind]?.includes(id));
+  if (fit.length !== 1) return; // still ambiguous: the agent picks from the listed candidates
+  const file = [path.join(rootDir, '.ukit'), path.join(os.homedir(), '.ukit')]
+    .map((dir) => path.join(dir, 'playbooks', `${fit[0]}.md`)).find((p) => fs.existsSync(p));
+  if (!file) return;
+  Object.assign(routeSummary, { playbookId: fit[0], workGroup: fit[0], playbookFile: file, playbookReason: 'accepted-intent' });
+}
+
 /**
  * Apply the accept policy to a finalized route summary (mutates intent.kind + decisionPlane.accept
  * only when applied/recorded). Returns the outcome or null when the policy is not enabled.
@@ -283,7 +292,10 @@ export function applyRouteDecisionAccept({ rootDir, config, routeSummary, prompt
     outcome.receipt.reason = 'owner-choice';
     outcome.receipt.eligibility.source = 'owner-choice';
   }
-  if (outcome.applied) routeSummary.intent = { ...routeSummary.intent, kind: outcome.value };
+  if (outcome.applied) {
+    routeSummary.intent = { ...routeSummary.intent, kind: outcome.value };
+    settlePlaybook(routeSummary, outcome.value, rootDir);
+  }
   routeSummary.decisionPlane = { ...(routeSummary.decisionPlane ?? { stage }), accept: outcome.receipt };
   // callers that can await (route-task) use outcome.logged; the hook fires and forgets.
   Object.defineProperty(outcome, 'logged', { value: fenced ? logControllerRefusal(rootDir, outcome, stage) : logAcceptOutcome(rootDir, outcome, stage), enumerable: false });

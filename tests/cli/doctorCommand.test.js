@@ -1235,8 +1235,11 @@ describe('runDoctor install ledger', () => {
 
     const combined = await captureDoctor();
 
-    expect(combined).toContain('All checks passed.');
-    expect(process.exitCode).toBeUndefined();
+    // Without the record UKit no longer knows which files it owns: reported with its remedy, never as a clean bill.
+    expect(combined).toContain('✗  Install record .claude/ukit/.ukit/install.json');
+    expect(combined).toContain('Run ukit install to rebuild the missing .claude/ukit/.ukit/install.json');
+    expect(combined).not.toContain('All checks passed.');
+    expect(process.exitCode).toBe(1);
   });
 
   it('an unreadable ledger propagates the original fs error, not typed corruption', async () => {

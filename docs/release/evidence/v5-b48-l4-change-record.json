@@ -1,0 +1,494 @@
+{
+ "purpose": "What this slice changed in shipped or release code, why, for which ledger requirements, and what was checked. Read by tests/trace/b48.",
+ "recordedAt": "2026-12-22",
+ "baseCommit": "faef9512",
+ "changes": [
+  {
+   "slice": "release-reconcile",
+   "files": [
+    "scripts/release/staged-release-core.mjs",
+    "scripts/release/staged-release.mjs"
+   ],
+   "requirements": [
+    "V5-11:146",
+    "V5-11:182",
+    "V5-11:184",
+    "V5-11:197",
+    "V5-11:341",
+    "V5-11:388",
+    "V5-11:398"
+   ],
+   "scope": "Reconcile and replay of one staged release ledger. Publish order, dist-tag promotion and the publish guard are unchanged.",
+   "symbols": {
+    "scripts/release/staged-release-core.mjs": [
+     "function lockLedger",
+     "function readRegistry",
+     "function readProvenance",
+     "export function observationOf",
+     "ledger.status ="
+    ],
+    "scripts/release/staged-release.mjs": [
+     "function localArtifact"
+    ]
+   },
+   "callers": [
+    "scripts/release/publish-guard-core.mjs",
+    "scripts/release/staged-release.mjs",
+    "scripts/release/verify-release.mjs"
+   ]
+  },
+  {
+   "slice": "release-guard-observation",
+   "files": [
+    "scripts/release/publish-guard-core.mjs"
+   ],
+   "requirements": [
+    "V5-11:388"
+   ],
+   "scope": "Two added fields in the decision record; no gate condition changed.",
+   "symbols": {
+    "scripts/release/publish-guard-core.mjs": [
+     "observation: dryRun ? 'dry-run'"
+    ]
+   },
+   "callers": [
+    "scripts/release/publish-guard.mjs"
+   ]
+  },
+  {
+   "slice": "mission-evidence-status",
+   "files": [
+    "src/cli/commands/mission.js",
+    "template_project/.claude/ukit/runtime/mission/evidence.mjs",
+    "template_project/.claude/ukit/runtime/mission/graph.mjs"
+   ],
+   "requirements": [
+    "V5-11:352",
+    "V5-11:375",
+    "V5-11:398"
+   ],
+   "scope": "Review, receipt and commit evidence records of `ukit mission verify`. Test evidence and closure rules are unchanged.",
+   "symbols": {
+    "src/cli/commands/mission.js": [
+     "observedRefStatus(projectRoot, kind, ref)"
+    ],
+    "template_project/.claude/ukit/runtime/mission/evidence.mjs": [
+     "export function observedRefStatus"
+    ],
+    "template_project/.claude/ukit/runtime/mission/graph.mjs": [
+     "rec.statusSource"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/mission.js"
+   ]
+  },
+  {
+   "slice": "install-ownership",
+   "files": [
+    "src/core/installJournal.js",
+    "src/core/runInstallPipeline.js",
+    "src/core/metadata.js",
+    "src/core/update.js",
+    "src/cli/commands/update.js",
+    "bin/ukit"
+   ],
+   "requirements": [
+    "V5-11:060",
+    "V5-11:069",
+    "V5-11:075"
+   ],
+   "scope": "Who runs an install/update of one project, how a second run waits its turn, and provenance fields added to the install record. File selection, merge policy, pruning, snapshot and rollback are unchanged.",
+   "symbols": {
+    "src/core/installJournal.js": [
+     "export function newOperation",
+     "export async function withInstallLock",
+     "INSTALL_BUSY_EXIT"
+    ],
+    "src/core/runInstallPipeline.js": [
+     "withInstallLock("
+    ],
+    "src/core/metadata.js": [
+     "provenance"
+    ],
+    "src/core/update.js": [
+     "UKIT_UPDATE_OPERATION"
+    ],
+    "src/cli/commands/update.js": [
+     "install-busy"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/install.js",
+    "src/cli/commands/update.js",
+    "bin/ukit"
+   ]
+  },
+  {
+   "slice": "telemetry-pipe-sink",
+   "files": [
+    "template_project/.claude/ukit/runtime/hook-telemetry.mjs",
+    "src/core/observability/support/timeline.js"
+   ],
+   "requirements": [
+    "V5-19:361"
+   ],
+   "scope": "Only an entry of the hook log directory that is not a plain file: the hook drops the row and the timeline skips the entry. Rows, rotation and caps of ordinary logs are unchanged.",
+   "symbols": {
+    "template_project/.claude/ukit/runtime/hook-telemetry.mjs": [
+     "?.isFile() === false) return false"
+    ],
+    "src/core/observability/support/timeline.js": [
+     "export function readWaits"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/telemetry.js",
+    "template_project/.claude/ukit/runtime/hook-chain-runner.mjs"
+   ]
+  },
+  {
+   "slice": "doctor-unfinished-install",
+   "files": [
+    "src/cli/commands/doctor.js"
+   ],
+   "requirements": [
+    "V5-11:288",
+    "V5-11:334"
+   ],
+   "scope": "Two findings of doctor that appear only when an install was interrupted or the installed native binary does not match its digest. The report of a healthy project is unchanged.",
+   "symbols": {
+    "src/cli/commands/doctor.js": [
+     "Last install or update finished (it stopped in phase",
+     "Native binary matches its recorded digest (checksum-mismatch"
+    ]
+   },
+   "callers": [
+    "bin/ukit"
+   ]
+  },
+  {
+   "slice": "interrupted-npm-copy",
+   "files": [
+    "src/core/update.js"
+   ],
+   "requirements": [
+    "V5-11:028",
+    "V5-11:281"
+   ],
+   "scope": "Only the global npm step of `ukit update` and its rollback: npm's own leftover copy of this package is removed and the same command tried once more. Any other npm failure, and every other directory, is left as before.",
+   "symbols": {
+    "src/core/update.js": [
+     "export function clearInterruptedNpmCopies",
+     "installGlobal("
+    ]
+   },
+   "callers": [
+    "src/cli/commands/update.js"
+   ]
+  },
+  {
+   "slice": "missing-install-record",
+   "files": [
+    "src/core/status.js",
+    "src/cli/commands/doctor.js"
+   ],
+   "requirements": [
+    "V5-11:273"
+   ],
+   "scope": "Reporting only: doctor and status name a missing install record and the command that rebuilds it. A project with a readable record prints what it printed before.",
+   "symbols": {
+    "src/core/status.js": [
+     "installRecord"
+    ],
+    "src/cli/commands/doctor.js": [
+     "which files UKit owns"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/status.js",
+    "bin/ukit"
+   ],
+   "expectationChanged": {
+    "test": "tests/cli/doctorCommand.test.js",
+    "was": "a missing ledger gave \"All checks passed.\"",
+    "now": "the finding, its remedy and exit 1"
+   }
+  },
+  {
+   "slice": "job-status-and-usage-scope",
+   "files": [
+    "src/cli/commands/mission.js",
+    "src/core/observability/analytics/usageReadiness.js"
+   ],
+   "requirements": [
+    "V5-19:266",
+    "V5-19:321",
+    "V5-19:316"
+   ],
+   "scope": "Reporting only: job status also names jobs other sessions started, status asks close-check before it says complete, usage says which calls its store can hold. A session with its own jobs and a fresh receipt prints what it printed before.",
+   "symbols": {
+    "src/cli/commands/mission.js": [
+     "started by other sessions:",
+     "same judgement as close-check"
+    ],
+    "src/core/observability/analytics/usageReadiness.js": [
+     "this store holds only model calls UKit itself routed"
+    ]
+   },
+   "callers": [
+    "bin/ukit",
+    "src/cli/commands/telemetry.js"
+   ]
+  },
+  {
+   "slice": "goal-as-reference",
+   "files": [
+    "src/core/observability/support/projector.js"
+   ],
+   "requirements": [
+    "V5-19:343",
+    "V5-19:360"
+   ],
+   "scope": "Records of a goal pass the redaction gate with an opaque reference in place of the goal id. Schema, keys, caps and every other redaction rule stay as before.",
+   "symbols": {
+    "src/core/observability/support/projector.js": [
+     "goalAsRef"
+    ]
+   },
+   "callers": [
+    "src/core/observability/support/schedule.js",
+    "src/cli/commands/telemetry.js"
+   ]
+  },
+  {
+   "slice": "task-state-in-digest",
+   "files": [
+    "src/core/observability/support/taskState.js",
+    "src/core/observability/support/timeline.js",
+    "src/cli/commands/telemetry.js",
+    "template_project/.claude/ukit/runtime/mission/goal.mjs",
+    "template_project/.claude/ukit/runtime/mission/plan.mjs"
+   ],
+   "requirements": [
+    "V5-19:243",
+    "V5-19:327",
+    "V5-19:384",
+    "V5-19:219"
+   ],
+   "scope": "The digest gains one section read from the mission record; it writes nothing. The two folds take an option that keeps their cache unwritten; their default is unchanged.",
+   "symbols": {
+    "src/core/observability/support/taskState.js": [
+     "readTaskState",
+     "renderTaskState"
+    ],
+    "src/core/observability/support/timeline.js": [
+     "export function readWaits"
+    ],
+    "src/cli/commands/telemetry.js": [
+     "renderTaskState"
+    ],
+    "template_project/.claude/ukit/runtime/mission/goal.mjs": [
+     "persist"
+    ],
+    "template_project/.claude/ukit/runtime/mission/plan.mjs": [
+     "persist"
+    ]
+   },
+   "callers": [
+    "bin/ukit"
+   ]
+  },
+  {
+   "slice": "undelivered-rows-read-again",
+   "files": [
+    "src/core/observability/adapters/ingest.js",
+    "src/cli/commands/telemetry.js",
+    "src/learning/selfImprove.js"
+   ],
+   "requirements": [
+    "V5-19:361",
+    "V5-19:425"
+   ],
+   "scope": "The read position is saved after the flush instead of before it, so rows of an unwritable store are read again. On a writable store the rows, their count and their order are unchanged.",
+   "symbols": {
+    "src/core/observability/adapters/ingest.js": [
+     "undelivered"
+    ],
+    "src/cli/commands/telemetry.js": [
+     "flush: () => recorder.flush"
+    ],
+    "src/learning/selfImprove.js": [
+     "flush: store"
+    ]
+   },
+   "callers": [
+    "bin/ukit"
+   ]
+  },
+  {
+   "slice": "memory-owner-note",
+   "files": [
+    "src/core/memory/memoryCheck.js",
+    "src/core/memory/recallDiagnose.js",
+    "template_project/.claude/ukit/runtime/memory-check.mjs",
+    "template_project/.claude/ukit/runtime/memory-recall.mjs",
+    "template_project/docs/MEMORY.md"
+   ],
+   "requirements": [
+    "V5-17:083",
+    "V5-17:089"
+   ],
+   "scope": "A note in docs/MEMORY.md that names a stored record as superseded retires it from every lookup. Notes without that marker, stored records and their file are unchanged.",
+   "symbols": {
+    "src/core/memory/recallDiagnose.js": [
+     "'project-note'"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/memory.js",
+    "template_project/.claude/ukit/index/route-task.mjs"
+   ]
+  },
+  {
+   "slice": "memory-moved-project",
+   "files": [
+    "src/core/memory/projectIdentity.js",
+    "template_project/.claude/ukit/runtime/memory-policy.mjs"
+   ],
+   "requirements": [
+    "V5-17:066",
+    "V5-17:261"
+   ],
+   "scope": "Which directory counts as a project that moved. Order of resolution, denial of copies while the original is on disk, minting and the read-only rule for readers are unchanged.",
+   "symbols": {
+    "src/core/memory/projectIdentity.js": [
+     "async function isMovedRoot",
+     "rootIds"
+    ],
+    "template_project/.claude/ukit/runtime/memory-policy.mjs": [
+     "async function isMovedRoot"
+    ]
+   },
+   "callers": [
+    "src/context/detectProjectContext.js",
+    "src/cli/commands/memory.js"
+   ]
+  },
+  {
+   "slice": "memory-term-index",
+   "files": [
+    "src/core/memory/bm25Cache.js",
+    "template_project/.claude/ukit/runtime/memory-recall.mjs"
+   ],
+   "requirements": [],
+   "scope": "How saved term counts are stored and read. Scores, order and answers are unchanged; an index of the old format is rebuilt.",
+   "symbols": {
+    "src/core/memory/bm25Cache.js": [
+     "termView",
+     "packTerms"
+    ]
+   },
+   "callers": [
+    "src/core/memory/retrieval.js"
+   ],
+   "basis": "The cost measurement of V5-17:341 and V5-17:344 showed the higher peak memory of the first lookup; those rows are proven by the capture, this change only lowers the number."
+  },
+  {
+   "slice": "harness-codex-home",
+   "files": [
+    "scripts/release/migration-check.mjs",
+    "scripts/release/migration-e2e.mjs",
+    "scripts/release/staged-release.mjs"
+   ],
+   "requirements": [],
+   "scope": "Environment of isolated install runs in release tooling. What those runs check is unchanged.",
+   "symbols": {
+    "scripts/release/migration-check.mjs": [
+     "CODEX_HOME"
+    ],
+    "scripts/release/migration-e2e.mjs": [
+     "CODEX_HOME"
+    ]
+   },
+   "callers": [
+    "package.json"
+   ],
+   "basis": "Release tooling only: a run with an isolated HOME still wrote to the real CODEX_HOME of the machine, so the harness has to isolate both."
+  },
+  {
+   "slice": "memory-reaches-router",
+   "files": [
+    "template_project/.claude/ukit/index/route-task.mjs"
+   ],
+   "requirements": [
+    "V5-17:109"
+   ],
+   "scope": "Which approved records and notes the task route shows, and when a cached route is used again. Ranking, project scope and the cached route of an unchanged prompt and memory are unchanged.",
+   "symbols": {
+    "template_project/.claude/ukit/index/route-task.mjs": [
+     "function hasLegacyTwin",
+     "The rendered line is part of the key"
+    ]
+   },
+   "callers": [
+    "template_project/.claude/ukit/runtime/skill-router-core.mjs",
+    "src/cli/commands/indexTools.js"
+   ]
+  },
+  {
+   "slice": "index-short-names",
+   "files": [
+    "template_project/.claude/ukit/index/lib/index-core.mjs"
+   ],
+   "requirements": [],
+   "scope": "A query that is a whole file name with one-character parts. Scores of every other query are unchanged.",
+   "symbols": {
+    "template_project/.claude/ukit/index/lib/index-core.mjs": [
+     "function scoreDirectFileMatch"
+    ]
+   },
+   "callers": [
+    "src/index/queryIndex.js"
+   ],
+   "basis": "Found by the telemetry journey: a query for the file a.js returned nothing, so an installed project with short names got no index answer."
+  },
+  {
+   "slice": "registry-asked-once",
+   "files": [
+    "template_project/.claude/ukit/runtime/mission/plan.mjs"
+   ],
+   "requirements": [
+    "V5-11:193",
+    "V5-11:389"
+   ],
+   "scope": "How often one reconcile run asks the registry about the same version. The answer, its wording and the unknown state are unchanged and nothing is kept for a later run.",
+   "symbols": {
+    "template_project/.claude/ukit/runtime/mission/plan.mjs": [
+     "const seen = new Map()"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/mission.js"
+   ]
+  },
+  {
+   "slice": "registry-question-on-windows",
+   "files": [
+    "template_project/.claude/ukit/runtime/mission/plan.mjs"
+   ],
+   "requirements": [],
+   "basis": "npm is npm.cmd on Windows and cannot be started by its bare name there, so the registry question always ended as unknown; found while closing V5-11:194, which still needs its run on that platform.",
+   "scope": "How npm is started for the registry question on Windows, and which characters a package spec may have. Other platforms are unchanged.",
+   "symbols": {
+    "template_project/.claude/ukit/runtime/mission/plan.mjs": [
+     "platform === 'win32'"
+    ]
+   },
+   "callers": [
+    "src/cli/commands/mission.js"
+   ]
+  }
+ ],
+ "headCommit": "b5e644cb"
+}

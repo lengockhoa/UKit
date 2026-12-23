@@ -23,7 +23,7 @@ const self = fileURLToPath(import.meta.url);
 const producer = {
   script: path.relative(repo, self).split(path.sep).join('/'),
   scriptSha256: crypto.createHash('sha256').update(fs.readFileSync(self)).digest('hex'),
-  commit: spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8', timeout: 30_000 }).stdout?.trim() || UNKNOWN,
+  commit: spawnSync('git', ['rev-parse', 'HEAD'], { timeout: 120_000, cwd: repo, encoding: 'utf8', timeout: 30_000 }).stdout?.trim() || UNKNOWN,
   runId: `native-rust-trace-${crypto.randomUUID()}`,
   startedAt: new Date().toISOString(),
 };

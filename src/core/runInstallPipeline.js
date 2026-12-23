@@ -12,7 +12,8 @@ import { diffInstallPlan, SETTINGS_DEFAULTS_MIGRATION_ID } from './diffPlan.js';
 import { applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata, writeCliLocator, readInstallMetadata, backfillInstallMetadata } from './metadata.js';
-import { InstallJournal, readJournal, describeInterruption } from './installJournal.js';
+import { InstallJournal, readJournal, describeInterruption, newOperation, withInstallLock } from './installJournal.js';
+import { UKIT_PACKAGE_NAME } from './update.js';
 import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
@@ -38,6 +39,9 @@ const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   // leaves its .antigravity/ links dangling forever, since nothing else ever revisits
   // them. Only paths UKit itself recorded in install.json are considered here.
   '.antigravity/',
+  // A runtime module a release no longer ships must not stay beside its successor.
+  '.claude/ukit/index/',
+  '.claude/ukit/runtime/',
 ];
 
 const AUTO_PRUNE_OBSOLETE_PATHS = new Set([
@@ -464,7 +468,14 @@ async function runUserLayerPass({
 }
 
 
-export async function runInstallPipeline({
+export async function runInstallPipeline(options) {
+  if (options.dryRun) return runPipeline(options);
+  const operation = newOperation();
+  return withInstallLock(options.pathConfig.installMetaPath, operation, () => runPipeline({ ...options, operation }));
+}
+
+async function runPipeline({
+  operation = null,
   packageVersion,
   pathConfig,
   dryRun,
@@ -577,6 +588,7 @@ export async function runInstallPipeline({
 
   let journal = null;
   let interruptedRun = null;
+  let provenance = null;
   let resumedPlanned = new Set();
   if (!dryRun) {
     // M5-S4: a journal left by a previous run means it was interrupted. Report it; the install
@@ -586,10 +598,24 @@ export async function runInstallPipeline({
     interruptedRun = describeInterruption(leftover);
     if (interruptedRun) {
       console.warn(`[UKit] Note: a previous install/update was interrupted (phase: ${interruptedRun.phase}). Resuming safely — owner files are never re-deleted.`);
+      if (interruptedRun.operation?.id) console.warn(`[UKit] Continuing interrupted operation ${interruptedRun.operation.id}.`);
     }
     journal = new InstallJournal(pathConfig.installMetaPath, leftover);
+    // Origin of each side: managed files from this package, everything the plan leaves alone from the owner.
+    provenance = {
+      managed: { source: 'package', name: UKIT_PACKAGE_NAME, version: packageVersion },
+      host: { platform: process.platform, arch: process.arch, node: process.version },
+      owner: {
+        source: 'project',
+        kept: diffResults
+          .filter((e) => !['create', 'update', 'unchanged'].includes(e.action))
+          .map((e) => path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')),
+      },
+    };
     await journal.begin({
       version: packageVersion,
+      operation,
+      provenance,
       planned: [...new Set([
         ...resumedPlanned, // survives repeated interruptions
         ...diffResults
@@ -787,6 +813,14 @@ export async function runInstallPipeline({
         }
       }
     }
+    // Planned writes that apply left alone (an owner file is in the way) belong to the owner as well.
+    const written = new Set(writes.map((w) => w.targetPath));
+    const keptOwnerPaths = [...new Set([
+      ...provenance.owner.kept,
+      ...diffResults
+        .filter((e) => ['create', 'update'].includes(e.action) && !written.has(e.targetPath))
+        .map((e) => path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/')),
+    ])].sort();
     await writeInstallMetadata({
       installMetaPath: pathConfig.installMetaPath,
       managedHashes,
@@ -803,6 +837,8 @@ export async function runInstallPipeline({
       ompConfigOwnership,
       settingsDefaultsMigration,
       settingsShippedDefaults,
+      operation: { ...operation, ...(journal.interrupted.length ? { resumes: journal.interrupted } : {}) },
+      provenance: { ...provenance, owner: { source: 'project', kept: keptOwnerPaths } },
     });
 
     await journal.complete();

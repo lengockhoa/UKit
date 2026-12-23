@@ -63,7 +63,7 @@ const NOTES = Object.freeze([
 
 // V5-19 #321/#331: every gap names what to do next, or says plainly that nothing in UKit can close it.
 const NEXT_ACTIONS = Object.freeze({
-  [GAP_NO_MODEL_RECORDS]: 'run a task in this project with the flight recorder on, then `ukit telemetry collect` and rerun `ukit telemetry usage`; `ukit telemetry status` shows whether it is on',
+  [GAP_NO_MODEL_RECORDS]: 'this store holds only model calls UKit itself routed, never the tokens of your own Claude Code, Codex or omp session: read those in the host or the provider console. If UKit routed a call, run `ukit telemetry collect` and rerun `ukit telemetry usage`; `ukit telemetry status` shows whether recording is on',
   [GAP_NO_PROVIDER_AGGREGATE]: 'run `ukit telemetry collect` after a task whose host reports token usage; until then read totals in the provider console',
   [GAP_NO_PROVIDER_CATEGORIES]: 'no action in UKit unless the host reports per-category usage; read the category split in the provider console',
   [GAP_CATEGORIES_PARTIAL]: 'read the categories marked unknown in the provider console; the host did not report them',

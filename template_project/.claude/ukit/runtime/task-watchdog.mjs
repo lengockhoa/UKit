@@ -1,48 +1,13 @@
 #!/usr/bin/env node
 /**
- * task-watchdog.mjs — wall-clock watchdog runtime for handoff tasks.
- *
- * Self-contained runtime module. No imports from `src/`; the one allowed sibling
- * import is the shared hook async-lock runtime (TASK-028, `./async-lock.mjs`) —
- * since TASK-024, every state mutation is a lock-scoped read-modify-write through
- * it, because atomic temp+rename alone still loses updates when two concurrent
- * Stop hooks read-modify-write the same counters (last-writer-wins). The lock's
- * budget-capped, never-callback-unlocked design keeps the mutation inside the
- * hook deadline: an expired acquisition budget is a typed fail-open outcome, and
- * nothing is ever written unlocked.
- *
- * Exports:
- *   DEFAULT_CONFIG                — fail-open defaults; identical to the
- *                                   `handoff.taskBudgets` / `handoff.milestoneIntervalMin`
- *                                   keys seeded into template_project/ukit/storage/config.json.
- *   parseTaskFile(markdown)       — task-file parser (sole copy since 5.2.2); reads id, status, size, lastProgressIso.
- *   evaluateBudgets(...)          — per in_progress task returns
- *                                   { id, phase: 'ok'|'soft'|'hard', elapsedMin, lastGreenMin }.
- *                                   elapsed = now - state[id].firstSeen; Progress
- *                                   appends do NOT reset the clock.
- *   loadConfig(configPath)        — deep-merges .ukit/storage/config.json's
- *                                   `handoff` key over DEFAULT_CONFIG; any read/parse
- *                                   error → DEFAULT_CONFIG (fail-open).
- *   readState(statePath) / writeState(statePath, value) —
- *                                   `.ukit/storage/cache/task-watchdog/state.json`,
- *                                   shape { firstSeen, hardBlocks }; any I/O error
- *                                   → treat as empty, never throw. writeState is
- *                                   the low-level persist helper — call it only
- *                                   from inside mutateWatchdogState (or tests).
- *   mutateWatchdogState(statePath, updater, {signal, deadlineMs}) —
- *                                   the ONLY way to mutate state: one lock-scoped
- *                                   read → updater → write. Committed state, or a
- *                                   typed `lock-timeout` outcome with no mutation.
- *   evaluateStopWatchdog({...})   — TASK-025: the Stop-branch evaluation extracted
- *                                   from task-watchdog.sh's heredoc. Returns a
- *                                   normalized { kind, reason?, systemMessage? }
- *                                   result for the stop coordinator, which merges
- *                                   it with the completion gate's decision and
- *                                   emits at most one Stop decision.
- *
- * The hard clock does not reset on Progress appends on purpose: trickling entries
- * every 4 minutes must not buy an unlimited task. The newest Progress timestamp is
- * used only to name the last-green milestone in user-facing messages.
+ * task-watchdog.mjs — wall-clock watchdog runtime for handoff tasks. Self-contained: the only sibling import is
+ * ./async-lock.mjs. Every state change (.ukit/storage/cache/task-watchdog/state.json, { firstSeen, hardBlocks }) goes
+ * through mutateWatchdogState, one lock-scoped read → update → write; atomic rename alone loses updates between two
+ * concurrent hooks. An expired lock budget is a typed fail-open outcome and nothing is written unlocked; writeState is for
+ * use inside it only. loadConfig deep-merges the `handoff` key over DEFAULT_CONFIG; any read error → defaults / empty state.
+ * evaluateStopWatchdog returns a normalized { kind, reason?, systemMessage? } for the stop coordinator.
+ * The hard clock (now - firstSeen) does not reset on Progress appends on purpose: trickling entries must not buy an
+ * unlimited task. The newest Progress timestamp only names the last-green milestone in messages.
  */
 
 import fs from 'node:fs/promises';

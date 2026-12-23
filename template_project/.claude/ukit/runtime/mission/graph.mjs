@@ -30,7 +30,7 @@
 //   edges() -> all edges incl. derived IMPLEMENTS (task->req, from task.reqIds) and VERIFIED_BY (task->ac)
 //   snapshot() -> {v,rev,lastSeq,counters,reqs,tasks,acs,edges,workstreams} open items only; closedItems() -> archive candidates
 //   drainEvents() -> pending events (used by persistGraph)
-import { classifyKind, classifyPrompt, extractRequirements, isBareGoOn, isRestrictionReq } from './classify.mjs';
+import { classifyKind, classifyPrompt, extractRequirements, isBareContinuation, isBareGoOn, isRestrictionReq } from './classify.mjs';
 import {
   appendEvents, appendJsonlSync, missionDir, readEvents, readEventsTail, readSnapshot, writeSnapshot,
 } from './store.mjs';
@@ -47,6 +47,9 @@ const EVIDENCE_KINDS = new Set(['receipt', 'test', 'commit', 'review']);
 const BIND_LRU = 2000;
 // Effective prompt revision of a task (absent = 1, the original). Content identity (id/title/reqIds) never changes.
 export const taskRevision = (t) => (Number.isInteger(t?.revision) && t.revision > 0 ? t.revision : 1);
+// Evidence minted for an older task revision. A record written before evidence carried a revision has an UNKNOWN one: it only
+// counts while the task was never steered (V5-08 #117). -> null | 'revision-changed' | 'revision-unknown'
+export const revisionStale = (e, rev) => (Number.isInteger(e?.taskRevision) ? (e.taskRevision < rev ? 'revision-changed' : null) : rev > 1 ? 'revision-unknown' : null);
 const STEER_TYPES = new Set(['refines', 'defect', 'supersedes']);
 const steerKeyOf = (text) => crypto.createHash('sha1').update(String(text).replace(/\s+/g, ' ').trim().toLowerCase()).digest('hex').slice(0, 16);
 const num = (id) => Number(String(id).replace(/\D/g, '')) || 0;
@@ -286,7 +289,7 @@ export function createGraph(snap) {
           // revision) a bare replay is not proof: it is refused with a reason, while a check executed now
           // (`--run`, exit 0) is fresh proof for the current candidate/revision and is recorded below.
           const curRev = taskRevision(s.tasks[ac.taskId]);
-          const live = same.some((e) => !(Number.isInteger(e.taskRevision) && e.taskRevision < curRev) && !(root && evidenceStale(root, e)));
+          const live = same.some((e) => !revisionStale(e, curRev) && !(root && evidenceStale(root, e)));
           // The closure audit asks for an unbound receipt to be bound (--files, --job, a recorded run) and verified
           // again: a replay that adds such a binding is new provenance and is recorded, never dropped as a duplicate.
           const binds = evidence.kind === 'receipt' && live && Boolean(
@@ -298,7 +301,10 @@ export function createGraph(snap) {
           const engine = evidence.producer?.engine;
           const otherHost = live && evidence.runBound?.via === 'run' && evidence.runBound.exitCode === 0
             && Boolean(engine) && engine !== 'unknown' && !same.some((e) => e.producer?.engine === engine);
-          if (ac.status === 'verified' && live && !binds && !otherHost) return true;
+          if (ac.status === 'verified' && live && !binds && !otherHost) {
+            if (evidence.runBound?.via === 'run') emit('ac.update', { id: acId, patch: {}, rerun: evidence.kind }); // no new proof, but the metrics see the repeated run
+            return true;
+          }
           if (!binds && (evidence.runBound?.via !== 'run' || evidence.runBound.exitCode !== 0)) return reject('replayed-stale-evidence');
         }
         const mid = evidence.missionId || g.missionId || null;
@@ -323,6 +329,8 @@ export function createGraph(snap) {
         }
         if (evidence.command) rec.command = String(evidence.command).slice(0, 400);
         if (evidence.status) rec.status = String(evidence.status).slice(0, 40);
+        // Where a status UKit did not produce itself was read from (record file + its bytes, or the commit).
+        if (evidence.statusSource?.ref) rec.statusSource = { ref: String(evidence.statusSource.ref).slice(0, 200), ...(evidence.statusSource.sha256 ? { sha256: String(evidence.statusSource.sha256).slice(0, 64) } : {}) };
         if (evidence.ownerStop) rec.ownerStop = String(evidence.ownerStop).slice(0, 40);
         if (bound?.files.length) { rec.files = bound.files; rec.hashes = evidence.hashes || bound.hashes; }
         emit('ac.update', { id: acId, evidence: rec });
@@ -417,6 +425,8 @@ export function createGraph(snap) {
       try {
         if (!prompt || prompt.origin === 'system' || !prompt.text) return null;
         const reqsNow = Object.values(s.reqs);
+        // "tiếp tục" / "go on" with recorded work resumes that work; never a new requirement.
+        if (isBareContinuation(prompt.text) && reqsNow.some(live)) return { relation: { type: 'continuation', targets: [] }, reqIds: [], taskIds: [], acIds: [], deduped: true };
         if (revisionOf.length && !classification) {
           const known = reqsNow.filter((r) => revisionOf.includes(r.promptId) && r.status !== 'superseded' && r.status !== 'cancelled');
           const listed = known.length ? extractRequirements(prompt.text).requirements : [];
@@ -446,6 +456,9 @@ export function createGraph(snap) {
         if (!ws) ws = g.addWorkstream((extracted.requirements[0]?.text || prompt.text).slice(0, 60));
         const reqIds = []; const taskIds = []; const acIds = [];
         const cands = extracted.requirements.length ? extracted.requirements : [{ text: prompt.text, kind: 'feature', priority: 'normal', files: [] }];
+        // The same request again while all of its work is open adds nothing; after verification it reopens the work.
+        const openTwin = (c) => reqsNow.some((r) => live(r) && !r.parent && steerKeyOf(r.text) === steerKeyOf(c.text) && g.tasksForReq(r.id).some((t) => OPEN_STEER.has(t.status)));
+        if (type !== 'supersedes' && cands.every(openTwin)) return { relation, reqIds: [], taskIds: [], acIds: [], workstream: target?.ws, deduped: true };
         let cursor = 0;
         for (const c of cands) {
           // Source span (char offsets into the stored prompt text) when the sentence is found verbatim after the previous one.

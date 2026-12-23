@@ -583,7 +583,7 @@ export function runDeliveryGenerator(ctx, args, { timeout = 90_000 } = {}) {
   const value = (flag) => args[args.indexOf(flag) + 1];
   const known = args.includes('--final') && fs.existsSync(path.join(LEDGER_DIR, `${value('--final')}.json`));
   const dir = known ? fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-b37-l4-final-')) : null;
-  const state = known ? finishedLedgerArgs(dir, [value('--final')], { version: value('--version'), candidate: value('--candidate') }) : ['--ledger', LEDGER_DIR];
+  const state = known ? finishedLedgerArgs(dir, [value('--final')], { version: value('--version'), candidate: value('--candidate') }) : args.includes('--ledger') ? [] : ['--ledger', LEDGER_DIR];
   try {
     return spawnSync(process.execPath, [script, ...args, ...state], {
       cwd: ROOT,

@@ -1,45 +1,20 @@
-// ingest.js (TASK-006, SPEC §5 DF2-FR06, §8) — the collect lane that turns
-// already-stored `.ukit/storage/` telemetry into canonical SemanticRecords.
-// Sources (all read-only, never throws):
+// ingest.js (TASK-006, SPEC §5 DF2-FR06, §8) — turns stored `.ukit/storage/` telemetry into canonical SemanticRecords.
+// Sources are read-only and reading never throws:
+//   hook_latency       cache/hook-latency/*.jsonl -> adaptHookTelemetryEvent
+//   routes             cache/route-audit.json joined to cache/exec-ledger/*.json on requestKey -> adaptRouteOutcomes
+//   decisions          memory/rollout-receipts.jsonl -> the decisionAdapter shape
+//   decision_receipts  decisions.tsv, only phase `decision-plane` rows -> adaptDecisionReceipts; other rows are rejected/skipped
+//   context            cache/retriever-lanes.jsonl, each event's mergedPaths -> adaptContextItems
 //
-//   hook_latency  .ukit/storage/cache/hook-latency/*.jsonl
-//                   rows from hook-telemetry.mjs → adaptHookTelemetryEvent
-//   routes        .ukit/storage/cache/route-audit.json joined to
-//                   cache/exec-ledger/*.json on requestKey
-//                   (same join discipline as collectRouteOutcomes — that
-//                   owner exports aggregates only, so the row join lives
-//                   here) → adaptRouteOutcomes
-//   decisions     .ukit/storage/memory/rollout-receipts.jsonl
-//                   bounded receipts from memoryFlags.appendRolloutReceipt
-//                   → mapped onto the decisionAdapter shape
-//   decision_receipts  .ukit/storage/decisions.tsv
-//                   unic-decision plane receipts (appendDecisionReceipt TSV,
-//                   header `ts phase decision why evidence result`); only
-//                   phase `decision-plane` rows map → adaptDecisionReceipts,
-//                   every other row (and the header) counts as rejected/skipped
-//   context       .ukit/storage/cache/retriever-lanes.jsonl
-//                   each event's mergedPaths become injected context items
-//                   → adaptContextItems
-//
-//   ingestStoredTelemetry({ projectRoot, recorder, deadlineMs?, sources?, now? })
-//     → Promise<{ ok:true, status:'complete'|'partial'|'degraded',
-//                  coverage: { <source>: { read, emitted, rejected, skipped, reason? } },
-//                  last_cursors }
+//   ingestStoredTelemetry({ projectRoot, recorder, deadlineMs?, sources?, now?, flush? })
+//     → Promise<{ ok:true, status:'complete'|'partial'|'degraded', last_cursors,
+//                  coverage: { <source>: { read, emitted, rejected, skipped, reason? } } }
 //             | { ok:false, reason:'invalid_args'|'ingest_lock_timeout' }>
 //
-// Counters: `read` rows consumed by the adapter lane; `emitted` records
-// accepted (or queued-at-full-queue) by recorder.emit; `rejected` covers
-// malformed lines, null adapter output, and recorder drops — one logical
-// row never lands twice. `skipped` counts rows left unprocessed when the
-// deadline fired mid-source.
-//
-// Cursors live at `.ukit/storage/observability/ingest-cursors.json`
-// (tmp+rename atomic): per-file byte offsets for append-only JSONL, a
-// bounded seen-set for route join rows. Cursor loss or a cursor write
-// failure re-reads rows it already emitted — bounded telemetry accepts a
-// rare duplicate over blocking a collect. `feedback-manual.jsonl` is
-// deliberately NOT read: TASK-013 emits `outcome.observed` at write-time;
-// ingesting that file would double-count the same event.
+// `rejected` = malformed lines, null adapter output and recorder drops; `skipped` = rows left when the deadline fired.
+// Cursors: `observability/ingest-cursors.json` (atomic): byte offsets per JSONL, a bounded seen-set for route rows. A lost
+// cursor re-reads rows: a rare duplicate is accepted over blocking. `feedback-manual.jsonl` is NOT read: TASK-013 already
+// emits `outcome.observed` at write-time, so reading it would count twice.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -409,6 +384,7 @@ export async function ingestStoredTelemetry({
   sources,
   now,
   limitLedgers,
+  flush,
 } = {}) {
   if (
     typeof projectRoot !== 'string' ||
@@ -428,7 +404,7 @@ export async function ingestStoredTelemetry({
   let result;
   try {
     result = await withFileLock(cursorFile, () =>
-      ingestOnce({ projectRoot, recorder, deadlineMs, sources, now, limitLedgers }));
+      ingestOnce({ projectRoot, recorder, deadlineMs, sources, now, limitLedgers, flush }));
   } catch (error) {
     // Lock protocol itself failed (e.g. EACCES making the lock dir) —
     // typed failure, never an unlocked run.
@@ -444,6 +420,7 @@ async function ingestOnce({
   sources,
   now,
   limitLedgers,
+  flush,
 }) {
   const nowFn = typeof now === 'function' ? now : () => Date.now();
   const start = nowFn();
@@ -671,8 +648,13 @@ async function ingestOnce({
   // Cursor persist is the atomic commit point (tmp+rename). A failed write
   // leaves the LAST good cursor on disk — the next collect re-emits those
   // rows as bounded duplicates rather than claiming delivery it never made.
+  // The caller's `flush` runs before that point: when the store took nothing
+  // (unwritable or unsafe root), the cursors stay where they were, so the
+  // same rows are read again once it can be written instead of being lost.
+  const flushed = typeof flush === 'function' ? await flush() : null;
+  const undelivered = flushed?.status === 'error' && !(flushed.written > 0);
   let cursorError = null;
-  try {
+  if (!undelivered) try {
     await saveCursors(projectRoot, cursors);
   } catch (error) {
     cursorError = error?.code ?? 'cursor_persist_failed';
@@ -684,6 +666,7 @@ async function ingestOnce({
     status: degraded ? 'degraded' : partial ? 'partial' : 'complete',
     coverage,
     last_cursors: cursors,
+    ...(flushed ? { flush: flushed } : {}),
     ...(cursorReset ? { cursor_reset: true } : {}),
     ...(cursorError ? { cursor_error: cursorError } : {}),
   };

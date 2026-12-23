@@ -27,7 +27,7 @@ export { buildTierLane, classifyModelTier, resolveMainTier };
 import { detectUnicGateway } from './unic-gateway.mjs';
 import { withAsyncLock } from '../runtime/async-lock.mjs';
 import { recordDispatchFromAudit } from '../runtime/dispatch-record.mjs';
-import { appendDecisionReceipt, captureWorkspaceBaseline, recordLedgerEvent, rotateAppendLogSync } from '../runtime/execution-ledger.mjs';
+import { appendDecisionReceipt, captureWorkspaceBaseline, readExecutionLedger, recordLedgerEvent, rotateAppendLogSync } from '../runtime/execution-ledger.mjs';
 import {
   RESUMABLE_RUN_SCHEMA_VERSION,
   readResumableRun,
@@ -1352,15 +1352,10 @@ export function isGuidanceOnlySupplementText(text) {
     // config" keeps the order whole; "sau đó/audit" strips) — a temporal reference must
     // never consume a recognized order of any class.
     .replace(/\b(?:sau|after)\s+[a-z]+/g, (temporal, offset, text) => (GUIDANCE_TEMPORAL_ORDER_HEAD.test(text.slice(offset)) ? temporal : ' '));
-  // LEADING is start-anchored, so it is also applied to the head of each AFFIRMATIVE clause
-  // (the text after a sequence word, colon, em dash, comma/semicolon/period, or contrast word):
-  // "do not change config then release 3.5" opens a new order after "then".
-  // A clause head whose order verb is the SUBJECT of a declarative predicate ("release policy
-  // remains unchanged", "phát hành vẫn theo policy") is a preservation note, not an imperative:
-  // the verb is followed by a declarative predicate word, so that head is not an order. Any
-  // other head (object tail, version, imperative) stays an order.
-  // Declarative subject + FINITE predicate only (remains/stays/van/giu nguyen/khong doi); a bare
-  // participle ("unchanged") is an object complement and never exempts.
+  // LEADING is start-anchored, so it is also applied to the head of each AFFIRMATIVE clause (after a sequence word, colon,
+  // em dash, comma/semicolon/period or contrast word): "do not change config then release 3.5" opens a new order.
+  // Declarative subject + FINITE predicate only ("release policy remains unchanged", "phát hành vẫn theo policy"; van/giu
+  // nguyen/khong doi) is a preservation note; a bare participle ("unchanged") is an object complement and never exempts.
   const DECLARATIVE_SUBJECT_PREDICATE = new RegExp(`^\\s*(?:policy|version|config|chinh\\s+sach)\\s+(?:remains?|stays?|van|se\\s+giu\\s+nguyen|giu\\s+nguyen|khong\\s+doi)\\b|^\\s*(?:release|phat\\s+hanh)\\s+(?:notes?|policy|chinh\\s+sach)\\s+(?:remains?|stays?|van|giu\\s+nguyen|khong\\s+doi)\\b|^\\s*(?:phat\\s+hanh|release)\\s+van\\s+theo\\s+(?:policy|chinh\\s+sach)\\b`);
   // An "and/và" clause headed by an order verb is an affirmative execution tail.
   const AFFIRMATIVE_COORDINATED_TAIL = new RegExp(`\\b(?:and|va)\\s+(?:please\\s+)?(?:${GUIDANCE_LEADING_ORDER_VERBS}|${GUIDANCE_ANY_ORDER_VERBS})\\b(?!\\s+(?:notes?|policy|chinh\\s+sach)\\s+(?:remains?|stays?|van|giu\\s+nguyen|khong\\s+doi)\\b)`);
@@ -1374,19 +1369,12 @@ export function isGuidanceOnlySupplementText(text) {
   return true;
 }
 
-// A linkage phrase re-anchored to a NAMED scope ("keep this work on the X") names X as the
-// NOTE's topic, not necessarily the open task's. X is FOREIGN unless EVERY content word of X
-// matches the task's own explicit prompt. Scope reading is deterministic, not semantic: the
-// phrase may contain slashes, ampersands, dotted FILE names (punctuation followed by an
-// alphanumeric stays inside the scope, so "package.json" is one name, never truncated to
-// "package") and quoted or parenthesized parts (parentheticals are asides and are stripped);
-// it ends at punctuation, a NEWLINE or end of text. Words of 2-3 chars (API, CLI, MCP) count
-// by EXACT equality; longer words match only as prefix + bound morphology suffix
-// ("deployment" ~ "deploy"), so a prefix share alone never binds ("contractor" is not
-// "contract", "production backlog" is not "deploy to production"). Quantifier and temporal
-// fragments (only/just/also/for now/...) are never scope words. All this preserves the P0
-// isolation: receipt/backlog reading never inherits a deploy order. No stored prompt never
-// blocks.
+// A linkage phrase re-anchored to a NAMED scope ("keep this work on the X") names X as the NOTE's topic. X is FOREIGN
+// unless EVERY content word of X matches the task's own prompt. Deterministic scope reading: slashes, ampersands, file
+// names ("package.json" is one name) and quotes stay inside; parentheticals are stripped; it ends at punctuation, a
+// NEWLINE or end of text. Words of 2-3 chars need equality; longer ones match as prefix + bound suffix ("deployment" ~
+// "deploy", never "contractor" ~ "contract"). Quantifiers/temporals (only/also/for now) are not scope words. Receipt or
+// backlog reading never inherits a deploy order; no stored prompt never blocks.
 export function guidanceReanchorsForeignScope(promptText, storedPrompt) {
   const match = String(promptText ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase()
     .match(/\b(?:this|current)\s+(?:work|task|change|one)\s+(?:on|for|about|regarding|within|inside)\s+(?:the\s+|this\s+|our\s+)?([a-z0-9][a-z0-9 .\/_()&'-]*?)(?=[!?:;,]|\.(?![a-z0-9])|\r|\n|$)/);
@@ -1438,6 +1426,23 @@ export function reuseOrMintTaskInstanceId({ previousState = {}, promptText = '',
     if (continuingTask) return { id: prevId, origin: null };
   }
   return { id: `task-${crypto.randomBytes(16).toString('hex')}`, origin: null };
+}
+
+// V5-03: no host writes route markers into its transcript, so the real "same fix failed again" count comes from the
+// session's own verification receipts: the same check failing again on CHANGED content. The first failure is the
+// repro, a rerun without an edit is not a fix attempt, and a pass closes the loop.
+export function withLedgerFixLoop(signals, ledger) {
+  const last = new Map();
+  for (const r of Array.isArray(ledger?.receipts) ? ledger.receipts : []) {
+    if (r?.kind !== 'verification' || !r.command || r.exitStatusUnproven || r.taskInstanceId !== ledger.taskInstanceId) continue;
+    if (r.success) { last.delete(r.command); continue; }
+    const content = r.verdict?.contentFp ?? null;
+    const seen = last.get(r.command);
+    if (!seen) last.set(r.command, { content, failedFixes: 0 });
+    else if (content && content !== seen.content) last.set(r.command, { content, failedFixes: seen.failedFixes + 1 });
+  }
+  const count = Math.max(0, ...[...last.values()].map((v) => v.failedFixes));
+  return count > (signals?.fixLoopCount ?? 0) ? { ...signals, fixLoopCount: count } : signals;
 }
 
 async function main() {
@@ -1609,14 +1614,19 @@ async function main() {
   const transcriptPath = readFlagValue(args, '--transcript')
     ?? process.env.UKIT_TRANSCRIPT_PATH
     ?? null;
-  const historySignals = await extractHistorySignalsAsync({
+  const historySignals = withLedgerFixLoop(await extractHistorySignalsAsync({
     transcriptPath,
     routeFingerprint: previousState?.requestKey === requestKey
       ? previousState?.fingerprint ?? null
       : null,
     requestKey,
-  });
-  const reusableState = reuseSharedRouteState({
+  }), sessionId ? await readExecutionLedger(rootDir, { session_id: sessionId }).catch(() => null) : null);
+  // V5-03: a fix that failed again since the stored route was written is new evidence — a verbatim reuse would
+  // hide the loop from the escalation below.
+  const priorSummary = previousState?.routeSummary;
+  const loopGrew = isFixLoopEscalationDue({ historySignals, config: escalationConfig })
+    && (!priorSummary?.escalatedLane || historySignals.fixLoopCount > (priorSummary.historySignals?.fixLoopCount ?? 0));
+  const reusableState = loopGrew ? null : reuseSharedRouteState({
     previousState,
     requestKey,
   });
@@ -2025,15 +2035,9 @@ async function prepareTaskRoute({
 }
 
 // --- M07 decision-plane shadow hook (TASK-005, SPEC §5 FR-008/FR-011) ----------
-// Stage-gated adapter call at route finalize. 'off' (or enabled:false) → zero
-// adapter invocation, zero output change. Any other stage → the standalone
-// unic-decision.mjs CLI is spawned once with a bounded batch, its typed result
-// is folded into a redacted receipt (codes/bands only — never prompts, state
-// text, or raw probabilities), the receipt rides routeSummary.decisionPlane
-// additively, and one row is appended to .ukit/storage/decisions.tsv via
-// execution-ledger's appendDecision. Deterministic policy stays authoritative:
-// the shadow answer never rewrites a route field. Every failure path is
-// fail-silent to the deterministic baseline.
+// 'off' (or enabled:false) → no adapter call, no output change. Otherwise unic-decision.mjs runs once with a bounded batch;
+// its typed result becomes a redacted receipt (codes/bands only) on routeSummary.decisionPlane plus one decisions.tsv row.
+// The shadow answer never rewrites a route field; every failure is silent and keeps the deterministic baseline.
 const UNIC_DECISION_CLI_PATH = path.join(__routeTaskDir, 'unic-decision.mjs');
 const DECISION_SHADOW_TIMEOUT_CAP_MS = 3000;
 // The detached hook-path child blocks nothing (fire-and-forget, own watchdog),
@@ -2318,11 +2322,7 @@ async function appendPerQuestionShadowReceipts({
  * every failure degrades to a receipt with outcomeClass 'unavailable' —
  * never throws, never blocks the route.
  */
-// A spawnSync that hit its `timeout` was killed (error.code ETIMEDOUT, signal
-// SIGTERM): the adapter started but ran past its deadline. Label it with the
-// decision plane's own timeout code ('deadline-exceeded', same as client.js /
-// unic-decision.mjs) instead of claiming it could not start. Everything else
-// (spawn error, non-zero exit, empty stdout) stays 'adapter-spawn-failed'.
+// A spawnSync that hit its `timeout` ran past its deadline ('deadline-exceeded'); any other failure never started.
 function spawnFailureCode(spawned) {
   return spawned?.error?.code === 'ETIMEDOUT' ? 'deadline-exceeded' : 'adapter-spawn-failed';
 }
@@ -2607,14 +2607,8 @@ async function runtimeForensicsRegistered({ projectRoot = null } = {}) {
     return false;
   }
 }
-// BL-017 (SPEC FR-005, hook path): the detached shadow pass skill-router.sh
-// spawns per emitted route (`node route-task.mjs --decision-shadow --root R`).
-// It re-reads the persisted route state + merged config and replays the same
-// stage-gated adapter batch the helper path runs inline — receipts land via
-// appendDecisionReceipt; the deterministic route was already written by the
-// parent so nothing here can rewrite it. Fire-and-forget: swallows every
-// failure (typed fallback rows still land through runRouteDecisionShadow),
-// prints nothing, exits 0.
+// BL-017: the detached pass skill-router.sh spawns per emitted route. Replays the stage-gated adapter batch from the
+// persisted route state; receipts only, the deterministic route is never rewritten. Swallows every failure, exits 0.
 async function runHookPathDecisionShadow({
   rootDir,
   statePath,
@@ -3080,16 +3074,8 @@ async function finalizeTaskRoute({
     rootDir: absoluteRoot,
     sessionId,
   });
-  // BL-018 (SPEC FR-006): fix-loop escalation. historySignals.fixLoopCount is
-  // fingerprint-joined (same routeFingerprint/requestKey, never session-wide);
-  // at debugLoopThreshold the lane deepens via the laneDeepening/
-  // verificationDepth question, endpoint-down → deterministic fallback
-  // (fallback:tier-bump), deeper-lane exhaustion → BLOCKED. Runs after the
-  // tier-bump application so both fallback surfaces coexist honestly.
-  // Computed now — BEFORE the escalation writes its additive fields — so the
-  // stamped escalatedRouteFingerprint is exactly the fingerprint
-  // createSharedRouteState persists on this emission (the fingerprint payload
-  // excludes the escalation fields, so pre- and post-escalation agree).
+  // BL-018: fix-loop escalation, after the tier bump so both fallbacks coexist. The fingerprint is taken before the
+  // escalation adds its fields, so it equals the one createSharedRouteState persists.
   const routeFingerprint = buildRouteStateFingerprint({
     activeSkills,
     routingContext,
@@ -4983,21 +4969,10 @@ function isInformationalPrompt({
   return questionSignal || consultShape;
 }
 
-// TASK-C85-019: an explicit no-change/advisory assertion overrides the signal
-// scores. A report or advisory question carrying fix vocabulary as SUBJECT
-// MATTER ("không tạo thay đổi", "giữ nguyên mã", "do not change anything",
-// "chỉ tư vấn") still fires implementSignal/smallFixSignal/failureSignal, which
-// used to route the turn mutating so the completion gate demanded an Edit the
-// user explicitly declined. The override fires only when an assertion phrase is
-// present AND no unambiguous implement order survives outside the
-// negated/advisory/quoted/report clauses: "sửa file X nhưng giữ nguyên Y"
-// keeps its mutation lane because 'sửa file X' is outside the keep-clause,
-// while "hook cần được cấu hình để chỉ yêu cầu bằng chứng sửa file" is a
-// description of the hook's behavior, not an order. Folded (diacritic-free)
-// text is matched so both Vietnamese spellings work. Interrogative-deontic
-// forms ("should I…?", "có cần sửa…?") count as advisory requests, not orders;
-// a bare "không biết…chưa" uncertainty is NOT an assertion and stays on the
-// plain question path.
+// TASK-C85-019: an explicit no-change/advisory assertion ("không tạo thay đổi", "giữ nguyên mã", "chỉ tư vấn", "do not
+// change anything") overrides fix vocabulary used as SUBJECT MATTER, only when no unambiguous implement order survives
+// outside the negated/advisory/quoted/report clauses: "sửa file X nhưng giữ nguyên Y" keeps its mutation lane.
+// Matched on folded text. "should I…?" / "có cần sửa…?" count as advisory; a bare "không biết…chưa" does not.
 function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
   // A standing owner policy about bugs in general is advisory: no defect is named, nothing to repro.
   if (!String(commandText || '').trim() && isStandingPolicyPrompt(promptText)) return true;
@@ -5036,17 +5011,10 @@ function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
     || /\bchua\s+(?:can|nen|phai)\s+(?:sua|thay\s+doi|lam|chinh|edit|fix)\b/.test(trimmed)
     || /\b(?:cho|doi)\s+(?:ket\s+qua|bao\s+cao|feedback|phe\s+duyet|duyet|phien\s+ban|ci|test|qas|review|build|deploy|approval|xong)\b/.test(trimmed);
   if (!advisoryAssertion) return false;
-  // Strip quoted spans and every clause class that can carry mutation
-  // vocabulary without being an order: the advisory/negated assertions
-  // themselves, conditional or purpose clauses (nếu/để/cho/if), reported
-  // demands of another agent (yêu cầu/ép/bắt/requires/forced), passive
-  // necessity descriptions (cần được cấu hình/must be configured), and the
-  // ledger's own evidence-class names. Whatever mutation verb remains after
-  // the strip is an actual implement order and vetoes the advisory route.
-  // C85-019c: clause strips must stop BEFORE a conjunction-joined imperative
-  // — "giữ nguyên header và sửa lỗi login" keeps 'và sửa lỗi' as a surviving
-  // order; an unbounded [^.,;\n]* swallows it and the order escapes the gate.
-  // TAIL = lazy strip ending before 'và'/'and' (folded va|and) or EOS.
+  // Strip quoted spans and every clause class that carries mutation vocabulary without being an order (advisory/negated,
+  // conditional/purpose, reported demand, passive necessity, evidence-class names); a verb that remains is a real order and
+  // vetoes the advisory route. C85-019c: a strip stops BEFORE a conjunction-joined imperative ("giữ nguyên header và sửa
+  // lỗi login" keeps 'và sửa lỗi'). TAIL = lazy strip ending before 'và'/'and' or EOS.
   const MUT_VERBS = 'implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh';
   const TAIL = '[^.,;\\n]*?(?=\\s+(?:va|and)\\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh)(?![A-Za-z0-9_])|[.,;]|\\s*$)';
   // C89-008: WAIT_TAIL ends a waiting-clause strip before any coordinating
@@ -5154,17 +5122,11 @@ export function classifyAdvisorRequest({ promptText = '', commandText = '' } = {
 }
 // <advisor-intent:end>
 
-// C85-019: mutation vocabulary ≠ mutation order. The same residue logic the
-// advisory gate uses — quotes, negated clauses, conditionals (nếu/để/cho/if),
-// reported demands (yêu cầu/ép/requires), necessity phrases (cần được/must be),
-// evidence-class names — decides whether ANY surviving verb is an imperative.
-// Used by hasAdvisoryOnlyAssertion (assertion + no order → advisory) and by
-// the question-shape gate below (question + no order → consult, even when the
-// subject vocabulary fires debug/failure/implement signal scores).
-// Tone-folding turns unrelated Vietnamese words into mutation verbs: "cái" (this/thing) -> cai (cài),
-// "chính" (main/exactly) -> chinh (chỉnh), "Việt" -> viet (viết), "đợi/đời/đối/đội/đôi/đói" -> doi (đổi),
-// "cháy/chảy" -> chay (chạy), "sữa" -> sua (sửa), "thèm" -> them (thêm). Mask the toned non-verbs BEFORE
-// folding, so "Cái này là gì, tại sao…" is not read as an install order (3.4.81 telemetry audit).
+// C85-019: mutation vocabulary ≠ mutation order. Quotes, negated clauses, conditionals (nếu/để/cho/if), reported demands
+// (yêu cầu/ép/requires), necessity phrases (cần được/must be) and evidence-class names are removed; what survives decides.
+// Used by hasAdvisoryOnlyAssertion and by the question-shape gate below. Tone-folding turns "cái" -> cai (cài), "chính" ->
+// chinh (chỉnh), "Việt" -> viet (viết), "đợi/đời/đối/đội" -> doi (đổi), "cháy/chảy" -> chay (chạy), "sữa" -> sua, "thèm" ->
+// them: those toned non-verbs are masked BEFORE folding (3.4.81 telemetry audit).
 export function maskTonedNonVerbs(text = '') {
   return String(text ?? '').normalize('NFC')
     .replace(/(?<![\p{L}\p{N}_])(?:cái|cải|cãi|chính|việt|cháy|chảy|đợi|đời|đối|đội|đôi|đói|sữa|thèm)(?![\p{L}\p{N}_])/giu, ' _ ');
@@ -5400,18 +5362,10 @@ function deriveExecutionMode({
     // defect must not mint the bug-fix floor's write/repro debt (user-reported
     // lock on "Không biết … chưa nhỉ").
     || /\b(?:chua|duoc khong|dung khong|khong nhi|khong|nhi)\s*[.!?]*\s*$/.test(foldedPromptText);
-  // Implement verbs (Vietnamese included — the English-only scores above cannot see
-  // them) mark an action order even when phrased as a question ("ban sua giup toi…?" is
-  // an edit order, not a consultation). A leading interrogative overrides them:
-  // "Lam sao ma do duoc khi toi cai…?" asks HOW something is done, it does not order
-  // the action performed.
-  // C85-019: question shape + no surviving imperative = consult. The
-  // pre-C85-019 all-zero-scores clause consulted only when NOTHING in the
-  // prompt resembled work — impossible for a question about code. Replacing
-  // it with hasMutationOrder keeps "sửa file cho tôi?" (an order wearing a
-  // question mark) mutating while "lỗi này chưa nhỉ" / "should I fix the
-  // hook?" / "Không biết … đã khắc phục chưa" consult. A targetFile still
-  // vetoes: a named artifact is work, not a question.
+  // Implement verbs (Vietnamese included) mark an action order even as a question ("ban sua giup toi…?"); a leading
+  // interrogative ("Lam sao ma…") overrides them. C85-019: question shape + no surviving imperative = consult, so "sửa file
+  // cho tôi?" mutates while "lỗi này chưa nhỉ" / "should I fix the hook?" consult. A targetFile still vetoes: a named
+  // artifact is work, not a question.
   const consultationOnlySignal = questionShapedPrompt
     && !hasMutationOrder({ promptText, commandText })
     && !targetFile;
@@ -5692,13 +5646,9 @@ export function buildContinuationState({
 }
 
 // --- Escalation (TASK-009) ------------------------------------------------------------------
-// Consumes the repeatCount/rescueMode signal `advanceContinuationState` already computes and
-// exposes it to model-tier selection. Escalation is a COST ladder (lite -> code -> smart),
-// orthogonal to the vision capability lane (TASK-007): 'vision' must never appear in tierOrder
-// and escalatedTier must never take the value 'vision'. Thresholds are read from
-// orchestration.escalation (TASK-001); when config is absent or malformed, every threshold falls
-// back to the literal `2` / `3` that shipped before this change, so an unconfigured project sees
-// byte-identical behaviour.
+// Exposes the repeatCount/rescueMode signal to model-tier selection. A COST ladder (lite -> code -> smart), orthogonal to
+// the vision lane: 'vision' never appears in tierOrder or escalatedTier. Thresholds come from orchestration.escalation;
+// absent or malformed config falls back to 2 / 3.
 const DEFAULT_ESCALATION_DEBUG_LOOP_THRESHOLD = 2;
 const DEFAULT_ESCALATION_STUCK_RISK_THRESHOLD = 3;
 const DEFAULT_ESCALATION_TIER_ORDER = ['lite', 'code', 'smart'];
@@ -5830,17 +5780,10 @@ export function applyEscalationToRouteSummary(routeSummary = null, { config = nu
   return routeSummary;
 }
 
-// FR-005 (M01.4'): monotonic risk-evidence escalation. Sources are `risk-floor`
-// (routeSummary.riskFloor.floor === 'high-risk') and `stuck-risk`
-// (routeSummary.continuationState.stuckRisk === 'high' — read off the CURRENT
-// summary, which finalizeTaskRoute has already advanced). Sources merge as the
-// sorted union of current evidence and the persisted previous
-// riskEscalation.sources, so replaying the same evidence is a no-op and the
-// level can never decrease within a run (none < elevated < high). Stage 'off'
-// returns null unconditionally — a mid-run stage flip drops the field entirely
-// so the Stop gate sees nothing and the stage-off byte-identity contract holds.
-// Per-source flags: routing.escalation.sources.<source>: false disables that
-// source's current detection (absent = all sources on).
+// FR-005 (M01.4'): monotonic risk-evidence escalation. Sources: `risk-floor` (riskFloor.floor === 'high-risk') and
+// `stuck-risk` (stuckRisk === 'high' on the CURRENT, already advanced summary), merged as a sorted union with the
+// persisted previous sources: replay is a no-op and the level never decreases (none < elevated < high). Stage 'off' returns
+// null, so the field is dropped. routing.escalation.sources.<source>: false disables one source (absent = on).
 const RISK_ESCALATION_LEVELS = { none: 0, elevated: 1, high: 2 };
 
 export function computeRiskEscalation({
@@ -7392,6 +7335,17 @@ function recordLegacyKey(item) {
   return null;
 }
 
+// The project summary replaces a record only when it really says the same thing. Approved rules are kept
+// in fields the summary does not show, so hiding every record of the project lost them all.
+const plainWords = (text) => String(text ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+function hasLegacyTwin(item, legacyById) {
+  const legacy = legacyById.get(recordLegacyKey(item));
+  if (!legacy) return false;
+  if (legacy.type !== 'project') return true;
+  const shown = plainWords(buildMemorySegments(legacy).map((segment) => segment.text ?? '').join(' '));
+  return ` ${shown} `.includes(` ${plainWords(item.record.text)} `);
+}
+
 async function listMemoryItems(rootDir, { config, projectId } = {}) {
   const runtimeRoot = path.join(rootDir, '.ukit', 'storage', 'memory');
   const userMemory = (await readJson(path.join(runtimeRoot, 'user.json'), null)) ?? { preferences: {}, rules: [] };
@@ -7543,8 +7497,8 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
   // v2/legacy dedup: collect the legacy-lane ids first, then drop any record
   // whose logical twin (meta.legacyId → session:<id>, project_id →
   // project:<id>) is present — the legacy item carries the richer summary.
-  const legacyIds = new Set(
-    items.filter((item) => item.type !== 'record').map((item) => item.id),
+  const legacyById = new Map(
+    items.filter((item) => item.type !== 'record').map((item) => [item.id, item]),
   );
   const eligibleCtx = { projectId: binding.projectId, projectAliases: binding.aliases, includeUser: false };
   const eligibleItems = items
@@ -7554,8 +7508,7 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
         // Policy-owned eligibility (M01-05): repo-bound records require
         // project_id === resolved id; null project_id denied by default.
         if (!memoryRecordEligible(item.record, eligibleCtx).ok) return false;
-        const legacyKey = recordLegacyKey(item);
-        return !(legacyKey && legacyIds.has(legacyKey));
+        return !hasLegacyTwin(item, legacyById);
       }
       if (item.type === 'project' || item.type === 'session') {
         return matchesProjectBinding(item, binding);
@@ -7602,12 +7555,16 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
     } catch { /* absent → unlabeled */ }
   }));
 
+  const line = rankedItems.map((item) => (item.type === 'markdown'
+    ? renderMarkdownDoc(item.doc, 120)
+    : `${buildPreviousContextSnippet(item, freshnessById.get(item.id))}${staleSuffix(validityById.get(item.id))}`)).join(' | ');
   return {
-    line: rankedItems.map((item) => (item.type === 'markdown'
-      ? renderMarkdownDoc(item.doc, 120)
-      : `${buildPreviousContextSnippet(item, freshnessById.get(item.id))}${staleSuffix(validityById.get(item.id))}`)).join(' | '),
+    line,
     selectedIds: rankedItems.map((item) => item.id),
+    // The rendered line is part of the key: a corrected note keeps its id (file:line) and has no
+    // timestamp, so without it a repeated prompt would reuse the route that carries the old text.
     fingerprint: buildCompactMachineKey('route-memory-v2', {
+      line,
       taskQuery: normalize(taskQuery),
       projectId: binding.projectId,
       policyVersion: MEMORY_POLICY_VERSION,

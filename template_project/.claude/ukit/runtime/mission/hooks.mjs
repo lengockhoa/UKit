@@ -25,7 +25,7 @@ import { activeTaskOf, buildWorkingMemory } from './working.mjs';
 import { classifyHeavy, resolveHeavyCap, declaredFiles, isReadOnlyBrief, withoutWriteBan } from './schedule.mjs';
 import { readClaudeNativeGoal, ompNativeGoal, toNativeSupport } from './native-goal.mjs';
 import { goalStatus, dispatchStart, dispatchEnd, dispatchAsync, resultMismatch, resolveEffectiveCap, resolveCriticalFreeMb, stopGoal, resumeGoal, jobStart, jobEnd } from './goal.mjs';
-import { keepsOwnerStop } from './plan.mjs';
+import { keepsOwnerStop, standingOwnerStop } from './plan.mjs';
 import { resolveWorkerRoute, resolveDirectorBinding, planModelApplication, planEffortApplication, dispatchConfigProblems, observedUnavailable, routeCooldownMs, nextRouteCondition } from './route-fallback.mjs';
 import { renderRestore } from './restore.mjs';
 import { recordCompaction, recordInjection } from './metrics.mjs';
@@ -35,7 +35,7 @@ import { recordSessionBase, claimWorktree, worktreeAddPath, isolatedWorktreeOf, 
 import { parseOmpTaskPayload } from './omp-task-shape.mjs';
 import { launchedJobs } from '../owner-stop-cancel.mjs';
 import { parseReplyContract, checkReply, lastAssistantText } from '../playbook-reply.mjs';
-import { extractRequirements, otherSessionReqs, isRestrictionReq as isRestriction, isTurnLimit } from './classify.mjs';
+import { extractRequirements, isBareGoOn, otherSessionReqs, isRestrictionReq as isRestriction, isTurnLimit } from './classify.mjs';
 import { bareAnswerOf } from '../pending-confirmation.mjs';
 import { detectMaterials, refreshMaterials } from './materials.mjs';
 import { bindDelivery, detectLanguage, getNormalized, isShortPrompt, languageInstruction } from './language.mjs';
@@ -110,6 +110,23 @@ async function stopStep({ projectRoot, missionId, sessionKey, transcriptPath = n
   return clip(`[owner STOP] state saved${seq ? ` (checkpoint #${seq})` : ''}; no new work starts until the owner explicitly resumes.${running.length ? ` Still running and owned by this task, stop them now with the host's stop tool (Claude: TaskStop by id): ${list} (omp: write proc://<id>/kill).` : ''}${alive ? ` Background shells still running (UKit cannot kill them; stop them the same way; UKit settles a dead job itself, or record it with \`ukit mission job end <id> killed\` after the owner resumes): ${alive}.` : ''}`, 900);
 }
 
+// V5-08 #168: an owner resume is a record of its own: which STOP it lifts, from which session and engine, and the checkout then
+// and now. A checkout that differs is returned as a condition to reconcile; nothing is blocked.
+async function resumeRecordStep({ projectRoot, missionId, sessionKey, engine, prompt }) {
+  try {
+    const before = listPrompts(projectRoot, missionId).filter((p) => p.promptId !== prompt.promptId);
+    const stop = standingOwnerStop(before);
+    if (!stop) return '';
+    const by = before.find((p) => p.promptId === stop.promptId);
+    const cp = latestCheckpoint(projectRoot, missionId);
+    const was = cp?.trigger === 'owner-stop' ? cp.git : null;
+    const now = gitInfo(projectRoot);
+    const reconcile = ['head', 'branch'].filter((k) => was?.[k] && now?.[k] && was[k] !== now[k]).map((k) => `${k} ${String(was[k]).slice(0, 12)} -> ${String(now[k]).slice(0, 12)}`);
+    await appendEvent(projectRoot, missionId, { kind: 'owner.resume', dedupeKey: `owner.resume:${prompt.promptId}`, sessionKey, engine, data: { stopPromptId: stop.promptId, stopSession: by?.sessionKey || null, resumePromptId: prompt.promptId, atStop: was ? { head: was.head, branch: was.branch } : null, atResume: { head: now?.head || null, branch: now?.branch || null }, reconcile } });
+    return reconcile.length ? `[owner resume] ${stop.promptId} lifted by ${prompt.promptId}, but the checkout changed since the STOP (${reconcile.join('; ')}): reconcile before using results from before it.` : '';
+  } catch { return ''; }
+}
+
 // V5-01: master file reference (--master <path> | @path) -> text. Confined to the project root (realpath), regular file, <= 4 MB.
 export const MASTER_FILE_MAX = 4 * 1024 * 1024;
 export function parseMasterRef(args) {
@@ -171,9 +188,13 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     if (isMainCheckout(projectRoot, payload?.cwd)) recordSessionBase(projectRoot, sessionKey); // V5-15 A25 provenance base
     const playbookNote = ownerStop ? '' : await checkPendingPlaybook({ projectRoot, missionId: r.missionId, payload });
     if (ownerStop) return await stopStep({ projectRoot, missionId: r.missionId, sessionKey, transcriptPath: payload?.transcript_path });
-    if (!keepsOwnerStop(text)) await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
+    let resumeNote = '';
+    if (!keepsOwnerStop(text)) {
+      resumeNote = await resumeRecordStep({ projectRoot, missionId: r.missionId, sessionKey, engine, prompt: r.prompt });
+      await resumeGoal({ projectRoot, missionId: r.missionId, sessionKey });
+    }
     // A bare reply to the question this session was asked settles that question; it is journaled, not new work to verify.
-    if (r.prompt.answers) return playbookNote || '';
+    if (r.prompt.answers) return [resumeNote, playbookNote].filter(Boolean).join('\n');
     // Requirements are extracted from the whole prompt: a long master keeps its tail requirements (V5-01).
     const whole = readPromptText(projectRoot, r.missionId, r.prompt);
     // A later capture of the same master file is a revision of it: its unchanged requirements keep their record and evidence.
@@ -222,7 +243,7 @@ export async function captureStep({ projectRoot, payload, config } = {}) {
     } catch { /* advisory */ }
     let newer = '';
     try { newer = newerMasters(projectRoot, r.missionId, r.prompt); } catch { /* advisory */ }
-    return [playbookNote, revLine, newer, driftLine, lang].filter(Boolean).join('\n');
+    return [resumeNote, playbookNote, revLine, newer, driftLine, lang].filter(Boolean).join('\n');
   } catch { return ''; }
 }
 
@@ -406,6 +427,7 @@ async function applyRouteEscalation(projectRoot, payload, config, l) {
 const AMBIGUITY_CUE_RE = /\b(?:ambiguous|ambiguity|underspecified|unclear\s+(?:which|what|whether|how|requirements?|scope)|not\s+(?:sure|clear)\s+(?:which|what|whether|how)|several\s+(?:possible\s+)?interpretations|read\s+(?:in\s+)?(?:more\s+than\s+one|two|several|different)\s+ways?|(?:which|plausible|possible|competing)\s+(?:readings?|interpretations?)|architecture\s+(?:decision|trade-?off|choice))\b/i;
 // A brief that hands over a settled decision is not ambiguous, even when it quotes the text that was.
 const SETTLED_CUE_RE = /\b(?:already\s+(?:decided|settled)|do\s+not\s+(?:reopen|re-open|revisit)|don'?t\s+(?:reopen|re-open|revisit))\b/i;
+const DESIGN_DECISION_RE = /\b(?:decide|choose|recommend|weigh|judge)\b[^.\n]*\b(?:architecture|design|trade-?offs?)\b/i;
 const CROSS_MODULE_CUE_RE = /\b(?:cross-?module|across\s+(?:\d+|two|three|several|multiple|many)?\s*modules|spans?\s+(?:\d+|two|three|several|multiple)\s+modules|between\s+(?:the\s+)?\w[\w./-]*\s+and\s+(?:the\s+)?\w[\w./-]*\s+modules)\b/i;
 export function assignmentDepthCues(text) {
   const t = String(text || '');
@@ -448,6 +470,8 @@ async function baseAssignmentLane(projectRoot, text, requestedModel, config, sub
     if (riskFloor?.floor === 'high-risk' && textRisk.length) {
       return { lane: mode, tier: 'smart', effort: 'high', reason: `high-risk: ${textRisk.join(',')}`, requestedTier };
     }
+    // A design decision is judgment even when nothing is edited: it is not a light read.
+    if (mode === 'informational' && DESIGN_DECISION_RE.test(text)) return { lane: mode, tier: 'smart', effort: 'high', reason: 'design decision', requestedTier };
     const cues = assignmentDepthCues(text);
     // A brief that forbids every write is a read, whatever build or fix words it quotes; a real ambiguity keeps its depth.
     if (mode === 'informational' || (banned && !cues.ambiguity && WRITE_LANES.has(mode))) return { lane: 'informational', tier: 'lite', effort: 'medium', reason: 'read-only', requestedTier };
@@ -511,7 +535,10 @@ export function englishExcerpts(projectRoot, missionId, graph, task) {
 
 // `sessionKey` keeps the advisory to the dispatching owner task's own prompts when other tasks share the mission.
 export function englishBriefAdvisory(projectRoot, missionId, sessionKey = null) {
-  const vi = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.lang === 'vi' && (sessionKey == null || !p.sessionKey || p.sessionKey === sessionKey)).slice(-3);
+  // A bare "go on" carries no requirement: a session that only continued the task is sent to the task's own prompts.
+  const all = listPrompts(projectRoot, missionId, { origin: 'user' }).filter((p) => p.lang === 'vi' && !isBareGoOn(p.text));
+  const own = all.filter((p) => sessionKey == null || !p.sessionKey || p.sessionKey === sessionKey);
+  const vi = (own.length || listPrompts(projectRoot, missionId, { origin: 'user' }).some((p) => p.sessionKey === sessionKey && !isBareGoOn(p.text)) ? own : all).slice(-3);
   const cached = vi.filter((p) => getNormalized(projectRoot, missionId, p.textSha256));
   const base = '[language] This subagent brief is Vietnamese; write assignment briefs in English (final owner report stays Vietnamese).';
   if (cached.length) return `${base} Use the cached English representation of ${cached.map((p) => p.promptId).join(', ')}: ${cached.map((p) => path.join(missionDir(projectRoot, missionId), 'normalized', `${p.textSha256}.json`)).join(', ')} (field "english").`;

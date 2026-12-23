@@ -284,14 +284,9 @@ function validateCombinedField(question, raw) {
   return new Set(legend).size !== legend.length ? 'out-of-enum' : { value: ordinal + 1 };
 }
 
-// A combined `decide` call (see encodeBatch) is split into one synthetic call
-// per known question field, tagged `combined`. Unparseable / non-object
-// arguments poison every question ('malformed-arguments'); unknown extra keys
-// are ignored but counted (the count only, never names or values); absent
-// fields surface as 'missing-answer'. Mixed responses: a combined field and a
-// legacy per-question call for the same key are both a 'duplicate-answer'
-// (fail closed); so are two combined calls answering the same key.
-// Provider data can never set the flag: only calls built here are in this set.
+// A combined `decide` call (see encodeBatch) is split into one synthetic call per known question field, tagged `combined`
+// (only calls built here are in that set). Non-object arguments poison every question ('malformed-arguments'); unknown keys
+// are counted, never named; absent fields are 'missing-answer'; the same key answered twice is 'duplicate-answer' (fail closed).
 const SYNTHETIC_CALLS = new WeakSet();
 const synthetic = (call) => { SYNTHETIC_CALLS.add(call); return call; };
 

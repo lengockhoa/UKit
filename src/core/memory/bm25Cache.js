@@ -13,7 +13,7 @@ import { buildRuntimePaths } from '../runtimePaths.js';
 import { RECALL_ENGINE_VERSION, docTermStats, tokenize } from './recallEngine.js';
 
 const INDEX_FILE = 'bm25-index.json';
-const FORMAT = 1;
+const FORMAT = 2;
 const sha1 = (text) => crypto.createHash('sha1').update(text).digest('hex');
 // Changes whenever tokenize/stem/stopwords change behaviour, without a manual bump.
 const FINGERPRINT = sha1(`${FORMAT}|${RECALL_ENGINE_VERSION}|${
@@ -24,6 +24,25 @@ export const docHash = (doc) => sha1(`${doc.type ?? ''}|${doc.provenance === 'ex
 export function bm25IndexPath(projectRoot) {
   return path.join(buildRuntimePaths(projectRoot).memoryRoot, INDEX_FILE);
 }
+
+// An entry keeps its terms as one string (` a a b `, a term repeated as often as it occurs;
+// terms never contain white space). The ranking reads a handful of terms per document, so a
+// lookup in the string replaces parsing and copying every term of every document.
+const packTerms = (tf) => {
+  let out = ' ';
+  for (const [term, count] of tf) for (let i = 0; i < count; i += 1) out += `${term} `;
+  return out;
+};
+const termView = (terms) => ({
+  has: (term) => terms.includes(` ${term} `),
+  get: (term) => {
+    const needle = ` ${term} `;
+    let count = 0;
+    for (let at = terms.indexOf(needle); at !== -1; at = terms.indexOf(needle, at + needle.length - 1)) count += 1;
+    return count || undefined;
+  },
+  keys: () => new Set(terms.split(' ').filter(Boolean)).keys(),
+});
 
 async function readEntries(file) {
   try {
@@ -53,14 +72,13 @@ export async function loadBm25Cache(projectRoot) {
       reused += 1;
     } else {
       const fresh = docTermStats(doc);
-      entry = { h: hash, len: fresh.length, tf: Object.fromEntries(fresh.tf) };
+      entry = { h: hash, len: fresh.length, terms: packTerms(fresh.tf) };
       stored.set(doc.id, entry);
       dirty = true;
       built += 1;
     }
     used.set(doc.id, entry);
-    if (!entry.map) Object.defineProperty(entry, 'map', { value: new Map(Object.entries(entry.tf)), enumerable: false });
-    return { tf: entry.map, length: entry.len };
+    return { tf: termView(entry.terms), length: entry.len };
   };
 
   // Entries survive while their doc is live (`liveIds`), even when this call's

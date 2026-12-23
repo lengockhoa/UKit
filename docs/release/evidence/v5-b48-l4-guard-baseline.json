@@ -1,0 +1,80 @@
+{
+  "predecessor": "v5.2.83",
+  "recordedAt": "2026-12-22T09:29:14.377Z",
+  "command": "L4_BASE_REF=<tag> L4_BASE_CORE=<that tag>/scripts/release/publish-guard-core.mjs vitest run tests/trace/b48/l4-release-guard.test.js",
+  "verifier": {
+    "failedPhaseExit": 7,
+    "passedExit": 0
+  },
+  "outcomes": {
+    "noEvidence": {
+      "status": 2,
+      "decision": false,
+      "first": "[release:publish-guard] usage: node scripts<x> --verify-result <result.json> --review-rece"
+    },
+    "noReview": {
+      "status": 1,
+      "decision": false,
+      "first": "[release:publish-guard] REFUSED: review receipt not found: <x> — independent review eviden"
+    },
+    "changesRequested": {
+      "status": 1,
+      "decision": false,
+      "first": "[release:publish-guard] REFUSED: final delta verdict must be exactly APPROVED (found: 'CHA"
+    },
+    "reviewOfOtherCandidate": {
+      "status": 1,
+      "decision": false,
+      "first": "[release:publish-guard] REFUSED: receipt fingerprint drift: receipt <x> !== current candid"
+    },
+    "reviewOfOtherVersion": {
+      "status": 1,
+      "decision": false,
+      "first": "[release:publish-guard] REFUSED: receipt targets version '9.2.0' but package.json is '9.1."
+    },
+    "reviewFromOtherProject": {
+      "status": 1,
+      "decision": false,
+      "first": "[release:publish-guard] REFUSED: cited entry cwd (<x> is neither the publishing repo nor a"
+    },
+    "selfReview": {
+      "status": 1,
+      "decision": false,
+      "first": "[release:publish-guard] REFUSED: reviewer.model must differ from executorModel ('unic-sonn"
+    },
+    "mainSessionReview": {
+      "status": 1,
+      "decision": false,
+      "first": "[release:publish-guard] REFUSED: review is not independent: the cited reviewer message liv"
+    },
+    "verifierFailed": {
+      "status": 1,
+      "decision": false,
+      "first": "[release:publish-guard] REFUSED: verify-release result is 'failed', not 'passed' — a faile"
+    },
+    "valid": {
+      "status": 0,
+      "decision": true,
+      "first": "[release:publish-guard] PASS: candidate a56b13815919… (9.1.0) is verified (15 official nat"
+    },
+    "candidateChanged": {
+      "status": 1,
+      "decision": false,
+      "first": "[release:publish-guard] REFUSED: candidate drift: bytes changed during phase 'Test design "
+    }
+  },
+  "decisionFields": [
+    "schema",
+    "package",
+    "version",
+    "candidate",
+    "dryRun",
+    "channel",
+    "effect",
+    "source",
+    "verified",
+    "review",
+    "decidedAt",
+    "guard"
+  ]
+}

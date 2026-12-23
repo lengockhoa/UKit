@@ -68,10 +68,11 @@ export const ROWS = Object.entries(CANDIDATES).flatMap(([id, wsList]) => wsList.
 // Rows this lane proposes to KEEP PARTIAL after the audit round (audit-laneP.json CHANGES-REQUESTED):
 // every remaining rows-file it() closes an ACCEPTED row; these are guarded (not closed) — the guard
 // test asserts they stay not-done in the ledger, and the evidence carries their precise remaining gap.
+// V5-11:029, :036 and :037 left this set in batch 48: tests/trace/b48/l4-update-journey-b.test.js now drives them.
 export const KEEP_PARTIAL_ROWS = [
-  'V5-07:036', 'V5-11:036', 'V5-13:036',
-  'V5-11:037', 'V5-13:037',
-  'V5-11:029', 'V5-12:029', 'V5-13:029',
+  'V5-07:036', 'V5-13:036',
+  'V5-13:037',
+  'V5-12:029', 'V5-13:029',
 ];
 
 // Per-workstream prompt family routed through the REAL playbook router by both driving tests (036 and

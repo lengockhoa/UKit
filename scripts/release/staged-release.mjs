@@ -48,12 +48,19 @@ function verify(tag) {
 }
 
 // Local artifact integrity (npm pack --dry-run --json) lets a pre-existing version with different bytes be reported as a conflict.
-function localIntegrity() {
-  try { const o = npm(['pack', '--dry-run', '--json']); return JSON.parse(o.stdout)[0]?.integrity ?? null; } catch { return null; }
+// The same record names the exact artifact (file, hashes, size) persisted with the publish intent.
+function localArtifact() {
+  try {
+    const p = JSON.parse(npm(['pack', '--dry-run', '--json']).stdout)[0];
+    return p?.integrity ? { filename: p.filename, integrity: p.integrity, shasum: p.shasum, size: p.size, entryCount: p.entryCount } : null;
+  } catch { return null; }
 }
+const artifact = localArtifact();
+const headRun = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: 10000 });
+const sourceCommit = headRun.status === 0 ? headRun.stdout.trim() : null;
 // Identity of this release run in the ledger (local file): caller-supplied, else unique per run.
 const controller = process.env.UKIT_RELEASE_CONTROLLER || `staged-release-${new Date().toISOString()}-pid${process.pid}`;
-const r = runStagedRelease({ pkg: name, version, npm, ledgerPath, verify, integrity: localIntegrity(), controller, log: (m) => console.log(`[staged-release] ${m}`) });
+const r = runStagedRelease({ pkg: name, version, npm, ledgerPath, verify, integrity: artifact?.integrity ?? null, artifact, sourceCommit, controller, log: (m) => console.log(`[staged-release] ${m}`) });
 const argOf = (flag) => { const i = process.argv.lastIndexOf(flag); return i > 0 ? process.argv[i + 1] ?? null : null; };
 const evidencePath = argOf('--upgrade-evidence') ?? path.join(root, '.ukit', 'storage', 'release-guard', `upgrade-${version}.json`);
 let upgradeEvidence = null;

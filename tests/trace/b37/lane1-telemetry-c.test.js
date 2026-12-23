@@ -185,6 +185,49 @@ it(title('155', 'driven as a measured primitive selection for support output: th
   console.log(`[V5-19:155] selection follows totals: chosen=${chosen.chosen} (raw total=${rawMs.reduce((a, b) => a + b, 0).toFixed(1)}ms, projectSupport total=${projMs.reduce((a, b) => a + b, 0).toFixed(1)}ms, time verdict=${time.result.verdict})`);
 }, 45000);
 
+it(title('158', 'driven on the real reuse gate: the first maybeRefreshSupport pass projects the bundle from the collected evidence and stamps it, the second pass inside the interval reuses that projection (skipped/min_interval) with every bundle byte identical, and only after the interval passes does a third pass genuinely re-project (fresh bundle bytes)'), async () => {
+  expectRowIdentity(expect, '158', title('158', ''));
+  const root = mkTmp('b37c-158-');
+  const home = mkHome();
+  const homeNoDocs = mkTmp('b37c-158-home-'); // collect runs against a home without Documents: no stamp from the collect lane
+  seedMission(root);
+  for (let i = 0; i < 8; i += 1) {
+    expect(recordHookTiming({ projectRoot: root, sessionId: 's1', event: 'PreToolUse', tool: 'Bash', hook: `b37-158-${i}`, elapsedMs: i + 1, outcome: 'ok' })).toBe(true);
+  }
+  const c = runUkitTelemetry(['collect'], { root, home: homeNoDocs });
+  expect(c.status).toBe(0);
+
+  const cfg = { observability: { stage: 'canary' } };
+  const r1 = await maybeRefreshSupport({ projectRoot: root, config: cfg, homeDir: home });
+  expect(r1.status).toBe('refreshed');
+  const bundleDir = path.join(home, 'Documents', 'UKit Support');
+  const projDirs = fs.readdirSync(bundleDir).filter((d) => d.startsWith('proj-'));
+  expect(projDirs.length).toBe(1);
+  const bundle = path.join(bundleDir, projDirs[0]);
+  const snap1 = fileBytes(bundle);
+  expect(Object.keys(snap1)).toEqual(expect.arrayContaining(['manifest.json', 'SUMMARY.md', 'README.md']));
+  const stampPath = path.join(root, '.ukit', 'storage', 'observability', 'last-projection.json');
+  expect(fs.existsSync(stampPath)).toBe(true);
+
+  // unchanged evidence, inside the interval → the findings are REUSED, not re-projected
+  const r2 = await maybeRefreshSupport({ projectRoot: root, config: cfg, homeDir: home });
+  expect(r2).toEqual({ status: 'skipped', reason: 'min_interval' });
+  expect(fileBytes(bundle)).toEqual(snap1); // the bundle record is byte-identical
+
+  // after the interval the projection genuinely re-runs: fresh bundle bytes
+  const later = Date.now() + 16 * 60 * 1000;
+  // unchanged evidence stays reused even past the interval; new evidence is projected
+  expect(await maybeRefreshSupport({ projectRoot: root, config: cfg, homeDir: home, now: later })).toEqual({ status: 'skipped', reason: 'evidence_unchanged' });
+  expect(fileBytes(bundle)).toEqual(snap1);
+  expect(recordHookTiming({ projectRoot: root, sessionId: 's1', event: 'PreToolUse', tool: 'Bash', hook: 'b37-158-new', elapsedMs: 3, outcome: 'ok' })).toBe(true);
+  expect(runUkitTelemetry(['collect'], { root, home: homeNoDocs }).status).toBe(0);
+  const r3 = await maybeRefreshSupport({ projectRoot: root, config: cfg, homeDir: home, now: later });
+  expect(r3.status).toBe('refreshed');
+  const snap3 = fileBytes(bundle);
+  expect(snap3['manifest.json']).not.toBe(snap1['manifest.json']);
+  expect(Object.keys(snap3).sort()).toEqual(Object.keys(snap1).sort());
+}, 45000);
+
 it(title('200', 'driven on the real handoff chain: stopGoal names the precise outstanding prerequisite (the running dispatch id) while the verified completed job stays in the fold, the next start is fenced owner-stop until resumeGoal reopens the gate (settling the stopped dispatch as killed), and goalStatus hands the next real caller the cleared stopped state, the retained verified result and the admitted new dispatch'), async () => {
   expectRowIdentity(expect, '200', title('200', ''));
   const root = mkTmp('b37c-200-');

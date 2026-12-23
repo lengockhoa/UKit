@@ -423,6 +423,24 @@ export function missionOwnerStopFor(projectRoot, sessionIds = []) {
   } catch { /* fail-open */ }
   return false;
 }
+// True only when this session's journal holds the STOP and, after both it and `ts`, an owner order that lifts it.
+export function ownerResumedAfter(projectRoot, sessionId, ts) {
+  const mid = readActive(projectRoot)?.sessions?.[String(sessionId).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80)]?.missionId;
+  const at = +new Date(ts);
+  if (!mid || !Number.isFinite(at)) return false;
+  const users = listPrompts(projectRoot, mid).filter((p) => p.origin === 'user');
+  const stop = users.findLastIndex((p) => p.ownerStop);
+  return stop >= 0 && users.slice(stop + 1).some((p) => +new Date(p.ts) > at && !keepsOwnerStop(p.text));
+}
+// The standing STOP with the session and engine it was given in (a refusal in another session names its owner).
+export function standingStopOf(projectRoot, missionId) {
+  try {
+    const all = listPrompts(projectRoot, missionId);
+    const s = standingOwnerStop(all);
+    const p = s && all.find((x) => x.promptId === s.promptId);
+    return p ? { promptId: p.promptId, sessionKey: p.sessionKey || null, engine: p.engine || null, ts: p.ts ?? null } : null;
+  } catch { return null; }
+}
 function lastOwnerStop(projectRoot, missionId) {
   try { return standingOwnerStop(listPrompts(projectRoot, missionId)); } catch { return null; }
 }
@@ -600,7 +618,7 @@ function contiguousAfter(events, fromSeq) {
   return true;
 }
 
-function rawPlanCached(projectRoot, missionId) {
+function rawPlanCached(projectRoot, missionId, { persist = true } = {}) {
   const file = planFoldFile(projectRoot, missionId);
   let snap = null;
   try { snap = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none */ }
@@ -626,7 +644,7 @@ function rawPlanCached(projectRoot, missionId) {
   // Persist only when no segment rotated during the read (otherwise a missed segment could be cached forever).
   const sigAfter = segmentSig(projectRoot, missionId);
   if (seq > 0 && typeof anchorId === 'string' && sigBefore !== null && sigBefore === sigAfter) {
-    try { writeJsonAtomicFile(file, { v: PLAN_FOLD_VERSION, seq, anchorId, state: st }); } catch { /* cache is best effort */ }
+    if (persist) try { writeJsonAtomicFile(file, { v: PLAN_FOLD_VERSION, seq, anchorId, state: st }); } catch { /* cache is best effort */ }
   } else if (trusted && sigBefore !== sigAfter) {
     // The warm read raced a rotation: answer from a full fold instead of a possibly incomplete tail.
     return applyPlanEvents(null, readEventsOfKinds(projectRoot, missionId, PLAN_KIND_LIST));
@@ -636,9 +654,9 @@ function rawPlanCached(projectRoot, missionId) {
 
 export const _planFoldFile = planFoldFile;
 
-export function readPlan(projectRoot, missionId, { now = Date.now() } = {}) {
+export function readPlan(projectRoot, missionId, { now = Date.now(), persist = true } = {}) {
   try {
-    const st = finalizePlan(rawPlanCached(projectRoot, missionId), now);
+    const st = finalizePlan(rawPlanCached(projectRoot, missionId, { persist }), now);
     if (!st) return null;
     st.ownerStop = lastOwnerStop(projectRoot, missionId);
     return st;
@@ -900,10 +918,14 @@ export function probeGitRemoteDestination(tag, { cwd = process.cwd(), remote = '
   return sha ? { consulted: true, exists: true, detail: `${remote} has refs/tags/${name} -> ${sha.slice(0, 12)}` } : { consulted: true, exists: false, detail: `${remote} has no refs/tags/${name}` };
 }
 
-export function probeRegistryDestination(spec, { spawnSync = defaultSpawnSync, timeout = 60_000 } = {}) {
+export function probeRegistryDestination(spec, { spawnSync = defaultSpawnSync, timeout = 60_000, platform = process.platform, env = process.env } = {}) {
   const s = String(spec ?? '').trim();
-  if (!s || /\s/.test(s)) return { consulted: false, why: 'not a literal package spec' };
-  const r = spawnSync('npm', ['view', s, 'version'], { encoding: 'utf8', timeout, windowsHide: true });
+  // Only package-spec characters: on Windows npm is npm.cmd, which has to run through cmd.exe (as in src/core/npmCommand.js).
+  if (!/^[A-Za-z0-9@._/+~-]+$/.test(s)) return { consulted: false, why: 'not a literal package spec' };
+  const opts = { encoding: 'utf8', timeout, windowsHide: true };
+  const r = platform === 'win32'
+    ? spawnSync(env.ComSpec || env.COMSPEC || 'cmd.exe', ['/d', '/s', '/c', `npm view ${s} version`], { ...opts, windowsVerbatimArguments: true })
+    : spawnSync('npm', ['view', s, 'version'], opts);
   if (r.error) return { consulted: false, why: r.error.message };
   const out = String(r.stdout || '').trim();
   if (r.status === 0 && out) return { consulted: true, exists: true, detail: `registry serves ${s} @ ${out.split('\n')[0].trim()}` };
@@ -959,6 +981,12 @@ export function reconcile(st, { candidate, registryVersion, version, liveJobIds,
   const mismatches = [];
   const actions = [];
   if (!st) return { mismatches, actions };
+  // One reconcile asks the registry once per spec; nothing is kept for the next run.
+  if (destination?.registry) {
+    const ask = destination.registry;
+    const seen = new Map();
+    destination = { ...destination, registry: (spec) => { if (!seen.has(spec)) seen.set(spec, ask(spec)); return seen.get(spec); } };
+  }
   // The registry destination state: the caller may bring it (--registry-version); otherwise it is
   // CONSULTED (npm view) when a destination with a package name is bound — the release-record
   // reconciliation below then follows what the registry actually serves, in both directions.

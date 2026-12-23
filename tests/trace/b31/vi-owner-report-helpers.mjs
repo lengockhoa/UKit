@@ -261,7 +261,7 @@ const assertItem = (key) => {
       const token = m[1];
       const link = new RegExp(`${token}: đã liên kết ma trận \\(ref:docs/release/v5-acceptance-matrix\\.md#L(\\d+)\\)`).exec(b);
       if (link) {
-        const matrixLine = fs.readFileSync(path.join(ROOT, MATRIX), 'utf8').split('\n')[Number(link[2]) - 1];
+        const matrixLine = fs.readFileSync(path.join(ROOT, MATRIX), 'utf8').split('\n')[Number(link[1]) - 1];
         expect(matrixLine, `${key} ${token} matrix row`).toContain(token);
       } else {
         expect(b, `${key} ${token} honest open`).toContain(`${token}: chưa có bằng chứng trong ma trận chấp nhận`);
