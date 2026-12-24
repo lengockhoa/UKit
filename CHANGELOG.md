@@ -22,7 +22,7 @@ All notable changes to UKit are documented here.
 - **Windows**: the worktree index is copied for paths with non-ASCII characters, and the snapshot of a test run works for paths longer than 260 characters.
 - **Hung-shell notice**: only processes that work in this project are reported or cleaned up; a test run of another project on the same machine is left alone.
 - **Closing a task without a worker**: a verified `mission close-check` is recorded once, so `mission metrics` counts the task as completed.
-- **Test batches**: two runs started in the same millisecond no longer share a run folder; a batch that ran out of time confirms that its process tree is gone; the kept output of a failed check still shows the counts and the first failing test.
+- **Test batches**: two runs started in the same millisecond no longer share a run folder; a batch that ran out of time confirms that its processes are gone; the kept output of a failed check still shows the counts and the first failing test.
 - **Vitest 4**: test batches with more than one worker start again there (two options that version dropped are no longer passed), and a runner that refuses to start is quoted in the report.
 - **Safe patch**: a small edit in a very large shared file is counted exactly instead of being refused as a broad rewrite.
 - **Same request in two sessions**: repeating a prompt in a second session no longer changes the task of the first one or leaves a replaced request open.
@@ -42,7 +42,7 @@ All notable changes to UKit are documented here.
 - **Faster plan in large repositories**: a file that many tests share is examined once per plan instead of once per test.
 - The test index is kept between runs, damaged index files are rebuilt, the test list is read once per run, and the native engine is chosen by project size. Go, JUnit (Maven, Gradle) and Playwright projects have their own adapter. The limit on waiting for free memory before a test batch can now be set (`lowMemWaitMs`).
 - **Selection in the native engine**: which tests a change reaches, and which stored passes may be reused, is decided by the Rust program; without it nothing is skipped or reused. Worktrees of one repository share their stored passes, and a test runs again when an environment variable it reads has changed.
-- **The native engine also starts and supervises the test batches**: time limits, cancelling and ending the whole process tree on macOS, Linux and Windows. It follows the imports that decide which stored pass is still valid, and counts the word matches of the edit graph. The JavaScript runner is used where no native program fits; without one, no test is skipped.
+- **The native engine also starts and supervises the test batches**: time limits, cancelling, and ending the whole process group (macOS, Linux) or process tree (Windows). It follows the imports that decide which stored pass is still valid, and counts the word matches of the edit graph. The JavaScript runner is used where no native program fits; without one, no test is skipped.
 - The dependency graph of a project is kept between runs; the index is rebuilt once after the update. Reading and hashing files in the background uses at most a quarter of the processors.
 - **Restricted file access (opt-in)**: tests can be run so that they cannot read or change files in home folders and on other disks (macOS sandbox, Linux bubblewrap).
 - **Background calibration (opt-in, `autoCalibrate`)** after a green selective run.

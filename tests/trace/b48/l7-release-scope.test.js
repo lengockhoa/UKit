@@ -56,13 +56,18 @@ describe('a recorded release decision', () => {
     await say(c, 'Add a CSV export in src/export.js and publish it to npm.');
     const next = Object.values((await loadGraph(c)).state.reqs).find((r) => r.id !== c.req && r.promptId !== 'P-1');
     expect(await cli(c, 'plan', 'release-scope', next.id, 'none', '--prompt', 'P-1')).toMatchObject({ exit: 1, out: expect.stringContaining('name the owner prompt') });
-    expect(await cli(c, 'plan', 'release-scope', next.id, 'none', '--prompt', next.promptId)).toMatchObject({ exit: 0 });
+    // the prompt that asks for the publish cannot take it away, and neither can a bare go-on
+    await say(c, 'ok, continue');
+    for (const p of [next.promptId, 'P-4']) expect(await cli(c, 'plan', 'release-scope', next.id, 'none', '--prompt', p), p).toMatchObject({ exit: 1, out: expect.stringContaining('takes it away') });
+    expect((await check(c)).release).toMatchObject({ code: 'release-receipt-missing' });
+    await say(c, 'Leave the export unpublished for now, do not publish it.');
+    expect(await cli(c, 'plan', 'release-scope', next.id, 'none', '--prompt', 'P-5')).toMatchObject({ exit: 0 });
   });
 
   it('V5-09:131 every kind of release work is told apart, the newest decision counts, and the report names what closing depends on', async () => {
-    const c = await mission(WORDED);
+    const c = await mission(WORDED); await say(c, 'Leave the npm side to me, only do the code.');
     for (const k of ['prepare', 'dry-run', 'owner-publishes', 'cancelled', 'none']) {
-      await cli(c, 'plan', 'release-scope', c.req, k, '--prompt', 'P-1'); const r = await check(c);
+      await cli(c, 'plan', 'release-scope', c.req, k, '--prompt', 'P-2'); const r = await check(c);
       expect([r.release, r.releaseScope.reason], k).toEqual([undefined, k]);
     }
     await cli(c, 'plan', 'release-scope', c.req, 'publish'); const r = await check(c);

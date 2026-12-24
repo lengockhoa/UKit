@@ -10,6 +10,7 @@
 //   text. Without a span, a prompt with redactions but a clean requirement text yields the warning 'span-unknown'.
 import { candidateOf, evidenceStale } from './evidence.mjs';
 import { isLiveReq, loadGraph, revisionStale, taskRevision } from './graph.mjs';
+import { isBareGoOn } from './classify.mjs';
 import { getPrompt, listPrompts, masterBindings, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
 import { decisionValidity, readPlan, standingOwnerStop } from './plan.mjs';
@@ -56,6 +57,11 @@ export async function setReleaseScope({ projectRoot, missionId, reqId, scope, pr
   const ref = promptId || (scope === 'publish' ? req.promptId : null);
   const prompt = ref ? getPrompt(projectRoot, missionId, ref) : null; const n = (id) => Number(/(\d+)$/.exec(String(id))?.[1] ?? 0);
   if (!prompt || prompt.origin === 'system' || n(ref) < n(req.promptId)) return { ok: false, reason: 'owner-prompt-required' };
+  // The prompt that asks for the publish, or a bare "go on", does not take the duty away.
+  if (scope !== 'publish') {
+    const words = readPromptText(projectRoot, missionId, prompt).text || '';
+    if (wantsPublish(words) || isBareGoOn(words)) return { ok: false, reason: 'prompt-does-not-lift-publish' };
+  }
   const r = await appendEvent(projectRoot, missionId, { kind: 'release.scope', dedupeKey: `release.scope:${reqId}:${scope}:${ref}:${Date.now()}`, ...(sessionKey ? { sessionKey } : {}), data: { reqId, scope, promptId: ref } });
   return { ok: Boolean(r?.ok), reason: r?.reason, promptId: ref };
 }

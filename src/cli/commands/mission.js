@@ -334,6 +334,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     const p = flag(args, '--prompt'); const [reqId, scope] = args;
     const r = await closure.setReleaseScope({ ...ctx, reqId, scope, promptId: typeof p === 'string' ? p : null });
     if (r.reason === 'invalid-scope') fail(`plan release-scope <R-n> <${closure.RELEASE_SCOPES.join('|')}> [--prompt P-n]`);
+    else if (r.reason === 'prompt-does-not-lift-publish') fail(`release-scope ${reqId} ${scope} refused: ${p || reqId} asks for the publish or only says go on; name the owner prompt that takes it away.`);
     else if (r.reason === 'owner-prompt-required') fail(`release-scope ${reqId} ${scope} refused: name the owner prompt that says so with --prompt P-n (an owner prompt no older than ${reqId}).`);
     else done(r, `release scope of ${reqId}: ${scope} (${r.promptId})`);
     return;
@@ -587,7 +588,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         log(`[UKit] mission: ${last.masterFile} is already admitted as ${last.promptId}, unchanged; nothing captured.`);
         return;
       }
-      const drift = await hooks.captureStep({ projectRoot, payload: { prompt: text, session_id: sessionKey, ukit_harness: 'codex', ...(masterFile ? { ukit_master_file: masterFile } : {}) } });
+      const drift = await hooks.captureStep({ projectRoot, payload: { prompt: text, session_id: sessionKey, ukit_harness: engineName, ...(masterFile ? { ukit_master_file: masterFile } : {}) } });
       log('[UKit] mission: prompt captured.');
       if (drift) log(safe(drift));
       return;
@@ -689,7 +690,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         if (!playbookFile) { fail(`unknown playbook ${pbId}.`); return; }
       }
       const hooks = await load(projectRoot, 'hooks.mjs');
-      const r = hooks?.replyCheckStep ? await hooks.replyCheckStep({ projectRoot, payload: { session_id: sessionKey, ukit_harness: 'codex' }, replyText, playbookId: pbId || null, playbookFile }) : null;
+      const r = hooks?.replyCheckStep ? await hooks.replyCheckStep({ projectRoot, payload: { session_id: sessionKey, ukit_harness: engineName }, replyText, playbookId: pbId || null, playbookFile }) : null;
       if (!r) { fail('reply-check runtime unavailable (run `ukit install`).'); return; }
       if (!r.playbook) { log('[UKit] mission reply-check: no active playbook (pass --playbook <id>).'); return; }
       if (!r.checked) { log(`[UKit] mission reply-check: ${r.playbook} has no parseable Reply contract.`); return; }
