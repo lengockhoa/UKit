@@ -36,6 +36,6 @@ describe('the final owner report', () => {
     expect(state.record.choices.length).toBeGreaterThan(0); for (const c of state.record.choices) expect(part(report, '## Cần làm thêm')).toContain(`- Chờ chủ dự án chọn: ${c}`);
     // the status is read from the release record: this version is called published only when that record is about it
     const { version } = read('package.json'); const released = read(state.record.delivery).version;
-    expect(report).toContain(released === version ? `Trạng thái phát hành: bản ${version} đã có trên npm` : `Trạng thái phát hành: bản ${version} chưa phát hành; bản mới nhất trên npm là ${released}.`);
+    expect(report).toContain(released === version ? `Trạng thái phát hành: bản ${version} đã có trên npm` : `Trạng thái phát hành: bản ${version} chưa phát hành trên npm; bản mới nhất trên npm là ${released}.`);
   });
 });

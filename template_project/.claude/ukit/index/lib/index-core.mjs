@@ -4896,7 +4896,7 @@ function execFileRipgrep(args, timeoutMs) {
         // rg exit code 1 = "no matches" (a valid empty answer; error.code is the
         // number 1). A spawn failure (code 'ENOENT'), a timeout, or exit ≥2
         // means rg is unusable and the walk must take over.
-        resolve(error.code === 1 ? [] : null);
+        resolve(error.code === 1 ? '' : null);
         return;
       }
       resolve(String(stdout ?? ''));

@@ -105,6 +105,25 @@ describe('query-index CLI fallback on index failure', () => {
     expect(result.stdout).toContain('src/uniques.js');
   });
 
+  // ripgrep ends with 1 when nothing matches: that is an empty answer, not a failed search.
+  it.skipIf(process.platform === 'win32')('an installed ripgrep that finds nothing gives 0 matches with exit 0', () => {
+    fsSync.mkdirSync(path.join(tmpDir, '.cache'), { recursive: true });
+    fsSync.writeFileSync(path.join(tmpDir, '.cache', 'index'), 'not a directory');
+    fsSync.mkdirSync(path.join(tmpDir, 'bin'));
+    fsSync.writeFileSync(path.join(tmpDir, 'bin', 'rg'), '#!/bin/sh\n: > "$RG_RAN"\nexit 1\n', { mode: 0o755 });
+    const ran = path.join(tmpDir, 'rg-ran');
+    const env = { ...process.env, RG_RAN: ran, PATH: `${path.join(tmpDir, 'bin')}${path.delimiter}${process.env.PATH}` };
+    const run = (script, args) => spawnSync(process.execPath, [path.join(TEMPLATE_INDEX_DIR, script), '--root', tmpDir, ...args], { encoding: 'utf8', timeout: 120_000, env });
+
+    const query = run('query-index.mjs', ['nothing_has_this_name']);
+    expect(query.status, query.stderr).toBe(0);
+    expect(query.stdout).toContain('fallback-search (0 matches for');
+    const impact = run('impact-context.mjs', ['--changed', 'src/nothingHasThisName.js']);
+    expect(impact.status, impact.stderr).toBe(0);
+    expect(impact.stdout).toContain('no source matches');
+    expect(fsSync.existsSync(ran)).toBe(true); // the stand-in really answered
+  });
+
   it('impact-context answers from fallback-search with exit 0 when the index cannot be built', () => {
     const brokenRoot = tmpDir;
     fsSync.mkdirSync(path.join(brokenRoot, '.cache'), { recursive: true });

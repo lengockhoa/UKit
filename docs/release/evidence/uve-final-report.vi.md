@@ -140,7 +140,7 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## Q. Tình trạng trên npm
 
-- Trạng thái phát hành: bản 5.2.86 chưa phát hành; bản mới nhất trên npm là 5.2.84.
+- Trạng thái phát hành: bản 5.2.86 chưa phát hành trên npm; bản mới nhất trên npm là 5.2.84.
 - Trên npm: bản 5.2.84, lúc 2026-12-23T02:01:22.680Z, mã toàn vẹn `sha512-TErcmP6JeMjTG+IzQH+YHMKouCtVB3LApDRj3HG5sQhAR2BIYqo7b1v5xkj0WXo4GJh/X3fXzezptKspeqGYTA==`.
 
 ## R. Kết luận

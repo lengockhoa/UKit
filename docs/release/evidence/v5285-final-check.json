@@ -1,0 +1,164 @@
+{
+ "kind": "ukit-release-final-check",
+ "version": "5.2.85",
+ "commit": "38803037eeca41ae1b116f48c1de01a6f6bf600b",
+ "candidate": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+ "entryPoint": "scripts/release/verify-release.mjs",
+ "argv": [
+  "--collect-all"
+ ],
+ "limits": {
+  "UKIT_VERIFY_STEP_TIMEOUT_MS": "2700000"
+ },
+ "machine": {
+  "platform": "darwin",
+  "arch": "arm64",
+  "osRelease": "24.2.0",
+  "cpus": 10,
+  "totalMemMb": 24576,
+  "node": "v22.22.1"
+ },
+ "startedAt": "2026-12-24T05:12:05.922Z",
+ "finishedAt": "2026-12-24T06:29:21.229Z",
+ "result": "passed",
+ "exitCode": 0,
+ "expectedPhases": 16,
+ "phases": [
+  {
+   "label": "Test design audit (files changed since last tag)",
+   "exit": 0,
+   "seconds": 85.9,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Security check (advisories of shipped dependencies, credentials in packed files)",
+   "exit": 0,
+   "seconds": 3.4,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Dead-code check (no orphan src modules)",
+   "exit": 0,
+   "seconds": 0.6,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Rendered instructions up to date (fix: yarn docs:render)",
+   "exit": 0,
+   "seconds": 0.9,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Live documentation preflight (headers, budgets, current status)",
+   "exit": 0,
+   "seconds": 0.9,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Skill audit (template skills: frontmatter, names, triggers, references)",
+   "exit": 0,
+   "seconds": 1.9,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Consistency suite (template<->active sync, watchdog coverage, render parity)",
+   "exit": 0,
+   "seconds": 21.4,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Artifact smoke",
+   "exit": 0,
+   "seconds": 24.1,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Doc contracts",
+   "exit": 0,
+   "seconds": 2.8,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Handoff isolated lane",
+   "exit": 0,
+   "seconds": 280.7,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Core test suite (lane 1/5)",
+   "exit": 0,
+   "seconds": 2028,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Core test suite (lane 2/5)",
+   "exit": 0,
+   "seconds": 1979,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Core test suite (lane 3/5)",
+   "exit": 0,
+   "seconds": 2205,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Core test suite (lane 4/5)",
+   "exit": 0,
+   "seconds": 39.8,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Core test suite (lane 5/5)",
+   "exit": 0,
+   "seconds": 2469.7,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  },
+  {
+   "label": "Local package dry-run",
+   "exit": 0,
+   "seconds": 1.5,
+   "before": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+   "after": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1"
+  }
+ ],
+ "receipt": {
+  "schema": "ukit-release-review-receipt/1",
+  "version": "5.2.85",
+  "candidate": "45a6af008ab4eafca26037458ff7df93e388137c58345978cd3eefb45e81f1a1",
+  "verdict": "APPROVED",
+  "reviewer": {
+   "model": "claude-sonnet-5-6",
+   "executorModel": "unic-opus"
+  },
+  "reviewedAt": "2026-12-24T06:31:22.538Z",
+  "findings": {
+   "required": []
+  },
+  "evidence": {
+   "transcript": "review-5.2.85.md",
+   "transcriptSha256": "174bb05587f332844c603768d3c0dd4333d3b6a5098449fe81e930c812ab0053",
+   "reviewSession": {
+    "host": "claude-code",
+    "transcript": "agent-aba007e3bbd4b9aa5.jsonl",
+    "messageUuid": "a71d1c91-c649-4b41-b263-3a59f4bd192d",
+    "contentSha256": "174bb05587f332844c603768d3c0dd4333d3b6a5098449fe81e930c812ab0053"
+   }
+  }
+ }
+}

@@ -258,7 +258,7 @@ Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 | A37 Yêu cầu tiếng Việt giữ bản gốc và chuẩn hóa một lần | 3 bản cài đặt, 2 tình huống phát lại |  |
 | A38 Kết luận cuối khớp số lượng và bằng chứng | 5 tình huống phát lại |  |
 
-Trạng thái phát hành: bản 5.2.86 chưa phát hành; bản mới nhất trên npm là 5.2.84.
+Trạng thái phát hành: bản 5.2.86 chưa phát hành trên npm; bản mới nhất trên npm là 5.2.84.
 
 Số đo trước và sau:
 

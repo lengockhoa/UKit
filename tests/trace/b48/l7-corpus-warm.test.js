@@ -3,29 +3,11 @@
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { judge } from './l7-corpus-judge.mjs';
 
 const FILE = 'docs/release/evidence/v5-b48-l7-corpus-warm.json';
 const has = fs.existsSync(FILE); const rec = has ? JSON.parse(fs.readFileSync(FILE, 'utf8')) : null;
 const git = (...a) => spawnSync('git', a, { encoding: 'utf8', timeout: 60_000 });
-const accounted = (c) => c.executed + c.cached + c.unaffected;
-
-/** What the record must show before any of its numbers may be quoted. */
-export function judge(r) {
-  const wrong = []; const [cold, warm] = r.runs ?? [];
-  if (!cold || !warm || cold.name !== 'cold' || warm.name !== 'warm') return ['two runs, cold then warm'];
-  if (r.gate?.open !== true) wrong.push('the reuse gate was closed');
-  for (const x of [cold, warm]) {
-    if (x.verdict !== 'PASS' || x.exitCode !== 0 || x.failed !== 0) wrong.push(`${x.name}: ${x.verdict}, ${x.failed} failed`);
-    if (accounted(x.counts) !== x.universe) wrong.push(`${x.name}: ${accounted(x.counts)} of ${x.universe} files accounted for`);
-    if (x.dirtyAfter.length) wrong.push(`${x.name}: the run changed its own inputs`);
-    if (!(x.wallMs > 0 && x.peakMb > 0)) wrong.push(`${x.name}: no time or no peak memory`);
-  }
-  if (cold.universe !== warm.universe) wrong.push('the corpus differs between the runs');
-  if (cold.counts.cached + cold.counts.unaffected !== 0) wrong.push('the cold run reused a pass');
-  if (!(warm.counts.cached + warm.counts.unaffected > 0 && warm.counts.executed < cold.counts.executed)) wrong.push('the warm run reused nothing');
-  return wrong;
-}
-
 const run = (name, o = {}) => ({ name, verdict: 'PASS', exitCode: 0, failed: 0, universe: 10, dirtyAfter: [], wallMs: 9, peakMb: 5, counts: name === 'cold' ? { executed: 10, cached: 0, unaffected: 0 } : { executed: 2, cached: 8, unaffected: 0 }, ...o });
 const made = (c, w, gate = { open: true }) => ({ gate, runs: [run('cold', c), run('warm', w)] });
 

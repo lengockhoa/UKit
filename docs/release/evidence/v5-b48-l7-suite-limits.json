@@ -1,0 +1,50 @@
+{
+ "kind": "ukit-suite-limits",
+ "note": "What the whole-suite evidence of 5.2.86 does not show. observed: one try of the whole suite on a hosted 4-core Linux arm64 machine at an earlier commit, in one vitest process (direct) and through the batch runner (batches).",
+ "observed": {
+  "run": "https://github.com/lengockhoa/UKit/actions/runs/51512580876",
+  "commit": "d701e37fc97e334703cb459e5d702e52fadf0571",
+  "host": "linux-arm64",
+  "cpus": 4,
+  "memoryMb": 15941,
+  "samples": [
+   {
+    "arm": "direct",
+    "command": "node node_modules/vitest/vitest.mjs run --maxWorkers=2 --minWorkers=1 --reporter=json --outputFile=<out>/batch-1/report.json",
+    "exitCode": null,
+    "wallMs": 5372701,
+    "treePeakMb": 6003,
+    "cases": 0,
+    "failed": 0
+   },
+   {
+    "arm": "batches",
+    "command": "node template_project/.claude/ukit/index/test-batches.mjs run --json --framework vitest --out <out>",
+    "exitCode": 1,
+    "wallMs": 9966689,
+    "treePeakMb": 3919,
+    "cases": 30747,
+    "failed": 50
+   }
+  ]
+ },
+ "remaining": [
+  "The whole suite in one test process without the batch runner has no complete run to compare with: on the hosted machine that process ended on a signal after 90 minutes and wrote no report.",
+  "On that machine 50 cases failed through the batch runner. The 25 files run again on the release commit fail the same 51 cases on Linux x64 and arm64. Two of them show one defect of 5.2.86: with ripgrep installed, a search without a usable index that finds nothing ends with an error instead of 0 matches; it is fixed in the source after 5.2.86. The messages of the others name missing GitHub sign-in, agent programs, project settings, a Python environment, or a form of a tool or file system that only macOS has; they were not repaired. The whole suite counts as passed on macOS arm64 only; the other systems run the selected cross-platform suite."
+ ],
+ "failingFilesAgain": {
+  "run": "https://github.com/lengockhoa/UKit/actions/runs/51614243400",
+  "commit": "57d1a095aedadbd65762a60ba1789cda08d1339b",
+  "hosts": [
+   "linux-x64",
+   "linux-arm64"
+  ],
+  "files": 25,
+  "passed": 260,
+  "failed": 51,
+  "productDefect": [
+   "tests/index/fallbackSearch.test.js: impact-context answers from fallback-search with exit 0 when the index cannot be built",
+   "tests/trace/b27/b-symbol-fallback-status.test.js: [V5-18:319]"
+  ]
+ }
+}
