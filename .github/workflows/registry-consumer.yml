@@ -81,6 +81,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - name: A tag is named
+        env:
+          TAG: ${{ inputs.package }}
+        run: test -n "$TAG" || { echo 'mode packed needs -f package=<tag>'; exit 1; }
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.package }}
