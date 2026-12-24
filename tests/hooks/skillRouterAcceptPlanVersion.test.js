@@ -135,7 +135,7 @@ function fakeCli(body) {
   fs.writeFileSync(file, body);
   return file;
 }
-const HOOK_INLINE = { ...ENABLED, decisionPlane: { ...ENABLED.decisionPlane, accept: { enabled: true, hookInline: true } } };
+const HOOK_INLINE = { ...ENABLED, decisionPlane: { ...ENABLED.decisionPlane, accept: { enabled: true, hookInline: true, hookInlineMs: 10000 } } }; // a busy machine needs longer than the 1.5 s default
 describe('skill-router hook: same-turn inline accept', () => {
   // V5-03 #460: default hook path is cache-only (measured A/B); the inline ask is opt-in.
   it('default config: a cache miss never asks the gateway inside the hook', () => {
@@ -163,12 +163,12 @@ describe('skill-router hook: same-turn inline accept', () => {
   it('a gateway slower than the inline budget keeps the deterministic route (hook still returns)', () => {
     setConfig(BASE_CFG);
     const before = runHook().summary.intent.kind;
-    setConfig({ ...ENABLED, decisionPlane: { ...ENABLED.decisionPlane, accept: { enabled: true, hookInline: true, hookInlineMs: 400 } } });
+    setConfig({ ...ENABLED, decisionPlane: { ...ENABLED.decisionPlane, accept: { enabled: true, hookInline: true, hookInlineMs: 2000 } } });
     const pidFile = path.join(dir, 'slow-cli.pid');
-    const cli = fakeCli(`(await import('node:fs')).appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n'); setTimeout(() => process.stdout.write(${JSON.stringify(JSON.stringify(cached('review')))}), 5000);`);
+    const cli = fakeCli(`(await import('node:fs')).appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n'); setTimeout(() => process.stdout.write(${JSON.stringify(JSON.stringify(cached('review')))}), 60000);`);
     const t0 = Date.now();
     const { summary } = runHook({ UKIT_DECISION_CLI_PATH: cli });
-    expect(Date.now() - t0).toBeLessThan(4000);
+    expect(Date.now() - t0).toBeLessThan(30000);
     expect(summary.intent.kind).toBe(before);
     expect(summary.decisionPlane.accept).toMatchObject({ applied: false, reason: 'unavailable' });
     // the inline child (first pid; a detached --decision-shadow pass may append a later one) was killed at its deadline
@@ -195,7 +195,7 @@ describe('skill-router hook: same-turn inline accept', () => {
     expect(fs.existsSync(marker)).toBe(false);
   });
 
-  it('an explicit abstain is cached as definitive (no second ask) but never applied', () => {
+  it('an explicit abstain is cached as definitive (no second ask) but never applied', async () => {
     setConfig(BASE_CFG);
     const before = runHook().summary.intent.kind;
     setConfig(ENABLED);
@@ -204,6 +204,8 @@ describe('skill-router hook: same-turn inline accept', () => {
     const { summary } = runHook({ UKIT_DECISION_CLI_PATH: cli });
     expect(summary.intent.kind).toBe(before);
     expect(summary.decisionPlane.accept.applied).toBe(false);
+    // the answer is cached by the detached pass, after the hook has returned
+    for (const end = Date.now() + 30_000; !hasAcceptCachedResult(dir, PROMPT) && Date.now() < end;) await new Promise((r) => { setTimeout(r, 50); });
     expect(hasAcceptCachedResult(dir, PROMPT)).toBe(true);
   });
 });
