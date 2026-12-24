@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { buildCodeIndex, extractFunctionCalls, extractImports, extractSymbols } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
+import { buildCodeIndex, extractImports, extractSymbols } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-parse-overlap-'));
 afterAll(() => fs.rmSync(base, { recursive: true, force: true }));
@@ -45,8 +45,15 @@ describe('index parsing', () => {
       for (const name of want) expect(found, text).toContain(name);
     }
     for (const [text, kind] of IMPORTS) expect(extractImports('a.js', text).map((i) => `${i.kind} ${i.to}`), text).toContain(`${kind} ./a`);
-    for (const text of CALLERS) expect(JSON.stringify(extractFunctionCalls('a.js', text)), text).toMatch(/"run".*"go"/);
     expect(extractSymbols('a.js', 'x = 1;')).toEqual([]);
+  });
+
+  it('finds the caller of a call in every form of function, each in a file of its own', async () => {
+    const root = path.join(base, 'callers'); fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    CALLERS.forEach((text, i) => fs.writeFileSync(path.join(root, `src/c${i}.js`), `${text}\n`));
+    await buildCodeIndex({ rootDir: root });
+    const calls = JSON.parse(fs.readFileSync(path.join(root, '.cache/index/calls.json'), 'utf8')).items;
+    CALLERS.forEach((source, i) => expect(calls, source).toContainEqual({ filePath: `src/c${i}.js`, symbol: 'run', exported: source.startsWith('export'), calls: ['go'] }));
   });
 
   it.skipIf(process.platform === 'win32')('gives the same index whether the native answer comes at once, late or never', async () => {
