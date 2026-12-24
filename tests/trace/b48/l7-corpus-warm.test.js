@@ -21,8 +21,8 @@ export function judge(r) {
     if (!(x.wallMs > 0 && x.peakMb > 0)) wrong.push(`${x.name}: no time or no peak memory`);
   }
   if (cold.universe !== warm.universe) wrong.push('the corpus differs between the runs');
-  if (cold.counts.cached !== 0) wrong.push('the cold run reused a pass');
-  if (!(warm.counts.cached > 0 && warm.counts.executed < cold.counts.executed)) wrong.push('the warm run reused nothing');
+  if (cold.counts.cached + cold.counts.unaffected !== 0) wrong.push('the cold run reused a pass');
+  if (!(warm.counts.cached + warm.counts.unaffected > 0 && warm.counts.executed < cold.counts.executed)) wrong.push('the warm run reused nothing');
   return wrong;
 }
 
@@ -46,6 +46,6 @@ describe('whole corpus, cold and warm', () => {
     const minutes = rec.runs[1].wallMs / 60_000; const said = fs.readFileSync('docs/release/uve.md', 'utf8');
     const line = said.split('\n').find((l) => l.includes('v5-b48-l7-corpus-warm.json')); expect(line).toBeTruthy();
     expect(line).toContain(`${minutes.toFixed(1)} min`); expect(line).toContain(`${(rec.runs[0].wallMs / 60_000).toFixed(1)} min`);
-    expect(line).toContain(minutes < 10 ? 'under 10 minutes' : 'not under 10 minutes');
+    expect(line).toContain(minutes < 10 ? '; under 10 minutes' : '; not under 10 minutes');
   });
 });
