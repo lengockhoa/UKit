@@ -304,10 +304,10 @@
    }
   },
   "go": {
-   "date": "2026-12-23",
+   "date": "2026-12-24",
    "platform": "darwin-arm64",
    "adapter": "go",
-   "adapterHash": "ecf2329b8dc066a89fe25965fe532f4094a9c182acb07c83e7429762503479ba",
+   "adapterHash": "40946d3442a20c17baee5cdb7721ea28bc8f249c8c37b4c11bc892510fc2a571",
    "frameworkVersion": "1.27.1",
    "facts": {
     "discovered": true,
@@ -575,12 +575,12 @@
    "sourcesUntouched": true
   },
   "semver, Go": {
-   "date": "2026-12-23",
+   "date": "2026-12-24",
    "platform": "darwin-arm64",
    "repository": "https://github.com/Masterminds/semver",
    "commit": "dd2b995c61c39ddd668b23ac919b04d607be35ab",
    "frameworkVersion": "1.27.1",
-   "adapterHash": "ecf2329b8dc066a89fe25965fe532f4094a9c182acb07c83e7429762503479ba",
+   "adapterHash": "40946d3442a20c17baee5cdb7721ea28bc8f249c8c37b4c11bc892510fc2a571",
    "adapter": "go",
    "command": "go test -count=1 -v ./...",
    "own": {
