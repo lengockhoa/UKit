@@ -661,7 +661,12 @@
     "r649": "doc:docs/release/evidence/v5-final-report.vi.md",
     "r650": "test:tests/release/finalReport.test.js#record, ledger and report agree",
     "r651": "test:tests/trace/b48/l7-git-candidate.test.js#%s:460 the review read the integrated change",
-    "r652": "doc:docs/release/evidence/v5286-review.md"
+    "r652": "doc:docs/release/evidence/v5286-review.md",
+    "r653": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-13:421 V5-13:426",
+    "r654": "doc:docs/release/evidence/v5286-packed.json",
+    "r655": "doc:docs/release/evidence/v5286-packed-platforms.json",
+    "r656": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-11:324 V5-12:346",
+    "r657": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-16:458 failure"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -1088,8 +1093,8 @@
     {"id":"422","textSha":"54f1a765c0dfc414","status":"done","evidence":["r171","r172","r173"],"gap":""},
     {"id":"423","textSha":"2ab7fdd68cc11965","status":"done","evidence":["r602","r601","r599","r600","r471","r454"],"gap":""},
     {"id":"424","textSha":"15388996bf18f200","status":"done","evidence":["r174","r175"],"gap":""},
-    {"id":"425","textSha":"21c16b62c7157c9e","status":"partial","evidence":["r607","r608","r609","r610","r611"],"gap":"A33 and the update half of A34 are recorded for macOS arm64, glibc and musl Linux arm64 from 5.2.83 and 4.0.0-rc.3. Missing: an update of this candidate on Windows without a Rust compiler, an x64 update, and a real registry download, because the candidate is not published."},
-    {"id":"426","textSha":"d8d758fc3150c33e","status":"partial","evidence":["r70"],"gap":"The bytes of every shipped program are checked against the manifest, and the nine installed cells name the package and program digests. The final release candidate itself, and its Windows install, are not checked yet."},
+    {"id":"425","textSha":"21c16b62c7157c9e","status":"done","evidence":["r607","r608","r609","r610","r656","r655","r611"],"gap":""},
+    {"id":"426","textSha":"d8d758fc3150c33e","status":"done","evidence":["r70","r653","r654","r655"],"gap":""},
     {"id":"427","textSha":"924d00ecda3117db","status":"done","evidence":["r621","r224","r416","r401"],"gap":""},
     {"id":"428","textSha":"7caecb0218563edb","status":"done","evidence":["r224","r417","r401"],"gap":""},
     {"id":"429","textSha":"f236255c3e101999","status":"done","evidence":["r556","r224","r418","r401"],"gap":""},
@@ -1121,7 +1126,7 @@
     {"id":"455","textSha":"147dce165277b359","status":"done","evidence":["r575","r574"],"gap":""},
     {"id":"456","textSha":"bc7265907c2c44ed","status":"done","evidence":["r573","r574"],"gap":""},
     {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r573","r574"],"gap":""},
-    {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":[],"gap":"Process/delivery/ release-state sentence (npm/Git/registry/consumer); the V5-16 slice is part of the open v5 integration, no per-slice artifact proves it"},
+    {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r657","r655"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r516"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r651","r652"],"gap":""},
     {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r520","r521","r313"],"gap":""},

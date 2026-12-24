@@ -356,10 +356,13 @@
     "r342": "test:tests/trace/b48/l7-installed-language.test.js#V5-20:224 V5-20:439 V5-20:098 V5-20:232 V5-20:238 both languages end in the same product",
     "r343": "doc:docs/release/evidence/v5-final-report.vi.md",
     "r344": "test:tests/release/finalReport.test.js#every claim row of the family has a sentence, and a closed one has no open row under it",
-    "r345": "test:tests/release/finalReport.test.js#a claim closed by this report rests on a stored run of the unchanged cited files"
+    "r345": "test:tests/release/finalReport.test.js#a claim closed by this report rests on a stored run of the unchanged cited files",
+    "r346": "test:tests/trace/b48/l7-installed-language.test.js#V5-20:224 V5-20:439",
+    "r347": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001",
+    "r348": "doc:docs/release/evidence/v5286-packed.json"
   },
   "requirements": [
-    {"id":"001","textSha":"a3e7c593e41acc76","status":"partial","evidence":["r1","r250"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
+    {"id":"001","textSha":"a3e7c593e41acc76","status":"done","evidence":["r346","r347","r348","r1","r250"],"gap":""},
     {"id":"002","textSha":"efa208991ffd8861","status":"done","evidence":["r2"],"gap":""},
     {"id":"003","textSha":"3bf193d6ba853319","status":"na","evidence":["r1","r250"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use T03, T04, T06, T12, T21, and T22 as the implementation crosswalk.\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},
     {"id":"004","textSha":"66b033956819a92e","status":"na","evidence":["r1","r250"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use A01 through A03, A14, and A36 through A38 as acceptance references for the cases an...\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},

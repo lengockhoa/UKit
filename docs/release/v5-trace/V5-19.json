@@ -605,10 +605,13 @@
     "r592": "test:tests/mission/w151GoalPlanCarry.test.js#a decision and passing evidence survive a plan revision on the same ca",
     "r593": "test:tests/mission/plan.test.js#blockers record cause and exact prerequisite; clearing resumes the plan",
     "r594": "test:tests/mission/w33ClosureReceiptsJobs.test.js#each remaining blocker in the closure report names its actual cause",
-    "r595": "test:tests/release/w151StagedDelivery.test.js#a remaining condition is named by its blocker stage and the safe resum"
+    "r595": "test:tests/release/w151StagedDelivery.test.js#a remaining condition is named by its blocker stage and the safe resum",
+    "r596": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:485 V5-08:485",
+    "r597": "doc:docs/release/evidence/v5286-packed.json",
+    "r598": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001"
   },
   "requirements": [
-    {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":["r173"],"gap":"Title sentence of the workstream: it follows from the other V5-19 rows. Open among them: 020, 254, 277, 422, 429, 447 and the report rows."},
+    {"id":"001","textSha":"dfbe694e2947e75e","status":"done","evidence":["r539","r598","r597","r173"],"gap":""},
     {"id":"002","textSha":"c53cd29c7534a8f4","status":"done","evidence":["r173","r228","r229"],"gap":""},
     {"id":"003","textSha":"d076442f5884988c","status":"na","evidence":["r173"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use T18 with T02, T06, T07, and applicable integration work as the implementation cross...\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},
     {"id":"004","textSha":"faeef42f6101f4bd","status":"na","evidence":["r173"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use A16, A17, A19, A22, A31, and A32 as acceptance references for the cases and support...\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},
@@ -1092,7 +1095,7 @@
     {"id":"482","textSha":"d71cc06a4378a0c9","status":"done","evidence":["r569"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r584","r585","r581"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r584","r583","r581"],"gap":""},
-    {"id":"485","textSha":"806c0a4ec2738d88","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Needs the results of the final verification and review."},
+    {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r596","r597"],"gap":""},
     {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r589","r590"],"gap":""},
     {"id":"487","textSha":"cc49a587918a7513","status":"done","evidence":["r582","r583","r581"],"gap":""},
     {"id":"488","textSha":"2948cd46f3e673ad","status":"done","evidence":["r582","r583","r581"],"gap":""},

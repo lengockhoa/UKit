@@ -526,10 +526,13 @@
     "r511": "test:tests/release/finalReport.test.js#record, ledger and report agree",
     "r512": "test:tests/trace/b48/l7-git-candidate.test.js#V5-11:143 V5-13:225 V5-01:447 V5-18:447 V5-19:447",
     "r513": "doc:docs/release/evidence/v5286-final-check.json",
-    "r514": "test:tests/trace/b48/l7-git-candidate.test.js#V5-11:494 V5-13:494 V5-18:494 V5-19:494"
+    "r514": "test:tests/trace/b48/l7-git-candidate.test.js#V5-11:494 V5-13:494 V5-18:494 V5-19:494",
+    "r515": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:485 V5-08:485",
+    "r516": "doc:docs/release/evidence/v5286-packed.json",
+    "r517": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001"
   },
   "requirements": [
-    {"id":"001","textSha":"d48b37e40cc665ff","status":"partial","evidence":["r213"],"gap":"Title sentence of the workstream: it follows from the other V5-18 rows, of which integration, release and the final report are open."},
+    {"id":"001","textSha":"d48b37e40cc665ff","status":"done","evidence":["r495","r517","r516","r213"],"gap":""},
     {"id":"002","textSha":"f73009c54e732353","status":"done","evidence":["r433","r213"],"gap":""},
     {"id":"003","textSha":"bcfd3826b755b67e","status":"na","evidence":["r213"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use T14, T15, and T17 with T02 and T21 as the implementation crosswalk.\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},
     {"id":"004","textSha":"eba34b044c28f9a4","status":"na","evidence":["r213"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use A27, A29, and A30 as acceptance references for the cases and support levels applica...\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},
@@ -1013,7 +1016,7 @@
     {"id":"482","textSha":"e38bd1c1ad3a2d45","status":"done","evidence":["r502"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r499"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r511","r510","r508"],"gap":""},
-    {"id":"485","textSha":"806c0a4ec2738d88","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. The evidence it can cite is docs/release/evidence/v5-b48-l4-source-journey.json with its limits in docs/release/evidence/v5-b48-l4-speed-source-change-record.json."},
+    {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r515","r516"],"gap":""},
     {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r506","r507","r508"],"gap":""},
     {"id":"487","textSha":"dfcdf55cd62a1c53","status":"done","evidence":["r509","r510","r508"],"gap":""},
     {"id":"488","textSha":"0607dbb47135a70b","status":"done","evidence":["r509","r510","r508"],"gap":""},

@@ -549,7 +549,9 @@
     "r534": "test:tests/trace/b48/l4-recovery-journey.test.js#V5-08:254 V5-08:389 the differences to the old version are the ones that were meant",
     "r535": "test:tests/trace/b48/l4-recovery-slice.test.js#V5-08:254 V5-08:429 the record, the ledger and the journey use the same master text, and the tested tree is part of this one",
     "r536": "test:tests/trace/b48/l4-recovery-journey.test.js#V5-08:437 every expectation about the new version was written before the run, is unchanged, and was met",
-    "r537": "test:tests/trace/b48/l4-recovery-journey.test.js#V5-08:440 the commands and hooks that ran are those of the packed version, in both installations"
+    "r537": "test:tests/trace/b48/l4-recovery-journey.test.js#V5-08:440 the commands and hooks that ran are those of the packed version, in both installations",
+    "r538": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:485 V5-08:485",
+    "r539": "doc:docs/release/evidence/v5286-packed.json"
   },
   "requirements": [
     {"id":"001","textSha":"ed0033fa3edf5dc6","status":"done","evidence":["r518","r1","r426","r424"],"gap":""},
@@ -1036,7 +1038,7 @@
     {"id":"482","textSha":"4b12cb48f72c3e50","status":"done","evidence":["r451","r1","r7","r74"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r512"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r150"],"gap":""},
-    {"id":"485","textSha":"806c0a4ec2738d88","status":"partial","evidence":[],"gap":"Final tests, review and package conditions of the released candidate do not exist yet."},
+    {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r538","r539"],"gap":""},
     {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r313"],"gap":""},
     {"id":"487","textSha":"dba76e63402d3bc9","status":"done","evidence":["r514","r1","r41"],"gap":""},
     {"id":"488","textSha":"88506a69cf063ce9","status":"done","evidence":["r314"],"gap":""},

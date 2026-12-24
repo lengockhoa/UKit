@@ -535,10 +535,12 @@
     "r520": "test:tests/release/finalReport.test.js#every claim row of the family has a sentence, and a closed one has no open row under it",
     "r521": "test:tests/release/finalReport.test.js#a claim closed by this report rests on a stored run of the unchanged cited files",
     "r522": "test:tests/release/finalReport.test.js#record, ledger and report agree",
-    "r523": "test:tests/trace/b48/l7-report-claims.test.js#V5-14:227 gives verified usefulness"
+    "r523": "test:tests/trace/b48/l7-report-claims.test.js#V5-14:227 gives verified usefulness",
+    "r524": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001",
+    "r525": "doc:docs/release/evidence/v5286-packed.json"
   },
   "requirements": [
-    {"id":"001","textSha":"3730260bc45e0cb7","status":"partial","evidence":["r276"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
+    {"id":"001","textSha":"3730260bc45e0cb7","status":"done","evidence":["r514","r524","r525","r276"],"gap":""},
     {"id":"002","textSha":"a4875da04ecb456d","status":"done","evidence":["r1"],"gap":""},
     {"id":"003","textSha":"ef92cc9e97f6286a","status":"na","evidence":["r276"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to T-items; states no obligation of its own. (\"Use T08 and T07 with T22 when applicable as the implementation crosswalk.\")"},
     {"id":"004","textSha":"960cc8346d73f511","status":"na","evidence":["r276"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to A-items; states no obligation of its own. (\"Use A06 through A08, A21, and A25 as acceptance references for the cases and support le...\")"},
