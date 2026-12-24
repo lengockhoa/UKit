@@ -472,16 +472,16 @@ const answersFile = (projectRoot, missionId) => path.join(missionDir(projectRoot
 function savedAnswers(projectRoot, missionId) {
   try { const list = JSON.parse(fs.readFileSync(answersFile(projectRoot, missionId), 'utf8')); return Array.isArray(list) ? list.filter((x) => x && typeof x.text === 'string') : []; } catch { return []; }
 }
-function saveAnswers(projectRoot, missionId, transcriptPath, since) {
+function saveAnswers(projectRoot, missionId, transcriptPath, since, keep = () => true) {
   const have = savedAnswers(projectRoot, missionId);
   const seen = new Set(have.map((x) => `${x.ts}|${x.text}|${x.asked}`));
-  const more = buttonAnswers(fileTail(transcriptPath), since).map((x) => ({ ...x, promptId: 'question', text: clean(x.text) })).filter((x) => !seen.has(`${x.ts}|${x.text}|${x.asked}`));
+  const more = buttonAnswers(fileTail(transcriptPath), since).map((x) => ({ ...x, promptId: 'question', text: clean(x.text) })).filter((x) => keep(x) && !seen.has(`${x.ts}|${x.text}|${x.asked}`));
   if (more.length) writeJsonAtomicFile(answersFile(projectRoot, missionId), [...have, ...more].slice(-50), { sync: false });
 }
 /**
  * Before a shell command runs (owner-stop-gate.mjs, omp bridge): the reason it may not, or null. Only a command that would
- * commit, push, tag or publish, or asks `ukit mission` whether it may, reads the journal; the transcript is read only when a
- * prohibition stands in its way. Fail-open.
+ * commit, push, tag or publish, or asks `ukit mission` whether it may, reads the journal; the transcript is read for
+ * answers given with the question buttons. Fail-open.
  */
 export function ownerProhibits(projectRoot, sessionIds, command, { transcriptPath = null } = {}) {
   try {
@@ -494,6 +494,8 @@ export function ownerProhibits(projectRoot, sessionIds, command, { transcriptPat
       const mid = sessions?.[raw.trim().replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80)]?.missionId;
       if (!mid) continue;
       let bans = ownerEffectBans(projectRoot, mid);
+      // An answer may itself be the prohibition ("Commit, but do not push"): those are looked for first.
+      if (transcriptPath && !bannedEffect(bans, effects)) { saveAnswers(projectRoot, mid, transcriptPath, 0, (x) => Object.keys(standingEffectBans([x])).length > 0); bans = ownerEffectBans(projectRoot, mid); }
       const since = Math.min(...about.filter((e) => bans[e]).map((e) => +new Date(bans[e].ts ?? 0)));
       if (transcriptPath && Number.isFinite(since)) { saveAnswers(projectRoot, mid, transcriptPath, since); bans = ownerEffectBans(projectRoot, mid); }
       const said = bannedEffect(bans, effects);

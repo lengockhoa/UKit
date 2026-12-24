@@ -41,6 +41,8 @@ describe('b48 l5: the Playbook rules of a lean cleanup', () => {
     const file = path.join(prefix.env.HOME, '.ukit/playbooks/refactor.md'); expect(rules(`<ukit-playbook id="refactor">\n${fs.readFileSync(file, 'utf8')}</ukit-playbook>`).steps.join(' ')).toBe(rules(told('again', ASK, {})).steps.join(' '));
 
     // The proof obligations are real: the pin runs before and after the change, and a stale one is not accepted.
+    // In a project of its own: `verify all` answers for the calling session only, and the sessions above left requests of their own.
+    root = project(base, 'shop-codex', FILES, prefix);
     const s = 'codex-1'; expect(mission(s, 'capture', ASK).code).toBe(0);
     const pin = () => mission(s, 'verify', 'all', 'test', 'node --test tests/cart.test.js', '--run', '--files', 'src/a.js,src/cart.js').code;
     const verdict = () => closeCheck({ mission: (_, a) => mission(s, ...a) }, root).verdict; expect(verdict()).toBe('not-closable'); expect(pin()).toBe(0); expect(verdict()).toBe('closable');

@@ -72,6 +72,12 @@ describe('events of go test -json', () => {
     expect(read([ev('run', 'TestA'), ev('pass', 'TestA'), ev('output', null, { Output: 'exit status 3\n' }), ev('fail')]).fileErrors.map((e) => e.message)).toEqual(['fx: exit status 3', 'fx: exit status 3']);
     expect(read([], ['a_test.go']).fileErrors).toEqual([{ file: 'a_test.go', message: 'fx: no result for this package' }]);
   });
+
+  it('UVE:409 a wanted file that no listed package holds is an error, and so is a list that failed', () => {
+    const r = read([ev('run', 'TestA'), ev('pass', 'TestA'), ev('pass')], ['a_test.go', 'gone_test.go']);
+    expect(r.fileErrors).toEqual([{ file: 'gone_test.go', message: 'in no package `go list` names now: not run' }]);
+    expect(parseGoEvents(JSON.stringify({ listError: 'go list failed in .: boom' }), ['a_test.go']).listError).toBe('go list failed in .: boom');
+  });
 });
 
 describe('a real Go project', () => {
@@ -90,6 +96,17 @@ describe('a real Go project', () => {
   it.skipIf(!GO)('UVE:409 a module whose tests the go command does not list is an error, not an empty module', async () => {
     p.write('tool/go.mod', 'module tool\n\ngo 1.21\n');
     try { const r = await p.cli(['run']); expect(r.status).not.toBe(0); expect(`${r.stdout}${r.stderr}`).toContain('go list failed in tool: tool is a name the go command keeps for itself'); } finally { p.write('tool/go.mod', files['tool/go.mod']); }
+  }, 120_000);
+
+  it.skipIf(!GO || process.platform === 'win32')('UVE:409 a go list that works for the plan and fails for the batch never ends in a pass', async () => {
+    const q = await project({ 'go.mod': 'module fx\n\ngo 1.21\n', 'a_test.go': body('fx', 'func TestRed(t *testing.T) { t.Fatal("red") }') });
+    try {
+      const real = spawnSync('which', ['go'], { encoding: 'utf8' }).stdout.trim(); const bin = path.join(q.home, 'bin'); const count = path.join(q.home, 'lists'); fs.mkdirSync(bin);
+      const fake = (from) => { fs.rmSync(count, { force: true }); fs.writeFileSync(path.join(bin, 'go'), `#!/bin/sh\nif [ "$1" = list ]; then echo x >> "${count}"; [ "$(wc -l < "${count}")" -ge ${from} ] && { echo "no space left" >&2; exit 1; }; fi\nexec "${real}" "$@"\n`, { mode: 0o755 }); };
+      q.config({ framework: 'go' }); const run = () => q.cli(['run'], { GOTOOLCHAIN: 'local', PATH: `${bin}${path.delimiter}${process.env.PATH}` });
+      fake(99); expect((await run()).status).not.toBe(0); const calls = fs.readFileSync(count, 'utf8').trim().split('\n').length; expect(calls).toBeGreaterThan(1);
+      for (let n = 1; n <= calls; n += 1) { fake(n); const r = await run(); const text = `${r.stdout}${r.stderr}`; expect(r.status, `list ${n} of ${calls}: ${text}`).not.toBe(0); expect(text).toContain('go list failed in .'); expect(text).not.toMatch(/VERDICT[^\n]*PASS/); }
+    } finally { q.cleanup(); }
   }, 120_000);
 
   it.skipIf(!GO)('UVE:409 a changed Go file requires every test: files of a package use each other without an import', async () => {

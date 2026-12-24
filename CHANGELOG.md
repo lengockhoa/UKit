@@ -10,7 +10,7 @@ All notable changes to UKit are documented here.
 - **Secret files on omp**: reading a secret file is refused there as on Claude Code.
 
 ### Owner orders
-- **"Do not publish / push / tag / commit" holds without the word STOP**: on Claude Code and omp the matching command is refused before it runs; on Codex `ukit mission guard` gives the same answer. It holds in later sessions of the project too, until a later message asks for it or you say yes to a question about it. A message that only mentions a commit or a release changes nothing.
+- **"Do not publish / push / tag / commit" holds without the word STOP**: on Claude Code and omp the matching command is refused before it runs; on Codex `ukit mission guard` gives the same answer. It holds in later sessions of the project too, until a later message asks for it or you say yes to a question about it. A message that talks about a commit or a release without asking for it changes nothing; a short order such as "release this" allows it again.
 - **Two installs that meet after a killed one** no longer run at the same time.
 - **An owner STOP holds for the whole task**, also for a session that joins later; a running job that cannot be identified is named "MAY STILL RUN" instead of being counted as stopped.
 - `mission close-check` names each owner restriction that still lacks proof.

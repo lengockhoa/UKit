@@ -534,8 +534,9 @@ function goPackages(ctx) {
 const GO_WRAPPER = `const { spawnSync } = require('child_process');
 const fs = require('fs');
 const [report, plan] = process.argv.slice(1);
-const { runs, packages } = JSON.parse(plan);
+const { runs, packages, listError } = JSON.parse(plan);
 const out = fs.openSync(report, 'a');
+if (listError) { fs.writeSync(out, JSON.stringify({ listError }) + '\\n'); process.exit(1); }
 fs.writeSync(out, JSON.stringify({ packages }) + '\\n');
 let code = 0;
 for (const { cwd, args } of runs) {
@@ -548,13 +549,14 @@ process.exit(code);
 
 /** Events of `go test -json`; the first line of the report names the packages and their files. A package that fails without a failed test is an error of its files. */
 export function parseGoEvents(text, wanted) { // the text, or its lines one by one
-  const packages = {}; const cases = new Map(); const output = new Map(); const ended = new Map(); let spawnError = null;
+  const packages = {}; const cases = new Map(); const output = new Map(); const ended = new Map(); let spawnError = null; let listError = null;
   const END = { pass: 'passed', fail: 'failed', skip: 'skipped' };
   for (const line of typeof text === 'string' ? text.split('\n') : text) {
     if (!line.startsWith('{')) continue;
     let e; try { e = JSON.parse(line); } catch { continue; }
     if (e.packages) Object.assign(packages, e.packages);
     else if (e.spawnError) spawnError = e.spawnError;
+    else if (e.listError) listError = e.listError;
     else if (e.Action === 'output' || e.Action === 'build-output') { if (!e.Test) { const k = e.Package ?? String(e.ImportPath).split(' ')[0].replace(/\.test$/, ''); output.set(k, `${output.get(k) ?? ''}${e.Output}`.slice(-4000)); } }
     else if (e.Package && !e.Test) { if (END[e.Action]) ended.set(e.Package, e.Action); }
     else if (e.Package && (e.Action === 'run' || END[e.Action])) cases.set(`${e.Package}\0${e.Test}`, { pkg: e.Package, name: e.Test, outcome: END[e.Action] ?? null });
@@ -574,7 +576,10 @@ export function parseGoEvents(text, wanted) { // the text, or its lines one by o
     const why = (output.get(pkg) ?? '').trim() || 'no result for this package';
     for (const f of Object.keys(files)) if (keep.has(f)) fileErrors.push({ file: f, message: `${pkg}: ${why}` });
   }
-  return { results, fileErrors, spawnError };
+  // A file no listed package has (deleted, or build tags changed since the plan) was not run: never a pass.
+  const listed = new Set(Object.values(packages).flatMap((files) => Object.keys(files)));
+  for (const f of keep) if (!listed.has(f)) fileErrors.push({ file: f, message: 'in no package `go list` names now: not run' });
+  return { results, fileErrors, spawnError, listError };
 }
 
 const go = {
@@ -591,18 +596,20 @@ const go = {
   batchCommand(ctx, files, report) {
     const wanted = new Set(files); const whole = new Map(); const runs = []; const packages = {};
     const flags = ['test', '-json', '-count=1', '-timeout=0', `-p=${workersOf(ctx)}`]; // never a result stored by go, no second time limit
-    for (const p of goPackages(ctx).packages) {
+    const { packages: found, error: listError } = goPackages(ctx);
+    for (const p of listError ? [] : found) {
       const mine = Object.keys(p.files).filter((f) => wanted.has(f)); if (!mine.length) continue;
       packages[p.path] = p.files;
       if (mine.length === Object.keys(p.files).length) whole.set(p.dir, [...(whole.get(p.dir) ?? []), p.path]);
       else runs.push({ cwd: p.dir, args: [...flags, `-run=^(${[...new Set(mine.flatMap((f) => p.files[f]))].join('|')})$`, ...ctx.extra, p.path] });
     }
     for (const [cwd, paths] of whole) runs.unshift({ cwd, args: [...flags, ...ctx.extra, ...paths] });
-    return { cmd: process.execPath, args: ['-e', GO_WRAPPER, report, JSON.stringify({ runs, packages })], env: {} };
+    return { cmd: process.execPath, args: ['-e', GO_WRAPPER, report, JSON.stringify({ runs, packages, listError })], env: {} };
   },
   parseReport(ctx, files, report) {
     if (!fs.existsSync(report)) return { ok: false, results: [], fileErrors: [], error: 'no result file written (go died before finishing?)' };
-    const { results, fileErrors, spawnError } = parseGoEvents(linesOf(report), files);
+    const { results, fileErrors, spawnError, listError } = parseGoEvents(linesOf(report), files);
+    if (listError) return { ok: false, results: [], fileErrors: [], error: listError };
     if (spawnError) return { ok: false, results: [], fileErrors: [], error: `go toolchain unavailable (${spawnError}): install Go and make go reachable on PATH` };
     return { ok: true, results, fileErrors };
   },
