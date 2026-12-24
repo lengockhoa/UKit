@@ -1,0 +1,750 @@
+{
+ "kind": "ukit-v5-b48-memory-journey",
+ "startedAt": "2026-12-24T00:03:01.083Z",
+ "scenarios": {
+  "perf": {
+   "workload": "ukit memory search \"why does the ledger service round currency rates\", whole process, 7 interleaved runs per mode; CPU user+sys ms and peak RSS MB from /usr/bin/time -l",
+   "sizes": {
+    "200": {
+     "seeded": [
+      "{\"status\":\"ok\"}",
+      "{\"status\":\"ok\"}"
+     ],
+     "modes": {
+      "off": {
+       "cpu": {
+        "n": 7,
+        "median": 180,
+        "min": 180,
+        "max": 200
+       },
+       "wall": {
+        "n": 7,
+        "median": 150,
+        "min": 150,
+        "max": 160
+       },
+       "rss": {
+        "n": 7,
+        "median": 95.953125,
+        "min": 94.703125,
+        "max": 97.734375
+       }
+      },
+      "cold": {
+       "cpu": {
+        "n": 7,
+        "median": 180,
+        "min": 180,
+        "max": 200
+       },
+       "wall": {
+        "n": 7,
+        "median": 150,
+        "min": 150,
+        "max": 160
+       },
+       "rss": {
+        "n": 7,
+        "median": 96.921875,
+        "min": 95.828125,
+        "max": 98.46875
+       }
+      },
+      "warm": {
+       "cpu": {
+        "n": 7,
+        "median": 160,
+        "min": 160,
+        "max": 169.99999999999997
+       },
+       "wall": {
+        "n": 7,
+        "median": 150,
+        "min": 140,
+        "max": 150
+       },
+       "rss": {
+        "n": 7,
+        "median": 90.46875,
+        "min": 89.34375,
+        "max": 91.5625
+       }
+      },
+      "changed": {
+       "cpu": {
+        "n": 7,
+        "median": 169.99999999999997,
+        "min": 160,
+        "max": 190
+       },
+       "wall": {
+        "n": 7,
+        "median": 150,
+        "min": 150,
+        "max": 190
+       },
+       "rss": {
+        "n": 7,
+        "median": 92.0625,
+        "min": 89.40625,
+        "max": 92.390625
+       }
+      },
+      "previousCold": {
+       "cpu": {
+        "n": 7,
+        "median": 169.99999999999997,
+        "min": 169.99999999999997,
+        "max": 180
+       },
+       "wall": {
+        "n": 7,
+        "median": 150,
+        "min": 150,
+        "max": 160
+       },
+       "rss": {
+        "n": 7,
+        "median": 95.859375,
+        "min": 94.96875,
+        "max": 99.609375
+       }
+      },
+      "previousWarm": {
+       "cpu": {
+        "n": 7,
+        "median": 160,
+        "min": 150,
+        "max": 160
+       },
+       "wall": {
+        "n": 7,
+        "median": 140,
+        "min": 140,
+        "max": 150
+       },
+       "rss": {
+        "n": 7,
+        "median": 86.359375,
+        "min": 85.625,
+        "max": 88.796875
+       }
+      }
+     },
+     "distinctAnswersAcrossModes": 1,
+     "answer": "[UKit] No memory matches found.\n",
+     "previousAnswer": "[UKit] No memory matches found.\n",
+     "edits": [
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 16.699584
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 15.34975
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 18.384334
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 16.774792
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 15.7255
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 17.752666
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 16.912583
+      }
+     ],
+     "afterEdit": [
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 216
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 216
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 216
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 216
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 216
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 216
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 216
+      }
+     ],
+     "bytes": {
+      "index": 49686,
+      "previousIndex": 67727,
+      "store": 151465
+     },
+     "profile": {
+      "identity": 0.585792,
+      "readStore": 0.25225,
+      "loadIndex": 0.273791,
+      "searchWithIndex": 27.073792,
+      "searchBuildingIndex": 23.269667,
+      "searchAgain": 18.112042,
+      "sameHits": true,
+      "hits": 0
+     },
+     "empty": {
+      "command": "ukit memory search \"the of\"",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 150,
+      "out": "[UKit] No memory matches found.\n"
+     },
+     "brokenIndex": {
+      "sameAnswer": true,
+      "storeSame": true
+     },
+     "unwritableIndex": {
+      "sameAnswer": true,
+      "storeSame": true
+     }
+    },
+    "2000": {
+     "seeded": [
+      "{\"status\":\"ok\"}",
+      "{\"status\":\"ok\"}"
+     ],
+     "modes": {
+      "off": {
+       "cpu": {
+        "n": 7,
+        "median": 270,
+        "min": 260,
+        "max": 310
+       },
+       "wall": {
+        "n": 7,
+        "median": 230,
+        "min": 210,
+        "max": 260
+       },
+       "rss": {
+        "n": 7,
+        "median": 114.921875,
+        "min": 114.390625,
+        "max": 118.265625
+       }
+      },
+      "cold": {
+       "cpu": {
+        "n": 7,
+        "median": 290,
+        "min": 270,
+        "max": 330
+       },
+       "wall": {
+        "n": 7,
+        "median": 230,
+        "min": 220,
+        "max": 270
+       },
+       "rss": {
+        "n": 7,
+        "median": 115.96875,
+        "min": 113.328125,
+        "max": 118.21875
+       }
+      },
+      "warm": {
+       "cpu": {
+        "n": 7,
+        "median": 250,
+        "min": 240,
+        "max": 270
+       },
+       "wall": {
+        "n": 7,
+        "median": 210,
+        "min": 200,
+        "max": 230
+       },
+       "rss": {
+        "n": 7,
+        "median": 112.09375,
+        "min": 110.890625,
+        "max": 113.921875
+       }
+      },
+      "changed": {
+       "cpu": {
+        "n": 7,
+        "median": 260,
+        "min": 230,
+        "max": 290
+       },
+       "wall": {
+        "n": 7,
+        "median": 210,
+        "min": 200,
+        "max": 240
+       },
+       "rss": {
+        "n": 7,
+        "median": 112.5,
+        "min": 110.96875,
+        "max": 115.296875
+       }
+      },
+      "previousCold": {
+       "cpu": {
+        "n": 7,
+        "median": 300,
+        "min": 279.99999999999994,
+        "max": 330
+       },
+       "wall": {
+        "n": 7,
+        "median": 240,
+        "min": 230,
+        "max": 270
+       },
+       "rss": {
+        "n": 7,
+        "median": 133.0625,
+        "min": 132.453125,
+        "max": 135.96875
+       }
+      },
+      "previousWarm": {
+       "cpu": {
+        "n": 7,
+        "median": 240,
+        "min": 220,
+        "max": 260
+       },
+       "wall": {
+        "n": 7,
+        "median": 210,
+        "min": 190,
+        "max": 220
+       },
+       "rss": {
+        "n": 7,
+        "median": 110.484375,
+        "min": 109.0625,
+        "max": 112.296875
+       }
+      }
+     },
+     "distinctAnswersAcrossModes": 1,
+     "answer": "mem_000000100401 — The billing service caches audit rows in module m55/part55.ts after step 952, because the billing team caches currency rates every 8 minutes and keeps note1025  [unknown]\nmem_000000100428 — The sync service caches currency rates in module m94/part94.ts after step 256, because the sync team rotates invoice totals every 39 minutes and keeps note1064  [unknown]\nmem_00000010076c — The payments service caches currency rates in module m57/part57.ts after step 184, because the sync team caches customer records every 56 minutes and keeps note [unknown]\n",
+     "previousAnswer": "mem_000000100401 — The billing service caches audit rows in module m55/part55.ts after step 952, because the billing team caches currency rates every 8 minutes and keeps note1025  [unknown]\nmem_000000100428 — The sync service caches currency rates in module m94/part94.ts after step 256, because the sync team rotates invoice totals every 39 minutes and keeps note1064  [unknown]\nmem_00000010076c — The payments service caches currency rates in module m57/part57.ts after step 184, because the sync team caches customer records every 56 minutes and keeps note [unknown]\n",
+     "edits": [
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 23.224208
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 24.353167
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 24.737875
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 26.94375
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 33.302875
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 25.637708
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 25.160875
+      }
+     ],
+     "afterEdit": [
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 2016
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 2016
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 2016
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 2016
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 2016
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 2016
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 2016
+      }
+     ],
+     "bytes": {
+      "index": 466999,
+      "previousIndex": 633334,
+      "store": 1517756
+     },
+     "profile": {
+      "identity": 0.656167,
+      "readStore": 2.085208,
+      "loadIndex": 1.355958,
+      "searchWithIndex": 85.537875,
+      "searchBuildingIndex": 89.091833,
+      "searchAgain": 57.492459,
+      "sameHits": true,
+      "hits": 3
+     },
+     "empty": {
+      "command": "ukit memory search \"the of\"",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 232,
+      "out": "[UKit] No memory matches found.\n"
+     },
+     "brokenIndex": {
+      "sameAnswer": true,
+      "storeSame": true
+     },
+     "unwritableIndex": {
+      "sameAnswer": true,
+      "storeSame": true
+     }
+    },
+    "10000": {
+     "seeded": [
+      "{\"status\":\"ok\"}",
+      "{\"status\":\"ok\"}"
+     ],
+     "modes": {
+      "off": {
+       "cpu": {
+        "n": 7,
+        "median": 560,
+        "min": 560,
+        "max": 760
+       },
+       "wall": {
+        "n": 7,
+        "median": 450,
+        "min": 440,
+        "max": 560
+       },
+       "rss": {
+        "n": 7,
+        "median": 146.59375,
+        "min": 146,
+        "max": 153.140625
+       }
+      },
+      "cold": {
+       "cpu": {
+        "n": 7,
+        "median": 620.0000000000001,
+        "min": 600.0000000000001,
+        "max": 750
+       },
+       "wall": {
+        "n": 7,
+        "median": 490,
+        "min": 480,
+        "max": 690
+       },
+       "rss": {
+        "n": 7,
+        "median": 152.03125,
+        "min": 150.328125,
+        "max": 159.8125
+       }
+      },
+      "warm": {
+       "cpu": {
+        "n": 7,
+        "median": 510,
+        "min": 490,
+        "max": 660
+       },
+       "wall": {
+        "n": 7,
+        "median": 400,
+        "min": 390,
+        "max": 530
+       },
+       "rss": {
+        "n": 7,
+        "median": 140.40625,
+        "min": 138.734375,
+        "max": 145.46875
+       }
+      },
+      "changed": {
+       "cpu": {
+        "n": 7,
+        "median": 490,
+        "min": 490,
+        "max": 500
+       },
+       "wall": {
+        "n": 7,
+        "median": 380,
+        "min": 380,
+        "max": 390
+       },
+       "rss": {
+        "n": 7,
+        "median": 146.6875,
+        "min": 144.859375,
+        "max": 147.59375
+       }
+      },
+      "previousCold": {
+       "cpu": {
+        "n": 7,
+        "median": 700,
+        "min": 690,
+        "max": 789.9999999999999
+       },
+       "wall": {
+        "n": 7,
+        "median": 520,
+        "min": 520,
+        "max": 550
+       },
+       "rss": {
+        "n": 7,
+        "median": 231.03125,
+        "min": 229.484375,
+        "max": 232.359375
+       }
+      },
+      "previousWarm": {
+       "cpu": {
+        "n": 7,
+        "median": 490,
+        "min": 490,
+        "max": 559.9999999999999
+       },
+       "wall": {
+        "n": 7,
+        "median": 370,
+        "min": 360,
+        "max": 480
+       },
+       "rss": {
+        "n": 7,
+        "median": 166.578125,
+        "min": 165.625,
+        "max": 168.90625
+       }
+      }
+     },
+     "distinctAnswersAcrossModes": 1,
+     "answer": "mem_000000100a65 — The export service rotates job queues in module m42/part42.ts after step 112, because the ledger team rounds currency rates every 13 minutes and keeps note2661  [unknown]\nmem_00000010149e — The ledger service rounds currency rates in module m40/part40.ts after step 96, because the sync team retries webhook payloads every 53 minutes and keeps note52 [unknown]\nmem_000000101ed6 — The export service rotates job queues in module m37/part37.ts after step 112, because the ledger team rounds currency rates every 13 minutes and keeps note7894  [unknown]\nmem_000000100e3a — The billing service caches currency rates in module m53/part53.ts after step 848, because the ledger team rotat...[+1200]",
+     "previousAnswer": "mem_000000100a65 — The export service rotates job queues in module m42/part42.ts after step 112, because the ledger team rounds currency rates every 13 minutes and keeps note2661  [unknown]\nmem_00000010149e — The ledger service rounds currency rates in module m40/part40.ts after step 96, because the sync team retries webhook payloads every 53 minutes and keeps note52 [unknown]\nmem_000000101ed6 — The export service rotates job queues in module m37/part37.ts after step 112, because the ledger team rounds currency rates every 13 minutes and keeps note7894  [unknown]\nmem_000000100e3a — The billing service caches currency rates in module m53/part53.ts after step 848, because the ledger team rotat...[+1200]",
+     "edits": [
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 76.338292
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 69.669875
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 67.105041
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 66.4845
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 69.260792
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 74.295625
+      },
+      {
+       "status": "ok",
+       "reason": null,
+       "ms": 67.164958
+      }
+     ],
+     "afterEdit": [
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 10016
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 10016
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 10016
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 10016
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 10016
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 10016
+      },
+      {
+       "found": true,
+       "entriesChanged": 1,
+       "entries": 10016
+      }
+     ],
+     "bytes": {
+      "index": 2326336,
+      "previousIndex": 3153111,
+      "store": 7594363
+     },
+     "profile": {
+      "identity": 0.596958,
+      "readStore": 10.869333,
+      "loadIndex": 6.871666,
+      "searchWithIndex": 270.392917,
+      "searchBuildingIndex": 333.017458,
+      "searchAgain": 240.103042,
+      "sameHits": true,
+      "hits": 5
+     },
+     "empty": {
+      "command": "ukit memory search \"the of\"",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 354,
+      "out": "[UKit] No memory matches found.\n"
+     },
+     "brokenIndex": {
+      "sameAnswer": true,
+      "storeSame": true
+     },
+     "unwritableIndex": {
+      "sameAnswer": true,
+      "storeSame": true
+     }
+    }
+   }
+  }
+ },
+ "predecessors": [
+  {
+   "version": "5.2.83",
+   "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg=="
+  }
+ ],
+ "candidate": {
+  "version": "5.2.85",
+  "commit": "c5865ef10e0a6fad114c43647b1b093fe5a11c80",
+  "integrity": "sha512-wERt24LaDdjost3Sl3wFmqrl+uNh4ZtfYGa7tonxuja9tcOW9xvBZM1y0um8XmR4HYXabNb66AwvVdiP2MVl7w==",
+  "files": 940,
+  "installedVersion": "5.2.85"
+ },
+ "host": {
+  "os": "Darwin 24.2.0 arm64",
+  "node": "v22.22.1",
+  "load": [
+   10,
+   15,
+   28
+  ],
+  "cpus": 10
+ },
+ "modes": {
+  "live-cli": "installed CLI as real processes",
+  "replay": "host payload or lane command piped to the installed runtime (hooks in gate and recovery, route in every scenario)",
+  "live-host": "real claude -p sessions (scenario live only)"
+ },
+ "boundaries": {
+  "platform": "darwin-arm64 only",
+  "hosts": "Claude Code; Codex and omp sessions are not part of this run",
+  "identity": "a move is a rename on one volume; a move across volumes gets a new inode and is recognised only while no recorded root is left on disk"
+ },
+ "finishedAt": "2026-12-24T00:03:51.763Z"
+}

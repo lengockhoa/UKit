@@ -586,7 +586,8 @@
     "r573": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-08:422 V5-19:422 A16 the resumed and a second session follow the same running job, and nothing counts as its result before it ends",
     "r574": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-08:422 V5-19:422 A16 the real exit is recorded once for the right task and candidate, however often the notice and the output come again",
     "r575": "test:tests/trace/b48/l4-final-journeys.test.js#V5-19:254 events, support path",
-    "r576": "test:tests/trace/b48/l4-final-journeys.test.js#V5-19:277 project, task, operation"
+    "r576": "test:tests/trace/b48/l4-final-journeys.test.js#V5-19:277 project, task, operation",
+    "r577": "test:tests/trace/b48/l4-final-journeys.test.js#V5-19:429 the overhead of recording"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":["r173"],"gap":"Title sentence of the workstream: it follows from the other V5-19 rows. Open among them: 020, 254, 277, 422, 429, 447 and the report rows."},
@@ -1017,7 +1018,7 @@
     {"id":"426","textSha":"716860bb8cfd1f28","status":"done","evidence":["r525"],"gap":""},
     {"id":"427","textSha":"31addca5414fd70f","status":"done","evidence":["r526"],"gap":""},
     {"id":"428","textSha":"8a3cd60546baccd7","status":"done","evidence":["r527"],"gap":""},
-    {"id":"429","textSha":"01f16dc5a211e1a0","status":"partial","evidence":["r576"],"gap":"The final installed package is covered: trace and compat ran on tarball sha256 60e2b662 of commit 3b6e0dfeb (docs/release/evidence/v5-b48-l4-final-candidate.json). Missing: the measured overhead on it, scripts/e2e/v5-b48-telemetry-journey.mjs --only overhead, which needs a machine load of at most 15."},
+    {"id":"429","textSha":"01f16dc5a211e1a0","status":"done","evidence":["r577","r576"],"gap":""},
     {"id":"430","textSha":"71211453f6dc71f4","status":"done","evidence":["r522"],"gap":""},
     {"id":"431","textSha":"7aa5674b3b2e6098","status":"done","evidence":["r528"],"gap":""},
     {"id":"432","textSha":"884ca42544e9df20","status":"done","evidence":["r529"],"gap":""},
