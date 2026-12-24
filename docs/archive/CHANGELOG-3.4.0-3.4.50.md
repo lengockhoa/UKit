@@ -1,6 +1,6 @@
-# Changelog archive — 3.4.0 through 3.4.50 (except 3.4.14 and 3.4.22)
+# Changelog archive — 3.4.0 through 3.4.50
 
-Moved verbatim from the root `CHANGELOG.md` in 3.5.1 (repository only; not shipped in the npm package). 3.4.14 and 3.4.22 stay in the root file because consistency tests read them there.
+Moved verbatim from the root `CHANGELOG.md` in 3.5.1 (repository only; not shipped in the npm package).
 
 ## 3.4.50 - 2026-10-21
 
@@ -257,6 +257,18 @@ Moved verbatim from the root `CHANGELOG.md` in 3.5.1 (repository only; not shipp
 - Not included: shell create-scope detection (TASK-C97-007) and decision-log lock reclaim (TASK-C97-013) failed final review and were reverted to the 3.4.22 behavior.
 - Packed-artifact size cap raised 3.16 MB -> 3.17 MB.
 
+## 3.4.22 - 2026-10-07
+
+**Windows: `.sh` hooks no longer deny every Edit/Write/Bash.**
+- `.sh` hooks are now launched through Git for Windows bash: `UKIT_BASH_BIN` → `CLAUDE_CODE_GIT_BASH_PATH` →
+  default Git install paths → absolute `PATH` entries. WSL's `bash.exe` and a cwd `bash.exe` are never used.
+- On Windows a `.sh` hook whose bash cannot be found or started is reported as `spawn-unavailable` and warned
+  instead of denying every Edit/Write/Bash. POSIX behaviour is unchanged; timeouts, real blocks, missing gate
+  files and `block-dangerous.sh` stay fail-closed.
+- `ukit doctor` flags Windows hook launch failures.
+- `*.sh` is pinned to LF (repo `.gitattributes` and a shipped `.claude/.gitattributes`) so a CRLF checkout cannot
+  break hook scripts. Troubleshooting added to `docs/INSTALL.md`.
+
 ## 3.4.21 - 2026-10-07
 
 **Hook runtime no longer burns CPU/disk on every tool call** (five measured bugs, C95).
@@ -341,6 +353,52 @@ real reason. Agents (notably `handoff-planner`) could not tell what to fix and w
 repeatedly. A completed exit-2 gate is now the verdict: its stderr/systemMessage is surfaced
 and later gates stay unrun. Infra failures (timeout/signal/budget) still fail closed with the
 "chain broke" message. Regression test in `tests/hooks/hookChainFailureSurface.test.js`.
+
+## 3.4.14 - 2026-10-04
+
+**New `advisor-plan` skill, a create-session write-scope guard, and a deliberate-future queue contract.**
+`advisor-plan` turns an advisor opinion, reference document, roadmap or replan request
+into a plan and nothing else (planning-only; it never implements). It builds a requirement
+LEDGER where every row is dispositioned (`feasible`/`adapted`/`deferred`/`blocker`),
+backed by feasibility evidence read from the current source and `git log`/`diff`/`status`;
+drafts 2-3 candidate plans and scores them before picking one; gives every task detailed
+TDD test cases (happy, edge, error) instead of "tests pass"; and applies a queue
+threshold — at most 10 active tasks, the rest become queued blueprints. Ledger coverage
+means rows dispositioned, not implemented.
+
+- **Create write-scope guard.** While a session's latest handoff intent is `create`
+  (`/ukit:handoff-create`), `handoff-model-guard.sh` (`createScopeVerdict`) allows docs
+  and test files only and blocks source/config/hook/agent/skill/command/`AGENTS.md`
+  writes. Claude Code is enforced through the PreToolUse `Edit|Write` and `Bash` chains;
+  omp is enforced for the tools its bridge maps (`apply_patch`/`ast_edit` → `Edit`);
+  Codex has no pre-tool hooks, so the scope is advisory only (instruction-mediated) and
+  is not enforced. Patch-body edits (`*** Update File:`, unified-diff headers) are parsed
+  for their targets. Known gaps: the shell check is a regex, not a parser, so writes via
+  `node -e`, `python -c`, `ruby -e`, `wget -O`, `tar -x`, `unzip`, `git pull|switch|worktree add`, git aliases, `eval`/`bash -c` indirection and similar slip through, and a `>` or
+  the word `install` in an argument can block a harmless command; a missing transcript
+  fails open silently and an inconclusive intent scan fails open with a systemMessage.
+  Kill switch: `handoff.createScopeGuard`.
+- **Automatic routing.** A deterministic EN/VN classifier (`classifyAdvisorRequest`, three
+  identical copies) force-loads `advisor-plan` into the first active-skill slot for advisor /
+  reference / replan hand-offs and explicit "plan this task" requests; implementation orders
+  that merely mention a plan or advisor do not load it. Known gap: `unic-decision` is not
+  consulted for this recognition (its `route.intent-kind.v1` has no advisor value); wiring it
+  in is queued follow-up work.
+- **Deliberate-future queue.** Queued blueprints under `docs/AI_HANDOFF/queued/<slug>/`
+  may carry `QueueIntent: deliberate-future`, `QueueOrder`, `QueueDrain` and
+  `QueueSource` in their `HANDOFF.md` header. `/ukit:handoff-fullstack` reports them as
+  `Backlog: <slug>` instead of folding them into the current cycle (an explicit slug
+  drains one); blueprints without the header keep the legacy fold-in behaviour. No new
+  INDEX status was added.
+- **Route catalog.** `advisor-plan` (order 12.15) with a matching `advisor-plan-skill`
+  manifest item. `classifyAdvisorRequest` stamps `advisorIntent` (`advisor` | `reference` |
+  `replan`) on the route summary in English and Vietnamese (diacritics folded; "advisory
+  lock", "legal advisor" and bug-fix-verb prompts stay null); mirrored in `taskRouting.js`,
+  `route-task.mjs` and `skill-router.sh`.
+- Docs: `docs/HOST_CAPABILITY_MATRIX.md` gains a per-host "Create write-scope guard
+  (C94)" note; `STATUS.md`, `CODE_MAP.md` and `skill-audits/advisor-plan/` updated.
+  Tests: `advisorPlanSkill`, `createScopeGuard`, `advisorReleaseDocs`, `advisorIntentRouting`,
+  `advisorStatusDocs`, `routeCatalog`.
 
 ## 3.4.13 - 2026-10-04
 

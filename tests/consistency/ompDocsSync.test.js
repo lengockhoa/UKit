@@ -94,7 +94,8 @@ describe('omp docs + package metadata', () => {
   const OMP_RELEASE = '2.2.1';
 
   const changelogEntries = () => {
-    const changelog = read('CHANGELOG.md');
+    // The root file holds the newest entry; the older ones moved to docs/archive word for word.
+    const changelog = `${read('CHANGELOG.md')}\n${read('docs/archive/CHANGELOG-2.1.0-2.2.16.md')}`;
     const headings = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) - /gm)];
     return headings.map((h, i) => ({
       version: h[1],

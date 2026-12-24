@@ -22,7 +22,7 @@ describe('TASK-048 docs + 2.5.0 release gate', () => {
   });
 
   it('CHANGELOG.md has a 2.5.0 entry', () => {
-    expect(read('CHANGELOG.md')).toMatch(/^## 2\.5\.0 /m);
+    expect(read('docs/archive/CHANGELOG-2.5.1-2.6.11.md')).toMatch(/^## 2\.5\.0 /m);
   });
 
   it('README.md explains PROJECT_IMPORTANT.md for users', () => {

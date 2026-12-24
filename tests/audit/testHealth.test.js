@@ -109,7 +109,7 @@ describe('test suite health — runner wiring (case 1)', () => {
     const excludes = vitestExcludes();
     for (const g of excludes) {
       if (g.includes('node_modules') || g.includes('dist') || g.includes('build')
-          || g.includes('.cache') || g.includes('worktrees')) continue;
+          || g.includes('.cache') || g === '**/.ukit/**' /* run-time state, never sources */ || g.includes('worktrees')) continue;
       // Every tests/** exclude must correspond to a wired runner.
       if (g.includes('tests/handoff')) {
         expect(pkg.scripts['test:handoff']).toBeTruthy();

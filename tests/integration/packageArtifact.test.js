@@ -632,6 +632,8 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/release/uve-final-report.mjs',
     '!scripts/release/workstream-delivery.mjs',
     '!scripts/release/platform-runs.mjs',
+    // repo-only: the clean-up of this repository's own test runs
+    '!scripts/release/test-run-reaper.mjs',
     '!scripts/release/security-check.mjs',
     // maintainer-only: reads the repo ledger (docs/release/v5-trace), which never ships; no shipped file names it
     '!scripts/release/delivery-scope-determination.mjs',

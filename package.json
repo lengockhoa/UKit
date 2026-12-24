@@ -72,6 +72,7 @@
     "!scripts/release/uve-final-report.mjs",
     "!scripts/release/workstream-delivery.mjs",
     "!scripts/release/platform-runs.mjs",
+    "!scripts/release/test-run-reaper.mjs",
     "!scripts/release/security-check.mjs",
     "!scripts/release/audit-template-skills.mjs",
     "!scripts/install/generate-v3-provenance.mjs",

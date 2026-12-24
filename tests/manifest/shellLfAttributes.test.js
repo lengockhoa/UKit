@@ -50,7 +50,7 @@ describe('shell LF attributes', () => {
   });
 
   it('changelog and docs describe the fix', () => {
-    const changelog = read('CHANGELOG.md');
+    const changelog = read('docs/archive/CHANGELOG-3.4.0-3.4.50.md');
     const firstHeading = changelog.match(/^## (Unreleased \(3\.4\.22\)|3\.4\.22 - \d{4}-\d{2}-\d{2})$/m)?.[0];
     expect(firstHeading).toBeTruthy();
     const rest = changelog.slice(changelog.indexOf(firstHeading) + firstHeading.length);
@@ -59,7 +59,7 @@ describe('shell LF attributes', () => {
       expect(section).toContain(needle);
     }
     // The newest entry is the current release (3.4.22 itself is long past).
-    expect(changelog.match(/^## \d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)? - .*$/m)[0].startsWith(`## ${JSON.parse(read('package.json')).version} - `)).toBe(true);
+    expect(read('CHANGELOG.md').match(/^## \d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)? - .*$/m)[0].startsWith(`## ${JSON.parse(read('package.json')).version} - `)).toBe(true);
 
     const internals = read('docs/UKIT_INTERNALS.md');
     expect(internals).toBe(read('template_project/docs/UKIT_INTERNALS.md'));
