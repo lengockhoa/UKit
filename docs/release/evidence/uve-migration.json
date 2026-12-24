@@ -1,11 +1,11 @@
 {
  "schema": 1,
- "date": "2026-12-23",
+ "date": "2026-12-24",
  "node": "v22.22.1",
  "platform": "darwin-arm64",
  "from": "5.0.15",
  "to": "5.2.85",
- "candidateSha256": "cd096b901b59912c69d9a4115419b0c9c158482e55ca339abb58239dabd96ccd",
+ "candidateSha256": "e6837da0da82f32625cfd738b1c992a60a9c0ab1c728e1276882315a8e668a47",
  "before": {
   "version": "5.0.15",
   "engine": {
@@ -48,7 +48,7 @@
   "version": "5.2.85",
   "engine": {
    "plan": true,
-   "files": 16,
+   "files": 19,
    "matches": true
   },
   "callers": [
@@ -122,5 +122,5 @@
   "exit": 0,
   "text": "[ukit:verify]\ntaskType: simple\nmode: minimal\ncommands: none\nfallback: npm test\nreasons: nonEmptyFloor, uve:native-impact\npolicy: recommend-only\nautoRunPrimary: no\nautoRunFallbacks: no\nconfirmBroad: no\nnotes: verify: check-only insufficient for this lane — verify on the real surface (run the feature / inspect the artifact).\n"
  },
- "managedFiles": 1045
+ "managedFiles": 1051
 }
