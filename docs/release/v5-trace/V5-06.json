@@ -551,7 +551,9 @@
     "r546": "test:tests/trace/b48/l3-owner-reports.test.js#V5-06:492 after the update one UKit file owns each role, the owner fil",
     "r547": "test:tests/trace/b48/l3-owner-reports.test.js#V5-06:495 the four paired sessions are stated with both times and no i",
     "r548": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-05:458 V5-06:458 dispatch presets and guidance of the installed package on Windows, macOS and Linux",
-    "r549": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json"
+    "r549": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json",
+    "r550": "test:tests/trace/b48/l7-v3-upgrades.test.js#V5-06:363 the normal",
+    "r551": "doc:docs/release/evidence/v5-b48-l7-v3-upgrades.json"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"done","evidence":["r375","r376","r377","r224"],"gap":""},
@@ -916,7 +918,7 @@
     {"id":"360","textSha":"be264c71615a5394","status":"done","evidence":["r354","r341","r342","r343"],"gap":""},
     {"id":"361","textSha":"ccf70462261714fa","status":"done","evidence":["r202","r204","r205"],"gap":""},
     {"id":"362","textSha":"268614a83f6c846d","status":"done","evidence":["r355","r341","r342","r343"],"gap":""},
-    {"id":"363","textSha":"d75dc4344f52086f","status":"done","evidence":["r162","r210","r211"],"gap":""},
+    {"id":"363","textSha":"d75dc4344f52086f","status":"done","evidence":["r210","r211","r550","r551","r162"],"gap":""},
     {"id":"364","textSha":"f25431a8c14a3e02","status":"done","evidence":["r202","r204","r205"],"gap":""},
     {"id":"365","textSha":"7a6b6e9ea9cae5f5","status":"done","evidence":["r163"],"gap":""},
     {"id":"366","textSha":"17cb6b2036c66bb5","status":"done","evidence":["r202","r204","r205"],"gap":""},

@@ -1,0 +1,141 @@
+{
+ "kind": "ukit-v3-upgrades",
+ "note": "Real published v3 versions from npm, updated by their own `ukit update` to the package of this checkout (served by a registry on this machine). Isolated home, prefix and project.",
+ "at": "2026-12-24T19:11:21.929Z",
+ "host": "darwin-arm64",
+ "node": "v22.22.1",
+ "commit": "d8414a369a1aeb710ab6dcb9e50e884737b14f76",
+ "candidate": "5.2.87",
+ "migration": {
+  "command": "node scripts/release/migration-e2e.mjs",
+  "cohorts": [
+   {
+    "from": "3.4.79",
+    "passed": [
+     "old-project-install",
+     "old-update-exit-0",
+     "global-upgraded-to-checkout",
+     "install-json-schemaVersion-2",
+     "install-json-version-current",
+     "managed-skill-customization-preserved-or-backed-up",
+     "user-skill-kept",
+     "memory-doc-preserved",
+     "third-party-hooks-kept",
+     "legacy-stop-gate-registration-removed",
+     "known-published-v3-files-pruned",
+     "modified-legacy-file-kept",
+     "no-unexplained-v3-orphans-in-active-paths",
+     "no-dangling-hook-references",
+     "new-ukit-doctor-exit-0",
+     "new-ukit-status-exit-0",
+     "skill-router-hook-executes",
+     "rerun-install-idempotent",
+     "fault-journal-reported-interrupted",
+     "fault-owner-files-not-deleted",
+     "fault-journal-cleared-after-recovery"
+    ],
+    "failed": [],
+    "customizations": [
+     "managed-skill-edit",
+     "modified-legacy-file",
+     "user-skill",
+     "third-party-hooks",
+     "memory-doc"
+    ]
+   },
+   {
+    "from": "3.9.0",
+    "passed": [
+     "old-project-install",
+     "old-update-exit-0",
+     "global-upgraded-to-checkout",
+     "install-json-schemaVersion-2",
+     "install-json-version-current",
+     "managed-skill-customization-preserved-or-backed-up",
+     "user-skill-kept",
+     "memory-doc-preserved",
+     "third-party-hooks-kept",
+     "legacy-stop-gate-registration-removed",
+     "known-published-v3-files-pruned",
+     "modified-legacy-file-kept",
+     "no-unexplained-v3-orphans-in-active-paths",
+     "no-dangling-hook-references",
+     "new-ukit-doctor-exit-0",
+     "new-ukit-status-exit-0",
+     "skill-router-hook-executes",
+     "rerun-install-idempotent",
+     "fault-journal-reported-interrupted",
+     "fault-owner-files-not-deleted",
+     "fault-journal-cleared-after-recovery"
+    ],
+    "failed": [],
+    "customizations": [
+     "managed-skill-edit",
+     "modified-legacy-file",
+     "user-skill",
+     "third-party-hooks",
+     "memory-doc"
+    ]
+   },
+   {
+    "from": "3.10.4",
+    "passed": [
+     "old-project-install",
+     "old-update-exit-0",
+     "global-upgraded-to-checkout",
+     "install-json-schemaVersion-2",
+     "install-json-version-current",
+     "managed-skill-customization-preserved-or-backed-up",
+     "user-skill-kept",
+     "memory-doc-preserved",
+     "third-party-hooks-kept",
+     "legacy-stop-gate-registration-removed",
+     "known-published-v3-files-pruned",
+     "no-unexplained-v3-orphans-in-active-paths",
+     "no-dangling-hook-references",
+     "new-ukit-doctor-exit-0",
+     "new-ukit-status-exit-0",
+     "skill-router-hook-executes",
+     "rerun-install-idempotent",
+     "fault-journal-reported-interrupted",
+     "fault-owner-files-not-deleted",
+     "fault-journal-cleared-after-recovery"
+    ],
+    "failed": [],
+    "customizations": [
+     "managed-skill-edit",
+     "user-skill",
+     "third-party-hooks",
+     "memory-doc"
+    ]
+   }
+  ]
+ },
+ "upgrade": {
+  "command": "node scripts/e2e/real-v3-upgrade.mjs",
+  "from": "3.10.4",
+  "to": "5.2.87",
+  "passed": [
+   "install real v3 globally (isolated prefix)",
+   "old v3 `ukit install` succeeds",
+   "v3 ukit --version",
+   "v3 wrote .ukit/storage/config.json",
+   "old v3 `ukit update` exits 0",
+   "global package is candidate",
+   "project install.json version is candidate",
+   "CLAUDE.md owner section recoverable from backup",
+   "CLAUDE.md owner section retained in place",
+   "custom skill preserved byte-identical",
+   "config toggle preserved",
+   "no legacy ukit Stop hook left in settings",
+   "restored Stop completion gate registered once",
+   "ukit doctor clean (exit 0)",
+   "second update exits 0",
+   "second update summary is a no-op (create=0, update=0)",
+   "install.json / cli.json stable modulo timestamps",
+   "second update idempotent (no managed-file changes)",
+   "real HOME untouched"
+  ],
+  "failed": []
+ }
+}

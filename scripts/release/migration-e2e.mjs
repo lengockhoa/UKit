@@ -199,7 +199,11 @@ async function runCohort(version, ctx) {
   const cmds = (ev) => (settings.hooks?.[ev] ?? []).flatMap((g) => (g.hooks ?? []).map((h) => h.command ?? ''));
   A('third-party-hooks-kept', cmds('PostToolUse').some((c) => c.includes('/opt/third-party/audit-hook.js')) && cmds('Stop').some((c) => c.includes('/opt/third-party/stop-notify.js')));
   const stopCmds = ['Stop', 'SubagentStop', 'TaskCompleted', 'TeammateIdle'].flatMap(cmds);
-  A('legacy-stop-gate-registration-removed', !cmds('Stop').concat(...['PreToolUse', 'PostToolUse', 'UserPromptSubmit'].map(cmds)).some((c) => c.includes('completion-gate.sh')) && !stopCmds.some((c) => /\.claude\/hooks\/(completion-gate|task-watchdog)/.test(c)), stopCmds);
+  // v3 called the gate scripts directly. v5 has its own Stop chain (hook-chain-runner), which must be exactly the one of the template.
+  const direct = (c) => /\.claude\/hooks\/(completion-gate|task-watchdog)/.test(c) && !c.includes('hook-chain-runner.mjs');
+  const shipped = (JSON.parse(fs.readFileSync(path.join(REPO, 'template_project/.claude/settings.json'), 'utf8').replace(/\{\{[^}]+\}\}/g, '0')).hooks?.Stop ?? []).flatMap((g) => g.hooks.map((h) => h.command));
+  const ownStop = cmds('Stop').filter((c) => !c.includes('/opt/third-party/'));
+  A('legacy-stop-gate-registration-removed', !stopCmds.concat(...['PreToolUse', 'PostToolUse', 'UserPromptSubmit'].map(cmds)).some(direct) && shipped.length > 0 && JSON.stringify(ownStop) === JSON.stringify(shipped), stopCmds);
   // Orphans: v3 managed paths absent from the new ownership record but still on disk in active discovery paths.
   const afterPaths = new Set((after?.files ?? []).map(entryPath).filter(Boolean));
   const ACTIVE = /^\.claude\/(hooks|skills|agents|commands)\//;
@@ -213,10 +217,11 @@ async function runCohort(version, ctx) {
   }
   const orphans = beforePaths.filter((p) => ACTIVE.test(p) && !afterPaths.has(p) && fs.existsSync(path.join(proj, p)) && p !== cust.managedSkill);
   // Owner-safety design (M5-S2): v3 recorded no content hash for these, so UKit cannot prove them unmodified and
-  // keeps them, reporting each as "kept obsolete path". Anything else left behind (hashed, or silently kept) is a bug.
+  // keeps them and names each one it kept. Anything else left behind (hashed, or silently kept) is a bug.
   const hadHash = new Set((before.files ?? []).filter((e) => typeof e === 'object' && typeof e.h === 'string').map((e) => e.p));
   const updateOut = res.steps.oldUpdate.full;
-  const unexplained = orphans.filter((p) => hadHash.has(p) || Object.hasOwn(V3_TABLE, p) && p !== cust.modifiedLegacy || !updateOut.includes(`kept obsolete path ${p}`));
+  const told = (p) => updateOut.split('\n').some((l) => l.includes(`kept obsolete path ${p}`) || (l.includes('Note: kept: owner-modified') && l.includes(`(${p})`)));
+  const unexplained = orphans.filter((p) => hadHash.has(p) || Object.hasOwn(V3_TABLE, p) && p !== cust.modifiedLegacy || !told(p));
   res.steps.keptUnhashedLegacyFiles = orphans.length - unexplained.length;
   A('no-unexplained-v3-orphans-in-active-paths', unexplained.length === 0, unexplained.slice(0, 20));
   const settingsRefs = JSON.stringify(settings.hooks ?? {}).match(/\.claude\/hooks\/[A-Za-z0-9._-]+/g) ?? [];
@@ -278,6 +283,8 @@ export async function main(argv = process.argv.slice(2)) {
     }
   } finally { server.close(); }
   results.pass = results.cohorts.length > 0 && results.cohorts.every((c) => c.pass === true);
+  // a failed run keeps its folder to look at; a passed one leaves nothing behind
+  if (results.pass) { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); delete results.tmp; }
   process.stdout.write(`${JSON.stringify(results, null, 2)}\n`);
   return results.pass ? 0 : 1;
 }
