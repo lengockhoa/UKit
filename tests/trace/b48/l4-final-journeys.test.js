@@ -117,7 +117,8 @@ const leftBehind = ({ scenarios: { v4: u } }) => {
   const v = FINAL.version; const d = FINAL.updateJourney.deviation; expect(u.before).toMatchObject({ globalVersion: '4.0.1', projectVersion: '4.0.1' });
   expect(u.update.exit).toBe(0); has(u.update, /the upgraded CLI could not be located\.\n.*Run `ukit install` to refresh this project/); expect(u.after).toMatchObject({ globalVersion: v, projectVersion: '4.0.1', journal: 'absent' }); ownerSame(u.before.owner, u.after.owner); has(u.after.memory.recall, /round half-even/);
   expect(u.second.update.exit).toBe(0); has(u.second.update, /Installed version: 5\.2\.85/); expect(u.second.summary.create).toBeGreaterThan(0); expect(u.changedInput.update.exit).toBe(0); has(u.changedInput.update, /Summary: create=0, update=1, unchanged=\d+/); ownerSame(u.changedInput.before, u.changedInput.after);
-  expect(d.observed).toEqual({ updateExit: u.update.exit, updateMs: u.update.ms, globalVersion: v, projectVersion: '4.0.1', secondUpdateExit: 0, secondUpdateSummary: u.second.summary }); expect(d.cause).toMatch(/^Not established/);
+  expect(d.observed).toEqual({ updateExit: u.update.exit, updateMs: u.update.ms, globalVersion: v, projectVersion: '4.0.1', secondUpdateExit: 0, secondUpdateSummary: u.second.summary }); expect(d.cause).toMatch(/^Not established/); expect(d.reproduced).toBe(false);
+  for (const [k, x] of Object.entries(d.repeats.results)) { expect(x.runs, k).toBeGreaterThanOrEqual(15); expect([x.lost, x.updateFailed, x.npmCallsFailed, x.programMissing, x.projectOnNewVersion], k).toEqual([0, 0, 0, 0, x.runs]); }
 };
 const updates = (r) => {
   const { scenarios: s } = r; const v = FINAL.version; route(r, 'latest', '5.2.83');
@@ -162,7 +163,7 @@ describe('an update whose npm was killed', () => {
   it('leaves no parked copy in any of the repeated kills, and the failed runs before stay in the record', () => {
     holds(FINAL.npmKills, npmKills, { 'a copy stays': (r) => { r.runs[3].parkedAfter = ['.ukit-abcdefgh']; }, 'the update failed': (r) => { r.runs[0].updateExit = 1; }, 'a broken run': (r) => { r.runs[1] = { harnessError: 'x' }; }, 'a failed run is dropped': (r) => { r.earlierScript.runs.shift(); }, 'another count': (r) => { r.endings.x = 1; } });
     holds(FINAL.parkedCopyFix, parkedFix, { 'the fix leaves the copy': (r) => { r.results.fixed[0].afterUpdate = r.results.before[0].afterUpdate; }, 'the old release removes it': (r) => { r.results.v5284[0].plainNpmLater.exit = 0; } });
-    expect(FINAL.knownLimits).toHaveLength(2); expect(FINAL.updateJourney.packageFilesThatDiffer).toEqual(['CHANGELOG.md']); if (!known || git('cat-file', '-e', `${UPDATE_COMMIT}^{commit}`).status !== 0) return;
+    expect(FINAL.knownLimits).toHaveLength(3); expect(FINAL.updateJourney.packageFilesThatDiffer).toEqual(['CHANGELOG.md']); if (!known || git('cat-file', '-e', `${UPDATE_COMMIT}^{commit}`).status !== 0) return;
     expect(git('diff', '--name-only', COMMIT, UPDATE_COMMIT, '--', 'bin', 'src', 'template_project', 'manifests', 'native', 'prebuilds', 'package.json', 'README.md', 'LICENSE', 'CHANGELOG.md').stdout.toString().trim()).toBe('CHANGELOG.md');
   });
 });
