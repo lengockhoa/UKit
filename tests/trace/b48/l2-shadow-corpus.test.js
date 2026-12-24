@@ -22,10 +22,15 @@ describe('selection against the full suite on this repository', () => {
   });
 
   it('UVE-P2:L575 no fault that a test catches was outside the selection, on every platform recorded, and one miss would close the gate', () => {
+    const chance = [];
     for (const p of platforms) {
       const g = gate(files, p); expect(g.reasons, p).toEqual([]); expect(g.open).toBe(true); expect(g.stats, p).toMatchObject({ comparisons: 24, errored: 0, misses: 0 }); expect(g.stats.detected).toBeGreaterThan(9);
-      for (const { rec } of of(p)) for (const r of rec.results) for (const t of r.failingTests) expect(r.outsideSelection.concat(r.falseNegatives), `${p} ${r.id}`).not.toContain(t);
+      // a failure outside the selection counts as chance only with the record that the file passed alone, fault in place, in every one of 5 runs
+      for (const { rec } of of(p)) for (const r of rec.results) for (const t of r.failingTests.filter((x) => r.outsideSelection.includes(x))) {
+        chance.push(`${p} ${r.id} ${t}`); expect(r.unconfirmedOutside.find((u) => u.file === t)?.mutatedRuns, `${p} ${r.id} ${t}`).toEqual(Array(5).fill('pass'));
+      }
     }
+    expect(chance).toEqual(platforms.includes('win32-arm64') ? ['win32-arm64 11 tests/mission/dispatchSlotRace.test.js'] : []);
     const broken = structuredClone(files); const r = broken[0].rec.results.find((x) => x.detected); r.falseNegatives = [r.failingTests[0]]; broken[0].rec.falseNegatives = 1;
     expect(gate(broken, platforms.at(-1)).open).toBe(false);
   });

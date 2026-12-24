@@ -8,7 +8,6 @@
 {"row":"UVE-P2","id":"L548","status":"partial","class":"unclassified","group":"Needs the full suite, timed, at the final candidate; this lane may run targeted tests only.","hasEvidence":true},
 {"row":"UVE-P2","id":"L562","status":"partial","class":"measure","group":"The end-to-end time of a release (verification, publication, check of the registry copy) can only be measured on a real release of the final","hasEvidence":true},
 {"row":"UVE-P2","id":"L569","status":"partial","class":"unclassified","group":"Gates A, B, E and F have evidence. Still open: C (the corpus on this repository under the present selection rules, LN), D (the timed full su","hasEvidence":true},
-{"row":"UVE-P2","id":"L575","status":"partial","class":"live","group":"CI run N repeated the corpus on this repository under the present selection rules: N faults each on linux-xN-gnu and linux-armN-gnu, N detec","hasEvidence":true},
 {"row":"UVE-P2","id":"L577","status":"partial","class":"unclassified","group":"Needs the full suite, timed, at the final candidate; this lane may run targeted tests only.","hasEvidence":true},
 {"row":"UVE-P2","id":"L585","status":"partial","class":"live","group":"The final candidate is not published yet. Needs the npm publication and the post-publish check of the registry copy.","hasEvidence":true},
 {"row":"UVE-P2","id":"L651","status":"partial","class":"report","group":"The report itself, written in Vietnamese, belongs to the final report at the final candidate; it is not written yet.","hasEvidence":true},

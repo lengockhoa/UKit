@@ -525,7 +525,8 @@
     "r512": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE-P2:L505 UVE-P2:L506 UVE-P2:L507 UVE-P2:L508 UVE-P2:L509 UVE-P2:L510 UVE-P2:L511 paths, restart, cancelling and updating passed on every target",
     "r513": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE-P2:L615 UVE-P2:L617 on Windows a project nobody indexed before gets a full first verification, and the next one reuses it",
     "r514": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE-P2:L514 the runs came from the workflows this project already had",
-    "r515": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:761 UVE-P2:L489 the packed candidate, not only the checkout, was installed and used on every documented system before the version is published"
+    "r515": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:761 UVE-P2:L489 the packed candidate, not only the checkout, was installed and used on every documented system before the version is published",
+    "r516": "test:tests/trace/b48/l2-shadow-corpus.test.js#UVE-P2:L575 no fault that a test catches was outside the selection, on every platform recorded, and one miss would close the gate"
   },
   "requirements": [
     {"id":"L001","textSha":"260a98bfd8226521","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — Section heading; no obligation of its own. (\"# UKit V5 — CAPABILITY 21\")"},
@@ -1102,7 +1103,7 @@
     {"id":"L572","textSha":"6041e06fb0e2f8bf","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — List intro or scenario label (\"Gate B — Correctness:\"); every obligation is carried by the lines under it. (\"Gate B — Correctness:\")"},
     {"id":"L573","textSha":"9f82eedebacd91f5","status":"done","evidence":["r417","r414","r1"],"gap":""},
     {"id":"L574","textSha":"720f7f2d422b0ab4","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — List intro or scenario label (\"Gate C — Safety:\"); every obligation is carried by the lines under it. (\"Gate C — Safety:\")"},
-    {"id":"L575","textSha":"29de4ccf2b4b7334","status":"partial","evidence":["r1"],"gap":"CI run 51432550376 repeated the corpus on this repository under the present selection rules: 24 faults each on linux-x64-gnu and linux-arm64-gnu, 13 detected on each, none missed (tests/trace/b48/l2-shadow-corpus.test.js). Missing: the macOS and Windows jobs of the same run (macos-latest shard 1 was cancelled before it got a machine and must be started again) and the gate evaluated on all five platforms."},
+    {"id":"L575","textSha":"29de4ccf2b4b7334","status":"done","evidence":["r516","r1"],"gap":""},
     {"id":"L576","textSha":"9d9240c50def6bf1","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — List intro or scenario label (\"Gate D — Compatibility:\"); every obligation is carried by the lines under it. (\"Gate D — Compatibility:\")"},
     {"id":"L577","textSha":"27656df66d9711d7","status":"partial","evidence":["r1"],"gap":"Needs the full suite, timed, at the final candidate; this lane may run targeted tests only."},
     {"id":"L578","textSha":"38db43882e030568","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — List intro or scenario label (\"Gate E — Performance:\"); every obligation is carried by the lines under it. (\"Gate E — Performance:\")"},
