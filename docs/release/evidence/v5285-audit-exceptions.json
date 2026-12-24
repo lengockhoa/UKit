@@ -1,0 +1,15 @@
+{
+ "kind": "ukit-release-audit-exceptions",
+ "version": "5.2.85",
+ "readBy": "yarn test:audit-cycle, from .ukit/storage/test-batches.json (not tracked by git)",
+ "note": "A clean checkout needs these entries in its own .ukit/storage/test-batches.json for the first step of release:verify.",
+ "exceptions": {
+  "tests/trace/b48/l7-installed-four-cases.test.js": "One installed package run in beforeAll, about a minute; every case only reads that recorded run. A split would repeat the install and the run for the same coverage.",
+  "tests/trace/b48/l7-installed-hosts.test.js": "One installed package run in beforeAll, about a minute; every case only reads that recorded run. A split would repeat the install and the run for the same coverage.",
+  "tests/trace/b48/l7-installed-language.test.js": "One installed package run in beforeAll, about a minute; every case only reads that recorded run. A split would repeat the install and the run for the same coverage.",
+  "tests/trace/b48/l7-installed-recommend.test.js": "One installed package run in beforeAll, about a minute; every case only reads that recorded run. A split would repeat the install and the run for the same coverage.",
+  "tests/trace/b48/l7-installed-review-journey.test.js": "One installed package run in beforeAll, about a minute; every case only reads that recorded run. A split would repeat the install and the run for the same coverage.",
+  "tests/trace/b48/l7-installed-stop-journey.test.js": "One installed package run in beforeAll, about a minute; every case only reads that recorded run. A split would repeat the install and the run for the same coverage.",
+  "tests/trace/b48/l7-installed-verify-journey.test.js": "One installed package run in beforeAll, about a minute; every case only reads that recorded run. A split would repeat the install and the run for the same coverage."
+ }
+}
