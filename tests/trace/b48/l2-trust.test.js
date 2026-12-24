@@ -117,7 +117,7 @@ describe('UVE part 2: hostile project, tampered cache, secrets', () => {
     const leak = "const m = 'login refused for ' + process.env.SHOP_PASSWORD + ' and ' + process.env.DEPLOY_ID; console.log(m); console.error(m);";
     p.write('tests/leak.test.js', T('', 'login', `${leak} throw new Error(m);`));
     p.write('tests/load.test.js', `import { it } from 'vitest';\n${leak}\nit('never', () => {});\nthrow new Error(m);\n`);
-    p.write('tests/crash.test.js', T('', 'crash', `${leak} fs.writeSync(2, m); await new Promise((r) => setTimeout(r, 1500)); process.kill(process.ppid, 'SIGKILL');`));
+    p.write('tests/crash.test.js', T('', 'crash', `${leak} fs.writeSync(2, m); await new Promise((r) => setTimeout(r, 200)); process.kill(process.ppid, 'SIGKILL');`));
     const x = await p.cli(['run', '--batch-files', '1'], { SHOP_PASSWORD: PLAIN, DEPLOY_ID: KEY });
     expect(x.json.verdict).not.toBe('PASS');
     expect(x.json.failedIds.join()).toContain('tests/leak.test.js');

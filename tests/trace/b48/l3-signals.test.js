@@ -29,7 +29,7 @@ beforeAll(async () => {
   // the same store while another live writer holds it: the new row waits beside the file and is merged after the release
   const lock = I.file(`${AUDIT}.lock`); I.put(AUDIT, JSON.stringify({ entries: [] })); I.put(`${AUDIT}.lock/owner`, JSON.stringify({ pid: process.pid, token: 'other', ts: Date.now() }));
   const late = say('held', Object.keys(PROMPTS)[1]); const staged = I.file(`${AUDIT}.unlocked.jsonl`); for (let i = 0; i < 4000 && !fs.existsSync(staged); i += 1) await new Promise((r) => { setTimeout(r, 5); });
-  await new Promise((r) => { setTimeout(r, 250); }); R.held = { staged: fs.existsSync(staged), rows: I.audit().length }; fs.rmSync(lock, { recursive: true, force: true }); await late; R.held.after = I.audit().map((r) => [R.owner[r.promptFingerprint], ...sign(r)]);
+  await new Promise((r) => { setTimeout(r, 200); }); R.held = { staged: fs.existsSync(staged), rows: I.audit().length }; fs.rmSync(lock, { recursive: true, force: true }); await late; R.held.after = I.audit().map((r) => [R.owner[r.promptFingerprint], ...sign(r)]);
   // language: eight processes bind the same new mission, half of them with another delivery language
   const lang = `file://${I.file('.claude/ukit/runtime/mission/language.mjs')}`; R.lang = [];
   for (let n = 0; n < 4; n += 1) {

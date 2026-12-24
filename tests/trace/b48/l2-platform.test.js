@@ -113,7 +113,7 @@ describe('UVE part 2: the installed engine on this platform', () => {
     step('selection', picked); for (const [test, got] of Object.entries(picked)) expect(got).toEqual([test]);
   }, 200_000);
   it('UVE-P2:L502 two runs at once take turns through the lock and both pass', async () => {
-    write('tests/turn.test.js', "import { it, expect } from 'vitest';\nimport fs from 'node:fs';\nit('turn', async () => { fs.appendFileSync('.cache/turns', 'start '); await new Promise((r) => setTimeout(r, 1500)); fs.appendFileSync('.cache/turns', 'end '); expect(1).toBe(1); });\n");
+    write('tests/turn.test.js', "import { it, expect } from 'vitest';\nimport fs from 'node:fs';\nit('turn', async () => { fs.appendFileSync('.cache/turns', 'start '); for (let i = 0; i < 8; i += 1) await new Promise((r) => setTimeout(r, 200)); fs.appendFileSync('.cache/turns', 'end '); expect(1).toBe(1); });\n");
     const both = await Promise.all([engine('run'), engine('run')]); const turns = fs.readFileSync(path.join(root, '.cache/turns'), 'utf8').trim(); step('lock', turns);
     fs.rmSync(path.join(root, 'tests/turn.test.js'));
     expect(both.map((r) => r.json?.verdict), both.map((r) => r.err + r.out.slice(0, 3000)).join('\n')).toEqual(['PASS', 'PASS']); expect(turns).toBe('start end start end');

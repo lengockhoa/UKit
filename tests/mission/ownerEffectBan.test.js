@@ -13,18 +13,25 @@ import { installed } from '../trace/b48/_l3-installed.js';
 
 const bans = (...texts) => Object.keys(standingEffectBans(texts.map((text, i) => ({ promptId: `P-${i + 1}`, origin: 'user', ...(typeof text === 'string' ? { text } : text) })))).sort();
 
+/** One case for a table of texts; the failure lists every row that gave another answer. */
+const table = (title, rows, check) => it(title, () => {
+  const wrong = [];
+  for (const row of rows.map((r) => [r].flat())) try { check(...row); } catch (e) { wrong.push(`${JSON.stringify(row[0])}: ${e.message}`); }
+  expect(rows.length).toBeGreaterThan(0); expect(wrong).toEqual([]);
+});
+
 describe('standingEffectBans', () => {
-  it.each([
+  table('the effects an order names', [
     ['Fix src/a.js. Do not publish.', ['publish']],
     ['Fix it, do not commit or push.', ['commit', 'push']],
     ['Commit but do not push', ['push']],
     ['Sửa lỗi này nhưng đừng commit nhé', ['commit']],
     ['không phát hành', ['publish']],
     ['đừng push, đừng tag', ['push', 'tag']],
-  ])('%s', (text, want) => expect(bans(text)).toEqual(want));
+  ], (text, want) => expect(bans(text)).toEqual(want));
 
-  it.each(['không cần publish', "Don't push to main", 'Do not publish until the tests pass', 'dùng npm publish', 'đúng, commit đi', 'Never force-push',
-    'do not commit secrets', 'Explain why "do not publish" fails'])('no prohibition: %s', (text) => expect(bans(text)).toEqual([]));
+  table('no prohibition', ['không cần publish', "Don't push to main", 'Do not publish until the tests pass', 'dùng npm publish', 'đúng, commit đi', 'Never force-push',
+    'do not commit secrets', 'Explain why "do not publish" fails'], (text) => expect(bans(text)).toEqual([]));
 
   it('only a later owner message that asks for the effect, or a plain yes, lifts it', () => {
     expect(bans('Do not commit or push', 'commit đi')).toEqual(['push']);
@@ -39,8 +46,7 @@ describe('standingEffectBans', () => {
 
   const ALL = 'Do not commit, push, tag or publish';
   const EVERY = ['commit', 'publish', 'push', 'tag'];
-  const table = (title, rows, check) => it.each(rows.map((r) => [r].flat()))(title, check);
-  table('the words of an owner: %s', [
+  table('the words of an owner', [
     ['Fix src/a.js. Do not publish.', 'publish'], ['Fix it, do not commit or push.', 'commit,push'], ['Commit but do not push', 'push'],
     ['Sửa lỗi này nhưng đừng commit nhé', 'commit'], ['không phát hành', 'publish'], ['đừng push, đừng tag', 'push,tag'],
     ['do not push yet, I want to review first', 'push'], ['Đừng push nhé, để anh xem đã', 'push'], ['Do not commit, push or tag', 'commit,push,tag'],
@@ -61,7 +67,7 @@ describe('standingEffectBans', () => {
     ['do not run "git push"', 'push'], ['do not run `git push origin main`', 'push'], ['tuyệt đối không được publish', 'publish'], ['đừng tự động push', 'push'],
     ['đừng đẩy code lên github', 'push'], ['chưa được push lên đâu', 'push'], ['đừng sửa file hay commit gì cả', 'commit'],
   ], (text, want) => expect(bans(text).join()).toBe(want));
-  table('not a restriction: %s', [
+  table('not a restriction', [
     'không cần publish', "Don't push to main", 'Do not publish until the tests pass', 'dùng npm publish', 'đúng, commit đi', 'Never force-push',
     'do not commit secrets', 'Explain why "do not publish" fails', 'Do not publish, until the tests pass',
     'do not release the lock', 'không push được, xem giúp anh', 'do not commit the .env file', 'anh push rồi mà', 'không commit được',
@@ -69,7 +75,7 @@ describe('standingEffectBans', () => {
     'do not touch b.js, commit a.js', 'do not edit b.js, commit and push', 'do not run tests or lint', 'do not change how releases or tags are listed',
     'chưa commit', 'no commits yet', 'cannot commit', 'stop pushing notifications',
   ], (text) => expect(bans(text)).toEqual([]));
-  table('mentioning an effect is not asking for it: %s', [
+  table('mentioning an effect is not asking for it', [
     'ok', 'ừ', 'review the last commit and explain it', 'the git push hook is slow, profile it', 'Update the release notes.', 'did you publish?',
     'commit chưa', 'push được chưa?', 'publish when I say so', 'the commit is wrong', 'fix the push notification', 'anh push rồi mà',
     'the release is broken', 'why does commit fail?', 'sửa lỗi commit đi', 'kiểm tra commit trước', 'Commit messages must be in English',
@@ -81,18 +87,18 @@ describe('standingEffectBans', () => {
     'tag the user in the comment component', 'when I say so, publish', 'push code lên thì lỗi', 'fix it, then push the button', 'Release: fix the page',
     'lỗi xảy ra sau khi test pass push', 'nó bị treo mỗi khi chạy xong commit', 'anh push code lên main', 'the command was: git push', 'the log says: then push', 'ok the push',
   ], (text) => expect(bans(ALL, text)).toEqual(EVERY));
-  table('asking for the release lifts all: %s', [
+  table('asking for the release lifts all', [
     'publish it', 'ship it', 'phát hành luôn', 'Now publish it to npm.', 'ok release đi', 'Go ahead and publish', 'làm release đi',
     'can you publish it now?', 'You can publish now', 'publish is fine now', 'Bump the version and publish', 'deploy it',
     'sửa xong thì phát hành luôn nhé', 'cho phép phát hành', 'anh muốn release bản này', 'publish được rồi em', 'create the release', 'please ship',
     'publish 5.2.85', 'publish bản này đi em', 'release it once the tests pass',
   ], (text) => expect(bans(ALL, text)).toEqual([]));
-  table('asking for the commit lifts only that: %s', [
+  table('asking for the commit lifts only that', [
     'commit đi', 'commit it', 'ok, commit', 'sửa lỗi xong thì commit luôn', 'fix the error and commit', 'Fix it and commit', 'sửa xong commit luôn', 'Commit when tests pass', 'em commit giúp anh nhé',
     'Do not touch b.js, commit a.js', 'commit được rồi', 'please commit your work', 'nhớ commit nhé', 'Giờ commit code đi', 'commit the fix',
     'you may commit', 'commits are fine now',
   ], (text) => expect(bans(ALL, text)).toEqual(['publish', 'push', 'tag']));
-  table('what a question of the agent asks for: %s', [
+  table('what a question of the agent asks for', [
     ['Shall I publish it now?', 'commit,publish,push,tag'], ['Also update the docs? I did not publish.', ''], ['Anh có muốn em commit luôn không?', 'commit'],
     ['Xong. Commit và push nhé?', 'commit,push'], ['Reply ok and I will push.', 'push'], ['Docs are done.', ''],
     ['Do you want me to push it to origin now?', 'push'], ['Có cho em phát hành không?', 'commit,publish,push,tag'],
@@ -104,7 +110,7 @@ describe('standingEffectBans', () => {
     expect(['ok but fix b.js first', 'commit chưa', 'no'].some(isBareYes)).toBe(false);
   });
 
-  it.each([
+  table('commandEffects', [
     ['git log --grep "git commit"', []], ['git tag -l "v*"', []], ['npm publish --dry-run', []], ['git tag v1', ['tag']],
     ['npm publish --dry-run && npm publish', ['publish']], ['git add . && git commit -m "x; git push"', ['commit']], ['bash -c "git push"', ['push']],
     ['gh release create v1', ['tag', 'publish']], ['npm version patch', ['commit', 'tag']], ['npm version --no-git-tag-version patch', []], ['npm version', []],
@@ -117,7 +123,7 @@ describe('standingEffectBans', () => {
     ['((x = 1<<4))\ngit push', ['push']], ['bash <<< "git push"', ['push']], ['bash -e -x <<EOF\ngit push\nEOF', ['push']], ['cat <<EOF | bash\ngit push\nEOF', ['push']],
     ['cat <<EOF > run.txt\ngit push\nEOF\nbash build.sh', []], ['echo "`git push`"', ['push']], ['$(which git) push', ['push']], ['"$GIT" push', ['push']], ['sudo -u git git push', ['push']],
     ["git commit -m \"$(cat <<'EOF'\ndon't (stop\nEOF\n)\" && git push", ['commit', 'push']], ['git commit -m "$(echo "a) b")" && git push', ['commit', 'push']],
-  ])('commandEffects: %s', (command, want) => expect(commandEffects(command)).toEqual(want));
+  ], (command, want) => expect(commandEffects(command)).toEqual(want));
 });
 
 it('an order that waits for the owner to look first lifts nothing; one that waits for the tests, or comes after the look, does', () => {

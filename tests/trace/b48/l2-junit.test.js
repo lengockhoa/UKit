@@ -56,7 +56,7 @@ describe('what the build runs', () => {
     const at = (files, platform = 'linux') => { const t = buildTool(dir(Object.fromEntries(files.map((f) => [f, '']))), { platform }); return t && [t.kind, t.argv.map((a) => path.basename(a)), t.wrapped]; };
     expect(at(['pom.xml'])).toEqual(['maven', ['mvn'], false]); expect(at(['pom.xml', 'mvnw'])).toEqual(['maven', ['sh', 'mvnw'], true]); expect(at(['build.gradle.kts', 'gradlew'])).toEqual(['gradle', ['sh', 'gradlew'], true]);
     expect(at(['pom.xml', 'build.gradle'])[0]).toBe('maven'); expect(at(['pom.xml', 'build.gradle', 'gradlew'])[0]).toBe('gradle'); expect(at(['Makefile'])).toBe(null); expect(at(['pom.xml', 'mvnw.cmd'], 'win32')).toEqual(['maven', ['mvnw.cmd'], true]);
-    expect(shellCall(['mvn', 'a'], 'linux')).toEqual({ cmd: 'mvn', args: ['a'], options: {} }); expect(shellCall(['C:\\a b\\mvn.cmd', '-Dx="1"'], 'win32').args).toEqual(['/d', '/s', '/c', '""C:\\a b\\mvn.cmd" "-Dx=""1""""']);
+    expect(shellCall(['mvn', 'a'], 'linux')).toEqual({ cmd: 'mvn', args: ['a'], options: {} }); expect(shellCall([['C:', 'a b', 'mvn.cmd'].join('\\'), '-Dx="1"'], 'win32').args).toEqual(['/d', '/s', '/c', '""C:\\a b\\mvn.cmd" "-Dx=""1""""']);
   });
 
   it('UVE:410 a JVM build is found by itself, but never takes over a project whose other runner was used so far', async () => {

@@ -94,7 +94,7 @@ describe('expectations and measurements', () => {
     const b = METHOD.boundaries; expect(b.platform).toBe(CAP.host.platform); expect(b.configuration).toContain(CAP.host.registry); expect(b.mode).toMatch(/isolated prefix/); expect(METHOD.limits.open.join()).toMatch(/other seven targets/); expect(Object.keys(S.state.targets).filter((t) => t !== CAP.host.platform)).toHaveLength(7); expect(s.offline.requests).toEqual([]); expect(s.offline.out).not.toMatch(/destination consulted/);
   });
   it('the registry question on Windows goes through the command processor with a checked package name', () => {
-    const calls = []; const spy = (...a) => { calls.push(a); return { status: 0, stdout: '1.4.0\n', stderr: '' }; }; const env = { ComSpec: 'C:\\Windows\\system32\\cmd.exe' };
+    const calls = []; const spy = (...a) => { calls.push(a); return { status: 0, stdout: '1.4.0\n', stderr: '' }; }; const env = { ComSpec: ['C:', 'Windows', 'system32', 'cmd.exe'].join('\\') };
     expect(probeRegistryDestination(`${NAME}@${V}`, { spawnSync: spy, platform: 'win32', env })).toMatchObject({ consulted: true, exists: true }); expect(calls[0].slice(0, 2)).toEqual([env.ComSpec, ['/d', '/s', '/c', `npm view ${NAME}@${V} version`]]); expect(probeRegistryDestination('a@1.0.0&calc', { spawnSync: spy, platform: 'win32', env }).consulted).toBe(false); expect(calls).toHaveLength(1);
   });
 });

@@ -17,9 +17,10 @@ describe.skipIf(process.platform === 'win32')('UVE part 2: the security checks o
     put('package.json', '{"name":"ukit-fixture","version":"3.4.72","type":"module"}\n'); put('.gitignore', '.cache\nnode_modules\n');
     put('vitest.config.js', "export default { test: { include: ['tests/**/*.test.js'], cache: false } };\n");
     fs.symlinkSync(path.join(REPO, 'node_modules'), path.join(root, 'node_modules')); fs.mkdirSync(spans, { recursive: true });
+    fs.mkdirSync(path.join(root, '.cache', 'on')); // each test waits here until a test of another lane has started
     const names = ['secrets', 'inputs', 'gate', 'paths']; const timing = {};
     for (const n of names) {
-      put(`tests/security/${n}.test.js`, `import fs from 'node:fs';\nimport { expect, it } from 'vitest';\nit('${n}', async () => { const a = Date.now(); await new Promise((r) => setTimeout(r, 2500)); fs.writeFileSync('.cache/spans/${n}.json', JSON.stringify([a, Date.now(), process.ppid])); expect('${n}').not.toBe('${failing}'); });\n`);
+      put(`tests/security/${n}.test.js`, `import fs from 'node:fs';\nimport { expect, it } from 'vitest';\nit('${n}', async () => { const a = Date.now(); fs.writeFileSync('.cache/on/' + process.ppid, ''); for (let i = 0; i < 100 && fs.readdirSync('.cache/on').length < 2; i += 1) await new Promise((r) => setTimeout(r, 200)); fs.writeFileSync('.cache/spans/${n}.json', JSON.stringify([a, Date.now(), process.ppid])); expect('${n}').not.toBe('${failing}'); }, 30000);\n`);
       timing[`tests/security/${n}.test.js`] = { ms: 30_000 }; // long enough that each file is a unit of its own
     }
     put('.cache/release-core/timing.json', JSON.stringify({ files: timing }));

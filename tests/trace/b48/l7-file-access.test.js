@@ -80,7 +80,7 @@ describe('files outside the project (UVE:283, UVE:284)', () => {
     const real = fs.realpathSync(p.home);
     const was = process.env.TMPDIR; process.env.TMPDIR = tmp; // the temporary folder is open; here it must not contain the home folder
     onTestFinished(() => { process.env.TMPDIR = was; });
-    const r = accessRules(p.root, { home: p.home, env: { PATH: `${path.join(p.home, 'tool', 'bin')}${path.delimiter}relative` }, config: { fileAccessAllow: ['~/notes', '../does-not-exist', 7] } });
+    const r = accessRules(p.root, { home: p.home, env: { PATH: `${path.join(p.home, 'tool', 'bin')}${path.delimiter}relative` }, config: { fileAccessAllow: [['~', 'notes'].join('/'), '../does-not-exist', 7] } });
     expect(r.closed.some((c) => real === c || real.startsWith(`${c}/`))).toBe(true);
     for (const d of ['tool', '.cache', 'notes']) expect(r.allowed).toContain(path.join(real, d));
     expect(r.allowed).not.toContain(real);

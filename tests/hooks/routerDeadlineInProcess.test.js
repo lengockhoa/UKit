@@ -17,8 +17,8 @@ const DRIVER = `
     env: { ...process.env, HOME: root, UKIT_HOOK_DEADLINE_MS: ms },
     input: JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 's', cwd: root, prompt: 'Implement the parser fix in src/parser.js and verify it.' }) });
   const cut = await run('20');
-  await new Promise((r) => setTimeout(r, 500));
   const whole = await run('60000');
+  await new Promise((r) => setTimeout(r, 200));
   console.log(JSON.stringify({ rejected, cut, whole: { exitCode: whole.exitCode, text: whole.stdout.length } }));`;
 
 it('a router call cut by its deadline ends without an unhandled rejection, and the next call still routes', () => {

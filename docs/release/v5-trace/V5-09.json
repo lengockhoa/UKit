@@ -476,7 +476,8 @@
     "r462": "test:tests/release/finalReport.test.js#every claim row of the family has a sentence, and a closed one has no open row under it",
     "r463": "doc:docs/release/evidence/v5-final-report.vi.md",
     "r464": "test:tests/release/finalReport.test.js#record, ledger and report agree",
-    "r465": "test:tests/release/finalReport.test.js#refuses evidence from another section, a missing source and a figure that is not a number"
+    "r465": "test:tests/release/finalReport.test.js#refuses evidence from another section, a missing source and a figure that is not a number",
+    "r466": "test:tests/trace/b48/l7-report-claims.test.js#V5-09:487 says in one sentence that a verified STOP"
   },
   "requirements": [
     {"id":"001","textSha":"0aff690d45f8454d","status":"partial","evidence":["r280"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -965,7 +966,7 @@
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r464","r459","r463","r289"],"gap":""},
     {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r239","r122","r295","r296","r297","r289"],"gap":""},
     {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r247","r248"],"gap":""},
-    {"id":"487","textSha":"c01265ddf357c9ad","status":"done","evidence":["r462","r459","r463","r26","r269","r278"],"gap":""},
+    {"id":"487","textSha":"c01265ddf357c9ad","status":"done","evidence":["r462","r459","r463","r26","r269","r278","r466"],"gap":""},
     {"id":"488","textSha":"3409d724e58a33f3","status":"done","evidence":["r47","r273","r269"],"gap":""},
     {"id":"489","textSha":"6d537217a9261dd8","status":"done","evidence":["r249"],"gap":""},
     {"id":"490","textSha":"bb56ba0115d8a7b2","status":"done","evidence":["r73","r274","r269"],"gap":""},

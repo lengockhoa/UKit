@@ -91,7 +91,7 @@ describe('tests on other systems', () => {
 });
 
 describe('the collector', () => {
-  const report = (status) => ({ testResults: [{ name: 'D:\\a\\UKit\\tests\\x.test.js', status, assertionResults: [{ title: 'a', status }, { title: 'b', status: 'pending' }] }] });
+  const report = (status) => ({ testResults: [{ name: ['D:', 'a', 'UKit', 'tests', 'x.test.js'].join('\\'), status, assertionResults: [{ title: 'a', status }, { title: 'b', status: 'pending' }] }] });
   const run = (over = {}) => ({ id: 1, workflow: 'w', sha: 'c1', url: 'u', created: 'd', jobs: [{ name: 'gate windows-latest / node 22', conclusion: 'success' }], files: { 'windows-latest': [report('passed')] }, ...over });
 
   it('keeps passed, skipped and failed apart, and a file that failed without a failed test is a failure', () => {

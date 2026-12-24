@@ -534,7 +534,8 @@
     "r519": "doc:docs/release/evidence/v5-final-report.vi.md",
     "r520": "test:tests/release/finalReport.test.js#every claim row of the family has a sentence, and a closed one has no open row under it",
     "r521": "test:tests/release/finalReport.test.js#a claim closed by this report rests on a stored run of the unchanged cited files",
-    "r522": "test:tests/release/finalReport.test.js#record, ledger and report agree"
+    "r522": "test:tests/release/finalReport.test.js#record, ledger and report agree",
+    "r523": "test:tests/trace/b48/l7-report-claims.test.js#V5-14:227 gives verified usefulness"
   },
   "requirements": [
     {"id":"001","textSha":"3730260bc45e0cb7","status":"partial","evidence":["r276"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -763,7 +764,7 @@
     {"id":"224","textSha":"9659902df6bce5da","status":"done","evidence":["r32"],"gap":""},
     {"id":"225","textSha":"7e4c42995b99ee53","status":"done","evidence":["r456"],"gap":""},
     {"id":"226","textSha":"514f8522ff3c461c","status":"done","evidence":["r131"],"gap":""},
-    {"id":"227","textSha":"659628a0ff520513","status":"done","evidence":["r517","r518","r519","r265","r275"],"gap":""},
+    {"id":"227","textSha":"659628a0ff520513","status":"done","evidence":["r517","r518","r519","r265","r275","r523"],"gap":""},
     {"id":"228","textSha":"2662b22118d2b022","status":"done","evidence":["r452"],"gap":""},
     {"id":"229","textSha":"e796cf7d17642c67","status":"done","evidence":["r132"],"gap":""},
     {"id":"230","textSha":"5a8d9a63ec2eb1ff","status":"done","evidence":["r355","r347"],"gap":""},

@@ -18,14 +18,17 @@ beforeAll(async () => {
   pristine.dir = await w.project('seed', { 'notes/owner.txt': 'mine\n' });
   lab.reg.published[PKG] = [lab.old, lab.next];
 }, 280_000);
+/** Puts the predecessor back as the global CLI when the case before this one has updated it. */
+const predecessor = async () => {
+  if (w.globalVersion() === OLD) return;
+  const { run } = await import('./l5-update.js');
+  const r = await run(NPM, ['install', '-g', `${PKG}@${OLD}`], { cwd: w.root, env: w.env });
+  expect(r.code, r.out).toBe(0);
+};
 beforeEach(async () => {
-  lab.reg.tamper = null; lab.reg.onTarball = null; lab.reg.log.length = 0;
-  if (w.globalVersion() !== OLD) {
-    const { run } = await import('./l5-update.js');
-    const r = await run(NPM, ['install', '-g', `${PKG}@${OLD}`], { cwd: w.root, env: w.env });
-    expect(r.code, r.out).toBe(0);
-    lab.reg.log.length = 0;
-  }
+  lab.reg.tamper = null; lab.reg.onTarball = null;
+  await predecessor();
+  lab.reg.log.length = 0;
   app = path.join(base, 'main', `case${n += 1}`, 'app');
   fs.cpSync(pristine.dir, app, { recursive: true, verbatimSymlinks: true });
 }, 120_000);

@@ -12,7 +12,7 @@ import { processes } from '../../helpers/uveBatchWorker.js';
 import { hasHistory, NOW, ROOT } from './l2-history.mjs';
 
 const AT = 'template_project/.claude/ukit/index'; const RECORD = path.join(ROOT, 'docs/release/evidence/v5-b48-l2-worker-parity.json');
-const SLEEP = 'setInterval(()=>{},1000);'; const report = (rs) => `fs.writeFileSync(report,JSON.stringify({results:${rs}}));`;
+const SLEEP = 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0);'; const report = (rs) => `fs.writeFileSync(report,JSON.stringify({results:${rs}}));`;
 const SCENARIOS = {
   'every test passes': ['green()'],
   'one test fails': ["green({'tests/b.test.js':'failed'});process.exitCode=1"],
@@ -44,16 +44,19 @@ describe.skipIf(process.platform === 'win32')('UVE-P2:L460 the removed way of st
   const signal = (o) => { if (!o.cancel) return {}; const c = new AbortController(); setTimeout(() => c.abort('the test'), 1500); return { signal: c.signal }; };
   const short = (status, results, more) => ({ status, outcomes: (results ?? []).map((r) => r.outcome), incomplete: more.incomplete === true });
 
-  it.each(Object.keys(SCENARIOS))('same answer: %s', async (name) => {
+  const same = async (name) => {
     const [body, o = {}] = SCENARIOS[name];
     const r = await p.run(body, { ...(o.timeoutMs ? { timeoutMs: o.timeoutMs } : {}), ...signal(o) }); const now = short(r.receipt.status, r.results, r.receipt);
     if (history) {
       shim.ADAPTERS.vitest = p.script(body);
       const was = await old.executeRequest(old.makeRequest({ adapter: 'vitest', tests: FILES, timeoutMs: o.timeoutMs ?? 20_000 }), { ctx: { root: p.root }, dir: fs.mkdtempSync(path.join(dir, 'r-')), ...signal(o) });
-      seen[name] = short(was.status, was.results, was); if (!process.env.UKIT_WRITE_PARITY) expect(recorded.answers[name]).toEqual(seen[name]);
-      expect(now.status).toBe(seen[name].status);
+      seen[name] = short(was.status, was.results, was); if (!process.env.UKIT_WRITE_PARITY) expect(recorded.answers[name], name).toEqual(seen[name]);
+      expect(now.status, name).toBe(seen[name].status);
     }
     const before = history ? seen[name] : recorded.answers[name];
-    expect(now.status).toBe(before.status); if (before.outcomes.length) expect(now.outcomes).toEqual(before.outcomes); if (before.incomplete) expect(now.incomplete).toBe(true);
-  }, 60_000);
+    expect(now.status, name).toBe(before.status); if (before.outcomes.length) expect(now.outcomes, name).toEqual(before.outcomes); if (before.incomplete) expect(now.incomplete, name).toBe(true);
+  };
+  const cut = (name) => Boolean(SCENARIOS[name][1]);
+  it('same answer for every way the framework itself ends', async () => { for (const name of Object.keys(SCENARIOS).filter((n) => !cut(n))) await same(name); }, 300_000);
+  it('same answer when the time is up and when the caller cancels', async () => { const names = Object.keys(SCENARIOS).filter(cut); expect(names).toHaveLength(2); for (const name of names) await same(name); }, 120_000);
 });

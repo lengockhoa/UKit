@@ -55,7 +55,7 @@ describe('UVE part 2: resource leaks and cleanup', () => {
   // runs one waiting test file in a fresh repo state and sends `sig` to the runner while the file runs
   const cancelled = async (sig) => {
     fs.rmSync(p.abs('.home/held.pid'), { force: true }); fs.rmSync(p.abs('.home/worker.pid'), { force: true });
-    p.write('tests/held.test.js', T("it('waits', async () => { fs.writeFileSync(process.env.UKIT_TEST_TMPDIR + '/scratch', 'x'); await start('held', false); fs.writeFileSync('.home/worker.pid', String(process.pid)); await new Promise((r) => setTimeout(r, 110000)); });"));
+    p.write('tests/held.test.js', T("it('waits', async () => { fs.writeFileSync(process.env.UKIT_TEST_TMPDIR + '/scratch', 'x'); await start('held', false); fs.writeFileSync('.home/worker.pid', String(process.pid)); await new Promise(() => {}); });"));
     const c = spawn(process.execPath, [CLI, 'run', '--framework', 'vitest', '--root', p.root, '--json'], { cwd: p.root, env: { ...p.env, UKIT_UVE_SLOTS: '1', UKIT_UVE_SLOTS_DIR: p.abs('.home/slots') }, stdio: 'ignore' });
     const ended = new Promise((ok) => c.once('exit', (code, signal) => ok({ code, signal })));
     expect(await until(() => fs.existsSync(p.abs('.home/worker.pid')) && fs.readFileSync(p.abs('.home/worker.pid'), 'utf8') !== '')).toBe(true);
@@ -97,7 +97,7 @@ describe('UVE part 2: resource leaks and cleanup', () => {
     }
   }, 300_000);
   it.skipIf(!posix)('UVE-P2:L270 a crashed and a failed batch leave no helper behind either, and the run says which it was', async () => {
-    p.write('tests/crash.test.js', T("it('takes its runner down', async () => { await start('crash', false); process.kill(process.ppid, 'SIGKILL'); await new Promise((r) => setTimeout(r, 5000)); });"));
+    p.write('tests/crash.test.js', T("it('takes its runner down', async () => { await start('crash', false); process.kill(process.ppid, 'SIGKILL'); await new Promise(() => {}); });"));
     p.write('tests/fail.test.js', T("it('fails', async () => { await start('fail', false); expect(1).toBe(2); });"));
     const both = (await p.cli(['run', '--batch-files', '1'])).json;
     fs.rmSync(p.abs('tests/crash.test.js')); fs.rmSync(p.abs('tests/fail.test.js'));

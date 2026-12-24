@@ -8,8 +8,14 @@ import { ensureIsolatedTestHome, assertIsolatedTestHome } from '../helpers/testH
 ensureIsolatedTestHome();
 assertIsolatedTestHome();
 
+// release:verify marks its phases through the environment. A UKit run that a test starts must not take itself for a phase of the
+// release (it would run everything and refuse a dirty tree), so the marks end here. One worker may run several files.
+const progressFile = (globalThis.__ukitVerifyProgressFile ??= process.env.UKIT_VERIFY_PROGRESS_FILE ?? '');
+delete process.env.UKIT_VERIFY_PROGRESS_FILE;
+delete process.env.UKIT_RELEASE_VERIFY;
+
 // Release diagnostics are opt-in, one small snapshot per file/worker (no watcher).
-if (process.env.UKIT_VERIFY_PROGRESS_FILE) {
+if (progressFile) {
   const { writeFileSync } = await import('node:fs');
   const { afterAll, expect } = await import('vitest');
   const startedAt = Date.now();
@@ -17,7 +23,7 @@ if (process.env.UKIT_VERIFY_PROGRESS_FILE) {
   const { renameSync } = await import('node:fs');
   const file = expect.getState().testPath;
   const fileKey = createHash('sha256').update(file).digest('hex').slice(0, 16);
-  const output = `${process.env.UKIT_VERIFY_PROGRESS_FILE}.worker-${process.env.VITEST_POOL_ID || process.pid}-${fileKey}.json`;
+  const output = `${progressFile}.worker-${process.env.VITEST_POOL_ID || process.pid}-${fileKey}.json`;
   const persist = (state) => {
     writeFileSync(`${output}.tmp`, `${JSON.stringify({
       file, state, pid: process.pid, worker: process.env.VITEST_WORKER_ID ?? null,
