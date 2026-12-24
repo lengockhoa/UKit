@@ -1105,7 +1105,9 @@
     "r1085": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:074 UVE:076 the native program, its locks and its processes on Windows and Linux",
     "r1086": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:644 the test adapters ran real projects on Windows, macOS and Linux",
     "r1087": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:691 on Windows the native program ends every process of a batch and keeps to its limits",
-    "r1088": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:761 UVE-P2:L489 the packed candidate, not only the checkout, was installed and used on every documented system before the version is published"
+    "r1088": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:761 UVE-P2:L489 the packed candidate, not only the checkout, was installed and used on every documented system before the version is published",
+    "r1089": "test:tests/trace/b48/l7-git-candidate.test.js#UVE:037 the release verification itself was measured",
+    "r1090": "doc:docs/release/evidence/v5286-verify-resources.json"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1144,7 +1146,7 @@
     {"id":"034","textSha":"c89cc2f3a115cfca","status":"done","evidence":["r399","r292"],"gap":""},
     {"id":"035","textSha":"dfcd60fd52509f63","status":"done","evidence":["r915","r292"],"gap":""},
     {"id":"036","textSha":"157a87e40f881820","status":"done","evidence":["r916","r292"],"gap":""},
-    {"id":"037","textSha":"3964c96b5a363ec3","status":"partial","evidence":["r292"],"gap":"Peak memory, processes, disk and CPU are measured for synthetic projects only, not for a release verification."},
+    {"id":"037","textSha":"3964c96b5a363ec3","status":"done","evidence":["r1089","r1090","r292"],"gap":""},
     {"id":"038","textSha":"1b887c363993e7bf","status":"done","evidence":["r791","r792","r793","r292"],"gap":""},
     {"id":"039","textSha":"a552b552d7bef7ef","status":"done","evidence":["r917","r292"],"gap":""},
     {"id":"040","textSha":"259f942458653e23","status":"done","evidence":["r818","r819","r820","r821","r822","r823","r292"],"gap":""},

@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **144** (partial 144, open 0).
+Tổng mục chưa xong: **143** (partial 143, open 0).
 
 ## Nhóm
 
@@ -15,7 +15,7 @@ Tổng mục chưa xong: **144** (partial 144, open 0).
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 2 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
 | live | 35 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 15 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| measure | 14 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
 | unclassified | 45 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
@@ -23,7 +23,7 @@ Tổng mục chưa xong: **144** (partial 144, open 0).
 
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| UVE | 0 | 0 | 0 | 0 | 2 | 5 | 0 | 5 | 12 |
+| UVE | 0 | 0 | 0 | 0 | 2 | 4 | 0 | 5 | 11 |
 | UVE-P2 | 0 | 22 | 0 | 0 | 9 | 4 | 0 | 6 | 41 |
 | V5-01 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2 |
 | V5-02 | 0 | 0 | 0 | 0 | 1 | 2 | 0 | 2 | 5 |
@@ -93,11 +93,10 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-16 · Process/delivery/ release-state sentence (npm/Git/registry/consumer); the VN-N slice is part of the open vN integration, no per-slice artifa
 - … 10 lý do khác, 10 mục
 
-### measure — 15 mục, 15 lý do khác nhau
+### measure — 14 mục, 14 lý do khác nhau
 
 - 1 · UVE-P2 · Measured at eNaN (median N ms of N samples on a loaded machine), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the re
 - 1 · UVE-P2 · Measured at eNaN (N files, N cases, N files not readable), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the release 
-- 1 · UVE · Peak memory, processes, disk and CPU are measured for synthetic projects only, not for a release verification.
 - 1 · V5-16 · Strict re-audit (bN) reopened: A whole-suite test-batches run with elapsed time, peak RAM and warm/cold comparison.
 - 1 · V5-13 · Strict re-audit (bN) reopened: Measure an equivalent full suite before and after with time and resources showing lower overhead.
 - 1 · V5-13 · Strict re-audit (bN) reopened: Run the candidate's whole suite through test-batches.mjs run against a baseline configuration, with equal inv

@@ -42,7 +42,6 @@
 {"row":"UVE","id":"001","status":"partial","class":"unclassified","group":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled.","hasEvidence":true},
 {"row":"UVE","id":"002","status":"partial","class":"unclassified","group":"Statement of the whole capability: UVE ships and runs by default, but the open rows on the execution controller and on scale are still part ","hasEvidence":true},
 {"row":"UVE","id":"020","status":"partial","class":"unclassified","group":"Decided at the end of the release: needs the published package and the final gates.","hasEvidence":true},
-{"row":"UVE","id":"037","status":"partial","class":"measure","group":"Peak memory, processes, disk and CPU are measured for synthetic projects only, not for a release verification.","hasEvidence":true},
 {"row":"UVE","id":"080","status":"partial","class":"unclassified","group":"Can only be shown on the published package (final list).","hasEvidence":true},
 {"row":"UVE","id":"499","status":"partial","class":"measure","group":"Vietnamese benchmark report exists; the final Capability N report waits for N/N","hasEvidence":true},
 {"row":"UVE","id":"500","status":"partial","class":"measure","group":"The capability is not complete: open UVE rows remain, the reuse gate has to be measured again on the integrated commit, and the N-minute goa","hasEvidence":false},

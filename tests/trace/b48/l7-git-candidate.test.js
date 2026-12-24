@@ -24,6 +24,12 @@ describe('the final check of the present version', () => {
     if (spawnSync('git', ['cat-file', '-e', `v${c.version}^{commit}`], { timeout: 30_000 }).status === 0) expect(execFileSync('git', ['rev-parse', `v${c.version}^{commit}`], { encoding: 'utf8', timeout: 30_000 }).trim()).toBe(c.commit);
   });
 
+  it('UVE:037 the release verification itself was measured: memory, processes, disk and processor time', () => {
+    const res = JSON.parse(read(`${n}-verify-resources.json`)); expect([res.exit, res.commit]).toEqual([0, c.commit]); expect(res.command).toContain('scripts/release/verify-release.mjs');
+    expect(Math.abs(res.wallMs - (Date.parse(c.finishedAt) - Date.parse(c.startedAt)))).toBeLessThan(90_000);
+    expect(res.summary.samples).toBeGreaterThan(500); for (const k of ['peakRssMb', 'peakProcesses', 'cpuSeconds', 'averageCores', 'peakDiskMb']) expect(res.summary[k], k).toBeGreaterThan(0);
+  });
+
   it.each(['V5-01', 'V5-16'])('%s:460 the review read the integrated change against its scope', (ws) => {
     const s = section(ws); for (const w of ['Diff', 'Effects', 'Owner state', 'Claims']) expect(s, `${ws} ${w}`).toMatch(new RegExp(`\\*\\*${w}[^*]*\\*\\*\\s*\\S.{20,}`));
     expect(slices).toMatch(/verdict: APPROVED/i); expect(review).toMatch(/verdict: APPROVED/i);
