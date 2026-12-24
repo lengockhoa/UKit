@@ -334,7 +334,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
     const p = flag(args, '--prompt'); const [reqId, scope] = args;
     const r = await closure.setReleaseScope({ ...ctx, reqId, scope, promptId: typeof p === 'string' ? p : null });
     if (r.reason === 'invalid-scope') fail(`plan release-scope <R-n> <${closure.RELEASE_SCOPES.join('|')}> [--prompt P-n]`);
-    else if (r.reason === 'prompt-does-not-lift-publish') fail(`release-scope ${reqId} ${scope} refused: ${p || reqId} asks for the publish or only says go on; name the owner prompt that takes it away.`);
+    else if (r.reason === 'prompt-does-not-lift-publish') fail(`release-scope ${reqId} ${scope} refused: ${p || reqId} does not take the publish away; name the owner prompt that cancels it, hands it over or limits it.`);
     else if (r.reason === 'owner-prompt-required') fail(`release-scope ${reqId} ${scope} refused: name the owner prompt that says so with --prompt P-n (an owner prompt no older than ${reqId}).`);
     else done(r, `release scope of ${reqId}: ${scope} (${r.promptId})`);
     return;

@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup } from './_wp3-helpers.js';
 import { runHook } from '../../template_project/.claude/hooks/mission-capture.mjs';
-import { extractRequirements, isRestrictionReq } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
+import { extractRequirements, isRestrictionReq, isTurnLimit } from '../../template_project/.claude/ukit/runtime/mission/classify.mjs';
 import { closureCheck } from '../../template_project/.claude/ukit/runtime/mission/closure.mjs';
 import { readActive } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
@@ -16,6 +16,11 @@ const WORK = {
   'Handle the case where no subagents are configured.': 'feature',
   'Make the cleanup job delete no files that are newer than a day.': 'feature',
   'No agents are online: show a banner.': 'feature',
+  'No agent shows up after login.': 'feature',
+  'No agents respond after a restart.': 'feature',
+  'No subagent starts when I run the plan.': 'feature',
+  'With no agents the dashboard crashes.': 'defect',
+  'Không tạo file nào khi bấm lưu.': 'feature',
   'Sửa lỗi đồng bộ không xóa file cũ nào.': 'defect',
   'Sửa lỗi bộ lọc không tạo ra kết quả gì.': 'defect',
   'Where the config is missing, could you create it?': 'feature',
@@ -35,9 +40,10 @@ describe('limit words inside a work order', () => {
   });
 
   it('the limit said as the order itself stays a restriction', () => {
-    for (const text of ['No agents, please.', 'Use no subagents.', 'Change nothing.', 'Answer only.', 'Không sửa file nào.', 'Hãy không tạo file nào.']) {
+    for (const text of ['No agents, please.', 'Use no subagents.', 'Change nothing.', 'Answer only.', 'Không sửa file nào.', 'Hãy không tạo file nào.', 'Please, no subagents.', 'Just change nothing.', 'I want no subagents.', 'No agents for this one.', 'Tuyệt đối không sửa file nào.', 'Lần này không sửa file nào.', 'Xem thôi không sửa gì.']) {
       expect(kinds(text), text).toEqual(['prohibition']); expect(pure(text), text).toBe(true);
     }
+    expect(isTurnLimit('Please, no subagents.')).toBe(true);
     expect(pure('Refactor auth, no subagents.')).toBe(false);
   });
 

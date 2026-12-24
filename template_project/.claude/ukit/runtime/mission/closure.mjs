@@ -10,7 +10,6 @@
 //   text. Without a span, a prompt with redactions but a clean requirement text yields the warning 'span-unknown'.
 import { candidateOf, evidenceStale } from './evidence.mjs';
 import { isLiveReq, loadGraph, revisionStale, taskRevision } from './graph.mjs';
-import { isBareGoOn } from './classify.mjs';
 import { getPrompt, listPrompts, masterBindings, readPromptText } from './journal.mjs';
 import { goalStatus } from './goal.mjs';
 import { decisionValidity, readPlan, standingOwnerStop } from './plan.mjs';
@@ -33,7 +32,13 @@ const needsConsumerProof = (text, plan) => CONSUMER_RE.test(text || '') || (plan
 const HISTORIC_RE = /\b(?:was|were|been|got|already|previously|last|earlier)\b[^.\n]{0,40}\bpublished\b|\bpublished\b[^\n]{0,60}\b(?:ago|yesterday|last (?:week|month|time|release)|earlier|previously)\b|(?:đã|vừa)\s+(?:được\s+)?(?:phát hành|xuất bản|đẩy|đăng)/iu;
 const ASKS_RE = /\bnpm\s+publish\b|\bpublish(?!ed)\w*\b|(?:hãy|cần|sẽ|nhớ)\s[^.\n]{0,20}(?:phát hành|xuất bản|đẩy|đăng)/iu;
 const historicOnly = (text) => HISTORIC_RE.test(text) && !ASKS_RE.test(text);
-export const wantsPublish = (text) => PUBLISH_RE.test(text || '') && !NEGATED_RE.test(text || '') && !historicOnly(text || '');
+// "Cancel the npm publish", "I will publish it to npm myself": the owner takes the publish back or keeps it.
+const HANDED_BACK_RE = /\b(?:cancel|skip|postpone)\s+(?:(?:the|this|that)\s+)?(?:npm\s+)?publish|\b(?:i|we)(?:'ll| will| shall)?\s+publish\b|\bpublish\b[^.\n]{0,30}\b(?:myself|ourselves)\b|(?:hủy|huỷ|hoãn|khỏi|bỏ)\s(?:việc\s|cần\s)?(?:npm\s)?(?:publish|phát hành|xuất bản)|(?:anh|chị|tôi|mình)\s(?:sẽ\s)?tự\s(?:publish|phát hành|xuất bản|đẩy|đăng)/iu;
+// One sentence that names the publish and takes it back, hands it over or limits it.
+const TOPIC_RE = /publish|release|\bnpm\b|registry|phát hành|xuất bản/iu;
+const LIFT_RE = /\b(?:cancel|skip|postpone|later|hold|stop|don'?t|do not|not|no|never|without|unpublished|myself|ourselves|to me|only|just|dry[- ]run|i(?:'ll| will)?\s+publish)\b|(?:^|[^\p{L}])(?:hủy|huỷ|hoãn|khỏi|bỏ|không|đừng|chưa|tự|thôi|chỉ|để (?:anh|chị|tôi|mình))(?![\p{L}])/iu;
+const liftsPublish = (text) => String(text || '').split(/[.!?;](?:\s|$)|\n/).some((x) => TOPIC_RE.test(x) && LIFT_RE.test(x));
+export const wantsPublish = (text) => PUBLISH_RE.test(text || '') && !NEGATED_RE.test(text || '') && !HANDED_BACK_RE.test(text || '') && !historicOnly(text || '');
 
 // V5-09: whether a requirement owes a publish is a recorded decision with the owner prompt it rests on. The wording above
 // is read only while nothing is recorded, and the report says so (`basis: 'wording'`).
@@ -57,10 +62,10 @@ export async function setReleaseScope({ projectRoot, missionId, reqId, scope, pr
   const ref = promptId || (scope === 'publish' ? req.promptId : null);
   const prompt = ref ? getPrompt(projectRoot, missionId, ref) : null; const n = (id) => Number(/(\d+)$/.exec(String(id))?.[1] ?? 0);
   if (!prompt || prompt.origin === 'system' || n(ref) < n(req.promptId)) return { ok: false, reason: 'owner-prompt-required' };
-  // The prompt that asks for the publish, or a bare "go on", does not take the duty away.
+  // Neither the prompt that asks for the publish nor one about something else takes the duty away.
   if (scope !== 'publish') {
     const words = readPromptText(projectRoot, missionId, prompt).text || '';
-    if (wantsPublish(words) || isBareGoOn(words)) return { ok: false, reason: 'prompt-does-not-lift-publish' };
+    if (!liftsPublish(words) || (ref === req.promptId && wantsPublish(words))) return { ok: false, reason: 'prompt-does-not-lift-publish' };
   }
   const r = await appendEvent(projectRoot, missionId, { kind: 'release.scope', dedupeKey: `release.scope:${reqId}:${scope}:${ref}:${Date.now()}`, ...(sessionKey ? { sessionKey } : {}), data: { reqId, scope, promptId: ref } });
   return { ok: Boolean(r?.ok), reason: r?.reason, promptId: ref };

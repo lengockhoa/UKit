@@ -1,10 +1,10 @@
 // V5-09:131, 332, 020: whether a requirement owes a publish is a recorded decision of the owner, not a reading of prose.
-// Plan: 5 cases, integration, isolated project per case, the shipped CLI and Stop hook.
+// Plan: 6 cases, integration, isolated project per case, the shipped CLI and Stop hook.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup, loadGraph, persistGraph } from '../../mission/_wp3-helpers.js';
 import { runHook } from '../../../template_project/.claude/hooks/mission-capture.mjs';
 import { readActive } from '../../../template_project/.claude/ukit/runtime/mission/store.mjs';
-import { closureCheck } from '../../../template_project/.claude/ukit/runtime/mission/closure.mjs';
+import { closureCheck, wantsPublish } from '../../../template_project/.claude/ukit/runtime/mission/closure.mjs';
 import { recordRelease, setPlan } from '../../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { runMission } from '../../../src/cli/commands/mission.js';
 
@@ -58,7 +58,7 @@ describe('a recorded release decision', () => {
     expect(await cli(c, 'plan', 'release-scope', next.id, 'none', '--prompt', 'P-1')).toMatchObject({ exit: 1, out: expect.stringContaining('name the owner prompt') });
     // the prompt that asks for the publish cannot take it away, and neither can a bare go-on
     await say(c, 'ok, continue');
-    for (const p of [next.promptId, 'P-4']) expect(await cli(c, 'plan', 'release-scope', next.id, 'none', '--prompt', p), p).toMatchObject({ exit: 1, out: expect.stringContaining('takes it away') });
+    for (const p of [next.promptId, 'P-4']) expect(await cli(c, 'plan', 'release-scope', next.id, 'none', '--prompt', p), p).toMatchObject({ exit: 1, out: expect.stringContaining('does not take the publish away') });
     expect((await check(c)).release).toMatchObject({ code: 'release-receipt-missing' });
     await say(c, 'Leave the export unpublished for now, do not publish it.');
     expect(await cli(c, 'plan', 'release-scope', next.id, 'none', '--prompt', 'P-5')).toMatchObject({ exit: 0 });
@@ -73,6 +73,16 @@ describe('a recorded release decision', () => {
     await cli(c, 'plan', 'release-scope', c.req, 'publish'); const r = await check(c);
     expect(r.releaseScope).toBeUndefined(); expect(r.items.join('\n')).toContain(`release-receipt-missing: ${c.req}`);
     expect(r.releaseBasis.find((x) => x.requirement === c.req)).toMatchObject({ applicable: true, basis: 'record', promptId: 'P-1' });
+  });
+
+  it('V5-09:332 cancelling the publish or keeping it for oneself lifts it in either language and adds no new duty; an unrelated prompt lifts nothing', async () => {
+    for (const text of ['Cancel the npm publish.', 'Skip the npm publish, only prepare the version.', 'I will publish to npm myself.', 'Anh sẽ tự publish lên npm.', 'Huỷ publish npm, chỉ chuẩn bị thôi.', 'Không cần publish nữa.']) {
+      const c = await mission(WORDED); await say(c, 'Fix the typo in the README.'); await say(c, text);
+      expect(await cli(c, 'plan', 'release-scope', c.req, 'none', '--prompt', 'P-2'), text).toMatchObject({ exit: 1 });
+      expect(await cli(c, 'plan', 'release-scope', c.req, 'none', '--prompt', 'P-3'), text).toMatchObject({ exit: 0 });
+      expect((await check(c)).release, text).toBeUndefined();
+    }
+    expect(wantsPublish('Skip the slow tests and publish 1.2.0 to npm.')).toBe(true);
   });
 
   it('V5-09:131 a session that does not hold the controller lease cannot record it', async () => {

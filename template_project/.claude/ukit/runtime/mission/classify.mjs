@@ -70,7 +70,7 @@ const RE = {
   prohibition: /\b(?:khong duoc|never|must not|mustn't|do not|don't|should not|shouldn't|cannot|can't|no\s+\w+\s+allowed)\b|^(?:answer|reply|report|read)[ -]only[.!]?$/,
   // "Change nothing", "no subagents", "không sửa file nào" are limits only as the order itself, at the start of a clause.
   // "Fix the crash when no agent is selected" and "sửa lỗi không tạo ra kết quả gì" describe a symptom and stay work.
-  limit: /^(?:(?:please|hay|nho|and|but|also|va|nhung|with|use|using|spawn|start)\s+)*(?:(?:change|edit|modify|touch|write|create|delete)\s+(?:nothing|no\s+(?:files?|code|source))\b(?! (?:that|which|when|if|older|newer)\b)|no\s+(?:sub-?)?agents?\b(?! (?:is|are|was|were|has|have|had|can|could|will|found|online|available|selected|configured)\b)|khong (?:thay doi|sua|chinh sua|cham|tao(?! ra\b)|xoa)\s+(?!duoc\b)(?:[\w-]+\s+){0,3}(?:nao|gi)\b)/,
+  limit: /^(?:(?:please|kindly|just|hay|nho|and|but|also|va|nhung|with|use|using|spawn|start|(?:i|we) want|tuyet \S+|lan nay|xem thoi|chi xem)\s+)*(?:(?:change|edit|modify|touch|write|create|delete)\s+(?:nothing|no\s+(?:files?|code|source))\b(?! (?:that|which|when|if|older|newer)\b)|no\s+(?:sub-?)?agents?(?=\s*(?:[.!)]|$)|\s+(?:please|for (?:this|now)|this time|at all|here|today|nhe|nha)\b)|khong (?:thay doi|sua|chinh sua|cham|tao(?! ra\b)|xoa)\s+(?!duoc\b)(?:[\w-]+\s+){0,3}(?:nao|gi)\b(?! (?:khi|luc|moi khi)\b))/,
   // "What does add() return?" asks; its "add" is a name, not an order. "What about adding …" and "Can you add …" stay orders.
   asks: /^(?!.*\b(?:can|could|would|will) (?:you|u|we)\b)(?:what(?! (?:about|if)\b)|which|who|whom|where|when|does|did|how (?:many|much|does|do|is|are|did)|why (?:is|are|does|did|was|were))\b[^?]*\?\s*$/,
   // V5-01: advisory wording. A suggestion stays context until the owner adopts it (a later imperative prompt).
@@ -143,13 +143,14 @@ function kindOf(segment) {
 const FORGET_RE = /\b(?:forget|quen)\b/;
 // Wider than CLAUSE_SPLIT (shared with the question logic): contrast/sequence connectors also start a new order.
 const RESTRICTION_SPLIT = /\s*[,;!]\s*|\s*[.:](?=\s|$)\s*|\s+(?:va|roi|and|then|thi|sau do|but|however|instead|afterwards|after that|nhung|tuy nhien|thay vao do|sau khi|sau day|ma|con|plus)\s+/;
+const POLITE = /^(?:please|thanks?|thank you|cam on|nhe|nha)[.!]*$/;
 export function isRestrictionReq(kind, text) {
   try {
     if (kind === 'question' || kind === 'suggestion' || kind === 'example') return true;
     if (kind !== 'prohibition') return false;
     const f = foldIntent(String(text ?? ''));
     if (FORGET_RE.test(f)) return false;
-    const clauses = f.split(RESTRICTION_SPLIT).map((c) => c.trim()).filter((c) => c && !/^(?:please|thanks?|thank you|cam on|nhe|nha)[.!]*$/.test(c));
+    const clauses = f.split(RESTRICTION_SPLIT).map((c) => c.trim()).filter((c) => c && !POLITE.test(c));
     // Pure only when EVERY clause is itself a prohibition: any clause without one ("…, then refactor auth",
     // "…, but deploy") is a positive order, whatever its verb, so the requirement stays work.
     return clauses.length > 0 && clauses.every((c) => RE.prohibition.test(c) || isProhibition(c, c));
@@ -160,7 +161,7 @@ export function isRestrictionReq(kind, text) {
 // said in; another session of the same mission does not inherit them.
 const TURN_LIMIT = /^(?:answer|reply|report|read)[ -]only$|^(?:do not |don't |never )?(?:change|edit|modify|touch|write|create|delete)\s+(?:nothing|(?:no|any)\s+(?:files?|code|source)|anything)$|\b(?:no|not use(?: any| a)?|never use(?: any| a)?)\s+(?:sub-?)?agents?$/;
 export function isTurnLimit(text) {
-  const c = foldIntent(String(text ?? '')).split(RESTRICTION_SPLIT).map((x) => x.replace(/[.!\s]+$/, '').trim()).filter(Boolean);
+  const c = foldIntent(String(text ?? '')).split(RESTRICTION_SPLIT).map((x) => x.replace(/[.!\s]+$/, '').trim()).filter((x) => x && !POLITE.test(x));
   return c.length > 0 && c.every((x) => TURN_LIMIT.test(x));
 }
 
