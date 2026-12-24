@@ -1,10 +1,10 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "f98ba719de28d42e542ca4dca889306495b947a1",
- "startedAt": "2026-12-24T13:25:57.277Z",
- "endedAt": "2026-12-24T13:38:24.286Z",
+ "candidate": "eb8a77807d5de4c42e1956d8bd55b49167992eb2",
+ "startedAt": "2026-12-24T19:21:38.224Z",
+ "endedAt": "2026-12-24T19:32:23.359Z",
  "platform": "darwin arm64, Node v22.22.1",
- "passed": 2523,
+ "passed": 2524,
  "failed": 0,
  "files": [
   {
@@ -153,9 +153,9 @@
   },
   {
    "file": "tests/index/fallbackSearch.test.js",
-   "passed": 13,
+   "passed": 14,
    "failed": 0,
-   "sha256": "ea328abe328058ca6274bde8343ee9f97813a74dee4a5a7ddbd84ed3a0d839bd"
+   "sha256": "6c7cd19a42a1d47a7068984393363c99d1b55e23b782d0fde0180ff761135040"
   },
   {
    "file": "tests/index/w101CargoFinalGate.test.js",
@@ -1139,7 +1139,7 @@
    "file": "tests/trace/b48/l5-removals.test.js",
    "passed": 6,
    "failed": 0,
-   "sha256": "d40f24f158c62dfdf10c63c1695affebb16a71bb97153adfd5ca9f364d10f4cb"
+   "sha256": "3fc2b1fe9adc2106412911e0f29abdccdf704c2f9a5d02f3af6b5e5a841c22d2"
   },
   {
    "file": "tests/trace/b48/l5-small-change.test.js",

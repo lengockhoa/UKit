@@ -216,7 +216,7 @@ Trong 10000 điều kiện có 9855 điều kiện đạt và 80 điều kiện 
 
 ## Đã kiểm chứng
 
-- 211 file test được dẫn trong báo cáo đã chạy: 2523 ca đạt, 0 ca hỏng, trên darwin arm64, Node v22.22.1.
+- 211 file test được dẫn trong báo cáo đã chạy: 2524 ca đạt, 0 ca hỏng, trên darwin arm64, Node v22.22.1.
 
 Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 
