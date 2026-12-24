@@ -2,9 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.87 - 2026-12-25
+
+### Fixes
+- **Code search without an index**: on a machine with ripgrep installed, a search that matches nothing answers with 0 results instead of an error.
+
 ## 5.2.86 - 2026-12-24
 
-The first npm version with the changes of 5.2.85, which is on GitHub only; its release page lists smaller fixes too.
+With the changes of 5.2.85, whose release page lists smaller fixes too.
 
 ### Verification engine
 - **Building the code index takes less time**: the native engine prepares the import scan while the rest of each file is read, and a file is searched only for kinds of names whose key word it contains. The index holds the same content.
@@ -17,7 +22,7 @@ The first npm version with the changes of 5.2.85, which is on GitHub only; its r
 - **Secret files on omp**: reading a secret file is refused there as on Claude Code.
 
 ### Owner orders
-- **"Do not publish / push / tag / commit" holds without the word STOP**: on Claude Code and omp the matching command is refused before it runs; on Codex `ukit mission guard` gives the same answer. It holds in later sessions of the project too, until a later message asks for it or you say yes to a question about it. A message that talks about a commit or a release without asking for it changes nothing; a short order such as "release this" allows it again.
+- **"Do not publish / push / tag / commit" holds without the word STOP**: on Claude Code and omp the matching command is refused before it runs; on Codex `ukit mission guard` gives the same answer. It holds in later sessions of the project too, until a later message asks for it or you say yes to a question about it. A short order such as "release this" allows it again; only talking about a release does not.
 - **Two installs that meet after a killed one** no longer run at the same time.
 - **An owner STOP holds for the whole task**, also for a session that joins later; a running job that cannot be identified is named "MAY STILL RUN" instead of being counted as stopped.
 - `mission close-check` names each owner restriction that still lacks proof.
@@ -29,8 +34,8 @@ The first npm version with the changes of 5.2.85, which is on GitHub only; its r
 - **Update after a killed npm**: from this version on, `ukit update` also removes the old copy npm left beside the package after an install that succeeded.
 - **Windows**: the worktree index is copied for paths with non-ASCII characters, and the snapshot of a test run works for paths longer than 260 characters.
 - **Hung-shell notice**: only processes that work in this project are reported or cleaned up; a test run of another project on the same machine is left alone.
-- **Test batches**: two runs started in the same millisecond no longer share a run folder; a batch that ran out of time confirms that its processes are gone; the kept output of a failed check still shows the counts and the first failing test.
-- **Vitest 4**: test batches with more than one worker start again there (two options that version dropped are no longer passed), and a runner that refuses to start is quoted in the report.
+- **Test batches**: two runs started in the same millisecond no longer share a run folder; a batch that ran out of time confirms that its processes are gone.
+- **Vitest 4**: test batches with more than one worker start again there.
 - **Same request in two sessions**: repeating a prompt in a second session no longer changes the task of the first one or leaves a replaced request open.
 - **Projects without the native engine**: the test suggestion after an edit names the related tests again; it could come back empty there.
 - **Sessions**: a new session told only to go on takes the open Sol task along, and Sol gets the original prompt; mission commands know the session of the host; the same text sent in two sessions counts once per session.
@@ -43,14 +48,10 @@ The first npm version with the changes of 5.2.85, which is on GitHub only; its r
 - **Faster plan in large repositories**: a file that many tests share is examined once per plan instead of once per test.
 - The test index is kept between runs, damaged index files are rebuilt, the test list is read once per run, and the native engine is chosen by project size. Go, JUnit (Maven, Gradle) and Playwright projects have their own adapter. The limit on waiting for free memory before a test batch can now be set (`lowMemWaitMs`).
 - **Selection in the native engine**: which tests a change reaches, and which stored passes may be reused, is decided by the Rust program; without it nothing is skipped or reused. Worktrees of one repository share their stored passes, and a test runs again when an environment variable it reads has changed.
-- **The native engine also starts and supervises the test batches**: time limits, cancelling, and ending the whole process group (macOS, Linux) or process tree (Windows). It follows the imports that decide which stored pass is still valid, and counts the word matches of the edit graph. The JavaScript runner is used where no native program fits; without one, no test is skipped.
+- **The native engine also starts and supervises the test batches**: time limits, cancelling, and ending the whole process group (macOS, Linux) or process tree (Windows). It follows the imports that decide which stored pass is still valid, and counts the word matches of the edit graph. Where no native program fits, the JavaScript runner is used.
 - Reading and hashing files in the background uses at most a quarter of the processors.
 - **Restricted file access (opt-in)**: tests can be run so that they cannot read or change files in home folders and on other disks (macOS sandbox, Linux bubblewrap).
 - **Background calibration (opt-in, `autoCalibrate`)** after a green selective run.
-- `ukit mission results` lists the test, review and build results of the present code state and marks those of an older one.
+- `ukit mission results` lists the test, review and build results and marks those of older code.
 
-## 5.2.84
-
-Archived in `docs/archive/CHANGELOG-5.2.84.md` (GitHub repository).
-
-Entries for 1.0.0 through 5.2.83 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
+Entries for 1.0.0 through 5.2.84 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).

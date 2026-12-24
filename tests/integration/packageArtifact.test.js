@@ -632,6 +632,9 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/release/uve-final-report.mjs',
     '!scripts/release/workstream-delivery.mjs',
     '!scripts/release/platform-runs.mjs',
+    // repo-only: keeps the record of a final check, and the loopback registry of the consumer workflow
+    '!scripts/release/final-candidate.mjs',
+    '!scripts/e2e/packed-registry.mjs',
     // repo-only: the clean-up of this repository's own test runs
     '!scripts/release/test-run-reaper.mjs',
     '!scripts/release/security-check.mjs',

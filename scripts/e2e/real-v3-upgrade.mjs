@@ -49,7 +49,7 @@ function latestV3() {
   return v3.at(-1);
 }
 
-function startRegistry(tarball, version, manifest) {
+export function startRegistry(tarball, version, manifest) {
   const buf = fs.readFileSync(tarball);
   const integrity = `sha512-${crypto.createHash('sha512').update(buf).digest('base64')}`;
   const server = http.createServer((req, res) => {

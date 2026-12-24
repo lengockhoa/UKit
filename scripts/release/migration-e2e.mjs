@@ -66,7 +66,7 @@ function packCheckout(dest) {
 
 // Scoped registry that serves only the local tarball as `latest` of @ngockhoale/ukit (other packages, e.g.
 // `yaml`, still resolve from the real registry because only the @ngockhoale scope is redirected).
-function serveRegistry({ file, version }) {
+export function serveRegistry({ file, version }) {
   const buf = fs.readFileSync(file);
   const manifest = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8'));
   return new Promise((resolve) => {
