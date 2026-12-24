@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **261** (partial 261, open 0).
+Tổng mục chưa xong: **259** (partial 259, open 0).
 
 ## Nhóm
 
@@ -14,17 +14,17 @@ Tổng mục chưa xong: **261** (partial 261, open 0).
 | report | 116 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 6 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 60 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| live | 59 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 17 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 62 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 61 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
 | Dòng | owner | report | uve | test | live | measure | limit | unclassified | Tổng |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| UVE | 0 | 0 | 0 | 0 | 2 | 5 | 0 | 6 | 13 |
-| UVE-P2 | 0 | 22 | 0 | 0 | 11 | 4 | 0 | 6 | 43 |
+| UVE | 0 | 0 | 0 | 0 | 2 | 5 | 0 | 5 | 12 |
+| UVE-P2 | 0 | 22 | 0 | 0 | 10 | 4 | 0 | 6 | 42 |
 | V5-01 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 2 | 4 |
 | V5-02 | 0 | 0 | 0 | 0 | 1 | 2 | 0 | 2 | 5 |
 | V5-03 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
@@ -78,7 +78,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-09 · no test exercises AN-AN equivalent scopes together; scenarios exist in aNScenario and vNJourney
 - 1 · V5-10 · no test records AN/AN without inventing approval or policy
 
-### live — 60 mục, 39 lý do khác nhau
+### live — 59 mục, 38 lý do khác nhau
 
 - 12 · V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
 - 7 · UVE-P2 · Instruction about how the work is carried out; no authentic record with a check that reads it exists. Needs the closing record of the whole 
@@ -95,7 +95,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-07 · Evidence bound to HEAD and diff hash; no test ties Sol evidence to the final integrated source and packed artifact
 - 1 · V5-18 · Final check, review and acceptance have to run on the integrated candidate; the lane commit is not that candidate.
 - 1 · V5-19 · Final-delivery item: integration, independent review and release of the exact candidate are owner/coordinator steps after this lane; the ins
-- … 24 lý do khác, 24 mục
+- … 23 lý do khác, 23 mục
 
 ### measure — 17 mục, 17 lý do khác nhau
 
@@ -116,7 +116,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-13 · The time of the changed tests and of the installed check commands is measured with its callers; the total time of the release verifier (veri
 - … 2 lý do khác, 2 mục
 
-### unclassified — 62 mục, 37 lý do khác nhau
+### unclassified — 61 mục, 36 lý do khác nhau
 
 - 17 · V5-01, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 4 · V5-02, V5-04, V5-05, V5-06 · Integration, full verification and delivery belong to the final candidate. Needs release:verify on it and the post-publish check that Git, G
@@ -133,5 +133,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE-P2 · Depends on the open platform, compatibility and release rows; reuse also needs a calibration that nobody starts automatically.
 - 1 · V5-08 · Final tests, review and package conditions of the released candidate do not exist yet.
 - 1 · V5-07 · Fixture evidence for timing; no current evidence statement for the report
-- … 22 lý do khác, 22 mục
+- … 21 lý do khác, 21 mục
 

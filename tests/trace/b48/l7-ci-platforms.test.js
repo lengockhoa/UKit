@@ -75,6 +75,12 @@ describe('tests on other systems', () => {
   it('V5-11:127 V5-11:322 V5-16:362 V5-16:223 a clean consumer without a compiler got the candidate and the program of its own system', () => { ran(ALL, L2, 'V5-11:127 V5-11:322'); });
   it('V5-11:194 the registry question was asked for real on Windows, macOS and Linux', () => { ran(ALL, 'tests/mission/registryDestinationUnknown.test.js', 'reconcile never calls an unreachable publish absent'); });
   it('V5-16:379 the shipped program gives the recorded answers on Windows, macOS and Linux', () => { ran(GATES, 'tests/native/nativeRecordedAnswers.test.js', 'V5-16:379'); });
+  it('UVE:761 UVE-P2:L489 the packed candidate, not only the checkout, was installed and used on every documented system before the version is published', () => {
+    ran(ALL, L2, 'UVE-P2:L497'); ran(ALL, L2, 'UVE-P2:L500'); ran(ALL, L2, 'UVE-P2:L501');
+    const run = record.runs.find((r) => r.workflow === 'registry-consumer'); expect(run.url).toContain(String(run.id));
+    // the job packs the commit under test; it takes nothing from the npm registry under this package's own name
+    expect(fs.readFileSync(L2, 'utf8')).toContain("run('npm pack --ignore-scripts --silent', [], { cwd: REPO");
+  });
   it('V5-01:458 the installed package keeps failure, recovery, update and consumer behaviour on Windows as well', () => {
     for (const l of ['L497', 'L501', 'L504', 'L509', 'L511']) ran(WINDOWS, L2, `UVE-P2:${l}`);
   });

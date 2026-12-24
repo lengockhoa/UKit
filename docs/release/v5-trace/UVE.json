@@ -1104,7 +1104,8 @@
     "r1084": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:267 a real Linux system reported its disk pressure as a percentage",
     "r1085": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:074 UVE:076 the native program, its locks and its processes on Windows and Linux",
     "r1086": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:644 the test adapters ran real projects on Windows, macOS and Linux",
-    "r1087": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:691 on Windows the native program ends every process of a batch and keeps to its limits"
+    "r1087": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:691 on Windows the native program ends every process of a batch and keeps to its limits",
+    "r1088": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:761 UVE-P2:L489 the packed candidate, not only the checkout, was installed and used on every documented system before the version is published"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
@@ -1867,7 +1868,7 @@
     {"id":"758","textSha":"4d3f84df4721ca16","status":"done","evidence":["r562","r563","r116","r117"],"gap":""},
     {"id":"759","textSha":"95021c6dd49b9a45","status":"done","evidence":["r118"],"gap":""},
     {"id":"760","textSha":"694c5eb0f41be8e0","status":"done","evidence":["r629","r119","r33","r32"],"gap":""},
-    {"id":"761","textSha":"cddc2b70d63b115c","status":"partial","evidence":["r120"],"gap":"The binaries of all platforms are inside the one package and are checked for format, checksum and protocol before publication, but only the binary of the publishing host is run before the version becomes latest. Needs a run on each platform from the next tag."},
+    {"id":"761","textSha":"cddc2b70d63b115c","status":"done","evidence":["r1088","r1082","r120"],"gap":""},
     {"id":"762","textSha":"89e8d769dced2f07","status":"done","evidence":["r827","r828","r829","r830","r121","r292"],"gap":""},
     {"id":"763","textSha":"1318104e5b856870","status":"done","evidence":["r120","r122"],"gap":""},
     {"id":"764","textSha":"82bbcc61b6074606","status":"partial","evidence":["r123"],"gap":"The post-publish check reads the real registry (dist-tag, integrity) and the consumer script installs from it. Needs the record of both for the final release, with the identity of the native file and the entry points of the installed package."},

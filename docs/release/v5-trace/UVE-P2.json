@@ -524,7 +524,8 @@
     "r511": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE-P2:L497 UVE-P2:L498 UVE-P2:L499 UVE-P2:L500 UVE-P2:L501 UVE-P2:L502 UVE-P2:L503 UVE-P2:L504 each step of the installed package passed on every target",
     "r512": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE-P2:L505 UVE-P2:L506 UVE-P2:L507 UVE-P2:L508 UVE-P2:L509 UVE-P2:L510 UVE-P2:L511 paths, restart, cancelling and updating passed on every target",
     "r513": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE-P2:L615 UVE-P2:L617 on Windows a project nobody indexed before gets a full first verification, and the next one reuses it",
-    "r514": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE-P2:L514 the runs came from the workflows this project already had"
+    "r514": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE-P2:L514 the runs came from the workflows this project already had",
+    "r515": "test:tests/trace/b48/l7-ci-platforms.test.js#UVE:761 UVE-P2:L489 the packed candidate, not only the checkout, was installed and used on every documented system before the version is published"
   },
   "requirements": [
     {"id":"L001","textSha":"260a98bfd8226521","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — Section heading; no obligation of its own. (\"# UKit V5 — CAPABILITY 21\")"},
@@ -1015,7 +1016,7 @@
     {"id":"L486","textSha":"50d17a5ef1e0c180","status":"done","evidence":["r249","r1"],"gap":""},
     {"id":"L487","textSha":"24d8b17408afef5a","status":"na","evidence":["r1"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:heading — Section heading; no obligation of its own. (\"### 23. CROSS-PLATFORM VALIDATION\")"},
     {"id":"L488","textSha":"e60b53bff1ac9839","status":"done","evidence":["r509","r510","r1"],"gap":""},
-    {"id":"L489","textSha":"5732fd20d6dba047","status":"partial","evidence":["r1"],"gap":"Only macOS ARM64 was validated for this candidate. Missing: a run on macOS x64, Windows x64, Linux x64 and Linux ARM64."},
+    {"id":"L489","textSha":"5732fd20d6dba047","status":"done","evidence":["r515","r510","r1"],"gap":""},
     {"id":"L490","textSha":"bbf4a0ab8e99beae","status":"done","evidence":["r376","r377","r1"],"gap":""},
     {"id":"L491","textSha":"a559f7f3013149b4","status":"done","evidence":["r509","r510","r1"],"gap":""},
     {"id":"L492","textSha":"683681fd5ff9dc3c","status":"done","evidence":["r509","r510","r1"],"gap":""},

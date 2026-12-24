@@ -4,8 +4,8 @@ Câu không có nhãn là kết quả đã kiểm chứng: mọi điều kiện 
 
 ## A. Tóm tắt
 
-- Phần 1: 800 điều kiện, 781 đạt, 6 không áp dụng (có lý do), 13 còn mở.
-- Phần 2: 691 điều kiện, 557 đạt, 91 không áp dụng (có lý do), 43 còn mở.
+- Phần 1: 800 điều kiện, 782 đạt, 6 không áp dụng (có lý do), 12 còn mở.
+- Phần 2: 691 điều kiện, 558 đạt, 91 không áp dụng (có lý do), 42 còn mở.
 - UKit chọn đúng phần test cần chạy lại sau mỗi thay đổi, dùng lại kết quả còn hợp lệ, và không bao giờ giấu một test nào khỏi phần kiểm đếm.
 - Việc này chạy ngay trên máy người dùng: không cần máy chủ và không cần cài Rust.
 
@@ -42,6 +42,7 @@ Câu không có nhãn là kết quả đã kiểm chứng: mọi điều kiện 
 ## E. Phân phối phần Rust
 
 - Gói npm mang sẵn file chạy cho từng hệ máy, và mỗi file được đối chiếu mã băm trước khi dùng.
+- File native dựng và cài được trên các hệ máy được hỗ trợ.
 
 ## F. Hệ điều hành và loại máy được hỗ trợ
 
@@ -125,7 +126,6 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## O. Giới hạn còn lại
 
-- Chưa kết luận được câu "File native dựng và cài được trên các hệ máy được hỗ trợ." vì còn điều kiện mở: L489.
 - Chưa kết luận được câu "Gói tải từ npm đã được cài và chạy thử sau khi đăng." vì còn điều kiện mở: L585.
 - Giới hạn: mục tiêu kiểm tra UKit trong 10 phút chưa đạt. Trong 8 lần đo, nhanh nhất là 12,8 phút, mức giữa là 14,3 phút.
 - Giới hạn: các số đo ở phần J và K lấy trên một máy Mac ARM64 đang chạy nhiều việc khác; thời gian trên máy khác sẽ khác.
@@ -145,4 +145,4 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.2.85: còn 35 điều kiện mở; bản này chưa được xác nhận trên npm.
+**CHƯA PASS** cho bản 5.2.85: còn 33 điều kiện mở; bản này chưa được xác nhận trên npm.
