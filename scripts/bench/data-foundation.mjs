@@ -465,7 +465,9 @@ function buildCorpus() {
 function writeFixture() {
   const corpus = buildCorpus();
   fs.mkdirSync(path.dirname(corpusPath), { recursive: true });
-  fs.writeFileSync(corpusPath, `${JSON.stringify(corpus, null, 2)}\n`);
+  const text = `${JSON.stringify(corpus, null, 2)}\n`;
+  // Unchanged bytes are not written again: a reader beside this run (release:verify hashes the tree) never meets half a file.
+  if (!fs.existsSync(corpusPath) || fs.readFileSync(corpusPath, 'utf8') !== text) fs.writeFileSync(corpusPath, text);
   process.stdout.write(`wrote ${path.relative(repoRoot, corpusPath)} (seed=${SEED}, traces=${corpus.traces.length})\n`);
   return 0;
 }

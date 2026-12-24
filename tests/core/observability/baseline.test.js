@@ -41,6 +41,7 @@ function traceResources(trace) {
 
 describe('observability baseline corpus', () => {
   it('corpus regenerates byte-identical (seed=42)', () => {
+    const before = fs.statSync(corpusPath).mtimeMs;
     const first = runCli(['--fixture']);
     expect(first.status, first.stderr).toBe(0);
     const sum1 = sha256File(corpusPath);
@@ -48,6 +49,7 @@ describe('observability baseline corpus', () => {
     expect(second.status, second.stderr).toBe(0);
     const sum2 = sha256File(corpusPath);
     expect(sum2).toBe(sum1);
+    expect(fs.statSync(corpusPath).mtimeMs).toBe(before); // a reader beside this run never meets half a file
   });
 
   it('corpus covers all five scenario classes', () => {
