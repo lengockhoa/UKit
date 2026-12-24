@@ -157,7 +157,9 @@ describe('installed bilingual intake, work and owner report', () => {
 
   it('V5-20:226 V5-20:434 V5-20:202 V5-20:289 V5-20:299 V5-20:312 V5-20:449 live sessions on both masters met the same requirements and reported in Vietnamese', () => {
     expect(live.languageSha256).toBe(sha(fs.readFileSync(path.join(PACKAGE_ROOT, 'template_project', OWNER)))); // a later change of the owner module makes this record stale
-    expect(live.version).toBe(JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')).version);
+    // the sessions stay valid in later versions as long as that module is the same, but they can never be of a version newer than this one
+    const order = (v) => v.split('.').reduce((n, x) => n * 1000 + Number(x), 0); expect(live.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(order(live.version)).toBeLessThanOrEqual(order(JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8')).version));
     for (const l of ['en', 'vi']) {
       const x = live.live[l];
       expect(x, l).toMatchObject({ origin: 'live', exit: 0, asked: 0, accept: 0, untouched: true, admission: { lang: l, verbatim: true, sha: sha(MASTER[l]) }, close: { verdict: 'closable' }, report: { exit: 0, codes: [] }, review: { exit: 0 } });
