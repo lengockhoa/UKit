@@ -207,7 +207,7 @@ describe('skill-router hook: same-turn inline accept', () => {
     // the answer is cached by the detached pass, after the hook has returned
     for (const end = Date.now() + 30_000; !hasAcceptCachedResult(dir, PROMPT) && Date.now() < end;) await new Promise((r) => { setTimeout(r, 50); });
     expect(hasAcceptCachedResult(dir, PROMPT)).toBe(true);
-  });
+  }, 60_000);
 });
 
 describe('applyRouteDecisionAccept: high-risk guard', () => {
