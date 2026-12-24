@@ -148,13 +148,11 @@ export function runAdvisorRefreshAfterUpdate({
 // parked copy stays, npm picks the same name again, and every later `npm install -g` fails with ENOTEMPTY.
 const NPM_PARKED_COPY = /^\.ukit-[A-Za-z0-9_-]{8}$/;
 
-/** Remove UKit copies an interrupted npm left beside the global package. Returns the removed directory names. */
-export function clearInterruptedNpmCopies({ spawnSync = defaultSpawnSync } = {}) {
+function removeParkedCopies(pkgDir) {
   const removed = [];
   try {
-    const root = globalNodeModulesRoot({ spawnSync });
-    if (!root || isGlobalUkitLinked({ spawnSync })) return removed;
-    const scope = path.dirname(path.join(root, ...UKIT_PACKAGE_NAME.split('/')));
+    if (fs.lstatSync(pkgDir, { throwIfNoEntry: false })?.isSymbolicLink()) return removed;
+    const scope = path.dirname(pkgDir);
     for (const entry of fs.readdirSync(scope, { withFileTypes: true })) {
       if (!entry.isDirectory() || !NPM_PARKED_COPY.test(entry.name)) continue;
       fs.rmSync(path.join(scope, entry.name), { recursive: true, force: true });
@@ -162,6 +160,12 @@ export function clearInterruptedNpmCopies({ spawnSync = defaultSpawnSync } = {})
     }
   } catch { /* npm's own error stays the reported one */ }
   return removed;
+}
+
+/** Returns the removed directory names. */
+export function clearInterruptedNpmCopies({ spawnSync = defaultSpawnSync } = {}) {
+  const root = globalNodeModulesRoot({ spawnSync });
+  return root ? removeParkedCopies(path.join(root, ...UKIT_PACKAGE_NAME.split('/'))) : [];
 }
 
 // `npm install -g <spec>`; a failure caused by an earlier interrupted npm is cleaned up and retried once.
@@ -245,6 +249,8 @@ export function verifyInstalledPackage({ spawnSync = defaultSpawnSync } = {}) {
   } catch {
     return { status: 'unverifiable', problems, notes: ['installed package.json is unreadable'] };
   }
+  // An install that found nothing in its way succeeds and leaves the parked copy.
+  if (pkg.name === UKIT_PACKAGE_NAME) removeParkedCopies(pkgDir);
   if (pkg.name !== UKIT_PACKAGE_NAME) problems.push(`installed package name is "${pkg.name}", expected "${UKIT_PACKAGE_NAME}"`);
   if (typeof pkg.version !== 'string') return { status: problems.length ? 'mismatch' : 'unverifiable', problems, notes: ['installed version unknown'] };
 

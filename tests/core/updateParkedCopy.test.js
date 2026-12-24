@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearInterruptedNpmCopies, rollbackGlobalPackage, updateUkit } from '../../src/core/update.js';
+import { clearInterruptedNpmCopies, rollbackGlobalPackage, updateUkit, verifyInstalledPackage } from '../../src/core/update.js';
 
 // npm killed while it replaced the global package leaves `.ukit-<8 chars>` behind; npm then refuses every install.
 let root; let scope; let calls;
@@ -29,6 +29,20 @@ describe('global update after an interrupted npm', () => {
     expect(rollbackGlobalPackage('5.2.83', { spawnSync: npm })).toEqual({ ok: true, reason: null });
     expect(calls).toHaveLength(2);
     expect(calls[1]).toContain('@ngockhoale/ukit@5.2.83');
+  });
+  it('a copy that did not stop the new install is removed too, but not beside a package that is not there or is linked', () => {
+    // npm was killed after parking the old copy: no package is in the way, so the next install succeeds.
+    const parked = () => fs.existsSync(path.join(scope, PARKED));
+    const ok = (_c, args) => (/\broot -g\b/.test(args.join(' ')) ? { status: 0, stdout: `${root}\n` } : { status: 1, stdout: '' });
+    verifyInstalledPackage({ spawnSync: ok });
+    expect(parked()).toBe(true); // nothing was installed: the parked copy may be the only one left
+    fs.writeFileSync(path.join(scope, 'ukit', 'package.json'), JSON.stringify({ name: '@ngockhoale/ukit', version: '5.2.85' }));
+    fs.renameSync(path.join(scope, 'ukit'), path.join(scope, 'checkout')); fs.symlinkSync(path.join(scope, 'checkout'), path.join(scope, 'ukit'), 'junction');
+    verifyInstalledPackage({ spawnSync: ok });
+    expect(parked()).toBe(true);
+    fs.unlinkSync(path.join(scope, 'ukit')); fs.renameSync(path.join(scope, 'checkout'), path.join(scope, 'ukit'));
+    verifyInstalledPackage({ spawnSync: ok });
+    expect(fs.readdirSync(scope)).toEqual(['ukit']);
   });
   it('an unrelated npm failure is reported after one attempt', () => {
     fs.rmSync(path.join(scope, PARKED), { recursive: true });
