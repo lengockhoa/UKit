@@ -8,11 +8,11 @@
 
 ## Đã kiểm chứng
 
-- **Chạy thật** (Claude Code, model claude-sonnet-5-6, macOS arm64, mỗi ngôn ngữ một phiên): cả hai phiên đều sửa đúng, không hỏi thêm câu nào, không đụng file bị cấm và báo cáo bằng tiếng Việt.
-  - Tiếng Anh: 39 giây, 6 lượt. Tiếng Việt: 83 giây, 17 lượt.
+- **Chạy thật** (bản 5.2.85, Claude Code, model claude-sonnet-5-6, macOS arm64, mỗi ngôn ngữ một phiên): cả hai phiên đều sửa đúng, không hỏi thêm câu nào, không đụng file bị cấm và báo cáo bằng tiếng Việt.
+  - Tiếng Anh: 41 giây, 6 lượt. Tiếng Việt: 151 giây, 16 lượt.
   - Mỗi ngôn ngữ chỉ có một phiên, nên không dùng hai con số này để kết luận bên nào nhanh hơn.
 - **Chạy mô phỏng trên gói đã cài** (bản tiếng Anh được chuẩn bị sẵn, Codex là chương trình ghi lại gói tin): kết quả của hai ngôn ngữ giống nhau, kể cả khi có yêu cầu bổ sung, nén ngữ cảnh, đổi phiên, cập nhật UKit và lệnh dừng.
-- **Thời gian**, trung vị của 9 lượt xen kẽ, cùng nội dung, tải máy 11–19:
+- **Thời gian**, trung vị của 9 lượt xen kẽ, cùng nội dung, tải máy 11–19 (đo trên 5.2.84, chưa đo lại trên 5.2.85):
 
 | Bước | 5.2.83 | 5.2.84 |
 |---|---|---|

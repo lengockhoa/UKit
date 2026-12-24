@@ -8,7 +8,7 @@
   "startedFrom": "7854be3c",
   "baselineRelease": "5.2.83",
   "baselineCommit": "883dc784836ce462b6ec64795a94aefeb4498eea",
-  "candidateVersion": "5.2.84",
+  "candidateVersion": "5.2.85",
   "workingState": "the product files of this slice are committed; only the maintainer harness, tests and records are new"
  },
  "instructionsRead": [
