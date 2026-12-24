@@ -6,28 +6,13 @@ import { INSTALL_BUSY_EXIT } from './installJournal.js';
 
 export const UKIT_PACKAGE_NAME = '@ngockhoale/ukit';
 
-// Markers that a directory is a project someone has already run `ukit install` in.
-// `ukit update` refreshes such a project automatically; it must never scaffold a
-// directory that merely happens to be the shell's cwd (install writes .claude/,
-// CLAUDE.md and edits .gitignore — an unwanted surprise in, say, a home directory).
-// FR-015 (W2-C1): only UKit-specific state counts — the install metadata/state
-// tree (.claude/ukit/) or the storage root (.ukit/). A plain Claude Code repo
-// carries .claude/ + CLAUDE.md without ever having been installed, so those
-// generic engine files are deliberately NOT markers.
+// Markers of a project someone already ran `ukit install` in; `ukit update` refreshes only those and never scaffolds
+// another directory. A plain Claude Code repo has .claude/ + CLAUDE.md too, so those are NOT markers.
 const INSTALLED_MARKERS = ['.ukit', '.claude/ukit'];
 
-// BUG-C21-12 (SPEC FR-005): spawnSync defaults to NO timeout, so a wedged npm
-// (network partition, hung credential helper) would block the CLI forever.
-// Per-operation CLI budgets: a pure `npm root -g` resolution is cheap (~15s);
-// `npm install -g` and the post-update reinstall child get a generous 10-minute
-// bound so slow-but-alive installs still finish.
-// killSignal SIGKILL, not the default SIGTERM: a wedged child that ignores
-// SIGTERM (npm's signal-exit cleanup handler can itself wedge) would keep
-// spawnSync waiting past the timeout — verified on Node v22: SIGTERM on a
-// signal-ignoring child blocks indefinitely, SIGKILL returns ~immediately with
-// ETIMEDOUT. Direct-child kill only (no process-group tree kill): these are
-// short-lived CLI one-shots; the detached-group TERM→KILL posture stays in
-// template_project/.claude/ukit/runtime/hook-process.mjs where hooks need it.
+// spawnSync has no default timeout, so a wedged npm (network partition, hung credential helper) would block the CLI
+// forever. Resolving a root is cheap (~15s); an install gets 10 minutes. SIGKILL, because a child that ignores
+// SIGTERM keeps spawnSync waiting past the timeout. Only the direct child is killed: these are one-shots.
 export const NPM_QUERY_TIMEOUT_MS = 15_000;
 export const NPM_INSTALL_TIMEOUT_MS = 10 * 60 * 1000;
 const KILL_ON_TIMEOUT = 'SIGKILL';
