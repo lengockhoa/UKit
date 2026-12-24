@@ -1069,23 +1069,23 @@ export async function getIndexArtifactGeneratedAt() {
   });
 
   it('does not install unmanaged templates when auto-discovery is disabled', async () => {
-    // Create an unmanaged template file
-    await fs.mkdir(path.join(PACKAGE_ROOT, 'template_project', 'extra'), { recursive: true });
-    await fs.writeFile(path.join(PACKAGE_ROOT, 'template_project', 'extra', 'unmanaged.md'), '# Unmanaged');
-
+    // A copy of the templates carries the unmanaged file: the repository itself stays unchanged while other checks read it.
+    const templatesRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-unmanaged-template-'));
     try {
-      const result = await runInstallPipeline({
+      await fs.cp(path.join(PACKAGE_ROOT, 'template_project'), templatesRoot, { recursive: true });
+      await fs.mkdir(path.join(templatesRoot, 'extra'), { recursive: true });
+      await fs.writeFile(path.join(templatesRoot, 'extra', 'unmanaged.md'), '# Unmanaged');
+      await runInstallPipeline({
         packageVersion: '0.1.0-test',
-        pathConfig: pathConfig(),
+        pathConfig: { ...pathConfig(), templatesRoot },
         dryRun: false,
       });
 
       // Should NOT be installed because autoDiscoverTemplates is false in manifest
-      const unmanagedExists = await fileExists(path.join(tmpDir, 'extra', 'unmanaged.md'));
-      expect(unmanagedExists).toBe(false);
+      expect(await fileExists(path.join(tmpDir, 'CLAUDE.md'))).toBe(true);
+      expect(await fileExists(path.join(tmpDir, 'extra', 'unmanaged.md'))).toBe(false);
     } finally {
-      // Cleanup
-      await fs.rm(path.join(PACKAGE_ROOT, 'template_project', 'extra'), { recursive: true, force: true });
+      await fs.rm(templatesRoot, { recursive: true, force: true });
     }
   });
 
