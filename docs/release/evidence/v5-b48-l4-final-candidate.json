@@ -716,7 +716,45 @@
     "record": "docs/release/evidence/v5-b48-l4-update-journey-587308198.json",
     "why": "The checks of the normal way from 4.0.1 rest on this run. Its package differs from the one of the failed run in CHANGELOG.md only.",
     "projectVersion": "5.2.85"
-   }
+   },
+   "repeats": {
+    "what": "The same `ukit update` against the same kind of local registry, each npm call logged with exit code and stderr. Fifteen per side were asked for; the script was already set to thirty and ran to its end. The first runs from 4.0.1 were made before the log also noted whether bin/ukit existed.",
+    "limits": "The second side installs the same version again, since no newer package exists; npm still replaces the package folder. The runs were made one after another without the kill runs beside them, so the machine was in a calmer state than at the failed run. No failure in thirty runs does not exclude a rate of some percent.",
+    "results": {
+     "from 4.0.1": {
+      "runs": 30,
+      "lost": 0,
+      "updateFailed": 0,
+      "projectOnNewVersion": 30,
+      "npmCalls": 180,
+      "npmCallsFailed": 0,
+      "folderQueries": 90,
+      "runsWithProgramCheck": 15,
+      "programMissing": 0,
+      "ms": [
+       1513,
+       1920
+      ]
+     },
+     "the candidate over itself": {
+      "runs": 30,
+      "lost": 0,
+      "updateFailed": 0,
+      "projectOnNewVersion": 30,
+      "npmCalls": 180,
+      "npmCallsFailed": 0,
+      "folderQueries": 90,
+      "runsWithProgramCheck": 30,
+      "programMissing": 0,
+      "ms": [
+       1376,
+       1670
+      ]
+     }
+    }
+   },
+   "harnessChecked": "No npm shim, own prefix and npm cache for each scenario, and the second update of the scenario starts only after the first has ended. Nothing found there that makes the query or the lookup fail.",
+   "decision": "Seen once, not reproduced: a known limit, no change of the product code."
   }
  },
  "npmKills": {
@@ -1354,6 +1392,7 @@
  },
  "knownLimits": [
   "A user on 5.2.83 or 5.2.84 whose npm was killed in this state and who installs that old version again cannot get out with `ukit update`: it exits 1 with ENOTEMPTY. The parked folder beside the package has to be removed by hand. This version gets past it.",
-  "When npm fails and puts the old package back by itself, `ukit update` finds no parked copy, does not retry and exits 1 with the old version working; a second `ukit update` succeeds. Seen once, on 74f133c95, with the CLI started from another prefix. The fix does not change this path."
+  "When npm fails and puts the old package back by itself, `ukit update` finds no parked copy, does not retry and exits 1 with the old version working; a second `ukit update` succeeds. Seen once, on 74f133c95, with the CLI started from another prefix. The fix does not change this path.",
+  "`ukit update` can end with exit 0 and the new global version without refreshing the project; it then says that the upgraded CLI could not be located. `ukit install` or a second `ukit update` refreshes the project. Seen once, with the published 4.0.1 as the running code; the cause is not known, and the lookup in this version is the same."
  ]
 }
