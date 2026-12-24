@@ -1,0 +1,1277 @@
+{
+ "kind": "ukit-v5-final-report-run",
+ "candidate": "d6586092604a8a0da77da58bfae002b36b80ebd5",
+ "startedAt": "2026-12-24T01:26:48.953Z",
+ "endedAt": "2026-12-24T01:44:54.686Z",
+ "platform": "darwin arm64, Node v22.22.1",
+ "passed": 2523,
+ "failed": 0,
+ "files": [
+  {
+   "file": "tests/audit/a23RemovalCandidate.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "c84e5131bb9c9fbd522c74ebddc1fdcd958d9f9295db785458094e65133c665f"
+  },
+  {
+   "file": "tests/audit/w44TwinParity.test.js",
+   "passed": 25,
+   "failed": 0,
+   "sha256": "7b67b3adfb8d446ff78e3e646f43b7fcc619cced99ca5c4a9fdf9be53fdb9d3f"
+  },
+  {
+   "file": "tests/cli/w56MatchedJourney.test.js",
+   "passed": 5,
+   "failed": 0,
+   "sha256": "cbe6691a6c96a4d47b93796d0f623a1eebcb019ff12752e0ba8e92af59ca2c55"
+  },
+  {
+   "file": "tests/cli/w56OwnerReport.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "69bf752ac187de6138b6144de29ce867cb3743e9c494af86eb892e1dcea7c4b9"
+  },
+  {
+   "file": "tests/contract/v4StopReplacement.test.js",
+   "passed": 40,
+   "failed": 0,
+   "sha256": "11a052601b8e1f6617b4ef3adc5ec8d8c1450fcc870117b819ab0dac0025a1e0"
+  },
+  {
+   "file": "tests/core/w34ManagedRetirement.test.js",
+   "passed": 6,
+   "failed": 0,
+   "sha256": "8ffe03a122a1c67fd4298d23788b4a488101b9e7a9f88aab514cac0838b5c1ef"
+  },
+  {
+   "file": "tests/core/w34UpdateRecovery.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "c2634dbddece420433ae257bb6c890fb120bb0dc3c368570240de0e156f44377"
+  },
+  {
+   "file": "tests/core/w96NativeInstalledConsumer.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "6681b3a2344c43c51489243dcf0129b0994de63a95147acdd578c283a02d2ed9"
+  },
+  {
+   "file": "tests/decision/w35DecisionPrecedence.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "cf5dace2b35cd30be33bccf1c677a2e3199679f73b3dbbaf70efc03280153104"
+  },
+  {
+   "file": "tests/e2e/journeys/v5AcceptanceA10.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "07133b29cb8d29d24dfc17760297fee1fdf24affabefdb020f2cd3485b0c9f0c"
+  },
+  {
+   "file": "tests/e2e/journeys/v5AcceptanceA11.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "f9633be3315116353e52d47df3af31b4ae807af9d0a15891f0b493c9d32bbab3"
+  },
+  {
+   "file": "tests/e2e/journeys/v5AcceptanceB.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "df4290fe37fc2d4b62c44a9c35f77ba4029aa4f302a201adb5ea9c0e8471d760"
+  },
+  {
+   "file": "tests/e2e/journeys/v5Journey.test.js",
+   "passed": 6,
+   "failed": 0,
+   "sha256": "ff03c51f3aaa76786364de861db92c09dda99b13d092d3dc97e7ac0a2b2afcad"
+  },
+  {
+   "file": "tests/e2e/journeys/w162InstalledBilingualB.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "efc4530d36d50f3169b5387260fde6661058197fe195be5fed0f809f8f9277b7"
+  },
+  {
+   "file": "tests/hooks/safePatchProtocol.test.js",
+   "passed": 22,
+   "failed": 0,
+   "sha256": "2df1ed7e61570c12a5af4acea89a0ecba8d844f89ec88b6eaf5e04a9927d8a86"
+  },
+  {
+   "file": "tests/hooks/solReviewAdvisorContract.test.js",
+   "passed": 16,
+   "failed": 0,
+   "sha256": "9964cbcdbfdb6a7e1cd475b4baace133254ea22d1c16f5c676375c8366a3b51f"
+  },
+  {
+   "file": "tests/hooks/solReviewBinding.test.js",
+   "passed": 14,
+   "failed": 0,
+   "sha256": "c2eac7cb4389a908cf5c6250dce5090d7f15df343ab857583991f69e9746423f"
+  },
+  {
+   "file": "tests/hooks/solReviewEngine.test.js",
+   "passed": 14,
+   "failed": 0,
+   "sha256": "0954d44b9c6a963404e3cdb78833c7dc81b46f82ee9d35d5e37c5216ef66973e"
+  },
+  {
+   "file": "tests/hooks/solReviewIntegration.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "e8bf8ee393d3137720f6db131545d13eedd3321fa8d5bb696ecad683559ec324"
+  },
+  {
+   "file": "tests/hooks/w108SolAdvisorProvenance.test.js",
+   "passed": 12,
+   "failed": 0,
+   "sha256": "2104fa235bcb9db0b8b45717e27dafc0e2dbaca654680942115d07f49ef0819f"
+  },
+  {
+   "file": "tests/hooks/w62SolAdvisorPacket.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "32dd9b52004b38d2d8c3f8fcbe39b0a4884feaae50327b63bb234ee820d447ee"
+  },
+  {
+   "file": "tests/hooks/w62SolRecovery.test.js",
+   "passed": 12,
+   "failed": 0,
+   "sha256": "5b38d33dda35cfeab215e5fbce08ecb8e7eeb008ad629753cd165e4df5172a04"
+  },
+  {
+   "file": "tests/hooks/w73RuleActionProof.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "96e4351ddb0888dfee9f9f79b11ffd263ca3a3afd686ba641fb3f3f00a4e3e43"
+  },
+  {
+   "file": "tests/hooks/w85SolRecoveryEntry.test.js",
+   "passed": 13,
+   "failed": 0,
+   "sha256": "02a5920df3b93ffba9c70c16ee562fa0aff88590f8154efef4fd8fdf2f73e265"
+  },
+  {
+   "file": "tests/index/fallbackSearch.test.js",
+   "passed": 13,
+   "failed": 0,
+   "sha256": "ea328abe328058ca6274bde8343ee9f97813a74dee4a5a7ddbd84ed3a0d839bd"
+  },
+  {
+   "file": "tests/index/w101CargoFinalGate.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "324387268610dab53b79222b1a40eb77df7153467032dd6dfeac7dc21913b050"
+  },
+  {
+   "file": "tests/index/w83PlaybookGuidance.test.js",
+   "passed": 18,
+   "failed": 0,
+   "sha256": "7600ed8dcc616a9817437f2483082b215ad71b29be446c2a21d5bc5cce856095"
+  },
+  {
+   "file": "tests/index/w91EligibilitySpeed.test.js",
+   "passed": 21,
+   "failed": 0,
+   "sha256": "f762606646d8b819a50e34b2f583a1eed7a42522b4ad38242937d32802a9ab0f"
+  },
+  {
+   "file": "tests/index/w96InstalledIndexWorkload.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "efd0740feae88c770e55d541d59c51474405b5685ac33a32f33303dce3478eda"
+  },
+  {
+   "file": "tests/index/worktreeSnapshot.test.js",
+   "passed": 13,
+   "failed": 0,
+   "sha256": "55dfc704cf0c111fa38aa986e4433780f0c6d9d6a61f81d9eefe5ec303a78274"
+  },
+  {
+   "file": "tests/integration/mixedV3V4Update.test.js",
+   "passed": 3,
+   "failed": 0,
+   "sha256": "67c7d8ef4e7d38e1d631fef8c8aee800b96e0cae050226e3d403cde13390da18"
+  },
+  {
+   "file": "tests/memory/recallDiagnose.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "842e3464a5697b3636190df7068522f028412a48ff36b99355e7bcbc39612014"
+  },
+  {
+   "file": "tests/memory/w123MemoryControl.test.js",
+   "passed": 5,
+   "failed": 0,
+   "sha256": "3d94ab72c54077f46419d29161362be618680c4dd9d9384bf9f56b569d6b8b88"
+  },
+  {
+   "file": "tests/memory/w36MemoryJourney.test.js",
+   "passed": 3,
+   "failed": 0,
+   "sha256": "4daf3551024a685ceab0872deed010cdc8635bf1bc9df835110295fc2afdddf6"
+  },
+  {
+   "file": "tests/memory/w36MemoryTrust.test.js",
+   "passed": 15,
+   "failed": 0,
+   "sha256": "21ab877952ea5092343ee739e0ff4d3818907fa5581033e3b27975b37c28e291"
+  },
+  {
+   "file": "tests/mission/a02a03RestoreJourney.test.js",
+   "passed": 12,
+   "failed": 0,
+   "sha256": "0e1fcdc86daf57482085a70f2ca73a00ff1236d4e4ef5b8ba5bd8679289be177"
+  },
+  {
+   "file": "tests/mission/a05UnrelatedGoal.test.js",
+   "passed": 5,
+   "failed": 0,
+   "sha256": "b62a331a7a80d9d715d65a9edb3df7b7bba2eb767345faef81b0ea2f39be8437"
+  },
+  {
+   "file": "tests/mission/a14SolReviewJourney.test.js",
+   "passed": 2,
+   "failed": 0,
+   "sha256": "0432cf5d6efd3ca6fcae6eab4431c4ba4e0f32dbf4e2bff724e6a1a1aec1b618"
+  },
+  {
+   "file": "tests/mission/a20a26PlaybookJourney.test.js",
+   "passed": 16,
+   "failed": 0,
+   "sha256": "15b95a65f62e8a7c60222dad761efe23870842f64f5454fa79a8cf7d72d8ef8f"
+  },
+  {
+   "file": "tests/mission/a22Scenario.test.js",
+   "passed": 3,
+   "failed": 0,
+   "sha256": "15101e8fc4233fd8f3ecf25eca2b5916097d8358a2e5c91f16e7a049aa2a2e42"
+  },
+  {
+   "file": "tests/mission/a38ClaimAudit.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "a3ea4d977af627a0a3409f3d12865e3eb30d289795ebfef71c38190bf3d54a5e"
+  },
+  {
+   "file": "tests/mission/a38ReleaseProofKinds.test.js",
+   "passed": 6,
+   "failed": 0,
+   "sha256": "690fddc839b1ea3db7033a4c2f0484bea55c1459b3c785046e02b2503653a916"
+  },
+  {
+   "file": "tests/mission/codexGuard.test.js",
+   "passed": 17,
+   "failed": 0,
+   "sha256": "6e0c2124c7b9557f8d6e1e6e860a0fa8ec553b4e633a1b5b8383ebdecce92523"
+  },
+  {
+   "file": "tests/mission/continuationMetrics.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "419556a4bc4344fd4ad4474cbc22bbb0145df707146e9fee52fd9e7963db980a"
+  },
+  {
+   "file": "tests/mission/controllerLease.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "378815d9db47fd8e47f9e70c55f1b881b6557ebd0e855b8b11c4ca1ffc72a69c"
+  },
+  {
+   "file": "tests/mission/dispatchCap.test.js",
+   "passed": 20,
+   "failed": 0,
+   "sha256": "f797fa46a19d2bbfc1bd46c521eb1cd5bb2710f1d2d5d1bbd90ca62655a0ece6"
+  },
+  {
+   "file": "tests/mission/dispatchSchedule.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "21e6f26e2d410e5f28e00514db1c9296b262e766fc4d8064b06eef47291600c7"
+  },
+  {
+   "file": "tests/mission/evidenceBinding.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "8c26db90162b21964f073ab484eef438d1543faa32cba17dc32cfdc7c6b38562"
+  },
+  {
+   "file": "tests/mission/journal.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "a944f2009673392ab78acd7abd0a28b9d1ad6895e5a2efc2578180d435e41350"
+  },
+  {
+   "file": "tests/mission/language.test.js",
+   "passed": 22,
+   "failed": 0,
+   "sha256": "9d2ce370415cf9a0f1e303248d717949ef26ba14fb1e7f34cb57e97838591adc"
+  },
+  {
+   "file": "tests/mission/masterR2Intake.test.js",
+   "passed": 21,
+   "failed": 0,
+   "sha256": "808cfa132f968a063d3bad055c63875930ad500332674aefee50a02e60a04bc1"
+  },
+  {
+   "file": "tests/mission/ownerStopEngines.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "25c15f06aff94fe4de75337cdbdc2893be1bb88c885561bafac69fdcd3abbdb3"
+  },
+  {
+   "file": "tests/mission/plan.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "4cb38f5a961b95315a9a6200434ad99520d71b9cf07b46208386322ead98af82"
+  },
+  {
+   "file": "tests/mission/v5ClosureClaimAudit.test.js",
+   "passed": 3,
+   "failed": 0,
+   "sha256": "c2218fc2bf743a4d1766573fa8628d69699b07777e3eaabcdf608ae8b5da01cd"
+  },
+  {
+   "file": "tests/mission/v5ContinuityClosure.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "99a24cb097cb8964a821b7f06981676830bfdde291124e5cee53364700fcb8c3"
+  },
+  {
+   "file": "tests/mission/w105GrantBinding.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "a4e22abef65f2b87ea08ddbcaa411446697a3c9848a84928050f6d3f88de9d48"
+  },
+  {
+   "file": "tests/mission/w162SteeringReport.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "18cd76511911d24c6afc7c83ece83026a5204cd26f120c34a34691c75aeaaa23"
+  },
+  {
+   "file": "tests/mission/w32StopSessions.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "6da5216ad6228dbb2fb3fe8d6ccd0e5603c684f55ada77a7876d03f9c2991714"
+  },
+  {
+   "file": "tests/mission/w35GrantBoundary.test.js",
+   "passed": 14,
+   "failed": 0,
+   "sha256": "e3beadf7b7ad4d35a55d210e15d8762560ec8204d25471301a54348706971b9a"
+  },
+  {
+   "file": "tests/mission/w35ScopeClosure.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "4d45a40b93576d2e2d91010ecbc73dcd9605219e0ab9136f0f4a1cda58522774"
+  },
+  {
+   "file": "tests/mission/w45GrantReconcile.test.js",
+   "passed": 13,
+   "failed": 0,
+   "sha256": "33a8fcf06f4ea1014c27047429adf1cfbacce2c6391037a52aacde7a53357d13"
+  },
+  {
+   "file": "tests/mission/w45ScopeExpansion.test.js",
+   "passed": 15,
+   "failed": 0,
+   "sha256": "9891301b2d89565a0a4a470b6589421593abe375eaa119824e05ff674306b690"
+  },
+  {
+   "file": "tests/mission/w51ClosureProof.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "9bdeb6f05ab11c1d7b7a1e2eae8851ed44b7e9bc3028efe05a87f4d7754dda34"
+  },
+  {
+   "file": "tests/mission/w52IndependentWork.test.js",
+   "passed": 15,
+   "failed": 0,
+   "sha256": "4520d399c095254be0936b6f97d58db65ea3cd20a591af0fed3e558e54bb2972"
+  },
+  {
+   "file": "tests/mission/w56LanguageRestore.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "acd04834b9b121fec57ac7cb2b4d4f008c0f459d3640e7033582ffb5c7f79af2"
+  },
+  {
+   "file": "tests/mission/w56NormalizationBudget.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "d8a559abcd74c861333fb56164c7db6643d89edf947650fc359f47e8f02a2d55"
+  },
+  {
+   "file": "tests/mission/w63RestoreIdentity.test.js",
+   "passed": 3,
+   "failed": 0,
+   "sha256": "9feda5f2b8b1c0bb377b5f237d0bc7d6cac497eb6ad9f7192a6146e519bac8ea"
+  },
+  {
+   "file": "tests/mission/w64ReleaseRecovery.test.js",
+   "passed": 14,
+   "failed": 0,
+   "sha256": "5cff9234eb631eb0ebf0deff32b4b265281028f780132c813c87b40560387b34"
+  },
+  {
+   "file": "tests/mission/w66GoalWaitAndCandidate.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "6348f3ad45d87997bb031deb8e2bc7627a9cfd7331652e650b5782001afd3d21"
+  },
+  {
+   "file": "tests/mission/w68SolReviewIntake.test.js",
+   "passed": 5,
+   "failed": 0,
+   "sha256": "f813f0fa6ccc26cc4bdc45d3b7dbdc2c7817ae97d4ff6f307d768bb9e3662831"
+  },
+  {
+   "file": "tests/mission/w82JobContinuation.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "63272524e6fe213143268d23f38d2d55a980304eef7bb5f4e8e3382b02553d78"
+  },
+  {
+   "file": "tests/mission/w82LanguageRecovery.test.js",
+   "passed": 21,
+   "failed": 0,
+   "sha256": "2750a1c7c3f87d5603ec931282fbda7d569a82a9f78130184c0e4842c305a579"
+  },
+  {
+   "file": "tests/mission/w82OwnerReport.test.js",
+   "passed": 21,
+   "failed": 0,
+   "sha256": "75ce4e13ebdf0e5d14201ed0d35f8adda357ca18213ee5aab53b3e8c6448dd3a"
+  },
+  {
+   "file": "tests/mission/w83RestoreIdentity.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "7f60ac67a79bf0a787996278278868533cd4c8a08f906c13895c30012e4c978d"
+  },
+  {
+   "file": "tests/mission/w83UpgradeUnfinished.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "5d1819e4b66dfbe9920a7f647003a84bd3503ce08a9bacd0898568dc25ac30c1"
+  },
+  {
+   "file": "tests/mission/w84MissionJourneyB.test.js",
+   "passed": 12,
+   "failed": 0,
+   "sha256": "350c42b29842f43bf41b270271169da6cc2ecc5a5e3bd7c5612b6710501822e5"
+  },
+  {
+   "file": "tests/mission/w86ApplicabilityAudit.test.js",
+   "passed": 15,
+   "failed": 0,
+   "sha256": "e2a86f77c3e6a860b386a7558386375a39b5bde68e96bd3d545b74fa872d976a"
+  },
+  {
+   "file": "tests/mission/w86OwnerReportVi.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "74e4e604996f7fb11ea883d19295d7744b19841b2b72a60f5e78790b977637d5"
+  },
+  {
+   "file": "tests/mission/w91DevReleaseVerification.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "0c6ff0c4835da2001fc26777467299ac21b99ba7f4bb1e564789b87dfa9e7445"
+  },
+  {
+   "file": "tests/mission/w93MatchedJourney.test.js",
+   "passed": 14,
+   "failed": 0,
+   "sha256": "4242c5a450eb8414e212dcf93c4d58d9c18d8d3e976ed3c25a605ad5644dd937"
+  },
+  {
+   "file": "tests/mission/w93NormalizeRecovery.test.js",
+   "passed": 16,
+   "failed": 0,
+   "sha256": "519f4ad8f323f65458179dd8aba5c188c299d00eba8a6dc841d07e773a16e30a"
+  },
+  {
+   "file": "tests/mission/w94InstalledStopB.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "75f9469f8a89ae6f0889b588101464d52604f1ccf290e3fae858bfd703a239d8"
+  },
+  {
+   "file": "tests/mission/w94SolIntakeJourney.test.js",
+   "passed": 5,
+   "failed": 0,
+   "sha256": "e4a6931c36e6b10f250a5bd80f414a9ff8b1f7fc6ab8c8d7857edb85932ad8f9"
+  },
+  {
+   "file": "tests/mission/w97ObligationInventory.test.js",
+   "passed": 14,
+   "failed": 0,
+   "sha256": "ca0b1d502587cb0b95e9580656e6a2ca61b080a1fe91728fb9cc278c501b761e"
+  },
+  {
+   "file": "tests/native/nativeBoundaryDecision.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "4743f77bde6aaf6370cce97113c7dab7895b12744f99a3de163617426b6b65be"
+  },
+  {
+   "file": "tests/native/nativeGrep.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "9927c1ee9d35ca5b2d84321cb107a4cef8dd50adfe9a53e92f3d909722e77f93"
+  },
+  {
+   "file": "tests/native/nativeStrip.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "6942a18a78672924b7ee3853c17fff779cdb05ebecdcffe0c39c7023aca51998"
+  },
+  {
+   "file": "tests/observability/w88TelemetryJourney.test.js",
+   "passed": 21,
+   "failed": 0,
+   "sha256": "70fe57a5230282870b30046ecd2f84df50680c1abba2b46b0dadf881eb5503f1"
+  },
+  {
+   "file": "tests/orchestration/w103SlotAccounting.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "1b8d7f55984f369fd2d7e5fe47112f0647440bea826218649d511acb2c6a741c"
+  },
+  {
+   "file": "tests/release/migrationPreservation.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "060adc4de83235f1fa0acd4bad9a16951e53a96d10058dd50d8d8e9cf0cebc0b"
+  },
+  {
+   "file": "tests/release/v5DirectorPlaybookLive.test.js",
+   "passed": 33,
+   "failed": 0,
+   "sha256": "d1bc7f12d3bfd0beeac746027af7fbd37d547928965bfef399c1c14bf2b66560"
+  },
+  {
+   "file": "tests/release/w152VerifierScope.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "7d7718e5dda05cf9059aa4d283c581bfbac5d4633e0072de88f2cb98903747e3"
+  },
+  {
+   "file": "tests/release/w57VerifierRecord.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "3b8a68ae1cc338116fc2065f59d7563eb611167b3a6c207d95d1c8f3ea9e7e17"
+  },
+  {
+   "file": "tests/runtime/w91ScopedPatchProof.test.js",
+   "passed": 16,
+   "failed": 0,
+   "sha256": "288ce611f51b2f6a89cf18625346886f76007ce9e8d8b11b7f5dfb4aeff3ab77"
+  },
+  {
+   "file": "tests/scripts/testBatchesWorkers.test.js",
+   "passed": 14,
+   "failed": 0,
+   "sha256": "1f7d3c8aa3066bced7c38650fd8e78dbbb17585188a5bf4b5b660953326ca58b"
+  },
+  {
+   "file": "tests/trace/b21/v5-10-plan-jobs.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "fd0677f620883793e0d37a8e54bb2bd2d55e5e84f18048ecf2693a3fceda8c59"
+  },
+  {
+   "file": "tests/trace/b21/v5-14-owner-choice.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "453cef35c5ece3ab5bd36abdc1ca88ce3d34a05d41703df2344751fbc268ddeb"
+  },
+  {
+   "file": "tests/trace/b21/v5-15-wait-progress.test.js",
+   "passed": 1,
+   "failed": 0,
+   "sha256": "6ad1c572d9c26271f81a699d200b2ecb7ecb2eb2523a03fb5ab90e746e25c6f5"
+  },
+  {
+   "file": "tests/trace/b23/e-edit-permission-and-stop.test.js",
+   "passed": 1,
+   "failed": 0,
+   "sha256": "e6bf7bed32369bf9cd2cad277d603667c680933c4e08fb22a9f4a368cf66c1e3"
+  },
+  {
+   "file": "tests/trace/b25/laneAScopeOperator.test.js",
+   "passed": 2,
+   "failed": 0,
+   "sha256": "9df61820d246f3161841ed7153a4a898e010db4227b92ef23a04abdbb0cc4dd6"
+  },
+  {
+   "file": "tests/trace/b27/b-symbol-fallback-exact.test.js",
+   "passed": 2,
+   "failed": 0,
+   "sha256": "eb3469e27867330d9a7efad0df6895ef5d24734320074fc861dc491666668305"
+  },
+  {
+   "file": "tests/trace/b27/c-safe-patch-partial.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "34a6399ee57c72dd4c6b8f720f4c9e4ae650fe4c10204c1507801ebe4f73a823"
+  },
+  {
+   "file": "tests/trace/b28/b-safe-patch-profiles.test.js",
+   "passed": 18,
+   "failed": 0,
+   "sha256": "8f33f1358ea7256b0f90262e52ea5d9c395a167b815049fdfba1df50d444e424"
+  },
+  {
+   "file": "tests/trace/b28/e-stopcoord.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "7133a9a4fc939c06fad581b8a0a38bd35a541ff4e26015cb0bbce9abcae935e2"
+  },
+  {
+   "file": "tests/trace/b29/e3-ov-reporting.test.js",
+   "passed": 1,
+   "failed": 0,
+   "sha256": "326d10211f6b7f1fb5476e25b6f427fe7e6d9ccde0e7a40334088a570656b108"
+  },
+  {
+   "file": "tests/trace/b34/m-measured-rows-b.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "a236b74f00742c9de35e9b3244b05d3b6794ecaaad55010d784cb28f8d9a8b76"
+  },
+  {
+   "file": "tests/trace/b37/lane6-post-publish.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "6d870f2be561a013d4c7b8cf30f729b76500b2afe47ad3f3dcf8e948ad8f7aff"
+  },
+  {
+   "file": "tests/trace/b39/lane1-native-rust-d.test.js",
+   "passed": 12,
+   "failed": 0,
+   "sha256": "1b389b73f825410d7eeb2025bfa6da4a756fbb5fff04f13af2c4ecbffb86573f"
+  },
+  {
+   "file": "tests/trace/b39/lane2-memory-c.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "4b8804e556e68f2fba7a6cbcd0f98a20c25fbddc0ea3a0e5107ace68d1408e66"
+  },
+  {
+   "file": "tests/trace/b39/lane8-installed-v519.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "6b74d79d3b621576bf23285335e54005c1a8198b409588f86618140655084022"
+  },
+  {
+   "file": "tests/trace/b41/lane2-compaction-b.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "0b5ff018816614e0dc964a6212d7cbe20f57236ce631929cf127ec79233ab798"
+  },
+  {
+   "file": "tests/trace/b41/lane2-upgrade-c.test.js",
+   "passed": 5,
+   "failed": 0,
+   "sha256": "50041e0e03fe9bf99feb32b70ae505ff19a85bf1bf95a859ade6c93398ff3422"
+  },
+  {
+   "file": "tests/trace/b42/lane2-native-evidence-b.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "19199e5bc5942845fb4f464e943fb0514f6e1d18297fbcaff44315207aec123a"
+  },
+  {
+   "file": "tests/trace/b43/lane8-live-b.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "234c9232f654adea1c741de6a110cab42e5dc906e7344cd6c61b4fed9069c001"
+  },
+  {
+   "file": "tests/trace/b44/lane1-evidence-a.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "8528f66dfeb660325a176fa3c2804ea4645b8e8ca558aead5c1c9221a13514ab"
+  },
+  {
+   "file": "tests/trace/b44/lane8-taskstate-a.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "7c4822ddd26b3579ee6211c626b53dd68300dd552ab85a15d81553eecf8bdf5e"
+  },
+  {
+   "file": "tests/trace/b45/lane7-support-truth-b.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "1f44e977a3b244f92a5178e77d127d54e73fddf122ac2ab3237dbb6d419774d0"
+  },
+  {
+   "file": "tests/trace/b45/lane8-support-redaction-b.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "af7236321f148485b5795f1c4248532f6fb729cb9ee0972c24999452a8a082ff"
+  },
+  {
+   "file": "tests/trace/b48/l3-a11-live.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "5e3c5c68735de39684fd3d3f0150e7a3e1aa022996bc2eafca7c0e2c4602e3d0"
+  },
+  {
+   "file": "tests/trace/b48/l3-adapters-live.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "1972e8d6aac35180dc831eba247784bf9e7280cd7a3e2c9b3f7074326f8d2b2a"
+  },
+  {
+   "file": "tests/trace/b48/l3-baseline.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "9e582f375faeb1b2743f29738089ff0ed3ee541c12bf3f787b9e52de09dfc7dc"
+  },
+  {
+   "file": "tests/trace/b48/l3-catalog-live.test.js",
+   "passed": 29,
+   "failed": 0,
+   "sha256": "87d746f8c6948b9f827e397ee3971a632e9352c0a0c0397e6099d1d6991367c5"
+  },
+  {
+   "file": "tests/trace/b48/l3-catalog-ownership.test.js",
+   "passed": 25,
+   "failed": 0,
+   "sha256": "6fdca1852b87fb330d4d347cd60a1f43b2577c1b5bc54edace18dd61c10acebf"
+  },
+  {
+   "file": "tests/trace/b48/l3-closure-live.test.js",
+   "passed": 26,
+   "failed": 0,
+   "sha256": "e1e0d9a69b57d1c5a0265e521b4a520040395605626d5ec6123a833bae020967"
+  },
+  {
+   "file": "tests/trace/b48/l3-concurrency-live.test.js",
+   "passed": 30,
+   "failed": 0,
+   "sha256": "f5c8c29130c5e59933eb0018e0553a1494e5327bd9e92a6e857033b71b3ac2ed"
+  },
+  {
+   "file": "tests/trace/b48/l3-concurrency-scenario.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "9ed7aa12a2b7a7701ffbcdcb0154ac975ea3b9dc7b45464b64df6cb738e64040"
+  },
+  {
+   "file": "tests/trace/b48/l3-constrained-memory.test.js",
+   "passed": 1,
+   "failed": 0,
+   "sha256": "d2e1d1ee3f3536e685a609809dd2424263ec3c27d61955c581eec45a43c24af9"
+  },
+  {
+   "file": "tests/trace/b48/l3-dispatch-live.test.js",
+   "passed": 29,
+   "failed": 0,
+   "sha256": "f7d05b94d1a96b47f929c0612465f12431c0d2e4e203449d0430ef8ad8a87e7c"
+  },
+  {
+   "file": "tests/trace/b48/l3-first-dispatch-live.test.js",
+   "passed": 30,
+   "failed": 0,
+   "sha256": "56ae234376e706f4df5f242c9492ed4c0f6df7b022cd3aa503d0e745f3af1c7a"
+  },
+  {
+   "file": "tests/trace/b48/l3-installed-dispatch-guidance.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "41de712ff35491e51b9142c32a8c73e42fa790f4731331696a05771d114ab33d"
+  },
+  {
+   "file": "tests/trace/b48/l3-installed-heavy-journey.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "6c30116107360dcc61b6a03e0ab17f355ffd65d1460cb4b7ff0f64f44f6e6d63"
+  },
+  {
+   "file": "tests/trace/b48/l3-installed-schedule-journey.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "99132e9e34849f8830689e2dac8e41db429ecf5617d6cad40c4839bc4d0a86e2"
+  },
+  {
+   "file": "tests/trace/b48/l3-installed-writers-journey.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "4284e6143dc81f0e2f5f5f3bd286c8aa3715a50eb95e93ee37a1258329fd324c"
+  },
+  {
+   "file": "tests/trace/b48/l3-integrated-live.test.js",
+   "passed": 21,
+   "failed": 0,
+   "sha256": "7aaffc0b73530036fd1ed18af6159f0b0001bedd73fdaa019ce707eb50d68be7"
+  },
+  {
+   "file": "tests/trace/b48/l3-invalid-config-dispatch.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "0adce4909fdbf4809b10c2be62d0fe25697f5fcd7b0ee05500c839f7d3b029f0"
+  },
+  {
+   "file": "tests/trace/b48/l3-isolation-live.test.js",
+   "passed": 24,
+   "failed": 0,
+   "sha256": "41c70fdb7493a620ff4d837c9c8ea7e932617d85ac42ecce5127c4e3bc6e3b35"
+  },
+  {
+   "file": "tests/trace/b48/l3-job-continuation-live.test.js",
+   "passed": 18,
+   "failed": 0,
+   "sha256": "119dabaee0526435b6335534c826beba22c559dfd50da297622863753b984c15"
+  },
+  {
+   "file": "tests/trace/b48/l3-nested-live.test.js",
+   "passed": 13,
+   "failed": 0,
+   "sha256": "344f02ce6f9673e429a780096881e9fd18405d352a917273d80f3fa21c42d7f2"
+  },
+  {
+   "file": "tests/trace/b48/l3-presets-lanes.test.js",
+   "passed": 20,
+   "failed": 0,
+   "sha256": "570ab112cb7ccb017ac79c17a4aa7683615d4763eecd279d274a4de01f0a33c9"
+  },
+  {
+   "file": "tests/trace/b48/l3-presets-team.test.js",
+   "passed": 14,
+   "failed": 0,
+   "sha256": "164a5aea6e6f8bbf81695c43470a443da6713f9d9d78e4399942deef36d2433f"
+  },
+  {
+   "file": "tests/trace/b48/l3-presets-upgrade.test.js",
+   "passed": 17,
+   "failed": 0,
+   "sha256": "fc0528925728d8bfa49639a5a34ea643b77a8930d5c1848986832494eecc6bc3"
+  },
+  {
+   "file": "tests/trace/b48/l3-rust-live.test.js",
+   "passed": 14,
+   "failed": 0,
+   "sha256": "0c0be8f1cc2db00a1e80d10b4b30dcfb9fe07cab12f8f9337893b104712c5446"
+  },
+  {
+   "file": "tests/trace/b48/l3-slot-release.test.js",
+   "passed": 6,
+   "failed": 0,
+   "sha256": "0b2dd5933d35dd68c6ce590106a85d4152e8387b5686114cf0a061eadd924cd4"
+  },
+  {
+   "file": "tests/trace/b48/l3-stop-resume-live.test.js",
+   "passed": 26,
+   "failed": 0,
+   "sha256": "b8df947edca8265469d55eec8e21745f634413ea97bf59ad012416bbb393c23e"
+  },
+  {
+   "file": "tests/trace/b48/l3-upgrade-presets.test.js",
+   "passed": 25,
+   "failed": 0,
+   "sha256": "b04fd854ff7cf59c0edb9760f1066ac94a101658d505ec890c71323490ce8feb"
+  },
+  {
+   "file": "tests/trace/b48/l4-decision-journey.test.js",
+   "passed": 23,
+   "failed": 0,
+   "sha256": "1d250e92e0afc17a97a8f9c61a0df177f8ad23f1b8a87506efe7ecf50b7d6d1b"
+  },
+  {
+   "file": "tests/trace/b48/l4-memory-journey-b.test.js",
+   "passed": 29,
+   "failed": 0,
+   "sha256": "004dc845b98964adbd0d9fe882967b38170ada253b006bde8c7014ab2d88c7cf"
+  },
+  {
+   "file": "tests/trace/b48/l4-memory-journey.test.js",
+   "passed": 27,
+   "failed": 0,
+   "sha256": "322d2b08d7e6417687503ac07537ed7495df2dd6f21eaaaa2a0eae905d7e6dfa"
+  },
+  {
+   "file": "tests/trace/b48/l4-memory-moved-project.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "604aecfaaa376888babfe43c08ff049cceaf1ee74ece0efe398f0437fe55d950"
+  },
+  {
+   "file": "tests/trace/b48/l4-memory-reaches-model.test.js",
+   "passed": 5,
+   "failed": 0,
+   "sha256": "eae3deca6c5daf9f645ad5f3ab00d4a186d6aa9943c9c7f554754fa64e629360"
+  },
+  {
+   "file": "tests/trace/b48/l4-recovery-closure.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "325b1459a6a71445043646c92ffd80ffe485aa9c2c0e93762176eed31f675579"
+  },
+  {
+   "file": "tests/trace/b48/l4-recovery-identity.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "db22ca896a67800f9885e5cf85eb03efc60b0738bb4c8f4700ed57ddef8f3cb2"
+  },
+  {
+   "file": "tests/trace/b48/l4-registry-journey-b.test.js",
+   "passed": 26,
+   "failed": 0,
+   "sha256": "710ec8ef83e18b2b373f5e1d541c5dfb37bab033bcaa54084181010cd0bde210"
+  },
+  {
+   "file": "tests/trace/b48/l4-registry-journey.test.js",
+   "passed": 23,
+   "failed": 0,
+   "sha256": "56107fa11e537502f7183d91bbaeab837f1ed7d4b4aa19fa4dbb803dbba10043"
+  },
+  {
+   "file": "tests/trace/b48/l4-source-delivery.test.js",
+   "passed": 24,
+   "failed": 0,
+   "sha256": "97d97c4806b82abd2a7a60635deb45b5f933025b070d80eb939d8f6a71aca095"
+  },
+  {
+   "file": "tests/trace/b48/l4-source-goal.test.js",
+   "passed": 23,
+   "failed": 0,
+   "sha256": "489e1042643f27372be7d8b511e56a190dcf0fcf5a2300e7896c308c7928d1a4"
+  },
+  {
+   "file": "tests/trace/b48/l4-source-lookup-installed.test.js",
+   "passed": 18,
+   "failed": 0,
+   "sha256": "5246e0ba210a9606ff9013e926ce3c733c20213aea929d55f8fdc58dbdeb3456"
+  },
+  {
+   "file": "tests/trace/b48/l4-source-lookup.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "224184dd2403ed214f5f95b1f71d65721622849c10a6d435af76f260948435cc"
+  },
+  {
+   "file": "tests/trace/b48/l4-speed-native.test.js",
+   "passed": 21,
+   "failed": 0,
+   "sha256": "eb04d4c57598503ed7ece73f3ceabf34e7e24d6819da2d43e528bcc6c965fa68"
+  },
+  {
+   "file": "tests/trace/b48/l4-staged-release.test.js",
+   "passed": 19,
+   "failed": 0,
+   "sha256": "d3bae7fe2af898af3f305d0fcf011086b121e2e632b10b0d9e39a2edb9b57e64"
+  },
+  {
+   "file": "tests/trace/b48/l4-telemetry-bounds.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "23a36a64b713ba993b879725c21eab92eaee26ad46c5d828287ca6de11f7ba46"
+  },
+  {
+   "file": "tests/trace/b48/l4-telemetry-journey-b.test.js",
+   "passed": 36,
+   "failed": 0,
+   "sha256": "e079c9aaf0f443e835d7cc23f732e31a11e47cbabb271840f7833307ae968010"
+  },
+  {
+   "file": "tests/trace/b48/l4-telemetry-journey-c.test.js",
+   "passed": 31,
+   "failed": 0,
+   "sha256": "28bd161184ff1818a02c7552e8776b9dd1c5be425cb608c3962fe0320d4770e8"
+  },
+  {
+   "file": "tests/trace/b48/l4-telemetry-journey-d.test.js",
+   "passed": 34,
+   "failed": 0,
+   "sha256": "4cecde1b7dbde72d1445800504601b76c23cc61c46ca337d13af9a548679aa76"
+  },
+  {
+   "file": "tests/trace/b48/l4-telemetry-journey.test.js",
+   "passed": 30,
+   "failed": 0,
+   "sha256": "3c018fb9cede5cc56456b6aaab0a35d299100c05c18bfa69ce8702e97bec5f29"
+  },
+  {
+   "file": "tests/trace/b48/l4-update-journey-b.test.js",
+   "passed": 25,
+   "failed": 0,
+   "sha256": "851d430b036959e0815d742a9cead12dea715dbccca8abe56d1e73e99d021f7a"
+  },
+  {
+   "file": "tests/trace/b48/l4-update-journey-c.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "f22be38dbb68f1290a12b5da2e942bded7c4a7558dbafa0cc834cf4bc668611d"
+  },
+  {
+   "file": "tests/trace/b48/l4-update-journey.test.js",
+   "passed": 26,
+   "failed": 0,
+   "sha256": "5d36ee1d45c51d10cce4151a3bc77675f02e6904e475e8f97f5bda3ea0d5ec7b"
+  },
+  {
+   "file": "tests/trace/b48/l5-admission-authority.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "d6591e7ceed0a1b59a4634fb3ca3b212b0f5f7ecf8a361681848a60cfd70605f"
+  },
+  {
+   "file": "tests/trace/b48/l5-admission-intake.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "5b8897b757fdcc1f6bb7cf439959c40232a438fdfc62e51871852703cb170fbc"
+  },
+  {
+   "file": "tests/trace/b48/l5-admission-prior.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "c4ed9b69fa8139266372ae3adb4174fe1b00e370d18dc3b130efe7411cb6d856"
+  },
+  {
+   "file": "tests/trace/b48/l5-admission-review.test.js",
+   "passed": 6,
+   "failed": 0,
+   "sha256": "7ef39ad3d5e414c4f509f61e56a2d0c4ecf05e3746c18a0a14aabca5563ff380"
+  },
+  {
+   "file": "tests/trace/b48/l5-admission-steering.test.js",
+   "passed": 6,
+   "failed": 0,
+   "sha256": "43caac66dec415eada585e2dcc841b387acf5011aebf16a12c15cbc26ba5893e"
+  },
+  {
+   "file": "tests/trace/b48/l5-batch-scope.test.js",
+   "passed": 6,
+   "failed": 0,
+   "sha256": "3ade5558a8ef77241c0e2a5327513d0aefec52cfcf1a23fae84c4f20b2ede2b4"
+  },
+  {
+   "file": "tests/trace/b48/l5-batches-record.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "ade03f1ad13454d71be669ea14fe0c11f46af86bf3907c38ae44d569e88da40a"
+  },
+  {
+   "file": "tests/trace/b48/l5-binding.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "c7cf00036bcfcf1ffa901e56bd4baf683f9c4d9df5a9a944f1a6e1070d495c9a"
+  },
+  {
+   "file": "tests/trace/b48/l5-cargo-gates.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "344078fe9a6667def28290668f679068019f4f8bd3dd969ef7976f25a536250c"
+  },
+  {
+   "file": "tests/trace/b48/l5-cargo-mission.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "a25fe7986b66caf6865d76dbce1ee30dbaa2eec79aff7e4d2892dbbdc3607fa2"
+  },
+  {
+   "file": "tests/trace/b48/l5-consolidation.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "746a0c409ca0ae26899046359e711cefdd963d382942eec61d4e8155ebb9007c"
+  },
+  {
+   "file": "tests/trace/b48/l5-gates-retained.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "e59915979f57ebcdefb7e0b24249a8d5241a84bb01b68c0b733b63508d5bd3b5"
+  },
+  {
+   "file": "tests/trace/b48/l5-installed-native-state.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "aefd9b9d085e4370af6cd1cc3c737979359b682c35fb91fa5d5561d17f68cc02"
+  },
+  {
+   "file": "tests/trace/b48/l5-installed-native-use.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "842226026a133e1aa3536cf6ff812f67bfe94d4728717f8445d71b1b6153ae99"
+  },
+  {
+   "file": "tests/trace/b48/l5-journeys.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "7cd6e4e18926e4def5eec3d113527b4ce75f8b704dad4f9f14bf465308cae8fc"
+  },
+  {
+   "file": "tests/trace/b48/l5-lean-candidates.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "2382324b54df68d3a9fe497e2efd66340695f54165cd51c33d1580d0c2cca227"
+  },
+  {
+   "file": "tests/trace/b48/l5-native-ab.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "616aca6d9f4fe879bfb20eed337cb81828f7b51976187e81c8e6e3f3d13f8b98"
+  },
+  {
+   "file": "tests/trace/b48/l5-native-delivery.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "aaac886725bf057f681652a9c647825119ae543c6ee43c2b68dc1ee7859aa386"
+  },
+  {
+   "file": "tests/trace/b48/l5-native-platforms.test.js",
+   "passed": 5,
+   "failed": 0,
+   "sha256": "efc2564d02f5c6751a9af46a04847f36cb55034c7b79504a4f33dad806ad5c8f"
+  },
+  {
+   "file": "tests/trace/b48/l5-recovery.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "532361890773574e9e627ee9dc6eb8b2ae328e773e4a31825f13f5062f0fc2ed"
+  },
+  {
+   "file": "tests/trace/b48/l5-removals.test.js",
+   "passed": 6,
+   "failed": 0,
+   "sha256": "beb2016d5548e854be97b516ff248468678a1029f92e13bf397fd10145c2ac0e"
+  },
+  {
+   "file": "tests/trace/b48/l5-small-change.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "1e26704f40ce41deebad974f27dc33f7e80df33a93b2038f12c5911d2f5451d6"
+  },
+  {
+   "file": "tests/trace/b48/l5-suite-ab.test.js",
+   "passed": 5,
+   "failed": 0,
+   "sha256": "df6be7b089f317593248112a9a5b3d95f0cfa48a1042966fc1d717a9fcc0282e"
+  },
+  {
+   "file": "tests/trace/b48/l5-update-native.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "5e5127dec9312cd88d6ef141ae043a6396f0aaaab77ffcc5f5e1a9bcdb9cda7c"
+  },
+  {
+   "file": "tests/trace/b48/l5-update-recover.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "b25762e936941aefda3a713e7f4a8098dce55e6b63963e4066f8d8e2b3425362"
+  },
+  {
+   "file": "tests/trace/b48/l5-update-retire.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "1bbf546b78a6fe7039e995df6e05f8840f04e0a171919031637de34d220fae8c"
+  },
+  {
+   "file": "tests/trace/b48/l7-impact-report.test.js",
+   "passed": 3,
+   "failed": 0,
+   "sha256": "7396f21a4ef18e3423f630acc45a6309cf1844caf69f8dc29b78a78b0247601a"
+  },
+  {
+   "file": "tests/trace/b48/l7-installed-four-cases.test.js",
+   "passed": 16,
+   "failed": 0,
+   "sha256": "bfc2c7735f9281bbd2e29c173a5aa77c737ad0e4727e7890021ec5f71de6229b"
+  },
+  {
+   "file": "tests/trace/b48/l7-installed-guard.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "669655d7fc698c0760b07a938e0a3a5d43d72f667ed5ebec5ffa2d0d0c08fc40"
+  },
+  {
+   "file": "tests/trace/b48/l7-installed-hosts.test.js",
+   "passed": 18,
+   "failed": 0,
+   "sha256": "0ee4910276f9454398b5cead8dee02bbc59556b54533e990770286672feedfef"
+  },
+  {
+   "file": "tests/trace/b48/l7-installed-language.test.js",
+   "passed": 17,
+   "failed": 0,
+   "sha256": "178eea0341eb2d085706778f9c8402ac50ae3a08de6811eac9714cb5e55595e5"
+  },
+  {
+   "file": "tests/trace/b48/l7-installed-owner.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "841bee3cc513d0b2305b220a81e0da805121c6204a990d1d33487e3f60a6d31a"
+  },
+  {
+   "file": "tests/trace/b48/l7-installed-permission-wait.test.js",
+   "passed": 6,
+   "failed": 0,
+   "sha256": "17b9597cb7192b6f0295b3cd55efa03f39807c86468defda56f4a887c58c22b9"
+  },
+  {
+   "file": "tests/trace/b48/l7-installed-recommend.test.js",
+   "passed": 12,
+   "failed": 0,
+   "sha256": "0caf5123a872104530316e946374e1a93fdb8d0b881c5ccde5a7084d53f6b9d4"
+  },
+  {
+   "file": "tests/trace/b48/l7-installed-review-journey.test.js",
+   "passed": 13,
+   "failed": 0,
+   "sha256": "dc7e67c609577798d74973a8d27fc674275be456ed9522821bbd1d99498317bd"
+  },
+  {
+   "file": "tests/trace/b48/l7-installed-scanfix.test.js",
+   "passed": 8,
+   "failed": 0,
+   "sha256": "98edf8df5d464c746113b9e20505d25a4a61bd6b030193414f4f913b4fbe8540"
+  },
+  {
+   "file": "tests/trace/b48/l7-installed-stop-journey.test.js",
+   "passed": 11,
+   "failed": 0,
+   "sha256": "c584fa9b4624d4fbd4990ed644be5af8a2e923b34b81db25a3433de62e7f80ed"
+  },
+  {
+   "file": "tests/trace/b48/l7-installed-verify-journey.test.js",
+   "passed": 14,
+   "failed": 0,
+   "sha256": "5a516acc6799e8695ceff9f48ba6f22bd095d5dcde7a0e43e275ec115b38fabc"
+  },
+  {
+   "file": "tests/trace/b48/l7-release-provenance.test.js",
+   "passed": 7,
+   "failed": 0,
+   "sha256": "a8f881caf7f75efc7c75ed7ca361e7d5dc6cd08be3583c48933b56b09be55f2c"
+  },
+  {
+   "file": "tests/trace/b48/l7-review-live.test.js",
+   "passed": 4,
+   "failed": 0,
+   "sha256": "48abfe07b58edbe31f92b14c0f43334ed1b98ddb0d26e6af1077578e31f1c2da"
+  },
+  {
+   "file": "tests/trace/b48/l7-review-rest.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "3d1d2f20d8825318f683543f143cb7b2e3316912f6b74d63e1e5bed79b4a87cf"
+  },
+  {
+   "file": "tests/trace/b48/l7-review-slice.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "5ba73cd0c57b71718498cc464f7ebed38860ef09ba595fc2c64b504c75d038c0"
+  },
+  {
+   "file": "tests/trace/b48/l7-stop-slice.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "56efefd2a47bf36ead3b229a54e472d7ceb0ff5ffde72db1205efcf35a1cc409"
+  }
+ ]
+}

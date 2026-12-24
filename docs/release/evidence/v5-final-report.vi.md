@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9722 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9812 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -82,6 +82,7 @@ Trong 10000 điều kiện có 9722 điều kiện đạt và 80 điều kiện 
 - Muốn phát hành phải có sự cho phép của chủ dự án đúng phiên bản, đúng kênh và đúng bản; thiếu gì thì lời từ chối nêu rõ.
 - Thiếu khóa đăng nhập npm thì bước phát hành vẫn để mở và được nêu đúng là điều đang chặn.
 - STOP được thực thi trên cả Claude Code, Codex và omp; giới hạn riêng của từng nơi được ghi rõ.
+- Chữ "stop" nằm trong nội dung công việc không còn chặn nhầm, còn những gì 5.2.83 từ chối đúng thì vẫn bị từ chối.
 - Mã nguồn `template_project/.claude/hooks/owner-stop-gate.mjs`, được gọi từ `template_project/.claude/settings.json` qua hook chạy trước mỗi công cụ của phiên.
 - Giữ nguyên (nội dung của chủ dự án): Một phiên không thể đóng công việc của phiên khác.
 - Giữ nguyên (tương thích): Hành vi khi hook dừng được gọi lại giữ như bản trước.
@@ -92,6 +93,7 @@ Trong 10000 điều kiện có 9722 điều kiện đạt và 80 điều kiện 
 
 - Lần kiểm tra cuối ghi lại lệnh, thư mục, bộ công cụ và mã thoát thật; một bước hỏng thì từ chối và nêu tên bước.
 - Mã nguồn, gói đóng và gói trên npm được đọc riêng thành ba kết quả, rồi mới đối chiếu với máy cài thật.
+- Mỗi yêu cầu được báo là đạt đều nối tới đúng lần kiểm tra đã chứng minh nó; mục chưa đạt được liệt kê riêng.
 - Trên bản cài, công việc chỉ được đóng khi mọi kết quả mong đợi viết trong yêu cầu đã được quan sát.
 - Mã nguồn `template_project/.claude/ukit/runtime/mission/closure.mjs`, được gọi từ `src/cli/commands/mission.js` qua `ukit mission close-check`.
 - Giữ nguyên (nội dung của chủ dự án): Thay đổi nằm trong phạm vi được giao, việc khác của chủ dự án không bị đụng tới.
@@ -128,6 +130,7 @@ Trong 10000 điều kiện có 9722 điều kiện đạt và 80 điều kiện 
 - Trong lúc chờ quyền cho một bước, các phần việc khác vẫn chạy dưới cùng một Goal và thời gian chờ được ghi lại.
 - Mức hỗ trợ của từng công cụ nêu đúng cái đã quan sát, ở chế độ nào và dưới chính sách nào.
 - Số câu hỏi thường lệ được đếm trên cùng một kịch bản trước và sau; kết quả công việc như nhau.
+- Bốn trường hợp A06, A07, A08 và A25 chạy trên bản cài, kỳ vọng được ghi trước bước đầu tiên.
 
 ### V5-15 Tốc độ và phạm vi
 
@@ -161,6 +164,7 @@ Trong 10000 điều kiện có 9722 điều kiện đạt và 80 điều kiện 
 - Phạm vi công việc cần thiết được khôi phục đúng sau khi nén ngữ cảnh.
 - Ghi nhớ hợp lệ còn dùng được sau khi chuyển dữ liệu từ bản cũ.
 - Phần giải thích nêu được vì sao một mục được chọn mà không lộ nội dung nhạy cảm.
+- Kết luận "sẵn sàng" chỉ có khi mọi yêu cầu về ghi nhớ có lần chạy đạt trên file hiện tại.
 
 ### V5-18 Tìm và sửa mã nguồn
 
@@ -173,6 +177,7 @@ Trong 10000 điều kiện có 9722 điều kiện đạt và 80 điều kiện 
 - Chương trình native đã cài ghi ra chỉ mục giống hệt JavaScript; mức lợi và chỗ không có lợi được nêu riêng.
 - Khi vá lỗi giữa chừng, thay đổi không liên quan của người dùng không bị mất.
 - Sau khi cập nhật, lệnh bình thường tìm được cái mà bản trước không tìm được.
+- Tra cứu, từ chối kết quả cũ, sửa đúng phạm vi và làm mới chỉ mục chạy nối tiếp trên một mục tiêu thật.
 - Giữ nguyên (nội dung của chủ dự án): Thay đổi của người dùng nằm ngoài đoạn được phép sửa vẫn giữ nguyên từng byte.
 - Giữ nguyên (tương thích): Kiểu xuống dòng và BOM của file được giữ khi sửa một phần.
 - Giữ nguyên (quyền): Phiên đã STOP không sửa file, chạy lệnh hay phát hành được.
@@ -189,6 +194,7 @@ Trong 10000 điều kiện có 9722 điều kiện đạt và 80 điều kiện 
 - Nhật ký của phiên giữ dưới mức trần nhờ xoay vòng, và kết quả công việc vẫn được giữ khi nơi lưu không ghi được.
 - Chẩn đoán phân biệt được đang dừng, bị chặn và sẵn sàng; lệnh xem không thêm sự kiện vào việc đã STOP.
 - Một lệnh hỗ trợ nêu đúng thao tác bị kẹt, vì sao tính là kẹt và bước an toàn tiếp theo.
+- Kết quả của hook như nhau khi việc ghi nhật ký bật, hỏng hoặc bị chậm; con số chưa biết để là chưa biết.
 - Mã nguồn `src/core/observability/support/projector.js`, được gọi từ `src/cli/commands/telemetry.js` qua `ukit telemetry`.
 - Giữ nguyên (nội dung của chủ dự án): Thay đổi nằm trong phạm vi được giao, việc khác của chủ dự án không bị đụng tới.
 - Giữ nguyên (tương thích): Dấu nhận diện riêng của từng agent được giữ tách biệt.
@@ -206,7 +212,7 @@ Trong 10000 điều kiện có 9722 điều kiện đạt và 80 điều kiện 
 
 ## Đã kiểm chứng
 
-- Chưa có lượt chạy chung cho các ca test được dẫn.
+- 211 file test được dẫn trong báo cáo đã chạy: 2523 ca đạt, 0 ca hỏng, trên darwin arm64, Node v22.22.1.
 
 Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 
@@ -295,22 +301,16 @@ Giới hạn và phần chưa đo:
 ## Cần làm thêm
 
 - Chờ chủ dự án chọn: Thư mục `.ukit/storage/mission-backup` trong kho UKit là bản sao cũ khoảng 4 GB, không chương trình nào còn đọc. UKit giữ nguyên; xóa hay không là lựa chọn của chủ dự án.
-- Còn 198 điều kiện chưa đủ bằng chứng.
+- Còn 108 điều kiện chưa đủ bằng chứng.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421.
-- V5-07: chưa kết luận được câu "Sol tìm ra yêu cầu trong phụ lục mà bộ test xanh vẫn bỏ sót; bản không đổi thì không bị soát lại." vì còn điều kiện mở: 422, 224.
-- V5-09: chưa kết luận được câu "Chữ "stop" nằm trong nội dung công việc không còn chặn nhầm, còn những gì 5.2.83 từ chối đúng thì vẫn bị từ chối." vì còn điều kiện mở: 422.
-- V5-10: chưa kết luận được câu "Mỗi yêu cầu được báo là đạt đều nối tới đúng lần kiểm tra đã chứng minh nó; mục chưa đạt được liệt kê riêng." vì còn điều kiện mở: 407.
+- V5-07: chưa kết luận được câu "Sol tìm ra yêu cầu trong phụ lục mà bộ test xanh vẫn bỏ sót; bản không đổi thì không bị soát lại." vì còn điều kiện mở: 224.
 - V5-11: chưa kết luận được câu "Sau khi cập nhật chỉ còn một bộ chạy đang hoạt động và chương trình native đúng với hệ máy." vì còn điều kiện mở: 324.
 - V5-11: chưa kết luận được câu "Bản đã phát hành có lần kiểm tra đạt và phê duyệt độc lập trên đúng những byte đó." vì còn điều kiện mở: 167.
-- V5-11: chưa kết luận được câu "Đã đóng gói, đã gửi, đã có trên npm và dùng được là bốn trạng thái riêng, thiếu cái nào thì nêu cái đó." vì còn điều kiện mở: 429, 222, 225.
+- V5-11: chưa kết luận được câu "Đã đóng gói, đã gửi, đã có trên npm và dùng được là bốn trạng thái riêng, thiếu cái nào thì nêu cái đó." vì còn điều kiện mở: 429, 222.
 - V5-13: chưa kết luận được câu "Bộ test đầy đủ chạy theo lượt với mỗi file nằm trong đúng một lượt, nên giảm tài nguyên mà không mất ca nào." vì còn điều kiện mở: 341, 349, 354, 360.
 - V5-13: chưa kết luận được câu "Bản native được đo trên máy cài thật với đầu vào thường và đầu vào khó, kết quả giống bản JavaScript." vì còn điều kiện mở: 174.
 - V5-13: chưa kết luận được câu "Phép so sánh bộ test có kỳ vọng ghi trước khi đo; cùng file, cùng ca, cùng kết quả ở mọi lượt." vì còn điều kiện mở: 202.
-- V5-13: chưa kết luận được câu "Module ít dùng nhưng còn nơi gọi và ca test cũ duy nhất đều được giữ; bỏ đi một ca như vậy thì bị nêu tên." vì còn điều kiện mở: 421, 426, 427, 225, 227.
-- V5-14: chưa kết luận được câu "Bốn trường hợp A06, A07, A08 và A25 chạy trên bản cài, kỳ vọng được ghi trước bước đầu tiên." vì còn điều kiện mở: 227.
-- V5-15: chưa kết luận được câu "Việc không được đóng khi chỉ còn thiếu một yêu cầu trong phụ lục, và lời từ chối nêu đúng yêu cầu đó." vì còn điều kiện mở: 421, 227.
+- V5-13: chưa kết luận được câu "Module ít dùng nhưng còn nơi gọi và ca test cũ duy nhất đều được giữ; bỏ đi một ca như vậy thì bị nêu tên." vì còn điều kiện mở: 421, 426, 427, 225.
+- V5-15: chưa kết luận được câu "Việc không được đóng khi chỉ còn thiếu một yêu cầu trong phụ lục, và lời từ chối nêu đúng yêu cầu đó." vì còn điều kiện mở: 421.
 - V5-16: chưa kết luận được câu "Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên." vì còn điều kiện mở: 405.
 - V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 425, 426, 227.
-- V5-17: chưa kết luận được câu "Kết luận "sẵn sàng" chỉ có khi mọi yêu cầu về ghi nhớ có lần chạy đạt trên file hiện tại." vì còn điều kiện mở: 427, 227.
-- V5-18: chưa kết luận được câu "Tra cứu, từ chối kết quả cũ, sửa đúng phạm vi và làm mới chỉ mục chạy nối tiếp trên một mục tiêu thật." vì còn điều kiện mở: 226.
-- V5-19: chưa kết luận được câu "Kết quả của hook như nhau khi việc ghi nhật ký bật, hỏng hoặc bị chậm; con số chưa biết để là chưa biết." vì còn điều kiện mở: 226.
