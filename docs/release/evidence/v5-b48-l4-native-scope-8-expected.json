@@ -1,0 +1,12 @@
+{
+ "batch": 48,
+ "lane": 4,
+ "topic": "native-scope, repeated after the index build itself became faster",
+ "writtenAt": "2026-12-24",
+ "writtenBefore": "the capture v5-b48-l4-native-scope-8.json; this file was committed first",
+ "rule": "v5-b48-l4-native-scope-4-expected.json, unchanged: arms, rounds, quiet condition, contract, margin and decision.",
+ "resultBefore": "v5-b48-l4-native-scope-7.json (commit 38803037e, version 5.2.85) MISSED the rule: ratio 0.718 of the JavaScript time where 0.70 was set beforehand. The contract of 0.75 was met in 15 of 15 rounds with an equal index, and no smaller step met it. That result stands for 5.2.85.",
+ "whyAgain": "The shipped code changed: lib/index-core.mjs parses the files while the native program strips comments, where it waited for the answer before, and runs a name pattern only over texts that contain a word the pattern needs. Both arms use the second change; only the native arms gain from the first. The Rust sources and the thread limit are the same.",
+ "knownThen": "One uncounted look on a machine that was not quiet, five rounds, old and new code in turn: native 4441 ms before and 4045 ms after, JavaScript 5608 ms before and 5411 ms after, equal index content.",
+ "final": "The result of this capture is the result for version 5.2.86, whatever it is. If the rule is missed, V5-13:174 stays partial with these numbers. A stop because the machine is not quiet decides nothing and is named in the record of this lane."
+}

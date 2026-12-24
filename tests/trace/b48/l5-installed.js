@@ -17,7 +17,7 @@ export function mkBase(name) { return fs.realpathSync(fs.mkdtempSync(path.join(o
 /** This process's environment without the developer's own host homes, gateway or fault seams. */
 export function hostless() {
   const env = { ...process.env, UKIT_CODEX_PLUGIN: 'off' };
-  for (const k of Object.keys(env)) if (/^(CODEX_HOME|CLAUDE_CONFIG_DIR|CLAUDE_PROJECT_DIR|ANTHROPIC_.*|UKIT_TEST_FAULT_AT|UKIT_DECISION_.*)$/.test(k)) delete env[k];
+  for (const k of Object.keys(env)) if (/^(CODEX_HOME|CLAUDE_CONFIG_DIR|CLAUDE_PROJECT_DIR|ANTHROPIC_.*|UKIT_TEST_FAULT_AT|UKIT_TEST_TMPDIR|UKIT_BATCH_EVENTS|UKIT_UVE_COV_DIR|NODE_COMPILE_CACHE|UKIT_DECISION_.*)$/.test(k)) delete env[k];
   return env;
 }
 

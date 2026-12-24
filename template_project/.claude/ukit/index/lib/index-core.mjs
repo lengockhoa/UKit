@@ -552,7 +552,14 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   // by INDEX_PARSE_BATCH_SIZE and the caller's signal is re-checked before
   // every new file, so an abort stops the phase with queued files unread.
   // Results come back in filesToParse order, matching the previous batch loop.
-  const nativeStrips = await prepareNativeStrips(absoluteRoot, filesToParse, codeFiles);
+  // The native program strips comments beside this phase: a file read before the answer is there keeps its text until then.
+  let nativeStrips = null;
+  const stripping = prepareNativeStrips(absoluteRoot, filesToParse, codeFiles, signal).then((strips) => { nativeStrips = strips; });
+  const importsOf = (filePath, content, scriptContent) => [
+    ...extractImports(filePath, scriptContent, nativeStrips.get(filePath) ?? null),
+    ...extractSupplementalImports(filePath, content),
+    ...extractPolyglotImports(filePath, content),
+  ];
   const parsedFiles = await mapLimit(filesToParse, INDEX_PARSE_BATCH_SIZE, async (filePath) => {
     try {
       const absolutePath = path.join(absoluteRoot, filePath);
@@ -561,11 +568,8 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
       return {
         filePath,
         symbols: extractSymbols(filePath, scriptContent),
-        imports: [
-          ...extractImports(filePath, scriptContent, nativeStrips.get(filePath) ?? null),
-          ...extractSupplementalImports(filePath, content),
-          ...extractPolyglotImports(filePath, content),
-        ],
+        imports: nativeStrips ? importsOf(filePath, content, scriptContent) : null,
+        waiting: nativeStrips ? null : [content, scriptContent],
         calls: extractFunctionCalls(filePath, scriptContent),
         facts: factsOf(filePath, content),
       };
@@ -573,6 +577,11 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
       return null;
     }
   }, signal, 'parse');
+  await stripping;
+  parsedFiles.forEach((parsed, i) => {
+    if (!parsed?.waiting) return;
+    try { parsed.imports = importsOf(parsed.filePath, ...parsed.waiting); parsed.waiting = null; } catch { parsedFiles[i] = null; }
+  });
 
   recordFacts(codeFiles, previousCodeMetaByPath, filesToParse, parsedFiles);
   for (const parsedFile of parsedFiles) {
@@ -3536,30 +3545,35 @@ export function extractSymbols(filePath, content) {
       }
     }
   } else {
-    addMatches(/export\s+(?:declare\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)/g, 'function');
-    addMatches(/export\s+(?:(?:abstract|declare)\s+)*class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'class');
-    for (const decl of findParenArrowDeclarations(content)) {
-    addSymbol(decl.name, 'callable', decl.index);
-  }
-    addMatches(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?[A-Za-z_$][A-Za-z0-9_$]*\s*=>/g, 'callable');
-    addMatches(/export\s+default\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-function');
-    addMatches(/export\s+default\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
-    addMatches(/export\s+default\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:;|\n|$)/g, 'default-reference');
-    addMatches(/defineOptions\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
-    addMatches(/defineComponent\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
-    addMatches(/export\s+default\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
+    // A pattern runs only where a word it cannot match without is in the text: looking for the word costs far less.
+    const has = (...words) => words.some((word) => content.includes(word));
+    const [hasFunction, hasClass, hasExport] = ['function', 'class', 'export'].map((word) => has(word));
+    const hasDefault = hasExport && has('default');
+    const hasGlobal = has('window', 'global');
+    if (hasExport && hasFunction) addMatches(/export\s+(?:declare\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)/g, 'function');
+    if (hasExport && hasClass) addMatches(/export\s+(?:(?:abstract|declare)\s+)*class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'class');
+    if (has('=>')) {
+      for (const decl of findParenArrowDeclarations(content)) addSymbol(decl.name, 'callable', decl.index);
+      addMatches(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?[A-Za-z_$][A-Za-z0-9_$]*\s*=>/g, 'callable');
+    }
+    if (hasDefault && hasFunction) addMatches(/export\s+default\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-function');
+    if (hasDefault && hasClass) addMatches(/export\s+default\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
+    if (hasDefault) addMatches(/export\s+default\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:;|\n|$)/g, 'default-reference');
+    if (has('defineOptions(')) addMatches(/defineOptions\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
+    if (has('defineComponent(')) addMatches(/defineComponent\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
+    if (hasDefault) addMatches(/export\s+default\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
 
     // Unexported declarations (3.5.4). Line-anchored, so `export function` / `export class`
     // (indexed above as exported) never double-count. Local types rank below exported ones.
-    addMatches(/^[ \t]*(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*[(<]/gm, 'local-function');
-    addMatches(/^[ \t]*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?function\b/gm, 'callable');
-    addMatches(/^[ \t]*(?:abstract\s+)?class\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'local-class');
+    if (hasFunction) addMatches(/^[ \t]*(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*[(<]/gm, 'local-function');
+    if (hasFunction) addMatches(/^[ \t]*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?function\b/gm, 'callable');
+    if (hasClass) addMatches(/^[ \t]*(?:abstract\s+)?class\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'local-class');
     if (/\.(?:ts|tsx|mts|cts|vue|svelte)$/.test(filePath)) {
       addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?(?:const\s+)?(?:interface|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'type');
       addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?type\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^=\n]*>)?\s*=/gm, 'type');
     }
     // Class methods: indented `name(args) {` lines inside a balanced class body.
-    for (const classMatch of content.matchAll(/(?:^|[^\w$.])class\s+([A-Za-z_$][A-Za-z0-9_$]*)(?:\s+extends\s+[\w$.]+(?:\([^)]*\))?)?\s*\{/g)) {
+    for (const classMatch of !hasClass ? [] : content.matchAll(/(?:^|[^\w$.])class\s+([A-Za-z_$][A-Za-z0-9_$]*)(?:\s+extends\s+[\w$.]+(?:\([^)]*\))?)?\s*\{/g)) {
       const bodyStart = classMatch.index + classMatch[0].length;
       const classBody = sliceBalancedBlock(content, bodyStart);
       if (!classBody) {
@@ -3576,17 +3590,17 @@ export function extractSymbols(filePath, content) {
 
     // Global-registered frontend functions: reachable from anywhere without an
     // import edge, so impact analysis must treat them as verified dependencies.
-    addMatches(/\b(?:window|globalThis|global)\s*\.\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*=/g, 'global');
-    addMatches(/\b(?:window|globalThis|global)\s*\[\s*['"]([^'"]+)['"]\s*\]\s*=/g, 'global');
-    addMatches(/\b(?:app|vueApp)\s*\.\s*config\s*\.\s*globalProperties\s*\.\s*(\$?[A-Za-z_$][A-Za-z0-9_$]*)\s*=/g, 'global');
-    addMatches(/\bVue\s*\.\s*prototype\s*\.\s*(\$?[A-Za-z_$][A-Za-z0-9_$]*)\s*=/g, 'global');
-    addMatches(/\b(?:app|vueApp)\s*\.\s*provide\s*\(\s*['"]([^'"]+)['"]/g, 'global');
-    addMatches(/\b(?:Vue|app|vueApp)\s*\.\s*component\s*\(\s*['"]([^'"]+)['"]/g, 'global');
+    if (hasGlobal) addMatches(/\b(?:window|globalThis|global)\s*\.\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*=/g, 'global');
+    if (hasGlobal) addMatches(/\b(?:window|globalThis|global)\s*\[\s*['"]([^'"]+)['"]\s*\]\s*=/g, 'global');
+    if (has('globalProperties')) addMatches(/\b(?:app|vueApp)\s*\.\s*config\s*\.\s*globalProperties\s*\.\s*(\$?[A-Za-z_$][A-Za-z0-9_$]*)\s*=/g, 'global');
+    if (has('Vue') && has('prototype')) addMatches(/\bVue\s*\.\s*prototype\s*\.\s*(\$?[A-Za-z_$][A-Za-z0-9_$]*)\s*=/g, 'global');
+    if (has('provide')) addMatches(/\b(?:app|vueApp)\s*\.\s*provide\s*\(\s*['"]([^'"]+)['"]/g, 'global');
+    if (has('component')) addMatches(/\b(?:Vue|app|vueApp)\s*\.\s*component\s*\(\s*['"]([^'"]+)['"]/g, 'global');
 
     // Vue options-API methods: `methods: { submit() {...}, validate: () => ... }`.
     // Names inside the balanced `methods` block only — body-level matches keep
     // their real file line through the absolute-index offset.
-    for (const methodsMatch of content.matchAll(/\bmethods\s*:\s*\{/g)) {
+    for (const methodsMatch of !has('methods') ? [] : content.matchAll(/\bmethods\s*:\s*\{/g)) {
       const methodsBody = sliceBalancedBlock(content, methodsMatch.index + methodsMatch[0].length);
       if (!methodsBody) {
         continue;
@@ -3600,11 +3614,11 @@ export function extractSymbols(filePath, content) {
       }
     }
 
-    if (/\bexport\s+default\b/.test(content)) {
+    if (hasDefault && /\bexport\s+default\b/.test(content)) {
       addSymbol('default', 'default-export');
     }
 
-    for (const match of content.matchAll(/export\s*\{([^}]+)\}(\s*from\b)?/g)) {
+    for (const match of !hasExport ? [] : content.matchAll(/export\s*\{([^}]+)\}(\s*from\b)?/g)) {
       for (const part of (match[1] ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
         const parsed = part.match(/^([A-Za-z_$][A-Za-z0-9_$]*)(?:\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*))?$/);
         if (!parsed) continue;
@@ -3818,12 +3832,12 @@ function isRegexLiteralStart(prefix) {
 // extractScriptContent first (different input) and stay on the JS path, as does
 // any file native does not answer for.
 const NATIVE_STRIP_MAX_BYTES = 8 * 1024 * 1024;
-async function prepareNativeStrips(absoluteRoot, filePaths, records) {
+async function prepareNativeStrips(absoluteRoot, filePaths, records, signal = null) {
   const plain = filePaths.filter((filePath) => !/\.(?:vue|svelte)$/.test(filePath));
   const wanted = new Set(plain);
   const bytes = records.reduce((sum, file) => sum + (wanted.has(file.filePath) ? file.size : 0), 0);
   if (!chooseNativeForSize('strip', { files: plain.length, bytes }).native) return new Map();
-  return (await nativeStripFiles(absoluteRoot, plain, { maxBytes: NATIVE_STRIP_MAX_BYTES })) ?? new Map();
+  return (await nativeStripFiles(absoluteRoot, plain, { maxBytes: NATIVE_STRIP_MAX_BYTES, signal })) ?? new Map();
 }
 
 /** One native hash request when the batch is large enough to pay for it; null = the caller hashes in JS. */
@@ -3841,19 +3855,20 @@ async function countMentionsInBatch(root, testPaths, names, options, records) {
 export function extractImports(filePath, content, preStripped = null) {
   const out = [];
   const stripped = preStripped ?? stripCommentsStringAware(content);
-  for (const match of stripped.matchAll(/(?:^|[;\n])[^\S\n]*import\s*(?:[^'";]+?\s*from\s*)?['"]([^'"]+)['"]/g)) {
+  const [hasImport, hasRequire, hasExport] = ['import', 'require', 'export'].map((word) => stripped.includes(word));
+  for (const match of !hasImport ? [] : stripped.matchAll(/(?:^|[;\n])[^\S\n]*import\s*(?:[^'";]+?\s*from\s*)?['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 'import' });
   }
-  for (const match of stripped.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+  for (const match of !hasImport ? [] : stripped.matchAll(/import\(\s*['"]([^'"]+)['"]\s*\)/g)) {
     out.push({ from: filePath, to: match[1], kind: 'dynamic-import' });
   }
-  for (const match of stripped.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+  for (const match of !hasRequire ? [] : stripped.matchAll(/require\(\s*['"]([^'"]+)['"]\s*\)/g)) {
     out.push({ from: filePath, to: match[1], kind: 'require' });
   }
-  for (const match of stripped.matchAll(/(?:^|[;\n])[^\S\n]*export\s+(?:type\s+)?\{[^}]+\}\s*from\s*['"]([^'"]+)['"]/g)) {
+  for (const match of !hasExport ? [] : stripped.matchAll(/(?:^|[;\n])[^\S\n]*export\s+(?:type\s+)?\{[^}]+\}\s*from\s*['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 're-export' });
   }
-  for (const match of stripped.matchAll(/(?:^|[;\n])[^\S\n]*export\s+\*(?:\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*)?\s*from\s*['"]([^'"]+)['"]/g)) {
+  for (const match of !hasExport ? [] : stripped.matchAll(/(?:^|[;\n])[^\S\n]*export\s+\*(?:\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*)?\s*from\s*['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 're-export-all' });
   }
   return out;
@@ -3874,12 +3889,14 @@ function extractSupplementalImports(filePath, content) {
 
 function extractFunctionBlocks(content) {
   const blocks = [];
+  // As in extractSymbols: no pattern runs over a text that lacks a word it needs.
+  const [hasFunction, hasArrow, hasExport] = ['function', '=>', 'export'].map((word) => content.includes(word));
 
-  for (const match of content.matchAll(/export\s+(async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
+  for (const match of !(hasExport && hasFunction) ? [] : content.matchAll(/export\s+(async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
     blocks.push({ symbol: match[2], exported: true, bodyStart: match.index + match[0].length });
   }
 
-  for (const match of content.matchAll(/function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
+  for (const match of !hasFunction ? [] : content.matchAll(/function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
     const prefix = content.slice(Math.max(0, match.index - 16), match.index);
     if (/export\s+$/.test(prefix)) {
       continue;
@@ -3887,11 +3904,11 @@ function extractFunctionBlocks(content) {
     blocks.push({ symbol: match[1], exported: false, bodyStart: match.index + match[0].length });
   }
 
-  for (const match of content.matchAll(/export\s+const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>\s*\{/g)) {
+  for (const match of !(hasExport && hasArrow) ? [] : content.matchAll(/export\s+const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>\s*\{/g)) {
     blocks.push({ symbol: match[1], exported: true, bodyStart: match.index + match[0].length });
   }
 
-  for (const match of content.matchAll(/const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>\s*\{/g)) {
+  for (const match of !hasArrow ? [] : content.matchAll(/const\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][A-Za-z0-9_$]*)\s*=>\s*\{/g)) {
     const prefix = content.slice(Math.max(0, match.index - 16), match.index);
     if (/export\s+$/.test(prefix)) {
       continue;

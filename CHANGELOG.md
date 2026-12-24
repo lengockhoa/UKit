@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 5.2.86 - 2026-12-24
+
+The first npm version with the changes of 5.2.85, which is on GitHub only.
+
+### Verification engine
+- **Building the code index takes less time**: the native engine prepares the import scan while the rest of each file is read, and a file is searched only for kinds of names whose key word it contains. The index holds the same content.
+
 ## 5.2.85 - 2026-12-24
 
 ### Security
