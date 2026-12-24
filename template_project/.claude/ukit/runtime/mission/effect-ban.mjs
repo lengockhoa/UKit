@@ -71,7 +71,7 @@ const QUOTES_NEXT = /(?<![\p{L}])(?:commands?|logs?|output|errors?|says?|said|me
 const ONLY_LIST = new RegExp(String.raw`^${LIST}$`, 'u');
 const POLITE_RE = new RegExp(String.raw`(?<![\p{L}])(?:${POLITE})(?![\p{L}])`, 'u');
 // "publish when I say so" still waits; a question about the effect ("commit chưa") asks for nothing.
-const WAITS = /(?<![\p{L}])(?:when|once|after|until|unless|if)\s+(?:i|we)(?![\p{L}])|(?<![\p{L}])(?:khi|chờ|đợi|sau\s+khi)(?:\s+nào)?\s+(?:anh|tôi|mình)(?![\p{L}])/u;
+const WAITS = /(?<![\p{L}])(?:when|once|after|until|unless|if)\s+(?:i|we)(?![\p{L}])|(?<![\p{L}])(?:khi|chờ|đợi|sau\s+khi)(?:\s+nào)?\s+(?:anh|chị|tôi|mình)(?![\p{L}])/u;
 // The owner looks first: "I will review it, then push", "wait for my ok then push", "để anh xem rồi push". Nothing said after
 // that in the same breath is an order yet. Waiting for the tests or the build is no such wait.
 const HOLDS = new RegExp([
@@ -80,8 +80,12 @@ const HOLDS = new RegExp([
   String.raw`(?<![\p{L}])(?:chờ|đợi)(?![\p{L}])(?!\s+(?:cho\s+)?(?:(?:các|bộ|cái|chạy)\s+)*(?:tests?|ci|builds?|checks?|suite|nó|job|xong|xanh|pass))`,
   String.raw`(?<![\p{L}])(?:i(?:'ll|'m|'d|'ve)?|we(?:'ll)?|let\s+me|me)\s+(?!(?:approve|confirm)(?![\p{L}]))(?:(?!you(?![\p{L}]))[\p{L}']+\s+){0,4}?(?:review|check|test|look|see|read|verify|approve|confirm|try|think|decide|inspect|examine|go\s+(?:over|through))(?:ing)?(?![\p{L}])`,
   String.raw`(?<![\p{L}])(?:my|owner(?:'s)?)\s+(?:[\p{L}]+\s+)?(?:review|approval|ok|okay|confirmation|check|go-ahead|sign-?off|word)(?![\p{L}])`,
-  String.raw`(?<![\p{L}])(?:anh|tôi|mình)\s+(?:(?:(?:sẽ|cần|phải|muốn|còn|đang|tự|chưa|lại)\s+){0,3}(?:xem|coi|test|kiểm\s+tra|review|check|đọc|thử|suy\s+nghĩ)|(?:(?:sẽ|cần|phải|muốn|còn|đang|tự|chưa)\s+){1,3}(?:duyệt|xác\s+nhận|đồng\s+ý|quyết\s+định))(?![\p{L}])(?!(?:\s+xong)?\s+rồi(?![\p{L}]))`,
+  String.raw`(?<![\p{L}])(?:anh|chị|tôi|mình)\s+(?:(?:(?:sẽ|cần|phải|muốn|còn|đang|tự|chưa|lại)\s+){0,3}(?:xem|coi|test|kiểm\s+tra|review|check|đọc|thử|suy\s+nghĩ)|(?:(?:sẽ|cần|phải|muốn|còn|đang|tự|chưa)\s+){1,3}(?:duyệt|xác\s+nhận|đồng\s+ý|quyết\s+định))(?![\p{L}])(?!(?:\s+xong)?\s+rồi(?![\p{L}]))`,
 ].join('|'), 'u');
+// Already given or finished, unless it is still a condition: "you have my approval, push it", "I see, push it".
+const GIVEN = /(?<![\p{L}])you\s+(?:now\s+)?have\s+my\s+\p{L}+|(?<![\p{L}])my\s+\p{L}+\s+(?:is|was)\s+(?:now\s+)?(?:done|finished|complete|over)(?![\p{L}])|^(?:ok(?:ay)?\s+)?i\s+see$|(?<![\p{L}])i\s+think\s+(?:it|that|this)(?:'s|\s+is|\s+looks)\s+(?:fine|ok|okay|good|ready)(?![\p{L}])/gu;
+const STILL_IF = /(?<![\p{L}])(?:when|once|after|until|till|unless|if|as\s+soon\s+as|before|wait|khi|chờ|đợi)(?![\p{L}])/u;
+const holds = (part) => HOLDS.test(STILL_IF.test(part) ? part : part.replace(GIVEN, ' '));
 const GOES_ON = /^(?:(?:and|và)\s+)?(?:then|after\s+that|afterwards?|rồi|sau\s+đó|xong)(?![\p{L}])/u; // "I will review it first. Then push."
 const ASKS = /(?<![\p{L}])(?:chưa|không|hả|à|sao)$/u;
 // Our own offer: "shall I …", "do you want me to …", "reply ok and I will …", "anh có muốn em …", "… được không".
@@ -125,7 +129,7 @@ function orderedEffects(clause, asks) {
   for (const part of clause.split(/\s*,\s*|\s+(?:and|và|xong)\s+/u).map(tidy).filter(Boolean)) {
     if (WAITS.test(part)) return out;
     const m = !NEGATED.test(part) && !ASKS.test(part) && !ONLY_THE.test(part) && !(other && ONLY_LIST.test(part)) && (GRANTED.exec(part)?.[1] || ORDER.exec(part)?.[2] || (!REPORTS.test(part) && CLOSING.exec(part)?.[1]));
-    if (!m && HOLDS.test(part)) return out;
+    if (!m && holds(part)) return out;
     if (!m) { other ||= NEGATED.test(part) || REPORTS.test(part) || word(ANY).test(part); continue; }
     if (!asks || POLITE_RE.test(part)) out.push(...ordered(m));
   }
@@ -157,8 +161,8 @@ export function standingEffectBans(prompts = []) {
         const asked = title || held ? [] : orderedEffects(clause, asks);
         let end = at + 1; while (but && end < clauses.length && !clauses[end].first) end += 1;
         // "push it, but wait until I approve" is no order yet
-        if (!clauses.slice(at + 1, but ? end : at + 1).some((c) => HOLDS.test(c.text) && !word(ANY).test(c.text))) lift(asked);
-        if (!asked.length && HOLDS.test(clause)) held = true;
+        if (!clauses.slice(at + 1, but ? end : at + 1).some((c) => holds(c.text) && !word(ANY).test(c.text))) lift(asked);
+        if (!asked.length && holds(clause)) held = true;
       }
     }
   }
