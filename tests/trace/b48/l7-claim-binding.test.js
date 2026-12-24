@@ -24,6 +24,11 @@ const OUTCOME = {
     ['close only when every applicable requirement has authentic current proof', ['361', '401', '421']],
     ['and correctly distinguish implementation, package, registry, and consumer evidence.', ['381']],
   ],
+  '11': [
+    ['ship an authorized exact UKit v5 package through npm', ['361', '381', '421']],
+    ['with a restart-safe predecessor update', ['241', '321'], ['tests/trace/b48/l4-update-journey-c.test.js#V5-11:281 V5-11:294 killed while npm replaces the package']],
+    ['and genuine installed-consumer verification.', ['401']],
+  ],
   '13': [
     ['consolidate genuinely duplicate managed behavior,', ['301', '381']],
     ['preserve all distinct supported callers and useful coverage,', ['241', '321', '421']],
@@ -75,7 +80,7 @@ for (const ws of Object.keys(OUTCOME)) {
 const run = () => JSON.parse(readFileSync(`${ROOT}/${RUN}`, 'utf8'));
 
 describe('the outcome of a workstream is bound to its evidence', () => {
-  it('V5-07:442 V5-09:442 V5-10:442 V5-13:442 V5-15:442 V5-16:442 every part of the outcome and every claim lead to a test that passed on the integrated result', () => {
+  it('V5-07:442 V5-09:442 V5-10:442 V5-11:442 V5-13:442 V5-15:442 V5-16:442 every part of the outcome and every claim lead to a test that passed on the integrated result', () => {
     expect(checkRun(ROOT, state)).toEqual([]);
     for (const [ws, parts] of Object.entries(OUTCOME)) expect(unbound(ws, parts, state, run()), ws).toEqual([]);
   });

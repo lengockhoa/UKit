@@ -655,7 +655,7 @@
     "r643": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json",
     "r644": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-16:379 the shipped program gives the recorded answers on Windows, macOS and Linux",
     "r645": "test:tests/trace/b48/l7-delivery-scope.test.js#:462 while related rows are open the slice carries its candidate and its own accepted proof into the release",
-    "r646": "test:tests/trace/b48/l7-claim-binding.test.js#V5-07:442 V5-09:442 V5-10:442 V5-13:442 V5-15:442 V5-16:442 every part of the outcome",
+    "r646": "test:tests/trace/b48/l7-claim-binding.test.js#V5-07:442 V5-09:442 V5-10:442 V5-11:442 V5-13:442 V5-15:442 V5-16:442 every part of the outcome",
     "r647": "test:tests/release/finalReport.test.js#every claim row of the family has a sentence, and a closed one has no open row under it",
     "r648": "test:tests/release/finalReport.test.js#a claim closed by this report rests on a stored run of the unchanged cited files",
     "r649": "doc:docs/release/evidence/v5-final-report.vi.md",
