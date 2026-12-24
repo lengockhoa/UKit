@@ -295,7 +295,7 @@ opens only when the entry for the platform it runs on is open (a record without 
   test-discovery-config) is covered on each platform. **`gate.json` is OPEN on all 5 platforms**, with `superseded: []`. No declaration was needed: the pre-fix misses are no longer
   counted because of the rulesHash change, not because a rule retired them. Detected counts vary by platform, because a mutation counts as detected only when a selected test fails on that platform.
   This proves selection recall on these 24 seeded mutations per platform. The measured time saving is in the next item.
-  Note, 2026-12-23: the selection rules changed after this run, so these comparisons no longer count. The gate is closed until they are recorded again, and every test runs.
+  Note, 2026-12-23: the selection rules changed after this run, so these comparisons no longer count. The gate was closed until they were recorded again on 2026-12-24 (run 51432550376); it is open since then.
 - **Measured run with the gate open** (2026-12-10, `uve-evidence/measured-run-2026-12-10.json`, darwin-arm64, 10 CPUs, one worktree, sequential). Command:
   `test-batches.mjs run --changed --since HEAD~1`. Run 1 makes a one-line comment edit in the leaf module `src/bug/triageBug.js`. It is the first run after the index
   build, so native impact is uncertain and all 1239 runnable files execute (3 cached): 18320 passed, PASS, 1829 s wall, and the native impact checkpoint is committed.

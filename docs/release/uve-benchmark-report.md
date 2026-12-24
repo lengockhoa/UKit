@@ -59,7 +59,7 @@ Protocol đóng băng trước khi score: `docs/release/uve-evidence/benchmark-p
 
 - **Thời gian gần như toàn bộ nằm ở suite.** Index + plan cộng lại chỉ 1.4–2.0 giây. UVE không làm chậm, nhưng cũng không bớt được gì.
 - **Vì sao chạy 1159/1159 file:**
-  - Gate UVE đang đóng: 1 miss đã xác nhận trên win32-x64 đóng gate trên mọi platform. Khi gate đóng, `run --changed` chạy toàn bộ.
+  - Gate UVE lúc đó đang đóng: 1 miss đã xác nhận trên win32-x64 đóng gate trên mọi platform. Khi gate đóng, `run --changed` chạy toàn bộ. (Ghi chú 2026-12-24: gate đã mở trên cả 5 platform sau lần so sánh 51432550376. Các số trong báo cáo này vẫn là số đo lúc gate đóng.)
   - Kể cả khi gate mở, UVE cũng chỉ bỏ được 0–322 file (required 837–1159). Theo lần chạy tham chiếu, thời gian ước tính vẫn khoảng 0.96 lần full suite.
 - **Không bỏ lần nào.** Load của máy (1 phút) ghi theo từng lần. Chỉ lần 01 bắt đầu khi máy rảnh (1.65). Các lần còn lại có agent khác chạy song song, load 4.7–7.3 lúc bắt đầu. Lần 05 và 06 chậm nhất (18.2 và 16.1 phút). Bỏ 2 lần này thì max vẫn 15.4 phút. Lần 01, chạy trên máy rảnh, cũng mất 14.2 phút. Vì vậy kết luận không đổi.
 - **Phát hiện 8/8.**
@@ -159,7 +159,7 @@ ukit install --tools=all
    - Phân loại lại các test "spawns child process" có đầu vào xác định, để chúng được cache.
    - Bớt nhóm "no import path" bằng cách khai báo phụ thuộc cho test fixture.
    - Không file kiểu .md/.sh/settings nào được đi qua conservative-fallback khi đã có map phụ thuộc rõ ràng.
-3. **Mở gate theo đúng quy trình hiện có.** Owner dispatch `uve-shadow.yml` sau khi có flaky policy cho các miss trên Windows. Không reclassify miss bằng tay.
+3. **Mở gate theo đúng quy trình hiện có** (đã xong ngày 2026-12-24). Owner dispatch `uve-shadow.yml` sau khi có flaky policy cho các miss trên Windows. Không reclassify miss bằng tay.
 4. **Holdout độc lập:** cần một bộ nhãn mới do người khác viết trước khi tuyên bố recall cho production.
 
 ## Những gì chưa chứng minh được
