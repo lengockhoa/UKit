@@ -18,7 +18,7 @@ All notable changes to UKit are documented here.
 ### Fixes
 - **Code search**: a file that only forwards a name (`export { x } from './y'`) no longer ranks above the file that defines it; the index is rebuilt once after the update.
 - **Python, Rust and Go tests**: a test is checked again when the version of a package it imports changes in `pyproject.toml`, `Cargo.toml` or `go.mod`, not only for `package.json`.
-- **Long prompts**: a very long one-line prompt no longer slows the skill router down, and in omp a router run that reaches its time limit ends quietly instead of raising an unhandled error.
+- **omp prompt hook**: when the skill router reaches its time limit, it now ends quietly instead of raising an unhandled error.
 - **Windows**: the worktree index is copied for paths with non-ASCII characters, and the snapshot of a test run works for paths longer than 260 characters.
 - **Hung-shell notice**: only processes that work in this project are reported or cleaned up; a test run of another project on the same machine is left alone.
 - **Closing a task without a worker**: a verified `mission close-check` is recorded once, so `mission metrics` counts the task as completed.

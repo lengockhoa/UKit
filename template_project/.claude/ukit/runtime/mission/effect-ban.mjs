@@ -83,7 +83,7 @@ const HOLDS = new RegExp([
   String.raw`(?<![\p{L}])(?:anh|chị|tôi|mình)\s+(?:(?:(?:sẽ|cần|phải|muốn|còn|đang|tự|chưa|lại)\s+){0,3}(?:xem|coi|test|kiểm\s+tra|review|check|đọc|thử|suy\s+nghĩ)|(?:(?:sẽ|cần|phải|muốn|còn|đang|tự|chưa)\s+){1,3}(?:duyệt|xác\s+nhận|đồng\s+ý|quyết\s+định))(?![\p{L}])(?!(?:\s+xong)?\s+rồi(?![\p{L}]))`,
 ].join('|'), 'u');
 // Already given or finished, unless it is still a condition: "you have my approval, push it", "I see, push it".
-const GIVEN = /(?<![\p{L}])you\s+(?:now\s+)?have\s+my\s+\p{L}+|(?<![\p{L}])my\s+\p{L}+\s+(?:is|was)\s+(?:now\s+)?(?:done|finished|complete|over)(?![\p{L}])|^(?:ok(?:ay)?\s+)?i\s+see(?=\s*(?:,|$))|(?<![\p{L}])i\s+think\s+(?:it|that|this)(?:'s|\s+is|\s+looks)\s+(?:fine|ok|okay|good|ready)(?![\p{L}])/gu;
+const GIVEN = /(?<![\p{L}])you\s+(?:now\s+)?have\s+my\s+\p{L}+(?:\s+to(?=\s))?|(?<![\p{L}])my\s+\p{L}+\s+(?:is|was)\s+(?:now\s+)?(?:done|finished|complete|over)(?![\p{L}])|^(?:ok(?:ay)?\s+)?i\s+see(?=\s*(?:,|$))|(?<![\p{L}])i\s+think\s+(?:it|that|this)(?:'s|\s+is|\s+looks)\s+(?:fine|ok|okay|good|ready)(?![\p{L}])/gu;
 const STILL_IF = /(?<![\p{L}])(?:when|once|after|until|till|unless|if|as\s+soon\s+as|before|wait|khi|chờ|đợi)(?![\p{L}])/u;
 const given = (clause) => (STILL_IF.test(clause) ? clause : clause.replace(GIVEN, ' ')); // the whole clause: "once CI is green and you have my ok, push"
 const holds = (clause) => HOLDS.test(given(clause));
