@@ -18,7 +18,7 @@ const QUEUE_TOKENS = ['QueueIntent', 'QueueOrder', 'QueueDrain', 'QueueSource'];
 describe('3.4.14 release docs', () => {
   it('bumps package.json to 3.4.14 and the CHANGELOG heading mentions advisor-plan', () => {
     expect(JSON.parse(read('package.json')).version).toMatch(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
-    const changelog = read('CHANGELOG.md');
+    const changelog = read('docs/archive/CHANGELOG-3.4.0-3.4.50.md');
     const match = changelog.match(/^## 3\.4\.14 - .*$/m);
     expect(match).not.toBeNull();
     const section = changelog.slice(match.index + match[0].length).split(/^## \d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)? - /m)[0];
@@ -45,7 +45,7 @@ describe('3.4.14 release docs', () => {
   });
 
   it('states the Codex create guard as advisory, never enforced', () => {
-    const changelog = read('CHANGELOG.md');
+    const changelog = read('docs/archive/CHANGELOG-3.4.0-3.4.50.md');
     const section = changelog.slice(changelog.search(/^## 3\.4\.14 - /m)).split(/^## 3\.4\.13 - /m)[0];
     expect(section).toMatch(/Codex[^\n]*advisory|advisory[^\n]*Codex/i);
     expect(section).not.toMatch(/Codex[^\n.]*\b(?:is|are|also)\s+enforced/i);

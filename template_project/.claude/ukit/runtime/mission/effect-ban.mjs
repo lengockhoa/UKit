@@ -23,14 +23,14 @@ export const EFFECTS = EFFECT_WORDS.map(([effect]) => effect);
 const JOIN = String.raw`(?:\s*[,/&+]\s*(?:(?:and|or|và|hoặc|hay)\s+)?|\s+(?:and|or|nor|và|hoặc|hay)\s+)`;
 
 // What an effect is done to, and the small words around it. Shared by prohibition and order.
-const THING = String.raw`(?:it|this|that|them|these|those|all|everything|anything|npm|(?:(?:this|that|the|my|your|our|these|those|any|all|a|an|new|latest|current|next|npm|feature|github|git|whole)\s+)+(?:versions?|releases?|packages?|changes?|code|work|fix(?:es)?|files?|builds?|updates?|branch|commits?|tags?|repo(?:sitory)?)|v?\d+(?:\.\d+)+(?:-[\w.]+)?|(?:các\s+|những\s+)?(?:bản|phiên\s+bản|version|gói|code|file|thay\s+đổi)(?:\s+(?:này|mới|đó|hiện\s+tại|vá))*)`;
-const TO = String.raw`(?:(?:to|on|lên|vào)\s+(?:(?:the|npm|git|remote|public|package)\s+)*(?:remote|registry|npm(?:js)?|github|gitlab|git|origin|upstream)(?:\s+(?:or|and|hay|hoặc|và)\s+(?:the\s+)?(?:remote|registry|npm(?:js)?|github|gitlab|origin|upstream))*)`;
+const THING = String.raw`(?:any\s+of\s+(?:it|this|that|them|these|those)(?:\s+(?:changes?|code|work|files?|commits?))?|it|this|that|them|these|those|all|everything|anything|npm|(?:(?:this|that|the|my|your|our|these|those|any|all|a|an|new|latest|current|next|npm|feature|github|git|whole)\s+)+(?:versions?|releases?|packages?|changes?|code|work|fix(?:es)?|files?|builds?|updates?|branch|commits?|tags?|repo(?:sitory)?)|v?\d+(?:\.\d+)+(?:-[\w.]+)?|(?:các\s+|những\s+)?(?:bản|phiên\s+bản|version|gói|code|file|thay\s+đổi)(?:\s+(?:này|mới|đó|hiện\s+tại|vá))*)`;
+const TO = String.raw`(?:(?:to|on|lên|vào)\s+(?:(?:the|any|a|npm|git|remote|public|package)\s+)*(?:remotes?|registry|npm(?:js)?|github|gitlab|git|origin|upstream)(?:\s+(?:or|and|hay|hoặc|và)\s+(?:the\s+)?(?:remote|registry|npm(?:js)?|github|gitlab|origin|upstream))*)`;
 const SOFT = String.raw`(?:now|right|today|please|pls|again|for\s+me|nhé|nha|nhe|nghe|em|hết|luôn|liền|bây\s+giờ|hôm\s+nay)`;
 
 // A prohibition: "do not", the effects, their object, and perhaps a reason or a wait for the owner's own word.
-const NEG = String.raw`(?:under\s+no\s+circumstances(?:\s+(?:should|may|must)\s+(?:you|we))?|do\s+not|don'?t|must\s+not|mustn'?t|should\s+not|shouldn'?t|you\s+(?:(?:may|can)\s+not|cannot|can'?t)|never|avoid|stop|skip|postpone|hold(?:\s+off(?:\s+on)?)?|wait\s+with|i\s+(?:do\s+not|don'?t)\s+want\s+(?:you\s+)?to|i(?:'d|\s+would)\s+rather\s+(?:you\s+)?(?:not|didn'?t)|không\s+(?:được|nên)|không\s+muốn(?:\s+em)?|không|đừng(?:\s+(?:có|vội))?|cấm|khoan(?:\s+hãy)?|chưa(?:\s+(?:được|muốn|nên|vội))?)`;
+const NEG = String.raw`(?:under\s+no\s+circumstances(?:\s+(?:should|may|must)\s+(?:you|we))?|do\s+not|don'?t|must\s+not|mustn'?t|should\s+not|shouldn'?t|you\s+(?:(?:may|can)\s+not|cannot|can'?t)|(?:we|you)(?:\s+are|'re)\s+not(?:\s+(?:going|allowed)\s+to)?|never|avoid|stop|skip|postpone|hold(?:\s+off(?:\s+on)?)?|wait\s+with|i\s+(?:do\s+not|don'?t)\s+want\s+(?:you\s+)?to|i(?:'d|\s+would)\s+rather\s+(?:you\s+)?(?:not|didn'?t)|không\s+(?:được|nên)|không\s+muốn(?:\s+em)?|không|đừng(?:\s+(?:có|vội))?|cấm|khoan(?:\s+hãy)?|chưa(?:\s+(?:được|muốn|nên|vội))?)`;
 const BEFORE = String.raw`(?:(?:please|and|but|ok|okay|also|just|you|we|absolutely|definitely|strictly|really|tuyệt\s+đối|for\s+now|remember|và|nhưng|mà|vui\s+lòng|nhớ(?:\s+là)?|tạm\s+thời|hiện\s+tại|em|anh|tôi)\s+)*`;
-const TAIL = String.raw`(?:\s+(?:${THING}|${TO}|${SOFT}|yet|just|for(?:\s+(?:now|today|the\s+moment|this\s+(?:one|task)))?|at\s+all|gì(?:\s+cả)?|cả|vội|đã|nữa|lúc\s+này|lên\s+đâu(?:\s+(?:cả|hết))?|github|gitlab|git|(?:in|from|on|trong|ở)\s+(?:(?:this|the|my|our)\s+)?(?:repo(?:sitory)?|project|branch|checkout|machine|dự\s+án)(?:\s+này)?)){0,8}`;
+const TAIL = String.raw`(?:\s+(?:${THING}|${TO}|${SOFT}|yet|just|anywhere|for(?:\s+(?:now|today|the\s+moment|this\s+(?:one|task)))?|at\s+all|gì(?:\s+cả)?|cả|vội|đã|nữa|lúc\s+này|lên\s+đâu(?:\s+(?:cả|hết))?|github|gitlab|git|(?:in|from|on|trong|ở)\s+(?:(?:this|the|my|our)\s+)?(?:repo(?:sitory)?|project|branch|checkout|machine|dự\s+án)(?:\s+này)?)){0,8}`;
 // What may still follow: the owner's reason, or a wait for the owner's own word. "until the tests pass" is neither.
 const WHY = String.raw`(?:\s+(?:(?:because|since|vì|để|i'll|i\s+will|let\s+me)|(?:until|till|before|unless)\s+(?:i|we|you\s+(?:ask|check|confirm|hear|have\s+(?:asked|checked|my)))|without\s+(?:my|asking|permission|approval|confirmation|checking|telling)|(?:cho\s+(?:đến|tới)\s+khi|(?:đến|tới|trước|chừng\s+nào)\s+khi|khi)\s+(?:chưa\s+có\s+)?(?:anh|tôi|mình))(?![\p{L}]).*)?`;
 const DOING = String.raw`(?:run\s+|chạy\s+|ever\s+|tự\s+(?:(?:ý|động)\s+)?|the\s+|(?:make|create|do|cut|tạo|làm)\s+(?:(?:a|any|the|new|github|npm|git)\s+)*)?`;
@@ -40,7 +40,10 @@ const BAN = new RegExp(String.raw`^${BEFORE}(${NEG}|no)\s+${DOING}((?:${ANY})(?:
 const OTHERS = String.raw`(?:(?!(?:${ANY})(?![\p{L}]))[\p{L}'./-]+\s+){0,3}(?!(?:${ANY})(?![\p{L}]))[\p{L}'./-]+`;
 const EITHER = new RegExp(String.raw`^${BEFORE}(?:${NEG})\s+${OTHERS}(?:\s*,\s*${OTHERS}){0,5}(?:\s*,\s*(?=.*\s(?:or|nor|hoặc|hay)\s)|\s*,?\s+(?:or|nor|hoặc|hay)\s+)((?:${ANY})(?:${JOIN}(?:${ANY}))*)(?:\s*,?\s+(?:or|nor|hoặc|hay)\s+${OTHERS})?(${TAIL}${WHY})\s*$`, 'u');
 const NEGATED = new RegExp(String.raw`(?<![\p{L}])(?:${NEG}|without|no|not)(?![\p{L}])`, 'u');
+const NOTHING = /^(?:please\s+|and\s+|but\s+)*nothing\s+(?:gets?|is|should\s+be|must\s+be|may\s+be|will\s+be|is\s+to\s+be)\s+((?:commit|push|tag|publish|release)[a-z]*(?:(?:\s*,\s*(?:or\s+)?|\s+or\s+)(?:commit|push|tag|publish|release)[a-z]*)*)(?:\s+(?:yet|now|today|for\s+now|anywhere))*$/u;
 function banIn(clause) {
+  const nothing = NOTHING.exec(clause); // "nothing gets pushed or published yet"
+  if (nothing) return nothing[1].replace(/(?:mitt|gg|sh|s)ed\b/g, (s) => ({ mitted: 'mit', gged: 'g', shed: 'sh', sed: 'se' })[s]);
   const either = EITHER.exec(clause);
   if (either) return either[1];
   const m = BAN.exec(clause);
@@ -69,6 +72,17 @@ const ONLY_LIST = new RegExp(String.raw`^${LIST}$`, 'u');
 const POLITE_RE = new RegExp(String.raw`(?<![\p{L}])(?:${POLITE})(?![\p{L}])`, 'u');
 // "publish when I say so" still waits; a question about the effect ("commit chưa") asks for nothing.
 const WAITS = /(?<![\p{L}])(?:when|once|after|until|unless|if)\s+(?:i|we)(?![\p{L}])|(?<![\p{L}])(?:khi|chờ|đợi|sau\s+khi)(?:\s+nào)?\s+(?:anh|tôi|mình)(?![\p{L}])/u;
+// The owner looks first: "I will review it, then push", "wait for my ok then push", "để anh xem rồi push". Nothing said after
+// that in the same breath is an order yet. Waiting for the tests or the build is no such wait.
+const HOLDS = new RegExp([
+  WAITS.source,
+  String.raw`(?<![\p{L}])(?:wait|hold(?:\s+(?:on|off))?)(?![\p{L}])(?!\s+(?:for|until|till)\s+(?:(?:the|all|your|a|an)\s+)*(?:[\w-]+\s+)?(?:tests?|ci|builds?|checks?|suite|jobs?|pipeline|run|it|them|that|everything)(?![\p{L}]))`,
+  String.raw`(?<![\p{L}])(?:chờ|đợi)(?![\p{L}])(?!\s+(?:cho\s+)?(?:(?:các|bộ|cái|chạy)\s+)*(?:tests?|ci|builds?|checks?|suite|nó|job|xong|xanh|pass))`,
+  String.raw`(?<![\p{L}])(?:i(?:'ll|'m|'d|'ve)?|we(?:'ll)?|let\s+me|me)\s+(?!(?:approve|confirm)(?![\p{L}]))(?:(?!you(?![\p{L}]))[\p{L}']+\s+){0,4}?(?:review|check|test|look|see|read|verify|approve|confirm|try|think|decide|inspect|examine|go\s+(?:over|through))(?:ing)?(?![\p{L}])`,
+  String.raw`(?<![\p{L}])(?:my|owner(?:'s)?)\s+(?:[\p{L}]+\s+)?(?:review|approval|ok|okay|confirmation|check|go-ahead|sign-?off|word)(?![\p{L}])`,
+  String.raw`(?<![\p{L}])(?:anh|tôi|mình)\s+(?:(?:(?:sẽ|cần|phải|muốn|còn|đang|tự|chưa|lại)\s+){0,3}(?:xem|coi|test|kiểm\s+tra|review|check|đọc|thử|suy\s+nghĩ)|(?:(?:sẽ|cần|phải|muốn|còn|đang|tự|chưa)\s+){1,3}(?:duyệt|xác\s+nhận|đồng\s+ý|quyết\s+định))(?![\p{L}])(?!(?:\s+xong)?\s+rồi(?![\p{L}]))`,
+].join('|'), 'u');
+const GOES_ON = /^(?:(?:and|và)\s+)?(?:then|after\s+that|afterwards?|rồi|sau\s+đó|xong)(?![\p{L}])/u; // "I will review it first. Then push."
 const ASKS = /(?<![\p{L}])(?:chưa|không|hả|à|sao)$/u;
 // Our own offer: "shall I …", "do you want me to …", "reply ok and I will …", "anh có muốn em …", "… được không".
 const OFFER = /^(?:(?:so|and|also|then|now|if\s+(?:so|yes)|or)\s+)*(?:(?:shall|should|may|can|could)\s+(?:i|we)(?:\s+(?:now|also|then|go\s+ahead\s+and|proceed\s+to|proceed\s+and))*|(?:do\s+you\s+want|would\s+you\s+like|want)\s+(?:me|us)\s+to|(?:is\s+it\s+)?(?:ok|okay|ready)(?:\s+for\s+me)?\s+to|(?:i|we)(?:'ll|\s+will|\s+can)(?:\s+(?:now|then))?|let\s+me|(?:anh|bạn)\s+(?:có\s+)?(?:muốn|cho\s+phép|đồng\s+ý)(?:\s+(?:cho\s+)?em)?|(?:có\s+)?cho(?:\s+phép)?\s+em|em\s+sẽ|em|có(?:\s+nên)?)\s+/u;
@@ -83,7 +97,7 @@ const plain = (text) => String(text ?? '').normalize('NFC').toLowerCase().replac
 const tidy = (c) => c.replace(/^\s*(?:[-*+•]|\d+[.)])\s+/, '').trim().replace(/[,.]+$/, '').trim().replace(/\s+/g, ' ');
 // -> [{text, asks, title}] ; `asks`: the sentence ended with a question mark; `title`: a colon follows ("Release: the page …")
 const clausesOf = (text) => (plain(text).match(/[^\n;!?.:]+(?:[.:](?!\s|$)[^\n;!?.:]*)*[\n;!?.:]*/g) || [])
-  .flatMap((s) => { const asks = /\?/.test(s); const title = /:\s*$/.test(s); return s.replace(/[\n;!?.:]+$/, '').split(/,?\s+(?:then|but|however|nhưng|sau đó)\s+|\s+rồi\s+(?!mà|à|hả|nhé|nha|thì|nên|sao|vẫn|em)/u).flatMap(splitCommas).map((t) => ({ text: tidy(t), asks, title })); })
+  .flatMap((s) => { const goesOn = GOES_ON.test(tidy(s)); const but = /(?<![\p{L}])(?:but|however|nhưng)(?![\p{L}])/u.test(s); const asks = /\?/.test(s); const title = /:\s*$/.test(s); return s.replace(/[\n;!?.:]+$/, '').split(/,?\s+(?:then|but|however|nhưng|sau đó)\s+|\s+rồi\s+(?!mà|à|hả|nhé|nha|thì|nên|sao|vẫn|em)/u).flatMap(splitCommas).map((t, i) => ({ text: tidy(t), asks, title, first: i === 0, goesOn, but })); })
   .filter((c) => c.text).map((c, i, all) => ({ ...c, title: c.title || Boolean(all[i - 1]?.title && QUOTES_NEXT.test(all[i - 1].text)) }));
 // "do not commit, push or tag" is one prohibition; "fix it, do not commit" is an order and a prohibition.
 function splitCommas(clause) {
@@ -111,6 +125,7 @@ function orderedEffects(clause, asks) {
   for (const part of clause.split(/\s*,\s*|\s+(?:and|và|xong)\s+/u).map(tidy).filter(Boolean)) {
     if (WAITS.test(part)) return out;
     const m = !NEGATED.test(part) && !ASKS.test(part) && !ONLY_THE.test(part) && !(other && ONLY_LIST.test(part)) && (GRANTED.exec(part)?.[1] || ORDER.exec(part)?.[2] || (!REPORTS.test(part) && CLOSING.exec(part)?.[1]));
+    if (!m && HOLDS.test(part)) return out;
     if (!m) { other ||= NEGATED.test(part) || REPORTS.test(part) || word(ANY).test(part); continue; }
     if (!asks || POLITE_RE.test(part)) out.push(...ordered(m));
   }
@@ -132,10 +147,19 @@ export function standingEffectBans(prompts = []) {
   for (const p of prompts || []) {
     if (!p || (p.origin !== 'user' && p.origin != null)) continue;
     if (isBareYes(p.text)) { lift(p.asked); continue; }
-    for (const { text: clause, asks, title } of clausesOf(p.text)) {
+    const clauses = clausesOf(p.text);
+    let held = false; // an earlier part of the sentence waits for the owner
+    for (const [at, { text: clause, asks, title, first, goesOn, but }] of clauses.entries()) {
+      if (first && !goesOn) held = false;
       const said = banOf(clause);
       if (said) for (const effect of effectsIn(said)) bans[effect] = { promptId: p.promptId, text: clause.slice(0, 160), ts: p.ts ?? null };
-      else if (!title) lift(orderedEffects(clause, asks));
+      else {
+        const asked = title || held ? [] : orderedEffects(clause, asks);
+        let end = at + 1; while (but && end < clauses.length && !clauses[end].first) end += 1;
+        // "push it, but wait until I approve" is no order yet
+        if (!clauses.slice(at + 1, but ? end : at + 1).some((c) => HOLDS.test(c.text) && !word(ANY).test(c.text))) lift(asked);
+        if (!asked.length && HOLDS.test(clause)) held = true;
+      }
     }
   }
   return bans;

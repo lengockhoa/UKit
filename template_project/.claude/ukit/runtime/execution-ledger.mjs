@@ -610,23 +610,11 @@ export async function writeResumeIntent(projectRoot, payload = {}, { now = Date.
 }
 
 // ─── Gate-continuation provenance ───────────────────────────────────────────
-// When the Stop gate blocks, the harness re-injects the block reason as the next
-// prompt (omp emits it as an agent-attributed `session-stop-continuation`). That
-// text is the gate's OWN voice, not a user order. Reproducible defect shape when
-// such a prompt is routed as a new task: a fresh taskInstanceId is minted, a
-// contract is re-derived from the gate's own wording, and the gate text is
-// stamped as the explicit user prompt — evidence recorded under the original
-// task then fails ownership and the gate can loop on its own feedback.
-//
-// Provenance is NOT content-based: the shape check below only recognizes our own
-// envelope. Trust comes from (a) the host declaring POSITIVE system provenance
-// (ukit_prompt_origin=system — a marker may then be consumed on an exact
-// session+task+reason-hash match within TTL) or (b) native adapter provenance
-// (ukit_harness=omp + origin=system), which resumes with or without a marker.
-// A marker is a CORRELATION binding, never proof of the speaker: without positive
-// provenance the prompt is conservatively treated as the user's own, so a real
-// user paste of the gate text stays a genuine fresh request even with a live
-// marker, and a user-declared origin never consumes a marker at all.
+// A blocking Stop gate has its reason re-injected by the harness as the next prompt. That is the gate's own voice,
+// not a user order: routed as a new task it would mint a fresh taskInstanceId and the gate could loop on itself.
+// The shape check below only recognizes our envelope; trust comes from positive host provenance
+// (ukit_prompt_origin=system, marker consumed on an exact session+task+reason-hash match within TTL) or the native
+// adapter (ukit_harness=omp + origin=system). Without it the prompt is the user's own, marker or not.
 export const GATE_CONTINUATION_TTL_MS = 30 * 60 * 1000;
 const GATE_CONTINUATION_PREFIX = /^UKit completion gate:/;
 // The exact diagnostics tail evaluateCompletion appends to every gate reason. The
@@ -5451,21 +5439,10 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     ? null : phaseRelease(phase, effectiveLedger, missingEvidence);
   if (released) return released;
 
-  // `find-cause` can validly end clean: an investigation may establish that no actionable
-  // defect exists. Its contract says a FIX cannot be claimed without write + verification;
-  // it does not make a mutation mandatory. Treating missing evidence as an unconditional
-  // command to edit made a clean audit self-block forever (Stop -> "make an Edit" -> no
-  // honest edit exists -> Stop again). Once a mutation was attempted, retain the normal
-  // recovery gate — only a no-mutation, recommend-only investigation that has not already
-  // observed a failed verification gets this release valve. A route that named an actionable
-  // command, or a failing check, has concrete unfinished work and must keep recovering.
-  // TASK-C85-019 fix B: the release criterion is the find-cause contract's
-  // completionRule ('never-claim-fixed-without-write-and-verification' — a FIX
-  // claim needs evidence, a mutation is never mandatory), NOT the verification
-  // policyMode. policyMode derives from the verification recommendation, so any
-  // route that resolved targeted commands lands on auto-run-* and the old
-  // recommend-only check never fired in a real project. An absent rule keeps
-  // the pre-C85-019 states and the canonical find-cause contract on the valve.
+  // `find-cause` can validly end clean: its contract forbids claiming a FIX without write + verification, it does not
+  // demand a mutation. So a no-mutation investigation without a failed verification is released; once a mutation was
+  // attempted or a check failed, the normal recovery gate applies. The criterion is the contract's completionRule
+  // ('never-claim-fixed-without-write-and-verification'), not the verification policyMode.
   const findCauseNoMutationContract = mode === 'find-cause'
     && (routeSummary?.executionContract?.completionRule == null
       || routeSummary.executionContract.completionRule === 'never-claim-fixed-without-write-and-verification');
@@ -6456,21 +6433,11 @@ export async function appendDecision(projectRoot, {
   }
 }
 
-// --- M07 decision-plane receipts (TASK-005, SPEC §5 FR-008/FR-011) -----------
-// Typed wrapper over appendDecision for shadow/applied/fallback decision
-// receipts. The receipt contract is codes and bands only — never prompts,
-// state text, raw probabilities, or secrets — so every cell is coerced to a
-// bounded code string before it reaches the TSV. `kind` is the receipt class:
-// 'shadow' (advisory run, deterministic policy stayed authoritative),
-// 'applied' (canary/default accepted answer), 'fallback' (adapter failed and
-// the deterministic baseline stayed in force).
-// TASK-C85-015 (BL-015): 'review-policy' receipts carry the review decision
-// evaluator's advisory verdicts (action/namedCheck/signalsHit/round per SPEC §7)
-// — additive kind; the shadow/applied/fallback semantics are unchanged.
-// TASK-C85-019 fix C: 'gate-release' receipts carry the completion gate's
-// no-mutation valve releases — a mutating-mode route let go while evidence is
-// missing is the anomaly signal for misrouted advisory turns, made measurable
-// in decisions.tsv (mode + missingEvidence + prompt hash; never prompt text).
+// --- M07 decision-plane receipts -----------
+// Typed wrapper over appendDecision. Codes and bands only — never prompts, state text, raw probabilities or secrets —
+// so every cell is coerced to a bounded code string. `kind`: 'shadow' (advisory run), 'applied' (accepted answer),
+// 'fallback' (adapter failed, baseline stayed), 'review-policy' (advisory review verdicts), 'gate-release' (the
+// completion gate let a mutating route go without evidence: mode + missingEvidence + prompt hash).
 const DECISION_RECEIPT_KINDS = new Set(['shadow', 'applied', 'fallback', 'review-policy', 'gate-release']);
 const DECISION_RECEIPT_CELL_MAX = 160;
 

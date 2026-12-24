@@ -120,6 +120,70 @@ describe('standingEffectBans', () => {
   ])('commandEffects: %s', (command, want) => expect(commandEffects(command)).toEqual(want));
 });
 
+it('an order that waits for the owner to look first lifts nothing; one that waits for the tests, or comes after the look, does', () => {
+  const no = 'do not commit, push, tag or publish';
+  for (const later of [
+    "wait until I approve, then push",
+    "wait until I approve then push",
+    "I will review it first, then push",
+    "I will review it first. Then push.",
+    "let me check the diff then commit",
+    "chờ anh duyệt rồi push",
+    "đợi anh xem xong rồi commit",
+    "when I say ok then push",
+    "once I confirm, push",
+    "I need to test it then publish",
+    "anh test xong rồi push",
+    "để anh xem đã rồi push",
+    "push it, but wait until I approve",
+    "wait for my approval then push",
+    "I'm going to look at it, then push",
+    "wait for approval then publish",
+    "I will test. After that push",
+    "me review first, then push",
+    "tôi kiểm tra rồi push",
+    "hold on, then push",
+    "chờ chút rồi push",
+  ]) expect(bans(no, later), later).toEqual(['commit', 'publish', 'push', 'tag']);
+  for (const later of [
+    "wait for CI then push",
+    "fix it, then push",
+    "sửa xong rồi push",
+    "chờ CI xanh rồi push",
+    "đợi test pass rồi push",
+    "I want you to check the tests then push",
+    "anh muốn em kiểm tra rồi push",
+    "wait until the tests pass then push",
+    "please review it then push",
+    "chạy test rồi push luôn",
+    "I reviewed it. Push now.",
+    "I checked it, push",
+    "I tested it, then push it",
+    "anh xem rồi, push đi",
+    "anh test rồi, push luôn",
+    "anh duyệt rồi, push đi",
+    "I will review later. Push now.",
+    "I approve, push it",
+    "anh đồng ý, push đi",
+    "commit and push, then wait for my review",
+  ]) expect(bans(no, later), later).not.toContain('push');
+});
+it('"nothing gets pushed", "we are not publishing" and "any of these changes" are prohibitions', () => {
+  for (const said of [
+    "do not push any of this",
+    "do not push any of these changes",
+    "do not push it anywhere",
+    "do not push to any remote",
+    "we are not publishing today",
+    "nothing gets pushed",
+    "nothing should be committed, tagged or released yet",
+  ]) expect(bans(said).length, said).toBeGreaterThan(0);
+  for (const said of [
+    "we are not publishing until the tests pass",
+    "nothing gets pushed onto the stack",
+    "you are not pushing the item onto the stack",
+  ]) expect(bans(said), said).toEqual([]);
+});
 it('a long odd sentence is read quickly', () => {
   const t0 = performance.now();
   for (const x of ['code ', 'all code ', 'the npm ']) bans(`push ${x.repeat(40)}zzz`, `do not push ${x.repeat(40)}zzz`, `do not ${'a, '.repeat(60)}zzz`);

@@ -56,18 +56,10 @@ function loadOutcomeEmitModule() {
   return outcomeEmitModulePromise;
 }
 
-// Orphan-leak guard (2.4.1 / TASK-025): completion-gate.sh spawns this as
-// `node "$SCRIPT"`, so a host that kills the bash wrapper would reparent a
-// wedged coordinator to launchd. The env-gated arm is hook-only — CLI/tests
-// never set UKIT_HOOK_DEADLINE_MS, so this stays inert there.
-//
-// A hung completion evaluator keeps the event loop alive, which is exactly when this
-// timer fires — and firing it without a decision used to hand the wrapper a silent
-// release. The canonical self-kill line below is kept verbatim (the shipped-hook
-// watchdog gate in tests/consistency/hookWatchdogCoverage.test.js enforces it), so the
-// fail-closed block is emitted from a synchronous `exit` handler registered alongside
-// it: `process.exit` discards any write that comes after it, but `exit` listeners run
-// before the process actually terminates.
+// Orphan-leak guard: a host that kills the bash wrapper would leave a wedged coordinator behind. Armed only by
+// the hook's UKIT_HOOK_DEADLINE_MS. The self-kill line below is kept verbatim (tests/consistency/
+// hookWatchdogCoverage.test.js); the fail-closed block is written by a synchronous `exit` handler, because
+// `process.exit` discards any write that comes after it.
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
 
 // Set by a timer scheduled 1ms ahead of the canonical self-kill. The exit handler uses
@@ -970,23 +962,16 @@ export async function pendingQueuedBlueprints(runRoot, scope = null) {
 }
 
 // ─── Queued blueprint lifecycle (stale / superseded detection) ─────────────
-// A queued/<slug>/ package is classified from its HANDOFF.md header only; nothing is moved,
-// archived or rewritten (read-only discovery). States:
-//   pending           — no QueueIntent (legacy / mandatory overflow): consumable, counts.
-//   deliberate-future — separate backlog, never counts (existing contract).
-//   superseded|stale  — `QueueIntent: superseded|stale` + `QueueSupersededBy: <ref>[, <ref>...]`
-//                       with VERIFIED provenance; excluded with a reason.
+// A queued/<slug>/ package is classified from its HANDOFF.md header only (read-only):
+//   pending           — no QueueIntent: consumable, counts.
+//   deliberate-future — separate backlog, never counts.
+//   superseded|stale  — `QueueIntent: superseded|stale` + `QueueSupersededBy: <ref>[, <ref>...]` with
+//                       verified evidence inside this project's docs/AI_HANDOFF/; excluded with a reason.
 //   invalid           — malformed/unprovable metadata; counts as blocking with diagnostics.
-// ACTIVE / BLOCKED / COMPLETED live in RUN.md + INDEX.md (the canonical lane) — a queued package
-// has no parallel state machine. A package is never auto-marked stale or done: exclusion needs
-// explicit owner/planner metadata AND evidence inside this project's docs/AI_HANDOFF/.
-// Reference grammar (no paths, so no traversal and no cross-project evidence):
-//   archive:cycle-NN — ARCHIVE/ (or legacy archive/) cycle with an 8-column INDEX snapshot in
-//                      which EVERY task of the package is terminal and its task file archived;
-//                      several archive refs may jointly cover a package split across cycles.
-//   queue:<slug>     — the obligation moved to another blueprint (still queued, or consumed
-//                      into ARCHIVE|archive/blueprints/<slug>); chains are followed, cycles and
-//                      self-references are invalid.
+// References (no paths):
+//   archive:cycle-NN — an archived cycle whose INDEX snapshot has every task of the package terminal and its
+//                      file archived; several refs may jointly cover a package.
+//   queue:<slug>     — moved to another blueprint (queued or archived); chains are followed, cycles are invalid.
 const QUEUE_HEADER_CAP = 64 * 1024;
 const QUEUE_INTENTS = new Set(['deliberate-future', 'stale', 'superseded']);
 const QUEUE_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -1761,27 +1746,15 @@ function formatPredicateState(result) {
 
 export const GOAL_STATUSES = Object.freeze(['RUNNING', 'PAUSED', 'BLOCKED', 'COMPLETED']);
 
-// Terminal-SUCCESS task statuses (INDEX `Status:` vocabulary). `blocked` is
-// pending-but-not-executable; everything else executable is pending work.
-//
-// The same status vocabulary must NOT answer every question. Four distinct facts:
-//   delivered        `done` only — proves delivery.
-//   cancelled-grounded `cancelled_superseded` = the RULES recovery state (record could not resume;
-//                    a `<ID>-R<n>` successor row carries the obligation and is judged on its own).
-//                    Terminal, but never proof of delivery. A bare `cancelled` carries no such
-//                    grounds and does not prove the requirement was met: it stays an unresolved
-//                    obligation (reconcile, never silently dropped).
-//   review-obligation `pending_review`/`approved`/`approved_minor`: nothing left to IMPLEMENT, but
-//                    review/integration/status-flip/release is still owed — never "delivered".
-//   history          `archived`: moved out of the live cycle; no obligation, no delivery claim.
-//   needs-planning   `needs_breakdown`: not yet validator+review-approved, so its actor is the
-//                    PLANNER/REVIEW gate (/ukit:handoff-create resume-gates), never the executor
-//                    (handoff-implement only picks `ready`). It keeps the run open and is never
-//                    delivered/done — but it is NOT executor-executable, and ordering the executor
-//                    to run it deadlocks the stop until a liveness cap falsely releases the run.
-// Everything else (ready, in_progress, changes_requested, critical_block, needs_executor_report,
-// merge_conflict, queued_blueprint, unknown) is dispatchable work. `blocked` is pending but not
-// dispatchable.
+// What a task `Status:` in INDEX says about the four separate facts:
+//   delivered           `done` only.
+//   cancelled-grounded  `cancelled_superseded`: a `<ID>-R<n>` successor carries the obligation. Terminal, never
+//                       proof of delivery. A bare `cancelled` stays an unresolved obligation.
+//   review-obligation   `pending_review`/`approved`/`approved_minor`: nothing left to implement, still owed.
+//   history             `archived`: no obligation, no delivery claim.
+//   needs-planning      `needs_breakdown`: work for the planner/review gate, never the executor (ordering the
+//                       executor to run it deadlocks the stop); keeps the run open.
+// `blocked` is pending but not dispatchable; every other status is dispatchable work.
 const REVIEW_OBLIGATION_STATUSES = new Set(['pending_review', 'approved', 'approved_minor', 'approved_with_minor']);
 
 // A grounded cancellation (`cancelled_superseded`) is resolved ONLY by a STRICTLY LATER
@@ -2073,16 +2046,9 @@ async function readIndexSnapshot(runRoot) {
 }
 
 // ─── Session intent (does THIS session CURRENTLY drive the run?) ──────────
-// Structured-evidence rules live in the shared handoff-intent module so the
-// SessionStart resume hook and this Stop lane classify a transcript identically.
-// Only the MOST RECENT handoff intent counts: a session that ran
-// /ukit:handoff-fullstack earlier and has since run /ukit:handoff-create is
-// planning, not implementing, and must not be bounced into a stale RUN.md. The
-// converse also holds — a create-then-fullstack session reacquires ownership.
-// Evidence is structured only (real user-turn command tags, Skill calls,
-// SessionStart resume injections); raw text is never used, because the marker
-// strings also appear in tool output, bash commands and source files any session
-// may read (TASK-007).
+// The rules live in the shared handoff-intent module, also used by the SessionStart resume hook. Only the MOST
+// RECENT handoff intent counts, and only structured evidence (user-turn command tags, Skill calls, SessionStart
+// resume injections): the marker strings also appear in tool output and files any session may read.
 let handoffIntentModulePromise = null;
 function loadHandoffIntentModule() {
   if (!handoffIntentModulePromise) {
@@ -3911,18 +3877,10 @@ async function main() {
   // Neither → silent release: both policies decided "complete".
 }
 
-// Compare real paths (same shape as execution-ledger.mjs): a project under a
-// symlinked root makes import.meta.url resolve to the real path while argv[1]
-// keeps the symlinked spelling. Importing this module must never run main().
-// FS-06: a direct run through a RENAMED symlink (`node stop-gate.mjs` where
-// stop-gate.mjs → stop-coordinator.mjs) used to be rejected by the basename
-// fast path, so main() never ran and a wrapper spawning the coordinator through
-// such a link got a silent release instead of the fail-closed block. argv[1] is
-// realpath'd first: it is the entry node already executed (never a stalled
-// mount), and when it moved, the decision is made on real paths — an importer's
-// real path is its own file and can never equal ours, so that comparison is
-// decisive. Plain importers keep the BUG-C22-01 fast path (basename skip, no
-// extra fs beyond the one argv realpath).
+// Compare real paths: under a symlinked root import.meta.url is the real path while argv[1] keeps the symlinked
+// spelling, also when the link has another name (stop-gate.mjs → stop-coordinator.mjs). Importing this module must
+// never run main(). argv[1] is the entry node already executed, so its realpath never stalls; plain importers are
+// skipped by basename.
 function isDirectRun() {
   const argvPath = process.argv[1];
   if (!argvPath) return false;

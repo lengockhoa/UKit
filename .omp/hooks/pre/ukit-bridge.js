@@ -1557,36 +1557,14 @@ async function readStopGateMaxCrashStreaks(projectRoot) {
 // byte-identical across both engines.
 const STOP_GATE_LOCK_BUDGET_MS = 600;
 // Finite-exit memory for the UNKNOWN-ownership stop lanes: block ONCE per exact
-// (session, task identity, cursor bytes, reason), then release an identical repeat
-// without completion. Properties (user acceptance):
-//   DURABLE — the recorded verdict persists per key, so a host restart (a REAL new
-//     process) still honors it: an identical repeat releases; a restart must not
-//     resurrect the block.
-//   LOGICAL-STOP BY TURN EVIDENCE, not wall-clock — omp has no stop-event id (no
-//     turn linkage between before_agent_start and session_stop), but the bridge
-//     OBSERVES before_agent_start: a stop that arrives after a new turn started is
-//     a genuinely later stop (the continuation turn ran and stopped again with
-//     unchanged evidence → finite exit); a stop with NO intervening turn is the
-//     same logical stop (duplicate callback → RETAIN the block, never consume the
-//     exit). Turn evidence is process-local: a different process has none and
-//     fails anti-wedge (release once, sticky). A release is sticky per signature.
-//   TASK-SCOPED — the key binds the route state's taskInstanceId, falling back to
-//     the cursor's own RunId, then 'no-run'; the signature hashes the FULL cursor
-//     bytes (streamed sha256), so even two legacy cursors without any identity
-//     never share a bound — different bytes are different tasks.
-//   CONSERVATIVE FINGERPRINT — the cursor is streamed in full; a cursor too large
-//     to fingerprint (pathological) is NEVER released in these lanes (block).
-//   OPAQUE — shard file names are sha256(session+task); shard contents are
-//     sha256(reason, cursor hash) plus timestamps: no session/task id, no reason
-//     text and no cursor bytes ever reach disk.
-//   NO CROSS-SESSION LOSS — one shard file per hashed key: a read-modify-write —
-//     even one that proceeds after its lock budget lapses — touches ONLY its own
-//     key's shard, so another session's record can never be lost. The per-key lock
-//     (exclusive create, stale takeover, bounded wait) serializes same-key
-//     writers; atomic rename keeps every write torn-file-free.
-//   BOUNDED — shards are capped (new keys beyond the cap stay in-proc only) and
-//     the in-proc Map is capped as well: the fallback floor is bounded per
-//     process — never a wedge, never unbounded.
+// (session, task identity, cursor bytes, reason), then release an identical repeat.
+//   - The verdict is kept on disk per key, so a host restart releases a repeat instead of blocking again.
+//   - omp has no stop-event id; before_agent_start tells a later stop (a turn ran: release) from a duplicate
+//     callback (no turn: keep the block). A new process has no turn evidence and releases once, sticky.
+//   - The key is taskInstanceId, else the cursor's RunId, else 'no-run'; the signature hashes the full cursor
+//     bytes. A cursor too large to hash is never released here.
+//   - Shard names and contents are sha256 values and timestamps only; one shard per key under a per-key lock with
+//     atomic rename, so sessions never lose each other's record. Shards and the in-process Map are capped.
 const UNKNOWN_OWNERSHIP_REPORTED_MAX = 256;
 const UNKNOWN_OWNERSHIP_CURSOR_HASH_MAX = 8 * 1024 * 1024;
 const UNKNOWN_OWNERSHIP_CURSOR_CHUNK = 64 * 1024;
