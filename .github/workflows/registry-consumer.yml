@@ -47,6 +47,10 @@ jobs:
         with:
           node-version: '22'
 
+      # The harness reads YAML and Markdown with the packages of this repository.
+      - name: Install dependencies of the harness
+        run: yarn install --frozen-lockfile --ignore-scripts
+
       # Only the harness and src/core/npmCommand.js are used from the checkout; ukit itself comes from npm.
       - name: Registry consumer E2E
         shell: bash
