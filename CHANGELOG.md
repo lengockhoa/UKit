@@ -19,7 +19,7 @@ All notable changes to UKit are documented here.
 - **Code search**: a file that only forwards a name (`export { x } from './y'`) no longer ranks above the file that defines it; the index is rebuilt once after the update.
 - **Python, Rust and Go tests**: a test is checked again when the version of a package it imports changes in `pyproject.toml`, `Cargo.toml` or `go.mod`, not only for `package.json`.
 - **omp prompt hook**: when the skill router reaches its time limit, it now ends quietly instead of raising an unhandled error.
-- **Update after a killed npm**: `ukit update` always removes the old copy npm left beside the package.
+- **Update after a killed npm**: from this version on, `ukit update` also removes the old copy npm left beside the package after an install that succeeded.
 - **Windows**: the worktree index is copied for paths with non-ASCII characters, and the snapshot of a test run works for paths longer than 260 characters.
 - **Hung-shell notice**: only processes that work in this project are reported or cleaned up; a test run of another project on the same machine is left alone.
 - **Closing a task without a worker**: a verified `mission close-check` is recorded once, so `mission metrics` counts the task as completed.
