@@ -1,8 +1,8 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "d6586092604a8a0da77da58bfae002b36b80ebd5",
- "startedAt": "2026-12-24T01:26:48.953Z",
- "endedAt": "2026-12-24T01:44:54.686Z",
+ "candidate": "587308198f1f026532e038daa13655a5f12ce3d8",
+ "startedAt": "2026-12-24T02:05:41.933Z",
+ "endedAt": "2026-12-24T02:24:37.951Z",
  "platform": "darwin arm64, Node v22.22.1",
  "passed": 2523,
  "failed": 0,
