@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { buildCodeIndex, extractImports, extractSymbols } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
+import { buildCodeIndex, extractFunctionCalls, extractImports, extractSymbols } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
 
 const base = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-parse-overlap-'));
 afterAll(() => fs.rmSync(base, { recursive: true, force: true }));
@@ -36,6 +36,7 @@ const IMPORTS = [
   ["import x from './a'", 'import'], ["import('./a')", 'dynamic-import'], ["require('./a')", 'require'],
   ["export { x } from './a'", 're-export'], ["export * from './a'", 're-export-all'],
 ];
+const CALLERS = ['export async function run() { go(); }', 'function run() { go(); }', 'export const run = (a) => { go(a); };', 'const run = async a => { go(a); };'];
 
 describe('index parsing', () => {
   it('finds every kind of name in a text that holds nothing else', () => {
@@ -44,6 +45,7 @@ describe('index parsing', () => {
       for (const name of want) expect(found, text).toContain(name);
     }
     for (const [text, kind] of IMPORTS) expect(extractImports('a.js', text).map((i) => `${i.kind} ${i.to}`), text).toContain(`${kind} ./a`);
+    for (const text of CALLERS) expect(JSON.stringify(extractFunctionCalls('a.js', text)), text).toMatch(/"run".*"go"/);
     expect(extractSymbols('a.js', 'x = 1;')).toEqual([]);
   });
 
