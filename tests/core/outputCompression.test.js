@@ -677,3 +677,13 @@ describe('output compression — runtime mirror unwritable tee (TASK-004)', () =
     expect(second.hookSpecificOutput.updatedToolOutput.stdout).toMatch(/Tee log: /);
   });
 });
+
+describe('one very long failure line', () => {
+  it('is cut at twice the output budget and keeps its beginning', () => {
+    const out = compressToolOutput({ command: 'npx vitest run', stdout: `AssertionError: ${'x'.repeat(200000)}`, exitCode: 1, maxTokens: 600 });
+    const text = typeof out === 'string' ? out : out.summary;
+    expect(text).toContain('AssertionError: xxx');
+    expect(text.length).toBeGreaterThan(1000);
+    expect(estimateTokenCount(text)).toBeLessThanOrEqual(1250);
+  });
+});
