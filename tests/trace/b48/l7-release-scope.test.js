@@ -85,7 +85,7 @@ describe('a recorded release decision', () => {
     for (const text of ['Skip the slow tests and publish 1.2.0 to npm.', 'Build it and publish to npm so I can test it myself.', 'We will publish 2.0.0 to npm today.', 'After the tests pass we publish to npm.',
       'Skip the publish of the docs site and publish the package to npm.', 'Cancel the publish job that is stuck, then run npm publish again.', 'Bỏ publish cũ đi rồi publish lại lên npm.', 'I fixed the build myself, publish it to npm.',
       'Skip the publish dry run before you publish to npm.', 'Skip the publish confirmation when you run npm publish.', 'Skip the publish dry run - publish 2.0.0 to npm.', 'Cancel the publish job before running npm publish again.', 'Bỏ publish dry run trước khi publish lên npm.',
-      'Hủy publish cũ trên CI xong publish lại lên npm.', 'I want you to publish to npm before I check it myself.']) expect(wantsPublish(text), text).toBe(true);
+      'Hủy publish cũ trên CI xong publish lại lên npm.', 'I want you to publish to npm before I check it myself.', 'Skip the publish check and ship it to npm.']) expect(wantsPublish(text), text).toBe(true);
   });
 
   it('V5-09:332 a reminder, a question or an order of steps about the publish does not lift it', async () => {
