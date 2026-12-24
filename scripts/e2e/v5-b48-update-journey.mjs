@@ -197,15 +197,17 @@ async function interrupted() {
     await new Promise((resolve) => { const iv = setInterval(() => { const j = readJson(jf); const fire = hit ? hit(j) : npmReplacing(world); if (fire || p.child.exitCode !== null || Date.now() - t0 > 300000) { clearInterval(iv); at = { journal: j && { status: j.status, phase: j.phase, operation: j.operation ?? null }, afterMs: Date.now() - t0, fired: Boolean(fire), killed: killTree(p.child.pid) }; resolve(); } }, 3); });
     const killed = await p; REG.main.log.push('--');
     const left = { exit: killed.exit, signal: killed.signal, at, journal: readJson(jf), projectVersion: projectVersion(proj), globalVersion: globalVersion(world), cli: ukit(world, proj, ['--version']).out.trim().slice(0, 200) };
-    // No package left: npm refuses to install over its own parked copy (npm's failure, recorded), so the copy is removed by hand.
+    // No package left: the user installs the current release. npm then fails with its parked copy left, fails and puts the old package back, or
+    // succeeds and leaves the copy. A copy beside an installed package stays for `ukit update`; one that blocks npm goes by hand (npm's failure).
     left.parked = parked(world); let viaPkg = null;
     if (!left.globalVersion) {
-      const direct = sh('npm', ['install', '-g', TGZ[LATEST]], { env: envFor(world) });
-      viaPkg = { npmDirect: { exit: direct.exit, out: cap(direct.out, 300) } };
-      if (direct.exit !== 0) { for (const n of left.parked) fs.rmSync(path.join(path.dirname(globalPkgDir(world)), n), { recursive: true }); installPred(world, TGZ[LATEST]); viaPkg.removedByHand = left.parked; }
+      const direct = await shA('npm', ['install', '-g', PKG], { env: envFor(world) }); const now = { globalVersion: globalVersion(world), parked: parked(world) };
+      const ending = direct.exit === 0 ? (now.parked.length ? 'installed, copy left' : 'installed, no copy') : now.globalVersion ? 'failed, old package back' : 'failed, copy left';
+      viaPkg = { npmDirect: { exit: direct.exit, out: cap(direct.out, 300) }, ending, ...now };
+      if (!now.globalVersion) { for (const n of now.parked) fs.rmSync(path.join(path.dirname(globalPkgDir(world)), n), { recursive: true }); installPred(world, TGZ[LATEST]); viaPkg.removedByHand = now.parked; }
     }
     const again = await updateRun(world, proj);
-    res[id] = { before, killed: left, reinstalled: viaPkg, rerun: again, after: { projectVersion: projectVersion(proj), globalVersion: globalVersion(world), journal: exists(jf) ? readJson(jf) : 'absent', operation: readJson(path.join(proj, META))?.operation ?? null, owner: ownerView(proj, edited), tasks: taskView(world, proj, t.pid), doctorExit: ukit(world, proj, ['doctor']).exit, masked: masked(proj) } };
+    res[id] = { before, killed: left, reinstalled: viaPkg, rerun: again, after: { projectVersion: projectVersion(proj), globalVersion: globalVersion(world), parked: parked(world), journal: exists(jf) ? readJson(jf) : 'absent', operation: readJson(path.join(proj, META))?.operation ?? null, owner: ownerView(proj, edited), tasks: taskView(world, proj, t.pid), doctorExit: ukit(world, proj, ['doctor']).exit, masked: masked(proj) } };
   }
   const trees = Object.values(res).map((r) => r.after.masked); const clean = masked(installIn(world, 'cleanproj7q'));
   Object.values(res).forEach((r, i) => { r.after.differsFromClean = diffMap(trees[i], clean); delete r.after.masked; });
