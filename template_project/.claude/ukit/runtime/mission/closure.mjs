@@ -32,15 +32,14 @@ const needsConsumerProof = (text, plan) => CONSUMER_RE.test(text || '') || (plan
 const HISTORIC_RE = /\b(?:was|were|been|got|already|previously|last|earlier)\b[^.\n]{0,40}\bpublished\b|\bpublished\b[^\n]{0,60}\b(?:ago|yesterday|last (?:week|month|time|release)|earlier|previously)\b|(?:đã|vừa)\s+(?:được\s+)?(?:phát hành|xuất bản|đẩy|đăng)/iu;
 const ASKS_RE = /\bnpm\s+publish\b|\bpublish(?!ed)\w*\b|(?:hãy|cần|sẽ|nhớ)\s[^.\n]{0,20}(?:phát hành|xuất bản|đẩy|đăng)/iu;
 const historicOnly = (text) => HISTORIC_RE.test(text) && !ASKS_RE.test(text);
-// "Cancel the npm publish", "I will publish it to npm myself": the clause in which the owner takes the publish
-// back or keeps it. Only that clause is left out; an order to publish beside it ("…, then npm publish") stays.
-const END = String.raw`(?:(?!\s(?:and|then|but|so|or|và|rồi|nhưng|để)\s)(?:[^.,;:!?\n]|[.:](?=\S)))`;
-const HANDED_BACK_RE = new RegExp(String.raw`\b(?:cancel|skip|postpone|abort)\s+(?:(?:the|this|that)\s+)?(?:npm\s+)?publish${END}*|\b(?:i|we)\b${END}{0,20}\bpublish${END}{0,50}\b(?:myself|ourselves)\b|(?<!\p{L})(?:hủy|huỷ|hoãn|khỏi|bỏ)\s(?:việc\s|cần\s)?(?:npm\s)?(?:publish|phát hành|xuất bản)${END}*|(?<!\p{L})(?:anh|chị|tôi|mình)\s(?:sẽ\s)?tự\s(?:publish|phát hành|xuất bản|đẩy|đăng)${END}*`, 'giu');
+// "Cancel the npm publish", "I will publish it to npm myself": the words that take the publish back or keep it.
+// Only those words are left out; any order to publish in the rest ("…, then npm publish") still counts.
+const HANDED_BACK_RE = /\b(?:cancel|skip|postpone|abort)\s+(?:(?:the|this|that)\s+)?(?:npm\s+)?publish(?:\s+to\s+npm)?\b|\b(?:i|we)(?:'ll| will| shall)?\s+(?:do the\s+)?publish(?:(?!\s(?:and|then|but|so|or|before|after|when)\s)(?:[^.,;:!?\n]|[.:](?=\S))){0,50}\b(?:myself|ourselves)\b|(?<!\p{L})(?:hủy|huỷ|hoãn|khỏi|bỏ)\s(?:việc\s|cần\s)?(?:npm\s)?(?:publish|phát hành|xuất bản)(?:\slên)?(?:\snpm)?|(?<!\p{L})(?:anh|chị|tôi|mình)\s(?:sẽ\s)?tự\s(?:publish|phát hành|xuất bản|đẩy|đăng)/giu;
 // One sentence that names the publish and takes it back, hands it over or limits it. A reminder ("do not forget
 // to publish"), a question why it is not out yet or an order of steps ("only after CI is green") does not.
 const TOPIC_RE = /publish|release(?!\s+notes?\b)|\bnpm\b|registry|phát hành|xuất bản/iu;
-const KEEP_RE = /\b(?:do not|don'?t|never) (?:forget|skip)\b|(?:đừng|không được) (?:quên|bỏ)|^\s*(?:why|when|has|is|did|how come|(?:tại |vì )?sao|bao giờ|khi nào)(?!\p{L})|\bonly (?:after|when|once|if)\b|chỉ (?:sau )?khi(?!\p{L})|chưa\s*(?:\p{L}+\s*)?\?/iu;
-const LIFT_RE = /\b(?:cancel\w*|abort\w*|skip|postponed?|later|hold|stop|don'?t|won'?t|do not|not|no|never|without|unpublished|myself|ourselves|to me|only|just|dry[- ]run|i(?:'ll| will)?\s+publish)\b|(?<!\p{L})(?:hủy|huỷ|hoãn|khỏi|bỏ|không|đừng|chưa|tự|thôi|chỉ|để (?:anh|chị|tôi|mình))(?!\p{L})/iu;
+const KEEP_RE = /\b(?:do not|don'?t|never) (?:forget|skip|stop)\b|(?:đừng|không được) (?:quên|bỏ)|^\s*(?:why|when (?:will|is|are|do|does|did)|has|is|did|how come|(?:tại |vì )?sao|bao giờ|khi nào)(?!\p{L})|\bonly (?:after|when|once|if)\b|\bnot (?:just|only)\b|chỉ (?:sau )?khi(?!\p{L})|chưa\s*(?:\p{L}+\s*)?\?/iu;
+const LIFT_RE = /\b(?:cancel\w*|abort\w*|skip|postponed?|later|hold|stop|don'?t|won'?t|do not|not(?! (?:just|only|on|yet)\b)|no|never|without|off|unpublished|myself|ourselves|to me|(?:only|just)(?! publish)|dry[- ]run|i(?:'ll| will)?\s+publish)\b|(?<!\p{L})(?:hủy|huỷ|hoãn|khỏi|bỏ|không|đừng|chưa|tự|thôi|chỉ|để (?:anh|chị|tôi|mình))(?!\p{L})/iu;
 const liftsPublish = (text) => String(text || '').split(/(?<=[.!?;])\s|\n/).some((x) => TOPIC_RE.test(x) && LIFT_RE.test(x) && !KEEP_RE.test(x));
 export const wantsPublish = (text) => { const t = String(text || '').replace(HANDED_BACK_RE, ' '); return PUBLISH_RE.test(t) && !NEGATED_RE.test(t) && !historicOnly(t); };
 

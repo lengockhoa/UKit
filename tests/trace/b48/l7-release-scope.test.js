@@ -76,19 +76,21 @@ describe('a recorded release decision', () => {
   });
 
   it('V5-09:332 cancelling the publish or keeping it for oneself lifts it in either language and adds no new duty; an unrelated prompt lifts nothing', async () => {
-    for (const text of ['Cancel the npm publish.', 'Skip the npm publish, only prepare the version.', 'I will publish to npm myself.', 'Anh sẽ tự publish lên npm.', 'Huỷ publish npm, chỉ chuẩn bị thôi.', 'Không cần publish nữa.', "We won't publish this one.", 'Abort the publish.', 'The publish is cancelled.']) {
+    for (const text of ['Cancel the npm publish.', 'Skip the npm publish, only prepare the version.', 'I will publish to npm myself.', 'Anh sẽ tự publish lên npm.', 'Huỷ publish npm, chỉ chuẩn bị thôi.', 'Không cần publish nữa.', "We won't publish this one.", 'Abort the publish.', 'The publish is cancelled.', 'Publish is off.', "When you're done, don't publish to npm.", 'Cancel the publish of 2.0.0 to npm.']) {
       const c = await mission(WORDED); await say(c, 'Fix the typo in the README.'); await say(c, text);
       expect(await cli(c, 'plan', 'release-scope', c.req, 'none', '--prompt', 'P-2'), text).toMatchObject({ exit: 1 });
       expect(await cli(c, 'plan', 'release-scope', c.req, 'none', '--prompt', 'P-3'), text).toMatchObject({ exit: 0 });
       expect((await check(c)).release, text).toBeUndefined();
     }
     for (const text of ['Skip the slow tests and publish 1.2.0 to npm.', 'Build it and publish to npm so I can test it myself.', 'We will publish 2.0.0 to npm today.', 'After the tests pass we publish to npm.',
-      'Skip the publish of the docs site and publish the package to npm.', 'Cancel the publish job that is stuck, then run npm publish again.', 'Bỏ publish cũ đi rồi publish lại lên npm.', 'I fixed the build myself, publish it to npm.']) expect(wantsPublish(text), text).toBe(true);
+      'Skip the publish of the docs site and publish the package to npm.', 'Cancel the publish job that is stuck, then run npm publish again.', 'Bỏ publish cũ đi rồi publish lại lên npm.', 'I fixed the build myself, publish it to npm.',
+      'Skip the publish dry run before you publish to npm.', 'Skip the publish confirmation when you run npm publish.', 'Skip the publish dry run - publish 2.0.0 to npm.', 'Cancel the publish job before running npm publish again.', 'Bỏ publish dry run trước khi publish lên npm.',
+      'Hủy publish cũ trên CI xong publish lại lên npm.', 'I want you to publish to npm before I check it myself.']) expect(wantsPublish(text), text).toBe(true);
   });
 
   it('V5-09:332 a reminder, a question or an order of steps about the publish does not lift it', async () => {
     const c = await mission(WORDED); let n = 1;
-    for (const text of ['Do not forget to publish to npm.', 'Đừng quên publish npm nhé.', 'Why is it not published to npm yet?', 'Sao chưa publish vậy?', 'Publish only after CI is green.', 'Do not touch the release notes.']) {
+    for (const text of ['Do not forget to publish to npm.', 'Đừng quên publish npm nhé.', 'Why is it not published to npm yet?', 'Sao chưa publish vậy?', 'Publish only after CI is green.', 'Do not touch the release notes.', 'Please remember to publish to npm, not just tag it.', 'Just publish it to npm now.', 'It is still not on npm.', "Don't stop until it is on npm."]) {
       await say(c, text); n += 1;
       expect(await cli(c, 'plan', 'release-scope', c.req, 'none', '--prompt', `P-${n}`), text).toMatchObject({ exit: 1, out: expect.stringContaining('does not take the publish away') });
     }
