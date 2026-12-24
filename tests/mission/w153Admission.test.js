@@ -54,10 +54,16 @@ describe('V5-04 eight concurrent children with recorded peak and resource state'
     const fire = (id, i) => pre(c, id, null, { files: [`src/f${i}.js`] });
     let rs = await Promise.all(ids.map(fire));
     // Under host load a launch can miss the 600 ms mission-lock budget: that is the documented fail-open
-    // (ok:false, reason 'busy' from the async lock or 'lock', no verdict, nothing recorded), never a denial. Such launches are re-sent once.
+    // (ok:false, reason 'busy' from the async lock or 'lock', no verdict, nothing recorded), never a denial. Such launches are re-sent,
+    // together the first time and then one after the other, so that a busy machine cannot keep them out for ever.
     for (const r of rs) if (!r.ok) expect(['busy', 'lock']).toContain(r.reason);
     for (const r of rs) if (!r.ok) expect(r.verdict).toBeUndefined();
     rs = await Promise.all(rs.map((r, i) => (r.ok ? r : fire(ids[i], i))));
+    for (let n = 0; n < 40 && rs.some((r) => !r.ok); n += 1) {
+      const i = rs.findIndex((r) => !r.ok);
+      expect(['busy', 'lock']).toContain(rs[i].reason);
+      rs[i] = await fire(ids[i], i);
+    }
     expect(rs.every((r) => r.ok && !r.overCap && !r.fileConflict)).toBe(true);
     expect(running(c)).toBe(8);
     const ninth = await pre(c, 'w8', null, { files: ['src/f8.js'] });

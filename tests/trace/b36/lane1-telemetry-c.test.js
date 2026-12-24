@@ -85,9 +85,7 @@ it(title('068', 'driven on the single canonical writer: 8 in-process recordHookT
   const IN_PROC = 8;
   const CHILDREN = 3;
   // launch the concurrent child writers first so they race the in-process appends
-  const kids = [];
-  for (let i = 0; i < CHILDREN; i += 1) {
-    kids.push(spawn('node', [hookTelemetryPath, '--finish'], {
+  const finish = (i) => spawn('node', [hookTelemetryPath, '--finish'], {
       cwd: root,
       env: {
         ...process.env,
@@ -97,19 +95,30 @@ it(title('068', 'driven on the single canonical writer: 8 in-process recordHookT
         UKIT_TEL_START_MS: String(Date.now() - 15),
         UKIT_TEL_RC: '0',
       },
-    }));
-  }
+    });
+  const closed = (kids) => Promise.all(kids.map((k) => new Promise((res) => k.on('close', (code) => res(code)))));
+  const kids = Array.from({ length: CHILDREN }, (_, i) => finish(i));
   // scoped contributors append through the owner API while the children run
   const appends = [];
   for (let i = 0; i < IN_PROC; i += 1) {
     appends.push(recordHookTiming({ projectRoot: root, sessionId: 's1', event: 'PreToolUse', tool: 'Bash', hook: `contrib-${i}`, elapsedMs: i + 1, outcome: 'ok', toolUseId: `tu-${i}` }));
   }
   expect(appends.every(Boolean)).toBe(true);
-  const exits = await Promise.all(kids.map((k) => new Promise((res) => k.on('close', (code) => res(code)))));
+  const exits = await closed(kids);
   expect(exits.every((c) => c === 0)).toBe(true);
 
   // every contribution landed in the ONE canonical session file, each row intact
-  const rows = parseJsonl(path.join(telemetryDirFor(root), 's1.jsonl'));
+  const read = () => parseJsonl(path.join(telemetryDirFor(root), 's1.jsonl'));
+  // an append that was reported as written is never lost, whatever the children did meanwhile
+  expect(read().filter((r) => r?.hook.startsWith('contrib-'))).toHaveLength(IN_PROC);
+  // A child that waits longer than the 300 ms lock budget on a busy machine drops its own row by contract (telemetry never delays a
+  // hook) and leaves nothing half written: that child writes again, and no other row may move or double.
+  for (let n = 0; n < 20; n += 1) {
+    const missing = Array.from({ length: CHILDREN }, (_, i) => i).filter((i) => !read().some((r) => r?.hook === `finish-writer-${i}`));
+    if (!missing.length) break;
+    expect(await closed([finish(missing[0])])).toEqual([0]);
+  }
+  const rows = read();
   expect(rows.length).toBe(IN_PROC + CHILDREN);
   expect(rows.every((r) => r && r.v === 1 && typeof r.ts === 'number')).toBe(true);
   const hooks = rows.map((r) => r.hook).sort();
