@@ -1,8 +1,8 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "587308198f1f026532e038daa13655a5f12ce3d8",
- "startedAt": "2026-12-24T02:05:41.933Z",
- "endedAt": "2026-12-24T02:24:37.951Z",
+ "candidate": "21ae3658f9cbaaf214c7e767b6080506e8985696",
+ "startedAt": "2026-12-24T04:19:01.127Z",
+ "endedAt": "2026-12-24T04:30:50.756Z",
  "platform": "darwin arm64, Node v22.22.1",
  "passed": 2523,
  "failed": 0,
@@ -929,7 +929,7 @@
    "file": "tests/trace/b48/l4-registry-journey.test.js",
    "passed": 23,
    "failed": 0,
-   "sha256": "56107fa11e537502f7183d91bbaeab837f1ed7d4b4aa19fa4dbb803dbba10043"
+   "sha256": "ff9f58925857ef5dbd272ef672508bfcfd290e285bd85019b3f1c290ff683143"
   },
   {
    "file": "tests/trace/b48/l4-source-delivery.test.js",
@@ -1163,7 +1163,7 @@
    "file": "tests/trace/b48/l5-update-recover.test.js",
    "passed": 8,
    "failed": 0,
-   "sha256": "b25762e936941aefda3a713e7f4a8098dce55e6b63963e4066f8d8e2b3425362"
+   "sha256": "d0a63e708748b0a9476720e8fa7166eb83713fec5f98f643f5ca11ae258f68bc"
   },
   {
    "file": "tests/trace/b48/l5-update-retire.test.js",
