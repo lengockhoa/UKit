@@ -26,8 +26,8 @@ export function testsOf(report) {
   return out;
 }
 
-/** The machine a job ran on: the matrix value in its name. */
-export const machineOf = (job) => /\b((?:windows|ubuntu|macos)-[\w.-]+)/.exec(job)?.[1] ?? null;
+/** The machine a job ran on: the matrix value in its name, without the layout an artifact name adds. */
+export const machineOf = (job) => /\b((?:windows|ubuntu|macos)-[\w.-]+)/.exec(job)?.[1].replace(/-(?:simple|spaced)(?:\.json)?$/, '') ?? null;
 
 /** One record from the runs: [{ id, workflow, sha, url, jobs: [{ name, conclusion }], files: { machine: [parsed documents] } }]. */
 export function platformRecord(runs) {

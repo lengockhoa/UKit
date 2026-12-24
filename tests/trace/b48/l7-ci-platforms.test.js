@@ -98,6 +98,7 @@ describe('the collector', () => {
     expect(testsOf(report('passed'))).toEqual({ 'tests/x.test.js': { passed: ['a'], skipped: ['b'], failed: [] } });
     expect(testsOf({ testResults: [{ name: '/w/tests/y.test.js', status: 'failed', assertionResults: [] }] })['tests/y.test.js'].failed).toHaveLength(1);
     expect(machineOf('windows-11-arm / node 22 / py 3.12')).toBe('windows-11-arm');
+    for (const l of ['simple', 'spaced']) expect([machineOf(`registry-consumer-windows-11-arm-${l}`), machineOf(`registry consumer macos-15-intel (${l})`)]).toEqual(['windows-11-arm', 'macos-15-intel']);
   });
   it('refuses runs of different commits, and a failed job stays visible', () => {
     expect(() => platformRecord([run(), run({ sha: 'c2' })])).toThrow('2 commits');
