@@ -37,7 +37,8 @@ describe('the final check of the present version', () => {
 
   it('V5-11:494 V5-13:494 V5-18:494 V5-19:494 the report names the version, and each part its machine and its limits', () => {
     expect(c.machine).toMatchObject({ platform: 'darwin', arch: 'arm64' }); expect(c.machine.cpus).toBeGreaterThan(0); expect(c.limits).toHaveProperty('UKIT_VERIFY_STEP_TIMEOUT_MS');
-    const vi = read('v5-final-report.vi.md'); expect(vi).toContain(c.version);
+    const vi = read('v5-final-report.vi.md'); // a candidate is reported before its own check can be recorded, so the report names the version of this tree
+    expect(vi).toContain(JSON.parse(fs.readFileSync('package.json', 'utf8')).version);
     for (const ws of ['V5-11', 'V5-13', 'V5-18', 'V5-19']) {
       const limit = report.limits.find((x) => `V5-${x.ws}` === ws); expect(limit?.vi.length, ws).toBeGreaterThan(30); expect(vi, ws).toContain(limit.vi);
       expect(fs.existsSync(limit.record), limit.record).toBe(true);
@@ -45,12 +46,13 @@ describe('the final check of the present version', () => {
   });
 
   it('V5-11:498 V5-19:498 the claims, their tests and their records are committed and can be read again by a later task', () => {
+    const tracked = execFileSync('git', ['ls-files', '--', 'tests'], { encoding: 'utf8', timeout: 30_000 }).split('\n');
     for (const ws of ['11', '19']) {
       const claims = report.claims.filter((x) => x.ws === ws); expect(claims.length, ws).toBeGreaterThan(0);
       const refs = claims.flatMap((x) => x.refs); expect(refs.length, ws).toBeGreaterThan(0);
       for (const ref of refs) {
         const [, file, title] = ref.match(/^test:([^#]+)#(.+)$/);
-        expect(execFileSync('git', ['ls-files', '--', file], { encoding: 'utf8', timeout: 30_000 }).trim(), ref).toBe(file);
+        expect(tracked, ref).toContain(file);
         expect(fs.readFileSync(file, 'utf8'), ref).toContain(title);
       }
       const { record } = report.limits.find((x) => x.ws === ws); expect(JSON.parse(fs.readFileSync(record, 'utf8')), record).toBeTypeOf('object');
