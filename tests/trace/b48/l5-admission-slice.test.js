@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { extractRequirements, isRestrictionReq } from '../../../template_project/.claude/ukit/runtime/mission/classify.mjs';
+import { MASTER } from './l5-admission.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const text = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -66,8 +68,12 @@ describe('V5-01 slice record', () => {
   });
 
   const reused = (area) => { const list = s.reuse.filter((r) => r.area === area); expect(list.length).toBeGreaterThan(0); for (const r of list) { for (const [n, d] of Object.entries(r.functions)) expect(sha(fnText(text(r.file), n)), `${r.file} ${n} is not the text the finding was made on`).toBe(d); expect(at(ev(r.record), r.path), r.path).toBeTruthy(); } return Object.fromEntries(list.map((r) => [r.path, at(ev(r.record), r.path)])); };
-  it('V5-01:097 the 5.2.83 finding about the requirement map is used again because the rules behind it are the same text', () => {
+  it('V5-01:097 the 5.2.83 finding about the requirement map is used again where its rules are the same text and was checked again where a rule changed', () => {
     const f = reused('requirement mapping and applicability'); const reqs = f['facts.intake.requirements']; const acs = f['facts.intake.criteria'];
+    // two of the rules changed after the finding: the same master through the rules of this source gives the same map
+    const again = s.reuse.find((r) => r.path === 'facts.intake.requirements'); expect(Object.keys(again.checkedAgain)).toEqual(['isProhibition', 'isRestrictionReq']);
+    const now = extractRequirements(MASTER).requirements; expect(now).toHaveLength(reqs.length);
+    reqs.forEach((r, i) => { const [, kind, , ...words] = r.split(' '); expect(now[i].kind, r).toBe(kind); expect(isRestrictionReq(now[i].kind, now[i].text), r).toBe(kind === 'prohibition'); expect(words.join(' ')).toContain(now[i].text); });
     const restriction = reqs.filter((r) => / prohibition /.test(r)); expect(restriction).toEqual(['R-6 prohibition active Do not publish']);
     expect(acs.map((a) => a.split(' ')[1])).toEqual(reqs.filter((r) => !restriction.includes(r)).map((r) => r.split(' ')[0]));
   });

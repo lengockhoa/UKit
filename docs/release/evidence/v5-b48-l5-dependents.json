@@ -3,6 +3,9 @@
  "recordedAt": "2026-12-23T22:25:39.048Z",
  "wallMs": 2248838,
  "commit": "3b6e0dfeb6326cee17b0ffc898a4ccba9ee2000b",
+ "addedLater": [
+  "tests/mission/limitWordsInWorkOrders.test.js"
+ ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",
  "command": "npx vitest run --maxWorkers=2, 60 files at a time; node <file> for the scripts under tests/handoff",

@@ -269,7 +269,7 @@ export const isBareGoOn = (text) => { const t = String(text ?? '').trim(); retur
 
 // "…? Use `ls src` to answer." tells how to answer the question beside it; it is no work of its own to verify.
 const HOW_TO_ANSWER = /\b(?:(?:de|roi|va) (?:tra loi|kiem tra roi tra loi)|(?:to|and|then) answer)\b/;
-const HOW_TO_START = /^(?:(?:please|hay|chi|just|only)\s+)*(?:use|using|read|look|check|open|search|grep|list|dung|doc|xem|tim|kiem tra|chay)\b/; // "Profile the endpoint and answer" is work
+const HOW_TO_START = /^(?:(?:please|hay|chi|just|only)\s+)*(?:run(?=.* to answer\b)|use|using|read|look|check|open|search|grep|list|du?ung|doc|xem|tim|kiem tra|chay)\b/; // "Profile the endpoint and answer" and "Run the migration and answer" are work
 const answersQuestion = (seg) => { const f = foldIntent(seg); return HOW_TO_START.test(f) && HOW_TO_ANSWER.test(f) && !RE.imperative.test(f); };
 
 export function extractRequirements(text) {

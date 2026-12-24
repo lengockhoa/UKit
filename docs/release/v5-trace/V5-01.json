@@ -551,7 +551,7 @@
     "r537": "test:tests/trace/b48/l5-admission-slice.test.js#V5-01:034 the published command was seen working for a normal caller before the first change of the slice",
     "r538": "doc:docs/release/evidence/v5-b48-l5-admission-slice.json",
     "r539": "test:tests/trace/b48/l5-admission-slice.test.js#V5-01:052 installed admission was changed only in the router limit, the unbound hint and the two diagnostic fields",
-    "r540": "test:tests/trace/b48/l5-admission-slice.test.js#V5-01:097 the 5.2.83 finding about the requirement map is used again because the rules behind it are the same text",
+    "r540": "test:tests/trace/b48/l5-admission-slice.test.js#V5-01:097 the 5.2.83 finding about the requirement map is used again where its rules are the same text and was checked again where a rule changed",
     "r541": "test:tests/trace/b48/l5-admission-slice.test.js#V5-01:113 trust and partial intake was changed only in how a restriction is reported",
     "r542": "test:tests/trace/b48/l5-admission-slice.test.js#V5-01:158 the 5.2.83 finding about the Goal is used again because the function that writes it is the same text",
     "r543": "test:tests/trace/b48/l5-admission-slice.test.js#V5-01:159 the change to the Goal handoff names its requirement, its commit and the file it is limited to",

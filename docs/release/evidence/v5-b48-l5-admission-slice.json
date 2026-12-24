@@ -369,9 +369,11 @@
    "path": "facts.intake.requirements",
    "file": "template_project/.claude/ukit/runtime/mission/classify.mjs",
    "functions": {
-    "isProhibition": "21aa07499c8b4869d49f080a1848daf1ae653f187746b43249663c3151950744",
-    "isRestrictionReq": "8189bf7494e71fc51b21277dc0c9e8b1a5bebaab953fd7bc25a3ea9b8208ed02",
     "classifyKind": "a5d4baa2d74a64f1ddae7fd4fb0bab4a8765381fe5f1c5d988892bae8b57b503"
+   },
+   "checkedAgain": {
+    "isProhibition": "also reads an order such as \"change nothing\" as a restriction since 5.2.85",
+    "isRestrictionReq": "a closing \"please\" no longer turns a restriction into work since 5.2.85"
    }
   },
   {
