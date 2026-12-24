@@ -48,7 +48,9 @@ describe.skipIf(process.platform === 'win32')('b48 l4: whole suite record', () =
 
   recorded('V5-13:349 V5-13:360 the newest run belongs to the inputs being integrated; an older one is kept but no longer speaks for them', () => {
     // the record itself and the docs are not inputs; every input that changed since asks for a new run by name
-    const now = reevaluate(E, inputsOf(REPO)); expect(now.changed).toEqual([]); expect(now.current).toEqual(E.runs.at(-1)); expect(E.runs.length).toBeGreaterThan(1); expect(reevaluate({ runs: E.runs.slice(0, 1) }, inputsOf(REPO)).current).toBe(null);
+    // (the final integration is the released commit; evidence and tests committed after it describe it and are not part of it)
+    const RELEASE = path.join(REPO, 'docs/release/evidence/v5-workstream-delivery.json'); const integrated = fs.existsSync(RELEASE) ? JSON.parse(fs.readFileSync(RELEASE, 'utf8')).commit : 'HEAD';
+    const now = reevaluate(E, inputsOf(REPO, integrated)); expect(now.changed).toEqual([]); expect(now.current).toEqual(E.runs.at(-1)); expect(E.runs.length).toBeGreaterThan(1); expect(reevaluate({ runs: E.runs.slice(0, 1) }, inputsOf(REPO, integrated)).current).toBe(null);
     expect(E.remaining.length).toBeGreaterThan(0); for (const r of E.remaining) expect(r).toMatch(/\S+ \S+ \S+/);
   });
 });
