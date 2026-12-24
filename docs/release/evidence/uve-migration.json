@@ -5,7 +5,7 @@
  "platform": "darwin-arm64",
  "from": "5.0.15",
  "to": "5.2.85",
- "candidateSha256": "e6837da0da82f32625cfd738b1c992a60a9c0ab1c728e1276882315a8e668a47",
+ "candidateSha256": "76edbc7ff3ecb0dc5ec5780727354d1ba0ef883e630f0a54ee088e922a7afb1a",
  "before": {
   "version": "5.0.15",
   "engine": {
