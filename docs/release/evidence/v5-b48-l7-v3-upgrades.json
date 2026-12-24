@@ -137,5 +137,6 @@
    "real HOME untouched"
   ],
   "failed": []
- }
+ },
+ "harness": "scripts/release/migration-e2e.mjs as committed in 6bb054e07, right after the run; the shipped code is that of `commit`"
 }
