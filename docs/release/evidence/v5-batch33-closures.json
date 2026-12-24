@@ -804,25 +804,25 @@
         ],
         "fingerprint": {
           "baseline": "55150ff1bcdc256254c9aa565e9597e7012affab027d3dfac4f4cd469e419f41",
-          "candidate": "4217ef23a1300e241e7bd13d963395156b9a0d2f9b2186bf597b9eecda4862dc"
+          "candidate": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57"
         },
         "warmSamplesMs": {
           "baseline": [
-            266.0622089999997,
-            394.6251250000005,
-            315.83416699999907
+            235.40762499999983,
+            213.5854589999999,
+            220.63741600000048
           ],
           "candidate": [
-            241.97766599999886,
-            318.8635000000013,
-            233.46837500000038
+            223.00145799999973,
+            214.70695800000067,
+            241.27545800000007
           ]
         },
         "totalsMs": {
-          "baseline": 315.83416699999907,
-          "candidate": 241.97766599999886
+          "baseline": 220.63741600000048,
+          "candidate": 223.00145799999973
         },
-        "decision": "faster",
+        "decision": "slower",
         "verifier": {
           "verifier": "release:verify",
           "verdict": "PASS",
@@ -876,25 +876,25 @@
         ],
         "fingerprint": {
           "baseline": "55150ff1bcdc256254c9aa565e9597e7012affab027d3dfac4f4cd469e419f41",
-          "candidate": "4217ef23a1300e241e7bd13d963395156b9a0d2f9b2186bf597b9eecda4862dc"
+          "candidate": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57"
         },
         "warmSamplesMs": {
           "baseline": [
-            266.0622089999997,
-            394.6251250000005,
-            315.83416699999907
+            235.40762499999983,
+            213.5854589999999,
+            220.63741600000048
           ],
           "candidate": [
-            241.97766599999886,
-            318.8635000000013,
-            233.46837500000038
+            223.00145799999973,
+            214.70695800000067,
+            241.27545800000007
           ]
         },
         "totalsMs": {
-          "baseline": 315.83416699999907,
-          "candidate": 241.97766599999886
+          "baseline": 220.63741600000048,
+          "candidate": 223.00145799999973
         },
-        "decision": "faster",
+        "decision": "slower",
         "verifier": {
           "verifier": "release:verify",
           "verdict": "PASS",
@@ -948,25 +948,25 @@
         ],
         "fingerprint": {
           "baseline": "55150ff1bcdc256254c9aa565e9597e7012affab027d3dfac4f4cd469e419f41",
-          "candidate": "4217ef23a1300e241e7bd13d963395156b9a0d2f9b2186bf597b9eecda4862dc"
+          "candidate": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57"
         },
         "warmSamplesMs": {
           "baseline": [
-            266.0622089999997,
-            394.6251250000005,
-            315.83416699999907
+            235.40762499999983,
+            213.5854589999999,
+            220.63741600000048
           ],
           "candidate": [
-            241.97766599999886,
-            318.8635000000013,
-            233.46837500000038
+            223.00145799999973,
+            214.70695800000067,
+            241.27545800000007
           ]
         },
         "totalsMs": {
-          "baseline": 315.83416699999907,
-          "candidate": 241.97766599999886
+          "baseline": 220.63741600000048,
+          "candidate": 223.00145799999973
         },
-        "decision": "faster",
+        "decision": "slower",
         "verifier": {
           "verifier": "release:verify",
           "verdict": "PASS",
@@ -1020,25 +1020,25 @@
         ],
         "fingerprint": {
           "baseline": "55150ff1bcdc256254c9aa565e9597e7012affab027d3dfac4f4cd469e419f41",
-          "candidate": "4217ef23a1300e241e7bd13d963395156b9a0d2f9b2186bf597b9eecda4862dc"
+          "candidate": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57"
         },
         "warmSamplesMs": {
           "baseline": [
-            266.0622089999997,
-            394.6251250000005,
-            315.83416699999907
+            235.40762499999983,
+            213.5854589999999,
+            220.63741600000048
           ],
           "candidate": [
-            241.97766599999886,
-            318.8635000000013,
-            233.46837500000038
+            223.00145799999973,
+            214.70695800000067,
+            241.27545800000007
           ]
         },
         "totalsMs": {
-          "baseline": 315.83416699999907,
-          "candidate": 241.97766599999886
+          "baseline": 220.63741600000048,
+          "candidate": 223.00145799999973
         },
-        "decision": "faster",
+        "decision": "slower",
         "verifier": {
           "verifier": "release:verify",
           "verdict": "PASS",
@@ -1092,25 +1092,25 @@
         ],
         "fingerprint": {
           "baseline": "55150ff1bcdc256254c9aa565e9597e7012affab027d3dfac4f4cd469e419f41",
-          "candidate": "4217ef23a1300e241e7bd13d963395156b9a0d2f9b2186bf597b9eecda4862dc"
+          "candidate": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57"
         },
         "warmSamplesMs": {
           "baseline": [
-            266.0622089999997,
-            394.6251250000005,
-            315.83416699999907
+            235.40762499999983,
+            213.5854589999999,
+            220.63741600000048
           ],
           "candidate": [
-            241.97766599999886,
-            318.8635000000013,
-            233.46837500000038
+            223.00145799999973,
+            214.70695800000067,
+            241.27545800000007
           ]
         },
         "totalsMs": {
-          "baseline": 315.83416699999907,
-          "candidate": 241.97766599999886
+          "baseline": 220.63741600000048,
+          "candidate": 223.00145799999973
         },
-        "decision": "faster",
+        "decision": "slower",
         "verifier": {
           "verifier": "release:verify",
           "verdict": "PASS",
