@@ -104,19 +104,26 @@ it(title('068', 'driven on the single canonical writer: 8 in-process recordHookT
     appends.push(recordHookTiming({ projectRoot: root, sessionId: 's1', event: 'PreToolUse', tool: 'Bash', hook: `contrib-${i}`, elapsedMs: i + 1, outcome: 'ok', toolUseId: `tu-${i}` }));
   }
   expect(appends.every(Boolean)).toBe(true);
+  const read = () => parseJsonl(path.join(telemetryDirFor(root), 's1.jsonl'));
+  // what a child had written when it ended must stay, whatever the writers after it do
+  const written = new Set();
+  const note = () => { for (const r of read()) if (r?.hook) written.add(r.hook); };
+  for (const k of kids) k.on('close', note);
   const exits = await closed(kids);
   expect(exits.every((c) => c === 0)).toBe(true);
 
   // every contribution landed in the ONE canonical session file, each row intact
-  const read = () => parseJsonl(path.join(telemetryDirFor(root), 's1.jsonl'));
   // an append that was reported as written is never lost, whatever the children did meanwhile
   expect(read().filter((r) => r?.hook.startsWith('contrib-'))).toHaveLength(IN_PROC);
   // A child that waits longer than the 300 ms lock budget on a busy machine drops its own row by contract (telemetry never delays a
   // hook) and leaves nothing half written: that child writes again, and no other row may move or double.
   for (let n = 0; n < 20; n += 1) {
+    const now = new Set(read().map((r) => r?.hook));
+    expect([...written].filter((h) => !now.has(h)), 'rows that were written and then lost').toEqual([]);
     const missing = Array.from({ length: CHILDREN }, (_, i) => i).filter((i) => !read().some((r) => r?.hook === `finish-writer-${i}`));
     if (!missing.length) break;
     expect(await closed([finish(missing[0])])).toEqual([0]);
+    note();
   }
   const rows = read();
   expect(rows.length).toBe(IN_PROC + CHILDREN);
