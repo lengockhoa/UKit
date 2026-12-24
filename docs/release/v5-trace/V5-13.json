@@ -534,7 +534,7 @@
     "r552": "test:tests/trace/b48/l5-portfolio-run.test.js#V5-13:335 a corrective change makes the accepted result stale; only ru",
     "r553": "test:tests/trace/b48/l5-removals.test.js#V5-13:321 V5-13:331 every removed case is held by a named test of this tree that",
     "r554": "doc:docs/release/evidence/v5-b48-l5-removals.json",
-    "r555": "test:tests/trace/b48/l5-removals.test.js#V5-13:327 old and retained coverage, check by check: fourteen cases c",
+    "r555": "test:tests/trace/b48/l5-removals.test.js#V5-13:327 old and retained coverage, check by check: fifteen cases c",
     "r556": "test:tests/trace/b48/l5-removals.test.js#V5-13:328 the removed cases without a successor are inapplicable for a",
     "r557": "test:tests/trace/b48/l5-removals.test.js#V5-13:322 two files with the same cases really cover the same behaviou",
     "r558": "test:tests/trace/b48/l5-removals.test.js#V5-13:326 no removal hides a failure: each old case that fails today p",
