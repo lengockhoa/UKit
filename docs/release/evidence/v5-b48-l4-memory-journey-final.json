@@ -1,18 +1,18 @@
 {
  "kind": "ukit-v5-b48-memory-journey",
- "startedAt": "2026-12-24T00:35:09.712Z",
+ "startedAt": "2026-12-24T02:07:18.576Z",
  "scenarios": {
   "identity": {
    "rule": {
-    "id": "mem_b8bcff8e25ed",
+    "id": "mem_e4a0e16bc8f2",
     "exit": 0,
-    "out": "[UKit] Approved pc_8a0632d23617.\n"
+    "out": "[UKit] Approved pc_e46d7683432c.\n"
    },
    "original": {
     "command": "ukit memory recall \"when does the shop release train leave\"",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 181,
+    "ms": 304,
     "out": "## Previous Context\n- project_rule=The shop release train leaves on Tuesday at nine\n"
    },
    "copyBeside": {
@@ -20,14 +20,14 @@
      "command": "ukit memory recall \"when does the shop release train leave\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 140,
+     "ms": 252,
      "out": "[UKit] No relevant memory context found.\n"
     },
     "explain": {
      "command": "ukit memory recall \"when does the shop release train leave\" --explain --json",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 140,
+     "ms": 242,
      "projectId": null,
      "returned": 0,
      "hits": [],
@@ -46,40 +46,40 @@
     "command": "ukit memory recall \"when does the shop release train leave\"",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 192,
+    "ms": 296,
     "out": "[UKit] No relevant memory context found.\n"
    },
    "copyAskedFirst": {
     "command": "ukit memory recall \"when does the shop release train leave\"",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 167,
+    "ms": 288,
     "out": "## Previous Context\n- project_rule=The shop release train leaves on Tuesday at nine\n"
    },
    "copyWrites": {
-    "id": "mem_2bf7114c71c0",
+    "id": "mem_b60debd37ac5",
     "exit": 0,
-    "out": "[UKit] Approved pc_0c435c6221f9.\n"
+    "out": "[UKit] Approved pc_02788285e5c5.\n"
    },
    "moved": {
     "recall": {
      "command": "ukit memory recall \"when does the shop release train leave\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 142,
+     "ms": 207,
      "out": "## Previous Context\n- project_rule=The shop release train leaves on Tuesday at nine\n"
     },
     "explain": {
      "command": "ukit memory recall \"when does the shop release train leave\" --explain --json",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 143,
-     "projectId": "prj_9fc37fcc4d29b36b",
+     "ms": 316,
+     "projectId": "prj_3f96ec567f246fbe",
      "returned": 1,
      "hits": [
       {
-       "id": "mem_b8bcff8e25ed",
-       "ref": "mem_b8bcff8e25ed",
+       "id": "mem_e4a0e16bc8f2",
+       "ref": "mem_e4a0e16bc8f2",
        "snippet": "The shop release train leaves on Tuesday at nine"
       }
      ],
@@ -95,7 +95,7 @@
      "command": "ukit memory recall \"when does the copy ship\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 148,
+     "ms": 265,
      "out": "[UKit] No relevant memory context found.\n"
     }
    },
@@ -103,14 +103,14 @@
     "command": "ukit memory recall \"when does the shop release train leave\"",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 159,
+    "ms": 275,
     "out": "[UKit] No relevant memory context found.\n"
    },
    "reinstall": {
     "command": "ukit install",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 420,
+    "ms": 710,
     "out": "[UKit] Project: shop\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=0, update=2, unchanged...[+2193]"
    },
    "afterBinding": {
@@ -118,21 +118,21 @@
      "command": "ukit memory recall \"when does the shop release train leave\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 148,
+     "ms": 204,
      "out": "## Previous Context\n- project_rule=The shop release train leaves on Tuesday at nine\n"
     },
     "copy": {
      "command": "ukit memory recall \"when does the shop release train leave\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 143,
+     "ms": 390,
      "out": "[UKit] No relevant memory context found.\n"
     },
     "copyExplain": {
      "command": "ukit memory recall \"when does the shop release train leave\" --explain --json",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 147,
+     "ms": 225,
      "projectId": null,
      "returned": 0,
      "hits": [],
@@ -156,61 +156,61 @@
      "command": "ukit memory recall \"when is the dock crane serviced\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 167,
+     "ms": 331,
      "out": "## Previous Context\n- project_rule=The dock crane is serviced on Monday\n"
     },
     "write": {
-     "id": "mem_efda5ec78231",
+     "id": "mem_8e78f0df918e",
      "exit": 0,
-     "out": "[UKit] Approved pc_e992fa101dd0.\n"
+     "out": "[UKit] Approved pc_d9f4cd4416e0.\n"
     },
     "copy": {
      "command": "ukit memory recall \"when is the dock crane serviced\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 154,
+     "ms": 258,
      "out": "## Previous Context\n- project_rule=The dock crane is serviced on Monday\n"
     },
     "movedAgain": {
      "command": "ukit memory recall \"when is the dock crane serviced\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 148,
+     "ms": 233,
      "out": "## Previous Context\n- project_rule=The dock crane is serviced on Monday\n"
     },
     "reinstall": {
      "command": "ukit install",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 482,
+     "ms": 773,
      "out": "[UKit] Project: dock\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=0, update=2, unchanged...[+2194]"
     },
     "copyAfterBinding": {
      "command": "ukit memory recall \"when is the dock crane serviced\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 147,
+     "ms": 308,
      "out": "[UKit] No relevant memory context found.\n"
     },
     "movedAfterBinding": {
      "command": "ukit memory recall \"when is the dock crane serviced\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 181,
+     "ms": 444,
      "out": "## Previous Context\n- project_rule=The dock crane is serviced on Monday\n"
     }
    },
    "cacheQuestion": {
     "workload": "200 identity resolutions in one process; 5 whole recalls",
-    "resolveMs": 0.094375,
-    "cachedReadMs": 0.009291,
+    "resolveMs": 0.258625,
+    "cachedReadMs": 0.008875,
     "recallMs": {
      "n": 5,
-     "median": 169,
-     "min": 161,
-     "max": 225
+     "median": 251,
+     "min": 221,
+     "max": 811
     },
-    "shareOfRecall": 0.0005584319526627219
+    "shareOfRecall": 0.0010303784860557768
    },
    "registry": [
     {
@@ -232,100 +232,100 @@
   "ownership": {
    "records": [
     {
-     "id": "mem_ab34661873b3",
+     "id": "mem_635b95468ee1",
      "exit": 0,
-     "out": "[UKit] Approved pc_aacad0f6582d.\n"
+     "out": "[UKit] Approved pc_a7a7632f233d.\n"
     },
     {
-     "id": "mem_92dd64bf3751",
+     "id": "mem_f4e508dd7aad",
      "exit": 0,
-     "out": "[UKit] Approved pc_017ee69d0e1c.\n"
+     "out": "[UKit] Approved pc_851108894b5d.\n"
     }
    ],
    "show": {
-    "command": "ukit memory v2 show mem_ab34661873b3",
+    "command": "ukit memory v2 show mem_635b95468ee1",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 132,
-    "out": "{\n  \"id\": \"mem_ab34661873b3\",\n  \"type\": \"project_rule\",\n  \"scope\": \"repo\",\n  \"text\": \"Invoices are rounded to two decimals in billing\",\n  \"provenance\": \"pattern-candidate;promoted-from:mem_ab34661873b3\",\n  \"source_fingerprint\": null,\n  \"confidence\": 0.9,\n  \"created_by\": \"propose\",\n  \"created_at\": 1798072526393,\n  \"valid_until\": null,\n  \"status\": \"active\",\n  \"project_id\": \"acme\",\n  \"meta\": {\n    \"id\": \"pc_aacad0f6582d\",\n    \"text\": \"Invoices are rounded to two decimals in billing\",\n    \"category\": null,\n    \"detectedFrom\": \"cli\",\n    \"detectedAt\": 1798072526393,\n    \"status\": \"pending\",\n    \"legacyStatus\": \"approved\"\n  },\n  \"schema_version\": 2,\n  \"evidence\": [],\n  \"valid_from\": null,\n  \"revision\": 2,\n  \"supersedes\": [],\n  \"superseded_by\": null,\n  \"trust_tier\": \"verified\",\n  \"reason\": \"manual\"\n}\n"
+    "ms": 182,
+    "out": "{\n  \"id\": \"mem_635b95468ee1\",\n  \"type\": \"project_rule\",\n  \"scope\": \"repo\",\n  \"text\": \"Invoices are rounded to two decimals in billing\",\n  \"provenance\": \"pattern-candidate;promoted-from:mem_635b95468ee1\",\n  \"source_fingerprint\": null,\n  \"confidence\": 0.9,\n  \"created_by\": \"propose\",\n  \"created_at\": 1798078068670,\n  \"valid_until\": null,\n  \"status\": \"active\",\n  \"project_id\": \"acme\",\n  \"meta\": {\n    \"id\": \"pc_a7a7632f233d\",\n    \"text\": \"Invoices are rounded to two decimals in billing\",\n    \"category\": null,\n    \"detectedFrom\": \"cli\",\n    \"detectedAt\": 1798078068670,\n    \"status\": \"pending\",\n    \"legacyStatus\": \"approved\"\n  },\n  \"schema_version\": 2,\n  \"evidence\": [],\n  \"valid_from\": null,\n  \"revision\": 2,\n  \"supersedes\": [],\n  \"superseded_by\": null,\n  \"trust_tier\": \"verified\",\n  \"reason\": \"manual\"\n}\n"
    },
    "userAdd": {
     "command": "ukit memory --user add \"I prefer short answers in Vietnamese\"",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 156,
-    "out": "[UKit] Added user record mem_a792f1ca424d.\n"
+    "ms": 221,
+    "out": "[UKit] Added user record mem_eba3f3d400d9.\n"
    },
-   "userId": "mem_a792f1ca424d",
+   "userId": "mem_eba3f3d400d9",
    "forgetUserFromProject": {
-    "command": "ukit memory forget mem_a792f1ca424d",
+    "command": "ukit memory forget mem_eba3f3d400d9",
     "mode": "live-cli",
     "exit": 1,
-    "ms": 129,
-    "out": "[UKit] Memory item not found: mem_a792f1ca424d\n"
+    "ms": 199,
+    "out": "[UKit] Memory item not found: mem_eba3f3d400d9\n"
    },
    "purgeUserFromProject": {
-    "command": "ukit memory purge mem_a792f1ca424d",
+    "command": "ukit memory purge mem_eba3f3d400d9",
     "mode": "live-cli",
     "exit": 1,
-    "ms": 130,
-    "out": "[UKit] Memory record not found: mem_a792f1ca424d\n"
+    "ms": 253,
+    "out": "[UKit] Memory record not found: mem_eba3f3d400d9\n"
    },
    "purgeUserNoConfirm": {
-    "command": "ukit memory --user purge mem_a792f1ca424d",
+    "command": "ukit memory --user purge mem_eba3f3d400d9",
     "mode": "live-cli",
     "exit": 1,
-    "ms": 131,
-    "out": "[UKit] Refusing to purge user record mem_a792f1ca424d — re-run with --confirm.\n"
+    "ms": 195,
+    "out": "[UKit] Refusing to purge user record mem_eba3f3d400d9 — re-run with --confirm.\n"
    },
    "userStill": {
     "command": "ukit memory --user list",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 135,
-    "out": "mem_a792f1ca424d [derived_fact/user/active] — I prefer short answers in Vietnamese\n"
+    "ms": 188,
+    "out": "mem_eba3f3d400d9 [derived_fact/user/active] — I prefer short answers in Vietnamese\n"
    },
    "forgetInCopy": {
-    "command": "ukit memory forget mem_ab34661873b3",
+    "command": "ukit memory forget mem_635b95468ee1",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 186,
-    "out": "[UKit] Forgot mem_ab34661873b3.\n"
+    "ms": 235,
+    "out": "[UKit] Forgot mem_635b95468ee1.\n"
    },
    "originStoreSame": true,
    "originRecall": {
     "command": "ukit memory recall \"how are invoices rounded in billing\"",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 228,
+    "ms": 286,
     "out": "## Previous Context\n- project_rule=Invoices are rounded to two decimals in billing\n- project_rule=Invoices are rounded to two decimals in exports\n"
    },
    "forgetOne": {
-    "command": "ukit memory forget mem_ab34661873b3",
+    "command": "ukit memory forget mem_635b95468ee1",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 187,
-    "out": "[UKit] Forgot mem_ab34661873b3.\n"
+    "ms": 264,
+    "out": "[UKit] Forgot mem_635b95468ee1.\n"
    },
    "after": {
     "search": {
      "command": "ukit memory search \"invoices rounded two decimals\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 169,
-     "out": "mem_92dd64bf3751 — Invoices are rounded to two decimals in exports [unknown]\n"
+     "ms": 481,
+     "out": "mem_f4e508dd7aad — Invoices are rounded to two decimals in exports [unknown]\n"
     },
     "recall": {
      "command": "ukit memory recall \"how are invoices rounded\" --explain --json",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 228,
-     "projectId": "prj_0a5b4e79bca22f81",
+     "ms": 239,
+     "projectId": "prj_495cd40584f593ab",
      "returned": 1,
      "hits": [
       {
-       "id": "mem_92dd64bf3751",
-       "ref": "mem_92dd64bf3751",
+       "id": "mem_f4e508dd7aad",
+       "ref": "mem_f4e508dd7aad",
        "snippet": "Invoices are rounded to two decimals in exports"
       }
      ],
@@ -341,11 +341,11 @@
     },
     "route": "[ukit:route]\nskills: none\nprevious-context: [project_rule] Invoices are rounded to two decimals in exports\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nnext: inspect-structure\n",
     "showForgotten": {
-     "command": "ukit memory v2 show mem_ab34661873b3",
+     "command": "ukit memory v2 show mem_635b95468ee1",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 170,
-     "out": "{\n  \"id\": \"mem_ab34661873b3\",\n  \"type\": \"project_rule\",\n  \"scope\": \"repo\",\n  \"text\": \"Invoices are rounded to two decimals in billing\",\n  \"provenance\": \"pattern-candidate;promoted-from:mem_ab34661873b3\",\n  \"source_fingerprint\": null,\n  \"confidence\": 0.9,\n  \"created_by\": \"propose\",\n  \"created_at\": 1798072526393,\n  \"valid_until\": null,\n  \"status\": \"archived\",\n  \"project_id\": \"acme\",\n  \"meta\": {\n    \"id\": \"pc_aacad0f6582d\",\n    \"text\": \"Invoices are rounded to two decimals in billing\",\n    \"category\": null,\n    \"detectedFrom\": \"cli\",\n    \"detectedAt\": 1798072526393,\n    \"status\": \"pending\",\n    \"legacyStatus\": \"approved\"\n  },\n  \"schema_version\": 2,\n  \"evidence\": [],\n  \"valid_from\": null,\n  \"revision\": 3,\n  \"supersedes\": [],\n  \"superseded_by\": null,\n  \"trust_tier\": \"verified\",\n  \"reason\": \"forgotten\"\n}\n"
+     "ms": 337,
+     "out": "{\n  \"id\": \"mem_635b95468ee1\",\n  \"type\": \"project_rule\",\n  \"scope\": \"repo\",\n  \"text\": \"Invoices are rounded to two decimals in billing\",\n  \"provenance\": \"pattern-candidate;promoted-from:mem_635b95468ee1\",\n  \"source_fingerprint\": null,\n  \"confidence\": 0.9,\n  \"created_by\": \"propose\",\n  \"created_at\": 1798078068670,\n  \"valid_until\": null,\n  \"status\": \"archived\",\n  \"project_id\": \"acme\",\n  \"meta\": {\n    \"id\": \"pc_a7a7632f233d\",\n    \"text\": \"Invoices are rounded to two decimals in billing\",\n    \"category\": null,\n    \"detectedFrom\": \"cli\",\n    \"detectedAt\": 1798078068670,\n    \"status\": \"pending\",\n    \"legacyStatus\": \"approved\"\n  },\n  \"schema_version\": 2,\n  \"evidence\": [],\n  \"valid_from\": null,\n  \"revision\": 3,\n  \"supersedes\": [],\n  \"superseded_by\": null,\n  \"trust_tier\": \"verified\",\n  \"reason\": \"forgotten\"\n}\n"
     }
    }
   },
@@ -353,36 +353,36 @@
    "candidate": {
     "version": "5.2.85",
     "record": {
-     "id": "mem_ed24f63b43a1",
+     "id": "mem_d20c78256ab5",
      "exit": 0,
-     "out": "[UKit] Approved pc_e3d270565b71.\n"
+     "out": "[UKit] Approved pc_ea0114d37c72.\n"
     },
     "before": {
      "recall": {
       "command": "ukit memory recall \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 219,
+      "ms": 267,
       "out": "## Previous Context\n- project_rule=The orders service deploy target is cluster-blue, see a.js\n"
      },
      "search": {
       "command": "ukit memory search \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 169,
-      "out": "mem_ed24f63b43a1 — The orders service deploy target is cluster-blue, see a.js [unknown]\n"
+      "ms": 201,
+      "out": "mem_d20c78256ab5 — The orders service deploy target is cluster-blue, see a.js [unknown]\n"
      },
      "explain": {
       "command": "ukit memory recall \"orders service deploy target\" --explain --json",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 196,
-      "projectId": "prj_615f9e833412925d",
+      "ms": 503,
+      "projectId": "prj_4a24d0f86156c594",
       "returned": 1,
       "hits": [
        {
-        "id": "mem_ed24f63b43a1",
-        "ref": "mem_ed24f63b43a1",
+        "id": "mem_d20c78256ab5",
+        "ref": "mem_d20c78256ab5",
         "snippet": "The orders service deploy target is cluster-blue, see a.js"
        }
       ],
@@ -394,29 +394,29 @@
        "superseded": []
       }
      },
-     "route": "[ukit:route]\nskills: none\nprevious-context: [project_rule] The orders service deploy target is cluster-blue, see a.js\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-bd59f9fde0366c2d3accc4f450fff554]\" so its result binds to this task\nnext: inspect-structure\nplaybook: release — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"release\">\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\n(@ngockhoale/ukit) — done there means all three version probes equal:\npackage.json, git tag/GitHub Release, npm registry.\nAny other project: steps 1-6 do not apply — use its own release steps (package\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\naction the ask grants. Run every check it defines that you can run; name the exact\ninput a check still lacks (e.g. a staging token). \"Fix then publish/deploy\" grants\nthat step — run it once its checks pass; \"prepare\" stops before publish/deploy.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\n   Order the gates review → fix → re-review until APPROVED, then\n   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,\n   a verify run never forces a review. Any code change after verify reruns both.\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\n   version.\n3. Create the GitHub Release from that tag.\n4. `npm publish --dry-run` first, then...[+2416]"
+     "route": "[ukit:route]\nskills: none\nprevious-context: [project_rule] The orders service deploy target is cluster-blue, see a.js\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-b53b5788c912f5778af96237be02de15]\" so its result binds to this task\nnext: inspect-structure\nplaybook: release — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"release\">\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\n(@ngockhoale/ukit) — done there means all three version probes equal:\npackage.json, git tag/GitHub Release, npm registry.\nAny other project: steps 1-6 do not apply — use its own release steps (package\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\naction the ask grants. Run every check it defines that you can run; name the exact\ninput a check still lacks (e.g. a staging token). \"Fix then publish/deploy\" grants\nthat step — run it once its checks pass; \"prepare\" stops before publish/deploy.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\n   Order the gates review → fix → re-review until APPROVED, then\n   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,\n   a verify run never forces a review. Any code change after verify reruns both.\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\n   version.\n3. Create the GitHub Release from that tag.\n4. `npm publish --dry-run` first, then...[+2416]"
     },
     "noted": {
      "recall": {
       "command": "ukit memory recall \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 259,
+      "ms": 338,
       "out": "## Previous Context\n- [docs/MEMORY.md: 51] The orders service deploy target is cluster-green, see a.js\n"
      },
      "search": {
       "command": "ukit memory search \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 164,
+      "ms": 213,
       "out": "md:docs/MEMORY.md:51 — The orders service deploy target is cluster-green, see a.js (file:docs/MEMORY.md:51)\n"
      },
      "explain": {
       "command": "ukit memory recall \"orders service deploy target\" --explain --json",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 167,
-      "projectId": "prj_615f9e833412925d",
+      "ms": 234,
+      "projectId": "prj_4a24d0f86156c594",
       "returned": 1,
       "hits": [
        {
@@ -432,7 +432,7 @@
        "supersededCount": 1,
        "superseded": [
         {
-         "id": "mem_ed24f63b43a1",
+         "id": "mem_d20c78256ab5",
          "supersededBy": "md:docs/MEMORY.md:51",
          "reason": "project-note",
          "replacedByCreator": null
@@ -440,29 +440,29 @@
        ]
       }
      },
-     "route": "[ukit:route]\nskills: none\nprevious-context: [docs/MEMORY.md:51] The orders service deploy target is cluster-green, see a.js\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-ab719ccb5aea68afed644f09a22abcf3]\" so its result binds to this task\nnext: inspect-structure\nplaybook: release — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"release\">\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\n(@ngockhoale/ukit) — done there means all three version probes equal:\npackage.json, git tag/GitHub Release, npm registry.\nAny other project: steps 1-6 do not apply — use its own release steps (package\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\naction the ask grants. Run every check it defines that you can run; name the exact\ninput a check still lacks (e.g. a staging token). \"Fix then publish/deploy\" grants\nthat step — run it once its checks pass; \"prepare\" stops before publish/deploy.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\n   Order the gates review → fix → re-review until APPROVED, then\n   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,\n   a verify run never forces a review. Any code change after verify reruns both.\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\n   version.\n3. Create the GitHub Release from that tag.\n4. `npm publish --dry-run` first...[+2422]"
+     "route": "[ukit:route]\nskills: none\nprevious-context: [docs/MEMORY.md:51] The orders service deploy target is cluster-green, see a.js\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-e5efbfbc624d7729c27e6972431ca20d]\" so its result binds to this task\nnext: inspect-structure\nplaybook: release — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"release\">\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\n(@ngockhoale/ukit) — done there means all three version probes equal:\npackage.json, git tag/GitHub Release, npm registry.\nAny other project: steps 1-6 do not apply — use its own release steps (package\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\naction the ask grants. Run every check it defines that you can run; name the exact\ninput a check still lacks (e.g. a staging token). \"Fix then publish/deploy\" grants\nthat step — run it once its checks pass; \"prepare\" stops before publish/deploy.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\n   Order the gates review → fix → re-review until APPROVED, then\n   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,\n   a verify run never forces a review. Any code change after verify reruns both.\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\n   version.\n3. Create the GitHub Release from that tag.\n4. `npm publish --dry-run` first...[+2422]"
     },
     "corrected": {
      "recall": {
       "command": "ukit memory recall \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 238,
+      "ms": 308,
       "out": "## Previous Context\n- [docs/MEMORY.md: 51] The orders service deploy target is cluster-teal, see a.js\n"
      },
      "search": {
       "command": "ukit memory search \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 159,
+      "ms": 234,
       "out": "md:docs/MEMORY.md:51 — The orders service deploy target is cluster-teal, see a.js (file:docs/MEMORY.md:51)\n"
      },
      "explain": {
       "command": "ukit memory recall \"orders service deploy target\" --explain --json",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 172,
-      "projectId": "prj_615f9e833412925d",
+      "ms": 245,
+      "projectId": "prj_4a24d0f86156c594",
       "returned": 1,
       "hits": [
        {
@@ -478,7 +478,7 @@
        "supersededCount": 1,
        "superseded": [
         {
-         "id": "mem_ed24f63b43a1",
+         "id": "mem_d20c78256ab5",
          "supersededBy": "md:docs/MEMORY.md:51",
          "reason": "project-note",
          "replacedByCreator": null
@@ -486,33 +486,33 @@
        ]
       }
      },
-     "route": "[ukit:route]\nskills: none\nprevious-context: [docs/MEMORY.md:51] The orders service deploy target is cluster-teal, see a.js\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-a4d819d93f774303c892e7cde4939a2a]\" so its result binds to this task\nnext: inspect-structure\nplaybook: release — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"release\">\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\n(@ngockhoale/ukit) — done there means all three version probes equal:\npackage.json, git tag/GitHub Release, npm registry.\nAny other project: steps 1-6 do not apply — use its own release steps (package\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\naction the ask grants. Run every check it defines that you can run; name the exact\ninput a check still lacks (e.g. a staging token). \"Fix then publish/deploy\" grants\nthat step — run it once its checks pass; \"prepare\" stops before publish/deploy.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\n   Order the gates review → fix → re-review until APPROVED, then\n   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,\n   a verify run never forces a review. Any code change after verify reruns both.\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\n   version.\n3. Create the GitHub Release from that tag.\n4. `npm publish --dry-run` first,...[+2421]"
+     "route": "[ukit:route]\nskills: none\nprevious-context: [docs/MEMORY.md:51] The orders service deploy target is cluster-teal, see a.js\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-4011fb687276a5f1b588700efc479d66]\" so its result binds to this task\nnext: inspect-structure\nplaybook: release — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"release\">\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\n(@ngockhoale/ukit) — done there means all three version probes equal:\npackage.json, git tag/GitHub Release, npm registry.\nAny other project: steps 1-6 do not apply — use its own release steps (package\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\naction the ask grants. Run every check it defines that you can run; name the exact\ninput a check still lacks (e.g. a staging token). \"Fix then publish/deploy\" grants\nthat step — run it once its checks pass; \"prepare\" stops before publish/deploy.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\n   Order the gates review → fix → re-review until APPROVED, then\n   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,\n   a verify run never forces a review. Any code change after verify reruns both.\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\n   version.\n3. Create the GitHub Release from that tag.\n4. `npm publish --dry-run` first,...[+2421]"
     },
     "show": {
-     "command": "ukit memory v2 show mem_ed24f63b43a1",
+     "command": "ukit memory v2 show mem_d20c78256ab5",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 152,
-     "out": "{\n  \"id\": \"mem_ed24f63b43a1\",\n  \"type\": \"project_rule\",\n  \"scope\": \"repo\",\n  \"text\": \"The orders service deploy target is cluster-blue, see a.js\",\n  \"provenance\": \"pattern-candidate;promoted-from:mem_ed24f63b43a1\",\n  \"source_fingerprint\": null,\n  \"confidence\": 0.9,\n  \"created_by\": \"propose\",\n  \"created_at\": 1798072531674,\n  \"valid_until\": null,\n  \"status\": \"active\",\n  \"project_id\": \"prec\",\n  \"meta\": {\n    \"id\": \"pc_e3d270565b71\",\n    \"text\": \"The orders service deploy target is cluster-blue, see a.js\",\n    \"category\": null,\n    \"detectedFrom\": \"cli\",\n    \"detectedAt\": 1798072531674,\n    \"status\": \"pending\",\n    \"legacyStatus\": \"approved\"\n  },\n  \"schema_version\": 2,\n  \"evidence\": [],\n  \"valid_from\": null,\n  \"revision\": 2,\n  \"supersedes\": [],\n  \"superseded_by\": null,\n  \"trust_tier\": \"verified\",\n  \"reason\": \"manual\"\n}\n"
+     "ms": 211,
+     "out": "{\n  \"id\": \"mem_d20c78256ab5\",\n  \"type\": \"project_rule\",\n  \"scope\": \"repo\",\n  \"text\": \"The orders service deploy target is cluster-blue, see a.js\",\n  \"provenance\": \"pattern-candidate;promoted-from:mem_d20c78256ab5\",\n  \"source_fingerprint\": null,\n  \"confidence\": 0.9,\n  \"created_by\": \"propose\",\n  \"created_at\": 1798078076750,\n  \"valid_until\": null,\n  \"status\": \"active\",\n  \"project_id\": \"prec\",\n  \"meta\": {\n    \"id\": \"pc_ea0114d37c72\",\n    \"text\": \"The orders service deploy target is cluster-blue, see a.js\",\n    \"category\": null,\n    \"detectedFrom\": \"cli\",\n    \"detectedAt\": 1798078076750,\n    \"status\": \"pending\",\n    \"legacyStatus\": \"approved\"\n  },\n  \"schema_version\": 2,\n  \"evidence\": [],\n  \"valid_from\": null,\n  \"revision\": 2,\n  \"supersedes\": [],\n  \"superseded_by\": null,\n  \"trust_tier\": \"verified\",\n  \"reason\": \"manual\"\n}\n"
     },
     "sourceBefore": {
      "command": "ukit memory recall \"where does the add helper live\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 207,
+     "ms": 220,
      "out": "## Previous Context\n- project_rule=The add helper lives in lib/add.js and takes two numbers\n"
     },
     "sourceChanged": {
      "command": "ukit memory recall \"where does the add helper live\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 172,
+     "ms": 481,
      "out": "## Previous Context\n- project_rule=The add helper lives in lib/add.js and takes two numbers\n"
     },
     "sourceRecord": {
-     "id": "mem_6afbf449f538",
+     "id": "mem_9e217bf59efb",
      "exit": 0,
-     "out": "[UKit] Approved pc_9b00d423e241.\n"
+     "out": "[UKit] Approved pc_f3125fc2b2ad.\n"
     },
     "expiry": {
      "past": "rejected",
@@ -526,14 +526,14 @@
      "command": "ukit memory recall \"when does the freeze window end\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 154,
+     "ms": 241,
      "out": "[UKit] No relevant memory context found.\n"
     },
     "reinstall": {
      "command": "ukit install",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 531,
+     "ms": 927,
      "out": "[UKit] Project: prec\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=523, skip=4)\n[UKit] User layer: seeded=0 kept=23 (<W>/cand/home/<user>\n[UKit] Codex advisor: skill unchanged at /Volumes/KHOA_EXTENAL/ukit-release...[+1801]"
     },
     "kept": {
@@ -544,7 +544,7 @@
       "command": "ukit memory recall \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 200,
+      "ms": 241,
       "out": "## Previous Context\n- [docs/MEMORY.md: 51] The orders service deploy target is cluster-teal, see a.js\n"
      }
     }
@@ -552,36 +552,36 @@
    "previous": {
     "version": "5.2.83",
     "record": {
-     "id": "mem_7c9ecb91a98e",
+     "id": "mem_8cb38d2ede65",
      "exit": 0,
-     "out": "[UKit] Approved pc_a8ee062ac5b1.\n"
+     "out": "[UKit] Approved pc_4c9a1eceab0c.\n"
     },
     "before": {
      "recall": {
       "command": "ukit memory recall \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 191,
+      "ms": 297,
       "out": "## Previous Context\n- project_rule=The orders service deploy target is cluster-blue, see a.js\n"
      },
      "search": {
       "command": "ukit memory search \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 168,
-      "out": "mem_7c9ecb91a98e — The orders service deploy target is cluster-blue, see a.js [unknown]\n"
+      "ms": 221,
+      "out": "mem_8cb38d2ede65 — The orders service deploy target is cluster-blue, see a.js [unknown]\n"
      },
      "explain": {
       "command": "ukit memory recall \"orders service deploy target\" --explain --json",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 168,
-      "projectId": "prj_bea4f1438b849fbe",
+      "ms": 269,
+      "projectId": "prj_035d71063368f3c6",
       "returned": 1,
       "hits": [
        {
-        "id": "mem_7c9ecb91a98e",
-        "ref": "mem_7c9ecb91a98e",
+        "id": "mem_8cb38d2ede65",
+        "ref": "mem_8cb38d2ede65",
         "snippet": "The orders service deploy target is cluster-blue, see a.js"
        }
       ],
@@ -593,34 +593,34 @@
        "superseded": []
       }
      },
-     "route": "[ukit:route]\nskills: none\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-a3d0b13a8414fac9f1e7e47914b3ee62]\" so its result binds to this task\nnext: inspect-structure\nplaybook: release — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"release\">\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\n(@ngockhoale/ukit) — done there means all three version probes equal:\npackage.json, git tag/GitHub Release, npm registry.\nAny other project: steps 1-6 do not apply — use its own release steps (package\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\naction the ask grants. Run every check it defines that you can run; name the exact\ninput a check still lacks (e.g. a staging token). \"Fix then publish/deploy\" grants\nthat step — run it once its checks pass; \"prepare\" stops before publish/deploy.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\n   Order the gates review → fix → re-review until APPROVED, then\n   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,\n   a verify run never forces a review. Any code change after verify reruns both.\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\n   version.\n3. Create the GitHub Release from that tag.\n4. `npm publish --dry-run` first, then `npm publish` in the same cycle.\n5. Probe all three sources — `npm view @ngockhoale/ukit ve...[+2324]"
+     "route": "[ukit:route]\nskills: none\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-f742f062b671c3c80dcefada606223bb]\" so its result binds to this task\nnext: inspect-structure\nplaybook: release — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"release\">\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\n(@ngockhoale/ukit) — done there means all three version probes equal:\npackage.json, git tag/GitHub Release, npm registry.\nAny other project: steps 1-6 do not apply — use its own release steps (package\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\naction the ask grants. Run every check it defines that you can run; name the exact\ninput a check still lacks (e.g. a staging token). \"Fix then publish/deploy\" grants\nthat step — run it once its checks pass; \"prepare\" stops before publish/deploy.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\n   Order the gates review → fix → re-review until APPROVED, then\n   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,\n   a verify run never forces a review. Any code change after verify reruns both.\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\n   version.\n3. Create the GitHub Release from that tag.\n4. `npm publish --dry-run` first, then `npm publish` in the same cycle.\n5. Probe all three sources — `npm view @ngockhoale/ukit ve...[+2324]"
     },
     "noted": {
      "recall": {
       "command": "ukit memory recall \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 242,
+      "ms": 394,
       "out": "## Previous Context\n- project_rule=The orders service deploy target is cluster-blue, see a.js\n- [docs/MEMORY.md: 50] The orders service deploy target is cluster-green, see a.js\n"
      },
      "search": {
       "command": "ukit memory search \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 171,
-      "out": "mem_7c9ecb91a98e — The orders service deploy target is cluster-blue, see a.js [unknown]\nmd:docs/MEMORY.md:50 — The orders service deploy target is cluster-green, see a.js (file:docs/MEMORY.md:50)\n"
+      "ms": 273,
+      "out": "mem_8cb38d2ede65 — The orders service deploy target is cluster-blue, see a.js [unknown]\nmd:docs/MEMORY.md:50 — The orders service deploy target is cluster-green, see a.js (file:docs/MEMORY.md:50)\n"
      },
      "explain": {
       "command": "ukit memory recall \"orders service deploy target\" --explain --json",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 189,
-      "projectId": "prj_bea4f1438b849fbe",
+      "ms": 442,
+      "projectId": "prj_035d71063368f3c6",
       "returned": 2,
       "hits": [
        {
-        "id": "mem_7c9ecb91a98e",
-        "ref": "mem_7c9ecb91a98e",
+        "id": "mem_8cb38d2ede65",
+        "ref": "mem_8cb38d2ede65",
         "snippet": "The orders service deploy target is cluster-blue, see a.js"
        },
        {
@@ -637,34 +637,34 @@
        "superseded": []
       }
      },
-     "route": "[ukit:route]\nskills: none\nprevious-context: [docs/MEMORY.md:50] The orders service deploy target is cluster-green, see a.js\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-850a546c12823f8d576d5cb1199b11ee]\" so its result binds to this task\nnext: inspect-structure\nplaybook: release — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"release\">\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\n(@ngockhoale/ukit) — done there means all three version probes equal:\npackage.json, git tag/GitHub Release, npm registry.\nAny other project: steps 1-6 do not apply — use its own release steps (package\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\naction the ask grants. Run every check it defines that you can run; name the exact\ninput a check still lacks (e.g. a staging token). \"Fix then publish/deploy\" grants\nthat step — run it once its checks pass; \"prepare\" stops before publish/deploy.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\n   Order the gates review → fix → re-review until APPROVED, then\n   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,\n   a verify run never forces a review. Any code change after verify reruns both.\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\n   version.\n3. Create the GitHub Release from that tag.\n4. `npm publish --dry-run` first...[+2422]"
+     "route": "[ukit:route]\nskills: none\nprevious-context: [docs/MEMORY.md:50] The orders service deploy target is cluster-green, see a.js\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-2e73c494dc33cee699a0ad37cec86c16]\" so its result binds to this task\nnext: inspect-structure\nplaybook: release — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"release\">\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\n(@ngockhoale/ukit) — done there means all three version probes equal:\npackage.json, git tag/GitHub Release, npm registry.\nAny other project: steps 1-6 do not apply — use its own release steps (package\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\naction the ask grants. Run every check it defines that you can run; name the exact\ninput a check still lacks (e.g. a staging token). \"Fix then publish/deploy\" grants\nthat step — run it once its checks pass; \"prepare\" stops before publish/deploy.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\n   Order the gates review → fix → re-review until APPROVED, then\n   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,\n   a verify run never forces a review. Any code change after verify reruns both.\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\n   version.\n3. Create the GitHub Release from that tag.\n4. `npm publish --dry-run` first...[+2422]"
     },
     "corrected": {
      "recall": {
       "command": "ukit memory recall \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 239,
+      "ms": 289,
       "out": "## Previous Context\n- project_rule=The orders service deploy target is cluster-blue, see a.js\n- [docs/MEMORY.md: 50] The orders service deploy target is cluster-teal, see a.js\n"
      },
      "search": {
       "command": "ukit memory search \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 185,
-      "out": "mem_7c9ecb91a98e — The orders service deploy target is cluster-blue, see a.js [unknown]\nmd:docs/MEMORY.md:50 — The orders service deploy target is cluster-teal, see a.js (file:docs/MEMORY.md:50)\n"
+      "ms": 353,
+      "out": "mem_8cb38d2ede65 — The orders service deploy target is cluster-blue, see a.js [unknown]\nmd:docs/MEMORY.md:50 — The orders service deploy target is cluster-teal, see a.js (file:docs/MEMORY.md:50)\n"
      },
      "explain": {
       "command": "ukit memory recall \"orders service deploy target\" --explain --json",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 164,
-      "projectId": "prj_bea4f1438b849fbe",
+      "ms": 252,
+      "projectId": "prj_035d71063368f3c6",
       "returned": 2,
       "hits": [
        {
-        "id": "mem_7c9ecb91a98e",
-        "ref": "mem_7c9ecb91a98e",
+        "id": "mem_8cb38d2ede65",
+        "ref": "mem_8cb38d2ede65",
         "snippet": "The orders service deploy target is cluster-blue, see a.js"
        },
        {
@@ -681,33 +681,33 @@
        "superseded": []
       }
      },
-     "route": "[ukit:route]\nskills: none\nprevious-context: [docs/MEMORY.md:50] The orders service deploy target is cluster-green, see a.js\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-40367876f5a72413e5a51b4fcf809051]\" so its result binds to this task\nnext: inspect-structure\nplaybook: release — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"release\">\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\n(@ngockhoale/ukit) — done there means all three version probes equal:\npackage.json, git tag/GitHub Release, npm registry.\nAny other project: steps 1-6 do not apply — use its own release steps (package\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\naction the ask grants. Run every check it defines that you can run; name the exact\ninput a check still lacks (e.g. a staging token). \"Fix then publish/deploy\" grants\nthat step — run it once its checks pass; \"prepare\" stops before publish/deploy.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\n   Order the gates review → fix → re-review until APPROVED, then\n   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,\n   a verify run never forces a review. Any code change after verify reruns both.\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\n   version.\n3. Create the GitHub Release from that tag.\n4. `npm publish --dry-run` first...[+2422]"
+     "route": "[ukit:route]\nskills: none\nprevious-context: [docs/MEMORY.md:50] The orders service deploy target is cluster-green, see a.js\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | docs=[MEMORY.md]\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-cc50ac9d88a523c9e21ab8247f48ba09]\" so its result binds to this task\nnext: inspect-structure\nplaybook: release — copy its numbered steps verbatim as your first todos; skipped steps keep skip:<reason>, non-applicable keep n/a:<reason>; If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\n<ukit-playbook id=\"release\">\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\n(@ngockhoale/ukit) — done there means all three version probes equal:\npackage.json, git tag/GitHub Release, npm registry.\nAny other project: steps 1-6 do not apply — use its own release steps (package\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\naction the ask grants. Run every check it defines that you can run; name the exact\ninput a check still lacks (e.g. a staging token). \"Fix then publish/deploy\" grants\nthat step — run it once its checks pass; \"prepare\" stops before publish/deploy.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\n   Order the gates review → fix → re-review until APPROVED, then\n   `yarn release:verify` last, on the same commit: a review finding forces a re-verify,\n   a verify run never forces a review. Any code change after verify reruns both.\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\n   version.\n3. Create the GitHub Release from that tag.\n4. `npm publish --dry-run` first...[+2422]"
     },
     "show": {
-     "command": "ukit memory v2 show mem_7c9ecb91a98e",
+     "command": "ukit memory v2 show mem_8cb38d2ede65",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 133,
-     "out": "{\n  \"id\": \"mem_7c9ecb91a98e\",\n  \"type\": \"project_rule\",\n  \"scope\": \"repo\",\n  \"text\": \"The orders service deploy target is cluster-blue, see a.js\",\n  \"provenance\": \"pattern-candidate;promoted-from:mem_7c9ecb91a98e\",\n  \"source_fingerprint\": null,\n  \"confidence\": 0.9,\n  \"created_by\": \"propose\",\n  \"created_at\": 1798072538356,\n  \"valid_until\": null,\n  \"status\": \"active\",\n  \"project_id\": \"prec\",\n  \"meta\": {\n    \"id\": \"pc_a8ee062ac5b1\",\n    \"text\": \"The orders service deploy target is cluster-blue, see a.js\",\n    \"category\": null,\n    \"detectedFrom\": \"cli\",\n    \"detectedAt\": 1798072538356,\n    \"status\": \"pending\",\n    \"legacyStatus\": \"approved\"\n  },\n  \"schema_version\": 2,\n  \"evidence\": [],\n  \"valid_from\": null,\n  \"revision\": 2,\n  \"supersedes\": [],\n  \"superseded_by\": null,\n  \"trust_tier\": \"verified\",\n  \"reason\": \"manual\"\n}\n"
+     "ms": 181,
+     "out": "{\n  \"id\": \"mem_8cb38d2ede65\",\n  \"type\": \"project_rule\",\n  \"scope\": \"repo\",\n  \"text\": \"The orders service deploy target is cluster-blue, see a.js\",\n  \"provenance\": \"pattern-candidate;promoted-from:mem_8cb38d2ede65\",\n  \"source_fingerprint\": null,\n  \"confidence\": 0.9,\n  \"created_by\": \"propose\",\n  \"created_at\": 1798078086646,\n  \"valid_until\": null,\n  \"status\": \"active\",\n  \"project_id\": \"prec\",\n  \"meta\": {\n    \"id\": \"pc_4c9a1eceab0c\",\n    \"text\": \"The orders service deploy target is cluster-blue, see a.js\",\n    \"category\": null,\n    \"detectedFrom\": \"cli\",\n    \"detectedAt\": 1798078086646,\n    \"status\": \"pending\",\n    \"legacyStatus\": \"approved\"\n  },\n  \"schema_version\": 2,\n  \"evidence\": [],\n  \"valid_from\": null,\n  \"revision\": 2,\n  \"supersedes\": [],\n  \"superseded_by\": null,\n  \"trust_tier\": \"verified\",\n  \"reason\": \"manual\"\n}\n"
     },
     "sourceBefore": {
      "command": "ukit memory recall \"where does the add helper live\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 180,
+     "ms": 263,
      "out": "## Previous Context\n- project_rule=The add helper lives in lib/add.js and takes two numbers\n"
     },
     "sourceChanged": {
      "command": "ukit memory recall \"where does the add helper live\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 174,
+     "ms": 249,
      "out": "## Previous Context\n- project_rule=The add helper lives in lib/add.js and takes two numbers\n"
     },
     "sourceRecord": {
-     "id": "mem_b4824f9f83d2",
+     "id": "mem_10e1e77b8964",
      "exit": 0,
-     "out": "[UKit] Approved pc_b99774281f06.\n"
+     "out": "[UKit] Approved pc_a2f083d5209a.\n"
     },
     "expiry": {
      "past": "rejected",
@@ -721,14 +721,14 @@
      "command": "ukit memory recall \"when does the freeze window end\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 148,
+     "ms": 585,
      "out": "[UKit] No relevant memory context found.\n"
     },
     "reinstall": {
      "command": "ukit install",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 466,
+     "ms": 816,
      "out": "[UKit] Project: prec\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=500, skip=4)\n[UKit] User layer: seeded=0 kept=23 (<W>/prev/home/<user>\n[UKit] Codex advisor: skill unchanged at /Volumes/KHOA_EXTENAL/ukit-release...[+1801]"
     },
     "kept": {
@@ -739,7 +739,7 @@
       "command": "ukit memory recall \"orders service deploy target\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 186,
+      "ms": 329,
       "out": "## Previous Context\n- project_rule=The orders service deploy target is cluster-blue, see a.js\n- [docs/MEMORY.md: 50] The orders service deploy target is cluster-teal, see a.js\n"
      }
     }
@@ -748,15 +748,15 @@
     "workload": "ukit memory search on the same store and note, 9 interleaved runs per side, CPU user+sys ms",
     "candidate": {
      "n": 9,
-     "median": 170,
-     "min": 160,
-     "max": 190
+     "median": 240.00000000000003,
+     "min": 220,
+     "max": 270
     },
     "previous": {
      "n": 9,
-     "median": 170,
-     "min": 160,
-     "max": 190
+     "median": 250,
+     "min": 220,
+     "max": 270
     }
    }
   },
@@ -765,43 +765,43 @@
     "command": "ukit memory learn --git --apply --min 2",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 211,
-    "out": "  [proposed] reedit:lib/totals.js — lib/totals.js needed 3 fix commits in the last 90 days (latest c38fc5d); re-read its tests and mirrors before editing.\n[UKit] memory learn: proposed 1, duplicate 0, skipped 0 for project learn.\n[UKit] Review with `ukit memory list --pending`, then `ukit memory approve <id>`.\n"
+    "ms": 515,
+    "out": "  [proposed] reedit:lib/totals.js — lib/totals.js needed 3 fix commits in the last 90 days (latest 5eb607b); re-read its tests and mirrors before editing.\n[UKit] memory learn: proposed 1, duplicate 0, skipped 0 for project learn.\n[UKit] Review with `ukit memory list --pending`, then `ukit memory approve <id>`.\n"
    },
    "pending": {
     "command": "ukit memory list --pending",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 135,
-    "out": "pc_77bcd09529f3 [learn] — lib/totals.js needed 3 fix commits in the last 90 days (latest c38fc5d); re-read its tests and mirrors before editing.\n"
+    "ms": 259,
+    "out": "pc_c41f3ca9312e [learn] — lib/totals.js needed 3 fix commits in the last 90 days (latest 5eb607b); re-read its tests and mirrors before editing.\n"
    },
-   "text": "— lib/totals.js needed 3 fix commits in the last 90 days (latest c38fc5d); re-read its tests and mirrors before editing.",
+   "text": "— lib/totals.js needed 3 fix commits in the last 90 days (latest 5eb607b); re-read its tests and mirrors before editing.",
    "approve": {
-    "command": "ukit memory approve pc_77bcd09529f3",
+    "command": "ukit memory approve pc_c41f3ca9312e",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 150,
-    "out": "[UKit] Approved pc_77bcd09529f3.\n"
+    "ms": 244,
+    "out": "[UKit] Approved pc_c41f3ca9312e.\n"
    },
    "recall": {
     "command": "ukit memory recall \"how many fix commits did lib/totals.js need\"",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 186,
-    "out": "## Previous Context\n- project_rule=lib/totals.js needed 3 fix commits in the last 90 days (latest c38fc5d); re-read its tests and mirrors before editing.\n"
+    "ms": 396,
+    "out": "## Previous Context\n- project_rule=lib/totals.js needed 3 fix commits in the last 90 days (latest 5eb607b); re-read its tests and mirrors before editing.\n"
    },
    "explain": {
     "command": "ukit memory recall \"how many fix commits did lib/totals.js need\" --explain --json",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 156,
-    "projectId": "prj_2fa7a9a0e97914f9",
+    "ms": 302,
+    "projectId": "prj_e6e9579161c5d287",
     "returned": 1,
     "hits": [
      {
-      "id": "mem_b29d655ff0b0",
-      "ref": "commit:c38fc5de6a5d20cb123b4dfe198342081223b639",
-      "snippet": "lib/totals.js needed 3 fix commits in the last 90 days (latest c38fc5d); re-read its tests and mirrors before editing."
+      "id": "mem_329c9c476bca",
+      "ref": "commit:5eb607b7aae2fcba0836013df3c7af2aac57cb90",
+      "snippet": "lib/totals.js needed 3 fix commits in the last 90 days (latest 5eb607b); re-read its tests and mirrors before editing."
      }
     ],
     "excluded": {
@@ -812,23 +812,23 @@
      "superseded": []
     }
    },
-   "route": "[ukit:route]\nskills: debugging-toolkit\nprevious-context: [project_rule] lib/totals.js needed 3 fix commits in the last 90 days (latest c38fc5d); re-read its tests and mirrors before editing. [unknown]\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | targets=lib/totals.js,a.js,+1 | docs=[MEMORY.md] | tests=lib/totals.test.js | policy=recommend-only\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (bug-debugger) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-14409e32024c66e0931bcd608ad8f6db]\" so its result binds to this task\nworkflow: bug-fix — copy steps verbatim into your todo list; skipped steps keep skip:<reason>\nYou own this bug. Reproduce, root-cause, fix, verify on the same surface.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Reproduce it yourself on the matching surface — ask the user only with a stated\n   reason the surface cannot reach the target.\n2. Binary-search the cause: form candidate hypotheses, rule them out until one\n   survives; confirm the surviving mechanism with runtime evidence.\n3. Make the smallest fix that kills the mechanism — belt-and-suspenders that\n   \"might help\" is a hypothesis, not a fix; it does not ship.\n4. Verify on the same surface: the original repro now passes. \"Inconclusive\" or\n   wrong-surface is not a pass. A unit test shows branch behavior, not bug absence.\n5. Work the lead list until it is empty: name the root cause as a searchable\n   pattern; search callers, sibling paths and the shared helper/contract in one\n   parallel read-only batch — each match is a lead. Same cause → fix it\n   (one edit at a time), add leads the fix exposes; never ask \"sửa luôn không?\".\n   Other cause met on the way, behaviour stated by code/tests/docs, local fix →\n   fix + report it with its impact (crash, hang, wrong data); crash/hang with\n   unstated output → smallest guard, named as an assumption; other product\n   choices or irreversible steps → repor...[+2582]",
+   "route": "[ukit:route]\nskills: debugging-toolkit\nprevious-context: [project_rule] lib/totals.js needed 3 fix commits in the last 90 days (latest 5eb607b); re-read its tests and mirrors before editing. [unknown]\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | targets=lib/totals.js,a.js,+1 | docs=[MEMORY.md] | tests=lib/totals.test.js | policy=recommend-only\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (bug-debugger) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\nhandback: start each worker prompt with \"[ukit-task task-4bcdd28bf1edde617f6d6e6c1c1cf3e0]\" so its result binds to this task\nworkflow: bug-fix — copy steps verbatim into your todo list; skipped steps keep skip:<reason>\nYou own this bug. Reproduce, root-cause, fix, verify on the same surface.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Reproduce it yourself on the matching surface — ask the user only with a stated\n   reason the surface cannot reach the target.\n2. Binary-search the cause: form candidate hypotheses, rule them out until one\n   survives; confirm the surviving mechanism with runtime evidence.\n3. Make the smallest fix that kills the mechanism — belt-and-suspenders that\n   \"might help\" is a hypothesis, not a fix; it does not ship.\n4. Verify on the same surface: the original repro now passes. \"Inconclusive\" or\n   wrong-surface is not a pass. A unit test shows branch behavior, not bug absence.\n5. Work the lead list until it is empty: name the root cause as a searchable\n   pattern; search callers, sibling paths and the shared helper/contract in one\n   parallel read-only batch — each match is a lead. Same cause → fix it\n   (one edit at a time), add leads the fix exposes; never ask \"sửa luôn không?\".\n   Other cause met on the way, behaviour stated by code/tests/docs, local fix →\n   fix + report it with its impact (crash, hang, wrong data); crash/hang with\n   unstated output → smallest guard, named as an assumption; other product\n   choices or irreversible steps → repor...[+2582]",
    "sourceMoved": {
     "recall": {
      "command": "ukit memory recall \"how many fix commits did lib/totals.js need\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 199,
-     "out": "## Previous Context\n- project_rule=lib/totals.js needed 3 fix commits in the last 90 days (latest c38fc5d); re-read its tests and mirrors before editing. [stale] [source changed since noted — verify]\n"
+     "ms": 556,
+     "out": "## Previous Context\n- project_rule=lib/totals.js needed 3 fix commits in the last 90 days (latest 5eb607b); re-read its tests and mirrors before editing. [stale] [source changed since noted — verify]\n"
     },
     "search": {
      "command": "ukit memory search \"how many fix commits did lib/totals.js need\"",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 154,
-     "out": "mem_b29d655ff0b0 — lib/totals.js needed 3 fix commits in the last 90 days (latest c38fc5d); re-read its tests and mirrors before editing. [stale] (command:commit:c38fc5de6a5d20cb123b4dfe198342081223b639)\n"
+     "ms": 392,
+     "out": "mem_329c9c476bca — lib/totals.js needed 3 fix commits in the last 90 days (latest 5eb607b); re-read its tests and mirrors before editing. [stale] (command:commit:5eb607b7aae2fcba0836013df3c7af2aac57cb90)\n"
     },
-    "route": "[ukit:route] stale index refreshed (last=2026-12-24T00:35:47.180Z)\n[ukit:route]\nskills: debugging-toolkit\nprevious-context: [project_rule] lib/totals.js needed 3 fix commits in the last 90 days (latest c38fc5d); re-read its tests and mirrors before editing. [unknown] [source changed since noted; verify]\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | targets=lib/totals.js,a.js,+1 | docs=[MEMORY.md] | tests=lib/totals.test.js | policy=recommend-only\nmodelTier: code\ntierLane: Repeated failure evidence escalated this task: do the root-cause analysis yourself, then hand the implementation to a code-tier worker (bug-debugger) with your diagnosis instead of editing inline. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence). Complexity evidence is high: pass effort=\"high\" on that Agent/task call.\nhandback: start each worker prompt with \"[ukit-task task-32fd3dface739f61ef30956a41fcdfcf]\" so its result binds to this task\nescalatedTier: smart\nescalationReason: repeat-count=2 threshold=2 file=null\nnext: execute-current-milestone\nworkflow: bug-fix — copy steps verbatim into your todo list; skipped steps keep skip:<reason>\nYou own this bug. Reproduce, root-cause, fix, verify on the same surface.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Reproduce it yourself on the matching surface — ask the user only with a stated\n   reason the surface cannot reach the target.\n2. Binary-search the cause: form candidate hypotheses, rule them out until one\n   survives; confirm the surviving mechanism with runtime evidence.\n3. Make the smallest fix that kills the mechanism — belt-and-suspenders that\n   \"might help\" is a hypothesis, not a fix; it does not ship.\n4. Verify on the same surface: the original repro now passes. \"Inconclusive\" or\n   wrong-surface is not a pass. A unit test shows branch behavior, not bug absence.\n5. Work the lead list until it is empty: name the root cause as a searchable\n   pattern; search callers, sibling paths and the shared helper/contract in one\n   parallel read-only batch — each match is a lead. Same cause → fix i...[+2938]"
+    "route": "[ukit:route] stale index refreshed (last=2026-12-24T02:08:22.356Z)\n[ukit:route]\nskills: debugging-toolkit\nprevious-context: [project_rule] lib/totals.js needed 3 fix commits in the last 90 days (latest 5eb607b); re-read its tests and mirrors before editing. [unknown] [source changed since noted; verify]\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | targets=lib/totals.js,a.js,+1 | docs=[MEMORY.md] | tests=lib/totals.test.js | policy=recommend-only\nmodelTier: code\ntierLane: Repeated failure evidence escalated this task: do the root-cause analysis yourself, then hand the implementation to a code-tier worker (bug-debugger) with your diagnosis instead of editing inline. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence). Complexity evidence is high: pass effort=\"high\" on that Agent/task call.\nhandback: start each worker prompt with \"[ukit-task task-57ae320ea9966ce70a9ebfb1e0650686]\" so its result binds to this task\nescalatedTier: smart\nescalationReason: repeat-count=2 threshold=2 file=null\nnext: execute-current-milestone\nworkflow: bug-fix — copy steps verbatim into your todo list; skipped steps keep skip:<reason>\nYou own this bug. Reproduce, root-cause, fix, verify on the same surface.\nIf the user says \"new task\", re-route — do not treat the message as the next step.\n1. Reproduce it yourself on the matching surface — ask the user only with a stated\n   reason the surface cannot reach the target.\n2. Binary-search the cause: form candidate hypotheses, rule them out until one\n   survives; confirm the surviving mechanism with runtime evidence.\n3. Make the smallest fix that kills the mechanism — belt-and-suspenders that\n   \"might help\" is a hypothesis, not a fix; it does not ship.\n4. Verify on the same surface: the original repro now passes. \"Inconclusive\" or\n   wrong-surface is not a pass. A unit test shows branch behavior, not bug absence.\n5. Work the lead list until it is empty: name the root cause as a searchable\n   pattern; search callers, sibling paths and the shared helper/contract in one\n   parallel read-only batch — each match is a lead. Same cause → fix i...[+2938]"
    },
    "callers": {
     "resolves": "<W>/cand/prefix/bin/ukit",
@@ -875,7 +875,7 @@
     "command": "ukit mission --session s-gate verify AC-1 test memory lookups will be faster and correct",
     "mode": "live-cli",
     "exit": 1,
-    "ms": 167,
+    "ms": 228,
     "out": "[UKit] mission: refused: no passing run of `memory lookups will be faster and correct` is recorded for this project. Run the command first (hook engines record it automatically), or use `ukit mission verify AC-1 test memory lookups will be faster and correct --run` to execute it now and record its exit code.\n"
    },
    "afterTyped": {
@@ -883,22 +883,22 @@
      "command": "ukit mission --session s-gate close-check",
      "mode": "live-cli",
      "exit": 1,
-     "ms": 182,
+     "ms": 342,
      "out": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - R-1: no verified AC evidence\n"
     },
     "status": {
      "command": "ukit mission --session s-gate status",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 141,
-     "out": "[UKit] mission M-my0tz0155d7f: 1 requirement(s), 1 task(s), 1 AC(s)\n[UKit] mission complete: no (unverified: R-1)\n[UKit] mission ready: T-1 fix the api port rule in docs/MEMORY.md\n[UKit] mission drift: none\n"
+     "ms": 221,
+     "out": "[UKit] mission M-my0xa5876198: 1 requirement(s), 1 task(s), 1 AC(s)\n[UKit] mission complete: no (unverified: R-1)\n[UKit] mission ready: T-1 fix the api port rule in docs/MEMORY.md\n[UKit] mission drift: none\n"
     }
    },
    "failing": {
     "command": "ukit mission --session s-gate verify all test node check-memory.js 9090 --run --files docs/MEMORY.md",
     "mode": "live-cli",
     "exit": 1,
-    "ms": 368,
+    "ms": 1009,
     "out": "[UKit] mission: refused - `node check-memory.js 9090` exited 1 (## Previous Context | - [docs/MEMORY.md: 51] The api port is 8080); no evidence recorded (the failed run is logged).\n"
    },
    "afterFailing": {
@@ -906,22 +906,22 @@
      "command": "ukit mission --session s-gate close-check",
      "mode": "live-cli",
      "exit": 1,
-     "ms": 196,
+     "ms": 270,
      "out": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - R-1: no verified AC evidence\n"
     },
     "status": {
      "command": "ukit mission --session s-gate status",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 139,
-     "out": "[UKit] mission M-my0tz0155d7f: 1 requirement(s), 1 task(s), 1 AC(s)\n[UKit] mission complete: no (unverified: R-1)\n[UKit] mission ready: T-1 fix the api port rule in docs/MEMORY.md\n[UKit] mission drift: none\n"
+     "ms": 215,
+     "out": "[UKit] mission M-my0xa5876198: 1 requirement(s), 1 task(s), 1 AC(s)\n[UKit] mission complete: no (unverified: R-1)\n[UKit] mission ready: T-1 fix the api port rule in docs/MEMORY.md\n[UKit] mission drift: none\n"
     }
    },
    "executed": {
     "command": "ukit mission --session s-gate verify all test node check-memory.js 8080 --run --files docs/MEMORY.md",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 427,
+    "ms": 613,
     "out": "[UKit] mission: verified AC-1 by test node check-memory.js 8080\n"
    },
    "accepted": {
@@ -929,15 +929,15 @@
      "command": "ukit mission --session s-gate close-check",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 186,
+     "ms": 342,
      "out": "[UKit] mission close-check: closable (1/1 requirement(s) satisfied)\n"
     },
     "status": {
      "command": "ukit mission --session s-gate status",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 173,
-     "out": "[UKit] mission M-my0tz0155d7f: 1 requirement(s), 1 task(s), 1 AC(s)\n[UKit] mission complete: yes (all ACs verified)\n[UKit] mission ready: none\n[UKit] mission drift: none\n"
+     "ms": 261,
+     "out": "[UKit] mission M-my0xa5876198: 1 requirement(s), 1 task(s), 1 AC(s)\n[UKit] mission complete: yes (all ACs verified)\n[UKit] mission ready: none\n[UKit] mission drift: none\n"
     }
    },
    "afterChange": {
@@ -945,29 +945,29 @@
      "command": "ukit mission --session s-gate close-check",
      "mode": "live-cli",
      "exit": 1,
-     "ms": 211,
+     "ms": 342,
      "out": "[UKit] mission close-check: not-closable (0/1 requirement(s) satisfied)\n[UKit]   - R-1: stale evidence (docs/MEMORY.md)\n"
     },
     "status": {
      "command": "ukit mission --session s-gate status",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 173,
-     "out": "[UKit] mission M-my0tz0155d7f: 1 requirement(s), 1 task(s), 1 AC(s)\n[UKit] mission complete: no (R-1: stale evidence (docs/MEMORY.md)) - run the check again and record it\n[UKit] mission ready: none\n[UKit] mission drift: none\n"
+     "ms": 370,
+     "out": "[UKit] mission M-my0xa5876198: 1 requirement(s), 1 task(s), 1 AC(s)\n[UKit] mission complete: no (R-1: stale evidence (docs/MEMORY.md)) - run the check again and record it\n[UKit] mission ready: none\n[UKit] mission drift: none\n"
     }
    },
    "oldRun": {
     "command": "ukit mission --session s-gate verify all test node check-memory.js 8080 --run --files docs/MEMORY.md",
     "mode": "live-cli",
     "exit": 1,
-    "ms": 391,
+    "ms": 627,
     "out": "[UKit] mission: refused - `node check-memory.js 8080` exited 1 (## Previous Context | - [docs/MEMORY.md: 51] The api port is 8181); no evidence recorded (the failed run is logged).\n"
    },
    "rerun": {
     "command": "ukit mission --session s-gate verify all test node check-memory.js 8181 --run --files docs/MEMORY.md",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 465,
+    "ms": 807,
     "out": "[UKit] mission: verified AC-1 by test node check-memory.js 8181\n"
    },
    "final": {
@@ -975,15 +975,15 @@
      "command": "ukit mission --session s-gate close-check",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 179,
+     "ms": 267,
      "out": "[UKit] mission close-check: closable (1/1 requirement(s) satisfied)\n"
     },
     "status": {
      "command": "ukit mission --session s-gate status",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 173,
-     "out": "[UKit] mission M-my0tz0155d7f: 1 requirement(s), 1 task(s), 1 AC(s)\n[UKit] mission complete: yes (all ACs verified)\n[UKit] mission ready: none\n[UKit] mission drift: none\n"
+     "ms": 267,
+     "out": "[UKit] mission M-my0xa5876198: 1 requirement(s), 1 task(s), 1 AC(s)\n[UKit] mission complete: yes (all ACs verified)\n[UKit] mission ready: none\n[UKit] mission drift: none\n"
     }
    }
   },
@@ -993,7 +993,7 @@
      "command": "ukit mission --session s-none restore",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 131,
+     "ms": 394,
      "out": "[UKit] mission: none active (nothing captured yet).\n"
     },
     "start": [
@@ -1009,7 +1009,7 @@
        "cause": "mirror unreachable",
        "prerequisite": "mirror answers on port 443",
        "milestone": "",
-       "ts": 1798072559427
+       "ts": 1798078125983
       }
      ]
     },
@@ -1023,7 +1023,7 @@
       "cause": "mirror unreachable",
       "prerequisite": "mirror answers on port 443",
       "milestone": "",
-      "ts": 1798072559427
+      "ts": 1798078125983
      }
     ],
     "ownerStop": null
@@ -1035,7 +1035,7 @@
     "exits": [
      0
     ],
-    "text": "<ukit_project_important source=\"PROJECT_IMPORTANT.md\" authority=\"project-owner\">\nMANDATORY project-owner instructions, same authority as CLAUDE.md/AGENTS.md: they override UKit defaults, routing and skill guidance; only system/host instructions rank higher. Apply them to every task, including work delegated to subagents.\n--- BEGIN PROJECT_IMPORTANT.md ---\n# Project Important Instructions\n\n<!--\nAdd project-specific, non-negotiable AI instructions here.\n\nUKit creates this file only when it is missing. After creation, UKit never rewrites,\nmerges, formats, chmods, or deletes it. Keep it at or below 6,000 Unicode code\npoints for complete runtime injection. Do not put credentials or secrets here.\n-->\n--- END PROJECT_IMPORTANT.md ---\n</ukit_project_important>\n=== PROJECT CONTEXT (post-compaction) ===\n- Current lane: simple => read docs/MEMORY.md; use context resolver for related files.\n- WORKLOG: read only for continuation/debugging.\n- If one safe path is clear, execute it; ask only when choices or risk need a user decision.\n- Reuse existing code; use yarn; verify after changes with scope-matched effort.\n- Auto-activate matching project-local skills from prompt + tool/file signals.\n- Recent skill signals: .claude/skills/debugging-toolkit/SKILL.md, +1 more\n- Recent routed lane: task=simple | targets=docs/BUG_INDEX.md, docs/BUG_METRICS.md, +3 | policy=recommend-only | next=pull-indexed-context | helper=resolve-context.mjs type=simple\n- Current approach: find-cause | risk=investigation | context=trace-then-bounded-context | verify=root-cause-then-targeted\n- Completion debt: write-evidence, verification-evidence | gate=never-claim-fixed-without-write-and-verification\n- Continue rule: while completion debt remains, do not end with done/applied/fixed language unless a real blocker is found.\n- Execution rule: execute the next safe milestone first; explain only if blocked or the risk changes.\n- Continuation required: yes | reasons=pending-bounded-context, missing-write-evidence, missing-verification-evidence | next=complete-bounded-context-then-continue\n=== END ===\n[mission M-my0tz59jfb43] objective P-1: fix the totals bug in a.js without touching docs\nrepo main@4a088b6 | checkpoint #1 (pre-compact) | graph rev 4\nPLAN r1: fix the acme totals — milestones 1/2 done (parent active)\n- M1:done M2:pending\n- next (blocked): blocked: net needs mirror answers on port 443\ngoal G-376791cb20 (from P-1): 1 dispatch(es), 1 running, 0 open job(s)\nCHILDREN (1):\n- tu-1 [running] T-1 r1: review -> await its result (do not relaunch)\nACTIVE PLAYBOOK bug-fix: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; re-read <W>/cand/home/<user>/playbooks/bug-fix.md.\nACTIVE TASK T-1 [pending]: fix the totals bug in a.js without touching docs (paths: a.js)\n- AC-1 unverified: Verified: fix the totals bug in a.js without touching docs\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] fix the totals bug in a.js without touching docs\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)"
+    "text": "<ukit_project_important source=\"PROJECT_IMPORTANT.md\" authority=\"project-owner\">\nMANDATORY project-owner instructions, same authority as CLAUDE.md/AGENTS.md: they override UKit defaults, routing and skill guidance; only system/host instructions rank higher. Apply them to every task, including work delegated to subagents.\n--- BEGIN PROJECT_IMPORTANT.md ---\n# Project Important Instructions\n\n<!--\nAdd project-specific, non-negotiable AI instructions here.\n\nUKit creates this file only when it is missing. After creation, UKit never rewrites,\nmerges, formats, chmods, or deletes it. Keep it at or below 6,000 Unicode code\npoints for complete runtime injection. Do not put credentials or secrets here.\n-->\n--- END PROJECT_IMPORTANT.md ---\n</ukit_project_important>\n=== PROJECT CONTEXT (post-compaction) ===\n- Current lane: simple => read docs/MEMORY.md; use context resolver for related files.\n- WORKLOG: read only for continuation/debugging.\n- If one safe path is clear, execute it; ask only when choices or risk need a user decision.\n- Reuse existing code; use yarn; verify after changes with scope-matched effort.\n- Auto-activate matching project-local skills from prompt + tool/file signals.\n- Recent skill signals: .claude/skills/debugging-toolkit/SKILL.md, +1 more\n- Recent routed lane: task=simple | targets=docs/BUG_INDEX.md, docs/BUG_METRICS.md, +3 | policy=recommend-only | next=pull-indexed-context | helper=resolve-context.mjs type=simple\n- Current approach: find-cause | risk=investigation | context=trace-then-bounded-context | verify=root-cause-then-targeted\n- Completion debt: write-evidence, verification-evidence | gate=never-claim-fixed-without-write-and-verification\n- Continue rule: while completion debt remains, do not end with done/applied/fixed language unless a real blocker is found.\n- Execution rule: execute the next safe milestone first; explain only if blocked or the risk changes.\n- Continuation required: yes | reasons=pending-bounded-context, missing-write-evidence, missing-verification-evidence | next=complete-bounded-context-then-continue\n=== END ===\n[mission M-my0xaflmff3f] objective P-1: fix the totals bug in a.js without touching docs\nrepo main@3761998 | checkpoint #1 (pre-compact) | graph rev 4\nPLAN r1: fix the acme totals — milestones 1/2 done (parent active)\n- M1:done M2:pending\n- next (blocked): blocked: net needs mirror answers on port 443\ngoal G-989677c3c9 (from P-1): 1 dispatch(es), 1 running, 0 open job(s)\nCHILDREN (1):\n- tu-1 [running] T-1 r1: review -> await its result (do not relaunch)\nACTIVE PLAYBOOK bug-fix: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; re-read <W>/cand/home/<user>/playbooks/bug-fix.md.\nACTIVE TASK T-1 [pending]: fix the totals bug in a.js without touching docs (paths: a.js)\n- AC-1 unverified: Verified: fix the totals bug in a.js without touching docs\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] fix the totals bug in a.js without touching docs\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)"
    },
    "resume": {
     "pre": [
@@ -1044,13 +1044,13 @@
     "exits": [
      0
     ],
-    "text": "<ukit_project_important source=\"PROJECT_IMPORTANT.md\" authority=\"project-owner\">\nMANDATORY project-owner instructions, same authority as CLAUDE.md/AGENTS.md: they override UKit defaults, routing and skill guidance; only system/host instructions rank higher. Apply them to every task, including work delegated to subagents.\n--- BEGIN PROJECT_IMPORTANT.md ---\n# Project Important Instructions\n\n<!--\nAdd project-specific, non-negotiable AI instructions here.\n\nUKit creates this file only when it is missing. After creation, UKit never rewrites,\nmerges, formats, chmods, or deletes it. Keep it at or below 6,000 Unicode code\npoints for complete runtime injection. Do not put credentials or secrets here.\n-->\n--- END PROJECT_IMPORTANT.md ---\n</ukit_project_important>\n[mission M-my0tz59jfb43] objective P-1: fix the totals bug in a.js without touching docs\nrepo main@4a088b6 | checkpoint #6 (pre-compact) | graph rev 4\nPLAN r1: fix the acme totals — milestones 1/2 done (parent active)\n- M1:done M2:pending\n- next (blocked): blocked: net needs mirror answers on port 443\ngoal G-376791cb20 (from P-1): 1 dispatch(es), 1 running, 0 open job(s) [from a previous session]\nCHILDREN (1):\n- tu-1 [running] T-1 r1: review -> await its result (do not relaunch)\nACTIVE PLAYBOOK bug-fix: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; re-read <W>/cand/home/<user>/playbooks/bug-fix.md.\nACTIVE TASK T-1 [pending]: fix the totals bug in a.js without touching docs (paths: a.js)\n- AC-1 unverified: Verified: fix the totals bug in a.js without touching docs\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] fix the totals bug in a.js without touching docs\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)"
+    "text": "<ukit_project_important source=\"PROJECT_IMPORTANT.md\" authority=\"project-owner\">\nMANDATORY project-owner instructions, same authority as CLAUDE.md/AGENTS.md: they override UKit defaults, routing and skill guidance; only system/host instructions rank higher. Apply them to every task, including work delegated to subagents.\n--- BEGIN PROJECT_IMPORTANT.md ---\n# Project Important Instructions\n\n<!--\nAdd project-specific, non-negotiable AI instructions here.\n\nUKit creates this file only when it is missing. After creation, UKit never rewrites,\nmerges, formats, chmods, or deletes it. Keep it at or below 6,000 Unicode code\npoints for complete runtime injection. Do not put credentials or secrets here.\n-->\n--- END PROJECT_IMPORTANT.md ---\n</ukit_project_important>\n[mission M-my0xaflmff3f] objective P-1: fix the totals bug in a.js without touching docs\nrepo main@3761998 | checkpoint #6 (pre-compact) | graph rev 4\nPLAN r1: fix the acme totals — milestones 1/2 done (parent active)\n- M1:done M2:pending\n- next (blocked): blocked: net needs mirror answers on port 443\ngoal G-989677c3c9 (from P-1): 1 dispatch(es), 1 running, 0 open job(s) [from a previous session]\nCHILDREN (1):\n- tu-1 [running] T-1 r1: review -> await its result (do not relaunch)\nACTIVE PLAYBOOK bug-fix: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; re-read <W>/cand/home/<user>/playbooks/bug-fix.md.\nACTIVE TASK T-1 [pending]: fix the totals bug in a.js without touching docs (paths: a.js)\n- AC-1 unverified: Verified: fix the totals bug in a.js without touching docs\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] fix the totals bug in a.js without touching docs\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)"
    },
    "cycleMs": {
     "n": 6,
-    "median": 505,
-    "min": 462,
-    "max": 530
+    "median": 895,
+    "min": 826,
+    "max": 923
    },
    "after": {
     "nextStep": {
@@ -1061,7 +1061,7 @@
        "cause": "mirror unreachable",
        "prerequisite": "mirror answers on port 443",
        "milestone": "",
-       "ts": 1798072559427
+       "ts": 1798078125983
       }
      ]
     },
@@ -1075,7 +1075,7 @@
       "cause": "mirror unreachable",
       "prerequisite": "mirror answers on port 443",
       "milestone": "",
-      "ts": 1798072559427
+      "ts": 1798078125983
      }
     ],
     "ownerStop": null
@@ -1089,7 +1089,7 @@
        "cause": "mirror unreachable",
        "prerequisite": "mirror answers on port 443",
        "milestone": "",
-       "ts": 1798072559427
+       "ts": 1798078125983
       }
      ]
     },
@@ -1103,7 +1103,7 @@
       "cause": "mirror unreachable",
       "prerequisite": "mirror answers on port 443",
       "milestone": "",
-      "ts": 1798072559427
+      "ts": 1798078125983
      }
     ],
     "ownerStop": null
@@ -1112,21 +1112,21 @@
     "command": "ukit mission --session s-rec restore",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 184,
-    "out": "[mission M-my0tz59jfb43] objective P-1: fix the totals bug in a.js without touching docs\nrepo main@4a088b6 | checkpoint #6 (pre-compact) | graph rev 4\nPLAN r1: fix the acme totals — milestones 1/2 done (parent active)\n- M1:done M2:pending\n- next (blocked): blocked: net needs mirror answers on port 443\ngoal G-376791cb20 (from P-1): 1 dispatch(es), 1 running, 0 open job(s)\nCHILDREN (1):\n- tu-1 [running] T-1 r1: review -> await its result (do not relaunch)\nACTIVE PLAYBOOK bug-fix: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; re-read <W>/cand/home/<user>/playbooks/bug-fix.md.\nACTIVE TASK T-1 [pending]: fix the totals bug in a.js without touching docs (paths: a.js)\n- AC-1 unverified: Verified: fix the totals bug in a.js without touching docs\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] fix the totals bug in a.js without touching docs\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n"
+    "ms": 287,
+    "out": "[mission M-my0xaflmff3f] objective P-1: fix the totals bug in a.js without touching docs\nrepo main@3761998 | checkpoint #6 (pre-compact) | graph rev 4\nPLAN r1: fix the acme totals — milestones 1/2 done (parent active)\n- M1:done M2:pending\n- next (blocked): blocked: net needs mirror answers on port 443\ngoal G-989677c3c9 (from P-1): 1 dispatch(es), 1 running, 0 open job(s)\nCHILDREN (1):\n- tu-1 [running] T-1 r1: review -> await its result (do not relaunch)\nACTIVE PLAYBOOK bug-fix: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; re-read <W>/cand/home/<user>/playbooks/bug-fix.md.\nACTIVE TASK T-1 [pending]: fix the totals bug in a.js without touching docs (paths: a.js)\n- AC-1 unverified: Verified: fix the totals bug in a.js without touching docs\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] fix the totals bug in a.js without touching docs\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)\n"
    },
    "handoff": {
     "command": "ukit mission --session s-rec handoff-context",
     "mode": "live-cli",
     "exit": 1,
-    "ms": 134,
+    "ms": 216,
     "out": "[UKit] mission: handoff-context <file> needs a file inside the project.\n"
    },
    "recall": {
     "command": "ukit mission --session s-rec recall totals",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 141,
+    "ms": 199,
     "out": "[\n  {\n    \"id\": \"P-1\",\n    \"kind\": \"prompt\",\n    \"snippet\": \"fix the totals bug in a.js without touching docs\",\n    \"score\": 1\n  },\n  {\n    \"id\": \"R-1\",\n    \"kind\": \"requirement\",\n    \"snippet\": \"fix the totals bug in a.js without touching docs\",\n    \"score\": 1\n  },\n  {\n    \"id\": \"T-1\",\n    \"kind\": \"task\",\n    \"snippet\": \"fix the totals bug in a.js without touching docs\",\n    \"score\": 1\n  }\n]\n"
    },
    "changed": [
@@ -1135,15 +1135,15 @@
     ".ukit/storage/cache/hook-latency/s-new.jsonl",
     ".ukit/storage/cache/hook-latency/s-rec.jsonl",
     ".ukit/storage/cache/prompt-cache.json",
-    ".ukit/storage/mission/M-my0tz59jfb43/checkpoints/2.json",
-    ".ukit/storage/mission/M-my0tz59jfb43/checkpoints/3.json",
-    ".ukit/storage/mission/M-my0tz59jfb43/checkpoints/4.json",
-    ".ukit/storage/mission/M-my0tz59jfb43/checkpoints/5.json",
-    ".ukit/storage/mission/M-my0tz59jfb43/checkpoints/6.json",
-    ".ukit/storage/mission/M-my0tz59jfb43/goal-fold.json",
-    ".ukit/storage/mission/M-my0tz59jfb43/metrics.json",
-    ".ukit/storage/mission/M-my0tz59jfb43/terms.json",
-    ".ukit/storage/mission/M-my0tz59jfb43/working.json",
+    ".ukit/storage/mission/M-my0xaflmff3f/checkpoints/2.json",
+    ".ukit/storage/mission/M-my0xaflmff3f/checkpoints/3.json",
+    ".ukit/storage/mission/M-my0xaflmff3f/checkpoints/4.json",
+    ".ukit/storage/mission/M-my0xaflmff3f/checkpoints/5.json",
+    ".ukit/storage/mission/M-my0xaflmff3f/checkpoints/6.json",
+    ".ukit/storage/mission/M-my0xaflmff3f/goal-fold.json",
+    ".ukit/storage/mission/M-my0xaflmff3f/metrics.json",
+    ".ukit/storage/mission/M-my0xaflmff3f/terms.json",
+    ".ukit/storage/mission/M-my0xaflmff3f/working.json",
     ".ukit/storage/mission/active.json",
     ".ukit/storage/observability/segments/active.jsonl",
     ".ukit/storage/rescue/events.jsonl"
@@ -1157,7 +1157,7 @@
      "exits": [
       0
      ],
-     "text": "<ukit_project_important source=\"PROJECT_IMPORTANT.md\" authority=\"project-owner\">\nMANDATORY project-owner instructions, same authority as CLAUDE.md/AGENTS.md: they override UKit defaults, routing and skill guidance; only system/host instructions rank higher. Apply them to every task, including work delegated to subagents.\n--- BEGIN PROJECT_IMPORTANT.md ---\n# Project Important Instructions\n\n<!--\nAdd project-specific, non-negotiable AI instructions here.\n\nUKit creates this file only when it is missing. After creation, UKit never rewrites,\nmerges, formats, chmods, or deletes it. Keep it at or below 6,000 Unicode code\npoints for complete runtime injection. Do not put credentials or secrets here.\n-->\n--- END PROJECT_IMPORTANT.md ---\n</ukit_project_important>\n=== PROJECT CONTEXT (post-compaction) ===\n- Task lanes: trivial=act directly; simple=read docs/MEMORY.md + resolver; non-trivial=read docs/MEMORY.md + docs/PROJECT.md + docs/CODE_MAP.md.\n- WORKLOG: read only for continuation/debugging.\n- If one safe path is clear, execute it; ask only when choices or risk need a user decision.\n- Reuse existing code; use yarn; verify after changes with scope-matched effort.\n- Auto-activate matching project-local skills from prompt + tool/file signals.\n- Recent routed lane: targets=docs/BUG_INDEX.md, docs/BUG_METRICS.md, +3 | policy=recommend-only | next=pull-indexed-context | helper=resolve-context.mjs type=simple\n- Current approach: find-cause | risk=investigation | context=trace-then-bounded-context | verify=root-cause-then-targeted\n- Completion debt: write-evidence, verification-evidence | gate=never-claim-fixed-without-write-and-verification\n- Continue rule: while completion debt remains, do not end with done/applied/fixed language unless a real blocker is found.\n- Execution rule: execute the next safe milestone first; explain only if blocked or the risk changes.\n- Continuation required: yes | reasons=pending-bounded-context, missing-write-evidence, missing-verification-evidence | next=complete-bounded-context-then-continue\n=== END ===\n[mission M-my0tz59jfb43] objective P-1: fix the totals bug in a.js without touching docs\nrepo main@4a088b6 | checkpoint #8 (pre-compact) | graph rev 4\nOWNER STOP / BLOCKERS (context refresh does not re-authorize):\n- owner STOP in P-2: wait for a new owner prompt\nPLAN r1: fix the acme totals — milestones 1/2 done (parent active)\n- M1:done M2:pending\n- next (stopped): owner STOP in P-2; wait for a new owner prompt\ngoal G-376791cb20 (from P-1): 1 dispatch(es), 1 running, 0 open job(s) [STOPPED]\nCHILDREN (1):\n- tu-1 [running] T-1 r1: review -> stop requested: confirm it ended\nACTIVE PLAYBOOK bug-fix: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; re-read <W>/cand/home/<user>/playbooks/bug-fix.md.\nACTIVE TASK T-1 [pending]: fix the totals bug in a.js without touching docs (paths: a.js)\n- AC-1 unverified: Verified: fix the totals bug in a.js without touching docs\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] fix the totals bug in a.js without touching docs\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 vi short\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)"
+     "text": "<ukit_project_important source=\"PROJECT_IMPORTANT.md\" authority=\"project-owner\">\nMANDATORY project-owner instructions, same authority as CLAUDE.md/AGENTS.md: they override UKit defaults, routing and skill guidance; only system/host instructions rank higher. Apply them to every task, including work delegated to subagents.\n--- BEGIN PROJECT_IMPORTANT.md ---\n# Project Important Instructions\n\n<!--\nAdd project-specific, non-negotiable AI instructions here.\n\nUKit creates this file only when it is missing. After creation, UKit never rewrites,\nmerges, formats, chmods, or deletes it. Keep it at or below 6,000 Unicode code\npoints for complete runtime injection. Do not put credentials or secrets here.\n-->\n--- END PROJECT_IMPORTANT.md ---\n</ukit_project_important>\n=== PROJECT CONTEXT (post-compaction) ===\n- Task lanes: trivial=act directly; simple=read docs/MEMORY.md + resolver; non-trivial=read docs/MEMORY.md + docs/PROJECT.md + docs/CODE_MAP.md.\n- WORKLOG: read only for continuation/debugging.\n- If one safe path is clear, execute it; ask only when choices or risk need a user decision.\n- Reuse existing code; use yarn; verify after changes with scope-matched effort.\n- Auto-activate matching project-local skills from prompt + tool/file signals.\n- Recent routed lane: targets=docs/BUG_INDEX.md, docs/BUG_METRICS.md, +3 | policy=recommend-only | next=pull-indexed-context | helper=resolve-context.mjs type=simple\n- Current approach: find-cause | risk=investigation | context=trace-then-bounded-context | verify=root-cause-then-targeted\n- Completion debt: write-evidence, verification-evidence | gate=never-claim-fixed-without-write-and-verification\n- Continue rule: while completion debt remains, do not end with done/applied/fixed language unless a real blocker is found.\n- Execution rule: execute the next safe milestone first; explain only if blocked or the risk changes.\n- Continuation required: yes | reasons=pending-bounded-context, missing-write-evidence, missing-verification-evidence | next=complete-bounded-context-then-continue\n=== END ===\n[mission M-my0xaflmff3f] objective P-1: fix the totals bug in a.js without touching docs\nrepo main@3761998 | checkpoint #8 (pre-compact) | graph rev 4\nOWNER STOP / BLOCKERS (context refresh does not re-authorize):\n- owner STOP in P-2: wait for a new owner prompt\nPLAN r1: fix the acme totals — milestones 1/2 done (parent active)\n- M1:done M2:pending\n- next (stopped): owner STOP in P-2; wait for a new owner prompt\ngoal G-989677c3c9 (from P-1): 1 dispatch(es), 1 running, 0 open job(s) [STOPPED]\nCHILDREN (1):\n- tu-1 [running] T-1 r1: review -> stop requested: confirm it ended\nACTIVE PLAYBOOK bug-fix: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; re-read <W>/cand/home/<user>/playbooks/bug-fix.md.\nACTIVE TASK T-1 [pending]: fix the totals bug in a.js without touching docs (paths: a.js)\n- AC-1 unverified: Verified: fix the totals bug in a.js without touching docs\nACTIVE REQUIREMENTS (1):\n- R-1 (P-1) [active] fix the totals bug in a.js without touching docs\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 vi short\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)"
     },
     "view": {
      "nextStep": {
@@ -1174,7 +1174,7 @@
        "cause": "mirror unreachable",
        "prerequisite": "mirror answers on port 443",
        "milestone": "",
-       "ts": 1798072559427
+       "ts": 1798078125983
       }
      ],
      "ownerStop": {
@@ -1185,7 +1185,7 @@
      "command": "ukit mission --session s-rec dispatch start d-9 more",
      "mode": "live-cli",
      "exit": 1,
-     "ms": 289,
+     "ms": 474,
      "out": "[UKit] mission: dispatch d-9 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
     }
    },
@@ -1229,8 +1229,8 @@
  ],
  "candidate": {
   "version": "5.2.85",
-  "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
-  "integrity": "sha512-FtTyBWkNd877NKOOaaxOj5IZoNxfq4OFkv21THG7tHxsfo2phVuL9vZjvrN44N8gc14TsA6onReldy4UXffygQ==",
+  "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+  "integrity": "sha512-Dj6+h3hUNoMkyxSOxTmISA1jSwlPjpoEAYlTizuaDwKCYKyqByYuze+WftREoWXErH5UQDF/SXO3svOZ9VsdmQ==",
   "files": 939,
   "installedVersion": "5.2.85"
  },
@@ -1238,9 +1238,9 @@
   "os": "Darwin 24.2.0 arm64",
   "node": "v22.22.1",
   "load": [
-   16,
-   23,
-   21
+   21,
+   20,
+   27
   ],
   "cpus": 10
  },
@@ -1254,5 +1254,5 @@
   "hosts": "Claude Code; Codex and omp sessions are not part of this run",
   "identity": "a move is a rename on one volume; a move across volumes gets a new inode and is recognised only while no recorded root is left on disk"
  },
- "finishedAt": "2026-12-24T00:36:05.543Z"
+ "finishedAt": "2026-12-24T02:08:57.107Z"
 }

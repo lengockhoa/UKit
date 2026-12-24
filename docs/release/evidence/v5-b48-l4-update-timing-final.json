@@ -1,6 +1,6 @@
 {
  "kind": "ukit-v5-b48-update-journey",
- "startedAt": "2026-12-24T00:47:51.565Z",
+ "startedAt": "2026-12-24T02:25:11.745Z",
  "scenarios": {
   "timing": {
    "workload": "ukit update of a project installed by 5.2.81, with the same owner state, warm npm cache",
@@ -11,9 +11,9 @@
    "runs": {
     "baseline": [
      {
-      "ms": 1373,
+      "ms": 3160,
       "exit": 0,
-      "load": 7.96,
+      "load": 14.37,
       "landed": "5.2.83",
       "files": 481,
       "summary": {
@@ -24,9 +24,9 @@
       }
      },
      {
-      "ms": 1601,
+      "ms": 1827,
       "exit": 0,
-      "load": 7.67,
+      "load": 15,
       "landed": "5.2.83",
       "files": 481,
       "summary": {
@@ -37,9 +37,9 @@
       }
      },
      {
-      "ms": 1531,
+      "ms": 2717,
       "exit": 0,
-      "load": 7.67,
+      "load": 14.11,
       "landed": "5.2.83",
       "files": 481,
       "summary": {
@@ -52,9 +52,9 @@
     ],
     "candidate": [
      {
-      "ms": 1497,
+      "ms": 3468,
       "exit": 0,
-      "load": 7.73,
+      "load": 15.78,
       "landed": "5.2.85",
       "files": 504,
       "summary": {
@@ -65,9 +65,9 @@
       }
      },
      {
-      "ms": 1636,
+      "ms": 1906,
       "exit": 0,
-      "load": 7.73,
+      "load": 15,
       "landed": "5.2.85",
       "files": 504,
       "summary": {
@@ -78,9 +78,9 @@
       }
      },
      {
-      "ms": 1650,
+      "ms": 2921,
       "exit": 0,
-      "load": 7.77,
+      "load": 13.62,
       "landed": "5.2.85",
       "files": 504,
       "summary": {
@@ -114,9 +114,9 @@
   ],
   "candidate": {
    "version": "5.2.85",
-   "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
+   "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
    "shippedTreeDirty": false,
-   "integrity": "sha512-FtTyBWkNd877NKOOaaxOj5IZoNxfq4OFkv21THG7tHxsfo2phVuL9vZjvrN44N8gc14TsA6onReldy4UXffygQ==",
+   "integrity": "sha512-Dj6+h3hUNoMkyxSOxTmISA1jSwlPjpoEAYlTizuaDwKCYKyqByYuze+WftREoWXErH5UQDF/SXO3svOZ9VsdmQ==",
    "files": 939
   }
  },
@@ -125,5 +125,5 @@
   "live-cli": "the installed CLI, npm and jobs as real processes",
   "replay": "a host payload piped to the installed hook command; no model or host session"
  },
- "finishedAt": "2026-12-24T00:48:15.670Z"
+ "finishedAt": "2026-12-24T02:25:55.462Z"
 }

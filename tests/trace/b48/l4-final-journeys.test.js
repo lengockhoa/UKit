@@ -1,6 +1,7 @@
 // The journeys of memory, telemetry, update and registry once more, on one package of the frozen commit after integration.
 // The records hold observations only; the outcomes were written down before the first runs (the *-expectations.json files).
-// Every check runs a second time on a copy of the record in which one observation is wrong, and must then fail. Cases: 11.
+// Every check runs a second time on a copy of the record in which one observation is wrong, and must then fail. Cases: 12.
+// The functional update journey ran on a later commit whose package differs in CHANGELOG.md only.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -9,9 +10,10 @@ import { describe, expect, it } from 'vitest';
 
 const REPO = path.resolve(import.meta.dirname, '../../..');
 const ev = (n) => JSON.parse(fs.readFileSync(path.join(REPO, 'docs/release/evidence', `v5-b48-l4-${n}.json`), 'utf8'));
-const FINAL = ev('final-candidate'); const COMMIT = '8434dad45203878ac57f325555d66d8f2aa51bca';
+const FINAL = ev('final-candidate'); const COMMIT = '587308198f1f026532e038daa13655a5f12ce3d8'; const UPDATE_COMMIT = '65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9';
 const REC = Object.fromEntries(['memory', 'telemetry', 'update', 'registry'].map((k) => [k, ev(`${k}-journey-final`)]));
 const EXP = Object.fromEntries(['memory', 'telemetry', 'update', 'registry'].map((k) => [k, ev(`${k}-expectations`)]));
+const BEFORE = ev('update-journey-587308198'); // the same journey one commit earlier: there the way from 4.0.1 went through
 const NONE = '[UKit] No relevant memory context found.\n';
 const git = (...a) => spawnSync('git', a, { cwd: REPO, maxBuffer: 5e7 }); const known = git('cat-file', '-e', `${COMMIT}^{commit}`).status === 0;
 const shipped = (f) => `sha512-${createHash('sha512').update(git('show', `${COMMIT}:${f}`).stdout).digest('base64')}`;
@@ -21,7 +23,7 @@ const has = (r, re) => expect(r.out).toMatch(re);
 
 const binding = (all) => {
   const seen = { memory: all.memory.candidate, telemetry: all.telemetry.candidate, update: all.update.packages.candidate, registry: { ...all.registry.candidate, integrity: all.registry.candidate.sri } };
-  for (const [k, c] of Object.entries(seen)) { expect(c.commit, k).toBe(COMMIT); expect(c.integrity, k).toBe(FINAL.tarball.integrity); expect(c.version, k).toBe(FINAL.version); }
+  for (const [k, c] of Object.entries(seen)) { const own = k === 'update'; expect(c.commit, k).toBe(own ? UPDATE_COMMIT : COMMIT); expect(c.integrity, k).toBe((own ? FINAL.updateJourney : FINAL).tarball.integrity); expect(c.version, k).toBe(FINAL.version); }
   expect(all.update.packages.candidate.shippedTreeDirty).toBe(false);
   for (const [k, r] of Object.entries(all)) { expect(r.finishedAt > r.startedAt, k).toBe(true); expect(Object.keys(r.scenarios), k).toEqual(FINAL.journeys[k].scenarios); for (const s of Object.values(r.scenarios)) { expect(s).not.toHaveProperty('harnessError'); expect(s).not.toHaveProperty('error'); } expect(FINAL.journeys[k].exit, k).toBe(0); }
 };
@@ -68,7 +70,7 @@ const overhead = (r) => {
   for (const [k, x] of Object.entries(sides)) { const l = [...x.ms].sort((a, b) => a - b); expect(l, k).toHaveLength(10); expect([x.min, x.max]).toEqual([l[0], l[9]]); expect(l.filter((v) => v <= x.median).length).toBeGreaterThanOrEqual(5); expect(FINAL.measured.hookDeliveryMs[k]).toEqual(three(x)); }
   expect(near(three(sides.on), three(sides.off))).toBe(true); 
   // against the published release the record says what the samples say, also when that is slower; more than a tenth slower is a failure
-  const on = three(sides.on); const prev = three(sides.previous); expect(FINAL.measured.hookDeliveryAgainstPrevious.verdict).toBe(on[0] > prev[2] ? 'slower' : on[2] < prev[0] ? 'faster' : 'ranges overlap'); expect(on[1]).toBeLessThan(prev[1] * 1.1);
+  const on = three(sides.on); const prev = three(sides.previous); expect(FINAL.measured.hookDeliveryAgainstPrevious.verdict).toBe(on[0] > prev[2] ? 'measured slower, accepted' : on[2] < prev[0] ? 'faster' : 'ranges overlap'); expect(on[1]).toBeLessThan(prev[1] * 1.1);
   expect(sides.off.storeBytes).toBeLessThan(sides.on.storeBytes / 10);
 };
 const updateTime = (r) => {
@@ -102,16 +104,39 @@ const compatible = ({ scenarios: { trace: t, compat: { sides, sameStore, stopRes
   has(t.final.support.status, new RegExp(`UKit v${FINAL.version.replaceAll('.', '\\.')}`)); expect(t.final.support.digest.exit).toBe(0);
 };
 const ownerSame = (a, b) => { expect(Object.keys(b.files).length).toBeGreaterThan(5); expect(b.files).toEqual(a.files); expect(b.settings).toEqual(a.settings); expect(b.claudeMdSection).toBe(true); };
-const updates = ({ packages, scenarios: s }) => {
-  const v = FINAL.version; for (const p of packages.predecessors) expect(p.integrity, p.version).toBe(p.registryIntegrity);
-  for (const [k, from] of [['v4', '4.0.1'], ['latest', '5.2.83']]) {
+const route = ({ packages, scenarios: s }, k, from) => {
+    const v = FINAL.version; for (const p of packages.predecessors) expect(p.integrity, p.version).toBe(p.registryIntegrity);
     const u = s[k]; expect(EXP.update.routes[k].predecessor).toBe(from); expect(u.before).toMatchObject({ globalVersion: from, projectVersion: from }); expect(u.update).toMatchObject({ command: 'ukit update', exit: 0 }); expect(u.after).toMatchObject({ globalVersion: v, projectVersion: v, journal: 'absent' }); expect(u.after.retired.filter((f) => f.onDisk !== false), 'files of the old release left on disk').toEqual([]);
     ownerSame(u.before.owner, u.after.owner); expect(u.after.owner.editedManaged.liveHasOwnerEdit).toBe(false); has(u.after.memory.recall, /round half-even/);
     const a = u.after.assets; expect([a.missingOnDisk, a.duplicateHooks, a.hookScriptsMissing, a.hookScriptsUnledgered]).toEqual([[], [], [], []]); expect(Object.keys(a.adapters)).toEqual(EXP.update.assets.adapters); expect(a.ledgerFiles).toBe(u.freshLedger);
     expect(u.second).toMatchObject({ update: { exit: 0 }, contentChanged: [], summary: { create: 0, update: 0 } }); expect(u.changedInput.update.exit).toBe(0); expect(u.changedInput.after.settings.env).toBe('owner-9999'); ownerSame(u.changedInput.before, u.changedInput.after);
-  }
-  for (const k of EXP.update.interrupted.points) { const p = s.interrupted.points[k]; expect(p.killed.exit, k).not.toBe(0); expect(p.rerun.exit, k).toBe(0); expect(p.after, k).toMatchObject({ projectVersion: v, journal: 'absent' }); }
+};
+const fromV4 = (r) => { const c = r.packages.candidate; expect([c.commit, c.integrity, c.shippedTreeDirty]).toEqual([COMMIT, FINAL.tarball.integrity, false]); route(r, 'v4', '4.0.1'); };
+/** The way from 4.0.1 on the last commit: the first update left the project behind and said so, the next one repaired it. */
+const leftBehind = ({ scenarios: { v4: u } }) => {
+  const v = FINAL.version; const d = FINAL.updateJourney.deviation; expect(u.before).toMatchObject({ globalVersion: '4.0.1', projectVersion: '4.0.1' });
+  expect(u.update.exit).toBe(0); has(u.update, /the upgraded CLI could not be located\.\n.*Run `ukit install` to refresh this project/); expect(u.after).toMatchObject({ globalVersion: v, projectVersion: '4.0.1', journal: 'absent' }); ownerSame(u.before.owner, u.after.owner); has(u.after.memory.recall, /round half-even/);
+  expect(u.second.update.exit).toBe(0); has(u.second.update, /Installed version: 5\.2\.85/); expect(u.second.summary.create).toBeGreaterThan(0); expect(u.changedInput.update.exit).toBe(0); has(u.changedInput.update, /Summary: create=0, update=1, unchanged=\d+/); ownerSame(u.changedInput.before, u.changedInput.after);
+  expect(d.observed).toEqual({ updateExit: u.update.exit, updateMs: u.update.ms, globalVersion: v, projectVersion: '4.0.1', secondUpdateExit: 0, secondUpdateSummary: u.second.summary }); expect(d.cause).toMatch(/^Not established/);
+};
+const updates = (r) => {
+  const { scenarios: s } = r; const v = FINAL.version; route(r, 'latest', '5.2.83');
+  for (const k of EXP.update.interrupted.points) { const p = s.interrupted.points[k]; expect(p.killed.exit, k).not.toBe(0); expect(p.rerun.exit, k).toBe(0); expect(p.after, k).toMatchObject({ projectVersion: v, globalVersion: v, parked: [], journal: 'absent' }); }
   expect(s.failed.update.exit).not.toBe(0); expect(s.failed.after).toMatchObject({ changed: [], projectVersion: '5.2.83', globalVersion: '5.2.83' }); ownerSame(s.failed.before.owner, s.failed.after.owner); expect(s.failed.retry.exit).toBe(0);
+};
+/** Each run ends on the new version without a parked copy, however npm ended; a copy beside an installed package was left to `ukit update`. */
+const npmKills = (r) => {
+  const v = FINAL.version; const n = {}; expect(r.runs.length).toBeGreaterThanOrEqual(10);
+  for (const x of r.runs) {
+    expect(x).not.toHaveProperty('harnessError'); expect(x).toMatchObject({ commit: UPDATE_COMMIT, shippedTreeDirty: false, updateExit: 0, globalVersion: v, projectVersion: v, parkedAfter: [], journal: 'absent', parkedCopyTest: [] });
+    for (const [k, p] of Object.entries(x.points)) expect(p, k).toEqual([0, v, []]); expect(x.removedByHand.length > 0).toBe(x.ending === 'failed, copy left'); n[x.ending] = (n[x.ending] ?? 0) + 1;
+  }
+  expect(r.endings).toEqual(n); expect(r.earlierScript.runs.filter((x) => x.harnessError)).toHaveLength(5); expect(r.earlierScript.runs).toHaveLength(14);
+};
+const parkedFix = ({ results: { fixed, before, v5284 } }) => {
+  for (const x of [...fixed, ...before, ...v5284]) expect(x.afterKill).toMatch(/^\.ukit-[\w-]{8}@5\.2\.83$/); const [a, b] = fixed; const v = `ukit@${FINAL.version}`;
+  for (const x of [a, b]) expect([x.way, x.update.exit, x.afterUpdate, x.plainNpmLater.exit, x.end]).toEqual([x === a ? 'A' : 'B', 0, v, 0, v]);
+  for (const x of [before[0], v5284[0], v5284[1]]) { expect(x.afterUpdate).toMatch(/\.ukit-/); expect(x.plainNpmLater.exit).toBe(190); } expect([before[0].update.exit, before[1].update.exit, v5284[0].update.exit, v5284[1].update.exit]).toEqual([0, 0, 0, 1]);
 };
 const registry = ({ scenarios: s }) => {
   expect(s.state.served.version).toBe(EXP.registry.state.servedVersion); expect(s.state.tarball.equalsRegistry).toBe(true); expect(s.state.provenance.differentFromTag).toEqual([]); expect(s.state.candidate).toMatchObject({ version: FINAL.version, code: 'E404' });
@@ -129,7 +154,16 @@ describe('one package of the frozen commit', () => {
   });
   it('the shipped files of this version are still the ones the journeys ran on', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(REPO, 'package.json'), 'utf8')); if (!known || pkg.version !== FINAL.version) return; // a later version has its own records
-    const changed = git('diff', '--name-only', COMMIT, 'HEAD', '--', 'bin', 'src', 'template_project', 'manifests', 'native', 'prebuilds').stdout.toString().split('\n').filter(Boolean); expect(changed, 'shipped files changed after the last run: run the journeys again').toEqual([]);
+    const changed = git('diff', '--name-only', UPDATE_COMMIT, 'HEAD', '--', 'bin', 'src', 'template_project', 'manifests', 'native', 'prebuilds').stdout.toString().split('\n').filter(Boolean); expect(changed, 'shipped files changed after the last run: run the journeys again').toEqual([]);
+  });
+});
+
+describe('an update whose npm was killed', () => {
+  it('leaves no parked copy in any of the repeated kills, and the failed runs before stay in the record', () => {
+    holds(FINAL.npmKills, npmKills, { 'a copy stays': (r) => { r.runs[3].parkedAfter = ['.ukit-abcdefgh']; }, 'the update failed': (r) => { r.runs[0].updateExit = 1; }, 'a broken run': (r) => { r.runs[1] = { harnessError: 'x' }; }, 'a failed run is dropped': (r) => { r.earlierScript.runs.shift(); }, 'another count': (r) => { r.endings.x = 1; } });
+    holds(FINAL.parkedCopyFix, parkedFix, { 'the fix leaves the copy': (r) => { r.results.fixed[0].afterUpdate = r.results.before[0].afterUpdate; }, 'the old release removes it': (r) => { r.results.v5284[0].plainNpmLater.exit = 0; } });
+    expect(FINAL.knownLimits).toHaveLength(2); expect(FINAL.updateJourney.packageFilesThatDiffer).toEqual(['CHANGELOG.md']); if (!known || git('cat-file', '-e', `${UPDATE_COMMIT}^{commit}`).status !== 0) return;
+    expect(git('diff', '--name-only', COMMIT, UPDATE_COMMIT, '--', 'bin', 'src', 'template_project', 'manifests', 'native', 'prebuilds', 'package.json', 'README.md', 'LICENSE', 'CHANGELOG.md').stdout.toString().trim()).toBe('CHANGELOG.md');
   });
 });
 
@@ -178,7 +212,9 @@ describe('telemetry on that package', () => {
 describe('update and registry on that package', () => {
   it('V5-11:449 V5-11:429 the update and registry journeys, functional parts and times, ran again on the package of the integrated commit', () => {
     holds(REC.update, updates, {
-      'an owner file changed': (r) => { r.scenarios.v4.after.owner.files['docs/PROJECT.md'] = 'x'; }, 'a retired file stays': (r) => { r.scenarios.v4.after.retired[0].onDisk = true; }, 'the second update writes': (r) => { r.scenarios.latest.second.contentChanged.push('a'); }, 'an interrupted update leaves its journal': (r) => { r.scenarios.interrupted.points.apply.after.journal = 'in-progress'; }, 'a failed update moves the version': (r) => { r.scenarios.failed.after.globalVersion = FINAL.version; } });
+      'an owner file changed': (r) => { r.scenarios.latest.after.owner.files['docs/PROJECT.md'] = 'x'; }, 'the second update writes': (r) => { r.scenarios.latest.second.contentChanged.push('a'); }, 'an interrupted update leaves its journal': (r) => { r.scenarios.interrupted.points.apply.after.journal = 'in-progress'; }, 'a failed update moves the version': (r) => { r.scenarios.failed.after.globalVersion = FINAL.version; } });
+    holds(BEFORE, fromV4, { 'an owner file changed': (r) => { r.scenarios.v4.after.owner.files['docs/PROJECT.md'] = 'x'; }, 'a retired file stays': (r) => { r.scenarios.v4.after.retired[0].onDisk = true; }, 'the project stays behind': (r) => { r.scenarios.v4.after.projectVersion = '4.0.1'; }, 'another package': (r) => { r.packages.candidate.integrity = 'sha512-x'; } });
+    holds(REC.update, leftBehind, { 'the failed run is called a pass': (r) => { r.scenarios.v4.after.projectVersion = FINAL.version; }, 'the message is missing': (r) => { r.scenarios.v4.update.out = ''; }, 'the next update repairs nothing': (r) => { r.scenarios.v4.second.summary.create = 0; }, 'an owner file is lost': (r) => { delete r.scenarios.v4.after.owner.files['notes/owner.txt']; } });
     holds(REC.registry, registry, {
       'the candidate is called published': (r) => { r.scenarios.state.candidate.code = null; }, 'the native answer differs': (r) => { r.scenarios.native.answers_off = []; }, 'a damaged program is not named': (r) => { r.scenarios.candidate.damaged.doctor.exit = 0; }, 'a compiler was reachable': (r) => { r.scenarios.fresh.compilers.cc = true; } });
     holds(TIME.update, updateTime, { 'a run that landed elsewhere': (r) => { r.scenarios.timing.runs.candidate[0].landed = PREV; }, 'a sample less': (r) => { r.scenarios.timing.runs.baseline.pop(); } });

@@ -1,22 +1,22 @@
 {
  "kind": "final candidate: journeys on one package of the frozen commit",
- "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
+ "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
  "version": "5.2.85",
  "host": "darwin-arm64, one shared machine, other test jobs in parallel",
  "tarball": {
   "command": "git archive <commit> | tar -x; npm pack --ignore-scripts",
-  "sha256": "76edbc7ff3ecb0dc5ec5780727354d1ba0ef883e630f0a54ee088e922a7afb1a",
-  "integrity": "sha512-FtTyBWkNd877NKOOaaxOj5IZoNxfq4OFkv21THG7tHxsfo2phVuL9vZjvrN44N8gc14TsA6onReldy4UXffygQ=="
+  "sha256": "431b603b525e4e6f132c31d6b254d6d3e8a27fb2cf14512240f743ba199b0530",
+  "integrity": "sha512-Dj6+h3hUNoMkyxSOxTmISA1jSwlPjpoEAYlTizuaDwKCYKyqByYuze+WftREoWXErH5UQDF/SXO3svOZ9VsdmQ=="
  },
  "journeys": {
   "memory": {
    "command": "node scripts/e2e/v5-b48-memory-journey.mjs --only identity,ownership,precedence,learn,gate,recovery",
    "record": "docs/release/evidence/v5-b48-l4-memory-journey-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:35:09Z",
-   "endedAt": "2026-12-24T00:36:07Z",
-   "loadAtStart": "17.48 23.56 20.70",
-   "loadAtEnd": "11.86 20.90 19.88",
+   "startedAt": "2026-12-24T02:07:18Z",
+   "endedAt": "2026-12-24T02:08:59Z",
+   "loadAtStart": "19.76 19.99 27.36",
+   "loadAtEnd": "23.84 21.34 27.06",
    "scenarios": [
     "identity",
     "ownership",
@@ -30,10 +30,10 @@
    "command": "node scripts/e2e/v5-b48-telemetry-journey.mjs --only trace,compat",
    "record": "docs/release/evidence/v5-b48-l4-telemetry-journey-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:36:07Z",
-   "endedAt": "2026-12-24T00:36:54Z",
-   "loadAtStart": "11.86 20.90 19.88",
-   "loadAtEnd": "13.33 19.72 19.49",
+   "startedAt": "2026-12-24T02:08:59Z",
+   "endedAt": "2026-12-24T02:10:18Z",
+   "loadAtStart": "23.84 21.34 27.06",
+   "loadAtEnd": "27.15 23.03 27.19",
    "scenarios": [
     "trace",
     "compat"
@@ -43,10 +43,10 @@
    "command": "node scripts/e2e/v5-b48-update-journey.mjs --only v4,latest,interrupted,failed,native",
    "record": "docs/release/evidence/v5-b48-l4-update-journey-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:48:16Z",
-   "endedAt": "2026-12-24T00:49:52Z",
-   "loadAtStart": "7.77 11.09 14.71",
-   "loadAtEnd": "8.43 10.45 14.08",
+   "startedAt": "2026-12-24T02:31:18Z",
+   "endedAt": "2026-12-24T02:32:52Z",
+   "loadAtStart": "7.82 11.27 17.46",
+   "loadAtEnd": "6.24 9.76 16.21",
    "scenarios": [
     "v4",
     "latest",
@@ -59,10 +59,10 @@
    "command": "node scripts/e2e/v5-b48-registry-journey.mjs --only state,fresh,native,update,candidate,claims",
    "record": "docs/release/evidence/v5-b48-l4-registry-journey-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:38:43Z",
-   "endedAt": "2026-12-24T00:39:22Z",
-   "loadAtStart": "10.35 16.56 18.26",
-   "loadAtEnd": "8.59 15.33 17.73",
+   "startedAt": "2026-12-24T02:13:53Z",
+   "endedAt": "2026-12-24T02:15:09Z",
+   "loadAtStart": "21.22 22.33 26.01",
+   "loadAtEnd": "24.07 23.28 26.07",
    "scenarios": [
     "state",
     "fresh",
@@ -75,9 +75,9 @@
  },
  "memoryTests": {
   "command": "npx vitest run --maxWorkers=2 <91 test files of memory, recall, learning and project identity>",
-  "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
-  "startedAt": "2026-12-24T00:45:44Z",
-  "endedAt": "2026-12-24T00:47:16Z",
+  "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+  "startedAt": "2026-12-24T02:15:12Z",
+  "endedAt": "2026-12-24T02:17:52Z",
   "files": 91,
   "total": 950,
   "passed": 950,
@@ -175,14 +175,7 @@
    "tests/trace/b48/l4-memory-owner-note.test.js",
    "tests/trace/b48/l4-memory-reaches-model.test.js",
    "tests/uiux/context-memory.test.js"
-  ],
-  "earlierAttempt": {
-   "valid": false,
-   "passed": 950,
-   "failed": 0,
-   "exit": 1,
-   "why": "All cases passed, but the cleanup of tests/trace/b48/l4-memory-reaches-model.test.js met a file that a background worker had just written (ENOTEMPTY), so the run ended with exit 1. The cleanup now repeats the removal; the whole set ran again on the same commit."
-  }
+  ]
  },
  "earlierRecords": {
   "v5-b48-l4-memory-journey.json": "fca48e7a0ffc839beaae9cd690b6f5d4bacf6f71b4195e45211ca9f4e975062c",
@@ -203,8 +196,8 @@
   "record": "docs/release/evidence/v5-b48-l4-memory-live-final.json",
   "command": "sandbox-exec -p <fence> node scripts/e2e/v5-b48-memory-journey.mjs --only live",
   "exit": 0,
-  "startedAt": "2026-12-24T00:41:34.318Z",
-  "finishedAt": "2026-12-24T00:43:26.689Z",
+  "startedAt": "2026-12-24T02:17:52.615Z",
+  "finishedAt": "2026-12-24T02:20:06.732Z",
   "fence": "writes only below the temporary directory of the lane, no signal to a process outside; checked before the start: a write outside and a kill outside were refused",
   "hostTemporaryDirectory": "CLAUDE_CODE_TMPDIR pointed into the fence by a one-line wrapper on PATH; nothing else of the host was changed",
   "earlierAttempt": {
@@ -222,10 +215,10 @@
    "command": "node scripts/e2e/v5-b48-memory-journey.mjs --only perf",
    "record": "docs/release/evidence/v5-b48-l4-memory-timing-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:43:27Z",
-   "endedAt": "2026-12-24T00:44:25Z",
-   "loadAtStart": "9.73 14.26 16.79",
-   "loadAtEnd": "12.42 14.64 16.78",
+   "startedAt": "2026-12-24T02:21:48Z",
+   "endedAt": "2026-12-24T02:23:17Z",
+   "loadAtStart": "13.51 19.87 23.84",
+   "loadAtEnd": "14.80 18.40 22.86",
    "scenarios": [
     "perf"
    ]
@@ -234,10 +227,10 @@
    "command": "node scripts/e2e/v5-b48-telemetry-journey.mjs --only overhead",
    "record": "docs/release/evidence/v5-b48-l4-telemetry-timing-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:44:25Z",
-   "endedAt": "2026-12-24T00:44:43Z",
-   "loadAtStart": "12.42 14.64 16.78",
-   "loadAtEnd": "11.74 14.37 16.64",
+   "startedAt": "2026-12-24T02:23:17Z",
+   "endedAt": "2026-12-24T02:23:51Z",
+   "loadAtStart": "14.80 18.40 22.86",
+   "loadAtEnd": "18.76 18.91 22.86",
    "scenarios": [
     "overhead"
    ]
@@ -246,10 +239,10 @@
    "command": "node scripts/e2e/v5-b48-update-journey.mjs --only timing",
    "record": "docs/release/evidence/v5-b48-l4-update-timing-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:47:51Z",
-   "endedAt": "2026-12-24T00:48:16Z",
-   "loadAtStart": "7.84 11.40 14.92",
-   "loadAtEnd": "7.77 11.09 14.71",
+   "startedAt": "2026-12-24T02:25:11Z",
+   "endedAt": "2026-12-24T02:25:56Z",
+   "loadAtStart": "13.88 17.61 22.03",
+   "loadAtEnd": "13.41 16.99 21.57",
    "scenarios": [
     "timing"
    ]
@@ -258,10 +251,10 @@
    "command": "node scripts/e2e/v5-b48-registry-journey.mjs --only fresh,candidate,cost",
    "record": "docs/release/evidence/v5-b48-l4-registry-timing-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:45:07Z",
-   "endedAt": "2026-12-24T00:45:43Z",
-   "loadAtStart": "10.65 13.93 16.42",
-   "loadAtEnd": "7.63 12.80 15.91",
+   "startedAt": "2026-12-24T02:25:56Z",
+   "endedAt": "2026-12-24T02:26:45Z",
+   "loadAtStart": "13.41 16.99 21.57",
+   "loadAtEnd": "10.45 15.73 20.87",
    "scenarios": [
     "fresh",
     "candidate",
@@ -274,222 +267,357 @@
   "memorySearchCpuMs": {
    "200": {
     "cold": [
-     190,
-     190,
-     230
+     250,
+     270,
+     310
     ],
     "previousCold": [
-     180,
-     190,
-     230
+     260,
+     270,
+     300
     ],
     "warm": [
-     169.99999999999997,
-     169.99999999999997,
-     210
+     200,
+     250,
+     280
     ],
     "previousWarm": [
-     160,
-     169.99999999999997,
-     210.00000000000003
+     210.00000000000003,
+     230,
+     250
     ]
    },
    "2000": {
     "cold": [
-     280,
-     300,
-     320
+     400,
+     440,
+     470
     ],
     "previousCold": [
-     290,
-     290,
-     360
+     410.00000000000006,
+     430,
+     440
     ],
     "warm": [
-     240,
-     260,
-     290
+     330,
+     370,
+     400
     ],
     "previousWarm": [
-     230,
-     240.00000000000003,
-     280
+     320,
+     340,
+     390
     ]
    },
    "10000": {
     "cold": [
-     600.0000000000001,
-     630,
-     669.9999999999999
+     880,
+     1000,
+     1060
     ],
     "previousCold": [
-     700,
-     710,
-     830
+     1100,
+     1170,
+     1250
     ],
     "warm": [
-     500,
-     510,
-     530
+     770,
+     850.0000000000001,
+     869.9999999999999
     ],
     "previousWarm": [
-     480,
-     500,
-     540
+     780,
+     840.0000000000001,
+     880.0000000000001
     ]
    }
   },
   "memorySearchPeakMb": {
    "200": {
     "cold": [
-     96.953125,
-     97.6875,
-     100.609375
+     98.09375,
+     100.03125,
+     102.15625
     ],
     "previousCold": [
-     94.21875,
-     96.953125,
-     101.4375
+     98.484375,
+     99.828125,
+     101.890625
     ],
     "warm": [
-     89.953125,
-     91.578125,
-     94.3125
+     92.703125,
+     93.46875,
+     94.9375
     ],
     "previousWarm": [
-     86.515625,
-     88.421875,
-     89.953125
+     88.53125,
+     90.65625,
+     92.203125
     ]
    },
    "2000": {
     "cold": [
-     114.609375,
-     116.5625,
-     118.703125
+     117.734375,
+     118.484375,
+     121.3125
     ],
     "previousCold": [
-     132.5625,
-     133.875,
-     139.75
+     134.859375,
+     135.859375,
+     137.96875
     ],
     "warm": [
-     110.984375,
-     113.03125,
-     114.609375
+     113.828125,
+     115.28125,
+     117.140625
     ],
     "previousWarm": [
-     109.609375,
-     110.765625,
-     111.921875
+     112.390625,
+     112.828125,
+     114.4375
     ]
    },
    "10000": {
     "cold": [
-     151.390625,
-     153.375,
-     155.84375
+     155.359375,
+     157.171875,
+     159.671875
     ],
     "previousCold": [
-     229.796875,
-     230.921875,
-     237.171875
+     234.484375,
+     239.15625,
+     240.890625
     ],
     "warm": [
-     139.03125,
-     140.40625,
-     141.90625
+     142.40625,
+     143.109375,
+     144.5
     ],
     "previousWarm": [
-     165.609375,
-     165.96875,
-     167.671875
+     168.796875,
+     170.609375,
+     172.578125
     ]
    }
   },
   "hookDeliveryMs": {
    "on": [
-    87.5,
-    88.7,
-    92.7
+    128,
+    149.8,
+    192
    ],
    "off": [
-    87.4,
-    89.4,
-    103.8
+    143.4,
+    170.9,
+    191.9
    ],
    "previous": [
-    82.8,
-    85.5,
-    86.5
+    147.8,
+    159,
+    187.8
    ]
   },
   "updateMs": {
    "baseline": [
-    1373,
-    1531,
-    1601
+    1827,
+    2717,
+    3160
    ],
    "candidate": [
-    1497,
-    1636,
-    1650
+    1906,
+    2921,
+    3468
    ]
   },
   "registryMs": {
    "reconcile": {
     "published": [
-     864,
-     877,
-     909
+     860,
+     918,
+     1340
     ],
     "candidate": [
-     495,
-     550,
-     576
+     509,
+     552,
+     613
     ]
    },
    "closeCheck": {
     "published": [
-     160,
-     162,
-     174
+     189,
+     200,
+     209
     ],
     "candidate": [
-     160,
-     165,
-     170
+     185,
+     198,
+     207
     ]
    },
    "showPlan": {
     "published": [
-     122,
-     126,
-     128
+     148,
+     150,
+     522
     ],
     "candidate": [
-     127,
-     129,
-     129
+     144,
+     157,
+     306
     ]
    },
    "repeatedInstall": {
     "published": [
-     339,
-     344,
-     358
+     470,
+     524,
+     601
     ],
     "candidate": [
-     356,
-     359,
-     371
+     512,
+     529,
+     597
     ]
    }
   },
   "hookDeliveryAgainstPrevious": {
-   "verdict": "slower",
-   "medianDifferenceMs": 3.2,
+   "verdict": "ranges overlap",
+   "medianDifferenceMs": -9.2,
    "note": "Recording on and off do not differ, so a difference to 5.2.83 is not the cost of recording; its cause was not isolated. Ten samples per side."
+  },
+  "acrossCaptures": {
+   "note": "The same two measurements on each commit that was measured, at different machine load, so only the two sides of one capture compare. The update took longer in the median in four of five captures, with three samples per side and overlapping ranges in every one of them but the first.",
+   "captures": {
+    "c5865ef10": {
+     "hookDeliveryMs": {
+      "on": [
+       85.4,
+       89.8,
+       92.9
+      ],
+      "previous": [
+       81.4,
+       86.7,
+       88.8
+      ]
+     },
+     "updateMs": {
+      "baseline": [
+       1549,
+       1614,
+       1676
+      ],
+      "candidate": [
+       1709,
+       1751,
+       2274
+      ]
+     }
+    },
+    "1ca0274e0": {
+     "hookDeliveryMs": {
+      "on": [
+       114.1,
+       152.2,
+       286.8
+      ],
+      "previous": [
+       119.2,
+       134.4,
+       189.2
+      ]
+     },
+     "updateMs": {
+      "baseline": [
+       3836,
+       4377,
+       4711
+      ],
+      "candidate": [
+       3637,
+       3913,
+       4922
+      ]
+     }
+    },
+    "8434dad45": {
+     "hookDeliveryMs": {
+      "on": [
+       87.5,
+       88.7,
+       92.7
+      ],
+      "previous": [
+       82.8,
+       85.5,
+       86.5
+      ]
+     },
+     "updateMs": {
+      "baseline": [
+       1373,
+       1531,
+       1601
+      ],
+      "candidate": [
+       1497,
+       1636,
+       1650
+      ]
+     }
+    },
+    "74f133c95": {
+     "hookDeliveryMs": {
+      "on": [
+       85.3,
+       93.3,
+       177.6
+      ],
+      "previous": [
+       87.2,
+       93,
+       199.6
+      ]
+     },
+     "updateMs": {
+      "baseline": [
+       1314,
+       1498,
+       1832
+      ],
+      "candidate": [
+       1438,
+       1623,
+       2095
+      ]
+     }
+    },
+    "587308198": {
+     "hookDeliveryMs": {
+      "on": [
+       128,
+       149.8,
+       192
+      ],
+      "previous": [
+       147.8,
+       159,
+       187.8
+      ]
+     },
+     "updateMs": {
+      "baseline": [
+       1827,
+       2717,
+       3160
+      ],
+      "candidate": [
+       1906,
+       2921,
+       3468
+      ]
+     }
+    }
+   }
   }
  },
  "earlierCandidates": [
@@ -508,6 +636,724 @@
     "notProven": "The transcript of the failing session was not kept, so the cause in that session is an inference. Whether 5.2.83 does the same was not measured.",
     "diagnosticRun": "One more run of the same scenario with the files kept: 6 of 6 answers right. It is a diagnosis and not used as evidence."
    }
+  },
+  {
+   "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
+   "tarballSha256": "76edbc7ff3ecb0dc5ec5780727354d1ba0ef883e630f0a54ee088e922a7afb1a",
+   "why": "The freeze moved to a later commit; its records are in the git history of these files.",
+   "memoryTestsEarlierAttempt": {
+    "valid": false,
+    "passed": 950,
+    "failed": 0,
+    "exit": 1,
+    "why": "All cases passed, but the cleanup of tests/trace/b48/l4-memory-reaches-model.test.js met a file that a background worker had just written (ENOTEMPTY), so the run ended with exit 1. The cleanup now repeats the removal; the whole set ran again on the same commit."
+   },
+   "hookDeliveryMs": {
+    "on": [
+     87.5,
+     88.7,
+     92.7
+    ],
+    "off": [
+     87.4,
+     89.4,
+     103.8
+    ],
+    "previous": [
+     82.8,
+     85.5,
+     86.5
+    ]
+   },
+   "updateJourneyEarlierAttempt": {
+    "valid": false,
+    "startedAt": "2026-12-24T00:36:54.711Z",
+    "timingStartedAt": "2026-12-24T00:44:43.909Z",
+    "candidateIntegrity": "sha512-FtTyBWkNd877NKOOaaxOj5IZoNxfq4OFkv21THG7tHxsfo2phVuL9vZjvrN44N8gc14TsA6onReldy4UXffygQ==",
+    "why": "The first run of the update journey and of its timing part was made with an uncommitted change of scripts/e2e/v5-b48-registry-journey.mjs in the work tree (shippedTreeDirty true). The package itself was packed from the commit. Both parts ran again on a clean tree, and only those records were used."
+   }
+  },
+  {
+   "commit": "74f133c95ec4f86d76c0e61d532ce15af26afacb",
+   "tarballSha256": "1a7685aea28130debf2df3955e71a408a28ce5154a21c90aba56b7136af46dd7",
+   "why": "Not accepted: the scenario interrupted of the update journey failed twice here (npmKills.earlierScript). The search for the cause also showed that `ukit update` could succeed and leave the copy npm had parked, which was then fixed. Its other journeys ended with exit 0; no records were kept in the repository.",
+   "updateJourneyFailed": 2
   }
+ ],
+ "updateJourney": {
+  "commit": "65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9",
+  "tarball": {
+   "sha256": "7f6c6c9c77c24f00bee744618b7aa25d2703b390c3330671c4aa0d838e275841",
+   "integrity": "sha512-KQu4k7Z/XpWhc2lR+k4RgCXJuVhBRl7dAPIs1TGAAEMMdUuYRZOdVCA5CAXiSu3RMYyGreO5E44qqyW1ORLlGA==",
+   "files": 939
+  },
+  "packageFilesThatDiffer": [
+   "CHANGELOG.md"
+  ],
+  "why": "The freeze moved once more after the other journeys, the memory tests, the live part and all four timing parts had run. The two packages differ in one sentence of CHANGELOG.md, so only the functional update journey ran again, with the changed script.",
+  "deviation": {
+   "scenario": "v4",
+   "what": "The first `ukit update` from 4.0.1 ended with exit 0 and the new global version, but did not refresh the project: it said that the upgraded CLI could not be located and that `ukit install` refreshes the project. The next `ukit update` brought the project to the new version. No owner file changed.",
+   "observed": {
+    "updateExit": 0,
+    "updateMs": 1009,
+    "globalVersion": "5.2.85",
+    "projectVersion": "4.0.1",
+    "secondUpdateExit": 0,
+    "secondUpdateSummary": {
+     "create": 71,
+     "update": 128,
+     "unchanged": 319,
+     "skip": 9
+    }
+   },
+   "cause": "Not established. The message is printed by the code of the published 4.0.1, which is the running process at that moment. It asks npm for the global folder (`npm root -g`) and then looks for bin/ukit there; one of the two failed, and the output does not say which. The current release has the same lookup.",
+   "runningCode": "published 4.0.1",
+   "reproduced": false,
+   "atTheSameTime": "Repeated kill runs of the scenario interrupted, in their own folder, prefix and npm cache. A leftover stand-in process of a script trial was ended by hand just after this update had finished.",
+   "passedBefore": {
+    "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+    "record": "docs/release/evidence/v5-b48-l4-update-journey-587308198.json",
+    "why": "The checks of the normal way from 4.0.1 rest on this run. Its package differs from the one of the failed run in CHANGELOG.md only.",
+    "projectVersion": "5.2.85"
+   }
+  }
+ },
+ "npmKills": {
+  "method": "Each run kills the npm started by `ukit update` 5.2.83 -> candidate with SIGKILL while it replaces the package, installs the current release with plain npm if no package is left, and runs `ukit update` again. Ten separate runs, the number fixed before the first one, plus the run inside the update journey.",
+  "endings": {
+   "failed, copy left": 10,
+   "installed, copy left": 1
+  },
+  "runs": [
+   {
+    "startedAt": "2026-12-24T02:31:18.852Z",
+    "commit": "65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9",
+    "shippedTreeDirty": false,
+    "npmExit": 190,
+    "ending": "failed, copy left",
+    "removedByHand": [
+     ".ukit-tntbaV5L"
+    ],
+    "updateExit": 0,
+    "globalVersion": "5.2.85",
+    "projectVersion": "5.2.85",
+    "parkedAfter": [],
+    "journal": "absent",
+    "points": {
+     "npm": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "apply": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "prune": [
+      0,
+      "5.2.85",
+      []
+     ]
+    },
+    "parkedCopyTest": []
+   },
+   {
+    "startedAt": "2026-12-24T02:31:54.387Z",
+    "commit": "65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9",
+    "shippedTreeDirty": false,
+    "npmExit": 190,
+    "ending": "failed, copy left",
+    "removedByHand": [
+     ".ukit-pas4cFoC"
+    ],
+    "updateExit": 0,
+    "globalVersion": "5.2.85",
+    "projectVersion": "5.2.85",
+    "parkedAfter": [],
+    "journal": "absent",
+    "points": {
+     "npm": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "apply": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "prune": [
+      0,
+      "5.2.85",
+      []
+     ]
+    },
+    "parkedCopyTest": []
+   },
+   {
+    "startedAt": "2026-12-24T02:32:29.989Z",
+    "commit": "65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9",
+    "shippedTreeDirty": false,
+    "npmExit": 190,
+    "ending": "failed, copy left",
+    "removedByHand": [
+     ".ukit-7Hpp4Tu8"
+    ],
+    "updateExit": 0,
+    "globalVersion": "5.2.85",
+    "projectVersion": "5.2.85",
+    "parkedAfter": [],
+    "journal": "absent",
+    "points": {
+     "npm": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "apply": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "prune": [
+      0,
+      "5.2.85",
+      []
+     ]
+    },
+    "parkedCopyTest": []
+   },
+   {
+    "startedAt": "2026-12-24T02:33:04.800Z",
+    "commit": "65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9",
+    "shippedTreeDirty": false,
+    "npmExit": 0,
+    "ending": "installed, copy left",
+    "removedByHand": [],
+    "updateExit": 0,
+    "globalVersion": "5.2.85",
+    "projectVersion": "5.2.85",
+    "parkedAfter": [],
+    "journal": "absent",
+    "points": {
+     "npm": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "apply": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "prune": [
+      0,
+      "5.2.85",
+      []
+     ]
+    },
+    "parkedCopyTest": []
+   },
+   {
+    "startedAt": "2026-12-24T02:33:38.088Z",
+    "commit": "65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9",
+    "shippedTreeDirty": false,
+    "npmExit": 190,
+    "ending": "failed, copy left",
+    "removedByHand": [
+     ".ukit-zGWK9Zyz"
+    ],
+    "updateExit": 0,
+    "globalVersion": "5.2.85",
+    "projectVersion": "5.2.85",
+    "parkedAfter": [],
+    "journal": "absent",
+    "points": {
+     "npm": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "apply": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "prune": [
+      0,
+      "5.2.85",
+      []
+     ]
+    },
+    "parkedCopyTest": []
+   },
+   {
+    "startedAt": "2026-12-24T02:34:11.748Z",
+    "commit": "65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9",
+    "shippedTreeDirty": false,
+    "npmExit": 190,
+    "ending": "failed, copy left",
+    "removedByHand": [
+     ".ukit-Hb6dperx"
+    ],
+    "updateExit": 0,
+    "globalVersion": "5.2.85",
+    "projectVersion": "5.2.85",
+    "parkedAfter": [],
+    "journal": "absent",
+    "points": {
+     "npm": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "apply": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "prune": [
+      0,
+      "5.2.85",
+      []
+     ]
+    },
+    "parkedCopyTest": []
+   },
+   {
+    "startedAt": "2026-12-24T02:34:45.339Z",
+    "commit": "65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9",
+    "shippedTreeDirty": false,
+    "npmExit": 190,
+    "ending": "failed, copy left",
+    "removedByHand": [
+     ".ukit-pHMLaoBZ"
+    ],
+    "updateExit": 0,
+    "globalVersion": "5.2.85",
+    "projectVersion": "5.2.85",
+    "parkedAfter": [],
+    "journal": "absent",
+    "points": {
+     "npm": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "apply": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "prune": [
+      0,
+      "5.2.85",
+      []
+     ]
+    },
+    "parkedCopyTest": []
+   },
+   {
+    "startedAt": "2026-12-24T02:35:19.502Z",
+    "commit": "65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9",
+    "shippedTreeDirty": false,
+    "npmExit": 190,
+    "ending": "failed, copy left",
+    "removedByHand": [
+     ".ukit-rSIfhAfl"
+    ],
+    "updateExit": 0,
+    "globalVersion": "5.2.85",
+    "projectVersion": "5.2.85",
+    "parkedAfter": [],
+    "journal": "absent",
+    "points": {
+     "npm": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "apply": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "prune": [
+      0,
+      "5.2.85",
+      []
+     ]
+    },
+    "parkedCopyTest": []
+   },
+   {
+    "startedAt": "2026-12-24T02:35:54.147Z",
+    "commit": "65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9",
+    "shippedTreeDirty": false,
+    "npmExit": 190,
+    "ending": "failed, copy left",
+    "removedByHand": [
+     ".ukit-XXlwCDZl"
+    ],
+    "updateExit": 0,
+    "globalVersion": "5.2.85",
+    "projectVersion": "5.2.85",
+    "parkedAfter": [],
+    "journal": "absent",
+    "points": {
+     "npm": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "apply": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "prune": [
+      0,
+      "5.2.85",
+      []
+     ]
+    },
+    "parkedCopyTest": []
+   },
+   {
+    "startedAt": "2026-12-24T02:36:28.094Z",
+    "commit": "65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9",
+    "shippedTreeDirty": false,
+    "npmExit": 190,
+    "ending": "failed, copy left",
+    "removedByHand": [
+     ".ukit-qXHWgXYY"
+    ],
+    "updateExit": 0,
+    "globalVersion": "5.2.85",
+    "projectVersion": "5.2.85",
+    "parkedAfter": [],
+    "journal": "absent",
+    "points": {
+     "npm": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "apply": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "prune": [
+      0,
+      "5.2.85",
+      []
+     ]
+    },
+    "parkedCopyTest": []
+   },
+   {
+    "startedAt": "2026-12-24T02:31:18.867Z",
+    "commit": "65a0b11dfbbd859ffe6f2ef3422a9d9e464768f9",
+    "shippedTreeDirty": false,
+    "npmExit": 190,
+    "ending": "failed, copy left",
+    "removedByHand": [
+     ".ukit-9gmOMwjZ"
+    ],
+    "updateExit": 0,
+    "globalVersion": "5.2.85",
+    "projectVersion": "5.2.85",
+    "parkedAfter": [],
+    "journal": "absent",
+    "points": {
+     "npm": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "apply": [
+      0,
+      "5.2.85",
+      []
+     ],
+     "prune": [
+      0,
+      "5.2.85",
+      []
+     ]
+    },
+    "parkedCopyTest": []
+   }
+  ],
+  "notCovered": "npm failing and putting the old package back did not occur in these runs (one-minute load 5 to 8); it occurred twice with the earlier script at a load above 20. The changed script has a branch for it that has not run.",
+  "earlierScript": {
+   "what": "All runs of this scenario on the two commits before, with the script as it was. It reinstalled 5.2.83 after the kill and knew only one way in which npm ends.",
+   "runs": [
+    {
+     "startedAt": "2026-12-24T01:28:01.020Z",
+     "commit": "74f133c95ec4f86d76c0e61d532ce15af26afacb",
+     "harnessError": "Error: predecessor install: npm error code ENOTEMPTY npm error syscall rename npm error path <W>/interrupted/prefix/lib/node_modules/@ngockhoale/ukit npm error "
+    },
+    {
+     "startedAt": "2026-12-24T01:57:12.895Z",
+     "commit": "74f133c95ec4f86d76c0e61d532ce15af26afacb",
+     "harnessError": "Error: predecessor install: npm error code ENOTEMPTY npm error syscall rename npm error path <W>/interrupted/prefix/lib/node_modules/@ngockhoale/ukit npm error "
+    },
+    {
+     "startedAt": "2026-12-24T01:59:48.792Z",
+     "commit": "74f133c95ec4f86d76c0e61d532ce15af26afacb",
+     "npmExit": 190,
+     "updateExit": 0
+    },
+    {
+     "startedAt": "2026-12-24T02:01:00.138Z",
+     "commit": "74f133c95ec4f86d76c0e61d532ce15af26afacb",
+     "npmExit": 190,
+     "updateExit": 0
+    },
+    {
+     "startedAt": "2026-12-24T02:02:15.992Z",
+     "commit": "74f133c95ec4f86d76c0e61d532ce15af26afacb",
+     "npmExit": 190,
+     "updateExit": 0
+    },
+    {
+     "startedAt": "2026-12-24T02:07:17.204Z",
+     "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+     "harnessError": "Error: ENOENT: no such file or directory, lstat '<W>/interrupted/prefix/lib/node_modules/@ngockhoale/.ukit-fUcp6421' at Object.rmSync (node:fs:1241:5) at Object"
+    },
+    {
+     "startedAt": "2026-12-24T02:07:43.277Z",
+     "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+     "harnessError": "Error: ENOENT: no such file or directory, lstat '<W>/interrupted/prefix/lib/node_modules/@ngockhoale/.ukit-OJCI6Xmt' at Object.rmSync (node:fs:1241:5) at Object"
+    },
+    {
+     "startedAt": "2026-12-24T02:08:12.969Z",
+     "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+     "harnessError": "Error: predecessor install: npm error code ENOTEMPTY npm error syscall rename npm error path <W>/interrupted/prefix/lib/node_modules/@ngockhoale/ukit npm error "
+    },
+    {
+     "startedAt": "2026-12-24T02:09:10.829Z",
+     "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+     "npmExit": 190,
+     "updateExit": 0
+    },
+    {
+     "startedAt": "2026-12-24T02:10:49.641Z",
+     "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+     "npmExit": 190,
+     "updateExit": 0
+    },
+    {
+     "startedAt": "2026-12-24T02:12:13.641Z",
+     "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+     "npmExit": 190,
+     "updateExit": 0
+    },
+    {
+     "startedAt": "2026-12-24T02:13:30.256Z",
+     "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+     "npmExit": 190,
+     "updateExit": 0
+    },
+    {
+     "startedAt": "2026-12-24T02:15:05.508Z",
+     "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+     "npmExit": 190,
+     "updateExit": 0
+    },
+    {
+     "startedAt": "2026-12-24T02:10:18.995Z",
+     "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+     "npmExit": 190,
+     "updateExit": 0
+    }
+   ],
+   "stoppedByHand": "A further run on 74f133c95 was stopped when a new freeze was announced; it has no result.",
+   "causes": [
+    "ENOTEMPTY: npm was killed before the new package folder existed. The plain install of 5.2.83 then succeeded and left the parked copy; `ukit update` of 5.2.83 cannot get past it, so the package stayed at 5.2.83 and a later install of the script stopped. Seen directly in the third run on 587308198 (its folder was watched). For the two runs on 74f133c95 it is an inference: they stopped at the same line, but their folders were gone.",
+    "ENOENT: the plain install failed and npm itself put the old package back; the script then tried to delete a parked copy that no longer existed."
+   ],
+   "candidateCodeInvolved": false
+  },
+  "scriptTrial": "Before the commit the changed script was tried twice: the first try hung because the edit called npm synchronously while the registry runs in the same process, and was stopped; after that was corrected the second passed."
+ },
+ "parkedCopyFix": {
+  "what": "Real npm, killed with SIGKILL right after it parked 5.2.83 and before the new folder existed; one run per case, own prefix, HOME and CODEX_HOME. Way A: `ukit update` started from another prefix. Way B: a plain npm install, then the installed `ukit update`. Each time a plain npm install follows.",
+  "packages": {
+   "fixed": "f23c21e09; between it and 587308198 src/core/update.js differs in comments only",
+   "before": "74f133c95",
+   "v5284": "published 5.2.84",
+   "v5283": "published 5.2.83 as the CLI, the fixed package as the latest"
+  },
+  "results": {
+   "fixed": [
+    {
+     "way": "A",
+     "afterKill": ".ukit-ry3YuLm0@5.2.83",
+     "update": {
+      "exit": 0,
+      "out": [
+       "added 2 packages in 617ms"
+      ]
+     },
+     "afterUpdate": "ukit@5.2.85",
+     "plainNpmLater": {
+      "exit": 0,
+      "out": [
+       "changed 2 packages in 1s"
+      ]
+     },
+     "end": "ukit@5.2.85"
+    },
+    {
+     "way": "B",
+     "afterKill": ".ukit-TB6v1wDz@5.2.83",
+     "afterPlainNpm": ".ukit-TB6v1wDz@5.2.83 ukit@5.2.85",
+     "update": {
+      "exit": 0,
+      "out": [
+       "npm error code ENOTEMPTY",
+       "[UKit] Removed the copy an interrupted npm left behind (.ukit-TB6v1wDz); retrying once.",
+       "changed 2 packages in 653ms"
+      ]
+     },
+     "afterUpdate": "ukit@5.2.85",
+     "plainNpmLater": {
+      "exit": 0,
+      "out": [
+       "changed 2 packages in 1s"
+      ]
+     },
+     "end": "ukit@5.2.85"
+    }
+   ],
+   "before": [
+    {
+     "way": "A",
+     "afterKill": ".ukit-fg6KNUBp@5.2.83",
+     "update": {
+      "exit": 0,
+      "out": [
+       "added 2 packages in 597ms"
+      ]
+     },
+     "afterUpdate": ".ukit-fg6KNUBp@5.2.83 ukit@5.2.85",
+     "plainNpmLater": {
+      "exit": 190,
+      "out": [
+       "npm error code ENOTEMPTY"
+      ]
+     },
+     "end": ".ukit-fg6KNUBp@5.2.83 ukit@5.2.85"
+    },
+    {
+     "way": "B",
+     "afterKill": ".ukit-pINoS3Bh@5.2.83",
+     "afterPlainNpm": ".ukit-pINoS3Bh@5.2.83 ukit@5.2.85",
+     "update": {
+      "exit": 0,
+      "out": [
+       "npm error code ENOTEMPTY",
+       "[UKit] Removed the copy an interrupted npm left behind (.ukit-pINoS3Bh); retrying once.",
+       "changed 2 packages in 782ms"
+      ]
+     },
+     "afterUpdate": "ukit@5.2.85",
+     "plainNpmLater": {
+      "exit": 0,
+      "out": [
+       "changed 2 packages in 1s"
+      ]
+     },
+     "end": "ukit@5.2.85"
+    }
+   ],
+   "v5284": [
+    {
+     "way": "A",
+     "afterKill": ".ukit-NUrLUHCA@5.2.83",
+     "update": {
+      "exit": 0,
+      "out": [
+       "added 2 packages in 508ms"
+      ]
+     },
+     "afterUpdate": ".ukit-NUrLUHCA@5.2.83 ukit@5.2.84",
+     "plainNpmLater": {
+      "exit": 190,
+      "out": [
+       "npm error code ENOTEMPTY"
+      ]
+     },
+     "end": ".ukit-NUrLUHCA@5.2.83 ukit@5.2.84"
+    },
+    {
+     "way": "B",
+     "afterKill": ".ukit-bYSA5iyQ@5.2.83",
+     "afterPlainNpm": ".ukit-bYSA5iyQ@5.2.83 ukit@5.2.84",
+     "update": {
+      "exit": 1,
+      "out": [
+       "npm error code ENOTEMPTY"
+      ]
+     },
+     "afterUpdate": ".ukit-bYSA5iyQ@5.2.83 ukit@5.2.84",
+     "plainNpmLater": {
+      "exit": 190,
+      "out": [
+       "npm error code ENOTEMPTY"
+      ]
+     },
+     "end": ".ukit-bYSA5iyQ@5.2.83 ukit@5.2.84"
+    }
+   ],
+   "v5283": [
+    {
+     "way": "A",
+     "afterKill": ".ukit-7vt310nc@5.2.83",
+     "update": {
+      "exit": 0,
+      "out": [
+       "added 2 packages in 1s"
+      ]
+     },
+     "afterUpdate": ".ukit-7vt310nc@5.2.83 ukit@5.2.85",
+     "plainNpmLater": {
+      "exit": 190,
+      "out": [
+       "npm error code ENOTEMPTY"
+      ]
+     },
+     "end": ".ukit-7vt310nc@5.2.83 ukit@5.2.85"
+    },
+    {
+     "way": "B",
+     "afterKill": ".ukit-uurgAmru@5.2.83",
+     "afterPlainNpm": ".ukit-uurgAmru@5.2.83 ukit@5.2.83",
+     "update": {
+      "exit": 1,
+      "out": [
+       "npm error code ENOTEMPTY"
+      ]
+     },
+     "afterUpdate": ".ukit-uurgAmru@5.2.83 ukit@5.2.83",
+     "plainNpmLater": {
+      "exit": 190,
+      "out": [
+       "npm error code ENOTEMPTY"
+      ]
+     },
+     "end": ".ukit-uurgAmru@5.2.83 ukit@5.2.83"
+    }
+   ]
+  }
+ },
+ "knownLimits": [
+  "A user on 5.2.83 or 5.2.84 whose npm was killed in this state and who installs that old version again cannot get out with `ukit update`: it exits 1 with ENOTEMPTY. The parked folder beside the package has to be removed by hand. This version gets past it.",
+  "When npm fails and puts the old package back by itself, `ukit update` finds no parked copy, does not retry and exits 1 with the old version working; a second `ukit update` succeeds. Seen once, on 74f133c95, with the CLI started from another prefix. The fix does not change this path."
  ]
 }

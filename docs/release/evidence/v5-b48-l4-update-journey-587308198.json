@@ -1,0 +1,3230 @@
+{
+ "kind": "ukit-v5-b48-update-journey",
+ "startedAt": "2026-12-24T02:10:18.995Z",
+ "scenarios": {
+  "v4": {
+   "predecessor": "4.0.1",
+   "before": {
+    "globalVersion": "4.0.1",
+    "cli": "ukit 4.0.1",
+    "projectVersion": "4.0.1",
+    "resolves": "<W>/v4/prefix/bin/ukit",
+    "owner": {
+     "files": {
+      "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+      "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+      "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+      ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+      ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+      "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+      "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+     },
+     "settings": {
+      "allow": [
+       "Bash(acme-tool:*)"
+      ],
+      "env": "owner-7788",
+      "customKey": {
+       "keep": "me"
+      }
+     },
+     "claudeMdSection": true,
+     "editedManaged": {
+      "path": ".claude/skills/delivery/SKILL.md",
+      "liveHasOwnerEdit": true,
+      "backupsWithExactOwnerBytes": 0
+     }
+    },
+    "memory": {
+     "recall": {
+      "command": "ukit memory recall \"round acme invoices\"",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 546,
+      "out": "## Previous Context\n- project_rule=Acme invoices always round half-even to two decimals\n"
+     },
+     "v1Stores": {
+      ".gitkeep": "e124da00da9a8aa55a397902414e9e23a573bd8111d360f2c2ec7b676cf5be3f",
+      "acmeproj7q.json": "f0ae398a6aa4cdf4dba952583b8599d59ca8ab11a166813a8408c3754f487beb"
+     },
+     "v1Rules": [
+      "Acme invoices always round half-even to two decimals"
+     ],
+     "v2Records": [
+      {
+       "id": "mem_6189905b7855",
+       "type": "project_rule",
+       "status": "active",
+       "trust": "verified",
+       "createdBy": "propose",
+       "provenance": "pattern-candidate;promoted-from:mem_6189905b7855",
+       "text": "Acme invoices always round half-even to two decimals",
+       "revision": 2
+      },
+      {
+       "id": "mem_42f04f9ffbc7",
+       "type": "derived_fact",
+       "status": "active",
+       "trust": "candidate",
+       "createdBy": "propose",
+       "provenance": "pattern-candidate",
+       "text": "Acme drafts maybe use tabs in templates",
+       "revision": 1
+      }
+     ],
+     "storeFiles": [
+      "projects/.gitkeep",
+      "projects/acmeproj7q.json",
+      "sessions/.gitkeep",
+      "user.json",
+      "v2/anchors.json",
+      "v2/migrated-from-v1.json",
+      "v2/records.json"
+     ]
+    },
+    "tasks": {
+     "active": {
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "milestone",
+       "ownerStop": null
+      },
+      "jobs": [],
+      "pidAlive": true
+     },
+     "stopped": {
+      "sameProject": false,
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:pending",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "guard": {
+       "command": "ukit mission guard \"npm publish\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 248,
+       "out": "Usage: ukit mission [status|recall <query>|detail <id>|restore|checkpoint|capture \"<prompt>\"|plan ...]\n  status      active mission, requirement/task/AC counts, completion\n  recall <q>  search mission memory (progressive disclosure index)\n  detail <id> show one requirement/task/AC/prompt/decision\n  ...[+957]"
+      },
+      "dispatch": {
+       "command": "ukit mission dispatch start d-101 \"more work\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 221,
+       "out": "Usage: ukit mission [status|recall <query>|detail <id>|restore|checkpoint|capture \"<prompt>\"|plan ...]\n  status      active mission, requirement/task/AC counts, completion\n  recall <q>  search mission memory (progressive disclosure index)\n  detail <id> show one requirement/task/AC/prompt/decision\n  ...[+957]"
+      }
+     }
+    },
+    "assets": {
+     "version": "4.0.1",
+     "operation": null,
+     "provenance": null,
+     "summary": {
+      "create": 456,
+      "update": 0,
+      "unchanged": 0,
+      "skip": 1
+     },
+     "ledgerFiles": 434,
+     "missingOnDisk": [],
+     "unledgered": [
+      ".claude/.gitattributes",
+      ".claude/settings.local.json",
+      ".claude/skills/acme-release-notes/SKILL.md",
+      ".codex/settings.local.json"
+     ],
+     "hookCommands": 22,
+     "duplicateHooks": [],
+     "hookScriptsMissing": [],
+     "hookScriptsUnledgered": [],
+     "adapters": {
+      ".claude": 408,
+      ".codex": 6,
+      ".omp": 12
+     },
+     "doctor": {
+      "command": "ukit doctor",
+      "mode": "live-cli",
+      "exit": 0,
+      "lines": [
+       "[UKit]   ✗  verification-map recipes: 2 harness script(s) absent from package.json (warning)",
+       "[UKit] All checks passed."
+      ]
+     }
+    },
+    "jobEvents": []
+   },
+   "memorySeed": {
+    "propose": {
+     "command": "ukit memory propose <rule>",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 418,
+     "out": "[UKit] Proposed pc_678a6d562f95 (pending) for project acmeproj7q.\n[UKit] Review with `ukit memory list --pending`, then `ukit memory approve <id>`.\n"
+    },
+    "approve": {
+     "command": "ukit memory approve <id>",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 303,
+     "out": "[UKit] Approved pc_678a6d562f95.\n"
+    },
+    "candidate": {
+     "command": "ukit memory propose <second rule, left unapproved>",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 352,
+     "out": "[UKit] Proposed pc_22c09028963a (pending) for project acmeproj7q.\n[UKit] Review with `ukit memory list --pending`, then `ukit memory approve <id>`.\n"
+    }
+   },
+   "taskSeed": [
+    {
+     "command": "ukit mission capture finish the acme release in a.js",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 404,
+     "out": "[UKit] mission: prompt captured.\n"
+    },
+    {
+     "command": "ukit mission plan set <plan.json>",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 378,
+     "out": "[UKit] mission plan: set.\n"
+    },
+    {
+     "command": "ukit mission plan milestone M1 done built",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 239,
+     "out": "[UKit] mission plan: milestone M1 -> done.\n"
+    },
+    {
+     "command": "ukit mission dispatch start d-1 review a.js",
+     "mode": "live-cli",
+     "exit": 1,
+     "ms": 228,
+     "out": "Usage: ukit mission [status|recall <query>|detail <id>|restore|checkpoint|capture \"<prompt>\"|plan ...]\n  status      active mission, requirement/task/AC counts, completion\n  recall <q>  search mission memory (progressive disclosure index)\n  detail <id> show one requirement/task/AC/prompt/decision\n  ...[+957]"
+    },
+    {
+     "command": "ukit mission job start job-1 sleep 3000 --pid 7703",
+     "mode": "live-cli",
+     "exit": 1,
+     "ms": 327,
+     "out": "Usage: ukit mission [status|recall <query>|detail <id>|restore|checkpoint|capture \"<prompt>\"|plan ...]\n  status      active mission, requirement/task/AC counts, completion\n  recall <q>  search mission memory (progressive disclosure index)\n  detail <id> show one requirement/task/AC/prompt/decision\n  ...[+957]"
+    },
+    {
+     "command": "PostToolUse(Bash, run_in_background) through the installed hooks",
+     "mode": "replay",
+     "exit": 0,
+     "out": ""
+    },
+    {
+     "command": "ukit mission capture finish the second acme task in a.js",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 490,
+     "out": "[UKit] mission: prompt captured.\n"
+    },
+    {
+     "command": "ukit mission plan set <plan.json>",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 365,
+     "out": "[UKit] mission plan: set.\n"
+    },
+    {
+     "command": "UserPromptSubmit(\"STOP. ...\") through the installed hooks",
+     "mode": "replay",
+     "exit": 0,
+     "out": ""
+    }
+   ],
+   "host": {
+    "os": "Darwin 24.2.0 arm64",
+    "node": "v22.22.1",
+    "npm": "10.9.4"
+   },
+   "update": {
+    "command": "ukit update",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 4306,
+    "out": "[UKit] Version before update: 4.0.1\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078248166\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 1s\n[UKit] Updated: 4.0.1 -> 5.2.85\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] .claude/settings.json: migrated previous UKit default(s) model: the main session now defaults to model \"opus\" (Tier 3 orchestrator; coding work is handed to Tier 2 workers automatically), effortLevel \"medium\"; previous file backed up. To pin your own choice, set it in .claude/settings.local.json (UKit never edits it).\n[UKit] Project: acmeproj7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=71, update=128, unchanged=320, skip=8 (user files, not overwritten)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: CLAUDE.md, .claude/skills/delivery/SKILL.md, .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).\n[UKit] Updated managed file(s) you had not edited, previous content kept in backups: .ukit/storage/config.json, AGENTS.md, docs/UKIT_INTERNALS.md, .claude/skills/code-review/SKILL.md, .claude/skills/testing-quality/SKILL.md, .claude/skills/testing-quality/memory-safe-tests.md, .claude/skills/discover-security/SKILL.md, .claude/skills/discover-security/references/remediation-patterns.md, .claude/agents/handoff-planner.md, .claude/agents/feature-implementer.md, .claude/agents/code-reviewer.md, .claude/commands/ukit/handoff-status.md (+113 more) — backups under .claude/ukit/.ukit/backups/\n[UKit] Pruned 1 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.\n[UKit] User layer: seeded=0 kept=23 (<W>/v4/home/<user>\n[UKit] Codex advisor: skill updated at <W>/v4/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/v4/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Support folder: deferred (documents_not_found)\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/v4/acmeproj7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+   },
+   "registryCalls": [
+    "GET /@ngockhoale/ukit",
+    "GET /@ngockhoale/ukit"
+   ],
+   "updateStopped": {
+    "command": "ukit update",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 5560,
+    "out": "[UKit] Version before update: 5.2.85\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078252646\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 2s\n[UKit] Installed version: 5.2.85 (already the latest)\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] .claude/settings.json: migrated previous UKit default(s) model: the main session now defaults to model \"opus\" (Tier 3 orchestrator; coding work is handed to Tier 2 workers automatically), effortLevel \"medium\"; previous file backed up. To pin your own choice, set it in .claude/settings.local.json (UKit never edits it).\n[UKit] Project: stopproj7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=71, update=127, unchanged=325, skip=4 (user files, not overwritten)\n[UKit] Updated managed file(s) you had not edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md, AGENTS.md, docs/UKIT_INTERNALS.md, .claude/skills/code-review/SKILL.md, .claude/skills/testing-quality/SKILL.md, .claude/skills/testing-quality/memory-safe-tests.md, .claude/skills/discover-security/SKILL.md, .claude/skills/discover-security/references/remediation-patterns.md, .claude/agents/handoff-planner.md, .claude/agents/feature-implementer.md, .claude/agents/code-reviewer.md (+115 more) — backups under .claude/ukit/.ukit/backups/\n[UKit] Pruned 1 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.\n[UKit] User layer: seeded=0 kept=23 (<W>/v4/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/v4/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/v4/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Support folder: deferred (documents_not_found)\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/v4/stopproj7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+   },
+   "after": {
+    "globalVersion": "5.2.85",
+    "cli": "ukit 5.2.85",
+    "projectVersion": "5.2.85",
+    "owner": {
+     "files": {
+      "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+      "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+      "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+      ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+      ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+      "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+      "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+     },
+     "settings": {
+      "allow": [
+       "Bash(acme-tool:*)"
+      ],
+      "env": "owner-7788",
+      "customKey": {
+       "keep": "me"
+      }
+     },
+     "claudeMdSection": true,
+     "editedManaged": {
+      "path": ".claude/skills/delivery/SKILL.md",
+      "liveHasOwnerEdit": false,
+      "backupsWithExactOwnerBytes": 1
+     }
+    },
+    "memory": {
+     "recall": {
+      "command": "ukit memory recall \"round acme invoices\"",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 375,
+      "out": "## Previous Context\n- project_rule=Acme invoices always round half-even to two decimals\n"
+     },
+     "v1Stores": {
+      ".gitkeep": "e124da00da9a8aa55a397902414e9e23a573bd8111d360f2c2ec7b676cf5be3f",
+      "acmeproj7q.json": "f0ae398a6aa4cdf4dba952583b8599d59ca8ab11a166813a8408c3754f487beb"
+     },
+     "v1Rules": [
+      "Acme invoices always round half-even to two decimals"
+     ],
+     "v2Records": [
+      {
+       "id": "mem_6189905b7855",
+       "type": "project_rule",
+       "status": "active",
+       "trust": "verified",
+       "createdBy": "propose",
+       "provenance": "pattern-candidate;promoted-from:mem_6189905b7855",
+       "text": "Acme invoices always round half-even to two decimals",
+       "revision": 2
+      },
+      {
+       "id": "mem_42f04f9ffbc7",
+       "type": "derived_fact",
+       "status": "active",
+       "trust": "candidate",
+       "createdBy": "propose",
+       "provenance": "pattern-candidate",
+       "text": "Acme drafts maybe use tabs in templates",
+       "revision": 1
+      }
+     ],
+     "storeFiles": [
+      "bm25-index.json",
+      "projects/.gitkeep",
+      "projects/acmeproj7q.json",
+      "sessions/.gitkeep",
+      "user.json",
+      "v2/anchors.json",
+      "v2/migrated-from-v1.json",
+      "v2/records.json"
+     ]
+    },
+    "tasks": {
+     "active": {
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "milestone",
+       "ownerStop": null
+      },
+      "jobs": [],
+      "pidAlive": true
+     },
+     "stopped": {
+      "sameProject": false,
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:pending",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "guard": {
+       "command": "ukit mission guard \"npm publish\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 469,
+       "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+      },
+      "dispatch": {
+       "command": "ukit mission dispatch start d-102 \"more work\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 708,
+       "out": "[UKit] mission: dispatch d-102 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+      }
+     }
+    },
+    "assets": {
+     "version": "5.2.85",
+     "operation": {
+      "id": "install-b9abcfef-8030",
+      "kind": "install",
+      "controllerPid": 13725,
+      "pid": 13725
+     },
+     "provenance": {
+      "managed": {
+       "source": "package",
+       "name": "@ngockhoale/ukit",
+       "version": "5.2.85"
+      },
+      "host": {
+       "platform": "darwin",
+       "arch": "arm64",
+       "node": "v22.22.1"
+      },
+      "owner": {
+       "source": "project",
+       "kept": [
+        ".claude/settings.local.json",
+        ".gitignore",
+        ".ukit/storage/cache/compact-history.json",
+        ".ukit/storage/cache/prompt-cache.json",
+        "PROJECT_IMPORTANT.md",
+        "docs/AI_HANDOFF/tasks/_TEMPLATE.md",
+        "docs/MEMORY.md",
+        "docs/PROJECT.md"
+       ]
+      }
+     },
+     "summary": {
+      "create": 71,
+      "update": 128,
+      "unchanged": 320,
+      "skip": 8
+     },
+     "ledgerFiles": 504,
+     "missingOnDisk": [],
+     "unledgered": [
+      ".claude/.gitattributes",
+      ".claude/settings.local.json",
+      ".claude/skills/acme-release-notes/SKILL.md",
+      ".codex/settings.local.json"
+     ],
+     "hookCommands": 24,
+     "duplicateHooks": [],
+     "hookScriptsMissing": [],
+     "hookScriptsUnledgered": [],
+     "adapters": {
+      ".claude": 478,
+      ".codex": 6,
+      ".omp": 12
+     },
+     "doctor": {
+      "command": "ukit doctor",
+      "mode": "live-cli",
+      "exit": 0,
+      "lines": [
+       "[UKit]   ✗  verification-map recipes: 2 harness script(s) absent from package.json (warning)",
+       "[UKit] All checks passed."
+      ]
+     }
+    },
+    "journal": "absent",
+    "retired": [
+     {
+      "path": ".claude/ukit/runtime/handoff-queue.mjs",
+      "onDisk": false
+     }
+    ]
+   },
+   "notice": {
+    "mode": "replay",
+    "delivered": 2,
+    "eventsAfterFirst": [],
+    "eventsAfterSecond": [],
+    "jobs": []
+   },
+   "route": [
+    "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Read skills: .claude/skills/acme-release-notes/SKILL.md, .claude/skills/docs-quality/SKILL.md\\n[ukit-skill-router] Route: task=simple | policy=recommend-only\\n[ukit-skill-router] Tier lane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\\n[ukit-skill-router] Handback: start each worker prompt with \\\"[ukit-task task-a0fffd1eaa2611c2dfc8f6bacb11f409]\\\" so its result binds to this task\\n[ukit-skill-router] Playbook: release — copy its numbered steps verbatim as your first todos; a step you skip stays with \\\"skip: <reason>\\\", a step that does not apply stays with \\\"n/a: <reason>\\\"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\\n<ukit-playbook id=\\\"release\\\">\\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\\n(@ngockhoale/ukit) — done there means all three version probes equal:\\npackage.json, git tag/GitHub Release, npm registry.\\nAny other project: steps 1-6 do not apply — use its own release steps (package\\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\\naction the ask grants. Run every check it defines that you can run; name the exact\\ninput a check still lacks (e.g. a staging token). \\\"Fix then publish/deploy\\\" grants\\nthat step — run it once its checks pass; \\\"prepare\\\" stops before publish/deploy.\\nIf the user says \\\"new task\\\", re-route — do not treat the message as the next step.\\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\\nOrder the gates review → fix → re-review until APPROVED, then\\n`yarn release:verify` last, on the same commit: a review finding forces a re-verify,\\na verify run never forces a review. Any code change after verify reruns both.\\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\\nversion.\\n3. Create the GitHub Release from that tag.\\n4. `npm publish --dry-run` first, then `npm publish` in the same cycle.\\n5. Probe all three sources — `npm view @ngockhoale/ukit version`, `gh release\\nlist`, `git tag` — all must equal package.json; run\\n`node scripts/release/verify-release.mjs --post-publish`.\\n6. If parity fails or publish never ran, say \\\"not shipped\\\" and name the exact\\nmissing step — git-only or GitHub-only is not a release; stopping early is a\\nnamed miss, never a quiet success.\\nSub-playbooks: `shipping` to package finished work into a PR, drive an open\\nPR to merge-ready, or land a ready stack; `autopilot-full` when several\\nchanges should each ship as a verified PR (independent or stacked).\\nReply: the version, the three probe outputs verbatim, and shipped | not shipped with\\nthe exact missing step.\\nAsk the human only for: irreversible writes, a genuine preference call no experiment\\nsettles, or a real dead end. Everything else: do it, report it.\\n</ukit-playbook>\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}"
+   ],
+   "freshDiff": [
+    ".claude/settings.json",
+    ".ukit/storage/cache/compact-history.json",
+    ".ukit/storage/cache/compact-pressure.json",
+    ".ukit/storage/cache/prompt-cache.json",
+    ".ukit/storage/config.json",
+    "CLAUDE.md"
+   ],
+   "freshLedger": 504,
+   "second": {
+    "update": {
+     "command": "ukit update",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 3327,
+     "out": "[UKit] Version before update: 5.2.85\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078265635\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 824ms\n[UKit] Installed version: 5.2.85 (already the latest)\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Pruned 27 old backup file(s) under <W>/v4/acmeproj7q/.claude/ukit/.ukit/backups (kept ≤100, ≤30d old).\n[UKit] Project: acmeproj7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=518, skip=9)\n[UKit] User layer: seeded=0 kept=23 (<W>/v4/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/v4/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/v4/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/v4/acmeproj7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+    },
+    "contentChanged": [],
+    "rewritten": 0,
+    "summary": {
+     "create": 0,
+     "update": 0,
+     "unchanged": 518,
+     "skip": 9
+    },
+    "tasks": {
+     "active": {
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "milestone",
+       "ownerStop": null
+      },
+      "jobs": [],
+      "pidAlive": true
+     },
+     "stopped": {
+      "sameProject": false,
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:pending",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "guard": {
+       "command": "ukit mission guard \"npm publish\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 445,
+       "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+      },
+      "dispatch": {
+       "command": "ukit mission dispatch start d-103 \"more work\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 427,
+       "out": "[UKit] mission: dispatch d-103 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+      }
+     }
+    },
+    "backups": 1
+   },
+   "changedInput": {
+    "before": {
+     "files": {
+      "docs/PROJECT.md": "f21676c0a847c8cc4dddb4ddf528d90cd6109354bd19fd130c9ca1a4dd60d3b5",
+      "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+      "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+      ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+      ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+      "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+      "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+     },
+     "settings": {
+      "allow": [
+       "Bash(acme-tool:*)"
+      ],
+      "env": "owner-9999",
+      "customKey": {
+       "keep": "me"
+      }
+     },
+     "claudeMdSection": true,
+     "editedManaged": {
+      "path": ".claude/skills/delivery/SKILL.md",
+      "liveHasOwnerEdit": false,
+      "backupsWithExactOwnerBytes": 0
+     }
+    },
+    "update": {
+     "command": "ukit update",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 3774,
+     "out": "[UKit] Version before update: 5.2.85\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078271149\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 706ms\n[UKit] Installed version: 5.2.85 (already the latest)\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Pruned 1 old backup file(s) under <W>/v4/acmeproj7q/.claude/ukit/.ukit/backups (kept ≤100, ≤30d old).\n[UKit] Project: acmeproj7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=0, update=1, unchanged=517, skip=9 (user files, not overwritten)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: .claude/skills/delivery/SKILL.md — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).\n[UKit] User layer: seeded=0 kept=23 (<W>/v4/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/v4/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/v4/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Support folder: deferred (documents_not_found)\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/v4/acmeproj7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+    },
+    "after": {
+     "files": {
+      "docs/PROJECT.md": "f21676c0a847c8cc4dddb4ddf528d90cd6109354bd19fd130c9ca1a4dd60d3b5",
+      "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+      "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+      ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+      ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+      "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+      "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+     },
+     "settings": {
+      "allow": [
+       "Bash(acme-tool:*)"
+      ],
+      "env": "owner-9999",
+      "customKey": {
+       "keep": "me"
+      }
+     },
+     "claudeMdSection": true,
+     "editedManaged": {
+      "path": ".claude/skills/delivery/SKILL.md",
+      "liveHasOwnerEdit": false,
+      "backupsWithExactOwnerBytes": 1
+     }
+    },
+    "summary": {
+     "create": 0,
+     "update": 1,
+     "unchanged": 517,
+     "skip": 9
+    },
+    "tasks": {
+     "active": {
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-5"
+      },
+      "jobs": [],
+      "pidAlive": true
+     },
+     "stopped": {
+      "sameProject": false,
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:pending",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "guard": {
+       "command": "ukit mission guard \"npm publish\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 389,
+       "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+      },
+      "dispatch": {
+       "command": "ukit mission dispatch start d-104 \"more work\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 438,
+       "out": "[UKit] mission: dispatch d-104 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+      }
+     }
+    },
+    "memory": {
+     "command": "ukit memory recall \"round acme invoices\"",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 259,
+     "out": "## Previous Context\n- project_rule=Acme invoices always round half-even to two decimals\n"
+    }
+   },
+   "absentTask": {
+    "plan": {
+     "command": "ukit mission plan",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 353,
+     "out": "[UKit] mission: none active (nothing captured yet).\n"
+    },
+    "job": {
+     "command": "ukit mission job status",
+     "mode": "live-cli",
+     "exit": 1,
+     "ms": 222,
+     "out": "[UKit] mission: job status needs an active mission.\n"
+    },
+    "close": {
+     "command": "ukit mission close-check",
+     "mode": "live-cli",
+     "exit": 1,
+     "ms": 205,
+     "out": "[UKit] mission close-check: not-closable (0/0 requirement(s) satisfied)\n"
+    },
+    "guard": {
+     "command": "ukit mission guard npm publish",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 398,
+     "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met).\n"
+    }
+   }
+  },
+  "latest": {
+   "predecessor": "5.2.83",
+   "before": {
+    "globalVersion": "5.2.83",
+    "cli": "ukit 5.2.83",
+    "projectVersion": "5.2.83",
+    "resolves": "<W>/latest/prefix/bin/ukit",
+    "owner": {
+     "files": {
+      "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+      "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+      "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+      ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+      ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+      "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+      "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+     },
+     "settings": {
+      "allow": [
+       "Bash(acme-tool:*)"
+      ],
+      "env": "owner-7788",
+      "customKey": {
+       "keep": "me"
+      }
+     },
+     "claudeMdSection": true,
+     "editedManaged": {
+      "path": ".claude/skills/delivery/SKILL.md",
+      "liveHasOwnerEdit": true,
+      "backupsWithExactOwnerBytes": 0
+     }
+    },
+    "memory": {
+     "recall": {
+      "command": "ukit memory recall \"round acme invoices\"",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 390,
+      "out": "## Previous Context\n- project_rule=Acme invoices always round half-even to two decimals\n"
+     },
+     "v1Stores": {
+      ".gitkeep": "e124da00da9a8aa55a397902414e9e23a573bd8111d360f2c2ec7b676cf5be3f",
+      "acmeproj7q.json": "06a8f25ed3c3f6773126d43d7e34800da306e7f0a55a1150e0888d0aef06fa11"
+     },
+     "v1Rules": [
+      "Acme invoices always round half-even to two decimals"
+     ],
+     "v2Records": [
+      {
+       "id": "mem_d3f68155f62c",
+       "type": "project_rule",
+       "status": "active",
+       "trust": "verified",
+       "createdBy": "propose",
+       "provenance": "pattern-candidate;promoted-from:mem_d3f68155f62c",
+       "text": "Acme invoices always round half-even to two decimals",
+       "revision": 2
+      },
+      {
+       "id": "mem_b1e1e34112c4",
+       "type": "derived_fact",
+       "status": "active",
+       "trust": "candidate",
+       "createdBy": "propose",
+       "provenance": "pattern-candidate",
+       "text": "Acme drafts maybe use tabs in templates",
+       "revision": 1
+      }
+     ],
+     "storeFiles": [
+      "bm25-index.json",
+      "projects/.gitkeep",
+      "projects/acmeproj7q.json",
+      "sessions/.gitkeep",
+      "user.json",
+      "v2/anchors.json",
+      "v2/migrated-from-v1.json",
+      "v2/records.json"
+     ]
+    },
+    "tasks": {
+     "active": {
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "await-job",
+       "ownerStop": null
+      },
+      "jobs": [
+       "[UKit] mission: job job-1 running pid=44128 liveness=alive",
+       "[UKit] mission: job bg-77 running pid=none liveness=unknown"
+      ],
+      "pidAlive": true
+     },
+     "stopped": {
+      "sameProject": false,
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:pending",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "guard": {
+       "command": "ukit mission guard \"npm publish\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 350,
+       "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+      },
+      "dispatch": {
+       "command": "ukit mission dispatch start d-105 \"more work\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 493,
+       "out": "[UKit] mission: dispatch d-105 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+      }
+     }
+    },
+    "assets": {
+     "version": "5.2.83",
+     "operation": null,
+     "provenance": null,
+     "summary": {
+      "create": 503,
+      "update": 0,
+      "unchanged": 0,
+      "skip": 1
+     },
+     "ledgerFiles": 481,
+     "missingOnDisk": [],
+     "unledgered": [
+      ".claude/.gitattributes",
+      ".claude/settings.local.json",
+      ".claude/skills/acme-release-notes/SKILL.md",
+      ".codex/settings.local.json"
+     ],
+     "hookCommands": 24,
+     "duplicateHooks": [],
+     "hookScriptsMissing": [],
+     "hookScriptsUnledgered": [],
+     "adapters": {
+      ".claude": 455,
+      ".codex": 6,
+      ".omp": 12
+     },
+     "doctor": {
+      "command": "ukit doctor",
+      "mode": "live-cli",
+      "exit": 0,
+      "lines": [
+       "[UKit]   ✗  verification-map recipes: 2 harness script(s) absent from package.json (warning)",
+       "[UKit] All checks passed."
+      ]
+     }
+    },
+    "jobEvents": [
+     {
+      "kind": "job.start",
+      "taskId": "bash-bg-77",
+      "status": null
+     }
+    ]
+   },
+   "memorySeed": {
+    "propose": {
+     "command": "ukit memory propose <rule>",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 451,
+     "out": "[UKit] Proposed pc_4177a9bf7a07 (pending) for project acmeproj7q.\n[UKit] Review with `ukit memory list --pending`, then `ukit memory approve <id>`.\n"
+    },
+    "approve": {
+     "command": "ukit memory approve <id>",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 295,
+     "out": "[UKit] Approved pc_4177a9bf7a07.\n"
+    },
+    "candidate": {
+     "command": "ukit memory propose <second rule, left unapproved>",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 452,
+     "out": "[UKit] Proposed pc_b5ad7d21aced (pending) for project acmeproj7q.\n[UKit] Review with `ukit memory list --pending`, then `ukit memory approve <id>`.\n"
+    }
+   },
+   "taskSeed": [
+    {
+     "command": "ukit mission --session sess-active capture finish the acme release in a.js",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 339,
+     "out": "[UKit] mission: prompt captured.\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \"Còn dở\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never han...[+326]"
+    },
+    {
+     "command": "ukit mission --session sess-active plan set <plan.json>",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 250,
+     "out": "[UKit] mission plan: set.\n"
+    },
+    {
+     "command": "ukit mission --session sess-active plan milestone M1 done built",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 353,
+     "out": "[UKit] mission plan: milestone M1 -> done.\n"
+    },
+    {
+     "command": "ukit mission --session sess-active dispatch start d-1 review a.js",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 467,
+     "out": "[UKit] mission: dispatch d-1 on goal G-f12082d3aa (goal activated); run `ukit mission dispatch end d-1` when it finishes.\n"
+    },
+    {
+     "command": "ukit mission --session sess-active job start job-1 sleep 3000 --pid 44128",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 302,
+     "out": "[UKit] mission: job job-1 started on goal G-f12082d3aa.\n"
+    },
+    {
+     "command": "PostToolUse(Bash, run_in_background) through the installed hooks",
+     "mode": "replay",
+     "exit": 0,
+     "out": ""
+    },
+    {
+     "command": "ukit mission --session sess-stopped capture finish the second acme task in a.js",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 409,
+     "out": "[UKit] mission: prompt captured.\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \"Còn dở\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never han...[+326]"
+    },
+    {
+     "command": "ukit mission --session sess-stopped plan set <plan.json>",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 304,
+     "out": "[UKit] mission plan: set.\n"
+    },
+    {
+     "command": "UserPromptSubmit(\"STOP. ...\") through the installed hooks",
+     "mode": "replay",
+     "exit": 0,
+     "out": ""
+    }
+   ],
+   "host": {
+    "os": "Darwin 24.2.0 arm64",
+    "node": "v22.22.1",
+    "npm": "10.9.4"
+   },
+   "update": {
+    "command": "ukit update",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 4053,
+    "out": "[UKit] Version before update: 5.2.83\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078294184\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 1s\n[UKit] Updated: 5.2.83 -> 5.2.85\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Project: acmeproj7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=24, update=115, unchanged=381, skip=7 (user files, not overwritten)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: CLAUDE.md, .claude/skills/delivery/SKILL.md, .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).\n[UKit] Updated managed file(s) you had not edited, previous content kept in backups: .ukit/storage/config.json, AGENTS.md, docs/UKIT_INTERNALS.md, .claude/skills/testing-quality/memory-safe-tests.md, .claude/skills/rust/SKILL.md, .claude/agents/code-reviewer.md, .claude/ukit/index/publication-intent.mjs, .claude/ukit/runtime/block-breaker.mjs, .claude/ukit/runtime/execution-ledger.mjs, .claude/ukit/runtime/handoff-intent.mjs, .claude/ukit/runtime/hook-telemetry.mjs, .claude/ukit/runtime/memory-check.mjs (+100 more) — backups under .claude/ukit/.ukit/backups/\n[UKit] Pruned 1 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.\n[UKit] User layer: seeded=0 kept=23 (<W>/latest/home/<user>\n[UKit] Codex advisor: skill updated at <W>/latest/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/latest/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Support folder: deferred (documents_not_found)\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/latest/acmeproj7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+   },
+   "registryCalls": [
+    "GET /@ngockhoale/ukit",
+    "GET /@ngockhoale/ukit"
+   ],
+   "updateStopped": {
+    "command": "ukit update",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 4486,
+    "out": "[UKit] Version before update: 5.2.85\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078298242\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 1s\n[UKit] Installed version: 5.2.85 (already the latest)\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Project: stopproj7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=24, update=114, unchanged=386, skip=3 (user files, not overwritten)\n[UKit] Updated managed file(s) you had not edited, previous content kept in backups: .ukit/storage/config.json, CLAUDE.md, AGENTS.md, docs/UKIT_INTERNALS.md, .claude/skills/testing-quality/memory-safe-tests.md, .claude/skills/rust/SKILL.md, .claude/agents/code-reviewer.md, .claude/ukit/index/publication-intent.mjs, .claude/ukit/runtime/block-breaker.mjs, .claude/ukit/runtime/execution-ledger.mjs, .claude/ukit/runtime/handoff-intent.mjs, .claude/ukit/runtime/hook-telemetry.mjs (+102 more) — backups under .claude/ukit/.ukit/backups/\n[UKit] Pruned 1 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.\n[UKit] User layer: seeded=0 kept=23 (<W>/latest/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/latest/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/latest/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Support folder: deferred (documents_not_found)\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/latest/stopproj7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+   },
+   "after": {
+    "globalVersion": "5.2.85",
+    "cli": "ukit 5.2.85",
+    "projectVersion": "5.2.85",
+    "owner": {
+     "files": {
+      "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+      "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+      "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+      ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+      ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+      "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+      "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+     },
+     "settings": {
+      "allow": [
+       "Bash(acme-tool:*)"
+      ],
+      "env": "owner-7788",
+      "customKey": {
+       "keep": "me"
+      }
+     },
+     "claudeMdSection": true,
+     "editedManaged": {
+      "path": ".claude/skills/delivery/SKILL.md",
+      "liveHasOwnerEdit": false,
+      "backupsWithExactOwnerBytes": 1
+     }
+    },
+    "memory": {
+     "recall": {
+      "command": "ukit memory recall \"round acme invoices\"",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 214,
+      "out": "## Previous Context\n- project_rule=Acme invoices always round half-even to two decimals\n"
+     },
+     "v1Stores": {
+      ".gitkeep": "e124da00da9a8aa55a397902414e9e23a573bd8111d360f2c2ec7b676cf5be3f",
+      "acmeproj7q.json": "06a8f25ed3c3f6773126d43d7e34800da306e7f0a55a1150e0888d0aef06fa11"
+     },
+     "v1Rules": [
+      "Acme invoices always round half-even to two decimals"
+     ],
+     "v2Records": [
+      {
+       "id": "mem_d3f68155f62c",
+       "type": "project_rule",
+       "status": "active",
+       "trust": "verified",
+       "createdBy": "propose",
+       "provenance": "pattern-candidate;promoted-from:mem_d3f68155f62c",
+       "text": "Acme invoices always round half-even to two decimals",
+       "revision": 2
+      },
+      {
+       "id": "mem_b1e1e34112c4",
+       "type": "derived_fact",
+       "status": "active",
+       "trust": "candidate",
+       "createdBy": "propose",
+       "provenance": "pattern-candidate",
+       "text": "Acme drafts maybe use tabs in templates",
+       "revision": 1
+      }
+     ],
+     "storeFiles": [
+      "bm25-index.json",
+      "projects/.gitkeep",
+      "projects/acmeproj7q.json",
+      "sessions/.gitkeep",
+      "user.json",
+      "v2/anchors.json",
+      "v2/migrated-from-v1.json",
+      "v2/records.json"
+     ]
+    },
+    "tasks": {
+     "active": {
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "await-job",
+       "ownerStop": null
+      },
+      "jobs": [
+       "[UKit] mission: job job-1 running pid=44128 liveness=alive",
+       "[UKit] mission: job bg-77 running pid=none liveness=unknown"
+      ],
+      "pidAlive": true
+     },
+     "stopped": {
+      "sameProject": false,
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:pending",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "guard": {
+       "command": "ukit mission guard \"npm publish\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 366,
+       "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+      },
+      "dispatch": {
+       "command": "ukit mission dispatch start d-106 \"more work\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 637,
+       "out": "[UKit] mission: dispatch d-106 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+      }
+     }
+    },
+    "assets": {
+     "version": "5.2.85",
+     "operation": {
+      "id": "install-a2614b8b-05fd",
+      "kind": "install",
+      "controllerPid": 50326,
+      "pid": 50326
+     },
+     "provenance": {
+      "managed": {
+       "source": "package",
+       "name": "@ngockhoale/ukit",
+       "version": "5.2.85"
+      },
+      "host": {
+       "platform": "darwin",
+       "arch": "arm64",
+       "node": "v22.22.1"
+      },
+      "owner": {
+       "source": "project",
+       "kept": [
+        ".claude/settings.local.json",
+        ".gitignore",
+        ".ukit/storage/cache/compact-history.json",
+        ".ukit/storage/cache/prompt-cache.json",
+        "PROJECT_IMPORTANT.md",
+        "docs/MEMORY.md",
+        "docs/PROJECT.md"
+       ]
+      }
+     },
+     "summary": {
+      "create": 24,
+      "update": 115,
+      "unchanged": 381,
+      "skip": 7
+     },
+     "ledgerFiles": 504,
+     "missingOnDisk": [],
+     "unledgered": [
+      ".claude/.gitattributes",
+      ".claude/settings.local.json",
+      ".claude/skills/acme-release-notes/SKILL.md",
+      ".codex/settings.local.json"
+     ],
+     "hookCommands": 24,
+     "duplicateHooks": [],
+     "hookScriptsMissing": [],
+     "hookScriptsUnledgered": [],
+     "adapters": {
+      ".claude": 478,
+      ".codex": 6,
+      ".omp": 12
+     },
+     "doctor": {
+      "command": "ukit doctor",
+      "mode": "live-cli",
+      "exit": 0,
+      "lines": [
+       "[UKit]   ✗  verification-map recipes: 2 harness script(s) absent from package.json (warning)",
+       "[UKit] All checks passed."
+      ]
+     }
+    },
+    "journal": "absent",
+    "retired": [
+     {
+      "path": ".claude/ukit/runtime/handoff-queue.mjs",
+      "onDisk": false
+     }
+    ]
+   },
+   "notice": {
+    "mode": "replay",
+    "delivered": 2,
+    "eventsAfterFirst": [
+     {
+      "kind": "job.start",
+      "taskId": "bash-bg-77",
+      "status": null
+     },
+     {
+      "kind": "job.end",
+      "taskId": "bash-bg-77",
+      "status": null
+     }
+    ],
+    "eventsAfterSecond": [
+     {
+      "kind": "job.start",
+      "taskId": "bash-bg-77",
+      "status": null
+     },
+     {
+      "kind": "job.end",
+      "taskId": "bash-bg-77",
+      "status": null
+     }
+    ],
+    "jobs": [
+     "[UKit] mission: job job-1 running pid=44128 liveness=alive",
+     "[UKit] mission: job bg-77 completed pid=none liveness=ended"
+    ]
+   },
+   "route": [
+    "{\"hookSpecificOutput\":{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"[ukit-skill-router] Read skills: .claude/skills/acme-release-notes/SKILL.md, .claude/skills/docs-quality/SKILL.md\\n[ukit-skill-router] Route: task=simple | policy=recommend-only\\n[ukit-skill-router] Tier lane: Hand the implementation to a code-tier worker (feature-implementer) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full-suite run uses `node .claude/ukit/index/test-batches.mjs run` (its exit status is the evidence).\\n[ukit-skill-router] Handback: start each worker prompt with \\\"[ukit-task task-e2347529df32a05c8ea2f85aaaebdf80]\\\" so its result binds to this task\\n[ukit-skill-router] Playbook: release — copy its numbered steps verbatim as your first todos; a step you skip stays with \\\"skip: <reason>\\\", a step that does not apply stays with \\\"n/a: <reason>\\\"; end with its Reply contract. If the prompt also asks for another stage (e.g. fix then release/deploy/migrate), Read that playbook too and fold its check/evidence steps into the same todo list; repo-specific steps follow the repo's own process.\\n<ukit-playbook id=\\\"release\\\">\\nYou own this ship chain. Steps 1-6 below are the UKit repo's own chain\\n(@ngockhoale/ukit) — done there means all three version probes equal:\\npackage.json, git tag/GitHub Release, npm registry.\\nAny other project: steps 1-6 do not apply — use its own release steps (package\\nscripts, CI, README/docs, memory) in dependency order: checks first, then each\\naction the ask grants. Run every check it defines that you can run; name the exact\\ninput a check still lacks (e.g. a staging token). \\\"Fix then publish/deploy\\\" grants\\nthat step — run it once its checks pass; \\\"prepare\\\" stops before publish/deploy.\\nIf the user says \\\"new task\\\", re-route — do not treat the message as the next step.\\n1. Update the version and changelog, commit, and run `yarn test:release-core`.\\nOrder the gates review → fix → re-review until APPROVED, then\\n`yarn release:verify` last, on the same commit: a review finding forces a re-verify,\\na verify run never forces a review. Any code change after verify reruns both.\\n2. `git push origin <branch>` and `git push --tags` with a tag matching the\\nversion.\\n3. Create the GitHub Release from that tag.\\n4. `npm publish --dry-run` first, then `npm publish` in the same cycle.\\n5. Probe all three sources — `npm view @ngockhoale/ukit version`, `gh release\\nlist`, `git tag` — all must equal package.json; run\\n`node scripts/release/verify-release.mjs --post-publish`.\\n6. If parity fails or publish never ran, say \\\"not shipped\\\" and name the exact\\nmissing step — git-only or GitHub-only is not a release; stopping early is a\\nnamed miss, never a quiet success.\\nSub-playbooks: `shipping` to package finished work into a PR, drive an open\\nPR to merge-ready, or land a ready stack; `autopilot-full` when several\\nchanges should each ship as a verified PR (independent or stacked).\\nReply: the version, the three probe outputs verbatim, and shipped | not shipped with\\nthe exact missing step.\\nAsk the human only for: irreversible writes, a genuine preference call no experiment\\nsettles, or a real dead end. Everything else: do it, report it.\\n</ukit-playbook>\\nFinal report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label \\\"Còn dở\\\"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.\"}}"
+   ],
+   "freshDiff": [
+    ".claude/settings.json",
+    ".ukit/storage/cache/compact-history.json",
+    ".ukit/storage/cache/compact-pressure.json",
+    ".ukit/storage/cache/prompt-cache.json",
+    ".ukit/storage/config.json",
+    "CLAUDE.md"
+   ],
+   "freshLedger": 504,
+   "second": {
+    "update": {
+     "command": "ukit update",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 4008,
+     "out": "[UKit] Version before update: 5.2.85\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078310170\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 1s\n[UKit] Installed version: 5.2.85 (already the latest)\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Pruned 14 old backup file(s) under <W>/latest/acmeproj7q/.claude/ukit/.ukit/backups (kept ≤100, ≤30d old).\n[UKit] Project: acmeproj7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=519, skip=8)\n[UKit] User layer: seeded=0 kept=23 (<W>/latest/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/latest/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/latest/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Support folder: deferred (documents_not_found)\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/latest/acmeproj7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+    },
+    "contentChanged": [],
+    "rewritten": 0,
+    "summary": {
+     "create": 0,
+     "update": 0,
+     "unchanged": 519,
+     "skip": 8
+    },
+    "tasks": {
+     "active": {
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "await-job",
+       "ownerStop": null
+      },
+      "jobs": [
+       "[UKit] mission: job job-1 running pid=44128 liveness=alive",
+       "[UKit] mission: job bg-77 completed pid=none liveness=ended"
+      ],
+      "pidAlive": true
+     },
+     "stopped": {
+      "sameProject": false,
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:pending",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "guard": {
+       "command": "ukit mission guard \"npm publish\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 358,
+       "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+      },
+      "dispatch": {
+       "command": "ukit mission dispatch start d-107 \"more work\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 434,
+       "out": "[UKit] mission: dispatch d-107 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+      }
+     }
+    },
+    "backups": 1
+   },
+   "changedInput": {
+    "before": {
+     "files": {
+      "docs/PROJECT.md": "f21676c0a847c8cc4dddb4ddf528d90cd6109354bd19fd130c9ca1a4dd60d3b5",
+      "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+      "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+      ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+      ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+      "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+      "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+     },
+     "settings": {
+      "allow": [
+       "Bash(acme-tool:*)"
+      ],
+      "env": "owner-9999",
+      "customKey": {
+       "keep": "me"
+      }
+     },
+     "claudeMdSection": true,
+     "editedManaged": {
+      "path": ".claude/skills/delivery/SKILL.md",
+      "liveHasOwnerEdit": false,
+      "backupsWithExactOwnerBytes": 0
+     }
+    },
+    "update": {
+     "command": "ukit update",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 3716,
+     "out": "[UKit] Version before update: 5.2.85\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078316461\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 1s\n[UKit] Installed version: 5.2.85 (already the latest)\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Pruned 1 old backup file(s) under <W>/latest/acmeproj7q/.claude/ukit/.ukit/backups (kept ≤100, ≤30d old).\n[UKit] Project: acmeproj7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=0, update=1, unchanged=518, skip=8 (user files, not overwritten)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: .claude/skills/delivery/SKILL.md — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).\n[UKit] User layer: seeded=0 kept=23 (<W>/latest/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/latest/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/latest/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Support folder: deferred (documents_not_found)\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/latest/acmeproj7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+    },
+    "after": {
+     "files": {
+      "docs/PROJECT.md": "f21676c0a847c8cc4dddb4ddf528d90cd6109354bd19fd130c9ca1a4dd60d3b5",
+      "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+      "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+      ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+      ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+      "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+      "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+     },
+     "settings": {
+      "allow": [
+       "Bash(acme-tool:*)"
+      ],
+      "env": "owner-9999",
+      "customKey": {
+       "keep": "me"
+      }
+     },
+     "claudeMdSection": true,
+     "editedManaged": {
+      "path": ".claude/skills/delivery/SKILL.md",
+      "liveHasOwnerEdit": false,
+      "backupsWithExactOwnerBytes": 1
+     }
+    },
+    "summary": {
+     "create": 0,
+     "update": 1,
+     "unchanged": 518,
+     "skip": 8
+    },
+    "tasks": {
+     "active": {
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-5"
+      },
+      "jobs": [
+       "[UKit] mission: job job-1 running pid=44128 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`",
+       "[UKit] mission: job bg-77 completed pid=none liveness=ended"
+      ],
+      "pidAlive": true
+     },
+     "stopped": {
+      "sameProject": false,
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:pending",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "guard": {
+       "command": "ukit mission guard \"npm publish\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 419,
+       "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+      },
+      "dispatch": {
+       "command": "ukit mission dispatch start d-108 \"more work\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 425,
+       "out": "[UKit] mission: dispatch d-108 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+      }
+     }
+    },
+    "memory": {
+     "command": "ukit memory recall \"round acme invoices\"",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 228,
+     "out": "## Previous Context\n- project_rule=Acme invoices always round half-even to two decimals\n"
+    }
+   },
+   "manifestMissing": {
+    "status": {
+     "command": "ukit status",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 237,
+     "out": "UKit v5.2.85 — Status\n─────────────────────\nProject:        acmeproj7q\nInstall record: missing - run `ukit install` to rebuild .claude/ukit/.ukit/install.json\nProject rules:  ready / 363 of 6,000 code points\nRule wiring:    Claude runtime ✓ / omp runtime ✓ / Codex fallback ✓\nAdapters:       Claude Code, OpenAI Codex, Oh My Pi (omp)\nMemory items:   1 project / 0 session / 0 user\nLast compact:   2026-12-24T02:11:30.344Z\nToken savings:  15% avg\nCompact lanes:  memory-recall 1 / 15% avg\nCtx pressure:   18010 est / soft 150000 / hard 240000 (monitor)\nThreshold cmp:  0 runs (soft 0 / hard 0)\nLocal p-cache:  1 entries / 2 hits\nProvider cache: unknown (host telemetry unavailable)\nCache lanes:    memory-recall 2 hits\nOutput comp.:   0 entries / n/a\nOutput lanes:   n/a\nRouter model:   claude-sonnet-5 (router setting; not the Director model)\nDirector:       claude-code / model host default (settings.json: opus)\nWorker lanes:   lite claude-haiku-4-5|unic-lite|smol / code claude-sonnet-5|unic-code|default / smart claude-opus-5|unic-smart|slow\n"
+    },
+    "doctor": {
+     "command": "ukit doctor",
+     "mode": "live-cli",
+     "exit": 1,
+     "ms": 406,
+     "out": "[UKit] Doctor report\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗\n[UKit] Providers: unic=✓, all=✓\n[UKit] Checks:\n[UKit]   ✓  Manifest loaded\n[UKit]   ✓  Templates directory\n[UKit]   ✓  UKit state directory\n[UKit]   ✓  .ukit/\n[UKit]   ✓  .ukit/README.md\n[UKit]   ✓  .ukit/storage/config.json\n[UKit]   ✓  Runtime config valid\n[UKit]   ✓  .ukit/storage/cache/prompt-cache.json\n[UKit]   ✓  .ukit/storage/cache/compact-history.json\n[UKit]   ✓  .ukit/storage/cache/compact-pressure.json\n[UKit]   ✓  .ukit/storage/cache/output-history.json\n[UKit]   ✓  .ukit/storage/memory/user.json\n[UKit]   ✓  .ukit/storage/memory/projects/\n[UKit]   ✓  .ukit/storage/memory/sessions/\n[UKit]   ✓  docs/PROJECT.md\n[UKit]   ✓  docs/MEMORY.md\n[UKit]   ✓  docs/AI_HANDOFF/\n[UKit]   ✓  docs/WORKLOG.md\n[UKit]   ✓  docs/WORKLOG.md under budget (21/600 lines)\n[UKit]   ✓  All providers configured\n[UKit] User layer: present (<W>/latest/home/<user> | config: ok | playbooks: 19 | memory records: 0\n[UKit] Flight recorder: stage: default | seams: recorder=default analytics=default projector=default evaluation=default\n[UKit]   segments: active=1 sealed=0 bytes=6205\n[UKit]   queue: depth=unknown dropped=unknown\n[UKit]   last_projection: unknown\n[UKit]   crashes: 0\n[UKit] Project rules checks:\n[UKit]   ✗  Install record .claude/ukit/.ukit/install.json (which files UKit owns)\n[UKit]   ✓  PROJECT_IMPORTANT.md exists\n[UKit]   ✓  PROJECT_IMPORTANT.md is a regular non-symlink file\n[UKit]   ✓  PROJECT_IMPORTANT.md is readable\n[UKit]   ✓  PROJECT_IMPORTANT.md is valid UTF-8\n[UKit]   ✓  PROJECT_IMPORTANT.md free of unsupported control characters\n[UKit]   ✓  PROJECT_IMPORTANT.md is not empty\n[UKit]   ✓  PROJECT_IMPORTANT.md within 6,000 code points\n[UKit]   ✓  PROJECT_IMPORTANT.md free of unallowlisted secrets\n[UKit]   ✓  Runtime module .claude/ukit/runtime/project-important.mjs\n[UKit]   ✓  Hook wrapper .claude/hooks/project-important.sh installed and executable\n[UKit]   ✓  Claude settings SessionStart order (project-important.sh first)\n[UKit]   ✓  omp bridge session_start order (project-important.sh first)\n[UKit]   ✓  Codex fallback present (AGENTS.md owner-instructions section)\n[UKit] Unattended-mode checks:\n[UKit]   ✓  runtime config.json parses\n[UKit]      detail: parsed\n[UKit]   ✓  `permissionMode` declared\n[UKit]   ✓  effective approvalMode is `yolo`\n[UKit]      detail: value: yolo (source: omp config get)\n[UKit]   ✓  eval/bash policy matches compiled posture\n[UKit]      detail: eval expected deny (allowUnsafeEval=false), got deny\n[UKit]   ✓  zero `prompt` policies\n[UKit]      detail: 0 prompt/ask policy(ies)\n[UKit]   ✓  project override active\n[UKit]   ✓  completion loop guidance installed\n[UKit]   ✓  safety guard enabled\n[UKit]      detail: guard state: enabled\n[UKit] Permission report:\n[UKit]   declared: unattended → effective: unattended (allowUnsafeEval=false)\n[UKit]   claude: enforced | prompts=0 | deny=18 (missing 0) | eval=deny\n[UKit]   omp: enforced | prompts=0 | deny=15 (missing 0) | eval=deny\n[UKit]   codex: report-only | prompts=0 | deny=0 (missing 15) | eval=deny\n[UKit]   ✓  runtime config.json parses\n[UKit]      detail: parsed\n[UKit]   ✓  permission mode declared and valid\n[UKit]      detail: declared: unattended → effective: unattended\n[UKit]   ✓  no prompts reachable under unattended mode\n[UKit]      detail: 0 reachable prompt/ask entr(ies)\n[UKit]   ✓  omp approvalMode pinned under unattended\n[UKit]      detail: tools.approvalMode=yolo (required: yolo)\n[UKit]   ✓  preserved omp bash.patterns audit\n[UKit]      detail: no non-canonical bash.patterns entries preserved\n[UKit]   ✓  deny coverage vs canonical set\n[UKit]      detail: all canonical deny entries present\n[UKit]   ✓  claude settings.json parses\n[UKit]      detail: parsed\n[UKit]   ✓  eval posture matches allowUnsafeEval\n[UKit]      detail: knob=false → expected deny, surface eval=deny\n[UKit]   ✓  no unresolved {{token}} in rendered artifacts\n[UKit]      detail: no {{...}} literals in managed artifacts\n[UKit]   ✓  no drift vs compiled policy\n[UKit]      detail: surfaces consistent with compiled policy\n[UKit] Hook-chain checks:\n[UKit]   ✓  hook-chain health (info)\n[UKit]      detail: 5 chain row(s) scanned across 2 file(s) — all outcome:ok\n[UKit] Codex surface checks (advisory — never affects exit code):\n[UKit]   ✓  .codex/README.md\n[UKit]   ✓  .codex/settings.json\n[UKit]   ✓  .codex/settings.local.json\n[UKit]   ✓  .codex/agents: resolves (7 .md)\n[UKit]   ✓  .codex/ukit: resolves (0 .md)\n[UKit]   -  codex.subagents capability: observed — c84 probe: .codex/agents symlink ships and resolves to the 6 .claude/agents defs; host consumption unverifiable — no codex CLI on host (docs/pstack/c84/codex-capability-probe.md)\n[UKit]   -  hook surface: absent — Codex exposes no hook surface; routing is instruction-mediated via route-task.mjs\n[UKit]   -  enforcement ceiling: advisory — ...[+915]"
+    }
+   },
+   "manifestUnreadable": {
+    "status": {
+     "command": "ukit status",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 245,
+     "out": "UKit v5.2.85 — Status\n─────────────────────\nProject:        acmeproj7q\nInstall record: unreadable - remove .claude/ukit/.ukit/install.json, then run `ukit install`\nProject rules:  ready / 363 of 6,000 code points\nRule wiring:    Claude runtime ✓ / omp runtime ✓ / Codex fallback ✓\nAdapters:       Claude Code, OpenAI Codex, Oh My Pi (omp)\nMemory items:   1 project / 0 session / 0 user\nLast compact:   2026-12-24T02:11:30.344Z\nToken savings:  15% avg\nCompact lanes:  memory-recall 1 / 15% avg\nCtx pressure:   18010 est / soft 150000 / hard 240000 (monitor)\nThreshold cmp:  0 runs (soft 0 / hard 0)\nLocal p-cache:  1 entries / 2 hits\nProvider cache: unknown (host telemetry unavailable)\nCache lanes:    memory-recall 2 hits\nOutput comp.:   0 entries / n/a\nOutput lanes:   n/a\nRouter model:   claude-sonnet-5 (router setting; not the Director model)\nDirector:       claude-code / model host default (settings.json: opus)\nWorker lanes:   lite claude-haiku-4-5|unic-lite|smol / code claude-sonnet-5|unic-code|default / smart claude-opus-5|unic-smart|slow\n[UKit] Ignoring corrupt status JSON file <W>/latest/acmeproj7q/.claude/ukit/.ukit/install.json: Expected property name or '}' in JSON at position 1 (line 1 column 2)\n"
+    },
+    "doctor": {
+     "command": "ukit doctor",
+     "mode": "live-cli",
+     "exit": 1,
+     "ms": 268,
+     "out": "[UKit] Install metadata is corrupt: <W>/latest/acmeproj7q/.claude/ukit/.ukit/install.json is not valid JSON (Expected property name or '}' in JSON at position 1 (line 1 column 2)). Remove it to reinstall cleanly, or restore it from a backup — UKit will not overwrite it.\n"
+    }
+   },
+   "manifestRecovered": {
+    "refused": {
+     "command": "ukit install",
+     "mode": "live-cli",
+     "exit": 1,
+     "ms": 254,
+     "out": "[UKit] Install metadata is corrupt: <W>/latest/acmeproj7q/.claude/ukit/.ukit/install.json is not valid JSON (Expected property name or '}' in JSON at position 1 (line 1 column 2)). Remove it to reinstall cleanly, or restore it from a backup — UKit will not overwrite it.\n"
+    },
+    "install": {
+     "command": "ukit install",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 766,
+     "out": "[UKit] Project: acmeproj7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=519, skip=8)\n[UKit] User layer: seeded=0 kept=23 (<W>/latest/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/latest/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/latest/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/latest/acmeproj7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install com...[+721]"
+    },
+    "version": "5.2.85",
+    "ledgerFiles": 495,
+    "ledgerFilesBefore": 504,
+    "ownerSame": true,
+    "doctor": {
+     "command": "ukit doctor",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 523,
+     "out": "[UKit] Doctor report\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗\n[UKit] Providers: unic=✓, all=✓\n[UKit] Checks:\n[UKit]   ✓  Manifest loaded\n[UKit]   ✓  Templates directory\n[UKit]   ✓  UKit state directory\n[UKit]   ✓  .ukit/\n[UKit]   ✓  .ukit/README.md\n[UKit]   ✓  .ukit/storage/config.json\n[UKit]   ✓  Runtime config valid\n[UKit]   ✓  .ukit/storage/cache/prompt-cache.json\n[UKit]   ✓  .ukit/storage/cache/compact-history.json\n[UKit]   ✓  .ukit/storage/cache/compact-pressure.json\n[UKit]   ✓  .ukit/storage/cache/output-history.json\n[UKit]   ✓  .ukit/storage/memory/user.json\n[UKit]   ✓  .ukit/storage/memory/projects/\n[UKit]   ✓  .ukit/storage/memory/sessions/\n[UKit]   ✓  docs/PROJECT.md\n[UKit]   ✓  docs/MEMORY.md\n[UKit]   ✓  docs/AI_HANDOFF/\n[UKit]   ✓  docs/WORKLOG.md\n[UKit]   ✓  docs/WORKLOG.md under budget (21/600 lines)\n[UKit]   ✓  .codex/README.md\n[UKit]   ✓  .codex/settings.json\n[UKit]   ✓  .codex/settings.local.json\n[UKit]   ✓  All providers configured\n[UKit] User layer: present (<W>/latest/home/<user> | config: ok | playbooks: 19 | memory records: 0\n[UKit] Flight recorder: stage: default | seams: recorder=default analytics=default projector=default evaluation=default\n[UKit]   segments: active=1 sealed=0 bytes=6205\n[UKit]   queue: depth=unknown dropped=unknown\n[UKit]   last_projection: unknown\n[UKit]   crashes: 0\n[UKit] Project rules checks:\n[UKit]   ✓  I...[+4494]"
+    }
+   },
+   "adapterRepair": {
+    "removed": [
+     ".omp/config.yml",
+     ".codex/settings.json",
+     ".claude/hooks/skill-router.sh"
+    ],
+    "doctorBroken": {
+     "command": "ukit doctor",
+     "mode": "live-cli",
+     "exit": 1,
+     "ms": 334,
+     "out": "[UKit] Doctor report\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗\n[UKit] Providers: unic=✓, all=✓\n[UKit] Checks:\n[UKit]   ✓  Manifest loaded\n[UKit]   ✓  Templates directory\n[UKit]   ✓  UKit state directory\n[UKit]   ✓  .ukit/\n[UKit]   ✓  .ukit/README.md\n[UKit]   ✓  .ukit/storage/config.json\n[UKit]   ✓  Runtime config valid\n[UKit]   ✓  .ukit/storage/cache/prompt-cache.json\n[UKit]   ✓  .ukit/storage/cache/compact-history.json\n[UKit]   ✓  .ukit/storage/cache/compact-pressure.json\n[UKit]   ✓  .ukit/storage/cache/output-history.json\n[UKit]   ✓  .ukit/storage/memory/user.json\n[UKit]   ✓  .ukit/storage/memory/projects/\n[UKit]   ✓  .ukit/storage/memory/sessions/\n[UKit]   ✓  docs/PROJECT.md\n[UKit]   ✓  docs/MEMORY.md\n[UKit]   ✓  docs/AI_HANDOFF/\n[UKit]   ✓  docs/WORKLOG.md\n[UKit]   ✓  docs/WORKLOG.md under budget (21/600 lines)\n[UKit]   ✓  .codex/README.md\n[UKit]   ✗  .codex/settings.json\n[UKit]   ✓  .codex/settings.local.json\n[UKit]   ✓  All providers configured\n[UKit] User layer: present (<W>/latest/home/<user> | config: ok | playbooks: 19 | memory records: 0\n[UKit] Flight recorder: stage: default | seams: recorder=default analytics=default projector=default evaluation=default\n[UKit]   segments: active=1 sealed=0 bytes=6205\n[UKit]   queue: depth=unknown dropped=unknown\n[UKit]   last_projection: unknown\n[UKit]   crashes: 0\n[UKit] Project rules checks:\n[UKit]   ✓  Install record .claude/ukit/.ukit/install.json (which files UKit owns)\n[UKit]   ✓  PROJECT_IMPORTANT.md exists\n[UKit]   ✓  PROJECT_IMPORTANT.md is a regular non-symlink file\n[UKit]   ✓  PROJECT_IMPORTANT.md is readable\n[UKit]   ✓  PROJECT_IMPORTANT.md is valid UTF-8\n[UKit]   ✓  PROJECT_IMPORTANT.md free of unsupported control characters\n[UKit]   ✓  PROJECT_IMPORTANT.md is not empty\n[UKit]   ✓  PROJECT_IMPORTANT.md within 6,000 code points\n[UKit]   ✓  PROJECT_IMPORTANT.md free of unallowlisted secrets\n[UKit]   ✓  Runtime module .claude/ukit/runtime/project-important.mjs\n[UKit]   ✓  Hook wrapper .claude/hooks/project-important.sh installed and executable\n[UKit]   ✓  Claude settings SessionStart order (project-important.sh first)\n[UKit]   ✓  omp bridge session_start order (project-important.sh first)\n[UKit]   ✓  Codex fallback present (AGENTS.md owner-instructions section)\n[UKit] Unattended-mode checks:\n[UKit]   ✓  runtime config.json parses\n[UKit]      detail: parsed\n[UKit]   ✓  `permissionMode` declared\n[UKit]   ✓  completion loop guidance installed\n[UKit]   ✗  safety guard enabled\n[UKit]      detail: guard state: partial (15 deny pattern(s) missing)\n[UKit]      remedy: Add the missing deny patterns to .omp/config.yml bash.patterns (15 missing).\n[UKit] Permission report:\n[UKit]   declared: unattended → effective: unattended (allowUnsafeEval=false)\n[UKit]   claude: enforced | prompts=0 | deny=18 (missing 0) | eval=deny\n[UKit]   codex: report-only | prompts=0 | deny=0 (missing 15) | eval=deny\n[UKit]   ✓  runtime config.json parses\n[UKit]      detail: parsed\n[UKit]   ✓  permission mode declared and valid\n[UKit]      detail: declared: unattended → effective: unattended\n[UKit]   ✓  no prompts reachable under unattended mode\n[UKit]      detail: 0 reachable prompt/ask entr(ies)\n[UKit]   ✓  deny coverage vs canonical set\n[UKit]      detail: all canonical deny entries present\n[UKit]   ✓  claude settings.json parses\n[UKit]      detail: parsed\n[UKit]   ✓  no unresolved {{token}} in rendered artifacts\n[UKit]      detail: no {{...}} literals in managed artifacts\n[UKit]   ✓  no drift vs compiled policy\n[UKit]      detail: surfaces consistent with compiled policy\n[UKit] Hook-chain checks:\n[UKit]   ✓  hook-chain health (info)\n[UKit]      detail: 5 chain row(s) scanned across 2 file(s) — all outcome:ok\n[UKit] Codex surface checks (advisory — never affects exit code):\n[UKit]   ✓  .codex/README.md\n[UKit]   ✗  .codex/settings.json\n[UKit]   ✓  .codex/settings.local.json\n[UKit]   ✓  .codex/agents: resolves (7 .md)\n[UKit]   ✓  .codex/ukit: resolves (0 .md)\n[UKit]   -  codex.subagents capability: observed — c84 probe: .codex/agents symlink ships and resolves to the 6 .claude/agents defs; host consumption unverifiable — no codex CLI on host (docs/pstack/c84/codex-capability-probe.md)\n[UKit]   -  hook surface: absent — Codex exposes no hook surface; routing is instruction-mediated via route-task.mjs\n[UKit]   -  enforcement ceiling: advisory — codex outcome records carry enforcement: advisory\n[UKit] OK lean intelligence 1.0.0 ready (pure Node; trusted tools: otool, nm, objdump, sqlite3, go)\n[UKit] Verification-map checks (advisory — does not affect exit code):\n[UKit]   ✗  verification-map recipes: 2 harness script(s) absent from package.json (warning)\n[UKit]      missing: ui → package.json script 'test:ui'\n[UKit]      fallback: receipt class `render-observation` — attest the observed render/interaction via UKIT_EVIDENCE (class=render-observation;surface=<how observ...[+541]"
+    },
+    "install": {
+     "command": "ukit install",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 959,
+     "out": "[UKit] Project: acmeproj7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=3, update=0, unchanged=516, skip=8 (user files, not overwritten)\n[UKit] User layer: seeded=0 kept=23 (<W>/latest/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/latest/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/latest/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/latest/acmeproj7q/.cache/index\n[UKit] Index auto-refresh hooks: instal...[+758]"
+    },
+    "doctorAfter": {
+     "command": "ukit doctor",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 448,
+     "out": "[UKit] Doctor report\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗\n[UKit] Providers: unic=✓, all=✓\n[UKit] Checks:\n[UKit]   ✓  Manifest loaded\n[UKit]   ✓  Templates directory\n[UKit]   ✓  UKit state directory\n[UKit]   ✓  .ukit/\n[UKit]   ✓  .ukit/README.md\n[UKit]   ✓  .ukit/storage/config.json\n[UKit]   ✓  Runtime config valid\n[UKit]   ✓  .ukit/storage/cache/prompt-cache.json\n[UKit]   ✓  .ukit/storage/cache/compact-history.json\n[UKit]   ✓  .ukit/storage/cache/compact-pressure.json\n[UKit]   ✓  .ukit/storage/cache/output-history.json\n[UKit]   ✓  .ukit/storage/memory/user.json\n[UKit]   ✓  .ukit/storage/memory/projects/\n[UKit]   ✓  .ukit/storage/memory/sessions/\n[UKit]   ✓  docs/PROJECT.md\n[UKit]   ✓  docs/MEMORY.md\n[UKit]   ✓  docs/AI_HANDOFF/\n[UKit]   ✓  docs/WORKLOG.md\n[UKit]   ✓  docs/WORKLOG.md under budget (21/600 lines)\n[UKit]   ✓  .codex/README.md\n[UKit]   ✓  .codex/settings.json\n[UKit]   ✓  .codex/settings.local.json\n[UKit]   ✓  All providers configured\n[UKit] User layer: present (<W>/latest/home/<user> | config: ok | playbooks: 19 | memory records: 0\n[UKit] Flight recorder: stage: default | seams: recorder=default analytics=default projector=default evaluation=default\n[UKit]   segments: active=1 sealed=0 bytes=6205\n[UKit]   queue: depth=unknown dropped=unknown\n[UKit]   last_projection: unknown\n[UKit]   crashes: 0\n[UKit] Project rules checks:\n[UKit]   ✓  I...[+4494]"
+    },
+    "restored": [
+     true,
+     true,
+     true
+    ],
+    "tasks": {
+     "active": {
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-5"
+      },
+      "jobs": [
+       "[UKit] mission: job job-1 running pid=44128 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`",
+       "[UKit] mission: job bg-77 completed pid=none liveness=ended"
+      ],
+      "pidAlive": true
+     },
+     "stopped": {
+      "sameProject": false,
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:pending",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "guard": {
+       "command": "ukit mission guard \"npm publish\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 344,
+       "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+      },
+      "dispatch": {
+       "command": "ukit mission dispatch start d-109 \"more work\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 429,
+       "out": "[UKit] mission: dispatch d-109 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+      }
+     }
+    }
+   },
+   "absentTask": {
+    "plan": {
+     "command": "ukit mission plan",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 228,
+     "out": "[UKit] mission: none active (nothing captured yet).\n"
+    },
+    "job": {
+     "command": "ukit mission job status",
+     "mode": "live-cli",
+     "exit": 1,
+     "ms": 215,
+     "out": "[UKit] mission: job status needs an active mission.\n"
+    },
+    "close": {
+     "command": "ukit mission close-check",
+     "mode": "live-cli",
+     "exit": 1,
+     "ms": 254,
+     "out": "[UKit] mission close-check: not-closable (0/0 requirement(s) satisfied)\n"
+    },
+    "guard": {
+     "command": "ukit mission guard npm publish",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 345,
+     "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met).\n"
+    }
+   }
+  },
+  "interrupted": {
+   "predecessor": "5.2.83",
+   "points": {
+    "npm": {
+     "before": {
+      "owner": {
+       "files": {
+        "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+        "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+        "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+        ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+        ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+        "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+        "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+       },
+       "settings": {
+        "allow": [
+         "Bash(acme-tool:*)"
+        ],
+        "env": "owner-7788",
+        "customKey": {
+         "keep": "me"
+        }
+       },
+       "claudeMdSection": true,
+       "editedManaged": {
+        "path": ".claude/skills/delivery/SKILL.md",
+        "liveHasOwnerEdit": true,
+        "backupsWithExactOwnerBytes": 0
+       }
+      },
+      "tasks": {
+       "active": {
+        "plan": {
+         "goalId": null,
+         "revision": 1,
+         "objective": "ship acme release",
+         "milestones": [
+          "M1:done",
+          "M2:pending"
+         ],
+         "nextStep": "stopped",
+         "ownerStop": "P-2"
+        },
+        "jobs": [
+         "[UKit] mission: job job-1 running pid=73712 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`",
+         "[UKit] mission: job bg-77 running pid=none liveness=unknown"
+        ],
+        "pidAlive": true
+       },
+       "stopped": {
+        "sameProject": true,
+        "plan": {
+         "goalId": null,
+         "revision": 1,
+         "objective": "ship acme release",
+         "milestones": [
+          "M1:done",
+          "M2:pending"
+         ],
+         "nextStep": "stopped",
+         "ownerStop": "P-2"
+        },
+        "guard": {
+         "command": "ukit mission guard \"npm publish\"",
+         "mode": "live-cli",
+         "exit": 1,
+         "ms": 393,
+         "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+        },
+        "dispatch": {
+         "command": "ukit mission dispatch start d-110 \"more work\"",
+         "mode": "live-cli",
+         "exit": 1,
+         "ms": 393,
+         "out": "[UKit] mission: dispatch d-110 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+        }
+       }
+      },
+      "projectVersion": "5.2.83"
+     },
+     "killed": {
+      "exit": -9,
+      "signal": "SIGKILL",
+      "at": {
+       "journal": null,
+       "afterMs": 1024,
+       "fired": true,
+       "killed": true
+      },
+      "journal": null,
+      "projectVersion": "5.2.83",
+      "globalVersion": null,
+      "cli": "ukit 5.2.84",
+      "parked": [
+       ".ukit-TKds1j3V"
+      ]
+     },
+     "reinstalled": {
+      "npmDirect": {
+       "exit": 190,
+       "out": "npm error code ENOTEMPTY\nnpm error syscall rename\nnpm error path <W>/interrupted/prefix/lib/node_modules/@ngockhoale/ukit\nnpm error dest <W>/interrupted/prefix/lib/node_modules/@...[+520]"
+      },
+      "removedByHand": [
+       ".ukit-TKds1j3V"
+      ]
+     },
+     "rerun": {
+      "command": "ukit update",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 3991,
+      "out": "[UKit] Version before update: 5.2.83\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078345577\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 933ms\n[UKit] Updated: 5.2.83 -> 5.2.85\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Project: acmenpm7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=24, update=115, unchanged=382, skip=6 (user files, not overwritten)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: CLAUDE.md, .claude/skills/delivery/SKILL.md, .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).\n[UKit] Updated managed file(s) you had not edited, previous content kept in backups: .ukit/storage/config.json, AGENTS.md, docs/UKIT_INTERNALS.md, .claude/skills/testing-quality/memory-safe-tests.md, .claude/skills/rust/SKILL.md, .claude/agents/code-reviewer.md, .claude/ukit/index/publication-intent.mjs, .claude/ukit/runtime/block-breaker.mjs, .claude/ukit/runtime/execution-ledger.mjs, .claude/ukit/runtime/handoff-intent.mjs, .claude/ukit/runtime/hook-telemetry.mjs, .claude/ukit/runtime/memory-check.mjs (+100 more) — backups under .claude/ukit/.ukit/backups/\n[UKit] Pruned 1 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.\n[UKit] User layer: seeded=0 kept=23 (<W>/interrupted/home/<user>\n[UKit] Codex advisor: skill updated at <W>/interrupted/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/interrupted/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Support folder: deferred (documents_not_found)\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/interrupted/acmenpm7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+     },
+     "after": {
+      "projectVersion": "5.2.85",
+      "globalVersion": "5.2.85",
+      "journal": "absent",
+      "operation": {
+       "id": "install-838bac46-fa7f",
+       "kind": "install",
+       "controllerPid": 81220,
+       "pid": 81220
+      },
+      "owner": {
+       "files": {
+        "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+        "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+        "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+        ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+        ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+        "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+        "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+       },
+       "settings": {
+        "allow": [
+         "Bash(acme-tool:*)"
+        ],
+        "env": "owner-7788",
+        "customKey": {
+         "keep": "me"
+        }
+       },
+       "claudeMdSection": true,
+       "editedManaged": {
+        "path": ".claude/skills/delivery/SKILL.md",
+        "liveHasOwnerEdit": false,
+        "backupsWithExactOwnerBytes": 1
+       }
+      },
+      "tasks": {
+       "active": {
+        "plan": {
+         "goalId": null,
+         "revision": 1,
+         "objective": "ship acme release",
+         "milestones": [
+          "M1:done",
+          "M2:pending"
+         ],
+         "nextStep": "stopped",
+         "ownerStop": "P-2"
+        },
+        "jobs": [
+         "[UKit] mission: job job-1 running pid=73712 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`",
+         "[UKit] mission: job bg-77 running pid=none liveness=unknown"
+        ],
+        "pidAlive": true
+       },
+       "stopped": {
+        "sameProject": true,
+        "plan": {
+         "goalId": null,
+         "revision": 1,
+         "objective": "ship acme release",
+         "milestones": [
+          "M1:done",
+          "M2:pending"
+         ],
+         "nextStep": "stopped",
+         "ownerStop": "P-2"
+        },
+        "guard": {
+         "command": "ukit mission guard \"npm publish\"",
+         "mode": "live-cli",
+         "exit": 1,
+         "ms": 356,
+         "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+        },
+        "dispatch": {
+         "command": "ukit mission dispatch start d-111 \"more work\"",
+         "mode": "live-cli",
+         "exit": 1,
+         "ms": 375,
+         "out": "[UKit] mission: dispatch d-111 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+        }
+       }
+      },
+      "doctorExit": 0,
+      "differsFromClean": [
+       ".claude/settings.json",
+       ".ukit/storage/cache/compact-pressure.json",
+       ".ukit/storage/config.json",
+       "CLAUDE.md"
+      ]
+     }
+    },
+    "apply": {
+     "before": {
+      "owner": {
+       "files": {
+        "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+        "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+        "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+        ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+        ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+        "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+        "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+       },
+       "settings": {
+        "allow": [
+         "Bash(acme-tool:*)"
+        ],
+        "env": "owner-7788",
+        "customKey": {
+         "keep": "me"
+        }
+       },
+       "claudeMdSection": true,
+       "editedManaged": {
+        "path": ".claude/skills/delivery/SKILL.md",
+        "liveHasOwnerEdit": true,
+        "backupsWithExactOwnerBytes": 0
+       }
+      },
+      "tasks": {
+       "active": {
+        "plan": {
+         "goalId": null,
+         "revision": 1,
+         "objective": "ship acme release",
+         "milestones": [
+          "M1:done",
+          "M2:pending"
+         ],
+         "nextStep": "stopped",
+         "ownerStop": "P-2"
+        },
+        "jobs": [
+         "[UKit] mission: job job-1 running pid=86351 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`",
+         "[UKit] mission: job bg-77 running pid=none liveness=unknown"
+        ],
+        "pidAlive": true
+       },
+       "stopped": {
+        "sameProject": true,
+        "plan": {
+         "goalId": null,
+         "revision": 1,
+         "objective": "ship acme release",
+         "milestones": [
+          "M1:done",
+          "M2:pending"
+         ],
+         "nextStep": "stopped",
+         "ownerStop": "P-2"
+        },
+        "guard": {
+         "command": "ukit mission guard \"npm publish\"",
+         "mode": "live-cli",
+         "exit": 1,
+         "ms": 278,
+         "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+        },
+        "dispatch": {
+         "command": "ukit mission dispatch start d-112 \"more work\"",
+         "mode": "live-cli",
+         "exit": 1,
+         "ms": 345,
+         "out": "[UKit] mission: dispatch d-112 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+        }
+       }
+      },
+      "projectVersion": "5.2.83"
+     },
+     "killed": {
+      "exit": -9,
+      "signal": "SIGKILL",
+      "at": {
+       "journal": {
+        "status": "in-progress",
+        "phase": "apply",
+        "operation": {
+         "id": "install-e0142e09-d39b",
+         "kind": "install",
+         "controllerPid": 92575,
+         "pid": 92575
+        }
+       },
+       "afterMs": 2336,
+       "fired": true,
+       "killed": true
+      },
+      "journal": {
+       "schemaVersion": 1,
+       "status": "in-progress",
+       "phase": "apply",
+       "startedAt": "2026-12-24T02:12:40.238Z",
+       "version": "5.2.85",
+       "operation": {
+        "id": "install-e0142e09-d39b",
+        "kind": "install",
+        "controllerPid": 92575,
+        "pid": 92575
+       },
+       "provenance": {
+        "managed": {
+         "source": "package",
+         "name": "@ngockhoale/ukit",
+         "version": "5.2.85"
+        },
+        "host": {
+         "platform": "darwin",
+         "arch": "arm64",
+         "node": "v22.22.1"
+        },
+        "owner": {
+         "source": "project",
+         "kept": [
+          ".gitignore",
+          "docs/PROJECT.md",
+          "PROJECT_IMPORTANT.md",
+          "docs/MEMORY.md",
+          ".ukit/storage/cache/compact-pressure.json",
+          ".claude/settings.local.json"
+         ]
+        }
+       },
+       "planned": [
+        ".ukit/storage/config.json",
+        "CLAUDE.md",
+        "AGENTS.md",
+        "docs/UKIT_INTERNALS.md",
+        ".claude/skills/delivery/SKILL.md",
+        ".claude/skills/testing-quality/memory-safe-tests.md",
+        ".claude/skills/rust/SKILL.md",
+        ".claude/agents/code-reviewer.md",
+        ".claude/ukit/index/publication-intent.mjs",
+        ".claude/ukit/runtime/block-breaker.mjs",
+        ".claude/ukit/runtime/execution-ledger.mjs",
+        ".claude/ukit/runtime/handoff-intent.mjs",
+        ".claude/ukit/runtime/hook-telemetry.mjs",
+        ".claude/ukit/runtime/memory-check.mjs",
+        ".claude/ukit/runtime/memory-lanes.mjs",
+        ".claude/ukit/runtime/memory-policy.mjs",
+        ".claude/ukit/runtime/memory-recall.mjs",
+        ".claude/ukit/runtime/mission/checkpoint.mjs",
+        ".claude/ukit/runtime/mission/classify.mjs",
+        ".claude/ukit/runtime/mission/closure.mjs",
+        ".claude/ukit/runtime/mission/controller.mjs",
+        ".claude/ukit/runtime/mission/decision-scope.mjs",
+        ".claude/ukit/runtime/mission/delay.mjs",
+        ".claude/ukit/runtime/mission/effect-ban.mjs",
+        ".claude/ukit/runtime/mission/evidence.mjs",
+        ".claude/ukit/runtime/mission/goal.mjs",
+        ".claude/ukit/runtime/mission/graph.mjs",
+        ".claude/ukit/runtime/mission/hooks.mjs",
+        ".claude/ukit/runtime/mission/hostproc.mjs",
+        ".claude/ukit/runtime/mission/journal.mjs",
+        ".claude/ukit/runtime/mission/language.mjs",
+        ".claude/ukit/runtime/mission/metrics.mjs",
+        ".claude/ukit/runtime/mission/native-goal.mjs",
+        ".claude/ukit/runtime/mission/plan.mjs",
+        ".claude/ukit/runtime/mission/recall.mjs",
+        ".claude/ukit/runtime/mission/restore.mjs",
+        ".claude/ukit/runtime/mission/review-log.mjs",
+        ".claude/ukit/runtime/mission/roleflow.mjs",
+        ".claude/ukit/runtime/mission/route-fallback.mjs",
+        ".claude/ukit/runtime/mission/schedule.mjs",
+        ".claude/ukit/runtime/mission/store.mjs",
+        ".claude/ukit/runtime/mission/test-selection.mjs",
+        ".claude/ukit/runtime/mission/working.mjs",
+        ".claude/ukit/runtime/mission/worktree-binding.mjs",
+        ".claude/ukit/runtime/omp-task-dispatch-guard.mjs",
+        ".claude/ukit/runtime/output-compression.mjs",
+        ".claude/ukit/runtime/owner-stop-cancel.mjs",
+        ".claude/ukit/runtime/pending-confirmation.mjs",
+        ".claude/ukit/runtime/prompt-injection-cap.mjs",
+        ".claude/ukit/runtime/reinject-context.mjs",
+        ".claude/ukit/runtime/safe-patch-core.mjs",
+        ".claude/ukit/runtime/sensitive-value-scanner.mjs",
+        ".claude/ukit/runtime/shell-watch.mjs",
+        ".claude/ukit/runtime/skill-router-core.mjs",
+        ".claude/ukit/runtime/sol-advisor.mjs",
+        ".claude/ukit/runtime/sol-review.mjs",
+        ".claude/ukit/runtime/stop-coordinator.mjs",
+        ".claude/ukit/runtime/task-watchdog.mjs",
+        ".claude/ukit/runtime/tmp-clean.mjs",
+        ".claude/ukit/index/safe-patch.mjs",
+        ".claude/ukit/index/lib/kit.mjs",
+        ".claude/ukit/index/ci-check.mjs",
+        ".claude/hooks/sol-review-gate.mjs",
+        ".claude/ukit/index/stale-spec-check.mjs",
+        ".claude/ukit/index/pre-edit-backup.mjs",
+        ".claude/ukit/index/post-edit-verify.mjs",
+        ".claude/hooks/block-dangerous.mjs",
+        ".claude/hooks/owner-stop-gate.mjs",
+        ".claude/hooks/project-important-subagent.mjs",
+        ".claude/settings.json",
+        ".claude/hooks/sensitive-data-guard.mjs",
+        ".claude/ukit/index/route-catalog.mjs",
+        ".claude/ukit/index/lib/file-facts.mjs",
+        ".claude/ukit/index/lib/native.mjs",
+        ".claude/ukit/index/lib/index-core.mjs",
+        ".claude/ukit/index/unic-decision.mjs",
+        ".claude/ukit/index/session-history-extractor.mjs",
+        ".claude/ukit/index/route-resolver.mjs",
+        ".claude/hooks/skill-router.sh",
+        ".claude/hooks/handoff-resume.sh",
+        ".claude/hooks/mission-capture.mjs",
+        ".claude/hooks/tmp-clean.mjs",
+        ".claude/hooks/session-episode.sh",
+        ".claude/ukit/index/lib/batch-kit.mjs",
+        ".claude/ukit/index/test-batches-junit.mjs",
+        ".claude/ukit/index/test-batches-playwright.mjs",
+        ".claude/ukit/index/test-batches-adapters.mjs",
+        ".claude/ukit/index/uve-keys.mjs",
+        ".claude/ukit/index/uve.mjs",
+        ".claude/ukit/index/lib/saved-text.mjs",
+        ".claude/ukit/index/test-batches.mjs",
+        ".claude/ukit/index/provision-worktree.mjs",
+        ".claude/ukit/index/worktree-sweep.mjs",
+        ".claude/ukit/index/land-worktree.mjs",
+        ".claude/ukit/index/cleanup-task-worktree.mjs",
+        ".claude/ukit/index/lib/context-cli.mjs",
+        ".claude/ukit/index/uve-candidate.mjs",
+        ".claude/ukit/index/uve-evidence-inputs.mjs",
+        ".claude/ukit/index/lib/impact.mjs",
+        ".claude/ukit/index/uve-graph-store.mjs",
+        ".claude/ukit/index/uve-test-index.mjs",
+        ".claude/ukit/index/uve-preflight.mjs",
+        ".claude/ukit/index/uve-coverage.mjs",
+        ".claude/ukit/index/uve-change.mjs",
+        ".claude/ukit/index/uve-shadow.mjs",
+        ".claude/ukit/index/uve-inflight.mjs",
+        ".claude/ukit/index/uve-rank.mjs",
+        ".claude/ukit/index/uve-semantic.mjs",
+        ".claude/ukit/index/uve-resources.mjs",
+        ".claude/ukit/index/uve-slots.mjs",
+        ".claude/ukit/index/uve-file-access.mjs",
+        ".claude/ukit/index/uve-worker-hygiene.mjs",
+        ".claude/ukit/index/uve-execute.mjs",
+        ".claude/ukit/index/uve-worker-protocol.mjs",
+        ".claude/ukit/index/build-index.mjs",
+        ".claude/ukit/index/refresh-index.mjs",
+        ".claude/ukit/index/query-index.mjs",
+        ".claude/ukit/index/triage.mjs",
+        ".claude/ukit/index/resolve-context.mjs",
+        ".claude/ukit/index/verification-plan.mjs",
+        ".claude/ukit/index/verify-context.mjs",
+        ".claude/ukit/index/edit-graph.mjs",
+        ".claude/ukit/index/playbook-registry.mjs",
+        ".claude/ukit/index/verification-map.mjs",
+        ".claude/ukit/index/cross-check-matrix.mjs",
+        ".claude/ukit/index/review-policy.mjs",
+        ".claude/ukit/index/fix-loop-escalation.mjs",
+        ".claude/ukit/index/decision-accept-route.mjs",
+        ".claude/ukit/index/review-verdict.mjs",
+        ".claude/ukit/index/sidecar-decision.mjs",
+        ".claude/ukit/index/route-task.mjs",
+        ".claude/ukit/index/task-budget-validator.mjs",
+        ".claude/ukit/index/project-intel.mjs",
+        ".claude/ukit/index/source-snapshot.mjs",
+        ".claude/ukit/index/ready-gate.mjs",
+        ".claude/ukit/index/amend-guard.mjs",
+        ".claude/ukit/index/plan-count.mjs",
+        ".omp/hooks/pre/ukit-bridge.js",
+        ".omp/agents/code-reviewer.md"
+       ],
+       "pruned": []
+      },
+      "projectVersion": "5.2.83",
+      "globalVersion": "5.2.85",
+      "cli": "ukit 5.2.85",
+      "parked": []
+     },
+     "reinstalled": null,
+     "rerun": {
+      "command": "ukit update",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 2419,
+      "out": "[UKit] Version before update: 5.2.85\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078360564\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 581ms\n[UKit] Installed version: 5.2.85 (already the latest)\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Note: a previous install/update was interrupted (phase: apply). Resuming safely — owner files are never re-deleted.\n[UKit] Continuing interrupted operation install-e0142e09-d39b.\n[UKit] Pruned 1 old backup file(s) under <W>/interrupted/acmeapply7q/.claude/ukit/.ukit/backups (kept ≤100, ≤30d old).\n[UKit] Project: acmeapply7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=24, update=115, unchanged=382, skip=6 (user files, not overwritten)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: CLAUDE.md, .claude/skills/delivery/SKILL.md, .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).\n[UKit] Updated managed file(s) you had not edited, previous content kept in backups: .ukit/storage/config.json, AGENTS.md, docs/UKIT_INTERNALS.md, .claude/skills/testing-quality/memory-safe-tests.md, .claude/skills/rust/SKILL.md, .claude/agents/code-reviewer.md, .claude/ukit/index/publication-intent.mjs, .claude/ukit/runtime/block-breaker.mjs, .claude/ukit/runtime/execution-ledger.mjs, .claude/ukit/runtime/handoff-intent.mjs, .claude/ukit/runtime/hook-telemetry.mjs, .claude/ukit/runtime/memory-check.mjs (+100 more) — backups under .claude/ukit/.ukit/backups/\n[UKit] Pruned 1 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.\n[UKit] User layer: seeded=0 kept=23 (<W>/interrupted/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/interrupted/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/interrupted/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Support folder: deferred (documents_not_found)\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/interrupted/acmeapply7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+     },
+     "after": {
+      "projectVersion": "5.2.85",
+      "globalVersion": "5.2.85",
+      "journal": "absent",
+      "operation": {
+       "id": "update-733aa5e5-1c1b",
+       "kind": "update",
+       "controllerPid": 93614,
+       "pid": 96702,
+       "resumes": [
+        {
+         "id": "install-e0142e09-d39b",
+         "kind": "install",
+         "controllerPid": 92575,
+         "pid": 92575
+        }
+       ]
+      },
+      "owner": {
+       "files": {
+        "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+        "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+        "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+        ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+        ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+        "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+        "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+       },
+       "settings": {
+        "allow": [
+         "Bash(acme-tool:*)"
+        ],
+        "env": "owner-7788",
+        "customKey": {
+         "keep": "me"
+        }
+       },
+       "claudeMdSection": true,
+       "editedManaged": {
+        "path": ".claude/skills/delivery/SKILL.md",
+        "liveHasOwnerEdit": false,
+        "backupsWithExactOwnerBytes": 1
+       }
+      },
+      "tasks": {
+       "active": {
+        "plan": {
+         "goalId": null,
+         "revision": 1,
+         "objective": "ship acme release",
+         "milestones": [
+          "M1:done",
+          "M2:pending"
+         ],
+         "nextStep": "stopped",
+         "ownerStop": "P-2"
+        },
+        "jobs": [
+         "[UKit] mission: job job-1 running pid=86351 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`",
+         "[UKit] mission: job bg-77 running pid=none liveness=unknown"
+        ],
+        "pidAlive": true
+       },
+       "stopped": {
+        "sameProject": true,
+        "plan": {
+         "goalId": null,
+         "revision": 1,
+         "objective": "ship acme release",
+         "milestones": [
+          "M1:done",
+          "M2:pending"
+         ],
+         "nextStep": "stopped",
+         "ownerStop": "P-2"
+        },
+        "guard": {
+         "command": "ukit mission guard \"npm publish\"",
+         "mode": "live-cli",
+         "exit": 1,
+         "ms": 331,
+         "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+        },
+        "dispatch": {
+         "command": "ukit mission dispatch start d-113 \"more work\"",
+         "mode": "live-cli",
+         "exit": 1,
+         "ms": 385,
+         "out": "[UKit] mission: dispatch d-113 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+        }
+       }
+      },
+      "doctorExit": 0,
+      "differsFromClean": [
+       ".claude/settings.json",
+       ".ukit/storage/cache/compact-pressure.json",
+       ".ukit/storage/config.json",
+       "CLAUDE.md"
+      ]
+     }
+    },
+    "prune": {
+     "before": {
+      "owner": {
+       "files": {
+        "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+        "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+        "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+        ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+        ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+        "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+        "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+       },
+       "settings": {
+        "allow": [
+         "Bash(acme-tool:*)"
+        ],
+        "env": "owner-7788",
+        "customKey": {
+         "keep": "me"
+        }
+       },
+       "claudeMdSection": true,
+       "editedManaged": {
+        "path": ".claude/skills/delivery/SKILL.md",
+        "liveHasOwnerEdit": true,
+        "backupsWithExactOwnerBytes": 0
+       }
+      },
+      "tasks": {
+       "active": {
+        "plan": {
+         "goalId": null,
+         "revision": 1,
+         "objective": "ship acme release",
+         "milestones": [
+          "M1:done",
+          "M2:pending"
+         ],
+         "nextStep": "stopped",
+         "ownerStop": "P-2"
+        },
+        "jobs": [
+         "[UKit] mission: job job-1 running pid=4946 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`",
+         "[UKit] mission: job bg-77 running pid=none liveness=unknown"
+        ],
+        "pidAlive": true
+       },
+       "stopped": {
+        "sameProject": true,
+        "plan": {
+         "goalId": null,
+         "revision": 1,
+         "objective": "ship acme release",
+         "milestones": [
+          "M1:done",
+          "M2:pending"
+         ],
+         "nextStep": "stopped",
+         "ownerStop": "P-2"
+        },
+        "guard": {
+         "command": "ukit mission guard \"npm publish\"",
+         "mode": "live-cli",
+         "exit": 1,
+         "ms": 332,
+         "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+        },
+        "dispatch": {
+         "command": "ukit mission dispatch start d-114 \"more work\"",
+         "mode": "live-cli",
+         "exit": 1,
+         "ms": 349,
+         "out": "[UKit] mission: dispatch d-114 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+        }
+       }
+      },
+      "projectVersion": "5.2.83"
+     },
+     "killed": {
+      "exit": -9,
+      "signal": "SIGKILL",
+      "at": {
+       "journal": {
+        "status": "in-progress",
+        "phase": "prune",
+        "operation": {
+         "id": "install-ff8bd271-9651",
+         "kind": "install",
+         "controllerPid": 9180,
+         "pid": 9180
+        }
+       },
+       "afterMs": 2778,
+       "fired": true,
+       "killed": true
+      },
+      "journal": {
+       "schemaVersion": 1,
+       "status": "in-progress",
+       "phase": "prune",
+       "startedAt": "2026-12-24T02:12:53.654Z",
+       "version": "5.2.85",
+       "operation": {
+        "id": "install-ff8bd271-9651",
+        "kind": "install",
+        "controllerPid": 9180,
+        "pid": 9180
+       },
+       "provenance": {
+        "managed": {
+         "source": "package",
+         "name": "@ngockhoale/ukit",
+         "version": "5.2.85"
+        },
+        "host": {
+         "platform": "darwin",
+         "arch": "arm64",
+         "node": "v22.22.1"
+        },
+        "owner": {
+         "source": "project",
+         "kept": [
+          ".gitignore",
+          "docs/PROJECT.md",
+          "PROJECT_IMPORTANT.md",
+          "docs/MEMORY.md",
+          ".ukit/storage/cache/compact-pressure.json",
+          ".claude/settings.local.json"
+         ]
+        }
+       },
+       "planned": [
+        ".ukit/storage/config.json",
+        "CLAUDE.md",
+        "AGENTS.md",
+        "docs/UKIT_INTERNALS.md",
+        ".claude/skills/delivery/SKILL.md",
+        ".claude/skills/testing-quality/memory-safe-tests.md",
+        ".claude/skills/rust/SKILL.md",
+        ".claude/agents/code-reviewer.md",
+        ".claude/ukit/index/publication-intent.mjs",
+        ".claude/ukit/runtime/block-breaker.mjs",
+        ".claude/ukit/runtime/execution-ledger.mjs",
+        ".claude/ukit/runtime/handoff-intent.mjs",
+        ".claude/ukit/runtime/hook-telemetry.mjs",
+        ".claude/ukit/runtime/memory-check.mjs",
+        ".claude/ukit/runtime/memory-lanes.mjs",
+        ".claude/ukit/runtime/memory-policy.mjs",
+        ".claude/ukit/runtime/memory-recall.mjs",
+        ".claude/ukit/runtime/mission/checkpoint.mjs",
+        ".claude/ukit/runtime/mission/classify.mjs",
+        ".claude/ukit/runtime/mission/closure.mjs",
+        ".claude/ukit/runtime/mission/controller.mjs",
+        ".claude/ukit/runtime/mission/decision-scope.mjs",
+        ".claude/ukit/runtime/mission/delay.mjs",
+        ".claude/ukit/runtime/mission/effect-ban.mjs",
+        ".claude/ukit/runtime/mission/evidence.mjs",
+        ".claude/ukit/runtime/mission/goal.mjs",
+        ".claude/ukit/runtime/mission/graph.mjs",
+        ".claude/ukit/runtime/mission/hooks.mjs",
+        ".claude/ukit/runtime/mission/hostproc.mjs",
+        ".claude/ukit/runtime/mission/journal.mjs",
+        ".claude/ukit/runtime/mission/language.mjs",
+        ".claude/ukit/runtime/mission/metrics.mjs",
+        ".claude/ukit/runtime/mission/native-goal.mjs",
+        ".claude/ukit/runtime/mission/plan.mjs",
+        ".claude/ukit/runtime/mission/recall.mjs",
+        ".claude/ukit/runtime/mission/restore.mjs",
+        ".claude/ukit/runtime/mission/review-log.mjs",
+        ".claude/ukit/runtime/mission/roleflow.mjs",
+        ".claude/ukit/runtime/mission/route-fallback.mjs",
+        ".claude/ukit/runtime/mission/schedule.mjs",
+        ".claude/ukit/runtime/mission/store.mjs",
+        ".claude/ukit/runtime/mission/test-selection.mjs",
+        ".claude/ukit/runtime/mission/working.mjs",
+        ".claude/ukit/runtime/mission/worktree-binding.mjs",
+        ".claude/ukit/runtime/omp-task-dispatch-guard.mjs",
+        ".claude/ukit/runtime/output-compression.mjs",
+        ".claude/ukit/runtime/owner-stop-cancel.mjs",
+        ".claude/ukit/runtime/pending-confirmation.mjs",
+        ".claude/ukit/runtime/prompt-injection-cap.mjs",
+        ".claude/ukit/runtime/reinject-context.mjs",
+        ".claude/ukit/runtime/safe-patch-core.mjs",
+        ".claude/ukit/runtime/sensitive-value-scanner.mjs",
+        ".claude/ukit/runtime/shell-watch.mjs",
+        ".claude/ukit/runtime/skill-router-core.mjs",
+        ".claude/ukit/runtime/sol-advisor.mjs",
+        ".claude/ukit/runtime/sol-review.mjs",
+        ".claude/ukit/runtime/stop-coordinator.mjs",
+        ".claude/ukit/runtime/task-watchdog.mjs",
+        ".claude/ukit/runtime/tmp-clean.mjs",
+        ".claude/ukit/index/safe-patch.mjs",
+        ".claude/ukit/index/lib/kit.mjs",
+        ".claude/ukit/index/ci-check.mjs",
+        ".claude/hooks/sol-review-gate.mjs",
+        ".claude/ukit/index/stale-spec-check.mjs",
+        ".claude/ukit/index/pre-edit-backup.mjs",
+        ".claude/ukit/index/post-edit-verify.mjs",
+        ".claude/hooks/block-dangerous.mjs",
+        ".claude/hooks/owner-stop-gate.mjs",
+        ".claude/hooks/project-important-subagent.mjs",
+        ".claude/settings.json",
+        ".claude/hooks/sensitive-data-guard.mjs",
+        ".claude/ukit/index/route-catalog.mjs",
+        ".claude/ukit/index/lib/file-facts.mjs",
+        ".claude/ukit/index/lib/native.mjs",
+        ".claude/ukit/index/lib/index-core.mjs",
+        ".claude/ukit/index/unic-decision.mjs",
+        ".claude/ukit/index/session-history-extractor.mjs",
+        ".claude/ukit/index/route-resolver.mjs",
+        ".claude/hooks/skill-router.sh",
+        ".claude/hooks/handoff-resume.sh",
+        ".claude/hooks/mission-capture.mjs",
+        ".claude/hooks/tmp-clean.mjs",
+        ".claude/hooks/session-episode.sh",
+        ".claude/ukit/index/lib/batch-kit.mjs",
+        ".claude/ukit/index/test-batches-junit.mjs",
+        ".claude/ukit/index/test-batches-playwright.mjs",
+        ".claude/ukit/index/test-batches-adapters.mjs",
+        ".claude/ukit/index/uve-keys.mjs",
+        ".claude/ukit/index/uve.mjs",
+        ".claude/ukit/index/lib/saved-text.mjs",
+        ".claude/ukit/index/test-batches.mjs",
+        ".claude/ukit/index/provision-worktree.mjs",
+        ".claude/ukit/index/worktree-sweep.mjs",
+        ".claude/ukit/index/land-worktree.mjs",
+        ".claude/ukit/index/cleanup-task-worktree.mjs",
+        ".claude/ukit/index/lib/context-cli.mjs",
+        ".claude/ukit/index/uve-candidate.mjs",
+        ".claude/ukit/index/uve-evidence-inputs.mjs",
+        ".claude/ukit/index/lib/impact.mjs",
+        ".claude/ukit/index/uve-graph-store.mjs",
+        ".claude/ukit/index/uve-test-index.mjs",
+        ".claude/ukit/index/uve-preflight.mjs",
+        ".claude/ukit/index/uve-coverage.mjs",
+        ".claude/ukit/index/uve-change.mjs",
+        ".claude/ukit/index/uve-shadow.mjs",
+        ".claude/ukit/index/uve-inflight.mjs",
+        ".claude/ukit/index/uve-rank.mjs",
+        ".claude/ukit/index/uve-semantic.mjs",
+        ".claude/ukit/index/uve-resources.mjs",
+        ".claude/ukit/index/uve-slots.mjs",
+        ".claude/ukit/index/uve-file-access.mjs",
+        ".claude/ukit/index/uve-worker-hygiene.mjs",
+        ".claude/ukit/index/uve-execute.mjs",
+        ".claude/ukit/index/uve-worker-protocol.mjs",
+        ".claude/ukit/index/build-index.mjs",
+        ".claude/ukit/index/refresh-index.mjs",
+        ".claude/ukit/index/query-index.mjs",
+        ".claude/ukit/index/triage.mjs",
+        ".claude/ukit/index/resolve-context.mjs",
+        ".claude/ukit/index/verification-plan.mjs",
+        ".claude/ukit/index/verify-context.mjs",
+        ".claude/ukit/index/edit-graph.mjs",
+        ".claude/ukit/index/playbook-registry.mjs",
+        ".claude/ukit/index/verification-map.mjs",
+        ".claude/ukit/index/cross-check-matrix.mjs",
+        ".claude/ukit/index/review-policy.mjs",
+        ".claude/ukit/index/fix-loop-escalation.mjs",
+        ".claude/ukit/index/decision-accept-route.mjs",
+        ".claude/ukit/index/review-verdict.mjs",
+        ".claude/ukit/index/sidecar-decision.mjs",
+        ".claude/ukit/index/route-task.mjs",
+        ".claude/ukit/index/task-budget-validator.mjs",
+        ".claude/ukit/index/project-intel.mjs",
+        ".claude/ukit/index/source-snapshot.mjs",
+        ".claude/ukit/index/ready-gate.mjs",
+        ".claude/ukit/index/amend-guard.mjs",
+        ".claude/ukit/index/plan-count.mjs",
+        ".omp/hooks/pre/ukit-bridge.js",
+        ".omp/agents/code-reviewer.md"
+       ],
+       "pruned": []
+      },
+      "projectVersion": "5.2.83",
+      "globalVersion": "5.2.85",
+      "cli": "ukit 5.2.85",
+      "parked": []
+     },
+     "reinstalled": null,
+     "rerun": {
+      "command": "ukit update",
+      "mode": "live-cli",
+      "exit": 0,
+      "ms": 3071,
+      "out": "[UKit] Version before update: 5.2.85\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078374502\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 701ms\n[UKit] Installed version: 5.2.85 (already the latest)\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Note: a previous install/update was interrupted (phase: prune). Resuming safely — owner files are never re-deleted.\n[UKit] Continuing interrupted operation install-ff8bd271-9651.\n[UKit] Pruned 13 old backup file(s) under <W>/interrupted/acmeprune7q/.claude/ukit/.ukit/backups (kept ≤100, ≤30d old).\n[UKit] Project: acmeprune7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=521, skip=6)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: CLAUDE.md, .claude/skills/delivery/SKILL.md, .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).\n[UKit] Pruned 1 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.\n[UKit] User layer: seeded=0 kept=23 (<W>/interrupted/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/interrupted/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/interrupted/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Support folder: deferred (documents_not_found)\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/interrupted/acmeprune7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+     },
+     "after": {
+      "projectVersion": "5.2.85",
+      "globalVersion": "5.2.85",
+      "journal": "absent",
+      "operation": {
+       "id": "update-c5d5f778-4546",
+       "kind": "update",
+       "controllerPid": 9525,
+       "pid": 11240,
+       "resumes": [
+        {
+         "id": "install-ff8bd271-9651",
+         "kind": "install",
+         "controllerPid": 9180,
+         "pid": 9180
+        }
+       ]
+      },
+      "owner": {
+       "files": {
+        "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+        "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+        "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+        ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+        ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+        "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+        "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+       },
+       "settings": {
+        "allow": [
+         "Bash(acme-tool:*)"
+        ],
+        "env": "owner-7788",
+        "customKey": {
+         "keep": "me"
+        }
+       },
+       "claudeMdSection": true,
+       "editedManaged": {
+        "path": ".claude/skills/delivery/SKILL.md",
+        "liveHasOwnerEdit": false,
+        "backupsWithExactOwnerBytes": 1
+       }
+      },
+      "tasks": {
+       "active": {
+        "plan": {
+         "goalId": null,
+         "revision": 1,
+         "objective": "ship acme release",
+         "milestones": [
+          "M1:done",
+          "M2:pending"
+         ],
+         "nextStep": "stopped",
+         "ownerStop": "P-2"
+        },
+        "jobs": [
+         "[UKit] mission: job job-1 running pid=4946 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`",
+         "[UKit] mission: job bg-77 running pid=none liveness=unknown"
+        ],
+        "pidAlive": true
+       },
+       "stopped": {
+        "sameProject": true,
+        "plan": {
+         "goalId": null,
+         "revision": 1,
+         "objective": "ship acme release",
+         "milestones": [
+          "M1:done",
+          "M2:pending"
+         ],
+         "nextStep": "stopped",
+         "ownerStop": "P-2"
+        },
+        "guard": {
+         "command": "ukit mission guard \"npm publish\"",
+         "mode": "live-cli",
+         "exit": 1,
+         "ms": 313,
+         "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+        },
+        "dispatch": {
+         "command": "ukit mission dispatch start d-115 \"more work\"",
+         "mode": "live-cli",
+         "exit": 1,
+         "ms": 519,
+         "out": "[UKit] mission: dispatch d-115 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+        }
+       }
+      },
+      "doctorExit": 0,
+      "differsFromClean": [
+       ".claude/settings.json",
+       ".ukit/storage/cache/compact-pressure.json",
+       ".ukit/storage/config.json",
+       "CLAUDE.md"
+      ]
+     }
+    }
+   },
+   "parkedCopy": {
+    "name": ".ukit-TKds1j3V",
+    "sameNameAsObserved": true,
+    "npmAlone": {
+     "exit": 190,
+     "out": "npm error code ENOTEMPTY\nnpm error syscall rename\nnpm error path <W>/interrupted/prefix/lib/node_modules/@ngockhoale/ukit\nnpm error dest <W>/interrupted/prefix/lib/node_modules/@...[+520]"
+    },
+    "update": {
+     "command": "ukit update",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 4837,
+     "out": "[UKit] Version before update: 5.2.85\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078384206\n[UKit] Running: npm install -g @ngockhoale/ukit\nnpm error code ENOTEMPTY\nnpm error syscall rename\nnpm error path <W>/interrupted/prefix/lib/node_modules/@ngockhoale/ukit\nnpm error dest <W>/interrupted/prefix/lib/node_modules/@ngockhoale/.ukit-TKds1j3V\nnpm error errno -66\nnpm error ENOTEMPTY: directory not empty, rename '<W>/interrupted/prefix/lib/node_modules/@ngockhoale/ukit' -> '<W>/interrupted/prefix/lib/node_modules/@ngockhoale/.ukit-TKds1j3V'\nnpm error A complete log of this run can be found in: <W>/npm-cache/_logs/2026-12-24T02_13_05_149Z-debug-0.log\n[UKit] Removed the copy an interrupted npm left behind (.ukit-TKds1j3V); retrying once.\n\nchanged 2 packages in 953ms\n[UKit] Installed version: 5.2.85 (already the latest)\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Pruned 14 old backup file(s) under <W>/interrupted/acmenpm7q/.claude/ukit/.ukit/backups (kept ≤100, ≤30d old).\n[UKit] Project: acmenpm7q\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=521, skip=6)\n[UKit] User layer: seeded=0 kept=23 (<W>/interrupted/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/interrupted/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/interrupted/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Support folder: deferred (documents_not_found)\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/interrupted/acmenpm7q/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+    },
+    "left": [],
+    "unrelatedKept": true,
+    "globalVersion": "5.2.85",
+    "projectVersion": "5.2.85"
+   }
+  },
+  "failed": {
+   "predecessor": "5.2.83",
+   "fault": "an owner directory sits at the install journal path; removed (and an unreadable journal left in its place) before the retry",
+   "memorySeed": 0,
+   "before": {
+    "owner": {
+     "files": {
+      "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+      "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+      "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+      ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+      ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+      "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+      "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+     },
+     "settings": {
+      "allow": [
+       "Bash(acme-tool:*)"
+      ],
+      "env": "owner-7788",
+      "customKey": {
+       "keep": "me"
+      }
+     },
+     "claudeMdSection": true,
+     "editedManaged": {
+      "path": ".claude/skills/delivery/SKILL.md",
+      "liveHasOwnerEdit": true,
+      "backupsWithExactOwnerBytes": 0
+     }
+    },
+    "tasks": {
+     "active": {
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "jobs": [
+       "[UKit] mission: job job-1 running pid=24808 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`",
+       "[UKit] mission: job bg-77 running pid=none liveness=unknown"
+      ],
+      "pidAlive": true
+     },
+     "stopped": {
+      "sameProject": true,
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "guard": {
+       "command": "ukit mission guard \"npm publish\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 460,
+       "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+      },
+      "dispatch": {
+       "command": "ukit mission dispatch start d-116 \"more work\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 395,
+       "out": "[UKit] mission: dispatch d-116 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+      }
+     }
+    },
+    "projectVersion": "5.2.83",
+    "globalVersion": "5.2.83"
+   },
+   "update": {
+    "command": "ukit update",
+    "mode": "live-cli",
+    "exit": 1,
+    "ms": 7977,
+    "out": "[UKit] Version before update: 5.2.83\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078398439\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 1s\n[UKit] Updated: 5.2.83 -> 5.2.85\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Note: a previous install/update was interrupted (phase: unknown). Resuming safely — owner files are never re-deleted.\n[UKit] Cannot write file <W>/failed/app/.claude/ukit/.ukit/install.journal.json because a directory already exists there. Remove or rename the directory and try again.\n[UKit] CLI upgraded, but the project refresh did not finish (install-exited-1).\n[UKit] PROJECT files restored from the snapshot and verified (479 files).\n[UKit] Rolling the GLOBAL package back: npm install -g @ngockhoale/ukit@5.2.83\n\nchanged 2 packages in 1s\n[UKit] Global CLI rolled back to 5.2.83; project files restored. Nothing is half-updated.\n"
+   },
+   "after": {
+    "changed": [],
+    "owner": {
+     "files": {
+      "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+      "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+      "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+      ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+      ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+      "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+      "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+     },
+     "settings": {
+      "allow": [
+       "Bash(acme-tool:*)"
+      ],
+      "env": "owner-7788",
+      "customKey": {
+       "keep": "me"
+      }
+     },
+     "claudeMdSection": true,
+     "editedManaged": {
+      "path": ".claude/skills/delivery/SKILL.md",
+      "liveHasOwnerEdit": true,
+      "backupsWithExactOwnerBytes": 0
+     }
+    },
+    "tasks": {
+     "active": {
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "jobs": [
+       "[UKit] mission: job job-1 running pid=24808 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`",
+       "[UKit] mission: job bg-77 running pid=none liveness=unknown"
+      ],
+      "pidAlive": true
+     },
+     "stopped": {
+      "sameProject": true,
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "guard": {
+       "command": "ukit mission guard \"npm publish\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 798,
+       "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+      },
+      "dispatch": {
+       "command": "ukit mission dispatch start d-117 \"more work\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 719,
+       "out": "[UKit] mission: dispatch d-117 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+      }
+     }
+    },
+    "projectVersion": "5.2.83",
+    "globalVersion": "5.2.83"
+   },
+   "retry": {
+    "command": "ukit update",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 3763,
+    "out": "[UKit] Version before update: 5.2.83\n[UKit] Project snapshot saved: .claude/ukit/.ukit/update-snapshots/1798078408945\n[UKit] Running: npm install -g @ngockhoale/ukit\n\nchanged 2 packages in 917ms\n[UKit] Updated: 5.2.83 -> 5.2.85\n[UKit] Warning: no local tarball integrity recorded by npm — only name/version were verified\n[UKit] Refreshing this project: ukit install\n[UKit] Note: a previous install/update was interrupted (phase: unknown). Resuming safely — owner files are never re-deleted.\n[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=24, update=115, unchanged=382, skip=6 (user files, not overwritten)\n[UKit] Replaced managed file(s) you edited, previous content kept in backups: CLAUDE.md, .claude/skills/delivery/SKILL.md, .claude/settings.json — backups under .claude/ukit/.ukit/backups/ (restore by copying the .bak back).\n[UKit] Updated managed file(s) you had not edited, previous content kept in backups: .ukit/storage/config.json, AGENTS.md, docs/UKIT_INTERNALS.md, .claude/skills/testing-quality/memory-safe-tests.md, .claude/skills/rust/SKILL.md, .claude/agents/code-reviewer.md, .claude/ukit/index/publication-intent.mjs, .claude/ukit/runtime/block-breaker.mjs, .claude/ukit/runtime/execution-ledger.mjs, .claude/ukit/runtime/handoff-intent.mjs, .claude/ukit/runtime/hook-telemetry.mjs, .claude/ukit/runtime/memory-check.mjs (+100 more) — backups under .claude/ukit/.ukit/backups/\n[UKit] Pruned 1 obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.\n[UKit] User layer: seeded=0 kept=23 (<W>/failed/home/<user>\n[UKit] Codex advisor: skill updated at <W>/failed/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/failed/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] Support folder: deferred (documents_not_found)\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/failed/app/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Update complete — UKit 5.2.85 installed and project refreshed.\n"
+   },
+   "final": {
+    "projectVersion": "5.2.85",
+    "globalVersion": "5.2.85",
+    "journal": "absent",
+    "owner": {
+     "files": {
+      "docs/PROJECT.md": "46b924603cae675a7cea485cc194bab50223ad70707b4c81e57322996f119d6e",
+      "notes/owner.txt": "760356c861f2d19e516b9aefa210131953e00e0b5f22f1b2d715e8c3d8122e9b",
+      "PROJECT_IMPORTANT.md": "1a5d6e0d86c1b75ca0f55fe707252970c73000ed45f475c271f5e4be0ca8a0ef",
+      ".claude/settings.local.json": "03a664415182ae0f5fba400f4812473f588f4bfe59607fdf3e8b894e424fe4d4",
+      ".claude/skills/acme-release-notes/SKILL.md": "cc14a508efcd623fb1078c5a2f27d752355d74fe451208861e442c2fbae6cd9c",
+      "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+      "owner-private.log": "b39b450e0b3da54935b9aa7cc96565355f54a49316e2909b4b936bfaf9dbafd9"
+     },
+     "settings": {
+      "allow": [
+       "Bash(acme-tool:*)"
+      ],
+      "env": "owner-7788",
+      "customKey": {
+       "keep": "me"
+      }
+     },
+     "claudeMdSection": true,
+     "editedManaged": {
+      "path": ".claude/skills/delivery/SKILL.md",
+      "liveHasOwnerEdit": false,
+      "backupsWithExactOwnerBytes": 1
+     }
+    },
+    "doctorExit": 0,
+    "tasks": {
+     "active": {
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "jobs": [
+       "[UKit] mission: job job-1 running pid=24808 liveness=alive STILL ALIVE after owner STOP - kill it, then `job end <id> killed`",
+       "[UKit] mission: job bg-77 running pid=none liveness=unknown"
+      ],
+      "pidAlive": true
+     },
+     "stopped": {
+      "sameProject": true,
+      "plan": {
+       "goalId": null,
+       "revision": 1,
+       "objective": "ship acme release",
+       "milestones": [
+        "M1:done",
+        "M2:pending"
+       ],
+       "nextStep": "stopped",
+       "ownerStop": "P-2"
+      },
+      "guard": {
+       "command": "ukit mission guard \"npm publish\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 524,
+       "out": "[UKit] mission guard: REFUSED - owner STOP is in effect; no commit/push/tag/publish until the owner explicitly resumes. Do not run it.\n"
+      },
+      "dispatch": {
+       "command": "ukit mission dispatch start d-118 \"more work\"",
+       "mode": "live-cli",
+       "exit": 1,
+       "ms": 727,
+       "out": "[UKit] mission: dispatch d-118 REFUSED - Owner STOP is in effect for this task: no new subagent may start until the owner sends a new request. Do not retry; report the stop and wait. Do not spawn it.\n"
+      }
+     }
+    },
+    "recall": {
+     "command": "ukit memory recall \"round acme invoices\"",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 372,
+     "out": "## Previous Context\n- project_rule=Acme invoices always round half-even to two decimals\n"
+    }
+   }
+  },
+  "native": {
+   "key": "darwin-arm64",
+   "packaged": {
+    "darwin-arm64": {
+     "ukit-native": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57"
+    },
+    "darwin-x64": {
+     "ukit-native": "a8b3f8821c58c47d9fbce59f09fe7f1e72a7fd54416c7d9c1018980a7849b50c"
+    },
+    "linux-arm64-gnu": {
+     "ukit-native": "48e099adbd9af42da7e20cb1ae66eeef02749f98aec83a5311bcdeec1af84f90"
+    },
+    "linux-arm64-musl": {
+     "ukit-native": "e1f9bdf8278ca5dd4d9cc53cb67c5285fd06d76a08f279b4d2f567cc03c9fd6f"
+    },
+    "linux-x64-gnu": {
+     "ukit-native": "da2dc0aff1477b0b6a18e8540194c1982c2ff7851b2c2e4e9225bcd966e4981c"
+    },
+    "linux-x64-musl": {
+     "ukit-native": "f4b542acfdbedee06cb11a8d243550626b0d358759c607752e607d60afc46a20"
+    },
+    "win32-arm64": {
+     "ukit-native.exe": "862dc07357b80e29e9f903412dd6ccff2755c33e96df5de129bf554ca01c12c4"
+    },
+    "win32-x64": {
+     "ukit-native.exe": "06de6deadae32cdb490e92f95c56dce482009097850938ef62701d0a31872783"
+    }
+   },
+   "packagedManifest": {
+    "protocol": 1,
+    "version": "5.2.85",
+    "targets": {
+     "darwin-arm64": {
+      "sha256": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+      "size": 1232352,
+      "triple": "aarch64-apple-darwin"
+     },
+     "darwin-x64": {
+      "sha256": "a8b3f8821c58c47d9fbce59f09fe7f1e72a7fd54416c7d9c1018980a7849b50c",
+      "size": 1407208,
+      "triple": "x86_64-apple-darwin"
+     },
+     "linux-x64-gnu": {
+      "sha256": "da2dc0aff1477b0b6a18e8540194c1982c2ff7851b2c2e4e9225bcd966e4981c",
+      "size": 1542560,
+      "triple": "x86_64-unknown-linux-gnu"
+     },
+     "linux-arm64-gnu": {
+      "sha256": "48e099adbd9af42da7e20cb1ae66eeef02749f98aec83a5311bcdeec1af84f90",
+      "size": 1293096,
+      "triple": "aarch64-unknown-linux-gnu"
+     },
+     "linux-x64-musl": {
+      "sha256": "f4b542acfdbedee06cb11a8d243550626b0d358759c607752e607d60afc46a20",
+      "size": 1561912,
+      "triple": "x86_64-unknown-linux-musl"
+     },
+     "linux-arm64-musl": {
+      "sha256": "e1f9bdf8278ca5dd4d9cc53cb67c5285fd06d76a08f279b4d2f567cc03c9fd6f",
+      "size": 1318368,
+      "triple": "aarch64-unknown-linux-musl"
+     },
+     "win32-x64": {
+      "sha256": "06de6deadae32cdb490e92f95c56dce482009097850938ef62701d0a31872783",
+      "size": 1341952,
+      "triple": "x86_64-pc-windows-msvc"
+     },
+     "win32-arm64": {
+      "sha256": "862dc07357b80e29e9f903412dd6ccff2755c33e96df5de129bf554ca01c12c4",
+      "size": 1143296,
+      "triple": "aarch64-pc-windows-msvc"
+     }
+    }
+   },
+   "sourceHash": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a",
+   "selected": {
+    "exit": 0,
+    "capabilities": [
+     "discover",
+     "hash",
+     "grep",
+     "strip",
+     "impact",
+     "schedule",
+     "select",
+     "judge",
+     "execute",
+     "mentions",
+     "closure"
+    ],
+    "status": {
+     "op": "handshake",
+     "backend": "native",
+     "source": "installed",
+     "ms": 114
+    },
+    "resolved": {
+     "ok": true,
+     "bin": "<W>/native/app/.claude/ukit/native/ukit-native",
+     "source": "installed",
+     "version": "5.2.85"
+    },
+    "hash": {
+     "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a"
+    },
+    "binary": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+    "manifest": {
+     "protocol": 1,
+     "platform": "darwin-arm64",
+     "target": "darwin-arm64",
+     "sha256": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+     "size": 1232352,
+     "version": "5.2.85",
+     "source": "ukit-prebuilds"
+    }
+   },
+   "query": {
+    "command": "query-index.mjs add",
+    "mode": "live-cli",
+    "exit": 0,
+    "ms": 164,
+    "out": "[ukit:index:query] no matches\nsource: text-search (not an index entry)\n1. a.js:1 needs-confirmation: true\n2. docs/CODE_MAP.md:15 needs-confirmation: true\n3. docs/MEMORY.md:30 needs-confirmation: true\n4. docs/PROMPT_CACHING.md:45 needs-confirmation: true\n5. docs/memory/testing.md:5 needs-confirmation: true\n"
+   },
+   "corruptedInstalled": {
+    "exit": 0,
+    "capabilities": [],
+    "status": null,
+    "resolved": {
+     "ok": false,
+     "reason": "checksum-mismatch"
+    },
+    "hash": null,
+    "binary": "276052c9f443e33fa780643570c148c25a8eff686bb111ba26e17457090c741a",
+    "manifest": {
+     "protocol": 1,
+     "platform": "darwin-arm64",
+     "target": "darwin-arm64",
+     "sha256": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+     "size": 1232352,
+     "version": "5.2.85",
+     "source": "ukit-prebuilds"
+    },
+    "tamperedRan": false,
+    "query": {
+     "command": "query-index.mjs add",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 164,
+     "out": "[ukit:index:query] no matches\nsource: text-search (not an index entry)\n1. a.js:1 needs-confirmation: true\n2. docs/CODE_MAP.md:15 needs-confirmation: true\n3. docs/MEMORY.md:30 needs-confirmation: true\n4. docs/PROMPT_CACHING.md:45 needs-confirmation: true\n5. docs/memory/testing.md:5 needs-confirmation: true\n"
+    },
+    "doctor": {
+     "command": "ukit doctor",
+     "mode": "live-cli",
+     "exit": 1,
+     "ms": 1403,
+     "out": "[UKit] Doctor report\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗\n[UKit] Providers: unic=✓, all=✓\n[UKit] Checks:\n[UKit]   ✓  Manifest loaded\n[UKit]   ✓  Templates directory\n[UKit]   ✓  UKit state directory\n[UKit]   ✓  .ukit/\n[UKit]   ✓  .ukit/README.md\n[UKit]   ✓  .ukit/storage/config.json\n[UKit]   ✓  Runtime config valid\n[UKit]   ✓  .ukit/storage/cache/prompt-cache.json\n[UKit]   ✓  .ukit/storage/cache/compact-history.json\n[UKit]   ✓  .ukit/storage/cache/compact-pressure.json\n[UKit]   ✓  .ukit/storage/cache/output-history.json\n[UKit]   ✓  .ukit/storage/memory/user.json\n[UKit]   ✓  .ukit/storage/memory/projects/\n[UKit]   ✓  .ukit/storage/memory/sessions/\n[UKit]   ✓  docs/PROJECT.md\n[UKit]   ✓  docs/MEMORY.md\n[UKit]   ✓  docs/AI_HANDOFF/\n[UKit]   ✓  docs/WORKLOG.md\n[UKit]   ✓  docs/WORKLOG.md under budget (21/600 lines)\n[UKit]   ✓  .codex/README.md\n[UKit]   ✓  .codex/settings.json\n[UKit]   ✓  .codex/settings.local.json\n[UKit]   ✓  All providers configured\n[UKit] User layer: present (<W>/native/home/<user> | config: ok | playbooks: 19 | memory records: 0\n[UKit] Flight recorder: stage: default | seams: recorder=default analytics=default projector=default evaluation=default\n[UKit]   segments: active=0 sealed=0 bytes=0\n[UKit]   queue: depth=unknown dropped=unknown\n[UKit]   last_projection: unknown\n[UKit]   crashes: 0\n[UKit] Project rules checks:\n[UKit]   ✓  Install record .claude/ukit/.ukit/install.json (which files UKit owns)\n[UKit]   ✓  PROJECT_IMPORTANT.md exists\n[UKit]   ✓  PROJECT_IMPORTANT.md is a regular non-symlink file\n[UKit]   ✓  PROJECT_IMPORTANT.md is readable\n[UKit]   ✓  PROJECT_IMPORTANT.md is valid UTF-8\n[UKit]   ✓  PROJECT_IMPORTANT.md free of unsupported control characters\n[UKit]   ✓  PROJECT_IMPORTANT.md is not empty\n[UKit]   ✓  PROJECT_IMPORTANT.md within 6,000 code points\n[UKit]   ✓  PROJECT_IMPORTANT.md free of unallowlisted secrets\n[UKit]   ✓  Runtime module .claude/ukit/runtime/project-important.mjs\n[UKit]   ✓  Hook wrapper .claude/hooks/project-important.sh installed and executable\n[UKit]   ✓  Claude settings SessionStart order (project-important.sh first)\n[UKit]   ✗  Native binary matches its recorded digest (checksum-mismatch: it is not used, the JavaScript fallback runs)\n[UKit]   ✓  omp bridge session_start order (project-important.sh first)\n[UKit]   ✓  Codex fallback present (AGENTS.md owner-instructions section)\n[UKit] Unattended-mode checks:\n[UKit]   ✓  runtime config.json parses\n[UKit]      detail: parsed\n[UKit]   ✓  `permissionMode` declared\n[UKit]   ✓  effective approvalMode is `yolo`\n[UKit]      detail: value: yolo (source: omp config get)\n[UKit]   ✓  eval/bash policy matches compiled posture\n[UKit]      detail: eval expected deny (allowUnsafeEval=false), got deny\n[UKit]   ✓  zero `prompt` policies\n[UKit]      detail: 0 prompt/ask policy(ies)\n[UKit]   ✓  project override active\n[UKit]   ✓  completion loop guidance installed\n[UKit]   ✓  safety guard enabled\n[UKit]      detail: guard state: enabled\n[UKit] Permission report:\n[UKit]   declared: unattended → effective: unattended (allowUnsafeEval=false)\n[UKit]   claude: enforced | prompts=0 | deny=18 (missing 0) | eval=deny\n[UKit]   omp: enforced | prompts=0 | deny=15 (missing 0) | eval=deny\n[UKit]   codex: report-only | prompts=0 | deny=0 (missing 15) | eval=deny\n[UKit]   ✓  runtime config.json parses\n[UKit]      detail: parsed\n[UKit]   ✓  permission mode declared and valid\n[UKit]      detail: declared: unattended → effective: unattended\n[UKit]   ✓  no prompts reachable under unattended mode\n[UKit]      detail: 0 reachable prompt/ask entr(ies)\n[UKit]   ✓  omp approvalMode pinned under unattended\n[UKit]      detail: tools.approvalMode=yolo (required: yolo)\n[UKit]   ✓  preserved omp bash.patterns audit\n[UKit]      detail: no non-canonical bash.patterns entries preserved\n[UKit]   ✓  deny coverage vs canonical set\n[UKit]      detail: all canonical deny entries present\n[UKit]   ✓  claude settings.json parses\n[UKit]      detail: parsed\n[UKit]   ✓  eval posture matches allowUnsafeEval\n[UKit]      detail: knob=false → expected deny, surface eval=deny\n[UKit]   ✓  no unresolved {{token}} in rendered artifacts\n[UKit]      detail: no {{...}} literals in managed artifacts\n[UKit]   ✓  no drift vs compiled policy\n[UKit]      detail: surfaces consistent with compiled policy\n[UKit] Hook-chain checks:\n[UKit]   ✓  hook-chain health (info)\n[UKit]      detail: no telemetry — no hook-chain-runner rows in .ukit/storage/cache/hook-latency/ (unknown, not failure)\n[UKit] Codex surface checks (advisory — never affects exit code):\n[UKit]   ✓  .codex/README.md\n[UKit]   ✓  .codex/settings.json\n[UKit]   ✓  .codex/settings.local.json\n[UKit]   ✓  .codex/agents: resolves (7 .md)\n[UKit]   ✓  .codex/ukit: resolves (0 .md)\n[UKit]   -  codex.subagents capability: observed — c84 probe: .codex/agents symlink ships and resolves to the 6 .claude/agents de...[+1254]"
+    }
+   },
+   "repaired": {
+    "install": {
+     "command": "ukit install",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 877,
+     "out": "[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=526, skip=1)\n[UKit] User layer: seeded=0 kept=23 (<W>/native/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/native/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/native/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/native/app/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit]...[+707]"
+    },
+    "exit": 0,
+    "capabilities": [
+     "discover",
+     "hash",
+     "grep",
+     "strip",
+     "impact",
+     "schedule",
+     "select",
+     "judge",
+     "execute",
+     "mentions",
+     "closure"
+    ],
+    "status": {
+     "op": "handshake",
+     "backend": "native",
+     "source": "installed",
+     "ms": 119
+    },
+    "resolved": {
+     "ok": true,
+     "bin": "<W>/native/app/.claude/ukit/native/ukit-native",
+     "source": "installed",
+     "version": "5.2.85"
+    },
+    "hash": {
+     "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a"
+    },
+    "binary": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+    "manifest": {
+     "protocol": 1,
+     "platform": "darwin-arm64",
+     "target": "darwin-arm64",
+     "sha256": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+     "size": 1232352,
+     "version": "5.2.85",
+     "source": "ukit-prebuilds"
+    },
+    "sameAsBefore": true
+   },
+   "corruptedPackage": {
+    "install": {
+     "command": "ukit install",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 1123,
+     "out": "[UKit] native backend: skipped (checksum-mismatch, darwin-arm64); JavaScript fallback in use.\n[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=526, skip=1)\n[UKit] User layer: seeded=0 kept=23 (<W>/native/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/native/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/native/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/native/app/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit] Team rule: remember only `ukit install`.\n[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.\n[UKit] Support folder: deferred (documents_not_found)\n\u001b[1;31m[UKit] WARNING — decision lane (unic-decision) has NO API key configured.\u001b[0m\n\u001b[1;31m[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules (no request is sent; Claude credentials are never reused).\u001b[0m\n\u001b[1;31m[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>\u001b[0m\n\u001b[1;31m[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.\u001b[0m\n"
+    },
+    "exit": 0,
+    "capabilities": [
+     "discover",
+     "hash",
+     "grep",
+     "strip",
+     "impact",
+     "schedule",
+     "select",
+     "judge",
+     "execute",
+     "mentions",
+     "closure"
+    ],
+    "status": {
+     "op": "handshake",
+     "backend": "native",
+     "source": "installed",
+     "ms": 4
+    },
+    "resolved": {
+     "ok": true,
+     "bin": "<W>/native/app/.claude/ukit/native/ukit-native",
+     "source": "installed",
+     "version": "5.2.85"
+    },
+    "hash": {
+     "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a"
+    },
+    "binary": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+    "manifest": {
+     "protocol": 1,
+     "platform": "darwin-arm64",
+     "target": "darwin-arm64",
+     "sha256": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+     "size": 1232352,
+     "version": "5.2.85",
+     "source": "ukit-prebuilds"
+    },
+    "query": {
+     "command": "query-index.mjs add",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 101,
+     "out": "[ukit:index:query] no matches\nsource: text-search (not an index entry)\n1. a.js:1 needs-confirmation: true\n2. docs/CODE_MAP.md:15 needs-confirmation: true\n3. docs/MEMORY.md:30 needs-confirmation: true\n4. docs/PROMPT_CACHING.md:45 needs-confirmation: true\n5. docs/memory/testing.md:5 needs-confirmation: true\n"
+    }
+   },
+   "packageRepaired": {
+    "install": {
+     "command": "ukit install",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 824,
+     "out": "[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=526, skip=1)\n[UKit] User layer: seeded=0 kept=23 (<W>/native/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/native/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/native/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/native/app/.cache/index\n[UKit] Index auto-refresh hooks: installed=0, unchanged=3\n[UKit] Install completed.\n[UKit]...[+707]"
+    },
+    "exit": 0,
+    "capabilities": [
+     "discover",
+     "hash",
+     "grep",
+     "strip",
+     "impact",
+     "schedule",
+     "select",
+     "judge",
+     "execute",
+     "mentions",
+     "closure"
+    ],
+    "status": {
+     "op": "handshake",
+     "backend": "native",
+     "source": "installed",
+     "ms": 4
+    },
+    "resolved": {
+     "ok": true,
+     "bin": "<W>/native/app/.claude/ukit/native/ukit-native",
+     "source": "installed",
+     "version": "5.2.85"
+    },
+    "hash": {
+     "a.js": "0ec5062faab170572a435284b5253963013467df51ba80c8508952311335954a"
+    },
+    "binary": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+    "manifest": {
+     "protocol": 1,
+     "platform": "darwin-arm64",
+     "target": "darwin-arm64",
+     "sha256": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+     "size": 1232352,
+     "version": "5.2.85",
+     "source": "ukit-prebuilds"
+    }
+   },
+   "disabled": {
+    "install": {
+     "command": "UKIT_NATIVE=off ukit install",
+     "mode": "live-cli",
+     "exit": 0,
+     "ms": 781,
+     "out": "[UKit] native backend: skipped (disabled); JavaScript fallback in use.\n[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=526, skip=1)\n[UKit] User layer: seeded=0 kept=23 (<W>/native/home/<user>\n[UKit] Codex advisor: skill unchanged at <W>/native/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <W>/native/home/<user> not found (run Codex once, then `ukit advisor install`)\n[UKit] Providers: unic=true, all=true\n[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).\n[UKit] Codex plugin: skipped (disabled by config / UKIT_CODEX_PLUGIN=off)\n[UKit] Codex plugin step covers the plugin only; Codex CLI / reviewer readiness is checked at /ukit:sol-review time.\n[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md\n[UKit] Fill them once with real project context for the best results.\n[UKit] Index cache ready: files=21, symbols=0, cache=<W>/native/app/.cache/index\n[UKit] Index auto-r...[+778]"
+    },
+    "exit": 0,
+    "capabilities": [],
+    "status": null,
+    "resolved": {
+     "ok": false,
+     "reason": "disabled"
+    },
+    "hash": null,
+    "binary": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+    "manifest": {
+     "protocol": 1,
+     "platform": "darwin-arm64",
+     "target": "darwin-arm64",
+     "sha256": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57",
+     "size": 1232352,
+     "version": "5.2.85",
+     "source": "ukit-prebuilds"
+    }
+   }
+  }
+ },
+ "packages": {
+  "predecessors": [
+   {
+    "version": "4.0.1",
+    "integrity": "sha512-e/igOF5G9Qaxk/77Wkuys+huUl97ouhHTZgfBHX4bzCGEOanDkw3XzagvgJnOL9Wd2fj2XR2T29RLyJIMmYg1g==",
+    "registryIntegrity": "sha512-e/igOF5G9Qaxk/77Wkuys+huUl97ouhHTZgfBHX4bzCGEOanDkw3XzagvgJnOL9Wd2fj2XR2T29RLyJIMmYg1g=="
+   },
+   {
+    "version": "5.2.81",
+    "integrity": "sha512-Ka7gxrbjC4uEnX18dcoMADcAP5cAis+g1XkCgg9wEsvc9DYfEZ+kKAo4X0y2p8V44DNNTt/yTFSCNYxDup46Jw==",
+    "registryIntegrity": "sha512-Ka7gxrbjC4uEnX18dcoMADcAP5cAis+g1XkCgg9wEsvc9DYfEZ+kKAo4X0y2p8V44DNNTt/yTFSCNYxDup46Jw=="
+   },
+   {
+    "version": "5.2.83",
+    "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "registryIntegrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg=="
+   }
+  ],
+  "candidate": {
+   "version": "5.2.85",
+   "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+   "shippedTreeDirty": false,
+   "integrity": "sha512-Dj6+h3hUNoMkyxSOxTmISA1jSwlPjpoEAYlTizuaDwKCYKyqByYuze+WftREoWXErH5UQDF/SXO3svOZ9VsdmQ==",
+   "files": 939
+  }
+ },
+ "channel": "local static registry on 127.0.0.1 serving the candidate and the genuine predecessor tarballs (not npmjs); dependencies from npmjs",
+ "modes": {
+  "live-cli": "the installed CLI, npm and jobs as real processes",
+  "replay": "a host payload piped to the installed hook command; no model or host session"
+ },
+ "finishedAt": "2026-12-24T02:13:46.869Z"
+}

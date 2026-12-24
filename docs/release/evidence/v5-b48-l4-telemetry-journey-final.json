@@ -1,6 +1,6 @@
 {
  "kind": "ukit-v5-b48-telemetry-journey",
- "startedAt": "2026-12-24T00:36:07.102Z",
+ "startedAt": "2026-12-24T02:08:59.702Z",
  "scenarios": {
   "trace": {
    "started": {
@@ -8,13 +8,13 @@
      {
       "kind": "goal.activate",
       "session": "s-owner",
-      "at": 1798072578144,
+      "at": 1798078157297,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "promptId": "P-1",
        "sessionKey": "s-owner",
        "engine": "claude",
-       "ts": 1798072578120,
+       "ts": 1798078157222,
        "support": {
         "host": "claude",
         "adapterVersion": 2,
@@ -38,31 +38,26 @@
      {
       "kind": "dispatch",
       "session": "s-owner",
-      "at": 1798072578144,
+      "at": 1798078157297,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "toolUseId": "tu-1",
        "description": "check the totals",
        "subagentType": "code-reviewer",
        "model": "",
        "background": false,
-       "startedAt": 1798072578120,
+       "startedAt": 1798078157222,
        "cap": 8,
        "capBound": "max",
        "heavyCap": 1,
        "reviewOf": {
-        "head": "c8b8f46c9e506708cf97d866ffb8ca6f8bf47ee9",
+        "head": "e22aeaec10d3581dd58abff4949452d210454777",
         "dirtySha": "400afcf74bdf"
        },
        "accepted": {
         "prompt": "P-1"
        },
        "host": "claude",
-       "hostProc": {
-        "pid": 6248,
-        "start": "Wed Dec 23 09:42:26 2026",
-        "status": "verified"
-       },
        "worktree": "<W>/cand/trace",
        "director": {
         "engine": "claude-code",
@@ -83,8 +78,8 @@
         "proof": "evidence for AC-1 fix the totals bug in a.js"
        },
        "resources": {
-        "load1": 10.74,
-        "freeMemMb": 3241.69,
+        "load1": 23.33,
+        "freeMemMb": 1854.84,
         "totalMemMb": 24576,
         "cpus": 10,
         "source": "controller-host"
@@ -94,31 +89,26 @@
      {
       "kind": "dispatch",
       "session": "s-owner",
-      "at": 1798072578465,
+      "at": 1798078158001,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "toolUseId": "tu-2",
        "description": "check the totals",
        "subagentType": "code-reviewer",
        "model": "",
        "background": false,
-       "startedAt": 1798072578427,
+       "startedAt": 1798078157932,
        "cap": 8,
        "capBound": "max",
        "heavyCap": 1,
        "reviewOf": {
-        "head": "c8b8f46c9e506708cf97d866ffb8ca6f8bf47ee9",
+        "head": "e22aeaec10d3581dd58abff4949452d210454777",
         "dirtySha": "400afcf74bdf"
        },
        "accepted": {
         "prompt": "P-1"
        },
        "host": "claude",
-       "hostProc": {
-        "pid": 6248,
-        "start": "Wed Dec 23 09:42:26 2026",
-        "status": "verified"
-       },
        "worktree": "<W>/cand/trace",
        "director": {
         "engine": "claude-code",
@@ -139,8 +129,8 @@
         "proof": "evidence for AC-1 fix the totals bug in a.js"
        },
        "resources": {
-        "load1": 10.74,
-        "freeMemMb": 3270.47,
+        "load1": 23.33,
+        "freeMemMb": 2002.53,
         "totalMemMb": 24576,
         "cpus": 10,
         "source": "controller-host"
@@ -150,14 +140,14 @@
      {
       "kind": "goal.job",
       "session": "s-owner",
-      "at": 1798072578693,
+      "at": 1798078158444,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "taskId": "bg-a",
        "toolUseId": "toolu_bg-a",
        "kind": "bash",
        "command": "npm test",
-       "startedAt": 1798072578688,
+       "startedAt": 1798078158429,
        "accepted": {
         "prompt": "P-1"
        },
@@ -167,7 +157,7 @@
      {
       "kind": "job.start",
       "session": null,
-      "at": 1798072578710,
+      "at": 1798078158479,
       "data": {
        "jobId": "bash-bg-a",
        "kind": "bash",
@@ -175,9 +165,9 @@
        "candidate": "",
        "hostId": "bg-a",
        "blocks": "npm test",
-       "startedAt": 1798072578708,
-       "deadlineAt": 1798074378708,
-       "owner": "G-d1d54fd8b9",
+       "startedAt": 1798078158473,
+       "deadlineAt": 1798079958473,
+       "owner": "G-5ba9a12366",
        "command": "npm test",
        "attempt": 1
       }
@@ -185,14 +175,14 @@
      {
       "kind": "goal.job",
       "session": "s-owner",
-      "at": 1798072578938,
+      "at": 1798078158867,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "taskId": "bg-b",
        "toolUseId": "toolu_bg-b",
        "kind": "bash",
        "command": "npm test",
-       "startedAt": 1798072578933,
+       "startedAt": 1798078158855,
        "accepted": {
         "prompt": "P-1"
        },
@@ -202,7 +192,7 @@
      {
       "kind": "job.start",
       "session": null,
-      "at": 1798072578953,
+      "at": 1798078158892,
       "data": {
        "jobId": "bash-bg-b",
        "kind": "bash",
@@ -210,9 +200,9 @@
        "candidate": "",
        "hostId": "bg-b",
        "blocks": "npm test",
-       "startedAt": 1798072578951,
-       "deadlineAt": 1798074378951,
-       "owner": "G-d1d54fd8b9",
+       "startedAt": 1798078158887,
+       "deadlineAt": 1798079958887,
+       "owner": "G-5ba9a12366",
        "command": "npm test",
        "attempt": 1
       }
@@ -222,7 +212,7 @@
      "command": "ukit mission --session s-owner job status",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 164,
+     "ms": 299,
      "out": "[UKit] mission: job bg-a running pid=none liveness=unknown\n[UKit] mission: job bg-b running pid=none liveness=unknown\n"
     }
    },
@@ -231,20 +221,20 @@
      "command": "ukit mission --session s-owner job status",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 157,
+     "ms": 281,
      "out": "[UKit] mission: job bg-a failed pid=none liveness=ended\n[UKit] mission: job bg-b running pid=none liveness=unknown\n"
     },
     "timeline": [
      {
-      "goalId": "G-d1d54fd8b9",
-      "missionId": "M-my0tzk389b9a",
+      "goalId": "G-5ba9a12366",
+      "missionId": "M-my0xb4m90f49",
       "summary": {
        "hooks": 21,
        "failures": 0,
        "outcomes": {},
-       "stepP50Ms": 41,
-       "stepP95Ms": 159,
-       "totalStepMs": 691
+       "stepP50Ms": 60,
+       "stepP95Ms": 263,
+       "totalStepMs": 1317
       },
       "pending": [
        {
@@ -269,20 +259,20 @@
         "hook": "dispatch:code-reviewer",
         "toolUseId": "tu-1",
         "outcome": "completed",
-        "spanId": "span-07db21adadae"
+        "spanId": "span-d62e09335ee7"
        }
       ]
      },
      {
       "goalId": null,
-      "missionId": "M-my0tzk389b9a",
+      "missionId": "M-my0xb4m90f49",
       "summary": {
        "hooks": 18,
        "failures": 0,
        "outcomes": {},
        "stepP50Ms": 1,
-       "stepP95Ms": 202,
-       "totalStepMs": 436
+       "stepP95Ms": 418,
+       "totalStepMs": 821
       },
       "pending": [],
       "stale": [],
@@ -295,9 +285,9 @@
        "hooks": 19,
        "failures": 0,
        "outcomes": {},
-       "stepP50Ms": 67,
-       "stepP95Ms": 437,
-       "totalStepMs": 2270
+       "stepP50Ms": 121,
+       "stepP95Ms": 800,
+       "totalStepMs": 2446
       },
       "pending": [],
       "stale": [],
@@ -310,14 +300,14 @@
     {
      "kind": "goal.job",
      "session": "s-owner",
-     "at": 1798072578693,
+     "at": 1798078158444,
      "data": {
-      "goalId": "G-d1d54fd8b9",
+      "goalId": "G-5ba9a12366",
       "taskId": "bg-a",
       "toolUseId": "toolu_bg-a",
       "kind": "bash",
       "command": "npm test",
-      "startedAt": 1798072578688,
+      "startedAt": 1798078158429,
       "accepted": {
        "prompt": "P-1"
       },
@@ -327,7 +317,7 @@
     {
      "kind": "job.start",
      "session": null,
-     "at": 1798072578710,
+     "at": 1798078158479,
      "data": {
       "jobId": "bash-bg-a",
       "kind": "bash",
@@ -335,9 +325,9 @@
       "candidate": "",
       "hostId": "bg-a",
       "blocks": "npm test",
-      "startedAt": 1798072578708,
-      "deadlineAt": 1798074378708,
-      "owner": "G-d1d54fd8b9",
+      "startedAt": 1798078158473,
+      "deadlineAt": 1798079958473,
+      "owner": "G-5ba9a12366",
       "command": "npm test",
       "attempt": 1
      }
@@ -345,14 +335,14 @@
     {
      "kind": "goal.job",
      "session": "s-owner",
-     "at": 1798072578938,
+     "at": 1798078158867,
      "data": {
-      "goalId": "G-d1d54fd8b9",
+      "goalId": "G-5ba9a12366",
       "taskId": "bg-b",
       "toolUseId": "toolu_bg-b",
       "kind": "bash",
       "command": "npm test",
-      "startedAt": 1798072578933,
+      "startedAt": 1798078158855,
       "accepted": {
        "prompt": "P-1"
       },
@@ -362,7 +352,7 @@
     {
      "kind": "job.start",
      "session": null,
-     "at": 1798072578953,
+     "at": 1798078158892,
      "data": {
       "jobId": "bash-bg-b",
       "kind": "bash",
@@ -370,9 +360,9 @@
       "candidate": "",
       "hostId": "bg-b",
       "blocks": "npm test",
-      "startedAt": 1798072578951,
-      "deadlineAt": 1798074378951,
-      "owner": "G-d1d54fd8b9",
+      "startedAt": 1798078158887,
+      "deadlineAt": 1798079958887,
+      "owner": "G-5ba9a12366",
       "command": "npm test",
       "attempt": 1
      }
@@ -380,9 +370,9 @@
     {
      "kind": "goal.job.end",
      "session": "s-owner",
-     "at": 1798072579332,
+     "at": 1798078159710,
      "data": {
-      "goalId": "G-d1d54fd8b9",
+      "goalId": "G-5ba9a12366",
       "taskId": "bg-a",
       "status": "failed"
      }
@@ -390,7 +380,7 @@
     {
      "kind": "job.end",
      "session": null,
-     "at": 1798072579347,
+     "at": 1798078159741,
      "data": {
       "jobId": "bash-bg-a",
       "outcome": "failure",
@@ -400,9 +390,9 @@
     {
      "kind": "goal.job.end",
      "session": "s-owner",
-     "at": 1798072581011,
+     "at": 1798078163043,
      "data": {
-      "goalId": "G-d1d54fd8b9",
+      "goalId": "G-5ba9a12366",
       "taskId": "bg-b",
       "status": "completed",
       "endedBy": "s-other"
@@ -411,7 +401,7 @@
     {
      "kind": "job.end",
      "session": null,
-     "at": 1798072581021,
+     "at": 1798078163080,
      "data": {
       "jobId": "bash-bg-b",
       "outcome": "success",
@@ -423,7 +413,7 @@
     "command": "ukit mission --session s-other job status",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 167,
+    "ms": 264,
     "out": "[UKit] mission: job bg-a (started by session s-owner) failed pid=none liveness=ended\n[UKit] mission: job bg-b (started by session s-owner) completed pid=none liveness=ended\n"
    },
    "reconnect": {
@@ -431,27 +421,27 @@
      "command": "ukit mission --session s-reconnect job status",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 150,
+     "ms": 369,
      "out": "[UKit] mission: job bg-a (started by session s-owner) failed pid=none liveness=ended\n[UKit] mission: job bg-b (started by session s-owner) completed pid=none liveness=ended\n"
     },
     "restore": {
      "command": "ukit mission --session s-reconnect restore",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 181,
-     "out": "[mission M-my0tzk389b9a] context unchanged since last restore (f7bb170a6a758bc2); ACTIVE PLAYBOOK small-feature: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; recall: ukit mission recall \"<query>\"\n"
+     "ms": 545,
+     "out": "[mission M-my0xb4m90f49] context unchanged since last restore (2f3a8809f5719b00); ACTIVE PLAYBOOK small-feature: keep its numbered steps as todos (skip: <reason> / n/a: <reason>) and end with its Reply contract; recall: ukit mission recall \"<query>\"\n"
     },
     "timeline": [
      {
       "goalId": null,
-      "missionId": "M-my0tzk389b9a",
+      "missionId": "M-my0xb4m90f49",
       "summary": {
        "hooks": 10,
        "failures": 0,
        "outcomes": {},
-       "stepP50Ms": 5,
-       "stepP95Ms": 102,
-       "totalStepMs": 268
+       "stepP50Ms": 8,
+       "stepP95Ms": 204,
+       "totalStepMs": 519
       },
       "pending": [],
       "stale": [],
@@ -464,13 +454,13 @@
      {
       "kind": "goal.activate",
       "session": "s-owner",
-      "at": 1798072578144,
+      "at": 1798078157297,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "promptId": "P-1",
        "sessionKey": "s-owner",
        "engine": "claude",
-       "ts": 1798072578120,
+       "ts": 1798078157222,
        "support": {
         "host": "claude",
         "adapterVersion": 2,
@@ -494,31 +484,26 @@
      {
       "kind": "dispatch",
       "session": "s-owner",
-      "at": 1798072578144,
+      "at": 1798078157297,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "toolUseId": "tu-1",
        "description": "check the totals",
        "subagentType": "code-reviewer",
        "model": "",
        "background": false,
-       "startedAt": 1798072578120,
+       "startedAt": 1798078157222,
        "cap": 8,
        "capBound": "max",
        "heavyCap": 1,
        "reviewOf": {
-        "head": "c8b8f46c9e506708cf97d866ffb8ca6f8bf47ee9",
+        "head": "e22aeaec10d3581dd58abff4949452d210454777",
         "dirtySha": "400afcf74bdf"
        },
        "accepted": {
         "prompt": "P-1"
        },
        "host": "claude",
-       "hostProc": {
-        "pid": 6248,
-        "start": "Wed Dec 23 09:42:26 2026",
-        "status": "verified"
-       },
        "worktree": "<W>/cand/trace",
        "director": {
         "engine": "claude-code",
@@ -539,8 +524,8 @@
         "proof": "evidence for AC-1 fix the totals bug in a.js"
        },
        "resources": {
-        "load1": 10.74,
-        "freeMemMb": 3241.69,
+        "load1": 23.33,
+        "freeMemMb": 1854.84,
         "totalMemMb": 24576,
         "cpus": 10,
         "source": "controller-host"
@@ -550,31 +535,26 @@
      {
       "kind": "dispatch",
       "session": "s-owner",
-      "at": 1798072578465,
+      "at": 1798078158001,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "toolUseId": "tu-2",
        "description": "check the totals",
        "subagentType": "code-reviewer",
        "model": "",
        "background": false,
-       "startedAt": 1798072578427,
+       "startedAt": 1798078157932,
        "cap": 8,
        "capBound": "max",
        "heavyCap": 1,
        "reviewOf": {
-        "head": "c8b8f46c9e506708cf97d866ffb8ca6f8bf47ee9",
+        "head": "e22aeaec10d3581dd58abff4949452d210454777",
         "dirtySha": "400afcf74bdf"
        },
        "accepted": {
         "prompt": "P-1"
        },
        "host": "claude",
-       "hostProc": {
-        "pid": 6248,
-        "start": "Wed Dec 23 09:42:26 2026",
-        "status": "verified"
-       },
        "worktree": "<W>/cand/trace",
        "director": {
         "engine": "claude-code",
@@ -595,8 +575,8 @@
         "proof": "evidence for AC-1 fix the totals bug in a.js"
        },
        "resources": {
-        "load1": 10.74,
-        "freeMemMb": 3270.47,
+        "load1": 23.33,
+        "freeMemMb": 2002.53,
         "totalMemMb": 24576,
         "cpus": 10,
         "source": "controller-host"
@@ -606,14 +586,14 @@
      {
       "kind": "goal.job",
       "session": "s-owner",
-      "at": 1798072578693,
+      "at": 1798078158444,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "taskId": "bg-a",
        "toolUseId": "toolu_bg-a",
        "kind": "bash",
        "command": "npm test",
-       "startedAt": 1798072578688,
+       "startedAt": 1798078158429,
        "accepted": {
         "prompt": "P-1"
        },
@@ -623,7 +603,7 @@
      {
       "kind": "job.start",
       "session": null,
-      "at": 1798072578710,
+      "at": 1798078158479,
       "data": {
        "jobId": "bash-bg-a",
        "kind": "bash",
@@ -631,9 +611,9 @@
        "candidate": "",
        "hostId": "bg-a",
        "blocks": "npm test",
-       "startedAt": 1798072578708,
-       "deadlineAt": 1798074378708,
-       "owner": "G-d1d54fd8b9",
+       "startedAt": 1798078158473,
+       "deadlineAt": 1798079958473,
+       "owner": "G-5ba9a12366",
        "command": "npm test",
        "attempt": 1
       }
@@ -641,14 +621,14 @@
      {
       "kind": "goal.job",
       "session": "s-owner",
-      "at": 1798072578938,
+      "at": 1798078158867,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "taskId": "bg-b",
        "toolUseId": "toolu_bg-b",
        "kind": "bash",
        "command": "npm test",
-       "startedAt": 1798072578933,
+       "startedAt": 1798078158855,
        "accepted": {
         "prompt": "P-1"
        },
@@ -658,7 +638,7 @@
      {
       "kind": "job.start",
       "session": null,
-      "at": 1798072578953,
+      "at": 1798078158892,
       "data": {
        "jobId": "bash-bg-b",
        "kind": "bash",
@@ -666,9 +646,9 @@
        "candidate": "",
        "hostId": "bg-b",
        "blocks": "npm test",
-       "startedAt": 1798072578951,
-       "deadlineAt": 1798074378951,
-       "owner": "G-d1d54fd8b9",
+       "startedAt": 1798078158887,
+       "deadlineAt": 1798079958887,
+       "owner": "G-5ba9a12366",
        "command": "npm test",
        "attempt": 1
       }
@@ -676,9 +656,9 @@
      {
       "kind": "goal.job.end",
       "session": "s-owner",
-      "at": 1798072579332,
+      "at": 1798078159710,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "taskId": "bg-a",
        "status": "failed"
       }
@@ -686,7 +666,7 @@
      {
       "kind": "job.end",
       "session": null,
-      "at": 1798072579347,
+      "at": 1798078159741,
       "data": {
        "jobId": "bash-bg-a",
        "outcome": "failure",
@@ -696,9 +676,9 @@
      {
       "kind": "dispatch.end",
       "session": "s-owner",
-      "at": 1798072579473,
+      "at": 1798078159967,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "toolUseId": "tu-1",
        "status": "completed"
       }
@@ -706,9 +686,9 @@
      {
       "kind": "goal.job.end",
       "session": "s-owner",
-      "at": 1798072581011,
+      "at": 1798078163043,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "taskId": "bg-b",
        "status": "completed",
        "endedBy": "s-other"
@@ -717,7 +697,7 @@
      {
       "kind": "job.end",
       "session": null,
-      "at": 1798072581021,
+      "at": 1798078163080,
       "data": {
        "jobId": "bash-bg-b",
        "outcome": "success",
@@ -727,9 +707,9 @@
      {
       "kind": "dispatch.end",
       "session": "s-owner",
-      "at": 1798072582096,
+      "at": 1798078165478,
       "data": {
-       "goalId": "G-d1d54fd8b9",
+       "goalId": "G-5ba9a12366",
        "toolUseId": "tu-2",
        "status": "completed"
       }
@@ -739,20 +719,20 @@
      "command": "ukit mission --session s-owner job status",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 155,
+     "ms": 558,
      "out": "[UKit] mission: job bg-a failed pid=none liveness=ended\n[UKit] mission: job bg-b completed pid=none liveness=ended\n"
     },
     "timeline": [
      {
-      "goalId": "G-d1d54fd8b9",
-      "missionId": "M-my0tzk389b9a",
+      "goalId": "G-5ba9a12366",
+      "missionId": "M-my0xb4m90f49",
       "summary": {
        "hooks": 25,
        "failures": 0,
        "outcomes": {},
-       "stepP50Ms": 36,
-       "stepP95Ms": 159,
-       "totalStepMs": 758
+       "stepP50Ms": 65,
+       "stepP95Ms": 263,
+       "totalStepMs": 1497
       },
       "pending": [],
       "stale": [],
@@ -761,26 +741,26 @@
         "hook": "dispatch:code-reviewer",
         "toolUseId": "tu-1",
         "outcome": "completed",
-        "spanId": "span-07db21adadae"
+        "spanId": "span-d62e09335ee7"
        },
        {
         "hook": "dispatch:code-reviewer",
         "toolUseId": "tu-2",
         "outcome": "completed",
-        "spanId": "span-d8afcbcecf72"
+        "spanId": "span-cc86069e9268"
        }
       ]
      },
      {
       "goalId": null,
-      "missionId": "M-my0tzk389b9a",
+      "missionId": "M-my0xb4m90f49",
       "summary": {
        "hooks": 18,
        "failures": 0,
        "outcomes": {},
        "stepP50Ms": 1,
-       "stepP95Ms": 202,
-       "totalStepMs": 436
+       "stepP95Ms": 418,
+       "totalStepMs": 821
       },
       "pending": [],
       "stale": [],
@@ -793,9 +773,9 @@
        "hooks": 19,
        "failures": 0,
        "outcomes": {},
-       "stepP50Ms": 67,
-       "stepP95Ms": 437,
-       "totalStepMs": 2270
+       "stepP50Ms": 121,
+       "stepP95Ms": 800,
+       "totalStepMs": 2446
       },
       "pending": [],
       "stale": [],
@@ -807,21 +787,21 @@
       "command": "ukit telemetry timeline --session s-owner",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 154,
-      "out": "## trace trace-df393162d9caa776 goal=G-d1d54fd8b9 mission=M-my0tzk389b9a session=s-owner\nhooks=25 failures=0 step p50=36ms p95=159ms total=758ms\n  00:36:18.522 step  PostToolUse/Bash compress-output.mjs 5ms ok\n  00:36:18.674 step  PostToolUse/Bash record-execution.mjs 151ms ok\n  00:36:18.719 step  PostToolUse/Bash mission-capture.mjs 44ms ok\n  00:36:18.719 chain PostToolUse/Bash hook-chain-runner 202ms ok\n  00:36:18.761 step  PostToolUse/Bash compress-output.mjs 5ms ok\n  00:36:18.920 step  PostToolUse/Bash record-execution.mjs 159ms ok\n  00:36:18.961 step  PostToolUse/Bash mission-capture.mjs 41ms ok\n  00:36:18.962 chain PostToolUse/Bash hook-chain-runner 206ms ok\n  00:36:19.163 step  UserPromptSubmit sensitive-data-guard.mjs 3ms ok\n  00:36:19.176 step  UserPromptSubmit record-execution.mjs 12ms ok\n  00:36:19.178 step  UserPromptSubmit sol-review-gate.mjs 1ms ok\n  00:36:19.227 step  UserPromptSubmit skill-router.sh 48ms ok\n  00:36:19.273 step  UserPromptSubmit vision-router.sh 45ms ok\n  00:36:19.316 step  UserPromptSubmit context-window-guard.sh 43ms ok\n  00:36:19.371 step  UserPromptSubmit mission-capture.mjs 54ms ok\n  00:36:19.373 step  UserPromptSubmit shell-watch.mjs 2ms ok\n  00:36:19.374 chain UserPromptSubmit hook-chain-runner 214ms ok\n  00:36:19.451 step  PostToolUse/Agent record-execution.mjs 44ms ok\n  00:36:19.486 work  dispatch/Agent dispatch:code-reviewer 1366ms completed\n  00:36:19.486 step  PostToolUse/Agent mission-capture.mjs 34ms ok\n  00:36:19.487 chain PostToolUse/Agent hook-chain-runner 81ms ok\n  00:36:22.074 step  PostToolUse/Agent record-execution.mjs 36ms ok\n  00:36:22.105 work  dispatch/Agent dispatch:code-reviewer 3678ms completed\n  00:36:22.106 step  PostToolUse/Agent mission-capture.mjs 31ms ok\n  00:36:22.106 chain PostToolUse/Agent hook-chain-runner 68ms ok\n## trace trace-2c121b3d09102dde mission=M-my0tzk389b9a session=s-owner\nhooks=18 failures=0 step p50=1ms p95=202ms total=436ms\n  00:36:17.936 step  PreToolUse/Agent owner-stop-gate.mjs 22ms ok\n  00:36:17.937 chain PreToolUse/Agent hook-chain-runner 23ms ok\n  00:36:17.977 step  PreToolUse/Agent sol-review-gate.mjs 5ms ok\n  00:36:17.978 step  PreToolUse/Agent security-batch-guard.mjs 0ms ok\n  00:36:17.979 step  PreToolUse/Agent protect-files.mjs 1ms ok\n  00:36:17.980 step  PreToolUse/Agent delegation-gate.mjs 0ms ok\n  00:36:17.982 step  PreToolUse/Agent handoff-model-guard.mjs 1ms ok\n  00:36:18.155 step  PreToolUse/Agent mission-capture.mjs 173ms ok\n  00:36:18.155 chain PreToolUse...[+1954]"
+      "ms": 220,
+      "out": "## trace trace-dbd5946b192a610a goal=G-5ba9a12366 mission=M-my0xb4m90f49 session=s-owner\nhooks=25 failures=0 step p50=65ms p95=263ms total=1497ms\n  02:09:18.153 step  PostToolUse/Bash compress-output.mjs 6ms ok\n  02:09:18.406 step  PostToolUse/Bash record-execution.mjs 246ms ok\n  02:09:18.503 step  PostToolUse/Bash mission-capture.mjs 96ms ok\n  02:09:18.509 chain PostToolUse/Bash hook-chain-runner 362ms ok\n  02:09:18.573 step  PostToolUse/Bash compress-output.mjs 9ms ok\n  02:09:18.837 step  PostToolUse/Bash record-execution.mjs 263ms ok\n  02:09:18.924 step  PostToolUse/Bash mission-capture.mjs 87ms ok\n  02:09:18.925 chain PostToolUse/Bash hook-chain-runner 362ms ok\n  02:09:19.296 step  UserPromptSubmit sensitive-data-guard.mjs 4ms ok\n  02:09:19.320 step  UserPromptSubmit record-execution.mjs 18ms ok\n  02:09:19.325 step  UserPromptSubmit sol-review-gate.mjs 2ms ok\n  02:09:19.439 step  UserPromptSubmit skill-router.sh 109ms ok\n  02:09:19.602 step  UserPromptSubmit vision-router.sh 156ms ok\n  02:09:19.686 step  UserPromptSubmit context-window-guard.sh 80ms ok\n  02:09:19.809 step  UserPromptSubmit mission-capture.mjs 122ms ok\n  02:09:19.818 step  UserPromptSubmit shell-watch.mjs 6ms ok\n  02:09:19.819 chain UserPromptSubmit hook-chain-runner 528ms ok\n  02:09:19.935 step  PostToolUse/Agent record-execution.mjs 53ms ok\n  02:09:19.990 work  dispatch/Agent dispatch:code-reviewer 2768ms completed\n  02:09:19.996 step  PostToolUse/Agent mission-capture.mjs 60ms ok\n  02:09:19.996 chain PostToolUse/Agent hook-chain-runner 115ms ok\n  02:09:25.447 step  PostToolUse/Agent record-execution.mjs 65ms ok\n  02:09:25.555 work  dispatch/Agent dispatch:code-reviewer 7623ms completed\n  02:09:25.564 step  PostToolUse/Agent mission-capture.mjs 115ms ok\n  02:09:25.565 chain PostToolUse/Agent hook-chain-runner 184ms ok\n## trace trace-fa5e8652575b00b9 mission=M-my0xb4m90f49 session=s-owner\nhooks=18 failures=0 step p50=1ms p95=418ms total=821ms\n  02:09:16.940 step  PreToolUse/Agent owner-stop-gate.mjs 46ms ok\n  02:09:16.942 chain PreToolUse/Agent hook-chain-runner 49ms ok\n  02:09:17.014 step  PreToolUse/Agent sol-review-gate.mjs 6ms ok\n  02:09:17.015 step  PreToolUse/Agent security-batch-guard.mjs 0ms ok\n  02:09:17.016 step  PreToolUse/Agent protect-files.mjs 1ms ok\n  02:09:17.017 step  PreToolUse/Agent delegation-gate.mjs 0ms ok\n  02:09:17.019 step  PreToolUse/Agent handoff-model-guard.mjs 2ms ok\n  02:09:17.324 step  PreToolUse/Agent mission-capture.mjs 301ms ok\n  02:09:17.329 chain Pre...[+1965]"
      },
      "digest": {
       "command": "ukit telemetry digest",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 151,
-      "out": "# telemetry digest\n\n## anomalies\n- trace-0f07b5fe-240c-43da-b72e-3d34e7471a9c · telemetry_incomplete, open_spans=1\n- trace-5606c35e-dc9d-47a4-8366-b8fd388b7730 · telemetry_incomplete, open_spans=1\n- trace-651d9f86-d0ca-4058-8e7c-58d51d0bf471 · telemetry_incomplete, open_spans=1\n\n## task state\n- owner STOP: not in effect\n- plan: none\n- background job bg-a failed session=s-owner · npm test\n- background job bg-b completed session=s-owner · npm test\n\n# store digest\nok: true\nrecords_read: 8\ntraces: 3\nuntraced_records: 5\n\n## coverage gaps\ncorrupt_lines: 0\npartial_tail_bytes: 0\nquarantined: 0\nexpired_segments: 0\ncursor_missed: false\ndegraded: 0\n\n## traces\nsummaries: 3 total, 3 shown\n- trace-0f07b5fe-240c-43da-b72e-3d34e7471a9c | spans=1 | critical_path_ms=unknown | resource_total=unknown (numeric=0, unknown=0) | drops=0 | telemetry=incomplete\n- trace-5606c35e-dc9d-47a4-8366-b8fd388b7730 | spans=1 | critical_path_ms=unknown | resource_total=unknown (numeric=0, unknown=0) | drops=0 | telemetry=incomplete\n- trace-651d9f86-d0ca-4058-8e7c-58d51d0bf471 | spans=1 | critical_path_ms=unknown | resource_total=unknown (numeric=0, unknown=0) | drops=0 | telemetry=incomplete\n\n## cohorts\ncohorts: 1 total\n| operation | model_version | token_source | telemetry | traces | records | resource_total | resource(numeric/unknown) | critical_path_max | dropped | open_spans |\n| execution | df-m1 | UNKNOWN | incomplete | 3 | 3 | unknown | 0/0 | unknown | 0 | 3 |\n\n# trace digest\nmetric_version: df-m1\ntrace_id: trace-0f07b5fe-240c-43da-b72e-3d34e7471a9c\n\n## summary\ntelemetry_complete: false\ncritical_path_ms: unknown\ndurations.overall: n=0 p50=unknown p95=unknown p99=unknown\ndurations.model: n=0 p50=unknown p95=unknown p99=unknown\ndurations.tool: n=0 p50=unknown p95=unknown p99=unknown\nretries: 0 (model_attempts=0, failed_spans=0)\ndrops: 0 (events=0)\ncache: hit_rate=unknown (hits=0, misses=0)\nresource: total_value=unknown (numeric=0, unknown=0)\ncoverage: records=1 spans=1\n\n## anomalies\n- telemetry incomplete: drops, gaps, or host-blind fields present\n- open spans (no end record): 1\n\n## digest\nspans: 1 total, 1 shown\n- span-0175a1b9-9237-46a4-9cf7-5f729ccdfe14 execution.open dur=unknown op=session-boot\n\n## evidence\nstore: records_read=8 traces=3 corrupt_lines=0 partial_tail_bytes=0 quarantined=0\nrecords_available: 0\nanomalous record refs: none\n\n# trace digest\nmetric_version: df-m1\ntrace_id: trace-5606c35e-dc9d-47a4-8366-b8fd388b7730\n\n## summary\ntelemetry_complete: false\ncritical_path_ms: unknown\ndurations.overall: n=0 p50=unknown p95=unknown p99=unknown\ndurations.model: n=0 p50=unknown p95=unknown p99=unknown\ndurations.tool: n=0 p50=unknown p95=unknown p99=unknown\nretries: 0 (model_attempts=0, failed_spans=0)\ndrops: 0 (events=0)\ncache: hit_rate=unknown (hits=0, misses=0)\nresource: total_value=unknown (numeric=0, unknown=0)\ncoverage: records=1 spans=1\n\n## anomalies\n- telemetry incomplete: drops, gaps, or host-blind fields present\n- open spans (no end record): 1\n\n## digest\nspans: 1 total, 1 shown\n- span-15e34923-da91-4d5b-897d-ac022d2827f3 execution.open dur=unknown op=session-boot\n\n## evidence\nstore: records_read=8 traces=3 corrupt_lines=0 partial_tail_bytes=0 quarantined=0\nrecords_available: 0\nanomalous record refs: none\n\n# trace digest\nmetric_version: df-m1\ntrace_id: trace-651d9f86-d0ca-4058-8e7c-58d51d0bf471\n\n## summary\ntelemetry_complete: false\ncritical_path_ms: unknown\ndurations.overall: n=0 p50=unknown p95=unknown p99=unknown\ndurations.model: n=0 p50=unknown p95=unknown p99=unknown\ndurations.tool: n=0 p50=unknown p95=unknown p99=unknown\nretries: 0 (model_attempts=0, failed_spans=0)\ndrops: 0 (events=0)\ncache: hit_rate=unknown (hits=0, misses=0)\nresource: total_value=unknown (numeric=0, unknown=0)\ncoverage: records=1 spans=1\n\n## anomalies\n- telemetry incomplete: drops, gaps, or host-blind fields present\n- open spans (no end record): 1\n\n## digest\nspans: 1 total, 1 shown\n- span-030b9903-1259-4bea-a0d4-2ce5cf23c15c execution.open dur=unknown op=session-boot\n\n## e...[+139]"
+      "ms": 256,
+      "out": "# telemetry digest\n\n## anomalies\n- trace-2f27170a-cedf-4f9c-85cf-fb5dba933939 · telemetry_incomplete, open_spans=1\n- trace-73770577-4a77-47e1-82db-e61b28d7b7ae · telemetry_incomplete, open_spans=1\n- trace-ef4f59d6-b467-44dc-9066-7a2b61379dde · telemetry_incomplete, open_spans=1\n\n## task state\n- owner STOP: not in effect\n- plan: none\n- background job bg-a failed session=s-owner · npm test\n- background job bg-b completed session=s-owner · npm test\n\n# store digest\nok: true\nrecords_read: 8\ntraces: 3\nuntraced_records: 5\n\n## coverage gaps\ncorrupt_lines: 0\npartial_tail_bytes: 0\nquarantined: 0\nexpired_segments: 0\ncursor_missed: false\ndegraded: 0\n\n## traces\nsummaries: 3 total, 3 shown\n- trace-2f27170a-cedf-4f9c-85cf-fb5dba933939 | spans=1 | critical_path_ms=unknown | resource_total=unknown (numeric=0, unknown=0) | drops=0 | telemetry=incomplete\n- trace-73770577-4a77-47e1-82db-e61b28d7b7ae | spans=1 | critical_path_ms=unknown | resource_total=unknown (numeric=0, unknown=0) | drops=0 | telemetry=incomplete\n- trace-ef4f59d6-b467-44dc-9066-7a2b61379dde | spans=1 | critical_path_ms=unknown | resource_total=unknown (numeric=0, unknown=0) | drops=0 | telemetry=incomplete\n\n## cohorts\ncohorts: 1 total\n| operation | model_version | token_source | telemetry | traces | records | resource_total | resource(numeric/unknown) | critical_path_max | dropped | open_spans |\n| execution | df-m1 | UNKNOWN | incomplete | 3 | 3 | unknown | 0/0 | unknown | 0 | 3 |\n\n# trace digest\nmetric_version: df-m1\ntrace_id: trace-2f27170a-cedf-4f9c-85cf-fb5dba933939\n\n## summary\ntelemetry_complete: false\ncritical_path_ms: unknown\ndurations.overall: n=0 p50=unknown p95=unknown p99=unknown\ndurations.model: n=0 p50=unknown p95=unknown p99=unknown\ndurations.tool: n=0 p50=unknown p95=unknown p99=unknown\nretries: 0 (model_attempts=0, failed_spans=0)\ndrops: 0 (events=0)\ncache: hit_rate=unknown (hits=0, misses=0)\nresource: total_value=unknown (numeric=0, unknown=0)\ncoverage: records=1 spans=1\n\n## anomalies\n- telemetry incomplete: drops, gaps, or host-blind fields present\n- open spans (no end record): 1\n\n## digest\nspans: 1 total, 1 shown\n- span-7ea159c1-76d5-47a7-98b3-f02df0ec8efb execution.open dur=unknown op=session-boot\n\n## evidence\nstore: records_read=8 traces=3 corrupt_lines=0 partial_tail_bytes=0 quarantined=0\nrecords_available: 0\nanomalous record refs: none\n\n# trace digest\nmetric_version: df-m1\ntrace_id: trace-73770577-4a77-47e1-82db-e61b28d7b7ae\n\n## summary\ntelemetry_complete: false\ncritical_path_ms: unknown\ndurations.overall: n=0 p50=unknown p95=unknown p99=unknown\ndurations.model: n=0 p50=unknown p95=unknown p99=unknown\ndurations.tool: n=0 p50=unknown p95=unknown p99=unknown\nretries: 0 (model_attempts=0, failed_spans=0)\ndrops: 0 (events=0)\ncache: hit_rate=unknown (hits=0, misses=0)\nresource: total_value=unknown (numeric=0, unknown=0)\ncoverage: records=1 spans=1\n\n## anomalies\n- telemetry incomplete: drops, gaps, or host-blind fields present\n- open spans (no end record): 1\n\n## digest\nspans: 1 total, 1 shown\n- span-f6b70933-2285-4956-adf2-f23e49c96626 execution.open dur=unknown op=session-boot\n\n## evidence\nstore: records_read=8 traces=3 corrupt_lines=0 partial_tail_bytes=0 quarantined=0\nrecords_available: 0\nanomalous record refs: none\n\n# trace digest\nmetric_version: df-m1\ntrace_id: trace-ef4f59d6-b467-44dc-9066-7a2b61379dde\n\n## summary\ntelemetry_complete: false\ncritical_path_ms: unknown\ndurations.overall: n=0 p50=unknown p95=unknown p99=unknown\ndurations.model: n=0 p50=unknown p95=unknown p99=unknown\ndurations.tool: n=0 p50=unknown p95=unknown p99=unknown\nretries: 0 (model_attempts=0, failed_spans=0)\ndrops: 0 (events=0)\ncache: hit_rate=unknown (hits=0, misses=0)\nresource: total_value=unknown (numeric=0, unknown=0)\ncoverage: records=1 spans=1\n\n## anomalies\n- telemetry incomplete: drops, gaps, or host-blind fields present\n- open spans (no end record): 1\n\n## digest\nspans: 1 total, 1 shown\n- span-c03f7d18-8946-4519-834a-943aec12dbce execution.open dur=unknown op=session-boot\n\n## e...[+139]"
      },
      "status": {
       "command": "ukit status",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 151,
+      "ms": 306,
       "out": "UKit v5.2.85 — Status\n─────────────────────\nProject:        trace\nProject rules:  ready / 346 of 6,000 code points\nRule wiring:    Claude runtime ✓ / omp runtime ✓ / Codex fallback ✓\nAdapters:       Claude Code, OpenAI Codex, Oh My Pi (omp)\nMemory items:   0 project / 0 session / 0 user\nLast compact:   never\nToken savings:  n/a\nCompact lanes:  n/a\nCtx pressure:   18035 est / soft 150000 / hard 240000 (monitor)\nThreshold cmp:  0 runs (soft 0 / hard 0)\nLocal p-cache:  0 entries / 0 hits\nProvider cache: unknown (host telemetry unavailable)\nCache lanes:    n/a\nOutput comp.:   0 entries / n/a\nOutput lanes:   n/a\nRouter model:   claude-sonnet-5 (router setting; not the Director model)\nDirector:       claude-code / model host default (settings.json: opus)\nWorker lanes:   lite claude-haiku-4-5|unic-lite|smol / code claude-sonnet-5|unic-code|default / smart claude-opus-5|unic-smart|slow\n"
      }
     }
@@ -1106,7 +1086,7 @@
      "command": "ukit telemetry export-support",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 164,
+     "ms": 335,
      "files": [
       "README.md",
       "SUMMARY.md",
@@ -1149,8 +1129,8 @@
       "writer_id"
      ],
      "sample": [
-      "{\"trace_id\":\"ref-cNaNeNedN\",\"span_id\":\"ref-NfNbdNcN\",\"semantic_name\":\"tool.completed\",\"wall_time_utc\":\"N-N-NTN:N:NZ\",\"record_type\":\"fact\",\"schema_version\":N,\"record_id\":\"ref-NeaNb\",\"boot_id\":\"ref-fNbNcfNbfaNdbN\",\"writer_id\":\"ref-NfbbNcdbNcNdNc\",\"sequence\":N,\"importance\":\"normal\",\"privacy_class\":\"sensitive\",\"redaction_version\":\"df-redact-N\",\"monotonic_ns\":N,\"payload\":{\"operation\":\"PostToolUse\",\"name\":\"hook-chain-runner\",\"tool_name\":\"Bash\",\"o...[+N]",
-      "{\"trace_id\":\"ref-cNaNeNedN\",\"span_id\":\"ref-cNaNeNe\",\"semantic_name\":\"tool.completed\",\"wall_time_utc\":\"N-N-NTN:N:NZ\",\"record_type\":\"fact\",\"schema_version\":N,\"record_id\":\"ref-NdNdNefcNaa\",\"boot_id\":\"ref-fNbNcfNbfaNdbN\",\"writer_id\":\"ref-NfbbNcdbNcNdNc\",\"sequence\":N,\"importance\":\"normal\",\"privacy_class\":\"sensitive\",\"redaction_version\":\"df-redact-N\",\"monotonic_ns\":N,\"payload\":{\"operation\":\"PreToolUse\",\"name\":\"hook-chain-runner\",\"tool_name\":\"Agent\",\"o...[+N]"
+      "{\"trace_id\":\"ref-NaNaNceaNaab\",\"span_id\":\"ref-afNcNeNeNeN\",\"semantic_name\":\"tool.completed\",\"wall_time_utc\":\"N-N-NTN:N:NZ\",\"record_type\":\"fact\",\"schema_version\":N,\"record_id\":\"ref-bNbNaNcbNfN\",\"boot_id\":\"ref-cebNbNdNdNf\",\"writer_id\":\"ref-NafcNaNbNbbNcN\",\"sequence\":N,\"importance\":\"normal\",\"privacy_class\":\"sensitive\",\"redaction_version\":\"df-redact-N\",\"monotonic_ns\":N,\"payload\":{\"operation\":\"PostToolUse\",\"name\":\"hook-chain-runner\",\"tool_name\":\"Bash\",\"o...[+N]",
+      "{\"trace_id\":\"ref-NaNaNceaNaab\",\"span_id\":\"ref-NcNaN\",\"semantic_name\":\"tool.completed\",\"wall_time_utc\":\"N-N-NTN:N:NZ\",\"record_type\":\"fact\",\"schema_version\":N,\"record_id\":\"ref-NcNcNcNfN\",\"boot_id\":\"ref-cebNbNdNdNf\",\"writer_id\":\"ref-NafcNaNbNbbNcN\",\"sequence\":N,\"importance\":\"normal\",\"privacy_class\":\"sensitive\",\"redaction_version\":\"df-redact-N\",\"monotonic_ns\":N,\"payload\":{\"operation\":\"PreToolUse\",\"name\":\"hook-chain-runner\",\"tool_name\":\"Agent\",\"o...[+N]"
      ],
      "validates": 0
     },
@@ -1158,7 +1138,7 @@
      "command": "ukit telemetry export-support",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 172,
+     "ms": 249,
      "files": [
       "README.md",
       "SUMMARY.md",
@@ -1202,8 +1182,8 @@
       "writer_id"
      ],
      "sample": [
-      "{\"trace_id\":\"ref-cNcNdebNfNd\",\"span_id\":\"ref-NbNaNaeNaN\",\"semantic_name\":\"tool.completed\",\"wall_time_utc\":\"N-N-NTN:N:NZ\",\"record_type\":\"fact\",\"schema_version\":N,\"record_id\":\"ref-fNabNfNabdN\",\"boot_id\":\"ref-fNadNfNefNbN\",\"writer_id\":\"ref-NaNaNaNcdN\",\"sequence\":N,\"importance\":\"normal\",\"privacy_class\":\"sensitive\",\"redaction_version\":\"df-redact-N\",\"monotonic_ns\":N,\"payload\":{\"operation\":\"PostToolUse\",\"name\":\"hook-chain-runner\",\"tool_name\":\"Agent\",\"...[+N]",
-      "{\"trace_id\":\"ref-cNcNdebNfNd\",\"span_id\":\"ref-aNeceNdN\",\"semantic_name\":\"tool.completed\",\"wall_time_utc\":\"N-N-NTN:N:NZ\",\"record_type\":\"fact\",\"schema_version\":N,\"record_id\":\"ref-deNccNaNeN\",\"boot_id\":\"ref-fNadNfNefNbN\",\"writer_id\":\"ref-NaNaNaNcdN\",\"sequence\":N,\"importance\":\"normal\",\"privacy_class\":\"sensitive\",\"redaction_version\":\"df-redact-N\",\"monotonic_ns\":N,\"payload\":{\"operation\":\"dispatch\",\"name\":\"dispatch:code-reviewer\",\"tool_name\":\"Agent\"...[+N]"
+      "{\"trace_id\":\"ref-cNcfNfaN\",\"span_id\":\"ref-NeNbNcNdNbN\",\"semantic_name\":\"tool.completed\",\"wall_time_utc\":\"N-N-NTN:N:NZ\",\"record_type\":\"fact\",\"schema_version\":N,\"record_id\":\"ref-ffbNdNfacNdN\",\"boot_id\":\"ref-NcabeNaNdaNf\",\"writer_id\":\"ref-dNdNaNcNc\",\"sequence\":N,\"importance\":\"normal\",\"privacy_class\":\"sensitive\",\"redaction_version\":\"df-redact-N\",\"monotonic_ns\":N,\"payload\":{\"operation\":\"PostToolUse\",\"name\":\"hook-chain-runner\",\"tool_name\":\"Agent\",\"...[+N]",
+      "{\"trace_id\":\"ref-cNcfNfaN\",\"span_id\":\"ref-fcNffbNeN\",\"semantic_name\":\"tool.completed\",\"wall_time_utc\":\"N-N-NTN:N:NZ\",\"record_type\":\"fact\",\"schema_version\":N,\"record_id\":\"ref-NadNcNebNedbNa\",\"boot_id\":\"ref-NcabeNaNdaNf\",\"writer_id\":\"ref-dNdNaNcNc\",\"sequence\":N,\"importance\":\"normal\",\"privacy_class\":\"sensitive\",\"redaction_version\":\"df-redact-N\",\"monotonic_ns\":N,\"payload\":{\"operation\":\"dispatch\",\"name\":\"dispatch:code-reviewer\",\"tool_name\":\"Agent\"...[+N]"
      ],
      "validates": 0
     }
@@ -1212,18 +1192,18 @@
     "workload": "5 cycles per side of owner STOP, guard, plan read, owner resume, plan read; interleaved, same host",
     "ms": {
      "previous": [
-      1805,
-      1544,
-      1745,
-      2181,
-      1584
+      2660,
+      2619,
+      3190,
+      3103,
+      3056
      ],
      "candidate": [
-      1857,
-      1655,
-      1828,
-      1985,
-      2152
+      2887,
+      3518,
+      3073,
+      2856,
+      3146
      ]
     },
     "seen": {
@@ -1283,17 +1263,17 @@
      ]
     },
     "median": {
-     "previous": 1745,
-     "candidate": 1857
+     "previous": 3056,
+     "candidate": 3073
     },
     "range": {
      "previous": [
-      1544,
-      2181
+      2619,
+      3190
      ],
      "candidate": [
-      1655,
-      2152
+      2856,
+      3518
      ]
     }
    }
@@ -1311,8 +1291,8 @@
  ],
  "candidate": {
   "version": "5.2.85",
-  "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
-  "integrity": "sha512-FtTyBWkNd877NKOOaaxOj5IZoNxfq4OFkv21THG7tHxsfo2phVuL9vZjvrN44N8gc14TsA6onReldy4UXffygQ==",
+  "commit": "587308198f1f026532e038daa13655a5f12ce3d8",
+  "integrity": "sha512-Dj6+h3hUNoMkyxSOxTmISA1jSwlPjpoEAYlTizuaDwKCYKyqByYuze+WftREoWXErH5UQDF/SXO3svOZ9VsdmQ==",
   "files": 939,
   "installedVersion": "5.2.85"
  },
@@ -1330,5 +1310,5 @@
   "hosts": "Claude Code payloads and one live Claude Code session; Codex and omp sessions are not part of this run",
   "configuration": "shipped defaults; recording off only in overhead.off"
  },
- "finishedAt": "2026-12-24T00:36:53.744Z"
+ "finishedAt": "2026-12-24T02:10:17.479Z"
 }
