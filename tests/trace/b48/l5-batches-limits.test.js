@@ -167,7 +167,7 @@ describe('b48 l5: installed batch runner, settings and limits', () => {
     const child = spawn(process.execPath, [path.join(root, RUNNER), 'run', '--json', '--workers', '2', '--timeout-ms', '60000'], { cwd: root, env: e, stdio: 'ignore' });
     const done = new Promise((resolve) => { child.on('close', resolve); });
     const slot = path.join(slots, 'slot-0.slot');
-    for (let i = 0; i < 200 && !fs.existsSync(slot); i += 1) await new Promise((r) => { setTimeout(r, 50); });
+    for (let i = 0; i < 200 && !fs.statSync(slot, { throwIfNoEntry: false })?.size; i += 1) await new Promise((r) => { setTimeout(r, 50); });
     // owner limit: the slot names this runner and this project; a second run cannot start beside it
     expect(readJson(slot)).toMatchObject({ pid: child.pid, project: root });
     const second = spawnSync(process.execPath, [path.join(root, RUNNER), 'run', '--json'], { cwd: root, env: { ...e, UKIT_UVE_SLOT_TIMEOUT_MS: '300' }, encoding: 'utf8' });

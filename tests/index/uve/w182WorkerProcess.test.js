@@ -53,7 +53,7 @@ describe('worker supervisor: structured responses from real processes', () => {
     const running = p.run(PID(file), { signal: ac.signal });
     let pid; let cancelled;
     try {
-      for (let i = 0; i < 400 && !fs.existsSync(file); i += 1) await new Promise((r) => setTimeout(r, 25));
+      for (let i = 0; i < 400 && !fs.statSync(file, { throwIfNoEntry: false })?.size; i += 1) await new Promise((r) => setTimeout(r, 25));
       pid = Number(fs.readFileSync(file, 'utf8'));
       expect(pid).toBeGreaterThan(0);
     } finally { ac.abort('the test'); cancelled = await running; }

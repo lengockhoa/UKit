@@ -86,7 +86,7 @@ describe('b48 l5: the owner keeps the state, other roles contribute', () => {
     const slot = path.join(base, 'slots/slot-0.slot');
     const child = spawn(process.execPath, [path.join(prefix.pkg, readJson(path.join(prefix.pkg, 'package.json')).bin.ukit), 'mission', 'verify', 'all', 'test', run, '--run', '--session', 'owner'], { cwd: p.root, env: prefix.env, stdio: 'ignore' });
     const done = new Promise((r) => { child.on('close', r); });
-    for (let i = 0; i < 400 && !fs.existsSync(slot); i += 1) await new Promise((r) => { setTimeout(r, 25); });
+    for (let i = 0; i < 400 && !fs.statSync(slot, { throwIfNoEntry: false })?.size; i += 1) await new Promise((r) => { setTimeout(r, 25); });
     const held = readJson(slot);
     expect(held.project).toBe(p.root);
     const second = p.sh(`${RUNNER} run --json --workers 8`, { UKIT_UVE_SLOT_TIMEOUT_MS: '200' });
