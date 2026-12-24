@@ -60,7 +60,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   console.log(`local registry ${reg.url} serves ${PKG}@${reg.version} from ${path.basename(file)}`);
   const [cmd, ...args] = process.argv.slice(at + 1);
   const env = { ...process.env }; for (const k of Object.keys(env)) if (/^path$/i.test(k)) env[k] = withoutRust(env[k]);
-  const child = spawn(cmd === 'node' ? process.execPath : cmd, [...args, `--registry=${reg.url}`], { stdio: 'inherit', env });
+  const child = spawn(cmd === 'node' ? process.execPath : cmd, [...args, `--registry=${reg.url}`], { stdio: 'inherit', env, timeout: 30 * 60_000 });
   child.on('error', (e) => { console.error(e.message); process.exit(1); });
   child.on('close', (code) => {
     const sent = reg.log.filter((l) => l.endsWith('.tgz')).length;

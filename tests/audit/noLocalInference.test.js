@@ -57,6 +57,7 @@ describe('no local inference runtime', () => {
       'template_project/.claude/ukit/runtime/update-notice.mjs': 'UKit update reminder: one GET of registry.npmjs.org/@ngockhoale/ukit/latest per intervalHours in a detached child (no project data sent; CI/test runs skip)',
       'scripts/bench/decision-prompt-eval.mjs': 'maintainer eval against the configured gateway',
       'scripts/e2e/v5-four-cases-installed.mjs': 'maintainer V5-14 installed observation: loopback-only (127.0.0.1) stand-in npm registry for the publish case (not packaged)',
+      'scripts/e2e/packed-registry.mjs': 'maintainer registry check of a packed release: loopback-only (127.0.0.1) registry serving the packed file, public metadata read once from npm (not packaged)',
       'scripts/e2e/v5-recommend-installed.mjs': 'maintainer V5-14 installed observation: loopback-only (127.0.0.1) replay gateway answering the decision request (not packaged)',
       'scripts/e2e/v5-scanfix-installed.mjs': 'maintainer V5-14 installed observation: loopback-only (127.0.0.1) advisory service stand-in for the security scan (not packaged)',
       'scripts/e2e/v5-update-installed.mjs': 'maintainer V5 update-from-predecessor evidence: loopback-only (127.0.0.1) local registry serving the candidate tarball for the @ngockhoale scope (not packaged)',

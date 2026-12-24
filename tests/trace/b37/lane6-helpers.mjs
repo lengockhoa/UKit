@@ -1273,7 +1273,10 @@ async function findPublishRecord() {
   }
   if (found.length) {
     found.sort((a, b) => b.decidedAtMs - a.decidedAtMs);
-    return { ...found[0], candidates: found.length, registry: null };
+    // a decision is written before npm answers: one that npm refused (one-time password, network) names no published release
+    const served = await registryFacts();
+    const published = found.find((f) => semverAtLeast(served.version, f.record.version));
+    if (published) return { ...published, candidates: found.length, registry: null };
   }
   const r = spawnSync('npm', ['view', '@ngockhoale/ukit', 'version', 'dist-tags', '--json'], {
     cwd: ROOT, encoding: 'utf8', timeout: 60_000, maxBuffer: 16 * 1024 * 1024, env: realHomeEnv(),
