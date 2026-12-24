@@ -20,7 +20,7 @@ describe('UVE rights of an executed test', () => {
   let p; let direct; let tested; let body;
   beforeAll(async () => {
     p = await project({ 'src/v.js': 'export const v = 1;\n', 'tests/a.test.js': `import { it, expect } from 'vitest';\n${WHO}\nit('a', () => { expect(me.env.L1_WHO).toBeTruthy(); });\n`, 'who.mjs': WHO });
-    const env = { ...process.env, ...p.env };
+    const env = { ...process.env, ...p.env }; for (const k of ['UKIT_TEST_TMPDIR', 'UKIT_BATCH_EVENTS', 'UKIT_UVE_COV_DIR', 'NODE_COMPILE_CACHE']) delete env[k]; // set when UKit's own runner runs this file
     const read = (n) => JSON.parse(fs.readFileSync(path.join(p.home, n), 'utf8'));
     spawnSync(process.execPath, ['who.mjs'], { cwd: p.root, env: { ...env, L1_WHO: path.join(p.home, 'direct') } });
     ({ body } = await p.start(['run'], { L1_WHO: path.join(p.home, 'tested') }).done);

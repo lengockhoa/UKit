@@ -10,6 +10,7 @@ const small = (r) => ({ exit: r.status, verdict: r.body.verdict, counts: r.body.
 const mod = (rel, body, root, env = {}) => sh(['--input-type=module', '-e', `const m = await import(${JSON.stringify(path.join(S, rel))}); const out = await (async () => { ${body} })(); process.stdout.write('\\n@@' + JSON.stringify(out)); process.exit(0);`], root, env).then((r) => JSON.parse(r.stdout.split('@@').at(-1)));
 
 export async function speedDrive() {
+  delete process.env.NODE_COMPILE_CACHE; // set when UKit's own runner runs this file; the runs below must choose their own
   const p = await repo({ 'src/leaf.js': 'export const leaf = 1;\n', 'src/shared.js': 'export const shared = 1;\n', 'src/two.js': "import { shared } from './shared.js';\nexport const two = shared + 1;\n", 'docs/guide.md': '# guide\n',
     'tests/leaf.test.js': T('leaf', 'leaf'), 'tests/shared.test.js': T('shared', 'shared'), 'tests/two.test.js': T('two', 'two') });
   const o = { cleanup: p.cleanup }; const settings = path.join(p.root, '.ukit/storage/test-batches.json'); const owner = '{\n  "batchFiles": 2,\n  "workers": 1,\n  "ownerNote": "keep"\n}\n';
