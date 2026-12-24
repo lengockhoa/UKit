@@ -1,6 +1,7 @@
 # Real-user path through the PUBLIC npm registry on Windows (and Linux as a control):
 # npm install -g @ngockhoale/ukit@<previous> -> ukit install --tools=all -> doctor -> user setting -> ukit update (registry) -> setting still read -> doctor.
-# MANUAL ONLY: workflow_dispatch is the sole trigger. Standard GitHub-hosted runners, no secrets, read-only token.
+# MANUAL ONLY: workflow_dispatch is the sole trigger. Standard GitHub-hosted runners, no secrets, read-only token
+# (only the job of mode=publish may also ask for the short-lived identity that npm trusted publishing checks).
 # Dispatch:  gh workflow run registry-consumer.yml --ref main [-f from=<version>]
 #            gh workflow run registry-consumer.yml --ref <branch> -f mode=candidate   (before publishing: the checked-out tree is
 #            packed, installed by npm into an isolated prefix and driven through its installed files on every supported platform)
@@ -8,6 +9,8 @@
 #            is on GitHub but not on npm yet: the tag is packed once, and every platform updates to and first installs that file)
 #            gh workflow run registry-consumer.yml --ref <branch> -f mode=bench       (measurements of the verification engine that
 #            need another machine: a first start, large projects, several projects at once, a restarted system)
+#            gh workflow run registry-consumer.yml --ref <branch> -f mode=publish -f package=<tag> -f sum=<sha256> [-f dry=true]
+#            (publishes a released tag; the release script calls it after both release gates passed on the release machine)
 name: registry-consumer
 
 on:
@@ -20,12 +23,20 @@ on:
       mode:
         description: 'registry = the published package; candidate = the package of this branch; packed = the package of a tag; bench = measurements'
         type: choice
-        options: [registry, candidate, packed, bench]
+        options: [registry, candidate, packed, bench, publish]
         default: registry
       package:
-        description: 'mode packed: the tag whose package is tested'
+        description: 'mode packed: the tag whose package is tested; mode publish: the tag that is published'
         required: false
         default: ''
+      sum:
+        description: 'mode publish: what `npm-publish.mjs sum` printed for the verified package'
+        required: false
+        default: ''
+      dry:
+        description: 'mode publish: every check, but nothing is published'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -74,6 +85,36 @@ jobs:
           name: registry-consumer-${{ matrix.os }}-${{ matrix.layout }}
           path: registry-*-${{ matrix.os }}-${{ matrix.layout }}.json
           if-no-files-found: ignore
+
+  # npm knows this repository and this file as the trusted publisher of @ngockhoale/ukit.
+  publish:
+    if: inputs.mode == 'publish' && github.actor == github.repository_owner
+    name: publish the tag to npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.package }}
+          path: released
+
+      # Trusted publishing needs npm 11.5.1 or later, which Node 24 brings.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Publish
+        env:
+          TAG: ${{ inputs.package }}
+          SUM: ${{ inputs.sum }}
+          DRY: ${{ inputs.dry && '--dry-run' || '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: npm --version && node .github/ci/npm-publish.mjs publish released "$TAG" "$SUM" $DRY
 
   pack:
     if: inputs.mode == 'packed'
