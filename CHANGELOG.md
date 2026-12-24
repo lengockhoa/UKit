@@ -59,48 +59,4 @@ Archived in `docs/archive/CHANGELOG-5.2.84.md` (GitHub repository).
 
 Archived in `docs/archive/CHANGELOG-5.2.65-5.2.83.md` (GitHub repository).
 
-## 5.2.53 – 5.2.64
-
-Archived in `docs/archive/CHANGELOG-5.2.53-5.2.64.md` (GitHub repository).
-
-## 5.2.37 – 5.2.52
-
-Archived in `docs/archive/CHANGELOG-5.2.37-5.2.52.md` (GitHub repository).
-
-## 5.2.36
-Archived in `docs/archive/CHANGELOG-5.2.36.md` (GitHub repository).
-
-## 5.2.26 – 5.2.35
-Archived in `docs/archive/CHANGELOG-5.2.26-5.2.35.md` (GitHub repository).
-
-## 5.2.21 – 5.2.25
-Archived in `docs/archive/CHANGELOG-5.2.21-5.2.25.md` (GitHub repository).
-
-## 5.2.16 – 5.2.20
-Archived in `docs/archive/CHANGELOG-5.2.16-5.2.20.md` (GitHub repository).
-
-## 5.2.11 – 5.2.15
-
-Archived in `docs/archive/CHANGELOG-5.2.11-5.2.15.md` (GitHub repository).
-
-## 5.2.1 – 5.2.10
-
-Archived in `docs/archive/CHANGELOG-5.2.1-5.2.10.md` (GitHub repository).
-
-## 5.1.5 – 5.2.0
-
-Archived in `docs/archive/CHANGELOG-5.1.5-5.2.0.md` (GitHub repository).
-
-## 5.1.0 – 5.1.4
-
-Archived in `docs/archive/CHANGELOG-5.1.0-5.1.4.md` (GitHub repository).
-
-## 3.5.21 – 3.5.40
-
-Archived in `docs/archive/CHANGELOG-3.5.21-3.5.40.md` (GitHub repository).
-
-## 3.5.9 – 3.5.20
-
-Archived in `docs/archive/CHANGELOG-3.5.9-3.5.20.md` (GitHub repository).
-
-Entries for 1.0.0 through 5.0.15 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
+Entries for 1.0.0 through 5.2.64 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).

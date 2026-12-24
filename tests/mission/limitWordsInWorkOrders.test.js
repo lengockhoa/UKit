@@ -16,6 +16,8 @@ const WORK = {
   'Handle the case where no subagents are configured.': 'feature',
   'Make the cleanup job delete no files that are newer than a day.': 'feature',
   'No agents are online: show a banner.': 'feature',
+  'No agents here.': 'feature',
+  'Không tạo file nào nếu bấm lưu.': 'feature',
   'No agent shows up after login.': 'feature',
   'No agents respond after a restart.': 'feature',
   'No subagent starts when I run the plan.': 'feature',
@@ -40,7 +42,7 @@ describe('limit words inside a work order', () => {
   });
 
   it('the limit said as the order itself stays a restriction', () => {
-    for (const text of ['No agents, please.', 'Use no subagents.', 'Change nothing.', 'Answer only.', 'Không sửa file nào.', 'Hãy không tạo file nào.', 'Please, no subagents.', 'Just change nothing.', 'I want no subagents.', 'No agents for this one.', 'Tuyệt đối không sửa file nào.', 'Lần này không sửa file nào.', 'Xem thôi không sửa gì.']) {
+    for (const text of ['No agents, please.', 'Use no subagents.', 'Change nothing.', 'Answer only.', 'Không sửa file nào.', 'Hãy không tạo file nào.', 'Please, no subagents.', 'Just change nothing.', 'I want no subagents.', 'No agents for this one.', 'No subagents for the rest of the session.', 'Tuyệt đối không sửa file nào.', 'Lần này không sửa file nào.', 'Xem thôi không sửa gì.']) {
       expect(kinds(text), text).toEqual(['prohibition']); expect(pure(text), text).toBe(true);
     }
     expect(isTurnLimit('Please, no subagents.')).toBe(true);

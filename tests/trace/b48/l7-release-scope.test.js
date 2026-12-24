@@ -1,5 +1,5 @@
 // V5-09:131, 332, 020: whether a requirement owes a publish is a recorded decision of the owner, not a reading of prose.
-// Plan: 6 cases, integration, isolated project per case, the shipped CLI and Stop hook.
+// Plan: 7 cases, integration, isolated project per case, the shipped CLI and Stop hook.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanRoots, setup, loadGraph, persistGraph } from '../../mission/_wp3-helpers.js';
 import { runHook } from '../../../template_project/.claude/hooks/mission-capture.mjs';
@@ -76,13 +76,22 @@ describe('a recorded release decision', () => {
   });
 
   it('V5-09:332 cancelling the publish or keeping it for oneself lifts it in either language and adds no new duty; an unrelated prompt lifts nothing', async () => {
-    for (const text of ['Cancel the npm publish.', 'Skip the npm publish, only prepare the version.', 'I will publish to npm myself.', 'Anh sẽ tự publish lên npm.', 'Huỷ publish npm, chỉ chuẩn bị thôi.', 'Không cần publish nữa.']) {
+    for (const text of ['Cancel the npm publish.', 'Skip the npm publish, only prepare the version.', 'I will publish to npm myself.', 'Anh sẽ tự publish lên npm.', 'Huỷ publish npm, chỉ chuẩn bị thôi.', 'Không cần publish nữa.', "We won't publish this one.", 'Abort the publish.', 'The publish is cancelled.']) {
       const c = await mission(WORDED); await say(c, 'Fix the typo in the README.'); await say(c, text);
       expect(await cli(c, 'plan', 'release-scope', c.req, 'none', '--prompt', 'P-2'), text).toMatchObject({ exit: 1 });
       expect(await cli(c, 'plan', 'release-scope', c.req, 'none', '--prompt', 'P-3'), text).toMatchObject({ exit: 0 });
       expect((await check(c)).release, text).toBeUndefined();
     }
-    expect(wantsPublish('Skip the slow tests and publish 1.2.0 to npm.')).toBe(true);
+    for (const text of ['Skip the slow tests and publish 1.2.0 to npm.', 'Build it and publish to npm so I can test it myself.', 'We will publish 2.0.0 to npm today.', 'After the tests pass we publish to npm.',
+      'Skip the publish of the docs site and publish the package to npm.', 'Cancel the publish job that is stuck, then run npm publish again.', 'Bỏ publish cũ đi rồi publish lại lên npm.', 'I fixed the build myself, publish it to npm.']) expect(wantsPublish(text), text).toBe(true);
+  });
+
+  it('V5-09:332 a reminder, a question or an order of steps about the publish does not lift it', async () => {
+    const c = await mission(WORDED); let n = 1;
+    for (const text of ['Do not forget to publish to npm.', 'Đừng quên publish npm nhé.', 'Why is it not published to npm yet?', 'Sao chưa publish vậy?', 'Publish only after CI is green.', 'Do not touch the release notes.']) {
+      await say(c, text); n += 1;
+      expect(await cli(c, 'plan', 'release-scope', c.req, 'none', '--prompt', `P-${n}`), text).toMatchObject({ exit: 1, out: expect.stringContaining('does not take the publish away') });
+    }
   });
 
   it('V5-09:131 a session that does not hold the controller lease cannot record it', async () => {
