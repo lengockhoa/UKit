@@ -1,0 +1,129 @@
+{
+ "kind": "ukit-v5-b48-update-journey",
+ "startedAt": "2026-12-24T00:47:51.565Z",
+ "scenarios": {
+  "timing": {
+   "workload": "ukit update of a project installed by 5.2.81, with the same owner state, warm npm cache",
+   "from": "5.2.81",
+   "baseline": "5.2.83",
+   "candidate": "5.2.85",
+   "cpus": 10,
+   "runs": {
+    "baseline": [
+     {
+      "ms": 1373,
+      "exit": 0,
+      "load": 7.96,
+      "landed": "5.2.83",
+      "files": 481,
+      "summary": {
+       "create": 2,
+       "update": 14,
+       "unchanged": 484,
+       "skip": 4
+      }
+     },
+     {
+      "ms": 1601,
+      "exit": 0,
+      "load": 7.67,
+      "landed": "5.2.83",
+      "files": 481,
+      "summary": {
+       "create": 2,
+       "update": 14,
+       "unchanged": 484,
+       "skip": 4
+      }
+     },
+     {
+      "ms": 1531,
+      "exit": 0,
+      "load": 7.67,
+      "landed": "5.2.83",
+      "files": 481,
+      "summary": {
+       "create": 2,
+       "update": 14,
+       "unchanged": 484,
+       "skip": 4
+      }
+     }
+    ],
+    "candidate": [
+     {
+      "ms": 1497,
+      "exit": 0,
+      "load": 7.73,
+      "landed": "5.2.85",
+      "files": 504,
+      "summary": {
+       "create": 26,
+       "update": 124,
+       "unchanged": 372,
+       "skip": 5
+      }
+     },
+     {
+      "ms": 1636,
+      "exit": 0,
+      "load": 7.73,
+      "landed": "5.2.85",
+      "files": 504,
+      "summary": {
+       "create": 26,
+       "update": 124,
+       "unchanged": 372,
+       "skip": 5
+      }
+     },
+     {
+      "ms": 1650,
+      "exit": 0,
+      "load": 7.77,
+      "landed": "5.2.85",
+      "files": 504,
+      "summary": {
+       "create": 26,
+       "update": 124,
+       "unchanged": 372,
+       "skip": 5
+      }
+     }
+    ]
+   }
+  }
+ },
+ "packages": {
+  "predecessors": [
+   {
+    "version": "4.0.1",
+    "integrity": "sha512-e/igOF5G9Qaxk/77Wkuys+huUl97ouhHTZgfBHX4bzCGEOanDkw3XzagvgJnOL9Wd2fj2XR2T29RLyJIMmYg1g==",
+    "registryIntegrity": "sha512-e/igOF5G9Qaxk/77Wkuys+huUl97ouhHTZgfBHX4bzCGEOanDkw3XzagvgJnOL9Wd2fj2XR2T29RLyJIMmYg1g=="
+   },
+   {
+    "version": "5.2.81",
+    "integrity": "sha512-Ka7gxrbjC4uEnX18dcoMADcAP5cAis+g1XkCgg9wEsvc9DYfEZ+kKAo4X0y2p8V44DNNTt/yTFSCNYxDup46Jw==",
+    "registryIntegrity": "sha512-Ka7gxrbjC4uEnX18dcoMADcAP5cAis+g1XkCgg9wEsvc9DYfEZ+kKAo4X0y2p8V44DNNTt/yTFSCNYxDup46Jw=="
+   },
+   {
+    "version": "5.2.83",
+    "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg==",
+    "registryIntegrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg=="
+   }
+  ],
+  "candidate": {
+   "version": "5.2.85",
+   "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
+   "shippedTreeDirty": false,
+   "integrity": "sha512-FtTyBWkNd877NKOOaaxOj5IZoNxfq4OFkv21THG7tHxsfo2phVuL9vZjvrN44N8gc14TsA6onReldy4UXffygQ==",
+   "files": 939
+  }
+ },
+ "channel": "local static registry on 127.0.0.1 serving the candidate and the genuine predecessor tarballs (not npmjs); dependencies from npmjs",
+ "modes": {
+  "live-cli": "the installed CLI, npm and jobs as real processes",
+  "replay": "a host payload piped to the installed hook command; no model or host session"
+ },
+ "finishedAt": "2026-12-24T00:48:15.670Z"
+}

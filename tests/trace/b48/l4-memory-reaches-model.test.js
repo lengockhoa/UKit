@@ -26,7 +26,12 @@ beforeAll(() => {
   fs.writeFileSync(doc, fs.readFileSync(doc, 'utf8').replace('serviced on Monday', 'serviced on Friday')); o.noteCorrected = route(Q, S); o.noteAgain = route(Q, S);
   ukit(w, p, ['memory', 'forget', id]); o.forgotten = route(ASK); o.forgottenCompact = compact('s1');
 }, 240000);
-afterAll(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 12, retryDelay: 400 }));
+// A background worker of the last hook may still write a file while the tree goes away; rmSync does not list a directory again, so the whole removal is repeated.
+afterAll(() => {
+  for (let i = 0; ; i += 1) {
+    try { fs.rmSync(base, { recursive: true, force: true, maxRetries: 4, retryDelay: 100 }); return; } catch (error) { if (error.code !== 'ENOTEMPTY' || i >= 7) throw error; }
+  }
+});
 
 describe('V5-17 an approved rule on the way to the model', () => {
   it('V5-17:109 the installed task route carries the approved rule of a project that also has a summary file', () => {

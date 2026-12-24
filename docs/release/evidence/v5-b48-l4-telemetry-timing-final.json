@@ -1,0 +1,108 @@
+{
+ "kind": "ukit-v5-b48-telemetry-journey",
+ "startedAt": "2026-12-24T00:44:25.247Z",
+ "scenarios": {
+  "overhead": {
+   "workload": "10 identical PreToolUse(Read) deliveries per side, interleaved, same host",
+   "load": [
+    11.9814453125,
+    11.9814453125
+   ],
+   "cpus": 10,
+   "sides": {
+    "on": {
+     "version": "5.2.85",
+     "ms": [
+      92.7,
+      88.1,
+      90.5,
+      88.6,
+      89.2,
+      87.5,
+      90.6,
+      87.6,
+      87.7,
+      88.7
+     ],
+     "median": 88.7,
+     "min": 87.5,
+     "max": 92.7,
+     "logBytes": 20653,
+     "storeBytes": 42217
+    },
+    "off": {
+     "version": "5.2.85",
+     "ms": [
+      103,
+      89.2,
+      103.8,
+      90.4,
+      89.5,
+      88.1,
+      89.3,
+      89.4,
+      87.4,
+      87.8
+     ],
+     "median": 89.4,
+     "min": 87.4,
+     "max": 103.8,
+     "logBytes": 20654,
+     "storeBytes": 189
+    },
+    "previous": {
+     "version": "5.2.83",
+     "ms": [
+      86.5,
+      84.7,
+      85.6,
+      85.5,
+      85,
+      83.6,
+      83.9,
+      82.8,
+      85.8,
+      86.1
+     ],
+     "median": 85.5,
+     "min": 82.8,
+     "max": 86.5,
+     "logBytes": 20306,
+     "storeBytes": 41546
+    }
+   }
+  }
+ },
+ "predecessors": [
+  {
+   "version": "4.0.1",
+   "integrity": "sha512-e/igOF5G9Qaxk/77Wkuys+huUl97ouhHTZgfBHX4bzCGEOanDkw3XzagvgJnOL9Wd2fj2XR2T29RLyJIMmYg1g=="
+  },
+  {
+   "version": "5.2.83",
+   "integrity": "sha512-ZG540k+QuWvtDdV9hK486O7BkCzHxNY/IBITJAhyfUybKZGdENgpqoU+1HgxTMWAKy9qB+qi8TreHzniyzPASg=="
+  }
+ ],
+ "candidate": {
+  "version": "5.2.85",
+  "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
+  "integrity": "sha512-FtTyBWkNd877NKOOaaxOj5IZoNxfq4OFkv21THG7tHxsfo2phVuL9vZjvrN44N8gc14TsA6onReldy4UXffygQ==",
+  "files": 939,
+  "installedVersion": "5.2.85"
+ },
+ "host": {
+  "os": "Darwin 24.2.0 arm64",
+  "node": "v22.22.1"
+ },
+ "modes": {
+  "live-cli": "installed CLI and jobs as real processes",
+  "replay": "host payload piped to the installed hook commands (prompt, notice, Agent/Bash callbacks in every scenario except live)",
+  "live-host": "a real claude -p session"
+ },
+ "boundaries": {
+  "platform": "darwin-arm64 only",
+  "hosts": "Claude Code payloads and one live Claude Code session; Codex and omp sessions are not part of this run",
+  "configuration": "shipped defaults; recording off only in overhead.off"
+ },
+ "finishedAt": "2026-12-24T00:44:43.134Z"
+}

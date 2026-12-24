@@ -1,6 +1,6 @@
 // The journeys of memory, telemetry, update and registry once more, on one package of the frozen commit after integration.
 // The records hold observations only; the outcomes were written down before the first runs (the *-expectations.json files).
-// Every check runs a second time on a copy of the record in which one observation is wrong, and must then fail. Cases: 10.
+// Every check runs a second time on a copy of the record in which one observation is wrong, and must then fail. Cases: 11.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 const REPO = path.resolve(import.meta.dirname, '../../..');
 const ev = (n) => JSON.parse(fs.readFileSync(path.join(REPO, 'docs/release/evidence', `v5-b48-l4-${n}.json`), 'utf8'));
-const FINAL = ev('final-candidate'); const COMMIT = '3b6e0dfeb6326cee17b0ffc898a4ccba9ee2000b';
+const FINAL = ev('final-candidate'); const COMMIT = '8434dad45203878ac57f325555d66d8f2aa51bca';
 const REC = Object.fromEntries(['memory', 'telemetry', 'update', 'registry'].map((k) => [k, ev(`${k}-journey-final`)]));
 const EXP = Object.fromEntries(['memory', 'telemetry', 'update', 'registry'].map((k) => [k, ev(`${k}-expectations`)]));
 const NONE = '[UKit] No relevant memory context found.\n';
@@ -23,7 +23,7 @@ const binding = (all) => {
   const seen = { memory: all.memory.candidate, telemetry: all.telemetry.candidate, update: all.update.packages.candidate, registry: { ...all.registry.candidate, integrity: all.registry.candidate.sri } };
   for (const [k, c] of Object.entries(seen)) { expect(c.commit, k).toBe(COMMIT); expect(c.integrity, k).toBe(FINAL.tarball.integrity); expect(c.version, k).toBe(FINAL.version); }
   expect(all.update.packages.candidate.shippedTreeDirty).toBe(false);
-  for (const [k, r] of Object.entries(all)) { expect(r.finishedAt > r.startedAt, k).toBe(true); expect(Object.keys(r.scenarios), k).toEqual(FINAL.journeys[k].scenarios); for (const s of Object.values(r.scenarios)) expect(s).not.toHaveProperty('harnessError'); }
+  for (const [k, r] of Object.entries(all)) { expect(r.finishedAt > r.startedAt, k).toBe(true); expect(Object.keys(r.scenarios), k).toEqual(FINAL.journeys[k].scenarios); for (const s of Object.values(r.scenarios)) { expect(s).not.toHaveProperty('harnessError'); expect(s).not.toHaveProperty('error'); } expect(FINAL.journeys[k].exit, k).toBe(0); }
 };
 const paths = ({ scenarios: { learn: l, ownership: o } }) => {
   // write (propose, approve), storage, read (recall, search, explain), retrieval by the task route
@@ -52,10 +52,39 @@ const taskMemory = ({ scenarios: { gate: g, recovery: r } }) => {
   const plain = (v) => [v.nextStep.kind, v.milestones, v.blockers.map((b) => b.id)]; expect(plain(r.before)).toEqual(['blocked', ['M1:done', 'M2:pending'], ['net']]); for (const v of [r.after, r.afterNew]) expect(plain(v)).toEqual(plain(r.before));
   has(r.noState.restore, /none active/); expect(r.siblingChanged).toEqual([]); for (const f of r.changed) expect(f).toMatch(/^\.ukit\/storage\//); expect(r.stopped.view.nextStep.kind).toBe('stopped'); expect(r.stopped.guard.exit).toBe(1); expect(r.resumed.nextStep).toMatchObject({ kind: 'milestone', milestone: 'M2' }); for (const m of r.module) expect(m.installed, m.file).toBe(m.package);
 };
+const TIME = Object.fromEntries(['memory', 'telemetry', 'update', 'registry'].map((k) => [k, ev(`${k}-timing-final`)]));
+const three = (x) => [x.min, x.median, x.max]; const near = (a, b) => a[0] <= b[2] && b[0] <= a[2]; const PREV = '5.2.83';
+const onPackage = (k, r) => { const c = k === 'update' ? r.packages.candidate : r.candidate; expect([c.commit, c.integrity ?? c.sri], k).toEqual([COMMIT, FINAL.tarball.integrity]); const t = FINAL.timing[k]; expect(t.exit, k).toBe(0); expect(Number(t.loadAtStart.split(' ')[0]), `${k}: load at the start`).toBeLessThanOrEqual(15); };
+const memoryCost = (r) => {
+  onPackage('memory', r); const { sizes } = r.scenarios.perf; expect(Object.keys(sizes)).toEqual(['200', '2000', '10000']);
+  for (const [n, s] of Object.entries(sizes)) {
+    expect(s.answer, n).toBe(s.previousAnswer); expect(s.distinctAnswersAcrossModes, n).toBe(1); for (const k of ['cold', 'warm', 'previousCold', 'previousWarm']) { expect(s.modes[k].cpu.n).toBe(7); expect(FINAL.measured.memorySearchCpuMs[n][k]).toEqual(three(s.modes[k].cpu)); expect(FINAL.measured.memorySearchPeakMb[n][k]).toEqual(three(s.modes[k].rss)); }
+    expect(near(three(s.modes.warm.cpu), three(s.modes.previousWarm.cpu)), `${n}: warm search costs as much as before`).toBe(true);
+  }
+  const m = sizes['10000'].modes; expect(m.cold.rss.max).toBeLessThan(m.previousCold.rss.min); expect(m.warm.rss.max).toBeLessThan(m.previousWarm.rss.min);
+};
+const overhead = (r) => {
+  onPackage('telemetry', r); const { sides } = r.scenarios.overhead; expect([sides.on.version, sides.off.version, sides.previous.version]).toEqual([FINAL.version, FINAL.version, PREV]);
+  for (const [k, x] of Object.entries(sides)) { const l = [...x.ms].sort((a, b) => a - b); expect(l, k).toHaveLength(10); expect([x.min, x.max]).toEqual([l[0], l[9]]); expect(l.filter((v) => v <= x.median).length).toBeGreaterThanOrEqual(5); expect(FINAL.measured.hookDeliveryMs[k]).toEqual(three(x)); }
+  expect(near(three(sides.on), three(sides.off))).toBe(true); 
+  // against the published release the record says what the samples say, also when that is slower; more than a tenth slower is a failure
+  const on = three(sides.on); const prev = three(sides.previous); expect(FINAL.measured.hookDeliveryAgainstPrevious.verdict).toBe(on[0] > prev[2] ? 'slower' : on[2] < prev[0] ? 'faster' : 'ranges overlap'); expect(on[1]).toBeLessThan(prev[1] * 1.1);
+  expect(sides.off.storeBytes).toBeLessThan(sides.on.storeBytes / 10);
+};
+const updateTime = (r) => {
+  onPackage('update', r); const t = r.scenarios.timing; expect([t.baseline, t.candidate]).toEqual([PREV, FINAL.version]);
+  for (const k of ['baseline', 'candidate']) { expect(t.runs[k]).toHaveLength(EXP.update.timing.samplesPerSide); for (const x of t.runs[k]) expect(x).toMatchObject({ exit: 0, landed: t[k] }); const l = t.runs[k].map((x) => x.ms).sort((a, b) => a - b); expect(FINAL.measured.updateMs[k]).toEqual([l[0], l[1], l[2]]); }
+};
+const registryCost = (r) => {
+  onPackage('registry', r); const c = r.scenarios.cost; for (const q of ['reconcile', 'closeCheck', 'showPlan', 'repeatedInstall']) for (const k of ['published', 'candidate']) { expect(c[q][k].n).toBe(c.samples); expect(FINAL.measured.registryMs[q][k]).toEqual(three(c[q][k])); }
+  expect(c.reconcile.answers.candidate).toBe(c.reconcile.answers.published); const said = (k) => c.closeCheck.answers[k].trim().split('\n'); expect(said('candidate').filter((l) => !/^\[UKit\] {3}release: /.test(l))).toEqual(said('published')); // the new line only names how to settle it
+  for (const q of ['reconcile', 'closeCheck']) { expect(c[q].candidate.exits).toEqual(c[q].published.exits); } expect(c.reconcile.candidate.max).toBeLessThan(c.reconcile.published.min); expect(near(three(c.closeCheck.candidate), three(c.closeCheck.published))).toBe(true);
+};
 const reuse = ({ candidate: c, scenarios: { live: l } }) => {
-  expect([c.commit, c.integrity, c.installedVersion]).toEqual([COMMIT, FINAL.tarball.integrity, FINAL.version]); expect(l.pairs).toHaveLength(3); let seen = 0;
-  for (const { with: w, without: o } of l.pairs) { for (const x of [w, o]) { expect(x.mode).toBe('live-host'); expect(x.exit).toBe(0); expect(x.result).toMatch(/640/); expect(x.result).toMatch(/gateway/); } expect(w.main.calls).toBeLessThan(o.main.calls); expect(w.tools.length).toBeLessThan(o.tools.length); expect(w.main.sum).toBeLessThan(o.main.sum); seen += 1; }
-  expect(seen).toBe(3); expect(l.delegated.result).toMatch(/640/); expect(l.delegated.worker.calls).toBeGreaterThan(0); expect(l.direct.result).toMatch(/640/);
+  expect([c.commit, c.integrity, c.installedVersion]).toEqual([COMMIT, FINAL.tarball.integrity, FINAL.version]); expect(l.pairs).toHaveLength(3); const wrong = [];
+  // each session with the record answers right; a session without it may miss the line, and is then named in the record
+  for (const [i, { with: w, without: o }] of l.pairs.entries()) { for (const [k, x] of [['with', w], ['without', o]]) { expect(x.mode).toBe('live-host'); expect(x.exit).toBe(0); if (!/640/.test(x.result)) wrong.push(`${i}:${k}`); } expect(w.result).toMatch(/640/); expect(w.result).toMatch(/gateway/); expect(w.main.calls).toBeLessThan(o.main.calls); expect(w.tools.length).toBeLessThan(o.tools.length); expect(w.main.sum).toBeLessThan(o.main.sum); }
+  expect(wrong).toEqual(FINAL.live.wrongAnswers); if (wrong.length) expect(FINAL.live.finding.what).toMatch(/kept as it was/); expect(l.delegated.result).toMatch(/640/); expect(l.delegated.worker.calls).toBeGreaterThan(0); expect(l.direct.result).toMatch(/640/);
 };
 const kinds = (t, k) => t.filter((e) => e.kind === k); const jobs = (t) => [...t.matchAll(/job (bg-\w) (?:\(started by session s-owner\) )?(\w+)/g)].map((m) => `${m[1]} ${m[2]}`);
 const identifiers = ({ scenarios: { trace: t } }) => {
@@ -94,7 +123,7 @@ const registry = ({ scenarios: s }) => {
 describe('one package of the frozen commit', () => {
   it('the four journeys ran on the same tarball, packed from the frozen commit, and no scenario ended in an error of the harness', () => {
     holds(REC, binding, {
-      'another commit': (r) => { r.telemetry.candidate.commit = 'f'.repeat(40); }, 'another tarball': (r) => { r.registry.candidate.sri = 'sha512-x'; }, 'uncommitted files': (r) => { r.update.packages.candidate.shippedTreeDirty = true; }, 'a scenario less': (r) => { delete r.memory.scenarios.gate; }, 'a broken scenario': (r) => { r.update.scenarios.v4 = { harnessError: 'x' }; } });
+      'another commit': (r) => { r.telemetry.candidate.commit = 'f'.repeat(40); }, 'another tarball': (r) => { r.registry.candidate.sri = 'sha512-x'; }, 'uncommitted files': (r) => { r.update.packages.candidate.shippedTreeDirty = true; }, 'a scenario less': (r) => { delete r.memory.scenarios.gate; }, 'a scenario of the registry that broke': (r) => { r.registry.scenarios.fresh.error = 'x'; }, 'a broken scenario': (r) => { r.update.scenarios.v4 = { harnessError: 'x' }; } });
     expect(FINAL.commit).toBe(COMMIT); expect(FINAL.tarball.sha256).toMatch(/^[0-9a-f]{64}$/);
     for (const [k, r] of Object.entries(FINAL.earlierRecords)) expect(createHash('sha256').update(fs.readFileSync(path.join(REPO, 'docs/release/evidence', k))).digest('hex'), k).toBe(r);
   });
@@ -122,11 +151,12 @@ describe('project memory on that package', () => {
   it('proof and recovery that rest on memory hold on the same package', () => {
     holds(REC.memory, taskMemory, { 'a typed claim closes': (r) => { r.scenarios.gate.afterTyped.close.exit = 0; }, 'an old proof stays valid': (r) => { r.scenarios.gate.afterChange.close.exit = 0; }, 'the blocker is lost': (r) => { r.scenarios.recovery.afterNew.blockers = []; }, 'a stop is ignored': (r) => { r.scenarios.recovery.stopped.guard.exit = 0; } });
   });
-  it('V5-17:226 the memory tests and real sessions ran again on the integrated commit; time and memory use are named as not measured', () => {
+  it('V5-17:226 the memory tests and real sessions ran again on the integrated commit, with answers, repeated reads, time and memory use compared', () => {
     const m = FINAL.memoryTests; expect([m.commit, m.failed, m.pending]).toEqual([COMMIT, 0, 0]); expect(m.passed).toBe(m.total); expect(m.names).toHaveLength(m.files); expect(m.total).toBeGreaterThan(900);
     holds(ev('memory-live-final'), reuse, {
-      'a wrong answer': (r) => { r.scenarios.live.pairs[1].with.result = 'unknown'; }, 'the record saves no read': (r) => { const p = r.scenarios.live.pairs[2]; p.with.tools = p.without.tools; }, 'another package': (r) => { r.candidate.integrity = 'sha512-x'; } });
-    expect(FINAL.live.earlierAttempt).toMatchObject({ valid: false, why: expect.stringContaining('EPERM') }); expect(FINAL.notMeasured.scenarios).toContain('memory: perf'); expect(REC.memory.scenarios).not.toHaveProperty('perf');
+      'a wrong answer': (r) => { r.scenarios.live.pairs[1].with.result = 'unknown'; }, 'a wrong answer that is not named': (r) => { r.scenarios.live.pairs[0].without.result = 'unknown'; }, 'the record saves no read': (r) => { const p = r.scenarios.live.pairs[2]; p.with.tools = p.without.tools; }, 'another package': (r) => { r.candidate.integrity = 'sha512-x'; } });
+    expect(FINAL.live.earlierAttempt).toMatchObject({ valid: false, why: expect.stringContaining('EPERM') });
+    holds(TIME.memory, memoryCost, { 'another answer than the published release': (r) => { r.scenarios.perf.sizes['2000'].answer = 'mem_x'; }, 'a slower warm search': (r) => { Object.assign(r.scenarios.perf.sizes['10000'].modes.warm.cpu, { min: 5000, median: 5000, max: 5000 }); }, 'another package': (r) => { r.candidate.integrity = 'sha512-x'; } });
   });
 });
 
@@ -140,13 +170,18 @@ describe('telemetry on that package', () => {
     holds(REC.telemetry, compatible, {
       'an event kind is lost': (r) => { r.scenarios.compat.sides.candidate.eventKinds.pop(); }, 'the support bundle fails': (r) => { r.scenarios.compat.sameStore.candidate.exit = 1; }, 'the bundle has another format': (r) => { r.scenarios.compat.sameStore.candidate.schema = 'x/2'; }, 'a stop is not seen': (r) => { r.scenarios.compat.stopResume.seen.candidate[2][0] = 'milestone'; } });
   });
+  it('V5-19:429 the overhead of recording was measured on the final installed package, against recording off and the published release', () => {
+    holds(TIME.telemetry, overhead, { 'another package': (r) => { r.candidate.commit = 'f'.repeat(40); }, 'a median that is not of the samples': (r) => { r.scenarios.overhead.sides.on.median = 1; }, 'recording costs clearly more': (r) => { const x = r.scenarios.overhead.sides.on; x.ms = x.ms.map((v) => v + 100); x.min += 100; x.median += 100; x.max += 100; } });
+  });
 });
 
 describe('update and registry on that package', () => {
-  it('V5-11:449 V5-11:429 the functional update and registry journeys ran again on the package of the integrated commit', () => {
+  it('V5-11:449 V5-11:429 the update and registry journeys, functional parts and times, ran again on the package of the integrated commit', () => {
     holds(REC.update, updates, {
       'an owner file changed': (r) => { r.scenarios.v4.after.owner.files['docs/PROJECT.md'] = 'x'; }, 'a retired file stays': (r) => { r.scenarios.v4.after.retired[0].onDisk = true; }, 'the second update writes': (r) => { r.scenarios.latest.second.contentChanged.push('a'); }, 'an interrupted update leaves its journal': (r) => { r.scenarios.interrupted.points.apply.after.journal = 'in-progress'; }, 'a failed update moves the version': (r) => { r.scenarios.failed.after.globalVersion = FINAL.version; } });
     holds(REC.registry, registry, {
       'the candidate is called published': (r) => { r.scenarios.state.candidate.code = null; }, 'the native answer differs': (r) => { r.scenarios.native.answers_off = []; }, 'a damaged program is not named': (r) => { r.scenarios.candidate.damaged.doctor.exit = 0; }, 'a compiler was reachable': (r) => { r.scenarios.fresh.compilers.cc = true; } });
+    holds(TIME.update, updateTime, { 'a run that landed elsewhere': (r) => { r.scenarios.timing.runs.candidate[0].landed = PREV; }, 'a sample less': (r) => { r.scenarios.timing.runs.baseline.pop(); } });
+    holds(TIME.registry, registryCost, { 'another answer': (r) => { r.scenarios.cost.reconcile.answers.candidate = 'x'; }, 'another verdict': (r) => { r.scenarios.cost.closeCheck.answers.candidate = '[UKit] mission close-check: closable'; }, 'the saved question is gone': (r) => { r.scenarios.cost.reconcile.candidate.max = 5000; } });
   });
 });

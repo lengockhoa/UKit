@@ -69,7 +69,8 @@ function fresh() {
   o.index = ob(run(w, 'node', ['.claude/ukit/index/build-index.mjs'], { cwd: p })); o.query = ob(run(w, 'node', ['.claude/ukit/index/query-index.mjs', 'add'], { cwd: p })); o.route = ob(run(w, 'node', ['.claude/ukit/index/route-task.mjs', 'fix the failing add test in a.js'], { cwd: p }));
   o.hook = prompt(w, p, 'reg-1', 'fix the failing add test in a.js').map((h) => ({ exit: h.exit, out: cap(h.out, 300) }));
   const before = tree(p); const again = run(w, 'ukit', ['install'], { cwd: p }); o.second = { ...ob(again), changed: changedPaths(before, tree(p)) };
-  const texts = [...walk(p), ...walk(dir)].filter((f) => fs.statSync(f).isFile() && fs.statSync(f).size < 2e6); o.checkoutPathSeen = texts.filter((f) => readText(f).includes(REPO)).map((f) => path.relative(w.root, f));
+  const texts = [...walk(p), ...walk(dir)].filter((f) => { const s = fs.statSync(f, { throwIfNoEntry: false }); return s?.isFile() && s.size < 2e6; }); // a background worker may remove its lock file during the walk
+  o.checkoutPathSeen = texts.filter((f) => readText(f).includes(REPO)).map((f) => path.relative(w.root, f));
   o.actualCaller = { ukit: path.relative(w.root, fs.realpathSync(path.join(w.prefix, 'bin/ukit'))), packageVersion: globalVersion(w) };
   FW = { w, p }; return o;
 }

@@ -605,511 +605,4997 @@
     "r596": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-11:422 A12 a setting that is not valid is kept, named with its valid values and never used, until the owner corrects it",
     "r597": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-11:422 A12 the lane an owner saved and the default lanes route after the update as before it, on Claude Code, Codex and omp",
     "r598": "doc:docs/release/evidence/v5-na-review-2026-12-23.json",
-    "r599": "test:tests/trace/b48/l4-final-journeys.test.js#V5-11:449 V5-11:429 the functional",
+    "r599": "test:tests/trace/b48/l4-final-journeys.test.js#V5-11:449 V5-11:429 the update and registry journeys",
     "r600": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-11:127 V5-11:322 V5-16:362 V5-16:223 a clean consumer without a compiler got the candidate and the program of its own system",
     "r601": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json",
     "r602": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-11:194 the registry question was asked for real on Windows, macOS and Linux"
   },
   "requirements": [
-    {"id":"001","textSha":"5a2c122713e54b1c","status":"partial","evidence":["r171"],"gap":"Title sentence of the workstream: it follows from the other V5-11 rows, of which the release of the final version and the Windows and Linux runs are open."},
-    {"id":"002","textSha":"f2229746a1b9d9c0","status":"partial","evidence":["r171"],"gap":"Needs the real release of the final version through npm. The predecessor update and the installed consumer are proven for 5.2.83 and for the packed candidate (docs/release/evidence/v5-b48-l4-registry-journey.json, docs/release/evidence/v5-b48-l4-update-journey.json)."},
-    {"id":"003","textSha":"3011d4e1b6f0a6f9","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to T-items; states no obligation of its own. (\"Use T20 through T22 with T01, T07, and applicable Rust delivery work as the implementat...\")"},
-    {"id":"004","textSha":"0e9983f7ce006ef5","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to A-items; states no obligation of its own. (\"Use A12, A18, A21, A33 through A35, and A38 as acceptance references for the cases and ...\")"},
-    {"id":"005","textSha":"c33d0e323bad9b3e","status":"done","evidence":["r171","r218","r217"],"gap":""},
-    {"id":"006","textSha":"890ab5635f32d512","status":"done","evidence":["r171","r219","r217"],"gap":""},
-    {"id":"007","textSha":"aa2ae486d0c58842","status":"done","evidence":["r171","r215","r214"],"gap":""},
-    {"id":"008","textSha":"5ef83c8711ae6ee4","status":"done","evidence":["r165","r163"],"gap":""},
-    {"id":"009","textSha":"43c9451ec8ab09ca","status":"done","evidence":["r171","r213","r214"],"gap":""},
-    {"id":"010","textSha":"370c35ae8719a63f","status":"done","evidence":["r164","r163"],"gap":""},
-    {"id":"011","textSha":"2ad18a73b09a8fb6","status":"done","evidence":["r171","r172","r173"],"gap":""},
-    {"id":"012","textSha":"1beee886ac1a0c48","status":"done","evidence":["r171","r174","r173"],"gap":""},
-    {"id":"013","textSha":"4a11f591710740d6","status":"done","evidence":["r1"],"gap":""},
-    {"id":"014","textSha":"ecec70455268c264","status":"done","evidence":["r171","r175","r173"],"gap":""},
-    {"id":"015","textSha":"f21196c31e911ad6","status":"done","evidence":["r171","r176","r173"],"gap":""},
-    {"id":"016","textSha":"4b5e82fcf3866930","status":"done","evidence":["r171","r177","r173"],"gap":""},
-    {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r171","r178","r173"],"gap":""},
-    {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r561","r171","r184","r220"],"gap":""},
-    {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r171","r183","r184"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r171","r184"],"gap":"Needs the integration of the lanes, the full release verification, the independent review and the publication of the final version."},
-    {"id":"021","textSha":"7233cbfbf2bf9de0","status":"done","evidence":["r490","r339","r340"],"gap":""},
-    {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r179","r173"],"gap":""},
-    {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r519","r184"],"gap":""},
-    {"id":"024","textSha":"e180f380deeb4ac0","status":"done","evidence":["r520","r341","r340"],"gap":""},
-    {"id":"025","textSha":"b198ff39da9ef6a6","status":"done","evidence":["r216","r217"],"gap":""},
-    {"id":"026","textSha":"ec60e23bc10f46e6","status":"done","evidence":["r181","r173"],"gap":""},
-    {"id":"027","textSha":"6ae8f996b8cd2fcb","status":"done","evidence":["r180","r173"],"gap":""},
-    {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r521","r220"],"gap":""},
-    {"id":"029","textSha":"23719e0a8250ad7d","status":"done","evidence":["r522","r220"],"gap":""},
-    {"id":"030","textSha":"bca766c709743f1d","status":"done","evidence":["r217","r221","r222","r220"],"gap":""},
-    {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"done","evidence":["r210","r206"],"gap":""},
-    {"id":"032","textSha":"e4f5cdbcba959038","status":"done","evidence":["r190","r184"],"gap":""},
-    {"id":"033","textSha":"3d07f8a2b303b654","status":"done","evidence":["r186","r187","r188","r189","r184"],"gap":""},
-    {"id":"034","textSha":"8a33d9ed64867170","status":"done","evidence":["r523"],"gap":""},
-    {"id":"035","textSha":"ac555530df205e35","status":"done","evidence":["r524","r173"],"gap":""},
-    {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r525","r220"],"gap":""},
-    {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r521","r220"],"gap":""},
-    {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r199","r184"],"gap":""},
-    {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r185","r184"],"gap":""},
-    {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r526","r184","r223","r225"],"gap":""},
-    {"id":"041","textSha":"4cc3a255b96d6c31","status":"done","evidence":["r342","r340"],"gap":""},
-    {"id":"042","textSha":"a1dc5932bd7a98bb","status":"done","evidence":["r2"],"gap":""},
-    {"id":"043","textSha":"0157c0be70567530","status":"done","evidence":["r3","r4"],"gap":""},
-    {"id":"044","textSha":"c3baa668b33acd38","status":"done","evidence":["r5"],"gap":""},
-    {"id":"045","textSha":"60dfda6248198a88","status":"done","evidence":["r198","r184"],"gap":""},
-    {"id":"046","textSha":"ee781b6cb6f133ca","status":"done","evidence":["r166","r167"],"gap":""},
-    {"id":"047","textSha":"afb79cf5ca2a38a0","status":"done","evidence":["r494","r343","r340"],"gap":""},
-    {"id":"048","textSha":"d0c06136ba68ac0b","status":"done","evidence":["r6"],"gap":""},
-    {"id":"049","textSha":"1b210ed5330f287d","status":"done","evidence":["r344","r340"],"gap":""},
-    {"id":"050","textSha":"8c849526f1e194c6","status":"done","evidence":["r7"],"gap":""},
-    {"id":"051","textSha":"50d202b05a3184c0","status":"done","evidence":["r527","r345","r340"],"gap":""},
-    {"id":"052","textSha":"1d1202a922acb0cc","status":"done","evidence":["r527","r346","r340"],"gap":""},
-    {"id":"053","textSha":"ab6358cb8e8a4d45","status":"done","evidence":["r528","r200"],"gap":""},
-    {"id":"054","textSha":"51ee8a08db75d7ab","status":"done","evidence":["r8"],"gap":""},
-    {"id":"055","textSha":"65d3bb971f1bb782","status":"done","evidence":["r9"],"gap":""},
-    {"id":"056","textSha":"e45e5e363ea568c4","status":"done","evidence":["r10"],"gap":""},
-    {"id":"057","textSha":"e5a8f423f9471713","status":"done","evidence":["r11","r12","r13"],"gap":""},
-    {"id":"058","textSha":"748eac238dc9ee04","status":"done","evidence":["r14"],"gap":""},
-    {"id":"059","textSha":"3e194dde4a540ced","status":"done","evidence":["r498","r15"],"gap":""},
-    {"id":"060","textSha":"fca347ad82308429","status":"done","evidence":["r485","r486","r200"],"gap":""},
-    {"id":"061","textSha":"cebb642c56d73d99","status":"done","evidence":["r236","r237"],"gap":""},
-    {"id":"062","textSha":"4bfd97fa6b22f134","status":"done","evidence":["r16","r168","r169"],"gap":""},
-    {"id":"063","textSha":"48fefb7e2ea94bcc","status":"done","evidence":["r17","r15","r18"],"gap":""},
-    {"id":"064","textSha":"1211a098f6d7502c","status":"done","evidence":["r15","r170","r169"],"gap":""},
-    {"id":"065","textSha":"48e6eae29e58b08c","status":"done","evidence":["r501","r19","r238","r237"],"gap":""},
-    {"id":"066","textSha":"6e1451580a4714a4","status":"done","evidence":["r16","r168","r169"],"gap":""},
-    {"id":"067","textSha":"36a608c969b06bb5","status":"done","evidence":["r182","r173"],"gap":""},
-    {"id":"068","textSha":"a1b462c1803d8848","status":"done","evidence":["r524","r239","r237"],"gap":""},
-    {"id":"069","textSha":"1849bc813468528e","status":"done","evidence":["r487","r200"],"gap":""},
-    {"id":"070","textSha":"db176b197c5b5bd0","status":"done","evidence":["r529","r200"],"gap":""},
-    {"id":"071","textSha":"7fe7f1754eb9177c","status":"done","evidence":["r240","r237"],"gap":""},
-    {"id":"072","textSha":"3e44c01644c58de0","status":"done","evidence":["r207","r206"],"gap":""},
-    {"id":"073","textSha":"3af3d7010be95d45","status":"done","evidence":["r524","r200"],"gap":""},
-    {"id":"074","textSha":"a834ac1b531c26a7","status":"done","evidence":["r241","r237"],"gap":""},
-    {"id":"075","textSha":"8ab5bdc81b20aa1c","status":"done","evidence":["r488","r489","r200"],"gap":""},
-    {"id":"076","textSha":"cec7cf235bb594e8","status":"done","evidence":["r508","r242","r237"],"gap":""},
-    {"id":"077","textSha":"7a4ffeb8e621233a","status":"done","evidence":["r63","r196","r197","r198","r184"],"gap":""},
-    {"id":"078","textSha":"562de9f29c2560dd","status":"done","evidence":["r243","r237"],"gap":""},
-    {"id":"079","textSha":"d70862ae5b7308e8","status":"done","evidence":["r244","r237"],"gap":""},
-    {"id":"080","textSha":"a1c40d78a77fa16a","status":"done","evidence":["r245","r237"],"gap":""},
-    {"id":"081","textSha":"de9a25b95a61f7ae","status":"done","evidence":["r534","r347","r340"],"gap":""},
-    {"id":"082","textSha":"b3c52e73c231e6d0","status":"done","evidence":["r20"],"gap":""},
-    {"id":"083","textSha":"396e41a1730f7cd0","status":"done","evidence":["r21","r15"],"gap":""},
-    {"id":"084","textSha":"168303dacc82fe05","status":"done","evidence":["r15"],"gap":""},
-    {"id":"085","textSha":"58b4dbd21ed8d61b","status":"done","evidence":["r22"],"gap":""},
-    {"id":"086","textSha":"0457d1943c6d2b5c","status":"done","evidence":["r11"],"gap":""},
-    {"id":"087","textSha":"aa3ebf23a8e98adb","status":"done","evidence":["r23","r15"],"gap":""},
-    {"id":"088","textSha":"925369a5f4549c9c","status":"done","evidence":["r24"],"gap":""},
-    {"id":"089","textSha":"53290ae9648acaf1","status":"done","evidence":["r15","r208","r206"],"gap":""},
-    {"id":"090","textSha":"44dd2e0a24f40b61","status":"done","evidence":["r25"],"gap":""},
-    {"id":"091","textSha":"4479426d8cfb2e3e","status":"done","evidence":["r26"],"gap":""},
-    {"id":"092","textSha":"64fad90d67f34b23","status":"done","evidence":["r15","r27"],"gap":""},
-    {"id":"093","textSha":"914d5e54839d80d9","status":"done","evidence":["r28","r29"],"gap":""},
-    {"id":"094","textSha":"a61aef4417ac8643","status":"done","evidence":["r530","r348","r340"],"gap":""},
-    {"id":"095","textSha":"0275af3f6edae0d9","status":"done","evidence":["r30"],"gap":""},
-    {"id":"096","textSha":"6ae00c425db49e8a","status":"done","evidence":["r31"],"gap":""},
-    {"id":"097","textSha":"2d0f3c9e244e915f","status":"done","evidence":["r530","r200"],"gap":""},
-    {"id":"098","textSha":"43bdae215348c92e","status":"done","evidence":["r32"],"gap":""},
-    {"id":"099","textSha":"1083ce3e0377785d","status":"done","evidence":["r349","r340"],"gap":""},
-    {"id":"100","textSha":"7453be9956a0f935","status":"done","evidence":["r33"],"gap":""},
-    {"id":"101","textSha":"272daaa0676c13ef","status":"done","evidence":["r34"],"gap":""},
-    {"id":"102","textSha":"352f7bfd5d5490dd","status":"done","evidence":["r35"],"gap":""},
-    {"id":"103","textSha":"52675b3353f022f7","status":"done","evidence":["r36"],"gap":""},
-    {"id":"104","textSha":"12844a60bfd05e0d","status":"done","evidence":["r37"],"gap":""},
-    {"id":"105","textSha":"893a63f3859b95e5","status":"done","evidence":["r15","r166","r167"],"gap":""},
-    {"id":"106","textSha":"3b74947393d9eeab","status":"done","evidence":["r38"],"gap":""},
-    {"id":"107","textSha":"d64b4caa3d170922","status":"done","evidence":["r39"],"gap":""},
-    {"id":"108","textSha":"c4dac8fd2d8c6e18","status":"done","evidence":["r40"],"gap":""},
-    {"id":"109","textSha":"02b0e7e89b2df934","status":"done","evidence":["r41"],"gap":""},
-    {"id":"110","textSha":"8e3d2ef311a3287e","status":"done","evidence":["r42"],"gap":""},
-    {"id":"111","textSha":"d213fd458f1ccec2","status":"done","evidence":["r43"],"gap":""},
-    {"id":"112","textSha":"2c358d182729c6e5","status":"done","evidence":["r350","r340"],"gap":""},
-    {"id":"113","textSha":"dd2e03b9826b62e0","status":"done","evidence":["r44"],"gap":""},
-    {"id":"114","textSha":"9782e32ae151af91","status":"done","evidence":["r45"],"gap":""},
-    {"id":"115","textSha":"d3a0f9185182af98","status":"done","evidence":["r46"],"gap":""},
-    {"id":"116","textSha":"b26680db6f8d93f3","status":"done","evidence":["r47"],"gap":""},
-    {"id":"117","textSha":"ac70c29263513313","status":"done","evidence":["r10"],"gap":""},
-    {"id":"118","textSha":"6005bf3191a68857","status":"done","evidence":["r48"],"gap":""},
-    {"id":"119","textSha":"e533922ec8b86c70","status":"done","evidence":["r49"],"gap":""},
-    {"id":"120","textSha":"5231f227d2ab05f1","status":"done","evidence":["r15","r209","r206"],"gap":""},
-    {"id":"121","textSha":"fd2f14b361389bd2","status":"done","evidence":["r50"],"gap":""},
-    {"id":"122","textSha":"c112965594e5af3e","status":"done","evidence":["r545","r51"],"gap":""},
-    {"id":"123","textSha":"489a76b90ee911a4","status":"done","evidence":["r6","r52"],"gap":""},
-    {"id":"124","textSha":"b8b2d6172c30e337","status":"done","evidence":["r53"],"gap":""},
-    {"id":"125","textSha":"62aacfc5696ffe19","status":"done","evidence":["r54","r55"],"gap":""},
-    {"id":"126","textSha":"ef0a507bce9969dd","status":"done","evidence":["r56"],"gap":""},
-    {"id":"127","textSha":"709c53fc84bd56a5","status":"done","evidence":["r600","r601","r57"],"gap":""},
-    {"id":"128","textSha":"5a5a5a46ac372642","status":"done","evidence":["r588","r200"],"gap":""},
-    {"id":"129","textSha":"ef1921acce7be05b","status":"done","evidence":["r546","r351","r340"],"gap":""},
-    {"id":"130","textSha":"46cb4fbe2a330bfa","status":"done","evidence":["r33"],"gap":""},
-    {"id":"131","textSha":"b31b9021d73bf788","status":"done","evidence":["r58"],"gap":""},
-    {"id":"132","textSha":"64c74ddcfdc51241","status":"done","evidence":["r547","r352","r340"],"gap":""},
-    {"id":"133","textSha":"467f16e8cc2938b4","status":"done","evidence":["r59"],"gap":""},
-    {"id":"134","textSha":"13cc9197b1c183df","status":"done","evidence":["r60"],"gap":""},
-    {"id":"135","textSha":"1dd6c564ed1e0b98","status":"done","evidence":["r548","r353","r340"],"gap":""},
-    {"id":"136","textSha":"5de647c3f61f2a28","status":"done","evidence":["r61"],"gap":""},
-    {"id":"137","textSha":"ea70c0710cf88c63","status":"done","evidence":["r62"],"gap":""},
-    {"id":"138","textSha":"ebf8b83c6f0ba57e","status":"done","evidence":["r63"],"gap":""},
-    {"id":"139","textSha":"4df24661345f0934","status":"done","evidence":["r64"],"gap":""},
-    {"id":"140","textSha":"fe00aeace8fbf2dc","status":"done","evidence":["r6"],"gap":""},
-    {"id":"141","textSha":"a70edeec81505a91","status":"done","evidence":["r442","r354","r340"],"gap":""},
-    {"id":"142","textSha":"97b105f35bf853d6","status":"done","evidence":["r569","r65"],"gap":""},
-    {"id":"143","textSha":"057a9e07c88cfec2","status":"partial","evidence":["r66"],"gap":"Needs a passed yarn release:verify on the integrated final commit; no such run exists for it yet."},
-    {"id":"144","textSha":"db24ca19fd8dc8e8","status":"done","evidence":["r67","r68"],"gap":""},
-    {"id":"145","textSha":"a3c8096189aed15c","status":"done","evidence":["r69","r70"],"gap":""},
-    {"id":"146","textSha":"af6142c59f786c92","status":"done","evidence":["r463","r464","r71"],"gap":""},
-    {"id":"147","textSha":"a4d3f36dca6d6841","status":"done","evidence":["r72"],"gap":""},
-    {"id":"148","textSha":"7024dccbdfc0f3a1","status":"done","evidence":["r73"],"gap":""},
-    {"id":"149","textSha":"8aa741f76ab3e6e0","status":"done","evidence":["r74","r75"],"gap":""},
-    {"id":"150","textSha":"edaf04085bc5cc70","status":"done","evidence":["r211","r206"],"gap":""},
-    {"id":"151","textSha":"1951056c5f2b12e4","status":"done","evidence":["r76","r77"],"gap":""},
-    {"id":"152","textSha":"7efdf5e1928b6076","status":"done","evidence":["r202","r200"],"gap":""},
-    {"id":"153","textSha":"192eb8ef98b5415f","status":"done","evidence":["r78"],"gap":""},
-    {"id":"154","textSha":"8a0f31df1813ec1d","status":"done","evidence":["r73"],"gap":""},
-    {"id":"155","textSha":"b45b9eae4cdab252","status":"na","evidence":["r598"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — asks for a comparison \"when selecting a new primitive\"; none was selected here, the existing verifier, review and provenance code was only extended. (\"Use a credible measured comparison when selecting a new primitive for applicable native-exit verifier, review, and package provenance.\")"},
-    {"id":"156","textSha":"5a5354c9747514f5","status":"done","evidence":["r79"],"gap":""},
-    {"id":"157","textSha":"29bb53ade5345366","status":"done","evidence":["r80"],"gap":""},
-    {"id":"158","textSha":"83516477f0d2e18c","status":"done","evidence":["r593","r200"],"gap":""},
-    {"id":"159","textSha":"6b174e550e08f35b","status":"done","evidence":["r201","r200"],"gap":""},
-    {"id":"160","textSha":"907f8c906a76c37d","status":"done","evidence":["r443","r340"],"gap":""},
-    {"id":"161","textSha":"6684724921f91615","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"[Implement Actual owner publication authority] Establish the current implementation and...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"},
-    {"id":"162","textSha":"62a7aa5e59f5a8ab","status":"done","evidence":["r570","r81"],"gap":""},
-    {"id":"163","textSha":"5cafa4fca53dfb01","status":"done","evidence":["r82","r83","r84"],"gap":""},
-    {"id":"164","textSha":"ff33f78ebf4d1e9c","status":"na","evidence":[],"gap":"owner publication grant step removed by owner policy (PROJECT_IMPORTANT 4.4); tests assert no owner authorization is required"},
-    {"id":"165","textSha":"7cf72f08632e23c9","status":"na","evidence":[],"gap":"owner publication grant step removed by owner policy (PROJECT_IMPORTANT 4.4); tests assert no owner authorization is required"},
-    {"id":"166","textSha":"e0f7b73e93d91783","status":"done","evidence":["r470","r471","r171"],"gap":""},
-    {"id":"167","textSha":"1e535838139b762c","status":"partial","evidence":["r65"],"gap":"Needs the npm publish of the final version through prepublishOnly after both gates. For 5.2.83 the record is docs/release/evidence/release-guard-records/publish-5.2.83.json."},
-    {"id":"168","textSha":"b8112c6d08dd774e","status":"done","evidence":["r171","r191","r192","r193","r184"],"gap":""},
-    {"id":"169","textSha":"15f43105d44d7f9f","status":"done","evidence":["r470","r171"],"gap":""},
-    {"id":"170","textSha":"47f2b41720df44e9","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — Sub-item of \"[Implement Actual owner publication authority]\" (V5-11:161-180); that authority was removed by §4.4. [PROJECT_IMPORTANT.md §4.4: no owner-approval step for publishing]"},
-    {"id":"171","textSha":"5df36cbba14724dc","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Use the repository’s real schema and entry points for actual owner publication authorit...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"},
-    {"id":"172","textSha":"b29877c895173d25","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — Sub-item of \"[Implement Actual owner publication authority]\" (V5-11:161-180); that authority was removed by §4.4. [PROJECT_IMPORTANT.md §4.4: no owner-approval step for publishing]"},
-    {"id":"173","textSha":"260c911346ba2962","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Reassess the chosen change for actual owner publication authority if it expands affecte...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"},
-    {"id":"174","textSha":"74f3392647cd4554","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Scope actual owner publication authority to the smallest actual code or configuration c...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"},
-    {"id":"175","textSha":"548867eaad19204f","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Identify the canonical evidence producer for actual owner publication authority and kee...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"},
-    {"id":"176","textSha":"7da0ac0db20d1785","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Keep enough exact evidence for another authorized session to continue actual owner publ...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"},
-    {"id":"177","textSha":"b64d84a7bfe34fdb","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Define the real ready condition for actual owner publication authority using observable...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"},
-    {"id":"178","textSha":"9ad204e20e20b637","status":"done","evidence":["r171","r212","r206"],"gap":""},
-    {"id":"179","textSha":"585f392aee2b38e2","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Keep an exact recovery or fallback condition for a material failure of actual owner pub...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"},
-    {"id":"180","textSha":"162b148c0569184b","status":"na","evidence":["r171"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Preserve supported input and failure semantics when improving actual owner publication ...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"},
-    {"id":"181","textSha":"452b675bc04e4582","status":"done","evidence":["r461","r269","r270"],"gap":""},
-    {"id":"182","textSha":"d056149c5fdac7b1","status":"done","evidence":["r463","r85"],"gap":""},
-    {"id":"183","textSha":"1ee6e2a786b38329","status":"done","evidence":["r86"],"gap":""},
-    {"id":"184","textSha":"637f2304771195c5","status":"done","evidence":["r465","r87"],"gap":""},
-    {"id":"185","textSha":"c2b2fdeac320ceaf","status":"done","evidence":["r88"],"gap":""},
-    {"id":"186","textSha":"7e417fc94f2b5dfe","status":"done","evidence":["r89","r90"],"gap":""},
-    {"id":"187","textSha":"2594f431414d885b","status":"done","evidence":["r91","r92"],"gap":""},
-    {"id":"188","textSha":"3f186b287fcab907","status":"done","evidence":["r466","r271","r270"],"gap":""},
-    {"id":"189","textSha":"3e75014c7373e127","status":"done","evidence":["r478","r256","r257"],"gap":""},
-    {"id":"190","textSha":"667d4dbb6ec469b1","status":"done","evidence":["r467","r272","r270"],"gap":""},
-    {"id":"191","textSha":"914d8ebfe5ddc8c0","status":"done","evidence":["r258","r257"],"gap":""},
-    {"id":"192","textSha":"1ddf920521266843","status":"done","evidence":["r259","r257"],"gap":""},
-    {"id":"193","textSha":"8bcdcd7b055b357a","status":"done","evidence":["r562","r260","r257"],"gap":""},
-    {"id":"194","textSha":"d701c3f01075565b","status":"done","evidence":["r602","r601","r285","r286"],"gap":""},
-    {"id":"195","textSha":"51b1420fc26f2cd5","status":"done","evidence":["r273","r270"],"gap":""},
-    {"id":"196","textSha":"1541c049c87f3851","status":"done","evidence":["r261","r257"],"gap":""},
-    {"id":"197","textSha":"8b7b664a4ac1961a","status":"done","evidence":["r469","r262","r257"],"gap":""},
-    {"id":"198","textSha":"d4204821fce82b6f","status":"done","evidence":["r263","r257"],"gap":""},
-    {"id":"199","textSha":"a6391a3c8df956f6","status":"done","evidence":["r264","r257"],"gap":""},
-    {"id":"200","textSha":"c8430b2b84f9adbd","status":"done","evidence":["r265","r257"],"gap":""},
-    {"id":"201","textSha":"b8bea9e912063661","status":"done","evidence":["r274","r270"],"gap":""},
-    {"id":"202","textSha":"b7ec4a6ca38e2538","status":"done","evidence":["r93","r287","r286"],"gap":""},
-    {"id":"203","textSha":"0e82165e499a3f14","status":"done","evidence":["r94","r95","r93"],"gap":""},
-    {"id":"204","textSha":"6e90047fb570b3d8","status":"done","evidence":["r96","r266","r257"],"gap":""},
-    {"id":"205","textSha":"b345ed69a19ab5ce","status":"done","evidence":["r491","r252","r237"],"gap":""},
-    {"id":"206","textSha":"ebeeb6c3099b66be","status":"done","evidence":["r253","r237"],"gap":""},
-    {"id":"207","textSha":"03bb9283c47a3183","status":"done","evidence":["r97","r267","r257"],"gap":""},
-    {"id":"208","textSha":"d38b712242e7ba3e","status":"done","evidence":["r507","r288","r286"],"gap":""},
-    {"id":"209","textSha":"f0ff73235f736997","status":"done","evidence":["r472","r289","r286"],"gap":""},
-    {"id":"210","textSha":"dbba0b4b4f80f904","status":"done","evidence":["r290","r286"],"gap":""},
-    {"id":"211","textSha":"6353005f036b3f97","status":"done","evidence":["r498","r98"],"gap":""},
-    {"id":"212","textSha":"6b16968be5755702","status":"done","evidence":["r467","r468","r291","r286"],"gap":""},
-    {"id":"213","textSha":"caec9b2432da5cdf","status":"done","evidence":["r292","r286"],"gap":""},
-    {"id":"214","textSha":"25752a279b68e782","status":"done","evidence":["r275","r270"],"gap":""},
-    {"id":"215","textSha":"eac38acf0031543a","status":"done","evidence":["r495","r293","r286"],"gap":""},
-    {"id":"216","textSha":"32a3fc6e292e5835","status":"done","evidence":["r530","r294","r286"],"gap":""},
-    {"id":"217","textSha":"c4edb0169a65f57f","status":"done","evidence":["r295","r286"],"gap":""},
-    {"id":"218","textSha":"ff2f590fed566f24","status":"done","evidence":["r296","r297"],"gap":""},
-    {"id":"219","textSha":"37fbf2d36befd7cb","status":"done","evidence":["r530","r298","r297"],"gap":""},
-    {"id":"220","textSha":"d873d2f91f9c126a","status":"done","evidence":["r299","r297"],"gap":""},
-    {"id":"221","textSha":"65fcbdb40d126193","status":"done","evidence":["r246","r237"],"gap":""},
-    {"id":"222","textSha":"18db0261aded7a92","status":"partial","evidence":["r97"],"gap":"Needs the final check and release evidence of the integrated version; the open V5-11 rows are listed with their own gap."},
-    {"id":"223","textSha":"f5b9aaeb5897808c","status":"done","evidence":["r99","r268","r257"],"gap":""},
-    {"id":"224","textSha":"c394627eda18629d","status":"done","evidence":["r99","r100"],"gap":""},
-    {"id":"225","textSha":"ca6c4c0e6d09d6ad","status":"partial","evidence":["r357","r340"],"gap":"Needs the final report. What it may claim: darwin-arm64 only was run, reconcile 827 ms against 507 ms, no gain for the native index build (docs/release/evidence/v5-b48-l4-registry-method.json)."},
-    {"id":"226","textSha":"3a40cbb1173596eb","status":"done","evidence":["r101"],"gap":""},
-    {"id":"227","textSha":"379658b682aead13","status":"done","evidence":["r102","r103"],"gap":""},
-    {"id":"228","textSha":"26a7e98edd318761","status":"done","evidence":["r104"],"gap":""},
-    {"id":"229","textSha":"99e1b13c586459e0","status":"done","evidence":["r194","r195","r184"],"gap":""},
-    {"id":"230","textSha":"ed16a09eab4c63d1","status":"done","evidence":["r531","r247","r237"],"gap":""},
-    {"id":"231","textSha":"f7da082873dbd5c6","status":"done","evidence":["r248","r237"],"gap":""},
-    {"id":"232","textSha":"adeb819f8237aa44","status":"done","evidence":["r249","r237"],"gap":""},
-    {"id":"233","textSha":"c4abc8cc863efc65","status":"done","evidence":["r444","r250","r237"],"gap":""},
-    {"id":"234","textSha":"5ccf52ac3e8dd35e","status":"done","evidence":["r527","r358","r340"],"gap":""},
-    {"id":"235","textSha":"4377df36f7e6d10a","status":"done","evidence":["r527","r251","r237"],"gap":""},
-    {"id":"236","textSha":"f367f53af2e7b8ad","status":"done","evidence":["r528","r200"],"gap":""},
-    {"id":"237","textSha":"0aa388ef5b77f49a","status":"done","evidence":["r46"],"gap":""},
-    {"id":"238","textSha":"c6c504ef13e04bd1","status":"done","evidence":["r47"],"gap":""},
-    {"id":"239","textSha":"789c9450dbe5cd8e","status":"done","evidence":["r205","r206"],"gap":""},
-    {"id":"240","textSha":"53bfa0f96fb3e7d2","status":"done","evidence":["r105"],"gap":""},
-    {"id":"241","textSha":"88486ea7e3c9e3af","status":"done","evidence":["r254","r237"],"gap":""},
-    {"id":"242","textSha":"869de68a1f5e91a2","status":"done","evidence":["r491","r106"],"gap":""},
-    {"id":"243","textSha":"408f5de6209e6b0b","status":"done","evidence":["r255","r237"],"gap":""},
-    {"id":"244","textSha":"950c499578b81c52","status":"done","evidence":["r107"],"gap":""},
-    {"id":"245","textSha":"f624fe0cd199aa40","status":"done","evidence":["r108","r109"],"gap":""},
-    {"id":"246","textSha":"7756688d484b97ad","status":"done","evidence":["r110"],"gap":""},
-    {"id":"247","textSha":"9c3ebbafbc8c2a36","status":"done","evidence":["r492","r166"],"gap":""},
-    {"id":"248","textSha":"0f3bfbb33600fa1b","status":"done","evidence":["r276","r270"],"gap":""},
-    {"id":"249","textSha":"14b70fe7d5f289d9","status":"done","evidence":["r300","r297"],"gap":""},
-    {"id":"250","textSha":"6af6f4cebbd51e40","status":"done","evidence":["r277","r270"],"gap":""},
-    {"id":"251","textSha":"f16288e5c4830e7b","status":"done","evidence":["r301","r297"],"gap":""},
-    {"id":"252","textSha":"a3024e2d7679218a","status":"done","evidence":["r278","r270"],"gap":""},
-    {"id":"253","textSha":"8a08625b7ba6307d","status":"done","evidence":["r492","r166"],"gap":""},
-    {"id":"254","textSha":"20ef417f40d1f07b","status":"done","evidence":["r495","r279","r270"],"gap":""},
-    {"id":"255","textSha":"10417a3596abf8b2","status":"done","evidence":["r302","r297"],"gap":""},
-    {"id":"256","textSha":"94ba9317865086ab","status":"done","evidence":["r496","r280","r270"],"gap":""},
-    {"id":"257","textSha":"cc7308db51a5b867","status":"done","evidence":["r303","r297"],"gap":""},
-    {"id":"258","textSha":"36f7c0cb4522c701","status":"done","evidence":["r304","r297"],"gap":""},
-    {"id":"259","textSha":"60dffb51a0d2efc5","status":"done","evidence":["r493","r166"],"gap":""},
-    {"id":"260","textSha":"19f0b2415b85805b","status":"done","evidence":["r497","r305","r297"],"gap":""},
-    {"id":"261","textSha":"390ae89d5aaea5e0","status":"done","evidence":["r498","r281","r270"],"gap":""},
-    {"id":"262","textSha":"7ea02fd6fdd8b822","status":"done","evidence":["r111"],"gap":""},
-    {"id":"263","textSha":"3f5916146404ba6c","status":"done","evidence":["r15"],"gap":""},
-    {"id":"264","textSha":"2457ecdfdd6c73ad","status":"done","evidence":["r282","r270"],"gap":""},
-    {"id":"265","textSha":"b8885b10e9134ccb","status":"done","evidence":["r499","r306","r297"],"gap":""},
-    {"id":"266","textSha":"87f91d17120adcf7","status":"done","evidence":["r500","r283","r270"],"gap":""},
-    {"id":"267","textSha":"7d9721b0a8713192","status":"done","evidence":["r284","r270"],"gap":""},
-    {"id":"268","textSha":"39069e727b801ff2","status":"done","evidence":["r502","r307","r308"],"gap":""},
-    {"id":"269","textSha":"70df0fb11e0315b3","status":"done","evidence":["r503","r309","r308"],"gap":""},
-    {"id":"270","textSha":"527d2acc66c80558","status":"done","evidence":["r310","r308"],"gap":""},
-    {"id":"271","textSha":"d0e227ad8558add9","status":"done","evidence":["r311","r308"],"gap":""},
-    {"id":"272","textSha":"85b9bedc4d4f8ced","status":"done","evidence":["r312","r308"],"gap":""},
-    {"id":"273","textSha":"858a9b661cbc612c","status":"done","evidence":["r503","r313","r308"],"gap":""},
-    {"id":"274","textSha":"95fe568787b11dff","status":"done","evidence":["r314","r308"],"gap":""},
-    {"id":"275","textSha":"7e3ff95637c395ac","status":"done","evidence":["r504","r315","r308"],"gap":""},
-    {"id":"276","textSha":"aa4dea4624411d3d","status":"done","evidence":["r316","r308"],"gap":""},
-    {"id":"277","textSha":"31e5c947f3bd7579","status":"done","evidence":["r317","r308"],"gap":""},
-    {"id":"278","textSha":"854aed92247c4841","status":"done","evidence":["r506","r318","r319"],"gap":""},
-    {"id":"279","textSha":"c349a65cf9ef06a9","status":"done","evidence":["r504","r320","r319"],"gap":""},
-    {"id":"280","textSha":"07eb29b09109dd29","status":"done","evidence":["r505","r321","r319"],"gap":""},
-    {"id":"281","textSha":"524eddf4f541ae43","status":"done","evidence":["r533","r166"],"gap":""},
-    {"id":"282","textSha":"5af2aca706e3934c","status":"done","evidence":["r15"],"gap":""},
-    {"id":"283","textSha":"e725337a7a97cbc2","status":"done","evidence":["r15"],"gap":""},
-    {"id":"284","textSha":"4c17a939d380812c","status":"done","evidence":["r112"],"gap":""},
-    {"id":"285","textSha":"519eab3a64e17f23","status":"done","evidence":["r11","r113"],"gap":""},
-    {"id":"286","textSha":"067cb34d8fa857d2","status":"done","evidence":["r15","r170","r169"],"gap":""},
-    {"id":"287","textSha":"6249200246686cdc","status":"done","evidence":["r492","r166"],"gap":""},
-    {"id":"288","textSha":"36c4ba809ee962fc","status":"done","evidence":["r535","r322","r319"],"gap":""},
-    {"id":"289","textSha":"1403455580a3d738","status":"done","evidence":["r536","r323","r319"],"gap":""},
-    {"id":"290","textSha":"99e50add9562c55d","status":"done","evidence":["r537","r324","r319"],"gap":""},
-    {"id":"291","textSha":"4a9a8a4634d22517","status":"done","evidence":["r325","r319"],"gap":""},
-    {"id":"292","textSha":"4902223ea6c0e0f8","status":"done","evidence":["r537","r326","r319"],"gap":""},
-    {"id":"293","textSha":"c298a359ef7216cd","status":"done","evidence":["r538","r327","r319"],"gap":""},
-    {"id":"294","textSha":"c1cd0713eca7a726","status":"done","evidence":["r533","r328","r319"],"gap":""},
-    {"id":"295","textSha":"afcd8d4b81ad7b04","status":"done","evidence":["r329","r319"],"gap":""},
-    {"id":"296","textSha":"e27cf28f795201fd","status":"done","evidence":["r330","r319"],"gap":""},
-    {"id":"297","textSha":"20353a508d6a9415","status":"done","evidence":["r331","r319"],"gap":""},
-    {"id":"298","textSha":"423d55679ff619da","status":"done","evidence":["r332","r319"],"gap":""},
-    {"id":"299","textSha":"049bdb80413dea80","status":"done","evidence":["r333","r319"],"gap":""},
-    {"id":"300","textSha":"bdb0f85080f9a02b","status":"done","evidence":["r334","r319"],"gap":""},
-    {"id":"301","textSha":"a8e35209497dcbe6","status":"done","evidence":["r509","r335","r319"],"gap":""},
-    {"id":"302","textSha":"5ab4fe1dfff7ad18","status":"done","evidence":["r509","r336","r319"],"gap":""},
-    {"id":"303","textSha":"68672fd17c6a4e5f","status":"done","evidence":["r337","r319"],"gap":""},
-    {"id":"304","textSha":"9aed81c46a69cb6e","status":"done","evidence":["r15","r166","r171","r203","r204"],"gap":""},
-    {"id":"305","textSha":"b2a138bd594ef944","status":"done","evidence":["r510","r166"],"gap":""},
-    {"id":"306","textSha":"6d86b38fab835504","status":"done","evidence":["r166","r167"],"gap":""},
-    {"id":"307","textSha":"a459a2cf2b209151","status":"done","evidence":["r511","r338","r319"],"gap":""},
-    {"id":"308","textSha":"01569d4baf0bbc83","status":"done","evidence":["r509","r359","r340"],"gap":""},
-    {"id":"309","textSha":"8c0c30774c02ba6d","status":"done","evidence":["r511","r360","r340"],"gap":""},
-    {"id":"310","textSha":"32aee7e7df110701","status":"done","evidence":["r512","r361","r340"],"gap":""},
-    {"id":"311","textSha":"235f3f4e0404ca21","status":"done","evidence":["r513","r362","r340"],"gap":""},
-    {"id":"312","textSha":"fe523f8e04df9a94","status":"done","evidence":["r510","r363","r340"],"gap":""},
-    {"id":"313","textSha":"5f42c8274793628f","status":"done","evidence":["r514","r364","r340"],"gap":""},
-    {"id":"314","textSha":"0b102566fecb5df1","status":"done","evidence":["r515","r365","r340"],"gap":""},
-    {"id":"315","textSha":"ba5d314cd1bc7b1d","status":"done","evidence":["r516","r366","r340"],"gap":""},
-    {"id":"316","textSha":"bc19ceebf4335b09","status":"done","evidence":["r517","r367","r340"],"gap":""},
-    {"id":"317","textSha":"4711a321e5ed7e19","status":"done","evidence":["r518","r368","r340"],"gap":""},
-    {"id":"318","textSha":"161974941dfac1f1","status":"done","evidence":["r369","r340"],"gap":""},
-    {"id":"319","textSha":"68d63b9ef937ca89","status":"done","evidence":["r513","r370","r340"],"gap":""},
-    {"id":"320","textSha":"5c3a9052a74fa74f","status":"done","evidence":["r371","r340"],"gap":""},
-    {"id":"321","textSha":"75bfca3f82d38880","status":"done","evidence":["r372","r340"],"gap":""},
-    {"id":"322","textSha":"96624687ca94ed54","status":"done","evidence":["r600","r601","r114"],"gap":""},
-    {"id":"323","textSha":"f043f8af33c6b55c","status":"done","evidence":["r6","r115"],"gap":""},
-    {"id":"324","textSha":"917f344a196cd066","status":"partial","evidence":["r373","r340"],"gap":"The update from the predecessor ran on darwin-arm64 only. Needs a Windows and a Linux run."},
-    {"id":"325","textSha":"e18744305a609767","status":"done","evidence":["r374","r340"],"gap":""},
-    {"id":"326","textSha":"3c3b9f9390eae6c7","status":"done","evidence":["r501","r375","r340"],"gap":""},
-    {"id":"327","textSha":"e29902fb811d176b","status":"done","evidence":["r376","r340"],"gap":""},
-    {"id":"328","textSha":"76f95d807a264028","status":"done","evidence":["r377","r340"],"gap":""},
-    {"id":"329","textSha":"50394d0b2751c38e","status":"done","evidence":["r378","r340"],"gap":""},
-    {"id":"330","textSha":"12f21d3cec11115c","status":"done","evidence":["r539","r379","r380"],"gap":""},
-    {"id":"331","textSha":"8e9822f019a73858","status":"done","evidence":["r539","r381","r380"],"gap":""},
-    {"id":"332","textSha":"78c6f3c76db4868c","status":"done","evidence":["r540","r382","r380"],"gap":""},
-    {"id":"333","textSha":"db788b15276d7d03","status":"done","evidence":["r512","r383","r380"],"gap":""},
-    {"id":"334","textSha":"b2a8ca5a930f23d7","status":"done","evidence":["r541","r384","r380"],"gap":""},
-    {"id":"335","textSha":"f0e14191d311de8c","status":"done","evidence":["r542","r385","r380"],"gap":""},
-    {"id":"336","textSha":"0be1cc4cfddf35f8","status":"done","evidence":["r543","r386","r380"],"gap":""},
-    {"id":"337","textSha":"a2eea7e50ba0bb99","status":"done","evidence":["r542","r387","r380"],"gap":""},
-    {"id":"338","textSha":"65ca94ec1e1727f8","status":"done","evidence":["r541","r388","r380"],"gap":""},
-    {"id":"339","textSha":"26ba119efda0e88a","status":"done","evidence":["r389","r380"],"gap":""},
-    {"id":"340","textSha":"6f8289f1a2f3933d","status":"done","evidence":["r390","r380"],"gap":""},
-    {"id":"341","textSha":"667cb5a3e9abef85","status":"done","evidence":["r473","r391","r380"],"gap":""},
-    {"id":"342","textSha":"12127eadcb480d5e","status":"done","evidence":["r116","r117","r118","r119"],"gap":""},
-    {"id":"343","textSha":"1fc5af4a5eee36b3","status":"done","evidence":["r72"],"gap":""},
-    {"id":"344","textSha":"28a798c4d09cc741","status":"done","evidence":["r72","r120"],"gap":""},
-    {"id":"345","textSha":"67b0b804fc0ff9b5","status":"done","evidence":["r552","r392","r380"],"gap":""},
-    {"id":"346","textSha":"c661ea933729d97c","status":"done","evidence":["r553","r96"],"gap":""},
-    {"id":"347","textSha":"a2635d09fcb2a75a","status":"done","evidence":["r121"],"gap":""},
-    {"id":"348","textSha":"5e28e42ac1ab9a0e","status":"done","evidence":["r393","r380"],"gap":""},
-    {"id":"349","textSha":"fb25cd5ec77242be","status":"done","evidence":["r394","r380"],"gap":""},
-    {"id":"350","textSha":"f0134f8d0fb071a1","status":"done","evidence":["r445","r395","r380"],"gap":""},
-    {"id":"351","textSha":"eff0a297bdd453d2","status":"done","evidence":["r565","r396","r380"],"gap":""},
-    {"id":"352","textSha":"9515d965473ba164","status":"done","evidence":["r479","r480","r481","r397","r380"],"gap":""},
-    {"id":"353","textSha":"d8aee4295d4ce035","status":"done","evidence":["r398","r380"],"gap":""},
-    {"id":"354","textSha":"16892269178ad42e","status":"done","evidence":["r399","r380"],"gap":""},
-    {"id":"355","textSha":"211741edb5ae1595","status":"done","evidence":["r446","r400","r401"],"gap":""},
-    {"id":"356","textSha":"e9ddf8fdfd26e145","status":"done","evidence":["r458","r402","r401"],"gap":""},
-    {"id":"357","textSha":"ba5416d09fbf0f83","status":"done","evidence":["r447","r403","r401"],"gap":""},
-    {"id":"358","textSha":"cba6203d26869b0e","status":"done","evidence":["r448","r404","r401"],"gap":""},
-    {"id":"359","textSha":"1ce950704be151ef","status":"done","evidence":["r405","r401"],"gap":""},
-    {"id":"360","textSha":"c9c2b42514985d40","status":"done","evidence":["r594","r406","r401"],"gap":""},
-    {"id":"361","textSha":"110a49ec255de19a","status":"done","evidence":["r568","r407","r401"],"gap":""},
-    {"id":"362","textSha":"40048b638f348dad","status":"na","evidence":[],"gap":"owner publication grant step removed by owner policy (PROJECT_IMPORTANT 4.4); tests assert no owner authorization is required"},
-    {"id":"363","textSha":"bde43851590e0e79","status":"done","evidence":["r122"],"gap":""},
-    {"id":"364","textSha":"8bb2180662459d91","status":"na","evidence":[],"gap":"owner publication grant step removed by owner policy (PROJECT_IMPORTANT 4.4); tests assert no owner authorization is required"},
-    {"id":"365","textSha":"e8aa98d40b98bbd8","status":"na","evidence":[],"gap":"owner publication grant step removed by owner policy (PROJECT_IMPORTANT 4.4); tests assert no owner authorization is required"},
-    {"id":"366","textSha":"b55e4c724f7eea21","status":"done","evidence":["r450","r408","r401"],"gap":""},
-    {"id":"367","textSha":"1f9b3f64f6072b9e","status":"done","evidence":["r123"],"gap":""},
-    {"id":"368","textSha":"30ff7865d453f608","status":"done","evidence":["r449","r409","r401"],"gap":""},
-    {"id":"369","textSha":"4bda9b34c99a377b","status":"done","evidence":["r451","r410","r401"],"gap":""},
-    {"id":"370","textSha":"e004fe90e7a848ae","status":"done","evidence":["r452","r411","r401"],"gap":""},
-    {"id":"371","textSha":"57cdae084c9aaef9","status":"done","evidence":["r412","r401"],"gap":""},
-    {"id":"372","textSha":"e409fe2e3b28a7d8","status":"done","evidence":["r484","r413","r401"],"gap":""},
-    {"id":"373","textSha":"a5c2c0898a445e46","status":"done","evidence":["r453","r414","r401"],"gap":""},
-    {"id":"374","textSha":"7cf1dcbc70949d64","status":"done","evidence":["r454","r415","r401"],"gap":""},
-    {"id":"375","textSha":"e5e71e74f0d83fbb","status":"done","evidence":["r482","r416","r401"],"gap":""},
-    {"id":"376","textSha":"5f0fdd15cd542bab","status":"done","evidence":["r474","r417","r401"],"gap":""},
-    {"id":"377","textSha":"5c7793aec70f172d","status":"done","evidence":["r567","r418","r401"],"gap":""},
-    {"id":"378","textSha":"4d1ae0fcb87699b4","status":"done","evidence":["r455","r419","r401"],"gap":""},
-    {"id":"379","textSha":"128d1214bfe49503","status":"done","evidence":["r459","r420","r401"],"gap":""},
-    {"id":"380","textSha":"4f4a590f347b281f","status":"done","evidence":["r456","r421","r422"],"gap":""},
-    {"id":"381","textSha":"d67a52a48f96ecfa","status":"done","evidence":["r462","r423","r422"],"gap":""},
-    {"id":"382","textSha":"c981cb054ac20826","status":"done","evidence":["r85"],"gap":""},
-    {"id":"383","textSha":"1e34290ddaecc02d","status":"done","evidence":["r86"],"gap":""},
-    {"id":"384","textSha":"75465e886443eb32","status":"done","evidence":["r89","r90"],"gap":""},
-    {"id":"385","textSha":"2b9d12fcb7978588","status":"done","evidence":["r124","r92"],"gap":""},
-    {"id":"386","textSha":"31eb23e71f7f1b9b","status":"done","evidence":["r424","r422"],"gap":""},
-    {"id":"387","textSha":"71250d7a6f80c5f0","status":"done","evidence":["r125","r126"],"gap":""},
-    {"id":"388","textSha":"b5ae765ed115b5d7","status":"done","evidence":["r457","r425","r422"],"gap":""},
-    {"id":"389","textSha":"7065b3a0bac103aa","status":"done","evidence":["r563","r426","r422"],"gap":""},
-    {"id":"390","textSha":"4ccf98332af9ce62","status":"done","evidence":["r566","r427","r422"],"gap":""},
-    {"id":"391","textSha":"4ad3e1db5807927e","status":"done","evidence":["r460","r428","r422"],"gap":""},
-    {"id":"392","textSha":"1ac803d6ff25f23e","status":"done","evidence":["r429","r422"],"gap":""},
-    {"id":"393","textSha":"38eb07c268700a7a","status":"done","evidence":["r475","r430","r422"],"gap":""},
-    {"id":"394","textSha":"6f36e61e355896e8","status":"done","evidence":["r431","r422"],"gap":""},
-    {"id":"395","textSha":"6df0792977916cb6","status":"done","evidence":["r477","r432","r422"],"gap":""},
-    {"id":"396","textSha":"768b3688ae014799","status":"done","evidence":["r476","r433","r422"],"gap":""},
-    {"id":"397","textSha":"a954a0644843081c","status":"done","evidence":["r565","r434","r422"],"gap":""},
-    {"id":"398","textSha":"6b116679c7de0374","status":"done","evidence":["r483","r435","r422"],"gap":""},
-    {"id":"399","textSha":"6a503b83abb825c1","status":"done","evidence":["r474","r436","r422"],"gap":""},
-    {"id":"400","textSha":"fc212fc90ea6d154","status":"done","evidence":["r437","r422"],"gap":""},
-    {"id":"401","textSha":"2943a373cfd356f1","status":"done","evidence":["r438","r422"],"gap":""},
-    {"id":"402","textSha":"2ff9ce6d120ce4db","status":"done","evidence":["r87"],"gap":""},
-    {"id":"403","textSha":"666210f74b3738b4","status":"done","evidence":["r554","r127"],"gap":""},
-    {"id":"404","textSha":"3a81e318b20fb213","status":"done","evidence":["r439","r422"],"gap":""},
-    {"id":"405","textSha":"9896496bcea16b6b","status":"done","evidence":["r440","r422"],"gap":""},
-    {"id":"406","textSha":"956c9fb77bc6c01d","status":"done","evidence":["r549","r441","r422"],"gap":""},
-    {"id":"407","textSha":"f92585204b3748bb","status":"done","evidence":["r555"],"gap":""},
-    {"id":"408","textSha":"d6837fb1a6ebcf7b","status":"done","evidence":["r573"],"gap":""},
-    {"id":"409","textSha":"eabc5858aaa7eb47","status":"done","evidence":["r558"],"gap":""},
-    {"id":"410","textSha":"933e289d1302ec07","status":"done","evidence":["r572"],"gap":""},
-    {"id":"411","textSha":"99a46e1a7537e1d5","status":"done","evidence":["r578"],"gap":""},
-    {"id":"412","textSha":"0f4b2a36c0c149e4","status":"done","evidence":["r564"],"gap":""},
-    {"id":"413","textSha":"dced14df35914e98","status":"done","evidence":["r566"],"gap":""},
-    {"id":"414","textSha":"ddf8a02829f87254","status":"done","evidence":["r560"],"gap":""},
-    {"id":"415","textSha":"ce060fa77a3da849","status":"done","evidence":["r559"],"gap":""},
-    {"id":"416","textSha":"b7339159b3485f4e","status":"done","evidence":["r557"],"gap":""},
-    {"id":"417","textSha":"d5bac487f5309584","status":"done","evidence":["r556"],"gap":""},
-    {"id":"418","textSha":"cae37f8b1ff58334","status":"done","evidence":["r586"],"gap":""},
-    {"id":"419","textSha":"07c934385c4520eb","status":"done","evidence":["r550"],"gap":""},
-    {"id":"420","textSha":"0bf411f77f5df969","status":"done","evidence":["r565"],"gap":""},
-    {"id":"421","textSha":"1f6c3d3ca35e8084","status":"done","evidence":["r571","r121"],"gap":""},
-    {"id":"422","textSha":"746fb9bc7325ad99","status":"done","evidence":["r597","r596","r509"],"gap":""},
-    {"id":"423","textSha":"aeb4212c55a9d26f","status":"done","evidence":["r551"],"gap":""},
-    {"id":"424","textSha":"816614cc3bf9fd82","status":"done","evidence":["r576"],"gap":""},
-    {"id":"425","textSha":"205f040cf25c114c","status":"done","evidence":["r97","r128"],"gap":""},
-    {"id":"426","textSha":"d9ee8c1257a3ffbc","status":"done","evidence":["r574"],"gap":""},
-    {"id":"427","textSha":"2839dbe9e4d8af6b","status":"done","evidence":["r575"],"gap":""},
-    {"id":"428","textSha":"08aa8cc9d2bf115f","status":"done","evidence":["r585"],"gap":""},
-    {"id":"429","textSha":"e96f470613c9ad58","status":"partial","evidence":["r599"],"gap":"The update and registry captures are bound to the integrated commit, on tarball sha256 60e2b662 of commit 3b6e0dfeb (docs/release/evidence/v5-b48-l4-final-candidate.json). Missing: other V5-11 evidence still names lane commits, and the owner outcome (GitHub Release and npm of this version) does not exist yet."},
-    {"id":"430","textSha":"e15ddc63114b383a","status":"done","evidence":["r587"],"gap":""},
-    {"id":"431","textSha":"74ea1fbb3a8caff6","status":"done","evidence":["r573"],"gap":""},
-    {"id":"432","textSha":"6e023799edaf1bb1","status":"done","evidence":["r577"],"gap":""},
-    {"id":"433","textSha":"c15bbf6f06518de0","status":"done","evidence":["r572"],"gap":""},
-    {"id":"434","textSha":"39021c1979d7b396","status":"done","evidence":["r578"],"gap":""},
-    {"id":"435","textSha":"a3dbb4a7727c9aab","status":"done","evidence":["r579"],"gap":""},
-    {"id":"436","textSha":"3d8b0553c9955307","status":"done","evidence":["r580"],"gap":""},
-    {"id":"437","textSha":"082a484b7849e620","status":"done","evidence":["r581"],"gap":""},
-    {"id":"438","textSha":"476e601c3882dbff","status":"done","evidence":["r582"],"gap":""},
-    {"id":"439","textSha":"04779f6ac1da7163","status":"done","evidence":["r583"],"gap":""},
-    {"id":"440","textSha":"4f017ec654f641fe","status":"done","evidence":["r584"],"gap":""},
-    {"id":"441","textSha":"26d20165a905170d","status":"done","evidence":["r589"],"gap":""},
-    {"id":"442","textSha":"68bcb4826414535c","status":"partial","evidence":["r227","r225"],"gap":"Claims are bound to requirements and scenarios (V5-11:418), but the outcome of the slice includes the npm release of the final integrated version, which does not exist yet."},
-    {"id":"443","textSha":"498d652e37c3a78f","status":"done","evidence":["r590","r228","r225"],"gap":""},
-    {"id":"444","textSha":"7bf5c31675bef2a1","status":"done","evidence":["r129"],"gap":""},
-    {"id":"445","textSha":"6ce205e0c92d1839","status":"done","evidence":["r130"],"gap":""},
-    {"id":"446","textSha":"2b03b8519debdff2","status":"done","evidence":["r131"],"gap":""},
-    {"id":"447","textSha":"aa7982d69c789cc7","status":"done","evidence":["r224","r225"],"gap":""},
-    {"id":"448","textSha":"42fce1c9db2a70d5","status":"done","evidence":["r132"],"gap":""},
-    {"id":"449","textSha":"251aef17c2e86c0c","status":"partial","evidence":["r226","r225","r599"],"gap":"The functional update and registry journeys ran again on tarball sha256 60e2b662 of commit 3b6e0dfeb (docs/release/evidence/v5-b48-l4-final-candidate.json). Missing: the affected timing evidence, v5-b48-update-journey.mjs --only timing and v5-b48-registry-journey.mjs --only cost, which need a machine load of at most 15."},
-    {"id":"450","textSha":"a5c7bc68b5063ec9","status":"done","evidence":["r591"],"gap":""},
-    {"id":"451","textSha":"8c78aece4a78a766","status":"done","evidence":["r516"],"gap":""},
-    {"id":"452","textSha":"e04aff6265cbe02d","status":"done","evidence":["r133"],"gap":""},
-    {"id":"453","textSha":"2042ca7b3e3bcd35","status":"done","evidence":["r134"],"gap":""},
-    {"id":"454","textSha":"900b14d56913af7b","status":"done","evidence":["r1"],"gap":""},
-    {"id":"455","textSha":"147dce165277b359","status":"done","evidence":["r135"],"gap":""},
-    {"id":"456","textSha":"bc7265907c2c44ed","status":"done","evidence":["r526","r225"],"gap":""},
-    {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r497","r225"],"gap":""},
-    {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r532"],"gap":""},
-    {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r136"],"gap":""},
-    {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r544","r220","r225"],"gap":""},
-    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"partial","evidence":["r234"],"gap":"Reopened (b48 full trace run): the delivery-scope determination now refuses to call a slice final while the ledger has open rows, so the earlier final determination does not hold. Needs the determination regenerated on the final v5 candidate."},
-    {"id":"462","textSha":"cb840ff2c5a5d109","status":"done","evidence":["r137","r138"],"gap":""},
-    {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r153","r154","r155","r156"],"gap":""},
-    {"id":"464","textSha":"7a459942b99d61a3","status":"done","evidence":["r139"],"gap":""},
-    {"id":"465","textSha":"1c166682ecab2927","status":"done","evidence":["r153","r154"],"gap":""},
-    {"id":"466","textSha":"613b60f0c5d2a774","status":"done","evidence":["r95"],"gap":""},
-    {"id":"467","textSha":"31887825a453bf39","status":"done","evidence":["r140","r141","r142"],"gap":""},
-    {"id":"468","textSha":"6f34dde16dd4c02e","status":"done","evidence":["r153","r157","r158"],"gap":""},
-    {"id":"469","textSha":"6acfeef28e331b88","status":"done","evidence":["r143"],"gap":""},
-    {"id":"470","textSha":"14ea518f70e14d8a","status":"done","evidence":["r592"],"gap":""},
-    {"id":"471","textSha":"6e45e89d3994dcb9","status":"done","evidence":["r144"],"gap":""},
-    {"id":"472","textSha":"eade73bedf6ffb23","status":"done","evidence":["r145"],"gap":""},
-    {"id":"473","textSha":"056ba4a7a8c7d6f7","status":"done","evidence":["r85","r86"],"gap":""},
-    {"id":"474","textSha":"499345a6624968b4","status":"done","evidence":["r153","r154","r159","r93"],"gap":""},
-    {"id":"475","textSha":"9c74a41f929a4106","status":"done","evidence":["r160"],"gap":""},
-    {"id":"476","textSha":"c3fa372b4f970789","status":"done","evidence":["r153","r154","r155","r161"],"gap":""},
-    {"id":"477","textSha":"48ccd9c9b74aa1bc","status":"done","evidence":["r14"],"gap":""},
-    {"id":"478","textSha":"7def6d4c53799fda","status":"done","evidence":["r153","r154","r156","r162"],"gap":""},
-    {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r153","r154"],"gap":""},
-    {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r153","r154","r99"],"gap":""},
-    {"id":"481","textSha":"0968589bfb88575a","status":"partial","evidence":["r220"],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. All mandatory V5-11 rows must be done on the integrated candidate first."},
-    {"id":"482","textSha":"3cf5c6330fc2aefc","status":"done","evidence":["r595"],"gap":""},
-    {"id":"483","textSha":"23baf0220298b57d","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the owners and callers part of docs/release/evidence/v5-b48-l4-registry-method.json."},
-    {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r146"],"gap":""},
-    {"id":"485","textSha":"806c0a4ec2738d88","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Needs the results of the final verification and review."},
-    {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r147"],"gap":""},
-    {"id":"487","textSha":"496676664a1e9058","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite docs/release/evidence/v5-b48-l4-update-journey.json and the update scenario of docs/release/evidence/v5-b48-l4-registry-journey.json."},
-    {"id":"488","textSha":"115c604c0b64ad42","status":"done","evidence":["r148"],"gap":""},
-    {"id":"489","textSha":"834d3afaf0a999a3","status":"done","evidence":["r149"],"gap":""},
-    {"id":"490","textSha":"1e2dd46d416cfc69","status":"done","evidence":["r150"],"gap":""},
-    {"id":"491","textSha":"9f7c0cc534b4223d","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the native scenario of docs/release/evidence/v5-b48-l4-registry-journey.json."},
-    {"id":"492","textSha":"f6d5848ba1bfa13d","status":"done","evidence":["r151"],"gap":""},
-    {"id":"493","textSha":"8e1cba9a5ce605a7","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the publish record of 5.2.83, the claims and the native scenarios; must also carry the rows still open."},
-    {"id":"494","textSha":"176209907f52d32d","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Needs the final commit; host limit to state: darwin-arm64, seven other targets not executed."},
-    {"id":"495","textSha":"fc402dd25a6efc52","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the cost scenario of docs/release/evidence/v5-b48-l4-registry-journey.json."},
-    {"id":"496","textSha":"7c53b91410342dd9","status":"done","evidence":["r152"],"gap":""},
-    {"id":"497","textSha":"b700dd260704c180","status":"done","evidence":["r136"],"gap":""},
-    {"id":"498","textSha":"50c93dbe703774a0","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Needs the task record of the released version; the captures, methods and expectations of this lane are committed for reuse."},
-    {"id":"499","textSha":"260f2489cd3e8c56","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can be claimed only when no recoverable V5-11 work is left at the time of the report."},
-    {"id":"500","textSha":"3ed9a73269fdce2f","status":"done","evidence":["r490","r171","r233","r225"],"gap":""}
+    {
+      "id": "001",
+      "textSha": "5a2c122713e54b1c",
+      "status": "partial",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "Title sentence of the workstream: it follows from the other V5-11 rows, of which the release of the final version and the Windows and Linux runs are open."
+    },
+    {
+      "id": "002",
+      "textSha": "f2229746a1b9d9c0",
+      "status": "partial",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "Needs the real release of the final version through npm. The predecessor update and the installed consumer are proven for 5.2.83 and for the packed candidate (docs/release/evidence/v5-b48-l4-registry-journey.json, docs/release/evidence/v5-b48-l4-update-journey.json)."
+    },
+    {
+      "id": "003",
+      "textSha": "3011d4e1b6f0a6f9",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to T-items; states no obligation of its own. (\"Use T20 through T22 with T01, T07, and applicable Rust delivery work as the implementat...\")"
+    },
+    {
+      "id": "004",
+      "textSha": "0e9983f7ce006ef5",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to A-items; states no obligation of its own. (\"Use A12, A18, A21, A33 through A35, and A38 as acceptance references for the cases and ...\")"
+    },
+    {
+      "id": "005",
+      "textSha": "c33d0e323bad9b3e",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r218",
+        "r217"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "006",
+      "textSha": "890ab5635f32d512",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r219",
+        "r217"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "007",
+      "textSha": "aa2ae486d0c58842",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r215",
+        "r214"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "008",
+      "textSha": "5ef83c8711ae6ee4",
+      "status": "done",
+      "evidence": [
+        "r165",
+        "r163"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "009",
+      "textSha": "43c9451ec8ab09ca",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r213",
+        "r214"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "010",
+      "textSha": "370c35ae8719a63f",
+      "status": "done",
+      "evidence": [
+        "r164",
+        "r163"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "011",
+      "textSha": "2ad18a73b09a8fb6",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r172",
+        "r173"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "012",
+      "textSha": "1beee886ac1a0c48",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r174",
+        "r173"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "013",
+      "textSha": "4a11f591710740d6",
+      "status": "done",
+      "evidence": [
+        "r1"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "014",
+      "textSha": "ecec70455268c264",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r175",
+        "r173"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "015",
+      "textSha": "f21196c31e911ad6",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r176",
+        "r173"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "016",
+      "textSha": "4b5e82fcf3866930",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r177",
+        "r173"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "017",
+      "textSha": "b86517e6a5950f53",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r178",
+        "r173"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "018",
+      "textSha": "26d4556fc32a3986",
+      "status": "done",
+      "evidence": [
+        "r561",
+        "r171",
+        "r184",
+        "r220"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "019",
+      "textSha": "066ef74c67b01356",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r183",
+        "r184"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "020",
+      "textSha": "f6167ed6ec5596fc",
+      "status": "partial",
+      "evidence": [
+        "r171",
+        "r184"
+      ],
+      "gap": "Needs the integration of the lanes, the full release verification, the independent review and the publication of the final version."
+    },
+    {
+      "id": "021",
+      "textSha": "7233cbfbf2bf9de0",
+      "status": "done",
+      "evidence": [
+        "r490",
+        "r339",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "022",
+      "textSha": "9733f6006099eb13",
+      "status": "done",
+      "evidence": [
+        "r179",
+        "r173"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "023",
+      "textSha": "0fbc9f6c7195f31f",
+      "status": "done",
+      "evidence": [
+        "r519",
+        "r184"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "024",
+      "textSha": "e180f380deeb4ac0",
+      "status": "done",
+      "evidence": [
+        "r520",
+        "r341",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "025",
+      "textSha": "b198ff39da9ef6a6",
+      "status": "done",
+      "evidence": [
+        "r216",
+        "r217"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "026",
+      "textSha": "ec60e23bc10f46e6",
+      "status": "done",
+      "evidence": [
+        "r181",
+        "r173"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "027",
+      "textSha": "6ae8f996b8cd2fcb",
+      "status": "done",
+      "evidence": [
+        "r180",
+        "r173"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "028",
+      "textSha": "4af977faf3a4dc8d",
+      "status": "done",
+      "evidence": [
+        "r521",
+        "r220"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "029",
+      "textSha": "23719e0a8250ad7d",
+      "status": "done",
+      "evidence": [
+        "r522",
+        "r220"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "030",
+      "textSha": "bca766c709743f1d",
+      "status": "done",
+      "evidence": [
+        "r217",
+        "r221",
+        "r222",
+        "r220"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "031",
+      "textSha": "cf8cedf4d23c5fd9",
+      "status": "done",
+      "evidence": [
+        "r210",
+        "r206"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "032",
+      "textSha": "e4f5cdbcba959038",
+      "status": "done",
+      "evidence": [
+        "r190",
+        "r184"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "033",
+      "textSha": "3d07f8a2b303b654",
+      "status": "done",
+      "evidence": [
+        "r186",
+        "r187",
+        "r188",
+        "r189",
+        "r184"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "034",
+      "textSha": "8a33d9ed64867170",
+      "status": "done",
+      "evidence": [
+        "r523"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "035",
+      "textSha": "ac555530df205e35",
+      "status": "done",
+      "evidence": [
+        "r524",
+        "r173"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "036",
+      "textSha": "1717594c7b354bf1",
+      "status": "done",
+      "evidence": [
+        "r525",
+        "r220"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "037",
+      "textSha": "d3d7b8100609a745",
+      "status": "done",
+      "evidence": [
+        "r521",
+        "r220"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "038",
+      "textSha": "489de2f047c2a336",
+      "status": "done",
+      "evidence": [
+        "r199",
+        "r184"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "039",
+      "textSha": "f650a3001bb3af72",
+      "status": "done",
+      "evidence": [
+        "r185",
+        "r184"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "040",
+      "textSha": "3de537380bd39a7d",
+      "status": "done",
+      "evidence": [
+        "r526",
+        "r184",
+        "r223",
+        "r225"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "041",
+      "textSha": "4cc3a255b96d6c31",
+      "status": "done",
+      "evidence": [
+        "r342",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "042",
+      "textSha": "a1dc5932bd7a98bb",
+      "status": "done",
+      "evidence": [
+        "r2"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "043",
+      "textSha": "0157c0be70567530",
+      "status": "done",
+      "evidence": [
+        "r3",
+        "r4"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "044",
+      "textSha": "c3baa668b33acd38",
+      "status": "done",
+      "evidence": [
+        "r5"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "045",
+      "textSha": "60dfda6248198a88",
+      "status": "done",
+      "evidence": [
+        "r198",
+        "r184"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "046",
+      "textSha": "ee781b6cb6f133ca",
+      "status": "done",
+      "evidence": [
+        "r166",
+        "r167"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "047",
+      "textSha": "afb79cf5ca2a38a0",
+      "status": "done",
+      "evidence": [
+        "r494",
+        "r343",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "048",
+      "textSha": "d0c06136ba68ac0b",
+      "status": "done",
+      "evidence": [
+        "r6"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "049",
+      "textSha": "1b210ed5330f287d",
+      "status": "done",
+      "evidence": [
+        "r344",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "050",
+      "textSha": "8c849526f1e194c6",
+      "status": "done",
+      "evidence": [
+        "r7"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "051",
+      "textSha": "50d202b05a3184c0",
+      "status": "done",
+      "evidence": [
+        "r527",
+        "r345",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "052",
+      "textSha": "1d1202a922acb0cc",
+      "status": "done",
+      "evidence": [
+        "r527",
+        "r346",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "053",
+      "textSha": "ab6358cb8e8a4d45",
+      "status": "done",
+      "evidence": [
+        "r528",
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "054",
+      "textSha": "51ee8a08db75d7ab",
+      "status": "done",
+      "evidence": [
+        "r8"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "055",
+      "textSha": "65d3bb971f1bb782",
+      "status": "done",
+      "evidence": [
+        "r9"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "056",
+      "textSha": "e45e5e363ea568c4",
+      "status": "done",
+      "evidence": [
+        "r10"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "057",
+      "textSha": "e5a8f423f9471713",
+      "status": "done",
+      "evidence": [
+        "r11",
+        "r12",
+        "r13"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "058",
+      "textSha": "748eac238dc9ee04",
+      "status": "done",
+      "evidence": [
+        "r14"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "059",
+      "textSha": "3e194dde4a540ced",
+      "status": "done",
+      "evidence": [
+        "r498",
+        "r15"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "060",
+      "textSha": "fca347ad82308429",
+      "status": "done",
+      "evidence": [
+        "r485",
+        "r486",
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "061",
+      "textSha": "cebb642c56d73d99",
+      "status": "done",
+      "evidence": [
+        "r236",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "062",
+      "textSha": "4bfd97fa6b22f134",
+      "status": "done",
+      "evidence": [
+        "r16",
+        "r168",
+        "r169"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "063",
+      "textSha": "48fefb7e2ea94bcc",
+      "status": "done",
+      "evidence": [
+        "r17",
+        "r15",
+        "r18"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "064",
+      "textSha": "1211a098f6d7502c",
+      "status": "done",
+      "evidence": [
+        "r15",
+        "r170",
+        "r169"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "065",
+      "textSha": "48e6eae29e58b08c",
+      "status": "done",
+      "evidence": [
+        "r501",
+        "r19",
+        "r238",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "066",
+      "textSha": "6e1451580a4714a4",
+      "status": "done",
+      "evidence": [
+        "r16",
+        "r168",
+        "r169"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "067",
+      "textSha": "36a608c969b06bb5",
+      "status": "done",
+      "evidence": [
+        "r182",
+        "r173"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "068",
+      "textSha": "a1b462c1803d8848",
+      "status": "done",
+      "evidence": [
+        "r524",
+        "r239",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "069",
+      "textSha": "1849bc813468528e",
+      "status": "done",
+      "evidence": [
+        "r487",
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "070",
+      "textSha": "db176b197c5b5bd0",
+      "status": "done",
+      "evidence": [
+        "r529",
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "071",
+      "textSha": "7fe7f1754eb9177c",
+      "status": "done",
+      "evidence": [
+        "r240",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "072",
+      "textSha": "3e44c01644c58de0",
+      "status": "done",
+      "evidence": [
+        "r207",
+        "r206"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "073",
+      "textSha": "3af3d7010be95d45",
+      "status": "done",
+      "evidence": [
+        "r524",
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "074",
+      "textSha": "a834ac1b531c26a7",
+      "status": "done",
+      "evidence": [
+        "r241",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "075",
+      "textSha": "8ab5bdc81b20aa1c",
+      "status": "done",
+      "evidence": [
+        "r488",
+        "r489",
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "076",
+      "textSha": "cec7cf235bb594e8",
+      "status": "done",
+      "evidence": [
+        "r508",
+        "r242",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "077",
+      "textSha": "7a4ffeb8e621233a",
+      "status": "done",
+      "evidence": [
+        "r63",
+        "r196",
+        "r197",
+        "r198",
+        "r184"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "078",
+      "textSha": "562de9f29c2560dd",
+      "status": "done",
+      "evidence": [
+        "r243",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "079",
+      "textSha": "d70862ae5b7308e8",
+      "status": "done",
+      "evidence": [
+        "r244",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "080",
+      "textSha": "a1c40d78a77fa16a",
+      "status": "done",
+      "evidence": [
+        "r245",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "081",
+      "textSha": "de9a25b95a61f7ae",
+      "status": "done",
+      "evidence": [
+        "r534",
+        "r347",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "082",
+      "textSha": "b3c52e73c231e6d0",
+      "status": "done",
+      "evidence": [
+        "r20"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "083",
+      "textSha": "396e41a1730f7cd0",
+      "status": "done",
+      "evidence": [
+        "r21",
+        "r15"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "084",
+      "textSha": "168303dacc82fe05",
+      "status": "done",
+      "evidence": [
+        "r15"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "085",
+      "textSha": "58b4dbd21ed8d61b",
+      "status": "done",
+      "evidence": [
+        "r22"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "086",
+      "textSha": "0457d1943c6d2b5c",
+      "status": "done",
+      "evidence": [
+        "r11"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "087",
+      "textSha": "aa3ebf23a8e98adb",
+      "status": "done",
+      "evidence": [
+        "r23",
+        "r15"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "088",
+      "textSha": "925369a5f4549c9c",
+      "status": "done",
+      "evidence": [
+        "r24"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "089",
+      "textSha": "53290ae9648acaf1",
+      "status": "done",
+      "evidence": [
+        "r15",
+        "r208",
+        "r206"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "090",
+      "textSha": "44dd2e0a24f40b61",
+      "status": "done",
+      "evidence": [
+        "r25"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "091",
+      "textSha": "4479426d8cfb2e3e",
+      "status": "done",
+      "evidence": [
+        "r26"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "092",
+      "textSha": "64fad90d67f34b23",
+      "status": "done",
+      "evidence": [
+        "r15",
+        "r27"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "093",
+      "textSha": "914d5e54839d80d9",
+      "status": "done",
+      "evidence": [
+        "r28",
+        "r29"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "094",
+      "textSha": "a61aef4417ac8643",
+      "status": "done",
+      "evidence": [
+        "r530",
+        "r348",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "095",
+      "textSha": "0275af3f6edae0d9",
+      "status": "done",
+      "evidence": [
+        "r30"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "096",
+      "textSha": "6ae00c425db49e8a",
+      "status": "done",
+      "evidence": [
+        "r31"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "097",
+      "textSha": "2d0f3c9e244e915f",
+      "status": "done",
+      "evidence": [
+        "r530",
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "098",
+      "textSha": "43bdae215348c92e",
+      "status": "done",
+      "evidence": [
+        "r32"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "099",
+      "textSha": "1083ce3e0377785d",
+      "status": "done",
+      "evidence": [
+        "r349",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "100",
+      "textSha": "7453be9956a0f935",
+      "status": "done",
+      "evidence": [
+        "r33"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "101",
+      "textSha": "272daaa0676c13ef",
+      "status": "done",
+      "evidence": [
+        "r34"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "102",
+      "textSha": "352f7bfd5d5490dd",
+      "status": "done",
+      "evidence": [
+        "r35"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "103",
+      "textSha": "52675b3353f022f7",
+      "status": "done",
+      "evidence": [
+        "r36"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "104",
+      "textSha": "12844a60bfd05e0d",
+      "status": "done",
+      "evidence": [
+        "r37"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "105",
+      "textSha": "893a63f3859b95e5",
+      "status": "done",
+      "evidence": [
+        "r15",
+        "r166",
+        "r167"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "106",
+      "textSha": "3b74947393d9eeab",
+      "status": "done",
+      "evidence": [
+        "r38"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "107",
+      "textSha": "d64b4caa3d170922",
+      "status": "done",
+      "evidence": [
+        "r39"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "108",
+      "textSha": "c4dac8fd2d8c6e18",
+      "status": "done",
+      "evidence": [
+        "r40"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "109",
+      "textSha": "02b0e7e89b2df934",
+      "status": "done",
+      "evidence": [
+        "r41"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "110",
+      "textSha": "8e3d2ef311a3287e",
+      "status": "done",
+      "evidence": [
+        "r42"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "111",
+      "textSha": "d213fd458f1ccec2",
+      "status": "done",
+      "evidence": [
+        "r43"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "112",
+      "textSha": "2c358d182729c6e5",
+      "status": "done",
+      "evidence": [
+        "r350",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "113",
+      "textSha": "dd2e03b9826b62e0",
+      "status": "done",
+      "evidence": [
+        "r44"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "114",
+      "textSha": "9782e32ae151af91",
+      "status": "done",
+      "evidence": [
+        "r45"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "115",
+      "textSha": "d3a0f9185182af98",
+      "status": "done",
+      "evidence": [
+        "r46"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "116",
+      "textSha": "b26680db6f8d93f3",
+      "status": "done",
+      "evidence": [
+        "r47"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "117",
+      "textSha": "ac70c29263513313",
+      "status": "done",
+      "evidence": [
+        "r10"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "118",
+      "textSha": "6005bf3191a68857",
+      "status": "done",
+      "evidence": [
+        "r48"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "119",
+      "textSha": "e533922ec8b86c70",
+      "status": "done",
+      "evidence": [
+        "r49"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "120",
+      "textSha": "5231f227d2ab05f1",
+      "status": "done",
+      "evidence": [
+        "r15",
+        "r209",
+        "r206"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "121",
+      "textSha": "fd2f14b361389bd2",
+      "status": "done",
+      "evidence": [
+        "r50"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "122",
+      "textSha": "c112965594e5af3e",
+      "status": "done",
+      "evidence": [
+        "r545",
+        "r51"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "123",
+      "textSha": "489a76b90ee911a4",
+      "status": "done",
+      "evidence": [
+        "r6",
+        "r52"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "124",
+      "textSha": "b8b2d6172c30e337",
+      "status": "done",
+      "evidence": [
+        "r53"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "125",
+      "textSha": "62aacfc5696ffe19",
+      "status": "done",
+      "evidence": [
+        "r54",
+        "r55"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "126",
+      "textSha": "ef0a507bce9969dd",
+      "status": "done",
+      "evidence": [
+        "r56"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "127",
+      "textSha": "709c53fc84bd56a5",
+      "status": "done",
+      "evidence": [
+        "r600",
+        "r601",
+        "r57"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "128",
+      "textSha": "5a5a5a46ac372642",
+      "status": "done",
+      "evidence": [
+        "r588",
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "129",
+      "textSha": "ef1921acce7be05b",
+      "status": "done",
+      "evidence": [
+        "r546",
+        "r351",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "130",
+      "textSha": "46cb4fbe2a330bfa",
+      "status": "done",
+      "evidence": [
+        "r33"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "131",
+      "textSha": "b31b9021d73bf788",
+      "status": "done",
+      "evidence": [
+        "r58"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "132",
+      "textSha": "64c74ddcfdc51241",
+      "status": "done",
+      "evidence": [
+        "r547",
+        "r352",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "133",
+      "textSha": "467f16e8cc2938b4",
+      "status": "done",
+      "evidence": [
+        "r59"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "134",
+      "textSha": "13cc9197b1c183df",
+      "status": "done",
+      "evidence": [
+        "r60"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "135",
+      "textSha": "1dd6c564ed1e0b98",
+      "status": "done",
+      "evidence": [
+        "r548",
+        "r353",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "136",
+      "textSha": "5de647c3f61f2a28",
+      "status": "done",
+      "evidence": [
+        "r61"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "137",
+      "textSha": "ea70c0710cf88c63",
+      "status": "done",
+      "evidence": [
+        "r62"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "138",
+      "textSha": "ebf8b83c6f0ba57e",
+      "status": "done",
+      "evidence": [
+        "r63"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "139",
+      "textSha": "4df24661345f0934",
+      "status": "done",
+      "evidence": [
+        "r64"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "140",
+      "textSha": "fe00aeace8fbf2dc",
+      "status": "done",
+      "evidence": [
+        "r6"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "141",
+      "textSha": "a70edeec81505a91",
+      "status": "done",
+      "evidence": [
+        "r442",
+        "r354",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "142",
+      "textSha": "97b105f35bf853d6",
+      "status": "done",
+      "evidence": [
+        "r569",
+        "r65"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "143",
+      "textSha": "057a9e07c88cfec2",
+      "status": "partial",
+      "evidence": [
+        "r66"
+      ],
+      "gap": "Needs a passed yarn release:verify on the integrated final commit; no such run exists for it yet."
+    },
+    {
+      "id": "144",
+      "textSha": "db24ca19fd8dc8e8",
+      "status": "done",
+      "evidence": [
+        "r67",
+        "r68"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "145",
+      "textSha": "a3c8096189aed15c",
+      "status": "done",
+      "evidence": [
+        "r69",
+        "r70"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "146",
+      "textSha": "af6142c59f786c92",
+      "status": "done",
+      "evidence": [
+        "r463",
+        "r464",
+        "r71"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "147",
+      "textSha": "a4d3f36dca6d6841",
+      "status": "done",
+      "evidence": [
+        "r72"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "148",
+      "textSha": "7024dccbdfc0f3a1",
+      "status": "done",
+      "evidence": [
+        "r73"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "149",
+      "textSha": "8aa741f76ab3e6e0",
+      "status": "done",
+      "evidence": [
+        "r74",
+        "r75"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "150",
+      "textSha": "edaf04085bc5cc70",
+      "status": "done",
+      "evidence": [
+        "r211",
+        "r206"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "151",
+      "textSha": "1951056c5f2b12e4",
+      "status": "done",
+      "evidence": [
+        "r76",
+        "r77"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "152",
+      "textSha": "7efdf5e1928b6076",
+      "status": "done",
+      "evidence": [
+        "r202",
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "153",
+      "textSha": "192eb8ef98b5415f",
+      "status": "done",
+      "evidence": [
+        "r78"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "154",
+      "textSha": "8a0f31df1813ec1d",
+      "status": "done",
+      "evidence": [
+        "r73"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "155",
+      "textSha": "b45b9eae4cdab252",
+      "status": "na",
+      "evidence": [
+        "r598"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16; reviewed 2026-12-23): na:condition-unmet — asks for a comparison \"when selecting a new primitive\"; none was selected here, the existing verifier, review and provenance code was only extended. (\"Use a credible measured comparison when selecting a new primitive for applicable native-exit verifier, review, and package provenance.\")"
+    },
+    {
+      "id": "156",
+      "textSha": "5a5354c9747514f5",
+      "status": "done",
+      "evidence": [
+        "r79"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "157",
+      "textSha": "29bb53ade5345366",
+      "status": "done",
+      "evidence": [
+        "r80"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "158",
+      "textSha": "83516477f0d2e18c",
+      "status": "done",
+      "evidence": [
+        "r593",
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "159",
+      "textSha": "6b174e550e08f35b",
+      "status": "done",
+      "evidence": [
+        "r201",
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "160",
+      "textSha": "907f8c906a76c37d",
+      "status": "done",
+      "evidence": [
+        "r443",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "161",
+      "textSha": "6684724921f91615",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"[Implement Actual owner publication authority] Establish the current implementation and...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"
+    },
+    {
+      "id": "162",
+      "textSha": "62a7aa5e59f5a8ab",
+      "status": "done",
+      "evidence": [
+        "r570",
+        "r81"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "163",
+      "textSha": "5cafa4fca53dfb01",
+      "status": "done",
+      "evidence": [
+        "r82",
+        "r83",
+        "r84"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "164",
+      "textSha": "ff33f78ebf4d1e9c",
+      "status": "na",
+      "evidence": [],
+      "gap": "owner publication grant step removed by owner policy (PROJECT_IMPORTANT 4.4); tests assert no owner authorization is required"
+    },
+    {
+      "id": "165",
+      "textSha": "7cf72f08632e23c9",
+      "status": "na",
+      "evidence": [],
+      "gap": "owner publication grant step removed by owner policy (PROJECT_IMPORTANT 4.4); tests assert no owner authorization is required"
+    },
+    {
+      "id": "166",
+      "textSha": "e0f7b73e93d91783",
+      "status": "done",
+      "evidence": [
+        "r470",
+        "r471",
+        "r171"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "167",
+      "textSha": "1e535838139b762c",
+      "status": "partial",
+      "evidence": [
+        "r65"
+      ],
+      "gap": "Needs the npm publish of the final version through prepublishOnly after both gates. For 5.2.83 the record is docs/release/evidence/release-guard-records/publish-5.2.83.json."
+    },
+    {
+      "id": "168",
+      "textSha": "b8112c6d08dd774e",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r191",
+        "r192",
+        "r193",
+        "r184"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "169",
+      "textSha": "15f43105d44d7f9f",
+      "status": "done",
+      "evidence": [
+        "r470",
+        "r171"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "170",
+      "textSha": "47f2b41720df44e9",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — Sub-item of \"[Implement Actual owner publication authority]\" (V5-11:161-180); that authority was removed by §4.4. [PROJECT_IMPORTANT.md §4.4: no owner-approval step for publishing]"
+    },
+    {
+      "id": "171",
+      "textSha": "5df36cbba14724dc",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Use the repository’s real schema and entry points for actual owner publication authorit...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"
+    },
+    {
+      "id": "172",
+      "textSha": "b29877c895173d25",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — Sub-item of \"[Implement Actual owner publication authority]\" (V5-11:161-180); that authority was removed by §4.4. [PROJECT_IMPORTANT.md §4.4: no owner-approval step for publishing]"
+    },
+    {
+      "id": "173",
+      "textSha": "260c911346ba2962",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Reassess the chosen change for actual owner publication authority if it expands affecte...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"
+    },
+    {
+      "id": "174",
+      "textSha": "74f3392647cd4554",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Scope actual owner publication authority to the smallest actual code or configuration c...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"
+    },
+    {
+      "id": "175",
+      "textSha": "548867eaad19204f",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Identify the canonical evidence producer for actual owner publication authority and kee...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"
+    },
+    {
+      "id": "176",
+      "textSha": "7da0ac0db20d1785",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Keep enough exact evidence for another authorized session to continue actual owner publ...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"
+    },
+    {
+      "id": "177",
+      "textSha": "b64d84a7bfe34fdb",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Define the real ready condition for actual owner publication authority using observable...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"
+    },
+    {
+      "id": "178",
+      "textSha": "9ad204e20e20b637",
+      "status": "done",
+      "evidence": [
+        "r171",
+        "r212",
+        "r206"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "179",
+      "textSha": "585f392aee2b38e2",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Keep an exact recovery or fallback condition for a material failure of actual owner pub...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"
+    },
+    {
+      "id": "180",
+      "textSha": "162b148c0569184b",
+      "status": "na",
+      "evidence": [
+        "r171"
+      ],
+      "gap": "N/A (Sol+Opus, owner-delegated 2026-12-16): na:superseded — \"Preserve supported input and failure semantics when improving actual owner publication ...\" is about owner publication authority / version-specific publish permission, which the owner removed. [PROJECT_IMPORTANT.md §4.4: \"There is no owner-approval step for publishing, and none may be added again.\"]"
+    },
+    {
+      "id": "181",
+      "textSha": "452b675bc04e4582",
+      "status": "done",
+      "evidence": [
+        "r461",
+        "r269",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "182",
+      "textSha": "d056149c5fdac7b1",
+      "status": "done",
+      "evidence": [
+        "r463",
+        "r85"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "183",
+      "textSha": "1ee6e2a786b38329",
+      "status": "done",
+      "evidence": [
+        "r86"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "184",
+      "textSha": "637f2304771195c5",
+      "status": "done",
+      "evidence": [
+        "r465",
+        "r87"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "185",
+      "textSha": "c2b2fdeac320ceaf",
+      "status": "done",
+      "evidence": [
+        "r88"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "186",
+      "textSha": "7e417fc94f2b5dfe",
+      "status": "done",
+      "evidence": [
+        "r89",
+        "r90"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "187",
+      "textSha": "2594f431414d885b",
+      "status": "done",
+      "evidence": [
+        "r91",
+        "r92"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "188",
+      "textSha": "3f186b287fcab907",
+      "status": "done",
+      "evidence": [
+        "r466",
+        "r271",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "189",
+      "textSha": "3e75014c7373e127",
+      "status": "done",
+      "evidence": [
+        "r478",
+        "r256",
+        "r257"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "190",
+      "textSha": "667d4dbb6ec469b1",
+      "status": "done",
+      "evidence": [
+        "r467",
+        "r272",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "191",
+      "textSha": "914d8ebfe5ddc8c0",
+      "status": "done",
+      "evidence": [
+        "r258",
+        "r257"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "192",
+      "textSha": "1ddf920521266843",
+      "status": "done",
+      "evidence": [
+        "r259",
+        "r257"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "193",
+      "textSha": "8bcdcd7b055b357a",
+      "status": "done",
+      "evidence": [
+        "r562",
+        "r260",
+        "r257"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "194",
+      "textSha": "d701c3f01075565b",
+      "status": "done",
+      "evidence": [
+        "r602",
+        "r601",
+        "r285",
+        "r286"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "195",
+      "textSha": "51b1420fc26f2cd5",
+      "status": "done",
+      "evidence": [
+        "r273",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "196",
+      "textSha": "1541c049c87f3851",
+      "status": "done",
+      "evidence": [
+        "r261",
+        "r257"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "197",
+      "textSha": "8b7b664a4ac1961a",
+      "status": "done",
+      "evidence": [
+        "r469",
+        "r262",
+        "r257"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "198",
+      "textSha": "d4204821fce82b6f",
+      "status": "done",
+      "evidence": [
+        "r263",
+        "r257"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "199",
+      "textSha": "a6391a3c8df956f6",
+      "status": "done",
+      "evidence": [
+        "r264",
+        "r257"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "200",
+      "textSha": "c8430b2b84f9adbd",
+      "status": "done",
+      "evidence": [
+        "r265",
+        "r257"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "201",
+      "textSha": "b8bea9e912063661",
+      "status": "done",
+      "evidence": [
+        "r274",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "202",
+      "textSha": "b7ec4a6ca38e2538",
+      "status": "done",
+      "evidence": [
+        "r93",
+        "r287",
+        "r286"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "203",
+      "textSha": "0e82165e499a3f14",
+      "status": "done",
+      "evidence": [
+        "r94",
+        "r95",
+        "r93"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "204",
+      "textSha": "6e90047fb570b3d8",
+      "status": "done",
+      "evidence": [
+        "r96",
+        "r266",
+        "r257"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "205",
+      "textSha": "b345ed69a19ab5ce",
+      "status": "done",
+      "evidence": [
+        "r491",
+        "r252",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "206",
+      "textSha": "ebeeb6c3099b66be",
+      "status": "done",
+      "evidence": [
+        "r253",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "207",
+      "textSha": "03bb9283c47a3183",
+      "status": "done",
+      "evidence": [
+        "r97",
+        "r267",
+        "r257"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "208",
+      "textSha": "d38b712242e7ba3e",
+      "status": "done",
+      "evidence": [
+        "r507",
+        "r288",
+        "r286"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "209",
+      "textSha": "f0ff73235f736997",
+      "status": "done",
+      "evidence": [
+        "r472",
+        "r289",
+        "r286"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "210",
+      "textSha": "dbba0b4b4f80f904",
+      "status": "done",
+      "evidence": [
+        "r290",
+        "r286"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "211",
+      "textSha": "6353005f036b3f97",
+      "status": "done",
+      "evidence": [
+        "r498",
+        "r98"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "212",
+      "textSha": "6b16968be5755702",
+      "status": "done",
+      "evidence": [
+        "r467",
+        "r468",
+        "r291",
+        "r286"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "213",
+      "textSha": "caec9b2432da5cdf",
+      "status": "done",
+      "evidence": [
+        "r292",
+        "r286"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "214",
+      "textSha": "25752a279b68e782",
+      "status": "done",
+      "evidence": [
+        "r275",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "215",
+      "textSha": "eac38acf0031543a",
+      "status": "done",
+      "evidence": [
+        "r495",
+        "r293",
+        "r286"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "216",
+      "textSha": "32a3fc6e292e5835",
+      "status": "done",
+      "evidence": [
+        "r530",
+        "r294",
+        "r286"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "217",
+      "textSha": "c4edb0169a65f57f",
+      "status": "done",
+      "evidence": [
+        "r295",
+        "r286"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "218",
+      "textSha": "ff2f590fed566f24",
+      "status": "done",
+      "evidence": [
+        "r296",
+        "r297"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "219",
+      "textSha": "37fbf2d36befd7cb",
+      "status": "done",
+      "evidence": [
+        "r530",
+        "r298",
+        "r297"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "220",
+      "textSha": "d873d2f91f9c126a",
+      "status": "done",
+      "evidence": [
+        "r299",
+        "r297"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "221",
+      "textSha": "65fcbdb40d126193",
+      "status": "done",
+      "evidence": [
+        "r246",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "222",
+      "textSha": "18db0261aded7a92",
+      "status": "partial",
+      "evidence": [
+        "r97"
+      ],
+      "gap": "Needs the final check and release evidence of the integrated version; the open V5-11 rows are listed with their own gap."
+    },
+    {
+      "id": "223",
+      "textSha": "f5b9aaeb5897808c",
+      "status": "done",
+      "evidence": [
+        "r99",
+        "r268",
+        "r257"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "224",
+      "textSha": "c394627eda18629d",
+      "status": "done",
+      "evidence": [
+        "r99",
+        "r100"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "225",
+      "textSha": "ca6c4c0e6d09d6ad",
+      "status": "partial",
+      "evidence": [
+        "r357",
+        "r340"
+      ],
+      "gap": "Needs the final report. What it may claim: darwin-arm64 only was run, reconcile 827 ms against 507 ms, no gain for the native index build (docs/release/evidence/v5-b48-l4-registry-method.json)."
+    },
+    {
+      "id": "226",
+      "textSha": "3a40cbb1173596eb",
+      "status": "done",
+      "evidence": [
+        "r101"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "227",
+      "textSha": "379658b682aead13",
+      "status": "done",
+      "evidence": [
+        "r102",
+        "r103"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "228",
+      "textSha": "26a7e98edd318761",
+      "status": "done",
+      "evidence": [
+        "r104"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "229",
+      "textSha": "99e1b13c586459e0",
+      "status": "done",
+      "evidence": [
+        "r194",
+        "r195",
+        "r184"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "230",
+      "textSha": "ed16a09eab4c63d1",
+      "status": "done",
+      "evidence": [
+        "r531",
+        "r247",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "231",
+      "textSha": "f7da082873dbd5c6",
+      "status": "done",
+      "evidence": [
+        "r248",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "232",
+      "textSha": "adeb819f8237aa44",
+      "status": "done",
+      "evidence": [
+        "r249",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "233",
+      "textSha": "c4abc8cc863efc65",
+      "status": "done",
+      "evidence": [
+        "r444",
+        "r250",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "234",
+      "textSha": "5ccf52ac3e8dd35e",
+      "status": "done",
+      "evidence": [
+        "r527",
+        "r358",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "235",
+      "textSha": "4377df36f7e6d10a",
+      "status": "done",
+      "evidence": [
+        "r527",
+        "r251",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "236",
+      "textSha": "f367f53af2e7b8ad",
+      "status": "done",
+      "evidence": [
+        "r528",
+        "r200"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "237",
+      "textSha": "0aa388ef5b77f49a",
+      "status": "done",
+      "evidence": [
+        "r46"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "238",
+      "textSha": "c6c504ef13e04bd1",
+      "status": "done",
+      "evidence": [
+        "r47"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "239",
+      "textSha": "789c9450dbe5cd8e",
+      "status": "done",
+      "evidence": [
+        "r205",
+        "r206"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "240",
+      "textSha": "53bfa0f96fb3e7d2",
+      "status": "done",
+      "evidence": [
+        "r105"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "241",
+      "textSha": "88486ea7e3c9e3af",
+      "status": "done",
+      "evidence": [
+        "r254",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "242",
+      "textSha": "869de68a1f5e91a2",
+      "status": "done",
+      "evidence": [
+        "r491",
+        "r106"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "243",
+      "textSha": "408f5de6209e6b0b",
+      "status": "done",
+      "evidence": [
+        "r255",
+        "r237"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "244",
+      "textSha": "950c499578b81c52",
+      "status": "done",
+      "evidence": [
+        "r107"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "245",
+      "textSha": "f624fe0cd199aa40",
+      "status": "done",
+      "evidence": [
+        "r108",
+        "r109"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "246",
+      "textSha": "7756688d484b97ad",
+      "status": "done",
+      "evidence": [
+        "r110"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "247",
+      "textSha": "9c3ebbafbc8c2a36",
+      "status": "done",
+      "evidence": [
+        "r492",
+        "r166"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "248",
+      "textSha": "0f3bfbb33600fa1b",
+      "status": "done",
+      "evidence": [
+        "r276",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "249",
+      "textSha": "14b70fe7d5f289d9",
+      "status": "done",
+      "evidence": [
+        "r300",
+        "r297"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "250",
+      "textSha": "6af6f4cebbd51e40",
+      "status": "done",
+      "evidence": [
+        "r277",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "251",
+      "textSha": "f16288e5c4830e7b",
+      "status": "done",
+      "evidence": [
+        "r301",
+        "r297"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "252",
+      "textSha": "a3024e2d7679218a",
+      "status": "done",
+      "evidence": [
+        "r278",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "253",
+      "textSha": "8a08625b7ba6307d",
+      "status": "done",
+      "evidence": [
+        "r492",
+        "r166"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "254",
+      "textSha": "20ef417f40d1f07b",
+      "status": "done",
+      "evidence": [
+        "r495",
+        "r279",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "255",
+      "textSha": "10417a3596abf8b2",
+      "status": "done",
+      "evidence": [
+        "r302",
+        "r297"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "256",
+      "textSha": "94ba9317865086ab",
+      "status": "done",
+      "evidence": [
+        "r496",
+        "r280",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "257",
+      "textSha": "cc7308db51a5b867",
+      "status": "done",
+      "evidence": [
+        "r303",
+        "r297"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "258",
+      "textSha": "36f7c0cb4522c701",
+      "status": "done",
+      "evidence": [
+        "r304",
+        "r297"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "259",
+      "textSha": "60dffb51a0d2efc5",
+      "status": "done",
+      "evidence": [
+        "r493",
+        "r166"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "260",
+      "textSha": "19f0b2415b85805b",
+      "status": "done",
+      "evidence": [
+        "r497",
+        "r305",
+        "r297"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "261",
+      "textSha": "390ae89d5aaea5e0",
+      "status": "done",
+      "evidence": [
+        "r498",
+        "r281",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "262",
+      "textSha": "7ea02fd6fdd8b822",
+      "status": "done",
+      "evidence": [
+        "r111"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "263",
+      "textSha": "3f5916146404ba6c",
+      "status": "done",
+      "evidence": [
+        "r15"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "264",
+      "textSha": "2457ecdfdd6c73ad",
+      "status": "done",
+      "evidence": [
+        "r282",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "265",
+      "textSha": "b8885b10e9134ccb",
+      "status": "done",
+      "evidence": [
+        "r499",
+        "r306",
+        "r297"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "266",
+      "textSha": "87f91d17120adcf7",
+      "status": "done",
+      "evidence": [
+        "r500",
+        "r283",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "267",
+      "textSha": "7d9721b0a8713192",
+      "status": "done",
+      "evidence": [
+        "r284",
+        "r270"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "268",
+      "textSha": "39069e727b801ff2",
+      "status": "done",
+      "evidence": [
+        "r502",
+        "r307",
+        "r308"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "269",
+      "textSha": "70df0fb11e0315b3",
+      "status": "done",
+      "evidence": [
+        "r503",
+        "r309",
+        "r308"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "270",
+      "textSha": "527d2acc66c80558",
+      "status": "done",
+      "evidence": [
+        "r310",
+        "r308"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "271",
+      "textSha": "d0e227ad8558add9",
+      "status": "done",
+      "evidence": [
+        "r311",
+        "r308"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "272",
+      "textSha": "85b9bedc4d4f8ced",
+      "status": "done",
+      "evidence": [
+        "r312",
+        "r308"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "273",
+      "textSha": "858a9b661cbc612c",
+      "status": "done",
+      "evidence": [
+        "r503",
+        "r313",
+        "r308"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "274",
+      "textSha": "95fe568787b11dff",
+      "status": "done",
+      "evidence": [
+        "r314",
+        "r308"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "275",
+      "textSha": "7e3ff95637c395ac",
+      "status": "done",
+      "evidence": [
+        "r504",
+        "r315",
+        "r308"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "276",
+      "textSha": "aa4dea4624411d3d",
+      "status": "done",
+      "evidence": [
+        "r316",
+        "r308"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "277",
+      "textSha": "31e5c947f3bd7579",
+      "status": "done",
+      "evidence": [
+        "r317",
+        "r308"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "278",
+      "textSha": "854aed92247c4841",
+      "status": "done",
+      "evidence": [
+        "r506",
+        "r318",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "279",
+      "textSha": "c349a65cf9ef06a9",
+      "status": "done",
+      "evidence": [
+        "r504",
+        "r320",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "280",
+      "textSha": "07eb29b09109dd29",
+      "status": "done",
+      "evidence": [
+        "r505",
+        "r321",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "281",
+      "textSha": "524eddf4f541ae43",
+      "status": "done",
+      "evidence": [
+        "r533",
+        "r166"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "282",
+      "textSha": "5af2aca706e3934c",
+      "status": "done",
+      "evidence": [
+        "r15"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "283",
+      "textSha": "e725337a7a97cbc2",
+      "status": "done",
+      "evidence": [
+        "r15"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "284",
+      "textSha": "4c17a939d380812c",
+      "status": "done",
+      "evidence": [
+        "r112"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "285",
+      "textSha": "519eab3a64e17f23",
+      "status": "done",
+      "evidence": [
+        "r11",
+        "r113"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "286",
+      "textSha": "067cb34d8fa857d2",
+      "status": "done",
+      "evidence": [
+        "r15",
+        "r170",
+        "r169"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "287",
+      "textSha": "6249200246686cdc",
+      "status": "done",
+      "evidence": [
+        "r492",
+        "r166"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "288",
+      "textSha": "36c4ba809ee962fc",
+      "status": "done",
+      "evidence": [
+        "r535",
+        "r322",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "289",
+      "textSha": "1403455580a3d738",
+      "status": "done",
+      "evidence": [
+        "r536",
+        "r323",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "290",
+      "textSha": "99e50add9562c55d",
+      "status": "done",
+      "evidence": [
+        "r537",
+        "r324",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "291",
+      "textSha": "4a9a8a4634d22517",
+      "status": "done",
+      "evidence": [
+        "r325",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "292",
+      "textSha": "4902223ea6c0e0f8",
+      "status": "done",
+      "evidence": [
+        "r537",
+        "r326",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "293",
+      "textSha": "c298a359ef7216cd",
+      "status": "done",
+      "evidence": [
+        "r538",
+        "r327",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "294",
+      "textSha": "c1cd0713eca7a726",
+      "status": "done",
+      "evidence": [
+        "r533",
+        "r328",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "295",
+      "textSha": "afcd8d4b81ad7b04",
+      "status": "done",
+      "evidence": [
+        "r329",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "296",
+      "textSha": "e27cf28f795201fd",
+      "status": "done",
+      "evidence": [
+        "r330",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "297",
+      "textSha": "20353a508d6a9415",
+      "status": "done",
+      "evidence": [
+        "r331",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "298",
+      "textSha": "423d55679ff619da",
+      "status": "done",
+      "evidence": [
+        "r332",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "299",
+      "textSha": "049bdb80413dea80",
+      "status": "done",
+      "evidence": [
+        "r333",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "300",
+      "textSha": "bdb0f85080f9a02b",
+      "status": "done",
+      "evidence": [
+        "r334",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "301",
+      "textSha": "a8e35209497dcbe6",
+      "status": "done",
+      "evidence": [
+        "r509",
+        "r335",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "302",
+      "textSha": "5ab4fe1dfff7ad18",
+      "status": "done",
+      "evidence": [
+        "r509",
+        "r336",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "303",
+      "textSha": "68672fd17c6a4e5f",
+      "status": "done",
+      "evidence": [
+        "r337",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "304",
+      "textSha": "9aed81c46a69cb6e",
+      "status": "done",
+      "evidence": [
+        "r15",
+        "r166",
+        "r171",
+        "r203",
+        "r204"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "305",
+      "textSha": "b2a138bd594ef944",
+      "status": "done",
+      "evidence": [
+        "r510",
+        "r166"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "306",
+      "textSha": "6d86b38fab835504",
+      "status": "done",
+      "evidence": [
+        "r166",
+        "r167"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "307",
+      "textSha": "a459a2cf2b209151",
+      "status": "done",
+      "evidence": [
+        "r511",
+        "r338",
+        "r319"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "308",
+      "textSha": "01569d4baf0bbc83",
+      "status": "done",
+      "evidence": [
+        "r509",
+        "r359",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "309",
+      "textSha": "8c0c30774c02ba6d",
+      "status": "done",
+      "evidence": [
+        "r511",
+        "r360",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "310",
+      "textSha": "32aee7e7df110701",
+      "status": "done",
+      "evidence": [
+        "r512",
+        "r361",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "311",
+      "textSha": "235f3f4e0404ca21",
+      "status": "done",
+      "evidence": [
+        "r513",
+        "r362",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "312",
+      "textSha": "fe523f8e04df9a94",
+      "status": "done",
+      "evidence": [
+        "r510",
+        "r363",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "313",
+      "textSha": "5f42c8274793628f",
+      "status": "done",
+      "evidence": [
+        "r514",
+        "r364",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "314",
+      "textSha": "0b102566fecb5df1",
+      "status": "done",
+      "evidence": [
+        "r515",
+        "r365",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "315",
+      "textSha": "ba5d314cd1bc7b1d",
+      "status": "done",
+      "evidence": [
+        "r516",
+        "r366",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "316",
+      "textSha": "bc19ceebf4335b09",
+      "status": "done",
+      "evidence": [
+        "r517",
+        "r367",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "317",
+      "textSha": "4711a321e5ed7e19",
+      "status": "done",
+      "evidence": [
+        "r518",
+        "r368",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "318",
+      "textSha": "161974941dfac1f1",
+      "status": "done",
+      "evidence": [
+        "r369",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "319",
+      "textSha": "68d63b9ef937ca89",
+      "status": "done",
+      "evidence": [
+        "r513",
+        "r370",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "320",
+      "textSha": "5c3a9052a74fa74f",
+      "status": "done",
+      "evidence": [
+        "r371",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "321",
+      "textSha": "75bfca3f82d38880",
+      "status": "done",
+      "evidence": [
+        "r372",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "322",
+      "textSha": "96624687ca94ed54",
+      "status": "done",
+      "evidence": [
+        "r600",
+        "r601",
+        "r114"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "323",
+      "textSha": "f043f8af33c6b55c",
+      "status": "done",
+      "evidence": [
+        "r6",
+        "r115"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "324",
+      "textSha": "917f344a196cd066",
+      "status": "partial",
+      "evidence": [
+        "r373",
+        "r340"
+      ],
+      "gap": "The update from the predecessor ran on darwin-arm64 only. Needs a Windows and a Linux run."
+    },
+    {
+      "id": "325",
+      "textSha": "e18744305a609767",
+      "status": "done",
+      "evidence": [
+        "r374",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "326",
+      "textSha": "3c3b9f9390eae6c7",
+      "status": "done",
+      "evidence": [
+        "r501",
+        "r375",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "327",
+      "textSha": "e29902fb811d176b",
+      "status": "done",
+      "evidence": [
+        "r376",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "328",
+      "textSha": "76f95d807a264028",
+      "status": "done",
+      "evidence": [
+        "r377",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "329",
+      "textSha": "50394d0b2751c38e",
+      "status": "done",
+      "evidence": [
+        "r378",
+        "r340"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "330",
+      "textSha": "12f21d3cec11115c",
+      "status": "done",
+      "evidence": [
+        "r539",
+        "r379",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "331",
+      "textSha": "8e9822f019a73858",
+      "status": "done",
+      "evidence": [
+        "r539",
+        "r381",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "332",
+      "textSha": "78c6f3c76db4868c",
+      "status": "done",
+      "evidence": [
+        "r540",
+        "r382",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "333",
+      "textSha": "db788b15276d7d03",
+      "status": "done",
+      "evidence": [
+        "r512",
+        "r383",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "334",
+      "textSha": "b2a8ca5a930f23d7",
+      "status": "done",
+      "evidence": [
+        "r541",
+        "r384",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "335",
+      "textSha": "f0e14191d311de8c",
+      "status": "done",
+      "evidence": [
+        "r542",
+        "r385",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "336",
+      "textSha": "0be1cc4cfddf35f8",
+      "status": "done",
+      "evidence": [
+        "r543",
+        "r386",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "337",
+      "textSha": "a2eea7e50ba0bb99",
+      "status": "done",
+      "evidence": [
+        "r542",
+        "r387",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "338",
+      "textSha": "65ca94ec1e1727f8",
+      "status": "done",
+      "evidence": [
+        "r541",
+        "r388",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "339",
+      "textSha": "26ba119efda0e88a",
+      "status": "done",
+      "evidence": [
+        "r389",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "340",
+      "textSha": "6f8289f1a2f3933d",
+      "status": "done",
+      "evidence": [
+        "r390",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "341",
+      "textSha": "667cb5a3e9abef85",
+      "status": "done",
+      "evidence": [
+        "r473",
+        "r391",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "342",
+      "textSha": "12127eadcb480d5e",
+      "status": "done",
+      "evidence": [
+        "r116",
+        "r117",
+        "r118",
+        "r119"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "343",
+      "textSha": "1fc5af4a5eee36b3",
+      "status": "done",
+      "evidence": [
+        "r72"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "344",
+      "textSha": "28a798c4d09cc741",
+      "status": "done",
+      "evidence": [
+        "r72",
+        "r120"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "345",
+      "textSha": "67b0b804fc0ff9b5",
+      "status": "done",
+      "evidence": [
+        "r552",
+        "r392",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "346",
+      "textSha": "c661ea933729d97c",
+      "status": "done",
+      "evidence": [
+        "r553",
+        "r96"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "347",
+      "textSha": "a2635d09fcb2a75a",
+      "status": "done",
+      "evidence": [
+        "r121"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "348",
+      "textSha": "5e28e42ac1ab9a0e",
+      "status": "done",
+      "evidence": [
+        "r393",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "349",
+      "textSha": "fb25cd5ec77242be",
+      "status": "done",
+      "evidence": [
+        "r394",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "350",
+      "textSha": "f0134f8d0fb071a1",
+      "status": "done",
+      "evidence": [
+        "r445",
+        "r395",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "351",
+      "textSha": "eff0a297bdd453d2",
+      "status": "done",
+      "evidence": [
+        "r565",
+        "r396",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "352",
+      "textSha": "9515d965473ba164",
+      "status": "done",
+      "evidence": [
+        "r479",
+        "r480",
+        "r481",
+        "r397",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "353",
+      "textSha": "d8aee4295d4ce035",
+      "status": "done",
+      "evidence": [
+        "r398",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "354",
+      "textSha": "16892269178ad42e",
+      "status": "done",
+      "evidence": [
+        "r399",
+        "r380"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "355",
+      "textSha": "211741edb5ae1595",
+      "status": "done",
+      "evidence": [
+        "r446",
+        "r400",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "356",
+      "textSha": "e9ddf8fdfd26e145",
+      "status": "done",
+      "evidence": [
+        "r458",
+        "r402",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "357",
+      "textSha": "ba5416d09fbf0f83",
+      "status": "done",
+      "evidence": [
+        "r447",
+        "r403",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "358",
+      "textSha": "cba6203d26869b0e",
+      "status": "done",
+      "evidence": [
+        "r448",
+        "r404",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "359",
+      "textSha": "1ce950704be151ef",
+      "status": "done",
+      "evidence": [
+        "r405",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "360",
+      "textSha": "c9c2b42514985d40",
+      "status": "done",
+      "evidence": [
+        "r594",
+        "r406",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "361",
+      "textSha": "110a49ec255de19a",
+      "status": "done",
+      "evidence": [
+        "r568",
+        "r407",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "362",
+      "textSha": "40048b638f348dad",
+      "status": "na",
+      "evidence": [],
+      "gap": "owner publication grant step removed by owner policy (PROJECT_IMPORTANT 4.4); tests assert no owner authorization is required"
+    },
+    {
+      "id": "363",
+      "textSha": "bde43851590e0e79",
+      "status": "done",
+      "evidence": [
+        "r122"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "364",
+      "textSha": "8bb2180662459d91",
+      "status": "na",
+      "evidence": [],
+      "gap": "owner publication grant step removed by owner policy (PROJECT_IMPORTANT 4.4); tests assert no owner authorization is required"
+    },
+    {
+      "id": "365",
+      "textSha": "e8aa98d40b98bbd8",
+      "status": "na",
+      "evidence": [],
+      "gap": "owner publication grant step removed by owner policy (PROJECT_IMPORTANT 4.4); tests assert no owner authorization is required"
+    },
+    {
+      "id": "366",
+      "textSha": "b55e4c724f7eea21",
+      "status": "done",
+      "evidence": [
+        "r450",
+        "r408",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "367",
+      "textSha": "1f9b3f64f6072b9e",
+      "status": "done",
+      "evidence": [
+        "r123"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "368",
+      "textSha": "30ff7865d453f608",
+      "status": "done",
+      "evidence": [
+        "r449",
+        "r409",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "369",
+      "textSha": "4bda9b34c99a377b",
+      "status": "done",
+      "evidence": [
+        "r451",
+        "r410",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "370",
+      "textSha": "e004fe90e7a848ae",
+      "status": "done",
+      "evidence": [
+        "r452",
+        "r411",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "371",
+      "textSha": "57cdae084c9aaef9",
+      "status": "done",
+      "evidence": [
+        "r412",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "372",
+      "textSha": "e409fe2e3b28a7d8",
+      "status": "done",
+      "evidence": [
+        "r484",
+        "r413",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "373",
+      "textSha": "a5c2c0898a445e46",
+      "status": "done",
+      "evidence": [
+        "r453",
+        "r414",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "374",
+      "textSha": "7cf1dcbc70949d64",
+      "status": "done",
+      "evidence": [
+        "r454",
+        "r415",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "375",
+      "textSha": "e5e71e74f0d83fbb",
+      "status": "done",
+      "evidence": [
+        "r482",
+        "r416",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "376",
+      "textSha": "5f0fdd15cd542bab",
+      "status": "done",
+      "evidence": [
+        "r474",
+        "r417",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "377",
+      "textSha": "5c7793aec70f172d",
+      "status": "done",
+      "evidence": [
+        "r567",
+        "r418",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "378",
+      "textSha": "4d1ae0fcb87699b4",
+      "status": "done",
+      "evidence": [
+        "r455",
+        "r419",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "379",
+      "textSha": "128d1214bfe49503",
+      "status": "done",
+      "evidence": [
+        "r459",
+        "r420",
+        "r401"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "380",
+      "textSha": "4f4a590f347b281f",
+      "status": "done",
+      "evidence": [
+        "r456",
+        "r421",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "381",
+      "textSha": "d67a52a48f96ecfa",
+      "status": "done",
+      "evidence": [
+        "r462",
+        "r423",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "382",
+      "textSha": "c981cb054ac20826",
+      "status": "done",
+      "evidence": [
+        "r85"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "383",
+      "textSha": "1e34290ddaecc02d",
+      "status": "done",
+      "evidence": [
+        "r86"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "384",
+      "textSha": "75465e886443eb32",
+      "status": "done",
+      "evidence": [
+        "r89",
+        "r90"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "385",
+      "textSha": "2b9d12fcb7978588",
+      "status": "done",
+      "evidence": [
+        "r124",
+        "r92"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "386",
+      "textSha": "31eb23e71f7f1b9b",
+      "status": "done",
+      "evidence": [
+        "r424",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "387",
+      "textSha": "71250d7a6f80c5f0",
+      "status": "done",
+      "evidence": [
+        "r125",
+        "r126"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "388",
+      "textSha": "b5ae765ed115b5d7",
+      "status": "done",
+      "evidence": [
+        "r457",
+        "r425",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "389",
+      "textSha": "7065b3a0bac103aa",
+      "status": "done",
+      "evidence": [
+        "r563",
+        "r426",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "390",
+      "textSha": "4ccf98332af9ce62",
+      "status": "done",
+      "evidence": [
+        "r566",
+        "r427",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "391",
+      "textSha": "4ad3e1db5807927e",
+      "status": "done",
+      "evidence": [
+        "r460",
+        "r428",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "392",
+      "textSha": "1ac803d6ff25f23e",
+      "status": "done",
+      "evidence": [
+        "r429",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "393",
+      "textSha": "38eb07c268700a7a",
+      "status": "done",
+      "evidence": [
+        "r475",
+        "r430",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "394",
+      "textSha": "6f36e61e355896e8",
+      "status": "done",
+      "evidence": [
+        "r431",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "395",
+      "textSha": "6df0792977916cb6",
+      "status": "done",
+      "evidence": [
+        "r477",
+        "r432",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "396",
+      "textSha": "768b3688ae014799",
+      "status": "done",
+      "evidence": [
+        "r476",
+        "r433",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "397",
+      "textSha": "a954a0644843081c",
+      "status": "done",
+      "evidence": [
+        "r565",
+        "r434",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "398",
+      "textSha": "6b116679c7de0374",
+      "status": "done",
+      "evidence": [
+        "r483",
+        "r435",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "399",
+      "textSha": "6a503b83abb825c1",
+      "status": "done",
+      "evidence": [
+        "r474",
+        "r436",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "400",
+      "textSha": "fc212fc90ea6d154",
+      "status": "done",
+      "evidence": [
+        "r437",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "401",
+      "textSha": "2943a373cfd356f1",
+      "status": "done",
+      "evidence": [
+        "r438",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "402",
+      "textSha": "2ff9ce6d120ce4db",
+      "status": "done",
+      "evidence": [
+        "r87"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "403",
+      "textSha": "666210f74b3738b4",
+      "status": "done",
+      "evidence": [
+        "r554",
+        "r127"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "404",
+      "textSha": "3a81e318b20fb213",
+      "status": "done",
+      "evidence": [
+        "r439",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "405",
+      "textSha": "9896496bcea16b6b",
+      "status": "done",
+      "evidence": [
+        "r440",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "406",
+      "textSha": "956c9fb77bc6c01d",
+      "status": "done",
+      "evidence": [
+        "r549",
+        "r441",
+        "r422"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "407",
+      "textSha": "f92585204b3748bb",
+      "status": "done",
+      "evidence": [
+        "r555"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "408",
+      "textSha": "d6837fb1a6ebcf7b",
+      "status": "done",
+      "evidence": [
+        "r573"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "409",
+      "textSha": "eabc5858aaa7eb47",
+      "status": "done",
+      "evidence": [
+        "r558"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "410",
+      "textSha": "933e289d1302ec07",
+      "status": "done",
+      "evidence": [
+        "r572"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "411",
+      "textSha": "99a46e1a7537e1d5",
+      "status": "done",
+      "evidence": [
+        "r578"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "412",
+      "textSha": "0f4b2a36c0c149e4",
+      "status": "done",
+      "evidence": [
+        "r564"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "413",
+      "textSha": "dced14df35914e98",
+      "status": "done",
+      "evidence": [
+        "r566"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "414",
+      "textSha": "ddf8a02829f87254",
+      "status": "done",
+      "evidence": [
+        "r560"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "415",
+      "textSha": "ce060fa77a3da849",
+      "status": "done",
+      "evidence": [
+        "r559"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "416",
+      "textSha": "b7339159b3485f4e",
+      "status": "done",
+      "evidence": [
+        "r557"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "417",
+      "textSha": "d5bac487f5309584",
+      "status": "done",
+      "evidence": [
+        "r556"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "418",
+      "textSha": "cae37f8b1ff58334",
+      "status": "done",
+      "evidence": [
+        "r586"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "419",
+      "textSha": "07c934385c4520eb",
+      "status": "done",
+      "evidence": [
+        "r550"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "420",
+      "textSha": "0bf411f77f5df969",
+      "status": "done",
+      "evidence": [
+        "r565"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "421",
+      "textSha": "1f6c3d3ca35e8084",
+      "status": "done",
+      "evidence": [
+        "r571",
+        "r121"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "422",
+      "textSha": "746fb9bc7325ad99",
+      "status": "done",
+      "evidence": [
+        "r597",
+        "r596",
+        "r509"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "423",
+      "textSha": "aeb4212c55a9d26f",
+      "status": "done",
+      "evidence": [
+        "r551"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "424",
+      "textSha": "816614cc3bf9fd82",
+      "status": "done",
+      "evidence": [
+        "r576"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "425",
+      "textSha": "205f040cf25c114c",
+      "status": "done",
+      "evidence": [
+        "r97",
+        "r128"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "426",
+      "textSha": "d9ee8c1257a3ffbc",
+      "status": "done",
+      "evidence": [
+        "r574"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "427",
+      "textSha": "2839dbe9e4d8af6b",
+      "status": "done",
+      "evidence": [
+        "r575"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "428",
+      "textSha": "08aa8cc9d2bf115f",
+      "status": "done",
+      "evidence": [
+        "r585"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "429",
+      "textSha": "e96f470613c9ad58",
+      "status": "partial",
+      "evidence": [
+        "r599"
+      ],
+      "gap": "The update and registry captures, functional and timing, are bound to the integrated commit 8434dad45, tarball sha256 76edbc7f (docs/release/evidence/v5-b48-l4-final-candidate.json). Missing: other V5-11 evidence still names lane commits, and the owner outcome (GitHub Release and npm of this version) does not exist yet."
+    },
+    {
+      "id": "430",
+      "textSha": "e15ddc63114b383a",
+      "status": "done",
+      "evidence": [
+        "r587"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "431",
+      "textSha": "74ea1fbb3a8caff6",
+      "status": "done",
+      "evidence": [
+        "r573"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "432",
+      "textSha": "6e023799edaf1bb1",
+      "status": "done",
+      "evidence": [
+        "r577"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "433",
+      "textSha": "c15bbf6f06518de0",
+      "status": "done",
+      "evidence": [
+        "r572"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "434",
+      "textSha": "39021c1979d7b396",
+      "status": "done",
+      "evidence": [
+        "r578"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "435",
+      "textSha": "a3dbb4a7727c9aab",
+      "status": "done",
+      "evidence": [
+        "r579"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "436",
+      "textSha": "3d8b0553c9955307",
+      "status": "done",
+      "evidence": [
+        "r580"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "437",
+      "textSha": "082a484b7849e620",
+      "status": "done",
+      "evidence": [
+        "r581"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "438",
+      "textSha": "476e601c3882dbff",
+      "status": "done",
+      "evidence": [
+        "r582"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "439",
+      "textSha": "04779f6ac1da7163",
+      "status": "done",
+      "evidence": [
+        "r583"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "440",
+      "textSha": "4f017ec654f641fe",
+      "status": "done",
+      "evidence": [
+        "r584"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "441",
+      "textSha": "26d20165a905170d",
+      "status": "done",
+      "evidence": [
+        "r589"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "442",
+      "textSha": "68bcb4826414535c",
+      "status": "partial",
+      "evidence": [
+        "r227",
+        "r225"
+      ],
+      "gap": "Claims are bound to requirements and scenarios (V5-11:418), but the outcome of the slice includes the npm release of the final integrated version, which does not exist yet."
+    },
+    {
+      "id": "443",
+      "textSha": "498d652e37c3a78f",
+      "status": "done",
+      "evidence": [
+        "r590",
+        "r228",
+        "r225"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "444",
+      "textSha": "7bf5c31675bef2a1",
+      "status": "done",
+      "evidence": [
+        "r129"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "445",
+      "textSha": "6ce205e0c92d1839",
+      "status": "done",
+      "evidence": [
+        "r130"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "446",
+      "textSha": "2b03b8519debdff2",
+      "status": "done",
+      "evidence": [
+        "r131"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "447",
+      "textSha": "aa7982d69c789cc7",
+      "status": "done",
+      "evidence": [
+        "r224",
+        "r225"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "448",
+      "textSha": "42fce1c9db2a70d5",
+      "status": "done",
+      "evidence": [
+        "r132"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "449",
+      "textSha": "251aef17c2e86c0c",
+      "status": "done",
+      "evidence": [
+        "r599",
+        "r226",
+        "r225"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "450",
+      "textSha": "a5c7bc68b5063ec9",
+      "status": "done",
+      "evidence": [
+        "r591"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "451",
+      "textSha": "8c78aece4a78a766",
+      "status": "done",
+      "evidence": [
+        "r516"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "452",
+      "textSha": "e04aff6265cbe02d",
+      "status": "done",
+      "evidence": [
+        "r133"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "453",
+      "textSha": "2042ca7b3e3bcd35",
+      "status": "done",
+      "evidence": [
+        "r134"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "454",
+      "textSha": "900b14d56913af7b",
+      "status": "done",
+      "evidence": [
+        "r1"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "455",
+      "textSha": "147dce165277b359",
+      "status": "done",
+      "evidence": [
+        "r135"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "456",
+      "textSha": "bc7265907c2c44ed",
+      "status": "done",
+      "evidence": [
+        "r526",
+        "r225"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "457",
+      "textSha": "f65892a28eb51a3a",
+      "status": "done",
+      "evidence": [
+        "r497",
+        "r225"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "458",
+      "textSha": "82b9f2ed94459324",
+      "status": "done",
+      "evidence": [
+        "r532"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "459",
+      "textSha": "e4548f630406e32c",
+      "status": "done",
+      "evidence": [
+        "r136"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "460",
+      "textSha": "3bd76d7ec4e31dcd",
+      "status": "done",
+      "evidence": [
+        "r544",
+        "r220",
+        "r225"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "461",
+      "textSha": "f8605e2fb4f6ed1a",
+      "status": "partial",
+      "evidence": [
+        "r234"
+      ],
+      "gap": "Reopened (b48 full trace run): the delivery-scope determination now refuses to call a slice final while the ledger has open rows, so the earlier final determination does not hold. Needs the determination regenerated on the final v5 candidate."
+    },
+    {
+      "id": "462",
+      "textSha": "cb840ff2c5a5d109",
+      "status": "done",
+      "evidence": [
+        "r137",
+        "r138"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "463",
+      "textSha": "0ff3b5df77769bfd",
+      "status": "done",
+      "evidence": [
+        "r153",
+        "r154",
+        "r155",
+        "r156"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "464",
+      "textSha": "7a459942b99d61a3",
+      "status": "done",
+      "evidence": [
+        "r139"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "465",
+      "textSha": "1c166682ecab2927",
+      "status": "done",
+      "evidence": [
+        "r153",
+        "r154"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "466",
+      "textSha": "613b60f0c5d2a774",
+      "status": "done",
+      "evidence": [
+        "r95"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "467",
+      "textSha": "31887825a453bf39",
+      "status": "done",
+      "evidence": [
+        "r140",
+        "r141",
+        "r142"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "468",
+      "textSha": "6f34dde16dd4c02e",
+      "status": "done",
+      "evidence": [
+        "r153",
+        "r157",
+        "r158"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "469",
+      "textSha": "6acfeef28e331b88",
+      "status": "done",
+      "evidence": [
+        "r143"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "470",
+      "textSha": "14ea518f70e14d8a",
+      "status": "done",
+      "evidence": [
+        "r592"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "471",
+      "textSha": "6e45e89d3994dcb9",
+      "status": "done",
+      "evidence": [
+        "r144"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "472",
+      "textSha": "eade73bedf6ffb23",
+      "status": "done",
+      "evidence": [
+        "r145"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "473",
+      "textSha": "056ba4a7a8c7d6f7",
+      "status": "done",
+      "evidence": [
+        "r85",
+        "r86"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "474",
+      "textSha": "499345a6624968b4",
+      "status": "done",
+      "evidence": [
+        "r153",
+        "r154",
+        "r159",
+        "r93"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "475",
+      "textSha": "9c74a41f929a4106",
+      "status": "done",
+      "evidence": [
+        "r160"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "476",
+      "textSha": "c3fa372b4f970789",
+      "status": "done",
+      "evidence": [
+        "r153",
+        "r154",
+        "r155",
+        "r161"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "477",
+      "textSha": "48ccd9c9b74aa1bc",
+      "status": "done",
+      "evidence": [
+        "r14"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "478",
+      "textSha": "7def6d4c53799fda",
+      "status": "done",
+      "evidence": [
+        "r153",
+        "r154",
+        "r156",
+        "r162"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "479",
+      "textSha": "0da5b3ed8fd92156",
+      "status": "done",
+      "evidence": [
+        "r153",
+        "r154"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "480",
+      "textSha": "abb96c2cd9701dc0",
+      "status": "done",
+      "evidence": [
+        "r153",
+        "r154",
+        "r99"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "481",
+      "textSha": "0968589bfb88575a",
+      "status": "partial",
+      "evidence": [
+        "r220"
+      ],
+      "gap": "Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. All mandatory V5-11 rows must be done on the integrated candidate first."
+    },
+    {
+      "id": "482",
+      "textSha": "3cf5c6330fc2aefc",
+      "status": "done",
+      "evidence": [
+        "r595"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "483",
+      "textSha": "23baf0220298b57d",
+      "status": "partial",
+      "evidence": [],
+      "gap": "Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the owners and callers part of docs/release/evidence/v5-b48-l4-registry-method.json."
+    },
+    {
+      "id": "484",
+      "textSha": "30c06368c25fba29",
+      "status": "done",
+      "evidence": [
+        "r146"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "485",
+      "textSha": "806c0a4ec2738d88",
+      "status": "partial",
+      "evidence": [],
+      "gap": "Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Needs the results of the final verification and review."
+    },
+    {
+      "id": "486",
+      "textSha": "93a70301c2102016",
+      "status": "done",
+      "evidence": [
+        "r147"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "487",
+      "textSha": "496676664a1e9058",
+      "status": "partial",
+      "evidence": [],
+      "gap": "Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite docs/release/evidence/v5-b48-l4-update-journey.json and the update scenario of docs/release/evidence/v5-b48-l4-registry-journey.json."
+    },
+    {
+      "id": "488",
+      "textSha": "115c604c0b64ad42",
+      "status": "done",
+      "evidence": [
+        "r148"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "489",
+      "textSha": "834d3afaf0a999a3",
+      "status": "done",
+      "evidence": [
+        "r149"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "490",
+      "textSha": "1e2dd46d416cfc69",
+      "status": "done",
+      "evidence": [
+        "r150"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "491",
+      "textSha": "9f7c0cc534b4223d",
+      "status": "partial",
+      "evidence": [],
+      "gap": "Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the native scenario of docs/release/evidence/v5-b48-l4-registry-journey.json."
+    },
+    {
+      "id": "492",
+      "textSha": "f6d5848ba1bfa13d",
+      "status": "done",
+      "evidence": [
+        "r151"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "493",
+      "textSha": "8e1cba9a5ce605a7",
+      "status": "partial",
+      "evidence": [],
+      "gap": "Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the publish record of 5.2.83, the claims and the native scenarios; must also carry the rows still open."
+    },
+    {
+      "id": "494",
+      "textSha": "176209907f52d32d",
+      "status": "partial",
+      "evidence": [],
+      "gap": "Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Needs the final commit; host limit to state: darwin-arm64, seven other targets not executed."
+    },
+    {
+      "id": "495",
+      "textSha": "fc402dd25a6efc52",
+      "status": "partial",
+      "evidence": [],
+      "gap": "Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the cost scenario of docs/release/evidence/v5-b48-l4-registry-journey.json."
+    },
+    {
+      "id": "496",
+      "textSha": "7c53b91410342dd9",
+      "status": "done",
+      "evidence": [
+        "r152"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "497",
+      "textSha": "b700dd260704c180",
+      "status": "done",
+      "evidence": [
+        "r136"
+      ],
+      "gap": ""
+    },
+    {
+      "id": "498",
+      "textSha": "50c93dbe703774a0",
+      "status": "partial",
+      "evidence": [],
+      "gap": "Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Needs the task record of the released version; the captures, methods and expectations of this lane are committed for reuse."
+    },
+    {
+      "id": "499",
+      "textSha": "260f2489cd3e8c56",
+      "status": "partial",
+      "evidence": [],
+      "gap": "Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can be claimed only when no recoverable V5-11 work is left at the time of the report."
+    },
+    {
+      "id": "500",
+      "textSha": "3ed9a73269fdce2f",
+      "status": "done",
+      "evidence": [
+        "r490",
+        "r171",
+        "r233",
+        "r225"
+      ],
+      "gap": ""
+    }
   ]
 }

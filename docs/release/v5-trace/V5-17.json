@@ -788,7 +788,7 @@
     {"id":"223","textSha":"00ddf677899b9b5c","status":"done","evidence":["r533","r82"],"gap":""},
     {"id":"224","textSha":"1081405c602a5839","status":"done","evidence":["r120"],"gap":""},
     {"id":"225","textSha":"e4847e3f701f55e4","status":"done","evidence":["r537"],"gap":""},
-    {"id":"226","textSha":"1f32392c9c4e347d","status":"partial","evidence":["r221","r324","r323","r549"],"gap":"Memory tests passed on the checkout (950 of 950); the functional journey and real sessions ran on tarball sha256 60e2b662 of commit 3b6e0dfeb (docs/release/evidence/v5-b48-l4-final-candidate.json). Missing: the time and memory part of the comparison, scripts/e2e/v5-b48-memory-journey.mjs --only perf, which needs a machine load of at most 15."},
+    {"id":"226","textSha":"1f32392c9c4e347d","status":"done","evidence":["r549","r221","r324","r323"],"gap":""},
     {"id":"227","textSha":"56b47e67ad87042d","status":"partial","evidence":["r221","r364","r365"],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite docs/release/evidence/v5-b48-l4-memory-journey.json and docs/release/evidence/v5-b48-l4-memory-method.json."},
     {"id":"228","textSha":"0f7a6dac1b55ac13","status":"done","evidence":["r504","r221","r325","r323"],"gap":""},
     {"id":"229","textSha":"331aae134c541155","status":"done","evidence":["r221","r470","r457"],"gap":""},
