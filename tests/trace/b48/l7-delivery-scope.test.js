@@ -1,5 +1,5 @@
 // @test-size small
-// b48 lane 7: the retained delivery-scope determination of the published 5.2.83 for nine more slices, recomputed by the
+// b48 lane 7: the retained delivery-scope determination of the published 5.2.83 for twelve more slices, recomputed by the
 // real command from the ledger rows as they stood at the published commit (same basis as l5-delivery-scope.test.js).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -34,7 +34,7 @@ const finished = (ws, keepMissing = false) => { const l = structuredClone(doc.le
 const stillProved = (ws, accepted) => [...new Set(accepted.flatMap((r) => r.evidence.map((e) => doc.ledgerAtTag[ws].refs[e])).filter((v) => v.startsWith('commit:') || resolve(v).ok).map((v) => v.split('#')[0]))];
 
 describe('delivery scope of the published candidate', () => {
-  for (const ws of ['V5-01', 'V5-12', 'V5-14', 'V5-18', 'V5-19']) {
+  for (const ws of ['V5-01', 'V5-11', 'V5-12', 'V5-13', 'V5-14', 'V5-18', 'V5-19']) {
     it(`${ws}:461 the published slice is still part of the open integration because its own rows are open`, () => {
       const open = doc.ledgerAtTag[ws].requirements.filter((r) => !closed(r) && !['461', '462'].includes(r.id)).map((r) => `${ws}:${r.id}`);
       expect(open.length).toBeGreaterThan(100);
@@ -49,7 +49,7 @@ describe('delivery scope of the published candidate', () => {
     });
   }
 
-  for (const ws of ['V5-01', 'V5-05', 'V5-06', 'V5-08', 'V5-12', 'V5-14', 'V5-18', 'V5-20']) {
+  for (const ws of ['V5-01', 'V5-05', 'V5-06', 'V5-08', 'V5-12', 'V5-14', 'V5-16', 'V5-18', 'V5-20']) {
     it(`${ws}:462 while related rows are open the slice carries its candidate and its own accepted proof into the release`, () => {
       const slice = tag.slice(ws); const { requirements, refs } = doc.ledgerAtTag[ws]; const accepted = requirements.filter(closed);
       expect(slice).toMatchObject({ determination: 'carried-forward', candidate: commit, accepted: { rows: accepted.length, total: 500 } });

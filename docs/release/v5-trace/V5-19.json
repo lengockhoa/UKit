@@ -587,7 +587,8 @@
     "r574": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-08:422 V5-19:422 A16 the real exit is recorded once for the right task and candidate, however often the notice and the output come again",
     "r575": "test:tests/trace/b48/l4-final-journeys.test.js#V5-19:254 events, support path",
     "r576": "test:tests/trace/b48/l4-final-journeys.test.js#V5-19:277 project, task, operation",
-    "r577": "test:tests/trace/b48/l4-final-journeys.test.js#V5-19:429 the overhead of recording"
+    "r577": "test:tests/trace/b48/l4-final-journeys.test.js#V5-19:429 the overhead of recording",
+    "r578": "test:tests/trace/b48/l4-telemetry-journey-c.test.js#V5-19:034 the caller that already worked, plan show, was observed on 5.2.83"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"partial","evidence":["r173"],"gap":"Title sentence of the workstream: it follows from the other V5-19 rows. Open among them: 020, 254, 277, 422, 429, 447 and the report rows."},
@@ -1089,6 +1090,6 @@
     {"id":"497","textSha":"b700dd260704c180","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite A16 and A17 (tests/trace/b48/l4-acceptance-cases.test.js); still to name: A19 and the rerun on the integrated commit."},
     {"id":"498","textSha":"50c93dbe703774a0","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. The evidence it can cite is docs/release/evidence/v5-b48-l4-telemetry-journey.json with its limits in docs/release/evidence/v5-b48-l4-telemetry-method.json."},
     {"id":"499","textSha":"260f2489cd3e8c56","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can be claimed only when no recoverable V5-19 work is left at the time of the report."},
-    {"id":"500","textSha":"52189136da2aa3fe","status":"partial","evidence":[],"gap":"Start instruction. The stalled task was reproduced and the existing owners were identified before the change (diagnosis scenario and docs/release/evidence/v5-b48-l4-telemetry-method.json); that repeats V5-19:021 and V5-19:034. Kept open because the \"Start now\" clause itself has no observable outcome."}
+    {"id":"500","textSha":"52189136da2aa3fe","status":"done","evidence":["r492","r578"],"gap":""}
   ]
 }

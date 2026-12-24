@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **255** (partial 255, open 0).
+Tổng mục chưa xong: **251** (partial 251, open 0).
 
 ## Nhóm
 
@@ -17,7 +17,7 @@ Tổng mục chưa xong: **255** (partial 255, open 0).
 | live | 56 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 16 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 61 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 57 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
@@ -35,15 +35,15 @@ Tổng mục chưa xong: **255** (partial 255, open 0).
 | V5-08 | 0 | 0 | 0 | 1 | 1 | 0 | 0 | 1 | 3 |
 | V5-09 | 0 | 1 | 0 | 2 | 1 | 0 | 0 | 4 | 8 |
 | V5-10 | 0 | 1 | 0 | 2 | 2 | 1 | 0 | 3 | 9 |
-| V5-11 | 0 | 11 | 0 | 0 | 7 | 0 | 0 | 3 | 21 |
+| V5-11 | 0 | 11 | 0 | 0 | 7 | 0 | 0 | 2 | 20 |
 | V5-12 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
-| V5-13 | 0 | 2 | 0 | 0 | 13 | 3 | 0 | 11 | 29 |
+| V5-13 | 0 | 2 | 0 | 0 | 13 | 3 | 0 | 10 | 28 |
 | V5-14 | 0 | 8 | 0 | 0 | 0 | 0 | 0 | 3 | 11 |
 | V5-15 | 0 | 9 | 0 | 1 | 1 | 0 | 0 | 2 | 13 |
-| V5-16 | 0 | 10 | 0 | 0 | 4 | 1 | 0 | 3 | 18 |
+| V5-16 | 0 | 10 | 0 | 0 | 4 | 1 | 0 | 2 | 17 |
 | V5-17 | 0 | 12 | 0 | 0 | 0 | 0 | 0 | 0 | 12 |
 | V5-18 | 0 | 16 | 0 | 0 | 1 | 0 | 0 | 1 | 18 |
-| V5-19 | 0 | 18 | 0 | 0 | 2 | 0 | 0 | 2 | 22 |
+| V5-19 | 0 | 18 | 0 | 0 | 2 | 0 | 0 | 1 | 21 |
 | V5-20 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 1 | 6 |
 
 ## Lý do lặp lại nhiều nhất trong từng nhóm
@@ -116,12 +116,11 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · Vietnamese benchmark report exists; the final Capability N report waits for N/N
 - … 1 lý do khác, 1 mục
 
-### unclassified — 61 mục, 36 lý do khác nhau
+### unclassified — 57 mục, 34 lý do khác nhau
 
 - 17 · V5-01, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 4 · V5-02, V5-04, V5-05, V5-06 · Integration, full verification and delivery belong to the final candidate. Needs release:verify on it and the post-publish check that Git, G
 - 4 · V5-02, V5-04, V5-05, V5-06 · Needs every mandatory row of VN-N done or n/a, then the full suite and the ledger check on the final merged candidate.
-- 3 · V5-11, V5-13, V5-16 · Reopened (bN full trace run): the delivery-scope determination now refuses to call a slice final while the ledger has open rows, so the earl
 - 2 · UVE-P2 · Needs the full suite, timed, at the final candidate; this lane may run targeted tests only.
 - 1 · UVE-P2 · A statement of priorities over the whole work; cross-platform use and a full compatibility run are still open (LN-LN, LN).
 - 1 · V5-14 · Batch N kept partial: checkOwnerReport enforces the three Vietnamese sections (done / verified / remaining) but the product has no delivery-
@@ -133,5 +132,6 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE-P2 · Depends on the open platform, compatibility and release rows; reuse also needs a calibration that nobody starts automatically.
 - 1 · V5-08 · Final tests, review and package conditions of the released candidate do not exist yet.
 - 1 · V5-07 · Fixture evidence for timing; no current evidence statement for the report
-- … 21 lý do khác, 21 mục
+- 1 · UVE-P2 · Gates A, B, E and F have evidence. Still open: C (the corpus on this repository under the present selection rules, LN), D (the timed full su
+- … 19 lý do khác, 19 mục
 

@@ -646,7 +646,8 @@
     "r664": "test:tests/trace/b48/l1-native-size.test.js#V5-16:234 V5-13:173",
     "r665": "test:tests/trace/b48/l1-native-size.test.js#V5-16:018 V5-13:018",
     "r666": "test:tests/trace/b48/l4-native-smallest.test.js#V5-13:174 with the names counted natively as well the contract is met",
-    "r667": "test:tests/trace/b48/l4-native-mentions.test.js#V5-13:174"
+    "r667": "test:tests/trace/b48/l4-native-mentions.test.js#V5-13:174",
+    "r668": "test:tests/trace/b48/l7-delivery-scope.test.js#:461 the published slice is still part of the open integration because its own rows are open"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"partial","evidence":["r195"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -1109,7 +1110,7 @@
     {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r161"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r162"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r640","r226"],"gap":""},
-    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"partial","evidence":["r238"],"gap":"Reopened (b48 full trace run): the delivery-scope determination now refuses to call a slice final while the ledger has open rows, so the earlier final determination does not hold. Needs the determination regenerated on the final v5 candidate."},
+    {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r668","r238"],"gap":""},
     {"id":"462","textSha":"cb840ff2c5a5d109","status":"done","evidence":["r163"],"gap":""},
     {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r171","r172","r173","r174"],"gap":""},
     {"id":"464","textSha":"7a459942b99d61a3","status":"done","evidence":["r164"],"gap":""},
