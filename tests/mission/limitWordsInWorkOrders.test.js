@@ -41,6 +41,9 @@ describe('limit words inside a work order', () => {
   it('work that ends in an answer stays work; a hint on how to answer a question does not become work', () => {
     expect(kinds('Why is login slow? Profile the endpoint and answer with numbers.')).toEqual(['question', 'feature']);
     expect(kinds('Is the build green? Run the migration on staging and answer me.')[1]).toBe('feature');
+    expect(kinds('Why do users complain? Run the backfill to answer their tickets.')[1]).toBe('feature');
+    expect(kinds('Is it broken? Dừng server rồi trả lời.')[1]).not.toBe('question');
+    expect(kinds('Is it broken? dung server roi tra loi.')[1]).toBe('prohibition'); // without accents "stop" and "use" look alike: keep it
     expect(kinds('What does total() return? Use `cat src/total.js` to answer.')).toEqual(['question', 'question']);
   });
 

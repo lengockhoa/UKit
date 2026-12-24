@@ -269,8 +269,8 @@ export const isBareGoOn = (text) => { const t = String(text ?? '').trim(); retur
 
 // "…? Use `ls src` to answer." tells how to answer the question beside it; it is no work of its own to verify.
 const HOW_TO_ANSWER = /\b(?:(?:de|roi|va) (?:tra loi|kiem tra roi tra loi)|(?:to|and|then) answer)\b/;
-const HOW_TO_START = /^(?:(?:please|hay|chi|just|only)\s+)*(?:run(?=.* to answer\b)|use|using|read|look|check|open|search|grep|list|du?ung|doc|xem|tim|kiem tra|chay)\b/; // "Profile the endpoint and answer" and "Run the migration and answer" are work
-const answersQuestion = (seg) => { const f = foldIntent(seg); return HOW_TO_START.test(f) && HOW_TO_ANSWER.test(f) && !RE.imperative.test(f); };
+const HOW_TO_START = /^(?:(?:please|hay|chi|just|only)\s+)*(?:run(?=.* to answer(?: (?:me|this|that|it))?[.!]?$)|use|using|read|look|check|open|search|grep|list|du?ung|doc|xem|tim|kiem tra|chay)\b/; // "Profile the endpoint and answer", "Run the migration and answer" and "Dừng server rồi trả lời" (stop) are work
+const answersQuestion = (seg) => { const f = foldIntent(seg); return HOW_TO_START.test(f) && !/dừng/iu.test(String(seg).normalize('NFC')) && HOW_TO_ANSWER.test(f) && !RE.imperative.test(f); };
 
 export function extractRequirements(text) {
   try {
@@ -283,7 +283,7 @@ export function extractRequirements(text) {
       const adv = r.kind === 'suggestion' || r.kind === 'question' || r.kind === 'prohibition' ? null : advisoryClause(r.text);
       return adv ? { ...r, suggestions: [adv] } : r;
     });
-    if (requirements.some((r) => r.kind === 'question')) for (const r of requirements) if (r.kind !== 'question' && answersQuestion(r.text)) { r.kind = 'question'; delete r.suggestions; }
+    if (requirements.some((r) => r.kind === 'question')) for (const r of requirements) if (r.kind !== 'question' && r.kind !== 'prohibition' && answersQuestion(r.text)) { r.kind = 'question'; delete r.suggestions; }
     return {
       requirements,
       constraints: requirements.filter((r) => r.kind === 'constraint').map((r) => r.text),
