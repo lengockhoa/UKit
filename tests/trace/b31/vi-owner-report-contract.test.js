@@ -59,8 +59,9 @@ describe('lane vi — owner-report-from-proof closes its rows by rendering from 
   it('(c) links every A-NN token to its acceptance-matrix row or states the honest open condition', () => {
     const ann = state.mdText.split('## 11. Kịch bản chấp nhận A-NN (liên kết ma trận)')[1];
     expect(ann).toBeTruthy();
+    expect(ann, 'the rule is stated also when no code is open').toContain('không bịa liên kết');
     const linked = [...ann.matchAll(/^- (V5-\d\d) (A\d{2}) → hàng ma trận chấp nhận ref:docs\/release\/v5-acceptance-matrix\.md#L(\d+)$/gm)];
-    const open = [...ann.matchAll(/^- (V5-\d\d) (A\d{2}) — chưa có bằng chứng trong ma trận chấp nhận; điều kiện mở giữ trong gap ledger của dòng (\d+)$/gm)];
+    const open = [...ann.matchAll(/^- (V5-\d\d) (A\d{2}) — chưa có bằng chứng trong ma trận chấp nhận; điều kiện mở giữ trong gap ledger của dòng (\d+) \(ref:[^)]+\)$/gm)];
     // the codes the open checklist rows still name; the list shrinks to nothing as those rows close
     const named = WORKSTREAMS.flatMap((w) => [...new Set(ledger(w).requirements.filter((r) => Number(r.id) >= 470 && Number(r.id) <= 500)
       .flatMap((r) => String(r.gap ?? '').match(/\bA\d{2}\b/g) ?? []))].map((token) => `${w} ${token}`)).sort();
