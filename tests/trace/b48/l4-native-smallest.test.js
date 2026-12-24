@@ -2,7 +2,7 @@
 // b48 lane 4: which is the smallest native step that meets the written contract (V5-13:174: equal index, at most 0.75 of the JavaScript time)?
 // Comment stripping alone missed it when it counted (third capture, 0.752) and those records stay as they were. One more operation, counting source
 // names in test files, was added under a stricter rule that was committed first. Its first capture was fast enough but the index was not equal: a
-// file time was 1 ms off. That was corrected and the capture repeated under the same rule. One Mac. Cases: 5.
+// file time was 1 ms off. That was corrected and the capture repeated under the same rule. One Mac. Cases: 6.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -49,5 +49,9 @@ describe('b48 l4: the size of the native step', () => {
     const F = json('-4'); const d = decideStep(F, json('-4-expected')); expect(d).toEqual(F.decision); expect(d).toMatchObject({ ratio: { mentions: 0.661 }, within: { mentions: 13 }, same: false, smallest: null });
     const seen = (native) => new Set(F.samples.filter((s) => (s.arm !== 'js') === native).map((s) => s.index)); expect(seen(true).size).toBe(1); expect(seen(false).size).toBe(1); expect([...seen(true)]).not.toEqual([...seen(false)]);
     expect(json('-5').program.sourceHash).not.toBe(F.program.sourceHash); expect(json('-5-expected').whyAgain).toContain('1 ms lower');
+  });
+
+  it('V5-13:174 the repeat on 5.2.85 is kept as a miss of the margin: under the contract, above 0.70, so it did not count and the margin stayed', () => {
+    const S = json('-7'); const rule = json('-4-expected'); const d = decideStep(S, rule); expect(d).toEqual(S.decision); expect(d).toMatchObject({ same: true, ratio: { mentions: 0.718 }, smallest: null }); expect(rule.margin).toBe(0.7); expect(json('-8-expected').rule).toBe('v5-b48-l4-native-scope-4-expected.json, unchanged: arms, rounds, quiet condition, contract, margin and decision.');
   });
 });

@@ -4,7 +4,7 @@ All notable changes to UKit are documented here.
 
 ## 5.2.86 - 2026-12-24
 
-The first npm version with the changes of 5.2.85, which is on GitHub only.
+The first npm version with the changes of 5.2.85, which is on GitHub only; its release page lists smaller fixes too.
 
 ### Verification engine
 - **Building the code index takes less time**: the native engine prepares the import scan while the rest of each file is read, and a file is searched only for kinds of names whose key word it contains. The index holds the same content.
@@ -29,17 +29,10 @@ The first npm version with the changes of 5.2.85, which is on GitHub only.
 - **Update after a killed npm**: from this version on, `ukit update` also removes the old copy npm left beside the package after an install that succeeded.
 - **Windows**: the worktree index is copied for paths with non-ASCII characters, and the snapshot of a test run works for paths longer than 260 characters.
 - **Hung-shell notice**: only processes that work in this project are reported or cleaned up; a test run of another project on the same machine is left alone.
-- **Closing a task without a worker**: a verified `mission close-check` is recorded once, so `mission metrics` counts the task as completed.
 - **Test batches**: two runs started in the same millisecond no longer share a run folder; a batch that ran out of time confirms that its processes are gone; the kept output of a failed check still shows the counts and the first failing test.
 - **Vitest 4**: test batches with more than one worker start again there (two options that version dropped are no longer passed), and a runner that refuses to start is quoted in the report.
-- **Safe patch**: a small edit in a very large shared file is counted exactly instead of being refused as a broad rewrite.
 - **Same request in two sessions**: repeating a prompt in a second session no longer changes the task of the first one or leaves a replaced request open.
-- **Long failure lines**: a very long error line is cut at twice the output budget instead of being passed on whole.
-- **Inline-script edits**: a shell command that edits files through an inline script counts as an edit.
 - **Projects without the native engine**: the test suggestion after an edit names the related tests again; it could come back empty there.
-- **Triage** never suggests test fixtures, mocks or helpers as the cause.
-- **Workers**: a start reads the host's own subagent limit.
-- **CI check report**: `/ukit:ci-check` counts the tests of each platform again; it said "tests n/a" and a total of 0.
 - **Sessions**: a new session told only to go on takes the open Sol task along, and Sol gets the original prompt; mission commands know the session of the host; the same text sent in two sessions counts once per session.
 - **Sol advisor**: a refused `/ukit:sol-review` says in plain text why and what to do.
 - **Workers**: a worker of an ended host frees its slot and files when the host reconnects; job liveness works on Alpine.

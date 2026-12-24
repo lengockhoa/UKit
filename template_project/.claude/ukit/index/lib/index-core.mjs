@@ -552,7 +552,7 @@ async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = nul
   // by INDEX_PARSE_BATCH_SIZE and the caller's signal is re-checked before
   // every new file, so an abort stops the phase with queued files unread.
   // Results come back in filesToParse order, matching the previous batch loop.
-  // The native program strips comments beside this phase: a file read before the answer is there keeps its text until then.
+  // Native comment stripping runs beside this phase; a file parsed before the answer keeps its text until then.
   let nativeStrips = null;
   const stripping = prepareNativeStrips(absoluteRoot, filesToParse, codeFiles, signal).then((strips) => { nativeStrips = strips; });
   const importsOf = (filePath, content, scriptContent) => [
@@ -3545,7 +3545,7 @@ export function extractSymbols(filePath, content) {
       }
     }
   } else {
-    // A pattern runs only where a word it cannot match without is in the text: looking for the word costs far less.
+    // A pattern runs only where a word it needs is in the text.
     const has = (...words) => words.some((word) => content.includes(word));
     const [hasFunction, hasClass, hasExport] = ['function', 'class', 'export'].map((word) => has(word));
     const hasDefault = hasExport && has('default');
@@ -3889,7 +3889,6 @@ function extractSupplementalImports(filePath, content) {
 
 function extractFunctionBlocks(content) {
   const blocks = [];
-  // As in extractSymbols: no pattern runs over a text that lacks a word it needs.
   const [hasFunction, hasArrow, hasExport] = ['function', '=>', 'export'].map((word) => content.includes(word));
 
   for (const match of !(hasExport && hasFunction) ? [] : content.matchAll(/export\s+(async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\([^)]*\)\s*\{/g)) {
