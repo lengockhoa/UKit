@@ -584,7 +584,9 @@
     "r570": "test:tests/trace/b48/l5-admission-live.test.js#V5-01:421 V5-01:422 V5-01:442 V5-01:443 from the command to dispatch, checks and closure: each binding require",
     "r571": "test:tests/trace/b48/l5-dependents.test.js#V5-01:255 every test that depends on a changed file",
     "r572": "doc:docs/release/evidence/v5-b48-l5-dependents.json",
-    "r573": "test:tests/trace/b48/l5-dependents.test.js#V5-01:458 the run kept failure"
+    "r573": "test:tests/trace/b48/l5-dependents.test.js#V5-01:458 the run kept failure",
+    "r574": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-01:458 the installed package keeps failure, recovery, update and consumer behaviour on Windows as well",
+    "r575": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json"
   },
   "requirements": [
     {"id":"001","textSha":"55c5d8b5d8842734","status":"done","evidence":["r534","r1","r2","r386","r381"],"gap":""},
@@ -1044,7 +1046,7 @@
     {"id":"455","textSha":"147dce165277b359","status":"done","evidence":["r568","r561","r562","r4"],"gap":""},
     {"id":"456","textSha":"bc7265907c2c44ed","status":"done","evidence":["r546","r548","r547","r4"],"gap":""},
     {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r519","r508","r509","r4"],"gap":""},
-    {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":["r4","r573","r572"],"gap":"failure, compatibility, migration and consumer coverage passed on commit 3b6e0dfeb, and the installed package passed on macOS and Linux; no Windows run (win32-x64, win32-arm64) exists on the current native programs"},
+    {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r573","r572","r574","r575","r4"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r271"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"partial","evidence":["r4"],"gap":"no integrated V5-01 journey through normal entry points with recorded environment/result"},
     {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r493","r4","r381","r387"],"gap":""},

@@ -4,8 +4,8 @@ Câu không có nhãn là kết quả đã kiểm chứng: mọi điều kiện 
 
 ## A. Tóm tắt
 
-- Phần 1: 800 điều kiện, 772 đạt, 6 không áp dụng (có lý do), 22 còn mở.
-- Phần 2: 691 điều kiện, 532 đạt, 91 không áp dụng (có lý do), 68 còn mở.
+- Phần 1: 800 điều kiện, 781 đạt, 6 không áp dụng (có lý do), 13 còn mở.
+- Phần 2: 691 điều kiện, 557 đạt, 91 không áp dụng (có lý do), 43 còn mở.
 - UKit chọn đúng phần test cần chạy lại sau mỗi thay đổi, dùng lại kết quả còn hợp lệ, và không bao giờ giấu một test nào khỏi phần kiểm đếm.
 - Việc này chạy ngay trên máy người dùng: không cần máy chủ và không cần cài Rust.
 
@@ -48,13 +48,14 @@ Câu không có nhãn là kết quả đã kiểm chứng: mọi điều kiện 
 | Hệ máy | Trạng thái | Cách kiểm |
 |---|---|---|
 | darwin-arm64 | đã chạy thật | cài gói vào nơi trống rồi chạy đủ các bước |
-| darwin-x64 | chưa kiểm chứng |  |
-| linux-x64-gnu | chưa kiểm chứng |  |
-| linux-arm64-gnu | chưa kiểm chứng |  |
-| linux-x64-musl | chưa kiểm chứng |  |
-| linux-arm64-musl | chưa kiểm chứng |  |
-| win32-x64 | chưa kiểm chứng |  |
-| win32-arm64 | chưa kiểm chứng |  |
+| darwin-x64 | đã chạy thật | cài gói vào nơi trống rồi chạy đủ các bước, trên máy GitHub Actions |
+| linux-x64-gnu | đã chạy thật | cài gói vào nơi trống rồi chạy đủ các bước, trên máy GitHub Actions |
+| linux-arm64-gnu | đã chạy thật | cài gói vào nơi trống rồi chạy đủ các bước, trên máy GitHub Actions |
+| linux-x64-musl | đã chạy thật | cài gói trong container Alpine giả lập x64, dựng chỉ mục và gọi các lệnh; chưa chạy đủ các bước |
+| linux-arm64-musl | đã chạy thật | cài gói trong container Alpine, dựng chỉ mục và gọi các lệnh; chưa chạy đủ các bước |
+| win32-x64 | đã chạy thật | cài gói vào nơi trống rồi chạy đủ các bước, trên máy GitHub Actions |
+| win32-arm64 | đã chạy thật | cài gói vào nơi trống rồi chạy đủ các bước, trên máy GitHub Actions |
+- Hệ máy nào chưa chạy thật thì báo là chưa kiểm chứng, không tính là đạt.
 
 ## G. Độ đúng khi chọn test
 
@@ -124,8 +125,7 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## O. Giới hạn còn lại
 
-- Chưa kết luận được câu "File native dựng và cài được trên các hệ máy được hỗ trợ." vì còn điều kiện mở: L488, L489, L491, L492, L493, L494, L495, L497, L498, L499, L500, L501, L502, L503, L504, L505, L506, L507, L508, L509, L510, L511, L583.
-- Chưa kết luận được câu "Hệ máy nào chưa chạy thật thì báo là chưa kiểm chứng, không tính là đạt." vì còn điều kiện mở: L514.
+- Chưa kết luận được câu "File native dựng và cài được trên các hệ máy được hỗ trợ." vì còn điều kiện mở: L489.
 - Chưa kết luận được câu "Gói tải từ npm đã được cài và chạy thử sau khi đăng." vì còn điều kiện mở: L585.
 - Giới hạn: mục tiêu kiểm tra UKit trong 10 phút chưa đạt. Trong 8 lần đo, nhanh nhất là 12,8 phút, mức giữa là 14,3 phút.
 - Giới hạn: các số đo ở phần J và K lấy trên một máy Mac ARM64 đang chạy nhiều việc khác; thời gian trên máy khác sẽ khác.
@@ -145,4 +145,4 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.2.85: còn 69 điều kiện mở; bản này chưa được xác nhận trên npm.
+**CHƯA PASS** cho bản 5.2.85: còn 35 điều kiện mở; bản này chưa được xác nhận trên npm.

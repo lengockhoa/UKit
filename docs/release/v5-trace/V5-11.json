@@ -605,7 +605,10 @@
     "r596": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-11:422 A12 a setting that is not valid is kept, named with its valid values and never used, until the owner corrects it",
     "r597": "test:tests/trace/b48/l4-acceptance-cases.test.js#V5-11:422 A12 the lane an owner saved and the default lanes route after the update as before it, on Claude Code, Codex and omp",
     "r598": "doc:docs/release/evidence/v5-na-review-2026-12-23.json",
-    "r599": "test:tests/trace/b48/l4-final-journeys.test.js#V5-11:449 V5-11:429 the functional"
+    "r599": "test:tests/trace/b48/l4-final-journeys.test.js#V5-11:449 V5-11:429 the functional",
+    "r600": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-11:127 V5-11:322 V5-16:362 V5-16:223 a clean consumer without a compiler got the candidate and the program of its own system",
+    "r601": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json",
+    "r602": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-11:194 the registry question was asked for real on Windows, macOS and Linux"
   },
   "requirements": [
     {"id":"001","textSha":"5a2c122713e54b1c","status":"partial","evidence":["r171"],"gap":"Title sentence of the workstream: it follows from the other V5-11 rows, of which the release of the final version and the Windows and Linux runs are open."},
@@ -734,7 +737,7 @@
     {"id":"124","textSha":"b8b2d6172c30e337","status":"done","evidence":["r53"],"gap":""},
     {"id":"125","textSha":"62aacfc5696ffe19","status":"done","evidence":["r54","r55"],"gap":""},
     {"id":"126","textSha":"ef0a507bce9969dd","status":"done","evidence":["r56"],"gap":""},
-    {"id":"127","textSha":"709c53fc84bd56a5","status":"partial","evidence":["r57"],"gap":"A clean consumer without a compiler was run on darwin-arm64 only. Needs the same test on the Windows and Linux runners."},
+    {"id":"127","textSha":"709c53fc84bd56a5","status":"done","evidence":["r600","r601","r57"],"gap":""},
     {"id":"128","textSha":"5a5a5a46ac372642","status":"done","evidence":["r588","r200"],"gap":""},
     {"id":"129","textSha":"ef1921acce7be05b","status":"done","evidence":["r546","r351","r340"],"gap":""},
     {"id":"130","textSha":"46cb4fbe2a330bfa","status":"done","evidence":["r33"],"gap":""},
@@ -801,7 +804,7 @@
     {"id":"191","textSha":"914d8ebfe5ddc8c0","status":"done","evidence":["r258","r257"],"gap":""},
     {"id":"192","textSha":"1ddf920521266843","status":"done","evidence":["r259","r257"],"gap":""},
     {"id":"193","textSha":"8bcdcd7b055b357a","status":"done","evidence":["r562","r260","r257"],"gap":""},
-    {"id":"194","textSha":"d701c3f01075565b","status":"partial","evidence":["r285","r286"],"gap":"The Windows path of the registry question is covered with an injected process only. Needs a real run on Windows and Linux."},
+    {"id":"194","textSha":"d701c3f01075565b","status":"done","evidence":["r602","r601","r285","r286"],"gap":""},
     {"id":"195","textSha":"51b1420fc26f2cd5","status":"done","evidence":["r273","r270"],"gap":""},
     {"id":"196","textSha":"1541c049c87f3851","status":"done","evidence":["r261","r257"],"gap":""},
     {"id":"197","textSha":"8b7b664a4ac1961a","status":"done","evidence":["r469","r262","r257"],"gap":""},
@@ -929,7 +932,7 @@
     {"id":"319","textSha":"68d63b9ef937ca89","status":"done","evidence":["r513","r370","r340"],"gap":""},
     {"id":"320","textSha":"5c3a9052a74fa74f","status":"done","evidence":["r371","r340"],"gap":""},
     {"id":"321","textSha":"75bfca3f82d38880","status":"done","evidence":["r372","r340"],"gap":""},
-    {"id":"322","textSha":"96624687ca94ed54","status":"partial","evidence":["r114"],"gap":"Installed on darwin-arm64 only. Needs the consumer matrix on Windows and Linux."},
+    {"id":"322","textSha":"96624687ca94ed54","status":"done","evidence":["r600","r601","r114"],"gap":""},
     {"id":"323","textSha":"f043f8af33c6b55c","status":"done","evidence":["r6","r115"],"gap":""},
     {"id":"324","textSha":"917f344a196cd066","status":"partial","evidence":["r373","r340"],"gap":"The update from the predecessor ran on darwin-arm64 only. Needs a Windows and a Linux run."},
     {"id":"325","textSha":"e18744305a609767","status":"done","evidence":["r374","r340"],"gap":""},

@@ -549,7 +549,9 @@
     "r544": "test:tests/trace/b48/l3-owner-reports.test.js#V5-06:489 required, optional and inapplicable guidance had different e",
     "r545": "test:tests/trace/b48/l3-owner-reports.test.js#V5-06:490 the rule changed the worker edit in both guided runs and in ",
     "r546": "test:tests/trace/b48/l3-owner-reports.test.js#V5-06:492 after the update one UKit file owns each role, the owner fil",
-    "r547": "test:tests/trace/b48/l3-owner-reports.test.js#V5-06:495 the four paired sessions are stated with both times and no i"
+    "r547": "test:tests/trace/b48/l3-owner-reports.test.js#V5-06:495 the four paired sessions are stated with both times and no i",
+    "r548": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-05:458 V5-06:458 dispatch presets and guidance of the installed package on Windows, macOS and Linux",
+    "r549": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"done","evidence":["r375","r376","r377","r224"],"gap":""},
@@ -1009,7 +1011,7 @@
     {"id":"455","textSha":"147dce165277b359","status":"done","evidence":["r401","r376","r377","r292","r288"],"gap":""},
     {"id":"456","textSha":"bc7265907c2c44ed","status":"done","evidence":["r402","r376","r377"],"gap":""},
     {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r403","r376","r377"],"gap":""},
-    {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":[],"gap":"The four routed tasks were observed live on Claude Code on macOS arm64 only; omp and Codex were not run on them. Windows and Linux were not observed. Needs a green CI run of the tests listed for this row on both."},
+    {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r548","r549"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r178"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r404","r376","r377"],"gap":""},
     {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r224","r283","r285","r286"],"gap":""},

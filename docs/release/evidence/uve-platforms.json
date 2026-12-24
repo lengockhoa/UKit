@@ -6,6 +6,41 @@
    "status": "verified",
    "vi": "cài gói vào nơi trống rồi chạy đủ các bước",
    "source": "docs/release/evidence/v5-b48-l2-platform-darwin-arm64.json"
+  },
+  "darwin-x64": {
+   "status": "verified",
+   "vi": "cài gói vào nơi trống rồi chạy đủ các bước, trên máy GitHub Actions",
+   "source": "docs/release/evidence/v5-b48-ci-platform-runs.json"
+  },
+  "linux-x64-gnu": {
+   "status": "verified",
+   "vi": "cài gói vào nơi trống rồi chạy đủ các bước, trên máy GitHub Actions",
+   "source": "docs/release/evidence/v5-b48-ci-platform-runs.json"
+  },
+  "linux-arm64-gnu": {
+   "status": "verified",
+   "vi": "cài gói vào nơi trống rồi chạy đủ các bước, trên máy GitHub Actions",
+   "source": "docs/release/evidence/v5-b48-ci-platform-runs.json"
+  },
+  "win32-x64": {
+   "status": "verified",
+   "vi": "cài gói vào nơi trống rồi chạy đủ các bước, trên máy GitHub Actions",
+   "source": "docs/release/evidence/v5-b48-ci-platform-runs.json"
+  },
+  "win32-arm64": {
+   "status": "verified",
+   "vi": "cài gói vào nơi trống rồi chạy đủ các bước, trên máy GitHub Actions",
+   "source": "docs/release/evidence/v5-b48-ci-platform-runs.json"
+  },
+  "linux-arm64-musl": {
+   "status": "verified",
+   "vi": "cài gói trong container Alpine, dựng chỉ mục và gọi các lệnh; chưa chạy đủ các bước",
+   "source": "docs/release/evidence/v5-b48-l5-platform-cells.json"
+  },
+  "linux-x64-musl": {
+   "status": "verified",
+   "vi": "cài gói trong container Alpine giả lập x64, dựng chỉ mục và gọi các lệnh; chưa chạy đủ các bước",
+   "source": "docs/release/evidence/v5-b48-l5-platform-cells.json"
   }
  }
 }

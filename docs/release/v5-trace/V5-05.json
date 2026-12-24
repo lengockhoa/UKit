@@ -545,7 +545,9 @@
     "r542": "doc:docs/release/evidence/v5-b48-l3-presets-report.vi.md",
     "r543": "test:tests/trace/b48/l3-owner-reports.test.js#V5-02:489 V5-05:487 V5-06:487 the shipped report check accepts each re",
     "r544": "test:tests/trace/b48/l3-owner-reports.test.js#V5-05:487 every recorded dispatch keeps the Director on Claude Code wi",
-    "r545": "test:tests/trace/b48/l3-owner-reports.test.js#V5-05:495 the before and after of routing and effort are the recorded "
+    "r545": "test:tests/trace/b48/l3-owner-reports.test.js#V5-05:495 the before and after of routing and effort are the recorded ",
+    "r546": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-05:458 V5-06:458 dispatch presets and guidance of the installed package on Windows, macOS and Linux",
+    "r547": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"done","evidence":["r538","r539","r540","r541","r542","r268"],"gap":""},
@@ -1005,7 +1007,7 @@
     {"id":"455","textSha":"147dce165277b359","status":"done","evidence":["r461","r399","r400","r448","r325","r321"],"gap":""},
     {"id":"456","textSha":"bc7265907c2c44ed","status":"done","evidence":["r462","r399","r400","r448"],"gap":""},
     {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r463","r399","r400","r448"],"gap":""},
-    {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":[],"gap":"Preset routing was observed live on Claude Code, omp and Codex on macOS arm64. Windows and Linux were not observed. Needs a green CI run of the tests listed for this row on both."},
+    {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r546","r547"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r224","r225","r226"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r464","r399","r400","r448"],"gap":""},
     {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r268","r316","r318","r319"],"gap":""},

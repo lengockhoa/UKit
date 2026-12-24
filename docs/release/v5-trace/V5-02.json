@@ -643,7 +643,9 @@
     "r634": "doc:docs/release/evidence/v5-b48-l3-remaining.json",
     "r635": "test:tests/trace/b48/l3-owner-reports.test.js#V5-02:495 the goal report states both sides of the delivery comparison",
     "r636": "test:tests/trace/b48/l4-delivery-share.test.js#V5-02:421 the recorded 1.276 is within the noise",
-    "r637": "test:tests/trace/b48/l4-delivery-local.test.js#V5-02:421 the edit hooks and the end of a turn start no git process"
+    "r637": "test:tests/trace/b48/l4-delivery-local.test.js#V5-02:421 the edit hooks and the end of a turn start no git process",
+    "r638": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-02:072 V5-02:458 task ownership, Goal binding and dispatch on Windows, macOS and Linux",
+    "r639": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -717,7 +719,7 @@
     {"id":"069","textSha":"750cea7baf106d35","status":"done","evidence":["r242","r249","r250","r251","r248"],"gap":""},
     {"id":"070","textSha":"02370f47d73756e0","status":"done","evidence":["r242","r337","r334"],"gap":""},
     {"id":"071","textSha":"db25bba860df71a1","status":"done","evidence":["r242","r338","r334"],"gap":""},
-    {"id":"072","textSha":"bc670ab366c8fbdb","status":"partial","evidence":["r1"],"gap":"Goal activation was observed on darwin for Claude Code, omp and Codex. Windows and Linux were not observed. Needs a green CI run of tests/trace/b48/l3-binding.test.js on both."},
+    {"id":"072","textSha":"bc670ab366c8fbdb","status":"done","evidence":["r638","r639","r1"],"gap":""},
     {"id":"073","textSha":"59dfb892ec985ae7","status":"done","evidence":["r242","r339","r334"],"gap":""},
     {"id":"074","textSha":"03825b5c98ebda7b","status":"done","evidence":["r242","r308","r307"],"gap":""},
     {"id":"075","textSha":"23002ce72f79eddc","status":"done","evidence":["r38","r31","r241","r238"],"gap":""},
@@ -1103,7 +1105,7 @@
     {"id":"455","textSha":"147dce165277b359","status":"done","evidence":["r571","r524","r525","r552","r553"],"gap":""},
     {"id":"456","textSha":"bc7265907c2c44ed","status":"done","evidence":["r572","r524","r525","r552","r553"],"gap":""},
     {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r242","r268","r269"],"gap":""},
-    {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":[],"gap":"Goal start, work, recovery and close were observed live on Claude Code, omp and Codex on macOS arm64. Windows and Linux were not observed. Needs a green CI run of the tests listed for this row on both."},
+    {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r638","r639"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r181"],"gap":""},
     {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r573","r524","r525","r552","r553"],"gap":""},
     {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r242","r269","r270","r271"],"gap":""},
