@@ -1,8 +1,8 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "21ae3658f9cbaaf214c7e767b6080506e8985696",
- "startedAt": "2026-12-24T04:19:01.127Z",
- "endedAt": "2026-12-24T04:30:50.756Z",
+ "candidate": "f98ba719de28d42e542ca4dca889306495b947a1",
+ "startedAt": "2026-12-24T13:25:57.277Z",
+ "endedAt": "2026-12-24T13:38:24.286Z",
  "platform": "darwin arm64, Node v22.22.1",
  "passed": 2523,
  "failed": 0,
@@ -1139,7 +1139,7 @@
    "file": "tests/trace/b48/l5-removals.test.js",
    "passed": 6,
    "failed": 0,
-   "sha256": "beb2016d5548e854be97b516ff248468678a1029f92e13bf397fd10145c2ac0e"
+   "sha256": "d40f24f158c62dfdf10c63c1695affebb16a71bb97153adfd5ca9f364d10f4cb"
   },
   {
    "file": "tests/trace/b48/l5-small-change.test.js",
@@ -1199,7 +1199,7 @@
    "file": "tests/trace/b48/l7-installed-language.test.js",
    "passed": 17,
    "failed": 0,
-   "sha256": "178eea0341eb2d085706778f9c8402ac50ae3a08de6811eac9714cb5e55595e5"
+   "sha256": "31d3ab870b128d1bcf2b7b6d24112c2abc70ce7629c187706c1732513bd6620e"
   },
   {
    "file": "tests/trace/b48/l7-installed-owner.test.js",
