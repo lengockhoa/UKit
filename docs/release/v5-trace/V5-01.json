@@ -586,7 +586,11 @@
     "r572": "doc:docs/release/evidence/v5-b48-l5-dependents.json",
     "r573": "test:tests/trace/b48/l5-dependents.test.js#V5-01:458 the run kept failure",
     "r574": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-01:458 the installed package keeps failure, recovery, update and consumer behaviour on Windows as well",
-    "r575": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json"
+    "r575": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json",
+    "r576": "test:tests/trace/b48/l7-git-candidate.test.js#V5-11:143 V5-13:225 V5-01:447 V5-18:447 V5-19:447",
+    "r577": "doc:docs/release/evidence/v5286-final-check.json",
+    "r578": "test:tests/trace/b48/l7-git-candidate.test.js#%s:460 the review read the integrated change",
+    "r579": "doc:docs/release/evidence/v5286-review.md"
   },
   "requirements": [
     {"id":"001","textSha":"55c5d8b5d8842734","status":"done","evidence":["r534","r1","r2","r386","r381"],"gap":""},
@@ -1035,7 +1039,7 @@
     {"id":"444","textSha":"7bf5c31675bef2a1","status":"done","evidence":["r521","r520","r4"],"gap":""},
     {"id":"445","textSha":"6ce205e0c92d1839","status":"done","evidence":["r266"],"gap":""},
     {"id":"446","textSha":"2b03b8519debdff2","status":"done","evidence":["r564","r561","r562","r4"],"gap":""},
-    {"id":"447","textSha":"aa7982d69c789cc7","status":"partial","evidence":["r4"],"gap":"no integrated V5-01 journey through normal entry points with recorded environment/result"},
+    {"id":"447","textSha":"aa7982d69c789cc7","status":"done","evidence":["r576","r577","r4"],"gap":""},
     {"id":"448","textSha":"42fce1c9db2a70d5","status":"done","evidence":["r267"],"gap":""},
     {"id":"449","textSha":"251aef17c2e86c0c","status":"done","evidence":["r518","r4"],"gap":""},
     {"id":"450","textSha":"a5c7bc68b5063ec9","status":"done","evidence":["r268"],"gap":""},
@@ -1048,7 +1052,7 @@
     {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r519","r508","r509","r4"],"gap":""},
     {"id":"458","textSha":"82b9f2ed94459324","status":"done","evidence":["r573","r572","r574","r575","r4"],"gap":""},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r271"],"gap":""},
-    {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"partial","evidence":["r4"],"gap":"no integrated V5-01 journey through normal entry points with recorded environment/result"},
+    {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r578","r579","r4"],"gap":""},
     {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r493","r4","r381","r387"],"gap":""},
     {"id":"462","textSha":"cb840ff2c5a5d109","status":"done","evidence":["r494","r4","r381","r388"],"gap":""},
     {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r272"],"gap":""},

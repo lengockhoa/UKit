@@ -659,7 +659,9 @@
     "r647": "test:tests/release/finalReport.test.js#every claim row of the family has a sentence, and a closed one has no open row under it",
     "r648": "test:tests/release/finalReport.test.js#a claim closed by this report rests on a stored run of the unchanged cited files",
     "r649": "doc:docs/release/evidence/v5-final-report.vi.md",
-    "r650": "test:tests/release/finalReport.test.js#record, ledger and report agree"
+    "r650": "test:tests/release/finalReport.test.js#record, ledger and report agree",
+    "r651": "test:tests/trace/b48/l7-git-candidate.test.js#%s:460 the review read the integrated change",
+    "r652": "doc:docs/release/evidence/v5286-review.md"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"partial","evidence":["r224"],"gap":"Batch 23 re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"Evidence that the slice was implemented and verified on the candidate through the normal installed UKit workflow (mission/receipt records).\""},
@@ -1121,7 +1123,7 @@
     {"id":"457","textSha":"f65892a28eb51a3a","status":"done","evidence":["r573","r574"],"gap":""},
     {"id":"458","textSha":"82b9f2ed94459324","status":"partial","evidence":[],"gap":"Process/delivery/ release-state sentence (npm/Git/registry/consumer); the V5-16 slice is part of the open v5 integration, no per-slice artifact proves it"},
     {"id":"459","textSha":"e4548f630406e32c","status":"done","evidence":["r516"],"gap":""},
-    {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"partial","evidence":[],"gap":"Process/delivery/ release-state sentence (npm/Git/registry/consumer); the V5-16 slice is part of the open v5 integration, no per-slice artifact proves it"},
+    {"id":"460","textSha":"3bd76d7ec4e31dcd","status":"done","evidence":["r651","r652"],"gap":""},
     {"id":"461","textSha":"f8605e2fb4f6ed1a","status":"done","evidence":["r520","r521","r313"],"gap":""},
     {"id":"462","textSha":"cb840ff2c5a5d109","status":"done","evidence":["r645","r313"],"gap":""},
     {"id":"463","textSha":"0ff3b5df77769bfd","status":"done","evidence":["r184","r185","r186","r187"],"gap":""},

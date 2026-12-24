@@ -616,7 +616,12 @@
     "r607": "test:tests/release/finalReport.test.js#every claim row of the family has a sentence, and a closed one has no open row under it",
     "r608": "test:tests/release/finalReport.test.js#a claim closed by this report rests on a stored run of the unchanged cited files",
     "r609": "test:tests/release/finalReport.test.js#record, ledger and report agree",
-    "r610": "test:tests/release/finalReport.test.js#refuses evidence from another section, a missing source and a figure that is not a number"
+    "r610": "test:tests/release/finalReport.test.js#refuses evidence from another section, a missing source and a figure that is not a number",
+    "r611": "test:tests/trace/b48/l7-git-candidate.test.js#V5-11:143 V5-13:225 V5-01:447 V5-18:447 V5-19:447",
+    "r612": "doc:docs/release/evidence/v5286-final-check.json",
+    "r613": "test:tests/trace/b48/l7-git-candidate.test.js#V5-11:494 V5-13:494 V5-18:494 V5-19:494",
+    "r614": "test:tests/trace/b48/l7-git-candidate.test.js#V5-11:498 V5-19:498",
+    "r615": "test:tests/mission/w151GoalPlanCarry.test.js#a decision and passing evidence survive a plan revision on the same ca"
   },
   "requirements": [
     {"id":"001","textSha":"5a2c122713e54b1c","status":"partial","evidence":["r171"],"gap":"Title sentence of the workstream: it follows from the other V5-11 rows, of which the release of the final version and the Windows and Linux runs are open."},
@@ -761,7 +766,7 @@
     {"id":"140","textSha":"fe00aeace8fbf2dc","status":"done","evidence":["r6"],"gap":""},
     {"id":"141","textSha":"a70edeec81505a91","status":"done","evidence":["r442","r354","r340"],"gap":""},
     {"id":"142","textSha":"97b105f35bf853d6","status":"done","evidence":["r569","r65"],"gap":""},
-    {"id":"143","textSha":"057a9e07c88cfec2","status":"partial","evidence":["r66"],"gap":"Needs a passed yarn release:verify on the integrated final commit; no such run exists for it yet."},
+    {"id":"143","textSha":"057a9e07c88cfec2","status":"done","evidence":["r611","r612","r66"],"gap":""},
     {"id":"144","textSha":"db24ca19fd8dc8e8","status":"done","evidence":["r67","r68"],"gap":""},
     {"id":"145","textSha":"a3c8096189aed15c","status":"done","evidence":["r69","r70"],"gap":""},
     {"id":"146","textSha":"af6142c59f786c92","status":"done","evidence":["r463","r464","r71"],"gap":""},
@@ -1112,11 +1117,11 @@
     {"id":"491","textSha":"9f7c0cc534b4223d","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the native scenario of docs/release/evidence/v5-b48-l4-registry-journey.json."},
     {"id":"492","textSha":"f6d5848ba1bfa13d","status":"done","evidence":["r151"],"gap":""},
     {"id":"493","textSha":"8e1cba9a5ce605a7","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the publish record of 5.2.83, the claims and the native scenarios; must also carry the rows still open."},
-    {"id":"494","textSha":"176209907f52d32d","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Needs the final commit; host limit to state: darwin-arm64, seven other targets not executed."},
+    {"id":"494","textSha":"176209907f52d32d","status":"done","evidence":["r613"],"gap":""},
     {"id":"495","textSha":"fc402dd25a6efc52","status":"done","evidence":["r609","r608","r606"],"gap":""},
     {"id":"496","textSha":"7c53b91410342dd9","status":"done","evidence":["r152"],"gap":""},
     {"id":"497","textSha":"b700dd260704c180","status":"done","evidence":["r136"],"gap":""},
-    {"id":"498","textSha":"50c93dbe703774a0","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Needs the task record of the released version; the captures, methods and expectations of this lane are committed for reuse."},
+    {"id":"498","textSha":"50c93dbe703774a0","status":"done","evidence":["r614","r615"],"gap":""},
     {"id":"499","textSha":"260f2489cd3e8c56","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can be claimed only when no recoverable V5-11 work is left at the time of the report."},
     {"id":"500","textSha":"3ed9a73269fdce2f","status":"done","evidence":["r490","r171","r233","r225"],"gap":""}
   ]
