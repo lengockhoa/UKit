@@ -1,74 +1,74 @@
 {
  "kind": "ukit-v5-b48-telemetry-journey",
- "startedAt": "2026-12-24T00:03:52.589Z",
+ "startedAt": "2026-12-24T00:44:25.247Z",
  "scenarios": {
   "overhead": {
    "workload": "10 identical PreToolUse(Read) deliveries per side, interleaved, same host",
    "load": [
-    8.40576171875,
-    9.974609375
+    11.9814453125,
+    11.9814453125
    ],
    "cpus": 10,
    "sides": {
     "on": {
      "version": "5.2.85",
      "ms": [
-      89.5,
-      90,
-      90.2,
-      92.1,
-      89.8,
-      92.9,
-      89.4,
-      86.4,
-      85.4,
-      87.9
+      92.7,
+      88.1,
+      90.5,
+      88.6,
+      89.2,
+      87.5,
+      90.6,
+      87.6,
+      87.7,
+      88.7
      ],
-     "median": 89.8,
-     "min": 85.4,
-     "max": 92.9,
-     "logBytes": 20654,
-     "storeBytes": 42218
+     "median": 88.7,
+     "min": 87.5,
+     "max": 92.7,
+     "logBytes": 20653,
+     "storeBytes": 42217
     },
     "off": {
      "version": "5.2.85",
      "ms": [
+      103,
       89.2,
-      90.7,
-      89.6,
-      90.8,
-      89.6,
-      89.6,
-      89.7,
-      92.4,
-      84.1,
-      82.9
+      103.8,
+      90.4,
+      89.5,
+      88.1,
+      89.3,
+      89.4,
+      87.4,
+      87.8
      ],
-     "median": 89.6,
-     "min": 82.9,
-     "max": 92.4,
-     "logBytes": 20651,
+     "median": 89.4,
+     "min": 87.4,
+     "max": 103.8,
+     "logBytes": 20654,
      "storeBytes": 189
     },
     "previous": {
      "version": "5.2.83",
      "ms": [
-      88.8,
-      88.8,
-      88,
-      86.7,
       86.5,
-      85.1,
-      87.3,
-      86.7,
+      84.7,
+      85.6,
+      85.5,
+      85,
+      83.6,
       83.9,
-      81.4
+      82.8,
+      85.8,
+      86.1
      ],
-     "median": 86.7,
-     "min": 81.4,
-     "max": 88.8,
-     "logBytes": 20310,
-     "storeBytes": 41549
+     "median": 85.5,
+     "min": 82.8,
+     "max": 86.5,
+     "logBytes": 20306,
+     "storeBytes": 41546
     }
    }
   }
@@ -85,9 +85,9 @@
  ],
  "candidate": {
   "version": "5.2.85",
-  "commit": "c5865ef10e0a6fad114c43647b1b093fe5a11c80",
-  "integrity": "sha512-wERt24LaDdjost3Sl3wFmqrl+uNh4ZtfYGa7tonxuja9tcOW9xvBZM1y0um8XmR4HYXabNb66AwvVdiP2MVl7w==",
-  "files": 940,
+  "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
+  "integrity": "sha512-FtTyBWkNd877NKOOaaxOj5IZoNxfq4OFkv21THG7tHxsfo2phVuL9vZjvrN44N8gc14TsA6onReldy4UXffygQ==",
+  "files": 939,
   "installedVersion": "5.2.85"
  },
  "host": {
@@ -104,5 +104,5 @@
   "hosts": "Claude Code payloads and one live Claude Code session; Codex and omp sessions are not part of this run",
   "configuration": "shipped defaults; recording off only in overhead.off"
  },
- "finishedAt": "2026-12-24T00:04:10.248Z"
+ "finishedAt": "2026-12-24T00:44:43.134Z"
 }

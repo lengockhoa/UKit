@@ -1036,7 +1036,7 @@
     {"id":"426","textSha":"d9ee8c1257a3ffbc","status":"done","evidence":["r574"],"gap":""},
     {"id":"427","textSha":"2839dbe9e4d8af6b","status":"done","evidence":["r575"],"gap":""},
     {"id":"428","textSha":"08aa8cc9d2bf115f","status":"done","evidence":["r585"],"gap":""},
-    {"id":"429","textSha":"e96f470613c9ad58","status":"partial","evidence":["r599"],"gap":"The update and registry captures, functional and timing, are bound to the integrated commit c5865ef10, tarball sha256 068e2715 (docs/release/evidence/v5-b48-l4-final-candidate.json). Missing: other V5-11 evidence still names lane commits, and the owner outcome (GitHub Release and npm of this version) does not exist yet."},
+    {"id":"429","textSha":"e96f470613c9ad58","status":"partial","evidence":["r599"],"gap":"The update and registry captures, functional and timing, are bound to the integrated commit 8434dad45, tarball sha256 76edbc7f (docs/release/evidence/v5-b48-l4-final-candidate.json). Missing: other V5-11 evidence still names lane commits, and the owner outcome (GitHub Release and npm of this version) does not exist yet."},
     {"id":"430","textSha":"e15ddc63114b383a","status":"done","evidence":["r587"],"gap":""},
     {"id":"431","textSha":"74ea1fbb3a8caff6","status":"done","evidence":["r573"],"gap":""},
     {"id":"432","textSha":"6e023799edaf1bb1","status":"done","evidence":["r577"],"gap":""},

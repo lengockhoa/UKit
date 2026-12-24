@@ -1,6 +1,6 @@
 {
  "kind": "ukit-v5-b48-registry-journey",
- "startedAt": "2026-12-24T00:04:40.017Z",
+ "startedAt": "2026-12-24T00:45:07.672Z",
  "scenarios": {
   "fresh": {
    "path": "node, npm, git and base system tools only",
@@ -20,14 +20,14 @@
     "command": "npm install -g @ngockhoale/ukit@5.2.83 --no-audit --no-fund",
     "mode": "live-registry",
     "exit": 0,
-    "ms": 950,
-    "out": "\nadded 2 packages in 894ms\n"
+    "ms": 1160,
+    "out": "\nadded 2 packages in 1s\n"
    },
    "version": {
     "command": "ukit --version",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 236,
+    "ms": 232,
     "out": "ukit 5.2.83\n"
    },
    "package": {
@@ -42,7 +42,7 @@
     "command": "ukit install",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 490,
+    "ms": 432,
     "out": "[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=503, update=0, unchanged=0, skip=1 (user files, not overwritten)\n[UKit] User layer: seeded=23 kept=0 (<BASE>/fresh/home/<user>\n[UKit] Codex advisor: skill installed at <BASE>/fresh/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — /Volumes/KHOA_EXTENAL/ukit-r...[+1647]"
    },
    "projectVersion": "5.2.83",
@@ -50,28 +50,28 @@
     "command": "ukit doctor",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 205,
+    "ms": 201,
     "out": "[UKit] Doctor report\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗\n[UKit] Providers: unic=✓, all=✓\n[UKit] Checks:\n[UKit]   ✓  Manifest loaded\n[UKit]   ✓  Templates directory\n[UKit]   ✓  UKit state directory\n[UKit]   ✓  .ukit/\n[UKit]   ✓  .ukit/README.md\n[UKit]   ✓  .ukit/storage/config.json\n[UKit]   ✓  Runtime config valid\n[UKit]   ✓  .ukit/storage/cache/prompt-cache.json\n[UKit]   ✓  .ukit/storage/cache/compact-history.json\n[UKit]   ✓  .ukit/storage/cache/compact-pressure.json\n[UKit]   ✓  .ukit/storage/cache/output-history.json\n[UKit]   ✓  .ukit/storage/memory/user.json\n[UKit]   ✓  .ukit/storage/memory/projects/\n[UKit]   ✓  .ukit/st...[+5277]"
    },
    "index": {
     "command": "node .claude/ukit/index/build-index.mjs",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 367,
+    "ms": 378,
     "out": "[ukit:index:build] completed\nroot: <BASE>/fresh/app\nfiles: 21\nsymbols: 0\nimports: 0\ntests-map: 1\nhotspots: 3\nindexDir: <BASE>/fresh/app/.cache/index\n"
    },
    "query": {
     "command": "node .claude/ukit/index/query-index.mjs add",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 68,
+    "ms": 61,
     "out": "[ukit:index:query] no matches\n"
    },
    "route": {
     "command": "node .claude/ukit/index/route-task.mjs fix the failing add test in a.js",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 244,
+    "ms": 229,
     "out": "[ukit:route]\nskills: testing-quality, debugging-toolkit\nhistory: prior=0 loop=0 reask=no corrections=0 degraded=missing-transcript-path\nsummary: task=simple | targets=docs/memory/testing.md,a.js,+1 | docs=[MEMORY.md] | policy=recommend-only\nmodelTier: code\ntierLane: Hand the implementation to a code-tier worker (bug-debugger) instead of doing it inline; this session runs on the smart tier. Give the worker scope, dependencies, acceptance criteria and the verification to run; verify its diff yourself after it returns, then run the project's bare test runner yourself (e.g. `npm test`, no pipe/tail/grep/compound command) and read its exit status — that status is the verification evidence. A full...[+4428]"
    },
    "hook": [
@@ -84,7 +84,7 @@
     "command": "ukit install",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 379,
+    "ms": 352,
     "out": "[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=502, skip=2)\n[UKit] User layer: seeded=0 kept=23 (<BASE>/fresh/home/<user>\n[UKit] Codex advisor: skill unchanged at <BASE>/fresh/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <BASE>/...[+1503]",
     "changed": []
    },
@@ -96,18 +96,18 @@
   },
   "candidate": {
    "packed": {
-    "commit": "c5865ef10e0a6fad114c43647b1b093fe5a11c80",
+    "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
     "version": "5.2.85",
     "exit": 0,
-    "sri": "sha512-wERt24LaDdjost3Sl3wFmqrl+uNh4ZtfYGa7tonxuja9tcOW9xvBZM1y0um8XmR4HYXabNb66AwvVdiP2MVl7w==",
-    "bytes": 9091847
+    "sri": "sha512-FtTyBWkNd877NKOOaaxOj5IZoNxfq4OFkv21THG7tHxsfo2phVuL9vZjvrN44N8gc14TsA6onReldy4UXffygQ==",
+    "bytes": 9083990
    },
    "fromRegistry": {
     "command": "npm install -g @ngockhoale/ukit@5.2.85 --no-audit --no-fund",
     "mode": "live-registry",
     "exit": 1,
-    "ms": 487,
-    "out": "npm error code ETARGET\nnpm error notarget No matching version found for @ngockhoale/ukit@5.2.85.\nnpm error notarget In most cases you or one of your dependencies are requesting\nnpm error notarget a package version that doesn't exist.\nnpm error A complete log of this run can be found in: <BASE>/cand-reg/cache/_logs/2026-12-24T00_04_48_023Z-debug-0.log\n",
+    "ms": 470,
+    "out": "npm error code ETARGET\nnpm error notarget No matching version found for @ngockhoale/ukit@5.2.85.\nnpm error notarget In most cases you or one of your dependencies are requesting\nnpm error notarget a package version that doesn't exist.\nnpm error A complete log of this run can be found in: <BASE>/cand-reg/cache/_logs/2026-12-24T00_45_16_245Z-debug-0.log\n",
     "code": "ETARGET"
    },
    "installedFromRegistry": null,
@@ -115,21 +115,21 @@
     "command": "npm install -g <BASE>/cand/ngockhoale-ukit-5.2.85.tgz --no-audit --no-fund",
     "mode": "live-registry",
     "exit": 0,
-    "ms": 992,
-    "out": "\nadded 2 packages in 926ms\n"
+    "ms": 904,
+    "out": "\nadded 2 packages in 850ms\n"
    },
    "version": {
     "command": "ukit --version",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 240,
+    "ms": 244,
     "out": "ukit 5.2.85\n"
    },
    "projectInstall": {
     "command": "ukit install",
     "mode": "live-cli",
     "exit": 0,
-    "ms": 459,
+    "ms": 463,
     "out": "[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Summary: create=526, update=0, unchanged=0, skip=1 (user files, not overwritten)\n[UKit] User layer: seeded=23 kept=0 (<BASE>/cand/home/<user>\n[UKit] Codex advisor: skill installed at <BASE>/cand/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — /Volumes/KHOA_EXTENAL/ukit-rel...[+1643]"
    },
    "doctor": 0,
@@ -144,7 +144,7 @@
      "command": "ukit install",
      "mode": "live-cli",
      "exit": 0,
-     "ms": 353,
+     "ms": 359,
      "out": "[UKit] Project: app\n[UKit] Manifest: ukit-full-platform (v1)\n[UKit] Detected packs: core\n[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)\n[UKit] Already up to date. (unchanged=526, skip=1)\n[UKit] User layer: seeded=0 kept=23 (<BASE>/cand/home/<user>\n[UKit] Codex advisor: skill unchanged at <BASE>/cand/home/<user>/skills/ukit-advisor — use `ukit:advisor` / `$ukit-advisor` in Codex (reads the latest Claude Code session; or append pasted output)\n[UKit] Codex advisor: `ukit:advisor` alias pending — <BASE>/ca...[+1499]"
     },
     "repaired": true,
@@ -157,18 +157,18 @@
    "reconcile": {
     "published": {
      "n": 6,
-     "median": 910,
-     "min": 839,
-     "max": 945,
+     "median": 877,
+     "min": 864,
+     "max": 909,
      "exits": [
       0
      ]
     },
     "candidate": {
      "n": 6,
-     "median": 516,
-     "min": 503,
-     "max": 635,
+     "median": 550,
+     "min": 495,
+     "max": 576,
      "exits": [
       0
      ]
@@ -181,18 +181,18 @@
    "closeCheck": {
     "published": {
      "n": 6,
-     "median": 168,
+     "median": 162,
      "min": 160,
-     "max": 169,
+     "max": 174,
      "exits": [
       1
      ]
     },
     "candidate": {
      "n": 6,
-     "median": 164,
+     "median": 165,
      "min": 160,
-     "max": 169,
+     "max": 170,
      "exits": [
       1
      ]
@@ -205,8 +205,8 @@
    "showPlan": {
     "published": {
      "n": 6,
-     "median": 127,
-     "min": 123,
+     "median": 126,
+     "min": 122,
      "max": 128,
      "exits": [
       0
@@ -214,9 +214,9 @@
     },
     "candidate": {
      "n": 6,
-     "median": 130,
+     "median": 129,
      "min": 127,
-     "max": 131,
+     "max": 129,
      "exits": [
       0
      ]
@@ -225,18 +225,18 @@
    "repeatedInstall": {
     "published": {
      "n": 6,
-     "median": 347,
-     "min": 342,
-     "max": 361,
+     "median": 344,
+     "min": 339,
+     "max": 358,
      "exits": [
       0
      ]
     },
     "candidate": {
      "n": 6,
-     "median": 366,
-     "min": 355,
-     "max": 375,
+     "median": 359,
+     "min": 356,
+     "max": 371,
      "exits": [
       0
      ]
@@ -244,23 +244,23 @@
    },
    "firstInstall": {
     "n": 6,
-    "median": 449,
-    "min": 446,
-    "max": 457
+    "median": 445,
+    "min": 440,
+    "max": 455
    },
    "registryQuestion": {
     "command": "npm view @ngockhoale/ukit@5.2.83 version",
     "n": 6,
-    "median": 356,
-    "min": 327,
-    "max": 1168
+    "median": 399,
+    "min": 352,
+    "max": 413
    },
    "nativeStep": {
     "copy": {
      "n": 6,
      "median": 1.9,
      "min": 1.6,
-     "max": 3.7,
+     "max": 4,
      "status": [
       "installed"
      ]
@@ -269,14 +269,14 @@
      "n": 6,
      "median": 1.4,
      "min": 1.2,
-     "max": 2.3,
+     "max": 1.9,
      "status": [
       "unchanged"
      ]
     }
    },
    "packageBytes": {
-    "all": 23613872,
+    "all": 23594107,
     "prebuilds": 10842974
    }
   }
@@ -286,15 +286,15 @@
   "node": "v22.22.1",
   "npm": "10.9.4",
   "registry": "https://registry.npmjs.org/",
-  "load": 10.74462890625
+  "load": 10.65234375
  },
- "headCommit": "c5865ef10e0a6fad114c43647b1b093fe5a11c80",
+ "headCommit": "8434dad45203878ac57f325555d66d8f2aa51bca",
  "candidate": {
-  "commit": "c5865ef10e0a6fad114c43647b1b093fe5a11c80",
+  "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
   "version": "5.2.85",
   "exit": 0,
-  "sri": "sha512-wERt24LaDdjost3Sl3wFmqrl+uNh4ZtfYGa7tonxuja9tcOW9xvBZM1y0um8XmR4HYXabNb66AwvVdiP2MVl7w==",
-  "bytes": 9091847
+  "sri": "sha512-FtTyBWkNd877NKOOaaxOj5IZoNxfq4OFkv21THG7tHxsfo2phVuL9vZjvrN44N8gc14TsA6onReldy4UXffygQ==",
+  "bytes": 9083990
  },
- "finishedAt": "2026-12-24T00:05:15.429Z"
+ "finishedAt": "2026-12-24T00:45:42.728Z"
 }

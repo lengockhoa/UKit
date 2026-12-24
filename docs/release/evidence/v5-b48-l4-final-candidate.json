@@ -1,22 +1,22 @@
 {
  "kind": "final candidate: journeys on one package of the frozen commit",
- "commit": "c5865ef10e0a6fad114c43647b1b093fe5a11c80",
+ "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
  "version": "5.2.85",
  "host": "darwin-arm64, one shared machine, other test jobs in parallel",
  "tarball": {
   "command": "git archive <commit> | tar -x; npm pack --ignore-scripts",
-  "sha256": "068e2715b751f2defb249eb3a8a99ddb24cc0a7cf4c28026c1e2a8b902ae7057",
-  "integrity": "sha512-wERt24LaDdjost3Sl3wFmqrl+uNh4ZtfYGa7tonxuja9tcOW9xvBZM1y0um8XmR4HYXabNb66AwvVdiP2MVl7w=="
+  "sha256": "76edbc7ff3ecb0dc5ec5780727354d1ba0ef883e630f0a54ee088e922a7afb1a",
+  "integrity": "sha512-FtTyBWkNd877NKOOaaxOj5IZoNxfq4OFkv21THG7tHxsfo2phVuL9vZjvrN44N8gc14TsA6onReldy4UXffygQ=="
  },
  "journeys": {
   "memory": {
    "command": "node scripts/e2e/v5-b48-memory-journey.mjs --only identity,ownership,precedence,learn,gate,recovery",
    "record": "docs/release/evidence/v5-b48-l4-memory-journey-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:05:16Z",
-   "endedAt": "2026-12-24T00:06:02Z",
-   "loadAtStart": "8.38 12.79 25.65",
-   "loadAtEnd": "8.49 12.29 24.81",
+   "startedAt": "2026-12-24T00:35:09Z",
+   "endedAt": "2026-12-24T00:36:07Z",
+   "loadAtStart": "17.48 23.56 20.70",
+   "loadAtEnd": "11.86 20.90 19.88",
    "scenarios": [
     "identity",
     "ownership",
@@ -30,10 +30,10 @@
    "command": "node scripts/e2e/v5-b48-telemetry-journey.mjs --only trace,compat",
    "record": "docs/release/evidence/v5-b48-l4-telemetry-journey-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:06:02Z",
-   "endedAt": "2026-12-24T00:06:37Z",
-   "loadAtStart": "8.49 12.29 24.81",
-   "loadAtEnd": "7.99 11.75 24.11",
+   "startedAt": "2026-12-24T00:36:07Z",
+   "endedAt": "2026-12-24T00:36:54Z",
+   "loadAtStart": "11.86 20.90 19.88",
+   "loadAtEnd": "13.33 19.72 19.49",
    "scenarios": [
     "trace",
     "compat"
@@ -43,10 +43,10 @@
    "command": "node scripts/e2e/v5-b48-update-journey.mjs --only v4,latest,interrupted,failed,native",
    "record": "docs/release/evidence/v5-b48-l4-update-journey-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:06:37Z",
-   "endedAt": "2026-12-24T00:08:10Z",
-   "loadAtStart": "7.99 11.75 24.11",
-   "loadAtEnd": "9.42 11.58 22.76",
+   "startedAt": "2026-12-24T00:48:16Z",
+   "endedAt": "2026-12-24T00:49:52Z",
+   "loadAtStart": "7.77 11.09 14.71",
+   "loadAtEnd": "8.43 10.45 14.08",
    "scenarios": [
     "v4",
     "latest",
@@ -59,10 +59,10 @@
    "command": "node scripts/e2e/v5-b48-registry-journey.mjs --only state,fresh,native,update,candidate,claims",
    "record": "docs/release/evidence/v5-b48-l4-registry-journey-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:12:48Z",
-   "endedAt": "2026-12-24T00:13:20Z",
-   "loadAtStart": "5.30 8.31 18.21",
-   "loadAtEnd": "5.38 8.02 17.77",
+   "startedAt": "2026-12-24T00:38:43Z",
+   "endedAt": "2026-12-24T00:39:22Z",
+   "loadAtStart": "10.35 16.56 18.26",
+   "loadAtEnd": "8.59 15.33 17.73",
    "scenarios": [
     "state",
     "fresh",
@@ -70,19 +70,14 @@
     "update",
     "candidate",
     "claims"
-   ],
-   "earlierAttempt": {
-    "startedAt": "2026-12-24T00:08:10.786Z",
-    "valid": false,
-    "why": "The file walk of the journey script met a lock file that a background worker of the published 5.2.83 had just removed (ENOENT), so the scenarios fresh and native did not finish. The script now skips a file that is gone; the whole registry journey ran again on the same commit."
-   }
+   ]
   }
  },
  "memoryTests": {
   "command": "npx vitest run --maxWorkers=2 <91 test files of memory, recall, learning and project identity>",
-  "commit": "c5865ef10e0a6fad114c43647b1b093fe5a11c80",
-  "startedAt": "2026-12-24T00:08:40Z",
-  "endedAt": "2026-12-24T00:10:11Z",
+  "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
+  "startedAt": "2026-12-24T00:45:44Z",
+  "endedAt": "2026-12-24T00:47:16Z",
   "files": 91,
   "total": 950,
   "passed": 950,
@@ -180,7 +175,14 @@
    "tests/trace/b48/l4-memory-owner-note.test.js",
    "tests/trace/b48/l4-memory-reaches-model.test.js",
    "tests/uiux/context-memory.test.js"
-  ]
+  ],
+  "earlierAttempt": {
+   "valid": false,
+   "passed": 950,
+   "failed": 0,
+   "exit": 1,
+   "why": "All cases passed, but the cleanup of tests/trace/b48/l4-memory-reaches-model.test.js met a file that a background worker had just written (ENOTEMPTY), so the run ended with exit 1. The cleanup now repeats the removal; the whole set ran again on the same commit."
+  }
  },
  "earlierRecords": {
   "v5-b48-l4-memory-journey.json": "fca48e7a0ffc839beaae9cd690b6f5d4bacf6f71b4195e45211ca9f4e975062c",
@@ -201,8 +203,8 @@
   "record": "docs/release/evidence/v5-b48-l4-memory-live-final.json",
   "command": "sandbox-exec -p <fence> node scripts/e2e/v5-b48-memory-journey.mjs --only live",
   "exit": 0,
-  "startedAt": "2026-12-24T00:10:11.254Z",
-  "finishedAt": "2026-12-24T00:12:14.657Z",
+  "startedAt": "2026-12-24T00:41:34.318Z",
+  "finishedAt": "2026-12-24T00:43:26.689Z",
   "fence": "writes only below the temporary directory of the lane, no signal to a process outside; checked before the start: a write outside and a kill outside were refused",
   "hostTemporaryDirectory": "CLAUDE_CODE_TMPDIR pointed into the fence by a one-line wrapper on PATH; nothing else of the host was changed",
   "earlierAttempt": {
@@ -213,25 +215,17 @@
    "commit": "3b6e0dfeb6326cee17b0ffc898a4ccba9ee2000b"
   },
   "times": "The durations are recorded under load of other jobs and support no claim about time.",
-  "wrongAnswers": [
-   "2:without"
-  ],
-  "finding": {
-   "what": "In the third pair the session without the record answered that the project has no settlement batch, although src/mod3/part27.js states it. The answer is kept as it was; the run was not repeated to replace it.",
-   "mechanism": "Reproduced afterwards in a project built the same way, with /usr/bin/grep: a search of the whole project (grep -rniI \"settle\" . without node_modules, .git and .cache) gives 161 lines and 68083 bytes, of which 157 come from neither the source file nor docs/MEMORY.md but from files UKit installs or writes (.claude, .ukit and others), whose logs repeat the question; the source file comes last. The sessions cut such output with head -50.",
-   "notProven": "The transcript of the failing session was not kept, so the cause in that session is an inference. Whether 5.2.83 does the same was not measured.",
-   "diagnosticRun": "One more run of the same scenario with the files kept: 6 of 6 answers right. It is a diagnosis and not used as evidence."
-  }
+  "wrongAnswers": []
  },
  "timing": {
   "memory": {
    "command": "node scripts/e2e/v5-b48-memory-journey.mjs --only perf",
    "record": "docs/release/evidence/v5-b48-l4-memory-timing-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:03:01Z",
-   "endedAt": "2026-12-24T00:03:52Z",
-   "loadAtStart": "10.31 15.04 28.53",
-   "loadAtEnd": "9.15 13.98 27.37",
+   "startedAt": "2026-12-24T00:43:27Z",
+   "endedAt": "2026-12-24T00:44:25Z",
+   "loadAtStart": "9.73 14.26 16.79",
+   "loadAtEnd": "12.42 14.64 16.78",
    "scenarios": [
     "perf"
    ]
@@ -240,10 +234,10 @@
    "command": "node scripts/e2e/v5-b48-telemetry-journey.mjs --only overhead",
    "record": "docs/release/evidence/v5-b48-l4-telemetry-timing-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:03:52Z",
-   "endedAt": "2026-12-24T00:04:10Z",
-   "loadAtStart": "9.15 13.98 27.37",
-   "loadAtEnd": "9.97 13.82 27.00",
+   "startedAt": "2026-12-24T00:44:25Z",
+   "endedAt": "2026-12-24T00:44:43Z",
+   "loadAtStart": "12.42 14.64 16.78",
+   "loadAtEnd": "11.74 14.37 16.64",
    "scenarios": [
     "overhead"
    ]
@@ -252,10 +246,10 @@
    "command": "node scripts/e2e/v5-b48-update-journey.mjs --only timing",
    "record": "docs/release/evidence/v5-b48-l4-update-timing-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:04:10Z",
-   "endedAt": "2026-12-24T00:04:39Z",
-   "loadAtStart": "9.97 13.82 27.00",
-   "loadAtEnd": "10.74 13.68 26.49",
+   "startedAt": "2026-12-24T00:47:51Z",
+   "endedAt": "2026-12-24T00:48:16Z",
+   "loadAtStart": "7.84 11.40 14.92",
+   "loadAtEnd": "7.77 11.09 14.71",
    "scenarios": [
     "timing"
    ]
@@ -264,10 +258,10 @@
    "command": "node scripts/e2e/v5-b48-registry-journey.mjs --only fresh,candidate,cost",
    "record": "docs/release/evidence/v5-b48-l4-registry-timing-final.json",
    "exit": 0,
-   "startedAt": "2026-12-24T00:04:39Z",
-   "endedAt": "2026-12-24T00:05:16Z",
-   "loadAtStart": "10.74 13.68 26.49",
-   "loadAtEnd": "8.38 12.79 25.65",
+   "startedAt": "2026-12-24T00:45:07Z",
+   "endedAt": "2026-12-24T00:45:43Z",
+   "loadAtStart": "10.65 13.93 16.42",
+   "loadAtEnd": "7.63 12.80 15.91",
    "scenarios": [
     "fresh",
     "candidate",
@@ -280,217 +274,222 @@
   "memorySearchCpuMs": {
    "200": {
     "cold": [
-     180,
-     180,
-     200
+     190,
+     190,
+     230
     ],
     "previousCold": [
-     169.99999999999997,
-     169.99999999999997,
-     180
+     180,
+     190,
+     230
     ],
     "warm": [
-     160,
-     160,
-     169.99999999999997
+     169.99999999999997,
+     169.99999999999997,
+     210
     ],
     "previousWarm": [
-     150,
      160,
-     160
+     169.99999999999997,
+     210.00000000000003
     ]
    },
    "2000": {
     "cold": [
-     270,
-     290,
-     330
+     280,
+     300,
+     320
     ],
     "previousCold": [
-     279.99999999999994,
-     300,
-     330
+     290,
+     290,
+     360
     ],
     "warm": [
      240,
-     250,
-     270
+     260,
+     290
     ],
     "previousWarm": [
-     220,
-     240,
-     260
+     230,
+     240.00000000000003,
+     280
     ]
    },
    "10000": {
     "cold": [
      600.0000000000001,
-     620.0000000000001,
-     750
+     630,
+     669.9999999999999
     ],
     "previousCold": [
-     690,
      700,
-     789.9999999999999
+     710,
+     830
     ],
     "warm": [
-     490,
+     500,
      510,
-     660
+     530
     ],
     "previousWarm": [
-     490,
-     490,
-     559.9999999999999
+     480,
+     500,
+     540
     ]
    }
   },
   "memorySearchPeakMb": {
    "200": {
     "cold": [
-     95.828125,
-     96.921875,
-     98.46875
+     96.953125,
+     97.6875,
+     100.609375
     ],
     "previousCold": [
-     94.96875,
-     95.859375,
-     99.609375
+     94.21875,
+     96.953125,
+     101.4375
     ],
     "warm": [
-     89.34375,
-     90.46875,
-     91.5625
+     89.953125,
+     91.578125,
+     94.3125
     ],
     "previousWarm": [
-     85.625,
-     86.359375,
-     88.796875
+     86.515625,
+     88.421875,
+     89.953125
     ]
    },
    "2000": {
     "cold": [
-     113.328125,
-     115.96875,
-     118.21875
+     114.609375,
+     116.5625,
+     118.703125
     ],
     "previousCold": [
-     132.453125,
-     133.0625,
-     135.96875
+     132.5625,
+     133.875,
+     139.75
     ],
     "warm": [
-     110.890625,
-     112.09375,
-     113.921875
+     110.984375,
+     113.03125,
+     114.609375
     ],
     "previousWarm": [
-     109.0625,
-     110.484375,
-     112.296875
+     109.609375,
+     110.765625,
+     111.921875
     ]
    },
    "10000": {
     "cold": [
-     150.328125,
-     152.03125,
-     159.8125
+     151.390625,
+     153.375,
+     155.84375
     ],
     "previousCold": [
-     229.484375,
-     231.03125,
-     232.359375
+     229.796875,
+     230.921875,
+     237.171875
     ],
     "warm": [
-     138.734375,
+     139.03125,
      140.40625,
-     145.46875
+     141.90625
     ],
     "previousWarm": [
-     165.625,
-     166.578125,
-     168.90625
+     165.609375,
+     165.96875,
+     167.671875
     ]
    }
   },
   "hookDeliveryMs": {
    "on": [
-    85.4,
-    89.8,
-    92.9
+    87.5,
+    88.7,
+    92.7
    ],
    "off": [
-    82.9,
-    89.6,
-    92.4
+    87.4,
+    89.4,
+    103.8
    ],
    "previous": [
-    81.4,
-    86.7,
-    88.8
+    82.8,
+    85.5,
+    86.5
    ]
   },
   "updateMs": {
    "baseline": [
-    1549,
-    1614,
-    1676
+    1373,
+    1531,
+    1601
    ],
    "candidate": [
-    1709,
-    1751,
-    2274
+    1497,
+    1636,
+    1650
    ]
   },
   "registryMs": {
    "reconcile": {
     "published": [
-     839,
-     910,
-     945
+     864,
+     877,
+     909
     ],
     "candidate": [
-     503,
-     516,
-     635
+     495,
+     550,
+     576
     ]
    },
    "closeCheck": {
     "published": [
      160,
-     168,
-     169
+     162,
+     174
     ],
     "candidate": [
      160,
-     164,
-     169
+     165,
+     170
     ]
    },
    "showPlan": {
     "published": [
-     123,
-     127,
+     122,
+     126,
      128
     ],
     "candidate": [
      127,
-     130,
-     131
+     129,
+     129
     ]
    },
    "repeatedInstall": {
     "published": [
-     342,
-     347,
-     361
+     339,
+     344,
+     358
     ],
     "candidate": [
-     355,
-     366,
-     375
+     356,
+     359,
+     371
     ]
    }
+  },
+  "hookDeliveryAgainstPrevious": {
+   "verdict": "slower",
+   "medianDifferenceMs": 3.2,
+   "note": "Recording on and off do not differ, so a difference to 5.2.83 is not the cost of recording; its cause was not isolated. Ten samples per side."
   }
  },
  "earlierCandidates": [
@@ -498,6 +497,17 @@
    "commit": "3b6e0dfeb6326cee17b0ffc898a4ccba9ee2000b",
    "tarballSha256": "60e2b66282c7ba312d5ec23e9b14412f43aad6308ca81d8e766a0784379517aa",
    "why": "The freeze moved to a later commit; its records are in the git history of these files."
+  },
+  {
+   "commit": "c5865ef10e0a6fad114c43647b1b093fe5a11c80",
+   "tarballSha256": "068e2715b751f2defb249eb3a8a99ddb24cc0a7cf4c28026c1e2a8b902ae7057",
+   "why": "The freeze moved to a later commit; its records are in the git history of these files.",
+   "liveFinding": {
+    "what": "In the third pair the session without the record answered that the project has no settlement batch, although src/mod3/part27.js states it. The answer is kept as it was; the run was not repeated to replace it.",
+    "mechanism": "Reproduced afterwards in a project built the same way, with /usr/bin/grep: a search of the whole project (grep -rniI \"settle\" . without node_modules, .git and .cache) gives 161 lines and 68083 bytes, of which 157 come from neither the source file nor docs/MEMORY.md but from files UKit installs or writes (.claude, .ukit and others), whose logs repeat the question; the source file comes last. The sessions cut such output with head -50.",
+    "notProven": "The transcript of the failing session was not kept, so the cause in that session is an inference. Whether 5.2.83 does the same was not measured.",
+    "diagnosticRun": "One more run of the same scenario with the files kept: 6 of 6 answers right. It is a diagnosis and not used as evidence."
+   }
   }
  ]
 }

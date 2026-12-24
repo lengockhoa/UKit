@@ -1,6 +1,6 @@
 {
  "kind": "ukit-v5-b48-memory-journey",
- "startedAt": "2026-12-24T00:03:01.083Z",
+ "startedAt": "2026-12-24T00:43:27.426Z",
  "scenarios": {
   "perf": {
    "workload": "ukit memory search \"why does the ledger service round currency rates\", whole process, 7 interleaved runs per mode; CPU user+sys ms and peak RSS MB from /usr/bin/time -l",
@@ -14,121 +14,121 @@
       "off": {
        "cpu": {
         "n": 7,
-        "median": 180,
+        "median": 190,
         "min": 180,
         "max": 200
        },
        "wall": {
         "n": 7,
-        "median": 150,
+        "median": 160,
         "min": 150,
-        "max": 160
+        "max": 170
        },
        "rss": {
         "n": 7,
-        "median": 95.953125,
-        "min": 94.703125,
-        "max": 97.734375
+        "median": 96.796875,
+        "min": 96.15625,
+        "max": 97.796875
        }
       },
       "cold": {
        "cpu": {
         "n": 7,
-        "median": 180,
-        "min": 180,
-        "max": 200
+        "median": 190,
+        "min": 190,
+        "max": 230
        },
        "wall": {
         "n": 7,
-        "median": 150,
+        "median": 160,
         "min": 150,
-        "max": 160
+        "max": 390
        },
        "rss": {
         "n": 7,
-        "median": 96.921875,
-        "min": 95.828125,
-        "max": 98.46875
+        "median": 97.6875,
+        "min": 96.953125,
+        "max": 100.609375
        }
       },
       "warm": {
        "cpu": {
         "n": 7,
-        "median": 160,
-        "min": 160,
-        "max": 169.99999999999997
+        "median": 169.99999999999997,
+        "min": 169.99999999999997,
+        "max": 210
        },
        "wall": {
         "n": 7,
-        "median": 150,
-        "min": 140,
-        "max": 150
+        "median": 160,
+        "min": 150,
+        "max": 300
        },
        "rss": {
         "n": 7,
-        "median": 90.46875,
-        "min": 89.34375,
-        "max": 91.5625
+        "median": 91.578125,
+        "min": 89.953125,
+        "max": 94.3125
        }
       },
       "changed": {
        "cpu": {
         "n": 7,
-        "median": 169.99999999999997,
-        "min": 160,
-        "max": 190
+        "median": 190,
+        "min": 180,
+        "max": 210
        },
        "wall": {
         "n": 7,
-        "median": 150,
+        "median": 160,
         "min": 150,
-        "max": 190
+        "max": 310
        },
        "rss": {
         "n": 7,
-        "median": 92.0625,
-        "min": 89.40625,
-        "max": 92.390625
+        "median": 93.890625,
+        "min": 91.34375,
+        "max": 95
        }
       },
       "previousCold": {
        "cpu": {
         "n": 7,
-        "median": 169.99999999999997,
-        "min": 169.99999999999997,
-        "max": 180
+        "median": 190,
+        "min": 180,
+        "max": 230
        },
        "wall": {
         "n": 7,
-        "median": 150,
+        "median": 160,
         "min": 150,
-        "max": 160
+        "max": 320
        },
        "rss": {
         "n": 7,
-        "median": 95.859375,
-        "min": 94.96875,
-        "max": 99.609375
+        "median": 96.953125,
+        "min": 94.21875,
+        "max": 101.4375
        }
       },
       "previousWarm": {
        "cpu": {
         "n": 7,
-        "median": 160,
-        "min": 150,
-        "max": 160
+        "median": 169.99999999999997,
+        "min": 160,
+        "max": 210.00000000000003
        },
        "wall": {
         "n": 7,
-        "median": 140,
+        "median": 150,
         "min": 140,
-        "max": 150
+        "max": 360
        },
        "rss": {
         "n": 7,
-        "median": 86.359375,
-        "min": 85.625,
-        "max": 88.796875
+        "median": 88.421875,
+        "min": 86.515625,
+        "max": 89.953125
        }
       }
      },
@@ -139,37 +139,37 @@
       {
        "status": "ok",
        "reason": null,
-       "ms": 16.699584
+       "ms": 20.213041
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 15.34975
+       "ms": 15.95575
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 18.384334
+       "ms": 18.429875
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 16.774792
+       "ms": 14.887542
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 15.7255
+       "ms": 17.642667
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 17.752666
+       "ms": 14.031042
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 16.912583
+       "ms": 24.661
       }
      ],
      "afterEdit": [
@@ -215,12 +215,12 @@
       "store": 151465
      },
      "profile": {
-      "identity": 0.585792,
-      "readStore": 0.25225,
-      "loadIndex": 0.273791,
-      "searchWithIndex": 27.073792,
-      "searchBuildingIndex": 23.269667,
-      "searchAgain": 18.112042,
+      "identity": 0.739416,
+      "readStore": 0.240917,
+      "loadIndex": 0.297208,
+      "searchWithIndex": 30.819834,
+      "searchBuildingIndex": 25.101875,
+      "searchAgain": 18.013459,
       "sameHits": true,
       "hits": 0
      },
@@ -228,7 +228,7 @@
       "command": "ukit memory search \"the of\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 150,
+      "ms": 154,
       "out": "[UKit] No memory matches found.\n"
      },
      "brokenIndex": {
@@ -249,121 +249,121 @@
       "off": {
        "cpu": {
         "n": 7,
-        "median": 270,
-        "min": 260,
-        "max": 310
-       },
-       "wall": {
-        "n": 7,
-        "median": 230,
-        "min": 210,
-        "max": 260
-       },
-       "rss": {
-        "n": 7,
-        "median": 114.921875,
-        "min": 114.390625,
-        "max": 118.265625
-       }
-      },
-      "cold": {
-       "cpu": {
-        "n": 7,
         "median": 290,
         "min": 270,
         "max": 330
        },
        "wall": {
         "n": 7,
-        "median": 230,
+        "median": 240,
         "min": 220,
-        "max": 270
+        "max": 410
        },
        "rss": {
         "n": 7,
-        "median": 115.96875,
-        "min": 113.328125,
-        "max": 118.21875
+        "median": 115.734375,
+        "min": 114.453125,
+        "max": 118.546875
+       }
+      },
+      "cold": {
+       "cpu": {
+        "n": 7,
+        "median": 300,
+        "min": 280,
+        "max": 320
+       },
+       "wall": {
+        "n": 7,
+        "median": 240,
+        "min": 230,
+        "max": 430
+       },
+       "rss": {
+        "n": 7,
+        "median": 116.5625,
+        "min": 114.609375,
+        "max": 118.703125
        }
       },
       "warm": {
        "cpu": {
         "n": 7,
-        "median": 250,
+        "median": 260,
         "min": 240,
-        "max": 270
+        "max": 290
        },
        "wall": {
         "n": 7,
         "median": 210,
-        "min": 200,
-        "max": 230
+        "min": 210,
+        "max": 460
        },
        "rss": {
         "n": 7,
-        "median": 112.09375,
-        "min": 110.890625,
-        "max": 113.921875
+        "median": 113.03125,
+        "min": 110.984375,
+        "max": 114.609375
        }
       },
       "changed": {
        "cpu": {
         "n": 7,
         "median": 260,
-        "min": 230,
+        "min": 240,
         "max": 290
        },
        "wall": {
         "n": 7,
-        "median": 210,
+        "median": 220,
         "min": 200,
-        "max": 240
+        "max": 330
        },
        "rss": {
         "n": 7,
-        "median": 112.5,
-        "min": 110.96875,
-        "max": 115.296875
+        "median": 113.984375,
+        "min": 111.25,
+        "max": 115.1875
        }
       },
       "previousCold": {
        "cpu": {
         "n": 7,
-        "median": 300,
-        "min": 279.99999999999994,
-        "max": 330
+        "median": 290,
+        "min": 290,
+        "max": 360
        },
        "wall": {
         "n": 7,
         "median": 240,
         "min": 230,
-        "max": 270
+        "max": 460
        },
        "rss": {
         "n": 7,
-        "median": 133.0625,
-        "min": 132.453125,
-        "max": 135.96875
+        "median": 133.875,
+        "min": 132.5625,
+        "max": 139.75
        }
       },
       "previousWarm": {
        "cpu": {
         "n": 7,
-        "median": 240,
-        "min": 220,
-        "max": 260
+        "median": 240.00000000000003,
+        "min": 230,
+        "max": 280
        },
        "wall": {
         "n": 7,
         "median": 210,
-        "min": 190,
-        "max": 220
+        "min": 200,
+        "max": 440
        },
        "rss": {
         "n": 7,
-        "median": 110.484375,
-        "min": 109.0625,
-        "max": 112.296875
+        "median": 110.765625,
+        "min": 109.609375,
+        "max": 111.921875
        }
       }
      },
@@ -374,37 +374,37 @@
       {
        "status": "ok",
        "reason": null,
-       "ms": 23.224208
+       "ms": 44.16925
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 24.353167
+       "ms": 25.309334
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 24.737875
+       "ms": 28.366125
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 26.94375
+       "ms": 24.703041
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 33.302875
+       "ms": 28.746209
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 25.637708
+       "ms": 27.952709
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 25.160875
+       "ms": 26.735416
       }
      ],
      "afterEdit": [
@@ -450,12 +450,12 @@
       "store": 1517756
      },
      "profile": {
-      "identity": 0.656167,
-      "readStore": 2.085208,
-      "loadIndex": 1.355958,
-      "searchWithIndex": 85.537875,
-      "searchBuildingIndex": 89.091833,
-      "searchAgain": 57.492459,
+      "identity": 1.18025,
+      "readStore": 2.051709,
+      "loadIndex": 1.401917,
+      "searchWithIndex": 87.032958,
+      "searchBuildingIndex": 103.148,
+      "searchAgain": 66.804333,
       "sameHits": true,
       "hits": 3
      },
@@ -463,7 +463,7 @@
       "command": "ukit memory search \"the of\"",
       "mode": "live-cli",
       "exit": 0,
-      "ms": 232,
+      "ms": 442,
       "out": "[UKit] No memory matches found.\n"
      },
      "brokenIndex": {
@@ -484,121 +484,121 @@
       "off": {
        "cpu": {
         "n": 7,
-        "median": 560,
-        "min": 560,
-        "max": 760
+        "median": 600,
+        "min": 550,
+        "max": 640
        },
        "wall": {
         "n": 7,
-        "median": 450,
+        "median": 490,
         "min": 440,
-        "max": 560
+        "max": 690
        },
        "rss": {
         "n": 7,
-        "median": 146.59375,
-        "min": 146,
-        "max": 153.140625
+        "median": 146.84375,
+        "min": 146.203125,
+        "max": 150.609375
        }
       },
       "cold": {
        "cpu": {
         "n": 7,
-        "median": 620.0000000000001,
+        "median": 630,
         "min": 600.0000000000001,
-        "max": 750
+        "max": 669.9999999999999
        },
        "wall": {
         "n": 7,
-        "median": 490,
-        "min": 480,
-        "max": 690
+        "median": 500,
+        "min": 470,
+        "max": 670
        },
        "rss": {
         "n": 7,
-        "median": 152.03125,
-        "min": 150.328125,
-        "max": 159.8125
+        "median": 153.375,
+        "min": 151.390625,
+        "max": 155.84375
        }
       },
       "warm": {
        "cpu": {
         "n": 7,
         "median": 510,
-        "min": 490,
-        "max": 660
+        "min": 500,
+        "max": 530
        },
        "wall": {
         "n": 7,
         "median": 400,
         "min": 390,
-        "max": 530
+        "max": 580
        },
        "rss": {
         "n": 7,
         "median": 140.40625,
-        "min": 138.734375,
-        "max": 145.46875
+        "min": 139.03125,
+        "max": 141.90625
        }
       },
       "changed": {
        "cpu": {
         "n": 7,
-        "median": 490,
+        "median": 500,
         "min": 490,
-        "max": 500
+        "max": 520
        },
        "wall": {
         "n": 7,
-        "median": 380,
+        "median": 390,
         "min": 380,
-        "max": 390
+        "max": 410
        },
        "rss": {
         "n": 7,
-        "median": 146.6875,
-        "min": 144.859375,
-        "max": 147.59375
+        "median": 147.296875,
+        "min": 146.109375,
+        "max": 148.28125
        }
       },
       "previousCold": {
        "cpu": {
         "n": 7,
-        "median": 700,
-        "min": 690,
-        "max": 789.9999999999999
+        "median": 710,
+        "min": 700,
+        "max": 830
        },
        "wall": {
         "n": 7,
-        "median": 520,
+        "median": 530,
         "min": 520,
-        "max": 550
+        "max": 700
        },
        "rss": {
         "n": 7,
-        "median": 231.03125,
-        "min": 229.484375,
-        "max": 232.359375
+        "median": 230.921875,
+        "min": 229.796875,
+        "max": 237.171875
        }
       },
       "previousWarm": {
        "cpu": {
         "n": 7,
-        "median": 490,
-        "min": 490,
-        "max": 559.9999999999999
+        "median": 500,
+        "min": 480,
+        "max": 540
        },
        "wall": {
         "n": 7,
         "median": 370,
         "min": 360,
-        "max": 480
+        "max": 560
        },
        "rss": {
         "n": 7,
-        "median": 166.578125,
-        "min": 165.625,
-        "max": 168.90625
+        "median": 165.96875,
+        "min": 165.609375,
+        "max": 167.671875
        }
       }
      },
@@ -609,37 +609,37 @@
       {
        "status": "ok",
        "reason": null,
-       "ms": 76.338292
+       "ms": 69.599958
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 69.669875
+       "ms": 70.154875
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 67.105041
+       "ms": 66.634791
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 66.4845
+       "ms": 71.788042
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 69.260792
+       "ms": 71.815667
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 74.295625
+       "ms": 67.048125
       },
       {
        "status": "ok",
        "reason": null,
-       "ms": 67.164958
+       "ms": 66.114833
       }
      ],
      "afterEdit": [
@@ -685,12 +685,12 @@
       "store": 7594363
      },
      "profile": {
-      "identity": 0.596958,
-      "readStore": 10.869333,
-      "loadIndex": 6.871666,
-      "searchWithIndex": 270.392917,
-      "searchBuildingIndex": 333.017458,
-      "searchAgain": 240.103042,
+      "identity": 0.6125,
+      "readStore": 13.031375,
+      "loadIndex": 5.981209,
+      "searchWithIndex": 268.412542,
+      "searchBuildingIndex": 340.009084,
+      "searchAgain": 232.114625,
       "sameHits": true,
       "hits": 5
      },
@@ -721,18 +721,18 @@
  ],
  "candidate": {
   "version": "5.2.85",
-  "commit": "c5865ef10e0a6fad114c43647b1b093fe5a11c80",
-  "integrity": "sha512-wERt24LaDdjost3Sl3wFmqrl+uNh4ZtfYGa7tonxuja9tcOW9xvBZM1y0um8XmR4HYXabNb66AwvVdiP2MVl7w==",
-  "files": 940,
+  "commit": "8434dad45203878ac57f325555d66d8f2aa51bca",
+  "integrity": "sha512-FtTyBWkNd877NKOOaaxOj5IZoNxfq4OFkv21THG7tHxsfo2phVuL9vZjvrN44N8gc14TsA6onReldy4UXffygQ==",
+  "files": 939,
   "installedVersion": "5.2.85"
  },
  "host": {
   "os": "Darwin 24.2.0 arm64",
   "node": "v22.22.1",
   "load": [
-   10,
-   15,
-   28
+   16,
+   16,
+   17
   ],
   "cpus": 10
  },
@@ -746,5 +746,5 @@
   "hosts": "Claude Code; Codex and omp sessions are not part of this run",
   "identity": "a move is a rename on one volume; a move across volumes gets a new inode and is recognised only while no recorded root is left on disk"
  },
- "finishedAt": "2026-12-24T00:03:51.763Z"
+ "finishedAt": "2026-12-24T00:44:24.380Z"
 }

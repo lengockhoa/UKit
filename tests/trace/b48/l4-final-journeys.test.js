@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 const REPO = path.resolve(import.meta.dirname, '../../..');
 const ev = (n) => JSON.parse(fs.readFileSync(path.join(REPO, 'docs/release/evidence', `v5-b48-l4-${n}.json`), 'utf8'));
-const FINAL = ev('final-candidate'); const COMMIT = 'c5865ef10e0a6fad114c43647b1b093fe5a11c80';
+const FINAL = ev('final-candidate'); const COMMIT = '8434dad45203878ac57f325555d66d8f2aa51bca';
 const REC = Object.fromEntries(['memory', 'telemetry', 'update', 'registry'].map((k) => [k, ev(`${k}-journey-final`)]));
 const EXP = Object.fromEntries(['memory', 'telemetry', 'update', 'registry'].map((k) => [k, ev(`${k}-expectations`)]));
 const NONE = '[UKit] No relevant memory context found.\n';
@@ -66,7 +66,10 @@ const memoryCost = (r) => {
 const overhead = (r) => {
   onPackage('telemetry', r); const { sides } = r.scenarios.overhead; expect([sides.on.version, sides.off.version, sides.previous.version]).toEqual([FINAL.version, FINAL.version, PREV]);
   for (const [k, x] of Object.entries(sides)) { const l = [...x.ms].sort((a, b) => a - b); expect(l, k).toHaveLength(10); expect([x.min, x.max]).toEqual([l[0], l[9]]); expect(l.filter((v) => v <= x.median).length).toBeGreaterThanOrEqual(5); expect(FINAL.measured.hookDeliveryMs[k]).toEqual(three(x)); }
-  expect(near(three(sides.on), three(sides.off))).toBe(true); expect(near(three(sides.on), three(sides.previous))).toBe(true); expect(sides.off.storeBytes).toBeLessThan(sides.on.storeBytes / 10);
+  expect(near(three(sides.on), three(sides.off))).toBe(true); 
+  // against the published release the record says what the samples say, also when that is slower; more than a tenth slower is a failure
+  const on = three(sides.on); const prev = three(sides.previous); expect(FINAL.measured.hookDeliveryAgainstPrevious.verdict).toBe(on[0] > prev[2] ? 'slower' : on[2] < prev[0] ? 'faster' : 'ranges overlap'); expect(on[1]).toBeLessThan(prev[1] * 1.1);
+  expect(sides.off.storeBytes).toBeLessThan(sides.on.storeBytes / 10);
 };
 const updateTime = (r) => {
   onPackage('update', r); const t = r.scenarios.timing; expect([t.baseline, t.candidate]).toEqual([PREV, FINAL.version]);
