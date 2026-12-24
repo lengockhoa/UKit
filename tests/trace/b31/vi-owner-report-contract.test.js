@@ -61,7 +61,10 @@ describe('lane vi — owner-report-from-proof closes its rows by rendering from 
     expect(ann).toBeTruthy();
     const linked = [...ann.matchAll(/^- (V5-\d\d) (A\d{2}) → hàng ma trận chấp nhận ref:docs\/release\/v5-acceptance-matrix\.md#L(\d+)$/gm)];
     const open = [...ann.matchAll(/^- (V5-\d\d) (A\d{2}) — chưa có bằng chứng trong ma trận chấp nhận; điều kiện mở giữ trong gap ledger của dòng (\d+)$/gm)];
-    expect(linked.length + open.length, 'every token resolved one way').toBeGreaterThan(0);
+    // the codes the open checklist rows still name; the list shrinks to nothing as those rows close
+    const named = WORKSTREAMS.flatMap((w) => [...new Set(ledger(w).requirements.filter((r) => Number(r.id) >= 470 && Number(r.id) <= 500)
+      .flatMap((r) => String(r.gap ?? '').match(/\bA\d{2}\b/g) ?? []))].map((token) => `${w} ${token}`)).sort();
+    expect([...linked, ...open].map(([, w, token]) => `${w} ${token}`).sort(), 'every token resolved one way').toEqual(named);
     const matrix = fs.readFileSync(path.join(ROOT, MATRIX), 'utf8').split('\n');
     for (const [, w, token, lineNo] of linked) {
       expect(matrix[Number(lineNo) - 1], `${w} ${token} matrix row`).toContain(token);
@@ -70,7 +73,6 @@ describe('lane vi — owner-report-from-proof closes its rows by rendering from 
       const req = ledger(w).requirements.find((r) => r.id === rowId);
       expect(String(req?.gap ?? ''), `${w} ${token} gap holds the condition`).toContain(token);
     }
-    expect(linked.length, 'at least one real matrix link').toBeGreaterThan(0);
     // every rendered token is a well-formed A-NN reference (the honest-open branch renders
     // whenever a gap token has no matrix row — never an invented link)
     for (const m of ann.matchAll(/^- V5-\d\d (A\d{2}) /gm)) expect(m[1]).toMatch(/^A\d{2}$/);

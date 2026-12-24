@@ -4,6 +4,8 @@
 # Dispatch:  gh workflow run registry-consumer.yml --ref main [-f from=<version>]
 #            gh workflow run registry-consumer.yml --ref <branch> -f mode=candidate   (before publishing: the checked-out tree is
 #            packed, installed by npm into an isolated prefix and driven through its installed files on every supported platform)
+#            gh workflow run registry-consumer.yml --ref <branch> -f mode=packed -f package=<tag> [-f from=<version>]   (a release that
+#            is on GitHub but not on npm yet: the tag is packed once, and every platform updates to and first installs that file)
 #            gh workflow run registry-consumer.yml --ref <branch> -f mode=bench       (measurements of the verification engine that
 #            need another machine: a first start, large projects, several projects at once, a restarted system)
 name: registry-consumer
@@ -16,10 +18,14 @@ on:
         required: false
         default: ''
       mode:
-        description: 'registry = the published package; candidate = the package of this branch; bench = measurements'
+        description: 'registry = the published package; candidate = the package of this branch; packed = the package of a tag; bench = measurements'
         type: choice
-        options: [registry, candidate, bench]
+        options: [registry, candidate, packed, bench]
         default: registry
+      package:
+        description: 'mode packed: the tag whose package is tested'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -61,6 +67,77 @@ jobs:
       # A first-time user on this machine; also compares the installed native program with the one the package promises.
       - name: Registry first install
         run: node scripts/e2e/registry-consumer.mjs --fresh --layout=${{ matrix.layout }} --out=registry-fresh-${{ matrix.os }}-${{ matrix.layout }}.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: registry-consumer-${{ matrix.os }}-${{ matrix.layout }}
+          path: registry-*-${{ matrix.os }}-${{ matrix.layout }}.json
+          if-no-files-found: ignore
+
+  pack:
+    if: inputs.mode == 'packed'
+    name: pack the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.package }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Pack
+        run: |
+          mkdir out
+          npm pack --ignore-scripts --json --pack-destination out > pack.json
+          node -e 'const [p] = JSON.parse(require("fs").readFileSync("pack.json", "utf8")); console.log(JSON.stringify({ commit: process.argv[1], version: p.version, integrity: p.integrity, files: p.files.length }))' "$(git rev-parse HEAD)" | tee out/pack.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packed-file
+          path: out/
+
+  # The same steps as `consumer`, with one difference: @ngockhoale/ukit is answered by a registry on this machine.
+  packed:
+    if: inputs.mode == 'packed'
+    needs: pack
+    name: packed consumer ${{ matrix.os }} (${{ matrix.layout }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-11-arm, ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+        layout: [simple, spaced]
+    defaults:
+      run:
+        shell: bash
+    env:
+      FROM: ${{ inputs.from }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies of the harness
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: packed-file
+          path: packed
+
+      - name: Update from the published predecessor
+        run: node scripts/e2e/packed-registry.mjs --package="$(ls packed/*.tgz)" -- node scripts/e2e/registry-consumer.mjs ${FROM:+--from=$FROM} --layout=${{ matrix.layout }} --out=registry-consumer-${{ matrix.os }}-${{ matrix.layout }}.json
+
+      - name: First install
+        if: always()
+        run: node scripts/e2e/packed-registry.mjs --package="$(ls packed/*.tgz)" -- node scripts/e2e/registry-consumer.mjs --fresh --layout=${{ matrix.layout }} --out=registry-fresh-${{ matrix.os }}-${{ matrix.layout }}.json
 
       - uses: actions/upload-artifact@v4
         if: always()

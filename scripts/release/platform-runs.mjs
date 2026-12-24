@@ -40,7 +40,7 @@ export function platformRecord(runs) {
       for (const doc of run.files[m] ?? []) {
         if (doc.kind === 'uve-platform-run') Object.assign(at, { platform: doc.platform, os: doc.os, node: doc.node, package: doc.package, steps: Object.keys(doc.steps) });
         // The published package: updated from an older version, or installed for the first time.
-        else if (Array.isArray(doc.checks) && doc.layout) (at.registry ??= {})[`${doc.mode ?? 'update'}-${doc.layout}`] = { platform: doc.platform, from: doc.from ?? null, version: doc.latest ?? doc.version ?? null, ok: doc.ok, passed: doc.checks.filter((c) => c.ok).map((c) => c.name), failed: doc.checks.filter((c) => !c.ok).map((c) => c.name) };
+        else if (Array.isArray(doc.checks) && doc.layout) (at.registry ??= {})[`${doc.mode ?? 'update'}-${doc.layout}`] = { platform: doc.platform, from: doc.from ?? null, version: doc.latest ?? doc.version ?? null, ...(doc.registry ? { registry: doc.registry.startsWith('http://127.0.0.1:') ? 'local' : doc.registry, integrity: doc.integrity, rustOnPath: doc.rustOnPath } : {}), ok: doc.ok, passed: doc.checks.filter((c) => c.ok).map((c) => c.name), failed: doc.checks.filter((c) => !c.ok).map((c) => c.name) };
         else if (Array.isArray(doc.testResults)) Object.assign(at.tests, testsOf(doc));
       }
     }

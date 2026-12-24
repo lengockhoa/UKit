@@ -10,6 +10,9 @@
 // --layout=simple (default) uses plain ASCII dirs; --layout=spaced puts HOME, the npm prefix and the project under a
 // path with spaces and Vietnamese diacritics (the path shape Windows update reports involved).
 //
+// --registry=<url> asks another registry for this one package (packed-registry.mjs: a package that is not published yet).
+// The record then names that address as `registry`; without the option it says the public registry.
+//
 // Isolated HOME/USERPROFILE, npm prefix and cache: nothing touches the real ~/.ukit, ~/.claude or global npm.
 // Network: npm registry reads only, done by the npm CLI child processes (this script opens no socket).
 // Used by .github/workflows/registry-consumer.yml (manual only) to cover Windows consumers.
@@ -34,6 +37,8 @@ export function redactEvidence(text) {
     .replace(/\/home\/(?!<user>|runner\b)[^/\s"\\]+/g, '/home/<user>');
 }
 const TIMEOUT = 600000;
+/** Whether this machine could compile the native program instead of using the shipped one. */
+const rustOnPath = () => ['cargo', 'rustc'].some((c) => spawnSync(c, ['--version'], { timeout: 60000 }).status === 0);
 
 function npm(args, opts) {
   const inv = npmInvocation(args, { env: opts.env });
@@ -74,7 +79,7 @@ function projectVersion(proj) {
 const LAYOUTS = { simple: ['home', 'prefix', 'project'], spaced: ['Người dùng UKit/home dir', 'Người dùng UKit/npm prefix', 'Dự án thử/my project'] };
 const USER_MODEL = 'owner-custom-model-regcons';
 
-export function runRegistryConsumer({ from = null, log = console.log, keep = false, layout = 'simple' } = {}) {
+export function runRegistryConsumer({ from = null, log = console.log, keep = false, layout = 'simple', registry = null } = {}) {
   if (!LAYOUTS[layout]) throw new Error(`unknown layout ${layout} (simple|spaced)`);
   const checks = [];
   const check = (name, ok, detail = '') => { checks.push({ name, ok: !!ok, detail }); log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` -- ${detail}` : ''}`); };
@@ -87,24 +92,25 @@ export function runRegistryConsumer({ from = null, log = console.log, keep = fal
   const realBefore = snapshotReal();
   const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), npm_config_prefix: prefix, npm_config_cache: cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false' };
   for (const k of Object.keys(env)) if (/^npm_config_.*registry$/i.test(k)) delete env[k]; // public registry only
+  if (registry) env['npm_config_@ngockhoale:registry'] = registry;
   const binDir = process.platform === 'win32' ? prefix : path.join(prefix, 'bin');
   const sub = { cwd: proj, env: { ...env, PATH: `${binDir}${path.delimiter}${process.env.PATH}` } };
   const ukit = path.join(globalRootOf(prefix), PKG, 'bin', 'ukit');
   const installedVersion = () => readJson(path.join(globalRootOf(prefix), PKG, 'package.json'))?.version;
-  const result = { ok: false, checks, platform: `${process.platform}-${process.arch}`, os: `${os.type()} ${os.release()}`, node: process.version, layout, projectDir: proj, from: null, latest: null };
+  const result = { ok: false, checks, platform: `${process.platform}-${process.arch}`, os: `${os.type()} ${os.release()}`, node: process.version, layout, projectDir: proj, registry: registry ?? 'public', rustOnPath: rustOnPath(), from: null, latest: null, integrity: null };
   const statusModel = () => { const r = node([ukit, 'status'], sub); return (/^\s*(?:Router model|Model):\s+(\S+)/m.exec(r.out) || [])[1] ?? `status exit ${r.status}: ${r.out.slice(-200)}`; };
   try {
-    const view = npm(['view', PKG, 'dist-tags.latest', 'versions', '--json'], { env });
+    const view = npm(['view', PKG, 'dist-tags.latest', 'versions', 'dist.integrity', '--json'], { env });
     const meta = JSON.parse(view.stdout.slice(view.stdout.indexOf('{')));
     const latest = meta['dist-tags.latest'];
     const stable = meta.versions.filter((v) => /^\d+\.\d+\.\d+$/.test(v) && cmp(v, latest) < 0).sort(cmp);
     const start = from ?? stable.at(-1);
-    result.from = start; result.latest = latest;
+    result.from = start; result.latest = latest; result.integrity = meta['dist.integrity'] ?? null;
     log(`registry latest ${latest}; starting from ${start}`);
     check('registry has a published version older than latest', Boolean(start) && cmp(start, latest) < 0, `${start} -> ${latest}`);
 
     const ig = npm(['install', '-g', `${PKG}@${start}`], { env });
-    check(`npm install -g ${PKG}@${start} from the public registry`, ig.status === 0 && installedVersion() === start, ig.status === 0 ? String(installedVersion()) : ig.out.slice(-400));
+    check(`npm install -g ${PKG}@${start} from the ${registry ? 'local' : 'public'} registry`, ig.status === 0 && installedVersion() === start, ig.status === 0 ? String(installedVersion()) : ig.out.slice(-400));
     check('ukit --version reports the installed version', node([ukit, '--version'], sub).out.trim().endsWith(start));
 
     const gi = spawnSync('git', ['init', '-q'], { ...sub, timeout: 60000 });
@@ -165,7 +171,7 @@ export function runRegistryConsumer({ from = null, log = console.log, keep = fal
 // --fresh: a first-time user. `npm install -g @ngockhoale/ukit@<version>` (default: registry latest) into a clean
 // isolated prefix, then `ukit install --tools=all` + `ukit doctor`, and the executable identity: the installed
 // project's native binary is byte-identical (sha256) to the published package's prebuilds/manifest.json entry.
-export function runRegistryFresh({ version = null, log = console.log, keep = false, layout = 'simple' } = {}) {
+export function runRegistryFresh({ version = null, log = console.log, keep = false, layout = 'simple', registry = null } = {}) {
   if (!LAYOUTS[layout]) throw new Error(`unknown layout ${layout} (simple|spaced)`);
   const checks = [];
   const check = (name, ok, detail = '') => { checks.push({ name, ok: !!ok, detail }); log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` -- ${detail}` : ''}`); };
@@ -178,11 +184,12 @@ export function runRegistryFresh({ version = null, log = console.log, keep = fal
   const realBefore = snapshotReal();
   const env = { ...process.env, HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), npm_config_prefix: prefix, npm_config_cache: cache, npm_config_update_notifier: 'false', npm_config_fund: 'false', npm_config_audit: 'false' };
   for (const k of Object.keys(env)) if (/^npm_config_.*registry$/i.test(k)) delete env[k];
+  if (registry) env['npm_config_@ngockhoale:registry'] = registry;
   const binDir = process.platform === 'win32' ? prefix : path.join(prefix, 'bin');
   const sub = { cwd: proj, env: { ...env, PATH: `${binDir}${path.delimiter}${process.env.PATH}` } };
   const pkgDir = path.join(globalRootOf(prefix), PKG);
   const ukit = path.join(pkgDir, 'bin', 'ukit');
-  const result = { ok: false, mode: 'fresh', checks, platform: `${process.platform}-${process.arch}`, os: `${os.type()} ${os.release()}`, node: process.version, layout, projectDir: proj, version: null, integrity: null };
+  const result = { ok: false, mode: 'fresh', checks, platform: `${process.platform}-${process.arch}`, os: `${os.type()} ${os.release()}`, node: process.version, layout, projectDir: proj, registry: registry ?? 'public', rustOnPath: rustOnPath(), version: null, integrity: null };
   try {
     const view = npm(['view', version ? `${PKG}@${version}` : PKG, 'version', 'dist.integrity', '--json'], { env });
     const meta = JSON.parse(view.stdout.slice(view.stdout.indexOf('{')));
@@ -226,9 +233,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const outArg = process.argv.find((a) => a.startsWith('--out='))?.slice(6) || null;
   const layoutArg = process.argv.find((a) => a.startsWith('--layout='))?.slice(9) || 'simple';
   const freshArg = process.argv.find((a) => a === '--fresh' || a.startsWith('--fresh='));
+  const registry = process.argv.find((a) => a.startsWith('--registry='))?.slice(11) || null;
   const r = freshArg
-    ? runRegistryFresh({ version: freshArg.includes('=') ? freshArg.slice(8) : null, keep: process.argv.includes('--keep'), layout: layoutArg })
-    : runRegistryConsumer({ from: fromArg, keep: process.argv.includes('--keep'), layout: layoutArg });
+    ? runRegistryFresh({ version: freshArg.includes('=') ? freshArg.slice(8) : null, keep: process.argv.includes('--keep'), layout: layoutArg, registry })
+    : runRegistryConsumer({ from: fromArg, keep: process.argv.includes('--keep'), layout: layoutArg, registry });
   if (outArg) { fs.mkdirSync(path.dirname(path.resolve(outArg)), { recursive: true }); fs.writeFileSync(outArg, redactEvidence(`${JSON.stringify({ kind: 'ukit-registry-consumer', ranAt: new Date().toISOString(), ...r }, null, 2)}\n`)); }
   console.log(r.ok ? 'REGISTRY CONSUMER: PASS' : 'REGISTRY CONSUMER: FAIL');
   process.exit(r.ok ? 0 : 1);
