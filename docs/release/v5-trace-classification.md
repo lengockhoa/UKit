@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **161** (partial 161, open 0).
+Tổng mục chưa xong: **160** (partial 160, open 0).
 
 ## Nhóm
 
@@ -17,7 +17,7 @@ Tổng mục chưa xong: **161** (partial 161, open 0).
 | live | 43 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 15 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
-| unclassified | 47 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
+| unclassified | 46 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
 ## Theo dòng
 
@@ -37,7 +37,7 @@ Tổng mục chưa xong: **161** (partial 161, open 0).
 | V5-10 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 2 |
 | V5-11 | 0 | 7 | 0 | 0 | 7 | 0 | 0 | 2 | 16 |
 | V5-12 | 0 | 0 | 0 | 0 | 3 | 0 | 0 | 0 | 3 |
-| V5-13 | 0 | 1 | 0 | 0 | 6 | 3 | 0 | 10 | 20 |
+| V5-13 | 0 | 1 | 0 | 0 | 6 | 3 | 0 | 9 | 19 |
 | V5-14 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 2 | 3 |
 | V5-15 | 0 | 2 | 0 | 1 | 0 | 0 | 0 | 2 | 5 |
 | V5-16 | 0 | 3 | 0 | 0 | 4 | 1 | 0 | 2 | 10 |
@@ -111,7 +111,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · UVE · Vietnamese benchmark report exists; the final Capability N report waits for N/N
 - 1 · UVE · Warm reuse was measured on synthetic and on two foreign projects, not on the full test corpus of this repository. Needs two full-suite runs 
 
-### unclassified — 47 mục, 28 lý do khác nhau
+### unclassified — 46 mục, 27 lý do khác nhau
 
 - 13 · V5-01, V5-07, V5-09, V5-10, V5-13, V5-14, V5-15, V5-16 · Batch N kept partial — remaining gap: "…"
 - 4 · V5-02, V5-04, V5-05, V5-06 · Integration, full verification and delivery belong to the final candidate. Needs release:verify on it and the post-publish check that Git, G
@@ -128,5 +128,5 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-11 · Needs the integration of the lanes, the full release verification, the independent review and the publication of the final version.
 - 1 · V5-11 · Needs the npm publish of the final version through prepublishOnly after both gates. For N.N.N the record is docs/release/evidence/release-gu
 - 1 · V5-07 · No final tests/review/package conditions record at the required level for VN-N
-- … 13 lý do khác, 13 mục
+- … 12 lý do khác, 12 mục
 

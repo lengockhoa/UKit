@@ -2,7 +2,7 @@
 // b48 lane 4: which is the smallest native step that meets the written contract (V5-13:174: equal index, at most 0.75 of the JavaScript time)?
 // Comment stripping alone missed it when it counted (third capture, 0.752) and those records stay as they were. One more operation, counting source
 // names in test files, was added under a stricter rule that was committed first. Its first capture was fast enough but the index was not equal: a
-// file time was 1 ms off. That was corrected and the capture repeated under the same rule. One Mac. Cases: 6.
+// file time was 1 ms off. That was corrected and the capture repeated under the same rule. One Mac. Cases: 7.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,5 +53,13 @@ describe('b48 l4: the size of the native step', () => {
 
   it('V5-13:174 the repeat on 5.2.85 is kept as a miss of the margin: under the contract, above 0.70, so it did not count and the margin stayed', () => {
     const S = json('-7'); const rule = json('-4-expected'); const d = decideStep(S, rule); expect(d).toEqual(S.decision); expect(d).toMatchObject({ same: true, ratio: { mentions: 0.718 }, smallest: null }); expect(rule.margin).toBe(0.7); expect(json('-8-expected').rule).toBe('v5-b48-l4-native-scope-4-expected.json, unchanged: arms, rounds, quiet condition, contract, margin and decision.');
+  });
+
+  it('V5-13:174 the capture on the code of 5.2.86 meets the same rule: equal index, at most 0.70 of the JavaScript time in every round, and no smaller step does', () => {
+    const N = json('-8'); const rule = json('-4-expected'); const log = git('log', '--format=%H', '--', `${EV}-8-expected.json`).trim().split('\n'); expect(log).toHaveLength(1);
+    expect(Number(git('show', '-s', '--format=%ct', log[0])) * 1000).toBeLessThan(Date.parse(N.startedAt)); expect(N.unquiet).toBe(null); expect(N.changed).toEqual([]);
+    for (const arm of Object.keys(rule.arms)) expect(N.samples.filter((s) => s.arm === arm).map((s) => s.round)).toEqual([...Array(15).keys()]);
+    for (let i = 0; i < 15; i += 1) expect(N.samples.find((s) => s.round === i).load).toBeLessThanOrEqual(rule.quiet.maxLoad);
+    const d = decideStep(N, rule); expect(d).toEqual(N.decision); expect(d).toMatchObject({ same: true, complete: true, smallest: 'mentions', ratio: { mentions: 0.667 }, within: { mentions: 15 } });
   });
 });
