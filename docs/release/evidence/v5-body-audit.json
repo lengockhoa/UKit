@@ -105,9 +105,9 @@
     "method": "each test reference was matched by file and title with the per-test reports of the whole-suite run",
     "doneRows": 11677,
     "rowsWithTestReference": 11547,
-    "passedInThatRun": 11505,
+    "passedInThatRun": 11506,
     "passedLaterOnTheLedgerBranch": {
-      "count": 42,
+      "count": 41,
       "why": "cite tests written on 2026-12-26 after the release (tests/trace/b49, one new case of tests/trace/b48/l5-reassess)"
     },
     "onlySkippedOrMissing": 0,
