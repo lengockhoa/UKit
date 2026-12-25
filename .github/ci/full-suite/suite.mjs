@@ -17,8 +17,28 @@ const TARGET = '.github/workflows/cross-platform-ci.yml'; // GitHub only dispatc
 const UNKNOWN_SECONDS = 0.7; // the mean of the files that lists.json leaves out (under 4 s)
 export const readLists = () => JSON.parse(fs.readFileSync(path.join(HERE, 'lists.json'), 'utf8'));
 
+/**
+ * Files that compare two running times, by themselves or through a helper. Next to other tests they fail for the load alone,
+ * so a machine runs them one at a time after the rest.
+ */
+const seen = new Map();
+export function measures(file, root = ROOT) {
+  const full = path.join(root, file);
+  if (seen.has(full)) return seen.get(full);
+  seen.set(full, false); // a circle of imports ends here
+  let text = ''; try { text = fs.readFileSync(full, 'utf8'); } catch { return false; }
+  const found = /\b(?:speedClaim|reproduce|compareVerifierRuns)\(/.test(text)
+    || [...text.matchAll(/(?:from|import\()\s*['"](\.[^'"]+)['"]/g)].some((m) => { const f = path.posix.join(path.posix.dirname(file), m[1]); return f.startsWith('tests/') && measures(f, root); });
+  seen.set(full, found);
+  return found;
+}
+
+/** The mac list holds long measurements: a rented Mac (3 cores) takes them one at a time, this machine three. */
+const workersOf = (part) => (part.startsWith('linux') ? 4 : part.startsWith('mac') ? 1 : 3);
+const LONG_LOCAL = 60; // here the long measurements stay together: alone they would double the time of the whole run
+
 /** Every file goes to at least one lane: `mac`/`local` files leave Linux, unless `also` says they run there too. */
-export function assign(files, lists, { linux, mac }) {
+export function assign(files, lists, { linux, mac, measures: isMeasure = () => false }) {
   if (!mac) lists = { ...lists, mac: {}, local: { ...lists.mac, ...lists.local } };
   const known = new Set(files);
   const stale = [...Object.keys(lists.mac), ...Object.keys(lists.local)].filter((f) => !known.has(f));
@@ -26,11 +46,13 @@ export function assign(files, lists, { linux, mac }) {
   const listed = (lane, f) => lists[lane][f] !== undefined;
   const elsewhere = (f) => ['mac', 'local'].some((lane) => listed(lane, f) && !lists[lane][f].also);
   const spread = (names, prefix, n) => {
-    const bins = Array.from({ length: n }, (_, i) => ({ part: `${prefix}${i + 1}`, seconds: 0, files: [] }));
+    const bins = Array.from({ length: n }, (_, i) => ({ part: `${prefix}${i + 1}`, seconds: 0, files: [], quiet: [] }));
     const cost = (f) => lists.seconds[f] ?? UNKNOWN_SECONDS;
-    for (const f of [...names].sort((a, b) => cost(b) - cost(a) || (a < b ? -1 : 1))) {
+    const alone = new Set(names.filter((f) => isMeasure(f) && !(prefix === 'local' && cost(f) > LONG_LOCAL)));
+    const share = (f) => cost(f) / (alone.has(f) ? 1 : workersOf(prefix)); // the time it adds to its machine
+    for (const f of [...names].sort((a, b) => share(b) - share(a) || (a < b ? -1 : 1))) {
       const bin = bins.reduce((best, b) => (b.seconds < best.seconds ? b : best));
-      bin.files.push(f); bin.seconds += cost(f);
+      bin.files.push(f); bin.seconds += share(f); if (alone.has(f)) bin.quiet.push(f);
     }
     return bins;
   };
@@ -87,18 +109,24 @@ const sh = (cmd, args, opts = {}) => {
 const vitest = path.join(ROOT, 'node_modules/vitest/vitest.mjs');
 const inventoryOf = () => sh(process.execPath, [vitest, 'list', '--filesOnly']).split('\n').map((l) => l.trim().split(path.sep).join('/')).filter((l) => /\.(?:test|spec)\./.test(l)).sort();
 
-function execPart(part, linux, mac, out) {
+async function execPart(part, linux, mac, out) {
   fs.mkdirSync(out, { recursive: true });
   const inventory = inventoryOf();
-  const { files } = assign(inventory, readLists(), { linux, mac }).find((p) => p.part === part);
-  fs.writeFileSync(path.join(out, 'plan.json'), JSON.stringify({ part, inventory, files }));
+  const { files, quiet } = assign(inventory, readLists(), { linux, mac, measures }).find((p) => p.part === part);
+  fs.writeFileSync(path.join(out, 'plan.json'), JSON.stringify({ part, inventory, files, quiet }));
   const ended = (code) => { fs.writeFileSync(path.join(out, 'exit.json'), JSON.stringify(code)); return code; };
-  if (!files.length) { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ testResults: [] })); return Promise.resolve(ended(0)); }
   const log = fs.createWriteStream(path.join(out, 'out.txt'));
-  // The mac list holds measurements: a rented Mac (3 cores) takes them one at a time, this machine three.
-  const child = spawn(process.execPath, [vitest, 'run', ...files, `--maxWorkers=${part.startsWith('linux') ? 4 : part === 'local' ? 3 : 1}`, '--testTimeout=60000', '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(out, 'report.json')}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, UKIT_TEST_PRIORITY_FILES: JSON.stringify(files.slice(0, 40)) } }); // longest first
-  for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log.write(d); if (part !== 'local') process.stdout.write(d); });
-  return new Promise((resolve) => child.on('close', (code) => log.end(() => resolve(ended(code ?? 1)))));
+  const phase = (names, workers, name) => !names.length ? null : new Promise((resolve) => {
+    const child = spawn(process.execPath, [vitest, 'run', ...names, `--maxWorkers=${workers}`, '--testTimeout=60000', '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(out, name)}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, UKIT_TEST_PRIORITY_FILES: JSON.stringify(names.slice(0, 40)) } }); // longest first
+    for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log.write(d); if (part !== 'local') process.stdout.write(d); });
+    child.on('close', (code) => resolve(code ?? 1));
+  });
+  const first = await phase(files.filter((f) => !quiet.includes(f)), workersOf(part), 'report-together.json');
+  const second = await phase(quiet, 1, 'report-alone.json');
+  await new Promise((done) => log.end(done));
+  const reports = [[first, 'report-together.json'], [second, 'report-alone.json']].filter(([code]) => code !== null).map(([, f]) => { try { return JSON.parse(fs.readFileSync(path.join(out, f), 'utf8')); } catch { return null; } });
+  if (reports.every(Boolean)) fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ testResults: reports.flatMap((r) => r.testResults) }));
+  return ended(first || second || 0);
 }
 
 export function readPart(dir, part) {

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { assign, readLists, summarize, workflowText } from '../../.github/ci/full-suite/suite.mjs';
+import { assign, measures, readLists, summarize, workflowText } from '../../.github/ci/full-suite/suite.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DIR = path.join(ROOT, '.github/ci/full-suite');
@@ -27,6 +27,13 @@ describe('assign', () => {
     const by = Object.fromEntries(assign(files, lists, { linux: 1, mac: 0 }).map((p) => [p.part, p.files]));
     expect(Object.keys(by)).toEqual(['linux1', 'local']); expect(by.linux1.sort()).toEqual(['a.test.js', 'c.test.js', 'e.test.js', 'f.test.js']);
     expect(by.local.sort()).toEqual(['b.test.js', 'c.test.js', 'd.test.js']);
+  });
+  it('a file that compares running times is set aside to run alone, and its machine gets less of the rest', () => {
+    const parts = assign(files, { mac: {}, local: {}, seconds: { 'e.test.js': 10, 'a.test.js': 12 } }, { linux: 2, mac: 0, measures: (f) => f === 'e.test.js' });
+    expect(parts.map((p) => p.quiet)).toEqual([['e.test.js'], [], []]); expect(parts[0].files).toEqual(['e.test.js']);
+    expect(new Set(parts.flatMap((p) => p.files))).toEqual(new Set(files));
+    expect(measures('tests/trace/b37/lane6-measured-v513.test.js')).toBe(true); // through its helper
+    expect(measures('tests/ci/fullSuiteCi.test.js')).toBe(false);
   });
   it('refuses a list that names a file the suite no longer has', () => {
     expect(() => assign(['a.test.js'], lists, { linux: 1, mac: 1 })).toThrow(/b\.test\.js/);
