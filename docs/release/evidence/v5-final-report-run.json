@@ -1,10 +1,10 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "f4c725799b3f18b0dee94e5c61366f9673ec93e5",
- "startedAt": "2026-12-25T11:54:47.635Z",
- "endedAt": "2026-12-25T12:07:53.296Z",
+ "candidate": "8bf999847dffe67cd2a9d99419fee982123b7c22",
+ "startedAt": "2026-12-25T16:44:39.809Z",
+ "endedAt": "2026-12-25T16:55:43.504Z",
  "platform": "darwin arm64, Node v22.22.1",
- "passed": 2538,
+ "passed": 2560,
  "failed": 0,
  "files": [
   {
@@ -584,6 +584,12 @@
    "sha256": "fd0677f620883793e0d37a8e54bb2bd2d55e5e84f18048ecf2693a3fceda8c59"
   },
   {
+   "file": "tests/trace/b21/v5-13-retirement-provenance.test.js",
+   "passed": 3,
+   "failed": 0,
+   "sha256": "a6cb3122044bba607460adba9bcca7076140bc02c26c2ee8ad9a159e0b7c9159"
+  },
+  {
    "file": "tests/trace/b21/v5-14-owner-choice.test.js",
    "passed": 11,
    "failed": 0,
@@ -606,6 +612,12 @@
    "passed": 2,
    "failed": 0,
    "sha256": "9df61820d246f3161841ed7153a4a898e010db4227b92ef23a04abdbb0cc4dd6"
+  },
+  {
+   "file": "tests/trace/b27/b-safe-patch-receipt.test.js",
+   "passed": 6,
+   "failed": 0,
+   "sha256": "5e5d10d28069df5d896cda0f279b543cf06a25ea70c10e5255e138d399621b30"
   },
   {
    "file": "tests/trace/b27/b-symbol-fallback-exact.test.js",
@@ -671,7 +683,7 @@
    "file": "tests/trace/b41/lane2-compaction-b.test.js",
    "passed": 10,
    "failed": 0,
-   "sha256": "0b5ff018816614e0dc964a6212d7cbe20f57236ce631929cf127ec79233ab798"
+   "sha256": "ba5f9a231d2c2ccd81dbef0997c69016212232a65d618089fc7a68d115d37d63"
   },
   {
    "file": "tests/trace/b41/lane2-upgrade-c.test.js",
@@ -1154,6 +1166,12 @@
    "sha256": "df57b7073132088a960ab520b38aa1c933bc24e750710b7c98614f2d014af2b5"
   },
   {
+   "file": "tests/trace/b48/l5-surfaces.test.js",
+   "passed": 3,
+   "failed": 0,
+   "sha256": "f6491233ad31ab059ebfe4395130e95deef6a2c359d284f6ddeafc14b8f2f74d"
+  },
+  {
    "file": "tests/trace/b48/l5-update-native.test.js",
    "passed": 8,
    "failed": 0,
@@ -1170,6 +1188,12 @@
    "passed": 9,
    "failed": 0,
    "sha256": "1bbf546b78a6fe7039e995df6e05f8840f04e0a171919031637de34d220fae8c"
+  },
+  {
+   "file": "tests/trace/b48/l5-upgrade-inflight.test.js",
+   "passed": 10,
+   "failed": 0,
+   "sha256": "33d61c28534404b407e7e29f732c373317db787cddfd63c2d83c95976c557cf3"
   },
   {
    "file": "tests/trace/b48/l7-final-rows.test.js",

@@ -224,7 +224,7 @@ Trong 10000 điều kiện có 9920 điều kiện đạt và 80 điều kiện 
 
 ## Đã kiểm chứng
 
-- 212 file test được dẫn trong báo cáo đã chạy: 2538 ca đạt, 0 ca hỏng, trên darwin arm64, Node v22.22.1.
+- 216 file test được dẫn trong báo cáo đã chạy: 2560 ca đạt, 0 ca hỏng, trên darwin arm64, Node v22.22.1.
 
 Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 
@@ -269,7 +269,7 @@ Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 | A37 Yêu cầu tiếng Việt giữ bản gốc và chuẩn hóa một lần | 3 bản cài đặt, 2 tình huống phát lại |  |
 | A38 Kết luận cuối khớp số lượng và bằng chứng | 5 tình huống phát lại |  |
 
-Trạng thái phát hành: bản 5.2.87 đã có trên npm, khớp với mã nguồn đã kiểm tra và duyệt.
+Trạng thái phát hành: bản 5.2.88 chưa phát hành trên npm; bản mới nhất trên npm là 5.2.87.
 
 Số đo trước và sau:
 
