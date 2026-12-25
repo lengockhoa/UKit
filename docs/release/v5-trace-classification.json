@@ -28,7 +28,6 @@
 {"row":"V5-13","id":"481","status":"partial","class":"unclassified","group":"Batch N kept partial — remaining gap: \"…\"","hasEvidence":true},
 {"row":"V5-13","id":"492","status":"partial","class":"live","group":"No test asserts: \"…\"; integration/delivery/report step; needs the real release cycle","hasEvidence":false},
 {"row":"V5-13","id":"493","status":"partial","class":"live","group":"No test asserts: \"…\"; integration/delivery/report step; needs the real release cycle","hasEvidence":false},
-{"row":"V5-15","id":"421","status":"partial","class":"measure","group":"The delivery is proven. The measurement of the native and the JavaScript run of the same tests on the released commit is still running.","hasEvidence":true},
 {"row":"V5-15","id":"481","status":"partial","class":"unclassified","group":"Batch N kept partial — remaining gap: \"…\"","hasEvidence":true},
 {"row":"V5-15","id":"493","status":"partial","class":"report","group":"Batch N re-triage (artifact, not n/a): no recorded evidence artifact yet — needs \"…\"","hasEvidence":true},
 {"row":"V5-16","id":"227","status":"partial","class":"report","group":"Process/report/hand-off sentence about integrated native delivery (incl. Vietnamese report); no product artifact proves it","hasEvidence":false},

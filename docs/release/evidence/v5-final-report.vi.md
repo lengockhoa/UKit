@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9899 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9900 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -149,6 +149,7 @@ Trong 10000 điều kiện có 9899 điều kiện đạt và 80 điều kiện 
 - Trong khi quyền cho một mốc còn chờ, bước kế tiếp là phần độc lập khác.
 - Yêu cầu chỉ sửa mã được đóng mà không đòi phát hành; yêu cầu có phát hành thì gói đóng riêng chưa đủ.
 - Lựa chọn về tốc độ dựa trên phép đo có kỳ vọng ghi trước và cùng tiêu chí kết quả.
+- Việc không được đóng khi chỉ còn thiếu một yêu cầu trong phụ lục, và lời từ chối nêu đúng yêu cầu đó.
 
 ### V5-16 Rust và native
 
@@ -271,7 +272,7 @@ Số đo trước và sau:
 | Nhóm | Đo gì | Trước | Sau |
 |---|---|---|---|
 | V5-04 | thời gian tới kết quả đã tích hợp | một worker, lượt nhanh nhất: 854,1 giây | trần tám worker, lượt chậm nhất: 362,6 giây |
-| V5-13, V5-15 | thời gian cả lượt test | 5.2.83: 208577 ms | bản thử: 44110 ms |
+| V5-13, V5-15 | thời gian cả lượt test | 5.2.83: 76984 ms | bản thử: 22582 ms |
 | V5-13, V5-15 | số lần chạy ca test | 5.2.83: 1296 lần | bản thử: 324 lần |
 | V5-14 | thời gian một câu trả lời | hỏi lại mô hình: 71,5 ms | dùng câu đã lưu: 0,053 ms |
 | V5-16 | thời gian dựng chỉ mục | JavaScript: 8645 ms | native: 6076 ms |
@@ -308,9 +309,8 @@ Giới hạn và phần chưa đo:
 ## Cần làm thêm
 
 - Chờ chủ dự án chọn: Thư mục `.ukit/storage/mission-backup` trong kho UKit là bản sao cũ khoảng 4 GB, không chương trình nào còn đọc. UKit giữ nguyên; xóa hay không là lựa chọn của chủ dự án.
-- Còn 21 điều kiện chưa đủ bằng chứng.
+- Còn 20 điều kiện chưa đủ bằng chứng.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421.
 - V5-13: chưa kết luận được câu "Bộ test đầy đủ chạy theo lượt với mỗi file nằm trong đúng một lượt, nên giảm tài nguyên mà không mất ca nào." vì còn điều kiện mở: 341, 349, 354, 360.
-- V5-15: chưa kết luận được câu "Việc không được đóng khi chỉ còn thiếu một yêu cầu trong phụ lục, và lời từ chối nêu đúng yêu cầu đó." vì còn điều kiện mở: 421.
 - V5-16: chưa kết luận được câu "Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên." vì còn điều kiện mở: 405.
 - V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 227.

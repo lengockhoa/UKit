@@ -2,7 +2,8 @@
 // b48 lane 4: which is the smallest native step that meets the written contract (V5-13:174: equal index, at most 0.75 of the JavaScript time)?
 // Comment stripping alone missed it when it counted (third capture, 0.752) and those records stay as they were. One more operation, counting source
 // names in test files, was added under a stricter rule that was committed first. Its first capture was fast enough but the index was not equal: a
-// file time was 1 ms off. That was corrected and the capture repeated under the same rule. One Mac. Cases: 7.
+// file time was 1 ms off. That was corrected and the capture repeated under the same rule. One Mac. Cases: 8.
+import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -61,5 +62,10 @@ describe('b48 l4: the size of the native step', () => {
     for (const arm of Object.keys(rule.arms)) expect(N.samples.filter((s) => s.arm === arm).map((s) => s.round)).toEqual([...Array(15).keys()]);
     for (let i = 0; i < 15; i += 1) expect(N.samples.find((s) => s.round === i).load).toBeLessThanOrEqual(rule.quiet.maxLoad);
     const d = decideStep(N, rule); expect(d).toEqual(N.decision); expect(d).toMatchObject({ same: true, complete: true, smallest: 'mentions', ratio: { mentions: 0.667 }, within: { mentions: 15 } });
+  });
+  it('V5-15:421 the released 5.2.87 carries the very program that was measured, and the code it is compared with differs in one unrelated line', () => {
+    const N = json('-8'); const released = '7bc40bf02c5c22369450bb7308f2c93f046af8ab';
+    const program = spawnSync('git', ['show', `${released}:prebuilds/darwin-arm64/ukit-native`], { cwd: REPO, maxBuffer: 1 << 26 }).stdout; expect(crypto.createHash('sha256').update(program).digest('hex')).toBe(N.program.sha256);
+    const lines = git('diff', '-U0', N.commit, released, '--', 'template_project/.claude/ukit/index', 'native').split('\n').filter((l) => /^[+-](?![+-])/.test(l)); expect(lines.map((l) => l.slice(1).trim())).toEqual(["resolve(error.code === 1 ? [] : null);", "resolve(error.code === 1 ? '' : null);"]);
   });
 });

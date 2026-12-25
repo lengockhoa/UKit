@@ -514,7 +514,9 @@
     "r520": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
     "r521": "doc:docs/release/evidence/v5-workstream-delivery.json",
     "r522": "test:tests/trace/b48/l5-native-ab.test.js#V5-15:321 V5-15:331",
-    "r523": "test:tests/trace/b48/l5-binding.test.js#V5-15:241 V5-15:242 V5-15:247 V5-15:422"
+    "r523": "test:tests/trace/b48/l5-binding.test.js#V5-15:241 V5-15:242 V5-15:247 V5-15:422",
+    "r524": "test:tests/trace/b48/l4-native-smallest.test.js#V5-13:174 the capture on the code of 5.2.86 meets",
+    "r525": "test:tests/trace/b48/l4-native-smallest.test.js#V5-15:421 the released 5.2.87 carries"
   },
   "requirements": [
     {"id":"001","textSha":"98cfcc0c070ff49d","status":"done","evidence":["r508","r502","r519","r240"],"gap":""},
@@ -937,7 +939,7 @@
     {"id":"418","textSha":"db0cad58f1ad5a0b","status":"done","evidence":["r465","r463","r409","r399"],"gap":""},
     {"id":"419","textSha":"1aec07dc6ff0b34d","status":"done","evidence":["r118"],"gap":""},
     {"id":"420","textSha":"aea80153a95f6476","status":"done","evidence":["r122"],"gap":""},
-    {"id":"421","textSha":"ed8de0f7f74fe7f7","status":"partial","evidence":["r519","r522","r523"],"gap":"The delivery is proven. The measurement of the native and the JavaScript run of the same tests on the released commit is still running."},
+    {"id":"421","textSha":"ed8de0f7f74fe7f7","status":"done","evidence":["r519","r522","r523","r524","r525"],"gap":""},
     {"id":"422","textSha":"a1e3b7ac8c04c2d2","status":"done","evidence":["r424","r130","r399"],"gap":""},
     {"id":"423","textSha":"bfd62c0dd4d5846c","status":"done","evidence":["r508"],"gap":""},
     {"id":"424","textSha":"2ad3285dc360dd1b","status":"done","evidence":["r63"],"gap":""},

@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **37** (partial 37, open 0).
+Tổng mục chưa xong: **36** (partial 36, open 0).
 
 ## Nhóm
 
@@ -15,7 +15,7 @@ Tổng mục chưa xong: **37** (partial 37, open 0).
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 0 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
 | live | 3 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
-| measure | 13 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
+| measure | 12 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
 | unclassified | 16 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
 
@@ -28,7 +28,7 @@ Tổng mục chưa xong: **37** (partial 37, open 0).
 | V5-02 | 0 | 0 | 0 | 0 | 1 | 2 | 0 | 1 | 4 |
 | V5-11 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | V5-13 | 0 | 0 | 0 | 0 | 2 | 2 | 0 | 4 | 8 |
-| V5-15 | 0 | 1 | 0 | 0 | 0 | 1 | 0 | 1 | 3 |
+| V5-15 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 2 |
 | V5-16 | 0 | 2 | 0 | 0 | 0 | 1 | 0 | 1 | 4 |
 
 ## Lý do lặp lại nhiều nhất trong từng nhóm
@@ -48,7 +48,7 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 2 · V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
 - 1 · V5-02 · The recorded N.N is within the noise of five runs, and no UKit part explains it. Needs a new live capture against N.N.N with the limit N.N s
 
-### measure — 13 mục, 13 lý do khác nhau
+### measure — 12 mục, 12 lý do khác nhau
 
 - 1 · UVE-P2 · Measured at eNaN (median N ms of N samples on a loaded machine), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the re
 - 1 · UVE-P2 · Measured at eNaN (N files, N cases, N files not readable), not at the final candidate. Needs scripts/bench/uve-real-repo.mjs at the release 
@@ -57,7 +57,6 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-13 · Strict re-audit (bN) reopened: Run the candidate's whole suite through test-batches.mjs run against a baseline configuration, with equal inv
 - 1 · UVE · The capability is not complete: open UVE rows remain, measured improvement comes from one busy or single host, not every platform has instal
 - 1 · UVE · The capability is not complete: open UVE rows remain, the reuse gate has to be measured again on the integrated commit, and the N-minute goa
-- 1 · V5-15 · The delivery is proven. The measurement of the native and the JavaScript run of the same tests on the released commit is still running.
 - 1 · V5-02 · The linked record (vN-bN-lN-remaining.json, checked by lN-owner-reports.test.js VN-N:N) lists what is left. One row it names, VN-N:N (delive
 - 1 · V5-02 · The ordinary and delegated routes were measured live (vN-bN-lN-delivery, N runs each): N.N s and N.N s median, a difference of N.N s against
 - 1 · UVE-P2 · The table exists with N entries (vN-bN-lN-measurement-table.json), but final test count, final discovery time and final verification time be
