@@ -65,7 +65,7 @@ export function verdict(answers) {
 
 export async function behaviour(checkout, { width = 3, only = ['installed', 'calls', 'prompts', 'omp calls', 'omp prompts', 'codex commands', 'commands'] } = {}) {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'uve-behave-'))); const root = path.join(tmp, 'demo'); const home = path.join(tmp, 'home'); const put = (p, t) => { fs.mkdirSync(path.dirname(path.join(root, p)), { recursive: true }); fs.writeFileSync(path.join(root, p), t); };
-  const tools = path.join(tmp, 'bin'); const env = { PATH: [tools, '/usr/bin', '/bin'].join(path.delimiter), HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), TMPDIR: tmp, CLAUDE_PROJECT_DIR: root, UKIT_DECISION_BASE_URL: 'http://127.0.0.1:9', GIT_CONFIG_NOSYSTEM: '1' };
+  const tools = path.join(tmp, 'bin'); const env = { PATH: [tools, '/usr/bin', '/bin'].join(path.delimiter), HOME: home, USERPROFILE: home, CODEX_HOME: path.join(home, '.codex'), TMPDIR: tmp, CLAUDE_PROJECT_DIR: root, UKIT_DECISION_BASE_URL: 'http://127.0.0.1:9', GIT_CONFIG_NOSYSTEM: '1', UKIT_HOOK_DEADLINE_MS: '60000' }; // answers are compared, not speed: on a busy machine the router's own 3 s end in an empty answer
   const bin = path.join(checkout, 'bin/ukit'); const ukit = (args) => run(process.execPath, [bin, ...args], { cwd: root, env });
   try {
     fs.mkdirSync(home); fs.mkdirSync(tools); fs.symlinkSync(process.execPath, path.join(tools, 'node')); // only what every machine has: what else is installed here must not change an answer
