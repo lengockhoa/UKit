@@ -9,12 +9,21 @@ afterEach(() => { while (projects.length) projects.pop().cleanup(); });
 const plan = (p, changed) => buildPlan({ root: p.root, universe: universeOf(p.root), changed, index: p.index(), lastEnv: null });
 
 describe('UKit-generated non-input paths', () => {
-  it.each(['docs/memory/topics/a.md', '.cache/index/imports.json', '.ukit/storage/uve/env.json', '.ukit/storage/test-batches/history.json'])('%s is generated', (f) => expect(isGeneratedPath(f)).toBe(true));
-  it.each(['.ukit/storage/config.json', 'docs/other.md', 'docs/memory/MEMORY.md', 'src/x.js', 'cache/x'])('%s is NOT generated', (f) => expect(isGeneratedPath(f)).toBe(false));
+  it.each(['docs/memory/topics/a.md', '.cache/index/imports.json', '.ukit/storage/uve/env.json', '.ukit/storage/test-batches/history.json', 'vitest.config.js.timestamp-1798222062770-0d1d009150f12.mjs', 'apps/web/vite.config.ts.timestamp-1798222062770-0d1d009150f12.mjs'])('%s is generated', (f) => expect(isGeneratedPath(f)).toBe(true));
+  it.each(['.ukit/storage/config.json', 'docs/other.md', 'docs/memory/MEMORY.md', 'src/x.js', 'cache/x', 'vitest.config.js', 'src/timestamp-1798222062770-0d1d.mjs'])('%s is NOT generated', (f) => expect(isGeneratedPath(f)).toBe(false));
   it('generated-path change alone selects nothing extra', () => {
     const p = mk(); const pl = plan(p, ['docs/memory/topics/x.md', '.cache/index/meta.json', '.ukit/storage/uve/env.json']);
     expect(pl.forcedAll).toBeNull(); expect(pl.counts).toMatchObject({ required: 0, unaffected: 4 });
     expect(pl.ignoredGenerated).toHaveLength(3);
+  });
+  it('the short-lived copy Vite makes of its configuration changes no evidence key', () => {
+    const p = mk(); p.write('vitest.config.js', 'export default {};\n');
+    const keys = () => { const pl = plan(p, ['docs/unknown/random.md']); pl.freezeKeys(Object.keys(pl.files)); return Object.values(pl.files).map((f) => f.key).filter(Boolean); };
+    const before = keys(); expect(before.length).toBeGreaterThan(1);
+    p.write('vitest.config.js.timestamp-1798222062770-0d1d009150f12.mjs', 'export default {};\n');
+    expect(keys()).toEqual(before);
+    p.write('vitest.setup.js', 'export {};\n'); // a real new runner file still counts
+    expect(keys()).not.toEqual(before);
   });
   it('generated dirt alongside a real change does not widen the selection', () => {
     const p = mk(); p.write('src/other.js', 'export const other = 2;\n');

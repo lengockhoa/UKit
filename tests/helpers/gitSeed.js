@@ -30,7 +30,9 @@ export function seedGitRepo(dir, { message = 'i' } = {}) {
     gold = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'git-seed-')));
     cloneTree(dir, gold);
     const g = (...x) => execFileSync('git', x, { cwd: gold, stdio: 'ignore' });
-    g('init', '-q'); g('add', '.'); g('-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', message);
+    g('init', '-q'); g('add', '.');
+    // No housekeeping of git in the background: it would change the repo while it is being cloned.
+    g('-c', 'gc.auto=0', '-c', 'maintenance.auto=false', '-c', 'user.email=a@b', '-c', 'user.name=t', 'commit', '-qm', message);
     goldens.set(key, gold);
   }
   cloneTree(path.join(gold, '.git'), path.join(dir, '.git'));

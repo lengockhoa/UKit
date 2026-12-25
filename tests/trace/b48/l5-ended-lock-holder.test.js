@@ -58,7 +58,8 @@ describe('the project lock of a killed update', () => {
   });
 
   it.runIf(real === 'linux')('V5-16:425 the same with a really uncollected process', async () => {
-    const parent = spawn('sh', ['-c', 'true & echo $!; exec sleep 20'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    // The child ends after the shell became `sleep`, which collects nobody; ended earlier, the shell itself could collect it.
+    const parent = spawn('sh', ['-c', 'sleep 0.3 & echo $!; exec sleep 20'], { stdio: ['ignore', 'pipe', 'ignore'] });
     try {
       const pid = Number(await new Promise((r) => { parent.stdout.once('data', (d) => r(String(d).trim())); }));
       await vi.waitFor(() => expect(fs.readFileSync(`/proc/${pid}/stat`, 'utf8')).toContain(') Z '), { timeout: 5000 });

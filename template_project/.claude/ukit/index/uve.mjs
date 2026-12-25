@@ -20,7 +20,7 @@ import { WAIT_MS, askTogether, askTogetherSync, questionKey, untouchedSince } fr
 import { nativeImpact, resolveNativeBackend, runNativeOpSync } from './lib/native.mjs';
 import { isJvmFile } from './lib/batch-kit.mjs';
 import { SPAWN_SPECS, acquireOwnerLock, isTestPath, releaseLock } from './lib/impact.mjs';
-import { GENERATED_RE, projectFiles } from './uve-candidate.mjs';
+import { CONFIG_COPY_RE, GENERATED_RE, projectFiles } from './uve-candidate.mjs';
 import { commonInputs, declaredNeeds, declaredRelations, evidenceContracts, externalInputs, externalStateOf, factsIn, inPaths, isRunnerInput, needsOf, once, readsFiles, RELATION_KINDS } from './uve-evidence-inputs.mjs';
 import { FACT_RULES, hasNonLiteralLoad } from './lib/file-facts.mjs';
 import { packageNameOf, readJson, readText, realOf, sha256, toPosix, writeAtomic } from './lib/kit.mjs';
@@ -244,7 +244,7 @@ const RUNNER_CONFIG = /(^|\/)((vitest|vite|jest|playwright|babel|ava)\.(config|w
 function runnerSupport(root, graph, resolve) {
   let top = [];
   try { top = fs.readdirSync(root); } catch { /* unreadable root: only the indexed files */ }
-  const seen = new Set([...graph.known, ...graph.nodes, ...top].filter((f) => RUNNER_CONFIG.test(f) || isRunnerInput(f)));
+  const seen = new Set([...graph.known, ...graph.nodes, ...top].filter((f) => (RUNNER_CONFIG.test(f) || isRunnerInput(f)) && !CONFIG_COPY_RE.test(f)));
   const named = (from, text) => {
     for (const m of text.matchAll(/(['"`])((?:<rootDir>\/)?[\w@.][\w@./-]*)\1/g)) {
       const spec = m[2].replace('<rootDir>/', '');
@@ -338,7 +338,7 @@ export function triggerFor(file) {
 }
 // UKit-generated outputs that are never test inputs. Explicit list: anything else unknown stays conservative.
 // `.ukit/storage/config.json` is deliberately NOT generated: it configures runtime behaviour.
-export const GENERATED_PATHS = Object.freeze([/^docs\/memory\/topics\//, /^\.cache\//, /^\.ukit\/storage\/(?!config\.json$)/]);
+export const GENERATED_PATHS = Object.freeze([/^docs\/memory\/topics\//, /^\.cache\//, /^\.ukit\/storage\/(?!config\.json$)/, CONFIG_COPY_RE]);
 export const isGeneratedPath = (f) => GENERATED_PATHS.some((re) => re.test(toPosix(f)));
 
 export function envFingerprint() {

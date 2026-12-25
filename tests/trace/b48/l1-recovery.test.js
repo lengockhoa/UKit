@@ -160,10 +160,11 @@ describe('recovery from processes that died', () => {
   }, 120_000);
 
   it('UVE:669 questions are answered from the last checkpoint while an update holds the lock', async () => {
-    const p = await gated(); await p.run(); const before = fs.readFileSync(p.pointerFile(), 'utf8');
+    const p = await gated(); const first = await p.run(); expect([first.verdict, first.uveImpactCheckpoint?.committed], JSON.stringify(first).slice(0, 3000)).toEqual(['PASS', true]);
+    const before = fs.readFileSync(p.pointerFile(), 'utf8');
     const lock = p.pointerFile().replace(/\.json$/, '.lock'); const held = JSON.stringify({ pid: process.pid, host: (await import('node:os')).hostname(), at: Date.now() }); fs.writeFileSync(lock, held);
     const answers = await Promise.all([p.plan(), p.plan(), p.plan()]);
-    for (const a of answers) { expect(status(a)).toEqual({ [A]: 'cached', [B]: 'cached' }); expect(a.plan.native.reasons).toEqual([]); }
+    for (const a of answers) { expect(status(a), JSON.stringify(a).slice(0, 4000)).toEqual({ [A]: 'cached', [B]: 'cached' }); expect(a.plan.native.reasons).toEqual([]); }
     expect([fs.readFileSync(lock, 'utf8'), fs.readFileSync(p.pointerFile(), 'utf8')]).toEqual([held, before]); // readers took nothing and changed nothing
     fs.rmSync(lock);
     // And with a real update running at the same time every answer is a whole one: old state or new, never a mixture.
