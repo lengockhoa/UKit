@@ -98,8 +98,10 @@ describe('how the slice was worked, checked against the source tree and the capt
   });
   it('V5-11:230 the open part reaches the next caller as a named prerequisite: the delivery record refuses a slice with open rows', () => {
     const f = path.join(REPO, METHOD.followUp.nextCaller); const auth = path.join(d.w.root, 'auth.json'); fs.writeFileSync(auth, JSON.stringify({ version: '9.9.9', candidate: 'ab'.repeat(20), slices: ['V5-11'] }));
-    const args = ['--version', '9.9.9', '--candidate', 'ab'.repeat(20), '--ledger', path.join(REPO, 'docs/release/v5-trace')]; const ok = spawnSync(process.execPath, [f, ...args], { encoding: 'utf8' }); expect(ok.status, ok.stderr).toBe(0); const rec = JSON.parse(ok.stdout); expect(JSON.stringify(rec)).toMatch(/V5-11/);
-    const no = spawnSync(process.execPath, [f, ...args, '--final', 'V5-11', '--authorization', auth], { encoding: 'utf8' }); expect(no.status).not.toBe(0); expect(`${no.stdout}${no.stderr}`).toMatch(/open/i); expect(METHOD.followUp.prerequisite).toMatch(/CI run/);
+    // a copy of the ledger in which this row is open again, whatever the state of the real one
+    const ledger = path.join(d.w.root, 'ledger'); fs.cpSync(path.join(REPO, 'docs/release/v5-trace'), ledger, { recursive: true }); const own = path.join(ledger, 'V5-11.json'); const rows = JSON.parse(fs.readFileSync(own, 'utf8')); rows.requirements.find((r) => r.id === '230').status = 'partial'; fs.writeFileSync(own, JSON.stringify(rows));
+    const args = ['--version', '9.9.9', '--candidate', 'ab'.repeat(20), '--ledger', ledger]; const ok = spawnSync(process.execPath, [f, ...args], { encoding: 'utf8' }); expect(ok.status, ok.stderr).toBe(0); const rec = JSON.parse(ok.stdout); expect(rec.slices.find((s) => s.workstream === 'V5-11').openItems).toContain('V5-11:230');
+    const no = spawnSync(process.execPath, [f, ...args, '--final', 'V5-11', '--authorization', auth], { encoding: 'utf8' }); expect(no.status).not.toBe(0); expect(`${no.stdout}${no.stderr}`).toMatch(/V5-11 cannot be final: \d+ open row\(s\), first V5-11:/); expect(METHOD.followUp.prerequisite).toMatch(/CI run/);
   });
 });
 
