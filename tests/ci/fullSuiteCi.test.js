@@ -33,6 +33,7 @@ describe('assign', () => {
     expect(parts.map((p) => p.quiet)).toEqual([['e.test.js'], [], []]); expect(parts[0].files).toEqual(['e.test.js']);
     expect(new Set(parts.flatMap((p) => p.files))).toEqual(new Set(files));
     expect(measures('tests/trace/b37/lane6-measured-v513.test.js')).toBe(true); // through its helper
+    expect(measures('tests/trace/b42/lane2-native-evidence-a.test.js')).toBe(true); // by its @test-serial line
     expect(measures('tests/ci/fullSuiteCi.test.js')).toBe(false);
   });
   it('refuses a list that names a file the suite no longer has', () => {

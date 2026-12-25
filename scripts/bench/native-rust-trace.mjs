@@ -233,15 +233,19 @@ for (const [mode, env] of [['jsReference', { UKIT_NATIVE: '0' }], ['nativeEnable
   profiles[`${mode}Cold`] = profile(`repo-${mode}-cold`, repoCopy, env);
   profiles[`${mode}Warm`] = profile(`repo-${mode}-warm`, repoCopy, env);
 }
-// Unprofiled cold full-build wall clock (cache removed before each run), same binary/inputs, median of 3.
-function coldWall(env) {
-  const xs = [];
-  for (let i = 0; i < 3; i += 1) { coldCache(); const t = performance.now(); sh(process.execPath, [buildIndex, '--root', repoCopy], { env: { ...process.env, ...env } }); xs.push(performance.now() - t); }
-  return { medianMs: rounded(median(xs), 0), minMs: rounded(Math.min(...xs), 0) };
+// Unprofiled cold full-build wall clock (cache removed before each run), same binary/inputs. The two backends take
+// turns, so a machine that slows down slows both; 3 pairs, and 7 when those do not all point the same way.
+const coldRun = (env) => { coldCache(); const t = performance.now(); sh(process.execPath, [buildIndex, '--root', repoCopy], { env: { ...process.env, ...env } }); return performance.now() - t; };
+const coldSamples = { js: [], native: [] };
+const summary = (xs) => ({ medianMs: rounded(median(xs), 0), minMs: rounded(Math.min(...xs), 0) });
+const agree = () => new Set(coldSamples.js.map((ms, i) => ms > coldSamples.native[i])).size === 1;
+for (let i = 0, pairs = 3; i < pairs; i += 1) {
+  coldSamples.js.push(coldRun({ UKIT_NATIVE: '0' })); coldSamples.native.push(coldRun({ UKIT_NATIVE: '', UKIT_NATIVE_BIN: bin }));
+  if (i === 2 && !agree()) pairs = 7;
 }
-const coldJs = coldWall({ UKIT_NATIVE: '0' });
-const coldNative = coldWall({ UKIT_NATIVE: '', UKIT_NATIVE_BIN: bin });
-const coldBuildWallMs = { producedBy, runs: 3, jsMedianMs: coldJs.medianMs, jsMinMs: coldJs.minMs, nativeMedianMs: coldNative.medianMs, nativeMinMs: coldNative.minMs };
+const coldJs = summary(coldSamples.js);
+const coldNative = summary(coldSamples.native);
+const coldBuildWallMs = { producedBy, runs: coldSamples.js.length, jsMedianMs: coldJs.medianMs, jsMinMs: coldJs.minMs, nativeMedianMs: coldNative.medianMs, nativeMinMs: coldNative.minMs };
 coldBuildWallMs.speedup = rounded(coldBuildWallMs.jsMedianMs / coldBuildWallMs.nativeMedianMs);
 const profiledAt = new Date().toISOString();
 

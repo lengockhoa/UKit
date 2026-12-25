@@ -102,7 +102,7 @@ if (!registering) {} else {
       must(l.indexBuild.warm.symbols === l.indexBuild.cold.symbols && l.indexBuild.cold.symbols > 0, `warm rebuild keeps the index primitive identical (${l.indexBuild.cold.symbols} symbols)`);
       persistRowEvidence('V5-16:105', { profiles: names, coldBuildWallMs: cw, indexBuild: { cold: { ...l.indexBuild.cold }, warm: { ...l.indexBuild.warm }, native: { ...l.indexBuild.native } } });
       const art = readArtifact('V5-16:105');
-      must(art.indexBuild.warm.cacheExistedBeforeWarm === true && art.coldBuildWallMs.runs === 3, 'artifact carries the warm/cold evidence');
+      must(art.indexBuild.warm.cacheExistedBeforeWarm === true && art.coldBuildWallMs.runs >= 3, 'artifact carries the warm/cold evidence');
     });
 
     // row 205 — subprocess, setup, compilation, memory, full test elapsed
@@ -229,7 +229,7 @@ if (!registering) {} else {
       const rss = [l.cargo.build.peakRssBytes, l.cargo.test.peakRssBytes, l.indexBuild.cold.peakRssBytes, l.indexBuild.warm.peakRssBytes, l.indexBuild.native.peakRssBytes];
       must(rss.every((x) => Number.isFinite(x) && x > 0), `all five peak-RSS numbers tracked (${rss.map((x) => Math.round(x / 1048576)).join('/')} MB)`);
       // significant repeated work: every median comes from multiple real runs
-      must(t.report.coldBuildWallMs.runs === 3, 'cold-build wall = median of 3 runs');
+      must(t.report.coldBuildWallMs.runs >= 3, 'cold-build wall = median of at least 3 runs');
       must(b.parity.runs >= 2, `parity run repeated (${b.parity.runs} runs)`);
       must(Object.values(b.ops).every((op) => op.runs >= 3), `every op bench repeated (${[...new Set(Object.values(b.ops).map((o) => o.runs))].join('/')} runs)`);
       must(b.e2e.runsPerPhase >= 3, `the workflow phases repeated (${b.e2e.runsPerPhase} runs/phase)`);

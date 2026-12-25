@@ -429,7 +429,7 @@ const IDX_SMALL_SET = ['src/gen/f00.js', 'src/gen/f01.js'];
 const IDX_LARGE_COUNT = 20;
 // Two samples on a shared machine cannot rank two ~200 ms builds. The bound on the work itself is exact (no
 // discovery run, every unchanged file reused, asserted below); wall time only has to stay the same order.
-const WALL_NOISE = 1.5;
+export const WALL_NOISE = 1.5;
 
 const idxMeasuredDrive = memoize(async () => {
   const { dir: nativeDir, bin } = await nativeBin();

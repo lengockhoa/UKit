@@ -201,7 +201,7 @@ if (!registering) {} else {
       must(cw.runs === 3 && cw.jsMedianMs > 0 && cw.nativeMedianMs > 0, `cold full-build effect measured 3x (${cw.jsMedianMs} vs ${cw.nativeMedianMs} ms)`);
       persistRowEvidence('V5-16:405', { suiteScope: { files: p.files, tests: p.tests, batches: p.batches }, peakRssBytes: rss, indexBuild: { coldWallMs: l.indexBuild.cold.wallMs, warmWallMs: l.indexBuild.warm.wallMs, nativeWallMs: l.indexBuild.native.wallMs, symbols: l.indexBuild.cold.symbols, cacheExistedBeforeWarm: l.indexBuild.warm.cacheExistedBeforeWarm }, coldBuildWallMs: cw });
       const art = readArtifact('V5-16:405');
-      must(art.suiteScope.files > 0 && Object.values(art.peakRssBytes).every((x) => x > 0) && art.coldBuildWallMs.runs === 3, 'artifact covers suite scope + RAM peak + warm/cold');
+      must(art.suiteScope.files > 0 && Object.values(art.peakRssBytes).every((x) => x > 0) && art.coldBuildWallMs.runs >= 3, 'artifact covers suite scope + RAM peak + warm/cold');
     });
 
     // row 423 — verify the A27 acceptance where a native implementation was selected

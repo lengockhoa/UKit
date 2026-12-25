@@ -405,7 +405,7 @@ const OPS_DRIVER = `
 const IDX_SMALL_SET = ['src/gen/f00.js', 'src/gen/f01.js'];
 // Two samples on a shared machine cannot rank two ~100 ms builds (the same rule as in b40): the bound on the work
 // itself is exact (every unchanged file reused, asserted below); wall time only has to stay the same order.
-const WALL_NOISE = 1.5;
+export const WALL_NOISE = 1.5;
 const IDX_LARGE_COUNT = 20;
 const NATIVE_OPS = ['hash', 'strip'];
 

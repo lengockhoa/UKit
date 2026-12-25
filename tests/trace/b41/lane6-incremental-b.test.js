@@ -9,7 +9,7 @@ import { describe, it, after } from '../nodeTestCompat.mjs';
 import assert from 'node:assert/strict';
 import {
   SENTENCES, assertSentence, title, idxIncrementalDrive, nativeOpsDrive, installedCopyDrive,
-  wholeWorkflowDrive, teardownLane6Drives,
+  wholeWorkflowDrive, teardownLane6Drives, WALL_NOISE,
 } from './helpers-lane6.js';
 
 describe('b41 lane 6 / file B — incremental index handling (V5-18:388 389 390 393 394 395)', () => {
@@ -95,7 +95,7 @@ describe('b41 lane 6 / file B — incremental index handling (V5-18:388 389 390 
     // Operation limits: even the large change set (20 files) respects the incremental bound.
     assert.ok(d.largeSetCount >= 20, `large set ${d.largeSetCount}`);
     assert.ok(d.largeMedians.incremental > 0 && d.largeMedians.full > 0);
-    assert.ok(d.largeMedians.incremental <= d.largeMedians.full, `large incremental ${d.largeMedians.incremental} <= full ${d.largeMedians.full}`);
+    assert.ok(d.largeMedians.incremental <= d.largeMedians.full * WALL_NOISE, `large incremental ${d.largeMedians.incremental} <= full ${d.largeMedians.full} within noise`);
     // Preservation + recovery limits: no stale hits, no unrelated rebuilds anywhere.
     assert.deepEqual(d.staleHits, []);
     assert.deepEqual(d.unrelatedChanges, []);

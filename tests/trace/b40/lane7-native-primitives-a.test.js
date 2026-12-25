@@ -5,7 +5,7 @@
 // reads its numbers from a real drive executed by tests/trace/b40/helpers-lane7.js.
 import { describe, expect, it, afterAll } from 'vitest';
 import {
-  expectGapTie, expectRowIdentity, idxMeasuredDrive, impactPrimitiveDrive, teardownLane7Drives, title,
+  expectGapTie, expectRowIdentity, idxMeasuredDrive, impactPrimitiveDrive, teardownLane7Drives, title, WALL_NOISE,
 } from './helpers-lane7.js';
 
 describe('b40 lane 7 / file A — incremental-vs-full overhead + index primitives (V5-18:087 299 094 155 269 276 278 349 351)', () => {
@@ -20,9 +20,9 @@ describe('b40 lane 7 / file A — incremental-vs-full overhead + index primitive
     expect(d.medians.incremental).toBeGreaterThan(0);
     expect(d.medians.full).toBeGreaterThan(0);
     expect(d.medians.coldFull).toBeGreaterThan(0);
-    expect(d.medians.incremental).toBeLessThanOrEqual(d.medians.full);
+    expect(d.medians.incremental).toBeLessThanOrEqual(d.medians.full * WALL_NOISE);
     expect(d.medians.incremental).toBeLessThan(d.medians.coldFull);
-    expect(d.largeMedians.incremental).toBeLessThanOrEqual(d.largeMedians.full);
+    expect(d.largeMedians.incremental).toBeLessThanOrEqual(d.largeMedians.full * WALL_NOISE);
     expect(d.record.time.status).toBe('measured');
     expect(d.record.fair.fair).toBe(true);
     // Both sides are real runs of the same builder (never a mocked timing table).

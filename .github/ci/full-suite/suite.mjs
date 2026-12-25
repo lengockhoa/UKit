@@ -11,6 +11,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { SERIAL_MARK } from '../../../scripts/release/core-plan.mjs';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../../..');
 const TARGET = '.github/workflows/cross-platform-ci.yml'; // GitHub only dispatches a workflow whose file name is on the default branch
@@ -18,7 +20,7 @@ const UNKNOWN_SECONDS = 0.7; // the mean of the files that lists.json leaves out
 export const readLists = () => JSON.parse(fs.readFileSync(path.join(HERE, 'lists.json'), 'utf8'));
 
 /**
- * Files that compare two running times, by themselves or through a helper. Next to other tests they fail for the load alone,
+ * Files that compare two running times, by themselves or through a helper, or say so with a `@test-serial` line. Next to other tests they fail for the load alone,
  * so a machine runs them one at a time after the rest.
  */
 const seen = new Map();
@@ -27,7 +29,7 @@ export function measures(file, root = ROOT) {
   if (seen.has(full)) return seen.get(full);
   seen.set(full, false); // a circle of imports ends here
   let text = ''; try { text = fs.readFileSync(full, 'utf8'); } catch { return false; }
-  const found = /\b(?:speedClaim|reproduce|compareVerifierRuns)\(/.test(text)
+  const found = SERIAL_MARK.test(text) || /\b(?:speedClaim|reproduce|compareVerifierRuns)\(/.test(text)
     || [...text.matchAll(/(?:from|import\()\s*['"](\.[^'"]+)['"]/g)].some((m) => { const f = path.posix.join(path.posix.dirname(file), m[1]); return f.startsWith('tests/') && measures(f, root); });
   seen.set(full, found);
   return found;
