@@ -163,16 +163,25 @@ const DELETE_CMDS = new Set(['rm', 'unlink', 'shred', 'rmdir']);
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash']);
 const isFlag = (w) => /^-/.test(w);
 
+/** A backslash at the end of a line continues the command on the next one. */
+const joinLines = (command) => command.replace(/\\\r?\n/g, ' ');
+/** Words of the command itself, without wrappers (`sudo`) and the shell keywords that may stand before it (`then`, `{`). */
+function commandWords(raw) {
+  let words = stripLeading(raw);
+  while (/^(?:if|then|elif|else|while|until|do|!|\{|function)$/.test(words[0] ?? '')) words = stripLeading(words.slice(words[0] === 'function' ? 2 : 1));
+  return words;
+}
+
 /** Literal mutation targets of a shell command: [{ action, target }]. Unknown commands yield nothing. */
 export function shellMutationTargets(command, depth = 0) {
   const raw = String(command ?? '');
   if (!raw.trim()) return [];
   const out = [];
-  const { text } = extractHeredocs(raw);
+  const { text } = extractHeredocs(joinLines(raw));
   const { segments, redirects } = tokenize(text);
   for (const target of redirects) out.push({ action: 'write (redirect)', target });
   for (const rawWords of segments) {
-    const words = stripLeading(rawWords);
+    const words = commandWords(rawWords);
     if (!words.length) continue;
     const cmd = path.basename(words[0]);
     const args = words.slice(1);
@@ -225,20 +234,32 @@ function editTargets(input) {
   return typeof t === 'string' && t ? [t] : [];
 }
 
-const LEAVES_UNSEEN = /\b(?:env|sudo|doas|unshare|nsenter|systemd-run)\b[^;&|\n]*\s(?:-\w*[CD]|--chdir|--cwd|--working-directory)|\bchroot\b|-execdir\b|\bCDPATH\b/;
+const LEAVES_UNSEEN = /\b(?:env|sudo|doas|unshare|nsenter|systemd-run)\b(?:(?!\s(?:make|git|tar|cmake|ninja|go|npm|pnpm|yarn)\s)[\s\S])*\s(?:-\w*[CD]|--chdir|--cwd|--working-directory)|(?:^|\s)chroot\b|\s-execdir\b|(?:^|\s)CDPATH=/;
+const SAME_DIR = new Set(['.', './', '$PWD', '${PWD}', '$(pwd)']);
 /**
  * Directories a command may work in: its cwd plus every place a `cd`/`pushd` can lead to from there. Null when one of them
  * cannot be told from the text (variable, option, loop, `cd -`); a relative target is then judged as if it lay under `/`.
  */
-function workingDirs(command, cwd) {
-  if (LEAVES_UNSEEN.test(command)) return null;
-  const dirs = new Set([cwd]);
-  const moves = [...command.matchAll(/(?<![\w-])(?:cd|chdir|pushd|popd)(?![\w-])([^;&|\n)]*)/g)];
-  if (moves.length && /\b(?:for|while|until|function)\b|\(\)/.test(command)) return null;
-  for (const [, rest] of moves) {
-    const m = rest.replace(/\s\d?>{1,2}\s*\/dev\/null/g, ' ').match(/^\s+(?:"([^"$`\\]+)"|'([^'\\]+)'|([^\s"'$`\\*?[\]{}()<>#!]+))\s*$/);
-    const to = (m?.[1] ?? m?.[2] ?? m?.[3] ?? '').trim();
-    if (!to || /^[-+~]/.test(to)) return null;
+function workingDirs(command, cwd, projectRoot, depth = 0) {
+  let dirs = new Set([cwd]);
+  const { text } = extractHeredocs(joinLines(command));
+  const { segments } = tokenize(text);
+  const repeats = /\(\s*\)/.test(text) || segments.some((w) => /^(?:for|while|until|function)$/.test(w[0]));
+  for (const raw of segments) {
+    if (LEAVES_UNSEEN.test(raw.join(' '))) return null;
+    const [cmd, ...args] = commandWords(raw);
+    const inner = SHELLS.has(path.basename(cmd ?? '')) && args.includes('-c') ? args[args.indexOf('-c') + 1] : cmd === 'eval' ? args.join(' ') : '';
+    if (inner && depth < 2) {
+      const all = [...dirs].map((d) => workingDirs(inner, d, projectRoot, depth + 1));
+      if (all.includes(null)) return null;
+      dirs = new Set(all.flatMap((x) => [...x]));
+    }
+    if (cmd === 'popd') return null;
+    if (cmd !== 'cd' && cmd !== 'chdir' && cmd !== 'pushd') continue;
+    const [to, more] = args.filter((x) => x !== '--');
+    if (more === undefined && SAME_DIR.has(to)) continue;
+    if (more === undefined && projectRoot && to === '$(git rev-parse --show-toplevel)') { dirs.add(projectRoot); continue; }
+    if (repeats || !to || more !== undefined || /^[-+~]|^[A-Za-z]:(?!\/)|[$`*?[\]{}!\\]/.test(to)) return null;
     for (const d of [...dirs]) dirs.add(to.startsWith('/') || d.startsWith('/') ? path.posix.resolve(d, to) : path.resolve(d, to));
     if (dirs.size > 64) return null;
   }
@@ -253,7 +274,7 @@ export function evaluateFileGuard(payload, { projectRoot = '' } = {}) {
   let ops;
   if (tool === 'Bash') ops = shellMutationTargets(input.command).slice(0, 64);
   else ops = editTargets(input).map((target) => ({ action: EDIT_ACTIONS[tool] || 'edit', target }));
-  const dirs = tool === 'Bash' && ops.length ? workingDirs(String(input.command ?? ''), ctx.cwd || process.cwd()) : new Set();
+  const dirs = tool === 'Bash' && ops.length ? workingDirs(String(input.command ?? ''), ctx.cwd || process.cwd(), projectRoot) : new Set();
   for (const op of ops) {
     const hit = classifyTarget(op.target, ctx) || (/^(?:[/\\~$]|[A-Za-z]:)/.test(op.target) ? null
       : [...(dirs ?? ['/'])].map((d) => classifyTarget(d.startsWith('/') ? path.posix.join(d, op.target) : path.join(d, op.target), ctx)).find(Boolean));

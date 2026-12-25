@@ -11,6 +11,15 @@ const RUN = [
   'Run the linter and tell me how many warnings there are',
   'chạy test rồi báo lại cho tôi kết quả',
   'chạy lại bộ test giúp tôi rồi cho biết còn lỗi nào',
+  'chạy test và lint rồi báo lại',
+  'run the tests and tell me what fails on Node 18 and 20',
+  'run the tests and tell me what fails. Thanks',
+  'run the tests and tell me what fails, thank you',
+  'please run the tests and let me know, no changes',
+  'run the tests and tell me what fails before I merge',
+  'run the tests (unit only) and report pass/fail counts',
+  'run the tests - report pass / fail counts',
+  'chạy test rồi báo lại trước khi tôi merge nhé',
 ];
 const STUDY = [
   'Research only, do not change any file: compare two ways to make parseFields skip empty fields and recommend one.',
@@ -18,6 +27,10 @@ const STUDY = [
   'Research the auth module and tell me how tokens are refreshed',
   'so sánh hai thư viện và cho tôi biết cái nào nhanh hơn',
   'nghiên cứu hai cách lọc rồi đề xuất cho tôi một cách',
+  'compare React and Vue and recommend one',
+  'compare Redis and Memcached, then tell me which to pick',
+  'so sánh Redis và Memcached rồi đề xuất',
+  'compare React Query, SWR and Redux Toolkit and recommend one',
 ];
 const CHANGE = [
   'Run the tests and fix what fails.',
@@ -42,10 +55,18 @@ const CHANGE = [
   'chạy test báo lại xong xử lý luôn',
   'run the tests and tell me once they are green',
   'run tests and report and ship it',
+  'run the tests and report / fix failures',
+  'run the tests and report (fix any failures)',
+  'run the tests and tell me if any fail - fix them',
+  'chạy test, báo cáo lỗi kèm sửa',
+  'compare the two caches and wire the faster one in, then tell me',
+  'compare A and B, proceed and tell me',
+  'run the tests and tell me the result, make any changes needed',
 ];
 // The wider classifier files these as a status report, as it always has; the Stop gate needs both answers to be read-only, so the
 // second one still holds the named change.
 const NOT_DECLARED = [
+  'run the tests before we merge, patch what fails and report',
   'run lint and report and format the code',
   'run the tests and report the result in docs/REPORT.md',
   'chạy test và báo cáo, nâng version lên 2.0',

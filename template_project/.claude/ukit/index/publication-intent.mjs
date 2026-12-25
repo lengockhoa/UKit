@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:24e825e3de23017b69a29dd1d5a84f0094fc9f1a2818767580357ebbe5812cec';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:96612267cbe86dec27b793ab8cb15716c38a9b69a96280f4834a952cc8d53263';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -530,22 +530,42 @@ const STUDY = new RegExp(String.raw`${POLITE}(?:compare|research|study|look into
 const TELL = new RegExp(String.raw`${POLITE}(?:tell me|let me know|show me|report|recommend|explain|summari[sz]e|list|cho (?:(?:toi|minh|anh|em)\s+)?biet|bao (?:lai|cao)|noi (?:lai|cho|ro)|de xuat|khuyen nghi|giai thich|liet ke|tom tat)\b`);
 const NAMES_A_CHANGE = /\bafter\b|\bsau khi\b|--fix\b|--write\b|--update\b|\s-u\b|\b(?:fix|repair|implement|add|update|edit|write|create|remove|delete|rename|replace|change|refactor|rewrite|make|build|install|deploy|commit|push|publish|release|ship|merge|migrate|clean|patch|correct|resolve|handle|address|format|upgrade|downgrade|revert|restore|apply|set|turn|enable|disable|improve|optimi[sz]e|convert|move|bump|generate|save|use|do|sua|them|bo sung|xoa|doi|tao|viet|lam|cap nhat|don|ghi|luu|cai|go|chinh|dung|ap dung|trien khai|xu ly|khac phuc|giai quyet|nang|ha|day|phat hanh)\b/;
 // Words that hang further work on a report ("tell me once it is patched", "báo lại xong xử lý luôn"), and a report written to a file.
-const MORE_WORK = /\b(?:after\w*|once|until|before|while|unless|as well|by \w+ing|sau (?:khi|do)|truoc khi|cho den|trong khi|dong thoi|xong|luon|xu ly|khac phuc)\b|\b(?:in|into|to|as|vao|trong|ra|thanh)\s+(?:(?:a|an|the|mot|new)\s+)*(?:\S*\.(?:md|txt|json|html|csv|pdf|docx?)\b|(?:\w+\s+)?(?:file|doc|docs|document|changelog|readme|wiki|issue|ticket|slack)\b)/;
-const CONTINUES = /^(?:(?:non-[a-z]+|the|its|their|other)(?:\s+[a-z-]+){0,3}|(?:what|which|whether|how|why|where|vi sao|tai sao|cai nao|cach nao)\b(?:\s+[\w./-]+){0,8})$/;
-function asksOnlyToReport(promptText) {
-  const plain = String(promptText ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();
+const MORE_WORK = /\b(?:after\w*|once|until|before|while|unless|as well|by \w+ing|sau (?:khi|do)|truoc khi|cho den|trong khi|dong thoi|xong|luon|xu ly|khac phuc|kem (?:theo )?(?:sua|fix|va|cap nhat|them|xoa|viet))\b|\b(?:in|into|to|as|vao|trong|ra|thanh)\s+(?:(?:a|an|the|mot|new)\s+)*(?:\S*\.(?:md|txt|json|html|csv|pdf|docx?)\b|(?:\w+\s+)?(?:file|doc|docs|document|changelog|readme|wiki|issue|ticket|slack)\b)/;
+const CONTINUES = /^(?:(?:non-[a-z]+|the|its|their|other)(?:\s+[a-z-]+){0,3}|(?:what|which|whether|how|why|where|vi sao|tai sao|cai nao|cach nao)\b(?:\s+[\w./-]+){0,8}|(?:many )?(?:thanks|thank you|thx|cam on)(?: (?:you|a lot|so much|in advance|ban|nhe|nhieu))?|please|nhe|nha|(?:make )?no (?:changes?|edits?|fix(?:es)?)(?: (?:please|needed|yet))?|nothing else|that(?: i|')s (?:all|it)|(?:just|only) that|(?:(?:unit|integration|e2e|smoke|full|whole|bo|toan bo) )?(?:tests?|suite|lint(?:er)?|typecheck|coverage|e2e|eslint|vitest|jest|tsc)(?: only)?|(?:unit|integration|e2e|smoke)(?: only)?|(?:pass(?:ed|es)?|fail(?:ed|ures?|s)?|skip(?:ped|s)?)(?: (?:counts?|tests?|numbers?))?|(?:(?:node|python|ruby|java|go|php|version) )?v?\d[\d.x]*)$/;
+// "Compare React and Vue": the word after a study clause is the second thing studied, unless it is an order of its own. More than
+// one word only when written as a name ("Redux Toolkit"), since "and wire caching" looks the same otherwise.
+const SECOND_NAME = /^(?!(?:proceed|continue|start|begin|go|tidy|finish|run|test|verify|check|ok|tiep tuc|bat dau)$)[@\w][\w./@+#-]*$/;
+// "…before I merge": what the owner will do next, not part of the ask.
+const OWNERS_NEXT_STEP = /\b(?:before|truoc khi)\s+(?:i|we|toi|minh|anh|chung toi)\s+[a-z]+(?:\s+(?:it|this|that|(?:the|my|our)\s+\w+))?(?:\s+(?:nhe|nha|please))?(?=\s*(?:[.,;:!?\n]|$|\b(?:and|then|va|roi)\b))/g;
+/** `written` is the prompt in its own capitals, for a caller that already lower-cased the text. */
+function asksOnlyToReport(promptText, written = promptText) {
+  const plain = String(promptText ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').trim();
   if (plain.length > 600) return null;
-  const clauses = neutralizeNonOrders(plain.replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ')).split(/\s*(?:[;,!?\n]|:\s|\.(?:\s+|$)|[—&]|\b(?:and|then|but|plus|also|so(?=\s+(?:that|we|i|you|it|they)\b)|va|roi|nhung)\b)\s*/).map((c) => c.trim()).filter(Boolean);
+  const clauses = neutralizeNonOrders(plain.toLowerCase().replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ').replace(OWNERS_NEXT_STEP, ' ')).split(/\s*(?:[;,!?\n()]|\s[-–/]\s|:\s|\.(?:\s+|$)|[—&]|\b(?:and|then|but|plus|also|so(?=\s+(?:that|we|i|you|it|they)\b)|va|roi|nhung)\b)\s*/).map((c) => c.trim()).filter(Boolean);
   const runs = clauses.some((c) => RUN_CHECK.test(c));
   if (!(runs || clauses.some((c) => STUDY.test(c))) || !clauses.some((c) => TELL.test(c))) return null;
-  if (!clauses.every((c) => !MORE_WORK.test(c) && (RUN_CHECK.test(c) || !(STUDY.test(c) || TELL.test(c)) ? !NAMES_A_CHANGE.test(c) && (RUN_CHECK.test(c) || CONTINUES.test(c)) : true))) return null;
+  const asWritten = String(written ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd');
+  const lower = asWritten.toLowerCase();
+  const proper = (c) => { const i = lower.indexOf(c); return i > 0 && /[A-Z]/.test(asWritten[i]) && !/[.!?\n]\s*$/.test(asWritten.slice(0, i)) && /^\S+(?: \S+){0,3}$/.test(c); };
+  let named = false; // the clause before this one still lists what is studied
+  const harmless = (c) => {
+    if (MORE_WORK.test(c)) return false;
+    const second = named; named = STUDY.test(c);
+    if (named || TELL.test(c)) return true;
+    if (CONTINUES.test(c)) return true;
+    if (NAMES_A_CHANGE.test(c)) return false;
+    if (RUN_CHECK.test(c)) return true;
+    named = second && (SECOND_NAME.test(c) || proper(c));
+    return named;
+  };
+  if (!clauses.every(harmless)) return null;
   return runs ? 'run' : 'study';
 }
-export function declaredReadOnly(promptText, releasePolicy) {
+export function declaredReadOnly(promptText, releasePolicy, written = promptText) {
   if (releasePolicy) return false;
   const plain = String(promptText).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
     .replace(/```[\s\S]*?```/g, ' ').replace(/^[ \t]*>.*$/gm, ' ');
-  if (asksForAnswerOnly(plain) || asksOnlyToReport(promptText)) return true;
+  if (asksForAnswerOnly(plain) || asksOnlyToReport(promptText, written)) return true;
   if (!READ_ONLY_DECLARATION.test(plain)) return false;
   const text = neutralizeNonOrders(plain);
   const clauses = text.split(/(?:(?<!\s)\s+)?(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b)\s*/)
@@ -876,7 +896,7 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
     return { ...base, taskKind: implementation ? 'MIXED' : 'OPERATIONAL', publication: true, ...(releasePolicy ? { releasePolicy } : {}) };
   }
   if (!/[a-z0-9]/.test(text)) return { taskKind: 'READ_ONLY' };
-  if (declaredReadOnly(promptText, releasePolicy)) return { taskKind: 'READ_ONLY', ...(isVerificationOnlyRequest(promptText) && !bansTestRuns(promptText) ? { verificationOnly: true } : asksOnlyToReport(promptText) === 'run' ? { statusReport: true } : {}) };
+  if (declaredReadOnly(promptText, releasePolicy, rawPrompt)) return { taskKind: 'READ_ONLY', ...(isVerificationOnlyRequest(promptText) && !bansTestRuns(promptText) ? { verificationOnly: true } : asksOnlyToReport(promptText, rawPrompt) === 'run' ? { statusReport: true } : {}) };
   const sourceOrder = actionable.some((clause) => /\b(?:implement|fix(?:es)?|apply|refactor|modify|edit|write|update|sua|viet|chinh)\b/.test(clause)
     && /\b(?:source|code|logic|scheduler|implementation|ma nguon)\b|\.[cm]?[jt]sx?\b/.test(clause));
   const codeChangeVerb = actionable.some((clause) => !/^(?:run\s+|execute\s+)?git\s+/.test(clause) && /\b(?:implement|fix(?:es)?|apply|refactor|modify|edit|write|update|sua|viet|chinh)\b/.test(clause));
