@@ -11,7 +11,7 @@ const DIR = path.join(ROOT, '.github/ci/full-suite');
 const lists = { mac: { 'b.test.js': { reason: 'r' }, 'c.test.js': { reason: 'r', also: true } }, local: { 'd.test.js': { reason: 'r' } }, seconds: { 'e.test.js': 100 } };
 const files = ['a.test.js', 'b.test.js', 'c.test.js', 'd.test.js', 'e.test.js', 'f.test.js'];
 const ok = (name) => ({ name, status: 'passed', assertionResults: [{ status: 'passed', fullName: 'works' }] });
-const part = (name, own, results = own.map(ok)) => ({ part: name, inventory: files, files: own, report: { testResults: results } });
+const part = (name, own, results = own.map(ok)) => ({ part: name, inventory: files, files: own, report: { testResults: results }, exit: 0 });
 
 describe('assign', () => {
   it('gives every file a lane, spreads by time and keeps `also` files on Linux', () => {
@@ -52,6 +52,13 @@ describe('summarize', () => {
     expect(summarize(names, other).verdict).toBe('INCOMPLETE');
     expect(summarize(['linux1', 'mac1'], good().slice(0, 2)).problems).toEqual(['1 test files never ran: d.test.js']);
     expect(summarize([], []).verdict).toBe('INCOMPLETE');
+  });
+  it('a runner that ended in error is never a pass, even when no test failed; an unknown end is INCOMPLETE', () => {
+    const red = good(); red[1].exit = 1;
+    const s = summarize(names, red);
+    expect(s.verdict).toBe('FAIL'); expect(s.failed).toMatchObject([{ part: 'mac1', file: '(test runner)' }]);
+    const unknown = good(); unknown[0].exit = null;
+    expect(summarize(names, unknown)).toMatchObject({ verdict: 'INCOMPLETE', problems: ['linux1: it is not known how the test runner ended'] });
   });
   it('names a failed case and a file that could not load', () => {
     const p = good();

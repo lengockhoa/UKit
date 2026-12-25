@@ -521,6 +521,27 @@ describe('async-lock budgeted stale reclaim + PID reuse (TASK-003 / RC-4)', () =
   });
 });
 
+describe('async-lock owner identity on Linux', () => {
+  it('a clock change moves pstart but not the /proc start, so the live owner stays the owner', async () => {
+    const { recordedProcessGone } = await loadLockModule();
+    const pid = startLiveForeignProcess();
+    const owner = { pid, token: 't', pstart: Date.now() - 3_600_000, proc: 'boot:777' };
+    expect(recordedProcessGone(owner, () => 'boot:777')).toBe(false);
+    expect(recordedProcessGone(owner, () => 'boot:778')).toBe(true); // the pid belongs to another process now
+    if (process.platform !== 'win32') expect(recordedProcessGone(owner, () => null)).toBe(true); // nothing to compare: pstart decides as before
+  });
+
+  it('reads boot id and start ticks, also behind a process name with a bracket; null without /proc', async () => {
+    const { procStart } = await loadLockModule();
+    await fs.mkdir(path.join(tmpDir, 'proc/42'), { recursive: true }); await fs.mkdir(path.join(tmpDir, 'proc/sys/kernel/random'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'proc/sys/kernel/random/boot_id'), 'b00t\n');
+    await fs.writeFile(path.join(tmpDir, 'proc/42/stat'), `42 (a) b) S ${Array.from({ length: 18 }, (_, i) => i).join(' ')} 777 0\n`);
+    expect(procStart(42, path.join(tmpDir, 'proc'))).toBe('b00t:777');
+    expect(procStart(43, path.join(tmpDir, 'proc'))).toBeNull();
+    expect(procStart(process.pid) !== null).toBe(process.platform === 'linux');
+  });
+});
+
 describe('async-lock transient fs retry (TASK-001)', () => {
   // C44: a transient EAGAIN on the lock-dir mkdir (observed on the external
   // APFS volume under metadata churn) must be retried inside the acquisition

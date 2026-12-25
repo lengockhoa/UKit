@@ -25,12 +25,14 @@ export function pidAlive(pid) {
  */
 export function processIdentity(pid, { spawn = spawnSync, proc = process.platform === 'linux' && spawn === spawnSync ? procProbe : null } = {}) {
   if (!GROUP_KILL_SUPPORTED || !Number.isInteger(pid) || pid <= 0) return null;
+  const viaProc = proc?.(pid);
+  if (viaProc?.exists === false) return null;
   try {
     const r = spawn('ps', ['-o', 'lstart=', '-o', 'command=', '-p', String(pid)], { encoding: 'utf8', timeout: 3000, env: { PATH: process.env.PATH, LC_ALL: 'C' } });
-    if (r.status !== 0 || !r.stdout?.trim()) return null;
+    if (r.status !== 0 || !r.stdout?.trim()) return viaProc?.start ? { start: viaProc.start, command: '' } : null; // the ps of Alpine has no -p
     const line = r.stdout.split('\n')[0];
     // lstart is fixed width 24 chars ("Mon Dec  1 02:01:05 2026"); command follows
-    return { start: proc?.(pid)?.start || line.slice(0, 24).trim(), command: line.slice(24).trim() };
+    return { start: viaProc?.start || line.slice(0, 24).trim(), command: line.slice(24).trim() };
   } catch { return null; }
 }
 

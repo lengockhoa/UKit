@@ -51,5 +51,11 @@ describe('reconcileRuns', () => {
     expect(processIdentity(7, { spawn, proc: () => ({ exists: true, start: 'proc:abcdef01:777' }) })).toEqual({ start: 'proc:abcdef01:777', command: 'node x.js' });
     expect(processIdentity(7, { spawn, proc: () => null }).start).toBe('Mon Dec  1 02:01:05 2026');
   });
+  it('Alpine: ps refuses -p, the start still comes from /proc; a pid /proc does not know is gone', () => {
+    const spawn = () => ({ status: 1, stdout: '' });
+    expect(processIdentity(7, { spawn, proc: () => ({ exists: true, start: 'proc:abcdef01:777' }) })).toEqual({ start: 'proc:abcdef01:777', command: '' });
+    expect(processIdentity(7, { spawn, proc: () => null })).toBeNull();
+    expect(processIdentity(7, { spawn: () => ({ status: 0, stdout: 'Mon Dec  1 02:01:05 2026 node x.js\n' }), proc: () => ({ exists: false, start: null }) })).toBeNull();
+  });
   it('processIdentity returns null for a bogus pid', () => expect(processIdentity(-5)).toBeNull());
 });

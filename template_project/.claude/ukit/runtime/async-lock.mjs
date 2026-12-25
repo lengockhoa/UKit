@@ -30,6 +30,7 @@
 //   so an unstamped live holder could have its lock deleted mid-critical-section.
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -204,6 +205,20 @@ function processStartMs(pid) {
   }
 }
 
+// Linux only: `<boot id>:<start ticks>`, which no clock change can move (ps derives lstart from the
+// wall clock there, so after a clock step every live holder looked like a recycled pid). Else null.
+export function procStart(pid, root = process.platform === 'linux' ? '/proc' : null) {
+  if (!root) return null;
+  try {
+    const stat = readFileSync(`${root}/${pid}/stat`, 'utf8');
+    const ticks = stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19];
+    return /^\d+$/.test(ticks ?? '') ? `${readFileSync(`${root}/sys/kernel/random/boot_id`, 'utf8').trim()}:${ticks}` : null;
+  } catch {
+    return null;
+  }
+}
+const PROC_START = procStart('self');
+
 // This process's own start time, stamped into every owner/reclaim record so a later
 // observer can tell a recycled pid (same number, different process) from the real
 // holder. `process.kill(pid, 0)` alone cannot: a reused pid probes alive forever and
@@ -212,13 +227,16 @@ const PROCESS_START_MS = Date.now() - Math.floor(process.uptime() * 1000);
 
 // Provably-gone check for a recorded owner/claim { pid, token, pstart? }:
 //  - dead pid probe → gone;
+//  - live pid + stamped `proc` (Linux): exact comparison, independent of the clock;
 //  - live pid + stamped pstart that does not match the running process's start → the
 //    pid was recycled after the holder died → gone;
 //  - live pid with no stamp (legacy record) or an undeterminable start → alive
 //    (conservative: a live holder's lock is never stolen).
-function recordedProcessGone(owner) {
+export function recordedProcessGone(owner, startOf = procStart) {
   if (!owner) return true;
   if (!isPidAlive(owner.pid)) return true;
+  const live = owner.proc ? startOf(owner.pid) : null;
+  if (live) return live !== owner.proc;
   const stamped = Number(owner.pstart);
   if (!Number.isFinite(stamped) || stamped <= 0) return false;
   const actual = processStartMs(owner.pid);
@@ -236,6 +254,7 @@ async function readLockOwner(lockPath, retry = withTransientFsRetry) {
         pid,
         token: typeof raw?.token === 'string' ? raw.token : null,
         pstart: Number.isFinite(pstart) && pstart > 0 ? pstart : null,
+        proc: typeof raw?.proc === 'string' ? raw.proc : null,
       }
       : null;
   } catch {
@@ -260,6 +279,7 @@ async function readReclaimOwner(lockPath, retry = withTransientFsRetry) {
         pid,
         token: typeof raw?.token === 'string' ? raw.token : null,
         pstart: Number.isFinite(pstart) && pstart > 0 ? pstart : null,
+        proc: typeof raw?.proc === 'string' ? raw.proc : null,
       }
       : null;
   } catch {
@@ -278,7 +298,7 @@ async function claimReclaim(lockPath, ownerToken, staleMs, retry = withTransient
     const handle = await retry(() => fs.open(reclaimPath, 'wx'));
     try {
       await retry(() => handle.writeFile(
-        `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now(), pstart: PROCESS_START_MS })}\n`,
+        `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now(), pstart: PROCESS_START_MS, ...(PROC_START ? { proc: PROC_START } : {}) })}\n`,
         'utf8',
       ));
     } finally {
@@ -500,7 +520,7 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
       try {
         await retry(() => fs.writeFile(
           path.join(lockPath, 'owner'),
-          `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now(), pstart: PROCESS_START_MS })}\n`,
+          `${JSON.stringify({ pid: process.pid, token: ownerToken, ts: Date.now(), pstart: PROCESS_START_MS, ...(PROC_START ? { proc: PROC_START } : {}) })}\n`,
           'utf8',
         ));
       } catch {

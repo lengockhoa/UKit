@@ -155,11 +155,11 @@ export async function runShadow(root, { limit = 24, framework = null, out = null
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-uve-shadow-'));
   const box = path.join(work, 'tree');
   let child = null; let stopping = false;
-  // The runner in the clone ends its own test processes on SIGTERM; until it has, they still write there and the folder would come back.
+  // The runner in the clone ends its own test processes on SIGTERM (Windows has no such signal: the whole tree is ended there); until it has, they still write there and the folder would come back.
   const stop = async () => {
     if (stopping) return; stopping = true;
     const c = child;
-    if (c) await new Promise((done) => { c.once('close', done); c.kill('SIGTERM'); setTimeout(() => { c.kill('SIGKILL'); setTimeout(done, 500); }, 10_000); });
+    if (c) await new Promise((done) => { c.once('close', done); if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(c.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }); else c.kill('SIGTERM'); setTimeout(() => { c.kill('SIGKILL'); setTimeout(done, 500); }, 10_000); });
     for (let i = 0; i < 20; i += 1) {
       try { fs.rmSync(work, { recursive: true, force: true, maxRetries: 3 }); } catch { /* somebody still writes there */ }
       await new Promise((next) => setTimeout(next, 100));

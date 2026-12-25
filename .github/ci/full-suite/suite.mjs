@@ -41,7 +41,10 @@ export function assign(files, lists, { linux, mac }) {
   ];
 }
 
-/** parts: [{part, inventory, files, report|null}]. A missing part, a changed inventory or an unreported file is never a pass. */
+/**
+ * parts: [{part, inventory, files, report|null, exit}]. A missing part, a changed inventory or an unreported file is never a pass.
+ * exit = how vitest itself ended: an error outside every test turns only that red, the report still says that all is well.
+ */
 export function summarize(expected, parts) {
   const problems = []; const failed = []; const passed = new Set(); const skipped = new Map(); const ran = new Set(); let cases = 0;
   const inventory = parts.find((p) => p.inventory)?.inventory ?? [];
@@ -49,7 +52,7 @@ export function summarize(expected, parts) {
     const p = parts.find((x) => x.part === name);
     if (!p?.report) { problems.push(`${name}: no result`); continue; }
     if (JSON.stringify(p.inventory) !== JSON.stringify(inventory)) problems.push(`${name}: it saw another list of test files`);
-    const reported = new Set();
+    const reported = new Set(); const before = failed.length;
     for (const t of p.report.testResults) {
       reported.add(t.name); ran.add(t.name);
       const bad = t.assertionResults.filter((a) => a.status === 'failed');
@@ -60,6 +63,8 @@ export function summarize(expected, parts) {
         else skipped.set(id, a.status);
       }
     }
+    if (!Number.isInteger(p.exit)) problems.push(`${name}: it is not known how the test runner ended`);
+    else if (p.exit !== 0 && failed.length === before) failed.push({ part: name, file: '(test runner)', title: `ended with ${p.exit} although no test failed`, message: `an error outside the tests; look for "Unhandled" in ${name}/out.txt` });
     const silent = p.files.filter((f) => !reported.has(f));
     if (silent.length) problems.push(`${name}: ${silent.length} files without a result: ${silent.slice(0, 5).join(', ')}`);
   }
@@ -87,22 +92,23 @@ function execPart(part, linux, mac, out) {
   const inventory = inventoryOf();
   const { files } = assign(inventory, readLists(), { linux, mac }).find((p) => p.part === part);
   fs.writeFileSync(path.join(out, 'plan.json'), JSON.stringify({ part, inventory, files }));
-  if (!files.length) { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ testResults: [] })); return Promise.resolve(0); }
+  const ended = (code) => { fs.writeFileSync(path.join(out, 'exit.json'), JSON.stringify(code)); return code; };
+  if (!files.length) { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ testResults: [] })); return Promise.resolve(ended(0)); }
   const log = fs.createWriteStream(path.join(out, 'out.txt'));
   // The mac list holds measurements: a rented Mac (3 cores) takes them one at a time, this machine three.
   const child = spawn(process.execPath, [vitest, 'run', ...files, `--maxWorkers=${part.startsWith('linux') ? 4 : part === 'local' ? 3 : 1}`, '--testTimeout=60000', '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(out, 'report.json')}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, UKIT_TEST_PRIORITY_FILES: JSON.stringify(files.slice(0, 40)) } }); // longest first
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log.write(d); if (part !== 'local') process.stdout.write(d); });
-  return new Promise((resolve) => child.on('close', (code) => log.end(() => resolve(code ?? 1))));
+  return new Promise((resolve) => child.on('close', (code) => log.end(() => resolve(ended(code ?? 1)))));
 }
 
 export function readPart(dir, part) {
   const read = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir, part, f), 'utf8')); } catch { return null; } };
   const plan = read('plan.json'); const report = plan && read('report.json');
-  if (!plan) return { part, inventory: null, files: [], report: null };
+  if (!plan) return { part, inventory: null, files: [], report: null, exit: null };
   const byLength = [...plan.inventory].sort((a, b) => b.length - a.length); // the longest match is the exact file
   const cut = new Map();
   for (const t of report?.testResults ?? []) { const n = t.name.replaceAll('\\', '/'); if (!cut.has(n)) cut.set(n, byLength.find((f) => n.endsWith(`/${f}`)) ?? n); t.name = cut.get(n); }
-  return { ...plan, report };
+  return { ...plan, report, exit: read('exit.json') };
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
