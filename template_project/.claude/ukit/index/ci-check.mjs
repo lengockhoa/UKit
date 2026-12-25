@@ -433,12 +433,14 @@ export function localPreflight({ root, deps, ctx }) {
 const CLOCK_SKEW_MS = 5 * 60 * 1000;
 const RUN_FIELDS = 'databaseId,headSha,createdAt,status,url';
 // Run created by THIS dispatch: a dispatch-event run that was not in the pre-dispatch snapshot. Identity
-// comes from the snapshot, not the local clock (GitHub/local clock skew must not lose the run).
+// comes from the snapshot, not the local clock (GitHub/local clock skew must not lose the run). The snapshot holds
+// the newest runs of every branch, so an older run of this ref can be missing from it: ids only grow, a new run is above all of them.
 async function discoverRun({ deps, workflow, ref, knownRunIds, policy }) {
+  const newestKnown = knownRunIds.reduce((max, id) => Math.max(max, Number(id)), 0);
   for (let i = 0; i < policy.discoverAttempts; i += 1) {
     const r = ghJson(deps, ['run', 'list', '--workflow', workflow, '--branch', ref, '--event', 'workflow_dispatch', '--limit', '10', '--json', RUN_FIELDS]);
     if (r.ok) {
-      const fresh = r.data.filter((x) => !knownRunIds.includes(x.databaseId));
+      const fresh = r.data.filter((x) => Number(x.databaseId) > newestKnown);
       if (fresh.length) return fresh.sort((a, b) => b.databaseId - a.databaseId)[0];
     }
     if (i < policy.discoverAttempts - 1) await deps.sleep(policy.discoverDelayMs);

@@ -172,6 +172,17 @@ describe('V5-15 manual CI concurrency, provenance and hand-off', () => {
     expect(r.warnings).toContain('run 78 tests bbbbbbbb, not the validated aaaaaaaa (branch moved during dispatch)');
   });
 
+  it('an older run of the branch that the snapshot did not list is never taken for the new run', async () => {
+    const f = fakeDeps({
+      runs: [{ databaseId: 90, status: 'completed', conclusion: 'success', headSha: 'd'.repeat(40), headBranch: 'other', url: 'u' }],
+      dispatchedRun: { databaseId: 40, headSha: 'b'.repeat(40), createdAt: '2026-01-01T00:00:00Z', status: 'completed', url: 'old' },
+    });
+    const dir = tmp('w91-ci-');
+    const r = await run(f, ['--explicit', '--ref', 'x'], dir);
+    expect(r).toMatchObject({ ok: true, outcome: 'DISPATCHED_RUN_ID_PENDING', runId: null });
+    expect(readState(dir).invocations[0].runId).toBeNull();
+  });
+
   // V5-15 #335
   it('a completed run on the same commit is not silently repeated, while a corrected commit is eligible again', async () => {
     const done = [{ databaseId: 5, status: 'completed', conclusion: 'failure', headSha: SHA, headBranch: 'x', url: 'u' }];
