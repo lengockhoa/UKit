@@ -69,7 +69,7 @@ it(rowTitle('V5-04:246', SENTENCES_LOCAL['V5-04:246'], 'driven: three real occup
   must(oc.children.length === 3 && oc.ledger.length === 3, `the ledger holds all three occupancy intervals (${oc.ledger.length})`);
   must(oc.clockChecks.every((c) => c.crossCheck.agree === true), `every journal interval agrees with the host-reported running interval (${JSON.stringify(oc.clockChecks)})`);
   must(oc.children.every((c) => c.wallMs > 0) && oc.ledger.every((i) => i.ms > 0), `all intervals are measured from real runs (${JSON.stringify(oc.children.map((c) => c.wallMs))})`);
-  must(oc.hostUnionMs > 0 && Math.abs(oc.deltaMs) <= 200, `actual running intervals vs ledger occupancy compared with a bounded delta (host ${oc.hostUnionMs} ms, ledger ${oc.ledgerUnionMs} ms, delta ${oc.deltaMs} ms)`);
+  must(oc.hostUnionMs > 0 && Math.abs(oc.deltaMs) <= oc.deltaLimitMs, `actual running intervals vs ledger occupancy compared with a bounded delta (host ${oc.hostUnionMs} ms, ledger ${oc.ledgerUnionMs} ms, delta ${oc.deltaMs} ms)`);
   const p = persistRowEvidence('V5-04:246', { slice: { occupancy: oc }, drive: t.name });
   must(fs.existsSync(p), `the evidence artifact exists (${p})`);
 });
