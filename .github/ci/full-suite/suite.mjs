@@ -89,8 +89,8 @@ function execPart(part, linux, mac, out) {
   fs.writeFileSync(path.join(out, 'plan.json'), JSON.stringify({ part, inventory, files }));
   if (!files.length) { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ testResults: [] })); return Promise.resolve(0); }
   const log = fs.createWriteStream(path.join(out, 'out.txt'));
-  // The files on the mac list are measurements: one at a time there.
-  const child = spawn(process.execPath, [vitest, 'run', ...files, `--maxWorkers=${part.startsWith('linux') ? 4 : 1}`, '--testTimeout=60000', '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(out, 'report.json')}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, UKIT_TEST_PRIORITY_FILES: JSON.stringify(files.slice(0, 40)) } }); // longest first
+  // The mac list holds measurements: a rented Mac (3 cores) takes them one at a time, this machine three.
+  const child = spawn(process.execPath, [vitest, 'run', ...files, `--maxWorkers=${part.startsWith('linux') ? 4 : part === 'local' ? 3 : 1}`, '--testTimeout=60000', '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(out, 'report.json')}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, UKIT_TEST_PRIORITY_FILES: JSON.stringify(files.slice(0, 40)) } }); // longest first
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log.write(d); if (part !== 'local') process.stdout.write(d); });
   return new Promise((resolve) => child.on('close', (code) => log.end(() => resolve(code ?? 1))));
 }

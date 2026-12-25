@@ -17,4 +17,9 @@ describe('shortTail', () => {
     expect(shortTail(`${'long '.repeat(9)}\n${'x'.repeat(230)}`)).toBe('x'.repeat(230));
     expect(shortTail('y'.repeat(500))).toHaveLength(240);
   });
+  it('does not take the time report and the warnings after the reason for the reason', () => {
+    const notes = `  time 5.5 s: ${'part 0.1 s, '.repeat(30)}\n  warn environment link: node_modules is a symlink`;
+    expect(shortTail(`start\n  ${reason}\n${notes}`)).toBe(`start | ${reason}`);
+    expect(shortTail('warn only')).toBe('warn only');
+  });
 });

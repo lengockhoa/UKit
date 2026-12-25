@@ -5,7 +5,7 @@ All notable changes to UKit are documented here.
 ## 5.2.88 - 2026-12-26
 
 ### Fixes
-- **A refused verification names its reason**: when the command prints a long line before its last one, `ukit mission verify` keeps the last line whole instead of cutting it off.
+- **A refused verification names its reason**: when the command prints a long line before its last one, `ukit mission verify` keeps the last line whole instead of cutting it off, and does not show warnings printed after it in its place.
 - **Linux: a running job stays running after the clock is set**: job, controller and analysis records take the start time of a process from `/proc`, so a clock change no longer makes a live process look like another one. Records of older versions are read as unknown, never as ended.
 - **Background calibration leaves nothing in the temp folder**: when it runs out of time or is cancelled, it waits until its test processes have ended before it removes its copy of the project.
 

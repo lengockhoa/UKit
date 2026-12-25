@@ -255,9 +255,10 @@ async function main() {
   return 0;
 }
 
+// Never process.exit() here: on Linux it drops the part of a long list that the reader has not taken yet.
 try {
-  process.exit(await main());
+  process.exitCode = await main();
 } catch (error) {
   console.error(error && error.message ? error.message : error);
-  process.exit(1);
+  process.exitCode = 1;
 }

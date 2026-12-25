@@ -147,8 +147,11 @@ async function originResolves(projectRoot, missionId, origin, store, planMod, wb
 }
 
 // The last line says why a runner stopped, so a long line before it is the one that gives way.
+// Where the time went and warnings come after that line but are no reason.
 export function shortTail(text, max = 240) {
-  const lines = String(text).trim().split('\n').slice(-3).map((l) => l.trim());
+  const all = String(text).trim().split('\n').map((l) => l.trim());
+  const reasons = all.filter((l) => !/^(?:time \d|warn )/.test(l));
+  const lines = (reasons.length ? reasons : all).slice(-3);
   let kept = lines.pop().slice(0, max);
   while (lines.length) {
     const line = lines.pop();

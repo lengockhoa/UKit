@@ -493,7 +493,8 @@ const runRunner = (root, modeArgs, label, { wrapTime = false } = {}) => {
   const childEnv = { ...process.env, UKIT_UVE_SLOTS: '0' };
   const t0 = Date.now();
   let res;
-  if (wrapTime && process.platform === 'darwin' && fs.existsSync('/usr/bin/time')) {
+  // The Linux runners of the whole-suite tool put GNU time at time.gnu and answer the macOS form at /usr/bin/time.
+  if (wrapTime && fs.existsSync('/usr/bin/time') && (process.platform === 'darwin' || fs.existsSync('/usr/bin/time.gnu'))) {
     res = spawnSync('/usr/bin/time', ['-l', process.execPath, RUNNER, ...modeArgs], { cwd: root, env: childEnv, encoding: 'utf8', timeout: 200000, maxBuffer: 64 * 1024 * 1024 });
   } else {
     res = spawnSync(process.execPath, [RUNNER, ...modeArgs], { cwd: root, env: childEnv, encoding: 'utf8', timeout: 200000, maxBuffer: 64 * 1024 * 1024 });
