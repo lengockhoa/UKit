@@ -397,9 +397,11 @@ const DISCOVER_DRIVER = `
 const CONC_DRIVER = `
 (async () => {
   const { spawn } = await import('node:child_process');
-  const workerSrc = "(async () => { const { computeImpact } = await import(process.env.L7_IMPACT_URL); const req = JSON.parse(process.env.L7_REQ); const t0 = performance.now(); const res = computeImpact(req); process.stdout.write(JSON.stringify({ ok: res.ok, cold: res.cold, modified: res.changes.modified, newCount: res.changes.new.length, fanOut: res.metrics.fanOut, affectedTests: res.plan.affectedTests, cacheHits: res.metrics.cacheHits, snapshotId: res.state.snapshotId, commit: res.commit, persisted: res.persisted, ms: performance.now() - t0 })); })().catch((e) => { console.error(String(e && e.stack || e)); process.exit(1); })";
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const gate = mkdtempSync((await import('node:os')).tmpdir() + '/b40l7-gate-'); // both start together, however late one of them came up
+  const workerSrc = "(async () => { const { computeImpact } = await import(process.env.L7_IMPACT_URL); const req = JSON.parse(process.env.L7_REQ); const fs = await import('node:fs'); fs.writeFileSync(process.env.L7_GATE + '/' + process.pid, ''); for (const end = Date.now() + 20000; fs.readdirSync(process.env.L7_GATE).length < 2 && Date.now() < end;) {} const t0 = performance.now(); const res = computeImpact(req); process.stdout.write(JSON.stringify({ ok: res.ok, cold: res.cold, modified: res.changes.modified, newCount: res.changes.new.length, fanOut: res.metrics.fanOut, affectedTests: res.plan.affectedTests, cacheHits: res.metrics.cacheHits, snapshotId: res.state.snapshotId, commit: res.commit, persisted: res.persisted, ms: performance.now() - t0 })); })().catch((e) => { console.error(String(e && e.stack || e)); process.exit(1); })";
   const worker = (id) => new Promise((resolve) => {
-    const c = spawn(process.execPath, ['-e', workerSrc], { env: { ...process.env, L7_REQ: process.env.L7_REQ, L7_IMPACT_URL: process.env.L7_IMPACT_URL }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const c = spawn(process.execPath, ['-e', workerSrc], { env: { ...process.env, L7_GATE: gate, L7_REQ: process.env.L7_REQ, L7_IMPACT_URL: process.env.L7_IMPACT_URL }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = ''; let err = '';
     c.stdout.on('data', (d) => { out += d; });
     c.stderr.on('data', (d) => { err += d; });
@@ -407,6 +409,7 @@ const CONC_DRIVER = `
   });
   const t0 = performance.now();
   const results = await Promise.all([worker('A'), worker('B')]);
+  rmSync(gate, { recursive: true, force: true });
   const elapsedMs = performance.now() - t0;
   const parsed = results.map((r) => {
     if (r.code !== 0 || !r.out) throw new Error('concurrent worker ' + r.id + ' failed (' + r.code + '): ' + String(r.err).slice(-300));

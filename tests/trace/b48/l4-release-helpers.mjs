@@ -26,6 +26,7 @@ export function repo({ version = VERSION } = {}) {
   fs.writeFileSync(path.join(root, 'package.json'), `${JSON.stringify({ name: NAME, version }, null, 2)}\n`);
   fs.mkdirSync(path.join(root, 'src'));
   fs.writeFileSync(path.join(root, 'src/a.js'), 'original\n');
+  for (const f of ['package.json', 'src/a.js']) fs.chmodSync(path.join(root, f), 0o644); // the candidate hash covers the mode, which follows the umask
   git(root, 'init', '-q'); git(root, 'add', '.'); git(root, 'commit', '-q', '-m', 'c1');
   return root;
 }

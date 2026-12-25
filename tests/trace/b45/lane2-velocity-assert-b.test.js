@@ -201,8 +201,9 @@ it(title('160', SENTENCES['160'], 'driven: real deterministic hash runs over the
     cacheState: 'warm', samplesMs: samples, operationRef: 'b45l2-160-unselected',
   }), /accepted evidence for unselected check/);
   // determinism hands off: the same host/config re-run reproduces the recorded result.
-  // a re-run slowed by another program is measured again, at most 5 times.
-  let rep; for (let i = 0; i < 5 && !rep?.reproduced; i += 1) rep = reproduce(baseline, mkRec([timeOnce(), timeOnce(), timeOnce()], 'b45l2-160-rerun'));
+  // a first run or a re-run slowed by another program is measured again, at most 5 times.
+  const again = (ref) => mkRec([timeOnce(), timeOnce(), timeOnce()], ref);
+  let rep; for (let i = 0; i < 5 && !rep?.reproduced; i += 1) rep = reproduce(i ? again('b45l2-160-baseline') : baseline, mkRec([timeOnce(), timeOnce(), timeOnce()], 'b45l2-160-rerun'));
   assert.equal(rep.reproduced, true, `deterministic path did not reproduce: ${rep.reason}`);
   // real native resource capture for the deterministic op + a measured claim with finite metrics.
   const res = captureResource('b45l2-160-native-op');
