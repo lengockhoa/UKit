@@ -683,7 +683,8 @@
     "r678": "test:tests/trace/b48/l3-upgrade-policy.test.js#V5-06:407 each result names the capability that produced it",
     "r679": "test:tests/trace/b48/l3-catalog-live.test.js#V5-06:446 host, command, expected line, observed output and exit are kept for every case",
     "r680": "test:tests/trace/b48/l3-catalog-ownership.test.js#V5-06:253 the candidate, the environment, each input and each terminal result are in the capture",
-    "r681": "test:tests/trace/b48/l3-rust-live.test.js#V5-06:394 the caller resolves inside the isolated prefix and the packed sources equal the installed ones"
+    "r681": "test:tests/trace/b48/l3-rust-live.test.js#V5-06:394 the caller resolves inside the isolated prefix and the packed sources equal the installed ones",
+    "r682": "test:tests/e2e/journeys/w81InstalledConsumerD.test.js#installed contents: claude, codex and omp entry points exist"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"done","evidence":["r375","r376","r377","r224"],"gap":""},
@@ -889,7 +890,7 @@
     {"id":"201","textSha":"ca31ba890230c04c","status":"done","evidence":["r470","r440","r376"],"gap":""},
     {"id":"202","textSha":"6f962d124d9dd903","status":"done","evidence":["r563","r126"],"gap":""},
     {"id":"203","textSha":"81b032e64fe4f437","status":"done","evidence":["r563","r562","r127"],"gap":""},
-    {"id":"204","textSha":"9813dc9ab46e5301","status":"done","evidence":["r563","r128"],"gap":""},
+    {"id":"204","textSha":"9813dc9ab46e5301","status":"done","evidence":["r682","r563","r128"],"gap":""},
     {"id":"205","textSha":"56d260a796fdbdd6","status":"done","evidence":["r616","r655","r129","r130"],"gap":""},
     {"id":"206","textSha":"a27d70c5ca5f4836","status":"done","evidence":["r537","r511","r131"],"gap":""},
     {"id":"207","textSha":"9068b4f25c241cd5","status":"done","evidence":["r656","r618","r132"],"gap":""},

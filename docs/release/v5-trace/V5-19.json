@@ -635,7 +635,10 @@
     "r622": "test:tests/mission/w51GoalIdentity.test.js#each remaining required condition is named by its actual blocker and next safe resume trigger",
     "r623": "test:tests/trace/b48/l4-final-journeys.test.js#V5-19:277 project, task, operation and candidate identifiers are followed on the package of the integrated commit",
     "r624": "test:tests/trace/b28/p-provenance-pr-1.test.js#[V5-19:191] authentic owner events and gate observations evidence keeps distinct provenance per record",
-    "r625": "test:tests/trace/b48/l4-telemetry-journey-d.test.js#V5-19:460 the diff, the operations, the owner state and the claimed rows agree with the recorded scope"
+    "r625": "test:tests/trace/b48/l4-telemetry-journey-d.test.js#V5-19:460 the diff, the operations, the owner state and the claimed rows agree with the recorded scope",
+    "r626": "test:tests/ci/ciCheck.test.js#TC03",
+    "r627": "test:tests/ci/ciCheck.test.js#TC02",
+    "r628": "test:tests/ci/ciCheck.test.js#TC01"
   },
   "requirements": [
     {"id":"001","textSha":"dfbe694e2947e75e","status":"done","evidence":["r539","r599","r598","r597","r173"],"gap":""},
@@ -676,7 +679,7 @@
     {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r173","r209","r210","r211"],"gap":""},
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r173","r212","r213","r211"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r501","r433","r5"],"gap":""},
-    {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r487","r494","r11"],"gap":""},
+    {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r628","r627","r626","r487","r494","r11"],"gap":""},
     {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r173","r221","r222"],"gap":""},
     {"id":"041","textSha":"ea7ed709724dde5f","status":"done","evidence":["r230","r229"],"gap":""},
     {"id":"042","textSha":"fe1aaa3fdb0ad573","status":"done","evidence":["r495","r231","r229"],"gap":""},
