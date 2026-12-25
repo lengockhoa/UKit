@@ -1,10 +1,10 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "eb8a77807d5de4c42e1956d8bd55b49167992eb2",
- "startedAt": "2026-12-24T19:21:38.224Z",
- "endedAt": "2026-12-24T19:32:23.359Z",
+ "candidate": "f4c725799b3f18b0dee94e5c61366f9673ec93e5",
+ "startedAt": "2026-12-25T11:54:47.635Z",
+ "endedAt": "2026-12-25T12:07:53.296Z",
  "platform": "darwin arm64, Node v22.22.1",
- "passed": 2524,
+ "passed": 2538,
  "failed": 0,
  "files": [
   {
@@ -806,12 +806,6 @@
    "sha256": "4284e6143dc81f0e2f5f5f3bd286c8aa3715a50eb95e93ee37a1258329fd324c"
   },
   {
-   "file": "tests/trace/b48/l3-integrated-live.test.js",
-   "passed": 21,
-   "failed": 0,
-   "sha256": "7aaffc0b73530036fd1ed18af6159f0b0001bedd73fdaa019ce707eb50d68be7"
-  },
-  {
    "file": "tests/trace/b48/l3-invalid-config-dispatch.test.js",
    "passed": 9,
    "failed": 0,
@@ -882,6 +876,12 @@
    "passed": 23,
    "failed": 0,
    "sha256": "1d250e92e0afc17a97a8f9c61a0df177f8ad23f1b8a87506efe7ecf50b7d6d1b"
+  },
+  {
+   "file": "tests/trace/b48/l4-delivery-live.test.js",
+   "passed": 9,
+   "failed": 0,
+   "sha256": "7f1f257eab5c0c027e1852de54dfce7a62a3e6359ceaadf7fa621a0ed0f691d6"
   },
   {
    "file": "tests/trace/b48/l4-memory-journey-b.test.js",
@@ -1001,7 +1001,7 @@
    "file": "tests/trace/b48/l4-update-journey-b.test.js",
    "passed": 25,
    "failed": 0,
-   "sha256": "851d430b036959e0815d742a9cead12dea715dbccca8abe56d1e73e99d021f7a"
+   "sha256": "7a65f67727b47654249697d863e6a2cb2783222b8e5d6a5840312084ffd8a7f7"
   },
   {
    "file": "tests/trace/b48/l4-update-journey-c.test.js",
@@ -1139,7 +1139,7 @@
    "file": "tests/trace/b48/l5-removals.test.js",
    "passed": 6,
    "failed": 0,
-   "sha256": "3fc2b1fe9adc2106412911e0f29abdccdf704c2f9a5d02f3af6b5e5a841c22d2"
+   "sha256": "4c42c2a0ced2221e72c049724a18790f4702a656cdbbc80eb648e177163e18f0"
   },
   {
    "file": "tests/trace/b48/l5-small-change.test.js",
@@ -1151,7 +1151,7 @@
    "file": "tests/trace/b48/l5-suite-ab.test.js",
    "passed": 5,
    "failed": 0,
-   "sha256": "df6be7b089f317593248112a9a5b3d95f0cfa48a1042966fc1d717a9fcc0282e"
+   "sha256": "df57b7073132088a960ab520b38aa1c933bc24e750710b7c98614f2d014af2b5"
   },
   {
    "file": "tests/trace/b48/l5-update-native.test.js",
@@ -1170,6 +1170,12 @@
    "passed": 9,
    "failed": 0,
    "sha256": "1bbf546b78a6fe7039e995df6e05f8840f04e0a171919031637de34d220fae8c"
+  },
+  {
+   "file": "tests/trace/b48/l7-final-rows.test.js",
+   "passed": 26,
+   "failed": 0,
+   "sha256": "4645dfecdda26fe23df906f62067c1850e2de998d9ac3398e60c810671c41462"
   },
   {
    "file": "tests/trace/b48/l7-impact-report.test.js",

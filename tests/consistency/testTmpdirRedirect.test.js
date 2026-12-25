@@ -19,7 +19,7 @@ describe('test tmpdir redirect', () => {
     const real = process.env.UKIT_REAL_TMPDIR;
     expect(real).toBeTruthy();
     const dir = venvDirFor({ abi: 'py39-test' }, { env: { UKIT_REAL_TMPDIR: real } });
-    expect(path.dirname(dir)).toBe(real);
+    expect(path.dirname(dir)).toBe(path.resolve(real));
     expect(dir.startsWith(path.dirname(process.env[TEST_HOME_ROOT_ENV]))).toBe(false);
   });
 
