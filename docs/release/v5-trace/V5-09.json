@@ -480,7 +480,9 @@
     "r466": "test:tests/trace/b48/l7-report-claims.test.js#V5-09:487 says in one sentence that a verified STOP",
     "r467": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001",
     "r468": "doc:docs/release/evidence/v5286-packed.json",
-    "r469": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020"
+    "r469": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r470": "test:tests/trace/b48/l7-final-rows.test.js#%s:481 every row of the workstream",
+    "r471": "doc:docs/release/evidence/v5-workstream-delivery.json"
   },
   "requirements": [
     {"id":"001","textSha":"0aff690d45f8454d","status":"done","evidence":["r409","r436","r411","r26","r469","r467","r468","r280"],"gap":""},
@@ -963,7 +965,7 @@
     {"id":"478","textSha":"7def6d4c53799fda","status":"done","evidence":["r29","r253","r254","r256","r263"],"gap":""},
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r143","r223","r253","r254"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r88","r143","r223"],"gap":""},
-    {"id":"481","textSha":"4c0484e78bce8237","status":"partial","evidence":["r26","r362"],"gap":"Batch 33 kept partial — remaining gap: \"159 mandatory V5-09 outcomes still partial (339 done, 2 na) — the 481 DoD row closes only when its mandatory applicable set is done ∪ na\""},
+    {"id":"481","textSha":"4c0484e78bce8237","status":"done","evidence":["r470","r471","r26","r362"],"gap":""},
     {"id":"482","textSha":"aae031e487067a81","status":"done","evidence":["r448","r101","r29","r15"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r464","r465","r463","r289"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r464","r459","r463","r289"],"gap":""},

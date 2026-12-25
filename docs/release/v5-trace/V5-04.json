@@ -675,7 +675,8 @@
     "r663": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 the lower of the owner-declared and the observed host limit ",
     "r664": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
     "r665": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
-    "r666": "doc:docs/release/evidence/v5-workstream-delivery.json"
+    "r666": "doc:docs/release/evidence/v5-workstream-delivery.json",
+    "r667": "test:tests/trace/b48/l7-final-rows.test.js#%s:481 every row of the workstream"
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"done","evidence":["r629","r641","r642","r318"],"gap":""},
@@ -1158,7 +1159,7 @@
     {"id":"478","textSha":"7def6d4c53799fda","status":"done","evidence":["r295","r296","r298","r305"],"gap":""},
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r295","r296"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r295","r296","r306"],"gap":""},
-    {"id":"481","textSha":"82579d38875c784a","status":"partial","evidence":["r368"],"gap":"Needs every mandatory row of V5-04 done or n/a, then the full suite and the ledger check on the final merged candidate."},
+    {"id":"481","textSha":"82579d38875c784a","status":"done","evidence":["r667","r666","r368"],"gap":""},
     {"id":"482","textSha":"512781a4782e863c","status":"done","evidence":["r590"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r350","r348"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r351","r348"],"gap":""},

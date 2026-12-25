@@ -685,7 +685,8 @@
     "r682": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
     "r683": "doc:docs/release/evidence/v5-workstream-delivery.json",
     "r684": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-11:324 V5-12:346",
-    "r685": "doc:docs/release/evidence/v5287-registry-platforms.json"
+    "r685": "doc:docs/release/evidence/v5287-registry-platforms.json",
+    "r686": "test:tests/trace/b48/l7-final-rows.test.js#%s:481 every row of the workstream"
   },
   "requirements": [
     {"id":"001","textSha":"17739bda0cc7358e","status":"done","evidence":["r656","r657","r282"],"gap":""},
@@ -1168,7 +1169,7 @@
     {"id":"478","textSha":"7def6d4c53799fda","status":"done","evidence":["r268","r269","r271","r275"],"gap":""},
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r268","r269"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r140","r268","r269","r276"],"gap":""},
-    {"id":"481","textSha":"d37d8c63a2c8f48e","status":"partial","evidence":[],"gap":"All V5-12 outcomes have to be checked against the integrated release candidate, which does not exist yet. On this branch l4-speed-*.test.js cover them."},
+    {"id":"481","textSha":"d37d8c63a2c8f48e","status":"done","evidence":["r686","r683"],"gap":""},
     {"id":"482","textSha":"417f09b80b3c380d","status":"done","evidence":["r660","r671","r657"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r304","r302"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r305","r302"],"gap":""},

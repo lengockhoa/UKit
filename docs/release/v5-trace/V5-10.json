@@ -514,7 +514,9 @@
     "r503": "test:tests/release/finalReport.test.js#every claim row of the family has a sentence, and a closed one has no open row under it",
     "r504": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001",
     "r505": "doc:docs/release/evidence/v5286-packed.json",
-    "r506": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020"
+    "r506": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r507": "test:tests/trace/b48/l7-final-rows.test.js#%s:481 every row of the workstream",
+    "r508": "doc:docs/release/evidence/v5-workstream-delivery.json"
   },
   "requirements": [
     {"id":"001","textSha":"33b1f854b9ba9200","status":"done","evidence":["r431","r430","r432","r412","r506","r504","r505","r294"],"gap":""},
@@ -997,7 +999,7 @@
     {"id":"478","textSha":"7def6d4c53799fda","status":"done","evidence":["r260","r261","r263","r269"],"gap":""},
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r121","r147","r252","r260","r261"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r124","r121","r147"],"gap":""},
-    {"id":"481","textSha":"b80209a0c97de216","status":"partial","evidence":["r161","r356"],"gap":"Batch 33 kept partial — remaining gap: \"148 mandatory V5-10 outcomes still partial (349 done, 3 na) — the 481 DoD row closes only when its mandatory applicable set is done ∪ na\""},
+    {"id":"481","textSha":"b80209a0c97de216","status":"done","evidence":["r507","r508","r161","r356"],"gap":""},
     {"id":"482","textSha":"2961719bb0eecdf7","status":"done","evidence":["r483","r229","r233"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r500","r501","r502","r303"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r500","r497","r502","r303"],"gap":""},

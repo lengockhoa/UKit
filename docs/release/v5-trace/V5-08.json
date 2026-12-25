@@ -556,7 +556,8 @@
     "r541": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
     "r542": "doc:docs/release/evidence/v5-workstream-delivery.json",
     "r543": "test:tests/trace/b48/l7-final-candidate.test.js#V5-07:485 V5-08:485",
-    "r544": "doc:docs/release/evidence/v5287-final-check.json"
+    "r544": "doc:docs/release/evidence/v5287-final-check.json",
+    "r545": "test:tests/trace/b48/l7-final-rows.test.js#%s:481 every row of the workstream"
   },
   "requirements": [
     {"id":"001","textSha":"ed0033fa3edf5dc6","status":"done","evidence":["r518","r1","r426","r424"],"gap":""},
@@ -1039,7 +1040,7 @@
     {"id":"478","textSha":"7def6d4c53799fda","status":"done","evidence":["r158","r317","r318","r320","r329"],"gap":""},
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r295","r311","r312","r317","r318"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r295","r312","r297"],"gap":""},
-    {"id":"481","textSha":"74a0d17874147dd0","status":"partial","evidence":["r253","r406"],"gap":"All V5-08 outcomes have to be checked against the integrated release candidate, which does not exist yet; they were checked on the package of this branch."},
+    {"id":"481","textSha":"74a0d17874147dd0","status":"done","evidence":["r545","r542","r253","r406"],"gap":""},
     {"id":"482","textSha":"4b12cb48f72c3e50","status":"done","evidence":["r451","r1","r7","r74"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r512"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r150"],"gap":""},

@@ -573,7 +573,9 @@
     "r559": "test:tests/trace/b48/l4-memory-journey.test.js#V5-17:002 one installed command returns",
     "r560": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001",
     "r561": "doc:docs/release/evidence/v5286-packed.json",
-    "r562": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020"
+    "r562": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r563": "test:tests/trace/b48/l7-final-rows.test.js#%s:481 every row of the workstream",
+    "r564": "doc:docs/release/evidence/v5-workstream-delivery.json"
   },
   "requirements": [
     {"id":"001","textSha":"c350d8915beb6068","status":"done","evidence":["r558","r559","r562","r560","r561","r221"],"gap":""},
@@ -1056,7 +1058,7 @@
     {"id":"478","textSha":"7def6d4c53799fda","status":"done","evidence":["r190","r191","r193","r202"],"gap":""},
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r190","r191"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r190","r191","r203"],"gap":""},
-    {"id":"481","textSha":"572953b9ddf62ccd","status":"partial","evidence":["r297"],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. All mandatory V5-17 rows must be done on the integrated candidate first."},
+    {"id":"481","textSha":"572953b9ddf62ccd","status":"done","evidence":["r563","r564","r297"],"gap":""},
     {"id":"482","textSha":"20c3c874b88c3c43","status":"done","evidence":["r544"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r280","r278"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r281","r278"],"gap":""},
