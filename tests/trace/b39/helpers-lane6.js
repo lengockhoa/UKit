@@ -604,7 +604,7 @@ const resourceControlsDrive = memoize(async () => {
   // missing end-to-end measurement, which the gate refuses on regardless of how fast it looks.
   const provenTotal = totals[expectedChoice === 'subprocess-batched' ? 'batched' : 'per-unit'];
   const refusedChoice = chooseApproach([
-    { name: 'looks-faster', isolatedMs: Math.max(0.5, provenTotal / 2), totalMs: undefined, endToEndProof: 'missing' },
+    { name: 'looks-faster', isolatedMs: provenTotal / 2, totalMs: undefined, endToEndProof: 'missing' },
     { name: expectedChoice, isolatedMs: schedChoice.rows.find((r) => r.name === expectedChoice).isolatedMs, totalMs: provenTotal, endToEndProof: 'pass' },
   ]);
   must(refusedChoice.chosen === expectedChoice, 'the gate refuses the faster-looking primitive without end-to-end proof');
@@ -1058,7 +1058,7 @@ const tradeoffsDrive = memoize(async () => {
     // The broad rewrite's isolated stage number is a modeled estimate (half the proven winner's
     // total) so the faster-LOOKING loser is exercised honestly — its end-to-end time is unmeasured
     // and stays unmeasured, which is exactly what the gate refuses on.
-    { name: 'broad-unmeasured-rewrite', isolatedMs: Math.max(0.5, minTotal / 2), totalMs: undefined, endToEndProof: 'missing' },
+    { name: 'broad-unmeasured-rewrite', isolatedMs: minTotal / 2, totalMs: undefined, endToEndProof: 'missing' },
   ]);
   must(choice.chosen === expectedWinner, `the recorded decision follows the measured totals (chose ${choice.chosen}, totals ${JSON.stringify(eligible.map((o) => [o.name, o.totalMs]))})`);
   const broadRow = choice.rows.find((r) => r.name === 'broad-unmeasured-rewrite');

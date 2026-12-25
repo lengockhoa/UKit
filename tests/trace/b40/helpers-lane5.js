@@ -559,7 +559,7 @@ const nativeReplacementDrive = memoize(async () => {
   };
   const choice174 = chooseApproach([
     { name: 'smallest-config-only-native-batch', isolatedMs: smallestChange.measured.totalMs, totalMs: smallestChange.measured.totalMs, endToEndProof: 'pass' },
-    { name: 'broad-tree-rewrite-restrip', isolatedMs: Math.max(0.5, smallestChange.measured.totalMs / 2), totalMs: undefined, endToEndProof: 'missing' },
+    { name: 'broad-tree-rewrite-restrip', isolatedMs: smallestChange.measured.totalMs / 2, totalMs: undefined, endToEndProof: 'missing' },
   ]);
   must(choice174.chosen === 'smallest-config-only-native-batch', `the smallest measured change wins (chose ${choice174.chosen})`);
   const broadRow174 = choice174.rows.find((r) => r.name === 'broad-tree-rewrite-restrip');
