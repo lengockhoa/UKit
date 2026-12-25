@@ -1,5 +1,7 @@
 # UKit v5 — Báo cáo owner tổng hợp từ bằng chứng (report-from-proof)
 
+> Bản chụp tại 5.2.78: trạng thái và các giới hạn "còn mở" bên dưới là của ngày đó. Trạng thái hiện hành: `docs/release/evidence/v5-final-report.vi.md`.
+
 > Quy tắc render: mọi khẳng định dưới đây được suy ra từ các tệp bằng chứng đã commit trong repo (ledger trace, ma trận chấp nhận, evidence đo lường, registry-consumer). Điều chưa có bằng chứng hiện hành được ghi rõ `chưa có bằng chứng` kèm điều kiện mở chính xác — renderer không bịa bằng chứng. Renderer chỉ ghi đúng 2 tệp này (`docs/release/v5-owner-summary-vi.md`, `docs/release/v5-owner-summary-proof.json`) và không đổi bất kỳ cấu hình, thiết lập hay ownership artifact nào (V5-20:211).
 
 - Ứng viên cuối: `@ngockhoale/ukit@5.2.78` @ commit `fe62a89` (describe `v5.2.78-2-gfe62a899`, nhánh `b33/int`), tag `v5.2.78`.

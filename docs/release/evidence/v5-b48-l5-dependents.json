@@ -4,7 +4,8 @@
  "wallMs": 2248838,
  "commit": "3b6e0dfeb6326cee17b0ffc898a4ccba9ee2000b",
  "addedLater": [
-  "tests/mission/limitWordsInWorkOrders.test.js"
+  "tests/mission/limitWordsInWorkOrders.test.js",
+  "tests/trace/b48/l7-workstream-delivery.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",

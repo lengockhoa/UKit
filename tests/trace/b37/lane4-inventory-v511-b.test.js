@@ -218,7 +218,9 @@ describe('b37 lane4 — delivery audit and final status (V5-11:221-235)', () => 
     const na = ledger.requirements.filter((r) => r.status === 'na').length;
     expect(done + partial + na).toBe(500);
     expect(done).toBeGreaterThan(0);
-    expect(partial).toBeGreaterThan(0);
+    const open = ledger.requirements.filter((r) => r.status === 'partial' && !['461', '462'].includes(r.id)).map((r) => `V5-11:${r.id}`);
+    const own = rec.slices.find((s) => s.workstream === 'V5-11');
+    expect([own.openItems, own.accepted.rows, own.accepted.total]).toEqual([open, done + na, 500]);
     for (const slice of rec.slices) {
       expect(slice.determination).toBe('carried-forward');
       expect(slice.reason).toBe(delivery.CARRIED_FORWARD_REASON(slice.workstream));

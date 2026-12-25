@@ -47,8 +47,8 @@ const runTraceMaster = (args) => spawnSync(process.execPath, ['scripts/release/t
 // Flip-safe runtime derivation of the exact row line the REAL renderReport emits for a row
 // (mirrors renderReport's body line: status label from the CURRENT ledger status + the ledger
 // evidence refs). Never hardcoded to the pre-flip partial state.
-const expectedRowLine = (ws, row) => {
-  const ev = (row.evidence ?? []).map((k) => ledgerDoc(ws).refs[k]).filter(Boolean);
+const expectedRowLine = (row, refs) => {
+  const ev = (row.evidence ?? []).map((k) => refs[k]).filter(Boolean);
   return `↳ [${REPORT_STATUS_LABEL[row.status]}]${ev.length ? ` Bằng chứng: ${ev.slice(0, 3).join(' ; ')}${ev.length > 3 ? ` (+${ev.length - 3})` : ''}` : ''}`;
 };
 
@@ -61,10 +61,10 @@ const renderRow = (ws, doc, commit) =>
 
 // Every rendering clause, derived from the row's CURRENT ledger status — passes at ANY ledger
 // state (partial today; done/na/open if a later batch legitimately moves the row).
-const assertRowRendering = (item, ws, report, row) => {
+const assertRowRendering = (item, report, row, refs) => {
   const label = REPORT_STATUS_LABEL[row.status];
   expect(report.text, `${item}: Vietnamese owner-report header present`).toContain('BÁO CÁO TRẠNG THÁI UKit v5');
-  expect(report.text, `${item}: the row renders its CURRENT ledger status [${label}] as a real row line (evidence derived at runtime — not the legend literal)`).toContain(expectedRowLine(ws, row));
+  expect(report.text, `${item}: the row renders its CURRENT ledger status [${label}] as a real row line (evidence derived at runtime — not the legend literal)`).toContain(expectedRowLine(row, refs));
   if (row.status === 'done') {
     // closed state: the DoD line is complete — [ĐÃ XONG] + evidence line, no Còn thiếu gap line
     expect(report.text, `${item}: a done row renders no Còn thiếu gap line`).not.toContain(`Còn thiếu: ${row.gap}`);
@@ -136,7 +136,7 @@ describe('b33 lane O — workstream outcome DoD template records (family 481)', 
       // sha-matched sentence renders through the machinery's Vietnamese owner-report path with the
       // honest status for its CURRENT ledger state ([MỘT PHẦN] + "Còn thiếu: <runtime gap>" while
       // partial — the current state), never KHÔNG ĐỐI CHIẾU ĐƯỢC (audit F2: flip-safe derivation)
-      assertRowRendering(item, ws, renderRow(ws, doc, head), row);
+      assertRowRendering(item, renderRow(ws, doc, head), row, doc.refs);
       // flip-safety PROOF (audit F2): the same runtime-derived expectations hold for a simulated
       // post-flip clone of this row through the SAME real renderReport — status done, evidence
       // extended with the closures doc, gap cleared (exactly what the apply step does on an
@@ -146,7 +146,7 @@ describe('b33 lane O — workstream outcome DoD template records (family 481)', 
         refs: { ...doc.refs, b33sim: 'doc:docs/release/evidence/v5-batch33-closures.json' },
         requirements: doc.requirements.map((r) => (r.id === FAMILY_ID ? { ...r, status: 'done', evidence: [...new Set([...(r.evidence ?? []), 'b33sim'])], gap: '' } : r)),
       };
-      assertRowRendering(`${item} (simulated done state — flip-safety proof)`, ws, renderRow(ws, flipped, head), flipped.requirements.find((r) => r.id === FAMILY_ID));
+      assertRowRendering(`${item} (simulated done state — flip-safety proof)`, renderRow(ws, flipped, head), flipped.requirements.find((r) => r.id === FAMILY_ID), flipped.refs);
     }
     // template family property: 16 rows, 16 distinct textShas (one per workstream, never shared)
     expect(ROWS, 'lane O pool is exactly the 16 mandated rows').toHaveLength(16);

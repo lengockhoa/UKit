@@ -73,9 +73,12 @@ describe('b34 process-step lane, family 461 — the recorded delivery-scope dete
   });
 
   it('461 generator: the owner final flag names the final authorized delivery scope, and invalid input refuses', () => {
-    // The real ledger still has open rows in these slices, so a final flag alone is refused (deliveryScope.test.js drives the
-    // finished + owner-authorized state on a finished ledger).
-    expect(() => fixtureRecord(['V5-02', 'V5-20']), 'a slice with open rows cannot be flagged final').toThrow(/cannot be final: \d+ open row/);
+    // A ledger copy with one row open again: a final flag is refused (deliveryScope.test.js drives the finished + owner-authorized
+    // state). On the real ledger, finished or not, the flag alone is refused too.
+    const ledgerDir = path.join(tmp('ukit-b34-p461-ledger-'), 'ledger'); fs.cpSync(path.join(ROOT, 'docs/release/v5-trace'), ledgerDir, { recursive: true });
+    const own = path.join(ledgerDir, 'V5-02.json'); const doc = JSON.parse(fs.readFileSync(own, 'utf8')); for (const r of doc.requirements) r.status = r.id === '001' ? 'partial' : r.status === 'na' ? 'na' : 'done'; fs.writeFileSync(own, JSON.stringify(doc));
+    expect(() => buildDeliveryScopeDetermination({ version: FIXTURE_VERSION, candidate: FIXTURE_CANDIDATE, finalSlices: ['V5-02'], ledgerDir }), 'a slice with open rows cannot be flagged final').toThrow('V5-02 cannot be final: 1 open row(s), first V5-02:001');
+    expect(() => fixtureRecord(['V5-02', 'V5-20']), 'the flag alone is never enough').toThrow(/V5-02 cannot be final: (?:\d+ open row|no recorded owner authorization)/);
     // invalid input refuses — never a silently wrong record
     expect(() => fixtureRecord(['V5-99']), 'unknown slice refuses').toThrow(/unknown workstream slice 'V5-99'/);
     expect(() => buildDeliveryScopeDetermination({ version: 'not-semver', candidate: FIXTURE_CANDIDATE }), 'bad version refuses').toThrow(/--version must be a published semver version/);

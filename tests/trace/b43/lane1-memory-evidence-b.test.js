@@ -463,7 +463,10 @@ it(rowTitle('V5-10:241', SENTENCES['V5-10:241'], 'driven: full obligation invent
   assert.equal(missingSource.length, 0, `every applicable requirement must carry an original source binding (sha16), got ${missingSource.length} missing`);
 
   // verifiable outcome: a recorded status with either recorded evidence refs or the named gap directive.
-  const unverifiable = applicable.filter((r) => !(r.status && ['done', 'partial', 'open'].includes(r.status)) || (!((Array.isArray(r.evidence) && r.evidence.length > 0) || String(r.gap ?? '').length > 0)));
+  const withoutOutcome = (rows) => rows.filter((r) => !(r.status && ['done', 'partial', 'open'].includes(r.status)) || (!((Array.isArray(r.evidence) && r.evidence.length > 0) || String(r.gap ?? '').length > 0)));
+  const unverifiable = withoutOutcome(applicable);
+  const [first, second, ...rest] = applicable;
+  assert.deepEqual(withoutOutcome([{ ...first, evidence: [], gap: '' }, { ...second, status: 'unknown' }, ...rest]).map((r) => r.id), [first.id, second.id], 'a row without proof or gap, or with an unknown status, is found');
   assert.equal(unverifiable.length, 0, `every applicable requirement must have a verifiable outcome (evidence refs or gap directive), got ${unverifiable.length}`);
 
   const counts = {
@@ -475,7 +478,8 @@ it(rowTitle('V5-10:241', SENTENCES['V5-10:241'], 'driven: full obligation invent
     notApplicable: reqs.filter((r) => NOT_APPLICABLE.has(String(r.status))).length,
   };
   assert.equal(counts.applicable + counts.notApplicable, counts.total, 'the inventory must partition the whole ledger');
-  assert.ok(counts.partial >= 1 && counts.done >= 1, 'the real ledger must carry both done and partial rows for the inventory to be meaningful');
+  assert.equal(counts.done + counts.partial + counts.open, counts.applicable, 'every applicable row is counted under one status');
+  assert.ok(counts.done >= 1, 'the real ledger must carry done rows for the inventory to be meaningful');
 
   // this row's own obligation: source + outcome verifiable in the real ledger.
   const self = ledgerRow('V5-10:241');

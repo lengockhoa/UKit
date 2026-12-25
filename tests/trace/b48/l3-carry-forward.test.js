@@ -1,4 +1,5 @@
-// What the delivery-scope tool carries into the open v5 integration for V5-05 and V5-06, read from the real ledgers.
+// What the delivery-scope tool carries into the open v5 integration for V5-05 and V5-06, read from the real ledgers
+// with one row of each opened again, so that the case does not depend on work still being open.
 import { execFileSync, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -6,11 +7,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-const ROOT = path.resolve(import.meta.dirname, '../../..'); const LEDGER = path.join(ROOT, 'docs/release/v5-trace');
+const ROOT = path.resolve(import.meta.dirname, '../../..'); const REAL = path.join(ROOT, 'docs/release/v5-trace');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'l3-carry-')); afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+const LEDGER = path.join(tmp, 'open'); fs.cpSync(REAL, LEDGER, { recursive: true });
+for (const ws of ['V5-05', 'V5-06']) { const f = path.join(LEDGER, `${ws}.json`); const L = JSON.parse(fs.readFileSync(f, 'utf8')); L.requirements.findLast((r) => r.status === 'done' && !['461', '462'].includes(r.id)).status = 'partial'; fs.writeFileSync(f, JSON.stringify(L)); }
 const candidate = crypto.createHash('sha256').update('candidate under test').digest('hex');
-const run = (...a) => spawnSync(process.execPath, [path.join(ROOT, 'scripts/release/delivery-scope-determination.mjs'), '--version', '5.2.84', '--candidate', candidate, ...a], { encoding: 'utf8' });
-const real = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'scripts/release/delivery-scope-determination.mjs'), '--version', '5.2.84', '--candidate', candidate], { encoding: 'utf8' }));
+const run = (...a) => spawnSync(process.execPath, [path.join(ROOT, 'scripts/release/delivery-scope-determination.mjs'), '--version', '5.2.84', '--candidate', candidate, '--ledger', LEDGER, ...a], { encoding: 'utf8' });
+const real = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'scripts/release/delivery-scope-determination.mjs'), '--version', '5.2.84', '--candidate', candidate, '--ledger', LEDGER], { encoding: 'utf8' }));
 const ledgerWith = (ws, change) => { const dir = fs.mkdtempSync(path.join(tmp, 'ledger-')); for (const f of fs.readdirSync(LEDGER).filter((x) => /^V5-\d\d\.json$/.test(x))) fs.copyFileSync(path.join(LEDGER, f), path.join(dir, f)); const L = JSON.parse(fs.readFileSync(path.join(dir, `${ws}.json`), 'utf8')); change(L); fs.writeFileSync(path.join(dir, `${ws}.json`), JSON.stringify(L)); return dir; };
 
 describe('V5-05 and V5-06 candidate and proof carried forward', () => {

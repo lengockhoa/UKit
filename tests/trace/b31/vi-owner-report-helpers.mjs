@@ -255,7 +255,7 @@ const assertItem = (key) => {
     expect(b, `${key} host/platform/fixture limits`).toContain('giới hạn host/nền tảng/fixture (host, platform, or fixture limits): host ');
     expect(b, `${key} live runs are owner-gated`).toContain('owner-gated CI');
   } else if (id === '497') {
-    expect(b, `${key} blocker + resume trigger`).toContain('blocker thật (actual blocker): xem mục "Giới hạn còn lại" — UVE:500/UVE:800 owner-gated CI + live/measure pools');
+    expect(b, `${key} blocker + resume trigger`).toContain(`blocker thật (actual blocker): ${ledger('UVE').requirements.some((r) => ['500', '800'].includes(r.id) && !['done', 'na'].includes(r.status)) ? 'xem mục "Giới hạn còn lại" — UVE:' : 'không có, mọi điều kiện live đã đóng'}`);
     expect(b, `${key} resume trigger names the workflows`).toContain('điều kiện resume an toàn tiếp theo (next safe resume trigger): owner dispatch `.github/workflows/uve-shadow.yml` (và `.github/workflows/cross-platform-ci.yml`)');
     for (const m of b.matchAll(/\b(A\d{2}): /g)) {
       const token = m[1];

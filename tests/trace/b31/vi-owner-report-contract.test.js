@@ -88,21 +88,35 @@ describe('lane vi — owner-report-from-proof closes its rows by rendering from 
   });
 
   it('(e) names remaining conditions with the owner-gated blocker and resume triggers', () => {
-    expect(state.mdText).toContain('**UVE:500**');
-    expect(state.mdText).toContain('**UVE:800**');
-    const uve = ledger('UVE');
-    for (const id of ['500', '800']) {
-      const req = uve.requirements.find((r) => r.id === id);
-      expect(req?.status, `UVE:${id} still open`).not.toBe('done');
-      expect(state.mdText, `UVE:${id} verbatim gap`).toContain(`gap nguyên văn từ ledger: "${String(req.gap ?? '')}"`);
-    }
+    const part = (md) => md.slice(md.indexOf('## 9. '), md.indexOf('## 10. '));
+    const closed = (md, id) => { expect(part(md), `UVE:${id} is closed: no blocker is claimed`).not.toContain(`**UVE:${id}**`); };
+    const open = (md, id, gap) => { expect(part(md), `UVE:${id} verbatim gap`).toMatch(new RegExp(`- \\*\\*UVE:${id}\\*\\* \\(\\w+\\) — blocker thật: `)); expect(part(md)).toContain(`gap nguyên văn từ ledger: "${gap}"`); };
+    const rows = ledger('UVE').requirements.filter((r) => ['500', '800'].includes(r.id));
+    expect(rows).toHaveLength(2);
+    for (const r of rows) if (['done', 'na'].includes(r.status)) closed(state.mdText, r.id); else open(state.mdText, r.id, String(r.gap ?? ''));
+    // the same renderer on a copy of the ledger in which both rows and one live row are open
+    const top = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-vi-open-'));
+    try {
+      const link = (from, to, skip) => { fs.mkdirSync(to, { recursive: true }); for (const n of fs.readdirSync(from)) if (n !== skip && n !== '.git') fs.symlinkSync(path.join(from, n), path.join(to, n)); };
+      const root = path.join(top, 'repo');
+      link(ROOT, root, 'docs'); link(path.join(ROOT, 'docs'), path.join(root, 'docs'), 'release'); link(path.join(ROOT, 'docs/release'), path.join(root, 'docs/release'), 'v5-trace');
+      fs.cpSync(path.join(ROOT, 'docs/release/v5-trace'), path.join(root, 'docs/release/v5-trace'), { recursive: true });
+      const reopen = (w, id, gap) => { const f = path.join(root, `docs/release/v5-trace/${w}.json`); const d = JSON.parse(fs.readFileSync(f, 'utf8')); Object.assign(d.requirements.find((r) => r.id === id), { status: 'open', gap }); fs.writeFileSync(f, JSON.stringify(d)); };
+      reopen('UVE', '500', 'gate C has no record'); reopen('UVE', '800', 'gate D has no record'); reopen('V5-04', '497', 'single host only');
+      const out = path.join(top, 'out'); fs.mkdirSync(out);
+      runRenderer(['--root', root, '--out-dir', out, '--evidence-version', EVIDENCE_VERSION]);
+      const md = fs.readFileSync(fs.readdirSync(out, { recursive: true }).map((f) => path.join(out, String(f))).find((f) => f.endsWith('.md')), 'utf8');
+      open(md, '500', 'gate C has no record'); open(md, '800', 'gate D has no record');
+      expect(part(md)).toContain('3 điều kiện còn mở trong ledger');
+      expect(part(md)).toContain('Hồ điều kiện live (live runs pool)');
+      expect(part(md)).toContain('Hồ điều kiện đo lường (measure pool)');
+      expect(part(md)).toContain('`V5-04:497` (open) — gap: "single host only"');
+    } finally { fs.rmSync(top, { recursive: true, force: true }); }
     expect(state.mdText).toContain('owner dispatch');
     for (const wf of ['.github/workflows/uve-shadow.yml', '.github/workflows/cross-platform-ci.yml']) {
       expect(fs.existsSync(path.join(ROOT, wf)), `${wf} exists`).toBe(true);
       expect(state.mdText, `${wf} named as resume trigger`).toContain(wf);
     }
-    expect(state.mdText).toContain('Hồ điều kiện live (live runs pool)');
-    expect(state.mdText).toContain('Hồ điều kiện đo lường (measure pool)');
   });
 
   it('(f) --check exits 0 and every proof record resolves with a ledger-matching textSha', () => {

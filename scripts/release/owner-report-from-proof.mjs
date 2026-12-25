@@ -452,7 +452,7 @@ function main() {
   const uveReqs = Object.fromEntries(ledger.UVE.requirements.map((r) => [r.id, r]));
   for (const id of ['500', '800']) {
     const r = uveReqs[id];
-    if (r) livePool.push({ item: `UVE:${id}`, status: r.status, gap: String(r.gap ?? ''), ref: pos(path.join(TRACE_DIR, 'UVE.json')) });
+    if (r && r.status !== 'done' && r.status !== 'na') livePool.push({ item: `UVE:${id}`, status: r.status, gap: String(r.gap ?? ''), ref: pos(path.join(TRACE_DIR, 'UVE.json')) });
   }
   for (const w of WORKSTREAMS) {
     for (const req of ledger[w].requirements) {
@@ -607,14 +607,14 @@ function main() {
   // ── 9. giới hạn còn lại
   push(`## 9. Giới hạn còn lại (remaining limitations)`);
   push('');
-  push(`Yêu cầu :497 — mỗi điều kiện còn lại nêu bằng blocker thật của nó và điều kiện tiếp theo để resume an toàn. Hai điều kiện owner-gated còn mở trong ledger:`);
+  push(`Yêu cầu :497 — mỗi điều kiện còn lại nêu bằng blocker thật của nó và điều kiện tiếp theo để resume an toàn. ${livePool.length ? `${livePool.length} điều kiện còn mở trong ledger:` : 'Không còn điều kiện live hay owner-gated nào mở trong ledger.'}`);
   push('');
   for (const p of livePool.filter((x) => x.item.startsWith('UVE:'))) {
     push(`- **${p.item}** (${p.status}) — blocker thật: multi-platform live timing + warm-cache reuse/single all-gates record — owner-gated CI; gap nguyên văn từ ledger: "${p.gap}" (ref:${p.ref}). Resume an toàn tiếp theo: owner dispatch \`.github/workflows/uve-shadow.yml\` (và \`.github/workflows/cross-platform-ci.yml\`) rồi ghi kết quả gate không còn OPEN vào \`docs/release/uve-evidence/\`.`);
   }
   const poolRows = livePool.filter((x) => !x.item.startsWith('UVE:'));
-  push(`- **Hồ điều kiện live (live runs pool)** — ${poolRows.length} dòng ledger còn partial/open whose gap nêu giới hạn live (single host, not run live, real Windows, multi-platform timing): các điều kiện này chỉ đóng bằng lần chạy live đa host do owner kích hoạt. Resume an toàn tiếp theo: owner dispatch \`.github/workflows/cross-platform-ci.yml\` + \`.github/workflows/uve-shadow.yml\` và commit kết quả vào \`docs/release/evidence/\` / \`docs/release/uve-evidence/\`.`);
-  push(`- **Hồ điều kiện đo lường (measure pool)** — các điều kiện "single run per mode", "one darwin sample", "no measurement on a fresh uninitialized machine": chỉ đóng bằng lần đo lại trên host đích. Resume an toàn tiếp theo: chạy lại bench đã commit (\`scripts/bench/e2e-completion.mjs\`, \`scripts/bench/language-intake-ab.mjs\`) trên host đích và commit evidence vào \`docs/release/evidence/\`.`);
+  if (poolRows.length) push(`- **Hồ điều kiện live (live runs pool)** — ${poolRows.length} dòng ledger còn partial/open whose gap nêu giới hạn live (single host, not run live, real Windows, multi-platform timing): các điều kiện này chỉ đóng bằng lần chạy live đa host do owner kích hoạt. Resume an toàn tiếp theo: owner dispatch \`.github/workflows/cross-platform-ci.yml\` + \`.github/workflows/uve-shadow.yml\` và commit kết quả vào \`docs/release/evidence/\` / \`docs/release/uve-evidence/\`.`);
+  if (poolRows.length) push(`- **Hồ điều kiện đo lường (measure pool)** — các điều kiện "single run per mode", "one darwin sample", "no measurement on a fresh uninitialized machine": chỉ đóng bằng lần đo lại trên host đích. Resume an toàn tiếp theo: chạy lại bench đã commit (\`scripts/bench/e2e-completion.mjs\`, \`scripts/bench/language-intake-ab.mjs\`) trên host đích và commit evidence vào \`docs/release/evidence/\`.`);
   for (const p of poolRows.slice(0, 8)) push(`  - \`${p.item}\` (${p.status}) — gap: "${p.gap}" (ref:${p.ref})`);
   push('');
 
@@ -661,7 +661,7 @@ function main() {
         const cond = open.length
           ? open.map((a) => `${a.token}: ${matrixTokenLines.has(a.token) ? `đã liên kết ma trận (ref:${MATRIX}#L${matrixTokenLines.get(a.token)[0]})` : 'chưa có bằng chứng trong ma trận chấp nhận — gap ledger giữ điều kiện mở'} `).join('; ')
           : 'không có điều kiện A-NN còn mở trong vùng checklist của workstream này';
-        detail = `điều kiện còn lại: ${cond}; blocker thật (actual blocker): xem mục "Giới hạn còn lại" — UVE:500/UVE:800 owner-gated CI + live/measure pools; điều kiện resume an toàn tiếp theo (next safe resume trigger): owner dispatch \`.github/workflows/uve-shadow.yml\` (và \`.github/workflows/cross-platform-ci.yml\`) rồi commit kết quả vào \`docs/release/uve-evidence/\``;
+        detail = `điều kiện còn lại: ${cond}; blocker thật (actual blocker): ${livePool.length ? 'xem mục "Giới hạn còn lại" — ' + livePool.map((x) => x.item).join(', ') : 'không có, mọi điều kiện live đã đóng'}; điều kiện resume an toàn tiếp theo (next safe resume trigger): owner dispatch \`.github/workflows/uve-shadow.yml\` (và \`.github/workflows/cross-platform-ci.yml\`) rồi commit kết quả vào \`docs/release/uve-evidence/\`${livePool.length ? '' : ' khi cần đo lại'}`;
         if (open.length) for (const a of open) if (matrixTokenLines.has(a.token)) refs.push(`${MATRIX}#L${matrixTokenLines.get(a.token)[0]}`);
       } else if (id === 498) {
         detail = `bằng chứng tái sử dụng (task evidence): ledger \`docs/release/v5-trace/${w}.json\` + proof JSON \`${OUT_PROOF}\`; quyết định tái sử dụng (decisions): các batch closure records đã commit`;
