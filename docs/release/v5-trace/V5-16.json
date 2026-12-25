@@ -673,7 +673,8 @@
     "r661": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-11:324 V5-12:346",
     "r662": "doc:docs/release/evidence/v5287-registry-platforms.json",
     "r663": "test:tests/trace/b48/l7-final-rows.test.js#V5-13:421 V5-13:426",
-    "r664": "test:tests/trace/b48/l7-final-rows.test.js#V5-16:458"
+    "r664": "test:tests/trace/b48/l7-final-rows.test.js#V5-16:458",
+    "r665": "test:tests/trace/b48/l7-final-rows.test.js#V5-16:458 failure, compatibility, platform, migration and consumer checks were all part of the delivery"
   },
   "requirements": [
     {"id":"001","textSha":"ad6c615f4afe159c","status":"done","evidence":["r529","r658","r224"],"gap":""},
@@ -1096,7 +1097,7 @@
     {"id":"418","textSha":"2f53c2a7f9e981ae","status":"done","evidence":["r587","r584","r224","r412","r401"],"gap":""},
     {"id":"419","textSha":"57ac40a51a978b9a","status":"done","evidence":["r499","r224","r413","r401"],"gap":""},
     {"id":"420","textSha":"0f64a623e2d20084","status":"done","evidence":["r496","r224","r414","r401"],"gap":""},
-    {"id":"421","textSha":"6aa501b66329e419","status":"done","evidence":["r224","r415","r401"],"gap":""},
+    {"id":"421","textSha":"6aa501b66329e419","status":"done","evidence":["r665","r224","r415","r401"],"gap":""},
     {"id":"422","textSha":"54f1a765c0dfc414","status":"done","evidence":["r171","r172","r173"],"gap":""},
     {"id":"423","textSha":"2ab7fdd68cc11965","status":"done","evidence":["r602","r601","r599","r600","r471","r454"],"gap":""},
     {"id":"424","textSha":"15388996bf18f200","status":"done","evidence":["r174","r175"],"gap":""},

@@ -1291,6 +1291,11 @@
        "file": "tests/trace/b48/l4-registry-journey.test.js",
        "title": "a host without a compiler gets the published binary of its own platform",
        "level": "registry"
+      },
+      {
+       "file": "tests/trace/b48/l7-final-rows.test.js",
+       "title": "V5-16:458 failure, compatibility, platform, migration and consumer checks were all part of the delivery",
+       "level": "registry"
       }
      ]
     },
@@ -1320,7 +1325,7 @@
      ]
     }
    ],
-   "open": "The install from the npm registry itself was run on macOS only; on Windows and Linux the same packed file was installed on hosted machines, not the registry copy."
+   "open": "The version on the npm registry was installed and run on all six platforms, on hosted machines that have Rust on their path; the install without a compiler was run on macOS only."
   },
   {
    "id": "A35",

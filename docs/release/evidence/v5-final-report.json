@@ -9,7 +9,7 @@
   {
    "ws": "13",
    "record": "docs/release/evidence/v5-b48-l5-suite-ab.json",
-   "vi": "Mức giảm thời gian test đo trên một nhóm file test, không phải trên cả bộ test."
+   "vi": "So với bản trước, thời gian test mới đo trên một nhóm file; cả bộ test được đo khi chạy từ đầu và khi chạy lại lúc không có gì đổi."
   },
   {
    "ws": "16",
@@ -932,9 +932,10 @@
    "ws": "16",
    "row": "493",
    "proves": "421",
-   "vi": "Phần native được phân phối trong gói npm và dùng được trên máy cài.",
+   "vi": "Phần native nằm trong gói npm; bản 5.2.87 tải từ npm đã cài mới hoặc cập nhật và chạy đúng trên sáu hệ máy macOS, Windows và Linux.",
    "refs": [
-    "test:tests/trace/b42/lane2-native-evidence-b.test.js#it(title('421'"
+    "test:tests/trace/b42/lane2-native-evidence-b.test.js#it(title('421'",
+    "test:tests/trace/b48/l7-final-rows.test.js#V5-16:458 failure, compatibility, platform, migration and consumer checks were all part of the delivery"
    ]
   },
   {
@@ -1831,7 +1832,7 @@
   {
    "id": "A34",
    "vi": "Gói dựng sẵn cài được trên Windows, macOS, Linux",
-   "limit": "cài từ npm registry mới chạy trên macOS; Windows và Linux cài từ cùng file đóng gói"
+   "limit": "bản trên npm chạy đúng trên cả sáu hệ máy, nhưng máy thử Windows và Linux có sẵn Rust; cài khi không có Rust mới thử trên macOS"
   },
   {
    "id": "A35",

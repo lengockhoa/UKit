@@ -38,4 +38,18 @@ describe('the final owner report', () => {
     const { version } = read('package.json'); const released = read(state.record.delivery).version;
     expect(report).toContain(released === version ? `Trạng thái phát hành: bản ${version} đã có trên npm` : `Trạng thái phát hành: bản ${version} chưa phát hành trên npm; bản mới nhất trên npm là ${released}.`);
   });
+
+  it('V5-16:227 reports the Rust behaviour, the parity with JavaScript, the benchmark and the npm consumers in Vietnamese', () => {
+    expect(checkOwnerReport({ reply: report, delivery: 'vi' })).toEqual({ ok: true, findings: [] });
+    const said = (proves) => { const c = state.record.claims.find((x) => x.ws === '16' && x.proves === proves); return { c, shown: openRows(state.ledger, c).length ? part(report, '## Cần làm thêm') : part(report, '### V5-16', '### V5-17') }; };
+    for (const [proves, word] of [['241', /Crate/], ['321', /từng byte giống JavaScript/], ['421', /sáu hệ máy/]]) { const { c, shown } = said(proves); expect(c.vi).toMatch(word); expect(shown).toContain(c.vi); }
+    // the benchmark line carries the figures of its record, and its limit is named
+    const m = state.record.measurements.find((x) => x.ws.includes('16')); const rec = read(m.record); const at = (p) => p.split('/').slice(1).reduce((o, k) => o[k], rec);
+    for (const f of m.rows) { expect(at(f.after)).toBeLessThan(at(f.before)); expect(report).toContain(`| ${f.beforeName}: ${Math.round(at(f.before))} ${f.unit} | ${f.afterName}: ${Math.round(at(f.after))} ${f.unit} |`); }
+    expect(state.record.limits.some((l) => l.ws === '16' && report.includes(l.vi))).toBe(true);
+    // the consumer sentence counts the machines of the registry record of the delivered version
+    const { version } = read(state.record.delivery); const seen = Object.values(read(`docs/release/evidence/v${version.replaceAll('.', '')}-registry-platforms.json`).machines);
+    expect(said('421').c.vi).toContain(`bản ${version} tải từ npm`); expect(seen).toHaveLength(6);
+    for (const x of seen) for (const r of Object.values(x.registry)) expect([r.ok, r.version]).toEqual([true, version]);
+  });
 });

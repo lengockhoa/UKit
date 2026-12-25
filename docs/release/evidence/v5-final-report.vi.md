@@ -260,7 +260,7 @@ Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 | A31 Nhật ký chỉ ra đúng bước gặp vấn đề | 4 bản cài đặt |  |
 | A32 Thông tin nhạy cảm nằm ngoài nhật ký | 2 bản cài đặt, 2 tình huống phát lại |  |
 | A33 Cập nhật giữa lúc việc còn dang dở vẫn an toàn | 7 bản cài đặt |  |
-| A34 Gói dựng sẵn cài được trên Windows, macOS, Linux | 3 bản cài đặt, 1 gói lấy từ npm | cài từ npm registry mới chạy trên macOS; Windows và Linux cài từ cùng file đóng gói |
+| A34 Gói dựng sẵn cài được trên Windows, macOS, Linux | 3 bản cài đặt, 2 gói lấy từ npm | bản trên npm chạy đúng trên cả sáu hệ máy, nhưng máy thử Windows và Linux có sẵn Rust; cài khi không có Rust mới thử trên macOS |
 | A35 Bản trên npm khớp với nguồn đã kiểm tra | 1 bản cài đặt, 3 gói lấy từ npm, 1 tình huống phát lại |  |
 | A36 Yêu cầu tiếng Anh được dùng trực tiếp | 2 bản cài đặt, 2 tình huống phát lại |  |
 | A37 Yêu cầu tiếng Việt giữ bản gốc và chuẩn hóa một lần | 3 bản cài đặt, 2 tình huống phát lại |  |
@@ -301,7 +301,7 @@ Số đo trước và sau:
 Giới hạn và phần chưa đo:
 
 - V5-11 Cập nhật và phát hành: Cập nhật và đối chiếu với npm được đo thời gian trên một máy macOS chip Apple; dựng chỉ mục bằng native lúc cài không cho lợi thời gian đo được.
-- V5-13 Gọn mã nguồn và bộ test: Mức giảm thời gian test đo trên một nhóm file test, không phải trên cả bộ test.
+- V5-13 Gọn mã nguồn và bộ test: So với bản trước, thời gian test mới đo trên một nhóm file; cả bộ test được đo khi chạy từ đầu và khi chạy lại lúc không có gì đổi.
 - V5-16 Rust và native: Mức lợi của native phụ thuộc cỡ kho; kho nhỏ có thể không thấy khác biệt, và số đo lấy trên macOS chip Apple.
 - V5-17 Ghi nhớ: Chưa đo thời gian tra ghi nhớ trên Windows và Linux, chưa đo lượng token của phiên Codex và omp; với kho 200 ghi nhớ bản mới dùng nhiều hơn 3 đến 5 MB.
 - V5-18 Tìm và sửa mã nguồn: Đường tìm và sửa được đo bằng phiên Claude Code trên macOS chip Apple, chưa có phiên Codex hay omp; ngôn ngữ chưa có bộ phân tích chỉ tìm được bằng chữ.
@@ -313,4 +313,4 @@ Giới hạn và phần chưa đo:
 - Còn 14 điều kiện chưa đủ bằng chứng.
 - V5-13: chưa kết luận được câu "Bộ test đầy đủ chạy theo lượt với mỗi file nằm trong đúng một lượt, nên giảm tài nguyên mà không mất ca nào." vì còn điều kiện mở: 341, 349, 354, 360.
 - V5-16: chưa kết luận được câu "Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên." vì còn điều kiện mở: 405.
-- V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 227.
+- V5-16: chưa kết luận được câu "Phần native nằm trong gói npm; bản 5.2.87 tải từ npm đã cài mới hoặc cập nhật và chạy đúng trên sáu hệ máy macOS, Windows và Linux." vì còn điều kiện mở: 227.
