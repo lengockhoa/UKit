@@ -32,7 +32,8 @@ jobs:
           sudo git config --system init.defaultBranch main # tests with a home of their own see it too
           git checkout -B main HEAD^
           git branch --unset-upstream || true
-          python -m pip install --quiet --disable-pip-version-check -r tests/python/requirements-test.txt pytest==9.1.1
+          python -m pip install --quiet --disable-pip-version-check -r tests/python/requirements-test.txt
+          python -m pip install --quiet --disable-pip-version-check pytest==9.1.1
           echo "UKIT_TEST_PYTHON=$(python -c 'import sys;print(sys.executable)')" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/out"
           t=$(cd /tmp && pwd -P)/ukit-suite; mkdir -p "$t"; echo "TMPDIR=$t" >> "$GITHUB_ENV" # RUNNER_TEMP lies inside the real home

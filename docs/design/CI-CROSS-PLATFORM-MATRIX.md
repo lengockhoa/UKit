@@ -51,3 +51,12 @@ Do not enable a push trigger as a workaround.
 - `os.homedir()` follows USERPROFILE under the isolated env on Windows; 8.3 short temp paths vs `realpath`.
 - Each pinned wheel exists for windows-latest (x64), ubuntu-latest (x64), macos-latest (arm64) on Python 3.12.
 - venv layout `Scripts\python.exe` on Windows; `py -3` launcher discovery.
+
+## Whole test suite on GitHub, on demand (maintainers; never shipped)
+`node .github/ci/full-suite/suite.mjs run [--out <dir>]` tests the commit at HEAD. It needs `gh` signed in and a clean tree.
+
+- It pushes one throwaway branch, dispatches once, runs the files on 20 Linux machines at the same time and deletes the branch. The files that need macOS or programs of this machine run here meanwhile.
+- `FULL_SUITE: PASS` means: every test file of the suite reported a result and nothing failed. A machine without a result, a file without a result or another file list is `INCOMPLETE`, never a pass. Cases that no machine ran are listed in `summary.json`.
+- 20 is what a free account gets at once; more parts only wait in the queue. macOS machines are often not available at all, so `--mac` is 0 by default.
+- `lists.json` says why a file runs on this Mac and how long each file takes (4 s and more). Refresh the times when one machine finishes long after the others.
+- It adds to `/ukit:ci-check` (Windows, macOS, Linux smoke) and `yarn release:verify`; it replaces neither.
