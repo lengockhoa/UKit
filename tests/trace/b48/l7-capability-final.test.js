@@ -47,9 +47,9 @@ describe('the capability as a whole', () => {
   it('UVE:499 the Vietnamese report holds what was asked for', () => {
     const letters = [...report.matchAll(/^## ([A-R])\. /gm)].map((x) => x[1]); expect(letters.join('')).toBe('ABCDEFGHIJKLMNOPQR');
     for (const x of [p.source.commit, d.version, p.registry.integrity]) expect(report).toContain(x);
-    // it says PASS exactly when nothing is open any more, this row included
+    // it says PASS exactly when nothing is open any more, this row included, and the version it is about is the delivered one
     const open = [...unsettled(rows), ...WHOLE.filter((k) => rows[k].status !== 'done')];
-    expect(/\*\*PASS\*\*/.test(report.slice(report.indexOf('\n## R. ')))).toBe(open.length === 0);
+    expect(/\*\*PASS\*\*/.test(report.slice(report.indexOf('\n## R. ')))).toBe(open.length === 0 && JSON.parse(fs.readFileSync('package.json', 'utf8')).version === d.version);
   });
 
   it('one open row anywhere is named and keeps the capability open', () => {

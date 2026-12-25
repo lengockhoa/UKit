@@ -211,9 +211,10 @@ it(rowTitle('V5-16:219', SENTENCES['V5-16:219'], 'driven: really measured childr
   let same; for (let i = 0; i < 5 && !same?.reproduced; i += 1) same = reproduce(record, { ...record, samplesMs: [measureChild(FIXTURE, 60_000, 'b47-l2-219-rerun').opMs], operationRef: 'b47-l2-219-rerun' });
   assert.equal(same.reproduced, true, `an unchanged re-run reproduces: ${JSON.stringify(same)}`);
   // a genuinely heavier workload is NOT the same finding: reproduction fails with the deviation named
-  const heavy = { ...record, samplesMs: [measureChild(FIXTURE, 360_000, 'b47-l2-219-heavy').opMs], operationRef: 'b47-l2-219-heavy' };
+  const HEAVY = 1_200_000; // far beyond what a busy machine adds to the short baseline
+  const heavy = { ...record, samplesMs: [measureChild(FIXTURE, HEAVY, 'b47-l2-219-heavy').opMs], operationRef: 'b47-l2-219-heavy' };
   const changed = reproduce(record, heavy);
-  assert.equal(changed.reproduced, false, 'a 6x heavier workload does not reproduce the unchanged-evidence finding');
+  assert.equal(changed.reproduced, false, 'a 20x heavier workload does not reproduce the unchanged-evidence finding');
   assert.ok(changed.devPct > 100 && typeof changed.reason === 'string' && changed.reason.includes('> 25%'), `the deviation is named: ${JSON.stringify(changed)}`);
   // a materially different workload is partitioned OUT of the comparison with its rationale
   const different = { ...record, workload: laneWorkload('node ./other.js', 'tests/other', 'src/calc.js', ['report operationMs and resource record']), operationRef: 'b47-l2-219-other' };
@@ -223,7 +224,7 @@ it(rowTitle('V5-16:219', SENTENCES['V5-16:219'], 'driven: really measured childr
   assert.equal(parts.excluded[0].operationRef, 'b47-l2-219-other');
   assert.ok(parts.excluded[0].rationale.includes('materially different workload: command'), `the exclusion names its rationale: ${parts.excluded[0].rationale}`);
   // the fair changed candidate gets a REAL measured verdict (slower, from the measured medians)
-  const heavySamples = [measureChild(FIXTURE, 360_000, 'b47-l2-219-h2').opMs, measureChild(FIXTURE, 360_000, 'b47-l2-219-h3').opMs];
+  const heavySamples = [measureChild(FIXTURE, HEAVY, 'b47-l2-219-h2').opMs, measureChild(FIXTURE, HEAVY, 'b47-l2-219-h3').opMs];
   const candidate = { ...record, acceptedEvidence: [{ check: 'deterministic-native-hash', ref: 'b47-l2-219-candidate', ok: true }], samplesMs: heavySamples, operationRef: 'b47-l2-219-candidate' };
   const verdict = compareRuns(record, candidate);
   assert.equal(verdict.verdict, 'slower', `the fair changed candidate is measured slower: ${JSON.stringify(verdict)}`);

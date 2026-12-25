@@ -31,6 +31,10 @@ describe('the verification engine as delivered', () => {
 
   it('UVE-P2:L668 L669 L689 L585 the report names the commit, the tag and what npm really serves', () => {
     for (const x of [d.version, `v${d.version}`, p.source.commit]) expect(section('P')).toContain(x);
-    expect(section('Q')).toContain(p.registry.integrity); expect(section('Q')).not.toContain('chưa phát hành'); expect(p.registry.integrity).toBe(p.packed.integrity);
+    expect(section('Q')).toContain(p.registry.integrity); 
+    // between two releases the report also names the coming version, and never as published
+    const next = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
+    expect(section('Q').includes(`bản ${next} chưa phát hành`)).toBe(next !== d.version); expect(section('Q').split('chưa phát hành').length - 1).toBe(next === d.version ? 0 : 1);
+    expect(p.registry.integrity).toBe(p.packed.integrity);
   });
 });

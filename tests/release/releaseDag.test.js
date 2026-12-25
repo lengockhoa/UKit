@@ -311,8 +311,9 @@ describe('verify-release DAG run evidence', () => {
   });
   it('a phase finishing after the run failed is discarded, never merged into phases', () => {
     const { root, bin } = fixture();
-    // render fails fast while a sibling cheap gate is still running and exits 0 later.
-    fakeTool(bin, 'yarn', 'case "$*" in *docs:render*) exit 9;; *dead-code*) trap "" TERM; sleep 0.6; exit 0;; esac\nexit 0');
+    const ready = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-dag-')), 'ready'); roots.push(path.dirname(ready)); // outside the tree: a new file there is a changed candidate
+    // render fails as soon as a sibling cheap gate is really running; that one exits 0 later.
+    fakeTool(bin, 'yarn', `case "$*" in *docs:render*) i=0; while [ ! -e '${ready}' ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done; exit 9;; *dead-code*) trap "" TERM; : > '${ready}'; sleep 1.5; exit 0;; esac\nexit 0`);
     fakeTool(bin, 'npm', 'exit 0');
     const { r, run } = verify(root, bin);
     expect(r.status).toBe(9);
