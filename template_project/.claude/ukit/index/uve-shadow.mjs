@@ -10,6 +10,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as uve from './uve.mjs';
+import { killProcessTree } from './uve-worker-hygiene.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const norm = (r) => (r && typeof r === 'object' ? { failed: Boolean(r.failed), detail: r.detail ?? null } : { failed: Boolean(r), detail: null });
@@ -159,7 +160,7 @@ export async function runShadow(root, { limit = 24, framework = null, out = null
   const stop = async () => {
     if (stopping) return; stopping = true;
     const c = child;
-    if (c) await new Promise((done) => { c.once('close', done); if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(c.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }); else c.kill('SIGTERM'); setTimeout(() => { c.kill('SIGKILL'); setTimeout(done, 500); }, 10_000); });
+    if (c) await new Promise((done) => { c.once('close', done); if (process.platform === 'win32') killProcessTree(c.pid); else c.kill('SIGTERM'); setTimeout(() => { c.kill('SIGKILL'); setTimeout(done, 500); }, 10_000); });
     for (let i = 0; i < 20; i += 1) {
       try { fs.rmSync(work, { recursive: true, force: true, maxRetries: 3 }); } catch { /* somebody still writes there */ }
       await new Promise((next) => setTimeout(next, 100));
