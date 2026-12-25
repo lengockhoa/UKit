@@ -48,6 +48,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     if (wrong.length) { console.error(wrong.join('\n')); process.exit(1); }
     console.log(`${pkg.name}@${pkg.version}: commit ${tagCommit}, package ${actual}`);
     const r = run('npm', publishArgs({ file, dryRun, tagCommit, workflowCommit: process.env.GITHUB_SHA }), { stdio: 'inherit' });
+    if (r.status !== 0) { // npm says why it was not trusted only in its own log
+      const logs = path.join(os.homedir(), '.npm', '_logs');
+      for (const f of fs.existsSync(logs) ? fs.readdirSync(logs) : []) for (const l of fs.readFileSync(path.join(logs, f), 'utf8').split('\n')) if (/\boidc\b/i.test(l)) console.error(l.slice(0, 400));
+    }
     process.exit(r.status ?? 1);
   }
 }
