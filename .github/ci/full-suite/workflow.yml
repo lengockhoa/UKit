@@ -1,0 +1,55 @@
+# Not a live workflow: suite.mjs puts this text in the place of cross-platform-ci.yml on a throwaway branch, dispatches it once
+# and deletes the branch. The tests themselves run on the exact candidate commit (the parent of that branch's only commit).
+name: cross-platform-ci
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  suite:
+    name: ${{ matrix.part }}
+    runs-on: ${{ startsWith(matrix.part, 'mac') && 'macos-latest' || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [__PARTS__]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: yarn
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: The exact candidate, as a developer checkout
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+          git config --global init.defaultBranch main
+          git checkout -B main HEAD^
+          git branch --unset-upstream || true
+          python -m pip install --quiet --disable-pip-version-check -r tests/python/requirements-test.txt
+          echo "UKIT_TEST_PYTHON=$(python -c 'import sys;print(sys.executable)')" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/t" "$RUNNER_TEMP/out"
+          echo "TMPDIR=$RUNNER_TEMP/t" >> "$GITHUB_ENV"
+      - run: yarn install --frozen-lockfile
+      - run: yarn test:python:setup
+      - name: Generated files of a developer checkout
+        run: |
+          node bin/ukit install --yes || node bin/ukit install || true
+          git checkout -- .
+          yarn docs:render
+      - name: Tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NO_COLOR: '1'
+        run: node .github/ci/full-suite/suite.mjs exec ${{ matrix.part }} __LINUX__ __MAC__ "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.part }}
+          path: ${{ runner.temp }}/out

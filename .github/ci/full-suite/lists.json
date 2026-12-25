@@ -1,0 +1,417 @@
+{
+ "mac": {
+  "tests/cli/markerStoreMigration.test.js": {
+   "reason": "some of its cases exist only on macOS",
+   "also": true
+  },
+  "tests/e2e/journeys/journeyGNativeOps.test.js": {
+   "reason": "some of its cases exist only on macOS",
+   "also": true
+  },
+  "tests/native/nativeBoundaryDecision.test.js": {
+   "reason": "some of its cases exist only on macOS",
+   "also": true
+  },
+  "tests/native/w101ProtocolParity.test.js": {
+   "reason": "some of its cases exist only on macOS",
+   "also": true
+  },
+  "tests/scripts/testBatchesRun.test.js": {
+   "reason": "some of its cases exist only on macOS",
+   "also": true
+  },
+  "tests/scripts/testBatchesScenarios.test.js": {
+   "reason": "some of its cases exist only on macOS",
+   "also": true
+  },
+  "tests/trace/b30/plat-worktree-platform.test.js": {
+   "reason": "needs a disk that ignores case"
+  },
+  "tests/trace/b33/m-measured-rows-a.test.js": {
+   "reason": "compares with a measurement recorded on a Mac"
+  },
+  "tests/trace/b36/lane2-index-native.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b36/lane6-v513-verifier.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b37/lane1-telemetry-d.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b37/lane2-adapter-c.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b38/lane5-measured-mixed.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b40/lane1-native-trace-b.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b40/lane5-native-replacement.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b41/lane2-memory-index-a.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b41/lane5-gates-b.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b41/lane5-native-swap-a.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b41/lane5-parity-c.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b42/lane7-deeppool-measure-b.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b43/lane5-native-measure-a.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b43/lane5-native-measure-b.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b44/lane5-fidelity-measure-a.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b44/lane5-fidelity-measure-b.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b44/lane6-tradeoffs-a.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b44/lane8-taskstate-a.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b45/lane3-cargo-native-a.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b45/lane3-cargo-native-b.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b45/lane6-choice-repeat-a.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b45/lane6-profile-lean-b.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b46/lane6-native-primitive-a.test.js": {
+   "reason": "compares with a measurement recorded on a Mac"
+  },
+  "tests/trace/b46/lane6-profile-baseline-b.test.js": {
+   "reason": "compares with a measurement recorded on a Mac"
+  },
+  "tests/trace/b47/lane2-gates-velocity-b.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b47/lane2-native-owner-a.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b47/lane5-occupancy-measure-b.test.js": {
+   "reason": "reads the peak memory from the macOS form of /usr/bin/time"
+  },
+  "tests/trace/b47/lane6-measure-sinks-b.test.js": {
+   "reason": "compares with a measurement recorded on a Mac"
+  },
+  "tests/trace/b47/lane7-publish-authority-a.test.js": {
+   "reason": "compares with a measurement recorded on a Mac"
+  },
+  "tests/trace/b48/l2-time-wrapper.test.js": {
+   "reason": "some of its cases exist only on macOS",
+   "also": true
+  },
+  "tests/trace/b48/l3-installed-heavy-journey.test.js": {
+   "reason": "compares with a measurement recorded on a Mac"
+  },
+  "tests/trace/b48/l4-native.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b48/l4-operation.test.js": {
+   "reason": "checks the recorded darwin-arm64 build"
+  },
+  "tests/trace/b48/l7-macos-native.test.js": {
+   "reason": "some of its cases exist only on macOS",
+   "also": true
+  },
+  "tests/uiux/cli.test.js": {
+   "reason": "some of its cases exist only on macOS",
+   "also": true
+  }
+ },
+ "local": {
+  "tests/trace/b34/p-entrypaths-023-026.test.js": {
+   "reason": "uses the agent programs installed and signed in on the owner's machine"
+  },
+  "tests/trace/b35/lane4-installed-001.test.js": {
+   "reason": "uses the agent programs installed and signed in on the owner's machine"
+  },
+  "tests/trace/b35/lane4-installed-baselines.test.js": {
+   "reason": "uses the agent programs installed and signed in on the owner's machine"
+  }
+ },
+ "seconds": {
+  "tests/bench/memoryBench.test.js": 22,
+  "tests/bench/sqliteSpike.test.js": 10,
+  "tests/cli/telemetryCommand.test.js": 17,
+  "tests/cli/vmCommand.test.js": 12,
+  "tests/consistency/installedMirrorSync.test.js": 14,
+  "tests/core/managedTemplateSidecar.test.js": 10,
+  "tests/core/ompConfigLifecycle.test.js": 10,
+  "tests/e2e/journeys/journeysAtoD.test.js": 10,
+  "tests/e2e/journeys/v5AcceptanceA.test.js": 21,
+  "tests/e2e/journeys/v5AcceptanceA10.test.js": 17,
+  "tests/e2e/journeys/v5AcceptanceA11.test.js": 16,
+  "tests/e2e/journeys/v5Journey.test.js": 33,
+  "tests/e2e/journeys/v5JourneyCodex.test.js": 20,
+  "tests/e2e/journeys/w162InstalledBilingualA.test.js": 12,
+  "tests/e2e/journeys/w162InstalledBilingualB.test.js": 17,
+  "tests/e2e/journeys/w81InstalledConsumerA.test.js": 25,
+  "tests/e2e/journeys/w81InstalledConsumerB.test.js": 40,
+  "tests/e2e/journeys/w81InstalledConsumerC.test.js": 28,
+  "tests/e2e/journeys/w81InstalledConsumerD.test.js": 10,
+  "tests/e2e/journeys/w81InstalledConsumerE.test.js": 20,
+  "tests/hooks/continuationContractOwnership.test.js": 10,
+  "tests/hooks/createDelegationGuard.test.js": 10,
+  "tests/hooks/guidanceSupplementBinding.test.js": 63,
+  "tests/hooks/handoffProvenance.c.test.js": 10,
+  "tests/hooks/historicalSemanticMetamorphic.test.js": 40,
+  "tests/hooks/implementationVsReadOnlyMatrix.test.js": 13,
+  "tests/hooks/nativePublicationRouting.test.js": 27,
+  "tests/hooks/ownerStopControl.test.js": 23,
+  "tests/hooks/p0OmpAcceptance.test.js": 10,
+  "tests/hooks/readOnlyContractParity.test.js": 76,
+  "tests/hooks/readOnlyForensicPrompt.test.js": 17,
+  "tests/hooks/readOnlyMisroute.test.js": 10,
+  "tests/hooks/routePublicationMatrix.test.js": 30,
+  "tests/hooks/routerDeadlineMarker.test.js": 12,
+  "tests/hooks/skillRouterAcceptPlanVersion.test.js": 11,
+  "tests/hooks/skillRouterHook.p5.c.test.js": 19,
+  "tests/hooks/solReviewBinding.test.js": 18,
+  "tests/hooks/staleContractRederive.test.js": 12,
+  "tests/hooks/stopGateMatrix.test.js": 29,
+  "tests/hooks/telemetryAuditRouting.test.js": 28,
+  "tests/index/interjectionTaskContinuity.test.js": 33,
+  "tests/index/laneParity.test.js": 14,
+  "tests/index/uve/uveConcurrentRuns.test.js": 15,
+  "tests/index/uve/uveFullRunFrozenKeys.test.js": 12,
+  "tests/index/w83PlaybookGuidance.test.js": 11,
+  "tests/integration/agentRuntimePackParity.test.js": 13,
+  "tests/integration/configPreservation.test.js": 14,
+  "tests/integration/installPipeline.main1.test.js": 13,
+  "tests/integration/installPipeline.main3.test.js": 24,
+  "tests/integration/installPipeline.main5.test.js": 10,
+  "tests/integration/installPipeline.main6.test.js": 12,
+  "tests/integration/interruptedUpdate.test.js": 16,
+  "tests/integration/packageArtifact.test.js": 18,
+  "tests/integration/packageArtifactInstall.test.js": 12,
+  "tests/integration/packageArtifactProject.test.js": 17,
+  "tests/integration/rootInstructionMerge.test.js": 18,
+  "tests/integration/stopHooksInstalled.test.js": 10,
+  "tests/mission/a20a26PlaybookJourney.test.js": 15,
+  "tests/mission/w81InstalledPathA.test.js": 16,
+  "tests/mission/w81InstalledPathB.test.js": 29,
+  "tests/mission/w83UpgradeUnfinished.test.js": 15,
+  "tests/mission/w94InstalledStopA.test.js": 10,
+  "tests/mission/w94InstalledStopB.test.js": 12,
+  "tests/release/w135StagedCli.test.js": 15,
+  "tests/scripts/w34BatchVerdict.test.js": 17,
+  "tests/scripts/w54BatchProof.test.js": 18,
+  "tests/scripts/worktreePreflight.test.js": 18,
+  "tests/techIntel/bench.test.js": 10,
+  "tests/techIntel/degrade.test.js": 15,
+  "tests/trace/b23/updateStateMigration.test.js": 11,
+  "tests/trace/b25/instructions-entry-paths.test.js": 10,
+  "tests/trace/b27/c-uve-plan.test.js": 18,
+  "tests/trace/b27/c-uve-run.test.js": 27,
+  "tests/trace/b28/a-attribution-concurrency.test.js": 47,
+  "tests/trace/b28/r-uve-concise-reporting.test.js": 13,
+  "tests/trace/b29/c3-installed-consumer.test.js": 13,
+  "tests/trace/b29/c3-update-consumer.test.js": 21,
+  "tests/trace/b29/f3-installed-flows.test.js": 14,
+  "tests/trace/b33/i-integrated-records.test.js": 26,
+  "tests/trace/b33/m-measured-rows-a.test.js": 29,
+  "tests/trace/b34/m-measured-rows-a.test.js": 41,
+  "tests/trace/b34/m-measured-rows-b.test.js": 72,
+  "tests/trace/b34/m-measured-rows-c.test.js": 29,
+  "tests/trace/b35/lane2-delivery-scope-461-a.test.js": 12,
+  "tests/trace/b35/lane4-installed-baselines.test.js": 12,
+  "tests/trace/b36/lane2-index-installed.test.js": 14,
+  "tests/trace/b36/lane5-package-registry.test.js": 15,
+  "tests/trace/b36/lane6-v513-suite.test.js": 18,
+  "tests/trace/b37/lane4-inventory-v511-a.test.js": 30,
+  "tests/trace/b37/lane6-measured-v512.test.js": 24,
+  "tests/trace/b37/lane6-measured-v513.test.js": 24,
+  "tests/trace/b37/lane6-post-publish.test.js": 10,
+  "tests/trace/b38/lane1-native-rust-a.test.js": 118,
+  "tests/trace/b38/lane1-native-rust-b.test.js": 76,
+  "tests/trace/b38/lane2-memory-b.test.js": 22,
+  "tests/trace/b38/lane6-installed-v511.test.js": 10,
+  "tests/trace/b38/lane6-registry-v511.test.js": 59,
+  "tests/trace/b39/lane1-native-rust-d.test.js": 10,
+  "tests/trace/b39/lane2-memory-d.test.js": 17,
+  "tests/trace/b39/lane8-installed-v519.test.js": 22,
+  "tests/trace/b40/lane1-native-trace-a.test.js": 132,
+  "tests/trace/b40/lane1-native-trace-b.test.js": 10,
+  "tests/trace/b40/lane1-native-trace-c.test.js": 88,
+  "tests/trace/b40/lane3-scope-speed-b.test.js": 10,
+  "tests/trace/b40/lane4-admission-v501-c.test.js": 10,
+  "tests/trace/b40/lane6-concurrency.test.js": 12,
+  "tests/trace/b40/lane8-installed-correlation.test.js": 17,
+  "tests/trace/b40/lane8-registry-update.test.js": 16,
+  "tests/trace/b41/lane1-native-evidence-a.test.js": 124,
+  "tests/trace/b41/lane1-prebuilt-npm-matrix-b.test.js": 127,
+  "tests/trace/b41/lane2-memory-index-a.test.js": 16,
+  "tests/trace/b41/lane6-incremental-b.test.js": 13,
+  "tests/trace/b41/lane6-installed-c.test.js": 10,
+  "tests/trace/b41/lane6-native-parity-a.test.js": 80,
+  "tests/trace/b41/lane8-installed-correlation-b.test.js": 12,
+  "tests/trace/b41/lane8-installed-correlation-c.test.js": 19,
+  "tests/trace/b41/lane8-registry-update-a.test.js": 22,
+  "tests/trace/b42/lane1-memory-evidence-a.test.js": 24,
+  "tests/trace/b42/lane1-memory-evidence-b.test.js": 30,
+  "tests/trace/b42/lane2-native-evidence-a.test.js": 130,
+  "tests/trace/b42/lane2-native-evidence-b.test.js": 141,
+  "tests/trace/b42/lane8-live-a.test.js": 24,
+  "tests/trace/b42/lane8-live-b.test.js": 13,
+  "tests/trace/b43/lane2-report-evidence-a.test.js": 35,
+  "tests/trace/b43/lane2-report-evidence-b.test.js": 151,
+  "tests/trace/b43/lane7-live-a.test.js": 26,
+  "tests/trace/b43/lane7-live-b.test.js": 22,
+  "tests/trace/b43/lane8-live-a.test.js": 26,
+  "tests/trace/b43/lane8-live-b.test.js": 28,
+  "tests/trace/b44/lane1-evidence-b.test.js": 22,
+  "tests/trace/b44/lane7-provenance-b.test.js": 27,
+  "tests/trace/b44/lane7-update-state-a.test.js": 27,
+  "tests/trace/b44/lane8-support-b.test.js": 12,
+  "tests/trace/b44/lane8-taskstate-a.test.js": 38,
+  "tests/trace/b45/lane3-cargo-native-a.test.js": 125,
+  "tests/trace/b45/lane3-cargo-native-b.test.js": 84,
+  "tests/trace/b45/lane7-runtime-update-a.test.js": 51,
+  "tests/trace/b45/lane7-support-truth-b.test.js": 13,
+  "tests/trace/b45/lane8-provenance-a.test.js": 12,
+  "tests/trace/b46/lane3-agent-scheduling-b.test.js": 11,
+  "tests/trace/b46/lane6-native-primitive-a.test.js": 607,
+  "tests/trace/b46/lane6-profile-baseline-b.test.js": 438,
+  "tests/trace/b46/lane7-authority-provenance-a.test.js": 21,
+  "tests/trace/b46/lane8-bounded-sinks-b.test.js": 11,
+  "tests/trace/b46/lane8-guard-authority-a.test.js": 17,
+  "tests/trace/b47/lane1-memory-retrieval-b.test.js": 12,
+  "tests/trace/b47/lane6-measure-sinks-b.test.js": 558,
+  "tests/trace/b47/lane7-publish-authority-a.test.js": 25,
+  "tests/trace/b47/lane7-sink-mission-b.test.js": 24,
+  "tests/trace/b47/lane8-diagnosis-states-b.test.js": 23,
+  "tests/trace/b47/lane8-registry-lifecycle-a.test.js": 26,
+  "tests/trace/b48/l1-adapter-contract.test.js": 63,
+  "tests/trace/b48/l1-baseline.test.js": 18,
+  "tests/trace/b48/l1-cancel.test.js": 22,
+  "tests/trace/b48/l1-candidate.test.js": 23,
+  "tests/trace/b48/l1-durability.test.js": 49,
+  "tests/trace/b48/l1-events.test.js": 19,
+  "tests/trace/b48/l1-evidence.test.js": 40,
+  "tests/trace/b48/l1-failure-history.test.js": 15,
+  "tests/trace/b48/l1-fault-corpus.test.js": 11,
+  "tests/trace/b48/l1-gate-plan.test.js": 58,
+  "tests/trace/b48/l1-go.test.js": 35,
+  "tests/trace/b48/l1-graph-change.test.js": 110,
+  "tests/trace/b48/l1-graph-links.test.js": 77,
+  "tests/trace/b48/l1-judge-native.test.js": 10,
+  "tests/trace/b48/l1-native-execute-op.test.js": 23,
+  "tests/trace/b48/l1-native-executor.test.js": 99,
+  "tests/trace/b48/l1-native-journey.test.js": 48,
+  "tests/trace/b48/l1-native-size.test.js": 10,
+  "tests/trace/b48/l1-needs.test.js": 70,
+  "tests/trace/b48/l1-opinion.test.js": 16,
+  "tests/trace/b48/l1-packed.test.js": 19,
+  "tests/trace/b48/l1-plan-facts.test.js": 40,
+  "tests/trace/b48/l1-preflight.test.js": 27,
+  "tests/trace/b48/l1-protocol.test.js": 28,
+  "tests/trace/b48/l1-rank.test.js": 38,
+  "tests/trace/b48/l1-readiness.test.js": 12,
+  "tests/trace/b48/l1-recovery.test.js": 122,
+  "tests/trace/b48/l1-relations.test.js": 47,
+  "tests/trace/b48/l1-reuse.test.js": 36,
+  "tests/trace/b48/l1-schedule-native.test.js": 12,
+  "tests/trace/b48/l1-schedule.test.js": 42,
+  "tests/trace/b48/l1-semantic.test.js": 137,
+  "tests/trace/b48/l1-snapshot.test.js": 123,
+  "tests/trace/b48/l1-store-status.test.js": 22,
+  "tests/trace/b48/l1-structure.test.js": 32,
+  "tests/trace/b48/l1-surface.test.js": 110,
+  "tests/trace/b48/l1-test-index-scale.test.js": 64,
+  "tests/trace/b48/l1-test-index.test.js": 82,
+  "tests/trace/b48/l2-cleanup.test.js": 28,
+  "tests/trace/b48/l2-environment.test.js": 54,
+  "tests/trace/b48/l2-kept-graph.test.js": 48,
+  "tests/trace/b48/l2-long-run.test.js": 14,
+  "tests/trace/b48/l2-platform.test.js": 51,
+  "tests/trace/b48/l2-release-rehearsal.test.js": 168,
+  "tests/trace/b48/l2-rollback.test.js": 33,
+  "tests/trace/b48/l2-semantic-live.test.js": 82,
+  "tests/trace/b48/l2-shadow-gate.test.js": 70,
+  "tests/trace/b48/l2-startup.test.js": 102,
+  "tests/trace/b48/l2-trust.test.js": 24,
+  "tests/trace/b48/l2-valid-actions.test.js": 16,
+  "tests/trace/b48/l2-worker-parity.test.js": 10,
+  "tests/trace/b48/l3-a13-live.test.js": 22,
+  "tests/trace/b48/l3-host-reconnect.test.js": 18,
+  "tests/trace/b48/l4-boundary.test.js": 62,
+  "tests/trace/b48/l4-delivery-carry.test.js": 24,
+  "tests/trace/b48/l4-full-suite.test.js": 10,
+  "tests/trace/b48/l4-native.test.js": 22,
+  "tests/trace/b48/l4-operation.test.js": 11,
+  "tests/trace/b48/l4-recovery-race.test.js": 16,
+  "tests/trace/b48/l4-release-guard.test.js": 10,
+  "tests/trace/b48/l4-staged-release.test.js": 20,
+  "tests/trace/b48/l4-telemetry-journey-d.test.js": 20,
+  "tests/trace/b48/l5-baseline-match.test.js": 34,
+  "tests/trace/b48/l5-batch-scope.test.js": 175,
+  "tests/trace/b48/l5-batches-limits.test.js": 65,
+  "tests/trace/b48/l5-batches-record.test.js": 21,
+  "tests/trace/b48/l5-binding.test.js": 36,
+  "tests/trace/b48/l5-cargo-gates.test.js": 57,
+  "tests/trace/b48/l5-cargo-mission.test.js": 78,
+  "tests/trace/b48/l5-change-scope-update.test.js": 213,
+  "tests/trace/b48/l5-change-scope.test.js": 304,
+  "tests/trace/b48/l5-continue.test.js": 130,
+  "tests/trace/b48/l5-eligibility.test.js": 46,
+  "tests/trace/b48/l5-gates-retained.test.js": 64,
+  "tests/trace/b48/l5-installed-native-state.test.js": 21,
+  "tests/trace/b48/l5-installed-native-use.test.js": 13,
+  "tests/trace/b48/l5-inventory.test.js": 32,
+  "tests/trace/b48/l5-journeys.test.js": 71,
+  "tests/trace/b48/l5-lean-acceptance.test.js": 12,
+  "tests/trace/b48/l5-lean-candidates.test.js": 18,
+  "tests/trace/b48/l5-lean-mission.test.js": 63,
+  "tests/trace/b48/l5-lean-playbook.test.js": 11,
+  "tests/trace/b48/l5-managed-guidance.test.js": 10,
+  "tests/trace/b48/l5-master-binding.test.js": 12,
+  "tests/trace/b48/l5-master-revision.test.js": 59,
+  "tests/trace/b48/l5-native-ab.test.js": 15,
+  "tests/trace/b48/l5-native-boundary.test.js": 77,
+  "tests/trace/b48/l5-native-cost.test.js": 18,
+  "tests/trace/b48/l5-native-delivery.test.js": 54,
+  "tests/trace/b48/l5-native-platforms.test.js": 33,
+  "tests/trace/b48/l5-native-trace.test.js": 98,
+  "tests/trace/b48/l5-owner-roles.test.js": 62,
+  "tests/trace/b48/l5-portfolio-run.test.js": 115,
+  "tests/trace/b48/l5-ready-condition.test.js": 14,
+  "tests/trace/b48/l5-reassess.test.js": 17,
+  "tests/trace/b48/l5-removals.test.js": 95,
+  "tests/trace/b48/l5-rust-proof.test.js": 11,
+  "tests/trace/b48/l5-rust-replacement.test.js": 51,
+  "tests/trace/b48/l5-small-change.test.js": 29,
+  "tests/trace/b48/l5-suite-baseline.test.js": 28,
+  "tests/trace/b48/l5-suite-coverage.test.js": 93,
+  "tests/trace/b48/l5-surfaces.test.js": 30,
+  "tests/trace/b48/l5-update-recover.test.js": 37,
+  "tests/trace/b48/l5-update-retire.test.js": 11,
+  "tests/trace/b48/l7-file-access.test.js": 14,
+  "tests/trace/b48/l7-governed-run.test.js": 14,
+  "tests/trace/b48/l7-graph-journey.test.js": 18,
+  "tests/trace/b48/l7-installed-reassess.test.js": 13,
+  "tests/trace/b48/l7-master-revision.test.js": 82,
+  "tests/uiux/perf-palette.test.js": 11,
+  "tests/uiux/verify.test.js": 18
+ }
+}

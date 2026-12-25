@@ -1,0 +1,163 @@
+#!/usr/bin/env node
+// The whole vitest suite of this repository on GitHub's standard runners, on demand (repository tool; never shipped).
+//   node .github/ci/full-suite/suite.mjs run [--linux 16] [--mac 4] [--no-local] [--out <dir>]
+// It tests the commit at HEAD: pushes one throwaway branch, dispatches once, runs the files that need this machine here,
+// collects every part and prints one summary. PASS means: every test file of the inventory ran, and nothing failed.
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, '../../..');
+const TARGET = '.github/workflows/cross-platform-ci.yml'; // GitHub only dispatches a workflow whose file name is on the default branch
+const UNKNOWN_SECONDS = 2; // lists.json keeps the files of 10 s and more
+export const readLists = () => JSON.parse(fs.readFileSync(path.join(HERE, 'lists.json'), 'utf8'));
+
+/** Every file goes to at least one lane: `mac`/`local` files leave Linux, unless `also` says they run there too. */
+export function assign(files, lists, { linux, mac }) {
+  const known = new Set(files);
+  const stale = [...Object.keys(lists.mac), ...Object.keys(lists.local)].filter((f) => !known.has(f));
+  if (stale.length) throw new Error(`lists.json names files that are not in the suite: ${stale.join(', ')}`);
+  const listed = (lane, f) => lists[lane][f] !== undefined;
+  const elsewhere = (f) => ['mac', 'local'].some((lane) => listed(lane, f) && !lists[lane][f].also);
+  const spread = (names, prefix, n) => {
+    const bins = Array.from({ length: n }, (_, i) => ({ part: `${prefix}${i + 1}`, seconds: 0, files: [] }));
+    const cost = (f) => lists.seconds[f] ?? UNKNOWN_SECONDS;
+    for (const f of [...names].sort((a, b) => cost(b) - cost(a) || (a < b ? -1 : 1))) {
+      const bin = bins.reduce((best, b) => (b.seconds < best.seconds ? b : best));
+      bin.files.push(f); bin.seconds += cost(f);
+    }
+    return bins;
+  };
+  return [
+    ...spread(files.filter((f) => !elsewhere(f)), 'linux', linux),
+    ...spread(files.filter((f) => listed('mac', f)), 'mac', mac),
+    { part: 'local', seconds: 0, files: files.filter((f) => listed('local', f)) },
+  ];
+}
+
+/** parts: [{part, inventory, files, report|null}]. A missing part, a changed inventory or an unreported file is never a pass. */
+export function summarize(expected, parts) {
+  const problems = []; const failed = []; const passed = new Set(); const skipped = new Map(); const ran = new Set(); let cases = 0;
+  const inventory = parts.find((p) => p.inventory)?.inventory ?? [];
+  for (const name of expected) {
+    const p = parts.find((x) => x.part === name);
+    if (!p?.report) { problems.push(`${name}: no result`); continue; }
+    if (JSON.stringify(p.inventory) !== JSON.stringify(inventory)) problems.push(`${name}: it saw another list of test files`);
+    const reported = new Set();
+    for (const t of p.report.testResults) {
+      reported.add(t.name); ran.add(t.name);
+      const bad = t.assertionResults.filter((a) => a.status === 'failed');
+      if (t.status === 'failed' && !bad.length) failed.push({ part: name, file: t.name, title: '(the file itself)', message: String(t.message ?? '').split('\n')[0] });
+      for (const a of t.assertionResults) {
+        const id = `${t.name} # ${a.fullName}`;
+        if (a.status === 'passed') { passed.add(id); cases += 1; } else if (a.status === 'failed') failed.push({ part: name, file: t.name, title: a.fullName, message: String(a.failureMessages?.[0] ?? '').split('\n')[0] });
+        else skipped.set(id, a.status);
+      }
+    }
+    const silent = p.files.filter((f) => !reported.has(f));
+    if (silent.length) problems.push(`${name}: ${silent.length} files without a result: ${silent.slice(0, 5).join(', ')}`);
+  }
+  const never = inventory.filter((f) => !ran.has(f));
+  if (!inventory.length) problems.push('no list of test files');
+  if (never.length) problems.push(`${never.length} test files never ran: ${never.slice(0, 10).join(', ')}`);
+  return { verdict: failed.length ? 'FAIL' : problems.length ? 'INCOMPLETE' : 'PASS', files: ran.size, inventory: inventory.length, passed: cases, failed, skippedEverywhere: [...skipped.keys()].filter((id) => !passed.has(id)).sort(), problems };
+}
+
+export const workflowText = (template, linux, mac) => {
+  const parts = [...Array.from({ length: linux }, (_, i) => `linux${i + 1}`), ...Array.from({ length: mac }, (_, i) => `mac${i + 1}`)];
+  return template.replace('__PARTS__', parts.join(', ')).replace('__LINUX__', linux).replace('__MAC__', mac);
+};
+
+const sh = (cmd, args, opts = {}) => {
+  const r = spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
+  if (r.status !== 0) throw new Error(`${cmd} ${args.slice(0, 3).join(' ')}: ${(r.stderr || r.error?.message || r.stdout || '').trim().slice(-600)}`);
+  return r.stdout.trim();
+};
+const vitest = path.join(ROOT, 'node_modules/vitest/vitest.mjs');
+const inventoryOf = () => sh(process.execPath, [vitest, 'list', '--filesOnly']).split('\n').map((l) => l.trim().split(path.sep).join('/')).filter((l) => /\.(?:test|spec)\./.test(l)).sort();
+
+function execPart(part, linux, mac, out) {
+  fs.mkdirSync(out, { recursive: true });
+  const inventory = inventoryOf();
+  const { files } = assign(inventory, readLists(), { linux, mac }).find((p) => p.part === part);
+  fs.writeFileSync(path.join(out, 'plan.json'), JSON.stringify({ part, inventory, files }));
+  if (!files.length) { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ testResults: [] })); return Promise.resolve(0); }
+  const log = fs.createWriteStream(path.join(out, 'out.txt'));
+  // The files on the mac list are measurements: one at a time there.
+  const child = spawn(process.execPath, [vitest, 'run', ...files, `--maxWorkers=${part.startsWith('linux') ? 3 : 1}`, '--testTimeout=60000', '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(out, 'report.json')}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log.write(d); if (part !== 'local') process.stdout.write(d); });
+  return new Promise((resolve) => child.on('close', (code) => log.end(() => resolve(code ?? 1))));
+}
+
+export function readPart(dir, part) {
+  const read = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir, part, f), 'utf8')); } catch { return null; } };
+  const plan = read('plan.json'); const report = plan && read('report.json');
+  if (!plan) return { part, inventory: null, files: [], report: null };
+  const byLength = [...plan.inventory].sort((a, b) => b.length - a.length); // the longest match is the exact file
+  const cut = new Map();
+  for (const t of report?.testResults ?? []) { const n = t.name.replaceAll('\\', '/'); if (!cut.has(n)) cut.set(n, byLength.find((f) => n.endsWith(`/${f}`)) ?? n); t.name = cut.get(n); }
+  return { ...plan, report };
+}
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+async function run({ linux, mac, local, out }) {
+  const head = sh('git', ['rev-parse', 'HEAD']);
+  if (sh('git', ['status', '--porcelain', '--untracked-files=no'])) throw new Error('commit or set aside the local changes first: the runners test the commit at HEAD');
+  fs.mkdirSync(out, { recursive: true });
+  const branch = `ci/full-suite-${head.slice(0, 9)}-${Date.now().toString(36)}`;
+  const env = { ...process.env, GIT_INDEX_FILE: path.join(out, 'index') };
+  const text = workflowText(fs.readFileSync(path.join(HERE, 'workflow.yml'), 'utf8'), linux, mac);
+  const blob = sh('git', ['hash-object', '-w', '--stdin'], { input: text });
+  sh('git', ['read-tree', head], { env });
+  sh('git', ['update-index', '--cacheinfo', `100644,${blob},${TARGET}`], { env });
+  const commit = sh('git', ['commit-tree', sh('git', ['write-tree'], { env }), '-p', head, '-m', 'throwaway: whole suite on GitHub'], { env });
+  sh('git', ['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
+  const started = Date.now();
+  const localRun = local ? execPart('local', linux, mac, path.join(out, 'local')) : null;
+  try {
+    sh('gh', ['workflow', 'run', path.basename(TARGET), '--ref', branch]);
+    let id = null;
+    for (let i = 0; i < 30 && !id; i += 1) { await wait(4000); id = JSON.parse(sh('gh', ['run', 'list', '--branch', branch, '--json', 'databaseId']))[0]?.databaseId ?? null; }
+    if (!id) throw new Error('dispatched, but GitHub does not show the run');
+    console.log(`GitHub run ${id} for ${head.slice(0, 9)} (${linux} Linux + ${mac} macOS parts)`);
+    let last = ''; let misses = 0;
+    for (;;) {
+      await wait(20_000);
+      let state;
+      try { state = JSON.parse(sh('gh', ['run', 'view', String(id), '--json', 'status,jobs'])); misses = 0; } catch (e) { misses += 1; if (misses > 15) throw e; continue; }
+      const line = `${state.jobs.filter((j) => j.status === 'completed').length}/${state.jobs.length} parts done`;
+      if (line !== last) console.log(`${Math.round((Date.now() - started) / 1000)} s: ${line}`);
+      last = line;
+      if (state.status === 'completed') break;
+    }
+    await localRun;
+    const got = spawnSync('gh', ['run', 'download', String(id), '-D', out], { cwd: ROOT, encoding: 'utf8' });
+    if (got.status !== 0) console.log(`download: ${got.stderr.trim().slice(0, 300)}`);
+    return report(out, linux, mac, { local, head, run: id, wallSeconds: Math.round((Date.now() - started) / 1000) });
+  } finally {
+    await localRun; // never leave a test run behind
+    spawnSync('git', ['push', '-q', 'origin', '--delete', branch], { cwd: ROOT });
+  }
+}
+
+function report(out, linux, mac, { local, ...meta }) {
+  const names = [...Array.from({ length: linux }, (_, i) => `linux${i + 1}`), ...Array.from({ length: mac }, (_, i) => `mac${i + 1}`), ...(local ? ['local'] : [])];
+  const s = { ...meta, ...summarize(names, names.map((n) => readPart(out, n))) };
+  fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify(s, null, 1));
+  console.log(`FULL_SUITE: ${s.verdict}  files ${s.files}/${s.inventory}  passed ${s.passed}  failed ${s.failed.length}  skipped everywhere ${s.skippedEverywhere.length}  ${meta.wallSeconds ?? '?'} s`);
+  for (const p of s.problems) console.log(`  problem: ${p}`);
+  for (const f of s.failed.slice(0, 60)) console.log(`  FAIL [${f.part}] ${f.file} # ${f.title.slice(-140)}\n       ${f.message.slice(0, 260)}`);
+  return s.verdict === 'PASS' ? 0 : 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+  const [mode, ...rest] = process.argv.slice(2);
+  const opt = (name, fallback) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : fallback);
+  const n = { linux: Number(opt('--linux', 16)), mac: Number(opt('--mac', 4)), local: !rest.includes('--no-local') };
+  const main = { exec: () => execPart(rest[0], Number(rest[1]), Number(rest[2]), path.resolve(rest[3])), run: () => run({ ...n, out: path.resolve(opt('--out', fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-full-suite-')))) }), summary: () => report(path.resolve(rest[0]), n.linux, n.mac, n) }[mode];
+  if (!main) { console.log('usage: suite.mjs run [--linux 16] [--mac 4] [--no-local] [--out <dir>] | summary <dir> [same options]'); process.exit(2); }
+  Promise.resolve().then(main).then((code) => process.exit(code), (e) => { console.error(e.message); process.exit(1); });
+}
