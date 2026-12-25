@@ -30,6 +30,14 @@ describe('V5 delivery of each workstream', () => {
     for (const [f, sha] of Object.entries(files)) expect(createHash('sha256').update(execFileSync('git', ['show', `${d.commit}:${f}`], { maxBuffer: 64e6, timeout: 30_000 })).digest('hex'), f).toBe(sha);
   });
 
+  it('V5-03:227 the decision evidence was run again on the verified candidate, and its files reached npm unchanged', () => {
+    const w = d.workstreams['V5-03']; const recorded = Object.keys(json('v5-b48-l4-decision-slice.json').master.rows); expect(recorded.length).toBeGreaterThan(0);
+    for (const n of ['intake', 'journey', 'long', 'prefer', 'proof', 'slice']) expect(w.tests.executed, n).toContain(`tests/trace/b48/l4-decision-${n}.test.js`);
+    expect(w.tests.notExecuted.filter((x) => /decision/.test(x))).toEqual([]); // no decision test was left out of the final run
+    expect(Object.keys(w.files)).toEqual(expect.arrayContaining(['src/cli/commands/decision.js', 'src/cli/commands/mission.js'])); expect([w.different, p.packed.different]).toEqual([[], []]);
+    expect([d.verified.result, d.review.verdict, p.registry.version, p.consumers.fresh.ok]).toEqual(['passed', 'APPROVED', d.version, true]);
+  });
+
   it('V5-11:324 V5-12:346 V5-16:425 UVE:764 UVE:770 the published package was updated to and installed fresh on six systems', () => {
     expect(Object.keys(platforms.machines).sort()).toEqual(['macos-15-intel', 'macos-latest', 'ubuntu-24.04-arm', 'ubuntu-latest', 'windows-11-arm', 'windows-latest']);
     for (const [m, v] of Object.entries(platforms.machines)) {

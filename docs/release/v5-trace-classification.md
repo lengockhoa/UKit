@@ -4,7 +4,7 @@ Sinh bởi `node scripts/release/trace-classify.mjs` từ `docs/release/v5-trace
 Đây là phân loại để lập kế hoạch, KHÔNG phải bằng chứng: không mục nào đổi trạng thái vì file này. Mỗi mục chưa xong được xếp vào đúng một nhóm theo "gap" đã ghi trong ledger.
 Độ chính xác: quy tắc đọc chữ trong gap, không đọc code. Kiểm tay 60 mục ngẫu nhiên lúc tạo (5.2.61): khoảng 8% xếp nhóm còn tranh cãi. Gap viết trước một bản sửa có thể đã cũ (ví dụ V5-02 "no native adapter" viết trước adapter của batch 15) — trước khi đóng mục nào phải kiểm lại trên code hiện tại.
 
-Tổng mục chưa xong: **39** (partial 39, open 0).
+Tổng mục chưa xong: **37** (partial 37, open 0).
 
 ## Nhóm
 
@@ -14,7 +14,7 @@ Tổng mục chưa xong: **39** (partial 39, open 0).
 | report | 5 | Báo cáo / bản ghi bằng chứng: báo cáo cuối tiếng Việt, tiêu chí hoàn thành, hoặc bản ghi "chạy gì, ở đâu, kết quả gì" cho từng câu — sinh được từ ledger + mission journal, owner xác nhận mẫu |
 | uve | 0 | UVE/UVE-P2 mới có bằng chứng theo chủ đề — cần test riêng cho từng dòng (kiểm chứng bằng test) |
 | test | 0 | Kiểm chứng được bằng test trong repo — thiếu test khẳng định đúng câu đó |
-| live | 5 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
+| live | 3 | Cần chạy thật: dự án cài thật, registry npm, host Claude Code/Codex/omp, CI nhiều hệ điều hành, hoặc một chu kỳ release thật |
 | measure | 13 | Cần đo đạc: hiệu năng, độ trễ, benchmark, eval độc lập — chạy nhiều lần, ghi số thật |
 | limit | 0 | Giới hạn kỹ thuật đã biết — cần làm thêm sản phẩm, hoặc owner chấp nhận giới hạn đó |
 | unclassified | 16 | Chưa phân loại được từ gap đã ghi — cần đọc tay |
@@ -26,7 +26,6 @@ Tổng mục chưa xong: **39** (partial 39, open 0).
 | UVE | 0 | 0 | 0 | 0 | 0 | 4 | 0 | 4 | 8 |
 | UVE-P2 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 5 | 8 |
 | V5-02 | 0 | 0 | 0 | 0 | 1 | 2 | 0 | 1 | 4 |
-| V5-03 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 2 |
 | V5-11 | 0 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | V5-13 | 0 | 0 | 0 | 0 | 2 | 2 | 0 | 4 | 8 |
 | V5-15 | 0 | 1 | 0 | 0 | 0 | 1 | 0 | 1 | 3 |
@@ -44,11 +43,9 @@ Các mục cùng một lý do thường đóng được bằng CÙNG một lần
 - 1 · V5-16 · Final-report/done-criteria instruction (Vietnamese summary, evidence listing); not a product behavior and VN-N closure is open (TN)
 - 1 · V5-16 · Process/report/hand-off sentence about integrated native delivery (incl. Vietnamese report); no product artifact proves it
 
-### live — 5 mục, 4 lý do khác nhau
+### live — 3 mục, 2 lý do khác nhau
 
 - 2 · V5-13 · No test asserts: "…"; integration/delivery/report step; needs the real release cycle
-- 1 · V5-03 · All VN-N outcomes have to be checked against the integrated release candidate, which does not exist yet. On this branch the journey, slice a
-- 1 · V5-03 · The final integrated acceptance runs on the merged candidate, which does not exist yet. The decision evidence to carry is docs/release/evide
 - 1 · V5-02 · The recorded N.N is within the noise of five runs, and no UKit part explains it. Needs a new live capture against N.N.N with the limit N.N s
 
 ### measure — 13 mục, 13 lý do khác nhau

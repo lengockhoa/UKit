@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9897 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9899 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -308,7 +308,7 @@ Giới hạn và phần chưa đo:
 ## Cần làm thêm
 
 - Chờ chủ dự án chọn: Thư mục `.ukit/storage/mission-backup` trong kho UKit là bản sao cũ khoảng 4 GB, không chương trình nào còn đọc. UKit giữ nguyên; xóa hay không là lựa chọn của chủ dự án.
-- Còn 23 điều kiện chưa đủ bằng chứng.
+- Còn 21 điều kiện chưa đủ bằng chứng.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421.
 - V5-13: chưa kết luận được câu "Bộ test đầy đủ chạy theo lượt với mỗi file nằm trong đúng một lượt, nên giảm tài nguyên mà không mất ca nào." vì còn điều kiện mở: 341, 349, 354, 360.
 - V5-15: chưa kết luận được câu "Việc không được đóng khi chỉ còn thiếu một yêu cầu trong phụ lục, và lời từ chối nêu đúng yêu cầu đó." vì còn điều kiện mở: 421.

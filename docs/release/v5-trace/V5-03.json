@@ -564,7 +564,10 @@
     "r550": "test:tests/trace/b48/l4-stop-marker.test.js#V5-03:196 callers keep what they rely on: a stopped session can always end its turn, and a",
     "r551": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
     "r552": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
-    "r553": "doc:docs/release/evidence/v5-workstream-delivery.json"
+    "r553": "doc:docs/release/evidence/v5-workstream-delivery.json",
+    "r554": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-03:227 the decision evidence",
+    "r555": "test:tests/trace/b48/l4-decision-journey.test.js#V5-03:021 V5-03:500 one real decision",
+    "r556": "test:tests/trace/b48/l7-final-rows.test.js#%s:481 every row of the workstream"
   },
   "requirements": [
     {"id":"001","textSha":"bf1b04a32271ced9","status":"done","evidence":["r525","r385","r383"],"gap":""},
@@ -793,7 +796,7 @@
     {"id":"224","textSha":"0d7a67d3bffb45cc","status":"done","evidence":["r539","r391","r387"],"gap":""},
     {"id":"225","textSha":"e51d5a1274ab32c4","status":"done","evidence":["r540","r162"],"gap":""},
     {"id":"226","textSha":"69b5f950ab7b87f3","status":"done","evidence":["r497","r433","r423"],"gap":""},
-    {"id":"227","textSha":"b00e251f15f04e7a","status":"partial","evidence":["r434","r423"],"gap":"The final integrated acceptance runs on the merged candidate, which does not exist yet. The decision evidence to carry is docs/release/evidence/v5-b48-l4-decision-journey.json and v5-b48-l4-decision-slice.json."},
+    {"id":"227","textSha":"b00e251f15f04e7a","status":"done","evidence":["r554","r555","r553","r434","r423"],"gap":""},
     {"id":"228","textSha":"5002556c31a8203f","status":"done","evidence":["r498","r435","r423"],"gap":""},
     {"id":"229","textSha":"d31e8b6fb250e0f2","status":"done","evidence":["r90"],"gap":""},
     {"id":"230","textSha":"641f15131151f9c4","status":"done","evidence":["r436","r423"],"gap":""},
@@ -1047,7 +1050,7 @@
     {"id":"478","textSha":"7def6d4c53799fda","status":"done","evidence":["r287","r288","r290","r293"],"gap":""},
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r287","r288"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r281","r287","r288","r294"],"gap":""},
-    {"id":"481","textSha":"32933925fcdcd3a2","status":"partial","evidence":["r363"],"gap":"All V5-03 outcomes have to be checked against the integrated release candidate, which does not exist yet. On this branch the journey, slice and drive tests l4-decision-*.test.js cover them."},
+    {"id":"481","textSha":"32933925fcdcd3a2","status":"done","evidence":["r556","r553","r363"],"gap":""},
     {"id":"482","textSha":"9a099a1eaa8c5621","status":"done","evidence":["r521"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r348","r346"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r351","r346"],"gap":""},
