@@ -129,9 +129,9 @@
    "ws": "02",
    "row": "493",
    "proves": "421",
-   "vi": "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật.",
+   "vi": "Cùng một việc sửa lỗi, bản 5.2.87 cần 27,4 giây (trung vị của 30 lượt), bản 5.2.63 cần 30,8 giây; cả 60 lượt đều đạt kiểm tra.",
    "refs": [
-    "test:tests/trace/b48/l3-integrated-live.test.js#V5-02:427"
+    "test:tests/trace/b48/l4-delivery-live.test.js#V5-02:421 the capture on the released version"
    ]
   },
   {

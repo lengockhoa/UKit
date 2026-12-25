@@ -124,3 +124,15 @@ n=4 scaling improved from 3.12x (5.0.x) to 2.66x, still worse than 4.0.1's 2.19x
   - Peak memory is the largest sum over the process tree seen once per second; a shorter spike can be missed.
   - The gain depends on the number of batches: a selection that fits one batch has none, and a run without named files never had the repetition.
 - Not measured: the total time of the release verifier, which runs the whole suite without named files (V5-13:202); the whole suite and a cold compile cache (V5-16:405); the full suite, before and after (V5-13:341).
+
+## A whole task, request to answer (5.2.87 against 5.2.63, 2026-12-25)
+
+Record `docs/release/evidence/v5-b48-l4-delivery-live.json`, rule written first in `v5-b48-l4-delivery-live-expected.json`: one small task (fix a bug, add a function with tests) given to Claude Code, 30 rounds in turn, one Mac, load at most 6.7.
+
+| arm | runs that passed the checks | median wait |
+|---|---|---|
+| 5.2.63 | 30 of 30 | 30.8 s |
+| 5.2.87, the route UKit prefers | 30 of 30 | 27.4 s |
+| 5.2.87, told to use a subagent | 30 of 30 | 45.2 s |
+
+The rule asked for at most 1.25 times the wait of 5.2.63; the result is 0.89. The rule did not test whether 5.2.87 is faster, so that is not claimed. For a task of this size a subagent adds 16.0 s (95% interval 11.5 to 20.5 s). Limits: one task, one model, one machine.

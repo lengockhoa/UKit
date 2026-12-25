@@ -1,7 +1,8 @@
 // @test-size light
-// V5-02:421 and V5-02:018: the rule and the driver of the one live capture, before it runs. Synthetic runs only: this file shows what the
-// decision does with each kind of result, not what the result is. Cases: 7.
+// V5-02:421 and V5-02:018: the rule and the driver of the one live capture, shown on synthetic runs, and the record of that capture on the
+// released 5.2.87. Cases: 9.
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -66,5 +67,20 @@ describe('V5-02 the live capture that was announced first', () => {
   it.runIf(process.platform === 'darwin')('V5-02:421 the sandbox of a session refuses to signal a process outside it and to write outside its folder', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dl-fence-')); const own = path.join(dir, 'own'); fs.mkdirSync(own);
     try { expect(fence(own)).toContain('(deny signal)'); expect(await fenceHolds(own, dir)).toEqual({ signalRefused: true, writeRefused: true, ownFolderWritable: true }); expect(spawnSync('sandbox-exec', ['-p', fence(own), process.execPath, '-e', 'process.exit(0)']).status).toBe(0); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  const live = JSON.parse(fs.readFileSync(path.join(REPO, 'docs/release/evidence/v5-b48-l4-delivery-live.json'), 'utf8'));
+  const median = (arm) => { const v = live.runs.filter((r) => r.arm === arm).map((r) => r.waitMs).sort((a, b) => a - b); return (v[14] + v[15]) / 2; };
+  it('V5-02:421 the capture on the released version ran to its end under that rule: the task takes no longer than with 5.2.63 and every run passed the checks', () => {
+    const git = (...a) => spawnSync('git', a, { cwd: REPO, encoding: 'utf8', timeout: 30_000 }).stdout.trim(); const written = git('log', '--format=%ct', '--', RULE).split('\n'); expect(written).toHaveLength(1); expect(Number(written[0]) * 1000).toBeLessThan(Date.parse(live.startedAt));
+    expect(live.rule.sha256).toBe(crypto.createHash('sha256').update(fs.readFileSync(path.join(REPO, RULE))).digest('hex')); expect([live.dry, live.stopped, live.candidate]).toEqual([false, null, '7bc40bf02c5c22369450bb7308f2c93f046af8ab']);
+    for (const [arm, version] of [['predecessor', 'ukit 5.2.63'], ['ordinary', 'ukit 5.2.87'], ['delegated', 'ukit 5.2.87']]) expect(live.runs.filter((r) => r.arm === arm && r.version === version && r.exit === 0 && passes(r.quality))).toHaveLength(30);
+    for (let i = 0; i < 30; i += 1) { const r = live.runs.filter((x) => x.round === i).sort((a, b) => a.position - b.position); expect(r.map((x) => x.arm)).toEqual(orderOf(i)); for (const x of r) expect(x.load).toBeLessThanOrEqual(rule.quiet.maxLoad); }
+    const d = decide(live, rule); expect(d).toEqual(live.decision); expect(d).toMatchObject({ counted: 30, decided: true, V5_02_421: true }); expect(median('ordinary') / median('predecessor')).toBeCloseTo(d.ratio, 6); expect(d.ratio).toBeLessThan(1);
+  });
+
+  it('V5-02:018 in that capture the ordinary route is faster than the delegated one by more than the noise, with the same checks passing', () => {
+    const d = decide(live, rule); expect(d.V5_02_018).toBe(true); expect(d.pairedMs.low).toBeGreaterThan(10_000); expect(median('delegated') - median('ordinary')).toBeGreaterThan(10_000);
+    expect(live.runs.filter((r) => r.arm === 'ordinary' && r.workers === 0)).toHaveLength(30); expect(live.runs.filter((r) => r.arm === 'delegated' && r.workers >= 1)).toHaveLength(30);
   });
 });

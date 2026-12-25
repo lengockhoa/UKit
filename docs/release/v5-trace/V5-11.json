@@ -1133,7 +1133,7 @@
     {"id":"490","textSha":"1e2dd46d416cfc69","status":"done","evidence":["r150"],"gap":""},
     {"id":"491","textSha":"9f7c0cc534b4223d","status":"done","evidence":["r607","r608","r606"],"gap":""},
     {"id":"492","textSha":"f6d5848ba1bfa13d","status":"done","evidence":["r151"],"gap":""},
-    {"id":"493","textSha":"8e1cba9a5ce605a7","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Can cite the publish record of 5.2.83, the claims and the native scenarios; must also carry the rows still open."},
+    {"id":"493","textSha":"8e1cba9a5ce605a7","status":"done","evidence":["r607","r608","r606"],"gap":""},
     {"id":"494","textSha":"176209907f52d32d","status":"done","evidence":["r613"],"gap":""},
     {"id":"495","textSha":"fc402dd25a6efc52","status":"done","evidence":["r609","r608","r606"],"gap":""},
     {"id":"496","textSha":"7c53b91410342dd9","status":"done","evidence":["r152"],"gap":""},

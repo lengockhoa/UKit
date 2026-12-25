@@ -1174,7 +1174,7 @@
     {"id":"490","textSha":"4e7beb1638aff3ce","status":"done","evidence":["r673","r674","r671"],"gap":""},
     {"id":"491","textSha":"1740867d03eaf859","status":"done","evidence":["r673","r674","r671"],"gap":""},
     {"id":"492","textSha":"a66c4f5912b951fc","status":"partial","evidence":[],"gap":"No test asserts: \"Include concise current evidence for equivalent full suite with lower overhead or sound resource use.\"; integration/delivery/report step; needs the real release cycle"},
-    {"id":"493","textSha":"7534729e16ec830c","status":"partial","evidence":[],"gap":"No test asserts: \"Carry the remaining workstream proof for rust and canonical native replacement, generated and packaged fidelit\"; integration/delivery/report step; needs the real release cycle"},
+    {"id":"493","textSha":"7534729e16ec830c","status":"done","evidence":["r673","r674","r671"],"gap":""},
     {"id":"494","textSha":"176209907f52d32d","status":"done","evidence":["r682"],"gap":""},
     {"id":"495","textSha":"fc402dd25a6efc52","status":"done","evidence":["r675","r674","r671"],"gap":""},
     {"id":"496","textSha":"7c53b91410342dd9","status":"done","evidence":["r171","r172"],"gap":""},

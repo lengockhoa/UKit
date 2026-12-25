@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9900 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9906 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -20,6 +20,7 @@ Trong 10000 điều kiện có 9900 điều kiện đạt và 80 điều kiện 
 - Khi một việc nền còn chạy và không có gì mới thì UKit đợi, không chạy lại; khi việc đó hỏng thì bước kế tiếp chuyển sang sửa.
 - Công việc đã STOP vẫn dừng dù kết quả cũ về trễ, và chỉ chạy lại khi chủ dự án nói rõ.
 - Phiên bản có trên npm mà chưa có biên bản kiểm tra thì vẫn bị coi là chưa xác minh, công việc chưa được đóng.
+- Cùng một việc sửa lỗi, bản 5.2.87 cần 27,4 giây (trung vị của 30 lượt), bản 5.2.63 cần 30,8 giây; cả 60 lượt đều đạt kiểm tra.
 
 ### V5-04 Điều phối nhiều agent
 
@@ -309,8 +310,7 @@ Giới hạn và phần chưa đo:
 ## Cần làm thêm
 
 - Chờ chủ dự án chọn: Thư mục `.ukit/storage/mission-backup` trong kho UKit là bản sao cũ khoảng 4 GB, không chương trình nào còn đọc. UKit giữ nguyên; xóa hay không là lựa chọn của chủ dự án.
-- Còn 20 điều kiện chưa đủ bằng chứng.
-- V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421.
+- Còn 14 điều kiện chưa đủ bằng chứng.
 - V5-13: chưa kết luận được câu "Bộ test đầy đủ chạy theo lượt với mỗi file nằm trong đúng một lượt, nên giảm tài nguyên mà không mất ca nào." vì còn điều kiện mở: 341, 349, 354, 360.
 - V5-16: chưa kết luận được câu "Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên." vì còn điều kiện mở: 405.
 - V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 227.

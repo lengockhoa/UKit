@@ -5,7 +5,7 @@
     "progress-aware lifecycle": ["361"],
     "stop and explicit resume": ["381"],
     "requirement changes and closure": ["401"],
-    "installed verification and efficiency": ["423", "440"]
+    "installed verification and efficiency": ["421", "423", "440"]
   },
   "V5-05": {
     "effort and justified escalation": ["361"],
