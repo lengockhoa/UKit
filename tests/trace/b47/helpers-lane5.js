@@ -630,6 +630,9 @@ const buildIntakeRecord = async () => {
 // measured intervals, the real delay-journal occupancy ledger, real resource observation, real
 // pytest baseline-vs-candidate runs through the shipped runner, real overlap measurement.
 // ---------------------------------------------------------------------------
+// The two journal lines are written before the child starts and after it ended, and a busy disk makes those writes slow. The interval in the
+// journal therefore lies between two host times: the child alone, and the child with both writes. It is compared with the nearest of them.
+const hostBounded = (ledgerMs, childMs, withWritesMs) => Math.min(Math.max(ledgerMs, childMs), withWritesMs);
 const buildOccupancyRecord = async () => {
   const tracker = tmpTracker();
   const commit = gitCommit();
@@ -646,12 +649,14 @@ const buildOccupancyRecord = async () => {
   must(Number.isFinite(freeBefore) && freeBefore > 0, `the real available-memory probe reports a finite value (${freeBefore} MB)`);
   const admitted = await waitForMemory({ criticalFreeMb: 50, maxWaitMs: 2000, pollMs: 50 });
   must(admitted.ok === true, `the real admission gate passes at the actual support level (ok ${admitted.ok}, free ${admitted.freeMb} MB)`);
+  const heavyOuter0 = Date.now();
   await recordDelayStart({ projectRoot: proj, missionId: 'occ-ledger', id: heavyId, reason: 'resource', note: 'b47 lane5 heavy child under a measured cap' });
   const tw = timeWrapper();
   const heavyT0 = Date.now();
   const heavyRun = spawnSync(tw.cmd, [tw.flag, 'node', '--max-old-space-size=256', busy, '128', '350'], { encoding: 'utf8', timeout: 60_000 });
   const heavyWallMs = +(Date.now() - heavyT0).toFixed(2);
   await recordDelayEnd({ projectRoot: proj, missionId: 'occ-ledger', id: heavyId, note: 'heavy child closed' });
+  const heavyOuterMs = Date.now() - heavyOuter0;
   must(heavyRun.status === 0 && heavyRun.stdout.includes('busy-done'), `the heavy child completes under the cap (exit ${heavyRun.status}): ${JSON.stringify(heavyRun.stderr.slice(-200))}`);
   const heavyPeakRss = parseTimeRss(heavyRun.stderr);
   must(Number.isFinite(heavyPeakRss) && heavyPeakRss > 128 * 1048576, `the measured peak RSS observes the 128 MB allocation (${heavyPeakRss} bytes)`);
@@ -664,7 +669,7 @@ const buildOccupancyRecord = async () => {
   const userSec = Number(/([\d.]+) user/.exec(heavyRun.stderr)?.[1] ?? NaN);
   const sysSec = Number(/([\d.]+) sys/.exec(heavyRun.stderr)?.[1] ?? NaN);
   must(Number.isFinite(userSec) && Number.isFinite(sysSec), `the time wrapper reports real child CPU time (user ${userSec}s, sys ${sysSec}s)`);
-  const heavyClock = crossCheckClock({ eventMs: heavyIntervals[0].ms, wallMs: heavyWallMs });
+  const heavyClock = crossCheckClock({ eventMs: heavyIntervals[0].ms, wallMs: hostBounded(heavyIntervals[0].ms, heavyWallMs, heavyOuterMs) });
   must(heavyClock.agree === true, `the heavy journal interval agrees with the host-reported wall within tolerance (${JSON.stringify(heavyClock)})`);
   const heavySelf = captureResource(`b47-lane5:heavy:${heavyId}`);
   const heavyResource = resourceRecord({ peakRssBytes: heavyPeakRss, cpuUserMs: +(userSec * 1000).toFixed(2), cpuSystemMs: +(sysSec * 1000).toFixed(2), operationRef: `b47-lane5:heavy:${heavyId}` });
@@ -715,18 +720,20 @@ const buildOccupancyRecord = async () => {
   ];
   const occHost = [];
   for (const c of occChildren) {
+    const outer0 = Date.now();
     await recordDelayStart({ projectRoot: proj, missionId: 'occ-ledger', id: c.id, reason: 'other', note: 'b47 lane5 occupancy child' });
     const r = await spawnAsync('node', [busy, ...c.args], { encoding: 'utf8' });
     await recordDelayEnd({ projectRoot: proj, missionId: 'occ-ledger', id: c.id, note: 'child closed' });
+    const outerMs = Date.now() - outer0;
     must(r.code === 0 && r.stdout.includes('busy-done'), `occupancy child ${c.id} completes (exit ${r.code})`);
-    occHost.push({ id: c.id, start: r.spawnAt, end: r.closeAt, wallMs: r.wallMs });
+    occHost.push({ id: c.id, start: r.spawnAt, end: r.closeAt, wallMs: r.wallMs, outerMs });
   }
   const occEvents = readEventsOfKinds(proj, 'occ-ledger', ['delay.start', 'delay.end']);
   const occLedger = summarizeDelays(occEvents).intervals.filter((i) => occChildren.some((c) => c.id === i.id));
   must(occLedger.length === 3, `the ledger holds all three occupancy intervals (${occLedger.length})`);
   const clockChecks = occHost.map((h) => {
     const led = occLedger.find((i) => i.id === h.id);
-    return { id: h.id, wallMs: h.wallMs, ledgerMs: led.ms, crossCheck: crossCheckClock({ eventMs: led.ms, wallMs: h.wallMs }) };
+    return { id: h.id, wallMs: h.wallMs, ledgerMs: led.ms, crossCheck: crossCheckClock({ eventMs: led.ms, wallMs: hostBounded(led.ms, h.wallMs, h.outerMs) }) };
   });
   must(clockChecks.every((c) => c.crossCheck.agree === true), `every journal interval agrees with the host-reported running interval within tolerance (${JSON.stringify(clockChecks)})`);
   const hostUnion = unionMs(occHost.map((h) => ({ start: h.start, end: h.end })));
@@ -734,7 +741,8 @@ const buildOccupancyRecord = async () => {
   const ledgerEpochs = occLedger.map((i) => ({ id: i.id, start: Date.parse(i.startedAt), end: Date.parse(i.endedAt) }));
   must(ledgerEpochs.every((e) => Number.isFinite(e.start) && Number.isFinite(e.end) && e.end > e.start), `the ledger intervals carry real journal timestamps (${JSON.stringify(ledgerEpochs)})`);
   const ledgerUnion = unionMs(ledgerEpochs);
-  must(hostUnion > 0 && Math.abs(hostUnion - ledgerUnion) <= 200, `actual running intervals and ledger occupancy are compared with a bounded delta (host ${hostUnion} ms vs ledger ${ledgerUnion} ms)`);
+  const deltaLimitMs = 200 + occHost.reduce((n, h) => n + Math.max(0, h.outerMs - h.wallMs), 0); // the time of the six journal writes
+  must(hostUnion > 0 && Math.abs(hostUnion - ledgerUnion) <= deltaLimitMs, `actual running intervals and ledger occupancy are compared with a bounded delta (host ${hostUnion} ms vs ledger ${ledgerUnion} ms)`);
   rec.occupancy = {
     children: occHost,
     ledger: occLedger,
@@ -742,6 +750,7 @@ const buildOccupancyRecord = async () => {
     clockChecks,
     hostUnionMs: hostUnion,
     ledgerUnionMs: ledgerUnion,
+    deltaLimitMs,
     deltaMs: +(hostUnion - ledgerUnion).toFixed(2),
   };
 
@@ -769,7 +778,7 @@ const buildOccupancyRecord = async () => {
   const phaseEvents = readEventsOfKinds(phaseProj, 'occ-ledger', ['delay.start', 'delay.end']);
   const blockedLedger = summarizeDelays(phaseEvents).intervals.find((i) => i.id === blockId);
   must(blockedLedger && Number.isFinite(blockedLedger.ms), `the blocked phase has its own ledger interval (${JSON.stringify(blockedLedger)})`);
-  const blockedClock = crossCheckClock({ eventMs: blockedLedger.ms, wallMs: blockedMs });
+  const blockedClock = crossCheckClock({ eventMs: blockedLedger.ms, wallMs: hostBounded(blockedLedger.ms, blockedChild.wallMs, blockedMs) });
   must(blockedClock.agree === true, `the blocked ledger interval agrees with the measured blocked wall (${JSON.stringify(blockedClock)})`);
   const phases = { queuedMs, blockedMs, activeMs, integratingMs };
   must(Object.values(phases).every((v) => v > 0), `all four state phases are measured from real runs (${JSON.stringify(phases)})`);
