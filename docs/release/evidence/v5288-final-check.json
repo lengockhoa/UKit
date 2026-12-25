@@ -1,0 +1,132 @@
+{
+ "kind": "ukit-release-final-check",
+ "version": "5.2.88",
+ "commit": "6ae91be8d0e685d507d9a62cef52d335379f9a87",
+ "candidate": "555d5b18d9ff433fa41c8028fe7fb62442d8d7812507ff68d5cf258cc8c3623c",
+ "entryPoint": "scripts/release/verify-release.mjs",
+ "argv": [
+  "--collect-all"
+ ],
+ "limits": {
+  "UKIT_VERIFY_STEP_TIMEOUT_MS": "2700000"
+ },
+ "machine": {
+  "platform": "darwin",
+  "arch": "arm64",
+  "osRelease": "24.2.0",
+  "cpus": 10,
+  "totalMemMb": 24576,
+  "node": "v22.22.1"
+ },
+ "startedAt": "2026-12-25T19:57:16.679Z",
+ "finishedAt": "2026-12-25T21:12:25.850Z",
+ "result": "passed",
+ "exitCode": 0,
+ "expectedPhases": 16,
+ "phases": [
+  {
+   "label": "Test design audit (files changed since last tag)",
+   "exit": 0,
+   "seconds": 109.8
+  },
+  {
+   "label": "Security check (advisories of shipped dependencies, credentials in packed files)",
+   "exit": 0,
+   "seconds": 3.5
+  },
+  {
+   "label": "Dead-code check (no orphan src modules)",
+   "exit": 0,
+   "seconds": 0.5
+  },
+  {
+   "label": "Rendered instructions up to date (fix: yarn docs:render)",
+   "exit": 0,
+   "seconds": 1
+  },
+  {
+   "label": "Live documentation preflight (headers, budgets, current status)",
+   "exit": 0,
+   "seconds": 0.9
+  },
+  {
+   "label": "Skill audit (template skills: frontmatter, names, triggers, references)",
+   "exit": 0,
+   "seconds": 1.6
+  },
+  {
+   "label": "Consistency suite (template<->active sync, watchdog coverage, render parity)",
+   "exit": 0,
+   "seconds": 19.9
+  },
+  {
+   "label": "Artifact smoke",
+   "exit": 0,
+   "seconds": 18.6
+  },
+  {
+   "label": "Doc contracts",
+   "exit": 0,
+   "seconds": 2.4
+  },
+  {
+   "label": "Handoff isolated lane",
+   "exit": 0,
+   "seconds": 299.9
+  },
+  {
+   "label": "Core test suite (lane 1/5)",
+   "exit": 0,
+   "seconds": 1960.6
+  },
+  {
+   "label": "Core test suite (lane 2/5)",
+   "exit": 0,
+   "seconds": 2148.8
+  },
+  {
+   "label": "Core test suite (lane 3/5)",
+   "exit": 0,
+   "seconds": 2031.4
+  },
+  {
+   "label": "Core test suite (lane 4/5)",
+   "exit": 0,
+   "seconds": 550.2
+  },
+  {
+   "label": "Core test suite (lane 5/5)",
+   "exit": 0,
+   "seconds": 2259.7
+  },
+  {
+   "label": "Local package dry-run",
+   "exit": 0,
+   "seconds": 1.6
+  }
+ ],
+ "receipt": {
+  "schema": "ukit-release-review-receipt/1",
+  "version": "5.2.88",
+  "candidate": "555d5b18d9ff433fa41c8028fe7fb62442d8d7812507ff68d5cf258cc8c3623c",
+  "verdict": "APPROVED",
+  "reviewer": {
+   "model": "claude-sonnet-5-6",
+   "executorModel": "unic-opus"
+  },
+  "reviewedAt": "2026-12-25T21:13:22.613Z",
+  "findings": {
+   "required": []
+  },
+  "evidence": {
+   "transcript": "v5288-review.md",
+   "transcriptSha256": "6132b0acd410ee95fa94f2d5ef2ca394bf6b5e4e4d26daa4b61783387fbf6a29",
+   "reviewSession": {
+    "host": "claude-code",
+    "transcript": "agent-a1462e275191606c0.jsonl",
+    "messageUuid": "79f19fb8-b9f2-4b0d-8f5b-2cbbbc1548a6",
+    "contentSha256": "6132b0acd410ee95fa94f2d5ef2ca394bf6b5e4e4d26daa4b61783387fbf6a29"
+   }
+  }
+ }
+}
