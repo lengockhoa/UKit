@@ -108,7 +108,7 @@ export function readPart(dir, part) {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function run({ linux, mac, local, out }) {
   const head = sh('git', ['rev-parse', 'HEAD']);
-  if (sh('git', ['status', '--porcelain', '--untracked-files=no'])) throw new Error('commit or set aside the local changes first: the runners test the commit at HEAD');
+  if (sh('git', ['status', '--porcelain', '--untracked-files=no', '--', '.', ':!docs/memory'])) throw new Error('commit or set aside the local changes first (session notes in docs/memory do not count): the runners test the commit at HEAD');
   fs.mkdirSync(out, { recursive: true });
   const branch = `ci/full-suite-${head.slice(0, 9)}-${Date.now().toString(36)}`;
   const env = { ...process.env, GIT_INDEX_FILE: path.join(out, 'index') };
