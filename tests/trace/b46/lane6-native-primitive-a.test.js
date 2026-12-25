@@ -95,7 +95,7 @@ if (!registering) {} else {
         must(v.totalSampledMs > 0 && Array.isArray(v.topFrames) && v.topFrames.length > 0, `${k} profile carries real samples (${v.totalSampledMs} ms)`);
       }
       const cw = t.report.coldBuildWallMs;
-      must(cw.runs === 3 && cw.jsMedianMs > 0 && cw.nativeMedianMs > 0, `cold full-build wall measured 3x (${cw.jsMedianMs} vs ${cw.nativeMedianMs})`);
+      must(cw.runs >= 3 && cw.jsMedianMs > 0 && cw.nativeMedianMs > 0, `cold full-build wall measured ${cw.runs}x (${cw.jsMedianMs} vs ${cw.nativeMedianMs})`);
       // warm/cold whole feature with real cache reuse
       must(l.indexBuild.cold.cacheState === 'cold' && l.indexBuild.warm.cacheState === 'warm' && l.indexBuild.native.cacheState === 'cold', 'cold and warm whole-feature builds both measured');
       must(l.indexBuild.warm.cacheExistedBeforeWarm === true, 'the warm run demonstrably reused the cold run index cache');

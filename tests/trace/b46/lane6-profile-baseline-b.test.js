@@ -198,7 +198,7 @@ if (!registering) {} else {
       must(l.indexBuild.warm.cacheExistedBeforeWarm === true, 'the warm effect is backed by the existing cache');
       must(l.indexBuild.cold.wallMs > 0 && l.indexBuild.warm.wallMs > 0, `cold and warm walls both measured (${l.indexBuild.cold.wallMs} / ${l.indexBuild.warm.wallMs} ms)`);
       const cw = t.report.coldBuildWallMs;
-      must(cw.runs === 3 && cw.jsMedianMs > 0 && cw.nativeMedianMs > 0, `cold full-build effect measured 3x (${cw.jsMedianMs} vs ${cw.nativeMedianMs} ms)`);
+      must(cw.runs >= 3 && cw.jsMedianMs > 0 && cw.nativeMedianMs > 0, `cold full-build effect measured ${cw.runs}x (${cw.jsMedianMs} vs ${cw.nativeMedianMs} ms)`);
       persistRowEvidence('V5-16:405', { suiteScope: { files: p.files, tests: p.tests, batches: p.batches }, peakRssBytes: rss, indexBuild: { coldWallMs: l.indexBuild.cold.wallMs, warmWallMs: l.indexBuild.warm.wallMs, nativeWallMs: l.indexBuild.native.wallMs, symbols: l.indexBuild.cold.symbols, cacheExistedBeforeWarm: l.indexBuild.warm.cacheExistedBeforeWarm }, coldBuildWallMs: cw });
       const art = readArtifact('V5-16:405');
       must(art.suiteScope.files > 0 && Object.values(art.peakRssBytes).every((x) => x > 0) && art.coldBuildWallMs.runs >= 3, 'artifact covers suite scope + RAM peak + warm/cold');

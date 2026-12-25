@@ -32,10 +32,10 @@ export const FIXTURE_RE = /(?:^|\/)(?:__fixtures__|fixtures|testdata|__snapshots
 const REQUIREMENTS_RE = /(?:^|\/)requirements[^/]*\.txt$/;
 export const isManifestPath = (f) => MANIFEST_NAMES.has(f.slice(f.lastIndexOf('/') + 1)) || REQUIREMENTS_RE.test(f);
 export const GENERATED_RE = /(?:^|\/)(?:generated|__generated__|gen)\/|\.(?:generated|gen|pb)\.[a-z]+$|(?:_pb2|_pb2_grpc)\.py$/;
-// Runtime state UKit itself writes while verifying: outputs, never inputs of the candidate.
 /** The copy of its configuration that Vite writes next to it, loads and deletes within the same second. Never an input of its own. */
 export const CONFIG_COPY_RE = /\.[cm]?[jt]s\.timestamp-\d{13}-[0-9a-f]+\.mjs$/;
-const OUTPUT_RE = /^(?:\.ukit\/|\.cache\/|node_modules\/|coverage\/|\.git\/)|(?:^|\/)target\/(?:debug|release|doc|tmp|CACHEDIR\.TAG|\.rustc_info\.json)|\.[cm]?[jt]s\.timestamp-\d{13}-[0-9a-f]+\.mjs$/;
+// Runtime state UKit itself writes while verifying: outputs, never inputs of the candidate.
+const OUTPUT_RE = new RegExp(`${/^(?:\.ukit\/|\.cache\/|node_modules\/|coverage\/|\.git\/)|(?:^|\/)target\/(?:debug|release|doc|tmp|CACHEDIR\.TAG|\.rustc_info\.json)/.source}|${CONFIG_COPY_RE.source}`);
 const SECRET_RE = /(?:TOKEN|SECRET|PASS(?:WORD|WD)?|KEY|CREDENTIAL|AUTH|COOKIE|DSN|_URL$|CONNECTION)/i;
 const ENV_CONTRACT = ['CI', 'NODE_ENV', 'NODE_OPTIONS', 'TZ', 'LANG', 'LC_ALL', 'PYTHONPATH', 'PYTHONHASHSEED', 'RUSTFLAGS'];
 

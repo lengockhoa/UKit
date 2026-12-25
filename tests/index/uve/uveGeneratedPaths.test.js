@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { buildPlan as buildPlanRaw, isGeneratedPath } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { makeProject, universeOf, BASIC, withNative } from '../../helpers/uveFixture.mjs';
+import { projectFiles } from '../../../template_project/.claude/ukit/index/uve-candidate.mjs';
 const buildPlan = withNative(buildPlanRaw);
 
 const projects = [];
@@ -22,6 +23,7 @@ describe('UKit-generated non-input paths', () => {
     const before = keys(); expect(before.length).toBeGreaterThan(1);
     p.write('vitest.config.js.timestamp-1798222062770-0d1d009150f12.mjs', 'export default {};\n');
     expect(keys()).toEqual(before);
+    const files = projectFiles(p.root); expect(files).toContain('vitest.config.js'); expect(files.filter((f) => f.includes('.timestamp-'))).toEqual([]);
     p.write('vitest.setup.js', 'export {};\n'); // a real new runner file still counts
     expect(keys()).not.toEqual(before);
   });

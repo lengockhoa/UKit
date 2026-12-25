@@ -604,7 +604,7 @@ const idxIncrementalDrive = memoize(async () => {
   const time = speedClaim({ claim: 'the hinted incremental update of a 2-file source change is cheaper end to end than the full-rebuild fallback over the identical tree', baseline: fullRec, candidate: incRec });
   must(time.status === 'measured', `the incremental-vs-full elapsed gate is measured: ${time.prerequisite ?? 'n/a'}`);
   const med = { full: medianOf(samplesMs.full), incremental: medianOf(samplesMs.incremental), coldFull: coldChild.elapsedMs };
-  must(Math.min(...samplesMs.incremental) <= Math.max(...samplesMs.full) * WALL_NOISE, `the warm 2-file update overhead is bounded by the full-rebuild fallback (incremental ${Math.round(med.incremental)} ms vs full ${Math.round(med.full)} ms, rounds ${rounds})`);
+  must(med.incremental <= med.full * WALL_NOISE, `the warm 2-file update overhead is bounded by the full-rebuild fallback (incremental ${Math.round(med.incremental)} ms vs full ${Math.round(med.full)} ms, rounds ${rounds})`);
   must(med.incremental < med.coldFull, `the warm 2-file update overhead is bounded well below the cold rebuild (incremental ${Math.round(med.incremental)} ms vs cold full ${Math.round(med.coldFull)} ms)`);
   const rows = {
     updateOverheadMs: comparisonRow({ metric: 'updateOverheadMs', baseline: { value: med.full, operationRef: 'op:idx-full-rebuild' }, candidate: { value: med.incremental, operationRef: 'op:idx-incremental' } }),

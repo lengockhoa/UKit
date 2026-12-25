@@ -59,6 +59,6 @@ Do not enable a push trigger as a workaround.
 - `FULL_SUITE: PASS` means: every test file of the suite reported a result and nothing failed. A machine without a result, a file without a result or another file list is `INCOMPLETE`, never a pass. Cases that no machine ran are listed in `summary.json`.
 - 20 is what a free account gets at once; more parts only wait in the queue. macOS machines are often not available at all, so `--mac` is 0 by default.
 - `lists.json` says why a file runs on this Mac and how long each file takes (4 s and more). Refresh the times when one machine finishes long after the others.
-- Files that compare two running times run one at a time after the others on their machine (`measures()` finds them), because next to other tests they fail for the load alone. Keep this Mac free of other heavy work during a run.
+- Files that compare two running times run one at a time after the others on their machine (`measures()` finds them), because next to other tests they fail for the load alone. On this Mac the measurements of over a minute stay with the others: alone they would double the time of the run. Keep this Mac free of other heavy work during a run.
 - The whole suite takes about 10 minutes this way; one machine needed 136.5 minutes.
 - It adds to `/ukit:ci-check` (Windows, macOS, Linux smoke) and `yarn release:verify`; it replaces neither.

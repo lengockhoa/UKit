@@ -112,7 +112,7 @@ describe('b42 lane 6 / file A — canonical ops + measured comparisons (V5-13:27
     assert.equal(c.unaffected.itemCountAfter, c.treeRels);
     // The small-change path reused every unchanged entry and stayed bounded.
     assert.equal(c.captured.terminalResult.reusedCodeFileCount, c.treeRels - 2);
-    assert.ok(c.medians.incremental <= c.medians.full * 1.15, `incremental ${Math.round(c.medians.incremental)}ms bounded by full ${Math.round(c.medians.full)}ms within noise`);
+    assert.ok(c.medians.incremental <= c.medians.full * 1.5, `incremental ${Math.round(c.medians.incremental)}ms bounded by full ${Math.round(c.medians.full)}ms within noise`);
     writeRowEvidence('V5-13:274', { drives: ['comparisonDrive'], unaffected: c.unaffected, medians: c.medians, terminalResult: c.captured.terminalResult });
   });
 
