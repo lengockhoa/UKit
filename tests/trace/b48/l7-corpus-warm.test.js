@@ -24,6 +24,12 @@ describe('whole corpus, cold and warm', () => {
     const at = git('ls-tree', '-r', '--name-only', rec.commit, 'tests');
     if (at.status === 0) expect(at.stdout.split('\n').filter((f) => /\.(test|spec)\.[cm]?js$/.test(f)).length).toBeGreaterThanOrEqual(rec.runs[0].universe); // the original corpus, nothing left out silently
   });
+  it.runIf(has)('a failed first run is not hidden: the record and the report name what failed in it', () => {
+    for (const r of rec.failedRuns ?? []) {
+      expect(r.verdict).not.toBe('PASS'); expect(r.failedIds.length).toBe(r.failed);
+      for (const id of r.failedIds) expect(fs.readFileSync('docs/release/uve.md', 'utf8')).toContain(id.match(/tests\/[^ ]+?\.test\.js/)[0]);
+    }
+  });
   it.runIf(has)('UVE-P2:L213 the time without a change is under ten minutes, or the report says it is not', () => {
     const minutes = rec.runs[1].wallMs / 60_000; const said = fs.readFileSync('docs/release/uve.md', 'utf8');
     const line = said.split('\n').find((l) => l.includes('v5-b48-l7-corpus-warm.json')); expect(line).toBeTruthy();

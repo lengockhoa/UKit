@@ -1,5 +1,7 @@
 // The whole test corpus of one clean checkout, verified twice in a row by its own shipped engine with nothing changed in between.
-//   node l7-corpus-warm.mjs <checkout with node_modules and .claude filled> <out.json>
+//   node l7-corpus-warm.mjs <checkout with node_modules and .claude filled> <out.json> [earlier.json]
+// Only a passed run is stored for reuse. A first run that failed therefore makes the second one a first run again; with that record as
+// [earlier.json] the missing second run is added, and the failed one stays in the record under `failedRuns`.
 // The first run finds no stored pass for these inputs and executes everything; the second one may reuse what is still valid.
 // The reuse gate of the checkout must be open for this machine (`test-batches.mjs uve gate`); without it the second run executes everything too.
 // Every file of the corpus is accounted for in both runs.
@@ -8,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
-const [dir, outFile] = process.argv.slice(2); const root = fs.realpathSync(dir); const work = fs.mkdtempSync(path.join(os.tmpdir(), 'l7-corpus-'));
+const [dir, outFile, earlier] = process.argv.slice(2); const root = fs.realpathSync(dir); const work = fs.mkdtempSync(path.join(os.tmpdir(), 'l7-corpus-'));
 const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8', timeout: 60_000 }).stdout.trim();
 const ENGINE = '.claude/ukit/index/test-batches.mjs'; // the installed engine: only it carries the native program
 const INPUTS = ['src', 'bin', 'template_project', 'native', 'prebuilds', 'manifests', 'tests', 'package.json', 'yarn.lock', 'vitest.config.js'];
@@ -24,5 +26,10 @@ async function once(name) {
 }
 const gate = JSON.parse(spawnSync(process.execPath, [ENGINE, 'uve', 'gate', '--json'], { cwd: root, encoding: 'utf8', timeout: 120_000 }).stdout);
 const rec = { kind: 'ukit-v5-corpus-warm', commit: git('rev-parse', 'HEAD'), node: process.version, host: `${process.platform}-${process.arch}`, cpus: os.cpus().length, memoryMb: Math.round(os.totalmem() / 1048576), gate, runs: [] };
-for (const n of ['cold', 'warm']) { rec.runs.push(await once(n)); fs.writeFileSync(outFile, `${JSON.stringify(rec, null, 1)}\n`); }
+if (earlier) {
+  const old = JSON.parse(fs.readFileSync(earlier, 'utf8')); const [bad, full] = old.runs;
+  if (old.commit !== rec.commit || bad.verdict === 'PASS' || full?.verdict !== 'PASS' || full.counts.cached) { console.error('the earlier record has no failed run followed by a passed full one on this commit'); process.exit(2); }
+  const raw = fs.readFileSync(`${earlier}.cold.json`, 'utf8'); rec.failedRuns = [{ ...bad, failedIds: JSON.parse(raw.slice(raw.indexOf('{'))).failedIds }]; rec.runs = [{ ...full, name: 'cold' }];
+}
+for (const n of earlier ? ['warm'] : ['cold', 'warm']) { rec.runs.push(await once(n)); fs.writeFileSync(outFile, `${JSON.stringify(rec, null, 1)}\n`); }
 fs.rmSync(work, { recursive: true, force: true, maxRetries: 5 }); console.log(JSON.stringify(rec.runs.map((r) => [r.name, r.verdict, r.wallMs, r.counts])));
