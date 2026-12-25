@@ -418,10 +418,22 @@ describe.concurrent('hook-input.sh — staging is bounded even when the producer
     // TASK-003 note: a SIGKILLed `head -c` reader can die before flushing its
     // staged prefix, so a stall cannot guarantee salvageable bytes — the
     // salvage step finds nothing provably complete and the guard refuses.
+    // GNU head (Linux) flushes before it dies: then the whole prompt is there, it is really scanned, and harmless text passes.
+    expect(result.stdout).not.toContain('ordinary text');
+    if (process.platform === 'linux' && result.status === 0) return;
     expect(result.status).toBe(2);
     expect(result.stdout).toContain('"systemMessage"');
-    expect(result.stdout).not.toContain('ordinary text');
     expect(result.stderr).toContain('BLOCKED');
+  });
+
+  it('sensitive-data-guard blocks a secret from a never-closing producer on every system, and never repeats it', async () => {
+    const secret = `sk-proj-${'Ab3dEf6hIj9k'.repeat(4)}`; // made up here
+    const payload = JSON.stringify({ hook_event_name: 'UserPromptSubmit', prompt: `use this key ${secret}` });
+    const result = await runWithHeldStdin(SENSITIVE_GUARD, payload, 25_000, { UKIT_HOOK_DEADLINE_MS: '3000' });
+    expect(result.elapsed).toBeLessThan(4 * STAGE_TEST_MS);
+    expect(result.status).toBe(2);
+    expect(result.stdout).toContain('"systemMessage"');
+    expect(`${result.stdout}${result.stderr}`).not.toContain(secret);
   });
 
   it('sensitive-data-guard fails CLOSED when the stalled prefix is unrecoverable', async () => {

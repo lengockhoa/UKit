@@ -38,6 +38,7 @@
 //   (vii)  scripts/bench/speed-compare.mjs gates: baselineRecord / fairComparison / speedClaim /
 //          resourceClaim / repeatedWorkClaim / comparisonRecord / reproduce, with plan-only,
 //          prediction-only and log-only negative controls refused by the shipped gates.
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -54,7 +55,7 @@ export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const TRACE_DIR = 'docs/release/v5-trace';
 // Batch artifact dir (b41). Present on the batch machine; absent elsewhere — the cross-check is
 // enforced only when the file is readable so the lane stays runnable outside the batch harness.
-const BATCH_ROWS = '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b41/lane6-rows.json';
+const BATCH_ROWS = fileURLToPath(new URL('../rows/b41/lane6-rows.json', import.meta.url));
 
 // Plain assertion (not a framework expect) so the drives also smoke-run outside the test runner.
 export const must = (cond, label) => { if (!cond) throw new Error(`b41 lane6 assertion failed: ${label}`); };

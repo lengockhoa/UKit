@@ -3,6 +3,7 @@
 // (src/cli/commands/feedback.js, src/decision/*, .claude/ukit/index/test-batches.mjs,
 // .claude/ukit/index/post-edit-verify.mjs, scripts/bench/speed-compare.mjs gates,
 // npm pack -> installed copy, temp HOME), every number from a real run.
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -14,7 +15,7 @@ import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 export const TRACE_DIR = path.join(ROOT, 'docs', 'release', 'v5-trace');
-export const BATCH_DIR = '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b42';
+export const BATCH_DIR = fileURLToPath(new URL('../rows/b42', import.meta.url));
 export const ARTIFACT_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
 export const HOST_ID = `${os.hostname()}|${process.platform}|node-${process.versions.node}`;
 

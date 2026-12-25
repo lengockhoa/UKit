@@ -1,7 +1,7 @@
 // V5-08: verifiable host identity of a background job's OS process (Codex has no host task ids).
 //   processIdentity(pid, {probe?}) -> {pid, start, status:'verified'} | {pid, start:null, status:'unknown'}
-//       start = the `ps -o lstart=` text of the process (POSIX ps, macOS + Linux); on a Linux whose ps cannot answer (BusyBox/Alpine
-//       has no -p) it is `proc:<boot>:<start ticks>` from /proc. win32 and failed probes are UNKNOWN, never guessed.
+//       start = `proc:<boot>:<start ticks>` from /proc on Linux (its ps derives the time from the wall clock, so setting the clock
+//       would make a live process look like another one), else the `ps -o lstart=` text. win32 and failed probes are UNKNOWN, never guessed.
 //   processLiveness(proc, {probe?}) -> 'alive' | 'dead' | 'reused' | 'unknown'
 //       dead = no such pid; reused = pid alive but its start time differs from the recorded one (a different process);
 //       unknown = no verified identity recorded, or the probe cannot tell. UNKNOWN is never reported as alive or dead.
@@ -25,14 +25,14 @@ export function procProbe(pid, root = '/proc') {
 }
 
 // probe(pid) -> {exists:boolean, start:string|null}; exists:null = cannot tell.
-export function psProbe(pid, env = null) {
-  if (process.platform === 'win32' || !Number.isInteger(pid) || pid <= 0) return { exists: null, start: null };
+export function psProbe(pid, env = null, { platform = process.platform, proc = procProbe } = {}) {
+  if (platform === 'win32' || !Number.isInteger(pid) || pid <= 0) return { exists: null, start: null };
+  const viaProc = platform === 'linux' ? proc(pid) : null;
+  if (viaProc && viaProc.exists !== null) return viaProc;
   try {
     const r = spawnSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', timeout: 2000, ...(env ? { env: { ...process.env, ...env } } : {}) });
     const start = clean(r.stdout);
     if (!r.error && r.status === 0 && start) return { exists: true, start };
-    const viaProc = process.platform === 'linux' ? procProbe(pid) : null;
-    if (viaProc) return viaProc;
     return { exists: !r.error && r.status === 1 && !clean(r.stderr) ? false : null, start: null }; // ps exits 1 silently when no process matches
   } catch { return { exists: null, start: null }; }
 }

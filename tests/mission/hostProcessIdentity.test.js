@@ -6,7 +6,7 @@ import { runHook } from '../../template_project/.claude/hooks/mission-capture.mj
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { processIdentity, processLiveness, procProbe } from '../../template_project/.claude/ukit/runtime/mission/hostproc.mjs';
+import { processIdentity, processLiveness, procProbe, psProbe } from '../../template_project/.claude/ukit/runtime/mission/hostproc.mjs';
 import { goalStatus, jobStart, jobLiveness, reconcileJobs } from '../../template_project/.claude/ukit/runtime/mission/goal.mjs';
 import { readEvents } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 
@@ -42,6 +42,21 @@ describe('host process identity', () => {
     expect(processLiveness({ pid: 77, start: null, status: 'unknown' })).toBe('unknown');
     expect(processLiveness(null)).toBe('unknown');
     expect(processLiveness({ pid: 5, start: 's', status: 'verified' }, { probe: () => ({ exists: null, start: null }) })).toBe('unknown');
+  });
+});
+
+describe('Linux start time does not follow the wall clock', () => {
+  const none = { platform: 'linux', proc: () => null };
+  it('asks /proc first and keeps ps for a system without it', () => {
+    const viaProc = { exists: true, start: 'proc:abcdef01:777' };
+    expect(psProbe(process.pid, null, { platform: 'linux', proc: () => viaProc })).toEqual(viaProc);
+    expect(psProbe(process.pid, null, { platform: 'linux', proc: () => ({ exists: false, start: null }) })).toEqual({ exists: false, start: null });
+    if (process.platform !== 'win32') expect(psProbe(process.pid, null, none)).toMatchObject({ exists: true, start: expect.stringMatching(/\d{4}$/) });
+    expect(psProbe(process.pid, null, { platform: 'darwin', proc: () => viaProc }).start).not.toBe(viaProc.start);
+  });
+  it('a record in the ps notation of an older version is unknown, never reused', () => {
+    const rec = { pid: 9, start: 'Mon Dec  9 10:00:00 2026', status: 'verified' };
+    expect(processLiveness(rec, { probe: () => ({ exists: true, start: 'proc:abcdef01:777' }) })).toBe('unknown');
   });
 });
 

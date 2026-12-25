@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEGRADE_TABLE, degrade, shouldWarn } from '../../src/core/techIntel/degrade.js';
@@ -39,5 +40,9 @@ describe('warn de-dup', () => {
     expect(await shouldWarn(d, { sessionId: 's1', code: 'timeout' })).toBe(true);
     expect(await shouldWarn(d, { sessionId: 's1', code: 'busy', nodeVersion: '1.0.0' })).toBe(true);
   });
-  it('survives an unwritable storage dir', async () => expect(await shouldWarn('/proc/nope/x', { code: 'busy' })).toBe(true));
+  it('survives an unwritable storage dir', async () => {
+    const d = await tmp(); dirs.push(d);
+    const file = path.join(d, 'a-file'); await fs.writeFile(file, ''); // no folder can be made below a file, on any system
+    expect(await shouldWarn(path.join(file, 'x'), { code: 'busy' })).toBe(true);
+  });
 });

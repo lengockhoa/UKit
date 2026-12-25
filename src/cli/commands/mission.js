@@ -146,6 +146,18 @@ async function originResolves(projectRoot, missionId, origin, store, planMod, wb
   return out;
 }
 
+// The last line says why a runner stopped, so a long line before it is the one that gives way.
+export function shortTail(text, max = 240) {
+  const lines = String(text).trim().split('\n').slice(-3).map((l) => l.trim());
+  let kept = lines.pop().slice(0, max);
+  while (lines.length) {
+    const line = lines.pop();
+    const room = max - kept.length - 3;
+    if (line.length > room) return room > 20 ? `${line.slice(0, room - 1)}… | ${kept}` : kept;
+    kept = `${line} | ${kept}`;
+  }
+  return kept;
+}
 const lastLines = (text) => String(text).trim().split('\n').slice(-3).join(' | ');
 // The kept tail must still say what passed and failed when a runner prints notes after its counts.
 const FAILED_LINE = /^\s*(?:FAIL(?:ED)?|not ok|[✖×✗])\s+\S/;
@@ -169,7 +181,7 @@ function runVerificationCommand(projectRoot, ref) {
   const out = `${res.stdout || ''}${res.stderr || ''}`;
   const timedOut = Boolean(res.error && res.error.code === 'ETIMEDOUT');
   const exitCode = typeof res.status === 'number' ? res.status : (timedOut ? 124 : 1);
-  return { exitCode, timedOut, startedAt, durationMs, sha: createHash('sha256').update(out).digest('hex').slice(0, 12), tail: lastLines(out).slice(0, 240), raw: out, output: outputTail(res.stdout || out) };
+  return { exitCode, timedOut, startedAt, durationMs, sha: createHash('sha256').update(out).digest('hex').slice(0, 12), tail: shortTail(out), raw: out, output: outputTail(res.stdout || out) };
 }
 
 export function printMissionHelp(log = console.log) {

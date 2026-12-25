@@ -1,0 +1,102 @@
+[
+ {
+  "item": "V5-03:237",
+  "textSha": "692f0b9f658d09a7",
+  "ref": "test:tests/trace/b47/lane4-decision-baseline-a.test.js:it(rowTitle('V5-03:237', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:238",
+  "textSha": "489991fd6ee2e09d",
+  "ref": "test:tests/trace/b47/lane4-decision-baseline-a.test.js:it(rowTitle('V5-03:238', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:239",
+  "textSha": "000ee2f0a0cc80f4",
+  "ref": "test:tests/trace/b47/lane4-decision-baseline-a.test.js:it(rowTitle('V5-03:239', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:240",
+  "textSha": "5ecde968f624b7b6",
+  "ref": "test:tests/trace/b47/lane4-decision-baseline-a.test.js:it(rowTitle('V5-03:240', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:314",
+  "textSha": "4c0077d24a755b85",
+  "ref": "test:tests/trace/b47/lane4-decision-baseline-a.test.js:it(rowTitle('V5-03:314', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:429",
+  "textSha": "0b9880e7cf5a1cd2",
+  "ref": "test:tests/trace/b47/lane4-decision-baseline-a.test.js:it(rowTitle('V5-03:429', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:430",
+  "textSha": "638ac966e1fb0e1f",
+  "ref": "test:tests/trace/b47/lane4-decision-baseline-a.test.js:it(rowTitle('V5-03:430', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:433",
+  "textSha": "c7e33d21cf2101a3",
+  "ref": "test:tests/trace/b47/lane4-decision-baseline-a.test.js:it(rowTitle('V5-03:433', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:434",
+  "textSha": "e237deb140e576de",
+  "ref": "test:tests/trace/b47/lane4-decision-baseline-a.test.js:it(rowTitle('V5-03:434', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:436",
+  "textSha": "12a44eb673da5e13",
+  "ref": "test:tests/trace/b47/lane4-decision-baseline-a.test.js:it(rowTitle('V5-03:436', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:437",
+  "textSha": "628cc05dde2552a5",
+  "ref": "test:tests/trace/b47/lane4-mission-propagation-b.test.js:it(rowTitle('V5-03:437', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:438",
+  "textSha": "c737b3253acd85dc",
+  "ref": "test:tests/trace/b47/lane4-mission-propagation-b.test.js:it(rowTitle('V5-03:438', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:439",
+  "textSha": "aa00e6d8abaac6f2",
+  "ref": "test:tests/trace/b47/lane4-mission-propagation-b.test.js:it(rowTitle('V5-03:439', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-03:440",
+  "textSha": "2effb414bcd0a37b",
+  "ref": "test:tests/trace/b47/lane4-mission-propagation-b.test.js:it(rowTitle('V5-03:440', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-09:071",
+  "textSha": "7136a23839e9262a",
+  "ref": "test:tests/trace/b47/lane4-mission-propagation-b.test.js:it(rowTitle('V5-09:071', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-09:205",
+  "textSha": "7d198e54dba695e0",
+  "ref": "test:tests/trace/b47/lane4-mission-propagation-b.test.js:it(rowTitle('V5-09:205', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-09:223",
+  "textSha": "04476f3a96e4b95e",
+  "ref": "test:tests/trace/b47/lane4-mission-propagation-b.test.js:it(rowTitle('V5-09:223', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-09:260",
+  "textSha": "de183937b31206a7",
+  "ref": "test:tests/trace/b47/lane4-mission-propagation-b.test.js:it(rowTitle('V5-09:260', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-09:279",
+  "textSha": "8144020eba6c1dd5",
+  "ref": "test:tests/trace/b47/lane4-mission-propagation-b.test.js:it(rowTitle('V5-09:279', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ },
+ {
+  "item": "V5-09:299",
+  "textSha": "9d52f1f2827a6351",
+  "ref": "test:tests/trace/b47/lane4-mission-propagation-b.test.js:it(rowTitle('V5-09:299', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+ }
+]

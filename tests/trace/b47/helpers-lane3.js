@@ -56,7 +56,7 @@ function guard(cond, label) {
   if (!cond) throw new Error(`[b47 lane3 guard] ${label}`);
 }
 
-const ROWS_PATH = '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b47/lane3-rows.json';
+const ROWS_PATH = fileURLToPath(new URL('../rows/b47/lane3-rows.json', import.meta.url));
 
 for (const [item, sentence] of Object.entries(SENTENCES)) {
   guard(SHAS[item] === sha16(sentence), `embedded sha drift for ${item}`);

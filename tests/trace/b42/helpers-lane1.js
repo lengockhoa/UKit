@@ -447,6 +447,7 @@ export function runDependentsOnce() {
   const files = ['tests/consistency/memoryRecallParity.test.js', 'tests/consistency/memoryFreshnessParity.test.js'];
   const r = spawnSync(path.join(ROOT, 'node_modules', '.bin', 'vitest'), ['run', ...files, '--reporter=basic'], {
     cwd: ROOT, encoding: 'utf8', timeout: 300000, maxBuffer: 64 * 1024 * 1024, input: '',
+    env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' }, // CI turns colours on; the summary is read as text
   });
   dependentsCache = {
     files,

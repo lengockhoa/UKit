@@ -731,7 +731,7 @@ const concurrencyDrive = memoize(async () => {
   must(partitionDiff.excluded.length === 1 && /materially different workload: inputFixture/.test(partitionDiff.excluded[0].rationale), `an ineligible run is excluded with its rationale (${partitionDiff.excluded[0] && partitionDiff.excluded[0].rationale})`);
 
   // ---- (104) accumulation + competing heavy processes, real sampling --------------------------
-  const psR = spawnSync('ps', ['-eo', 'pid,pcpu,pmem,comm', '-r'], { encoding: 'utf8', timeout: 15_000, maxBuffer: 8 * 1024 * 1024 });
+  const psR = spawnSync('ps', ['-eo', 'pid,pcpu,pmem,comm', process.platform === 'darwin' ? '-r' : '--sort=-pcpu'], { encoding: 'utf8', timeout: 15_000, maxBuffer: 8 * 1024 * 1024 });
   must(psR.status === 0 && String(psR.stdout).includes('PID'), 'the real process table was sampled');
   const psLines = String(psR.stdout).split('\n').filter((l) => l.trim()).slice(1);
   const psRows = psLines.map((l) => { const p = l.trim().split(/\s+/); return { pid: p[0], pcpu: Number(p[1]), pmem: Number(p[2]), comm: p.slice(3).join(' ') }; }).filter((r) => Number.isFinite(r.pcpu));

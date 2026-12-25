@@ -207,10 +207,10 @@ describe('episode CLI resolver (stale CLI fallback)', () => {
     await fs.writeFile(posixShim, '#!/bin/sh\necho 9.9.9\n');
     const winName = path.join(bindir, 'ukit.cmd');
     await fs.writeFile(winName, '@echo off\r\n');
-    const res = await resolveEpisodeCli(root, { Path: bindir, PATHEXT: '.EXE;.CMD' }, 'win32');
+    const res = await resolveEpisodeCli(root, { Path: bindir, PATHEXT: '.EXE;.cmd' }, 'win32');
     expect(res.source).toBe('path');
     expect(res.shell).toBe(true);
-    // PATHEXT spells `.CMD`; a case-insensitive fs (macOS/Windows) resolves it to ukit.cmd.
+    // PATHEXT is spelled like the file here: only Windows itself promises to ignore case (a Linux disk does not).
     expect(res.cmd.toLowerCase()).toBe(`"${winName}"`.toLowerCase());
   });
 

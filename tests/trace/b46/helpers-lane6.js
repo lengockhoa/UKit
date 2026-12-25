@@ -669,17 +669,8 @@ export const goldRun = memoize(async () => {
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
   };
-  const diagDump = (attempt, rec) => {
-    // Diagnostics only (never evidence): full child streams + live cache state at failure time,
-    // into the batch pool dir next to the run log, so a transient race is explainable verbatim.
-    try {
-      fs.mkdirSync('/Volumes/KHOA_EXTENAL/ukit-release-tmp/b46', { recursive: true });
-      fs.writeFileSync(`/Volumes/KHOA_EXTENAL/ukit-release-tmp/b46/lane6-gold-attempt-${attempt}-diag.json`, `${JSON.stringify({ ...rec, cacheAtFailure: cacheState() }, null, 2)}\n`);
-    } catch { /* diagnostics are best effort */ }
-  };
   const gate1 = await waitForReady(150_000);
   let { r, wallMs } = spawnWall(process.execPath, args, { cwd: ROOT, timeout: 240_000, maxBuffer: 64 * 1024 * 1024 });
-  if (r.status !== 0) diagDump(1, { status: r.status, wallMs, gate: gate1, stderr: String(r.stderr ?? ''), stdout: String(r.stdout ?? '').slice(-2000) });
   // Transient cache-race retry (brief-sanctioned): a sibling test-file process running the real
   // trace child can clear <repo>/.cache/index mid-run; one bounded re-run rebuilds the cache.
   // Signatures are newline-safe: the child prints code and path on separate lines. The retry
@@ -688,7 +679,6 @@ export const goldRun = memoize(async () => {
   if (r.status !== 0 && raced) {
     const gate2 = await waitForReady(120_000);
     ({ r, wallMs } = spawnWall(process.execPath, args, { cwd: ROOT, timeout: 240_000, maxBuffer: 64 * 1024 * 1024 }));
-    if (r.status !== 0) diagDump(2, { status: r.status, wallMs, gate: gate2, stderr: String(r.stderr ?? ''), stdout: String(r.stdout ?? '').slice(-2000) });
   }
   must(r.status === 0, `the real index-gold run exits 0 (got ${r.status}): ${String(r.stderr || '').slice(-400)}`);
   const report = JSON.parse(fs.readFileSync(outPath, 'utf8'));

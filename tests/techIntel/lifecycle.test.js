@@ -46,5 +46,10 @@ describe('reconcileRuns', () => {
     const proj = await mk(); const rec = await createRun(proj, { launcherPid: 999999 }); await updateRun(proj, rec.runId, { state: 'completed' });
     expect(await reconcileRuns(proj)).toEqual([]);
   });
+  it('Linux start comes from /proc, not from the wall-clock text of ps; without /proc the ps text stays', () => {
+    const spawn = () => ({ status: 0, stdout: 'Mon Dec  1 02:01:05 2026 node x.js\n' });
+    expect(processIdentity(7, { spawn, proc: () => ({ exists: true, start: 'proc:abcdef01:777' }) })).toEqual({ start: 'proc:abcdef01:777', command: 'node x.js' });
+    expect(processIdentity(7, { spawn, proc: () => null }).start).toBe('Mon Dec  1 02:01:05 2026');
+  });
   it('processIdentity returns null for a bogus pid', () => expect(processIdentity(-5)).toBeNull());
 });

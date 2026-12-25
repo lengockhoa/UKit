@@ -39,7 +39,7 @@ export const TRACE_DIR = 'docs/release/v5-trace';
 
 // The batch lane-rows file (planned ref + textSha per item). Override with B42_LANE3_ROWS for
 // relocated batch artifacts; the default is the b42 batch artifacts location.
-const ROWS_PATH = process.env.B42_LANE3_ROWS || '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b42/lane3-rows.json';
+const ROWS_PATH = process.env.B42_LANE3_ROWS || fileURLToPath(new URL('../rows/b42/lane3-rows.json', import.meta.url));
 
 export const sha16 = (s) => createHash('sha256').update(String(s).replace(/\s+/g, ' ').trim(), 'utf8').digest('hex').slice(0, 16);
 export const sha256Hex = (s) => createHash('sha256').update(String(s), 'utf8').digest('hex');

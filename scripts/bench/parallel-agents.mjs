@@ -77,7 +77,7 @@ export function redactTail(text, max = STDERR_TAIL_MAX) {
 // Failure classification: lock-timeout / non-zero-exit / crash / timeout; null = success.
 export function classifyAgent({ exitCode, signal, spawnError, timedOut, output }) {
   if (timedOut) return 'timeout';
-  if (spawnError || (signal && exitCode == null)) return 'crash';
+  if (spawnError || (signal && (exitCode == null || exitCode > 128))) return 'crash';
   if (exitCode === 0) return null;
   if (LOCK_TIMEOUT_RE.test(output || '')) return 'lock-timeout';
   return 'non-zero-exit';
@@ -164,7 +164,8 @@ export function runLevel(n, cmd, { timeoutMs = LEVEL_TIMEOUT_MS } = {}) {
         child.ukitSettled = true;
         live -= 1;
         settled += 1;
-        finalize(i, { exitCode: code, signal });
+        // dash (Linux /bin/sh) stays the parent and reports a killed child as 128 + signal number; bash execs, so the signal is seen directly.
+        finalize(i, { exitCode: code, signal: signal ?? (code > 128 ? Object.keys(os.constants.signals).find((s) => os.constants.signals[s] === code - 128) ?? null : null) });
         maybeFinish();
       });
     }

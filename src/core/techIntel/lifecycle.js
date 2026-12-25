@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { GROUP_KILL_SUPPORTED } from '../../../template_project/.claude/ukit/runtime/hook-process.mjs';
+import { procProbe } from '../../../template_project/.claude/ukit/runtime/mission/hostproc.mjs';
 import { ownerStopGovernsStart } from '../../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 import { techPaths } from './store.js';
 
@@ -18,15 +19,18 @@ export function pidAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
 }
 
-/** {start, command} from ps, or null when the pid does not exist / ps is unavailable. */
-export function processIdentity(pid, { spawn = spawnSync } = {}) {
+/**
+ * {start, command}, or null when the pid does not exist / ps is unavailable. On Linux start comes from /proc: ps derives it
+ * from the wall clock there, so setting the clock would make a live launcher look like another process.
+ */
+export function processIdentity(pid, { spawn = spawnSync, proc = process.platform === 'linux' && spawn === spawnSync ? procProbe : null } = {}) {
   if (!GROUP_KILL_SUPPORTED || !Number.isInteger(pid) || pid <= 0) return null;
   try {
     const r = spawn('ps', ['-o', 'lstart=', '-o', 'command=', '-p', String(pid)], { encoding: 'utf8', timeout: 3000, env: { PATH: process.env.PATH, LC_ALL: 'C' } });
     if (r.status !== 0 || !r.stdout?.trim()) return null;
     const line = r.stdout.split('\n')[0];
     // lstart is fixed width 24 chars ("Mon Dec  1 02:01:05 2026"); command follows
-    return { start: line.slice(0, 24).trim(), command: line.slice(24).trim() };
+    return { start: proc?.(pid)?.start || line.slice(0, 24).trim(), command: line.slice(24).trim() };
   } catch { return null; }
 }
 
@@ -84,7 +88,8 @@ export async function reconcileRuns(projectRoot, { identity = processIdentity } 
     if (rec.launcherPid === process.pid) continue;
     if (pidAlive(rec.launcherPid)) {
       const lid = identity(rec.launcherPid);
-      if (!rec.launcherStart || !lid || lid.start === rec.launcherStart) continue; // genuinely alive
+      // genuinely alive, or recorded in the other notation (an older version): the two cannot be compared, so never call it gone
+      if (!rec.launcherStart || !lid || lid.start === rec.launcherStart || lid.start.startsWith('proc:') !== rec.launcherStart.startsWith('proc:')) continue;
     }
     let stop = false;
     try { stop = await ownerStopGovernsStart(projectRoot, [rec.sessionId]); } catch { /* ignore */ }

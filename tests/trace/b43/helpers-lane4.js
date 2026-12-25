@@ -4,6 +4,7 @@
 // speedClaim / resourceClaim), src/native/prebuilds.js + scripts/bench/native-parity.mjs,
 // .claude/ukit/index/test-batches.mjs (real pytest-fixture scheduler runs) and
 // scripts/bench/v5-a24-workers.mjs (A24) + npm pack installed copies. No invented metrics.
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,7 +20,7 @@ import { evidenceOut } from '../evidenceOut.mjs';
 export { sc, tb };
 export const ROOT = path.resolve(import.meta.dirname, '..', '..', '..');
 export const TRACE_DIR = path.join(ROOT, 'docs', 'release', 'v5-trace');
-export const BATCH_DIR = '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b43';
+export const BATCH_DIR = fileURLToPath(new URL('../rows/b43', import.meta.url));
 export const ARTIFACT_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
 export const HOST_ID = `${os.hostname()}|${process.platform}|node-${process.versions.node}`;
 

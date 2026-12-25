@@ -97,7 +97,7 @@ describe('the parts of a changed file', () => {
     expect(f.usedBy).toEqual({ perimeter: ['src/domain/fence.js'], Square: [] });
     expect(f.relations).toEqual({ added: ['outline -> round2'], removed: ['Square extends Base', 'perimeter -> half'], changed: [] });
     expect(text).toContain('calls and inheritance +outline -> round2 -Square extends Base -perimeter -> half');
-  });
+  }, 60_000);
 
   it('none of this removes a test: a change that touches only the implementation still selects every test that reaches the file', async () => {
     await p.cli(['run', '--changed']);

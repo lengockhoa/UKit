@@ -1,0 +1,102 @@
+[
+  {
+    "item": "V5-12:357",
+    "textSha": "2f8814fae26206eb",
+    "ref": "tests/trace/b41/lane4-speed-a.test.js#it(rowTitle('V5-12:357', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-12:358",
+    "textSha": "50b07c9c2ea52202",
+    "ref": "tests/trace/b41/lane4-speed-a.test.js#it(rowTitle('V5-12:358', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-12:359",
+    "textSha": "7285684a1992d5eb",
+    "ref": "tests/trace/b41/lane4-speed-a.test.js#it(rowTitle('V5-12:359', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-12:360",
+    "textSha": "c19f87fe5ff1d358",
+    "ref": "tests/trace/b41/lane4-speed-a.test.js#it(rowTitle('V5-12:360', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-07:071",
+    "textSha": "0e7dfebb3b4f018e",
+    "ref": "tests/trace/b41/lane4-soladvisor-b.test.js#it(rowTitle('V5-07:071', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-07:094",
+    "textSha": "6292c0c86f2fa430",
+    "ref": "tests/trace/b41/lane4-soladvisor-b.test.js#it(rowTitle('V5-07:094', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-07:132",
+    "textSha": "22075c6c5cd07914",
+    "ref": "tests/trace/b41/lane4-soladvisor-b.test.js#it(rowTitle('V5-07:132', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-07:155",
+    "textSha": "b54897a08e5e6f25",
+    "ref": "tests/trace/b41/lane4-soladvisor-b.test.js#it(rowTitle('V5-07:155', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-07:193",
+    "textSha": "fb76dc99708c7223",
+    "ref": "tests/trace/b41/lane4-soladvisor-b.test.js#it(rowTitle('V5-07:193', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-07:216",
+    "textSha": "3eabc69fdc5a261a",
+    "ref": "tests/trace/b41/lane4-soladvisor-b.test.js#it(rowTitle('V5-07:216', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-07:310",
+    "textSha": "537ce68763dfdcc8",
+    "ref": "tests/trace/b41/lane4-soladvisor-b.test.js#it(rowTitle('V5-07:310', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-07:330",
+    "textSha": "f8472cb600982b74",
+    "ref": "tests/trace/b41/lane4-soladvisor-b.test.js#it(rowTitle('V5-07:330', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-07:370",
+    "textSha": "7f59c6062dfc1ae1",
+    "ref": "tests/trace/b41/lane4-soladvisor-b.test.js#it(rowTitle('V5-07:370', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-07:430",
+    "textSha": "209974d28a6b0498",
+    "ref": "tests/trace/b41/lane4-soladvisor-b.test.js#it(rowTitle('V5-07:430', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-14:094",
+    "textSha": "3d474575c7c73a56",
+    "ref": "tests/trace/b41/lane4-recommendation-c.test.js#it(rowTitle('V5-14:094', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-14:155",
+    "textSha": "3492a60844484087",
+    "ref": "tests/trace/b41/lane4-recommendation-c.test.js#it(rowTitle('V5-14:155', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-14:201",
+    "textSha": "c97415e9e1beac76",
+    "ref": "tests/trace/b41/lane4-recommendation-c.test.js#it(rowTitle('V5-14:201', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-14:204",
+    "textSha": "8c615a92f1829dfe",
+    "ref": "tests/trace/b41/lane4-recommendation-c.test.js#it(rowTitle('V5-14:204', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-14:208",
+    "textSha": "bf21e79ce2d7ae27",
+    "ref": "tests/trace/b41/lane4-recommendation-c.test.js#it(rowTitle('V5-14:208', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-14:211",
+    "textSha": "c0d0fb6d885e6776",
+    "ref": "tests/trace/b41/lane4-recommendation-c.test.js#it(rowTitle('V5-14:211', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  }
+]

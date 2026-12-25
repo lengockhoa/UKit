@@ -175,7 +175,9 @@ it(title('371', SENTENCES['371'], 'driven: re-resolve the real restore.mjs calle
     // valid semver at or after the recorded one (bump-tolerant).
     const head = artifactOf(ARTIFACTS.taskRecovery).worktree?.head;
     must(typeof head === 'string' && /^[0-9a-f]{40}$/.test(head), '371: artifact records the worktree head it was produced on');
-    const atHead = spawnSync('git', ['show', `${head}:package.json`], { cwd: ROOT, encoding: 'utf8', timeout: 30000 });
+    // A fresh clone does not have that commit (its branch was never pushed); there the release tag of the recorded version is the witness.
+    const has = spawnSync('git', ['cat-file', '-e', `${head}^{commit}`], { cwd: ROOT, timeout: 30000 }).status === 0;
+    const atHead = spawnSync('git', ['show', `${has ? head : `v${row.artifactVersion.packageVersion}`}:package.json`], { cwd: ROOT, encoding: 'utf8', timeout: 30000 });
     must(atHead.status === 0, '371: package.json at the recorded worktree head is readable from git');
     must(JSON.parse(atHead.stdout).version === row.artifactVersion.packageVersion, '371: recorded artifact version equals the package.json version at the recorded worktree head (provenance)');
     const sem = (v) => String(v).split('.').map((x) => parseInt(x, 10));

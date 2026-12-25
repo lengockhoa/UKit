@@ -130,7 +130,7 @@ for (const [id, sha] of Object.entries(TEXT_SHA16)) {
 
 // Optional live cross-check against the batch rows file when it exists on this machine
 // (read-only; the batch artifacts live outside the repo). Never throws when absent.
-const ROWS_FILE = '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b41/lane7-rows.json';
+const ROWS_FILE = fileURLToPath(new URL('../rows/b41/lane7-rows.json', import.meta.url));
 let liveRowsChecked = false;
 export function checkLiveRowsFile() {
   if (liveRowsChecked) return { checked: liveRowsChecked, file: ROWS_FILE };

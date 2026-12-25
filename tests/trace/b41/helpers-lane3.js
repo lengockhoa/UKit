@@ -36,6 +36,7 @@
 //   docs/release/evidence/v5-batch41-lane3/<item>.json (the long-lived recorded evidence
 //     artifacts this lane's class=report gaps name — created from real drive output, never
 //     fabricated).
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -48,7 +49,7 @@ export const EVIDENCE_DIR_REL = path.join('docs', 'release', 'evidence', 'v5-bat
 
 // The batch lane-rows file (planned ref + textSha per item). Override with B41_LANE3_ROWS for
 // relocated batch artifacts; the default is the b41 batch artifacts location.
-const ROWS_PATH = process.env.B41_LANE3_ROWS || '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b41/lane3-rows.json';
+const ROWS_PATH = process.env.B41_LANE3_ROWS || fileURLToPath(new URL('../rows/b41/lane3-rows.json', import.meta.url));
 
 export const sha16 = (s) => createHash('sha256').update(String(s).replace(/\s+/g, ' ').trim(), 'utf8').digest('hex').slice(0, 16);
 export const sha256Hex = (s) => createHash('sha256').update(String(s), 'utf8').digest('hex');

@@ -58,7 +58,7 @@ describe('b28 lane C: installed native backend — integrity, ownership, consump
     installedNative.resetNativeBackendCache();
     expect(installedNative.resolveNativeBackend({ nativeDir, env: { ...process.env, UKIT_NATIVE: '0' } })).toMatchObject({ ok: false, reason: 'disabled' });
     installedNative.resetNativeBackendCache();
-    const shifted = { ...manifest, platform: 'linux-x64' };
+    const shifted = { ...manifest, platform: process.platform === 'linux' ? 'win32-x64' : 'linux-x64' };
     try {
       fs.writeFileSync(path.join(nativeDir, 'manifest.json'), JSON.stringify(shifted));
       expect(installedNative.resolveNativeBackend({ nativeDir })).toMatchObject({ ok: false, reason: 'platform-mismatch' });

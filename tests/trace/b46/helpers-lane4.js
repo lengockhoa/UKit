@@ -26,7 +26,7 @@ import * as unicDecisionMod from '../../../template_project/.claude/ukit/index/u
 import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-export const BATCH_DIR = '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b46';
+export const BATCH_DIR = fileURLToPath(new URL('../rows/b46', import.meta.url));
 const ROWS_PATH = path.join(BATCH_DIR, 'lane4-rows.json');
 export const ARTIFACT_DIR = path.join(ROOT, 'docs', 'release', 'evidence');
 export const OWNED_PATHS = [ARTIFACT_DIR, path.join(ROOT, 'tests', 'trace', 'b46')];

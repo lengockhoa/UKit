@@ -36,6 +36,7 @@
 //          the rewired backends, proof-parity gates refusing invalidated results.
 //   (vi)   the real installed-tree CLI template_project/.claude/ukit/index/build-index.mjs as the
 //          user-facing workflow entry.
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -60,7 +61,7 @@ export {
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 // Batch artifact dir (b42). Present on the batch machine; absent elsewhere — the cross-check is
 // enforced only when the file is readable so the lane stays runnable outside the batch harness.
-const BATCH_ROWS = '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b42/lane6-rows.json';
+const BATCH_ROWS = fileURLToPath(new URL('../rows/b42/lane6-rows.json', import.meta.url));
 export const TRACE_DIR = 'docs/release/v5-trace';
 
 // Plain assertion (not a framework expect) so the drives also smoke-run outside the test runner.

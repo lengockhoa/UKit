@@ -101,7 +101,7 @@ export const ROW_ITEMS = Object.keys(SENTENCES); // rows-json order: 1-10 → fi
 for (const item of ROW_ITEMS) {
   must(SHAS[item] === sha16(SENTENCES[item]), 'embedded textSha16 drift for ' + item);
 }
-const LIVE_ROWS_FILE = '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b44/lane3-rows.json';
+const LIVE_ROWS_FILE = fileURLToPath(new URL('../rows/b44/lane3-rows.json', import.meta.url));
 if (fs.existsSync(LIVE_ROWS_FILE)) {
   const liveRows = JSON.parse(fs.readFileSync(LIVE_ROWS_FILE, 'utf8'));
   must(Array.isArray(liveRows) && liveRows.length === ROW_ITEMS.length, 'lane3-rows.json carries exactly the 20 lane rows');

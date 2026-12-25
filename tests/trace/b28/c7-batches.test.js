@@ -155,7 +155,9 @@ describe('b28 lane C: the batch runner as the normal supported host', () => {
     // free-memory probes per platform, with a deterministic fallback and an unknown-safe null
     const vmStat = 'page size of 4096 bytes\nPages free: 100000\nPages inactive: 50000\nPages speculative: 20000\nPages purgeable: 30000\n';
     expect(tb.availableMemoryMb({ platform: 'darwin', run: () => ({ stdout: vmStat }), freemem: () => 0 })).toBe(781);
-    expect(tb.availableMemoryMb({ platform: 'linux', run: () => { throw new Error('no /proc on this host'); }, freemem: () => 3 * 2 ** 30 })).toBe(3072);
+    const linuxMb = tb.availableMemoryMb({ platform: 'linux', run: () => { throw new Error('no /proc on this host'); }, freemem: () => 3 * 2 ** 30 });
+    if (process.platform === 'linux') expect(linuxMb).toBeGreaterThan(0); // this host does have /proc/meminfo and it is read first
+    else expect(linuxMb).toBe(3072);
     expect(tb.availableMemoryMb({ platform: 'win32', run: () => { throw new Error('unused'); }, freemem: () => 2 * 2 ** 30 })).toBe(2048);
     expect(tb.availableMemoryMb({ platform: 'win32', run: () => { throw new Error('unused'); }, freemem: () => NaN })).toBeNull();
   }, 60000);

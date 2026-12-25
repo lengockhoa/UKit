@@ -20,6 +20,7 @@ it('reads v', async () => {
 }, 60000);
 `;
 const FILES = { 'src/v.js': 'export const v = 1;\n', 'tests/a.test.js': WAITING };
+const SLOTS = { UKIT_UVE_MAX_SLOTS: '4' }; // these runs hold their test open side by side; on a small machine the second would wait for the first
 const id = (p, n) => path.join(p.home, n);
 const started = (p, n) => until(() => { try { return JSON.parse(fs.readFileSync(`${id(p, n)}.started`, 'utf8')); } catch { return null; } });
 const go = (p, n) => fs.writeFileSync(`${id(p, n)}.go`, '');
@@ -112,8 +113,8 @@ describe('UVE snapshot integrity', () => {
 
   it('UVE:099 a crashed session leaves a snapshot that the next run removes without touching a live one', async () => {
     p = await project(FILES);
-    const crashed = p.start(['run', '--isolated'], { L1_ID: id(p, 'crash') }); await started(p, 'crash');
-    const active = p.start(['run', '--isolated'], { L1_ID: id(p, 'active') }); const live = await started(p, 'active');
+    const crashed = p.start(['run', '--isolated'], { ...SLOTS, L1_ID: id(p, 'crash') }); await started(p, 'crash');
+    const active = p.start(['run', '--isolated'], { ...SLOTS, L1_ID: id(p, 'active') }); const live = await started(p, 'active');
     expect(p.snapshots()).toHaveLength(2);
     crashed.child.kill('SIGKILL'); await crashed.done; go(p, 'crash');
     expect(p.snapshots()).toHaveLength(2); // nothing cleaned it up: the process is gone
@@ -132,9 +133,9 @@ describe('UVE concurrent candidates', () => {
   let p; let a; let b; let first; let second;
   beforeAll(async () => {
     p = await project(FILES);
-    a = p.start(['run', '--isolated'], { L1_ID: id(p, 'A') }); first = await started(p, 'A');
+    a = p.start(['run', '--isolated'], { ...SLOTS, L1_ID: id(p, 'A') }); first = await started(p, 'A');
     p.write('src/v.js', 'export const v = 2;\n');
-    b = p.start(['run', '--isolated'], { L1_ID: id(p, 'B') }); second = await started(p, 'B');
+    b = p.start(['run', '--isolated'], { ...SLOTS, L1_ID: id(p, 'B') }); second = await started(p, 'B');
     p.write('src/v.js', 'export const v = 3;\n'); // a third edit while both are active
     go(p, 'A'); go(p, 'B'); [a, b] = await Promise.all([a.done, b.done]);
   }, 90_000);
@@ -158,7 +159,7 @@ describe('UVE concurrent candidates', () => {
     p.write('src/v.js', 'export const v = 1;\n');
     let n = 0; let stop = false;
     const editor = (async () => { while (!stop) { n += 1; p.write('src/other.js', `export const n = ${n};\n`); p.write('src/v.js', `export const v = 1; // ${n}\n`); await new Promise((r) => setTimeout(r, 40)); } })();
-    const kill = async (name, sig) => { const r = p.start(['run', '--isolated'], { L1_ID: id(p, name) }); await Promise.race([started(p, name).catch(() => null), r.done]); r.child.kill(sig); await r.done; go(p, name); };
+    const kill = async (name, sig) => { const r = p.start(['run', '--isolated'], { ...SLOTS, L1_ID: id(p, name) }); await Promise.race([started(p, name).catch(() => null), r.done]); r.child.kill(sig); await r.done; go(p, name); };
     const seen = [];
     try {
       for (let i = 0; i < 4; i += 1) {

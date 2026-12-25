@@ -18,6 +18,7 @@
 // child processes, real advisor calls through the real runAdvise(), real feedback writes. Nothing
 // is invented; an open gate keeps its named prerequisite, never 0.
 
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,7 +30,7 @@ import { evidenceOut } from '../evidenceOut.mjs';
 
 export const ROOT = path.resolve(import.meta.dirname, '../../..');
 export const TRACE_DIR = path.join(ROOT, 'docs/release/v5-trace');
-const BATCH_DIR = '/Volumes/KHOA_EXTENAL/ukit-release-tmp/b41';
+const BATCH_DIR = fileURLToPath(new URL('../rows/b41', import.meta.url));
 export const ARTIFACT_DIR = path.join(ROOT, 'tests/trace/b41/artifacts');
 
 export const must = (cond, msg) => { if (!cond) throw new Error(msg); };

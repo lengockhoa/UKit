@@ -1,0 +1,102 @@
+[
+  {
+    "item": "V5-02:222",
+    "textSha": "51327b1c01e95b70",
+    "ref": "tests/trace/b41/lane7-goal-activation-a.test.js#it(rowTitle('V5-02:222', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-02:225",
+    "textSha": "ce0dd957deaf94c5",
+    "ref": "tests/trace/b41/lane7-goal-activation-a.test.js#it(rowTitle('V5-02:225', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-02:227",
+    "textSha": "e68a5bacc1436493",
+    "ref": "tests/trace/b41/lane7-goal-activation-a.test.js#it(rowTitle('V5-02:227', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-02:228",
+    "textSha": "ad47104acd6454ad",
+    "ref": "tests/trace/b41/lane7-goal-activation-a.test.js#it(rowTitle('V5-02:228', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-02:229",
+    "textSha": "a3305558d76dc126",
+    "ref": "tests/trace/b41/lane7-goal-recovery-b.test.js#it(rowTitle('V5-02:229', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-02:230",
+    "textSha": "bdfa569e4457cb7a",
+    "ref": "tests/trace/b41/lane7-goal-recovery-b.test.js#it(rowTitle('V5-02:230', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-02:231",
+    "textSha": "5eab59ce99f15c53",
+    "ref": "tests/trace/b41/lane7-goal-recovery-b.test.js#it(rowTitle('V5-02:231', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-02:232",
+    "textSha": "0dbde77284603a2b",
+    "ref": "tests/trace/b41/lane7-goal-recovery-b.test.js#it(rowTitle('V5-02:232', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-02:233",
+    "textSha": "054b7de075db7e32",
+    "ref": "tests/trace/b41/lane7-goal-recovery-b.test.js#it(rowTitle('V5-02:233', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-02:234",
+    "textSha": "85695965fcb6f85b",
+    "ref": "tests/trace/b41/lane7-goal-recovery-b.test.js#it(rowTitle('V5-02:234', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-02:235",
+    "textSha": "5606ed93cfccb552",
+    "ref": "tests/trace/b41/lane7-goal-activation-a.test.js#it(rowTitle('V5-02:235', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-02:236",
+    "textSha": "6be5439de0ada5dd",
+    "ref": "tests/trace/b41/lane7-goal-recovery-b.test.js#it(rowTitle('V5-02:236', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-02:237",
+    "textSha": "0ab02cdfbd8e5b86",
+    "ref": "tests/trace/b41/lane7-goal-recovery-b.test.js#it(rowTitle('V5-02:237', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-03:071",
+    "textSha": "e1593162719ce7e5",
+    "ref": "tests/trace/b41/lane7-decision-apply-c.test.js#it(rowTitle('V5-03:071', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-03:094",
+    "textSha": "be510411bc2c4cb1",
+    "ref": "tests/trace/b41/lane7-decision-apply-c.test.js#it(rowTitle('V5-03:094', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-03:132",
+    "textSha": "f8825f626e933163",
+    "ref": "tests/trace/b41/lane7-decision-apply-c.test.js#it(rowTitle('V5-03:132', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-03:155",
+    "textSha": "5dcf934d08ce39c0",
+    "ref": "tests/trace/b41/lane7-decision-apply-c.test.js#it(rowTitle('V5-03:155', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-03:193",
+    "textSha": "94704c07eab2b91c",
+    "ref": "tests/trace/b41/lane7-decision-apply-c.test.js#it(rowTitle('V5-03:193', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-03:216",
+    "textSha": "961e2d5a5ebb4ada",
+    "ref": "tests/trace/b41/lane7-decision-apply-c.test.js#it(rowTitle('V5-03:216', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  },
+  {
+    "item": "V5-03:431",
+    "textSha": "8d83214ba57ad658",
+    "ref": "tests/trace/b41/lane7-decision-apply-c.test.js#it(rowTitle('V5-03:431', …)) [helper-built, SENTENCES byte-checked — table keyed full item id, mixed lane]"
+  }
+]
