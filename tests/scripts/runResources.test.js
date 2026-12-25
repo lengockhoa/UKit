@@ -25,7 +25,8 @@ describe('run-resources measures a command with everything it starts', () => {
 
   it.skipIf(process.platform === 'win32')('sees the memory of a grandchild and hands on the exit code', () => {
     const out = path.join(dir, 'r.json');
-    const inner = "const b=Buffer.alloc(150*1048576,1);const e=Date.now()+1500;while(Date.now()<e);process.exit(b[0]?3:0)";
+    // Linux `ps` drops the fraction of a second, so the child works until it has used 2.5 s of processor time itself, however busy the machine is.
+    const inner = "const b=Buffer.alloc(150*1048576,1);while(process.cpuUsage().user<2.5e6);process.exit(b[0]?3:0)";
     const outer = `const r=require('child_process').spawnSync(process.execPath,['-e',${JSON.stringify(inner)}]);process.exit(r.status)`;
     const r = spawnSync(process.execPath, ['scripts/bench/run-resources.mjs', '--out', out, '--dir', dir, '--every', '100', '--', process.execPath, '-e', outer], { cwd: path.resolve(import.meta.dirname, '../..'), encoding: 'utf8', timeout: 60_000 });
     expect(r.status, r.stderr).toBe(3);

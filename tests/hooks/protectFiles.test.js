@@ -133,6 +133,14 @@ describe('protect-files.sh — truncated payload salvage (TASK-003)', () => {
       for (const c of ['cd build && rm bin/x', `cd "${root.replace(/\\/g, '/')}" && echo x > bin/a.js`, 'cd sub && cd .. && rm etc/a', 'cd /opt/other >/dev/null && rm bin/x']) expect(rule(c), c).toBe('allowed');
       for (const c of ["c''d /usr && rm bin/ls", 'c\\d /usr && rm bin/ls', 'env \\\n -C /usr rm bin/ls', 'if true; then rm /etc/hosts; fi', '{ rm /etc/hosts; }', 'if cd /usr; then rm bin/ls; fi', "bash -c 'cd /usr && rm bin/ls'", 'function f { rm /etc/hosts; }', 'sudo -u bob -D /usr rm bin/ls', 'cd - && rm bin/ls', 'cd && rm bin/ls']) expect(rule(c), c).toBe('FG-SYSTEM-PATH');
       for (const c of ['rm bin/cd.js', 'rm bin/tmp && cat docs/cd.md', 'git commit -m "ci/cd: tidy" && rm bin/tmp', 'cd "$PWD" && rm bin/x', 'cd build 2>&1 && rm bin/x', 'cd build >build.log && rm bin/x', 'cd build # go\nrm bin/x', 'env FOO=1 make -C build && rm bin/x', 'cd "$(git rev-parse --show-toplevel)" && rm bin/x', 'for f in a b; do rm bin/$f; done', 'if test -f bin/x; then rm bin/x; fi']) expect(rule(c), c).toBe('allowed');
+      for (const c of ['sudo -u git -D /usr rm bin/ls', 'X=cd; $X /usr && rm bin/ls']) expect(rule(c), c).toBe('FG-SYSTEM-PATH');
+      // A backslash before the line end is no continuation in a comment, a quoted heredoc or after another backslash.
+      for (const before of ['echo ok # note \\\n', 'rm -rf build # old output \\\n', 'echo a\\\\\n', 'ls \\\\\n', "cat > notes.txt <<'EOF'\nC:\\tools\\\nEOF\n", "cat <<'EOF' > a.sh\ndocker run \\\nEOF\n", 'ls \\\n -la\n']) {
+        expect(rule(`${before}rm .env`), before).toBe('FG-CRED-ENV');
+        expect(rule(`${before}rm /etc/hosts`), before).toBe('FG-SYSTEM-PATH');
+        expect(rule(`${before}cd /usr && rm bin/ls`), before).toBe('FG-SYSTEM-PATH');
+        expect(rule(`${before}rm bin/x`), before).toBe('allowed');
+      }
       if (process.platform !== 'win32') for (const c of ['echo x > etc/hosts', 'echo x > bin/$f']) expect(rule(c, '/'), c).toBe('FG-SYSTEM-PATH');
       expect([rule('echo x > bin/.env'), rule('echo x > config/id_rsa'), rule('echo x > bin/../.git/config')]).toEqual(['FG-CRED-ENV', 'FG-CRED-KEY', 'FG-GIT-INTERNAL']);
     } finally { fs.rmSync(root, { recursive: true, force: true }); }

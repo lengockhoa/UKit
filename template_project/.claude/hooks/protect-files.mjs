@@ -163,8 +163,11 @@ const DELETE_CMDS = new Set(['rm', 'unlink', 'shred', 'rmdir']);
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash']);
 const isFlag = (w) => /^-/.test(w);
 
-/** A backslash at the end of a line continues the command on the next one. */
-const joinLines = (command) => command.replace(/\\\r?\n/g, ' ');
+/**
+ * A backslash at the end of a line continues the command on the next one, but not in a comment, a quoted heredoc or after another
+ * backslash. Both readings are judged, so neither can hide a line.
+ */
+const readings = (command) => [...new Set([command, command.replace(/\\\r?\n/g, ' ')])];
 /** Words of the command itself, without wrappers (`sudo`) and the shell keywords that may stand before it (`then`, `{`). */
 function commandWords(raw) {
   let words = stripLeading(raw);
@@ -176,8 +179,16 @@ function commandWords(raw) {
 export function shellMutationTargets(command, depth = 0) {
   const raw = String(command ?? '');
   if (!raw.trim()) return [];
+  const [asWritten, joined] = readings(raw);
+  if (joined !== undefined) {
+    const seen = new Set();
+    return [asWritten, joined].flatMap((c) => mutationTargets(c, depth)).filter((o) => { const k = `${o.action} ${o.target}`; return !seen.has(k) && seen.add(k); });
+  }
+  return mutationTargets(raw, depth);
+}
+function mutationTargets(raw, depth) {
   const out = [];
-  const { text } = extractHeredocs(joinLines(raw));
+  const { text } = extractHeredocs(raw);
   const { segments, redirects } = tokenize(text);
   for (const target of redirects) out.push({ action: 'write (redirect)', target });
   for (const rawWords of segments) {
@@ -234,15 +245,19 @@ function editTargets(input) {
   return typeof t === 'string' && t ? [t] : [];
 }
 
-const LEAVES_UNSEEN = /\b(?:env|sudo|doas|unshare|nsenter|systemd-run)\b(?:(?!\s(?:make|git|tar|cmake|ninja|go|npm|pnpm|yarn)\s)[\s\S])*\s(?:-\w*[CD]|--chdir|--cwd|--working-directory)|(?:^|\s)chroot\b|\s-execdir\b|(?:^|\s)CDPATH=/;
+const LEAVES_UNSEEN = /\b(?:env|sudo|doas|unshare|nsenter|systemd-run)\b(?:(?!(?<!\s-[ugU])\s(?:make|git|tar|cmake|ninja|go|npm|pnpm|yarn)\s)[\s\S])*\s(?:-\w*[CD]|--chdir|--cwd|--working-directory)|(?:^|\s)chroot\b|\s-execdir\b|(?:^|\s)CDPATH=/;
 const SAME_DIR = new Set(['.', './', '$PWD', '${PWD}', '$(pwd)']);
 /**
  * Directories a command may work in: its cwd plus every place a `cd`/`pushd` can lead to from there. Null when one of them
  * cannot be told from the text (variable, option, loop, `cd -`); a relative target is then judged as if it lay under `/`.
  */
 function workingDirs(command, cwd, projectRoot, depth = 0) {
+  const all = readings(command).map((c) => dirsOf(c, cwd, projectRoot, depth));
+  return all.includes(null) ? null : new Set(all.flatMap((x) => [...x]));
+}
+function dirsOf(command, cwd, projectRoot, depth) {
   let dirs = new Set([cwd]);
-  const { text } = extractHeredocs(joinLines(command));
+  const { text } = extractHeredocs(command);
   const { segments } = tokenize(text);
   const repeats = /\(\s*\)/.test(text) || segments.some((w) => /^(?:for|while|until|function)$/.test(w[0]));
   for (const raw of segments) {
@@ -254,7 +269,7 @@ function workingDirs(command, cwd, projectRoot, depth = 0) {
       if (all.includes(null)) return null;
       dirs = new Set(all.flatMap((x) => [...x]));
     }
-    if (cmd === 'popd') return null;
+    if (cmd === 'popd' || /^[$`]/.test(cmd ?? '')) return null;
     if (cmd !== 'cd' && cmd !== 'chdir' && cmd !== 'pushd') continue;
     const [to, more] = args.filter((x) => x !== '--');
     if (more === undefined && SAME_DIR.has(to)) continue;

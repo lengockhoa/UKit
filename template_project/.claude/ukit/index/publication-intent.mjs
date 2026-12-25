@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:96612267cbe86dec27b793ab8cb15716c38a9b69a96280f4834a952cc8d53263';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:ed7feafc24d1d70a42cd758cc70d3504865f77c05fc7800bc261a7c76e78c4c5';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -523,25 +523,27 @@ function asksForAnswerOnly(plain) {
 // "Run the suite and tell me whether X is covered", "research A, compare two ways and recommend one": the owner asks for what
 // was found. Every clause must run a check, study, or report; the only other clause allowed is a noun or question phrase
 // that continues one ("and non-numeric fields"). Any clause not known to be harmless ("sort it out") keeps the order.
-const POLITE = String.raw`^(?:[-*+•>\d.)\s]*)(?:(?:please|just|hay|vui long|now|also|first|then|giup (?:toi|minh|anh|em)|cho (?:toi|minh|anh|em)(?!\s+biet))\s+)*`;
+const POLITE = String.raw`^(?:[-*+•>\d.)\s]*)(?:(?:please|just|hay|vui long|now|also|first|then|(?:can|could|would|will) you|giup (?:toi|minh|anh|em)|cho (?:toi|minh|anh|em)(?!\s+biet))\s+)*`;
 const CHECK_COMMAND = String.raw`(?:node\s+--test|(?:npm|yarn|pnpm)\s+(?:run\s+)?(?:test|lint)|npx\s+(?:vitest|jest|eslint|tsc)|vitest|jest|pytest|(?:cargo|go)\s+(?:test|clippy|vet))\b`;
 const RUN_CHECK = new RegExp(String.raw`${POLITE}(?:(?:(?:re-?)?run|execute|chay(?:\s+(?:lai|thu))?)\s+(?:[^;]{0,60}?\b(?:tests?|suite|lint(?:er)?|typecheck|kiem thu)\b|${CHECK_COMMAND})|${CHECK_COMMAND})`);
 const STUDY = new RegExp(String.raw`${POLITE}(?:compare|research|study|look into|so sanh|nghien cuu|tim hieu)\b`);
 const TELL = new RegExp(String.raw`${POLITE}(?:tell me|let me know|show me|report|recommend|explain|summari[sz]e|list|cho (?:(?:toi|minh|anh|em)\s+)?biet|bao (?:lai|cao)|noi (?:lai|cho|ro)|de xuat|khuyen nghi|giai thich|liet ke|tom tat)\b`);
 const NAMES_A_CHANGE = /\bafter\b|\bsau khi\b|--fix\b|--write\b|--update\b|\s-u\b|\b(?:fix|repair|implement|add|update|edit|write|create|remove|delete|rename|replace|change|refactor|rewrite|make|build|install|deploy|commit|push|publish|release|ship|merge|migrate|clean|patch|correct|resolve|handle|address|format|upgrade|downgrade|revert|restore|apply|set|turn|enable|disable|improve|optimi[sz]e|convert|move|bump|generate|save|use|do|sua|them|bo sung|xoa|doi|tao|viet|lam|cap nhat|don|ghi|luu|cai|go|chinh|dung|ap dung|trien khai|xu ly|khac phuc|giai quyet|nang|ha|day|phat hanh)\b/;
 // Words that hang further work on a report ("tell me once it is patched", "báo lại xong xử lý luôn"), and a report written to a file.
-const MORE_WORK = /\b(?:after\w*|once|until|before|while|unless|as well|by \w+ing|sau (?:khi|do)|truoc khi|cho den|trong khi|dong thoi|xong|luon|xu ly|khac phuc|kem (?:theo )?(?:sua|fix|va|cap nhat|them|xoa|viet))\b|\b(?:in|into|to|as|vao|trong|ra|thanh)\s+(?:(?:a|an|the|mot|new)\s+)*(?:\S*\.(?:md|txt|json|html|csv|pdf|docx?)\b|(?:\w+\s+)?(?:file|doc|docs|document|changelog|readme|wiki|issue|ticket|slack)\b)/;
+const MORE_WORK = /\b(?:(?:you|ban|em) (?:changed|fixed|modified|edited|da sua|sua)|after\w*|once|until|before|while|unless|as well|by \w+ing|sau (?:khi|do)|truoc khi|cho den|trong khi|dong thoi|xong|luon|xu ly|khac phuc|kem (?:theo )?(?:sua|fix|va|cap nhat|them|xoa|viet))\b|\b(?:in|into|to|as|vao|trong|ra|thanh)\s+(?:(?:a|an|the|mot|new)\s+)*(?:\S*\.(?:md|txt|json|html|csv|pdf|docx?)\b|(?:\w+\s+)?(?:file|doc|docs|document|changelog|readme|wiki|issue|ticket|slack)\b)/;
 const CONTINUES = /^(?:(?:non-[a-z]+|the|its|their|other)(?:\s+[a-z-]+){0,3}|(?:what|which|whether|how|why|where|vi sao|tai sao|cai nao|cach nao)\b(?:\s+[\w./-]+){0,8}|(?:many )?(?:thanks|thank you|thx|cam on)(?: (?:you|a lot|so much|in advance|ban|nhe|nhieu))?|please|nhe|nha|(?:make )?no (?:changes?|edits?|fix(?:es)?)(?: (?:please|needed|yet))?|nothing else|that(?: i|')s (?:all|it)|(?:just|only) that|(?:(?:unit|integration|e2e|smoke|full|whole|bo|toan bo) )?(?:tests?|suite|lint(?:er)?|typecheck|coverage|e2e|eslint|vitest|jest|tsc)(?: only)?|(?:unit|integration|e2e|smoke)(?: only)?|(?:pass(?:ed|es)?|fail(?:ed|ures?|s)?|skip(?:ped|s)?)(?: (?:counts?|tests?|numbers?))?|(?:(?:node|python|ruby|java|go|php|version) )?v?\d[\d.x]*)$/;
 // "Compare React and Vue": the word after a study clause is the second thing studied, unless it is an order of its own. More than
 // one word only when written as a name ("Redux Toolkit"), since "and wire caching" looks the same otherwise.
 const SECOND_NAME = /^(?!(?:proceed|continue|start|begin|go|tidy|finish|run|test|verify|check|ok|tiep tuc|bat dau)$)[@\w][\w./@+#-]*$/;
 // "…before I merge": what the owner will do next, not part of the ask.
 const OWNERS_NEXT_STEP = /\b(?:before|truoc khi)\s+(?:i|we|toi|minh|anh|chung toi)\s+[a-z]+(?:\s+(?:it|this|that|(?:the|my|our)\s+\w+))?(?:\s+(?:nhe|nha|please))?(?=\s*(?:[.,;:!?\n]|$|\b(?:and|then|va|roi)\b))/g;
+// "có lỗi gì không rồi báo lại": a "không" that ends its clause asks, it forbids nothing.
+const ASKING_KHONG = /\s+khong(?=\s*(?:[.,;:!?\n]|$|\b(?:roi|va|thi|nhe|nha)\b))/g;
 /** `written` is the prompt in its own capitals, for a caller that already lower-cased the text. */
 function asksOnlyToReport(promptText, written = promptText) {
   const plain = String(promptText ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').trim();
   if (plain.length > 600) return null;
-  const clauses = neutralizeNonOrders(plain.toLowerCase().replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ').replace(OWNERS_NEXT_STEP, ' ')).split(/\s*(?:[;,!?\n()]|\s[-–/]\s|:\s|\.(?:\s+|$)|[—&]|\b(?:and|then|but|plus|also|so(?=\s+(?:that|we|i|you|it|they)\b)|va|roi|nhung)\b)\s*/).map((c) => c.trim()).filter(Boolean);
+  const clauses = neutralizeNonOrders(plain.toLowerCase().replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ').replace(OWNERS_NEXT_STEP, ' ').replace(ASKING_KHONG, '')).split(/\s*(?:[;,!?\n()]|\s[-–/]\s|:\s|\.(?:\s+|$)|[—&]|\b(?:and|then|but|plus|also|so(?=\s+(?:that|we|i|you|it|they)\b)|va|roi|nhung)\b)\s*/).map((c) => c.trim()).filter(Boolean);
   const runs = clauses.some((c) => RUN_CHECK.test(c));
   if (!(runs || clauses.some((c) => STUDY.test(c))) || !clauses.some((c) => TELL.test(c))) return null;
   const asWritten = String(written ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd');

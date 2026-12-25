@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { classifyTaskSemantics, declaredReadOnly } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
 
 const RUN = [
+  'can you run the tests and tell me what fails?',
+  'chạy test giúp mình xem có lỗi gì không rồi báo lại',
   'Run the tests and report the result.',
   'Run npm test and tell me what fails.',
   'Run the test suite with: node --test test/cli.test.js and tell me whether label handling is covered.',
@@ -33,6 +35,8 @@ const STUDY = [
   'compare React Query, SWR and Redux Toolkit and recommend one',
 ];
 const CHANGE = [
+  'run the tests and tell me what you changed to make them pass',
+  'can you run the tests and fix what fails, then tell me?',
   'Run the tests and fix what fails.',
   'Run the tests and tell me what fails, then fix it',
   'Run the tests with --fix and report',
