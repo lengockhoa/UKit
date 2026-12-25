@@ -42,7 +42,7 @@ export default defineConfig({
     // so installer/pipeline tests can never seed the developer's real ~/.ukit.
     // The setup throws (fail-closed) if isolation cannot be established; the production CLI is untouched.
     globalSetup: ['tests/setup/test-home-root.mjs'],
-    setupFiles: ['tests/setup/isolated-home.mjs', 'tests/setup/late-writer-cleanup.mjs'],
+    setupFiles: ['tests/setup/isolated-home.mjs', 'tests/setup/late-writer-cleanup.mjs', 'tests/setup/late-report-answer.mjs'],
     // C19 flake mitigation (2026-09-17): 100+ suites × spawn-heavy integration tests
     // saturate I/O on external volumes, starving hook spawns past their timeouts
     // (observed: oversize-refusal 20s hang, omp bridge ENOENT-class failures, and —
