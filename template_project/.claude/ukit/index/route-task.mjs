@@ -2161,16 +2161,8 @@ function probabilityBand(value) {
   return 'low';
 }
 
-// Deterministic baselines the shadow answers are compared against. Only fields
-// the deterministic route already computes; null baseline → 'unknown'.
-// BL-017: the adopted families map to the fields the route already resolved —
-// playbook-select → playbookId ('none' when unrouted), laneDeepening →
-// executionMode. The review/cross-check/verification-depth baselines are
-// produced by later wave modules; until then their baseline stays null and
-// receipts record bands + agreement 'unknown' — real data, not fabricated.
-// Route-shadow questions that add no observation: asked authoritatively by the
-// fix-loop escalation batch (verification.depth.v1) and without a route-level
-// baseline to compare against here.
+// Deterministic baselines the shadow answers are compared against: only fields the route already computes; no
+// baseline → null → 'unknown', never fabricated. Questions that add no observation are listed below.
 const SHADOW_REDUNDANT_KEYS = new Set(['verification.depth.v1']);
 
 function shadowBaselineFor(decisionKey, routeSummary) {
@@ -6248,15 +6240,8 @@ function buildStructuredRouteFingerprintPayload(route = {}) {
     approachCompletionRule: routeSummary?.approachSelector?.completionRule ?? null,
     completionRule: routeSummary?.executionContract?.completionRule ?? null,
     preferredOrder: unique(routeSummary?.preferredOrder ?? []),
-    // Fingerprint payload ends here — everything below was REMOVED (C85 fix
-    // round): continuation/next-action/helper/command fields derive from the
-    // LIVE session (prior context, ledger state, previousRouteSummary), so the
-    // same re-asked prompt fingerprinted differently every emission. An
-    // unstable routefp-v3 breaks every downstream join keyed on it —
-    // historySignals.fixLoopCount (BL-013), ledger routeFingerprint joins
-    // (BL-003/004), feedbackEvents re-route joins (BL-018), and the escalation
-    // same-loop key itself. The fingerprint is a "same-symptom" join key, not
-    // a dedupe key — stable request features only.
+    // Fingerprint payload ends here: stable request features only. Fields derived from the LIVE session (continuation,
+    // next action, helper, command) would change it on every emission and break the joins keyed on it.
   };
 }
 

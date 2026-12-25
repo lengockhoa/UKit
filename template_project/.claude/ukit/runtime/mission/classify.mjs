@@ -387,6 +387,7 @@ export async function reclassifyPrompt(input = {}) {
 }
 
 const CONTINUES_EARLIER_WORK = /^(?:please |hay |ok(?:ay)? |vay )*(?:continue|resume|carry on|keep going|go on|pick up|finish the (?:rest|remaining)|tiep tuc|lam tiep|lam not|chay tiep)(?![a-z0-9])/;
+export const continuesEarlierWork = (text) => CONTINUES_EARLIER_WORK.test(foldIntent(String(text || '')).trim());
 
 /**
  * Two sessions may share one project mission. Requirements another session's owner prompt asked for are that session's
@@ -397,7 +398,7 @@ const CONTINUES_EARLIER_WORK = /^(?:please |hay |ok(?:ay)? |vay )*(?:continue|re
 export function otherSessionReqs({ prompts, reqs, sid }) {
   const keyOf = (p) => String(p.sessionKey ?? '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
   const ownPrompts = prompts.filter((p) => keyOf(p) === sid);
-  if (!ownPrompts.length || ownPrompts.some((p) => CONTINUES_EARLIER_WORK.test(foldIntent(String(p.text || '')).trim()))) return { foreign: new Set(), ownPrompts };
+  if (!ownPrompts.length || ownPrompts.some((p) => continuesEarlierWork(p.text))) return { foreign: new Set(), ownPrompts };
   const own = new Set(ownPrompts.map((p) => p.promptId));
   const askedBy = (r) => [r.promptId, ...(r.revisions || []).map((v) => v.promptId)].filter(Boolean);
   // A repeated request that was kept once, under the prompt that came first, is this session's work too; one that got a requirement of its own is not.

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { evaluateFileGuard } from '../../template_project/.claude/hooks/protect-files.mjs';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const HOOK = path.join(PROJECT_ROOT, 'tests', 'helpers', 'hook-cli', 'protect-files.mjs');
@@ -119,5 +120,17 @@ describe('protect-files.sh — truncated payload salvage (TASK-003)', () => {
     expect(result.status).toBe(0);
     expect(decision(result)?.hookSpecificOutput?.permissionDecision).toBe('deny');
     expect(result.stderr).toMatch(/BLOCKED/);
+  });
+
+  // Seen in a live session: a heredoc into the project's own bin/ was refused as if it were /bin/.
+  it('a relative path is judged where it really lies: project bin/, etc/ and Library/ are ordinary, the system ones stay refused', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-relguard-'));
+    const rule = (command, cwd = root) => evaluateFileGuard({ tool_name: 'Bash', tool_input: { command }, cwd }, { projectRoot: root })?.ruleId ?? 'allowed';
+    try {
+      for (const c of ["cat > bin/count.js <<'E'\nx\nE", 'echo x > bin/$f.js', 'rm Library/a.md', 'mv etc/a usr/b', "sed -i 's/a/b/' bin/a.js"]) expect(rule(c), c).toBe('allowed');
+      for (const c of ['echo x > /bin/a', 'echo x > /etc/hosts', 'cd / && echo x > etc/hosts', 'cd /; rm "bin/$x"', 'echo x > C:\\\\Windows\\\\a']) expect(rule(c), c).toBe('FG-SYSTEM-PATH');
+      if (process.platform !== 'win32') for (const c of ['echo x > etc/hosts', 'echo x > bin/$f']) expect(rule(c, '/'), c).toBe('FG-SYSTEM-PATH');
+      expect([rule('echo x > bin/.env'), rule('echo x > config/id_rsa'), rule('echo x > bin/../.git/config')]).toEqual(['FG-CRED-ENV', 'FG-CRED-KEY', 'FG-GIT-INTERNAL']);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 });

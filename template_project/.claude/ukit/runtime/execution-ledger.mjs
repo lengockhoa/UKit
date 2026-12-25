@@ -1141,14 +1141,11 @@ function maskedVerificationStage(command, depth = 0, options = {}) {
   return sawRunner ? null : text;
 }
 
-// Field telemetry #3 (2026-11-20): `runner > log 2>&1; echo "exit=$?"` and zsh
-// `runner | tail; echo "exit=${pipestatus[1]}"` were the top "unproven" storms. A status echoed
-// IMMEDIATELY after the runner IS the runner's status — the same proof OpenHands (PS1 `"exit_code": "$?"`)
-// and SWE-ReX (`echo $?` after each command) rely on. Accepted only when: the echo is the LAST unit, holds
-// exactly one status reference and no other expansion, the reference points at the single runner (bash
-// PIPESTATUS is 0-based, zsh pipestatus 1-based; `$?` only after a non-pipeline runner), the command before
-// the echo is itself unmasked, and the LAST stdout line is exactly the echo literal with a number. Anything
-// else returns null and the caller keeps the fail-closed "unproven" verdict.
+// `runner > log 2>&1; echo "exit=$?"` and zsh `runner | tail; echo "exit=${pipestatus[1]}"`: a status echoed
+// IMMEDIATELY after the runner IS its status. Accepted only when: the echo is the LAST unit, holds exactly one status
+// reference and no other expansion, the reference points at the single runner (bash PIPESTATUS 0-based, zsh pipestatus
+// 1-based; `$?` only after a non-pipeline runner), the command before the echo is itself unmasked, and the LAST stdout
+// line is exactly the echo literal with a number. Anything else returns null: "unproven" (fail closed).
 const STATUS_ECHO_RE = /^echo\s+(?:"([^"$`\\]*)(\$\?|\$\{\?\}|\$\{PIPESTATUS\[(\d)\]\}|\$\{pipestatus\[(\d)\]\})([^"$`\\]*)"|([^\s"'$`\\;|&<>()]*)(\$\?|\$\{\?\}|\$\{PIPESTATUS\[(\d)\]\}|\$\{pipestatus\[(\d)\]\})([^\s"'$`\\;|&<>()]*))$/;
 function bashStdoutText(response) {
   if (typeof response === 'string') return response;
@@ -1451,16 +1448,10 @@ async function ingestHostBackgroundCompletions(projectRoot, payload) {
   return ingested;
 }
 
-// Field telemetry (3.4.81 audit): ~60% of unproven-verification gate blocks were a runner piped into
-// tail/grep/tee, another ~15% a "; echo exit=$?" consumer — and sessions then repeated the same masked
-// shape, because the notice named the gap but not a command that closes it. Derive ONE concrete rerun and
-// offer it only when this same classifier proves it unmasked; otherwise return null and the caller keeps
-// the generic wording. Guidance only: nothing here changes what counts as proof.
-// Label for a verification command inside a gate message. A fixed 80-char prefix cut real commands in front of
-// the runner (`cd <root> && PYTHONPATH=. venv/bin/python3.12 -` — the `-m pytest … | grep … | tail` was gone),
-// so the message named a command the agent never ran and hid the pipe that made it unproven. Keep the whole
-// command when it is short; otherwise keep both ends, because the masking wrapper (`| tail`, `; echo $?`) is
-// at the end. Single line, backticks neutralised so the label cannot break out of its code span.
+// Derive ONE concrete rerun for a masked runner (tail/grep/tee, "; echo exit=$?") and offer it only when this same
+// classifier proves it unmasked; otherwise null and the caller keeps the generic wording. Guidance, never proof.
+// Label of a verification command in a gate message: whole when short, otherwise both ends, since the masking
+// wrapper sits at the end. Single line, backticks neutralised so the label cannot break out of its code span.
 export function verificationCommandLabel(command, max = 240) {
   const text = String(command || '').replace(/\s+/g, ' ').trim().replace(/`/g, "'");
   if (text.length <= max) return text;
@@ -2538,17 +2529,10 @@ async function mergeContinuationSidecar(ledger, target) {
   };
 }
 
-// Best-effort counter tick for a continuation/notified event the journal rejected.
-// Reads the merged ledger view (main file + existing sidecar) so consecutive ticks
-// accumulate even while the main lock stays busy. Returns { ok } — a sidecar write
-// failure means the tick is genuinely lost and the caller reports the rejection.
-// W3-LED1: the RMW runs under a sidecar-local lock — two racing continuations
-// must both tick, not clobber each other's read-merge-write. The main ledger
-// lock stays unavailable here (that is why this path runs), so the sidecar
-// lock is the ONLY lock taken: lock order sidecar-alone can never deadlock
-// with the main→journal order. A busy sidecar lock fails closed — the tick is
-// reported rejected rather than written unlocked over a holder's mid-flight
-// merge — and the caller reports the rejection.
+// Best-effort counter tick for a continuation/notified event the journal rejected. Reads the merged ledger view (main
+// file + sidecar) so consecutive ticks accumulate while the main lock is busy. The RMW runs under the sidecar lock,
+// the only lock taken here, so it cannot deadlock with main→journal. A busy lock or failed write → { ok: false } and
+// the caller reports the rejection; never an unlocked write.
 async function bumpContinuationSidecar(target, event, { signal, deadlineMs } = {}) {
   const sidecarPath = continuationSidecarPathFor(target);
   const outcome = await withAsyncLock(
@@ -5305,16 +5289,9 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     }
     return { continue: false, notify: false, complete: false, gateRelease: 'no-routable-contract', missingEvidence: [] };
   }
-  // An informational turn carries no completion contract of its own. Two paths land here:
-  // a fully-routed informational prompt (routeSummary.executionMode === 'informational',
-  // contract null) and a no-route side-question that CARRIES the previous prompt's
-  // routeSummary + contract forward — skill-router marks exactly this case via
-  // routingContext.executionMode === 'informational' (skill-router.sh no-route branch).
-  // Enforcing the carried write+verify debt against a question turn is a guaranteed
-  // self-block: the prompt re-key empties the effective ledger (sameRequest below), so a
-  // mid-session status question like "còn task nào dang dở không" can never produce the
-  // evidence the old contract demands. Release silently — the carried routeSummary stays
-  // on disk, so the previous contract still survives until a real route replaces it.
+  // An informational turn (routeSummary/routingContext.executionMode === 'informational') has no completion contract of
+  // its own, also when it carries the previous prompt's contract forward: a question can never produce the evidence
+  // that contract demands. Release silently; the carried routeSummary stays on disk until a real route replaces it.
   if (
     !routeSummary.executionContract?.taskKind && (mode === 'informational'
     || state?.routingContext?.executionMode === 'informational')

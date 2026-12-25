@@ -785,7 +785,8 @@
     "r782": "test:tests/trace/b49/slice-references.test.js#[slice-003] every work item a workstream names",
     "r783": "test:tests/trace/b49/slice-references.test.js#[slice-004] every acceptance case a workstream names",
     "r784": "test:tests/trace/b49/slice-references.test.js#[slice-024] each workstream resolves to its accepted text",
-    "r785": "test:tests/mission/w106AcceptedScope.test.js#every accepted requirement points to the master prompt"
+    "r785": "test:tests/mission/w106AcceptedScope.test.js#every accepted requirement points to the master prompt",
+    "r786": "test:tests/trace/b49/first-corrections.test.js#V5-12:028 V5-12:037 the repeated batches: the old code fail"
   },
   "requirements": [
     {"id":"001","textSha":"17739bda0cc7358e","status":"done","evidence":["r656","r657","r282"],"gap":""},
@@ -815,7 +816,7 @@
     {"id":"025","textSha":"b198ff39da9ef6a6","status":"done","evidence":["r282","r312","r313"],"gap":""},
     {"id":"026","textSha":"ec60e23bc10f46e6","status":"done","evidence":["r282","r288","r284"],"gap":""},
     {"id":"027","textSha":"6ae8f996b8cd2fcb","status":"done","evidence":["r282","r287","r284"],"gap":""},
-    {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r577","r13","r321"],"gap":""},
+    {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r577","r13","r321","r786"],"gap":""},
     {"id":"029","textSha":"23719e0a8250ad7d","status":"done","evidence":["r578","r13","r321"],"gap":""},
     {"id":"030","textSha":"bca766c709743f1d","status":"done","evidence":["r282","r313","r324","r325","r321"],"gap":""},
     {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"done","evidence":["r654","r655","r13","r327","r326"],"gap":""},
@@ -824,7 +825,7 @@
     {"id":"034","textSha":"8a33d9ed64867170","status":"done","evidence":["r579","r13"],"gap":""},
     {"id":"035","textSha":"ac555530df205e35","status":"done","evidence":["r658","r657","r282","r284"],"gap":""},
     {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r282","r319","r320","r321"],"gap":""},
-    {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r282","r322","r323","r321"],"gap":""},
+    {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r282","r322","r323","r321","r786"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r282","r318","r313","r771"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r282","r292","r291"],"gap":""},
     {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r15"],"gap":""},

@@ -115,5 +115,30 @@
       "count": 130,
       "what": "Goal 22 rows, proven by commits, results record and registry consumer runs"
     }
+  },
+  "perRow": {
+    "at": "2026-12-26",
+    "question": "Does a cited test cover the sentence of each done row, row by row?",
+    "doneRows": 11677,
+    "readAgainstTheSentence": {
+      "count": 9986,
+      "how": {
+        "strict reading in the b48 and b49 batches": 7964,
+        "independent audits of batches 21 to 34": 1297,
+        "accepted in docs/release/evidence/v5-b35-b47-reaudit.json": 721,
+        "closed later, one by one": 4
+      }
+    },
+    "readByTitle": {
+      "count": 1691,
+      "how": "sentence of the row beside the titles of its cited tests; the 56 rows left in doubt had their test bodies opened"
+    },
+    "result": "every row kept; 317 rows gained a direct reference to a test that proves them, some of them new tests in tests/trace/b49",
+    "foundOnTheWay": [
+      "a STOP was released by new work ordered in another session",
+      "a request only to check, compare or research was treated as a code change",
+      "the file guard refused relative paths that look like system folders"
+    ],
+    "limit": "For the 1691 rows read by title, the body was opened only where the title left a doubt. This last reading was done by one reviewer; Sol reviewed the evidence summary, not each row."
   }
 }

@@ -187,7 +187,7 @@ export function chooseFramework(root, explicit) {
   if (explicit) return { framework: explicit };
   const found = detectFrameworks(root);
   if (found.length === 1) return { framework: found[0] };
-  if (!found.length) return { error: `no supported test framework detected (${Object.keys(ADAPTERS).join(', ')}); pass --framework or see the adapter contract in .claude/skills/testing-quality/memory-safe-tests.md` };
+  if (!found.length) return { error: `no supported test framework detected (${Object.keys(ADAPTERS).join(', ')}); for node:test and other runners use the project's own test command, or pass --framework (adapter contract: .claude/skills/testing-quality/memory-safe-tests.md)` };
   return { error: `several test frameworks detected (${found.join(', ')}); pass --framework <name> and run once per framework` };
 }
 

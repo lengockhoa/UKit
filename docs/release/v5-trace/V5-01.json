@@ -677,7 +677,9 @@
     "r663": "test:tests/trace/b49/slice-references.test.js#[slice-003] every work item a workstream names",
     "r664": "test:tests/trace/b49/slice-references.test.js#[slice-004] every acceptance case a workstream names",
     "r665": "test:tests/trace/b49/slice-references.test.js#[slice-024] each workstream resolves to its accepted text",
-    "r666": "test:tests/mission/w106AcceptedScope.test.js#every accepted requirement points to the master prompt"
+    "r666": "test:tests/mission/w106AcceptedScope.test.js#every accepted requirement points to the master prompt",
+    "r667": "test:tests/trace/b49/first-corrections.test.js#V5-01:028 V5-01:037 the dropped instruction: the old code f",
+    "r668": "test:tests/trace/b49/measured-fast-path.test.js#V5-01:018 a second resume answers from the saved task state: quicker in every round of both versions, with the same admitted task"
   },
   "requirements": [
     {"id":"001","textSha":"55c5d8b5d8842734","status":"done","evidence":["r534","r1","r2","r386","r381"],"gap":""},
@@ -697,7 +699,7 @@
     {"id":"015","textSha":"f21196c31e911ad6","status":"done","evidence":["r606","r605","r10","r11","r304","r311","r310"],"gap":""},
     {"id":"016","textSha":"4b5e82fcf3866930","status":"done","evidence":["r12"],"gap":""},
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r13","r14","r306","r304"],"gap":""},
-    {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r4","r312","r374","r369"],"gap":""},
+    {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r4","r312","r374","r369","r668"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r4","r312","r319","r320"],"gap":""},
     {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r580","r581","r582","r4","r312","r320"],"gap":""},
     {"id":"021","textSha":"c71a83407900ea82","status":"done","evidence":["r560","r561","r562","r15","r16"],"gap":""},
@@ -707,7 +709,7 @@
     {"id":"025","textSha":"b198ff39da9ef6a6","status":"done","evidence":["r4","r312","r360","r361"],"gap":""},
     {"id":"026","textSha":"ec60e23bc10f46e6","status":"done","evidence":["r4","r312","r318","r314"],"gap":""},
     {"id":"027","textSha":"6ae8f996b8cd2fcb","status":"done","evidence":["r4","r312","r317","r314"],"gap":""},
-    {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r4","r312","r375","r369"],"gap":""},
+    {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r4","r312","r375","r369","r667"],"gap":""},
     {"id":"029","textSha":"23719e0a8250ad7d","status":"done","evidence":["r4","r312","r372","r373","r369"],"gap":""},
     {"id":"030","textSha":"bca766c709743f1d","status":"done","evidence":["r4","r312","r361","r376","r377","r369"],"gap":""},
     {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"done","evidence":["r4","r312","r380","r379"],"gap":""},
@@ -716,7 +718,7 @@
     {"id":"034","textSha":"8a33d9ed64867170","status":"done","evidence":["r537","r538","r4","r312"],"gap":""},
     {"id":"035","textSha":"ac555530df205e35","status":"done","evidence":["r523","r4","r312","r314"],"gap":""},
     {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r4","r312","r367","r368","r369"],"gap":""},
-    {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r4","r312","r370","r371","r369"],"gap":""},
+    {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r4","r312","r370","r371","r369","r667"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r4","r312","r366","r361","r655"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r4","r312","r321","r320"],"gap":""},
     {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r4","r312","r378","r379"],"gap":""},

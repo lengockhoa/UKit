@@ -73,7 +73,7 @@ import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, readScopeRef, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts, readPromptText } from './journal.mjs';
 import { bannedEffect, buttonAnswers, commandEffects, EFFECTS, standingEffectBans } from './effect-ban.mjs';
-import { classifyKind } from './classify.mjs';
+import { classifyKind, continuesEarlierWork } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
 import { ROLES, selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
@@ -423,6 +423,15 @@ export function keepsOwnerStop(text) {
   const k = classifyKind(text);
   return k === 'question' || k === 'prohibition';
 }
+const sessionOf = (p) => String(p?.sessionKey ?? '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
+// Sessions share the project's mission. New work ordered in another session is that session's own: it does not wake the
+// session the owner stopped. An order given here, or "continue" given anywhere, does.
+const wakes = (p, key) => !keepsOwnerStop(p.text) && (!p.sessionKey || sessionOf(p) === key || continuesEarlierWork(p.text));
+function stoppedHere(prompts, key) {
+  const users = prompts.filter((p) => p.origin === 'user');
+  const stop = users.findLastIndex((p) => p.ownerStop && sessionOf(p) === key);
+  return stop >= 0 && !users.slice(stop + 1).some((p) => wakes(p, key));
+}
 // Journal view for the PreToolUse gate: does this session (or its parent) hold a standing STOP? Sync, fail-open.
 export function missionOwnerStopFor(projectRoot, sessionIds = []) {
   try {
@@ -431,19 +440,20 @@ export function missionOwnerStopFor(projectRoot, sessionIds = []) {
       if (typeof raw !== 'string' || !raw.trim()) continue;
       const key = raw.trim().replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
       const mid = active?.sessions?.[key]?.missionId;
-      if (mid && lastOwnerStop(projectRoot, mid)) return true;
+      if (mid && (lastOwnerStop(projectRoot, mid) || stoppedHere(listPrompts(projectRoot, mid), key))) return true;
     }
   } catch { /* fail-open */ }
   return false;
 }
 // True only when this session's journal holds the STOP and, after both it and `ts`, an owner order that lifts it.
 export function ownerResumedAfter(projectRoot, sessionId, ts) {
-  const mid = readActive(projectRoot)?.sessions?.[String(sessionId).replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80)]?.missionId;
+  const key = sessionOf({ sessionKey: sessionId });
+  const mid = readActive(projectRoot)?.sessions?.[key]?.missionId;
   const at = +new Date(ts);
   if (!mid || !Number.isFinite(at)) return false;
   const users = listPrompts(projectRoot, mid).filter((p) => p.origin === 'user');
   const stop = users.findLastIndex((p) => p.ownerStop);
-  return stop >= 0 && users.slice(stop + 1).some((p) => +new Date(p.ts) > at && !keepsOwnerStop(p.text));
+  return stop >= 0 && users.slice(stop + 1).some((p) => +new Date(p.ts) > at && wakes(p, key));
 }
 // The standing STOP with the session and engine it was given in (a refusal in another session names its owner).
 export function standingStopOf(projectRoot, missionId) {

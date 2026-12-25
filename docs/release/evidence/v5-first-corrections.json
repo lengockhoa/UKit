@@ -1,0 +1,613 @@
+{
+ "kind": "ukit-v5-first-correction-replay",
+ "node": "v22.22.1",
+ "platform": "darwin",
+ "items": {
+  "V5-01": {
+   "commit": "f981a333f050b51878890919c708777cd77ade58",
+   "parent": "f3f948559f25b36227df08695b5611d38a60bf9d",
+   "subject": "fix(mission): preserve multi-clause and imperative instructions",
+   "test": "tests/mission/w51MasterIntake.test.js",
+   "product": [
+    {
+     "file": "template_project/.claude/ukit/runtime/mission/classify.mjs",
+     "lines": 2
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 1672,
+    "passed": 14,
+    "failed": [
+     {
+      "title": "keeps imperative Defer or Postpone instructions as requirements while explicit deferrals stay deferred",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 1671,
+    "passed": 15,
+    "failed": []
+   }
+  },
+  "V5-03": {
+   "commit": "dcffd90fc277be1a0d4013259e696df5a06db3a9",
+   "parent": "ec3ae2d77ee9fbd3f2482895509a4ab2f537a3fe",
+   "subject": "fix(decision): an answer bound to a replaced controller is asked again instead of refused forever",
+   "test": "tests/decision/acceptControllerFence.test.js",
+   "product": [
+    {
+     "file": "template_project/.claude/ukit/index/decision-accept-route.mjs",
+     "lines": 9
+    },
+    {
+     "file": "template_project/.claude/ukit/runtime/skill-router-core.mjs",
+     "lines": 2
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 627,
+    "passed": 7,
+    "failed": [
+     {
+      "title": "a refused answer is asked again: it stops counting as answered, and the new controller answer applies",
+      "message": "AssertionError: expected true to be false // Object.is equality"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 618,
+    "passed": 8,
+    "failed": []
+   }
+  },
+  "V5-04": {
+   "commit": "35646145ccc44cc199fdae10cce7aed6a6e52557",
+   "parent": "ef50db884dfdc863fbd9e3e63c8baaf827ee0bd0",
+   "subject": "fix(mission): omp batch notification falls back to indexed ids when the bare id belongs to another session; S34 404 maps the foreign-dispatch check",
+   "test": "tests/mission/dispatchCap.test.js",
+   "product": [
+    {
+     "file": "scripts/e2e/v5-stop-installed.mjs",
+     "lines": 2
+    },
+    {
+     "file": "template_project/.claude/ukit/runtime/mission/hooks.mjs",
+     "lines": 2
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 3751,
+    "passed": 19,
+    "failed": [
+     {
+      "title": "a background batch is freed even when another session holds a dispatch with the same bare id",
+      "message": "AssertionError: expected [] to deeply equal [ 'b9:0', 'b9:1' ]"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 4566,
+    "passed": 20,
+    "failed": []
+   }
+  },
+  "V5-05": {
+   "commit": "233abb964af59db4a5efd02e9b8c369c87552c08",
+   "parent": "21d71ef4c0d8a025e971d4377bac4f022609e270",
+   "subject": "fix(tier-lane): classify omp @role preset notation; w85 seven-preset adapter and dispatch proofs",
+   "test": "tests/mission/w85PresetAdapters.test.js",
+   "product": [
+    {
+     "file": "template_project/.claude/ukit/index/tier-lane.mjs",
+     "lines": 3
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 936,
+    "passed": 5,
+    "failed": [
+     {
+      "title": "each preset Claude model and its omp role classify to the same tier through the real classifier",
+      "message": "AssertionError: expected null to be 'code' // Object.is equality"
+     },
+     {
+      "title": "every preset the tier lane names in its instructions exists in both adapters at that tier",
+      "message": "AssertionError: expected null to be 'lite' // Object.is equality"
+     },
+     {
+      "title": "the omp role prefix is only notation: @slow, @default and @smol map to the configured ompRole tiers",
+      "message": "AssertionError: expected [ null, null, null ] to deeply equal [ 'lite', 'code', 'smart' ]"
+     },
+     {
+      "title": "an omp batch assignment that asks for @smol on an ambiguous task is recorded as a lite request and gets the lane advisory",
+      "message": "AssertionError: expected { goalId: 'G-228e2406e7', …(14) } to match object { tier: 'smart', …(2) }"
+     },
+     {
+      "title": "the same omp assignment on @slow is recorded as a smart request and gets no lane advisory",
+      "message": "AssertionError: expected { goalId: 'G-019af6d90a', …(14) } to match object { tier: 'smart', …(2) }"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 932,
+    "passed": 10,
+    "failed": []
+   }
+  },
+  "V5-06": {
+   "commit": "e8cde877d2e5006fde0baf82132560ab901d73f3",
+   "parent": "5695a7a423fcc22727ec1b64085855055c349ed5",
+   "subject": "fix(route): key the Codex route caches on project/user playbook tiers so an added, edited or removed playbook is never served stale (V5-06)",
+   "test": "tests/index/w83PlaybookGuidance.test.js",
+   "product": [
+    {
+     "file": "template_project/.claude/ukit/index/route-task.mjs",
+     "lines": 25
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 3939,
+    "passed": 15,
+    "failed": [
+     {
+      "title": "a project playbook added after an identical cached route is delivered on the next run, and removing it restores the builtin",
+      "message": "AssertionError: expected 'You own this bug. Reproduce, root-cau…' to be '1. PROJECT-STEP reproduce in staging\\…' // Object.is equality"
+     },
+     {
+      "title": "a user-tier playbook installed in HOME between decision and the next run changes the delivered guidance",
+      "message": "AssertionError: expected 'You own this bug. Reproduce, root-cau…' to be '1. USER-STEP' // Object.is equality"
+     },
+     {
+      "title": "the per-session route state records which tier file supplied the guidance: builtin first, then the project override",
+      "message": "AssertionError: expected '/Volumes/KHOA_EXTENAL/ukit-release-tm…' to be '/Volumes/KHOA_EXTENAL/ukit-release-tm…' // Object.is equality"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 4220,
+    "passed": 18,
+    "failed": []
+   }
+  },
+  "V5-07": {
+   "commit": "0c43ed5d0dacbf140f0ec995c2a3a6344199f0f0",
+   "parent": "9642990283469cfbc9dff98712153ce22284766b",
+   "subject": "fix(sol): unidentified host is not assumed to be Claude Code in adapter capabilities",
+   "test": "tests/hooks/w134SolRecoveryStatus.test.js",
+   "product": [
+    {
+     "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+     "lines": 11
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 2306,
+    "passed": 6,
+    "failed": [
+     {
+      "title": "an unidentified host is not assumed to be Claude Code: plan/final review is reported undetermined",
+      "message": "AssertionError: expected { engine: 'claude', …(4) } to match object { engine: null, …(3) }"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 2893,
+    "passed": 7,
+    "failed": []
+   }
+  },
+  "V5-08": {
+   "commit": "2c8ed293306717947f09c9ee6c3ad2c8dabfa2e5",
+   "parent": "569dd3822b784bcc632e3a23f7e7fad3090a4c01",
+   "subject": "fix(mission): a job end delivered to a resumed session settles the job its previous session launched; V5-08 host job recovery tests",
+   "test": "tests/mission/w83HostJobRecovery.test.js",
+   "product": [
+    {
+     "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+     "lines": 18
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 2549,
+    "passed": 7,
+    "failed": [
+     {
+      "title": "the job launched by the previous session is ended by the notification the resumed session receives",
+      "message": "AssertionError: expected { goalId: 'G-1cd9fde888', …(8) } to match object { taskId: 'bq1', status: 'completed' }"
+     },
+     {
+      "title": "the cross-session end is attributed to the launching session and goal, and names the session that delivered it",
+      "message": "AssertionError: expected [] to have a length of 1 but got +0"
+     },
+     {
+      "title": "the resumed session restore shows the open job before the end and no open job after it",
+      "message": "AssertionError: expected '[mission M-my3jadfke173] context unch…' to contain '0 open job(s)'"
+     },
+     {
+      "title": "a replayed end from either session after the cross-session end is a duplicate and adds no event",
+      "message": "AssertionError: expected { ok: true, skipped: 'unknown-job' } to deeply equal { ok: true, duplicate: true }"
+     },
+     {
+      "title": "an owner STOP recorded by the launching session still turns a cross-session end into cancelled with the reported result",
+      "message": "TypeError: Cannot read properties of undefined (reading 'data')"
+     },
+     {
+      "title": "the omp terminal notice delivered to a new session ends the job the old session launched",
+      "message": "AssertionError: expected 'running' to be 'success' // Object.is equality"
+     },
+     {
+      "title": "the Codex CLI job end from a new session reports the real status and settles the old session job",
+      "message": "AssertionError: expected '[UKit] mission: job cx1 not open (unk…' to contain 'job cx1 killed.'"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 3447,
+    "passed": 14,
+    "failed": []
+   }
+  },
+  "V5-09": {
+   "commit": "01a0f7c5273bd4ebd96c6abeb6ceeab9e691f162",
+   "parent": "43559351e77128257390441bb08ac6db05e44561",
+   "subject": "fix(mission): an owner STOP names a running job whose identity cannot be checked; the packed STOP tests follow the mission-wide STOP",
+   "test": "tests/trace/b48/l5-stop-unknown-job.test.js",
+   "product": [
+    {
+     "file": "src/cli/commands/mission.js",
+     "lines": 2
+    },
+    {
+     "file": "template_project/.claude/ukit/runtime/mission/goal.mjs",
+     "lines": 4
+    },
+    {
+     "file": "template_project/.claude/ukit/runtime/mission/restore.mjs",
+     "lines": 9
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 1058,
+    "passed": 0,
+    "failed": [
+     {
+      "title": "V5-13:387 V5-16:425 restore names the job and its pid as possibly running, never as alive or ended",
+      "message": "AssertionError: expected '[mission M-my3jlmdif2e0] objective ?:…' to contain 'MAY STILL RUN after owner STOP: job o…'"
+     },
+     {
+      "title": "V5-13:387 V5-16:425 `ukit mission job reconcile` says it too and leaves the job open",
+      "message": "AssertionError: expected '[UKit] mission: job old running pid=4…' to match /job old running pid=43777 liveness=un…/"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 1113,
+    "passed": 2,
+    "failed": []
+   }
+  },
+  "V5-10": {
+   "commit": "ca04ab69828e731bbb16254ed970f72ae65a08e1",
+   "parent": "28c2a0a9bc9325e69355f65338a9648b21a0f10a",
+   "subject": "fix(mission): owner report cannot hide open ledger items behind a nothing-left sentence; V5-09/V5-10 Vietnamese report proofs (w86)",
+   "test": "tests/mission/w86OwnerReportVi.test.js",
+   "product": [
+    {
+     "file": "template_project/.claude/ukit/runtime/mission/language.mjs",
+     "lines": 4
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 1748,
+    "passed": 9,
+    "failed": [
+     {
+      "title": "a standing STOP is reported in Vietnamese as open work: hiding it fails, naming it under Cần làm thêm passes",
+      "message": "AssertionError: expected +0 to be 1 // Object.is equality"
+     },
+     {
+      "title": "a late worker result after STOP stays out of the satisfied count the report may claim",
+      "message": "AssertionError: expected [] to include 'open-items-hidden'"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 1904,
+    "passed": 11,
+    "failed": []
+   }
+  },
+  "V5-12": {
+   "commit": "a7533fa188324438aff60d497bdc8e491fe29c1d",
+   "parent": "e544d8e6534da81c8dc69bd12a9cd4e9a7a4cba2",
+   "subject": "fix(tests): a run of named files no longer reruns all of them in every batch",
+   "test": "tests/trace/b48/l4-suite-listing.test.js",
+   "product": [
+    {
+     "file": "template_project/.claude/ukit/index/test-batches-adapters.mjs",
+     "lines": 10
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 6301,
+    "passed": 5,
+    "failed": [
+     {
+      "title": "files named after -- are split over the batches, and no batch runs the files of another one",
+      "message": "AssertionError: expected [ [ 'tests/a.test.js', …(2) ], …(1) ] to deeply equal [ [ 'tests/a.test.js' ], …(1) ]"
+     },
+     {
+      "title": "each runner gets its own files and the options of the owner, with the value of a bare option",
+      "message": "AssertionError: vitest: expected [ …(13) ] to not include 'tests/b.py'"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 6124,
+    "passed": 7,
+    "failed": []
+   }
+  },
+  "V5-14": {
+   "commit": "9f24d9998be81b2f8db5d4b90a408b253efc3eb8",
+   "parent": "c02c6c902cad5127eece1b9a6e0a0b2c52963535",
+   "subject": "fix(b23/E): handback gate blocks needless permission questions",
+   "test": "tests/trace/b23/e-owner-asks-essentials.test.js",
+   "product": [
+    {
+     "file": "template_project/.claude/ukit/runtime/stop-handback.mjs",
+     "lines": 3
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 302,
+    "passed": 1,
+    "failed": [
+     {
+      "title": "[V5-09:012] needless permission questions about doable work (English and Vietnamese) are blocked with the handback reason",
+      "message": "AssertionError: The fix is in and tests pass. Do you want me to proceed with adding the changelog entry?: expected undefined to be 'UKit stop gate: your final message ha…' // Object.is equality"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 299,
+    "passed": 2,
+    "failed": []
+   }
+  },
+  "V5-15": {
+   "commit": "13696c8afb1ed092a389971efc65bb97a300acd5",
+   "parent": "d490716d2720229cc325974031d89fe1bf4f80dc",
+   "subject": "fix(test-batches): a run over named files executes each file once, not once per batch (V5-13, V5-16)",
+   "test": "tests/trace/b48/l5-batch-scope.test.js",
+   "product": [
+    {
+     "file": "template_project/.claude/ukit/index/test-batches-adapters.mjs",
+     "lines": 14
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 6905,
+    "passed": 0,
+    "failed": [
+     {
+      "title": "named files, a folder and a name fragment each run once across several batches",
+      "message": "AssertionError: expected [ 'a#0', 'a#0', 'a#1', 'a#1', …(12) ] to deeply equal [ 'a#0', 'a#1', 'b#0', 'b#1', …(4) ]"
+     },
+     {
+      "title": "flags after the files still reach every batch, and a failing case still fails the run once",
+      "message": "AssertionError: expected [ 'PASS', …(1) ] to deeply equal [ 'PASS', …(1) ]"
+     },
+     {
+      "title": "pytest: the same rule in a real run",
+      "message": "AssertionError: expected [ 'a', 'a', 'b', 'b' ] to deeply equal [ 'a', 'b' ]"
+     },
+     {
+      "title": "only leading paths are left out: selectors inside a file, flags and flag values stay",
+      "message": "TypeError: __vite_ssr_import_5__.batchExtra is not a function"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 11201,
+    "passed": 4,
+    "failed": []
+   }
+  },
+  "V5-16": {
+   "commit": "5e6cef0bf0659e24b59d9991e559a549191ffdc5",
+   "parent": "c9a6a84a6213bf806cba7f005b40a6fb0a21fe37",
+   "subject": "fix(triage): never reuse a cached cargo recommendation — Cargo.lock/toolchain/manifests are outside the triage cache key, so a cached cargo command went stale (S35 audit)",
+   "test": "tests/index/s35TriageCacheCargo.test.js",
+   "product": [
+    {
+     "file": "template_project/.claude/ukit/index/triage.mjs",
+     "lines": 5
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 428,
+    "passed": 0,
+    "failed": [
+     {
+      "title": "a cached cargo triage recommendation follows a Cargo.lock change",
+      "message": "AssertionError: expected 'cargo test -p ledger-core parser' to contain '--locked'"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 424,
+    "passed": 1,
+    "failed": []
+   }
+  },
+  "V5-17": {
+   "commit": "b549f733986b5661173b96fde3b576248b80aa95",
+   "parent": "b0fffea19df98d5e443ad02264f1741149943ed8",
+   "subject": "fix(memory): expand no longer serves forgotten records; installed-consumer tests (V5-17)",
+   "test": "tests/memory/w123MemoryControl.test.js",
+   "product": [
+    {
+     "file": "src/core/memory/retrieval.js",
+     "lines": 4
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 1107,
+    "passed": 3,
+    "failed": [
+     {
+      "title": "a forgotten record leaves search, recall, explain diagnosis, the hook and the derived index",
+      "message": "AssertionError: expected '{\\n  \"id\": \"mem_848a84235b2b\",\\n  \"ty…' not to contain 'every quarter'"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 935,
+    "passed": 4,
+    "failed": []
+   }
+  },
+  "V5-18": {
+   "commit": "ecde979aeed4fbefa01b5be6c4b9106dfd8d8dc8",
+   "parent": "faef95122cc4dc9872389dced82e808cba063298",
+   "subject": "fix(index): rank explicitly named compound symbols",
+   "test": "tests/index/importBoostAnchor.test.js",
+   "product": [
+    {
+     "file": "scripts/bench/native-rust-trace.mjs",
+     "lines": 2
+    },
+    {
+     "file": "template_project/.claude/ukit/index/lib/index-core.mjs",
+     "lines": 24
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 405,
+    "passed": 2,
+    "failed": [
+     {
+      "title": "prefers the explicitly named compound identifier over shared tokens",
+      "message": "AssertionError: expected [ 'path_token:graph', …(3) ] to include 'symbol_named:JsonGraphStore'"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 457,
+    "passed": 3,
+    "failed": []
+   }
+  },
+  "V5-19": {
+   "commit": "65726fc2c79ab4b5343c7abd0d032753f835d645",
+   "parent": "77ca2673a8f098c9a382b698142b9701c448c072",
+   "subject": "test(b21-l6): V5-19 waits keep provider/worktree/resource/verification reasons (fix) and owner STOP trace",
+   "test": "tests/trace/b21/v5-19-waits-stop-trace.test.js",
+   "product": [
+    {
+     "file": "src/cli/commands/mission.js",
+     "lines": 4
+    },
+    {
+     "file": "template_project/.claude/ukit/runtime/mission/delay.mjs",
+     "lines": 5
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 618,
+    "passed": 1,
+    "failed": [
+     {
+      "title": "[V5-19:084] waits on a provider, worktree ownership, a resource or verification are each recorded under their own reason (not folded into \"other\"), and an unknown reason still falls back to \"other\"",
+      "message": "AssertionError: expected [ 'quota', 'approval', 'other' ] to include 'provider'"
+     },
+     {
+      "title": "[V5-19:084] the mission CLI records a worktree-ownership wait with its reason and an unended wait stays open (UNKNOWN), never inferred as finished",
+      "message": "AssertionError: expected [ [ 'wt1', 'other', false ], …(1) ] to deeply equal [ [ 'wt1', 'worktree', false ], …(1) ]"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 740,
+    "passed": 3,
+    "failed": []
+   }
+  },
+  "V5-20": {
+   "commit": "940838222794e9d9b5203b4c76d9b80e73894b9a",
+   "parent": "1b059963d1b52805280112e41e3d19be0d74bb05",
+   "subject": "fix(mission): English prompts take zero normalization calls on the CLI path (V5-20 fast path)",
+   "test": "tests/mission/w93EnglishFastPath.test.js",
+   "product": [
+    {
+     "file": "src/cli/commands/mission.js",
+     "lines": 7
+    }
+   ],
+   "before": {
+    "exitCode": 1,
+    "ms": 1290,
+    "passed": 6,
+    "failed": [
+     {
+      "title": "the normalize command refuses to store a translation of an english prompt so the journal original stays the only representation",
+      "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+     },
+     {
+      "title": "reserve on an english prompt from two sessions takes no reservation and leaves no intent file behind",
+      "message": "AssertionError: expected '[UKit] mission: reserved normalizatio…' to be '[UKit] mission: P-1 is English; no no…' // Object.is equality"
+     },
+     {
+      "title": "zero calls is read from the recorded state and a refused english store records no pass",
+      "message": "AssertionError: expected { …(2) } to deeply equal { …(2) }"
+     },
+     {
+      "title": "one mission with an english and a vietnamese prompt spends zero calls on english and exactly one on vietnamese",
+      "message": "AssertionError: expected +0 to be 1 // Object.is equality"
+     }
+    ]
+   },
+   "after": {
+    "exitCode": 0,
+    "ms": 1385,
+    "passed": 10,
+    "failed": []
+   }
+  }
+ },
+ "recordedAt": "2026-12-25T22:08:50.557Z"
+}

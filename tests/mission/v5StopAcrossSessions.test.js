@@ -62,6 +62,18 @@ describe('owner STOP across session changes (V5-09 161-167)', () => {
     expect(await denied(c, 'B')).toBe(false);
   });
 
+  it('new work ordered in another session does not wake the stopped one; "continue" there or an order here does', async () => {
+    for (const lift of [['B', 'tiếp tục'], ['A', 'sửa tiếp src/export.js']]) {
+      const c = await setup('A');
+      await say(c, 'A', WORK);
+      await say(c, 'A', 'stop');
+      await say(c, 'B', 'Add a sum function to src/math.js.');
+      expect([await denied(c, 'A'), await denied(c, 'B')]).toEqual([true, false]);
+      await say(c, ...lift);
+      expect(await denied(c, 'A'), lift.join()).toBe(false);
+    }
+  });
+
   it('an acknowledgement or a status question from another session is not an explicit resume', async () => {
     const c = await setup('A');
     await say(c, 'A', WORK);

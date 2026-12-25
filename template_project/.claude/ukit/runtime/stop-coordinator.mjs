@@ -34,8 +34,9 @@ import { selectTaskScope } from './handoff-task-scope.mjs';
 // Peer-message recogniser: ONE shared implementation (index/publication-intent.mjs). Loaded fail-open — a runtime
 // without that sibling degrades to "never a peer prompt" (old behaviour), it must not break the Stop hook import.
 let isPeerMessagePrompt = () => false;
+let declaredReadOnly = () => false;
 try {
-  ({ isPeerMessagePrompt } = await import('../index/publication-intent.mjs'));
+  ({ isPeerMessagePrompt, declaredReadOnly = declaredReadOnly } = await import('../index/publication-intent.mjs'));
 } catch { /* degrade: peer text then counts as user text, as before */ }
 // PreToolUse block-breaker cause matching for stop reconciliation — advisory and
 // fail-open: a missing/corrupt breaker module degrades to "no match" (a block then
@@ -1757,18 +1758,11 @@ export const GOAL_STATUSES = Object.freeze(['RUNNING', 'PAUSED', 'BLOCKED', 'COM
 // `blocked` is pending but not dispatchable; every other status is dispatchable work.
 const REVIEW_OBLIGATION_STATUSES = new Set(['pending_review', 'approved', 'approved_minor', 'approved_with_minor']);
 
-// A grounded cancellation (`cancelled_superseded`) is resolved ONLY by a STRICTLY LATER
-// `<ID>-R<n>` successor — a repair number strictly greater than its own (the root accepts
-// any R>=1) — that is itself delivered, or that is grounded-cancelled and resolved in turn
-// (chained recovery). A same-or-lower-numbered sibling delivers an EARLIER obligation, not
-// this one: `root cancelled_superseded → R1 done → R2 cancelled_superseded` leaves R2 open
-// even though R1 is done. A missing successor, a pending/review-owed successor (ready,
-// pending_review, approved*) and a bare `cancelled` successor all leave the obligation open.
-// `clsByKey`: Map<lower-cased id, classification> over the SAME task set. Each hop appends
-// `-R<n>`, so chains are finite; `seen` guards any loop. Recovery numbering is per root
-// (`TASK-xxx-R1`, `-R2`, …), so a successor of any `-R<n>` row is a sibling `<root>-R<m>`
-// row with m > n; suffixes compare numerically (BigInt, like the claim runtime), so R2 does
-// not resolve R10. The root is the id with its trailing `-R<n>` stripped.
+// A grounded cancellation (`cancelled_superseded`) is resolved ONLY by a STRICTLY LATER `<ID>-R<n>` successor that is
+// itself delivered, or grounded-cancelled and resolved in turn. A same-or-lower-numbered sibling, a missing or pending
+// successor and a bare `cancelled` one leave the obligation open. `clsByKey`: Map<lower-cased id, classification> over
+// the SAME task set; `seen` guards loops. Numbering is per root (id without its trailing `-R<n>`); suffixes compare
+// numerically (BigInt), so R2 does not resolve R10.
 function groundedCancellationResolved(id, graph, seen = new Set()) {
   const key = goalTaskId(id);
   if (seen.has(key)) return false;
@@ -3297,7 +3291,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     }
 
     // R8-3: a read-only turn (completion gate released a no-mutation stop, or the latest user prompt is a
-    // question) asked for an answer, not a change: advise, never block or count against the loop-breaker.
+    // question or only asks for a report) asked for an answer, not a change: advise, never block or count against the loop-breaker.
     const readOnlyRelease = typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease);
     let questionTurn = false;
     let foreign = new Set();
@@ -3308,7 +3302,8 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
       foreign = scope.foreign;
       const lastUser = (scope.ownPrompts.length ? scope.ownPrompts : prompts).slice(-1)[0];
       if (lastUser?.text) {
-        questionTurn = cm.classifyPrompt({ text: lastUser.text, requirements: [] })?.relation?.type === 'question';
+        questionTurn = cm.classifyPrompt({ text: lastUser.text, requirements: [] })?.relation?.type === 'question'
+          || declaredReadOnly(lastUser.text) === true; // "research only", "run the tests and tell me": the reply is the work
       }
     } catch { /* classification is advisory */ }
     if (readOnlyRelease || questionTurn) {

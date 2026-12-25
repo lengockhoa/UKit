@@ -423,7 +423,8 @@
     "r409": "test:tests/trace/b48/l5-authority.test.js#V5-16:469 an exact action/version/candidate/channel match",
     "r410": "test:tests/trace/b48/l5-authority.test.js#V5-16:470 preparation and verification finish while",
     "r411": "test:tests/trace/b49/slice-references.test.js#[slice-003] every work item a workstream names",
-    "r412": "test:tests/trace/b49/slice-references.test.js#[slice-004] every acceptance case a workstream names"
+    "r412": "test:tests/trace/b49/slice-references.test.js#[slice-004] every acceptance case a workstream names",
+    "r413": "test:tests/trace/b49/first-corrections.test.js#V5-20:028 V5-20:037 the needless call: the old code fails t"
   },
   "requirements": [
     {"id":"001","textSha":"a3e7c593e41acc76","status":"done","evidence":["r346","r349","r347","r348","r1","r250"],"gap":""},
@@ -453,7 +454,7 @@
     {"id":"025","textSha":"b198ff39da9ef6a6","status":"done","evidence":["r312","r1","r286"],"gap":""},
     {"id":"026","textSha":"ec60e23bc10f46e6","status":"done","evidence":["r312","r1"],"gap":""},
     {"id":"027","textSha":"6ae8f996b8cd2fcb","status":"done","evidence":["r310","r1"],"gap":""},
-    {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r313","r1"],"gap":""},
+    {"id":"028","textSha":"4af977faf3a4dc8d","status":"done","evidence":["r313","r1","r413"],"gap":""},
     {"id":"029","textSha":"23719e0a8250ad7d","status":"done","evidence":["r336","r337","r1"],"gap":""},
     {"id":"030","textSha":"bca766c709743f1d","status":"done","evidence":["r1","r286","r293","r294","r292"],"gap":""},
     {"id":"031","textSha":"cf8cedf4d23c5fd9","status":"done","evidence":["r314","r1","r302","r300"],"gap":""},
@@ -462,7 +463,7 @@
     {"id":"034","textSha":"8a33d9ed64867170","status":"done","evidence":["r315","r1"],"gap":""},
     {"id":"035","textSha":"ac555530df205e35","status":"done","evidence":["r314","r1"],"gap":""},
     {"id":"036","textSha":"1717594c7b354bf1","status":"done","evidence":["r311","r1"],"gap":""},
-    {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r315","r1"],"gap":""},
+    {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r315","r1","r413"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r1","r291","r286","r402"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r314","r1"],"gap":""},
     {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r227","r228","r229","r230"],"gap":""},

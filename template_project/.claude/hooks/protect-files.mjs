@@ -40,7 +40,7 @@ export const RULES = Object.freeze({
   'FG-CRED-KEY': 'private key',
   'FG-CRED-STORE': 'credential store',
   'FG-GIT-INTERNAL': 'Git internals',
-  'FG-SYSTEM-PATH': 'protected system path',
+  'FG-SYSTEM-PATH': 'system path',
   'FG-OWNER-ASSET': 'owner-protected asset',
 });
 
@@ -70,13 +70,15 @@ const DEV_ALLOWED = /^\/dev\/(null|stdout|stderr|tty|fd\/\d+)$/;
 
 /** Lexical classification of one normalised, lower-cased, `/`-separated path. Returns a rule ID or ''. */
 function classifyLexical(lc) {
-  const slashed = lc.startsWith('/') || /^[a-z]:\//.test(lc) ? lc : `/${lc}`;
+  const rooted = lc.startsWith('/') || /^[a-z]:\//.test(lc);
+  const slashed = rooted ? lc : `/${lc}`;
   const base = slashed.replace(/\/+$/, '').split('/').pop();
   if (!ENV_SOURCE_NAMES.has(base) && (base === '.env' || base.startsWith('.env.'))) return 'FG-CRED-ENV';
   if (KEY_NAMES.test(base) || KEY_EXT.test(base)) return 'FG-CRED-KEY';
   if (STORE_NAMES.has(base) || STORE_DIRS.some((d) => slashed.includes(d) || `${slashed}/`.endsWith(d))) return 'FG-CRED-STORE';
   if (slashed.includes('/.git/') || base === '.git') return 'FG-GIT-INTERNAL';
   if (slashed.endsWith('/.claude/settings.local.json') || slashed.includes('/.ukit/storage/security/')) return 'FG-OWNER-ASSET';
+  if (!rooted) return ''; // `bin/x.js` is the project's own folder; its resolved path is checked by the caller
   const abs = slashed.replace(/^\/\/\?\//, '').replace(/^\/([a-z]:\/)/, '$1');
   if (SYSTEM_PREFIXES.some((p) => abs.startsWith(p))) return 'FG-SYSTEM-PATH';
   if (abs.startsWith('/dev/') && !DEV_ALLOWED.test(abs)) return 'FG-SYSTEM-PATH';
@@ -120,6 +122,7 @@ export function classifyTarget(raw, { projectRoot = '', cwd = '' } = {}) {
   if (!text) return null;
   const candidates = [normalise(text)];
   const expandable = !/[$`*?[\]{}]/.test(text);
+  if (!expandable && !/^[/\\~$]/.test(text)) candidates.push(normalise(path.join(cwd || projectRoot || process.cwd(), text)));
   if (expandable) {
     let abs = text.startsWith('~/') ? path.join(os.homedir(), text.slice(2)) : text;
     if (!path.isAbsolute(abs) && !/^[A-Za-z]:[\\/]/.test(abs)) abs = path.resolve(cwd || projectRoot || process.cwd(), abs);
@@ -230,8 +233,9 @@ export function evaluateFileGuard(payload, { projectRoot = '' } = {}) {
   let ops;
   if (tool === 'Bash') ops = shellMutationTargets(input.command).slice(0, 64);
   else ops = editTargets(input).map((target) => ({ action: EDIT_ACTIONS[tool] || 'edit', target }));
+  const atRoot = tool === 'Bash' && /\bcd\s+(['"]?)\/\1\s*(?:[;&|\n]|$)/.test(String(input.command ?? ''));
   for (const op of ops) {
-    const hit = classifyTarget(op.target, ctx);
+    const hit = classifyTarget(op.target, ctx) || (atRoot ? classifyTarget(`/${op.target}`, ctx) : null);
     if (hit) return { action: op.action, ruleId: hit.ruleId };
   }
   return null;

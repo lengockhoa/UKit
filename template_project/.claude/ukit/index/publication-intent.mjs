@@ -512,7 +512,7 @@ const PRIVATE_ORDER = /\b(?:make|set|keep|switch|change|lam|giu|chuyen|dat)\b[^.
 const ANSWER_ONLY = /\b(?:answer|reply)\s+only\b(?=\s*(?:[.,:;!?\n—-]|and\s+(?:change|edit|modify)\s+nothing\b|$))|\b(?:only|just)\s+answer\b(?=\s*(?:[.,:;!?\n—-]|(?:the|this|my)\s+question\b|$))|\bchi\s+(?:can\s+)?tra\s+loi\b(?=\s*(?:[.,:;!?\n—-]|cau\s+hoi\b|$))/;
 const CHANGE_NOTHING = /\b(?:change|edit|modify)\s+nothing\b(?=\s*(?:[.,:;!?\n—-]|$))/g;
 // "Change no file." bans every write, so whatever else the prompt asks for is reading, unless it also orders a change.
-const NO_WRITE_AT_ALL = /\b(?:(?:do not|don't|dont|never)\s+(?:change|edit|modify|touch)\s+(?:any\s+(?:files?|code)|anything)|(?:change|edit|modify|touch)\s+(?:nothing|no\s+(?:files?|code))|khong\s+(?:thay doi|sua|chinh sua)\s+(?:file|code|gi)(?:\s+(?:nao|gi|ca|het))?)\b(?=\s*(?:[.,;!?\n—-]\s*(?!(?:except|unless|until|other than|before|but|tru|cho den)\b)|$))/;
+const NO_WRITE_AT_ALL = /\b(?:(?:do not|don't|dont|never)\s+(?:change|edit|modify|touch)\s+(?:any\s+(?:files?|code)|anything)|(?:change|edit|modify|touch)\s+(?:nothing|no\s+(?:files?|code))|khong\s+(?:thay doi|sua|chinh sua)\s+(?:file|code|gi)(?:\s+(?:nao|gi|ca|het))?)\b(?=\s*(?:[.,:;!?\n—-]\s*(?!(?:except|unless|until|other than|before|but|tru|cho den)\b)|$))/;
 function asksForAnswerOnly(plain) {
   if (!ANSWER_ONLY.test(plain) && !NO_WRITE_AT_ALL.test(plain)) return false;
   const rest = plain.replace(CHANGE_NOTHING, ' ').replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ').replace(new RegExp(ANSWER_ONLY.source, 'g'), ' ; ');
@@ -520,11 +520,29 @@ function asksForAnswerOnly(plain) {
   return !hasExplicitOrder(clauses) && !ordersChangeAcrossClauses(clauses)
     && !clauses.some((clause) => CHANGE_LEAD.test(clause) || ADDITIVE_ORDER_LEAD.test(clause) || GIT_ORDER_LEAD.test(clause));
 }
+// "Run the suite and tell me whether X is covered", "research A, compare two ways and recommend one": the owner asks for what
+// was found. Every clause must run a check, study, or report; a clause that is none of these may only continue one ("and
+// non-numeric fields") and may name no change. One change word outside those clauses ("..., then fix it") keeps the order.
+const POLITE = String.raw`^(?:[-*+•>\d.)\s]*)(?:(?:please|just|hay|vui long|now|also|first|then|giup (?:toi|minh|anh|em)|cho (?:toi|minh|anh|em)(?!\s+biet))\s+)*`;
+const CHECK_COMMAND = String.raw`(?:node\s+--test|(?:npm|yarn|pnpm)\s+(?:run\s+)?(?:test|lint)|npx\s+(?:vitest|jest|eslint|tsc)|vitest|jest|pytest|(?:cargo|go)\s+(?:test|clippy|vet))\b`;
+const RUN_CHECK = new RegExp(String.raw`${POLITE}(?:(?:(?:re-?)?run|execute|chay(?:\s+(?:lai|thu))?)\s+(?:[^;]{0,60}?\b(?:tests?|suite|lint(?:er)?|typecheck|kiem thu)\b|${CHECK_COMMAND})|${CHECK_COMMAND})`);
+const STUDY = new RegExp(String.raw`${POLITE}(?:compare|research|study|look into|so sanh|nghien cuu|tim hieu)\b`);
+const TELL = new RegExp(String.raw`${POLITE}(?:tell me|let me know|show me|report|recommend|explain|summari[sz]e|list|cho (?:(?:toi|minh|anh|em)\s+)?biet|bao (?:lai|cao)|noi (?:lai|cho|ro)|de xuat|khuyen nghi|giai thich|liet ke|tom tat)\b`);
+const NAMES_A_CHANGE = /\bafter\b|\bsau khi\b|--fix\b|--write\b|--update\b|\s-u\b|\b(?:fix|repair|implement|add|update|edit|write|create|remove|delete|rename|replace|change|refactor|rewrite|make|build|install|deploy|commit|push|publish|release|merge|migrate|clean|revert|restore|apply|set|turn|enable|disable|improve|optimi[sz]e|convert|move|bump|generate|save|use|do|sua|them|bo sung|xoa|doi|tao|viet|lam|cap nhat|don|ghi|luu|cai|go|chinh|dung|ap dung|trien khai)\b/;
+function asksOnlyToReport(promptText) {
+  const plain = String(promptText ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();
+  if (plain.length > 600) return null;
+  const clauses = neutralizeNonOrders(plain.replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ')).split(/\s*(?:[;,!?\n]|:\s|\.(?:\s+|$)|\b(?:and|then|but|va|roi|nhung)\b)\s*/).map((c) => c.trim()).filter(Boolean);
+  const runs = clauses.some((c) => RUN_CHECK.test(c));
+  if (!(runs || clauses.some((c) => STUDY.test(c))) || !clauses.some((c) => TELL.test(c))) return null;
+  if (!clauses.every((c) => (RUN_CHECK.test(c) ? !NAMES_A_CHANGE.test(c) : STUDY.test(c) || TELL.test(c) || (c.split(/\s+/).length <= 6 && !NAMES_A_CHANGE.test(c))))) return null;
+  return runs ? 'run' : 'study';
+}
 export function declaredReadOnly(promptText, releasePolicy) {
   if (releasePolicy) return false;
   const plain = String(promptText).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
     .replace(/```[\s\S]*?```/g, ' ').replace(/^[ \t]*>.*$/gm, ' ');
-  if (asksForAnswerOnly(plain)) return true;
+  if (asksForAnswerOnly(plain) || asksOnlyToReport(promptText)) return true;
   if (!READ_ONLY_DECLARATION.test(plain)) return false;
   const text = neutralizeNonOrders(plain);
   const clauses = text.split(/(?:(?<!\s)\s+)?(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b)\s*/)
@@ -855,7 +873,7 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
     return { ...base, taskKind: implementation ? 'MIXED' : 'OPERATIONAL', publication: true, ...(releasePolicy ? { releasePolicy } : {}) };
   }
   if (!/[a-z0-9]/.test(text)) return { taskKind: 'READ_ONLY' };
-  if (declaredReadOnly(promptText, releasePolicy)) return { taskKind: 'READ_ONLY', ...(isVerificationOnlyRequest(promptText) && !bansTestRuns(promptText) ? { verificationOnly: true } : {}) };
+  if (declaredReadOnly(promptText, releasePolicy)) return { taskKind: 'READ_ONLY', ...(isVerificationOnlyRequest(promptText) && !bansTestRuns(promptText) ? { verificationOnly: true } : asksOnlyToReport(promptText) === 'run' ? { statusReport: true } : {}) };
   const sourceOrder = actionable.some((clause) => /\b(?:implement|fix(?:es)?|apply|refactor|modify|edit|write|update|sua|viet|chinh)\b/.test(clause)
     && /\b(?:source|code|logic|scheduler|implementation|ma nguon)\b|\.[cm]?[jt]sx?\b/.test(clause));
   const codeChangeVerb = actionable.some((clause) => !/^(?:run\s+|execute\s+)?git\s+/.test(clause) && /\b(?:implement|fix(?:es)?|apply|refactor|modify|edit|write|update|sua|viet|chinh)\b/.test(clause));
