@@ -77,7 +77,7 @@ describe('w106 V5-17 host limits are reported honestly', () => {
     const id = processIdentity(process.pid);
     expect(id).toMatchObject({ status: 'verified' });
     expect(processLiveness(id)).toBe('alive');
-    expect(processLiveness({ ...id, start: 'Thu Jan  1 00:00:00 1970' })).toBe('reused');
+    expect(processLiveness({ ...id, start: id.start.startsWith('proc:') ? id.start.replace(/\d+$/, '1') : 'Thu Jan  1 00:00:00 1970' })).toBe('reused');
     expect(processLiveness({ pid: process.pid, start: null, status: 'unknown' })).toBe('unknown');
     expect(processLiveness(id, { probe: () => ({ exists: null, start: null }) })).toBe('unknown');
     expect(processLiveness(id, { probe: () => ({ exists: false, start: null }) })).toBe('dead');

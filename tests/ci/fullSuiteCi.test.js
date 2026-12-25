@@ -23,6 +23,11 @@ describe('assign', () => {
     expect(by.local).toEqual(['d.test.js']);
     expect(new Set(parts.flatMap((p) => p.files))).toEqual(new Set(files));
   });
+  it('without a macOS runner the macOS files go to the machine that starts the run', () => {
+    const by = Object.fromEntries(assign(files, lists, { linux: 1, mac: 0 }).map((p) => [p.part, p.files]));
+    expect(Object.keys(by)).toEqual(['linux1', 'local']); expect(by.linux1.sort()).toEqual(['a.test.js', 'c.test.js', 'e.test.js', 'f.test.js']);
+    expect(by.local.sort()).toEqual(['b.test.js', 'c.test.js', 'd.test.js']);
+  });
   it('refuses a list that names a file the suite no longer has', () => {
     expect(() => assign(['a.test.js'], lists, { linux: 1, mac: 1 })).toThrow(/b\.test\.js/);
   });

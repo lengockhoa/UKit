@@ -280,8 +280,8 @@ describe('b38 lane1 native-rust B (V5-16 records, profiling, native boundary)', 
       if (top[0] !== rec.topRawFrame) throw new Error('top frame mismatch: ' + top[0] + ' vs ' + rec.topRawFrame);
       process.stdout.write('resumed-ok ' + rec.symbols + ' ' + rec.imports + ' ' + Math.round(rec.totalSampledMs));
     `;
-    const r = runNode(['-e', child], { cwd: jsRoot, timeout: 60000 });
-    expect(r.status).toBe(0);
+    const r = runNode(['-e', child], { cwd: ROOT, timeout: 60000 }); // frame names of node: modules are relative to the folder the profile was read in
+    expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain('resumed-ok');
     expect(Number(r.stdout.split(' ')[1])).toBe(prof.symbols);
   }, 240000);

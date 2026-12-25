@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // The whole vitest suite of this repository on GitHub's standard runners, on demand (repository tool; never shipped).
-//   node .github/ci/full-suite/suite.mjs run [--linux 16] [--mac 4] [--no-local] [--out <dir>]
+//   node .github/ci/full-suite/suite.mjs run [--linux 20] [--mac 0] [--no-local] [--out <dir>]
+// GitHub gives a free account 20 machines at once, but often no macOS one at all. So the files that need macOS run on the Mac
+// that starts the run; `--mac 2` sends them to GitHub instead.
 // It tests the commit at HEAD: pushes one throwaway branch, dispatches once, runs the files that need this machine here,
 // collects every part and prints one summary. PASS means: every test file of the inventory ran, and nothing failed.
 import { spawn, spawnSync } from 'node:child_process';
@@ -12,11 +14,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../../..');
 const TARGET = '.github/workflows/cross-platform-ci.yml'; // GitHub only dispatches a workflow whose file name is on the default branch
-const UNKNOWN_SECONDS = 2; // lists.json keeps the files of 10 s and more
+const UNKNOWN_SECONDS = 0.7; // the mean of the files that lists.json leaves out (under 4 s)
 export const readLists = () => JSON.parse(fs.readFileSync(path.join(HERE, 'lists.json'), 'utf8'));
 
 /** Every file goes to at least one lane: `mac`/`local` files leave Linux, unless `also` says they run there too. */
 export function assign(files, lists, { linux, mac }) {
+  if (!mac) lists = { ...lists, mac: {}, local: { ...lists.mac, ...lists.local } };
   const known = new Set(files);
   const stale = [...Object.keys(lists.mac), ...Object.keys(lists.local)].filter((f) => !known.has(f));
   if (stale.length) throw new Error(`lists.json names files that are not in the suite: ${stale.join(', ')}`);
@@ -34,7 +37,7 @@ export function assign(files, lists, { linux, mac }) {
   return [
     ...spread(files.filter((f) => !elsewhere(f)), 'linux', linux),
     ...spread(files.filter((f) => listed('mac', f)), 'mac', mac),
-    { part: 'local', seconds: 0, files: files.filter((f) => listed('local', f)) },
+    ...spread(files.filter((f) => listed('local', f)), 'local', 1).map((p) => ({ ...p, part: 'local' })),
   ];
 }
 
@@ -87,7 +90,7 @@ function execPart(part, linux, mac, out) {
   if (!files.length) { fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ testResults: [] })); return Promise.resolve(0); }
   const log = fs.createWriteStream(path.join(out, 'out.txt'));
   // The files on the mac list are measurements: one at a time there.
-  const child = spawn(process.execPath, [vitest, 'run', ...files, `--maxWorkers=${part.startsWith('linux') ? 3 : 1}`, '--testTimeout=60000', '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(out, 'report.json')}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [vitest, 'run', ...files, `--maxWorkers=${part.startsWith('linux') ? 4 : 1}`, '--testTimeout=60000', '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(out, 'report.json')}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, UKIT_TEST_PRIORITY_FILES: JSON.stringify(files.slice(0, 40)) } }); // longest first
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log.write(d); if (part !== 'local') process.stdout.write(d); });
   return new Promise((resolve) => child.on('close', (code) => log.end(() => resolve(code ?? 1))));
 }
@@ -109,6 +112,7 @@ async function run({ linux, mac, local, out }) {
   fs.mkdirSync(out, { recursive: true });
   const branch = `ci/full-suite-${head.slice(0, 9)}-${Date.now().toString(36)}`;
   const env = { ...process.env, GIT_INDEX_FILE: path.join(out, 'index') };
+  if (local && !mac && process.platform !== 'darwin') throw new Error('the macOS files need a Mac: start this on one, or add --mac 2');
   const text = workflowText(fs.readFileSync(path.join(HERE, 'workflow.yml'), 'utf8'), linux, mac);
   const blob = sh('git', ['hash-object', '-w', '--stdin'], { input: text });
   sh('git', ['read-tree', head], { env });
@@ -156,8 +160,8 @@ function report(out, linux, mac, { local, ...meta }) {
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const [mode, ...rest] = process.argv.slice(2);
   const opt = (name, fallback) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : fallback);
-  const n = { linux: Number(opt('--linux', 16)), mac: Number(opt('--mac', 4)), local: !rest.includes('--no-local') };
+  const n = { linux: Number(opt('--linux', 20)), mac: Number(opt('--mac', 0)), local: !rest.includes('--no-local') };
   const main = { exec: () => execPart(rest[0], Number(rest[1]), Number(rest[2]), path.resolve(rest[3])), run: () => run({ ...n, out: path.resolve(opt('--out', fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-full-suite-')))) }), summary: () => report(path.resolve(rest[0]), n.linux, n.mac, n) }[mode];
-  if (!main) { console.log('usage: suite.mjs run [--linux 16] [--mac 4] [--no-local] [--out <dir>] | summary <dir> [same options]'); process.exit(2); }
+  if (!main) { console.log('usage: suite.mjs run [--linux 20] [--mac 0] [--no-local] [--out <dir>] | summary <dir> [same options]'); process.exit(2); }
   Promise.resolve().then(main).then((code) => process.exit(code), (e) => { console.error(e.message); process.exit(1); });
 }

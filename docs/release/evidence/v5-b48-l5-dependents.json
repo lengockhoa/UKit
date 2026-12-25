@@ -4,6 +4,7 @@
  "wallMs": 2248838,
  "commit": "3b6e0dfeb6326cee17b0ffc898a4ccba9ee2000b",
  "addedLater": [
+  "tests/cli/missionShortTail.test.js",
   "tests/mission/limitWordsInWorkOrders.test.js",
   "tests/trace/b48/l7-workstream-delivery.test.js"
  ],

@@ -37,7 +37,7 @@ describe('reconnect after the host ended', { timeout: 90000 }, () => {
     first = host(); await first.say('S1', 'Change src/a.js and src/b.js with one worker each.');
     expect(refused(await first.worker('S1', 'w1', 'src/a.js'))).toBe(false);
     const rec = journal().find((e) => e.kind === 'dispatch' && e.data.toolUseId === 'w1').data.hostProc;
-    expect(rec).toEqual({ pid: first.pid, start: expect.stringMatching(/\d\d:\d\d:\d\d \d{4}$/), status: 'verified' });
+    expect(rec).toEqual({ pid: first.pid, start: expect.stringMatching(process.platform === 'linux' ? /^proc:.+:\d+$/ : /\d\d:\d\d:\d\d \d{4}$/), status: 'verified' });
     second = host(); expect(await second.event('S1', 'SessionStart', { source: 'resume' })).not.toContain('host ended');
     expect(ended('w1')).toEqual([]); expect(running('w1')).toEqual(['w1']);
     const again = await second.worker('S1', 'w2', 'src/a.js'); expect(refused(again)).toBe(true); expect(again).toContain('running dispatch w1');

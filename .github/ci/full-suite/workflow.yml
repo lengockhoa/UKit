@@ -29,13 +29,17 @@ jobs:
         run: |
           git config --global user.name ci
           git config --global user.email ci@example.invalid
-          git config --global init.defaultBranch main
+          sudo git config --system init.defaultBranch main # tests with a home of their own see it too
           git checkout -B main HEAD^
           git branch --unset-upstream || true
-          python -m pip install --quiet --disable-pip-version-check -r tests/python/requirements-test.txt
+          python -m pip install --quiet --disable-pip-version-check -r tests/python/requirements-test.txt pytest==9.1.1
           echo "UKIT_TEST_PYTHON=$(python -c 'import sys;print(sys.executable)')" >> "$GITHUB_ENV"
-          mkdir -p "$RUNNER_TEMP/t" "$RUNNER_TEMP/out"
-          echo "TMPDIR=$RUNNER_TEMP/t" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/out"
+          t=$(cd /tmp && pwd -P)/ukit-suite; mkdir -p "$t"; echo "TMPDIR=$t" >> "$GITHUB_ENV" # RUNNER_TEMP lies inside the real home
+          if [ "$RUNNER_OS" = Linux ]; then
+            [ -x /usr/bin/time ] || { sudo apt-get update -qq && sudo apt-get install -y -qq time; }
+            sudo mv /usr/bin/time /usr/bin/time.gnu && sudo install -m 755 .github/ci/full-suite/time-l.sh /usr/bin/time
+          fi
       - run: yarn install --frozen-lockfile
       - run: yarn test:python:setup
       - name: Generated files of a developer checkout

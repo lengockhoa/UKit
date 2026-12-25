@@ -154,15 +154,27 @@ export async function runShadow(root, { limit = 24, framework = null, out = null
   if (!out && uve.ledgerLinked(root)) return fail(uve.LINKED_LEDGER); // before the long run, not after it
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-uve-shadow-'));
   const box = path.join(work, 'tree');
-  let child = null;
-  const stop = () => { child?.kill('SIGTERM'); try { fs.rmSync(work, { recursive: true, force: true, maxRetries: 3 }); } catch { /* temp dir */ } process.exit(130); };
+  let child = null; let stopping = false;
+  // The runner in the clone ends its own test processes on SIGTERM; until it has, they still write there and the folder would come back.
+  const stop = async () => {
+    if (stopping) return; stopping = true;
+    const c = child;
+    if (c) await new Promise((done) => { c.once('close', done); c.kill('SIGTERM'); setTimeout(() => { c.kill('SIGKILL'); setTimeout(done, 500); }, 10_000); });
+    for (let i = 0; i < 20; i += 1) {
+      try { fs.rmSync(work, { recursive: true, force: true, maxRetries: 3 }); } catch { /* somebody still writes there */ }
+      await new Promise((next) => setTimeout(next, 100));
+      if (!fs.existsSync(work)) break;
+    }
+    process.exit(130);
+  };
   process.once('SIGINT', stop); process.once('SIGTERM', stop);
   const node = (args) => new Promise((resolve) => {
+    if (stopping) return; // stop() ends the process
     child = spawn(process.execPath, args, { cwd: box, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     let so = ''; let se = '';
     child.stdout.on('data', (d) => { so += d; }); child.stderr.on('data', (d) => { se = (se + d).slice(-4000); });
     child.on('error', (e) => resolve({ status: null, json: null, se: String(e) }));
-    child.on('close', (status) => { child = null; let json = null; try { json = JSON.parse(so); } catch { /* no report */ } resolve({ status, json, se: se || so.slice(-400) }); });
+    child.on('close', (status) => { child = null; if (stopping) return; let json = null; try { json = JSON.parse(so); } catch { /* no report */ } resolve({ status, json, se: se || so.slice(-400) }); });
   });
   const fw = framework ? ['--framework', framework] : [];
   const cli = (mode, ...rest) => node([path.join(HERE, 'test-batches.mjs'), mode, '--json', '--root', box, ...fw, ...rest]);
