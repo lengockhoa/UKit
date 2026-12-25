@@ -47,11 +47,12 @@ describe('large projects on hosted runners', () => {
   it('UVE-P2:L205 the speed targets are shown as targets beside what was measured, met or not, and the page promises none', () => {
     const page = file('uve-scale.md').split('\n## ').find((s) => s.startsWith('Speed targets')); expect(page).toContain('engineering targets, not guarantees');
     const rows = page.split('\n').filter((l) => /^\| (?!Target|-)/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim())); expect(rows).toHaveLength(5);
-    expect(rows.map((r) => r[2])).toEqual(['yes', 'yes', 'yes, up to 27,641 cases', 'no', 'open']);
+    expect(rows.map((r) => r[2])).toEqual(['yes', 'yes', 'yes, up to 27,641 cases', 'no', 'no']);
     const range = (list, k) => { const t = list.filter((s) => s.scenarios[k]).map((s) => s.scenarios[k]).sort((a, b) => seconds(a) - seconds(b)); return [shown(t[0]), shown(t.at(-1))]; };
     const hosted = [25_000, 50_000, 100_000].map(size); const has = (row, parts) => { for (const p of parts) expect(rows[row][1]).toContain(p); };
     has(0, range(local.sizes, 'isolatedRun')); has(1, [...range(local.sizes, 'moduleRun'), ...range(hosted, 'moduleRun')]); has(2, [...range(local.sizes, 'sharedRun'), shown(hosted[0].scenarios.sharedRun)]);
-    has(3, [shown(hosted[1].scenarios.sharedRun), (hosted[1].scenarios.sharedRun.cpuS / 60).toFixed(1)]); expect(rows[4][1]).toContain('not measured');
+    has(3, [shown(hosted[1].scenarios.sharedRun), (hosted[1].scenarios.sharedRun.cpuS / 60).toFixed(1)]); const check = JSON.parse(file('evidence/v5287-final-check.json')); const warm = JSON.parse(file('evidence/v5-b48-l7-corpus-warm.json')).runs.find((r) => r.name === 'warm');
+    const took = (Date.parse(check.finishedAt) - Date.parse(check.startedAt)) / 60_000; expect(took).toBeGreaterThan(10); has(4, [`${took.toFixed(1)} min for ${check.version}`, `${(warm.wallMs / 60_000).toFixed(1)} min`]);
     // the table of the hosted runs shows the same raw rows
     const cells = text.split('\n').filter((l) => /^\| \d/.test(l)).map((l) => l.split('|').slice(1, -1).map((c) => c.trim())); expect(cells).toHaveLength(3);
     hosted.forEach((s, i) => expect(cells[i]).toEqual([s.cases.toLocaleString('en-US'), ...['coldRun', 'warmUnchanged', 'isolatedRun', 'moduleRun', 'sharedRun'].map((k) => (s.scenarios[k] ? shown(s.scenarios[k]) : 'planned only'))]));
