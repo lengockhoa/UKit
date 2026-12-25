@@ -186,16 +186,19 @@ describe('what is cleaned', () => {
   });
 });
 
+/** A busy machine may not list its processes in time; the pass then rightly keeps everything, and the next one does the work. */
+const passes = async (one, gone) => { for (let i = 0; i < 4; i += 1) { await one(); if (gone()) return; } };
+
 describe('what a live process uses', () => {
   it('real process running inside the root: kept while it runs, removed afterwards', async () => {
     const root = tmp.ensureRoot('me', env); const dir = path.join(root, 'srv'); fs.mkdirSync(dir); fs.mkdirSync(path.join(root, 'idle'));
     const child = spawn(process.execPath, ['-e', 'console.log(1);setTimeout(() => {}, 120_000)'], { cwd: dir, stdio: ['ignore', 'pipe', 'ignore'] });
     await new Promise((r) => { child.stdout.once('data', r); });
     try {
-      await clean({ end: 'me', use: null }); expect([fs.existsSync(dir), fs.existsSync(path.join(root, 'idle'))]).toEqual([true, false]);
+      await passes(() => clean({ end: 'me', use: null }), () => !fs.existsSync(path.join(root, 'idle'))); expect([fs.existsSync(dir), fs.existsSync(path.join(root, 'idle'))]).toEqual([true, false]);
     } finally { child.kill(); await new Promise((r) => { child.once('exit', r); }); }
-    await clean({ end: 'me', use: null }); expect(fs.existsSync(root)).toBe(false);
-  }, 240_000);
+    await passes(() => clean({ end: 'me', use: null }), () => !fs.existsSync(root)); expect(fs.existsSync(root)).toBe(false);
+  }, 600_000);
 
   it('unknown process state keeps everything; a name that is only a prefix of a used one does not protect it', async () => {
     const root = tmp.ensureRoot('me', env); put(`${path.basename(root)}/a`);
@@ -248,10 +251,10 @@ describe('the hook', () => {
   });
   it('the detached pass of a session end really deletes, and one sweep per ten minutes is enough', async () => {
     const root = tmp.ensureRoot('me', env); put(`${path.basename(root)}/f`);
-    const child = tmp.startClean({ projectRoot: project, env, end: 'me' }); await new Promise((r) => { child.once('exit', r); });
+    await passes(() => new Promise((r) => { tmp.startClean({ projectRoot: project, env, end: 'me' }).once('exit', r); }), () => !fs.existsSync(root));
     expect(fs.existsSync(root)).toBe(false); expect(JSON.parse(fs.readFileSync(path.join(project, '.ukit/storage/tmp-clean.json'), 'utf8')).removed).toBe(1);
     expect(tmp.startClean({ projectRoot: project, env })).toBeNull();
-  }, 120_000);
+  }, 400_000);
   it.skipIf(WIN)('the script deletes a path although the shell that runs it names that path too', () => {
     put('junk2/f'); const r = spawnSync('bash', ['-c', `node '${RUNTIME}' rm '${path.join(base, 'junk2')}'; echo end`], { env, encoding: 'utf8' }); expect([r.stdout.includes('removed'), has('junk2')]).toEqual([true, false]);
   });

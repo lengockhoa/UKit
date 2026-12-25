@@ -230,10 +230,11 @@ describe('Vietnamese summaries', () => {
     expect(vi.stdout).toMatch(/^\[kiểm thử\] KHÔNG ĐẠT: 1 đạt, 1 lỗi, 0 bỏ qua, [\d.]+ giây\n  lỗi: tests\/bad\.test\.js/);
     expect(vi.stdout.trim().split('\n').length).toBeLessThanOrEqual(4);
     expect(vi.stderr).toMatch(/\[kiểm thử\] nhóm 1\/1: 2 kết quả, \d+ giây/);
+    p.write('tests/hang.test.js', "import { it } from 'vitest';\nit('hangs', () => new Promise(() => {}), 60_000);\n"); // still running when the limit is looked at
     p.config({ language: 'vi', fileTimeoutMs: 1 }); // no conclusion: the reason is said
     const none = await p.cli(['run']);
     expect(none.stdout).toMatch(/CHƯA ĐỦ KẾT QUẢ[^]*chưa có kết luận vì file-timeout: /);
-    p.config({});
+    fs.rmSync(path.join(p.root, 'tests/hang.test.js')); p.config({});
     expect((await p.cli(['run'])).stdout).toContain('[test-batches] FAIL');
   }, 120_000);
 });
