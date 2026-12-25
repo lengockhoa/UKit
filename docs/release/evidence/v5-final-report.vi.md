@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9920 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9990 điều kiện đạt và 10 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 

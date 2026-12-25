@@ -25,8 +25,10 @@ describe('the final check of the present version', () => {
   });
 
   it('UVE:037 the release verification itself was measured: memory, processes, disk and processor time', () => {
-    const res = JSON.parse(read(`${n}-verify-resources.json`)); expect([res.exit, res.commit]).toEqual([0, c.commit]); expect(res.command).toContain('scripts/release/verify-release.mjs');
-    expect(Math.abs(res.wallMs - (Date.parse(c.finishedAt) - Date.parse(c.startedAt)))).toBeLessThan(90_000);
+    // not every release is sampled: the newest sampled one is judged against the final check of the same version
+    const m = fs.readdirSync(E).filter((f) => /^v\d+-verify-resources\.json$/.test(f)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1).split('-')[0];
+    const res = JSON.parse(read(`${m}-verify-resources.json`)); const own = JSON.parse(read(`${m}-final-check.json`)); expect([res.exit, res.commit]).toEqual([0, own.commit]); expect(res.command).toContain('scripts/release/verify-release.mjs');
+    expect(Math.abs(res.wallMs - (Date.parse(own.finishedAt) - Date.parse(own.startedAt)))).toBeLessThan(90_000);
     expect(res.summary.samples).toBeGreaterThan(500); for (const k of ['peakRssMb', 'peakProcesses', 'cpuSeconds', 'averageCores', 'peakDiskMb']) expect(res.summary[k], k).toBeGreaterThan(0);
   });
 

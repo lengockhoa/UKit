@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "at": "2026-12-26",
+  "question": "Does the body of the cited test, not only its title, prove the sentence of the requirement?",
+  "scan": {
+    "what": "every cited test of the done rows read by a script for skipped, empty, self-reading and document-only bodies; each flagged group was then opened",
+    "result": "flagged groups drive the product or a recorded real run; 187 rows gained a direct reference to the test that proves them"
+  },
+  "limit": "The samples are read by one reviewer. Zero mismatches in 72 random rows puts the mismatch rate below about 4 percent with 95 percent confidence; it is not a reading of every body.",
+  "samples": [
+    {
+      "seed": 20261226,
+      "size": 48,
+      "mismatches": 0,
+      "thin": [
+        "V5-08:378"
+      ],
+      "ids": [
+        "V5-06:186",
+        "V5-11:364",
+        "V5-02:428",
+        "V5-20:087",
+        "V5-09:048",
+        "V5-20:366",
+        "V5-07:279",
+        "V5-15:171",
+        "V5-05:418",
+        "V5-04:321",
+        "V5-10:361",
+        "V5-09:173",
+        "V5-05:197",
+        "V5-18:390",
+        "V5-06:042",
+        "V5-01:348",
+        "V5-08:482",
+        "V5-03:415",
+        "V5-13:352",
+        "V5-10:079",
+        "V5-04:456",
+        "V5-07:231",
+        "V5-17:003",
+        "V5-19:023",
+        "V5-03:374",
+        "V5-10:175",
+        "V5-13:150",
+        "V5-09:059",
+        "V5-17:438",
+        "V5-18:384",
+        "V5-19:359",
+        "V5-04:172",
+        "V5-13:417",
+        "V5-15:126",
+        "V5-08:063",
+        "V5-15:432",
+        "V5-08:176",
+        "V5-16:410",
+        "V5-09:422",
+        "V5-16:232",
+        "V5-17:198",
+        "V5-04:300",
+        "V5-01:313",
+        "V5-15:100",
+        "V5-14:419",
+        "V5-03:121",
+        "V5-09:460",
+        "V5-14:460"
+      ]
+    },
+    {
+      "seed": 777001,
+      "size": 24,
+      "mismatches": 0,
+      "ids": [
+        "V5-15:418",
+        "V5-20:119",
+        "V5-02:390",
+        "V5-03:315",
+        "V5-06:382",
+        "V5-12:044",
+        "V5-07:477",
+        "V5-08:431",
+        "V5-01:068",
+        "V5-08:349",
+        "V5-09:393",
+        "V5-18:078",
+        "V5-18:421",
+        "V5-08:448",
+        "V5-09:196",
+        "V5-06:027",
+        "V5-11:156",
+        "V5-11:333",
+        "V5-03:367",
+        "V5-04:288",
+        "V5-16:211",
+        "V5-01:355",
+        "V5-15:446",
+        "V5-07:463"
+      ]
+    }
+  ],
+  "executed": {
+    "question": "Did a cited test of every done row really run and pass, not only exist?",
+    "run": 51838587227,
+    "commit": "6ae91be8d",
+    "method": "each test reference was matched by file and title with the per-test reports of the whole-suite run",
+    "doneRows": 11677,
+    "rowsWithTestReference": 11547,
+    "passedInThatRun": 11505,
+    "passedLaterOnTheLedgerBranch": {
+      "count": 42,
+      "why": "cite tests written on 2026-12-26 after the release (tests/trace/b49, one new case of tests/trace/b48/l5-reassess)"
+    },
+    "onlySkippedOrMissing": 0,
+    "rowsWithoutTestReference": {
+      "count": 130,
+      "what": "Goal 22 rows, proven by commits, results record and registry consumer runs"
+    }
+  }
+}

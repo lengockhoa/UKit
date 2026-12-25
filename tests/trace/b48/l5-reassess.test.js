@@ -1,5 +1,5 @@
 // @test-size large
-// b48 lane 5: a chosen change is reassessed when it grows (V5-13, V5-15, V5-16); the drive is l5-reassess.js.
+// b48 lane 5: a chosen change is reassessed when it grows (V5-11, V5-13, V5-15, V5-16); the drive is l5-reassess.js.
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -11,6 +11,7 @@ const AREAS = areasOf([
   ['V5-13:112', 'managed retirement and migration', 'src/core/retireLegacyStopHooks.js'],
   ['V5-15:051', 'project and master binding', 'src/core/memory/projectIdentity.js'],
   ['V5-16:112', 'end-to-end hotspot profiling', 'scripts/bench/native-trace-decision.mjs'],
+  ['V5-11:173', 'actual owner publication authority', 'template_project/.claude/ukit/runtime/mission/plan.mjs'],
 ]);
 let base; let prefix; let seen;
 beforeAll(() => { base = mkBase('reassess'); prefix = packPrefix(base); seen = growAreas(base, prefix, AREAS); }, 900_000);
@@ -21,6 +22,7 @@ describe('b48 l5: the chosen change is reassessed when it grows', () => {
   it('V5-13:112 the change chosen for managed retirement and migration is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[1]));
   it('V5-15:051 the change chosen for project and master binding is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[2]));
   it('V5-16:112 the change chosen for end-to-end hotspot profiling is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[3]));
+  it('V5-11:173 the change chosen for actual owner publication authority is named for reassessment once it gains a caller, a public function or owner authority', () => expectReassessed(seen, AREAS[4]));
 
   it('a lifted exclusion, a dropped gate and an added effect widen authority; narrowing it, losing a caller and a rejected option do not', () => {
     const root = project(base, 'small', { 'package.json': '{"name":"x","type":"module"}', 'a.js': 'export const a = 1;\n', 'b.js': "import { a } from './a.js';\nexport const b = a;\n" }, prefix);

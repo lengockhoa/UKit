@@ -1,0 +1,607 @@
+{
+  "kind": "ukit-v5-work-items",
+  "note": "T01–T22 of the owner's master (section 15.1) with the files that own each result, and the sentences of every workstream that name them. Titles are shortened; the exact sentences are bound by the digests in docs/release/v5-trace.",
+  "items": [
+    {
+      "id": "T01",
+      "title": "Inventory of entry points, owners, job notification paths and the baseline",
+      "workstreams": [
+        "V5-01",
+        "V5-08",
+        "V5-11",
+        "V5-15"
+      ],
+      "owners": [
+        "docs/release/v5-baseline-4.0.1.md",
+        "docs/release/v5-acceptance-matrix.md"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/trace/b32/f-distinguishing-inventory.test.js#[V5-08:030] the inventory resolves: the cited intent-receipt, replayed-launch and resume-reconcile tests exist, and the plan entry points distinguish them (intent without receipt is UNKNOWN and never replayed; replayed launch and duplicate notification are idempotent; resume never repeats publication)",
+          "row": "V5-08:030"
+        },
+        {
+          "ref": "test:tests/trace/b35/lane4-installed-baselines.test.js#[V5-11:500] \"Start now. Identify the real supported predecessor packages, updater, npm candidate chain, runtime paths, and actual release authorization boundary.\" — the real chain is identified on the installed copy and recorded",
+          "row": "V5-11:500"
+        }
+      ]
+    },
+    {
+      "id": "T02",
+      "title": "Repeatable baselines of delivery, checks, suite, index, telemetry and packages",
+      "workstreams": [
+        "V5-12",
+        "V5-13",
+        "V5-16",
+        "V5-17",
+        "V5-18",
+        "V5-19"
+      ],
+      "owners": [
+        "docs/release/v5-speed.md",
+        "scripts/bench/e2e-completion.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/bench/w94SpeedCompare.test.js#an optimization needs a reproducible baseline, one ordinary end-to-end task",
+          "row": "V5-12:021"
+        },
+        {
+          "ref": "test:tests/trace/b48/l4-lean-journey.test.js#V5-13:260 V5-15:202 V5-15:260 V5-15:435 a time is compared only between runs of the same task, host, mode and result; another task is named as not comparable",
+          "row": "V5-13:260"
+        }
+      ]
+    },
+    {
+      "id": "T03",
+      "title": "Full master intake, untouched original, exact mapping, small Goal reference",
+      "workstreams": [
+        "V5-01",
+        "V5-02",
+        "V5-10"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/runtime/mission/journal.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/mission/w51MasterStorage.test.js#a file-backed master keeps its exact bytes",
+          "row": "V5-01:063"
+        },
+        {
+          "ref": "test:tests/trace/b48/l3-first-dispatch-live.test.js#V5-02:254 the Goal and its worker were bound to the master text that was really accepted",
+          "row": "V5-02:045"
+        }
+      ]
+    },
+    {
+      "id": "T04",
+      "title": "English intake reuse, one Vietnamese normalization, Vietnamese result",
+      "workstreams": [
+        "V5-20"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/runtime/mission/language.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/mission/w93LanguagePropagation.test.js#matched english and vietnamese runs bind the same task",
+          "row": "V5-20:327"
+        },
+        {
+          "ref": "test:tests/trace/b48/l7-installed-language.test.js#V5-20:066 V5-20:416 the owner report is accepted only in Vietnamese, with exact literals and observed claims",
+          "row": "V5-20:066"
+        }
+      ]
+    },
+    {
+      "id": "T05",
+      "title": "Dispatch, Goal lifecycle and durable task identity in one runtime",
+      "workstreams": [
+        "V5-02",
+        "V5-08",
+        "V5-09"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/runtime/mission/hooks.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/mission/w82GoalNestedWorkB.test.js#capture, dispatch start, job start, job end and dispatch end drive one goal thro",
+          "row": "V5-02:226"
+        },
+        {
+          "ref": "test:tests/trace/b48/l3-stop-resume-live.test.js#V5-02:181",
+          "row": "V5-02:181"
+        }
+      ]
+    },
+    {
+      "id": "T06",
+      "title": "Real background completion across sessions, failures and replay",
+      "workstreams": [
+        "V5-08",
+        "V5-09",
+        "V5-10"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/runtime/mission/plan.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/mission/w32ReceiptProvenance.test.js#a receipt is bound to task, job, worktree",
+          "row": "V5-08:102"
+        },
+        {
+          "ref": "test:tests/mission/w33ClosureReceipts.test.js#a late receipt is assessed against current content",
+          "row": "V5-10:086"
+        }
+      ]
+    },
+    {
+      "id": "T07",
+      "title": "Completion per obligation, recovery with progress, effective owner STOP",
+      "workstreams": [
+        "V5-02",
+        "V5-09",
+        "V5-10",
+        "V5-11"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/runtime/mission/closure.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/mission/ownerStopTask.test.js#journal STOP blocks the gate and a new background dispatch job",
+          "row": "V5-02:010"
+        },
+        {
+          "ref": "test:tests/trace/b48/l7-installed-stop-journey.test.js#V5-09:301 an agent suspend, a task notification and a restarted or compacted session leave STOP standing; the",
+          "row": "V5-09:001"
+        }
+      ]
+    },
+    {
+      "id": "T08",
+      "title": "unic-decision in routine choices, with the real authority boundary",
+      "workstreams": [
+        "V5-03",
+        "V5-14",
+        "V5-15"
+      ],
+      "owners": [
+        "src/decision"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/mission/v5DecisionGrantScope.test.js#a clear recommendation applies automatically with a receipt; no question is produced",
+          "row": "V5-03:011"
+        },
+        {
+          "ref": "test:tests/trace/b48/l7-installed-recommend.test.js#V5-14:263 an eligible recommendation is applied and the first action starts without any owner input",
+          "row": "V5-14:261"
+        }
+      ]
+    },
+    {
+      "id": "T09",
+      "title": "Lanes, presets and evidence-based escalation per assignment",
+      "workstreams": [
+        "V5-04",
+        "V5-05"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/index/route-task.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/e2e/journeys/v5AcceptanceA.test.js#each dispatch record carries its own lane and effort",
+          "row": "V5-04:105"
+        },
+        {
+          "ref": "test:tests/trace/b48/l3-a11-live.test.js#V5-04:307 V5-05:347 the escalation started only after two finished attempts with a red check, and names that evidence",
+          "row": "V5-04:118"
+        }
+      ]
+    },
+    {
+      "id": "T10",
+      "title": "Up to eight ready children, scoped writes, bounded heavy jobs",
+      "workstreams": [
+        "V5-04",
+        "V5-12",
+        "V5-15"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/index/test-batches.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/mission/dispatchCap.test.js#eight run freely; the ninth is denied with a short reason",
+          "row": "V5-04:002"
+        },
+        {
+          "ref": "test:tests/trace/b48/l3-concurrency-live.test.js#V5-04:421 with the same work 8 workers overlap and both runs are accepted sooner than either run with one; 4 workers are not separated",
+          "row": "V5-04:260"
+        }
+      ]
+    },
+    {
+      "id": "T11",
+      "title": "Playbooks connected to their triggers and changing the outcome",
+      "workstreams": [
+        "V5-06",
+        "V5-10",
+        "V5-13",
+        "V5-16"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/runtime/playbook-reply.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/index/w83PlaybookGuidance.test.js#a trivial task gets no playbook while a Vietnamese defect report gets ",
+          "row": "V5-06:061"
+        },
+        {
+          "ref": "test:tests/trace/b48/l3-catalog-live.test.js#V5-06:500 the installed Playbook and Skill paths are listed, and one rule is traced to the test run that it asks for",
+          "row": "V5-06:121"
+        }
+      ]
+    },
+    {
+      "id": "T12",
+      "title": "Sol through the Codex plugin with findings, evidence and final coverage",
+      "workstreams": [
+        "V5-07",
+        "V5-10",
+        "V5-20"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/runtime/sol-review.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/mission/a14SolReviewJourney.test.js#sends master + steering + the real diff, surfaces a finding, then remediation and resolve close it",
+          "row": "V5-07:001"
+        },
+        {
+          "ref": "test:tests/hooks/w41SolFindingReopen.test.js#a requirement change reopens a resolved finding",
+          "row": "V5-07:137"
+        }
+      ]
+    },
+    {
+      "id": "T13",
+      "title": "Memory ownership, retrieval, invalidation and project moves",
+      "workstreams": [
+        "V5-08",
+        "V5-17"
+      ],
+      "owners": [
+        "src/core/memory"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/memory/w58MemoryRetrieval.test.js#after ukit memory forget the record is absent",
+          "row": "V5-17:140"
+        },
+        {
+          "ref": "test:tests/trace/b48/l4-memory-journey.test.js#V5-17:258 V5-17:433 a sentence, a log and a failed run are refused as proof about memory",
+          "row": "V5-17:258"
+        }
+      ]
+    },
+    {
+      "id": "T14",
+      "title": "Rust-backed source discovery that is safe per revision",
+      "workstreams": [
+        "V5-12",
+        "V5-16",
+        "V5-18"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/index/lib/index-core.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/index/w88EditScope.test.js#a discovery snapshot taken in another root",
+          "row": "V5-18:229"
+        },
+        {
+          "ref": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-11:324 V5-12:346 V5-16:425 the published predecessor was updated to it, and it was installed fresh, on six systems without a Rust compiler",
+          "row": "V5-12:219"
+        }
+      ]
+    },
+    {
+      "id": "T15",
+      "title": "Scoped, atomic file edits on current bytes",
+      "workstreams": [
+        "V5-15",
+        "V5-16",
+        "V5-18"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/index/safe-patch.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/runtime/w35SafePatchScoped.test.js#a change landing while the patch is prepared is refused",
+          "row": "V5-15:360"
+        },
+        {
+          "ref": "test:tests/trace/b27/b-safe-patch-refusal.test.js#[V5-18:332] repeated old text is refused instead of silently choosing one, and a distinct case edits only the selected one",
+          "row": "V5-18:123"
+        }
+      ]
+    },
+    {
+      "id": "T16",
+      "title": "Rust workflows on a crate, a workspace and a mixed repository",
+      "workstreams": [
+        "V5-06",
+        "V5-12",
+        "V5-16"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/index/verify-context.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/index/w83CargoVerification.test.js#the Codex route and the verify entry give the same first cargo command",
+          "row": "V5-06:196"
+        },
+        {
+          "ref": "test:tests/trace/b48/l5-change-scope.test.js#V5-16:235 the Cargo plan of the installed UKit: detector, command, place and display each carry a clause",
+          "row": "V5-16:052"
+        }
+      ]
+    },
+    {
+      "id": "T17",
+      "title": "Measured native hot paths with parity and one implementation",
+      "workstreams": [
+        "V5-12",
+        "V5-13",
+        "V5-15",
+        "V5-16",
+        "V5-18"
+      ],
+      "owners": [
+        "scripts/bench/native-trace-decision.mjs",
+        "docs/release/v5-16-native-speed.md"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/bench/nativeParity.test.js#decide keeps JS without native, without parity, or without a material win",
+          "row": "V5-12:141"
+        },
+        {
+          "ref": "test:tests/trace/b48/l5-rust-replacement.test.js#V5-13:424 V5-16:423 the installed native stripper",
+          "row": "V5-13:424"
+        }
+      ]
+    },
+    {
+      "id": "T18",
+      "title": "Shared lifecycle telemetry and local support digests",
+      "workstreams": [
+        "V5-08",
+        "V5-09",
+        "V5-12",
+        "V5-19"
+      ],
+      "owners": [
+        "template_project/.claude/ukit/runtime/hook-span.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/observability/dispatchSpan.test.js#a span row costs well under the 1 ms hook budget at p50",
+          "row": "V5-19:367"
+        },
+        {
+          "ref": "test:tests/trace/b48/l4-telemetry-journey-c.test.js#V5-19:243 the digest and the canonical journal agree on every job and on the position of the task",
+          "row": "V5-19:243"
+        }
+      ]
+    },
+    {
+      "id": "T19",
+      "title": "Cleanup that keeps every distinct behaviour covered",
+      "workstreams": [
+        "V5-12",
+        "V5-13",
+        "V5-15"
+      ],
+      "owners": [
+        "docs/release/v5-lean-audit.md"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/mission/w81InstalledPathA.test.js#managed retirement and migration: mission.enabled",
+          "row": "V5-13:110"
+        },
+        {
+          "ref": "test:tests/trace/b48/l5-lean-mission.test.js#V5-13:270 after the cleanup the ordinary lookup names the one owner and doctor accepts the project",
+          "row": "V5-13:080"
+        }
+      ]
+    },
+    {
+      "id": "T20",
+      "title": "Upgrade and rollback ownership, task handoff, retired files, platform packages",
+      "workstreams": [
+        "V5-08",
+        "V5-09",
+        "V5-11",
+        "V5-13",
+        "V5-16"
+      ],
+      "owners": [
+        "src/core/update.js",
+        "scripts/release/migration-check.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/mission/a33Predecessor.test.js#reads every predecessor event and session binding",
+          "row": "V5-08:041"
+        },
+        {
+          "ref": "test:tests/trace/b48/l4-update-journey.test.js#V5-11:247 V5-11:253 V5-11:287 each route records predecessor, channel, command, host, inputs, landed package, journal state and terminal result",
+          "row": "V5-11:043"
+        }
+      ]
+    },
+    {
+      "id": "T21",
+      "title": "Every requirement reconciled against the integrated candidate",
+      "workstreams": [
+        "V5-07",
+        "V5-10",
+        "V5-11",
+        "V5-12"
+      ],
+      "owners": [
+        "scripts/release/trace-master.mjs",
+        "scripts/release/verify-release.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/mission/a38ClaimAudit.test.js#the reconcile subcommand exits 0 against the real ledger",
+          "row": "V5-10:407"
+        },
+        {
+          "ref": "test:tests/trace/b48/l7-effect-scope.test.js#V5-10:098 an effect started for one requirement keeps it when it is reconciled while another is being worked on",
+          "row": "V5-10:085"
+        }
+      ]
+    },
+    {
+      "id": "T22",
+      "title": "npm delivery, registry consumers and the Vietnamese result",
+      "workstreams": [
+        "V5-10",
+        "V5-11",
+        "V5-16",
+        "V5-20"
+      ],
+      "owners": [
+        "scripts/release/publish-guard-core.mjs",
+        "scripts/release/final-report.mjs"
+      ],
+      "tests": [
+        {
+          "ref": "test:tests/cli/w56OwnerReport.test.js#verifies reported outcome counts against the real ledger",
+          "row": "V5-20:404"
+        },
+        {
+          "ref": "test:tests/trace/b48/l4-registry-journey.test.js#V5-11:416 the consumer kept to its own prefix and project; the owner content and the registry were left as they were",
+          "row": "V5-11:416"
+        }
+      ]
+    }
+  ],
+  "slices": {
+    "V5-01": {
+      "003": "Use T01, T03, T04, T05, and T21 as the implementation crosswalk.",
+      "004": "Use A01, A02, A03, A36, A37, and A38 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-01 from the current task."
+    },
+    "V5-02": {
+      "003": "Use T03, T05, T06, and T07 as the implementation crosswalk.",
+      "004": "Use A01, A03, A04, A05, A16, A19, A20, A21, and A22 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-02 from the current task."
+    },
+    "V5-03": {
+      "003": "Use T08 through T11 and the relevant T07 authority integration as the implementation crosswalk.",
+      "004": "Use A06, A07, A08, A11, A13, and A25 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-03 from the current task."
+    },
+    "V5-04": {
+      "003": "Use T09 and T10 with T02 and T19 where applicable as the implementation crosswalk.",
+      "004": "Use A09, A10, A11, and A24 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-04 from the current task."
+    },
+    "V5-05": {
+      "003": "Use T09 with T08, T10, and T20 as the implementation crosswalk.",
+      "004": "Use A11, A12, and A33 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-05 from the current task."
+    },
+    "V5-06": {
+      "003": "Use T11 with T08, T16, T19, and T20 as the implementation crosswalk.",
+      "004": "Use A06, A13, A20, A26, and A33 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-06 from the current task."
+    },
+    "V5-07": {
+      "003": "Use T12 and T21 with T03 and T05 as the implementation crosswalk.",
+      "004": "Use A04, A14, A15, and A18 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-07 from the current task."
+    },
+    "V5-08": {
+      "003": "Use T05 through T07 with T13 and T20 as the implementation crosswalk.",
+      "004": "Use A02, A03, A16 through A19, A22, and A33 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-08 from the current task."
+    },
+    "V5-09": {
+      "003": "Use T05 through T08 with T20 and T22 as the implementation crosswalk.",
+      "004": "Use A05, A08, A17, A19 through A22, A33, and A35 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-09 from the current task."
+    },
+    "V5-10": {
+      "003": "Use T03, T06, T07, T11, T12, T21, and T22 as the implementation crosswalk.",
+      "004": "Use A01, A13 through A18, A20, A21, A35, and A38 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-10 from the current task."
+    },
+    "V5-11": {
+      "003": "Use T20 through T22 with T01, T07, and applicable Rust delivery work as the implementation crosswalk.",
+      "004": "Use A12, A18, A21, A33 through A35, and A38 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-11 from the current task."
+    },
+    "V5-12": {
+      "003": "Use T02, T10, T17 through T19, and T21 as the implementation crosswalk.",
+      "004": "Use A09, A10, A22 through A24, and A27 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-12 from the current task."
+    },
+    "V5-13": {
+      "003": "Use T11, T17, T19, and T20 with T02 as the implementation crosswalk.",
+      "004": "Use A23, A24, A27, A33, and A34 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-13 from the current task."
+    },
+    "V5-14": {
+      "003": "Use T08 and T07 with T22 when applicable as the implementation crosswalk.",
+      "004": "Use A06 through A08, A21, and A25 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-14 from the current task."
+    },
+    "V5-15": {
+      "003": "Use T01, T08, T10, T15, T17, T19, and T21 as applicable as the implementation crosswalk.",
+      "004": "Use A08, A10, A20, A23, A25, A27, and A30 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-15 from the current task."
+    },
+    "V5-16": {
+      "003": "Use T14 through T17, T19, T20, and T22 as applicable as the implementation crosswalk.",
+      "004": "Use A24, A26, A27, A29, A33, and A34 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-16 from the current task."
+    },
+    "V5-17": {
+      "003": "Use T13 with T02, T06, and T20 as the implementation crosswalk.",
+      "004": "Use A02, A28, A31, and A33 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-17 from the current task."
+    },
+    "V5-18": {
+      "003": "Use T14, T15, and T17 with T02 and T21 as the implementation crosswalk.",
+      "004": "Use A27, A29, and A30 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-18 from the current task."
+    },
+    "V5-19": {
+      "003": "Use T18 with T02, T06, T07, and applicable integration work as the implementation crosswalk.",
+      "004": "Use A16, A17, A19, A22, A31, and A32 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-19 from the current task."
+    },
+    "V5-20": {
+      "003": "Use T03, T04, T06, T12, T21, and T22 as the implementation crosswalk.",
+      "004": "Use A01 through A03, A14, and A36 through A38 as acceptance references for the cases and support levels applicable to this slice.",
+      "024": "Resolve the accepted master text and supporting acceptance conditions for V5-20 from the current task."
+    }
+  }
+}

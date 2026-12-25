@@ -69,6 +69,12 @@ describe('batch 23 owner-class decisions', () => {
   it('every n/a decision is na in the ledger with an owner-delegated gap and a reason, superseded ones cite a directive', () => {
     for (const d of decisions.decisions.filter((x) => NA.has(x.verdict))) {
       const q = reqOf(d.key); const ledger = rowOf(d.key);
+      // later proof may close such a row, but only a test written after this batch, and then the n/a decision is no longer cited
+      if (q?.status === 'done') {
+        const refs = q.evidence.map((k) => ledger.refs[k]);
+        expect(refs.some((r) => Number(r.match(/^test:tests\/trace\/b(\d+)\//)?.[1]) > 23), d.key).toBe(true); expect(refs, d.key).not.toContain(`doc:${relN}`); expect(q.gap, d.key).toBe('');
+        continue;
+      }
       expect(q?.status, d.key).toBe('na');
       expect(q.gap, d.key).toMatch(/^N\/A \(Sol\+Opus, owner-delegated 2026-12-16\): na:/);
       expect(q.evidence, d.key).toContain(keyOf(ledger, `doc:${relN}`));
