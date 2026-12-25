@@ -529,10 +529,17 @@
     "r514": "test:tests/trace/b48/l7-git-candidate.test.js#V5-11:494 V5-13:494 V5-18:494 V5-19:494",
     "r515": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:485 V5-08:485",
     "r516": "doc:docs/release/evidence/v5286-packed.json",
-    "r517": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001"
+    "r517": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001",
+    "r518": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r519": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
+    "r520": "doc:docs/release/evidence/v5-workstream-delivery.json",
+    "r521": "test:tests/trace/b48/l7-final-candidate.test.js#V5-07:485 V5-08:485",
+    "r522": "doc:docs/release/evidence/v5287-final-check.json",
+    "r523": "test:tests/trace/b25/recoverable-before-summary.test.js#recoverable-before-summary: a failed recoverable verification",
+    "r524": "test:tests/trace/b48/l7-final-rows.test.js#%s:481 every row of the workstream"
   },
   "requirements": [
-    {"id":"001","textSha":"d48b37e40cc665ff","status":"done","evidence":["r495","r517","r516","r213"],"gap":""},
+    {"id":"001","textSha":"d48b37e40cc665ff","status":"done","evidence":["r495","r518","r517","r516","r213"],"gap":""},
     {"id":"002","textSha":"f73009c54e732353","status":"done","evidence":["r433","r213"],"gap":""},
     {"id":"003","textSha":"bcfd3826b755b67e","status":"na","evidence":["r213"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use T14, T15, and T17 with T02 and T21 as the implementation crosswalk.\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},
     {"id":"004","textSha":"eba34b044c28f9a4","status":"na","evidence":["r213"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use A27, A29, and A30 as acceptance references for the cases and support levels applica...\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},
@@ -551,7 +558,7 @@
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r213","r218","r215"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r481","r213","r222","r333"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r10","r11"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r213","r346","r347"],"gap":"Integration, review and publication of the shipped files listed in docs/release/evidence/v5-b48-l4-speed-source-change-record.json are open; the published 5.2.83 does not hold them."},
+    {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r518","r519","r520","r213","r346","r347"],"gap":""},
     {"id":"021","textSha":"40facacc2834e499","status":"done","evidence":["r12"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r13","r14","r15","r16"],"gap":""},
     {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r213","r223","r222"],"gap":""},
@@ -1016,7 +1023,7 @@
     {"id":"482","textSha":"e38bd1c1ad3a2d45","status":"done","evidence":["r502"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r499"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r511","r510","r508"],"gap":""},
-    {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r515","r516"],"gap":""},
+    {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r521","r522","r515","r516"],"gap":""},
     {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r506","r507","r508"],"gap":""},
     {"id":"487","textSha":"dfcdf55cd62a1c53","status":"done","evidence":["r509","r510","r508"],"gap":""},
     {"id":"488","textSha":"0607dbb47135a70b","status":"done","evidence":["r509","r510","r508"],"gap":""},
@@ -1030,7 +1037,7 @@
     {"id":"496","textSha":"7c53b91410342dd9","status":"done","evidence":["r189","r190"],"gap":""},
     {"id":"497","textSha":"b700dd260704c180","status":"done","evidence":["r454"],"gap":""},
     {"id":"498","textSha":"50c93dbe703774a0","status":"done","evidence":["r450"],"gap":""},
-    {"id":"499","textSha":"260f2489cd3e8c56","status":"partial","evidence":[],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. Integration, review and publication come before that summary."},
+    {"id":"499","textSha":"260f2489cd3e8c56","status":"done","evidence":["r523","r524"],"gap":""},
     {"id":"500","textSha":"514866c3cb4a1b4c","status":"done","evidence":["r463"],"gap":""}
   ]
 }

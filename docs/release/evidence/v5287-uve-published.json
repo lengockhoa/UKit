@@ -1,0 +1,104 @@
+{
+ "kind": "ukit-v5-uve-published",
+ "spec": "ukit@5.2.87",
+ "version": "5.2.87",
+ "recordedAt": "2026-12-25T00:40:58.124Z",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "entryPoints": {
+  "uve.mjs": true,
+  "test-batches.mjs": true,
+  "lib/native.mjs": true
+ },
+ "native": {
+  "target": "darwin-arm64",
+  "sha256": "41cb3adbfe01c69e650460b7abc60a569fa55e3d944bf38e883c287d3b1afe57"
+ },
+ "full": {
+  "exit": 0,
+  "verdict": "PASS",
+  "counts": {
+   "passed": 4,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0,
+   "xfailed": 0,
+   "xpassed": 0
+  },
+  "status": {},
+  "why": {}
+ },
+ "changed": {
+  "exit": 0,
+  "verdict": "PASS",
+  "counts": {
+   "passed": 4,
+   "failed": 0,
+   "error": 0,
+   "skipped": 0,
+   "xfailed": 0,
+   "xpassed": 0
+  },
+  "status": {
+   "tests/add.test.js": "executed",
+   "tests/div.test.js": "executed",
+   "tests/mul.test.js": "executed",
+   "tests/sub.test.js": "executed"
+  },
+  "why": {
+   "tests/add.test.js": [
+    "uncertain",
+    "native impact uncertain: cold-state",
+    "no import path to changed file(s) src/mul.js; no text/dynamic/unresolved link"
+   ],
+   "tests/div.test.js": [
+    "uncertain",
+    "native impact uncertain: cold-state",
+    "no import path to changed file(s) src/mul.js; no text/dynamic/unresolved link"
+   ],
+   "tests/mul.test.js": [
+    "is itself: references \"mul.js\" as text (src/mul.js) in tests/mul.test.js"
+   ],
+   "tests/sub.test.js": [
+    "uncertain",
+    "native impact uncertain: cold-state",
+    "no import path to changed file(s) src/mul.js; no text/dynamic/unresolved link"
+   ]
+  }
+ },
+ "broken": {
+  "exit": 1,
+  "verdict": "FAIL",
+  "counts": {
+   "passed": 3,
+   "failed": 1,
+   "error": 0,
+   "skipped": 0,
+   "xfailed": 0,
+   "xpassed": 0
+  },
+  "status": {
+   "tests/add.test.js": "executed",
+   "tests/div.test.js": "executed",
+   "tests/mul.test.js": "executed",
+   "tests/sub.test.js": "executed"
+  },
+  "why": {
+   "tests/add.test.js": [
+    "native-impact proven unaffected (producer 0.1.0)",
+    "no import path to changed file(s) src/mul.js; no text/dynamic/unresolved link"
+   ],
+   "tests/div.test.js": [
+    "native-impact proven unaffected (producer 0.1.0)",
+    "no import path to changed file(s) src/mul.js; no text/dynamic/unresolved link"
+   ],
+   "tests/mul.test.js": [
+    "is itself: references \"mul.js\" as text (src/mul.js) in tests/mul.test.js"
+   ],
+   "tests/sub.test.js": [
+    "native-impact proven unaffected (producer 0.1.0)",
+    "no import path to changed file(s) src/mul.js; no text/dynamic/unresolved link"
+   ]
+  }
+ }
+}

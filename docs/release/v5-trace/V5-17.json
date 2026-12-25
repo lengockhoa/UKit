@@ -572,10 +572,11 @@
     "r558": "test:tests/trace/b48/l4-memory-journey-b.test.js#V5-17:231 the question went from the session",
     "r559": "test:tests/trace/b48/l4-memory-journey.test.js#V5-17:002 one installed command returns",
     "r560": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001",
-    "r561": "doc:docs/release/evidence/v5286-packed.json"
+    "r561": "doc:docs/release/evidence/v5286-packed.json",
+    "r562": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020"
   },
   "requirements": [
-    {"id":"001","textSha":"c350d8915beb6068","status":"done","evidence":["r558","r559","r560","r561","r221"],"gap":""},
+    {"id":"001","textSha":"c350d8915beb6068","status":"done","evidence":["r558","r559","r562","r560","r561","r221"],"gap":""},
     {"id":"002","textSha":"0067b865d40b1578","status":"done","evidence":["r503","r221","r435","r436"],"gap":""},
     {"id":"003","textSha":"db6c08bd3f6e46f8","status":"na","evidence":["r221"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use T13 with T02, T06, and T20 as the implementation crosswalk.\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},
     {"id":"004","textSha":"3313017acfb94ad5","status":"na","evidence":["r221"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use A02, A28, A31, and A33 as acceptance references for the cases and support levels ap...\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},

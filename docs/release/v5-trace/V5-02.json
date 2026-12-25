@@ -645,7 +645,10 @@
     "r636": "test:tests/trace/b48/l4-delivery-share.test.js#V5-02:421 the recorded 1.276 is within the noise",
     "r637": "test:tests/trace/b48/l4-delivery-local.test.js#V5-02:421 the edit hooks and the end of a turn start no git process",
     "r638": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-02:072 V5-02:458 task ownership, Goal binding and dispatch on Windows, macOS and Linux",
-    "r639": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json"
+    "r639": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json",
+    "r640": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r641": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
+    "r642": "doc:docs/release/evidence/v5-workstream-delivery.json"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -667,7 +670,7 @@
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r19","r20","r239","r238"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"partial","evidence":["r267","r312","r313"],"gap":"The ordinary and delegated routes were measured live (v5-b48-l3-delivery, 5 runs each): 68.0 s and 79.3 s median, a difference of 11.2 s against a spread of 34.4 s and 72.1 s inside each arm. No dispatch route is measurably faster. Needs a route that is faster by more than the noise with the same checks passing."},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r242","r247","r248"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r272","r273"],"gap":"Integration, full verification and delivery belong to the final candidate. Needs release:verify on it and the post-publish check that Git, GitHub and npm hold the same version."},
+    {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r640","r641","r642","r272","r273"],"gap":""},
     {"id":"021","textSha":"cb4f26c0c29e0c7f","status":"done","evidence":["r449","r450","r451","r452","r242","r306","r307"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r453","r450","r451","r452"],"gap":""},
     {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r454","r450","r451","r452"],"gap":""},

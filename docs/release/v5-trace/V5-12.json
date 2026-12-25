@@ -680,7 +680,12 @@
     "r677": "test:tests/trace/b48/l4-speed-turns.test.js#V5-12:170",
     "r678": "test:tests/trace/b48/l4-speed-turns.test.js#V5-12:361",
     "r679": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-11:324 V5-12:346",
-    "r680": "doc:docs/release/evidence/v5286-packed-platforms.json"
+    "r680": "doc:docs/release/evidence/v5286-packed-platforms.json",
+    "r681": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r682": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
+    "r683": "doc:docs/release/evidence/v5-workstream-delivery.json",
+    "r684": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-11:324 V5-12:346",
+    "r685": "doc:docs/release/evidence/v5287-registry-platforms.json"
   },
   "requirements": [
     {"id":"001","textSha":"17739bda0cc7358e","status":"done","evidence":["r656","r657","r282"],"gap":""},
@@ -702,7 +707,7 @@
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r668","r669"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r576","r13","r321"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r282","r290","r291"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r282","r291"],"gap":"Integration, the release verification and delivery happen on the merged candidate, which does not exist yet. The implementation and its installed journey are in docs/release/evidence/v5-b48-l4-speed-journey.json and v5-b48-l4-loop-journey.json."},
+    {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r681","r682","r683","r282","r291"],"gap":""},
     {"id":"021","textSha":"c4c71fe63e11e9ef","status":"done","evidence":["r14"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r282","r286","r284"],"gap":""},
     {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r282","r293","r291"],"gap":""},
@@ -1028,7 +1033,7 @@
     {"id":"343","textSha":"e524809cdf29b714","status":"done","evidence":["r218"],"gap":""},
     {"id":"344","textSha":"5dc622919aea3f08","status":"done","evidence":["r642","r344","r340"],"gap":""},
     {"id":"345","textSha":"3a9b622ba2d4bc9b","status":"done","evidence":["r345","r340"],"gap":""},
-    {"id":"346","textSha":"6ea443b198f1b7ed","status":"done","evidence":["r375","r679","r680","r370"],"gap":""},
+    {"id":"346","textSha":"6ea443b198f1b7ed","status":"done","evidence":["r684","r685","r375","r679","r680","r370"],"gap":""},
     {"id":"347","textSha":"3e12129c877993d2","status":"done","evidence":["r643"],"gap":""},
     {"id":"348","textSha":"06f4f3c844365c0c","status":"done","evidence":["r644","r355","r351"],"gap":""},
     {"id":"349","textSha":"a6b7c172e1f1579a","status":"done","evidence":["r645","r356","r351"],"gap":""},

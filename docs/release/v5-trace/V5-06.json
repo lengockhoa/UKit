@@ -553,7 +553,10 @@
     "r548": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-05:458 V5-06:458 dispatch presets and guidance of the installed package on Windows, macOS and Linux",
     "r549": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json",
     "r550": "test:tests/trace/b48/l7-v3-upgrades.test.js#V5-06:363 the normal",
-    "r551": "doc:docs/release/evidence/v5-b48-l7-v3-upgrades.json"
+    "r551": "doc:docs/release/evidence/v5-b48-l7-v3-upgrades.json",
+    "r552": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r553": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
+    "r554": "doc:docs/release/evidence/v5-workstream-delivery.json"
   },
   "requirements": [
     {"id":"001","textSha":"7c1cd5ff5f0dc2b2","status":"done","evidence":["r375","r376","r377","r224"],"gap":""},
@@ -575,7 +578,7 @@
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r224","r231","r226"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r505","r224","r236","r274"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r224","r235","r236"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r224","r236"],"gap":"Integration, full verification and delivery belong to the final candidate. Needs release:verify on it and the post-publish check that Git, GitHub and npm hold the same version."},
+    {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r552","r553","r554","r224","r236"],"gap":""},
     {"id":"021","textSha":"be569fc4dfd8de53","status":"done","evidence":["r379","r376","r377","r224","r316","r317"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r224","r232","r226"],"gap":""},
     {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r224","r238","r236"],"gap":""},

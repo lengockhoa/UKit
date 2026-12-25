@@ -547,7 +547,10 @@
     "r544": "test:tests/trace/b48/l3-owner-reports.test.js#V5-05:487 every recorded dispatch keeps the Director on Claude Code wi",
     "r545": "test:tests/trace/b48/l3-owner-reports.test.js#V5-05:495 the before and after of routing and effort are the recorded ",
     "r546": "test:tests/trace/b48/l7-ci-platforms.test.js#V5-05:458 V5-06:458 dispatch presets and guidance of the installed package on Windows, macOS and Linux",
-    "r547": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json"
+    "r547": "doc:docs/release/evidence/v5-b48-ci-platform-runs.json",
+    "r548": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r549": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
+    "r550": "doc:docs/release/evidence/v5-workstream-delivery.json"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"done","evidence":["r538","r539","r540","r541","r542","r268"],"gap":""},
@@ -569,7 +572,7 @@
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r8","r9","r264","r265"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r268","r311","r306"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r268","r276","r277"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r268","r277"],"gap":"Integration, full verification and delivery belong to the final candidate. Needs release:verify on it and the post-publish check that Git, GitHub and npm hold the same version."},
+    {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r548","r549","r550","r268","r277"],"gap":""},
     {"id":"021","textSha":"8aba244c0ebc7932","status":"done","evidence":["r10","r11"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r268","r273","r270"],"gap":""},
     {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r268","r279","r277"],"gap":""},

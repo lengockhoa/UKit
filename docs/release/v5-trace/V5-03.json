@@ -561,7 +561,10 @@
     "r547": "test:tests/trace/b48/l4-decision-journey.test.js#V5-03:421 the same requests need fewer open choices, fewer refusals and no extra call",
     "r548": "test:tests/trace/b48/l4-stop-marker.test.js#V5-03:077 an order whose source is not the owner, or which is older than the marker, is no",
     "r549": "test:tests/trace/b48/l4-stop-marker.test.js#V5-03:194 each host refuses in its own form: a permission answer on Claude Code, a block o",
-    "r550": "test:tests/trace/b48/l4-stop-marker.test.js#V5-03:196 callers keep what they rely on: a stopped session can always end its turn, and a"
+    "r550": "test:tests/trace/b48/l4-stop-marker.test.js#V5-03:196 callers keep what they rely on: a stopped session can always end its turn, and a",
+    "r551": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r552": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
+    "r553": "doc:docs/release/evidence/v5-workstream-delivery.json"
   },
   "requirements": [
     {"id":"001","textSha":"bf1b04a32271ced9","status":"done","evidence":["r525","r385","r383"],"gap":""},
@@ -583,7 +586,7 @@
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r9","r8","r297","r298"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r541","r363"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r10","r11","r12","r13"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r303","r311"],"gap":"Integration, the release verification and delivery happen on the merged candidate, which does not exist yet. The implementation and its installed journey are in docs/release/evidence/v5-b48-l4-decision-journey.json and v5-b48-l4-decision-slice.json."},
+    {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r551","r552","r553","r303","r311"],"gap":""},
     {"id":"021","textSha":"cb768a7088861c71","status":"done","evidence":["r529"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r303","r308","r305"],"gap":""},
     {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r303","r316","r311"],"gap":""},

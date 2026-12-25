@@ -4,8 +4,8 @@ Câu không có nhãn là kết quả đã kiểm chứng: mọi điều kiện 
 
 ## A. Tóm tắt
 
-- Phần 1: 800 điều kiện, 783 đạt, 6 không áp dụng (có lý do), 11 còn mở.
-- Phần 2: 691 điều kiện, 567 đạt, 91 không áp dụng (có lý do), 33 còn mở.
+- Phần 1: 800 điều kiện, 786 đạt, 6 không áp dụng (có lý do), 8 còn mở.
+- Phần 2: 691 điều kiện, 592 đạt, 91 không áp dụng (có lý do), 8 còn mở.
 - UKit chọn đúng phần test cần chạy lại sau mỗi thay đổi, dùng lại kết quả còn hợp lệ, và không bao giờ giấu một test nào khỏi phần kiểm đếm.
 - Việc này chạy ngay trên máy người dùng: không cần máy chủ và không cần cài Rust.
 
@@ -126,7 +126,6 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## O. Giới hạn còn lại
 
-- Chưa kết luận được câu "Gói tải từ npm đã được cài và chạy thử sau khi đăng." vì còn điều kiện mở: L585.
 - Giới hạn: mục tiêu kiểm tra UKit trong 10 phút chưa đạt. Trong 8 lần đo, nhanh nhất là 12,8 phút, mức giữa là 14,3 phút.
 - Giới hạn: các số đo ở phần J và K lấy trên một máy Mac ARM64 đang chạy nhiều việc khác; thời gian trên máy khác sẽ khác.
 - Giới hạn: trên máy đang bận, cách chạy của UKit chậm hơn để công cụ test tự chạy song song; đổi lại nó dùng ít bộ nhớ hơn và không giành tài nguyên của việc khác.
@@ -134,15 +133,16 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## P. Commit và bản phát hành
 
-- Bản mới nhất có hồ sơ phát hành: 5.2.84, tag `v5.2.84`, commit `4374146ea527dacc40eeba7bd195ac2c28a875ad`.
-- Kiểm tra trước phát hành trên đúng commit đó: 15 bước, kết quả passed. Duyệt độc lập: APPROVED.
+- Bản mới nhất có hồ sơ phát hành: 5.2.87, tag `v5.2.87`, commit `7bc40bf02c5c22369450bb7308f2c93f046af8ab`.
+- Kiểm tra trước phát hành trên đúng commit đó: 16 bước, kết quả passed. Duyệt độc lập: APPROVED.
 - Bản đã kiểm tra, bản được duyệt và bản đóng gói là cùng một mã nguồn; gói khác đi thì bước phát hành từ chối.
 
 ## Q. Tình trạng trên npm
 
-- Trạng thái phát hành: bản 5.2.87 chưa phát hành trên npm; bản mới nhất trên npm là 5.2.84.
-- Trên npm: bản 5.2.84, lúc 2026-12-23T02:01:22.680Z, mã toàn vẹn `sha512-TErcmP6JeMjTG+IzQH+YHMKouCtVB3LApDRj3HG5sQhAR2BIYqo7b1v5xkj0WXo4GJh/X3fXzezptKspeqGYTA==`.
+- Trạng thái phát hành: bản 5.2.87 đã có trên npm, khớp với mã nguồn đã kiểm tra và duyệt.
+- Trên npm: bản 5.2.87, lúc 2026-12-25T00:12:58.815Z, mã toàn vẹn `sha512-HH0CGJHmCzQfgbnoiAX6c1Y9whdY0IwDOFHKTRG3znO8at5MzPYANr8BUZNucXhwyVaMwa/QAWw6kFqItjGSpA==`.
+- Gói tải từ npm đã được cài và chạy thử sau khi đăng.
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.2.87: còn 23 điều kiện mở; bản này chưa được xác nhận trên npm.
+**CHƯA PASS** cho bản 5.2.87: còn 16 điều kiện mở.

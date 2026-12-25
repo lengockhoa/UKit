@@ -590,7 +590,10 @@
     "r576": "test:tests/trace/b48/l7-git-candidate.test.js#V5-11:143 V5-13:225 V5-01:447 V5-18:447 V5-19:447",
     "r577": "doc:docs/release/evidence/v5286-final-check.json",
     "r578": "test:tests/trace/b48/l7-git-candidate.test.js#%s:460 the review read the integrated change",
-    "r579": "doc:docs/release/evidence/v5286-review.md"
+    "r579": "doc:docs/release/evidence/v5286-review.md",
+    "r580": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r581": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
+    "r582": "doc:docs/release/evidence/v5-workstream-delivery.json"
   },
   "requirements": [
     {"id":"001","textSha":"55c5d8b5d8842734","status":"done","evidence":["r534","r1","r2","r386","r381"],"gap":""},
@@ -612,7 +615,7 @@
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r13","r14","r306","r304"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r4","r312","r374","r369"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r4","r312","r319","r320"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r4","r312","r320"],"gap":"Batch 25 kept partial — remaining gap: \"Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-a\""},
+    {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r580","r581","r582","r4","r312","r320"],"gap":""},
     {"id":"021","textSha":"c71a83407900ea82","status":"done","evidence":["r560","r561","r562","r15","r16"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r4","r312","r316","r314"],"gap":""},
     {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r4","r312","r322","r320"],"gap":""},

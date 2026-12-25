@@ -537,10 +537,13 @@
     "r522": "test:tests/release/finalReport.test.js#record, ledger and report agree",
     "r523": "test:tests/trace/b48/l7-report-claims.test.js#V5-14:227 gives verified usefulness",
     "r524": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001",
-    "r525": "doc:docs/release/evidence/v5286-packed.json"
+    "r525": "doc:docs/release/evidence/v5286-packed.json",
+    "r526": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r527": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
+    "r528": "doc:docs/release/evidence/v5-workstream-delivery.json"
   },
   "requirements": [
-    {"id":"001","textSha":"3730260bc45e0cb7","status":"done","evidence":["r514","r524","r525","r276"],"gap":""},
+    {"id":"001","textSha":"3730260bc45e0cb7","status":"done","evidence":["r514","r526","r524","r525","r276"],"gap":""},
     {"id":"002","textSha":"a4875da04ecb456d","status":"done","evidence":["r1"],"gap":""},
     {"id":"003","textSha":"ef92cc9e97f6286a","status":"na","evidence":["r276"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to T-items; states no obligation of its own. (\"Use T08 and T07 with T22 when applicable as the implementation crosswalk.\")"},
     {"id":"004","textSha":"960cc8346d73f511","status":"na","evidence":["r276"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to A-items; states no obligation of its own. (\"Use A06 through A08, A21, and A25 as acceptance references for the cases and support le...\")"},
@@ -559,7 +562,7 @@
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r8","r9"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r473","r276","r285","r327"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r276","r284","r285"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r276","r285"],"gap":"Batch 25 kept partial — remaining gap: \"Stop cannot hold for a publish the agent owes: there is no structured, agent-owned publish obligation record (distinguishing mandatory publish from release prep, dry-run, owner-self-publish, cancelled). Prose regex/LLM inference must not gate the shared Stop path (Sol F-77c8c242/F-46f87c11; two re-a\""},
+    {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r526","r527","r528","r276","r285"],"gap":""},
     {"id":"021","textSha":"ce05607a69f5a2a6","status":"done","evidence":["r474","r276","r367","r368"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r276","r280","r278"],"gap":""},
     {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r276","r286","r285"],"gap":""},

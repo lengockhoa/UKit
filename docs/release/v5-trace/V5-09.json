@@ -479,10 +479,11 @@
     "r465": "test:tests/release/finalReport.test.js#refuses evidence from another section, a missing source and a figure that is not a number",
     "r466": "test:tests/trace/b48/l7-report-claims.test.js#V5-09:487 says in one sentence that a verified STOP",
     "r467": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001",
-    "r468": "doc:docs/release/evidence/v5286-packed.json"
+    "r468": "doc:docs/release/evidence/v5286-packed.json",
+    "r469": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020"
   },
   "requirements": [
-    {"id":"001","textSha":"0aff690d45f8454d","status":"done","evidence":["r409","r436","r411","r26","r467","r468","r280"],"gap":""},
+    {"id":"001","textSha":"0aff690d45f8454d","status":"done","evidence":["r409","r436","r411","r26","r469","r467","r468","r280"],"gap":""},
     {"id":"002","textSha":"bc814d31202a5210","status":"done","evidence":["r409","r410","r411"],"gap":""},
     {"id":"003","textSha":"3b9e0e7ffe3b3024","status":"na","evidence":["r280"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to T-items; states no obligation of its own. (\"Use T05 through T08 with T20 and T22 as the implementation crosswalk.\")"},
     {"id":"004","textSha":"35f640941e268ab1","status":"na","evidence":[],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — Crosswalk pointer to A-items; states no obligation of its own. (\"Use A05, A08, A17, A19 through A22, A33, and A35 as acceptance references for the cases and support levels applicable to this slice.\")"},

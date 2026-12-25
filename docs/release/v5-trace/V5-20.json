@@ -359,10 +359,13 @@
     "r345": "test:tests/release/finalReport.test.js#a claim closed by this report rests on a stored run of the unchanged cited files",
     "r346": "test:tests/trace/b48/l7-installed-language.test.js#V5-20:224 V5-20:439",
     "r347": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:001 V5-09:001",
-    "r348": "doc:docs/release/evidence/v5286-packed.json"
+    "r348": "doc:docs/release/evidence/v5286-packed.json",
+    "r349": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r350": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
+    "r351": "doc:docs/release/evidence/v5-workstream-delivery.json"
   },
   "requirements": [
-    {"id":"001","textSha":"a3e7c593e41acc76","status":"done","evidence":["r346","r347","r348","r1","r250"],"gap":""},
+    {"id":"001","textSha":"a3e7c593e41acc76","status":"done","evidence":["r346","r349","r347","r348","r1","r250"],"gap":""},
     {"id":"002","textSha":"efa208991ffd8861","status":"done","evidence":["r2"],"gap":""},
     {"id":"003","textSha":"3bf193d6ba853319","status":"na","evidence":["r1","r250"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use T03, T04, T06, T12, T21, and T22 as the implementation crosswalk.\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},
     {"id":"004","textSha":"66b033956819a92e","status":"na","evidence":["r1","r250"],"gap":"N/A (Sol+Opus, owner-delegated 2026-12-16): na:heading — \"Use A01 through A03, A14, and A36 through A38 as acceptance references for the cases an...\" is a crosswalk pointer to T/A reference IDs and states no obligation of its own."},
@@ -381,7 +384,7 @@
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r341","r342","r343","r1"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r309","r1","r250","r258","r292"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r1","r250","r257","r258"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r1","r250","r299","r300"],"gap":"Strict re-audit (b48) reopened: Name the shipped files implementing V5-20 and show those exact files in the verified candidate and in the published npm tarball, with the V5-20 checks that ran on them."},
+    {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r349","r350","r351","r1","r250","r299","r300"],"gap":""},
     {"id":"021","textSha":"3b200304e99956b4","status":"done","evidence":["r4"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r310","r1"],"gap":""},
     {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r311","r1"],"gap":""},

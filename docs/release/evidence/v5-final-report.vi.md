@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9855 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9884 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -106,8 +106,10 @@ Trong 10000 điều kiện có 9855 điều kiện đạt và 80 điều kiện 
 
 - Từng đường nâng cấp từ bản cũ được chạy bằng lệnh `ukit update` thật, có ghi bản xuất phát, kênh, lệnh và gói đã tới nơi.
 - Sau khi cập nhật chỉ còn một bộ chạy đang hoạt động và chương trình native đúng với hệ máy.
+- Bản đã phát hành có lần kiểm tra đạt và phê duyệt độc lập trên đúng những byte đó.
 - Lần phát hành bị mất phản hồi được tra lại từ npm ở lần chạy sau, không phát hành lần thứ hai.
 - Máy cài thử lấy gói thật từ npm; mỗi bước giữ lệnh, mã thoát và phiên bản đã chạy.
+- Đã đóng gói, đã gửi, đã có trên npm và dùng được là bốn trạng thái riêng, thiếu cái nào thì nêu cái đó.
 - Mã nguồn `src/core/update.js`, được gọi từ `src/cli/commands/update.js` qua `ukit update`.
 
 ### V5-13 Gọn mã nguồn và bộ test
@@ -118,6 +120,7 @@ Trong 10000 điều kiện có 9855 điều kiện đạt và 80 điều kiện 
 - Bản native được đo trên máy cài thật với đầu vào thường và đầu vào khó, kết quả giống bản JavaScript.
 - Sau khi cập nhật không còn bản sao cũ nào hoạt động; cây file của từng agent khớp với bản phát hành.
 - Phép so sánh bộ test có kỳ vọng ghi trước khi đo; cùng file, cùng ca, cùng kết quả ở mọi lượt.
+- Module ít dùng nhưng còn nơi gọi và ca test cũ duy nhất đều được giữ; bỏ đi một ca như vậy thì bị nêu tên.
 - Mã nguồn `template_project/.claude/ukit/index/test-batches-adapters.mjs`, được gọi từ `template_project/.claude/ukit/index/test-batches.mjs` qua lệnh chạy bộ test theo lượt.
 - Giữ nguyên (nội dung của chủ dự án): Cấu hình của người dùng được khôi phục đúng từng byte.
 - Giữ nguyên (tương thích): Đường tương thích còn được dùng thì được giữ.
@@ -261,7 +264,7 @@ Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 | A37 Yêu cầu tiếng Việt giữ bản gốc và chuẩn hóa một lần | 3 bản cài đặt, 2 tình huống phát lại |  |
 | A38 Kết luận cuối khớp số lượng và bằng chứng | 5 tình huống phát lại |  |
 
-Trạng thái phát hành: bản 5.2.87 chưa phát hành trên npm; bản mới nhất trên npm là 5.2.84.
+Trạng thái phát hành: bản 5.2.87 đã có trên npm, khớp với mã nguồn đã kiểm tra và duyệt.
 
 Số đo trước và sau:
 
@@ -305,12 +308,9 @@ Giới hạn và phần chưa đo:
 ## Cần làm thêm
 
 - Chờ chủ dự án chọn: Thư mục `.ukit/storage/mission-backup` trong kho UKit là bản sao cũ khoảng 4 GB, không chương trình nào còn đọc. UKit giữ nguyên; xóa hay không là lựa chọn của chủ dự án.
-- Còn 65 điều kiện chưa đủ bằng chứng.
+- Còn 36 điều kiện chưa đủ bằng chứng.
 - V5-02: chưa kết luận được câu "Vòng làm việc thật trên bản cài được ghi đủ mốc thời gian để so sánh, cùng sự kiện bắt đầu và kết thúc thật." vì còn điều kiện mở: 421.
-- V5-11: chưa kết luận được câu "Bản đã phát hành có lần kiểm tra đạt và phê duyệt độc lập trên đúng những byte đó." vì còn điều kiện mở: 167.
-- V5-11: chưa kết luận được câu "Đã đóng gói, đã gửi, đã có trên npm và dùng được là bốn trạng thái riêng, thiếu cái nào thì nêu cái đó." vì còn điều kiện mở: 222.
 - V5-13: chưa kết luận được câu "Bộ test đầy đủ chạy theo lượt với mỗi file nằm trong đúng một lượt, nên giảm tài nguyên mà không mất ca nào." vì còn điều kiện mở: 341, 349, 354, 360.
-- V5-13: chưa kết luận được câu "Module ít dùng nhưng còn nơi gọi và ca test cũ duy nhất đều được giữ; bỏ đi một ca như vậy thì bị nêu tên." vì còn điều kiện mở: 427.
 - V5-15: chưa kết luận được câu "Việc không được đóng khi chỉ còn thiếu một yêu cầu trong phụ lục, và lời từ chối nêu đúng yêu cầu đó." vì còn điều kiện mở: 421.
 - V5-16: chưa kết luận được câu "Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên." vì còn điều kiện mở: 405.
 - V5-16: chưa kết luận được câu "Phần native được phân phối trong gói npm và dùng được trên máy cài." vì còn điều kiện mở: 227.

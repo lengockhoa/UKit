@@ -672,7 +672,10 @@
     "r660": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 Claude Code: the environment limit lowers the cap, never rai",
     "r661": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 Codex: its own thread limit is read from the project config ",
     "r662": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 omp: its own limit is recorded, and because omp queues the r",
-    "r663": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 the lower of the owner-declared and the observed host limit "
+    "r663": "test:tests/trace/b48/l3-admission-bounds.test.js#V5-04:042 the lower of the owner-declared and the observed host limit ",
+    "r664": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r665": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
+    "r666": "doc:docs/release/evidence/v5-workstream-delivery.json"
   },
   "requirements": [
     {"id":"001","textSha":"6d08341cfbd6e2c9","status":"done","evidence":["r629","r641","r642","r318"],"gap":""},
@@ -694,7 +697,7 @@
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r318","r324","r320"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r318","r373","r368"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r318","r329","r330"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r318","r330"],"gap":"Integration, full verification and delivery belong to the final candidate. Needs release:verify on it and the post-publish check that Git, GitHub and npm hold the same version."},
+    {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r664","r665","r666","r318","r330"],"gap":""},
     {"id":"021","textSha":"c8cd840f1abafed8","status":"done","evidence":["r582","r12"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r318","r326","r320"],"gap":""},
     {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r318","r332","r330"],"gap":""},

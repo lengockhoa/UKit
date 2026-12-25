@@ -551,7 +551,12 @@
     "r536": "test:tests/trace/b48/l4-recovery-journey.test.js#V5-08:437 every expectation about the new version was written before the run, is unchanged, and was met",
     "r537": "test:tests/trace/b48/l4-recovery-journey.test.js#V5-08:440 the commands and hooks that ran are those of the packed version, in both installations",
     "r538": "test:tests/trace/b48/l7-packed-candidate.test.js#V5-07:485 V5-08:485",
-    "r539": "doc:docs/release/evidence/v5286-packed.json"
+    "r539": "doc:docs/release/evidence/v5286-packed.json",
+    "r540": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-01:020 V5-02:020",
+    "r541": "test:tests/trace/b48/l7-workstream-delivery.test.js#the version was verified, reviewed, tagged and published as one candidate",
+    "r542": "doc:docs/release/evidence/v5-workstream-delivery.json",
+    "r543": "test:tests/trace/b48/l7-final-candidate.test.js#V5-07:485 V5-08:485",
+    "r544": "doc:docs/release/evidence/v5287-final-check.json"
   },
   "requirements": [
     {"id":"001","textSha":"ed0033fa3edf5dc6","status":"done","evidence":["r518","r1","r426","r424"],"gap":""},
@@ -573,7 +578,7 @@
     {"id":"017","textSha":"b86517e6a5950f53","status":"done","evidence":["r335","r354","r344"],"gap":""},
     {"id":"018","textSha":"26d4556fc32a3986","status":"done","evidence":["r532","r406"],"gap":""},
     {"id":"019","textSha":"066ef74c67b01356","status":"done","evidence":["r366","r367"],"gap":""},
-    {"id":"020","textSha":"f6167ed6ec5596fc","status":"partial","evidence":["r367"],"gap":"Integration, the release verification and delivery happen on the merged candidate, which does not exist yet; this lane neither pushes nor publishes."},
+    {"id":"020","textSha":"f6167ed6ec5596fc","status":"done","evidence":["r540","r541","r542","r367"],"gap":""},
     {"id":"021","textSha":"e534c9daae8afda2","status":"done","evidence":["r518","r19","r20"],"gap":""},
     {"id":"022","textSha":"9733f6006099eb13","status":"done","evidence":["r21","r22"],"gap":""},
     {"id":"023","textSha":"0fbc9f6c7195f31f","status":"done","evidence":["r371","r367"],"gap":""},
@@ -1038,7 +1043,7 @@
     {"id":"482","textSha":"4b12cb48f72c3e50","status":"done","evidence":["r451","r1","r7","r74"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r512"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r150"],"gap":""},
-    {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r538","r539"],"gap":""},
+    {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r543","r544","r538","r539"],"gap":""},
     {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r313"],"gap":""},
     {"id":"487","textSha":"dba76e63402d3bc9","status":"done","evidence":["r514","r1","r41"],"gap":""},
     {"id":"488","textSha":"88506a69cf063ce9","status":"done","evidence":["r314"],"gap":""},
