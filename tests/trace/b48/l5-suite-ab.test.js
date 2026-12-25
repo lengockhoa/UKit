@@ -1,7 +1,6 @@
 // b48 lane 5: one test selection through the installed batch runner of 5.2.83 and of this candidate.
 // Timing claims come only from docs/release/evidence/v5-b48-l5-suite-ab.json: raw samples of interleaved runs, judged here against
 // expectations that were committed before those runs. What the runner itself does is proven live in l5-batch-scope.test.js.
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -12,7 +11,6 @@ import { summarize } from './l5-suite-ab.mjs';
 const DIR = path.join(REPO, 'docs/release/evidence');
 const EXPECTED = readJson(path.join(DIR, 'v5-b48-l5-suite-ab-expected.json'));
 const E = readJson(path.join(DIR, 'v5-b48-l5-suite-ab.json'));
-const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const CONTROL = 'tests/core/l5Control.test.js';
 const verdicts = (samples) => {
   const s = summarize(samples, 'published'); const { published: p, candidate: c, candidate4: c4 } = s.arms;
@@ -29,18 +27,11 @@ const verdicts = (samples) => {
 const edit = (match, change) => E.samples.map((s) => (match(s) ? { ...s, ...change(s) } : s));
 const other = { published: 'candidate', candidate: 'published', candidate4: 'candidate4' };
 
-// The rule as it was measured (its hash is in the record). The shipped rule was rewritten later for `::` and `file:line` names; the numbers
-// speak only for the measured command, `run ... -- <file names>`, so what has to hold is that both hand each batch the same arguments there.
-const MEASURED_RULE = `function batchExtra(extra = []) {
-  const first = extra.findIndex((a) => a.startsWith('-'));
-  const paths = first < 0 ? extra : extra.slice(0, first);
-  return [...paths.filter((p) => p.includes('::') || /:\\d+$/.test(p)), ...(first < 0 ? [] : extra.slice(first))];
-}`;
+// What the measured install hands to each batch is in the record, for `run ... -- <file names>`. The shipped rule has to hand over the same.
 function measuredRuleStillHolds() {
-  expect(sha(MEASURED_RULE)).toBe(E.rule.sha256);
-  const measured = new Function(`return ${MEASURED_RULE}`)(); // eslint-disable-line no-new-func
-  const names = ['tests/a.test.js', 'tests/trace/b48/b.test.js', 'src/c.test.mjs'];
-  for (const n of [0, 1, 2, 3]) { expect(batchExtra(names.slice(0, n))).toEqual(measured(names.slice(0, n))); expect(batchExtra(names.slice(0, n))).toEqual([]); }
+  expect(E.rule.cases.map((c) => c.extra.length)).toEqual([0, 1, 2, 3]);
+  for (const { extra, args } of E.rule.cases) { expect(args).toEqual([]); expect(batchExtra(extra)).toEqual(args); }
+  expect(batchExtra(['tests/a.test.js', '--bail=1'])).toEqual(['--bail=1']); // a real runner option still gets through: the rule is not "hand over nothing"
 }
 
 describe('b48 l5: the recorded suite comparison', () => {

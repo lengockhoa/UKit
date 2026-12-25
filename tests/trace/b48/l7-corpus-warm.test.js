@@ -20,7 +20,7 @@ describe('whole corpus, cold and warm', () => {
   it.runIf(has)('UVE:781 V5-16:405 UVE-P2:L548 L577 the recorded runs cover the same whole corpus, pass, and name their machine', () => {
     expect(judge(rec)).toEqual([]);
     expect(rec.runs[0].universe).toBeGreaterThan(2500); expect(rec.runs[0].passed).toBeGreaterThan(10_000);
-    for (const k of ['node', 'host', 'cpus', 'memoryMb']) expect(rec[k], k).toBeTruthy();
+    for (const k of ['node', 'host', 'cpus', 'memoryMb', 'workers']) expect(rec[k], k).toBeTruthy();
     const at = git('ls-tree', '-r', '--name-only', rec.commit, 'tests');
     if (at.status === 0) expect(at.stdout.split('\n').filter((f) => /\.(test|spec)\.[cm]?js$/.test(f)).length).toBeGreaterThanOrEqual(rec.runs[0].universe); // the original corpus, nothing left out silently
   });

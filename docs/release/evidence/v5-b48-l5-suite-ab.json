@@ -3,7 +3,7 @@
  "lane": 5,
  "topic": "suite-ab",
  "kind": "live",
- "date": "2026-12-22",
+ "date": "2026-12-25",
  "workload": {
   "description": "23 test files of UKit itself (every 11th of tests/core, every 23rd of tests/index) and one control file with a pass, a skip and a switchable failure",
   "files": [
@@ -51,23 +51,49 @@
    "workers": 1
   },
   "candidate": {
-   "package": "5.2.84 packed from f420cf0a",
+   "package": "5.2.87 packed from 7bc40bf0",
    "tarball": {
-    "sha256": "a3f55b82386d975aa0ce5bf4bdad6d87afcb89b6c14c95e93f46e4b9b115f243",
-    "bytes": 6858871
+    "sha256": "c13baa4c488b490f8be764b25aa00690875232ac9cbcfc39e8bef7a64f8a3fe2",
+    "bytes": 9085322
    },
-   "installedAdapter": "f2f14bbc3f8d100892cbd7b47cddf79bcefb5d2a83e0c63aa1dcffe88596459a",
+   "installedAdapter": "924f7cb39cede1d5cef06108414ca155f9741d5b78edcbbb42de22be315fae09",
    "workers": 1
   },
   "candidate4": {
    "package": "the same install as candidate",
-   "installedAdapter": "f2f14bbc3f8d100892cbd7b47cddf79bcefb5d2a83e0c63aa1dcffe88596459a",
+   "installedAdapter": "924f7cb39cede1d5cef06108414ca155f9741d5b78edcbbb42de22be315fae09",
    "workers": 4
   }
  },
  "rule": {
   "name": "batchExtra",
-  "sha256": "749148cc4d9939a3a1f49df8543a9c83b0d4c1a7a20ca9b42642e98b0c8b972d"
+  "cases": [
+   {
+    "extra": [],
+    "args": []
+   },
+   {
+    "extra": [
+     "tests/a.test.js"
+    ],
+    "args": []
+   },
+   {
+    "extra": [
+     "tests/a.test.js",
+     "tests/trace/b48/b.test.js"
+    ],
+    "args": []
+   },
+   {
+    "extra": [
+     "tests/a.test.js",
+     "tests/trace/b48/b.test.js",
+     "src/c.test.mjs"
+    ],
+    "args": []
+   }
+  ]
  },
  "record": {
   "fix": {
@@ -82,7 +108,7 @@
    "subject": "test(v5): expectations and harness for the published against candidate suite run, written before the runs (V5-13, V5-16)",
    "parent": "13696c8a"
   },
-  "firstSample": "2026-12-22T15:51:44.285Z",
+  "firstSample": "2026-12-25T04:31:49.562Z",
   "diff": [
    {
     "file": "template_project/.claude/ukit/index/test-batches-adapters.mjs",
@@ -112,16 +138,16 @@
  ],
  "warmup": {
   "published": {
-   "durationMs": 120197,
-   "inBatchesMs": 113107
+   "durationMs": 79064,
+   "inBatchesMs": 76202
   },
   "candidate": {
-   "durationMs": 39877,
-   "inBatchesMs": 34808
+   "durationMs": 23487,
+   "inBatchesMs": 20525
   }
  },
  "processes": {
-  "published": 354,
+  "published": 355,
   "candidate": 114,
   "candidate4": 111
  },
@@ -129,24 +155,24 @@
   "rounds": 5,
   "arms": {
    "published": {
-    "wallMs": 208577,
-    "treePeakMb": 811,
+    "wallMs": 76984,
+    "treePeakMb": 693,
     "executed": [
      1296
     ],
     "fasterRounds": 0
    },
    "candidate": {
-    "wallMs": 44110,
-    "treePeakMb": 782,
+    "wallMs": 22582,
+    "treePeakMb": 712,
     "executed": [
      324
     ],
     "fasterRounds": 5
    },
    "candidate4": {
-    "wallMs": 19650,
-    "treePeakMb": 1035,
+    "wallMs": 10489,
+    "treePeakMb": 880,
     "executed": [
      324
     ],
@@ -185,16 +211,16 @@
   "rounds": 5,
   "arms": {
    "candidate": {
-    "wallMs": 44110,
-    "treePeakMb": 782,
+    "wallMs": 22582,
+    "treePeakMb": 712,
     "executed": [
      324
     ],
     "fasterRounds": 0
    },
    "candidate4": {
-    "wallMs": 19650,
-    "treePeakMb": 1035,
+    "wallMs": 10489,
+    "treePeakMb": 880,
     "executed": [
      324
     ],
@@ -226,10 +252,10 @@
    "arm": "published",
    "round": 0,
    "control": false,
-   "startedAt": "2026-12-22T15:51:44.285Z",
-   "load": 23.8,
-   "wallMs": 123234,
-   "treePeakMb": 811,
+   "startedAt": "2026-12-25T04:31:49.562Z",
+   "load": 8.1,
+   "wallMs": 77858,
+   "treePeakMb": 625,
    "exitCode": 0,
    "verdict": "PASS",
    "counts": {
@@ -251,10 +277,10 @@
    "arm": "candidate",
    "round": 0,
    "control": false,
-   "startedAt": "2026-12-22T15:53:47.565Z",
-   "load": 20.5,
-   "wallMs": 42377,
-   "treePeakMb": 869,
+   "startedAt": "2026-12-25T04:33:07.437Z",
+   "load": 5.7,
+   "wallMs": 22667,
+   "treePeakMb": 705,
    "exitCode": 0,
    "verdict": "PASS",
    "counts": {
@@ -276,10 +302,10 @@
    "arm": "candidate4",
    "round": 0,
    "control": false,
-   "startedAt": "2026-12-22T15:54:29.948Z",
-   "load": 21.3,
-   "wallMs": 13897,
-   "treePeakMb": 1035,
+   "startedAt": "2026-12-25T04:33:30.109Z",
+   "load": 4.9,
+   "wallMs": 10489,
+   "treePeakMb": 882,
    "exitCode": 0,
    "verdict": "PASS",
    "counts": {
@@ -301,10 +327,10 @@
    "arm": "candidate",
    "round": 1,
    "control": false,
-   "startedAt": "2026-12-22T15:54:43.850Z",
-   "load": 22.2,
-   "wallMs": 68625,
-   "treePeakMb": 815,
+   "startedAt": "2026-12-25T04:33:40.601Z",
+   "load": 4.5,
+   "wallMs": 22563,
+   "treePeakMb": 705,
    "exitCode": 0,
    "verdict": "PASS",
    "counts": {
@@ -326,10 +352,10 @@
    "arm": "candidate4",
    "round": 1,
    "control": false,
-   "startedAt": "2026-12-22T15:55:52.481Z",
-   "load": 50.8,
-   "wallMs": 27376,
-   "treePeakMb": 1044,
+   "startedAt": "2026-12-25T04:34:03.169Z",
+   "load": 4.4,
+   "wallMs": 10488,
+   "treePeakMb": 843,
    "exitCode": 0,
    "verdict": "PASS",
    "counts": {
@@ -351,10 +377,10 @@
    "arm": "published",
    "round": 1,
    "control": false,
-   "startedAt": "2026-12-22T15:56:19.869Z",
-   "load": 52,
-   "wallMs": 267392,
-   "treePeakMb": 825,
+   "startedAt": "2026-12-25T04:34:13.661Z",
+   "load": 4.6,
+   "wallMs": 76997,
+   "treePeakMb": 693,
    "exitCode": 0,
    "verdict": "PASS",
    "counts": {
@@ -376,10 +402,10 @@
    "arm": "candidate4",
    "round": 2,
    "control": false,
-   "startedAt": "2026-12-22T16:00:47.291Z",
-   "load": 79.4,
-   "wallMs": 31408,
-   "treePeakMb": 1026,
+   "startedAt": "2026-12-25T04:35:30.672Z",
+   "load": 3.6,
+   "wallMs": 10478,
+   "treePeakMb": 861,
    "exitCode": 0,
    "verdict": "PASS",
    "counts": {
@@ -401,10 +427,10 @@
    "arm": "published",
    "round": 2,
    "control": false,
-   "startedAt": "2026-12-22T16:01:18.706Z",
-   "load": 77.2,
-   "wallMs": 208577,
-   "treePeakMb": 832,
+   "startedAt": "2026-12-25T04:35:41.154Z",
+   "load": 3.2,
+   "wallMs": 76911,
+   "treePeakMb": 684,
    "exitCode": 0,
    "verdict": "PASS",
    "counts": {
@@ -426,9 +452,109 @@
    "arm": "candidate",
    "round": 2,
    "control": false,
-   "startedAt": "2026-12-22T16:04:47.312Z",
-   "load": 68.2,
-   "wallMs": 36927,
+   "startedAt": "2026-12-25T04:36:58.080Z",
+   "load": 2.9,
+   "wallMs": 22598,
+   "treePeakMb": 730,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "published",
+   "round": 3,
+   "control": false,
+   "startedAt": "2026-12-25T04:37:20.682Z",
+   "load": 3.4,
+   "wallMs": 76968,
+   "treePeakMb": 716,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 1296,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate",
+   "round": 3,
+   "control": false,
+   "startedAt": "2026-12-25T04:38:37.664Z",
+   "load": 4.1,
+   "wallMs": 22569,
+   "treePeakMb": 712,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 4,
+   "workers": 1,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate4",
+   "round": 3,
+   "control": false,
+   "startedAt": "2026-12-25T04:39:00.236Z",
+   "load": 4,
+   "wallMs": 10528,
+   "treePeakMb": 945,
+   "exitCode": 0,
+   "verdict": "PASS",
+   "counts": {
+    "passed": 323,
+    "failed": 0,
+    "error": 0,
+    "skipped": 1,
+    "xfailed": 0,
+    "xpassed": 0
+   },
+   "failedIds": [],
+   "batches": 1,
+   "workers": 4,
+   "executed": 324,
+   "distinct": 324,
+   "outcomes": "a322a68d9ce51f35"
+  },
+  {
+   "arm": "candidate",
+   "round": 4,
+   "control": false,
+   "startedAt": "2026-12-25T04:39:10.768Z",
+   "load": 4,
+   "wallMs": 22582,
    "treePeakMb": 741,
    "exitCode": 0,
    "verdict": "PASS",
@@ -448,113 +574,13 @@
    "outcomes": "a322a68d9ce51f35"
   },
   {
-   "arm": "published",
-   "round": 3,
-   "control": false,
-   "startedAt": "2026-12-22T16:05:24.248Z",
-   "load": 50.3,
-   "wallMs": 122304,
-   "treePeakMb": 692,
-   "exitCode": 0,
-   "verdict": "PASS",
-   "counts": {
-    "passed": 323,
-    "failed": 0,
-    "error": 0,
-    "skipped": 1,
-    "xfailed": 0,
-    "xpassed": 0
-   },
-   "failedIds": [],
-   "batches": 4,
-   "workers": 1,
-   "executed": 1296,
-   "distinct": 324,
-   "outcomes": "a322a68d9ce51f35"
-  },
-  {
-   "arm": "candidate",
-   "round": 3,
-   "control": false,
-   "startedAt": "2026-12-22T16:07:26.588Z",
-   "load": 28.4,
-   "wallMs": 46826,
-   "treePeakMb": 782,
-   "exitCode": 0,
-   "verdict": "PASS",
-   "counts": {
-    "passed": 323,
-    "failed": 0,
-    "error": 0,
-    "skipped": 1,
-    "xfailed": 0,
-    "xpassed": 0
-   },
-   "failedIds": [],
-   "batches": 4,
-   "workers": 1,
-   "executed": 324,
-   "distinct": 324,
-   "outcomes": "a322a68d9ce51f35"
-  },
-  {
-   "arm": "candidate4",
-   "round": 3,
-   "control": false,
-   "startedAt": "2026-12-22T16:08:13.428Z",
-   "load": 34,
-   "wallMs": 19650,
-   "treePeakMb": 1024,
-   "exitCode": 0,
-   "verdict": "PASS",
-   "counts": {
-    "passed": 323,
-    "failed": 0,
-    "error": 0,
-    "skipped": 1,
-    "xfailed": 0,
-    "xpassed": 0
-   },
-   "failedIds": [],
-   "batches": 1,
-   "workers": 4,
-   "executed": 324,
-   "distinct": 324,
-   "outcomes": "a322a68d9ce51f35"
-  },
-  {
-   "arm": "candidate",
-   "round": 4,
-   "control": false,
-   "startedAt": "2026-12-22T16:08:33.086Z",
-   "load": 35.6,
-   "wallMs": 44110,
-   "treePeakMb": 734,
-   "exitCode": 0,
-   "verdict": "PASS",
-   "counts": {
-    "passed": 323,
-    "failed": 0,
-    "error": 0,
-    "skipped": 1,
-    "xfailed": 0,
-    "xpassed": 0
-   },
-   "failedIds": [],
-   "batches": 4,
-   "workers": 1,
-   "executed": 324,
-   "distinct": 324,
-   "outcomes": "a322a68d9ce51f35"
-  },
-  {
    "arm": "candidate4",
    "round": 4,
    "control": false,
-   "startedAt": "2026-12-22T16:09:17.214Z",
-   "load": 30.9,
-   "wallMs": 19191,
-   "treePeakMb": 1055,
+   "startedAt": "2026-12-25T04:39:33.354Z",
+   "load": 3.6,
+   "wallMs": 10511,
+   "treePeakMb": 880,
    "exitCode": 0,
    "verdict": "PASS",
    "counts": {
@@ -576,10 +602,10 @@
    "arm": "published",
    "round": 4,
    "control": false,
-   "startedAt": "2026-12-22T16:09:36.411Z",
-   "load": 37.2,
-   "wallMs": 216249,
-   "treePeakMb": 767,
+   "startedAt": "2026-12-25T04:39:43.869Z",
+   "load": 3.9,
+   "wallMs": 76984,
+   "treePeakMb": 744,
    "exitCode": 0,
    "verdict": "PASS",
    "counts": {
@@ -601,10 +627,10 @@
    "arm": "candidate4",
    "round": 5,
    "control": true,
-   "startedAt": "2026-12-22T16:13:12.686Z",
-   "load": 69.8,
-   "wallMs": 33082,
-   "treePeakMb": 1022,
+   "startedAt": "2026-12-25T04:41:00.866Z",
+   "load": 2.5,
+   "wallMs": 10496,
+   "treePeakMb": 911,
    "exitCode": 1,
    "verdict": "FAIL",
    "counts": {
@@ -628,10 +654,10 @@
    "arm": "published",
    "round": 5,
    "control": true,
-   "startedAt": "2026-12-22T16:13:45.779Z",
-   "load": 71.9,
-   "wallMs": 224056,
-   "treePeakMb": 747,
+   "startedAt": "2026-12-25T04:41:11.367Z",
+   "load": 2.4,
+   "wallMs": 76865,
+   "treePeakMb": 689,
    "exitCode": 1,
    "verdict": "FAIL",
    "counts": {
@@ -655,10 +681,10 @@
    "arm": "candidate",
    "round": 5,
    "control": true,
-   "startedAt": "2026-12-22T16:17:29.863Z",
-   "load": 67.5,
-   "wallMs": 57914,
-   "treePeakMb": 801,
+   "startedAt": "2026-12-25T04:42:28.245Z",
+   "load": 4.8,
+   "wallMs": 22605,
+   "treePeakMb": 728,
    "exitCode": 1,
    "verdict": "FAIL",
    "counts": {
