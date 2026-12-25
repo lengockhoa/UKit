@@ -8,7 +8,7 @@
   "startedFrom": "7854be3c",
   "baselineRelease": "5.2.83",
   "baselineCommit": "883dc784836ce462b6ec64795a94aefeb4498eea",
-  "candidateVersion": "5.2.85",
+  "candidateVersion": "5.2.89",
   "workingState": "the product files of this slice are committed; only the maintainer harness, tests and records are new"
  },
  "instructionsRead": [
@@ -174,10 +174,12 @@
    "function": "bindDelivery",
    "why": "two sessions that bind the delivery language at the same moment keep the first binding",
    "commits": ["081aa165f", "f4ac410da"],
-   "digest": "03b4cfaf61ae14d8da062cb6f7e8e97a51d2695c4daf555265a8f8b97dca0fe2",
+   "sentence": " An ask only to run, check, explain or report something changes no file: put what you find in the report.",
+   "sentenceWhy": "5.2.89 adds one sentence to the report contract; live sessions edited a file when only a check was asked for (v5-b49-goal22-live.json)",
+   "digest": "2642bc4fff680c7578b8f0eccd3bb742550d66a571d6479ec7b2094a64f554f6",
    "restOfFile5283": "70aa626020ea8e23d403a0b9b320e06bdc031acd59e706c87f61ef5224184707",
    "tests": [{ "file": "tests/trace/b48/l3-signals.test.js", "title": "V5-06:075 concurrent sessions keep every classification and risk signal, one language binding" }],
-   "liveRecord": "was made before this change and is made again on the final candidate"
+   "liveRecord": "was made again on a pack that holds both changes"
   }
  },
  "keptCoverage": [

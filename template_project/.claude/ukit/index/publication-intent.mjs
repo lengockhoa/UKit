@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:6535444670327bde9392338b18dce6644cdac749443440312fc5bd27e0601a01';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:24e825e3de23017b69a29dd1d5a84f0094fc9f1a2818767580357ebbe5812cec';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -521,21 +521,24 @@ function asksForAnswerOnly(plain) {
     && !clauses.some((clause) => CHANGE_LEAD.test(clause) || ADDITIVE_ORDER_LEAD.test(clause) || GIT_ORDER_LEAD.test(clause));
 }
 // "Run the suite and tell me whether X is covered", "research A, compare two ways and recommend one": the owner asks for what
-// was found. Every clause must run a check, study, or report; a clause that is none of these may only continue one ("and
-// non-numeric fields") and may name no change. One change word outside those clauses ("..., then fix it") keeps the order.
+// was found. Every clause must run a check, study, or report; the only other clause allowed is a noun or question phrase
+// that continues one ("and non-numeric fields"). Any clause not known to be harmless ("sort it out") keeps the order.
 const POLITE = String.raw`^(?:[-*+•>\d.)\s]*)(?:(?:please|just|hay|vui long|now|also|first|then|giup (?:toi|minh|anh|em)|cho (?:toi|minh|anh|em)(?!\s+biet))\s+)*`;
 const CHECK_COMMAND = String.raw`(?:node\s+--test|(?:npm|yarn|pnpm)\s+(?:run\s+)?(?:test|lint)|npx\s+(?:vitest|jest|eslint|tsc)|vitest|jest|pytest|(?:cargo|go)\s+(?:test|clippy|vet))\b`;
 const RUN_CHECK = new RegExp(String.raw`${POLITE}(?:(?:(?:re-?)?run|execute|chay(?:\s+(?:lai|thu))?)\s+(?:[^;]{0,60}?\b(?:tests?|suite|lint(?:er)?|typecheck|kiem thu)\b|${CHECK_COMMAND})|${CHECK_COMMAND})`);
 const STUDY = new RegExp(String.raw`${POLITE}(?:compare|research|study|look into|so sanh|nghien cuu|tim hieu)\b`);
 const TELL = new RegExp(String.raw`${POLITE}(?:tell me|let me know|show me|report|recommend|explain|summari[sz]e|list|cho (?:(?:toi|minh|anh|em)\s+)?biet|bao (?:lai|cao)|noi (?:lai|cho|ro)|de xuat|khuyen nghi|giai thich|liet ke|tom tat)\b`);
-const NAMES_A_CHANGE = /\bafter\b|\bsau khi\b|--fix\b|--write\b|--update\b|\s-u\b|\b(?:fix|repair|implement|add|update|edit|write|create|remove|delete|rename|replace|change|refactor|rewrite|make|build|install|deploy|commit|push|publish|release|merge|migrate|clean|revert|restore|apply|set|turn|enable|disable|improve|optimi[sz]e|convert|move|bump|generate|save|use|do|sua|them|bo sung|xoa|doi|tao|viet|lam|cap nhat|don|ghi|luu|cai|go|chinh|dung|ap dung|trien khai)\b/;
+const NAMES_A_CHANGE = /\bafter\b|\bsau khi\b|--fix\b|--write\b|--update\b|\s-u\b|\b(?:fix|repair|implement|add|update|edit|write|create|remove|delete|rename|replace|change|refactor|rewrite|make|build|install|deploy|commit|push|publish|release|ship|merge|migrate|clean|patch|correct|resolve|handle|address|format|upgrade|downgrade|revert|restore|apply|set|turn|enable|disable|improve|optimi[sz]e|convert|move|bump|generate|save|use|do|sua|them|bo sung|xoa|doi|tao|viet|lam|cap nhat|don|ghi|luu|cai|go|chinh|dung|ap dung|trien khai|xu ly|khac phuc|giai quyet|nang|ha|day|phat hanh)\b/;
+// Words that hang further work on a report ("tell me once it is patched", "báo lại xong xử lý luôn"), and a report written to a file.
+const MORE_WORK = /\b(?:after\w*|once|until|before|while|unless|as well|by \w+ing|sau (?:khi|do)|truoc khi|cho den|trong khi|dong thoi|xong|luon|xu ly|khac phuc)\b|\b(?:in|into|to|as|vao|trong|ra|thanh)\s+(?:(?:a|an|the|mot|new)\s+)*(?:\S*\.(?:md|txt|json|html|csv|pdf|docx?)\b|(?:\w+\s+)?(?:file|doc|docs|document|changelog|readme|wiki|issue|ticket|slack)\b)/;
+const CONTINUES = /^(?:(?:non-[a-z]+|the|its|their|other)(?:\s+[a-z-]+){0,3}|(?:what|which|whether|how|why|where|vi sao|tai sao|cai nao|cach nao)\b(?:\s+[\w./-]+){0,8})$/;
 function asksOnlyToReport(promptText) {
   const plain = String(promptText ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();
   if (plain.length > 600) return null;
-  const clauses = neutralizeNonOrders(plain.replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ')).split(/\s*(?:[;,!?\n]|:\s|\.(?:\s+|$)|\b(?:and|then|but|va|roi|nhung)\b)\s*/).map((c) => c.trim()).filter(Boolean);
+  const clauses = neutralizeNonOrders(plain.replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ')).split(/\s*(?:[;,!?\n]|:\s|\.(?:\s+|$)|[—&]|\b(?:and|then|but|plus|also|so(?=\s+(?:that|we|i|you|it|they)\b)|va|roi|nhung)\b)\s*/).map((c) => c.trim()).filter(Boolean);
   const runs = clauses.some((c) => RUN_CHECK.test(c));
   if (!(runs || clauses.some((c) => STUDY.test(c))) || !clauses.some((c) => TELL.test(c))) return null;
-  if (!clauses.every((c) => (RUN_CHECK.test(c) ? !NAMES_A_CHANGE.test(c) : STUDY.test(c) || TELL.test(c) || (c.split(/\s+/).length <= 6 && !NAMES_A_CHANGE.test(c))))) return null;
+  if (!clauses.every((c) => !MORE_WORK.test(c) && (RUN_CHECK.test(c) || !(STUDY.test(c) || TELL.test(c)) ? !NAMES_A_CHANGE.test(c) && (RUN_CHECK.test(c) || CONTINUES.test(c)) : true))) return null;
   return runs ? 'run' : 'study';
 }
 export function declaredReadOnly(promptText, releasePolicy) {

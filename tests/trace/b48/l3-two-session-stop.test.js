@@ -1,6 +1,6 @@
 // @test-size light
 // Two host sessions share one project mission (observed live: docs/release/evidence/v5-b48-l3-journey.json, phase B1).
-// The stop gate must judge a session on its own owner's requirements. Cases: 5
+// The stop gate must judge a session on its own owner's requirements. Cases: 11
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanRoots, feed, loadGraph, setup } from '../../mission/_wp3-helpers.js';
 import { evaluateMissionGate } from '../../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
@@ -37,6 +37,14 @@ describe('b48 lane 3: two sessions, one project mission, separate stops', () => 
     const c = await setup('a'); await feed(c, A); await feed({ ...c, sessionKey: 'b' }, 'What does src/a.js export?');
     expect((await gate(c, 'b')).systemMessage).toContain('read-only turn');
     expect((await gate(c, 'a')).reason).toContain('src/a.js');
+  });
+  it.each(['run tests and report and ship it', 'run lint and report and format the code', 'chạy test và báo cáo, nâng version lên 2.0'])('"%s" names more than a report, so its stop is not a read-only turn', async (text) => {
+    const c = await setup('a'); await feed(c, A); await feed(c, text);
+    const r = await gate(c, 'a'); expect(r.systemMessage ?? '').not.toContain('read-only turn'); expect(r.reason).toContain('src/a.js');
+  });
+  it.each(['Run the tests and tell me what fails.', 'chạy test và cho tôi biết lỗi nào'])('"%s" is finished by its answer', async (text) => {
+    const c = await setup('a'); await feed(c, A); await feed(c, text);
+    expect((await gate(c, 'a')).systemMessage).toContain('read-only turn');
   });
   it.each(['continue', 'Tiếp tục nhé', 'Please resume the earlier task'])('a new session told "%s" still sees the unfinished work it was asked to continue', async (text) => {
     const c = await setup('a'); await feed(c, A); await feed({ ...c, sessionKey: 'c' }, text);

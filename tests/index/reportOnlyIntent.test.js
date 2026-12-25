@@ -31,9 +31,28 @@ const CHANGE = [
   'run the migration and tell me when done',
   'chạy test rồi sửa và báo lại',
   'Change no file except README.md: add usage',
+  'run the tests and tell me what fails and patch the bug',
+  'run the tests and tell me what fails, then sort it out',
+  'run the tests and if anything fails correct it and tell me',
+  'run npm test and tell me; downgrade react to 17',
+  'run the tests and tell me what fails so we can ship today, patch whatever is red',
+  'research the cache bug and tell me the cause, then handle it',
+  'research retry libraries, recommend one and wire it in',
+  'chạy test và cho tôi biết lỗi nào rồi xử lý luôn',
+  'chạy test báo lại xong xử lý luôn',
+  'run the tests and tell me once they are green',
+  'run tests and report and ship it',
+];
+// The wider classifier files these as a status report, as it always has; the Stop gate needs both answers to be read-only, so the
+// second one still holds the named change.
+const NOT_DECLARED = [
+  'run lint and report and format the code',
+  'run the tests and report the result in docs/REPORT.md',
+  'chạy test và báo cáo, nâng version lên 2.0',
 ];
 
 describe('an ask that ends with a report', () => {
+  it.each(NOT_DECLARED)('is not declared read-only when it names more work: %s', (p) => { expect(declaredReadOnly(p)).toBe(false); });
   it.each(RUN)('orders no change, and the run it names is part of the work: %s', (p) => {
     expect(classifyTaskSemantics({ promptText: p })).toMatchObject({ taskKind: 'READ_ONLY', statusReport: true }); expect(declaredReadOnly(p)).toBe(true);
   });

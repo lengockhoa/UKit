@@ -123,7 +123,8 @@ if (!registering) {} else {
       const np = l.nativePath;
       // startup legs
       must(isSaneMs(np.startup.subprocessFloorMs, 5_000) && isSaneMs(np.startup.refusalWallMs, 5_000), `startup measured (empty-child floor ${np.startup.subprocessFloorMs} ms, binary unknown-op ${np.startup.refusalWallMs} ms)`);
-      must(np.result.wallMs > np.startup.subprocessFloorMs, `the full path strictly includes startup (${np.result.wallMs} > ${np.startup.subprocessFloorMs})`);
+      // One wall clock runs from spawn to exit, so it includes startup. The floor is another program (an empty Node child), so the two times are not compared.
+      must(isSaneMs(np.result.wallMs, 120_000), `the full path from spawn to exit is measured (${np.result.wallMs} ms)`);
       // transfer legs
       must(np.transfer.bytesIn > 0 && np.transfer.bytesOut > 0, `transfer measured (${np.transfer.bytesIn} B in, ${np.transfer.bytesOut} B out)`);
       must(np.request.bytesIn === np.transfer.bytesIn && np.request.protocol === NATIVE_PROTOCOL, `the request contract recorded (protocol ${np.request.protocol})`);

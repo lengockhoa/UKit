@@ -2,7 +2,7 @@
  "kind": "ukit-goal22-live",
  "origin": "live",
  "recordedAt": "2026-12-25T22:36:31.292Z",
- "version": "5.2.88",
+ "version": "5.2.88", "note": "Pack of the 5.2.89 work tree taken before the version bump. The request classifier and the file guard were tightened afterwards (more orders and more system paths recognised); both versions of the classifier give the same answer for each of the six prompts. The live runs were not repeated after that.",
  "platform": "darwin-arm64",
  "host": "claude-code 2.1.332 (Claude Code)",
  "prompts": {

@@ -94,7 +94,7 @@ describe('final V5 report', () => {
         return deliveryLine(dir, record, version);
       };
       expect(line(seen.version)).toContain(`bản ${seen.version} đã có trên npm`);
-      expect(line('99.0.0')).toBe(`Trạng thái phát hành: bản 99.0.0 chưa phát hành trên npm; bản mới nhất trên npm là ${seen.version}.`);
+      expect(line('99.0.0')).toBe(`Trạng thái phát hành: bản 99.0.0 chưa phát hành trên npm; bản gần nhất đã xác nhận trên npm là ${seen.version}.`);
       for (const change of [(d) => { d.registry.latest = '5.2.71'; }, (d) => { d.registry.integrity = 'sha512-x'; }, (d) => { d.source.review.verdict = 'CHANGES-REQUESTED'; }]) expect(line(seen.version, change)).toContain('chưa xác nhận');
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });

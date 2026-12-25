@@ -225,6 +225,26 @@ function editTargets(input) {
   return typeof t === 'string' && t ? [t] : [];
 }
 
+const LEAVES_UNSEEN = /\b(?:env|sudo|doas|unshare|nsenter|systemd-run)\b[^;&|\n]*\s(?:-\w*[CD]|--chdir|--cwd|--working-directory)|\bchroot\b|-execdir\b|\bCDPATH\b/;
+/**
+ * Directories a command may work in: its cwd plus every place a `cd`/`pushd` can lead to from there. Null when one of them
+ * cannot be told from the text (variable, option, loop, `cd -`); a relative target is then judged as if it lay under `/`.
+ */
+function workingDirs(command, cwd) {
+  if (LEAVES_UNSEEN.test(command)) return null;
+  const dirs = new Set([cwd]);
+  const moves = [...command.matchAll(/(?<![\w-])(?:cd|chdir|pushd|popd)(?![\w-])([^;&|\n)]*)/g)];
+  if (moves.length && /\b(?:for|while|until|function)\b|\(\)/.test(command)) return null;
+  for (const [, rest] of moves) {
+    const m = rest.replace(/\s\d?>{1,2}\s*\/dev\/null/g, ' ').match(/^\s+(?:"([^"$`\\]+)"|'([^'\\]+)'|([^\s"'$`\\*?[\]{}()<>#!]+))\s*$/);
+    const to = (m?.[1] ?? m?.[2] ?? m?.[3] ?? '').trim();
+    if (!to || /^[-+~]/.test(to)) return null;
+    for (const d of [...dirs]) dirs.add(to.startsWith('/') || d.startsWith('/') ? path.posix.resolve(d, to) : path.resolve(d, to));
+    if (dirs.size > 64) return null;
+  }
+  return dirs;
+}
+
 /** Evaluate a parsed payload. Returns null (allow) or { action, ruleId }. */
 export function evaluateFileGuard(payload, { projectRoot = '' } = {}) {
   const tool = String(payload?.tool_name ?? '');
@@ -233,9 +253,10 @@ export function evaluateFileGuard(payload, { projectRoot = '' } = {}) {
   let ops;
   if (tool === 'Bash') ops = shellMutationTargets(input.command).slice(0, 64);
   else ops = editTargets(input).map((target) => ({ action: EDIT_ACTIONS[tool] || 'edit', target }));
-  const atRoot = tool === 'Bash' && /\bcd\s+(['"]?)\/\1\s*(?:[;&|\n]|$)/.test(String(input.command ?? ''));
+  const dirs = tool === 'Bash' && ops.length ? workingDirs(String(input.command ?? ''), ctx.cwd || process.cwd()) : new Set();
   for (const op of ops) {
-    const hit = classifyTarget(op.target, ctx) || (atRoot ? classifyTarget(`/${op.target}`, ctx) : null);
+    const hit = classifyTarget(op.target, ctx) || (/^(?:[/\\~$]|[A-Za-z]:)/.test(op.target) ? null
+      : [...(dirs ?? ['/'])].map((d) => classifyTarget(d.startsWith('/') ? path.posix.join(d, op.target) : path.join(d, op.target), ctx)).find(Boolean));
     if (hit) return { action: op.action, ruleId: hit.ruleId };
   }
   return null;

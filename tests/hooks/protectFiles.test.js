@@ -129,6 +129,8 @@ describe('protect-files.sh — truncated payload salvage (TASK-003)', () => {
     try {
       for (const c of ["cat > bin/count.js <<'E'\nx\nE", 'echo x > bin/$f.js', 'rm Library/a.md', 'mv etc/a usr/b', "sed -i 's/a/b/' bin/a.js"]) expect(rule(c), c).toBe('allowed');
       for (const c of ['echo x > /bin/a', 'echo x > /etc/hosts', 'cd / && echo x > etc/hosts', 'cd /; rm "bin/$x"', 'echo x > C:\\\\Windows\\\\a']) expect(rule(c), c).toBe('FG-SYSTEM-PATH');
+      for (const c of ['cd /usr && rm bin/ls', 'cd /private && rm etc/hosts', 'cd // && rm etc/hosts', 'cd -P / && rm etc/hosts', 'cd / >/dev/null && rm etc/hosts', 'cd / 2>&1; rm etc/hosts', 'pushd / && rm etc/hosts', '(cd /) ; rm etc/hosts', 'env -C / rm etc/hosts', `cd ${'../'.repeat(40)} && rm etc/hosts`, 'cd /tmp/.. && rm etc/hosts', 'R=/; cd $R && rm etc/hosts', 'cd /usr/local; (cd x); cd ..; rm bin/ls', 'while true; do cd ..; done; rm etc/hosts']) expect(rule(c), c).toBe('FG-SYSTEM-PATH');
+      for (const c of ['cd build && rm bin/x', `cd "${root.replace(/\\/g, '/')}" && echo x > bin/a.js`, 'cd sub && cd .. && rm etc/a', 'cd /opt/other >/dev/null && rm bin/x']) expect(rule(c), c).toBe('allowed');
       if (process.platform !== 'win32') for (const c of ['echo x > etc/hosts', 'echo x > bin/$f']) expect(rule(c, '/'), c).toBe('FG-SYSTEM-PATH');
       expect([rule('echo x > bin/.env'), rule('echo x > config/id_rsa'), rule('echo x > bin/../.git/config')]).toEqual(['FG-CRED-ENV', 'FG-CRED-KEY', 'FG-GIT-INTERNAL']);
     } finally { fs.rmSync(root, { recursive: true, force: true }); }

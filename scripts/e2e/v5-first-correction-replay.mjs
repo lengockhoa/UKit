@@ -60,14 +60,14 @@ if (process.argv[1]?.endsWith('v5-first-correction-replay.mjs')) {
       const product = stat.filter((x) => PRODUCT.test(x[2])).map(([a, d, file]) => ({ file, lines: Number(a) + Number(d) }));
       const after = run(wt, test);
       for (const { file } of product) {
-        const had = spawnSync('git', ['cat-file', '-e', `${sha}^:${file}`], { cwd: ROOT }).status === 0;
+        const had = spawnSync('git', ['cat-file', '-e', `${sha}^:${file}`], { cwd: ROOT, timeout: 30_000 }).status === 0;
         if (had) git(['checkout', '-q', `${sha}^`, '--', file], wt); else fs.rmSync(path.join(wt, file));
       }
       const before = run(wt, test);
       record.items[ws] = { commit: git(['rev-parse', sha]), parent: git(['rev-parse', `${sha}^`]), subject: git(['show', '-s', '--format=%s', sha]), test, product, before, after };
       console.log(ws, sha, 'lines', product.reduce((n, x) => n + x.lines, 0), 'before', before.exitCode, before.failed.length, 'after', after.exitCode, after.passed, after.failed.length, '|', before.failed[0]?.message?.slice(0, 120));
     } catch (e) { console.log(ws, 'ERROR', e.message.slice(0, 300)); } finally {
-      spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: ROOT });
+      spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: ROOT, timeout: 60_000 });
     }
     record.recordedAt = new Date().toISOString();
     fs.writeFileSync(outFile, `${JSON.stringify(record, null, 1)}\n`);

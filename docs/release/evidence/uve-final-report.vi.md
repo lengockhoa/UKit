@@ -140,10 +140,10 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## Q. Tình trạng trên npm
 
-- Trạng thái phát hành: bản 5.2.88 chưa phát hành trên npm; bản mới nhất trên npm là 5.2.87.
+- Trạng thái phát hành: bản 5.2.89 chưa phát hành trên npm; bản gần nhất đã xác nhận trên npm là 5.2.87.
 - Trên npm: bản 5.2.87, lúc 2026-12-25T00:12:58.815Z, mã toàn vẹn `sha512-HH0CGJHmCzQfgbnoiAX6c1Y9whdY0IwDOFHKTRG3znO8at5MzPYANr8BUZNucXhwyVaMwa/QAWw6kFqItjGSpA==`.
 - Gói tải từ npm đã được cài và chạy thử sau khi đăng.
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.2.88: bản này chưa được xác nhận trên npm.
+**CHƯA PASS** cho bản 5.2.89: bản này chưa được xác nhận trên npm.

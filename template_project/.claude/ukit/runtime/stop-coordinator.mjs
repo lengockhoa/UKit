@@ -34,9 +34,9 @@ import { selectTaskScope } from './handoff-task-scope.mjs';
 // Peer-message recogniser: ONE shared implementation (index/publication-intent.mjs). Loaded fail-open — a runtime
 // without that sibling degrades to "never a peer prompt" (old behaviour), it must not break the Stop hook import.
 let isPeerMessagePrompt = () => false;
-let declaredReadOnly = () => false;
+let declaredReadOnly = () => false; let classifyTaskSemantics = () => ({});
 try {
-  ({ isPeerMessagePrompt, declaredReadOnly = declaredReadOnly } = await import('../index/publication-intent.mjs'));
+  ({ isPeerMessagePrompt, declaredReadOnly = declaredReadOnly, classifyTaskSemantics = classifyTaskSemantics } = await import('../index/publication-intent.mjs'));
 } catch { /* degrade: peer text then counts as user text, as before */ }
 // PreToolUse block-breaker cause matching for stop reconciliation — advisory and
 // fail-open: a missing/corrupt breaker module degrades to "no match" (a block then
@@ -3303,7 +3303,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
       const lastUser = (scope.ownPrompts.length ? scope.ownPrompts : prompts).slice(-1)[0];
       if (lastUser?.text) {
         questionTurn = cm.classifyPrompt({ text: lastUser.text, requirements: [] })?.relation?.type === 'question'
-          || declaredReadOnly(lastUser.text) === true; // "research only", "run the tests and tell me": the reply is the work
+          || (declaredReadOnly(lastUser.text) === true && classifyTaskSemantics({ promptText: lastUser.text }).taskKind === 'READ_ONLY'); // "research only", "run the tests and tell me": the reply is the work
       }
     } catch { /* classification is advisory */ }
     if (readOnlyRelease || questionTurn) {

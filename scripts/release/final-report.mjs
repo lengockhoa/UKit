@@ -76,7 +76,7 @@ export function deliveryLine(root, record, version = json(root, 'package.json').
   const d = json(root, record.delivery);
   const ok = d.registry.latest === d.version && d.registry.integrity === d.packed.integrity && d.source.onOrigin === d.source.commit && d.source.review.verdict === 'APPROVED';
   if (!ok) return `Trạng thái phát hành: chưa xác nhận được bản ${d.version}.`;
-  return d.version === version ? `Trạng thái phát hành: bản ${version} đã có trên npm, khớp với mã nguồn đã kiểm tra và duyệt.` : `Trạng thái phát hành: bản ${version} chưa phát hành trên npm; bản mới nhất trên npm là ${d.version}.`;
+  return d.version === version ? `Trạng thái phát hành: bản ${version} đã có trên npm, khớp với mã nguồn đã kiểm tra và duyệt.` : `Trạng thái phát hành: bản ${version} chưa phát hành trên npm; bản gần nhất đã xác nhận trên npm là ${d.version}.`;
 }
 
 export function render(root, state = load(root)) {

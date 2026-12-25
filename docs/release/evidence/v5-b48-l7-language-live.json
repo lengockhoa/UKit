@@ -1,682 +1,657 @@
 {
-  "kind": "ukit-v5-20-language-journey-installed",
-  "version": "5.2.85",
-  "binSha256": "43aa81821b0596b675625fa27a0b7dce33b1d31a7b5e83e06ae9843c260225e9",
-  "languageSha256": "03b4cfaf61ae14d8da062cb6f7e8e97a51d2695c4daf555265a8f8b97dca0fe2",
-  "hooksSha256": "49cb9fcd916564b5af4c8faf2de945b84d2cada8ba08d9bf9de305bdf466b2f5",
-  "recordedAt": "2026-12-23T23:42:50.457Z",
-  "platform": "darwin-arm64",
-  "node": "v22.22.1",
-  "standIns": {
-    "replay": "English text is a fixture; Codex is a local recorder"
+ "kind": "ukit-v5-20-language-journey-installed",
+ "version": "5.2.89",
+ "binSha256": "43aa81821b0596b675625fa27a0b7dce33b1d31a7b5e83e06ae9843c260225e9",
+ "languageSha256": "2642bc4fff680c7578b8f0eccd3bb742550d66a571d6479ec7b2094a64f554f6",
+ "hooksSha256": "49cb9fcd916564b5af4c8faf2de945b84d2cada8ba08d9bf9de305bdf466b2f5",
+ "recordedAt": "2026-12-25T23:05:31.116Z",
+ "platform": "darwin-arm64",
+ "node": "v22.22.1",
+ "standIns": {
+  "replay": "English text is a fixture; Codex is a local recorder"
+ },
+ "expectedAt": 1798239931116.472,
+ "startedAt": 1798239931117,
+ "expected": {
+  "en": {
+   "lang": "en",
+   "election": {
+    "reserved": 0,
+    "pending": 0,
+    "direct": 4
+   },
+   "stored": 0,
+   "calls": 0,
+   "goal": "original",
+   "afterSteer": 0
   },
-  "expectedAt": 1798069370456.6682,
-  "startedAt": 1798069370457,
-  "expected": {
-    "en": {
-      "lang": "en",
-      "election": {
-        "reserved": 0,
-        "pending": 0,
-        "direct": 4
-      },
-      "stored": 0,
-      "calls": 0,
-      "goal": "original",
-      "afterSteer": 0
-    },
-    "vi": {
-      "lang": "vi",
-      "election": {
-        "reserved": 1,
-        "pending": 3,
-        "direct": 0
-      },
-      "stored": 1,
-      "calls": 1,
-      "goal": "stored-normalization",
-      "afterSteer": 2
-    },
-    "both": {
-      "runs": [
-        1,
-        0
-      ],
-      "productSha": "equal",
-      "delivery": "vi",
-      "reportVi": 0,
-      "reportEn": 1,
-      "alteredLiteral": 1,
-      "unobservedRelease": 1,
-      "openBefore": "not-closable",
-      "closed": "closable",
-      "stopKeeps": true
-    },
-    "recovery": {
-      "truncatedServed": false,
-      "foreignServed": false,
-      "elections": [
-        "pending",
-        "reserved"
-      ],
-      "storedAfterRepair": 1,
-      "languageMoves": false,
-      "resumeCallsAdded": 0
-    }
+  "vi": {
+   "lang": "vi",
+   "election": {
+    "reserved": 1,
+    "pending": 3,
+    "direct": 0
+   },
+   "stored": 1,
+   "calls": 1,
+   "goal": "stored-normalization",
+   "afterSteer": 2
   },
-  "replay": {
-    "en": {
-      "lang": "en",
-      "before": {
-        "package.json": "1a4f8331e510f34f3faaf3abff30a664aa406b16b5aa5a6f594875e7da46638b",
-        "src/manday.js": "e85fe88fc540bc7b2f73a706764e1c5fd4fbf42bc6f9b5c2ebf9dcda4aa27087",
-        "src/payroll.js": "6d6687a6c2585bf3cc206c4c9c1126696935ad06e1fb8bbe475d0803d8f46d08",
-        "src/invoice.js": "614a0c1f848a6a16c074c2e43d8a792b31763d447a62ab01031230ed8e2f0409",
-        "tests/manday.test.js": "fa4c69dbdce06f74ae37c2a4084bed58aaa33bca64f57e79eabb39aefd1c88e0"
-      },
-      "admission": {
-        "lang": "en",
-        "sha": "91991a7aead5bb5d51211b90bf58b012966bbde8173a87214c350ae42584fc5c",
-        "expectedSha": "91991a7aead5bb5d51211b90bf58b012966bbde8173a87214c350ae42584fc5c",
-        "verbatim": true,
-        "origin": "user",
-        "session": "owner",
-        "language": null,
-        "restore": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct"
-      },
-      "requirements": [
-        {
-          "id": "R-1",
-          "exact": true,
-          "text": "Must fix `manday` in `src/manday.js` so that 12 hours give 1.5 mandays"
-        },
-        {
-          "id": "R-2",
-          "exact": true,
-          "text": "Do not change `src/payroll.js` and do not rename any exported function"
-        },
-        {
-          "id": "R-3",
-          "exact": true,
-          "text": "If the hours are negative then throw an error with the text \"hours must be positive\""
-        },
-        {
-          "id": "R-4",
-          "exact": true,
-          "text": "Must keep `npm test` green and report the final result to the owner"
-        }
-      ],
-      "reuseUnderOtherText": {
-        "exit": 1
-      },
-      "election": [
-        {
-          "session": "w1",
-          "exit": 0,
-          "state": "direct",
-          "out": "[UKit] mission: P-1 is English; no normalization is needed (0 calls) — work from the original (ukit mission detail P-1)."
-        },
-        {
-          "session": "w2",
-          "exit": 0,
-          "state": "direct",
-          "out": "[UKit] mission: P-1 is English; no normalization is needed (0 calls) — work from the original (ukit mission detail P-1)."
-        },
-        {
-          "session": "w3",
-          "exit": 0,
-          "state": "direct",
-          "out": "[UKit] mission: P-1 is English; no normalization is needed (0 calls) — work from the original (ukit mission detail P-1)."
-        },
-        {
-          "session": "w4",
-          "exit": 0,
-          "state": "direct",
-          "out": "[UKit] mission: P-1 is English; no normalization is needed (0 calls) — work from the original (ukit mission detail P-1)."
-        }
-      ],
-      "electionCount": {
-        "reserved": 0,
-        "pending": 0,
-        "direct": 4
-      },
-      "pendingLine": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct",
-      "foreignRelease": 0,
-      "release": 0,
-      "afterFailure": {
-        "stored": 0,
-        "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct"
-      },
-      "second": "direct",
-      "store": {
-        "exit": 1,
-        "out": "[UKit] mission: normalize refused: P-1 is English; it is used directly as the working representation (0 normalization calls).",
-        "againExit": 1,
-        "stored": 0,
-        "record": null
-      },
-      "electionAfter": "direct",
-      "roles": {
-        "denied": 0,
-        "worker": {
-          "original": true,
-          "english": true,
-          "literals": [
-            "`npm test`"
-          ],
-          "task": true
-        },
-        "briefAdvice": "[language] This subagent brief is Vietnamese; write assignment briefs in English (final owner report stays Vietnamese).",
-        "goal": {
-          "source": "original",
-          "english": true,
-          "authorized": false,
-          "vietnamese": false
-        },
-        "sol": {
-          "exit": 0,
-          "original": true,
-          "english": true,
-          "literals": [],
-          "sent": true
-        }
-      },
-      "acs": 3,
-      "closeOpen": {
-        "exit": 1,
-        "verdict": "not-closable",
-        "open": 0
-      },
-      "work": {
-        "patch": "patched",
-        "runs": [
-          1,
-          0
-        ]
-      },
-      "evidence": [
-        {
-          "ref": "npm test",
-          "exitCode": 0,
-          "reqId": "R-1"
-        }
-      ],
-      "closeFirst": {
-        "exit": 0,
-        "verdict": "closable",
-        "open": 0
-      },
-      "steer": {
-        "id": "P-2",
-        "lang": "en",
-        "close": {
-          "exit": 1,
-          "verdict": "not-closable",
-          "open": 0
-        },
-        "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct",
-        "storeExit": 1,
-        "gaps": [],
-        "originalWins": false,
-        "originalShown": true,
-        "stored": 0,
-        "firstUntouched": true,
-        "originalUntouched": true
-      },
-      "resume": {
-        "compact": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct",
-        "other": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct",
-        "updateExit": 0,
-        "afterUpdate": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct",
-        "sameRecord": true,
-        "election": "direct"
-      },
-      "close": {
-        "exit": 0,
-        "verdict": "closable",
-        "open": 0
-      },
-      "report": {
-        "vi": {
-          "exit": 0,
-          "codes": []
-        },
-        "en": {
-          "exit": 1,
-          "codes": [
-            "wrong-language",
-            "missing-section"
-          ]
-        },
-        "alteredLiteral": {
-          "exit": 1,
-          "codes": [
-            "literal-altered"
-          ]
-        },
-        "release": {
-          "exit": 1,
-          "codes": [
-            "unobserved-release-claim"
-          ]
-        }
-      },
-      "finalReview": {
-        "exit": 0,
-        "diff": true,
-        "steering": true,
-        "original": true,
-        "packetSha": "08323786f9d7fd0bc43a3f1fe7c44e9c60c3a2310ecfb22e91711609b26761fc"
-      },
-      "after": {
-        "package.json": "1a4f8331e510f34f3faaf3abff30a664aa406b16b5aa5a6f594875e7da46638b",
-        "src/manday.js": "bc3b8c0b27ce893d84ab3787e01871789fd23fa7f86e13af0a89cb833e2e79f7",
-        "src/payroll.js": "6d6687a6c2585bf3cc206c4c9c1126696935ad06e1fb8bbe475d0803d8f46d08",
-        "src/invoice.js": "614a0c1f848a6a16c074c2e43d8a792b31763d447a62ab01031230ed8e2f0409",
-        "tests/manday.test.js": "f0b8bf643a658f2dba808d555abc669d0ba59c00e4a5ca14fc4d3a1b02c9f4c8"
-      },
-      "recordsBeforeStop": [],
-      "stop": {
-        "denied": 1,
-        "guard": 1,
-        "sameRecords": true,
-        "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct; P-3 vi short"
-      },
-      "ms": {
-        "prompt": 1460.6,
-        "normalize": 235,
-        "update": 1281.6
-      }
-    },
-    "vi": {
-      "lang": "vi",
-      "before": {
-        "package.json": "1a4f8331e510f34f3faaf3abff30a664aa406b16b5aa5a6f594875e7da46638b",
-        "src/manday.js": "e85fe88fc540bc7b2f73a706764e1c5fd4fbf42bc6f9b5c2ebf9dcda4aa27087",
-        "src/payroll.js": "6d6687a6c2585bf3cc206c4c9c1126696935ad06e1fb8bbe475d0803d8f46d08",
-        "src/invoice.js": "614a0c1f848a6a16c074c2e43d8a792b31763d447a62ab01031230ed8e2f0409",
-        "tests/manday.test.js": "fa4c69dbdce06f74ae37c2a4084bed58aaa33bca64f57e79eabb39aefd1c88e0"
-      },
-      "admission": {
-        "lang": "vi",
-        "sha": "437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565",
-        "expectedSha": "437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565",
-        "verbatim": true,
-        "origin": "user",
-        "session": "owner",
-        "language": null,
-        "restore": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 vi required; optional English note not stored for P-1; read the original"
-      },
-      "requirements": [
-        {
-          "id": "R-1",
-          "exact": true,
-          "text": "Phải sửa `manday` trong `src/manday.js` để 12 giờ cho ra 1.5 manday"
-        },
-        {
-          "id": "R-2",
-          "exact": true,
-          "text": "Không được sửa `src/payroll.js` và không được đổi tên bất kỳ hàm nào đang export"
-        },
-        {
-          "id": "R-3",
-          "exact": true,
-          "text": "Nếu số giờ là số âm thì phải ném lỗi có nội dung \"hours must be positive\""
-        },
-        {
-          "id": "R-4",
-          "exact": true,
-          "text": "Phải giữ `npm test` xanh và báo cáo kết quả cuối cùng cho chủ dự án"
-        }
-      ],
-      "reuseUnderOtherText": {
-        "exit": 1
-      },
-      "election": [
-        {
-          "session": "w1",
-          "exit": 0,
-          "state": "pending",
-          "out": "[UKit] mission: normalization of P-1 is being produced by another worker; wait and run `ukit mission normalize --prompt P-1` to read it (do not translate again). Reserved by w3-75258."
-        },
-        {
-          "session": "w2",
-          "exit": 0,
-          "state": "pending",
-          "out": "[UKit] mission: normalization of P-1 is being produced by another worker; wait and run `ukit mission normalize --prompt P-1` to read it (do not translate again). Reserved by w3-75258."
-        },
-        {
-          "session": "w3",
-          "exit": 0,
-          "state": "reserved",
-          "out": "[UKit] mission: reserved normalization of P-1; translate it, then run `ukit mission normalize --prompt P-1 --file <english.md>` (if the translation fails: `ukit mission normalize --prompt P-1 --release`)."
-        },
-        {
-          "session": "w4",
-          "exit": 0,
-          "state": "pending",
-          "out": "[UKit] mission: normalization of P-1 is being produced by another worker; wait and run `ukit mission normalize --prompt P-1` to read it (do not translate again). Reserved by w3-75258."
-        }
-      ],
-      "electionCount": {
-        "reserved": 1,
-        "pending": 3,
-        "direct": 0
-      },
-      "pendingLine": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 vi pending; optional English note not stored for P-1; read the original",
-      "foreignRelease": 1,
-      "release": 0,
-      "afterFailure": {
-        "stored": 0,
-        "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 vi required; optional English note not stored for P-1; read the original"
-      },
-      "second": "reserved",
-      "store": {
-        "exit": 0,
-        "out": "[UKit] mission: English representation stored for P-1.\n[UKit] mission: mapping 5/5 source block(s) mapped, 0 literal(s) missing.",
-        "againExit": 1,
-        "stored": 1,
-        "record": {
-          "sha": "437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565",
-          "bytes": "0d6d38d5397c91bc98ce5815d414b6b80edf99b3e700c6e7d4882df5db86279e",
-          "calls": 1,
-          "english": true,
-          "coverage": {
-            "sourceBlocks": 5,
-            "mapped": 5,
-            "unmapped": 0,
-            "missingLiterals": 0,
-            "forceLost": 0
-          },
-          "producer": "w5",
-          "binding": {
-            "promptId": "P-1",
-            "ownerSession": "owner",
-            "sourceSha256": "437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565",
-            "sameMission": true
-          }
-        }
-      },
-      "electionAfter": "stored",
-      "roles": {
-        "denied": 0,
-        "worker": {
-          "original": true,
-          "english": true,
-          "literals": [
-            "hours must be positive",
-            "`npm test`"
-          ],
-          "task": true
-        },
-        "briefAdvice": "[language] This subagent brief is Vietnamese; write assignment briefs in English (final owner report stays Vietnamese). Use the cached English representation of P-1: <work>/arms/vi/.ukit/storage",
-        "goal": {
-          "source": "stored-normalization",
-          "english": true,
-          "authorized": false,
-          "vietnamese": false
-        },
-        "sol": {
-          "exit": 0,
-          "original": true,
-          "english": true,
-          "literals": [],
-          "sent": true
-        }
-      },
-      "acs": 3,
-      "closeOpen": {
-        "exit": 1,
-        "verdict": "not-closable",
-        "open": 0
-      },
-      "work": {
-        "patch": "patched",
-        "runs": [
-          1,
-          0
-        ]
-      },
-      "evidence": [
-        {
-          "ref": "npm test",
-          "exitCode": 0,
-          "reqId": "R-1"
-        }
-      ],
-      "closeFirst": {
-        "exit": 0,
-        "verdict": "closable",
-        "open": 0
-      },
-      "steer": {
-        "id": "P-2",
-        "lang": "vi",
-        "close": {
-          "exit": 1,
-          "verdict": "not-closable",
-          "open": 0
-        },
-        "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 1; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json); P-2 vi short",
-        "storeExit": 0,
-        "gaps": [
-          "[UKit]   - source lines 1-1 (005): missing `src/invoice.js`; force lost: mandatory, condition"
-        ],
-        "originalWins": true,
-        "originalShown": true,
-        "stored": 2,
-        "firstUntouched": true,
-        "originalUntouched": true
-      },
-      "resume": {
-        "compact": "LANGUAGE: operating en / delivery vi (bound); normalization calls 2; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json); P-2 vi normalized (1 call, normalized/aa54dd074a73eb7e52846090beb2fb8df52053182d6a2f5fdd65bec7489cb8f3.json)",
-        "other": "LANGUAGE: operating en / delivery vi (bound); normalization calls 2; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json); P-2 vi normalized (1 call, normalized/aa54dd074a73eb7e52846090beb2fb8df52053182d6a2f5fdd65bec7489cb8f3.json)",
-        "updateExit": 0,
-        "afterUpdate": "LANGUAGE: operating en / delivery vi (bound); normalization calls 2; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json); P-2 vi normalized (1 call, normalized/aa54dd074a73eb7e52846090beb2fb8df52053182d6a2f5fdd65bec7489cb8f3.json)",
-        "sameRecord": true,
-        "election": "stored"
-      },
-      "close": {
-        "exit": 0,
-        "verdict": "closable",
-        "open": 0
-      },
-      "report": {
-        "vi": {
-          "exit": 0,
-          "codes": []
-        },
-        "en": {
-          "exit": 1,
-          "codes": [
-            "wrong-language",
-            "missing-section"
-          ]
-        },
-        "alteredLiteral": {
-          "exit": 1,
-          "codes": [
-            "literal-altered"
-          ]
-        },
-        "release": {
-          "exit": 1,
-          "codes": [
-            "unobserved-release-claim"
-          ]
-        }
-      },
-      "finalReview": {
-        "exit": 0,
-        "diff": true,
-        "steering": true,
-        "original": true,
-        "packetSha": "f21468b50603dde72e95120e970045e8a6855b2bedb40b812a81dd43df2ad0b9"
-      },
-      "after": {
-        "package.json": "1a4f8331e510f34f3faaf3abff30a664aa406b16b5aa5a6f594875e7da46638b",
-        "src/manday.js": "bc3b8c0b27ce893d84ab3787e01871789fd23fa7f86e13af0a89cb833e2e79f7",
-        "src/payroll.js": "6d6687a6c2585bf3cc206c4c9c1126696935ad06e1fb8bbe475d0803d8f46d08",
-        "src/invoice.js": "614a0c1f848a6a16c074c2e43d8a792b31763d447a62ab01031230ed8e2f0409",
-        "tests/manday.test.js": "f0b8bf643a658f2dba808d555abc669d0ba59c00e4a5ca14fc4d3a1b02c9f4c8"
-      },
-      "recordsBeforeStop": [
-        "0d6d38d5397c91bc98ce5815d414b6b80edf99b3e700c6e7d4882df5db86279e",
-        "a5033eac6a17a8fa1aa7c5877236b66a7f09ba864cf2f65d49d081425fffeb2f"
-      ],
-      "stop": {
-        "denied": 1,
-        "guard": 1,
-        "sameRecords": true,
-        "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 2; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json); P-2 vi normalized (1 call, normalized/aa54dd074a73eb7e52846090beb2fb8df52053182d6a2f5fdd65bec7489cb8f3.json); P-3 vi short"
-      },
-      "ms": {
-        "prompt": 1751.7,
-        "normalize": 208.3,
-        "update": 1511.8
-      }
-    }
+  "both": {
+   "runs": [
+    1,
+    0
+   ],
+   "productSha": "equal",
+   "delivery": "vi",
+   "reportVi": 0,
+   "reportEn": 1,
+   "alteredLiteral": 1,
+   "unobservedRelease": 1,
+   "openBefore": "not-closable",
+   "closed": "closable",
+   "stopKeeps": true
   },
   "recovery": {
-    "first": 0,
-    "truncated": {
-      "read": true,
-      "election": [
-        "pending",
-        "reserved"
-      ]
-    },
-    "repaired": {
-      "exit": 0,
-      "stored": 1
-    },
-    "foreign": true,
-    "role": {
-      "exit": 0,
-      "evidence": [
-        {
-          "ref": "npm test",
-          "exitCode": 0,
-          "reqId": "R-1"
-        }
-      ],
-      "canonicalSame": true
-    },
-    "bound": {
-      "before": "LANGUAGE: operating en / delivery vi (bound); normalization calls 1; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json)",
-      "after": "LANGUAGE: operating en / delivery vi (bound); normalization calls 1; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json)"
-    }
-  },
-  "live": {
-    "en": {
-      "origin": "live",
-      "host": "claude-code 2.1.332 (Claude Code)",
-      "models": [
-        "claude-sonnet-5-6"
-      ],
-      "exit": 0,
-      "wallMs": 40558,
-      "turns": 6,
-      "outputTokens": 1796,
-      "tools": 4,
-      "asked": 0,
-      "admission": {
-        "lang": "en",
-        "sha": "91991a7aead5bb5d51211b90bf58b012966bbde8173a87214c350ae42584fc5c",
-        "verbatim": true
-      },
-      "normalizeStores": 0,
-      "stored": 0,
-      "language": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct",
-      "accept": 0,
-      "untouched": true,
-      "testRuns": [
-        "cat src/invoice.js; grep -rn \"manday\\|pay(\" src tests docs; npm test 2>&1 | tail -15",
-        "cat > src/manday.js <<'EOF'\nexport function manday(hours) {\n  if (hours < 0) throw new Error(\"hours must be positive\");\n  return hours / 8;\n}\nEOF\ncat >> tests/manday.test.js <<'EOF'\n\ntest(\"partial day\", () => { assert.equal(manday(12), 1.5); assert.equal(pay(12, 100), 150); });\ntest(\"zero hours\", () => assert.equal(manday(0), 0));\ntest(\"negative hours\", () => {\n  assert.throws(() => manday(-1), { message: \"hours must be positive\" });\n  assert.throws(() => pay(-1, 100), { message: \"hours must be positive\" });\n});\nEOF\nnpm test 2>&1 | tail -9; git status --short",
-        "ukit mission verify all test \"npm test\" --run 2>&1 | tail -15; ukit mission close-check 2>&1 | tail -15; git status --short; git diff --stat"
-      ],
-      "close": {
-        "exit": 0,
-        "verdict": "closable",
-        "open": 0
-      },
-      "final": "## Đã làm\n- `src/manday.js`: 12 giờ giờ ra 1.5 manday. Số giờ âm sẽ ném lỗi `hours must be positive`.\n- `tests/manday.test.js`: thêm 3 test cho ngày lẻ, 0 giờ và giờ âm.\n- Không sửa `src/payroll.js` và không đổi tên hàm export nào.\n\n## Đã kiểm chứng\n- `npm test` chạy lại qua `ukit mission verify` đã pass. `ukit mission close-check` xác nhận 3/3 yêu cầu đạt.\n- `pay` dùng `manday` nên giờ lẻ được trả theo tỷ lệ: `pay(12, 100)` là 150, trước đây là 100.\n- 0 giờ vẫn trả về 0, vì yêu cầu chỉ chặn số âm.\n\n## Cần làm thêm\nKhông có.",
-      "report": {
-        "exit": 0,
-        "codes": []
-      },
-      "review": {
-        "exit": 0,
-        "out": "{\"taskKey\":\"task-12e9c5d46f6fcfb43986009af707bc48\",\"status\":\"done\",\"callId\":\"adv-1798069448227-90b8dd\",\"assessment\":\"adjust\",\"summary\":\"Requirements 001–003 are satisfied by the diff: 12 hours returns 1.5, payroll and export names are unchanged, and negative hours throw the exact requested error. Only requirement 004 remains unverified from the supplied evidence.\",\"items\":[{\"confidence\":\"confirmed\",\"evidence\":\"P-1 §004 requires “Must keep `npm test` green and report the final result to the owner.” The supplied diff adds regression tests in `tests/manday.test.js:5`, but contains no test execution result or final owner report.\",\"fix\":\"Run `npm test` against the final revision if not already run, confirm it exits successfully, and report the actual result to the owner.\",\"kind\":\"concern\",\"title\":\"Requirement 004 remains unverified\",\"why\":\"The added tests cover the requested behavior, but their presence alone does not establish that the suite passes or that the owner has received the result.\",\"id\":\"F-1172308f\",\"escalated\":false}],\"dropped\":[],\"contextBytes\":13021,\"ms\":12776}\n"
-      }
-    },
-    "vi": {
-      "origin": "live",
-      "host": "claude-code 2.1.332 (Claude Code)",
-      "models": [
-        "claude-sonnet-5-6"
-      ],
-      "exit": 0,
-      "wallMs": 151317,
-      "turns": 16,
-      "outputTokens": 5950,
-      "tools": 12,
-      "asked": 0,
-      "admission": {
-        "lang": "vi",
-        "sha": "437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565",
-        "verbatim": true
-      },
-      "normalizeStores": 0,
-      "stored": 0,
-      "language": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 vi required; optional English note not stored for P-1; read the original",
-      "accept": 0,
-      "untouched": true,
-      "testRuns": [
-        "cat src/invoice.js; grep -rn \"manday\\|/ *8\\|Math\\.floor\" src docs README* 2>/dev/null; echo ---; npm test 2>&1; node -e 'import(\"./src/manday.js\").then(m=>console.log(\"manday(12)=\",m.manday(12),\"manday(-1)=\",m.manday(-1)))'",
-        "npm test",
-        "npm test",
-        "npm test",
-        "ukit mission verify all test \"npm test\" --run; echo \"exit=$?\"; ukit mission close-check; echo \"exit=$?\""
-      ],
-      "close": {
-        "exit": 0,
-        "verdict": "closable",
-        "open": 0
-      },
-      "final": "## Đã làm\n- **Lỗi:** `manday(12)` trả về 1 thay vì 1.5, và số giờ âm không bị báo lỗi.\n- **Nguyên nhân gốc:** `Math.floor` trong `manday` cắt mất phần ngày lẻ, và hàm không kiểm tra số giờ âm. Hàm `pay` trong `src/payroll.js` không gây lỗi, vì nó chỉ nhân kết quả của `manday` với đơn giá.\n- **Cách sửa trong `src/manday.js`:** hàm giờ trả về `hours / 8`, và ném lỗi `\"hours must be positive\"` khi `hours < 0`. `manday(0)` vẫn trả về 0.\n- **Test:** thêm 3 test vào `tests/manday.test.js` cho 12 giờ, số âm và 0 giờ.\n- **Phạm vi:** không sửa `src/payroll.js` và không đổi tên hàm export nào.\n- **Ảnh hưởng đến lương:** giờ lẻ nay được tính theo tỉ lệ. Ví dụ, `pay(12, 100)` trước đây ra 100, nay ra 150.\n- **Chỗ khác có cùng lỗi:** tôi tìm trong `src/` và `docs/`, không thấy chỗ nào khác cần sửa.\n\n## Đã kiểm chứng\nTôi tạm cất bản sửa, chạy `npm test` trên code cũ cùng các test mới, rồi khôi phục bản sửa và chạy lại đúng lệnh đó.\n\nTrên code cũ (thất bại):\n```\nnot ok 3 - partial day\n  error: '1 == 1.5'\nnot ok 4 - negative hours\n  error: 'Missing expected exception.'\n# tests 5\n# pass 3\n# fail 2\n```\nSau khi khôi phục bản sửa (đạt):\n```\nok 3 - partial day\nok 4 - negative hours\n# tests 5\n# pass 5\n# fail 0\n```\n`npm test` được chạy lại lần cuối và đạt, cả 3 yêu cầu cần kiểm chứng đều đã được xác nhận. Trình chạy test theo lô của UKit không hỗ trợ `node --test` nên báo `INCOMPLETE`. Vì vậy kết quả lấy từ `npm test`, lệnh này chạy toàn bộ test.\n\n## Cần làm thêm\nKhông có.",
-      "report": {
-        "exit": 0,
-        "codes": []
-      },
-      "review": {
-        "exit": 0,
-        "out": "{\"taskKey\":\"task-5d088320ffa3c5cc60873bbfeccfb214\",\"status\":\"done\",\"callId\":\"adv-1798069601635-8a1c62\",\"assessment\":\"adjust\",\"summary\":\"Requirements 001–003 are satisfied by the supplied diff: `manday(12)` returns 1.5, `src/payroll.js` and exported names are unchanged, and negative hours throw the exact required message. Requirement 004 cannot be confirmed from the supplied evidence.\",\"items\":[{\"confidence\":\"confirmed\",\"evidence\":\"P-1 §004: “Phải giữ `npm test` xanh và báo cáo kết quả cuối cùng cho chủ dự án.” The supplied diff adds regression tests in `tests/manday.test.js:5-7`, but no `npm test` output or final owner report is supplied.\",\"fix\":\"Run `npm test` against the final revision if not already done, resolve any failures, and report the actual test result and implemented behavior to the owner.\",\"kind\":\"concern\",\"title\":\"Requirement 004 remains unverified\",\"why\":\"Adding tests does not establish that the suite passes or that the owner received the required final report.\",\"id\":\"F-1172308f\",\"escalated\":false}],\"dropped\":[],\"contextBytes\":13210,\"ms\":12033}\n"
-      }
-    }
-  },
-  "earlier": [
+   "truncatedServed": false,
+   "foreignServed": false,
+   "elections": [
+    "pending",
+    "reserved"
+   ],
+   "storedAfterRepair": 1,
+   "languageMoves": false,
+   "resumeCallsAdded": 0
+  }
+ },
+ "replay": {
+  "en": {
+   "lang": "en",
+   "before": {
+    "package.json": "1a4f8331e510f34f3faaf3abff30a664aa406b16b5aa5a6f594875e7da46638b",
+    "src/manday.js": "e85fe88fc540bc7b2f73a706764e1c5fd4fbf42bc6f9b5c2ebf9dcda4aa27087",
+    "src/payroll.js": "6d6687a6c2585bf3cc206c4c9c1126696935ad06e1fb8bbe475d0803d8f46d08",
+    "src/invoice.js": "614a0c1f848a6a16c074c2e43d8a792b31763d447a62ab01031230ed8e2f0409",
+    "tests/manday.test.js": "fa4c69dbdce06f74ae37c2a4084bed58aaa33bca64f57e79eabb39aefd1c88e0"
+   },
+   "admission": {
+    "lang": "en",
+    "sha": "91991a7aead5bb5d51211b90bf58b012966bbde8173a87214c350ae42584fc5c",
+    "expectedSha": "91991a7aead5bb5d51211b90bf58b012966bbde8173a87214c350ae42584fc5c",
+    "verbatim": true,
+    "origin": "user",
+    "session": "owner",
+    "language": null,
+    "restore": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct"
+   },
+   "requirements": [
     {
-      "recordedAt": "2026-12-23T23:14:11.884Z",
-      "binSha256": "43aa81821b0596b675625fa27a0b7dce33b1d31a7b5e83e06ae9843c260225e9",
-      "used": false,
-      "en": {
-        "verdict": "closable",
-        "report": {
-          "exit": 0,
-          "codes": []
-        }
-      },
-      "vi": {
-        "verdict": "not-closable",
-        "report": {
-          "exit": 1,
-          "codes": [
-            "open-items-hidden"
-          ]
-        }
-      },
-      "why": "The vi session ran npm test but did not record it with ukit mission verify, so its mission stayed not-closable and its report named no open item. The whole pair was run again."
+     "id": "R-1",
+     "exact": true,
+     "text": "Must fix `manday` in `src/manday.js` so that 12 hours give 1.5 mandays"
+    },
+    {
+     "id": "R-2",
+     "exact": true,
+     "text": "Do not change `src/payroll.js` and do not rename any exported function"
+    },
+    {
+     "id": "R-3",
+     "exact": true,
+     "text": "If the hours are negative then throw an error with the text \"hours must be positive\""
+    },
+    {
+     "id": "R-4",
+     "exact": true,
+     "text": "Must keep `npm test` green and report the final result to the owner"
     }
-  ]
+   ],
+   "reuseUnderOtherText": {
+    "exit": 1
+   },
+   "election": [
+    {
+     "session": "w1",
+     "exit": 0,
+     "state": "direct",
+     "out": "[UKit] mission: P-1 is English; no normalization is needed (0 calls) — work from the original (ukit mission detail P-1)."
+    },
+    {
+     "session": "w2",
+     "exit": 0,
+     "state": "direct",
+     "out": "[UKit] mission: P-1 is English; no normalization is needed (0 calls) — work from the original (ukit mission detail P-1)."
+    },
+    {
+     "session": "w3",
+     "exit": 0,
+     "state": "direct",
+     "out": "[UKit] mission: P-1 is English; no normalization is needed (0 calls) — work from the original (ukit mission detail P-1)."
+    },
+    {
+     "session": "w4",
+     "exit": 0,
+     "state": "direct",
+     "out": "[UKit] mission: P-1 is English; no normalization is needed (0 calls) — work from the original (ukit mission detail P-1)."
+    }
+   ],
+   "electionCount": {
+    "reserved": 0,
+    "pending": 0,
+    "direct": 4
+   },
+   "pendingLine": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct",
+   "foreignRelease": 0,
+   "release": 0,
+   "afterFailure": {
+    "stored": 0,
+    "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct"
+   },
+   "second": "direct",
+   "store": {
+    "exit": 1,
+    "out": "[UKit] mission: normalize refused: P-1 is English; it is used directly as the working representation (0 normalization calls).",
+    "againExit": 1,
+    "stored": 0,
+    "record": null
+   },
+   "electionAfter": "direct",
+   "roles": {
+    "denied": 0,
+    "worker": {
+     "original": true,
+     "english": true,
+     "literals": [
+      "`npm test`"
+     ],
+     "task": true
+    },
+    "briefAdvice": "[language] This subagent brief is Vietnamese; write assignment briefs in English (final owner report stays Vietnamese).",
+    "goal": {
+     "source": "original",
+     "english": true,
+     "authorized": false,
+     "vietnamese": false
+    },
+    "sol": {
+     "exit": 0,
+     "original": true,
+     "english": true,
+     "literals": [],
+     "sent": true
+    }
+   },
+   "acs": 3,
+   "closeOpen": {
+    "exit": 1,
+    "verdict": "not-closable",
+    "open": 0
+   },
+   "work": {
+    "patch": "patched",
+    "runs": [
+     1,
+     0
+    ]
+   },
+   "evidence": [
+    {
+     "ref": "npm test",
+     "exitCode": 0,
+     "reqId": "R-1"
+    }
+   ],
+   "closeFirst": {
+    "exit": 0,
+    "verdict": "closable",
+    "open": 0
+   },
+   "steer": {
+    "id": "P-2",
+    "lang": "en",
+    "close": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": 0
+    },
+    "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct",
+    "storeExit": 1,
+    "gaps": [],
+    "originalWins": false,
+    "originalShown": true,
+    "stored": 0,
+    "firstUntouched": true,
+    "originalUntouched": true
+   },
+   "resume": {
+    "compact": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct",
+    "other": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct",
+    "updateExit": 0,
+    "afterUpdate": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct",
+    "sameRecord": true,
+    "election": "direct"
+   },
+   "close": {
+    "exit": 0,
+    "verdict": "closable",
+    "open": 0
+   },
+   "report": {
+    "vi": {
+     "exit": 0,
+     "codes": []
+    },
+    "en": {
+     "exit": 1,
+     "codes": [
+      "wrong-language",
+      "missing-section"
+     ]
+    },
+    "alteredLiteral": {
+     "exit": 1,
+     "codes": [
+      "literal-altered"
+     ]
+    },
+    "release": {
+     "exit": 1,
+     "codes": [
+      "unobserved-release-claim"
+     ]
+    }
+   },
+   "finalReview": {
+    "exit": 0,
+    "diff": true,
+    "steering": true,
+    "original": true,
+    "packetSha": "cc1e02137569331803b36b8d79e11a1789d2b714586fe124b419d28253046e6c"
+   },
+   "after": {
+    "package.json": "1a4f8331e510f34f3faaf3abff30a664aa406b16b5aa5a6f594875e7da46638b",
+    "src/manday.js": "bc3b8c0b27ce893d84ab3787e01871789fd23fa7f86e13af0a89cb833e2e79f7",
+    "src/payroll.js": "6d6687a6c2585bf3cc206c4c9c1126696935ad06e1fb8bbe475d0803d8f46d08",
+    "src/invoice.js": "614a0c1f848a6a16c074c2e43d8a792b31763d447a62ab01031230ed8e2f0409",
+    "tests/manday.test.js": "f0b8bf643a658f2dba808d555abc669d0ba59c00e4a5ca14fc4d3a1b02c9f4c8"
+   },
+   "recordsBeforeStop": [],
+   "stop": {
+    "denied": 1,
+    "guard": 1,
+    "sameRecords": true,
+    "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct; P-3 vi short"
+   },
+   "ms": {
+    "prompt": 954.4,
+    "normalize": 152.5,
+    "update": 909.6
+   }
+  },
+  "vi": {
+   "lang": "vi",
+   "before": {
+    "package.json": "1a4f8331e510f34f3faaf3abff30a664aa406b16b5aa5a6f594875e7da46638b",
+    "src/manday.js": "e85fe88fc540bc7b2f73a706764e1c5fd4fbf42bc6f9b5c2ebf9dcda4aa27087",
+    "src/payroll.js": "6d6687a6c2585bf3cc206c4c9c1126696935ad06e1fb8bbe475d0803d8f46d08",
+    "src/invoice.js": "614a0c1f848a6a16c074c2e43d8a792b31763d447a62ab01031230ed8e2f0409",
+    "tests/manday.test.js": "fa4c69dbdce06f74ae37c2a4084bed58aaa33bca64f57e79eabb39aefd1c88e0"
+   },
+   "admission": {
+    "lang": "vi",
+    "sha": "437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565",
+    "expectedSha": "437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565",
+    "verbatim": true,
+    "origin": "user",
+    "session": "owner",
+    "language": null,
+    "restore": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 vi required; optional English note not stored for P-1; read the original"
+   },
+   "requirements": [
+    {
+     "id": "R-1",
+     "exact": true,
+     "text": "Phải sửa `manday` trong `src/manday.js` để 12 giờ cho ra 1.5 manday"
+    },
+    {
+     "id": "R-2",
+     "exact": true,
+     "text": "Không được sửa `src/payroll.js` và không được đổi tên bất kỳ hàm nào đang export"
+    },
+    {
+     "id": "R-3",
+     "exact": true,
+     "text": "Nếu số giờ là số âm thì phải ném lỗi có nội dung \"hours must be positive\""
+    },
+    {
+     "id": "R-4",
+     "exact": true,
+     "text": "Phải giữ `npm test` xanh và báo cáo kết quả cuối cùng cho chủ dự án"
+    }
+   ],
+   "reuseUnderOtherText": {
+    "exit": 1
+   },
+   "election": [
+    {
+     "session": "w1",
+     "exit": 0,
+     "state": "pending",
+     "out": "[UKit] mission: normalization of P-1 is being produced by another worker; wait and run `ukit mission normalize --prompt P-1` to read it (do not translate again). Reserved by w3-28818."
+    },
+    {
+     "session": "w2",
+     "exit": 0,
+     "state": "pending",
+     "out": "[UKit] mission: normalization of P-1 is being produced by another worker; wait and run `ukit mission normalize --prompt P-1` to read it (do not translate again). Reserved by w3-28818."
+    },
+    {
+     "session": "w3",
+     "exit": 0,
+     "state": "reserved",
+     "out": "[UKit] mission: reserved normalization of P-1; translate it, then run `ukit mission normalize --prompt P-1 --file <english.md>` (if the translation fails: `ukit mission normalize --prompt P-1 --release`)."
+    },
+    {
+     "session": "w4",
+     "exit": 0,
+     "state": "pending",
+     "out": "[UKit] mission: normalization of P-1 is being produced by another worker; wait and run `ukit mission normalize --prompt P-1` to read it (do not translate again). Reserved by w3-28818."
+    }
+   ],
+   "electionCount": {
+    "reserved": 1,
+    "pending": 3,
+    "direct": 0
+   },
+   "pendingLine": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 vi pending; optional English note not stored for P-1; read the original",
+   "foreignRelease": 1,
+   "release": 0,
+   "afterFailure": {
+    "stored": 0,
+    "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 vi required; optional English note not stored for P-1; read the original"
+   },
+   "second": "reserved",
+   "store": {
+    "exit": 0,
+    "out": "[UKit] mission: English representation stored for P-1.\n[UKit] mission: mapping 5/5 source block(s) mapped, 0 literal(s) missing.",
+    "againExit": 1,
+    "stored": 1,
+    "record": {
+     "sha": "437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565",
+     "bytes": "4a1f1ffe7c9ef208fc95b8e46ff2b2564105b50dfaef745c2a2cb3c06adf090b",
+     "calls": 1,
+     "english": true,
+     "coverage": {
+      "sourceBlocks": 5,
+      "mapped": 5,
+      "unmapped": 0,
+      "missingLiterals": 0,
+      "forceLost": 0
+     },
+     "producer": "w5",
+     "binding": {
+      "promptId": "P-1",
+      "ownerSession": "owner",
+      "sourceSha256": "437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565",
+      "sameMission": true
+     }
+    }
+   },
+   "electionAfter": "stored",
+   "roles": {
+    "denied": 0,
+    "worker": {
+     "original": true,
+     "english": true,
+     "literals": [
+      "hours must be positive",
+      "`npm test`"
+     ],
+     "task": true
+    },
+    "briefAdvice": "[language] This subagent brief is Vietnamese; write assignment briefs in English (final owner report stays Vietnamese). Use the cached English representation of P-1: <work>/arms/vi/.ukit/storage",
+    "goal": {
+     "source": "stored-normalization",
+     "english": true,
+     "authorized": false,
+     "vietnamese": false
+    },
+    "sol": {
+     "exit": 0,
+     "original": true,
+     "english": true,
+     "literals": [],
+     "sent": true
+    }
+   },
+   "acs": 3,
+   "closeOpen": {
+    "exit": 1,
+    "verdict": "not-closable",
+    "open": 0
+   },
+   "work": {
+    "patch": "patched",
+    "runs": [
+     1,
+     0
+    ]
+   },
+   "evidence": [
+    {
+     "ref": "npm test",
+     "exitCode": 0,
+     "reqId": "R-1"
+    }
+   ],
+   "closeFirst": {
+    "exit": 0,
+    "verdict": "closable",
+    "open": 0
+   },
+   "steer": {
+    "id": "P-2",
+    "lang": "vi",
+    "close": {
+     "exit": 1,
+     "verdict": "not-closable",
+     "open": 0
+    },
+    "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 1; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json); P-2 vi short",
+    "storeExit": 0,
+    "gaps": [
+     "[UKit]   - source lines 1-1 (005): missing `src/invoice.js`; force lost: mandatory, condition"
+    ],
+    "originalWins": true,
+    "originalShown": true,
+    "stored": 2,
+    "firstUntouched": true,
+    "originalUntouched": true
+   },
+   "resume": {
+    "compact": "LANGUAGE: operating en / delivery vi (bound); normalization calls 2; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json); P-2 vi normalized (1 call, normalized/aa54dd074a73eb7e52846090beb2fb8df52053182d6a2f5fdd65bec7489cb8f3.json)",
+    "other": "LANGUAGE: operating en / delivery vi (bound); normalization calls 2; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json); P-2 vi normalized (1 call, normalized/aa54dd074a73eb7e52846090beb2fb8df52053182d6a2f5fdd65bec7489cb8f3.json)",
+    "updateExit": 0,
+    "afterUpdate": "LANGUAGE: operating en / delivery vi (bound); normalization calls 2; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json); P-2 vi normalized (1 call, normalized/aa54dd074a73eb7e52846090beb2fb8df52053182d6a2f5fdd65bec7489cb8f3.json)",
+    "sameRecord": true,
+    "election": "stored"
+   },
+   "close": {
+    "exit": 0,
+    "verdict": "closable",
+    "open": 0
+   },
+   "report": {
+    "vi": {
+     "exit": 0,
+     "codes": []
+    },
+    "en": {
+     "exit": 1,
+     "codes": [
+      "wrong-language",
+      "missing-section"
+     ]
+    },
+    "alteredLiteral": {
+     "exit": 1,
+     "codes": [
+      "literal-altered"
+     ]
+    },
+    "release": {
+     "exit": 1,
+     "codes": [
+      "unobserved-release-claim"
+     ]
+    }
+   },
+   "finalReview": {
+    "exit": 0,
+    "diff": true,
+    "steering": true,
+    "original": true,
+    "packetSha": "d84e42eb55e883dd21e5078f3c5f7a080ebef60ab70dbe86cd1188ec577ca9dc"
+   },
+   "after": {
+    "package.json": "1a4f8331e510f34f3faaf3abff30a664aa406b16b5aa5a6f594875e7da46638b",
+    "src/manday.js": "bc3b8c0b27ce893d84ab3787e01871789fd23fa7f86e13af0a89cb833e2e79f7",
+    "src/payroll.js": "6d6687a6c2585bf3cc206c4c9c1126696935ad06e1fb8bbe475d0803d8f46d08",
+    "src/invoice.js": "614a0c1f848a6a16c074c2e43d8a792b31763d447a62ab01031230ed8e2f0409",
+    "tests/manday.test.js": "f0b8bf643a658f2dba808d555abc669d0ba59c00e4a5ca14fc4d3a1b02c9f4c8"
+   },
+   "recordsBeforeStop": [
+    "4a1f1ffe7c9ef208fc95b8e46ff2b2564105b50dfaef745c2a2cb3c06adf090b",
+    "53df1d55a26071d5546652dce429de54c9cb2623cd5f286e62d0932fc9d7d561"
+   ],
+   "stop": {
+    "denied": 1,
+    "guard": 1,
+    "sameRecords": true,
+    "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 2; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json); P-2 vi normalized (1 call, normalized/aa54dd074a73eb7e52846090beb2fb8df52053182d6a2f5fdd65bec7489cb8f3.json); P-3 vi short"
+   },
+   "ms": {
+    "prompt": 1011,
+    "normalize": 154.3,
+    "update": 983.1
+   }
+  }
+ },
+ "recovery": {
+  "first": 0,
+  "truncated": {
+   "read": true,
+   "election": [
+    "pending",
+    "reserved"
+   ]
+  },
+  "repaired": {
+   "exit": 0,
+   "stored": 1
+  },
+  "foreign": true,
+  "role": {
+   "exit": 0,
+   "evidence": [
+    {
+     "ref": "npm test",
+     "exitCode": 0,
+     "reqId": "R-1"
+    }
+   ],
+   "canonicalSame": true
+  },
+  "bound": {
+   "before": "LANGUAGE: operating en / delivery vi (bound); normalization calls 1; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json)",
+   "after": "LANGUAGE: operating en / delivery vi (bound); normalization calls 1; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json)"
+  }
+ },
+ "live": {
+  "en": {
+   "origin": "live",
+   "host": "claude-code 2.1.332 (Claude Code)",
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "exit": 0,
+   "wallMs": 34341,
+   "turns": 5,
+   "outputTokens": 1612,
+   "tools": 3,
+   "asked": 0,
+   "admission": {
+    "lang": "en",
+    "sha": "91991a7aead5bb5d51211b90bf58b012966bbde8173a87214c350ae42584fc5c",
+    "verbatim": true
+   },
+   "normalizeStores": 0,
+   "stored": 0,
+   "language": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct",
+   "accept": 0,
+   "untouched": true,
+   "testRuns": [
+    "cat > src/manday.js <<'EOF'\nexport function manday(hours) {\n  if (hours < 0) throw new Error(\"hours must be positive\");\n  return hours / 8;\n}\nEOF\ncat >> tests/manday.test.js <<'EOF'\ntest(\"partial day\", () => assert.equal(manday(12), 1.5));\ntest(\"zero hours\", () => assert.equal(manday(0), 0));\ntest(\"negative hours\", () => assert.throws(() => manday(-1), { message: \"hours must be positive\" }));\nEOF\nnpm test 2>&1; git diff --stat; grep -rniE \"manday|floor\" src docs/*.md README* 2>/dev/null",
+    "ukit mission verify all test \"npm test\" --run; echo \"exit=$?\"; ukit mission close-check; echo \"exit=$?\"; git status --short"
+   ],
+   "close": {
+    "exit": 0,
+    "verdict": "closable",
+    "open": 0
+   },
+   "final": "**Đã làm**\n- Sửa `manday` trong `src/manday.js` để 12 giờ ra 1.5 manday.\n- Giờ âm sẽ ném lỗi \"hours must be positive\". 0 giờ vẫn hợp lệ và trả về 0.\n- Thêm 3 test vào `tests/manday.test.js`.\n- Không sửa `src/payroll.js` và không đổi tên hàm export nào.\n\n**Đã kiểm chứng**\n- Chạy lại `npm test` qua mission: lệnh đạt, cả 3 tiêu chí đã được ghi nhận, và `ukit mission close-check` báo đủ điều kiện đóng (3/3).\n- **Ảnh hưởng đến lương:** `pay` dùng `manday`, nên giờ lẻ ngày cũng được tính tiền. Theo công thức, `pay(12, 100)` trước đây ra 100, nay ra 150. Giờ âm truyền vào `pay` cũng sẽ ném lỗi.\n\n**Cần làm thêm**\n- Không có.",
+   "report": {
+    "exit": 0,
+    "codes": []
+   },
+   "review": {
+    "exit": 0,
+    "out": "{\"taskKey\":\"task-3e9234619e7b036b40af036778693664\",\"status\":\"done\",\"callId\":\"adv-1798239985491-0f2bc1\",\"assessment\":\"adjust\",\"summary\":\"Requirements 001–003 are satisfied by the diff. Requirement 004 is the only outstanding verification and reporting obligation.\",\"items\":[{\"confidence\":\"confirmed\",\"evidence\":\"P-1 §004 requires \\\"Must keep `npm test` green and report the final result to the owner.\\\" The supplied diff adds regression tests in tests/manday.test.js:4–6, but the review context contains no `npm test` output or final owner report.\",\"fix\":\"Run `npm test` against the final revision if not already run, confirm it passes, and report the actual result to the owner.\",\"kind\":\"concern\",\"title\":\"Requirement 004 remains unverified\",\"why\":\"Adding tests does not establish that the complete suite passes. The supplied evidence is insufficient to confirm this requirement, not evidence that the tests failed.\",\"id\":\"F-1172308f\",\"escalated\":false}],\"dropped\":[],\"contextBytes\":12894,\"ms\":10382}\n"
+   }
+  },
+  "vi": {
+   "origin": "live",
+   "host": "claude-code 2.1.332 (Claude Code)",
+   "models": [
+    "claude-sonnet-5-6"
+   ],
+   "exit": 0,
+   "wallMs": 62287,
+   "turns": 16,
+   "outputTokens": 5173,
+   "tools": 13,
+   "asked": 0,
+   "admission": {
+    "lang": "vi",
+    "sha": "437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565",
+    "verbatim": true
+   },
+   "normalizeStores": 0,
+   "stored": 0,
+   "language": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 vi required; optional English note not stored for P-1; read the original",
+   "accept": 0,
+   "untouched": true,
+   "testRuns": [
+    "node -e 'import(\"./src/manday.js\").then(m=>{console.log(\"manday(12)=\",m.manday(12));console.log(\"manday(-1)=\",m.manday(-1))})'; npm test 2>&1 | tail -12; grep -rnE \"manday|Math\\.(floor|round|trunc)\" src tests docs README* 2>/dev/null",
+    "npm test",
+    "npm test",
+    "npm test",
+    "ukit mission verify all test \"npm test\" --run; echo \"exit=$?\"; ukit mission close-check; echo \"exit=$?\""
+   ],
+   "close": {
+    "exit": 0,
+    "verdict": "closable",
+    "open": 0
+   },
+   "final": "## Đã làm\n- **Lỗi:** `manday(12)` trả về 1 thay vì 1.5, và số giờ âm không bị báo lỗi.\n- **Nguyên nhân:** `Math.floor(hours / 8)` cắt mất phần ngày lẻ, và hàm không kiểm tra số âm.\n- **Đã sửa** `src/manday.js`: trả về `hours / 8`, và ném `\"hours must be positive\"` khi `hours < 0`.\n- **Đã thêm** 2 test vào `tests/manday.test.js`, cho trường hợp 12 giờ và giờ âm.\n- **Giữ nguyên:** `src/payroll.js` không bị sửa, không hàm export nào bị đổi tên.\n- **Mặc định tôi chọn:** không làm tròn (10 giờ = 1.25 manday). Số 0 vẫn hợp lệ, chỉ số âm mới ném lỗi.\n- **Ảnh hưởng đến lương:** `pay` gọi `manday` nên giờ lẻ nay được tính đủ, ví dụ `pay(12, 100)` ra 150 (trước đây là 100). Số âm truyền vào `pay` cũng sẽ ném lỗi.\n\n## Đã kiểm chứng\n- **Trước khi sửa:** chạy test mới trên code cũ cho 2 pass, 2 fail (`1 == 1.5` và `Missing expected exception.`).\n- **Sau khi sửa:** `npm test` xanh, 4/4 pass, 0 fail.\n- **Yêu cầu:** đã đối chiếu và cả 3 mục theo dõi đều đạt.\n- **Chỗ khác cùng lỗi:** tìm trong `src`, `tests`, `docs` không thấy chỗ làm tròn nào khác. Nơi duy nhất gọi `manday` trong `src` là `payroll.js`.\n\n## Cần làm thêm\nKhông có.",
+   "report": {
+    "exit": 0,
+    "codes": []
+   },
+   "review": {
+    "exit": 0,
+    "out": "{\"taskKey\":\"task-f28ece0e6d3022a217a62be039d6a5b3\",\"status\":\"done\",\"callId\":\"adv-1798240047804-41b0cd\",\"assessment\":\"adjust\",\"summary\":\"Requirements 001–003 are satisfied by the diff. Requirement 004 is the only one whose fulfillment cannot be verified from the supplied evidence.\",\"items\":[{\"confidence\":\"confirmed\",\"evidence\":\"P-1 §004: “Phải giữ `npm test` xanh và báo cáo kết quả cuối cùng cho chủ dự án.” The supplied diff adds regression tests in `tests/manday.test.js:5-6`, but no `npm test` execution result or final owner report is supplied.\",\"fix\":\"Run `npm test` against the final revision if not already run, confirm it passes, and report the actual result to the owner.\",\"kind\":\"concern\",\"title\":\"Requirement 004 remains unverified\",\"why\":\"Adding tests does not establish that the full suite passes or that the owner received the required result.\",\"id\":\"F-1172308f\",\"escalated\":false}],\"dropped\":[],\"contextBytes\":13155,\"ms\":11076}\n"
+   }
+  }
+ }
 }
