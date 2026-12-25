@@ -24,6 +24,10 @@ describe('whole corpus, cold and warm', () => {
     const at = git('ls-tree', '-r', '--name-only', rec.commit, 'tests');
     if (at.status === 0) expect(at.stdout.split('\n').filter((f) => /\.(test|spec)\.[cm]?js$/.test(f)).length).toBeGreaterThanOrEqual(rec.runs[0].universe); // the original corpus, nothing left out silently
   });
+  it.runIf(has)('the measured tree is the released one except for named test files', () => {
+    for (const f of rec.changedSinceRelease) { expect(f).toMatch(/^tests\//); expect(fs.readFileSync('docs/release/uve.md', 'utf8')).toContain(f); }
+    const d = git('diff', '--name-only', rec.release.commit, rec.commit); if (d.status === 0) expect(d.stdout.split('\n').filter(Boolean)).toEqual(rec.changedSinceRelease);
+  });
   it.runIf(has)('a failed first run is not hidden: the record and the report name what failed in it', () => {
     for (const r of rec.failedRuns ?? []) {
       expect(r.verdict).not.toBe('PASS'); expect(r.failedIds.length).toBe(r.failed);

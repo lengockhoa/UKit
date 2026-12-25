@@ -15,6 +15,8 @@ const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8', timeout
 const ENGINE = '.claude/ukit/index/test-batches.mjs'; // the installed engine: only it carries the native program
 const INPUTS = ['src', 'bin', 'template_project', 'native', 'prebuilds', 'manifests', 'tests', 'package.json', 'yarn.lock', 'vitest.config.js'];
 if (git('status', '--porcelain', '--', ...INPUTS)) { console.error('the inputs of the checkout are not committed'); process.exit(2); }
+const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version; const release = { version, commit: git('rev-parse', '--verify', '-q', `v${version}^{commit}`) };
+if (!release.commit) { console.error(`no tag v${version} here`); process.exit(2); }
 const load = () => Math.round(os.loadavg()[0] * 10) / 10;
 async function once(name) {
   const at = new Date().toISOString(); const before = load(); const t = performance.now();
@@ -25,7 +27,7 @@ async function once(name) {
   return { name, at, load: [before, load()], command: 'test-batches.mjs run --changed --framework vitest --json', exitCode, verdict: r.verdict, wallMs, universe: p.universe, counts: p.counts, passed: r.counts?.passed, failed: r.counts?.failed, skippedCases: r.counts?.skipped, forcedAll: p.forcedAll ?? null, selection: r.selection, timing: r.timing, batches: (r.batchDetail ?? []).length, peakMb: Math.max(0, ...(r.batchDetail ?? []).map((b) => b.peakMb ?? 0)), peakSource: (r.batchDetail ?? [])[0]?.peakSource ?? null, dirtyAfter: git('status', '--porcelain', '--', ...INPUTS).split('\n').filter(Boolean) };
 }
 const gate = JSON.parse(spawnSync(process.execPath, [ENGINE, 'uve', 'gate', '--json'], { cwd: root, encoding: 'utf8', timeout: 120_000 }).stdout);
-const rec = { kind: 'ukit-v5-corpus-warm', commit: git('rev-parse', 'HEAD'), node: process.version, host: `${process.platform}-${process.arch}`, cpus: os.cpus().length, memoryMb: Math.round(os.totalmem() / 1048576), gate, runs: [] };
+const rec = { kind: 'ukit-v5-corpus-warm', commit: git('rev-parse', 'HEAD'), release, changedSinceRelease: git('diff', '--name-only', release.commit, 'HEAD').split('\n').filter(Boolean), node: process.version, host: `${process.platform}-${process.arch}`, cpus: os.cpus().length, memoryMb: Math.round(os.totalmem() / 1048576), gate, runs: [] };
 if (earlier) {
   const old = JSON.parse(fs.readFileSync(earlier, 'utf8')); const [bad, full] = old.runs;
   if (old.commit !== rec.commit || bad.verdict === 'PASS' || full?.verdict !== 'PASS' || full.counts.cached) { console.error('the earlier record has no failed run followed by a passed full one on this commit'); process.exit(2); }
