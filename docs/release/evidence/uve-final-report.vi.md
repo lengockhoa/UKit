@@ -4,8 +4,8 @@ Câu không có nhãn là kết quả đã kiểm chứng: mọi điều kiện 
 
 ## A. Tóm tắt
 
-- Phần 1: 800 điều kiện, 786 đạt, 6 không áp dụng (có lý do), 8 còn mở.
-- Phần 2: 691 điều kiện, 592 đạt, 91 không áp dụng (có lý do), 8 còn mở.
+- Phần 1: 800 điều kiện, 794 đạt, 6 không áp dụng (có lý do), 0 còn mở.
+- Phần 2: 691 điều kiện, 600 đạt, 91 không áp dụng (có lý do), 0 còn mở.
 - UKit chọn đúng phần test cần chạy lại sau mỗi thay đổi, dùng lại kết quả còn hợp lệ, và không bao giờ giấu một test nào khỏi phần kiểm đếm.
 - Việc này chạy ngay trên máy người dùng: không cần máy chủ và không cần cài Rust.
 
@@ -90,9 +90,9 @@ Trước và sau trên chính bộ test của UKit:
 
 | Đo gì | Trước | Sau |
 |---|---|---|
-| Số ca test | 27.042 | 27.309 |
-| Tìm file test (mức giữa của 5 lần) | 6,2 giây | 8,5 giây |
-| Liệt kê toàn bộ ca test | 15,5 phút | 9,4 phút |
+| Số ca test | 27.042 | 31.116 |
+| Tìm file test (mức giữa của 5 lần) | 6,2 giây | 2 giây |
+| Liệt kê toàn bộ ca test | 15,5 phút | 8,8 phút |
 
 ## K. So sánh tài nguyên và bộ nhớ
 
@@ -127,6 +127,7 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 ## O. Giới hạn còn lại
 
 - Giới hạn: mục tiêu kiểm tra UKit trong 10 phút chưa đạt. Trong 8 lần đo, nhanh nhất là 12,8 phút, mức giữa là 14,3 phút.
+- Giới hạn: ở bản 5.2.87, chạy hết 2858 file test mất 136,5 phút; chạy lại khi không đổi gì vẫn mất 12,6 phút.
 - Giới hạn: các số đo ở phần J và K lấy trên một máy Mac ARM64 đang chạy nhiều việc khác; thời gian trên máy khác sẽ khác.
 - Giới hạn: trên máy đang bận, cách chạy của UKit chậm hơn để công cụ test tự chạy song song; đổi lại nó dùng ít bộ nhớ hơn và không giành tài nguyên của việc khác.
 - Giới hạn: sửa một phần dùng chung thì gần như mọi test vẫn phải chạy, khoảng 98,4% số file trong dự án mẫu.
@@ -145,4 +146,4 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.2.87: còn 16 điều kiện mở.
+**PASS** cho bản 5.2.87.

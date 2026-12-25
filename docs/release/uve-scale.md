@@ -75,7 +75,7 @@ Findings:
 Raw data: `docs/release/evidence/v5-b48-l2-scale.json` (shipped commands, generated projects) and `docs/release/evidence/uve-analysis-cost.json` (this repository).
 
 - Generated projects whose tests only import what they test: the same narrow change runs 5 test files at 1,121 and at 110,516 cases (2 to 12 s). At one size, 5,541 cases, a narrow change takes 7 s, one inside a module 59 s, one in the shared core 162 s.
-- UKit repository itself: a change to one source file still selects nearly every test file. 513 of them start processes and 427 list folders, so what they read cannot be named beforehand, and a full run takes 12.8 to 14.3 minutes. A project whose tests do the same gets the same answer: correct, but not faster.
+- UKit repository itself: a change to one source file still selects nearly every test file. 513 of them start processes and 427 list folders, so what they read cannot be named beforehand, and a full run took 12.8 to 14.3 minutes when this was written. For 5.2.87 it is 136.5 minutes with 4 test workers for 2858 files (`v5-b48-l7-corpus-warm.json`; machine also in other use), and 12.6 minutes when nothing changed. A project whose tests do the same gets the same answer: correct, but not faster.
 
 ## Starting the native program on a new machine
 
@@ -174,7 +174,7 @@ and on the machine. No target is reached by leaving out a required test.
 | Change inside a module: 1 to 3 minutes | 9.0 to 59.7 s up to 11,066 cases, 8.8 to 32.0 s from 27,641 to 110,516 | yes |
 | Broader change: 3 to 10 minutes where the hardware allows it | shared core, nearly every test: 28.8 s to 4.3 min up to 11,066 cases, 6.8 min at 27,641 | yes, up to 27,641 cases |
 | The same at 55,266 cases | 14.5 min on 4 cores; the tests alone need 40.4 minutes of processor time, so 4 cores cannot finish them in 10 | no |
-| Release verification of UKit: under 10 minutes | not measured here; it is timed at the final release candidate | open |
+| Release verification of UKit: under 10 minutes | 70.6 min for 5.2.87 (`v5287-final-check.json`, every phase executed); the test files alone, unchanged since a full pass, 12.6 min | no |
 
 In UKit's own repository a change to one source file still selects nearly every test, so the first three rows do not describe it.
 

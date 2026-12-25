@@ -1,0 +1,237 @@
+{
+ "kind": "ukit-v5-corpus-warm",
+ "commit": "51dacd8af6e3c83b79487f4f369860507302b33a",
+ "release": {
+  "version": "5.2.87",
+  "commit": "7bc40bf02c5c22369450bb7308f2c93f046af8ab"
+ },
+ "changedSinceRelease": [
+  "tests/runtime/tmpClean.test.js",
+  "tests/trace/b38/helpers-lane6.js",
+  "tests/trace/b38/lane6-installed-v511.test.js",
+  "tests/trace/b47/helpers-lane5.js",
+  "tests/trace/b47/lane5-occupancy-measure-b.test.js",
+  "tests/trace/b48/l1-events.test.js",
+  "tests/trace/b48/l2-project.mjs"
+ ],
+ "node": "v22.22.1",
+ "host": "darwin-arm64",
+ "cpus": 10,
+ "memoryMb": 24576,
+ "workers": 4,
+ "gate": {
+  "open": true,
+  "reason": "gate open (darwin-arm64): 24 shadow comparisons, 0 confirmed misses; a miss in a change unlike these stays possible",
+  "seeded": 24,
+  "stats": null
+ },
+ "runs": [
+  {
+   "name": "cold",
+   "at": "2026-12-25T08:09:17.722Z",
+   "load": [
+    3.2,
+    2.4
+   ],
+   "command": "test-batches.mjs run --changed --framework vitest --workers 4 --json",
+   "exitCode": 0,
+   "verdict": "PASS",
+   "wallMs": 8187696,
+   "universe": 2858,
+   "counts": {
+    "executed": 2858,
+    "cached": 0,
+    "unaffected": 0,
+    "required": 0
+   },
+   "passed": 31012,
+   "failed": 0,
+   "skippedCases": 23,
+   "forcedAll": null,
+   "selection": {
+    "execute": 2858,
+    "wouldSkip": 0,
+    "skipped": 0,
+    "cached": 0,
+    "gateOpen": true,
+    "gateReason": "gate open (darwin-arm64): 24 shadow comparisons, 0 confirmed misses; a miss in a change unlike these stays possible"
+   },
+   "timing": {
+    "preflightMs": 74.73,
+    "collectionMs": 211150.34,
+    "analysisMs": 204.05,
+    "cachingMs": 3559.38,
+    "modelMs": 0.44,
+    "rankingMs": 9.17,
+    "schedulingMs": 40.12,
+    "executionMs": 7955808,
+    "wallMs": 8187619.49,
+    "otherMs": 16773.27
+   },
+   "batches": 222,
+   "peakMb": 1758,
+   "peakSource": "/usr/bin/time -l",
+   "dirtyAfter": []
+  },
+  {
+   "name": "warm",
+   "at": "2026-12-25T10:25:45.513Z",
+   "load": [
+    2.4,
+    2.4
+   ],
+   "command": "test-batches.mjs run --changed --framework vitest --workers 4 --json",
+   "exitCode": 0,
+   "verdict": "PASS",
+   "wallMs": 755497,
+   "universe": 2858,
+   "counts": {
+    "executed": 78,
+    "cached": 0,
+    "unaffected": 2780,
+    "required": 0
+   },
+   "passed": 1059,
+   "failed": 0,
+   "skippedCases": 7,
+   "forcedAll": null,
+   "selection": {
+    "execute": 78,
+    "wouldSkip": 2780,
+    "skipped": 2780,
+    "cached": 0,
+    "gateOpen": true,
+    "gateReason": "gate open (darwin-arm64): 24 shadow comparisons, 0 confirmed misses; a miss in a change unlike these stays possible"
+   },
+   "timing": {
+    "preflightMs": 80.63,
+    "collectionMs": 4726.69,
+    "analysisMs": 229.42,
+    "cachingMs": 1363.38,
+    "modelMs": 0.4,
+    "rankingMs": 1.85,
+    "schedulingMs": 4.52,
+    "executionMs": 746934,
+    "wallMs": 755407.58,
+    "otherMs": 2066.71
+   },
+   "batches": 9,
+   "peakMb": 411,
+   "peakSource": "/usr/bin/time -l",
+   "dirtyAfter": []
+  }
+ ],
+ "failedRuns": [
+  {
+   "name": "cold",
+   "at": "2026-12-24T23:06:31.319Z",
+   "load": [
+    5.2,
+    3.8
+   ],
+   "command": "test-batches.mjs run --changed --framework vitest --json",
+   "exitCode": 1,
+   "verdict": "FAIL",
+   "wallMs": 11313568,
+   "universe": 2858,
+   "counts": {
+    "executed": 2858,
+    "cached": 0,
+    "unaffected": 0,
+    "required": 0
+   },
+   "passed": 31010,
+   "failed": 2,
+   "skippedCases": 23,
+   "forcedAll": null,
+   "selection": {
+    "execute": 2858,
+    "wouldSkip": 0,
+    "skipped": 0,
+    "cached": 0,
+    "gateOpen": true,
+    "gateReason": "gate open (darwin-arm64): 24 shadow comparisons, 0 confirmed misses; a miss in a change unlike these stays possible"
+   },
+   "timing": {
+    "preflightMs": 101.98,
+    "collectionMs": 206732.73,
+    "analysisMs": 264.71,
+    "cachingMs": 3979.4,
+    "modelMs": 0.45,
+    "rankingMs": 9.52,
+    "schedulingMs": 39.08,
+    "executionMs": 11068491,
+    "wallMs": 11313478.21,
+    "otherMs": 33859.33
+   },
+   "batches": 507,
+   "peakMb": 1557,
+   "peakSource": "/usr/bin/time -l",
+   "dirtyAfter": [],
+   "commit": "7bc40bf02c5c22369450bb7308f2c93f046af8ab",
+   "failedIds": [
+    "tests/runtime/tmpClean.test.js > what a live process uses > real process running inside the root: kept while it runs, removed afterwards",
+    "tests/runtime/tmpClean.test.js > the hook > the detached pass of a session end really deletes, and one sweep per ten minutes is enough"
+   ]
+  },
+  {
+   "name": "cold",
+   "at": "2026-12-25T05:48:45.703Z",
+   "load": [
+    2.4,
+    2.9
+   ],
+   "command": "test-batches.mjs run --changed --framework vitest --workers 4 --json",
+   "exitCode": 1,
+   "verdict": "FAIL",
+   "wallMs": 8386631,
+   "universe": 2858,
+   "counts": {
+    "executed": 2858,
+    "cached": 0,
+    "unaffected": 0,
+    "required": 0
+   },
+   "passed": 31003,
+   "failed": 9,
+   "skippedCases": 23,
+   "forcedAll": null,
+   "selection": {
+    "execute": 2858,
+    "wouldSkip": 0,
+    "skipped": 0,
+    "cached": 0,
+    "gateOpen": true,
+    "gateReason": "gate open (darwin-arm64): 24 shadow comparisons, 0 confirmed misses; a miss in a change unlike these stays possible"
+   },
+   "timing": {
+    "preflightMs": 103.66,
+    "collectionMs": 249911.43,
+    "analysisMs": 226.44,
+    "cachingMs": 4081.92,
+    "modelMs": 0.47,
+    "rankingMs": 9.81,
+    "schedulingMs": 43.26,
+    "executionMs": 8115782,
+    "wallMs": 8386544.4,
+    "otherMs": 16385.39
+   },
+   "batches": 223,
+   "peakMb": 1547,
+   "peakSource": "/usr/bin/time -l",
+   "dirtyAfter": [],
+   "commit": "a0d70ee3c70a38db60c5a0af168625ace11fb31f",
+   "failedIds": [
+    "tests/trace/b47/lane5-occupancy-measure-b.test.js > [V5-b47-lane5:V5-04:163] \"Track a heavy operation under actual resource constraints and its own identity.\" — driven: a heavy child under a real 256 MB V8 cap with a 128 MB allocation — its own delay-journal identity, measured journal interval vs host wall (cross-checked), real peak RSS + child CPU from the shipped time wrapper",
+    "tests/trace/b47/lane5-occupancy-measure-b.test.js > [V5-b47-lane5:V5-04:166] \"Adapt admissions when measured resource pressure rises or supported capacity changes.\" — driven: real admission adaptation — waitForMemory defers under a sustained low-memory probe and proceeds when pressure clears, capacityChanges records the cold→warm capacity shift, the subagent-lane admission gap stays open with its prerequisite",
+    "tests/trace/b47/lane5-occupancy-measure-b.test.js > [V5-b47-lane5:V5-04:246] \"Compare actual running intervals with ledger occupancy.\" — driven: three real occupancy children with delay-journal start/end events — each journal interval cross-checked against the host spawn/close wall, and the union of actual running intervals compared with the ledger union",
+    "tests/trace/b47/lane5-occupancy-measure-b.test.js > [V5-b47-lane5:V5-04:286] \"Compare time spent active, queued, blocked, and integrating.\" — driven: four real state phases measured from actual runs — queued hold, blocked delay-journal interval (cross-checked), active concurrent children, integrating merge work — each > 0 with measured comparison rows",
+    "tests/trace/b47/lane5-occupancy-measure-b.test.js > [V5-b47-lane5:V5-04:361] \"[Verify Heavy-job budgeting] Prove free worker capacity does not launch additional ineligible heavy jobs at the actual support level claimed by this workstream.\" — driven: a real capacity-bounded launcher over 6 eligible + 2 ineligible 280 ms heavy jobs at the contract default capacity — measured peak concurrency equals the free slots, no ineligible job launched, plan-only claim fails the gate",
+    "tests/trace/b47/lane5-occupancy-measure-b.test.js > [V5-b47-lane5:V5-04:365] \"Observe actual processes, peak RSS, swap, and relevant disk behavior.\" — driven: a real writing child observed as an actual process — peak RSS through the shipped time wrapper, real swap usage before/after (sysctl), observed disk growth (du), and the child pid",
+    "tests/trace/b47/lane5-occupancy-measure-b.test.js > [V5-b47-lane5:V5-04:382] \"Run baseline and candidate with comparable case scope and resource conditions.\" — driven: baseline (python3 -m pytest -q) vs candidate (shipped test-batches runner) over the same 12-file/24-case fixture — equal passed counts, real free-memory/loadavg conditions, fairComparison fair, measured compareRuns verdict",
+    "tests/trace/b47/lane5-occupancy-measure-b.test.js > [V5-b47-lane5:V5-04:386] \"Measure whole-run wall time, peak RSS, setup, and swap when available.\" — driven: a real whole pytest run wrapped by the shipped runner — setup measured separately, whole-run wall time and peak RSS through /usr/bin/time -l, swap before/after when available",
+    "tests/trace/b47/lane5-occupancy-measure-b.test.js > [V5-b47-lane5:V5-04:421] \"[Verify Comparable concurrency measurement] Prove actual overlap and total verified time under equivalent workload at the actual support level claimed by this workstream.\" — driven: four concurrent sha256-verify children over the identical 1 MB fixture at the claimed support level — measured peak concurrency 4, real union overlap, wall below the serial child sum, plan-only overlap claim fails the gate"
+   ]
+  }
+ ]
+}

@@ -655,7 +655,8 @@
     "r646": "test:tests/trace/b48/l4-delivery-live.test.js#V5-02:018 the ordinary route is faster only when",
     "r647": "test:tests/release/finalReport.test.js#every claim row of the family has a sentence, and a closed one has no open row under it",
     "r648": "test:tests/release/finalReport.test.js#a claim closed by this report rests on a stored run of the unchanged cited files",
-    "r649": "doc:docs/release/evidence/v5-final-report.vi.md"
+    "r649": "doc:docs/release/evidence/v5-final-report.vi.md",
+    "r650": "test:tests/trace/b48/l7-final-rows.test.js#%s:481 every row of the workstream"
   },
   "requirements": [
     {"id":"001","textSha":"77286c42d9c5b62e","status":"done","evidence":["r1","r2","r275","r273"],"gap":""},
@@ -1138,7 +1139,7 @@
     {"id":"478","textSha":"7def6d4c53799fda","status":"done","evidence":["r194","r202","r203","r205","r212"],"gap":""},
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r202","r203"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r202","r203","r213"],"gap":""},
-    {"id":"481","textSha":"e419b043dff80b09","status":"partial","evidence":["r242","r267"],"gap":"Needs every mandatory row of V5-02 done or n/a, then the full suite and the ledger check on the final merged candidate."},
+    {"id":"481","textSha":"e419b043dff80b09","status":"done","evidence":["r650","r642","r242","r267"],"gap":""},
     {"id":"482","textSha":"7d81d6c7f41e3590","status":"done","evidence":["r610"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r254","r253"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r255","r253"],"gap":""},

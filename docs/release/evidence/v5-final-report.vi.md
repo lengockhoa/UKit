@@ -4,7 +4,7 @@ Mỗi câu dưới đây dẫn tới các ca test đã chứng minh nó; danh s�
 
 ## Đã làm
 
-Trong 10000 điều kiện có 9906 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
+Trong 10000 điều kiện có 9920 điều kiện đạt và 80 điều kiện không áp dụng, kèm lý do.
 
 ### V5-01 Tiếp nhận yêu cầu
 
@@ -118,6 +118,7 @@ Trong 10000 điều kiện có 9906 điều kiện đạt và 80 điều kiện 
 - Nơi đang dùng và nơi sở hữu được liệt kê đủ trước khi dọn; module còn được gọi qua chuỗi không bị coi là thừa.
 - Sau khi cập nhật bình thường chỉ còn một nơi sở hữu đang hoạt động, phần cũ được gỡ.
 - Mỗi ca test bị bỏ đều được một ca khác có tên trong cây hiện tại giữ lại đúng điều kiểm tra.
+- Bộ test đầy đủ chạy theo lượt với mỗi file nằm trong đúng một lượt, nên giảm tài nguyên mà không mất ca nào.
 - Bản native được đo trên máy cài thật với đầu vào thường và đầu vào khó, kết quả giống bản JavaScript.
 - Sau khi cập nhật không còn bản sao cũ nào hoạt động; cây file của từng agent khớp với bản phát hành.
 - Phép so sánh bộ test có kỳ vọng ghi trước khi đo; cùng file, cùng ca, cùng kết quả ở mọi lượt.
@@ -161,6 +162,8 @@ Trong 10000 điều kiện có 9906 điều kiện đạt và 80 điều kiện 
 - Sau khi cập nhật bình thường chỉ có một đường native đang hoạt động và đã được kiểm tra.
 - Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ.
 - Hệ máy không có chương trình phù hợp nhận được lý do rõ ràng, không lặng lẽ dùng nhầm bản của hệ khác.
+- Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên.
+- Phần native nằm trong gói npm; bản 5.2.87 tải từ npm đã cài mới hoặc cập nhật và chạy đúng trên sáu hệ máy macOS, Windows và Linux.
 
 ### V5-17 Ghi nhớ
 
@@ -310,7 +313,4 @@ Giới hạn và phần chưa đo:
 ## Cần làm thêm
 
 - Chờ chủ dự án chọn: Thư mục `.ukit/storage/mission-backup` trong kho UKit là bản sao cũ khoảng 4 GB, không chương trình nào còn đọc. UKit giữ nguyên; xóa hay không là lựa chọn của chủ dự án.
-- Còn 14 điều kiện chưa đủ bằng chứng.
-- V5-13: chưa kết luận được câu "Bộ test đầy đủ chạy theo lượt với mỗi file nằm trong đúng một lượt, nên giảm tài nguyên mà không mất ca nào." vì còn điều kiện mở: 341, 349, 354, 360.
-- V5-16: chưa kết luận được câu "Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên." vì còn điều kiện mở: 405.
-- V5-16: chưa kết luận được câu "Phần native nằm trong gói npm; bản 5.2.87 tải từ npm đã cài mới hoặc cập nhật và chạy đúng trên sáu hệ máy macOS, Windows và Linux." vì còn điều kiện mở: 227.
+- Mọi điều kiện của 20 nhóm đã đóng.

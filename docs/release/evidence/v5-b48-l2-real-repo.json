@@ -230,6 +230,106 @@
     "peakRssMb": 253,
     "load": 50.5
    }
+  },
+  {
+   "commit": "7bc40bf02c5c22369450bb7308f2c93f046af8ab",
+   "dirty": "",
+   "discovery": [
+    {
+     "exit": 0,
+     "wallMs": 2519,
+     "cpuS": 3.19,
+     "peakRssMb": 324,
+     "load": 2.5,
+     "files": 2858
+    },
+    {
+     "exit": 0,
+     "wallMs": 1963,
+     "cpuS": 3.18,
+     "peakRssMb": 366,
+     "load": 2.5,
+     "files": 2858
+    },
+    {
+     "exit": 0,
+     "wallMs": 1980,
+     "cpuS": 3.25,
+     "peakRssMb": 366,
+     "load": 2.6,
+     "files": 2858
+    },
+    {
+     "exit": 0,
+     "wallMs": 1914,
+     "cpuS": 3.11,
+     "peakRssMb": 347,
+     "load": 2.6,
+     "files": 2858
+    },
+    {
+     "exit": 0,
+     "wallMs": 1904,
+     "cpuS": 3.07,
+     "peakRssMb": 362,
+     "load": 2.6,
+     "files": 2858
+    }
+   ],
+   "caseListing": [
+    {
+     "exit": 0,
+     "wallMs": 526090,
+     "cpuS": 746.64,
+     "peakRssMb": 1137,
+     "load": 5.2,
+     "cases": 31116,
+     "files": 2858,
+     "errors": 0,
+     "unreadable": []
+    }
+   ],
+   "edits": {
+    "src/core/update.js": {
+     "exit": 0,
+     "wallMs": 3873,
+     "cpuS": 6.26,
+     "peakRssMb": 680,
+     "load": 3.1,
+     "counts": {
+      "executed": 0,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 2858
+     },
+     "forcedAll": [
+      "shared-input-uncertain: the test runner loads tests/setup/test-home-root.mjs for every test, and it may load the change"
+     ]
+    },
+    "src/cli/commands/mission.js": {
+     "exit": 0,
+     "wallMs": 2788,
+     "cpuS": 5,
+     "peakRssMb": 489,
+     "load": 3.4,
+     "counts": {
+      "executed": 0,
+      "cached": 0,
+      "unaffected": 0,
+      "required": 2858
+     },
+     "forcedAll": [
+      "non-literal-dynamic-load-in-changed-file: src/cli/commands/mission.js"
+     ]
+    }
+   },
+   "index": {
+    "exit": 0,
+    "wallMs": 1152,
+    "cpuS": 1.67,
+    "peakRssMb": 297,
+    "load": 1.9
+   }
   }
  ]
 }

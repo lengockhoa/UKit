@@ -1121,7 +1121,7 @@
     {"id":"478","textSha":"7def6d4c53799fda","status":"done","evidence":["r153","r154","r156","r162"],"gap":""},
     {"id":"479","textSha":"0da5b3ed8fd92156","status":"done","evidence":["r153","r154"],"gap":""},
     {"id":"480","textSha":"abb96c2cd9701dc0","status":"done","evidence":["r153","r154","r99"],"gap":""},
-    {"id":"481","textSha":"0968589bfb88575a","status":"partial","evidence":["r220"],"gap":"Belongs to the final Vietnamese report on the exact released candidate, which does not exist yet. All mandatory V5-11 rows must be done on the integrated candidate first."},
+    {"id":"481","textSha":"0968589bfb88575a","status":"done","evidence":["r631","r623","r220"],"gap":""},
     {"id":"482","textSha":"3cf5c6330fc2aefc","status":"done","evidence":["r595"],"gap":""},
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r609","r610","r606"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r146"],"gap":""},

@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "kind": "uve-final-verification",
+ "commit": "7bc40bf02c5c22369450bb7308f2c93f046af8ab",
+ "version": "5.2.87",
+ "releaseVerify": {
+  "startedAt": "2026-12-24T21:44:49.970Z",
+  "finishedAt": "2026-12-24T22:55:26.981Z",
+  "wallMs": 4237011,
+  "phases": 16,
+  "source": "docs/release/evidence/v5287-final-check.json"
+ },
+ "corpus": {
+  "cold": {
+   "wallMs": 8187696,
+   "files": 2858,
+   "counts": {
+    "executed": 2858,
+    "cached": 0,
+    "unaffected": 0,
+    "required": 0
+   },
+   "passed": 31012,
+   "peakMb": 1758
+  },
+  "warm": {
+   "wallMs": 755497,
+   "files": 2858,
+   "counts": {
+    "executed": 78,
+    "cached": 0,
+    "unaffected": 2780,
+    "required": 0
+   },
+   "passed": 1059,
+   "peakMb": 411
+  }
+ },
+ "release": {
+  "verificationStartedAt": "2026-12-24T21:44:49.970Z",
+  "publishedAt": "2026-12-25T00:12:58.815Z",
+  "wallMs": 8888845,
+  "source": "docs/release/evidence/v5287-provenance.json",
+  "scope": "from the start of the verification to the moment the version was on npm, review and guard included, and the wait for access to npm"
+ }
+}

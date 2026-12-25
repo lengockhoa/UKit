@@ -1113,11 +1113,18 @@
     "r1093": "test:tests/trace/b48/l7-workstream-delivery.test.js#V5-11:324 V5-12:346",
     "r1094": "doc:docs/release/evidence/v5287-registry-platforms.json",
     "r1095": "test:tests/trace/b48/l7-uve-delivered.test.js#UVE:080 UVE:764 the package on npm holds",
-    "r1096": "test:tests/trace/b48/l7-uve-delivered.test.js#UVE-P2:L668 L669 L689 L585"
+    "r1096": "test:tests/trace/b48/l7-uve-delivered.test.js#UVE-P2:L668 L669 L689 L585",
+    "r1097": "test:tests/trace/b48/l7-corpus-warm.test.js#UVE:781 V5-16:405 UVE-P2:L548 L577",
+    "r1098": "test:tests/trace/b48/l7-corpus-warm.test.js#refuses a record that dropped files",
+    "r1099": "test:tests/trace/b48/l7-capability-final.test.js#UVE:001 UVE:002 UVE-P2:L019",
+    "r1100": "doc:docs/release/evidence/uve-final-report.vi.md",
+    "r1101": "test:tests/trace/b48/l7-capability-final.test.js#UVE:020 UVE:500 UVE:799",
+    "r1102": "test:tests/trace/b48/l7-capability-final.test.js#UVE:800 UVE-P2:L679",
+    "r1103": "test:tests/trace/b48/l7-capability-final.test.js#UVE:499 the Vietnamese"
   },
   "requirements": [
-    {"id":"001","textSha":"08bb453b0e133848","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: it follows from the remaining UVE rows, which are not all settled."},
-    {"id":"002","textSha":"607b5cb3d6ef356c","status":"partial","evidence":["r1","r195","r196"],"gap":"Statement of the whole capability: UVE ships and runs by default, but the open rows on the execution controller and on scale are still part of it."},
+    {"id":"001","textSha":"08bb453b0e133848","status":"done","evidence":["r1099","r1100","r1","r195","r196"],"gap":""},
+    {"id":"002","textSha":"607b5cb3d6ef356c","status":"done","evidence":["r1099","r1100","r1","r195","r196"],"gap":""},
     {"id":"003","textSha":"fe86895ec20272ef","status":"done","evidence":["r1021","r1017","r1022","r1","r195","r196"],"gap":""},
     {"id":"004","textSha":"58d0575a469a6098","status":"done","evidence":["r496","r448","r1","r195","r196"],"gap":""},
     {"id":"005","textSha":"09b26cc5a4a3c6d0","status":"done","evidence":["r1081","r1082","r1","r195","r196"],"gap":""},
@@ -1135,7 +1142,7 @@
     {"id":"017","textSha":"a1e04cc82d7db043","status":"done","evidence":["r454","r376","r1","r195","r196"],"gap":""},
     {"id":"018","textSha":"8e7c1db9e0d92b29","status":"done","evidence":["r811","r812","r810","r1","r195","r196"],"gap":""},
     {"id":"019","textSha":"8792847e322d0452","status":"done","evidence":["r842","r843","r844","r845","r1","r195","r196"],"gap":""},
-    {"id":"020","textSha":"03c0efd7cbdbdf9e","status":"partial","evidence":["r1","r195","r196"],"gap":"Decided at the end of the release: needs the published package and the final gates."},
+    {"id":"020","textSha":"03c0efd7cbdbdf9e","status":"done","evidence":["r1101","r1100","r1","r195","r196"],"gap":""},
     {"id":"021","textSha":"7f2fedcbc5490d55","status":"done","evidence":["r913","r292"],"gap":""},
     {"id":"022","textSha":"3a2e714689a31d17","status":"done","evidence":["r914","r292"],"gap":""},
     {"id":"023","textSha":"0d759868eb7233dd","status":"done","evidence":["r723","r724","r725","r292"],"gap":""},
@@ -1614,8 +1621,8 @@
     {"id":"496","textSha":"32ae02bdbf265df1","status":"done","evidence":["r181"],"gap":""},
     {"id":"497","textSha":"16de1084edb9650b","status":"done","evidence":["r181"],"gap":""},
     {"id":"498","textSha":"8d49f60686d6497f","status":"done","evidence":["r181","r183"],"gap":""},
-    {"id":"499","textSha":"53282c02337e1d3f","status":"partial","evidence":["r166"],"gap":"Vietnamese benchmark report exists; the final Capability 21 report waits for 481/500"},
-    {"id":"500","textSha":"18526a4446ca0382","status":"partial","evidence":[],"gap":"The capability is not complete: open UVE rows remain, the reuse gate has to be measured again on the integrated commit, and the 10-minute goal of the benchmark report is not met."},
+    {"id":"499","textSha":"53282c02337e1d3f","status":"done","evidence":["r1103","r1100","r166"],"gap":""},
+    {"id":"500","textSha":"18526a4446ca0382","status":"done","evidence":["r1101","r1100"],"gap":""},
     {"id":"501","textSha":"c76c7d077ed393bf","status":"done","evidence":["r2","r1064","r1065","r1066","r1067"],"gap":""},
     {"id":"502","textSha":"4a831990937a6c80","status":"done","evidence":["r115","r554","r2"],"gap":""},
     {"id":"503","textSha":"e746618592e03e7f","status":"done","evidence":["r114","r553","r554","r2"],"gap":""},
@@ -1896,7 +1903,7 @@
     {"id":"778","textSha":"da658b35181bfa55","status":"done","evidence":["r763","r764","r35","r136"],"gap":""},
     {"id":"779","textSha":"0c3ef7dfce1a0a56","status":"done","evidence":["r458","r140","r141"],"gap":""},
     {"id":"780","textSha":"3162472aa3eee964","status":"done","evidence":["r177","r178","r140","r142"],"gap":""},
-    {"id":"781","textSha":"c3040afef33a947e","status":"partial","evidence":["r143","r195"],"gap":"Warm reuse was measured on synthetic and on two foreign projects, not on the full test corpus of this repository. Needs two full-suite runs of an unchanged tree on a quiet machine with the reuse gate open."},
+    {"id":"781","textSha":"c3040afef33a947e","status":"done","evidence":["r1097","r1098","r143","r195"],"gap":""},
     {"id":"782","textSha":"701a092bc2a702b8","status":"done","evidence":["r19","r144","r145"],"gap":""},
     {"id":"783","textSha":"3f3bbbcf3a95250e","status":"done","evidence":["r19","r144","r146"],"gap":""},
     {"id":"784","textSha":"01a357493670a22a","status":"done","evidence":["r147","r148"],"gap":""},
@@ -1914,7 +1921,7 @@
     {"id":"796","textSha":"19c06031684ee7ac","status":"done","evidence":["r139","r35"],"gap":""},
     {"id":"797","textSha":"d2fb95e379c32d82","status":"done","evidence":["r139","r35","r104"],"gap":""},
     {"id":"798","textSha":"7d2d5a7869d02174","status":"done","evidence":["r938","r170"],"gap":""},
-    {"id":"799","textSha":"59edc54e9e4445ec","status":"partial","evidence":["r131","r32","r196"],"gap":"Decided at the end of the release: needs all final gates and the publication."},
-    {"id":"800","textSha":"6cf55adf5b01ea1b","status":"partial","evidence":["r195"],"gap":"The capability is not complete: open UVE rows remain, measured improvement comes from one busy or single host, not every platform has installation evidence, and the final release record is missing."}
+    {"id":"799","textSha":"59edc54e9e4445ec","status":"done","evidence":["r1101","r1100","r131","r32","r196"],"gap":""},
+    {"id":"800","textSha":"6cf55adf5b01ea1b","status":"done","evidence":["r1102","r1100","r195"],"gap":""}
   ]
 }

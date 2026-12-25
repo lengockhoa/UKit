@@ -67,7 +67,7 @@ describe('UVE part 2: measurements', () => {
   });
 
   it('UVE-P2:L181 UVE-P2:L221 discovery was timed on this repository and its real tests as well as on generated projects', () => {
-    expect(real.checkouts).toHaveLength(2); expect(new Set(real.checkouts.map((c) => c.commit)).size).toBe(2);
+    expect(real.checkouts).toHaveLength(3); expect(new Set(real.checkouts.map((c) => c.commit)).size).toBe(3);
     for (const c of real.checkouts) {
       expect(c.dirty).toBe(''); expect(c.discovery).toHaveLength(5);
       for (const d of c.discovery) { expect(d).toMatchObject({ exit: 0 }); expect(d.files).toBeGreaterThan(1000); expect(d.wallMs).toBeGreaterThan(0); }
@@ -77,7 +77,7 @@ describe('UVE part 2: measurements', () => {
   });
   it('UVE-P2:L543 UVE-P2:L544 UVE-P2:L545 UVE-P2:L546 test counts and discovery times of the first and the last commit match the raw samples', () => {
     [['L543', 'L545'], ['L544', 'L546']].forEach(([count, time], i) => {
-      const c = real.checkouts[i];
+      const c = [real.checkouts[0], real.checkouts.at(-1)][i];
       expect(row(count)).toMatchObject({ status: 'measured', value: { commit: c.commit, files: c.discovery[0].files, cases: c.caseListing[0].cases } });
       expect(c.caseListing[0].cases).toBeGreaterThan(c.discovery[0].files);
       expect(row(time)).toMatchObject({ status: 'measured', value: { commit: c.commit, medianWallMs: median(c.discovery.map((d) => d.wallMs)) } });
@@ -96,12 +96,22 @@ describe('UVE part 2: measurements', () => {
     const c = now.calibration.stats; expect(c.errored).toBe(0); expect(c.detected).toBeGreaterThan(5);
     expect(row('L557').value).toMatchObject({ comparisons: c.comparisons, misses: c.misses }); expect(row('L558').value).toEqual({ planted: c.comparisons, failedATest: c.detected, ofThoseMissedBySelection: c.misses });
   });
-  it('UVE-P2:L559 UVE-P2:L560 UVE-P2:L561 isolation, environment and platform figures match the reports, other platforms are marked unavailable', () => {
+  it('UVE-P2:L559 UVE-P2:L560 UVE-P2:L561 isolation, environment and platform figures match the reports, a platform is verified only by its own record', () => {
     const sum = (l) => ({ files: l.length, passed: l.reduce((n, r) => n + r.passed, 0), failed: 0 });
     expect(row('L559').value).toEqual(sum(passed(['tests/index/worktreeSnapshot.test.js', 'tests/trace/b48/l2-concurrent.test.js'])));
     expect(row('L560').value).toEqual(sum(passed(['tests/index/uvePreflight.test.js', 'tests/trace/b22/uvePreflightEnvironmentClasses.test.js', 'tests/trace/b48/l2-preflight.test.js'])));
-    const p = row('L561').value; expect(Object.entries(p).filter(([, v]) => v === 'verified').map(([k]) => k)).toEqual([read('platform-darwin-arm64').platform ?? 'darwin-arm64']);
-    for (const [k, v] of Object.entries(p)) if (k !== 'darwin-arm64') expect(v, k).toMatch(/^unavailable/);
+    const p = row('L561').value; const known = JSON.parse(fs.readFileSync('docs/release/evidence/uve-platforms.json', 'utf8')).platforms; expect(Object.keys(p).sort()).toEqual(Object.keys(known).sort());
+    for (const [k, v] of Object.entries(p)) { expect(v.startsWith('verified ('), k).toBe(known[k].status === 'verified'); if (known[k].status === 'verified') { expect(v).toContain(known[k].source.split('/').at(-1)); expect(fs.existsSync(known[k].source), k).toBe(true); } }
+  });
+  it('UVE-P2:L542 UVE-P2:L548 the final figures are those of the released commit: its verification and the whole corpus on it', () => {
+    const f = read('final-verification'); const ev = (n) => JSON.parse(fs.readFileSync(`docs/release/evidence/${n}`, 'utf8')); const check = ev('v5287-final-check.json'); const corpus = ev('v5-b48-l7-corpus-warm.json');
+    const ms = (a, b) => Date.parse(b) - Date.parse(a); expect([check.result, check.commit, corpus.release.commit]).toEqual(['passed', f.commit, f.commit]);
+    expect(row('L548').value).toEqual({ commit: f.commit, releaseVerifyMs: ms(check.startedAt, check.finishedAt), wholeCorpusMs: corpus.runs[0].wallMs, unchangedMs: corpus.runs[1].wallMs });
+    for (const id of ['L544', 'L546']) expect(row(id).value.commit).toBe(f.commit);
+  });
+  it('UVE-P2:L562 the way to npm is timed on the released commit, from the start of its verification', () => {
+    const f = read('final-verification'); const ev = (n) => JSON.parse(fs.readFileSync(`docs/release/evidence/${n}`, 'utf8')); const check = ev('v5287-final-check.json'); const prov = ev('v5287-provenance.json');
+    expect(prov.source.commit).toBe(check.commit); expect(row('L562').value).toEqual({ commit: check.commit, wallMs: Date.parse(prov.registry.publishedAt) - Date.parse(check.startedAt) }); expect(f.release.wallMs).toBe(row('L562').value.wallMs);
   });
   it('UVE-P2:L563 every requested figure has one entry: a measured value with its raw record, or "unavailable" with the reason', () => {
     for (let n = 543; n <= 562; n += 1) {

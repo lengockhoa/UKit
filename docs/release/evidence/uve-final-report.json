@@ -500,6 +500,12 @@
     },
     {
      "kind": "limit",
+     "vi": "ở bản 5.2.87, chạy hết 2858 file test mất 136,5 phút; chạy lại khi không đổi gì vẫn mất 12,6 phút.",
+     "source": "docs/release/uve.md",
+     "quote": "136.5 min with no stored pass; the same tree again 12.6 min"
+    },
+    {
+     "kind": "limit",
      "vi": "các số đo ở phần J và K lấy trên một máy Mac ARM64 đang chạy nhiều việc khác; thời gian trên máy khác sẽ khác.",
      "source": "docs/release/evidence/v5-b48-l2-scheduling.json",
      "quote": "One run per arm on a shared machine"
