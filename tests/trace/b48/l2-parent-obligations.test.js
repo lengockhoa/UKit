@@ -117,8 +117,12 @@ describe('UVE part 2: correctness before speed, and no figure without a record',
   });
   it('UVE:019 no other sentence of the document gives a time or a saving than the ones checked here', () => {
     const lines = text('docs', 'release', 'uve.md').split('\n'); let section = '';
-    const loose = lines.filter((l) => { if (/^## /.test(l)) section = l; return /(?:\d (?:s|min)\b(?! (?:age|timeout))|-\d+(?:\.\d+)?%|\d[x×] faster)/.test(l) && !/^## (?:Timings|Recovery bench|5\.1\.1 release)/.test(section); });
+    const loose = lines.filter((l) => { if (/^## /.test(l)) section = l; return /(?:\d (?:s|min)\b(?! (?:age|timeout))|-\d+(?:\.\d+)?%|\d[x×] faster)/.test(l) && !/^## (?:Timings|Recovery bench|5\.1\.1 release|The whole corpus of the released version)/.test(section); });
     expect(loose.filter((l) => !/1829 s wall|1464 s wall/.test(l))).toEqual([]);
+    // the corpus section: every time in it is the length of a recorded run, passed or failed
+    const corpus = data('evidence', 'v5-b48-l7-corpus-warm.json'); const held = [...corpus.runs, ...corpus.failedRuns].map((r) => (r.wallMs / 60_000).toFixed(1));
+    const part = lines.join('\n').split('\n## ').find((x) => x.startsWith('The whole corpus of the released version')); const said = [...part.matchAll(/(\d+\.\d+) min\b/g)].map((m) => m[1]);
+    expect([...said].sort()).toEqual([...held].sort()); expect(part).not.toMatch(/\d[x×] faster|-\d+(?:\.\d+)?%/);
   });
   it('UVE:019 correctness decides, not speed: one missed failure closes the gate however much time the selection saves', async () => {
     const p = make({ 'package.json': '{"name":"gate"}' }); const home = path.join(p.root, 'home'); fs.mkdirSync(home); const had = ['HOME', 'USERPROFILE'].map((k) => [k, process.env[k]]); for (const [k] of had) process.env[k] = home;
