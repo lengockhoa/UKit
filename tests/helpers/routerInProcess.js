@@ -13,7 +13,8 @@ export async function routeInProcess(payload, { root, home, env = {} } = {}) {
   const { runSkillRouter } = await corePromise;
   return runSkillRouter({
     input: typeof payload === 'string' ? payload : JSON.stringify(payload),
-    env: { ...process.env, ...(home ? { HOME: home } : {}), CLAUDE_PROJECT_DIR: root, ...env },
+    // The hook gives up without a route after 8 s; these cases judge the route, not the speed of a busy machine. A deadline case sets its own.
+    env: { ...process.env, UKIT_HOOK_DEADLINE_MS: '60000', ...(home ? { HOME: home } : {}), CLAUDE_PROJECT_DIR: root, ...env },
     projectRoot: root,
     stateFile: path.join(root, '.claude', 'ukit', 'skill-router-state.json'),
     hookDir: path.resolve('template_project/.claude/hooks'),
