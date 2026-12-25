@@ -68,7 +68,9 @@ const drive266 = async () => {
   const life = await consumerLifecycleDrive();
   expect(life.ledger.managedPaths, 'the install ledger lists the known ownership inventory').toBeGreaterThan(0);
   expect(life.ledger.missingManaged, `every managed asset named by the ownership ledger still exists after the update (missing: ${JSON.stringify(life.ledger.missingManaged)})`).toEqual([]);
-  expect(life.ledger.managedAfter, 'the remaining active managed assets equal the known inventory after the update').toBe(life.ledger.managedPaths);
+  expect(life.ledger.listedNow, 'the updated ledger still lists an inventory').toBeGreaterThan(0);
+  expect(life.ledger.managedAfter, 'the remaining active managed assets equal the known inventory, minus files the new release retired').toBe(life.ledger.managedPaths - life.ledger.retired.length);
+  expect(life.ledger.retired.length, `only a few files are retired: ${life.ledger.retired}`).toBeLessThan(10);
   // And nothing user-owned was absorbed into or removed from the managed inventory.
   expect(life.userState.preserved, 'the inventory inspection runs over a consumer whose user state was never managed').toBe(true);
 };

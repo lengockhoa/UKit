@@ -845,13 +845,18 @@ async function runConsumerLifecycle() {
   const userDigestAfter = Object.fromEntries(seededUser.map((u) => [u.rel, createHash('sha256').update(fs.readFileSync(path.join(project, u.rel))).digest('hex')]));
   const foldAfter = JSON.parse(fs.readFileSync(path.join(project, USER_STATE.missionFold), 'utf8'));
   const managedAfter = managedPaths.filter((rel) => fs.existsSync(path.join(project, rel)));
-  const missingManaged = managedPaths.filter((rel) => !fs.existsSync(path.join(project, rel)));
+  // A release may retire a file: the new ledger no longer lists it and the new package no longer ships it. Anything else gone is a loss.
+  const pathsOf = (l) => (l.files ?? []).map((f) => (typeof f === 'string' ? f : f.p)).filter(Boolean);
+  const listedNow = pathsOf(JSON.parse(fs.readFileSync(ledgerPath, 'utf8')));
+  const gone = (rel) => !fs.existsSync(path.join(project, rel));
+  const retired = managedPaths.filter((rel) => gone(rel) && !listedNow.includes(rel) && !fs.existsSync(path.join(pkgRootIn(prefix), 'template_project', rel)));
+  const missingManaged = [...new Set([...managedPaths, ...listedNow])].filter((rel) => gone(rel) && !retired.includes(rel));
 
   return {
     kind: 'consumer-lifecycle-record', predecessor, newVersion: updated[2], output: out,
     project, prefix, home, binPath, isoEnv,
     installedAfter: { version: installedNow.version, name: installedNow.name },
-    ledger: { managedPaths: managedPaths.length, managedAfter: managedAfter.length, missingManaged },
+    ledger: { managedPaths: managedPaths.length, managedAfter: managedAfter.length, listedNow: listedNow.length, retired, missingManaged },
     userState: { seeded: seededUser.map((u) => u.rel), before: userDigestBefore, after: userDigestAfter, preserved: Object.entries(userDigestBefore).every(([rel, h]) => userDigestAfter[rel] === h) },
     taskRecords: foldAfter,
     snapshot: { dir: snapDirs[snapDirs.length - 1], manifest: snapManifest },

@@ -91,7 +91,9 @@ export async function makeRepo(files = PRODUCT, { native = true } = {}) {
     read: (rel) => fs.readFileSync(abs(rel), 'utf8'),
     edit: async (rel, content) => { if (content === null) fs.rmSync(abs(rel)); else write(rel, content); await refresh(rel); },
     restore: async (rel) => { git('checkout', '--', rel); await refresh(rel); },
-    cleanup: () => fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }) };
+    cleanup: () => { // a child that was just stopped may write one more file while the folder is being emptied
+      for (let left = 4; ; left -= 1) try { return fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch (e) { if (!left || !['ENOTEMPTY', 'EBUSY', 'EPERM'].includes(e.code)) throw e; }
+    } };
 }
 export const required = (plan) => Object.keys(plan.files).filter((f) => plan.files[f].status === 'required').sort();
 export const failingFiles = (json) => [...new Set([...(json.failedIds ?? []).map((id) => String(id).split(' > ')[0]), ...(json.fileErrors ?? []).map((e) => e.file)])].sort();
