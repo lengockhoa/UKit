@@ -88,9 +88,11 @@ const RE = {
 // R8-5: cấm / đừng are matched on the accented text. Fully unaccented input ("dung xoa file", "cam xoa")
 // has no accent to disambiguate, so it keeps the legacy reading (prohibition), except the common "cam on" (thanks).
 const PROHIBIT_ACCENTED = /(?:^|[^\p{L}])(?:cấm|đừng)(?![\p{L}])/u;
+// A reminder that points back to the owner or sets a condition ("run it by me first", "trước khi làm tiếp") holds work back.
+const HOLDS_BACK = /\bme\b|\bbefore (?:you|we|any|anything|every|each)\b|\bfirst\b|\b(?:cho|hoi|bao|de|xin|cua|doi|voi) (?:anh|chi|em|toi|minh|sep)\b|\b(?:anh|chi|em|toi|minh|sep) (?:duyet|xem|dong y|quyet)\b|\btruoc\b|\bcung phai\b|\b(?:chi|only)\b/;
 function isProhibition(said, folded) {
   // "Do not forget to add a button" asks for the button; "do not forget to ask me" and "đừng quên anh đã bảo dừng" still hold back.
-  const segment = String(said).replace(/(?:don['’]?t|do not|đừng|dung)\s+(?:forget to|quên|quen)\s+(?=(?:add|create|update|remove|delete|write|rename|run|test|fix|include|thêm|tạo|xóa|xoá|sửa|viết|cập nhật|chạy|them|tao|xoa|sua|viet|cap nhat|chay)\s)/giu, ''); const f = folded.replace(/\b(?:don'?t|do not|dung) (?:forget to|quen) (?=(?:add|create|update|remove|delete|write|rename|run|test|fix|include|them|tao|xoa|sua|viet|cap nhat|chay) )/g, '');
+  const holds = HOLDS_BACK.test(folded); const segment = holds ? String(said) : String(said).replace(/(?:don['’]?t|do not|đừng|dung)\s+(?:forget to|quên|quen)\s+(?=(?:add|create|update|remove|delete|write|rename|change|run|test|fix|include|thêm|tạo|xóa|xoá|sửa|viết|cập nhật|chạy|them|tao|xoa|sua|viet|cap nhat|chay)\s)/giu, ''); const f = holds ? folded : folded.replace(/\b(?:don'?t|do not|dung) (?:forget to|quen) (?=(?:add|create|update|remove|delete|write|rename|change|run|test|fix|include|them|tao|xoa|sua|viet|cap nhat|chay) )/g, '');
   if (RE.prohibition.test(f) || f.split(RESTRICTION_SPLIT).some((c) => RE.limit.test(c.trim()))) return true;
   const raw = String(segment).normalize('NFC').toLowerCase();
   if (PROHIBIT_ACCENTED.test(raw)) return true;
@@ -237,7 +239,7 @@ const ORDER_HEAD = /^(?:(?:please|also|now|then|to|giup|hay|gio|nho|em|ban|can y
 const COMPANION = /^(?:(?:then|also|please|roi|hay|nho|xong|xong thi)\s+)*(?:(?:re-?)?(?:run|test|check|verify|confirm)(?:\s+(?:it|that|this|them|again|the (?:tests?|suite|checks?|result)|all tests|tests?|npm \S+|yarn \S+|node \S+(?: \S+)?))?$|make sure (?:it|the tests?|all tests)\b|(?:tell|show|let) me\b|(?:report|explain|say)\b|(?:so|because|since|which|when|if|but|not|without|even|otherwise|although|do not|don't|never|keep)\b|(?:repair|fix|sua|khac phuc) (?:what|whatever|that one|that|it|them|the one|cai do|no|cho hong)\b|(?:chay|kiem tra|test)(?: lai)?(?: (?:test|bo test|no|giup toi|giup anh))?$|(?:bao|noi|cho (?:toi|anh) biet|giai thich)\b|(?:vi|neu|khi|nhung|ma|khong|dung|de)\b)/;
 const SYMPTOM = /\b(?:returns?|gives?|prints?|shows?|fails?|failed|crash\w*|stops?|throws?|hangs?|is|are|was|does|should|tra|sai|loi|hong|khong)\b/;
 const PLACE = /^(?:in|for|at|on|when|if|after|before|trong|o|khi|neu|hi|hello|ok|please)\b/;
-const MANY = /^(?:\S+\s+)?(?:two|three|four|five|six|\d{1,2}|both|several|all|every|everything|hai|ba|bon|nam|cac|nhung|tat ca|moi)\s|^(?:implement|do|lam|hoan thanh|execute)\s+(?:the |ke hoach|plan)/;
+const MANY = /^(?:\S+\s+)?(?:two|three|four|five|six|\d{1,2}(?! (?:to|thanh)\b)|both|several|all|every|everything|hai|ba|bon|nam|cac|nhung|tat ca|moi)\s|^(?:implement|do|lam|hoan thanh|execute)\s+(?:the |ke hoach|plan)/;
 // A change verb in the rest of the text is a second order, whatever word joins it ("when done add", "but add", "xong làm"), unless it is
 // denied, a noun ("the change"), a repair of what the check shows, or part of a condition or a moment ("when adding a row").
 const CHANGE_EN = '(?:add|creat|build|chang|updat|remov|delet|writ|refactor|replac|renam|mov|set|enabl|disabl|implement|convert|extract|split|merg|migrat|install|fix|repair|mak)(?:t?ing|e)?|do(?= (?:the|an?)\\b)';
@@ -263,11 +265,13 @@ function ordersMore(order) {
   }
   return false;
 }
-const ITS_TEST = /\b(?:with|kem|cung|voi) (?:(?:an?|its|one|unit|mot|mot bai|bai) )*tests?(?=\s*$| (?:for|in|of|cho|trong)\b)/;
+const ITS_TEST = /\b(?:with|kem|cung|voi) (?:(?:an?|its|one|unit|mot|mot bai|bai) )*tests?(?=\s*$| (?:for|in|of|cho|trong)\b)(?!.*\.[a-z]{1,4}\b)/;
+// "and add a test for it", "và thêm test": the check of the same order.
+const AND_ITS_TEST = /(?:\s*,)?\s+(?:(?:and|then|va|roi|and then) )?(?:add|write|them|viet) (?:(?:an?|its|one|unit|mot|bai) )*tests?(?: (?:for (?:it|this|that)|cho no))?(?=\s*$|\s*[.,])/;
 const WITH_ANOTHER = /\b(?:while|along with|together with|trong khi|cung voi|kem|with an?)\b|\s(?:voi|cung)\s/;
 function severalChanges(text) {
   const t = text.replace(/\b(?:don't|do not|dung) (?:forget to|forget|quen) /g, '').replace(/"[^"]*"|'[^'\n]*'(?!\w)|`[^`]*`/g, (q) => (/\s/.test(q) ? 'x' : q.slice(1, -1)));
-  const cut = t.split(/(\s*,(?!\d)\s*(?:(?:and then|and|then|va|roi)\s+)?|:\s+|\s*[&+]\s+|\s+(?:and then|and|then|plus|va|roi)\s+|[.!?]\s+)/);
+  const cut = t.replace(AND_ITS_TEST, '').split(/(\s*,(?!\d)\s*(?:(?:and then|and|then|va|roi)\s+)?|:\s+|\s*[&+]\s+|\s+(?:and then|and|then|plus|va|roi)\s+|[.!?]\s+)/);
   let head = -1; for (let i = 0; i < cut.length; i += 2) if (ORDER_HEAD.test(cut[i])) { head = i; break; }
   if (head < 0) return cut.length > 1;
   const order = cut[head].replace(/^(?:(?:please|also|now|then|to|giup|hay|gio|nho|em|ban|can you|could you)\s+)*/, '');

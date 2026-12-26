@@ -57,7 +57,7 @@ Do not enable a push trigger as a workaround.
 
 - It pushes one throwaway branch, dispatches once, runs everything on 20 machines at the same time (14 Linux, 4 macOS, one Linux with the agent programs, one Linux for the handoff tests) and deletes the branch. Nothing is tested on this machine.
 - `FULL_SUITE: PASS` means: every test file of the suite reported a result and nothing failed. A machine without a result, a file without a result or another file list is `INCOMPLETE`, never a pass. Cases that no machine ran are listed in `summary.json`.
-- 20 is what a free account gets at once; more parts only wait in the queue. Five of them may be macOS. If GitHub finds no macOS machine within 15 minutes it drops that part; the tool asks again up to three times (no test of that part had started) and only then reports `INCOMPLETE`.
+- 20 is what a free account gets at once; more parts only wait in the queue. Five of them may be macOS. If GitHub finds no macOS machine within 15 minutes it drops that part; the tool asks again up to three times (only when no other part failed) and only then reports `INCOMPLETE`.
 - `lists.json` says which files need macOS (`mac`) or the agent programs and offline package kits (`tools`), and how long each file takes (4 s and more). Refresh the times when one machine finishes long after the others.
 - Files that compare two running times run one at a time after the others on their machine (`measures()` finds them), because next to other tests they fail for the load alone. 
 - The whole suite takes about 10 minutes this way; one machine needed 136.5 minutes.

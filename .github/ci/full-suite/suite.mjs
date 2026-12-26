@@ -102,8 +102,11 @@ export function summarize(expected, parts) {
   return { verdict: failed.length ? 'FAIL' : problems.length ? 'INCOMPLETE' : 'PASS', files: ran.size, inventory: inventory.length, passed: cases, failed, skippedEverywhere: [...skipped.keys()].filter((id) => !passed.has(id)).sort(), problems };
 }
 
-/** Jobs GitHub cancelled before any step began. */
-export const unserved = (jobs) => jobs.filter((j) => j.conclusion === 'cancelled' && !(j.steps ?? []).length).map((j) => j.name);
+/** Jobs GitHub cancelled before any step began; none of them when another job failed: that result must stay visible. */
+export const unserved = (jobs) => {
+  const bad = jobs.filter((j) => j.conclusion !== 'success');
+  return bad.every((j) => j.conclusion === 'cancelled' && !(j.steps ?? []).length) ? bad.map((j) => j.name) : [];
+};
 
 export const workflowText = (template, linux, mac) => template.replace('__PARTS__', partNames(linux, mac).join(', ')).replace('__LINUX__', linux).replace('__MAC__', mac);
 
@@ -192,7 +195,8 @@ async function run({ linux, mac, out }) {
       if (line !== last) console.log(`${Math.round((Date.now() - started) / 1000)} s: ${line}`);
       last = line;
       if (state.status !== 'completed') continue;
-      // GitHub gives up on a job it finds no machine for within 15 minutes; no step of it ran, so asking again hides no test result.
+      // GitHub gives up on a job it finds no machine for within 15 minutes; no step of it ran. `gh run rerun --failed` would
+      // also repeat a part whose tests failed and could turn it green unseen, so ask again only when nothing else went wrong.
       if (again >= 3 || !unserved(state.jobs).length) break;
       again += 1; console.log(`no machine for ${unserved(state.jobs).join(', ')}: asking again (${again}/3)`);
       try { sh('gh', ['run', 'rerun', String(id), '--failed']); } catch (e) { console.log(e.message); break; }
@@ -219,7 +223,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   const [mode, ...rest] = process.argv.slice(2);
   const opt = (name, fallback) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : fallback);
   const n = { linux: Number(opt('--linux', 14)), mac: Number(opt('--mac', 4)) };
-  const main = { exec: () => execPart(rest[0], Number(rest[1]), Number(rest[2]), path.resolve(rest[3])), run: () => run({ ...n, out: path.resolve(opt('--out', fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-full-suite-')))) }), summary: () => report(path.resolve(rest[0]), n.linux, n.mac, {}) }[mode];
+  const main = { exec: () => execPart(rest[0], Number(rest[1]), Number(rest[2]), path.resolve(rest[3])), run: () => run({ ...n, out: path.resolve(opt('--out', null) ?? fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-full-suite-'))) }), summary: () => report(path.resolve(rest[0]), n.linux, n.mac, {}) }[mode];
   if (!main) { console.log('usage: suite.mjs run [--linux 14] [--mac 4] [--out <dir>] | summary <dir> [same options]'); process.exit(2); }
   Promise.resolve().then(main).then((code) => process.exit(code), (e) => { console.error(e.message); process.exit(1); });
 }
