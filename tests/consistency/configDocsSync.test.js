@@ -116,8 +116,10 @@ describe('root CLAUDE.md/AGENTS.md keep the Release Policy mirror', () => {
 
   const claude = abs('CLAUDE.md');
   const agents = abs('AGENTS.md');
-  // Fresh clone / worktree: the gitignored mirrors are absent; keep the suite non-empty so vitest reports a skip, not a failure.
-  it.skipIf(fs.existsSync(claude) || fs.existsSync(agents))('mirrors absent (fresh clone) — nothing to check', () => {});
+  // Fresh clone / worktree: the gitignored mirrors are absent.
+  if (!fs.existsSync(claude) && !fs.existsSync(agents)) it('mirrors absent (fresh clone): git ignores both, so their absence is no loss', () => {
+    for (const f of ['CLAUDE.md', 'AGENTS.md']) expect(fs.readFileSync(abs('.gitignore'), 'utf8').split('\n')).toContain(`/${f}`);
+  });
   if (fs.existsSync(claude) && fs.existsSync(agents)) {
     it('both copies carry the same Release Policy section', () => {
       const block = (file) =>

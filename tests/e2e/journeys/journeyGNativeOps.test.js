@@ -82,7 +82,7 @@ describe.skipIf(!hasPrebuild)('Journey G: all four native ops via the installed 
   }, TIMEOUT * 2);
 });
 
-describe.skipIf(hasPrebuild)('Journey G: no prebuild for this host', () => {
-  // 2026-12-06: placeholder skip, runs only on hosts with no shipped prebuild (reason in the title).
+if (!hasPrebuild) describe('Journey G: no prebuild for this host', () => {
+  // 2026-12-06: a skip that is registered only on hosts with no shipped prebuild (reason in the title).
   it.skip(`no shipped prebuild for ${process.platform}-${process.arch}; native ops fall back to JS (UKIT_NATIVE=off journey covers it)`, () => {});
 });

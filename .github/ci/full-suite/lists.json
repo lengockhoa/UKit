@@ -145,6 +145,18 @@
   "tests/trace/b50/c8-2.test.js": {
    "reason": "needs the Rust crates already downloaded",
    "also": true
+  },
+  "tests/e2e/realV3Upgrade.test.js": {
+    "reason": "updates a published 3.x to this checkout, with the npm registry",
+    "also": true
+  },
+  "tests/release/migrationE2e.test.js": {
+    "reason": "updates three published 3.x to this checkout, with the npm registry",
+    "also": true
+  },
+  "tests/uiux/cli.test.js": {
+    "reason": "needs a Node 20 beside the current one",
+    "also": true
   }
  },
  "seconds": {

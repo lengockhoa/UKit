@@ -114,7 +114,7 @@ describe('helpers', () => {
   });
 });
 
-const NODE20 = path.join(os.userInfo().homedir, '.nvm/versions/node/v20.18.3/bin/node');
+const NODE20 = process.env.UKIT_TEST_NODE20 ?? path.join(os.userInfo().homedir, '.nvm/versions/node/v20.18.3/bin/node');
 const UIUX = path.resolve('template_project/.claude/ukit/uiux/uiux.mjs');
 describe.skipIf(!fs.existsSync(NODE20))('Node 20 WebSocket re-exec', () => {
   const caps = (env = {}) => { p = tmpProject({ 'package.json': '{}' }); const r = spawnSync(NODE20, [UIUX, 'capabilities', '--json', '--root', p.root], { encoding: 'utf8', env: { ...process.env, ...env } }); return JSON.parse(r.stdout); };

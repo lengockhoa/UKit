@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, afterEach } from 'vitest';
-import { buildPlan as buildPlanRaw, planWithUve, triggerFor, buildGraph, createHasher, sharedInputs, evidenceKey, writeEvidence, projectId, UVE_SCHEMA } from '../../../template_project/.claude/ukit/index/uve.mjs';
+import { buildPlan as buildPlanRaw, planWithUve, renderPlan, triggerFor, buildGraph, createHasher, sharedInputs, evidenceKey, writeEvidence, projectId, UVE_SCHEMA } from '../../../template_project/.claude/ukit/index/uve.mjs';
 import { shouldInvokeSemantic } from '../../../template_project/.claude/ukit/index/uve-semantic.mjs';
 import { makeProject, universeOf, BASIC, withNative, nativeProvesAll } from '../../helpers/uveFixture.mjs';
 const buildPlan = withNative(buildPlanRaw);
@@ -128,5 +128,11 @@ describe('359 probabilistic selection is never labeled proven safe', () => {
     expect(pl.counts.unaffected).toBe(0);
   });
   // 2026-12-09: uve.mjs edits change rulesHash (recorded shadow evidence must be re-recorded); residual risk tracked in docs/release/uve-threat-model.md.
-  it.todo('verification-plan text explicitly says "advisory" for semantic additions (plan text currently reports only `uve:<authority>`; labeling lives in plan.semantic/ranker fields and uve.mjs is frozen)');
+  it('the plan text names a semantic addition as the model\'s suggestion and never counts it as proven', async () => {
+    const suggest = (suggestions) => run(async () => ({ status: 'ok', observedModel: 'fake', suggestions }));
+    const line = (pl, start) => renderPlan(pl).split('\n').find((l) => l.startsWith(start));
+    const none = await suggest([]); const one = await suggest([{ testId: 'tests/d.test.js', action: 'add', reason: 'hidden dep' }]);
+    expect(line(one, 'Model suggestions (')).toMatch(/: 1 test\(s\) added$/); expect(line(one, 'Ranker added')).toBe('Ranker added 1 test(s)'); expect(line(none, 'Ranker added')).toBeUndefined();
+    const proven = (pl) => Number(/\d+/.exec(line(pl, 'Proven unaffected:'))[0]); expect(proven(one)).toBe(proven(none) - 1);
+  });
 });

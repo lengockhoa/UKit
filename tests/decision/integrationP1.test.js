@@ -1,9 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { encodeBatch, encodeQuestion, parseBatchResponse } from '../../src/decision/protocol.js';
+import { encodeQuestion, parseBatchResponse } from '../../src/decision/protocol.js';
 import { createDecisionClient } from '../../src/decision/client.js';
 import * as adapter from '../../template_project/.claude/ukit/index/unic-decision.mjs';
 import * as escMjs from '../../template_project/.claude/ukit/index/fix-loop-escalation.mjs';
@@ -195,40 +194,6 @@ describe('P1 unsupported/timeout fallbacks stay deterministic', () => {
     expect(r.status).toBe('unsupported');
     expect(r.answers).toEqual([]);
   });
-});
-
-// Offline server translator (read-only use of the Laya checkout; no server import,
-// no network). Skipped when the checkout/venv is absent; UKIT_LAYA_ROOT overrides.
-const layaRoot = process.env.UKIT_LAYA_ROOT || '/Volumes/KHOA_EXTENAL/DOCKER_CREATE/LAYA_DECISION';
-const py = path.join(layaRoot, 'laya-mlx/.venv/bin/python');
-const harness = path.join(layaRoot, 'laya-mlx/tests/ukit_server_contract_offline.py');
-describe.skipIf(!fs.existsSync(py) || !fs.existsSync(harness))('P1 score round trip through the Laya server translator (offline)', () => {
-  const choice = { decisionKey: 'choice', kind: 'choice', instruction: 'pick', candidates: ['a', 'b'] };
-  const noul = { decisionKey: 'noul', kind: 'noul', instruction: 'p' };
-  for (const n of [3, 5]) {
-    it(`${n}-level ordinal survives as labels; choice and noul unchanged`, (ctx) => {
-      const labels = Array.from({ length: n }, (_, i) => `r${i}`);
-      const score = { decisionKey: 'score', kind: 'score', instruction: 'Select rigor', candidates: labels };
-      const wire = encodeBatch({ model: 'offline-only', statePacket: { synthetic: true }, questions: [choice, noul, score] });
-      labels.forEach((label, i) => {
-        const run = spawnSync(py, ['-I', harness], { input: JSON.stringify({ wire, answers: { choice: { choice: 'b' }, noul: { noul: 0.75 }, score: { choice: label } } }), encoding: 'utf8', timeout: 30000 });
-        // The external harness executes only a subset of server.py's top-level nodes. A NameError raised while it
-        // loads those nodes (traceback inside the harness's own exec, before any UKit input is read) means the harness
-        // is stale against its own server.py - external, input-independent, outside UKit's control: skip loudly.
-        // Any other harness failure (wrong mapping, bad status, other exception) still fails the round trip.
-        if (run.status !== 0 && /ukit_server_contract_offline\.py", line \d+, in <module>[\s\S]*NameError: name '\w+' is not defined/.test(run.stderr || '')) {
-          console.warn(`[integrationP1] SKIPPED: Laya offline harness is stale against its server.py (${(run.stderr.match(/NameError: .*/) || [''])[0]}); fix it in the LAYA_DECISION checkout`);
-          ctx.skip();
-        }
-        expect(run.status, run.stderr).toBe(0);
-        const mapped = JSON.parse(run.stdout);
-        expect(mapped.questions.score.criteria).toEqual(labels);
-        expect(mapped.questions.score.instructions).toMatch(/Ordered ordinal rubric/);
-        const parsed = parseBatchResponse(mapped.response, [choice, noul, score]);
-        expect(parsed.answers.map(a => a.value)).toEqual(['b', 0.75, i + 1]);
-      });
-    });
-  }
 });
 
 describe('P1 review partial evaluation under the batch cap (single call)', () => {

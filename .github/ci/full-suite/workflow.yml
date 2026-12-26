@@ -57,7 +57,13 @@ jobs:
           (cd "$kit" && echo '{"private":true}' > package.json && npm install --no-fund --no-audit jest@30 @playwright/test@1)
           node .github/ci/full-suite/maven-kit.mjs "$kit/m2"
           for lock in $(git ls-files 'native/*Cargo.lock'); do cargo fetch --locked --manifest-path "${lock%.lock}.toml"; done
+          (cd native && rustup target add x86_64-pc-windows-msvc)
+          mkdir -p "$kit/node20" && (cd "$kit/node20" && echo '{"private":true}' > package.json && npm install --no-fund --no-audit node@20)
+          "$kit/node20/node_modules/node/bin/node" --version | grep '^v20\.'
           {
+            echo "UKIT_TEST_NODE20=$kit/node20/node_modules/node/bin/node"
+            echo "UKIT_E2E_NETWORK=1" # the real upgrades from published versions read the npm registry
+            echo "UKIT_MIGRATION_E2E=1"
             echo "UKIT_TEST_JEST_MODULES=$kit/node_modules"
             echo "UKIT_TEST_PLAYWRIGHT_MODULES=$kit/node_modules"
             echo "UKIT_TEST_MAVEN_REPO=$kit/m2"
