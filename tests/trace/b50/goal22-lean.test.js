@@ -25,7 +25,9 @@ describe('Goal 22 situation 40: the size of the instructions', () => {
   });
 
   it('G22:200 the texts that were loaded are recorded: digest, size, sections and the size of the first request of every session', () => {
-    const texts = (a) => new Set(EV.runs.filter((r) => r.arm === a).map((r) => r.text.sha256)); expect(texts('lean').size).toBe(1); expect(texts('current').size).toBe(1);
+    for (const r of EV.runs) expect(r.text.sha256).toMatch(/^[0-9a-f]{16,64}$/); // the text names the folder and the package manager of its project
+    const texts = (a) => new Set(EV.runs.filter((r) => r.arm === a).map((r) => JSON.stringify(r.text.sections))); expect(texts('lean').size).toBe(1); expect(texts('current').size).toBe(1);
+    for (const a of ['lean', 'current']) { const b = EV.runs.filter((r) => r.arm === a).map((r) => r.text.bytes); expect(Math.max(...b) - Math.min(...b)).toBeLessThan(10); }
     const [lean, current] = ['lean', 'current'].map((a) => EV.runs.find((r) => r.arm === a).text);
     expect(lean.bytes).toBeLessThan(current.bytes); expect(lean.sections.every((s) => current.sections.includes(s))).toBe(true); expect(lean.sections.length).toBeLessThan(current.sections.length);
     for (const l of EV.runs.filter((r) => r.arm === 'lean')) {

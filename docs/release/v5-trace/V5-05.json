@@ -717,7 +717,10 @@
     "r714": "test:tests/mission/w106AcceptedScope.test.js#every accepted requirement points to the master prompt",
     "r715": "test:tests/trace/b49/first-corrections.test.js#V5-05:028 V5-05:037 the unread lane notation: the old code ",
     "r716": "test:tests/trace/b49/measured-fast-path.test.js#V5-05:018 a small task done directly was no slower at the median than sent to a worker, with equal results, and ordinary work goes the direct way",
-    "r717": "test:tests/trace/b48/l3-delivery.test.js#V5-05:223 route quality, wait time, reruns and completion were compared for the same requirements"
+    "r717": "test:tests/trace/b48/l3-delivery.test.js#V5-05:223 route quality, wait time, reruns and completion were compared for the same requirements",
+    "r718": "test:tests/mission/w85RouteDirector.test.js#a preset dispatch is attributed to the controller lease that admitted it and a foreign session is refused",
+    "r719": "test:tests/trace/b48/l5-admission-authority.test.js#V5-01:060 work in flight keeps the session and controller generation it was started under after another session takes over",
+    "r720": "test:tests/mission/w103PlanReadiness.test.js#a changed intended channel invalidates a latest-channel grant"
   },
   "requirements": [
     {"id":"001","textSha":"8bd0e15888cd240b","status":"done","evidence":["r538","r539","r540","r541","r542","r268"],"gap":""},
@@ -779,7 +782,7 @@
     {"id":"057","textSha":"82879cec36d39944","status":"done","evidence":["r31"],"gap":""},
     {"id":"058","textSha":"b6e1d3cb65e76e2e","status":"done","evidence":["r594","r593","r32"],"gap":""},
     {"id":"059","textSha":"ce3217b676e4c62a","status":"done","evidence":["r16","r284","r290","r291"],"gap":""},
-    {"id":"060","textSha":"893cb76349cd7b79","status":"done","evidence":["r33","r584","r604"],"gap":""},
+    {"id":"060","textSha":"893cb76349cd7b79","status":"done","evidence":["r33","r584","r604","r718","r719"],"gap":""},
     {"id":"061","textSha":"f7543c39d40b2bb9","status":"done","evidence":["r329","r327"],"gap":""},
     {"id":"062","textSha":"21d12fd93ac9aa02","status":"done","evidence":["r596","r595","r34"],"gap":""},
     {"id":"063","textSha":"1a4bcfc907cecbdf","status":"done","evidence":["r597","r35"],"gap":""},
@@ -1190,7 +1193,7 @@
     {"id":"468","textSha":"6f34dde16dd4c02e","status":"done","evidence":["r572","r244","r246","r247"],"gap":""},
     {"id":"469","textSha":"6acfeef28e331b88","status":"done","evidence":["r573","r231"],"gap":""},
     {"id":"470","textSha":"14ea518f70e14d8a","status":"done","evidence":["r574","r232"],"gap":""},
-    {"id":"471","textSha":"6e45e89d3994dcb9","status":"done","evidence":["r576","r575","r233"],"gap":""},
+    {"id":"471","textSha":"6e45e89d3994dcb9","status":"done","evidence":["r576","r575","r233","r720"],"gap":""},
     {"id":"472","textSha":"eade73bedf6ffb23","status":"done","evidence":["r567","r244","r245","r246"],"gap":""},
     {"id":"473","textSha":"056ba4a7a8c7d6f7","status":"done","evidence":["r248","r249"],"gap":""},
     {"id":"474","textSha":"499345a6624968b4","status":"done","evidence":["r549","r569","r244","r245","r250","r251"],"gap":""},

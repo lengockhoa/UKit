@@ -424,7 +424,10 @@
     "r410": "test:tests/trace/b48/l5-authority.test.js#V5-16:470 preparation and verification finish while",
     "r411": "test:tests/trace/b49/slice-references.test.js#[slice-003] every work item a workstream names",
     "r412": "test:tests/trace/b49/slice-references.test.js#[slice-004] every acceptance case a workstream names",
-    "r413": "test:tests/trace/b49/first-corrections.test.js#V5-20:028 V5-20:037 the needless call: the old code fails t"
+    "r413": "test:tests/trace/b49/first-corrections.test.js#V5-20:028 V5-20:037 the needless call: the old code fails t",
+    "r414": "test:tests/trace/b50/c69-2.test.js#V5-20:364 the provider accepted the call and the caller died before the answer: no second call while that is unknown, then exactly one",
+    "r415": "test:tests/mission/w93MatchedJourney.test.js#both runs close through verify and close-check and the vietnamese report must match the ledger count",
+    "r416": "test:tests/trace/b50/c69-2.test.js#V5-20:486 the owner report states the outcome of the language group in Vietnamese, one line per proven claim, and drops a claim whose proof is open"
   },
   "requirements": [
     {"id":"001","textSha":"a3e7c593e41acc76","status":"done","evidence":["r346","r349","r347","r348","r1","r250"],"gap":""},
@@ -790,7 +793,7 @@
     {"id":"361","textSha":"eb9ad93378f299f2","status":"done","evidence":["r379","r386","r175"],"gap":""},
     {"id":"362","textSha":"8d48a28513f1eedf","status":"done","evidence":["r386","r84"],"gap":""},
     {"id":"363","textSha":"e5b3f90b24b4e04b","status":"done","evidence":["r379","r334","r84"],"gap":""},
-    {"id":"364","textSha":"1e6f1614892edafe","status":"done","evidence":["r176"],"gap":""},
+    {"id":"364","textSha":"1e6f1614892edafe","status":"done","evidence":["r176","r414"],"gap":""},
     {"id":"365","textSha":"9e433915e4b2f514","status":"done","evidence":["r379","r373","r37"],"gap":""},
     {"id":"366","textSha":"8f9eb2f01907caf8","status":"done","evidence":["r379","r239","r3"],"gap":""},
     {"id":"367","textSha":"6c3d2898003304cf","status":"done","evidence":["r379","r244","r88"],"gap":""},
@@ -867,7 +870,7 @@
     {"id":"438","textSha":"90c6867a00375645","status":"done","evidence":["r313","r1"],"gap":""},
     {"id":"439","textSha":"615c2541e487f3b9","status":"done","evidence":["r322","r1"],"gap":""},
     {"id":"440","textSha":"c7d85aaae3541cb7","status":"done","evidence":["r316","r1"],"gap":""},
-    {"id":"441","textSha":"a86930e2fe04eb56","status":"done","evidence":["r205"],"gap":""},
+    {"id":"441","textSha":"a86930e2fe04eb56","status":"done","evidence":["r205","r373","r380","r377","r386","r390","r415"],"gap":""},
     {"id":"442","textSha":"9bf36cb961007719","status":"done","evidence":["r329","r1"],"gap":""},
     {"id":"443","textSha":"498d652e37c3a78f","status":"done","evidence":["r335","r1"],"gap":""},
     {"id":"444","textSha":"7bf5c31675bef2a1","status":"done","evidence":["r313","r1"],"gap":""},
@@ -912,7 +915,7 @@
     {"id":"483","textSha":"23baf0220298b57d","status":"done","evidence":["r210"],"gap":""},
     {"id":"484","textSha":"30c06368c25fba29","status":"done","evidence":["r1","r276","r275","r403"],"gap":""},
     {"id":"485","textSha":"806c0a4ec2738d88","status":"done","evidence":["r1","r278","r275","r404","r405"],"gap":""},
-    {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r211"],"gap":""},
+    {"id":"486","textSha":"93a70301c2102016","status":"done","evidence":["r211","r416","r341"],"gap":""},
     {"id":"487","textSha":"0dfdd3fd3a2ac9f9","status":"done","evidence":["r374","r380","r344","r345","r343","r1"],"gap":""},
     {"id":"488","textSha":"72b995e006847539","status":"done","evidence":["r320","r18"],"gap":""},
     {"id":"489","textSha":"4085efe9f4bcb6df","status":"done","evidence":["r373","r42"],"gap":""},

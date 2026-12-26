@@ -6,7 +6,7 @@
     "what": "every cited test of the done rows read by a script for skipped, empty, self-reading and document-only bodies; each flagged group was then opened",
     "result": "flagged groups drive the product or a recorded real run; 187 rows gained a direct reference to the test that proves them"
   },
-  "limit": "The samples are read by one reviewer. Zero mismatches in 72 random rows puts the mismatch rate below about 4 percent with 95 percent confidence; it is not a reading of every body.",
+  "limit": "The random samples below came first. Later the bodies of the cited tests were read for all 1691 rows that had only been compared by title; see perRow.readByBody.",
   "samples": [
     {
       "seed": 20261226,
@@ -129,16 +129,24 @@
         "closed later, one by one": 4
       }
     },
-    "readByTitle": {
-      "count": 1691,
-      "how": "sentence of the row beside the titles of its cited tests; the 56 rows left in doubt had their test bodies opened"
-    },
     "result": "every row kept; 317 rows gained a direct reference to a test that proves them, some of them new tests in tests/trace/b49",
     "foundOnTheWay": [
       "a STOP was released by new work ordered in another session",
       "a request only to check, compare or research was treated as a code change",
-      "the file guard refused relative paths that look like system folders"
+      "the file guard refused relative paths that look like system folders",
+      "the end-of-turn check asked for an edit although the behaviour existed, and did not name the failing command",
+      "an order to repair something was not routed like an order to fix it",
+      "code comments could follow the language of a Vietnamese prompt",
+      "a file write was judged by the starting folder and not by the folder current at that place of the command",
+      "one flaky failure could pass without a word in the batch report"
     ],
-    "limit": "For the 1691 rows read by title, the body was opened only where the title left a doubt. This last reading was done by one reviewer; Sol reviewed the evidence summary, not each row."
+    "limit": "The reading and the quotes were made by AI reviewers of this project, each row by one reader; the test only checks that every quote exists in the cited file, not the judgement.",
+    "readByBody": {
+      "count": 1691,
+      "how": "each row has a literal quote from the body of a cited test that carries its sentence: docs/release/evidence/v5-body-quotes.json, checked against the files by tests/trace/b50/body-quotes.test.js",
+      "provenAtFirstReading": 1306,
+      "closedLater": 385,
+      "closedHow": "a stronger existing test was linked, a new test was written, or the product was repaired and then tested"
+    }
   }
 }

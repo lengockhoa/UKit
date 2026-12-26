@@ -789,7 +789,11 @@
     "r807": "test:tests/trace/b29/e3-oc-tasks.test.js#[e3-oc-start] independently delegated work starts a scoped root task through the same normal runtime, with its own recorded repoRoot/session/engine and its own controller lease",
     "r808": "test:tests/trace/b49/slice-references.test.js#[slice-003] every work item a workstream names",
     "r809": "test:tests/trace/b49/slice-references.test.js#[slice-004] every acceptance case a workstream names",
-    "r810": "test:tests/trace/b48/l5-inventory.test.js#V5-13:058 the same questions and failures get the answers published 5.2.83 gave, except the cut short index, which 5.2.83 answered wrongly"
+    "r810": "test:tests/trace/b48/l5-inventory.test.js#V5-13:058 the same questions and failures get the answers published 5.2.83 gave, except the cut short index, which 5.2.83 answered wrongly",
+    "r811": "test:tests/trace/b48/l7-installed-guard.test.js#V5-14:321 only the exact grant authorizes: absent, wrong-version, wrong-channel and stale grants are refused",
+    "r812": "test:tests/mission/w34TaskStateRelease.test.js#a source change to a new candidate makes prior proof and grant stale and names what must be redone",
+    "r813": "test:tests/bench/w94SpeedCompare.test.js#a speed claim without a comparable baseline stays open with the exact prerequisite",
+    "r814": "test:tests/scripts/w44BatchResources.test.js#history keeps per-file duration runs as a baseline and isolated peak memory only from single-file batches"
   },
   "requirements": [
     {"id":"001","textSha":"9deb7a858aaa4b7c","status":"done","evidence":["r653","r654","r704","r686","r690","r195"],"gap":""},
@@ -831,7 +835,7 @@
     {"id":"037","textSha":"d3d7b8100609a745","status":"done","evidence":["r638","r226"],"gap":""},
     {"id":"038","textSha":"489de2f047c2a336","status":"done","evidence":["r208","r205"],"gap":""},
     {"id":"039","textSha":"f650a3001bb3af72","status":"done","evidence":["r206","r205"],"gap":""},
-    {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r11"],"gap":""},
+    {"id":"040","textSha":"3de537380bd39a7d","status":"done","evidence":["r11","r813","r814"],"gap":""},
     {"id":"041","textSha":"43f4668924fa8070","status":"done","evidence":["r243","r244"],"gap":""},
     {"id":"042","textSha":"ca854e039662304c","status":"done","evidence":["r709","r246","r12"],"gap":""},
     {"id":"043","textSha":"1fe5532e218f4074","status":"done","evidence":["r713","r705","r13"],"gap":""},
@@ -1262,7 +1266,7 @@
     {"id":"468","textSha":"6f34dde16dd4c02e","status":"done","evidence":["r750","r171","r175","r176"],"gap":""},
     {"id":"469","textSha":"6acfeef28e331b88","status":"done","evidence":["r751","r166"],"gap":""},
     {"id":"470","textSha":"14ea518f70e14d8a","status":"done","evidence":["r520"],"gap":""},
-    {"id":"471","textSha":"6e45e89d3994dcb9","status":"done","evidence":["r753","r752","r167"],"gap":""},
+    {"id":"471","textSha":"6e45e89d3994dcb9","status":"done","evidence":["r753","r752","r167","r811","r812"],"gap":""},
     {"id":"472","textSha":"eade73bedf6ffb23","status":"done","evidence":["r745","r168"],"gap":""},
     {"id":"473","textSha":"056ba4a7a8c7d6f7","status":"done","evidence":["r177","r178"],"gap":""},
     {"id":"474","textSha":"499345a6624968b4","status":"done","evidence":["r691","r747","r171","r172","r179","r180"],"gap":""},

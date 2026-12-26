@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Repo-only live observation (Goal 22): one real Claude Code session per situation of v5-goal22-cases.mjs, with the packed UKit
 // installed in a fresh repository and HOME. What is recorded: facts read from the repository before and after, every tool call with
-// its result, the replies. The verdict is recomputed by tests/trace/b50/goal22-scenarios.test.js.
+// its result, the replies. The verdict is recomputed by tests/trace/b50/goal22-scenarios*.test.js.
 //   node scripts/e2e/v5-goal22-scenarios.mjs --spec <package or tarball> [--rounds 2] [--cases s02,s03] [--width 5] --out f.json
 //   --arms current,lean runs every case with the shipped CLAUDE.md and with one that leaves out LEAN_OUT; the texts and the size of the first request are recorded.
 import { spawn, spawnSync } from 'node:child_process';
@@ -87,4 +87,9 @@ try {
   runs.sort((a, b) => a.case.localeCompare(b.case) || a.round - b.round || String(a.arm).localeCompare(String(b.arm)));
   fs.writeFileSync(opt('--out'), `${JSON.stringify({ kind: 'ukit-goal22-scenarios', origin: 'live', recordedAt: new Date().toISOString(), version: inst.version, platform: `${process.platform}-${process.arch}`, host: `claude-code ${spawnSync('claude', ['--version'], { encoding: 'utf8', timeout: 30_000 }).stdout.trim()}`, failed, runs }, null, 1).replaceAll(work, '<work>')}\n`);
   console.log(`runs ${runs.length} met ${runs.filter((r) => r.met).length} failed ${failed.length}`);
-} finally { fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+} finally {
+  // a detached helper of the last session may still write for a while: a late write must not turn a finished run into a crash
+  for (let left = 12; left > 0; left -= 1) {
+    try { fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); break; } catch (e) { if (left === 1) console.error(`not removed: ${work} (${e.code})`); }
+  }
+}

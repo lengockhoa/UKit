@@ -2,13 +2,16 @@
 
 All notable changes to UKit are documented here.
 
-## 5.2.90 - 2026-12-26
+## 5.2.91 - 2026-12-26
 
 ### Fixes
-- **`ukit mission guard` and mission plans keep a STOP for the session it was given in**: after new work was ordered in another session of the same project, these two commands no longer allow the stopped session to commit, push, publish or start a job. A caller whose session is unknown is refused as well, until the stopped session gets an order or "continue" is given anywhere.
-- **More requests are read as what they are**: "run the unit and integration tests and tell me what fails", "..., ok?" and "chạy test rồi báo lại những gì hỏng" ask only for a report ("những" was read as "nhưng"). "Tell me which failures you resolved" still orders the fixing, and so do "what you have fixed", "what you had to change", "what you deleted", "what got resolved" and "em đã làm gì để pass". An order that follows a ban after a comma counts now: "do not touch the old files, fix the login bug", "không đụng các file cũ, sửa lỗi login"; a list of bans ("do not edit code, add files, or commit") still orders nothing.
-- **UKit recognizes an omp session in its shell again**: omp names the session `PI_SESSION_ID`; `ukit mission` and the Sol advisor looked only for `OMP_SESSION_ID`, so commands typed in omp ran as an unknown session.
-- **`/ukit:ci-check` looks at GitHub once more right before it starts**: a run that began on the branch in the meantime stops a second start, and is never taken for the new run.
-- **`/ukit:uiux` no longer leaves its browser profile in the temp folder**: the browser's helper processes can write for a moment after it ended, which made the removal fail or brought the folder back. The removal now goes on until the folder stays gone.
+- **The check at the end of a turn helps instead of sending the agent around**: it names the command that failed, accepts that a requested behaviour was already there, and asks for a last message that stands on its own (the finding and the exact proposal again when a decision is needed). One small order with one passing check closes its item. A check program named by the owner counts as the test.
+- **"Repair ..." and "Khắc phục ..." are orders to fix**: they get the bug-fix playbook like "Fix ..." and "Sửa ...". "Do not change anything yet" with a question gets an answer only; "Fix X. Do not publish." stays an order. File names such as `check.js` are no longer read as the word "check".
+- **Code comments and test names stay English for a Vietnamese prompt**, unless the owner asks for another language or the file already uses one. Replies stay Vietnamese.
+- **The file guard follows `cd`**: every write in a command is judged by the folder that is current at that place.
+- **`ukit memory` says why a proposed rule needs a look**, lets you approve it, and warns when two projects share a name.
+- **`test-batches run --changed` lists flaky tests** in its report; three patterns of the test audit were corrected.
+- **A published version is not published a second time under another id**, and a reply that hands a routine command back to the owner is flagged.
+- **Code search names the index snapshot** its answer comes from.
 
-Entries for 1.0.0 through 5.2.89 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).
+Entries for 1.0.0 through 5.2.90 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).

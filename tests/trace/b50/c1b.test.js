@@ -104,7 +104,7 @@ describe.skipIf(!hasTag || process.platform === 'win32')('a 3.9.2 project with t
   }, 900_000);
   afterAll(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 }); });
 
-  it('G22:233 G22:235 the update from 3.9.2 reaches this version and removes the symptom: a question after STOP restarted work before, is held now, and the owner\'s settings are the same', () => {
+  it('G22:233 G22:235 the update from 3.9.2 reaches this version and removes the symptom: a question after STOP restarted work before, is held now, and the settings of the owner are the same', () => {
     const wanted = load(path.join(REPO, 'package.json')).version;
     expect(versions).toEqual(['3.9.2', wanted, wanted]);
     const symptom = QUESTIONS.map((q) => `edit after STOP and "${q}"`);

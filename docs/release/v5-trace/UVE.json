@@ -1317,7 +1317,11 @@
     "r1297": "test:tests/trace/b48/l2-shadow-gate.test.js#UVE-P2:L129 UVE-P2:L168 the miss is recorded with its fault, its test and isolated reruns that prove the cause",
     "r1298": "test:tests/trace/b48/l1-release-record.test.js#UVE:339 the critical path is the elapsed time from the first start to the last end, a different figure from CPU time and from the phases added up",
     "r1299": "test:tests/trace/b48/l2-measurements.test.js#UVE-P2:L217 the cost of a small change does not grow in line with the project: over every step it grows less than the number of cases, and a hundred times the cases cost under five times as much",
-    "r1300": "test:tests/trace/b48/l1-relations.test.js#UVE:127 schema files and migrations require every test, and a declared database relation leads from a schema module to the interface generated from it"
+    "r1300": "test:tests/trace/b48/l1-relations.test.js#UVE:127 schema files and migrations require every test, and a declared database relation leads from a schema module to the interface generated from it",
+    "r1301": "test:tests/index/uve/uveFlakyPolicy.test.js#351/352 a test that failed then passed on retry is flagged flaky, not silently clean",
+    "r1302": "test:tests/trace/b50/c1b-3.test.js#UVE:351 random, clock, network and retried tests are run again although nothing changed; a plain test is reused, and one that reads a variable only while its value stands",
+    "r1303": "test:tests/trace/b50/c1b-3.test.js#UVE:354 an expensive test and an unstable test stay in every run, the instability is printed, and a final failure fails the run",
+    "r1304": "test:tests/index/uve/uveFlakyPolicy.test.js#351-353 passes only on retry: run is reported flaky, never cached as UVE evidence; 354 test stays in the universe"
   },
   "requirements": [
     {"id":"001","textSha":"08bb453b0e133848","status":"done","evidence":["r1099","r1100","r1","r195","r196"],"gap":""},
@@ -1670,10 +1674,10 @@
     {"id":"348","textSha":"5edff6cd3a103c1f","status":"done","evidence":["r1173","r1172","r76"],"gap":""},
     {"id":"349","textSha":"3b0cee9d154904bb","status":"done","evidence":["r647","r648","r103","r104","r105"],"gap":""},
     {"id":"350","textSha":"10bb3914265ea622","status":"done","evidence":["r1221","r1220","r103","r106"],"gap":""},
-    {"id":"351","textSha":"4ec3588a6c24aacf","status":"done","evidence":["r78","r79"],"gap":""},
+    {"id":"351","textSha":"4ec3588a6c24aacf","status":"done","evidence":["r78","r79","r1301","r1302"],"gap":""},
     {"id":"352","textSha":"41496f33596cbc0d","status":"done","evidence":["r1223","r1222","r78","r80"],"gap":""},
     {"id":"353","textSha":"187007ae92126ba9","status":"done","evidence":["r78","r81"],"gap":""},
-    {"id":"354","textSha":"882807c89b217303","status":"done","evidence":["r78","r82","r1"],"gap":""},
+    {"id":"354","textSha":"882807c89b217303","status":"done","evidence":["r78","r82","r1","r1303","r1304"],"gap":""},
     {"id":"355","textSha":"abce9a27a7e05e2f","status":"done","evidence":["r414","r103","r107","r108"],"gap":""},
     {"id":"356","textSha":"7f5ec739e3a75790","status":"done","evidence":["r1225","r1224","r83"],"gap":""},
     {"id":"357","textSha":"76beea10f7d60701","status":"done","evidence":["r1163","r1226","r84"],"gap":""},
