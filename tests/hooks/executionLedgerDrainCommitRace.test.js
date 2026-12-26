@@ -31,10 +31,17 @@ const journalReadGate = {
   stalledReads: 0,
 };
 
+// Lock directories the code under test has tried to take (async-lock acquires with mkdir).
+const lockAttempts = new Set();
+
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal();
   const wrapped = {
     ...actual,
+    mkdir: async (...args) => {
+      lockAttempts.add(String(args[0]));
+      return actual.mkdir(...args);
+    },
     readFile: async (...args) => {
       const target = String(args[0]);
       if (journalReadGate.armedPath === target) {
@@ -136,6 +143,7 @@ beforeEach(() => {
   journalReadGate.stallMs = 0;
   journalReadGate.seen = 0;
   journalReadGate.stalledReads = 0;
+  lockAttempts.clear();
 });
 
 afterEach(() => {
@@ -193,8 +201,13 @@ describe('TASK-027 drain-side journal commit vs racing append', () => {
     holdLock(journalFile);
     const writer = record(sessionId, 'Edit', { file_path: 'src/raced.js' }, 'id-raced', { output: 'done' });
 
-    // Wait out W's main-lock budget plus margin; W is now polling the journal lock.
-    await sleep(1400);
+    // W has given up the main lock once it asks for the journal lock. Watch for that request instead of
+    // sleeping a fixed time: on a busy machine W starts late and would still get the released main lock.
+    const parkStart = Date.now();
+    while (!lockAttempts.has(`${journalFile}.lock`) && Date.now() - parkStart < 10_000) {
+      await sleep(5);
+    }
+    expect(lockAttempts.has(`${journalFile}.lock`)).toBe(true);
     releaseLock(ledgerFile);
 
     // Arm the gate on the SECOND journal read: the drainer's drainJournal read is the
