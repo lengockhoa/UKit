@@ -89,7 +89,7 @@ const RE = {
 // has no accent to disambiguate, so it keeps the legacy reading (prohibition), except the common "cam on" (thanks).
 const PROHIBIT_ACCENTED = /(?:^|[^\p{L}])(?:cấm|đừng)(?![\p{L}])/u;
 // A reminder that points back to the owner or sets a condition ("run it by me first", "trước khi làm tiếp") holds work back.
-const HOLDS_BACK = /\bme\b|\bbefore (?:you|we|any|anything|every|each)\b|\bfirst\b|\b(?:cho|hoi|bao|de|xin|cua|doi|voi) (?:anh|chi|em|toi|minh|sep)\b|\b(?:anh|chi|em|toi|minh|sep) (?:duyet|xem|dong y|quyet)\b|\btruoc\b|\bcung phai\b|\b(?:chi|only)\b/;
+const HOLDS_BACK = /\bme\b|\bbefore (?:you|we|any|anything|every|each)\b|\bfirst\b|\b(?:cho|hoi|bao|de|xin|cua|doi|voi) (?:anh|chi|em|toi|minh|sep)\b|\b(?:anh|chi|em|toi|minh|sep) (?:duyet|xem|dong y|quyet)\b|\btruoc\b|\b(?:cung phai|phai duoc|duyet|wait|owner|approv\w*)\b|\b(?:roi|va) cho\s*(?:$|[.,!;])|\b(?:chi|only)\b/;
 function isProhibition(said, folded) {
   // "Do not forget to add a button" asks for the button; "do not forget to ask me" and "đừng quên anh đã bảo dừng" still hold back.
   const holds = HOLDS_BACK.test(folded); const segment = holds ? String(said) : String(said).replace(/(?:don['’]?t|do not|đừng|dung)\s+(?:forget to|quên|quen)\s+(?=(?:add|create|update|remove|delete|write|rename|change|run|test|fix|include|thêm|tạo|xóa|xoá|sửa|viết|cập nhật|chạy|them|tao|xoa|sua|viet|cap nhat|chay)\s)/giu, ''); const f = holds ? folded : folded.replace(/\b(?:don'?t|do not|dung) (?:forget to|quen) (?=(?:add|create|update|remove|delete|write|rename|change|run|test|fix|include|them|tao|xoa|sua|viet|cap nhat|chay) )/g, '');
