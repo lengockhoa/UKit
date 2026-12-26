@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { encodeQuestion, parseBatchResponse } from '../../src/decision/protocol.js';
+import { encodeBatch, encodeQuestion, parseBatchResponse } from '../../src/decision/protocol.js';
 import { createDecisionClient } from '../../src/decision/client.js';
 import * as adapter from '../../template_project/.claude/ukit/index/unic-decision.mjs';
 import * as escMjs from '../../template_project/.claude/ukit/index/fix-loop-escalation.mjs';
@@ -194,6 +195,34 @@ describe('P1 unsupported/timeout fallbacks stay deterministic', () => {
     expect(r.status).toBe('unsupported');
     expect(r.answers).toEqual([]);
   });
+});
+
+// The other side is a separate process that knows only the bytes on the wire: it answers from the tool schema it is sent.
+// The same bytes are then read by the package and by the installed copy.
+describe('P1 score round trip through another process (offline)', () => {
+  const answerer = `let s = ''; for await (const c of process.stdin) s += c;
+    const { wire, pick } = JSON.parse(s); const tool = wire.tools[0].function; const props = tool.parameters.properties;
+    const args = Object.fromEntries(Object.entries(props).map(([k, v]) => [k, v.enum ? v.enum[pick[k]] : pick[k]]));
+    process.stdout.write(JSON.stringify({ rubric: props.score, response: { choices: [{ message: { tool_calls: [{ function: { name: tool.name, arguments: JSON.stringify(args) } }] }, finish_reason: 'tool_calls' }] } }));`;
+  const choice = { decisionKey: 'choice', kind: 'choice', instruction: 'pick', candidates: ['a', 'b'] };
+  const noul = { decisionKey: 'noul', kind: 'noul', instruction: 'p' };
+  for (const n of [3, 5]) {
+    it(`${n}-level ordinal survives as labels; choice and noul unchanged`, () => {
+      const labels = Array.from({ length: n }, (_, i) => `r${i}`);
+      const score = { decisionKey: 'score', kind: 'score', instruction: 'Select rigor', candidates: labels };
+      const wire = encodeBatch({ model: 'offline-only', statePacket: { synthetic: true }, questions: [choice, noul, score] });
+      labels.forEach((label, i) => {
+        const run = spawnSync(process.execPath, ['--input-type=module', '-e', answerer], { input: JSON.stringify({ wire, pick: { choice: 1, noul: 0.75, score: i } }), encoding: 'utf8', timeout: 30_000 });
+        expect(run.status, run.stderr).toBe(0);
+        const { rubric, response: answer } = JSON.parse(run.stdout);
+        expect(rubric.enum).toEqual(labels);
+        expect(rubric.description).toMatch(/Ordered ordinal rubric/);
+        for (const api of [{ parseBatchResponse }, adapter]) {
+          expect(api.parseBatchResponse(answer, [choice, noul, score]).answers.map((a) => a.value)).toEqual(['b', 0.75, i + 1]);
+        }
+      });
+    });
+  }
 });
 
 describe('P1 review partial evaluation under the batch cap (single call)', () => {

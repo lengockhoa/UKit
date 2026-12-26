@@ -1651,6 +1651,12 @@
     "now": "[V5-10:320] the dirty source reaches only its dependent file: the other file is not marked as affected by that source, and without the native program both run",
     "why": "The case now runs with the native program as well (935d34950). Its assertion for a machine without the native program is kept: both files are required there."
    }
+  },
+  "tests/index/uve/uveSafetyPolicy.test.js": {
+   "verification-plan text explicitly says \"advisory\" for semantic additions (plan text currently reports only `uve:<authority>`; labeling lives in plan.semantic/ranker fields and uve.mjs is frozen)": {
+    "now": "the plan text names a semantic addition as the model\\'s suggestion and never counts it as proven",
+    "why": "it was a note for later without a body; the plan text now says who suggested a test, and the case checks that text"
+   }
   }
  },
  "removed": [
