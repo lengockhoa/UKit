@@ -22,9 +22,11 @@ async function heldRefresh(s, name) {
   const hook = write(base, 'pause.mjs', `import fs from 'node:fs'; import fsp from 'node:fs/promises'; import { syncBuiltinESMExports } from 'node:module';
 const real = fsp.rename; fsp.rename = async (a, b) => { if (/index[\\\\/]meta\\.json$/.test(String(b))) { fs.writeFileSync(process.env.L5_AT, ''); while (!fs.existsSync(process.env.L5_GO)) await new Promise((r) => setTimeout(r, 20)); } return real(a, b); };
 syncBuiltinESMExports();\n`);
-  const child = spawn(process.execPath, ['--import', pathToFileURL(hook).href, '.claude/ukit/index/refresh-index.mjs'], { cwd: s.root, env: { ...s.env, L5_AT: at, L5_GO: go }, stdio: 'ignore' });
-  const ended = new Promise((r) => { child.on('exit', (code, signal) => r({ code, signal })); });
-  try { await until(() => fs.existsSync(at)); } catch (e) { child.kill('SIGKILL'); throw e; }
+  const child = spawn(process.execPath, ['--import', pathToFileURL(hook).href, '.claude/ukit/index/refresh-index.mjs'], { cwd: s.root, env: { ...s.env, L5_AT: at, L5_GO: go }, stdio: ['ignore', 'pipe', 'pipe'] });
+  let said = ''; for (const o of [child.stdout, child.stderr]) o.on('data', (d) => { said += d; });
+  let end = null; const ended = new Promise((r) => { child.on('exit', (code, signal) => { end = { code, signal }; r(end); }); });
+  try { await until(() => fs.existsSync(at) || end); if (!fs.existsSync(at)) throw new Error('the refresh ended before it published'); }
+  catch (e) { child.kill('SIGKILL'); throw new Error(`${e.message}: ${JSON.stringify(end)} ${said.slice(-1500)}`); }
   return { pid: child.pid, go: () => { fs.writeFileSync(go, ''); return ended; }, kill: () => { child.kill('SIGKILL'); return ended; } };
 }
 const LOCK = '.cache/index/index-build.lock';
