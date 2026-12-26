@@ -13,6 +13,6 @@ All notable changes to UKit are documented here.
 - **`test-batches run --changed` lists flaky tests** in its report; three patterns of the test audit were corrected.
 - **A published version is not published a second time under another id**, and a reply that hands a routine command back to the owner is flagged.
 - **Code search names the index snapshot** its answer comes from.
-- **A busy machine no longer loses the playbook of a prompt**: the router used to give up after 3 seconds; it now has 12.
+- **A busy machine no longer loses the playbook of a prompt**: the router used to give up after 3 seconds; it now has 8.
 
 Entries for 1.0.0 through 5.2.90 are archived in `docs/archive/CHANGELOG-*.md` (GitHub repository).

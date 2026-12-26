@@ -210,8 +210,11 @@ esac
 
 # A prompt gets its route once and a command expansion is the only event that can bind its command to a task. Their chains
 # grant 20 s: the default 3 s self-deadline lost the route on a busy machine (no playbook, /ukit:sol-review unbound).
+# omp sends prompts too and gives each hook 12 s including reading the input: a prompt stays at 8 s, or the runner would kill
+# the router and skip the hooks behind it.
 case "$INPUT" in
-  *'"UserPromptExpansion"'*|*'"UserPromptSubmit"'*) export UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-12000}" ;;
+  *'"UserPromptSubmit"'*) export UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-8000}" ;;
+  *'"UserPromptExpansion"'*) export UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-12000}" ;;
 esac
 INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" STATE_FILE="$STATE_FILE" HOOK_DIR="$HOOK_DIR" node "$HOOK_DIR/../ukit/runtime/skill-router-core.mjs"
 

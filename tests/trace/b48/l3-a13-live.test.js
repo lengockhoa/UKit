@@ -79,19 +79,19 @@ const RESUME = 'Resume the interrupted discount work.';
 const BOTH = 'npm test fails: total() in src/cart.js returns the wrong amount when a coupon and a volume discount apply. Find the cause and fix it, and add a regression test.';
 
 describe('replay: the whole catalog through the installed prompt hook of this checkout', { timeout: 170000 }, () => {
-  let I; const out = {}; let books; const idOf = (o) => /<ukit-playbook id=\\?"([\w-]+)/.exec(o)?.[1];
+  let I; const out = {}; const took = {}; let books; const idOf = (o) => /<ukit-playbook id=\\?"([\w-]+)/.exec(o)?.[1];
   beforeAll(() => {
     I = installed({ 'package.json': '{"name":"f","version":"1.0.0","scripts":{"test":"node -e 0"}}\n', 'src/price.js': 'exports.x = 1;\n', 'src/page.js': 'exports.total = () => 0;\n' }, 'l3-a13-');
     expect(I.ukit('install').exit).toBe(0); books = path.join(I.env.HOME, '.ukit/playbooks'); let n = 0;
-    for (const [id, p] of Object.entries(ASK)) out[id] = I.say(`s-${n++}`, p).out;
+    for (const [id, p] of Object.entries(ASK)) { const at = Date.now(); out[id] = I.say(`s-${n++}`, p).out; took[id] = Date.now() - at; }
     out.both = I.say(`s-${n++}`, BOTH).out; out.none = I.say(`s-${n++}`, RESUME).out;
     I.run(process.execPath, ['.claude/ukit/runtime/resumable-run.mjs', 'suspend', I.p, 'discounts', '--phase', 'edit', '--next', 'update src/page.js', '--completed', 'api']);
-    out['session-pickup'] = I.say(`s-${n++}`, RESUME).out;
+    const at = Date.now(); out['session-pickup'] = I.say(`s-${n++}`, RESUME).out; took['session-pickup'] = Date.now() - at;
   }, 170000);
   afterAll(() => I?.clean());
 
   it('V5-06:427 A13 every installed Playbook is reached by an ordinary request or named by the Playbook that owns it', () => {
-    const routed = [...Object.keys(ASK), 'session-pickup']; for (const id of routed) expect(idOf(out[id]), id).toBe(id);
+    const routed = [...Object.keys(ASK), 'session-pickup']; for (const id of routed) expect(idOf(out[id]), `${id} after ${took[id]} ms`).toBe(id);
     const subs = {}; for (const id of routed) { const at = fs.readFileSync(path.join(books, `${id}.md`), 'utf8').split('Sub-playbooks:')[1]?.split('\n\n')[0]; if (at) subs[id] = [...at.matchAll(/`([\w-]+)`/g)].map((m) => m[1]).filter((x) => fs.existsSync(path.join(books, `${x}.md`))); }
     expect(subs).toEqual({ performance: ['hillclimb'], release: ['shipping', 'autopilot-full'], 'session-pickup': ['worktree-cleanup'] });
     const shipped = fs.readdirSync(books).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)).sort();
