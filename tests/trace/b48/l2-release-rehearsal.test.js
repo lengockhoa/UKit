@@ -138,7 +138,7 @@ describe.skipIf(process.platform === 'win32')('UVE part 2: release rehearsal of 
     for (const [f, x] of Object.entries(files)) fs.writeFileSync(path.join(out, f), x);
     return { UKIT_RELEASE_VERIFY_RESULT: path.join(out, 'result.json'), UKIT_RELEASE_REVIEW_RECEIPT: path.join(out, 'receipt.json') };
   };
-  const guarded = (at) => { for (const f of ['publish-guard-core.mjs', 'candidate-state.mjs', 'release-steps.mjs']) { const to = path.join(at, 'scripts/release', f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(REPO, 'scripts/release', f), to); } };
+  const guarded = (at) => { for (const f of ['publish-guard-core.mjs', 'staged-release-core.mjs', 'candidate-state.mjs', 'release-steps.mjs']) { const to = path.join(at, 'scripts/release', f); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(REPO, 'scripts/release', f), to); } };
   it('UVE-P2:L591 the pipeline itself verifies: with its real gate on, the package is published only with a complete verification run and an approving review of that very candidate, then installed, run and promoted', async () => {
     reset(); const at = candidate('verified', guarded, true);
     // The release stops because the package's own gate said no; asked directly, the gate gives the reason npm leaves out.
