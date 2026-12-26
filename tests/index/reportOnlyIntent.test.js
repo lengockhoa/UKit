@@ -22,6 +22,10 @@ const RUN = [
   'run the tests (unit only) and report pass/fail counts',
   'run the tests - report pass / fail counts',
   'chạy test rồi báo lại trước khi tôi merge nhé',
+  'run the unit and integration tests and tell me what fails',
+  'run unit, integration and e2e tests and report the result',
+  'run the tests and tell me what fails, ok?',
+  'chạy test rồi báo lại, được không?',
 ];
 const STUDY = [
   'Research only, do not change any file: compare two ways to make parseFields skip empty fields and recommend one.',

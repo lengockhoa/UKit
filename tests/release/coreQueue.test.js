@@ -1,5 +1,6 @@
 // @test-size small
 import { describe, it, expect, afterEach } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -82,6 +83,12 @@ describe('core work queue', () => {
     markChunkEnded(dir, 1); expect(runningChunks(dir)).toEqual([0]);
     markChunkEnded(dir, 0); expect(runningChunks(dir)).toEqual([]);
     expect([claimChunk(dir, 4, 2), claimChunk(dir, 4, 2), claimChunk(dir, 4, 2)]).toEqual([2, 3, null]);
+  });
+  it('a chunk whose lane was killed does not count as running', () => {
+    const dir = path.join(tmp(), 'q'); fs.mkdirSync(dir);
+    claimChunk(dir, 2); claimChunk(dir, 2); expect(runningChunks(dir).sort()).toEqual([0, 1]);
+    const dead = spawnSync(process.execPath, ['-e', '']).pid; fs.writeFileSync(path.join(dir, 'claim-1', 'pid'), String(dead));
+    expect(runningChunks(dir)).toEqual([0]);
   });
   it('refuses a plan that does not cover the list', () => {
     const plan = planBatches(files, 1, { timing });

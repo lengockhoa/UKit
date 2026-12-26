@@ -269,7 +269,7 @@ Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 | A37 Yêu cầu tiếng Việt giữ bản gốc và chuẩn hóa một lần | 3 bản cài đặt, 2 tình huống phát lại |  |
 | A38 Kết luận cuối khớp số lượng và bằng chứng | 5 tình huống phát lại |  |
 
-Trạng thái phát hành: bản 5.2.89 chưa phát hành trên npm; bản gần nhất đã xác nhận trên npm là 5.2.87.
+Trạng thái phát hành: bản 5.2.90 chưa phát hành trên npm; bản gần nhất đã xác nhận trên npm là 5.2.87.
 
 Số đo trước và sau:
 

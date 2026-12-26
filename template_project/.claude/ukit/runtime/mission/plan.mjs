@@ -109,13 +109,13 @@ export async function addRoleEvidence({ projectRoot, missionId, role, scope = ''
   return emit(projectRoot, missionId, 'evidence.role', { role: r, scope: clean(scope, 200), kind: clean(kind, 40), ref: clean(ref, 200), ok: ok !== false, summary: clean(summary, 240), candidate: st.candidate?.id || '', ...(sessionKey ? { by: { session: clean(sessionKey, 80) } } : {}) });
 }
 // V5-09: a STOP stands on the journal whether or not a plan exists (a plan-less mission, e.g. a Codex CLI intent, must refuse too).
-const stopStands = (projectRoot, missionId, st) => Boolean(st ? st.ownerStop : (projectRoot && missionId && lastOwnerStop(projectRoot, missionId)));
+const stopStands = (projectRoot, missionId, st, sessionKey) => Boolean(st?.ownerStop || (projectRoot && missionId && standingStopOf(projectRoot, missionId, sessionKey)));
 const sameJob = (j, kind, cand, key) => j.kind === kind && j.candidate === cand && (j.key || '') === key;
 export async function startJob({ projectRoot, missionId, jobId, kind, candidate, key = '', hostId = '', blocks = '', scope = '', deadlineMs = DEFAULT_JOB_DEADLINE_MS, owner = '', command = '', now = Date.now(), sessionKey = null, actor = null, controllerGeneration = null } = {}) {
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!jobId || !kind) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId, { now });
-  if (stopStands(projectRoot, missionId, st)) return { ok: false, reason: 'owner-stop' };
+  if (stopStands(projectRoot, missionId, st, sessionKey)) return { ok: false, reason: 'owner-stop' };
   const cand = candidate === undefined ? (st?.candidate?.id || '') : String(candidate || '');
   const k = clean(key, 60);
   if (st?.jobs.some((j) => j.jobId === jobId)) return { ok: false, reason: 'duplicate-job-id' };
@@ -199,7 +199,7 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
   { const fenced = await planFence(arguments[0]); if (fenced) return fenced; }
   if (!id || !action) return { ok: false, reason: 'invalid' };
   const st = readPlan(projectRoot, missionId);
-  if (stopStands(projectRoot, missionId, st)) return { ok: false, reason: 'owner-stop' };
+  if (stopStands(projectRoot, missionId, st, sessionKey)) return { ok: false, reason: 'owner-stop' };
   const prev = st?.mutations.find((m) => m.id === id);
   if (prev?.status === 'success') return { ok: false, reason: 'already-done' };
   if (prev?.status === 'unknown') return { ok: false, reason: 'unreconciled-intent' };
@@ -372,6 +372,15 @@ function stoppedHere(prompts, key) {
   const stop = users.findLastIndex((p) => p.ownerStop && sessionOf(p) === key);
   return stop >= 0 && !users.slice(stop + 1).some((p) => wakes(p, key));
 }
+// The STOP that holds one named caller: the mission-wide one, its own, or, for a caller with no prompt here, any session's.
+function stopHolding(prompts, sessionKey) {
+  const wide = standingOwnerStop(prompts);
+  if (wide || sessionKey == null) return wide;
+  const users = prompts.filter((p) => p.origin === 'user'); const key = sessionOf({ sessionKey });
+  const keys = users.some((p) => sessionOf(p) === key) ? [key] : [...new Set(users.filter((p) => p.ownerStop).map(sessionOf))];
+  const held = keys.find((k) => stoppedHere(prompts, k));
+  return held === undefined ? null : { promptId: users.findLast((p) => p.ownerStop && sessionOf(p) === held).promptId };
+}
 // Journal view for the PreToolUse gate: does this session (or its parent) hold a standing STOP? Sync, fail-open.
 export function missionOwnerStopFor(projectRoot, sessionIds = []) {
   try {
@@ -396,10 +405,10 @@ export function ownerResumedAfter(projectRoot, sessionId, ts) {
   return stop >= 0 && users.slice(stop + 1).some((p) => +new Date(p.ts) > at && wakes(p, key));
 }
 // The standing STOP with the session and engine it was given in (a refusal in another session names its owner).
-export function standingStopOf(projectRoot, missionId) {
+export function standingStopOf(projectRoot, missionId, sessionKey = null) {
   try {
     const all = listPrompts(projectRoot, missionId);
-    const s = standingOwnerStop(all);
+    const s = stopHolding(all, sessionKey);
     const p = s && all.find((x) => x.promptId === s.promptId);
     return p ? { promptId: p.promptId, sessionKey: p.sessionKey || null, engine: p.engine || null, ts: p.ts ?? null } : null;
   } catch { return null; }

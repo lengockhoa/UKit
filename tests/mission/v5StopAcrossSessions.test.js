@@ -8,6 +8,7 @@ import { runHook as gate } from '../../template_project/.claude/hooks/owner-stop
 import { readActive, writeJsonAtomicFile } from '../../template_project/.claude/ukit/runtime/mission/store.mjs';
 import { readPlan, nextStep, startJob, intendMutation } from '../../template_project/.claude/ukit/runtime/mission/plan.mjs';
 import { listPrompts } from '../../template_project/.claude/ukit/runtime/mission/journal.mjs';
+import { runMission } from '../../src/cli/commands/mission.js';
 import { latestCheckpoint } from '../../template_project/.claude/ukit/runtime/mission/checkpoint.mjs';
 
 afterEach(cleanRoots);
@@ -60,6 +61,29 @@ describe('owner STOP across session changes (V5-09 161-167)', () => {
     await say(c, 'B', 'tiếp tục');
     expect(await denied(c, 'A')).toBe(false);
     expect(await denied(c, 'B')).toBe(false);
+  });
+
+  it('the plan and the command guard keep refusing the stopped session, and one they cannot name, after another session got new work', async () => {
+    const c = await setup('A');
+    await say(c, 'A', WORK);
+    await say(c, 'A', 'stop');
+    await say(c, 'B', 'Add a sum function to src/math.js.');
+    const missionId = midOf(c, 'A');
+    expect(midOf(c, 'B')).toBe(missionId);
+    const push = (sessionKey, id) => intendMutation({ projectRoot: c.projectRoot, missionId, id, action: 'git push', sessionKey });
+    const job = (sessionKey, jobId) => startJob({ projectRoot: c.projectRoot, missionId, jobId, kind: 'tests', candidate: 'c', sessionKey });
+    const guard = async (key) => { const out = []; await runMission({ projectRoot: c.projectRoot, argv: ['guard', 'git push', '--session', key], log: (l) => out.push(l) }); process.exitCode = 0; return out.join('\n').includes('owner STOP is in effect'); };
+    for (const key of ['A', 'nobody']) {
+      expect(await push(key, `p-${key}`), key).toMatchObject({ ok: false, reason: 'owner-stop' });
+      expect(await job(key, `j-${key}`), key).toMatchObject({ ok: false, reason: 'owner-stop' });
+      expect(await guard(key), key).toBe(true);
+    }
+    expect((await push('B', 'p-B')).reason).not.toBe('owner-stop');
+    expect(await guard('B')).toBe(false);
+    await say(c, 'A', 'tiếp tục');
+    expect((await push('A', 'p-A2')).reason).not.toBe('owner-stop');
+    expect(await guard('A')).toBe(false);
+    expect(await guard('nobody')).toBe(false);
   });
 
   it('new work ordered in another session does not wake the stopped one; "continue" there or an order here does', async () => {

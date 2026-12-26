@@ -15,7 +15,7 @@ import { SERIAL_MARK } from '../../../scripts/release/core-plan.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../../..');
-const TARGET = '.github/workflows/cross-platform-ci.yml'; // GitHub only dispatches a workflow whose file name is on the default branch
+export const WORKFLOW_FILE = '.github/workflows/cross-platform-ci.yml'; // GitHub only dispatches a workflow whose file name is on the default branch
 const UNKNOWN_SECONDS = 0.7; // the mean of the files that lists.json leaves out (under 4 s)
 export const readLists = () => JSON.parse(fs.readFileSync(path.join(HERE, 'lists.json'), 'utf8'));
 
@@ -152,13 +152,13 @@ async function run({ linux, mac, local, out }) {
   const text = workflowText(fs.readFileSync(path.join(HERE, 'workflow.yml'), 'utf8'), linux, mac);
   const blob = sh('git', ['hash-object', '-w', '--stdin'], { input: text });
   sh('git', ['read-tree', head], { env });
-  sh('git', ['update-index', '--cacheinfo', `100644,${blob},${TARGET}`], { env });
+  sh('git', ['update-index', '--cacheinfo', `100644,${blob},${WORKFLOW_FILE}`], { env });
   const commit = sh('git', ['commit-tree', sh('git', ['write-tree'], { env }), '-p', head, '-m', 'throwaway: whole suite on GitHub'], { env });
   sh('git', ['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
   const started = Date.now();
   const localRun = local ? execPart('local', linux, mac, path.join(out, 'local')) : null;
   try {
-    sh('gh', ['workflow', 'run', path.basename(TARGET), '--ref', branch]);
+    sh('gh', ['workflow', 'run', path.basename(WORKFLOW_FILE), '--ref', branch]);
     let id = null;
     for (let i = 0; i < 30 && !id; i += 1) { await wait(4000); id = JSON.parse(sh('gh', ['run', 'list', '--branch', branch, '--json', 'databaseId']))[0]?.databaseId ?? null; }
     if (!id) throw new Error('dispatched, but GitHub does not show the run');

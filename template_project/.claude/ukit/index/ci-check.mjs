@@ -481,6 +481,13 @@ export async function runCheck({ root, args, deps = defaultDeps(root) }) {
       && (r.runId || deps.now() - Date.parse(r.dispatchedAt || r.startedAt) <= (r.status === 'dispatching' ? policy.lockStaleMs : policy.staleInvocationMs)));
     if (dup) return { ...out, blockers: [...out.blockers, `invocation ${dup.id} already ${dup.status}`], ok: false, outcome: 'BLOCKED' };
 
+    // GitHub again, now under the lock: a run made since the first look is a duplicate while it is in flight, and never the one dispatched below.
+    const again = ghJson(deps, ['run', 'list', '--workflow', pre.workflow, '--limit', '20', '--json', 'databaseId,status,headBranch,url']);
+    if (!again.ok) return { ...out, blockers: [...out.blockers, `existing-runs: ${again.error}`], ok: false, outcome: 'BLOCKED' };
+    const flying = again.data.find((r) => IN_FLIGHT.has(r.status) && r.headBranch === pre.ref);
+    if (flying) return { ...out, blockers: [...out.blockers, `duplicate-run: run ${flying.databaseId} is already ${flying.status} on "${pre.ref}" (${flying.url}); use \`/ukit:ci-check status\``], ok: false, outcome: 'BLOCKED' };
+    const knownRunIds = [...(pre.knownRunIds || []), ...again.data.map((r) => r.databaseId)];
+
     const id = `ci-${deps.now()}`;
     const dispatchedAt = deps.now();
     const state = fresh;
@@ -494,7 +501,7 @@ export async function runCheck({ root, args, deps = defaultDeps(root) }) {
       return { ...out, ok: false, outcome: 'DISPATCH_FAILED', error: (d.stderr || d.stdout).trim(), invocationId: id };
     }
     updateRecord(root, id, { status: 'dispatched', dispatchedAt: new Date(dispatchedAt).toISOString() });
-    const run = await discoverRun({ deps, workflow: pre.workflow, ref: pre.ref, knownRunIds: pre.knownRunIds || [], policy });
+    const run = await discoverRun({ deps, workflow: pre.workflow, ref: pre.ref, knownRunIds, policy });
     if (run) updateRecord(root, id, { runId: run.databaseId, url: run.url, runSha: run.headSha });
     if (run && run.headSha !== pre.sha) out.warnings.push(`run ${run.databaseId} tests ${String(run.headSha).slice(0, 8)}, not the validated ${String(pre.sha).slice(0, 8)} (branch moved during dispatch)`);
     return { ...out, dispatched: true, ok: true, outcome: run ? 'DISPATCHED' : 'DISPATCHED_RUN_ID_PENDING', invocationId: id, runId: run?.databaseId ?? null, url: run?.url ?? null };

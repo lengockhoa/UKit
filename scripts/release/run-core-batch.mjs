@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import { runWithPolicy } from './flaky-policy.mjs';
-import { planBatches, parseFocus, readTiming, hashFiles, changedSinceLastTag, newTestFiles, recordPending, sizeReader, buildQueue, publishQueue, claimChunk, markChunkDone, laneMayClaim, splitSerial, serialChunks, markChunkEnded, runningChunks } from './core-plan.mjs';
+import { planBatches, parseFocus, readTiming, hashFiles, changedSinceLastTag, newTestFiles, recordPending, sizeReader, buildQueue, publishQueue, claimChunk, markChunkDone, laneMayClaim, splitSerial, serialChunks, markChunkEnded, runningChunks, undoneChunks } from './core-plan.mjs';
 
 // Runs batch <index> of <count> of the release core suite (everything `yarn test:release-core`
 // would run). The file list is computed at run time from vitest itself, so new tests are never
@@ -73,6 +73,20 @@ async function runFiles(batch, priority, label, recordLabel) {
   return result.ok || result.final.kind === 'pass';
 }
 
+// release:verify --suite: the whole suite already ran on GitHub for this commit. The lane checks that evidence instead of running
+// the files again; the first lane that finds it complete marks the queue done, any doubt fails the lane.
+async function laneFromSuite(index, count, dir, suiteDir) {
+  const { checkSuiteEvidence } = await import('./suite-evidence.mjs');
+  if (undoneChunks(dir)?.length === 0) { console.log(`[core-batch] lane ${index}/${count}: covered by the suite run an earlier lane checked`); process.exit(0); }
+  const files = [...new Set(listCoreFiles())];
+  const seen = checkSuiteEvidence({ root: process.cwd(), dir: suiteDir, files });
+  if (!seen.ok) { for (const p of seen.problems) console.error(`[core-batch] the suite run does not count: ${p}`); process.exit(1); }
+  const queue = publishQueue(dir, [{ files, priority: [] }]);
+  queue.forEach((_, i) => markChunkDone(dir, i));
+  console.log(`[core-batch] lane ${index}/${count}: ${files.length} core files passed in GitHub run ${seen.run} on this commit (${seen.passed} passed tests in the whole suite)`);
+  process.exit(0);
+}
+
 // Work-queue mode (UKIT_CORE_QUEUE_DIR set by the verifier): this phase is a lane that claims chunks from one shared
 // planned order until it is drained, so the suite balances over however many lanes the adaptive cap lets run.
 async function runLane(index, count, dir) {
@@ -122,6 +136,7 @@ async function main() {
     console.error('usage: run-core-batch.mjs <batch 1..N> <N>');
     process.exit(2);
   }
+  if (process.env.UKIT_CORE_QUEUE_DIR && process.env.UKIT_CORE_SUITE_DIR) await laneFromSuite(index, count, process.env.UKIT_CORE_QUEUE_DIR, process.env.UKIT_CORE_SUITE_DIR);
   if (process.env.UKIT_CORE_QUEUE_DIR) await runLane(index, count, process.env.UKIT_CORE_QUEUE_DIR);
   const files = listCoreFiles();
   if (files.length === 0) { console.error('[core-batch] no test files listed'); process.exit(1); }

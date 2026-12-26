@@ -527,8 +527,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       const st = missionId ? plan.readPlan(projectRoot, missionId) : null;
       // The guard reads the plan of `missionId`, so it reads the STOP of the same mission, also from a session that never spoke in it.
       const jm = missionId && plan.standingOwnerStop ? await load(projectRoot, 'journal.mjs') : null;
-      const stop = Boolean(missionId && (plan.missionOwnerStopFor(projectRoot, [sessionKey]) || (jm && plan.standingOwnerStop(jm.listPrompts(projectRoot, missionId)))));
-      const by = stop ? plan.standingStopOf?.(projectRoot, missionId) : null;
+      const by = missionId ? plan.standingStopOf?.(projectRoot, missionId, sessionKey) : null;
+      const stop = Boolean(by || missionId && (plan.missionOwnerStopFor(projectRoot, [sessionKey]) || (jm && plan.standingOwnerStop(jm.listPrompts(projectRoot, missionId)))));
       // No explicit --tag: npm's own resolved default is the channel; yarn/pnpm resolve theirs differently, so fail closed.
       const untagged = /\b(?:npm|yarn|pnpm)\b[^;&|]*\bpublish\b/.test(cmd) && !/(?:^|\s)--tag\b/.test(cmd);
       const configChannel = !untagged ? null : /\b(?:yarn|pnpm)\b/.test(cmd) ? false : await configuredPublishTag(projectRoot);

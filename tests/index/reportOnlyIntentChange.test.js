@@ -6,6 +6,10 @@ import { classifyTaskSemantics, declaredReadOnly } from '../../template_project/
 const CHANGE = [
   'run the tests and tell me what you changed to make them pass',
   'can you run the tests and fix what fails, then tell me?',
+  'run the tests and tell me what you did to get them green',
+  'run the tests and tell me which ones you repaired',
+  'run the unit and integration tests, tell me what fails and get them green',
+  'run the tests and tell me what fails, ok go ahead and repair it',
   'Run the tests and fix what fails.',
   'Run the tests and tell me what fails, then fix it',
   'Run the tests with --fix and report',
@@ -39,6 +43,7 @@ const CHANGE = [
 // The wider classifier files these as a status report, as it always has; the Stop gate needs both answers to be read-only, so the
 // second one still holds the named change.
 const NOT_DECLARED = [
+  'run the tests and report which failures you resolved',
   'run the tests before we merge, patch what fails and report',
   'run lint and report and format the code',
   'run the tests and report the result in docs/REPORT.md',

@@ -138,6 +138,22 @@ describe('dispatch policy', () => {
     expect(second.blockers.join(' ')).toMatch(/duplicate|already/);
     expect(env.dispatches()).toHaveLength(1);
   });
+  // The preflight runs between the first look at GitHub and the lock: a run made meanwhile is what these two cases are about.
+  const meanwhile = (run) => { const { git } = env.deps; env.deps.git = (a) => { if (a[0] === 'cat-file' && !env.cfg.runs.length) env.cfg.runs.push({ databaseId: 500, conclusion: '', headSha: 'b'.repeat(40), headBranch: 'feature/x', event: 'workflow_dispatch', createdAt: new Date().toISOString(), url: 'u', ...run }); return git(a); }; };
+  it('a run that started on the ref after the first look blocks dispatch', async () => {
+    meanwhile({ status: 'queued' });
+    const r = await runCheck({ root: env.tmp, args: A(['run', '--explicit']), deps: env.deps });
+    expect(r.outcome).toBe('BLOCKED');
+    expect(r.blockers.join()).toContain('run 500');
+    expect(env.dispatches()).toHaveLength(0);
+  });
+  it('a run that started and ended after the first look is not taken for the dispatched one', async () => {
+    meanwhile({ status: 'completed', conclusion: 'success' });
+    const { gh } = env.deps; let looks = 0;
+    env.deps.gh = (args) => { const r = gh(args); return env.dispatches().length && args[1] === 'list' && args[0] === 'run' && looks++ === 0 ? { ...r, stdout: JSON.stringify(env.cfg.runs) } : r; };
+    const r = await runCheck({ root: env.tmp, args: A(['run', '--explicit']), deps: env.deps });
+    expect(r).toMatchObject({ outcome: 'DISPATCHED', runId: 999 });
+  });
   it('TC08b: an in-flight remote run on the ref blocks dispatch', async () => {
     env.cfg.runs = [{ databaseId: 5, status: 'in_progress', headSha: 'b'.repeat(40), headBranch: 'feature/x', url: 'u' }];
     const r = await runCheck({ root: env.tmp, args: A(['--explicit']), deps: env.deps });

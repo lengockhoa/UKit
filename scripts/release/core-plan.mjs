@@ -201,7 +201,9 @@ export const serialChunks = (serial) => [...serial].sort().map((f) => ({ files: 
 export function markChunkEnded(dir, i) { writeFileSync(path.join(dir, `end-${i}`), ''); }
 export function runningChunks(dir) {
   const names = readdirSync(dir); const ended = new Set(names.filter((n) => n.startsWith('end-')).map((n) => n.slice(4)));
-  return names.filter((n) => n.startsWith('claim-') && !ended.has(n.slice(6))).map((n) => Number(n.slice(6)));
+  // A lane that was killed never says that its chunk ended: its process is gone, so nothing runs there any more.
+  const gone = (n) => { try { process.kill(Number(readFileSync(path.join(dir, n, 'pid'), 'utf8')), 0); return false; } catch (e) { return e.code === 'ESRCH'; } };
+  return names.filter((n) => n.startsWith('claim-') && !ended.has(n.slice(6)) && !gone(n)).map((n) => Number(n.slice(6)));
 }
 
 // First lane publishes the plan (hard link = atomic create-if-absent, readers never see a partial file); every other
@@ -237,7 +239,10 @@ export function undoneChunks(dir) {
 // Claims the lowest unclaimed chunk index (atomic mkdir), or null when the queue is drained.
 export function claimChunk(dir, total, from = 0) {
   for (let i = from; i < total; i += 1) {
-    try { mkdirSync(path.join(dir, `claim-${i}`)); return i; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    const claim = path.join(dir, `claim-${i}`);
+    try { mkdirSync(claim); } catch (e) { if (e.code !== 'EEXIST') throw e; continue; }
+    writeFileSync(path.join(claim, 'pid'), String(process.pid));
+    return i;
   }
   return null;
 }

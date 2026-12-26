@@ -24,6 +24,10 @@ const collectAll = process.argv.includes('--collect-all') || process.env.UKIT_VE
 // The result.json of an earlier run on the same bytes that did not finish: only what it leaves open runs.
 const resumeFile = process.argv.includes('--resume') ? process.argv[process.argv.indexOf('--resume') + 1] ?? '' : null;
 
+// --suite <dir>: the core lanes check a finished whole-suite run on GitHub for this commit instead of running the files here.
+// Without it every test runs on this machine (the thorough check).
+const suiteDir = process.argv.includes('--suite') ? path.resolve(process.argv[process.argv.indexOf('--suite') + 1] ?? '') : null;
+
 if (postPublish) {
   const localVersion = JSON.parse(readFileSync(path.join(rootDir, 'package.json'), 'utf8')).version;
   const registryVersion = await readRegistryVersion();
@@ -148,6 +152,7 @@ const earlier = resumeFile === null ? { phases: none(), reason: null } : (() => 
   return carriedPhases({ steps, previous, candidate, invocation, coreDone: (from) => undoneChunks(path.join(path.dirname(path.resolve(from ?? resumeFile)), 'core-queue'))?.length === 0 });
 })();
 if (resumeFile !== null) run.resumed = { from: path.resolve(resumeFile), carried: earlier.phases.filter(Boolean).map((p) => p.label), reason: earlier.reason };
+run.coreTests = suiteDir ? 'whole suite on GitHub' : 'this machine';
 const thaw = engageFreeze(rootDir, { candidate });
 process.on('exit', thaw);
 console.log(`[release:verify] Candidate ${candidate}; run evidence ${runDirectory}`);
@@ -204,9 +209,10 @@ async function executeStep(index, signal) {
     return true;
   }
   const logFile = path.join(runDirectory, `phase-${index}.log`);
-  const env = { ...step.env, ...(isCoreLane(step) ? { UKIT_CORE_QUEUE_DIR: coreQueueDir } : {}), UKIT_RELEASE_VERIFY: '1', UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${index}-progress.json`) };
+  const env = { ...step.env, ...(isCoreLane(step) ? { UKIT_CORE_QUEUE_DIR: coreQueueDir, ...(suiteDir ? { UKIT_CORE_SUITE_DIR: suiteDir } : {}) } : {}), UKIT_RELEASE_VERIFY: '1', UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${index}-progress.json`) };
   // Only this run's core lanes may see a queue dir: an inherited one (verifier nested inside an outer lane) must not leak.
   if (!isCoreLane(step)) delete env.UKIT_CORE_QUEUE_DIR;
+  if (!isCoreLane(step) || !suiteDir) delete env.UKIT_CORE_SUITE_DIR;
   const candidateBefore = candidateFingerprint(rootDir);
   const startedAt = new Date().toISOString();
   running.add(index); livePhase(); persistRun();

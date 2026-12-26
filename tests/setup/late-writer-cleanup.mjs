@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 // Hooks may leave a detached child that writes one last note into the test's temp project. A test that removes the project at that
 // moment fails with ENOTEMPTY although nothing is wrong. Only a removal written in a test file is tried again; the same error
@@ -7,7 +8,10 @@ import { syncBuiltinESMExports } from 'node:module';
 const TRIES = 40;
 const PAUSE_MS = 100;
 const RETRY = new Set(['ENOTEMPTY', 'EBUSY']);
-const calledFromTest = (stack) => /[\\/]tests[\\/]/.test(String(stack).split('\n')[2] ?? '');
+// A stack line names the file as a path or as a file URL, with either slash and, on Windows, either drive-letter case.
+const plain = (text) => { let t = String(text).replaceAll('\\', '/'); try { t = decodeURI(t); } catch { /* not a URL */ } return process.platform === 'win32' ? t.toLowerCase() : t; };
+const OWN_TESTS = plain(fileURLToPath(new URL('..', import.meta.url)));
+export const calledFromTest = (stack) => plain(String(stack).split('\n')[2] ?? '').includes(OWN_TESTS);
 
 if (!globalThis.__ukitLateWriterCleanup) {
   globalThis.__ukitLateWriterCleanup = true;
