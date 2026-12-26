@@ -7,11 +7,12 @@ import { spawnSync } from 'node:child_process';
 import { afterAll, describe, expect, it } from 'vitest';
 
 const NATIVE = path.resolve(import.meta.dirname, '../../../native');
-const P = 'crates/ukit-core/src/process.rs'; const I = 'crates/ukit-core/src/impact.rs';
+const P = 'crates/ukit-core/src/process.rs'; const C = 'crates/ukit-core/src/protocol.rs'; const I = 'crates/ukit-core/src/impact.rs';
 /** [file, function it stands in, system functions it calls, target, why std cannot do it]. One entry per `unsafe`. */
 const DECLARED = [
   [I, 'host_name', ['gethostname'], 'unix', 'std has no host name'],
   [I, 'pid_alive', ['kill'], 'unix', 'std cannot ask whether a foreign process exists'],
+  [C, 'processor_supported', ['IsProcessorFeaturePresent'], 'windows-arm64', 'std detects no processor feature when the build already assumes it'],
   [P, 'send', ['kill'], 'unix', 'std signals one child, never its process group'],
   [P, 'gone', ['kill'], 'unix', 'std cannot ask whether a process group is empty'],
   [P, 'watch_signals', ['signal'], 'unix', 'std installs no signal handler'],
@@ -41,6 +42,7 @@ function sources(root) {
 function inventory(files) {
   return Object.entries(files).flatMap(([file, text]) => {
     const bare = code(text); const lines = text.split('\n');
+    const named = bare.replace(/extern\s+\{[^}]*\}/g, (m) => m.replace(/[^\n]/g, ' ')); // a function that only declares a system one keeps its own name
     const foreign = new Set([...bare.matchAll(/extern\s+\{([^}]*)\}/g)].flatMap((m) => [...m[1].matchAll(/\bfn\s+(\w+)/g)].map((x) => x[1])));
     return [...bare.matchAll(/\bunsafe\b/g)].map(({ index }) => {
       const line = bare.slice(0, index).split('\n').length;
@@ -48,7 +50,7 @@ function inventory(files) {
       do { depth += { '{': 1, '}': -1 }[bare[end]] ?? 0; end += 1; } while (depth > 0 && end < bare.length);
       const called = new Set([...bare.slice(index, end).matchAll(/\b(\w+)\s*\(/g)].map((m) => m[1]).filter((f) => foreign.has(f)));
       const reason = [lines[line - 1], lines[line - 2] ?? ''].map((l) => /\/\/ SAFETY: (.{20,})/.exec(l)?.[1]).find(Boolean) ?? null;
-      return { file, line, fn: [...bare.slice(0, index).matchAll(/\bfn\s+(\w+)/g)].at(-1)?.[1] ?? null, calls: [...called].sort(), block: open, reason };
+      return { file, line, fn: [...named.slice(0, index).matchAll(/\bfn\s+(\w+)/g)].at(-1)?.[1] ?? null, calls: [...called].sort(), block: open, reason };
     });
   });
 }
@@ -102,5 +104,9 @@ describe('b50 c8: unsafe code in the native source', () => {
 
   it.skipIf(!targets.includes('x86_64-pc-windows-msvc'))('V5-16:126 the compiler finds exactly the unsafe blocks the list declares for Windows', () => {
     expect(compiled('x86_64-pc-windows-msvc')).toEqual(lines('windows'));
+  }, 300_000);
+
+  it.skipIf(!targets.includes('aarch64-pc-windows-msvc'))('V5-16:126 the same for Windows on ARM, which has one more', () => {
+    expect(compiled('aarch64-pc-windows-msvc')).toEqual([...lines('windows'), ...lines('windows-arm64')].sort());
   }, 300_000);
 });

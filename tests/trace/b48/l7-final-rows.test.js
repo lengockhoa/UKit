@@ -1,7 +1,8 @@
-// @test-size small
+// @test-size medium
 // The last rows of every V5 workstream, read from the records of the released version: the passed check of the exact commit, the
 // publication the guard allowed, the copy on npm, its installed users, and the ledger itself. No network.
 import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { checkRecord } from '../../../scripts/release/final-candidate.mjs';
 
@@ -9,6 +10,8 @@ const read = (f) => fs.readFileSync(`docs/release/evidence/${f}`, 'utf8'); const
 const d = json('v5-workstream-delivery.json'); const n = `v${d.version.replaceAll('.', '')}`;
 const c = json(`${n}-final-check.json`); const p = json(`${n}-provenance.json`); const g = json(`release-guard-records/publish-${d.version}.json`);
 const res = json(`${n}-verify-resources.json`); const platforms = json(`${n}-registry-platforms.json`); const pub = json(`${n}-uve-published.json`);
+/** A file as it was in the released commit: later work may replace it here. */
+const shipped = (f) => execFileSync('git', ['show', `${d.commit}:${f}`], { encoding: 'utf8', maxBuffer: 1e8 });
 const WS = Object.keys(d.workstreams);
 const ledger = (ws) => JSON.parse(fs.readFileSync(`docs/release/v5-trace/${ws}.json`, 'utf8')).requirements;
 /** Rows of a workstream that are neither proven nor ruled out; its own closing row is judged by exactly this list. */
@@ -41,7 +44,7 @@ describe('the final state of the released version', () => {
   it('V5-13:421 V5-13:426 V5-13:427 V5-16:426 the delivered artifact is the verified one, file by file, and closed only after review, publication and parity', () => {
     expect([p.packed.different, p.packed.notInTag, p.registry.fileCount]).toEqual([[], [], p.packed.files]); expect(p.packed.downloaded).toBe(p.packed.integrity);
     for (const ws of ['V5-13', 'V5-16']) { expect(d.workstreams[ws].different, ws).toEqual([]); expect(d.workstreams[ws].tests.executed.length, ws).toBeGreaterThan(50); }
-    const native = JSON.parse(fs.readFileSync('prebuilds/manifest.json', 'utf8')).targets; expect(pub.native.sha256).toBe(native[pub.native.target].sha256);
+    const native = JSON.parse(shipped('prebuilds/manifest.json')).targets; expect(pub.native.sha256).toBe(native[pub.native.target].sha256);
     expect(p.postPublish.join('\n')).toMatch(/integrity\s+= match/); expect(c.phases.map((x) => x.label).join('\n')).toMatch(/Core test suite \(lane 5\/5\)/);
   });
 

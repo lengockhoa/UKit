@@ -74,7 +74,7 @@ describe('b48 l5: another session continues from the recorded state', () => {
   it.skipIf(!prebuilt)('V5-13:176 V5-16:158 the native replacement: parity, the rewired caller and the retirement of superseded files', () => {
     handOver('Native replacement and its callers', [
       ['that native and JavaScript stripping agree', suite('native/nativeStrip', 'native/nativeAdoptionParity'), [CORE], /12 passed/],
-      ['that the index build calls the native backend', suite('native/w141NativeCaller', 'native/nativeHash'), [CORE.replace('index-core', 'native')], /11 passed/],
+      ['that the index build calls the native backend', suite('native/w141NativeCaller', 'native/nativeHash'), [CORE.replace('index-core', 'native')], /12 passed/],
       ['that superseded managed files are retired', suite('core/w34ManagedRetirement', 'core/w61ManagedPruneRecovery'), ['src/core/runInstallPipeline.js'], /Tests\s+\d+ passed/],
     ], { change: [CORE, 'export function stripCommentsStringAware(content) {', 'export function stripCommentsStringAware(content) { return content;'], after: { shows: /failed/, fails: true } });
   }, 400_000);
@@ -100,9 +100,9 @@ describe('b48 l5: another session continues from the recorded state', () => {
   it.skipIf(!prebuilt)('V5-13:219 V5-16:219 the cleanup, the native tests, their harness and the batch scheduling', () => {
     handOver('Cleanup and native test runs', [
       ['that cleanup removes only unmodified managed files', suite('core/pruneHashGate', 'core/skillTombstones'), ['src/core/runInstallPipeline.js'], /16 passed/],
-      ['that the native tests give the same result twice', `${suite('native/nativeHash')} && ${suite('native/nativeHash')}`, [CORE], /8 passed/],
+      ['that the native tests give the same result twice', `${suite('native/nativeHash')} && ${suite('native/nativeHash')}`, [CORE], /9 passed/],
       ['the bench harness', suite('native/w141NativeBench'), ['scripts/native/bench-strip.mjs'], /5 passed/],
-      ['the same tests through the batch runner', 'node .claude/ukit/index/test-batches.mjs run -- tests/core/pruneHashGate.test.js tests/native/nativeHash.test.js', ['.claude/ukit/index/test-batches.mjs'], /passed 12 · failed 0 · error 0/],
+      ['the same tests through the batch runner', 'node .claude/ukit/index/test-batches.mjs run -- tests/core/pruneHashGate.test.js tests/native/nativeHash.test.js', ['.claude/ukit/index/test-batches.mjs'], /passed 13 · failed 0 · error 0/],
     ], { change: ['src/core/runInstallPipeline.js', "keptModified: [] };\n  if (installMetaData?.tool !== 'ukit') {", "keptModified: [] };\n  if (installMetaData?.tool === 'ukit') {"], after: { shows: /\d+ failed/, fails: true } });
   }, 400_000);
 });

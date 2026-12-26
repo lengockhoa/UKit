@@ -45,7 +45,7 @@ describe('V5-16 native slice', () => {
     expect(Object.keys(JSON.parse(git('show', `${s.matrix.baseline.commit}:prebuilds/manifest.json`)).targets).sort()).toEqual(NATIVE_TARGETS.map((t) => t.key).sort());
     // the state written down is the one the builds without the settings still show: only the Linux programs are the same from two folders
     expect(reproducible(builds.builds, 'without').same.every((t) => /linux/.test(t))).toBe(true); expect(reproducible(builds.builds, 'without').different.every((t) => /apple|windows/.test(t))).toBe(true);
-    expect(git('log', '-1', '--format=%H', '--', s.matrix.expectationWrittenIn)).toBe(s.changes.find((c) => c.requirements.includes('V5-16:163')).commit);
+    expect(git('log', '--diff-filter=A', '--format=%H', '--', s.matrix.expectationWrittenIn)).toBe(s.changes.find((c) => c.requirements.includes('V5-16:163')).commit);
   });
 
   it('V5-16:163 the committed source gives the same bytes from two folders for all eight targets', () => {
@@ -58,7 +58,9 @@ describe('V5-16 native slice', () => {
   });
 
   it('V5-16:174 each linker setting is needed for its target and the change holds nothing else', () => {
-    const lines = text('native/.cargo/config.toml').split('\n').filter((l) => l.trim() && !l.startsWith('#')); expect(lines.filter((l) => l.startsWith('['))).toHaveLength(2);
+    const lines = text('native/.cargo/config.toml').split('\n').filter((l) => l.trim() && !l.startsWith('#')); const sections = lines.filter((l) => l.startsWith('[')); expect(sections).toHaveLength(3);
+    // the third came later and is no linker setting: the processor instructions one target is built with
+    expect(lines.slice(lines.indexOf(sections[2]))).toEqual(['[target.aarch64-pc-windows-msvc]', 'rustflags = ["-C", "target-feature=+sha2"]']);
     expect(lines.join('\n').match(/link-arg=[^"]+/g)).toEqual(['link-arg=-Wl,-S', 'link-arg=/Brepro', 'link-arg=/DEBUG:NONE']);
     const without = reproducible(builds.builds, 'without'); expect(without.different.sort()).toEqual(NATIVE_TARGETS.map((t) => t.triple).filter((t) => /apple|windows/.test(t)).sort());
     // either Windows setting alone still leaves different bytes

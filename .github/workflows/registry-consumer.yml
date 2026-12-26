@@ -9,6 +9,8 @@
 #            is on GitHub but not on npm yet: the tag is packed once, and every platform updates to and first installs that file)
 #            gh workflow run registry-consumer.yml --ref <branch> -f mode=bench       (measurements of the verification engine that
 #            need another machine: a first start, large projects, several projects at once, a restarted system)
+#            gh workflow run registry-consumer.yml --ref <branch> -f mode=native-records   (after new native programs: installs of this
+#            branch's package on six platforms and the comparison with JavaScript; .github/ci/native-records.mjs merges the result)
 #            gh workflow run registry-consumer.yml --ref <branch> -f mode=publish -f package=<tag> -f sum=<sha256> [-f dry=true]
 #            (publishes a released tag; the release script calls it after both release gates passed on the release machine)
 name: registry-consumer
@@ -21,9 +23,9 @@ on:
         required: false
         default: ''
       mode:
-        description: 'registry = the published package; candidate = the package of this branch; packed = the package of a tag; bench = measurements'
+        description: 'registry = the published package; candidate = the package of this branch; packed = the package of a tag; bench = measurements; native-records = the records that name the native programs'
         type: choice
-        options: [registry, candidate, packed, bench, publish]
+        options: [registry, candidate, packed, bench, native-records, publish]
         default: registry
       package:
         description: 'mode packed: the tag whose package is tested; mode publish: the tag that is published'
@@ -243,6 +245,112 @@ jobs:
           path: |
             platform-${{ matrix.os }}.json
             platform-tests-${{ matrix.os }}.json
+          if-no-files-found: warn
+
+  native-pack:
+    if: inputs.mode == 'native-records'
+    name: pack this branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.1'
+
+      - name: Pack
+        run: mkdir out && npm pack --ignore-scripts --pack-destination out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-package
+          path: out/
+
+  native-cells:
+    if: inputs.mode == 'native-records'
+    needs: native-pack
+    name: native cells ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        if: matrix.os == 'macos-latest'
+        with:
+          node-version: '20.18.3'
+      - if: matrix.os == 'macos-latest'
+        run: echo "NODE20=$(which node)" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        if: matrix.os == 'macos-latest'
+        with:
+          node-version: '24.24.0'
+      - if: matrix.os == 'macos-latest'
+        run: echo "NODE24=$(which node)" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.1'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-package
+          path: packed
+
+      - name: Install the package on this platform
+        run: node .github/ci/native-records.mjs cells "$(ls packed/*.tgz)" cells-${{ matrix.os }}.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-cells-${{ matrix.os }}
+          path: cells-${{ matrix.os }}.json
+          if-no-files-found: warn
+
+  native-measure:
+    if: inputs.mode == 'native-records'
+    needs: native-pack
+    name: native measurements
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.1'
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-package
+          path: packed
+
+      - name: Compare with JavaScript
+        run: node .github/ci/native-records.mjs measure "$(ls packed/*.tgz)" out
+
+      - name: Measure the native impact operation
+        if: always()
+        env:
+          UKIT_B33_RECORD: ${{ github.workspace }}/out/b33-measured.json
+        run: mkdir -p out && yarn vitest run tests/trace/b33/m-measured-rows-a.test.js || test -s out/b33-measured.json
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-measurements
+          path: out/
           if-no-files-found: warn
 
   # Nothing before the measurement may start or install anything of this repository.

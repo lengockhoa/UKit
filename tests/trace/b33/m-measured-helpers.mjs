@@ -251,7 +251,11 @@ export const measuredDrive = () => {
   if (!drivePromise) drivePromise = runMeasuredDrive().catch((e) => { drivePromise = null; throw e; });
   return drivePromise;
 };
-export const measuredComparisonContent = async () => (await measuredDrive()).content;
+export const measuredComparisonContent = async () => {
+  const { content } = await measuredDrive();
+  if (process.env.UKIT_B33_RECORD) fs.writeFileSync(process.env.UKIT_B33_RECORD, JSON.stringify(content)); // .github/ci/native-records.mjs copies it into the evidence
+  return content;
+};
 
 async function runMeasuredDrive() {
   if (!HOST_BINARY) throw new Error('no host native binary — the measured fast path is not drivable on this host');
