@@ -242,6 +242,8 @@ function targetsOfText(text, depth) {
       if (cIndex >= 0 && args[cIndex + 1] !== undefined) out.push(...shellMutationTargets(args[cIndex + 1], depth + 1));
     } else if (cmd === 'eval' && depth < 2) {
       out.push(...shellMutationTargets(args.join(' '), depth + 1));
+    } else if (cmd === 'trap' && depth < 2) {
+      out.push(...shellMutationTargets(args.find((a) => a !== '--') ?? '', depth + 1));
     }
   }
   return out;
@@ -257,6 +259,8 @@ function editTargets(input) {
 }
 
 const LEAVES_UNSEEN = /\b(?:env|sudo|doas|unshare|nsenter|systemd-run)\b(?:(?!(?<!\s-[ugU])\s(?:make|git|tar|cmake|ninja|go|npm|pnpm|yarn)\s)[\s\S])*\s(?:-\w*[CD]|--chdir|--cwd|--working-directory)|(?:^|\s)chroot\b|\s-execdir\b|(?:^|\s)CDPATH=/;
+// `~/x` and `$HOME/x` name a known folder, unless the command sets HOME itself.
+const underHome = (to, text) => (/^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/.test(to ?? '') && !/\bHOME=/.test(text) ? path.join(os.homedir(), to.replace(/^[^/]+/, '')) : null);
 const SAME_DIR = new Set(['.', './', '$PWD', '${PWD}', '$(pwd)']);
 /**
  * Directories a command may work in: its cwd plus every place a `cd`/`pushd` can lead to from there. Null when one of them
@@ -274,7 +278,7 @@ function dirsOfText(text, cwd, projectRoot, depth) {
   for (const raw of segments) {
     if (LEAVES_UNSEEN.test(raw.join(' '))) return null;
     const [cmd, ...args] = commandWords(raw);
-    const inner = SHELLS.has(path.basename(cmd ?? '')) && args.includes('-c') ? args[args.indexOf('-c') + 1] : cmd === 'eval' ? args.join(' ') : '';
+    const inner = SHELLS.has(path.basename(cmd ?? '')) && args.includes('-c') ? args[args.indexOf('-c') + 1] : cmd === 'eval' ? args.join(' ') : cmd === 'trap' ? args.find((a) => a !== '--') : '';
     if (inner && depth < 2) {
       const all = [...dirs].map((d) => workingDirs(inner, d, projectRoot, depth + 1));
       if (all.includes(null)) return null;
@@ -285,6 +289,8 @@ function dirsOfText(text, cwd, projectRoot, depth) {
     const [to, more] = args.filter((x) => x !== '--');
     if (more === undefined && SAME_DIR.has(to)) continue;
     if (more === undefined && projectRoot && to === '$(git rev-parse --show-toplevel)') { dirs.add(projectRoot); continue; }
+    const home = more === undefined && !repeats ? underHome(to, text) : null;
+    if (home && !/[$`*?[\]{}!]/.test(home)) { dirs.add(home); continue; }
     if (repeats || !to || more !== undefined || /^[-+~]|^[A-Za-z]:(?!\/)|[$`*?[\]{}!\\]/.test(to)) return null;
     for (const d of [...dirs]) dirs.add(to.startsWith('/') || d.startsWith('/') ? path.posix.resolve(d, to) : path.resolve(d, to));
     if (dirs.size > 64) return null;
@@ -300,6 +306,8 @@ function anyNamedDir(segments) {
   for (const raw of segments) {
     const [cmd, ...args] = commandWords(raw);
     const to = args.find((x) => !isFlag(x));
+    const home = /^(?:cd|chdir|pushd)$/.test(cmd ?? '') ? underHome(to, '') : null;
+    if (home) dirs.add(home);
     if (!/^(?:cd|chdir|pushd)$/.test(cmd ?? '') || !to || /[$`*?[\]{}!\\~]/.test(to)) continue;
     for (const d of [...dirs]) if (dirs.size < 64) dirs.add(path.posix.resolve(d, to));
     // Past the limit the plain reading (each step after the one before) and the folder under `/` are still kept.

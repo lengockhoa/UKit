@@ -159,6 +159,9 @@ describe('a write is judged by the folder it stands in, not by one entered later
     'f(){ echo 1 > hosts; }; cd /etc; f', 'repeat 2 { echo 1 > hosts; cd /etc }', "echo 'a; cd /' > b/x; cd /tmp; cd /etc; tee hosts", 'cd /etc; cd -; echo 1 > hosts', "echo 1 > a; sh -c 'cd /etc; echo 1 > hosts'",
     `${Array.from({ length: 70 }, (_, i) => `echo 1 > f${i}`).join('; ')}; echo 1 > /etc/hosts`,
   ])('refused: %s', (c) => { expect(guard(c)).toBe('FG-SYSTEM-PATH'); });
+  it.each(['cd ~/.ssh && rm known_hosts', 'cd ~ && rm .ssh/known_hosts', 'cd $HOME/.ssh; echo 1 > config', 'for i in 1; do cd ~/.ssh; rm config; done'])('a folder under the home folder is known: %s', (c) => { expect(guard(c)).toBe('FG-CRED-STORE'); });
+  it.each(['trap "rm HEAD" EXIT; cd .git', "trap -- 'cd .git; rm HEAD' EXIT"])('what a trap runs is judged: %s', (c) => { expect(guard(c)).toBe('FG-GIT-INTERNAL'); });
+  it.each(['cd ~/work && rm etc/notes.txt', 'trap \'rm -rf "$tmp"\' EXIT; cd src && echo 1 > a.js', 'trap - EXIT; rm a.js', 'cd ~ && ls'])('an ordinary write stays allowed: %s', (c) => { expect(guard(c)).toBeNull(); });
   it('a long command that changes folder often is judged with few disk reads', () => {
     const c = Array.from({ length: 20 }, (_, i) => `cd sub${i}\n${Array.from({ length: 30 }, (_, j) => `echo 1 > f${i}_${j}`).join('\n')}`).join('\n');
     const real = vi.spyOn(fs.realpathSync, 'native'); const read = vi.spyOn(fs, 'readFileSync');

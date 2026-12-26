@@ -198,25 +198,84 @@ const BAN_ON_ALL = /^(?:please\s+)?(?:do not|don['’]?t|never|must not|đừng|
 // "không chạy", "không làm gì cả" also say how things are: they ban all work only as a sentence of their own that ends in "nữa".
 const NO_WORK = /^(?:không|khong)\s+(?:được\s+|duoc\s+)?(?:làm|lam|sửa|sua|đụng|thay đổi|thay doi|tiếp tục|tiep tuc|chỉnh|chinh|viết|viet)(?:\s+(?:vào|vao|thêm|them))?(?:\s+(?:gì|gi))?\s+(?:nữa|nua)(?:\s+(?:cả|ca|hết|het|nhé|nhe|nha))*$/u;
 const RESUMES = /^(?:(?:please|ok|okay|now|hãy|giờ|bây giờ|em|just|only|chỉ)[\s,]+)*(?:continue|resume|go ahead|tiếp tục|tiep tuc|làm tiếp|lam tiep|(?:now|giờ|gio|bây giờ|just|only|chỉ)(?![\p{L}]))(?![\p{L}])/u;
+// Beside a ban, an order lifts a STOP only when it names work. Any sign of waiting, asking, approval, a report or another day in that
+// clause keeps the STOP ("run it past me", "tiếp tục giữ nguyên", "continue on Monday"). The list is wide on purpose: a STOP kept by
+// mistake costs one more message, a STOP lifted by mistake is work the owner forbade. A clause that names a file is work, except when
+// it waits for a word of the owner.
+const HOLD_WORDS = new RegExp(`(?<![\\w./-])(?:${[
+  'hold(?:ing)?', 'wait(?:ing)?', 'paus(?:e|ed|ing)', 'freez(?:e|ing)', 'frozen', 'stand(?:ing)?', 'stay(?:ing)?', 'sit(?:ting)?', 'rest(?:ing)?', 'stopped', 'idle', 'quiet', 'nothing', 'as is', 'as you are', 'watching', 'monitoring', 'observing',
+  'me', 'us', 'i', 'my', 'our', 'we', 'boss', 'lead', 'owner', 'manager', 'by the team', 'with the team', 'the team (?:first|before)', 'qa', 'legal', 'approv\\w*', 'sign\\w* off', 'permission', 'confirm\\w*', 'ask', 'first', 'before', 'until', 'unless', 'word', 'whether', 'or not',
+  'later', 'tomorrow', 'tonight', 'someday', 'next (?:week|month|sprint|time|year|release|version|\\w+day)', '(?:on |this )?(?:mon|tues|wednes|thurs|fri|satur|sun)day', 'after (?:lunch|dinner|work|the (?:meeting|break|holidays?|weekend|demo|release|freeze)|that|this)', 'in the (?:morning|afternoon|evening)', '(?:some ?|an)other (?:day|time)',
+  'cho (?:anh|chi|toi|minh|sep|khach|duyet|em|den|toi khi|da)', 'doi (?:anh|chi|toi|minh|sep|khach|duyet|den|da)', 'giu', 'tam', 'ngung', 'nghi', 'dung', 'de (?:do|yen|nguyen|mai|sau|hom|luc|tinh|anh|chi|toi)', 'im', 'theo doi', 'tinh hinh', 'bao (?:anh|chi|toi|minh|cao|lai)', 'hoi', 'xin', 'phep', 'duyet', 'dong y', 'y kien', 'sep', 'khach', 'quyet', 'chot',
+  'voi (?:anh|chi|toi|minh)', '(?:anh|chi|toi|minh) (?:da|xem|ve|bao|noi|gat|duyet|quyet|biet|tinh|sua|lam)', 'truoc', 'phai', 'mai', 'hom khac', 'luc khac', 'khi khac', 'tuan sau', 'thang sau', 'thu (?:hai|ba|tu|nam|sau|bay)', 'chu nhat', 'sau (?:nhe|nha|di|da|cung)', 'sau', 'tinh', 'hay khong', 'hay chua', 'hay thoi', 'thoi', 'vao do', 'xong',
+].join('|')})(?![\\w/-])`);
+const FOR_OWNER = /(?:\s+(?:giup|cho|ho)(?: (?:anh|chi|em|toi|minh))?|\s+for me|\s+de (?:anh|chi|toi) (?:xem|check|test|dung)|\s+(?:nhe|nha|di(?: em)?|voi|a|please|now|luon|ngay|truoc|first))+$/;
+const RESUMES_PLAINLY = /^(?:(?:ok|okay|em|hay|gio|bay gio|please|cu)[\s,]+)*(?:tiep tuc|lam|sua|chay|continue|resume|go on)(?: (?:tiep|cho xong|lam|sua|cho het task|cong viec|working|working on it|the work))?$/;
+const AFTER_A_WORD = /\b(?:when|once|after|until|unless|if|as soon as|khi|neu|cho|doi)\b.*(?:\bsign\w* (?:it |this |that )?off\b|\bapprov\w*|\bi (?:\w+ )?(?:confirm|agree|say|said|decide|ok|okay|am back|come back|return|tell)\b|\bmy (?:ok|okay|go|go-ahead|review|approval|call|decision|word)\b|\b(?:anh|chi|toi|minh|sep) (?:\S+ )?(?:duyet|dong y|bao|noi|gat|quyet|chot|ve|ok|cho phep|xac nhan)\b|\bduoc duyet\b)/;
+const AT_A_TIME = /\b(?:at \d+(?::\d+)? ?(?:am|pm|h|o'?clock)?|at (?:noon|midnight)|in (?:an?|\w+) (?:hours?|minutes?|days?|weeks?|months?)|on the \d+(?:st|nd|rd|th)|when (?:ready|free|possible)|only (?:if|when|after|with)|pending|(?:at|over|on|during) the weekend|following (?:the|my|our|his|her|their)|(?:at (?:the )?)?end of (?:the )?(?:day|week|month|year)|in the new year|if .* (?:is|are) (?:green|ready|ok|done)|(?:vao |luc |vao luc )\d+ ?(?:gio|h|phut)|(?:vao )?(?:cuoi|dau|giua) (?:tuan|thang|nam|ngay)|(?:vao )?ngay (?:\d+|mai|kia|mot)|khi (?:nao|ranh|tien|san sang|on))\b/;
+const NAMES_FILE = /(?:^|[\s`(])[\w@./-]*\w\.[a-z]{1,5}(?![\w])/;
+// The thing a developer works on. Beside a ban an order that names none of these ("run it by Anna", "continue at 3pm") keeps the STOP.
+const WORK_OBJECT = new RegExp(`(?:[\`"][^\`"]+[\`"]|(?<![\\w-])(?:${[
+  '\\w+-\\w+(?:-\\w+)*', 'pages?', 'bugs?', 'tests?', 'testing', 'buttons?', 'forms?', 'login', 'logout', 'signup', 'sign-in', 'checkout', 'headers?', 'footers?', 'crash(?:es)?', 'errors?', 'issues?', 'fail(?:ures?|ing)', 'defects?', 'regressions?', 'leaks?', 'typos?', 'endpoints?', 'apis?', 'modes?', 'modules?', 'functions?', 'methods?', 'class(?:es)?', 'components?', 'columns?', 'menus?', 'navbar', 'sidebar', 'modals?', 'dialogs?', 'tables?', 'fields?', 'inputs?', 'filters?', 'search', 'quer(?:y|ies)', 'schemas?', 'migrations?', 'database', 'db', 'routes?', 'router', 'styles?', 'css', 'html', 'ui', 'code(?:base)?', 'diff', 'build', 'lint(?:er)?', 'types?', 'scripts?', 'configs?', 'settings?', 'features?', 'helpers?', 'parsers?', 'screens?', 'layouts?', 'lists?', 'charts?', 'dashboards?', 'reports? (?:page|screen|module)', 'exports?', 'imports?', 'uploads?', 'downloads?', 'hooks?', 'cli', 'commands?', 'flags?', 'docs', 'documentation', 'readme', 'changelog', 'comments?', 'logs?', 'logging', 'cache', 'auth\\w*', 'validation', 'tooltips?', 'icons?', 'images?', 'links?', 'files?', 'folders?', 'dependenc(?:y|ies)', 'packages?', 'server', 'client (?:code|app)', 'app', 'workflows?', 'pipelines?', 'refactor(?:ing)?', 'tasks?', 'todos?', 'steps?', 'work', 'everything else', 'the rest',
+  'trang', 'loi', 'nut', 'ham', 'chuc nang', 'tinh nang', 'man hinh', 'giao dien', 'cot', 'bang', 'truong', 'mau', 'danh sach', 'tim kiem', 'bo loc', 'dang (?:nhap|ky|xuat)', 'noi dung', 'nguoi dung', 'khach hang', 'tinh (?:tien|tong)', 'gio hang', 'thanh toan', 'don hang', 'san pham', 'tai lieu', 'thu muc', 'cau hinh', 'co so du lieu', 'du lieu', 'bieu do', 'anh dai dien', 'hinh', 'doan', 'phan', 'viec (?:nay|do|con lai)', 'may viec', 'cac viec', 'kiem thu', 'phan con lai', 'bao mat', 'hieu nang',
+].join('|')})(?![\\w-]))`);
+const namesWork = (c) => NAMES_FILE.test(c) || WORK_OBJECT.test(c);
+// A clause that takes the order back: "make a note and leave it", "thêm ghi chú rồi để yên".
+const LEAVES_IT = /^(?:hay |cu |please |just )*(?:leave (?:it|this|that|them|everything|things)(?: (?:alone|there|here|be|as is|for now))*|de (?:yen|do|nguyen)(?: (?:do|vay|nhe|nha|da|di))*)$/;
+// "after Anna agrees", "khi anh rảnh": the order waits for something. "when clicking save", "khi đăng nhập" tells where a fault shows.
+const WAITS_FOR = /\b(?:after|once|when|whenever|until|unless|if|as soon as) (?!\w+ing\b|(?:the |an? )?(?:users?|page|form|app|button|server|list|file|input|field|screen|table|name|value|it|text)\b)\S|\b(?:khi|sau khi|neu|chung nao|den luc) (?!(?:dang (?:nhap|xuat|ky)|bam|nhan|mo|luu|gui|tai|chay|xoa|them|sua|click|nhap|chon|cuon|tim|thanh toan|dat hang|reload|refresh|submit|build|test|dong|bat|tat)\b)\S/;
+// "review the file with Anna", "kiểm tra code với Lan": work done together with somebody waits for that person.
+const WITH_SOMEBODY = /^(?:\S+ )?(?:review|check|discuss|go over|test|verify|xem|kiem tra|duyet|trao doi|ban)\b.* (?:with|by|past|voi) (?:chi |anh |ban |em )?(\S+)$/;
+// A later clause that asks somebody: "nhưng hỏi chị Lan trước", "but let me see it first".
+const ASKS_SOMEBODY = /^(?:please |just |hay |phai |nho |cu )*(?:ask|check with|confirm with|talk to|ping|let me|let us|hoi|xin|trao doi voi|xac nhan voi|cho (?:anh|chi|toi|minh|sep) (?:xem|duyet|check))\b/;
+const WAITS_LAST = /^(?:(?:but|nhung|and|va|please|just|cu|hay|em|oh|a)[\s,]+)*(?:(?:wait|hold)(?: (?:for|until|till|on|off|a |up\b|there|please|first|now).*)?|not (?:yet|now|today)|khoan(?: .*)?|(?:doi|cho) (?:anh|chi|toi|minh|em|sep|khach|da|den|chut|ti|mot|duyet|y kien)\b.*|(?:tam )?(?:dung|ngung) (?:lai|da)\b.*)$/;
+function saysHold(clause) {
+  const c = foldText(clause).replace(FOR_OWNER, '').trim();
+  if (AT_A_TIME.test(foldText(clause))) return true; // before "ngay" (now) is cut off: folded, it is also "ngày" (day)
+  if (AFTER_A_WORD.test(c) || WAITS_FOR.test(c)) return true;
+  const who = WITH_SOMEBODY.exec(c)?.[1];
+  if (who && !namesWork(who)) return true;
+  if (!RESUMES_PLAINLY.test(c) && !namesWork(c)) return true;
+  return !NAMES_FILE.test(c) && !RESUMES_PLAINLY.test(c) && HOLD_WORDS.test(c.replace(/"[^"]*"|`[^`]*`/g, 'x').replace(FEATURE_NAME, ' '));
+}
+// "the wait time", "a pause button", "nút tạm dừng": the word is part of a name.
+const FEATURE_NAME = /\b(?:hold|wait|pause|freeze|stop|approval|confirm|update me) (?:time|button|flag|dialog|page|screen|modal|logic|list|form|feature|state|loop|step)s?\b|\b(?:nut|trang|man hinh|hop thoai|chuc nang|form|menu) (?:tam dung|dung|duyet|xac nhan|doi|cho|hoi)\b|\bnguoi dung\b|\bnoi dung\b|\bsu dung\b|\bung dung\b|\bkhach hang\b|\btinh (?:nang|tien|tong|toan)\b|\bben phai\b|\bkhuyen mai\b|\bcau hoi\b|\bcho dung\b|\blead (?:scoring|form|list|page)\b|\b(?:my|our) (?=(?:\w+ )?(?:app|code|login|pages?|site|tests?|repo|project|api|build)\b)|\bphien dung\b/g;
+const WAITS = /^(?:please\s+|hãy\s+)?(?:wait|hold|not yet|đợi|chờ|khoan|tạm dừng|để đó)(?![\p{L}])/u;
+const STOPS = /^(?:please\s+|hãy\s+)?(?:stop|dừng|ngưng|ngừng|nghỉ)(?:\s+(?:all|everything|here|there|now|work|hết|lại|đây|đã|luôn|nhé|cả))*$/u;
+// "Continue to hold.", "Tiếp tục đợi anh nhé.": a whole message that only asks to go on waiting. Closed list: "tiếp tục cho anh" resumes.
+const HOLDS_ON = /^(?:(?:please|just|ok|okay|hãy|cứ|em|vẫn)[\s,]+)*(?:(?:continue|keep(?: on)?|stay|remain|tiếp tục|cứ|vẫn)\s+)(?:to\s+)?(?:hold(?:ing)?|wait(?:ing)?|on hold|pausing|paused|stand(?:ing)? by|giữ nguyên|đợi|chờ|tạm dừng|dừng|nghỉ)(?:\s+(?:on|off|for|me|my|approval|there|here|please|now|anh|chị|tôi|mình|em|đó|đã|nhé|nha|lại|thêm|vậy|như|cũ|về|duyệt))*$/u;
 const sentencesOf = (text) => String(text ?? '').normalize('NFC').toLowerCase().replace(/```[\s\S]*?```/g, ' ').split(/(?<=[.!?;])\s+|\n+/);
 const banOf = (part) => part.replace(/^\s*(?:[-*+•>#]+|\d+[.)])\s+/, '').trim().replace(/[.!?;\s]+$/, '').split(ORDER_CLAUSE).some((c, i) => i % 2 === 0 && (BAN_ON_ALL.test(c.trim()) || (i === 0 && !/^\s*[-*+•>\d]/.test(part) && NO_WORK.test(c.trim()))));
 export const bansAllWork = (text) => sentencesOf(text).some(banOf);
+/** "Khong publish.", "Chưa publish." as a sentence of its own holds shipping back. */
+export const bansShipping = (text) => sentencesOf(text).some((x) => SHIP_BAN.test(x.trim().replace(/[.!\s]+$/, '')));
+/** "Continue to hold.", "Tiếp tục đợi anh nhé.": the whole message only asks to go on waiting. */
+export const asksToHold = (text) => { const list = sentencesOf(text).map((x) => x.trim()).filter(Boolean); return list.length > 0 && list.every((x) => HOLDS_ON.test(x.replace(/[.!\s]+$/, ''))); };
 export function carriesOrder(text) {
   const parts = sentencesOf(text);
   const frozen = parts.some(banOf);
+  // "Fix the login page. But wait for me.", "Sửa trang login. Khoan đã.": the last word is to wait.
+  if (parts.slice(1).some((p) => WAITS_LAST.test(foldText(p).trim().replace(/[.!\s]+$/, '')))) return false;
   return parts.some((part) => {
     if (frozen && !banOf(part) && !RESUMES.test(part.replace(/^\s*(?:[-*+•>#]+|\d+[.)])\s+/, '').trim())) return false;
     const s = part.replace(/^\s*(?:[-*+•>#]+|\d+[.)])\s+/, '').trim();
     if (NOT_NOW.test(s) || (s.endsWith('?') && !/^(?:please |ok,? )?(?:can|could|would) you\b/.test(s))) return false;
     const pieces = s.replace(/[.!?;\s]+$/, '').split(ORDER_CLAUSE); // clause, joint, clause, ...
+    if (pieces.some((p, k) => k % 2 === 0 && (STOPS.test(p.trim()) || LEAVES_IT.test(foldText(p).trim()) || (k > 0 && ASKS_SOMEBODY.test(foldText(p).trim()))))) return false; // "change of plan, stop everything"
+    const works = (clause, i) => {
+      if (!ORDER_AT_START.test(clause) || saysHold(clause)) return false;
+      const joint = (pieces[i + 1] ?? '').replace(/^[\s,;:]+/, '').trim(); const next = (pieces[i + 2] ?? '').trim();
+      if (/^(?:or|hoặc|hoac)$/u.test(joint) && /^(?:not|không|khong)(?![\p{L}])/u.test(next)) return false;
+      return !(WAITS.test(next) && (/^(?:but|nhưng|nhung)$/u.test(joint) || (clause.split(/\s+/).length <= 2 && !NAMES_FILE.test(foldText(clause)))));
+    };
     let banned = false; let turned = false; let shipping = false;
     for (let i = 0; i < pieces.length; i += 2) {
       const clause = pieces[i].trim();
       if (/but|instead|nhưng|nhung|thay vào/u.test(pieces[i - 1] ?? '')) turned = true;
-      if (ORDER_AT_START.test(clause) && (!banned || turned) && !mayBeNoun(clause)) return true;
-      if (banned && /^(?:just|only|please|hãy|chỉ)\s/u.test(clause) && ORDER_AT_START.test(clause.replace(/^(?:just|only|chỉ)\s+(?:cần\s+)?/u, '')) && !mayBeNoun(clause.replace(/^(?:just|only|please|hãy|chỉ)\s+(?:cần\s+)?/u, ''))) return true;
+      if (works(clause, i) && (!banned || turned) && !mayBeNoun(clause)) return true;
+      if (banned && /^(?:just|only|please|hãy|chỉ)\s/u.test(clause) && works(clause.replace(/^(?:just|only|chỉ)\s+(?:cần\s+)?/u, ''), i) && !mayBeNoun(clause.replace(/^(?:just|only|please|hãy|chỉ)\s+(?:cần\s+)?/u, ''))) return true;
       // "Do not publish, fix the split bug": nobody bans repairing beside shipping, unless the list goes on with "or".
-      if (banned && shipping && WORK_ORDER.test(clause) && ORDER_AT_START.test(clause) && !mayBeNoun(clause) && !pieces.some((p, k) => k % 2 && k > i && /\bor\b|hoặc|hoac/u.test(p))) return true;
+      if (banned && shipping && WORK_ORDER.test(clause) && works(clause, i) && !mayBeNoun(clause) && !pieces.some((p, k) => k % 2 && k > i && /\bor\b|hoặc|hoac/u.test(p))) return true;
       if (isProhibition(clause, foldIntent(clause))) { banned = true; turned = false; shipping = SHIP_BAN.test(clause); }
     }
     return false;
