@@ -87,7 +87,7 @@ describe('Goal 22 on the installed package', () => {
   }, 240_000);
 
   it('G22:208 G22:210 a full run with a failing and a skipped case reports its real duration, every count, its inventory and the time of its phases', () => {
-    const dir = project(base, 'full', { ...suiteFiles({ ok: { cases: 3 }, bad: { cases: 2, fail: 1 } }), 'tests/s/skipped.test.js': "import { it, expect } from 'vitest';\nit('runs', () => { expect(1).toBe(1); });\nit.skip('left out', () => {});\n" }, prefix); linkDeps(dir); commitAll(dir);
+    const dir = project(base, 'full', { ...suiteFiles({ ok: { cases: 3 }, bad: { cases: 2, fail: 1 } }), 'tests/s/skipped.test.js': "import { it, expect } from 'vitest';\nit('runs', () => { expect(1).toBe(1); });\nit.skip('left out', () => {});\n" }, prefix); linkDeps(dir); commitAll(dir); // 2026-12-26: the skipped case is data of the fixture
     const t0 = Date.now(); const r = batches(dir, ['run', '--json'], env); const wall = Date.now() - t0; const j = r.json;
     expect([r.code, j.verdict], r.err.slice(-400)).toEqual([1, 'FAIL']);
     const text = JSON.stringify(j); expect(text).toContain('bad.test.js');

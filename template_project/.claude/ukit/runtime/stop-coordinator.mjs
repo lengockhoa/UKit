@@ -3201,6 +3201,12 @@ async function newestPassingVerification(projectRoot, sid = null) {
   return null;
 }
 
+/** What the message after a continuation has to hold; the same text the completion gate uses. */
+async function closingMessage() {
+  const text = (await loadLedgerReceiptModule())?.CLOSING_MESSAGE;
+  return text ? ` ${text}` : '';
+}
+
 async function missionGateEmit(projectRoot, type, payload) {
   try { await (await import('./rescue/rollover.mjs')).emitRescueEvent(projectRoot, type, payload); } catch { /* observability is best-effort */ }
 }
@@ -3319,7 +3325,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     const planOut = hasPlan ? await evaluatePlanGate({ merged, projectRoot, missionId: mid, store, now }) : null;
     // The reply to a continuation is what the owner reads last, so it carries the language bound to the mission.
     const lang = (await import('./mission/language.mjs')).bindDelivery({ projectRoot, missionId: mid, config }).delivery === 'vi' ? ` ${VI_REPLY}` : '';
-    if (planOut) return planOut.decision === 'block' ? { ...planOut, reason: `${planOut.reason}${lang}` } : planOut;
+    if (planOut) return planOut.decision === 'block' ? { ...planOut, reason: `${planOut.reason}${await closingMessage()}${lang}` } : planOut;
     if (!Object.values(g.state.reqs).some(live)) return merged;
 
 
@@ -3392,7 +3398,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     return {
       ...merged,
       decision: 'block',
-      reason: `UKit mission continuity: ${missing.length} requirement(s) (${missing.slice(0, 3).join(', ')}) lack verified acceptance evidence. Next: ${named}${items.length > 3 ? ` (+${items.length - 3} more)` : ''}. Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.${lang}`,
+      reason: `UKit mission continuity: ${missing.length} requirement(s) (${missing.slice(0, 3).join(', ')}) lack verified acceptance evidence. Next: ${named}${items.length > 3 ? ` (+${items.length - 3} more)` : ''}. Continue the mission, or state BLOCKED with the reason; todo-completed or planned work is not verification.${await closingMessage()}${lang}`,
       policyOwner: 'mission-gate',
       policies: [...(merged.policies || []), 'mission-gate'],
     };

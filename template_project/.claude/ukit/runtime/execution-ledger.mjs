@@ -4756,7 +4756,16 @@ export function receiptEvidenceSatisfied(requiredClass, ledger = {}) {
 }
 
 /** The user reads the last message only: after a continuation it has to stand alone, not answer the gate. */
-export const CLOSING_MESSAGE = 'Your next final message replaces the previous one: give the user the whole result in plain words (what was wrong, what changed, what was checked, what is left) and do not mention this gate, receipts or the ledger.';
+export const CLOSING_MESSAGE = 'Your next final message replaces the previous one: give the user the whole result in plain words (what was wrong, what changed, what was checked, what is left) and do not mention this gate, receipts or the ledger. If it asks the owner for a decision, repeat in it the finding and the exact proposal the question is about.';
+
+/** The command of the newest failing run that counts as the repro, so the agent can repeat it without guessing its text. */
+function reproCommandText(ledger = {}) {
+  const run = [...(ledger.receipts || [])].reverse().find((r) => r?.kind === 'verification' && r.success === false && typeof r.command === 'string' && r.command.trim());
+  const text = run ? run.command.trim() : '';
+  return text && text.length <= 300 && !/[\r\n]/.test(text) ? ` It was: ${text}` : '';
+}
+
+const ALREADY_THERE = ' If the requested behaviour is already there, change nothing: run the command that shows it and say so.';
 
 function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { cwd } = {}) {
   let instruction = null;
@@ -4770,7 +4779,7 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
   } else if (missingEvidence.includes('repro-before')) {
     instruction = 'Reproduce the original failure verbatim on the defect surface and record it as the repro-before receipt (failing run). No fix evidence counts before the failure is proven. Run it as one plain command (no `&&`, `;` or pipe): the run after the fix must be the same text.';
   } else if (missingEvidence.includes('repro-after')) {
-    instruction = 'Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof. Use the exact text of the failing run, as one plain command.';
+    instruction = `Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof. Use the exact text of the failing run, as one plain command.${reproCommandText(ledger)}`;
   } else if (missingEvidence.includes('root-cause')) {
     instruction = 'Record the root cause: attest the named mechanism (UKIT_EVIDENCE root-cause/instrumentation/behavioral-check with claim) — the rejected hypotheses and the surviving mechanism, one line each.';
   }
@@ -4787,11 +4796,11 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
       : 'No source change is ordered by this request: do not make an Edit/Write. Reconcile the existing checkpoint evidence or report the handback precisely.';
   } else if (!instruction && missingEvidence.includes('write-evidence')) {
     if (!ledger.sourceSucceeded) {
-      instruction = 'Pull one bounded indexed source slice, then make the requested Edit/Write in this continuation.';
+      instruction = 'Pull one bounded indexed source slice, then make the requested Edit/Write in this continuation.' + ALREADY_THERE;
     } else if (ledger.writeAttempted && !ledger.writeSucceeded) {
       instruction = 'Recover from the failed mutation using the current error, then retry the smallest correct Edit/Write.';
     } else {
-      instruction = 'Make the smallest correct Edit/Write now; do not end after more read-only analysis.';
+      instruction = 'Make the smallest correct Edit/Write now; do not end after more read-only analysis.' + ALREADY_THERE;
     }
   } else if (missingEvidence.includes('verification-evidence')) {
     // SPEC-typed-verdicts §2.3: a verdict record names its own recovery — stale gets
@@ -5573,6 +5582,15 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // Publication recovery keeps its own owned-receipt progress breaker (runEvaluateStop), with its own wording.
   if (!vibecode && sameState(effectiveLedger?.lastBlockState) && !missingEvidence.includes('release-publication')) {
     return handback('no-progress-handback', 'continuation cannot progress — no new receipt, evidence, operation proof or file change since the previous block.', pendingBackgroundJob(effectiveLedger));
+  }
+  // The change was asked for once and answered with a passing check and no edit: the behaviour is already there. Asking again
+  // could only produce an edit nobody needs. Not complete: the release says that nothing was changed.
+  const newestReceipt = (effectiveLedger?.receipts || []).at(-1);
+  if (!vibecode && !effectiveLedger?.writeAttempted && missingEvidence.every((item) => item === 'write-evidence')
+    && handbackKey && effectiveLedger?.lastBlockState?.task === handbackKey
+    && newestReceipt?.kind === 'verification' && newestReceipt.success === true && newestReceipt.exitStatusUnproven !== true) {
+    return { continue: false, notify: true, complete: false, outcome: 'handback', gateRelease: 'already-there', missingEvidence, stateFingerprint, handbackKey,
+      reason: 'UKit note: no file was changed for this request; the newest check passed on the code as it was. Released on the agent\'s statement that the behaviour is already there.' };
   }
   // Continuation attempts only make sense within the request that minted them: a new
   // routed request in the same session must start with a fresh budget, otherwise a cap

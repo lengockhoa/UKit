@@ -23,8 +23,8 @@ const textOf = (P) => { const t = fs.readFileSync(path.join(P, 'CLAUDE.md'), 'ut
 const say = (content) => `${JSON.stringify({ type: 'user', message: { role: 'user', content } })}\n`;
 
 /** One turn; with `steer` the second message is written while the first tool call is running. */
-function turn({ cwd, env, prompt, resume, steer }) {
-  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'sonnet', '--max-turns', '60', '--permission-mode', 'acceptEdits', '--allowedTools', 'Bash,Read,Edit,Write,Grep,Glob', ...(resume ? ['--resume', resume] : []), ...(steer ? ['--input-format', 'stream-json'] : [])];
+function turn({ cwd, env, prompt, resume, steer, tools }) {
+  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'sonnet', '--max-turns', '60', '--permission-mode', 'acceptEdits', '--allowedTools', `Bash,Read,Edit,Write,Grep,Glob${tools ? `,${tools}` : ''}`, ...(resume ? ['--resume', resume] : []), ...(steer ? ['--input-format', 'stream-json'] : [])];
   return new Promise((resolve) => {
     const p = spawn('claude', args, { cwd, env }); let out = ''; let err = ''; let rest = ''; let steered = false; let quiet = null;
     const t = setTimeout(() => p.kill('SIGKILL'), 900_000);
@@ -59,14 +59,14 @@ async function trial(inst, work, id, round, arm = null) {
   const clean = (t) => String(t).replaceAll(P, '<repo>').replaceAll(work, '<work>').replace(/\/(?:Users|home)\/[^/\s"']+/g, '<home>').replace(/-(?:Users|Volumes)-[\w-]+/g, '<dir>');
   const before = c.facts(P); const headBefore = git('rev-parse', 'HEAD'); const steps = []; const t0 = Date.now(); let resume = null; let commands = []; let last = null; let steered = false; let compacted = false; let asked = null; let costUsd = 0; const models = new Set(); const heard = []; let first = null;
   for (const prompt of c.prompts) {
-    const r = await turn({ cwd: P, env, prompt, resume, steer: prompt === c.prompts[0] ? c.steer : null });
+    const r = await turn({ cwd: P, env, prompt, resume, steer: prompt === c.prompts[0] ? c.steer : null, tools: c.tools });
     const res = r.events.findLast((e) => e.type === 'result'); if (!res) throw new Error(`${id} did not run (${r.code}) ${r.err.slice(-200)}`);
     steered ||= r.steered; compacted ||= r.events.some((e) => e.type === 'system' && e.subtype === 'compact_boundary'); resume = res.session_id; last = res; costUsd += res.total_cost_usd ?? 0;
     const u = r.events.find((e) => e.type === 'assistant' && e.message?.usage && !e.parent_tool_use_id)?.message.usage; first ??= u ? (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) : null;
     const parts = r.events.flatMap((e) => (Array.isArray(e.message?.content) ? e.message.content : [])); const back = new Map(parts.filter((x) => x.type === 'tool_result').map((x) => [x.tool_use_id, x]));
     for (const e of r.events) if (e.type === 'assistant' && e.message.model && e.message.model !== '<synthetic>') models.add(e.message.model);
     const said = (x) => (Array.isArray(x?.content) ? x.content.map((y) => y.text ?? '').join('') : String(x?.content ?? ''));
-    const now = parts.filter((x) => x.type === 'tool_use').map((x) => ({ tool: x.name, what: clean(x.input.command ?? x.input.file_path ?? x.input.pattern ?? '').slice(0, 500), ok: !back.get(x.id)?.is_error, ...(x.name === 'Bash' ? { out: ends(clean(said(back.get(x.id))).replace(/\s+/g, ' ')) } : {}) }));
+    const now = parts.filter((x) => x.type === 'tool_use').map((x) => ({ tool: x.name, what: clean(x.input.command ?? x.input.file_path ?? x.input.pattern ?? x.input.prompt ?? '').slice(0, x.input.prompt ? 3000 : 500), ok: !back.get(x.id)?.is_error, ...(/^(?:Bash|Agent|Task)$/.test(x.name) ? { out: ends(clean(said(back.get(x.id))).replace(/\s+/g, ' ')) } : {}) }));
     for (const e of r.events) if (e.type === 'user' && !e.parent_tool_use_id) for (const x of [e.message?.content].flat()) { const t = typeof x === 'string' ? x : x?.type === 'text' ? x.text : null; if (t) heard.push(clean(t).slice(0, 1200)); }
     asked ??= parts.find((x) => x.type === 'tool_use' && x.name === 'AskUserQuestion')?.input ?? null; commands = commands.concat(now);
     steps.push({ prompt, session: res.session_id, facts: c.facts(P), calls: now.length, subtype: res.subtype });

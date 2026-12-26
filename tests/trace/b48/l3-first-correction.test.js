@@ -18,7 +18,7 @@ beforeAll(() => {
   I.say('A', 'Add a function neg(a) to src/a.js that returns -a.'); X.beforeDispatch = events(I);
   const call = { tool_name: 'Agent', tool_use_id: 'w1', tool_input: { description: 'add neg', subagent_type: 'feature-implementer', prompt: '[ukit-task T-1] Add neg(a) to src/a.js' } };
   X.pre = I.event('A', 'PreToolUse', call); X.afterDispatch = events(I); I.event('A', 'PostToolUse', { ...call, tool_response: { content: [{ type: 'text', text: 'done' }] } });
-  I.say('B', 'Add a function sub(a, b) to src/b.js that returns the difference.');
+  I.say('B', 'Two things please. 1) Add a function sub(a, b) to src/b.js that returns the difference. 2) Add a function dbl(a) to src/b.js that returns a * 2.');
   for (const [s, f, line] of [['A', 'src/a.js', 'exports.neg = (a) => -a;\n'], ['B', 'src/b.js', 'exports.sub = (a, b) => a - b;\n']]) I.edit(s, f, 'exports.', `${line}exports.`);
   for (const s of ['A', 'B']) I.bash(s, 'npm test');
   const stop = (s) => I.event(s, 'Stop', { stop_hook_active: false }).out; X.stopB = stop('B'); X.stopA = stop('A'); X.status = I.ukit('status').out;
