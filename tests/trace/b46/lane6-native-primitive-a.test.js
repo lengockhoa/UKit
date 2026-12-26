@@ -137,11 +137,11 @@ if (!registering) {} else {
       must(b.e2e.mismatches === 0, 'the representative workflow produces identical index/query outcomes');
       // lower time or resource cost, measured
       const fasterOps = Object.values(b.ops).filter((op) => op.speedup > 1);
-      must(fasterOps.length >= 1, `at least one isolated op measurably faster for the native candidate (${fasterOps.map((o) => `${o.op} ${o.speedup}x`).join(', ')})`);
+      must(fasterOps.length >= 1, `at least one isolated op measurably faster for the native candidate (rounds: ${JSON.stringify(b.opRounds)})`);
       must(Number.isFinite(b.e2e.phases['build-index'].speedup) && b.e2e.phases['build-index'].jsMedianMs > 0, `the full-feature workflow phase was measured too (${b.e2e.phases['build-index'].jsMedianMs} vs ${b.e2e.phases['build-index'].nativeMedianMs})`);
       must(Number.isFinite(l.nativePath.memory.peakRssBytes) && l.nativePath.memory.peakRssBytes > 0, `the native candidate resource cost is recorded (${Math.round(l.nativePath.memory.peakRssBytes / 1048576)} MB peak RSS)`);
       must(l.nativePath.result.files === 9 && b.parity.nativeExactCorrect === 9, 'the faster path still returns exactly the required labeled outcomes');
-      persistRowEvidence('V5-16:214', { equivalence: { parityIdentical: b.parity.identical, opMismatches: Object.fromEntries(Object.entries(b.ops).map(([k, v]) => [k, v.mismatches])), e2eMismatches: b.e2e.mismatches }, lowerCost: { fasterOps: fasterOps.map((o) => ({ op: o.op, speedup: o.speedup, jsMedianMs: o.jsMedianMs, nativeMedianMs: o.nativeMedianMs })), e2eBuildIndexSpeedup: b.e2e.phases['build-index'].speedup, nativePeakRssBytes: l.nativePath.memory.peakRssBytes }, candidate: b.repoBin });
+      persistRowEvidence('V5-16:214', { equivalence: { parityIdentical: b.parity.identical, opMismatches: Object.fromEntries(Object.entries(b.ops).map(([k, v]) => [k, v.mismatches])), e2eMismatches: b.e2e.mismatches }, lowerCost: { fasterOps: fasterOps.map((o) => ({ op: o.op, speedup: o.speedup, jsMedianMs: o.jsMedianMs, nativeMedianMs: o.nativeMedianMs })), opRounds: b.opRounds, e2eBuildIndexSpeedup: b.e2e.phases['build-index'].speedup, nativePeakRssBytes: l.nativePath.memory.peakRssBytes }, candidate: b.repoBin });
       const art = readArtifact('V5-16:214');
       must(art.lowerCost.fasterOps.length >= 1 && art.equivalence.parityIdentical === true, 'artifact records equivalence + the measured lower cost');
     });
