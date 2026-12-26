@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:de56ea99a187eb2dae6a0c1286af4e840ae124d7a2e5bf88c24fa0b9b6ce012f';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:1b46b9fa74c440a4f0b9638f13f2a810fb48fcbe230f6da3a699088d60eeed32';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -434,8 +434,56 @@ const CONDITIONAL_BRANCH = /(?:^|\n|\.\s+)[ \t]*(?:\d+[.)]\s*)?(?:neu\s+(?:phat 
 const GOAL_LABEL = /\b(?:muc tieu|goal|purpose|objective)\s*:/g;
 const DISPOSABLE_SETUP = /\b(?:tao|create)\s+(?:mot\s+)?(?:project|du an)\s+(?:thu nghiem|test|disposable|doc lap)\b(?:\s+(?:doc lap|independent))?/g;
 const noVerbList = () => new RegExp(`\\bno\\s+(?:${ORDER_VERBS})\\b(?:\\s*,\\s*(?:${ORDER_VERBS})\\b)*`, 'g');
-export function neutralizeNonOrders(text) {
+// A comma ends a ban only when an order of its own follows: "do not touch the old files, fix the login bug". A list of
+// bans ("do not edit code, add files, or commit") reads the same up to the comma, so the ban wins unless the ban names
+// only a part, is not about changing anything, or the order opens with "just"/"chỉ". Publishing never opens an order here.
+const BAN_OPENS = /\b(?:do\s+not|don['’]?t|must\s+not|never|shall\s+not|khong|chua)\s+/;
+const OWN_ORDER = /^(?:(?:please|now|then|vui long|xin|ma)\s+)*((?:(?:chi|just|only|instead|hay)\s+(?:can\s+)?)?)(fix|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|optimi[sz]e|improve|sua|viet|them|tao|xoa|doi|cap nhat|toi uu|bo sung|chinh|cai|lam)\s+(\S.*)$/;
+const CHANGE_OR_SHIP = /\b(?:fix|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|touch|install|sua|viet|them|tao|xoa|doi|cap nhat|bo sung|chinh|cai|(?<!su )dung(?!\s+lai)|cham|commit|push|publish|release|deploy|merge|tag|restart)\b/;
+const ITEM_LEAD = /^(?:run|execute|chay|stop|dung|commit|push|publish|release|deploy|redeploy|merge|tag|restart|install|touch|fix|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|sua|viet|them|tao|xoa|doi|cap nhat|bo sung|chinh|cai|lam|trien khai|phat hanh)\b/;
+const NAMES_A_PART = /\b(?:old|else|other|others|existing|generated|unrelated|that|those|these|this|rest|remaining|cu|khac|do|nay|con lai|rac|san co|hien tai|hien co|khong lien quan)\b|[\w-]\.[a-z]\w*\b|\w\/\w/;
+const ONLY_GENERIC = /^(?:(?:any|the|new|more|all|bat ky|source|code|files?|commands?|tests?|docs?|branch(?:es)?|config|dependenc(?:y|ies)|packages?|ma nguon|lenh|thu vien|tai lieu|gi|nao|ca|them|moi)\s*)*$/;
+const NAMES_ONE_THING = /\b(?:the|an?|this|that|my|our|its|loi|bug|moi|nay|do|giup|nhanh|toc do|hieu nang)\b|[\w-]\.[a-z]\w*\b|\w\/\w/;
+const unclosed = (text) => text.lastIndexOf('(') > text.lastIndexOf(')');
+const WRITES_THE_ANSWER = /^(?:(?:a|an|the|me|up|short|brief|quick|your|my|cho (?:toi|minh|anh|em)|ra|mot|ban)\s+)*(?:summary|report|list|answer|reply|explanation|review|analysis|plan|proposal|findings|recommendations?|comparison|bao cao|tom tat|danh sach|cau tra loi|giai thich|phan tich|ke hoach|de xuat|nhan xet)\b|^(?:me|us|down)\b|\bin (?:your|the) (?:reply|answer|response|message)\b|\btrong (?:cau )?tra loi\b/;
+/** `onlyExplicit`: the prompt already bans every write, so only "just …" / "chỉ …" opens an order. */
+function endBansAtOwnOrders(source, onlyExplicit = false) {
+  return source.replace(/[^.;\n]+(?:\.(?=\w)[^.;\n]+)*/g, (sentence) => {
+    const ban = BAN_OPENS.exec(sentence);
+    if (!ban || !sentence.includes(',', ban.index)) return sentence;
+    const parts = sentence.slice(ban.index).split(',');
+    if (parts.length > 50) return sentence;
+    const banned = parts[0].slice(ban[0].length);
+    const notNeeded = /^(?:can|phai|need(?:ed)?)\b/.test(banned);
+    const changes = !notNeeded && CHANGE_OR_SHIP.test(banned);
+    const part = NAMES_A_PART.test(banned);
+    // A denied permission lists what is denied, and a comma at the end of the line says the list goes on.
+    const denies = /\b(?:cap phep|cho phep|duoc phep|allow\w*|authori[sz]e\w*|permit\w*)\b/.test(banned) || !parts.at(-1).trim();
+    let listed = false;
+    for (let i = 1; i < parts.length; i += 1) {
+      const item = parts[i].trim();
+      const order = OWN_ORDER.exec(item);
+      const own = order && !/\b(?:gi ca|bat ky|any|anything)\b/.test(order[3]) && !WRITES_THE_ANSWER.test(order[3]) && (() => {
+        if (/^(?:chi|just|only|instead)\b/.test(order[1])) return true;
+        if (listed || denies || unclosed(parts.slice(0, i).join(','))) return false; // (examples, in parentheses)
+        const rest = parts.slice(i).join(',');
+        const list = parts.slice(i + 1).map((next) => next.trim()).filter((next) => ITEM_LEAD.test(next));
+        if (/\b(?:or|nor|hoac)\b|\S\s+hay\s/.test(rest) || (ONLY_GENERIC.test(order[3]) && !notNeeded)) return false;
+        if (parts.slice(i + 1).some((next) => /^\s*(?:(?:and|then|also|roi|va|git|npm|gh|force|auto)[\s-]+)*(?:commit|push|publish|release|deploy|merge|tag|day len|phat hanh|trien khai)\b(?!.*\b(?:luon|giup)\b)/.test(next))) return false;
+        if (onlyExplicit || /^(?:delete|remove|xoa)$/.test(order[2]) || (order[2] !== 'fix' && /^(?:it|them|no|chung)\b/.test(order[3]))) return false;
+        if (!changes) return true;
+        if (part && !list.length) return true;
+        return (part || !list.length) && NAMES_ONE_THING.test(order[3]);
+      })();
+      if (own) return `${sentence.slice(0, ban.index)}${parts.slice(0, i).join(',')}; ${[`${order[2]} ${order[3]}`, ...parts.slice(i + 1)].join(',')}`;
+      if (ITEM_LEAD.test(item)) listed = true;
+    }
+    return sentence;
+  });
+}
+export function neutralizeNonOrders(text, onlyExplicit = false) {
   let source = publicationScope(text).text.replace(/```[\s\S]*?```/g, ' ').replace(/^[ \t]*>.*$/gm, ' ');
+  source = endBansAtOwnOrders(source, onlyExplicit);
   if (VERIFICATION_GOAL.test(source)) source = source.replace(GOAL_LABEL, ' ').replace(CONDITIONAL_BRANCH, '\n').replace(DISPOSABLE_SETUP, ' ');
   // A labeled goal/acceptance span enumerates desired end states, so it is an order only when one of its own
   // sentence fragments is imperative ("goal: ship it, then update the docs" orders; "goal: clean install and
@@ -513,10 +561,11 @@ const ANSWER_ONLY = /\b(?:answer|reply)\s+only\b(?=\s*(?:[.,:;!?\n—-]|and\s+(?
 const CHANGE_NOTHING = /\b(?:change|edit|modify)\s+nothing\b(?=\s*(?:[.,:;!?\n—-]|$))/g;
 // "Change no file." bans every write, so whatever else the prompt asks for is reading, unless it also orders a change.
 const NO_WRITE_AT_ALL = /\b(?:(?:do not|don't|dont|never)\s+(?:change|edit|modify|touch)\s+(?:any\s+(?:files?|code)|anything)|(?:change|edit|modify|touch)\s+(?:nothing|no\s+(?:files?|code))|khong\s+(?:thay doi|sua|chinh sua)\s+(?:file|code|gi)(?:\s+(?:nao|gi|ca|het))?)\b(?=\s*(?:[.,:;!?\n—-]\s*(?!(?:except|unless|until|other than|before|but|tru|cho den)\b)|$))/;
-function asksForAnswerOnly(plain) {
+function asksForAnswerOnly(prompt) {
+  const plain = endBansAtOwnOrders(prompt, true);
   if (!ANSWER_ONLY.test(plain) && !NO_WRITE_AT_ALL.test(plain)) return false;
   const rest = plain.replace(CHANGE_NOTHING, ' ').replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ').replace(new RegExp(ANSWER_ONLY.source, 'g'), ' ; ');
-  const clauses = neutralizeNonOrders(rest).split(/\s*(?:[;:\n,!?—]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b|\broi\b|\bbut\b|\bnhung\b)\s*/);
+  const clauses = neutralizeNonOrders(rest, true).split(/\s*(?:[;:\n,!?—]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b|\broi\b|\bbut\b|\bnhung\b(?!\s+gi\b))\s*/);
   return !hasExplicitOrder(clauses) && !ordersChangeAcrossClauses(clauses)
     && !clauses.some((clause) => CHANGE_LEAD.test(clause) || ADDITIVE_ORDER_LEAD.test(clause) || GIT_ORDER_LEAD.test(clause));
 }
@@ -530,7 +579,7 @@ const STUDY = new RegExp(String.raw`${POLITE}(?:compare|research|study|look into
 const TELL = new RegExp(String.raw`${POLITE}(?:tell me|let me know|show me|report|recommend|explain|summari[sz]e|list|cho (?:(?:toi|minh|anh|em)\s+)?biet|bao (?:lai|cao)|noi (?:lai|cho|ro)|de xuat|khuyen nghi|giai thich|liet ke|tom tat)\b`);
 const NAMES_A_CHANGE = /\bafter\b|\bsau khi\b|--fix\b|--write\b|--update\b|\s-u\b|\b(?:fix|repair|implement|add|update|edit|write|create|remove|delete|rename|replace|change|refactor|rewrite|make|build|install|deploy|commit|push|publish|release|ship|merge|migrate|clean|patch|correct|resolve|handle|address|format|upgrade|downgrade|revert|restore|apply|set|turn|enable|disable|improve|optimi[sz]e|convert|move|bump|generate|save|use|do|sua|them|bo sung|xoa|doi|tao|viet|lam|cap nhat|don|ghi|luu|cai|go|chinh|dung|ap dung|trien khai|xu ly|khac phuc|giai quyet|nang|ha|day|phat hanh)\b/;
 // Words that hang further work on a report ("tell me once it is patched", "báo lại xong xử lý luôn"), and a report written to a file.
-const MORE_WORK = /\b(?:(?:you|ban|em)(?:(?:'|’| i| )?ve)?(?: (?:have|had|just|already|then|also|actually|vua|moi|da vua|da moi))* (?:changed|fixed|modified|edited|did|done|made|(?:had to|were able to|managed to|ended up) (?:chang|fix|modify|edit|do|mak|resolv|repair|correct|patch|updat|add|remov|replac|rewrit|clean|delet|disabl)\w*|resolved|repaired|corrected|patched|updated|added|removed|replaced|rewrote|cleaned|deleted|disabled|turned off|got (?:\w+ ){1,3}(?:green|passing|to pass|working)|da (?:sua|lam|xoa|them|doi|tat|bo|viet)|sua)|got (?:resolved|fixed|repaired|patched|corrected|changed)|da (?:sua|fix|lam|xoa|them|doi|tat|bo|viet) (?:(?:duoc )?(?:nhung |cai )?gi)|after\w*|once|until|before|while|unless|as well|by \w+ing|sau (?:khi|do)|truoc khi|cho den|trong khi|dong thoi|xong|luon|xu ly|khac phuc|kem (?:theo )?(?:sua|fix|va|cap nhat|them|xoa|viet))\b|\b(?:in|into|to|as|vao|trong|ra|thanh)\s+(?:(?:a|an|the|mot|new)\s+)*(?:\S*\.(?:md|txt|json|html|csv|pdf|docx?)\b|(?:\w+\s+)?(?:file|doc|docs|document|changelog|readme|wiki|issue|ticket|slack)\b)/;
+const MORE_WORK = /\b(?:(?:you|ban|em)(?:(?:'|’| i| )?ve)?(?: (?:have|had|just|now|finally|since|already|then|also|actually|vua|moi|da vua|da moi))* (?:changed|fixed|modified|edited|did|done|made|(?:had to|needed to|were able to|managed to|ended up) (?:chang|fix|modify|edit|do|mak|resolv|repair|correct|patch|updat|add|remov|replac|rewrit|clean|delet|disabl|get (?:\w+ ){0,3}(?:green|passing|to pass|working))\w*|resolved|repaired|corrected|patched|updated|added|removed|replaced|rewrote|cleaned|deleted|disabled|turned off|(?<!\bhow many (?:\w+ ){0,2}(?:you|ban|em) )got (?:\w+ ){0,3}(?:green|passing|to pass|working)|da (?:sua|lam|xoa|them|doi|tat|bo|viet)|sua)|got (?:resolved|fixed|repaired|patched|corrected|changed)|(?<=\b(?:bao (?:lai|cao)|noi (?:lai|ro)|liet ke|biet)(?: cho (?:toi|minh|anh|em))? )da (?:sua|fix|lam|xoa|them|doi|tat|bo|viet) (?:(?:duoc )?(?:nhung |cac |cai )?gi)|(?:nhung|cac) (?:gi|loi|bug|test|file|cho|phan)(?: (?:da|vua|moi|duoc))+ (?:sua|fix|lam|xoa|them|doi|tat|bo|viet)(?=\s*(?:$|[.;,!?\n]|\b(?:nhe|nha)\b))|(?:thi|cung) (?:phai )?(?:sua|fix)|(?<!\bda )sua (?:lai|giup|di)|after\w*|once|until|before|while|unless|as well|by \w+ing|sau (?:khi|do)|truoc khi|cho den|trong khi|dong thoi|xong|luon|xu ly|khac phuc|kem (?:theo )?(?:sua|fix|va|cap nhat|them|xoa|viet))\b|\b(?:in|into|to|as|vao|trong|ra|thanh)\s+(?:(?:a|an|the|mot|new)\s+)*(?:\S*\.(?:md|txt|json|html|csv|pdf|docx?)\b|(?:\w+\s+)?(?:file|doc|docs|document|changelog|readme|wiki|issue|ticket|slack)\b)/;
 const CONTINUES = /^(?:(?:non-[a-z]+|the|its|their|other)(?:\s+[a-z-]+){0,3}|(?:what|which|whether|how|why|where|vi sao|tai sao|cai nao|cach nao)\b(?:\s+[\w./-]+){0,8}|(?:many )?(?:thanks|thank you|thx|cam on)(?: (?:you|a lot|so much|in advance|ban|nhe|nhieu))?|please|nhe|nha|ok(?:ay)?|(?:co )?duoc(?: (?:khong|chua|chu))?|(?:make )?no (?:changes?|edits?|fix(?:es)?)(?: (?:please|needed|yet))?|nothing else|that(?: i|')s (?:all|it)|(?:just|only) that|(?:(?:unit|integration|e2e|smoke|full|whole|bo|toan bo) )?(?:tests?|suite|lint(?:er)?|typecheck|coverage|e2e|eslint|vitest|jest|tsc)(?: only)?|(?:unit|integration|e2e|smoke)(?: only)?|(?:pass(?:ed|es)?|fail(?:ed|ures?|s)?|skip(?:ped|s)?)(?: (?:counts?|tests?|numbers?))?|(?:(?:node|python|ruby|java|go|php|version) )?v?\d[\d.x]*)$/;
 // "Compare React and Vue": the word after a study clause is the second thing studied, unless it is an order of its own. More than
 // one word only when written as a name ("Redux Toolkit"), since "and wire caching" looks the same otherwise.
@@ -541,9 +590,10 @@ const OWNERS_NEXT_STEP = /\b(?:before|truoc khi)\s+(?:i|we|toi|minh|anh|chung to
 const ASKING_KHONG = /\s+khong(?=\s*(?:[.,;:!?\n]|$|\b(?:roi|va|thi|nhe|nha)\b))/g;
 /** `written` is the prompt in its own capitals, for a caller that already lower-cased the text. */
 function asksOnlyToReport(promptText, written = promptText) {
-  const plain = String(promptText ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').trim();
+  written = pluralWord(written);
+  const plain = endBansAtOwnOrders(publicationScope(written).text).trim();
   if (plain.length > 600) return null;
-  const clauses = neutralizeNonOrders(plain.toLowerCase().replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ').replace(OWNERS_NEXT_STEP, ' ').replace(ASKING_KHONG, '')).split(/\s*(?:[;,!?\n()]|\s[-–/]\s|:\s|\.(?:\s+|$)|[—&]|\b(?:and|then|but|plus|also|so(?=\s+(?:that|we|i|you|it|they)\b)|va|roi|nhung)\b)\s*/).map((c) => c.trim()).filter(Boolean);
+  const clauses = neutralizeNonOrders(plain.toLowerCase().replace(new RegExp(NO_WRITE_AT_ALL.source, 'g'), ' ; ').replace(OWNERS_NEXT_STEP, ' ').replace(ASKING_KHONG, '')).split(/\s*(?:[;,!?\n()]|\s[-–/]\s|:\s|\.(?:\s+|$)|[—&]|\b(?:and|then|but|plus|also|so(?=\s+(?:that|we|i|you|it|they)\b)|va|roi|nhung(?!\s+gi\b))\b)\s*/).map((c) => c.trim()).filter(Boolean);
   const runs = clauses.some((c) => RUN_CHECK.test(c));
   if (!(runs || clauses.some((c) => STUDY.test(c))) || !clauses.some((c) => TELL.test(c))) return null;
   const asWritten = String(written ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd');
@@ -563,9 +613,11 @@ function asksOnlyToReport(promptText, written = promptText) {
   if (!clauses.every(harmless)) return null;
   return runs ? 'run' : 'study';
 }
+// Without its marks "những" (the plural) looks like "nhưng" (but), which would split "báo lại những gì hỏng" in two.
+const pluralWord = (text) => String(text ?? '').normalize('NFC').replace(/những/gi, 'các');
 export function declaredReadOnly(promptText, releasePolicy, written = promptText) {
   if (releasePolicy) return false;
-  const plain = String(promptText).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
+  const plain = String(promptText ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
     .replace(/```[\s\S]*?```/g, ' ').replace(/^[ \t]*>.*$/gm, ' ');
   if (asksForAnswerOnly(plain) || asksOnlyToReport(promptText, written)) return true;
   if (!READ_ONLY_DECLARATION.test(plain)) return false;
@@ -881,8 +933,8 @@ const NON_DOC_TARGET = /\b(?:tests?|code|source|ma nguon|functions?|ham|endpoint
 // Action verbs that, inside a docs clause, order something besides the docs edit ("update docs/x.md to fix ...").
 const ACTION_VERB = /\b(?:implement|fix(?:es)?|apply|refactor|modify|add|build|make|remove|delete|rename|replace|change|set|bump|rewrite|correct|resolve|patch|optimi[sz]e|upgrade|merge|tag|upload|send|migrate|enable|disable|cancel|kill|reboot|rollback|roll out|go live|flip|verify|ship|launch|do|execute|proceed|handle|finish|complete|continue|go ahead|take care|wire|clean|sua|them|xoa|doi|bo sung|cai|lam|thuc hien|xu ly|tiep tuc|hoan thanh)\b/;
 function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
-  const rawPrompt = String(promptText);
-  promptText = publicationScope(promptText).text;
+  const rawPrompt = String(promptText ?? '');
+  promptText = publicationScope(rawPrompt).text;
   const releaseText = String(promptText).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
   const preflight = releaseText.match(/\b(?:yarn\s+release:verify|npm\s+run\s+release:verify)\b/)?.[0];
   const releasePolicy = preflight && /\b(?:if|neu|only when|only if)\b[^\n.;]*(?:pass|go)\b[^\n.;]*(?:release|publish)\b/.test(releaseText)

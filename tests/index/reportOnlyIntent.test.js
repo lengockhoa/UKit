@@ -28,6 +28,14 @@ const RUN = [
   'run the tests and tell me what you got',
   'run the tests and tell me what you have found',
   'run the tests and tell me what needs fixing',
+  'run the tests and tell me what you have skipped',
+  'chạy test rồi báo lại ai đã sửa gì',
+  'chạy test rồi báo lại những gì hỏng',
+  'chạy test rồi cho tôi biết những test nào bị lỗi',
+  'chay test roi bao lai nhung gi hong',
+  'chạy test rồi báo lại những gì tôi vừa sửa',
+  'chạy test rồi báo lại commit trước đã sửa gì',
+  'chạy test rồi báo lại tôi đã sửa gì sai',
   'chạy test rồi báo lại, được không?',
 ];
 const STUDY = [
