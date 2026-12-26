@@ -353,7 +353,7 @@ describe('b40 lane 4 (b/3) — sol-review admission recorded evidence artifacts 
     expect(goalMedian.warm, `goal cached ${goalMedian.warm}ms vs cold ${goalMedian.cold}ms`).toBeLessThanOrEqual(goalMedian.cold);
 
     // all measured numbers are recorded in the plan evidence (the recorded comparison artifact)
-    const summary = `b40-389 measured resume/durable-recovery comparison vs equivalent representative workloads: durable cold ${cold.ms}ms / cached ${warm.ms}ms / baseline ${baseline.ms}ms (1200 events); goal resume cold ${goalCold.ms}ms / cached ${goalWarm.ms}ms / full-fold baseline ${goalBaseline.ms}ms (1201 events); outputs equal across all three computations of each view`;
+    const summary = `b40-389 resume/durable-recovery measurement: durable cold ${cold.ms}ms / cached ${warm.ms}ms / baseline ${baseline.ms}ms (1200 events); goal resume cold ${goalCold.ms}ms / cached ${goalWarm.ms}ms / full-fold baseline ${goalBaseline.ms}ms (1201 events); equal outputs`;
     expect(await addEvidence({ projectRoot: root, missionId: MID, kind: 'measurement', ref: 'b40-lane4-389', ok: true, summary, candidate: 'c-389' })).toMatchObject({ ok: true });
     const ev = readPlan(root, MID).evidence.at(-1);
     expect(ev).toMatchObject({ kind: 'measurement', ref: 'b40-lane4-389', ok: true, candidate: 'c-389', stale: false });

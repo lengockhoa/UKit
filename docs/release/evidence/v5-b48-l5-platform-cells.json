@@ -50,7 +50,7 @@
  ],
  "runs": [
   {
-   "at": 1798322129282,
+   "at": "2026-12-26T21:55:29.282Z",
    "command": "node \"$CELLS/cell.mjs\" \"$CELLS/ngockhoale-ukit-5.2.92.tgz\" darwin-arm64 \"$(mktemp -d)\"",
    "producer": {
     "engine": "unknown",
@@ -66,7 +66,7 @@
    "output": "PASS darwin-arm64 node v22.22.1 package 09b123f97a5e binary 547566b3812e; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": 1798322136151,
+   "at": "2026-12-26T21:55:36.151Z",
    "command": "\"$NODE20\" \"$CELLS/cell.mjs\" \"$CELLS/ngockhoale-ukit-5.2.92.tgz\" darwin-arm64 \"$(mktemp -d)\"",
    "producer": {
     "engine": "unknown",
@@ -82,7 +82,7 @@
    "output": "PASS darwin-arm64 node v20.18.3 package 09b123f97a5e binary 547566b3812e; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": 1798322142386,
+   "at": "2026-12-26T21:55:42.386Z",
    "command": "\"$NODE24\" \"$CELLS/cell.mjs\" \"$CELLS/ngockhoale-ukit-5.2.92.tgz\" darwin-arm64 \"$(mktemp -d)\"",
    "producer": {
     "engine": "unknown",
@@ -98,7 +98,7 @@
    "output": "PASS darwin-arm64 node v24.24.0 package 09b123f97a5e binary 547566b3812e; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": 1798321574544,
+   "at": "2026-12-26T21:46:14.544Z",
    "command": "node \"$CELLS/cell.mjs\" \"$CELLS/ngockhoale-ukit-5.2.92.tgz\" darwin-x64 \"$(mktemp -d)\"",
    "producer": {
     "engine": "unknown",
@@ -114,7 +114,7 @@
    "output": "PASS darwin-x64 node v22.22.1 package 09b123f97a5e binary 145f964c320e; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": 1798321468489,
+   "at": "2026-12-26T21:44:28.489Z",
    "command": "docker run --rm --pull=never -v \"$CELLS\":/c:ro node:22-bookworm-slim node /c/cell.mjs /c/ngockhoale-ukit-5.2.92.tgz linux-x64-gnu /tmp/w",
    "producer": {
     "engine": "unknown",
@@ -130,7 +130,7 @@
    "output": "PASS linux-x64-gnu node v22.24.0 package 09b123f97a5e binary ceb3bcbe561f; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": 1798321463744,
+   "at": "2026-12-26T21:44:23.744Z",
    "command": "docker run --rm --pull=never -v \"$CELLS\":/c:ro node:22-bookworm-slim node /c/cell.mjs /c/ngockhoale-ukit-5.2.92.tgz linux-arm64-gnu /tmp/w",
    "producer": {
     "engine": "unknown",
@@ -146,7 +146,7 @@
    "output": "PASS linux-arm64-gnu node v22.24.0 package 09b123f97a5e binary ceb82c4ad89a; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": 1798321476486,
+   "at": "2026-12-26T21:44:36.486Z",
    "command": "docker run --rm --pull=never -v \"$CELLS\":/c:ro node:22-alpine sh -c 'apk add -q --no-cache bash && node /c/cell.mjs /c/ngockhoale-ukit-5.2.92.tgz linux-x64-musl /tmp/w'",
    "producer": {
     "engine": "unknown",
@@ -162,7 +162,7 @@
    "output": "PASS linux-x64-musl node v22.24.0 package 09b123f97a5e binary 18f14ef73ebb; live: native index = JavaScript index, bash true, adapters claude+codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": 1798321472214,
+   "at": "2026-12-26T21:44:32.214Z",
    "command": "docker run --rm --pull=never -v \"$CELLS\":/c:ro node:22-alpine node /c/cell.mjs /c/ngockhoale-ukit-5.2.92.tgz linux-arm64-musl /tmp/w",
    "producer": {
     "engine": "unknown",
@@ -178,7 +178,7 @@
    "output": "PASS linux-arm64-musl node v22.24.0 package 09b123f97a5e binary 044265a6cf3c; live: native index = JavaScript index, bash false, adapters codex+omp; injected: foreign-platform manifest"
   },
   {
-   "at": 1798321482250,
+   "at": "2026-12-26T21:44:42.250Z",
    "command": "docker run --rm --pull=never -v \"$CELLS\":/c:ro node:22-alpine sh -c 'apk add -q --no-cache bash && node /c/cell.mjs /c/ngockhoale-ukit-5.2.92.tgz linux-arm64-musl /tmp/w'",
    "producer": {
     "engine": "unknown",

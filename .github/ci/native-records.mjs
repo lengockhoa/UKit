@@ -70,7 +70,7 @@ async function merge(dir, run) {
   if (new Set([...parts, about].map((p) => `${p.commit} ${p.package.sha256}`)).size !== 1) throw new Error('the parts are of different packages');
   const day = new Date().toISOString().slice(0, 10); const { version } = about.package;
   const f1 = path.join(EVIDENCE, 'v5-b48-l5-platform-cells.json'); const cellsFile = json(f1); const rank = Object.keys(targets);
-  const target = (r) => /^\w+ (\S+)/.exec(r.output)?.[1]; const runs = parts.flatMap((p) => p.runs).sort((a, b) => rank.indexOf(target(a)) - rank.indexOf(target(b)));
+  const target = (r) => /^\w+ (\S+)/.exec(r.output)?.[1]; const runs = parts.flatMap((p) => p.runs).map((r) => ({ ...r, at: new Date(r.at).toISOString() })).sort((a, b) => rank.indexOf(target(a)) - rank.indexOf(target(b)));
   Object.assign(cellsFile, { recordedAt: day, candidateCommit: about.commit, version, package: { ...cellsFile.package, ...parts[0].package }, githubRun: Number(run), script: { ...cellsFile.script, sha256: sha(path.join(REPO, cellsFile.script.file)) },
     record: 'copied from the mission journals written by the packed `ukit mission verify all test "<command>" --run`, one task per GitHub machine; output is the last line of each run',
     images: { 'node:22-bookworm-slim': 'pulled on the machine', 'node:22-alpine': 'pulled on the machine; `apk add bash` where the command says so' },

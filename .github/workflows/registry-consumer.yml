@@ -276,27 +276,27 @@ jobs:
     if: inputs.mode == 'native-records'
     needs: native-pack
     name: native cells ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos-latest' && inputs.mac || matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, '${{ inputs.mac }}', macos-15-intel]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
-        if: matrix.os == inputs.mac
+        if: matrix.os == 'macos-latest'
         with:
           node-version: '20.18.3'
-      - if: matrix.os == inputs.mac
+      - if: matrix.os == 'macos-latest'
         run: echo "NODE20=$(which node)" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
-        if: matrix.os == inputs.mac
+        if: matrix.os == 'macos-latest'
         with:
           node-version: '24.24.0'
-      - if: matrix.os == inputs.mac
+      - if: matrix.os == 'macos-latest'
         run: echo "NODE24=$(which node)" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
