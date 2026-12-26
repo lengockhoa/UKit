@@ -78,12 +78,12 @@ mod sys {
         }
         fn send(&self, signal: i32) {
             if self.group > 1 {
-                unsafe { kill(-self.group, signal) };
+                unsafe { kill(-self.group, signal) }; // SAFETY: group > 1 keeps this off pid 0/1 and off every process; integers only, no memory is shared
             }
         }
         /// True once no member of the group is left.
         pub fn gone(&self) -> bool {
-            unsafe { kill(-self.group, 0) != 0 && std::io::Error::last_os_error().raw_os_error() == Some(ESRCH) }
+            unsafe { kill(-self.group, 0) != 0 && std::io::Error::last_os_error().raw_os_error() == Some(ESRCH) } // SAFETY: signal 0 delivers nothing, it only asks whether the group exists; errno is read before any other call
         }
     }
 
@@ -102,7 +102,7 @@ mod sys {
     }
     pub fn watch_signals() {
         for s in [SIGHUP, SIGINT, SIGTERM] {
-            unsafe { signal(s, note) };
+            unsafe { signal(s, note) }; // SAFETY: note has the C handler signature and only stores an atomic, which is async-signal-safe
         }
     }
 
@@ -245,7 +245,7 @@ mod sys {
     const THREAD_SUSPEND_RESUME: u32 = 0x2;
 
     fn query<T>(job: Handle, class: i32) -> Option<T> {
-        unsafe {
+        unsafe { // SAFETY: only used with the repr(C) integer structs above, for which all-zero is valid; info outlives the call and len is its size
             let mut info: T = zeroed();
             (QueryInformationJobObject(job, class, &mut info as *mut T as *mut c_void, size_of::<T>() as u32, null_mut()) != 0).then_some(info)
         }
@@ -253,7 +253,7 @@ mod sys {
 
     /// A job whose last handle ends everything in it; null when the system refuses one.
     fn new_job() -> Handle {
-        unsafe {
+        unsafe { // SAFETY: both arguments of the create call may be null; limits is a live repr(C) value of the given size; job is closed at most once
             let job = CreateJobObjectW(null_mut(), std::ptr::null());
             if job.is_null() {
                 return job;
@@ -283,7 +283,7 @@ mod sys {
         }
         pub fn kill(&self) {
             if self.contained() {
-                unsafe { TerminateJobObject(self.job, 1) };
+                unsafe { TerminateJobObject(self.job, 1) }; // SAFETY: contained() means the job is non-null, and this Tree owns it until drop
             } else {
                 let _ = Command::new("taskkill").args(["/pid", &self.pid.to_string(), "/T", "/F"]).creation_flags(CREATE_NO_WINDOW)
                     .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
@@ -296,13 +296,13 @@ mod sys {
     impl Drop for Tree {
         fn drop(&mut self) {
             if self.contained() {
-                unsafe { CloseHandle(self.job) };
+                unsafe { CloseHandle(self.job) }; // SAFETY: the job is non-null and owned by this Tree alone, so it is closed exactly once
             }
         }
     }
 
     fn resume(pid: u32) -> bool {
-        unsafe {
+        unsafe { // SAFETY: every handle is checked before use and closed once; entry is live and its size field is set as the API demands
             let snapshot = CreateToolhelp32Snapshot(SNAPSHOT_THREADS, 0);
             if snapshot as isize == -1 {
                 return false;
@@ -329,8 +329,8 @@ mod sys {
     pub fn start(cmd: &mut Command) -> std::io::Result<(Child, Tree)> {
         let mut child = cmd.creation_flags(CREATE_SUSPENDED | CREATE_NO_WINDOW).spawn()?;
         let mut tree = Tree { job: new_job(), pid: child.id() };
-        if tree.contained() && unsafe { AssignProcessToJobObject(tree.job, child.as_raw_handle() as Handle) } == 0 {
-            unsafe { CloseHandle(tree.job) };
+        if tree.contained() && unsafe { AssignProcessToJobObject(tree.job, child.as_raw_handle() as Handle) } == 0 { // SAFETY: both handles are open: the job is owned by tree, the process handle by child
+            unsafe { CloseHandle(tree.job) }; // SAFETY: closed once: job is set to null right after, so drop does not close it again
             tree.job = null_mut(); // an enclosing job may forbid nesting; the run goes on and says so
         }
         if !resume(child.id()) {
@@ -360,7 +360,7 @@ mod sys {
     /// The job this process runs in (a CI agent, a container, a service manager), if any.
     pub fn enclosing_limits() -> Option<Limits> {
         let mut inside = 0;
-        if unsafe { IsProcessInJob(GetCurrentProcess(), null_mut(), &mut inside) } == 0 || inside == 0 {
+        if unsafe { IsProcessInJob(GetCurrentProcess(), null_mut(), &mut inside) } == 0 || inside == 0 { // SAFETY: the pseudo handle needs no closing, a null job means any job, and inside outlives the call
             return None;
         }
         let mut out = Limits::default();
@@ -396,7 +396,7 @@ mod sys {
     }
 
     pub fn available_memory_mb() -> Option<u64> {
-        unsafe {
+        unsafe { // SAFETY: m is a live repr(C) integer struct for which all-zero is valid; its length field is set as the API demands
             let mut m: MemoryStatus = zeroed();
             m.length = size_of::<MemoryStatus>() as u32;
             (GlobalMemoryStatusEx(&mut m) != 0).then_some(m.available >> 20)
@@ -413,7 +413,7 @@ mod sys {
             let job = new_job();
             assert!(!job.is_null());
             assert_eq!(query::<ExtendedLimits>(job, EXTENDED_LIMITS).unwrap().basic.flags, LIMIT_KILL_ON_CLOSE);
-            unsafe { CloseHandle(job) };
+            unsafe { CloseHandle(job) }; // SAFETY: job came from new_job, is non-null and is not used afterwards
             let mut cmd = Command::new("ping");
             cmd.args(["-n", "60", "127.0.0.1"]).stdout(Stdio::null());
             let (mut child, tree) = start(&mut cmd).unwrap();
@@ -427,7 +427,7 @@ mod sys {
         #[test]
         fn the_limits_of_an_enclosing_job_are_read() {
             // This test process joins a job with limits; everything it reads afterwards is what a run inside it would read.
-            unsafe {
+            unsafe { // SAFETY: every struct passed is live, repr(C) and given with its own size; the job stays open for the life of the test process
                 let job = CreateJobObjectW(null_mut(), std::ptr::null());
                 let mut l: ExtendedLimits = zeroed();
                 l.basic.flags = LIMIT_JOB_MEMORY | LIMIT_ACTIVE_PROCESS;
