@@ -11,6 +11,9 @@ const report = read('uve-final-report.vi.md');
 const section = (id) => report.split(/\n(?=## )/).find((s) => s.startsWith(`## ${id}. `));
 const T = (x) => `tests/${x}.test.js`;
 
+// the report is about the newest version with a delivery record, which may be later than the one the programme was delivered in
+const told = JSON.parse(fs.readFileSync(json('uve-final-report.json').delivery, 'utf8'));
+
 describe('the verification engine as delivered', () => {
   it('UVE:080 UVE:764 the package on npm holds the engine, installs it unchanged and it judges a real change there', () => {
     expect([pub.version, pub.spec]).toEqual([d.version, `ukit@${d.version}`]); expect(Object.values(pub.entryPoints)).toEqual([true, true, true]);
@@ -30,11 +33,11 @@ describe('the verification engine as delivered', () => {
   });
 
   it('UVE-P2:L668 L669 L689 L585 the report names the commit, the tag and what npm really serves', () => {
-    for (const x of [d.version, `v${d.version}`, p.source.commit]) expect(section('P')).toContain(x);
-    expect(section('Q')).toContain(p.registry.integrity); 
+    for (const x of [told.version, `v${told.version}`, told.source.commit]) expect(section('P')).toContain(x);
+    expect(section('Q')).toContain(told.registry.integrity);
     // between two releases the report also names the coming version, and never as published
     const next = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
-    expect(section('Q').includes(`bản ${next} chưa phát hành`)).toBe(next !== d.version); expect(section('Q').split('chưa phát hành').length - 1).toBe(next === d.version ? 0 : 1);
-    expect(p.registry.integrity).toBe(p.packed.integrity);
+    expect(section('Q').includes(`bản ${next} chưa phát hành`)).toBe(next !== told.version); expect(section('Q').split('chưa phát hành').length - 1).toBe(next === told.version ? 0 : 1);
+    for (const x of [p, told]) expect(x.registry.integrity).toBe(x.packed.integrity);
   });
 });

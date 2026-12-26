@@ -163,7 +163,7 @@ Trong 10000 điều kiện có 9990 điều kiện đạt và 10 điều kiện 
 - Cài gói bằng npm thật thì đúng chương trình dựng sẵn cho hệ máy được đặt vào chỗ.
 - Hệ máy không có chương trình phù hợp nhận được lý do rõ ràng, không lặng lẽ dùng nhầm bản của hệ khác.
 - Tối ưu bộ test được so với kỳ vọng ghi trước, kết quả bắt buộc giữ nguyên.
-- Phần native nằm trong gói npm; bản 5.2.87 tải từ npm đã cài mới hoặc cập nhật và chạy đúng trên sáu hệ máy macOS, Windows và Linux.
+- Phần native nằm trong gói npm; bản 5.2.90 tải từ npm đã cài mới hoặc cập nhật và chạy đúng trên sáu hệ máy macOS, Windows và Linux.
 
 ### V5-17 Ghi nhớ
 
@@ -269,7 +269,7 @@ Các tình huống nghiệm thu, với số ca test theo mức bằng chứng:
 | A37 Yêu cầu tiếng Việt giữ bản gốc và chuẩn hóa một lần | 3 bản cài đặt, 2 tình huống phát lại |  |
 | A38 Kết luận cuối khớp số lượng và bằng chứng | 5 tình huống phát lại |  |
 
-Trạng thái phát hành: bản 5.2.90 chưa phát hành trên npm; bản gần nhất đã xác nhận trên npm là 5.2.87.
+Trạng thái phát hành: bản 5.2.90 đã có trên npm, khớp với mã nguồn đã kiểm tra và duyệt.
 
 Số đo trước và sau:
 

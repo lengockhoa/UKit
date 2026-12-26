@@ -932,7 +932,7 @@
    "ws": "16",
    "row": "493",
    "proves": "421",
-   "vi": "Phần native nằm trong gói npm; bản 5.2.87 tải từ npm đã cài mới hoặc cập nhật và chạy đúng trên sáu hệ máy macOS, Windows và Linux.",
+   "vi": "Phần native nằm trong gói npm; bản 5.2.90 tải từ npm đã cài mới hoặc cập nhật và chạy đúng trên sáu hệ máy macOS, Windows và Linux.",
    "refs": [
     "test:tests/trace/b42/lane2-native-evidence-b.test.js#it(title('421'",
     "test:tests/trace/b48/l7-final-rows.test.js#V5-16:458 failure, compatibility, platform, migration and consumer checks were all part of the delivery"
@@ -1851,5 +1851,5 @@
    "vi": "Kết luận cuối khớp số lượng và bằng chứng"
   }
  ],
- "delivery": "docs/release/evidence/v5287-provenance.json"
+ "delivery": "docs/release/evidence/v5290-provenance.json"
 }

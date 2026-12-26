@@ -12,6 +12,8 @@ const rows = Object.fromEntries(['UVE', 'UVE-P2'].flatMap((f) => JSON.parse(fs.r
 /** The sentences about the whole; each may only be proven once nothing else is open. */
 export const WHOLE = ['UVE:001', 'UVE:002', 'UVE:020', 'UVE:499', 'UVE:500', 'UVE:799', 'UVE:800', 'UVE-P2:L019', 'UVE-P2:L569', 'UVE-P2:L679'];
 export const unsettled = (all) => Object.entries(all).filter(([k, r]) => !WHOLE.includes(k) && !(r.status === 'na' || (r.status === 'done' && r.evidence.length))).map(([k]) => k);
+// the report is about the newest version with a delivery record, which may be later than the one the programme was delivered in
+const told = JSON.parse(fs.readFileSync(json('uve-final-report.json').delivery, 'utf8'));
 const installedEverywhere = () => {
   expect(Object.keys(platforms.machines)).toHaveLength(6);
   for (const [m, v] of Object.entries(platforms.machines)) for (const r of Object.values(v.registry)) expect([m, r.ok, r.version]).toEqual([m, true, d.version]);
@@ -46,10 +48,10 @@ describe('the capability as a whole', () => {
 
   it('UVE:499 the Vietnamese report holds what was asked for', () => {
     const letters = [...report.matchAll(/^## ([A-R])\. /gm)].map((x) => x[1]); expect(letters.join('')).toBe('ABCDEFGHIJKLMNOPQR');
-    for (const x of [p.source.commit, d.version, p.registry.integrity]) expect(report).toContain(x);
-    // it says PASS exactly when nothing is open any more, this row included, and the version it is about is the delivered one
+    for (const x of [told.source.commit, told.version, told.registry.integrity]) expect(report).toContain(x);
+    // it says PASS exactly when nothing is open any more, this row included, and the version it is about is the one on npm
     const open = [...unsettled(rows), ...WHOLE.filter((k) => rows[k].status !== 'done')];
-    expect(/\*\*PASS\*\*/.test(report.slice(report.indexOf('\n## R. ')))).toBe(open.length === 0 && JSON.parse(fs.readFileSync('package.json', 'utf8')).version === d.version);
+    expect(/\*\*PASS\*\*/.test(report.slice(report.indexOf('\n## R. ')))).toBe(open.length === 0 && JSON.parse(fs.readFileSync('package.json', 'utf8')).version === told.version);
   });
 
   it('one open row anywhere is named and keeps the capability open', () => {
