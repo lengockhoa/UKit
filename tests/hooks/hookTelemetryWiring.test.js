@@ -210,6 +210,26 @@ describe('no-staging telemetry wiring (TASK-009 / O1)', () => {
     }
   });
 
+  // On a loaded Linux machine the watchdog of the stdin staging was killed before its copy of the shell had
+  // dropped the EXIT trap, and the copy wrote a second row.
+  it('the cleanup runs once, in the hook itself, never in the copy that becomes the watchdog', async () => {
+    const dir = makeTmpDir();
+    const log = path.join(dir, 'rows');
+    const script = path.join(dir, 'loop.sh');
+    fs.writeFileSync(script, [
+      `source "${path.join(TEMPLATE_RUNTIME, 'hook-input.sh')}"`,
+      'UKIT_TEL_ARMED=1',
+      `ukit_hook_telemetry_finish() { echo row >> "${log}"; }`,
+      'trap ukit_cleanup_hook_input EXIT',
+      'for i in $(seq 1 100); do ukit_stage_hook_input 1000 truncate </dev/null; ukit_drop="$UKIT_INPUT_FILE"; rm -f "$ukit_drop"; rmdir "${ukit_drop%/*}"; done',
+      '( UKIT_HOOK_FORKING=1; ukit_cleanup_hook_input )',
+      'exit 0',
+    ].join('\n'));
+    const result = await runHook(script, { env: process.env });
+    expect(result.status, result.stderr).toBe(0);
+    expect(fs.readFileSync(log, 'utf8')).toBe('row\n');
+  });
+
   it('edge: a broken telemetry dir leaves hook exit code and stdout identical to the unarmed run', async () => {
     for (const c of CASES) {
       const runs = [];

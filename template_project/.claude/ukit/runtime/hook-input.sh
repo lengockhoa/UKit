@@ -71,8 +71,13 @@ ukit_stage_hook_input() {
   # the portable way to bound the reader on bash 3.2 (macOS). Its own stdio is
   # redirected to the null device so it can never hold the hook's output pipes
   # open (which would stall the harness's close-after-earliest-eof contract).
+  # The copy of this shell that becomes the watchdog still carries the caller's EXIT
+  # trap until it has reset it; a kill in that instant runs the cleanup twice. The
+  # marker is part of the copy, so its cleanup does nothing.
+  UKIT_HOOK_FORKING=1
   ( sleep "$stage_s" 2>/dev/null; kill -9 "$reader" 2>/dev/null ) <&- >/dev/null 2>&1 &
   waiter=$!
+  UKIT_HOOK_FORKING=0
   wait "$reader" 2>/dev/null
   rc=$?
   kill "$waiter" 2>/dev/null
@@ -329,6 +334,7 @@ ukit_cleanup_hook_input() {
   # marker never touches the hook's exit status, stdout, or stderr. The hook's
   # own exit status is captured BEFORE this function's conditionals reset $?.
   local __ukit_tel_rc=$?
+  [ "${UKIT_HOOK_FORKING:-0}" = "1" ] && return 0
   if [ "${UKIT_TEL_ARMED:-}" = "1" ] && command -v ukit_hook_telemetry_finish >/dev/null 2>&1; then
     UKIT_TEL_RC="$__ukit_tel_rc" ukit_hook_telemetry_finish
   fi

@@ -171,7 +171,7 @@ export function isTurnLimit(text) {
 
 /** Current classifier verdict for one requirement text (used to re-check requirements stored by an older version). */
 export function classifyKind(text) {
-  try { return kindOf(String(text ?? '').replace(/[^\S\n]{9,}/g, '        ').trim()); } catch { return 'feature'; }
+  try { return kindOf(String(text ?? '')); } catch { return 'feature'; }
 }
 
 // A ban does not cancel the order beside it: "Fix src/a.js. Do not publish." is work with a limit. Read on the accented text

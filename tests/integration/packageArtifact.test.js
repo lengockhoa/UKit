@@ -535,7 +535,9 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   12,600,000 -> 12,700,000 with 5.2.79; packed ceiling unchanged.
     // 2026-12-24 5.2.85: ~37 KB of new shipped runtime (caller of the native test execution, kept reverse-dependency graph,
     //   typed evidence keys). Measured 12,736,704. Raised once 12,700,000 -> 12,800,000; packed ceiling unchanged.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_800_000);
+    // 2026-12-26 5.2.91: ~67 KB of new shipped runtime since 5.2.85 (owner STOP reading, file guard following cd and trap,
+    //   release evidence from the GitHub suite). Measured 12,804,184. Raised once 12,800,000 -> 12,830,000; packed ceiling unchanged.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_830_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
