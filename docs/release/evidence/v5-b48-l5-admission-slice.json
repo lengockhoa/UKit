@@ -284,6 +284,15 @@
    "test": "tests/trace/b48/l5-sol-next-session.test.js"
   },
   {
+   "area": "resume and durable recovery",
+   "requirement": "V5-01:381",
+   "commit": "896738517f0416534845007b1ff878693281244f",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "env.OMP_SESSION_ID || env.PI_SESSION_ID",
+   "what": "a session of omp is recognised by the name omp itself gives its shell",
+   "test": "tests/decision/w66ConsentDefaultsAndHosts.test.js"
+  },
+  {
    "area": "sol and verification packets",
    "requirement": "V5-01:411",
    "commit": "22230e7146ae600f88391203ab172dcc526c198e",

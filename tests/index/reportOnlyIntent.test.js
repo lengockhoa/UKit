@@ -25,6 +25,7 @@ const RUN = [
   'run the unit and integration tests and tell me what fails',
   'run unit, integration and e2e tests and report the result',
   'run the tests and tell me what fails, ok?',
+  'run the tests and tell me what you got',
   'chạy test rồi báo lại, được không?',
 ];
 const STUDY = [

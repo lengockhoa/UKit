@@ -660,6 +660,7 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     '!scripts/release/staged-release-core.mjs',
     '!scripts/release/installed-package-check.mjs',
     '!scripts/release/run-core-batch.mjs',
+    '!scripts/release/suite-evidence.mjs',
     '!scripts/release/flaky-policy.mjs',
     '!scripts/e2e/real-v3-upgrade.mjs',
     '!scripts/native/collect-prebuilds.mjs',
