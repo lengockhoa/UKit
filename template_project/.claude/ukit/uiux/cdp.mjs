@@ -50,7 +50,12 @@ export async function launchChrome(exe, { timeoutMs = 20000, extraArgs = [] } = 
   const kill = async () => {
     try { cdp?.close(); } catch { /* ignore */ }
     if (exited === null) { try { proc.kill('SIGTERM'); } catch { /* ignore */ } for (let i = 0; i < 30 && exited === null; i++) await sleep(100); if (exited === null) { try { proc.kill('SIGKILL'); } catch { /* ignore */ } for (let i = 0; i < 20 && exited === null; i++) await sleep(100); } }
-    for (let i = 0; i < 5; i++) { try { fs.rmSync(profile, { recursive: true, force: true }); break; } catch { await sleep(100); } }
+    // The browser's helper processes outlive it for a moment and still write into the profile, which makes the removal fail or
+    // brings the directory back. Done only when it is still gone one step later.
+    for (const until = Date.now() + 10000; Date.now() < until;) {
+      try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* still in use */ }
+      await sleep(100); if (!fs.existsSync(profile)) break;
+    }
   };
   const fail = async (why) => { await kill(); throw Object.assign(new Error(`${why}${stderr ? `: ${stderr.trim().split('\n').slice(-2).join(' | ').slice(0, 300)}` : ''}`), { launchFailed: true }); };
   const portFile = path.join(profile, 'DevToolsActivePort'); const t0 = Date.now(); let lines = null;
