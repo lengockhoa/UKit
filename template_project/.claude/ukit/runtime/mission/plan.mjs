@@ -364,8 +364,9 @@ export function isBareAcknowledgement(text) {
 }
 // "Tiếp tục đừng chờ anh.", "Continue, don't stop": the ban is on waiting.
 const GO_ON_WITHOUT_WAITING = /^(?:(?:ok|em|cứ|hãy|please)[\s,]+)*(?:tiếp tục|làm tiếp|chạy tiếp|continue|keep going|go on)(?:\s+(?:đi|nhé|làm|em))*[,.]?\s+(?:và\s+|and\s+)?(?:đừng|không(?:\s+(?:cần|được))?|don['’]?t|do not)\s+(?:chờ|đợi|dừng|ngừng|nghỉ|stop|wait)(?:\s+(?:anh|chị|tôi|mình|lại|nữa|nhé|for me|now|again))*[.!\s]*$/iu;
-export function keepsOwnerStop(text) {
-  if (GO_ON_WITHOUT_WAITING.test(String(text ?? '').normalize('NFC').trim())) return false;
+export function keepsOwnerStop(prompt) {
+  const text = String(prompt ?? '').normalize('NFC').replace(/[^\S\n]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim(); // long blank runs make the patterns slow
+  if (GO_ON_WITHOUT_WAITING.test(text)) return false;
   if (isBareAcknowledgement(text) || asksToHold(text)) return true;
   const k = classifyKind(text);
   return k === 'question' || ((k === 'prohibition' || bansAllWork(text) || bansShipping(text)) && !carriesOrder(text));

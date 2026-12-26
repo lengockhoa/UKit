@@ -171,7 +171,7 @@ export function isTurnLimit(text) {
 
 /** Current classifier verdict for one requirement text (used to re-check requirements stored by an older version). */
 export function classifyKind(text) {
-  try { return kindOf(String(text ?? '')); } catch { return 'feature'; }
+  try { return kindOf(String(text ?? '').replace(/[^\S\n]{9,}/g, '        ').trim()); } catch { return 'feature'; }
 }
 
 // A ban does not cancel the order beside it: "Fix src/a.js. Do not publish." is work with a limit. Read on the accented text
@@ -244,7 +244,7 @@ const WAITS = /^(?:please\s+|hãy\s+)?(?:wait|hold|not yet|đợi|chờ|khoan|t�
 const STOPS = /^(?:please\s+|hãy\s+)?(?:stop|dừng|ngưng|ngừng|nghỉ)(?:\s+(?:all|everything|here|there|now|work|hết|lại|đây|đã|luôn|nhé|cả))*$/u;
 // "Continue to hold.", "Tiếp tục đợi anh nhé.": a whole message that only asks to go on waiting. Closed list: "tiếp tục cho anh" resumes.
 const HOLDS_ON = /^(?:(?:please|just|ok|okay|hãy|cứ|em|vẫn)[\s,]+)*(?:(?:continue|keep(?: on)?|stay|remain|tiếp tục|cứ|vẫn)\s+)(?:to\s+)?(?:hold(?:ing)?|wait(?:ing)?|on hold|pausing|paused|stand(?:ing)? by|giữ nguyên|đợi|chờ|tạm dừng|dừng|nghỉ)(?:\s+(?:on|off|for|me|my|approval|there|here|please|now|anh|chị|tôi|mình|em|đó|đã|nhé|nha|lại|thêm|vậy|như|cũ|về|duyệt))*$/u;
-const sentencesOf = (text) => String(text ?? '').normalize('NFC').toLowerCase().replace(/```[\s\S]*?```/g, ' ').split(/(?<=[.!?;])\s+|\n+/);
+const sentencesOf = (text) => String(text ?? '').normalize('NFC').toLowerCase().replace(/```[\s\S]*?```/g, ' ').replace(/[^\S\n]+/g, ' ').split(/(?<=[.!?;])\s+|\n+/); // one space for a long run of them: the patterns below backtrack over it
 const banOf = (part) => part.replace(/^\s*(?:[-*+•>#]+|\d+[.)])\s+/, '').trim().replace(/[.!?;\s]+$/, '').split(ORDER_CLAUSE).some((c, i) => i % 2 === 0 && (BAN_ON_ALL.test(c.trim()) || (i === 0 && !/^\s*[-*+•>\d]/.test(part) && NO_WORK.test(c.trim()))));
 export const bansAllWork = (text) => sentencesOf(text).some(banOf);
 /** "Khong publish.", "Chưa publish." as a sentence of its own holds shipping back. */
