@@ -3,14 +3,14 @@
 // so every answer to such input has to be a JSON answer.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { askNative } from './helpers/askNative.js';
 import { resolveHostBinary } from './helpers/hostBinary.js';
 
 const bin = resolveHostBinary();
 const native = path.resolve(import.meta.dirname, '..', '..', 'native');
 const layered = (layers) => { let s = '1'; for (let i = 0; i < layers; i += 1) s = `{"$serde_json::private::RawValue":"${`${'['.repeat(120)}${s}${']'.repeat(120)}`.replaceAll('\\', '\\u005c').replaceAll('"', '\\u0022')}"}`; return s; };
-const ask = (input) => { const r = spawnSync(bin, [], { input, encoding: 'utf8', timeout: 60_000, maxBuffer: 1e8 }); expect(r.signal, r.stderr.slice(0, 200)).toBeNull(); return JSON.parse(r.stdout); };
+const ask = (input) => { const r = askNative(bin, [], input); expect(r.signal, r.stderr.slice(0, 200)).toBeNull(); return JSON.parse(r.stdout); };
 
 describe('native program: input made to exhaust the JSON parser', () => {
   it.skipIf(!bin)('answers text nested 400 times inside raw-value keys with a JSON error', () => {

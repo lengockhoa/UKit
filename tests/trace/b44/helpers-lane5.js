@@ -377,7 +377,7 @@ process.stdout.write(JSON.stringify({ rec: captureResource('b44-lane5-js-discove
 `], { encoding: 'utf8', timeout: 120_000, maxBuffer: 16 * 1024 * 1024 });
   must(jsChild.status === 0, `the JS resource child exits 0 (got ${jsChild.status}): ${String(jsChild.stderr).slice(-400)}`);
   const jsOut = JSON.parse(jsChild.stdout);
-  const nativeChild = spawnSync('/usr/bin/time', ['-l', repoBin], { input: nativeReq, encoding: 'utf8', timeout: 120_000, maxBuffer: 64 * 1024 * 1024 });
+  const nativeChild = spawnSync('/usr/bin/time', ['-l', repoBin], { input: `${nativeReq}\n`, encoding: 'utf8', timeout: 120_000, maxBuffer: 64 * 1024 * 1024 });
   must(nativeChild.status === 0, `the native resource child exits 0 (got ${nativeChild.status}): ${String(nativeChild.stderr).slice(-400)}`);
   const nativeTime = parseTimeResource(nativeChild.stderr);
   const nativeResp = JSON.parse(nativeChild.stdout.trim().split('\n').pop());
@@ -408,7 +408,7 @@ process.stdout.write(JSON.stringify({ rec: captureResource('b44-lane5-js-discove
   const nativeWallSamples = [];
   for (let i = 0; i < 3; i++) {
     const t = performance.now();
-    const r = spawnSync(repoBin, [], { input: nativeReq, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
+    const r = spawnSync(repoBin, [], { input: `${nativeReq}\n`, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
     must(r.status === 0, `the repeated native discover run exits 0 (got ${r.status}): ${String(r.stderr).slice(-300)}`);
     nativeWallSamples.push(+(performance.now() - t).toFixed(2));
   }
@@ -569,7 +569,7 @@ process.stdout.write(JSON.stringify({ rec: captureResource('b44-lane5-js-discove
   const packedSums = fs.readFileSync(path.join(pkgRoot, 'prebuilds', 'SHA256SUMS'), 'utf8');
   const packedBin = path.join(pkgRoot, 'prebuilds', install.key, binName());
   const packedT0 = performance.now();
-  const packedResp = spawnSync(packedBin, [], { input: nativeReq, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
+  const packedResp = spawnSync(packedBin, [], { input: `${nativeReq}\n`, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
   const packedWallMs = +(performance.now() - packedT0).toFixed(2);
   must(packedResp.status === 0, `the packed binary answers a real discover request (got ${packedResp.status}): ${String(packedResp.stderr).slice(-300)}`);
   const packedParsed = JSON.parse(packedResp.stdout.trim().split('\n').pop());

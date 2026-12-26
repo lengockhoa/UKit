@@ -46,7 +46,7 @@ describe.skipIf(!N.available || process.platform === 'win32')('V5-13 the native 
   it('V5-13:171 manifest, handshake, requests and index files are the ones the product already has, and the usual commands use them', () => {
     const shipped = readJson(path.join(N.prefix.pkg, 'prebuilds/manifest.json')); const m = readJson(N.manifestFile);
     expect(m).toMatchObject({ protocol: shipped.protocol, version: shipped.version, platform: N.key, sha256: shipped.targets[N.key].sha256 }); expect(sha256(N.bin)).toBe(m.sha256);
-    const hs = JSON.parse(spawnSync(N.bin, [], { input: JSON.stringify({ protocol: m.protocol, op: 'handshake' }), encoding: 'utf8', timeout: 20_000 }).stdout); expect(hs).toMatchObject({ ok: true, protocol: m.protocol }); expect(hs.capabilities).toEqual(expect.arrayContaining(['discover', 'hash', 'strip']));
+    const hs = JSON.parse(spawnSync(N.bin, [], { input: `${JSON.stringify({ protocol: m.protocol, op: 'handshake' })}\n`, encoding: 'utf8', timeout: 20_000 }).stdout); expect(hs).toMatchObject({ ok: true, protocol: m.protocol }); expect(hs.capabilities).toEqual(expect.arrayContaining(['discover', 'hash', 'strip']));
     for (const l of nat.log.filter((x) => x.start)) expect(l.keys).toEqual(expect.arrayContaining(['op', 'protocol']));
     for (const s of ['build-index.mjs', 'refresh-index.mjs']) { const r = run(s); expect([r.code, r.ops.includes('strip')], s).toEqual([0, true]); expect(r.content, s).toEqual(js.content); }
     // sufficient is checked, not assumed: a component is outside what `strip` reads, so it is never put into the request

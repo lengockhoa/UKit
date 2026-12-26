@@ -358,7 +358,7 @@ process.stdout.write(JSON.stringify({ rec: captureResource('b44-lane6-js-discove
   const nativeReq = JSON.stringify({ op: 'discover', protocol: 1, root: fixtureRoot, extensions: DISCOVER_EXTENSIONS, excludedDirs: DISCOVER_EXCLUDED_DIRS, deadlineMs: 30000 });
   const tw = timeWrapper(process.platform, fs.existsSync);
   must(tw, 'a /usr/bin/time wrapper exists on this host (darwin/linux) for the peak-RSS drive');
-  const nativeChild = spawnSync(tw.cmd, [tw.flag, repoBin], { input: nativeReq, encoding: 'utf8', timeout: 120_000, maxBuffer: 64 * 1024 * 1024 });
+  const nativeChild = spawnSync(tw.cmd, [tw.flag, repoBin], { input: `${nativeReq}\n`, encoding: 'utf8', timeout: 120_000, maxBuffer: 64 * 1024 * 1024 });
   must(nativeChild.status === 0, `the native resource child exits 0 (got ${nativeChild.status}): ${String(nativeChild.stderr).slice(-400)}`);
   const peakRssBytes = parseTimeRss(nativeChild.stderr);
   const cpu = cpuSecondsFromTimeOutput(nativeChild.stderr);
@@ -392,7 +392,7 @@ process.stdout.write(JSON.stringify({ rec: captureResource('b44-lane6-js-discove
   const nativeWallSamples = [];
   for (let i = 0; i < 3; i++) {
     const t = performance.now();
-    const r = spawnSync(repoBin, [], { input: nativeReq, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
+    const r = spawnSync(repoBin, [], { input: `${nativeReq}\n`, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
     must(r.status === 0, `the repeated native discover run exits 0 (got ${r.status}): ${String(r.stderr).slice(-300)}`);
     nativeWallSamples.push(+(performance.now() - t).toFixed(2));
   }
@@ -571,7 +571,7 @@ const [packageRoot, projectRoot] = ${JSON.stringify([pkgRoot, consumer])};
 const first = await m.installNativePrebuild({ packageRoot, projectRoot, env: {} });
 const again = await m.installNativePrebuild({ packageRoot, projectRoot, env: {} });
 const bin = path.join(projectRoot, '.claude/ukit/native', m.binaryNameFor(process.platform));
-const run = spawnSync(bin, [], { input: JSON.stringify({ op: 'handshake', protocol: m.NATIVE_PROTOCOL }), encoding: 'utf8', timeout: 20000 });
+const run = spawnSync(bin, [], { input: JSON.stringify({ op: 'handshake', protocol: m.NATIVE_PROTOCOL }) + String.fromCharCode(10), encoding: 'utf8', timeout: 20000 });
 process.stdout.write(JSON.stringify({ installStatus: first.status, repeatStatus: again.status, key: first.key, binSha: await m.sha256File(bin), binExit: run.status, handshake: JSON.parse(run.stdout) }));
 `], { cwd: consumer, encoding: 'utf8', timeout: 60_000, maxBuffer: 4 * 1024 * 1024 });
   must(packedChild.status === 0, `the packed-layout standalone child exits 0 (got ${packedChild.status}): ${String(packedChild.stderr).slice(-400)}`);

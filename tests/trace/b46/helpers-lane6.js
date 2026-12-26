@@ -215,7 +215,7 @@ export const DISCOVER_EXTENSIONS = ['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx'
 export const DISCOVER_EXCLUDED_DIRS = ['node_modules', '.git', '.cache', '.next', '.nuxt', '.output', '.vercel', '.turbo', '.yarn', 'dist', 'build', 'out', 'coverage', 'tmp', 'temp', 'vendor', '.venv', 'venv'];
 export const DISCOVER_DEADLINE_MS = 30000;
 
-export const nativeDiscoverRequest = (root) => JSON.stringify({ op: 'discover', protocol: 1, root, extensions: DISCOVER_EXTENSIONS, excludedDirs: DISCOVER_EXCLUDED_DIRS, deadlineMs: DISCOVER_DEADLINE_MS });
+export const nativeDiscoverRequest = (root) => JSON.stringify({ op: 'discover', protocol: 1, root, extensions: DISCOVER_EXTENSIONS, excludedDirs: DISCOVER_EXCLUDED_DIRS, deadlineMs: DISCOVER_DEADLINE_MS }) + '\n';
 
 // darwin `/usr/bin/time -l` / linux GNU `time -v`: CPU seconds from the time output (peak RSS
 // itself comes from the shipped parseTimeRss, which normalizes both formats to bytes).
@@ -462,7 +462,7 @@ export const lifecycleRun = memoize(async () => {
   // ---- the full native request path: startup floor, transfer bytes, result handling, peak RSS ----
   const unknownReq = JSON.stringify({ op: 'definitely-unknown-op', protocol: 1, root: PARITY_FIXTURE_PROJECT, deadlineMs: DISCOVER_DEADLINE_MS });
   const tU = performance.now();
-  const refused = spawnSync(bin, { input: unknownReq, encoding: 'utf8', timeout: 60_000, maxBuffer: 16 * 1024 * 1024 });
+  const refused = spawnSync(bin, { input: `${unknownReq}\n`, encoding: 'utf8', timeout: 60_000, maxBuffer: 16 * 1024 * 1024 });
   const startupRefusalMs = +(performance.now() - tU).toFixed(2);
   must(refused.status !== 0 || /unknown/i.test(String(refused.stdout) + String(refused.stderr)), 'the binary refuses an unknown op (startup floor without result handling)');
   const req = nativeDiscoverRequest(PARITY_FIXTURE_PROJECT);

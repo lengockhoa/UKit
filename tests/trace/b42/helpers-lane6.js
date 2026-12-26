@@ -43,6 +43,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { silentNativeBin } from '../../helpers/silentNativeBin.mjs';
+import { askNative } from '../../native/helpers/askNative.js';
 import { comparePair, decide as parityDecide } from '../../../scripts/bench/native-parity.mjs';
 import {
   baselineRecord, comparisonRecord, comparisonRow, fairComparison, repeatedWorkClaim,
@@ -455,7 +456,7 @@ const comparisonDrive = memo(async () => {
   const discoverReq = JSON.stringify({ op: 'discover', protocol: 1, root: tree, extensions: ['.js'], deadlineMs: 30000 });
   const callBin = () => {
     const t0 = performance.now();
-    const r = spawnSync(bin, [], { input: discoverReq, encoding: 'utf8', timeout: 60_000, maxBuffer: 16 * 1024 * 1024 });
+    const r = spawnSync(bin, [], { input: `${discoverReq}\n`, encoding: 'utf8', timeout: 60_000, maxBuffer: 16 * 1024 * 1024 });
     let parsed = null;
     try { parsed = JSON.parse(String(r.stdout).trim().split('\n').pop()); } catch { /* no response body */ }
     return { wallMs: performance.now() - t0, parsed };
@@ -649,7 +650,7 @@ const opsDrive = memo(async () => {
 
   // Contract error paths, captured verbatim from the real prebuilt binary.
   const call = (input) => {
-    const r = spawnSync(bin, [], { input, encoding: 'utf8', timeout: 60_000, maxBuffer: 16 * 1024 * 1024 });
+    const r = askNative(bin, [], input);
     let parsed = null;
     try { parsed = JSON.parse(String(r.stdout).trim().split('\n').pop()); } catch { /* no response body */ }
     return { status: r.status, parsed };

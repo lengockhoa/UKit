@@ -26,7 +26,7 @@ d('protocol v2', () => {
   it('v1 requests keep working unchanged', async () => {
     const h = await runNativeOp('handshake', {}, { env });
     expect(h.ok).toBe(true); expect(h.value.protocol).toBe(1);
-    const out = JSON.parse(raw('{"op":"nope","protocol":1}').stdout);
+    const out = JSON.parse(raw('{"op":"nope","protocol":1}\n').stdout);
     expect(out.error.code).toBe('unknown-op'); expect(out.protocol).toBe(1);
   });
   it('v2 ok result echoes requestId/candidateId/projectId', async () => {

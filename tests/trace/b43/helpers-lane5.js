@@ -378,7 +378,7 @@ process.stdout.write(JSON.stringify({ rec: captureResource('b43-lane5-js-discove
   must(jsChild.status === 0, `the JS resource child exits 0 (got ${jsChild.status}): ${String(jsChild.stderr).slice(-400)}`);
   const jsOut = JSON.parse(jsChild.stdout);
   const nativeReq = JSON.stringify({ op: 'discover', protocol: 1, root: fixtureRoot, extensions: DISCOVER_EXTENSIONS, excludedDirs: DISCOVER_EXCLUDED_DIRS, deadlineMs: 30000 });
-  const nativeChild = spawnSync('/usr/bin/time', ['-l', repoBin], { input: nativeReq, encoding: 'utf8', timeout: 120_000, maxBuffer: 64 * 1024 * 1024 });
+  const nativeChild = spawnSync('/usr/bin/time', ['-l', repoBin], { input: `${nativeReq}\n`, encoding: 'utf8', timeout: 120_000, maxBuffer: 64 * 1024 * 1024 });
   must(nativeChild.status === 0, `the native resource child exits 0 (got ${nativeChild.status}): ${String(nativeChild.stderr).slice(-400)}`);
   const nativeTime = parseTimeResource(nativeChild.stderr);
   const nativeResp = JSON.parse(nativeChild.stdout.trim().split('\n').pop());
@@ -409,7 +409,7 @@ process.stdout.write(JSON.stringify({ rec: captureResource('b43-lane5-js-discove
   const nativeWallSamples = [];
   for (let i = 0; i < 3; i++) {
     const t = performance.now();
-    const r = spawnSync(repoBin, [], { input: nativeReq, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
+    const r = spawnSync(repoBin, [], { input: `${nativeReq}\n`, encoding: 'utf8', timeout: 60_000, maxBuffer: 64 * 1024 * 1024 });
     must(r.status === 0, `the repeated native discover run exits 0 (got ${r.status}): ${String(r.stderr).slice(-300)}`);
     nativeWallSamples.push(+(performance.now() - t).toFixed(2));
   }

@@ -45,6 +45,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { silentNativeBin } from '../../helpers/silentNativeBin.mjs';
+import { askNative } from '../../native/helpers/askNative.js';
 import { parseTimeOutput, comparePair, decide as parityDecide } from '../../../scripts/bench/native-parity.mjs';
 import {
   baselineRecord, comparisonRecord, comparisonRow, fairComparison, repeatedWorkRecord, repeatedWorkClaim,
@@ -453,7 +454,7 @@ const nativeOpsDrive = memoize(async () => {
 
   // ---- contract error paths (actual error / wait / recovery statuses, never invented) ---------
   const call = (input, args = []) => {
-    const r = spawnSync(bin, args, { input, encoding: 'utf8', timeout: 60_000, maxBuffer: 16 * 1024 * 1024 });
+    const r = askNative(bin, args, input);
     let parsed = null;
     try { parsed = JSON.parse(String(r.stdout).trim().split('\n').pop()); } catch { /* no response body */ }
     return { status: r.status, parsed, timedOut: r.error?.code === 'ETIMEDOUT' };

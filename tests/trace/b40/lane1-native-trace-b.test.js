@@ -108,7 +108,7 @@ describe('b40 lane1 native-trace B (V5-16 native boundary and parity)', () => {
 
     // 2. Prebuilt CLI — the binary spawned directly over its JSON request protocol.
     const req = JSON.stringify({ op: 'discover', protocol: 1, root: fixture, extensions: ['.js', '.rs', '.json'], excludedDirs: ['node_modules', '.git'], deadlineMs: 30000 });
-    const cli = spawnSync(bin, [], { input: req, encoding: 'utf8', timeout: 60000, maxBuffer: 64 * 1024 * 1024 });
+    const cli = spawnSync(bin, [], { input: `${req}\n`, encoding: 'utf8', timeout: 60000, maxBuffer: 64 * 1024 * 1024 });
     expect(cli.status).toBe(0);
     const resp = JSON.parse(String(cli.stdout).trim().split('\n').pop());
     const cliEntry = {
