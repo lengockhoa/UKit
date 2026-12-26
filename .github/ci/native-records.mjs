@@ -68,6 +68,11 @@ async function merge(dir, run) {
   const files = fs.readdirSync(dir, { recursive: true }).map(String); const at = (name) => path.join(dir, files.find((f) => path.basename(f) === name) ?? `${name} is missing`);
   const parts = files.filter((f) => /^cells-.*\.json$/.test(path.basename(f))).map((f) => json(path.join(dir, f))); const about = json(at('about.json')); const targets = json(path.join(REPO, 'prebuilds/manifest.json')).targets;
   if (new Set([...parts, about].map((p) => `${p.commit} ${p.package.sha256}`)).size !== 1) throw new Error('the parts are of different packages');
+  const notPassed = parts.flatMap((p) => p.runs).filter((r) => r.status !== 'passed').map((r) => r.command); if (notPassed.length) throw new Error(`these runs did not pass:\n${notPassed.join('\n')}`);
+  const seen = parts.flatMap((p) => p.runs).map((r) => /^\w+ (\S+)/.exec(r.output)?.[1]);
+  for (const [t, least] of Object.entries({ 'darwin-arm64': 3, 'darwin-x64': 1, 'linux-arm64-gnu': 1, 'linux-arm64-musl': 2, 'linux-x64-gnu': 1, 'linux-x64-musl': 1 })) {
+    const n = seen.filter((x) => x === t).length; if (n < least) throw new Error(`${t}: ${n} of ${least} runs are in the download`);
+  }
   const day = new Date().toISOString().slice(0, 10); const { version } = about.package;
   const f1 = path.join(EVIDENCE, 'v5-b48-l5-platform-cells.json'); const cellsFile = json(f1); const rank = Object.keys(targets);
   const target = (r) => /^\w+ (\S+)/.exec(r.output)?.[1]; const runs = parts.flatMap((p) => p.runs).map((r) => ({ ...r, at: new Date(r.at).toISOString() })).sort((a, b) => rank.indexOf(target(a)) - rank.indexOf(target(b)));

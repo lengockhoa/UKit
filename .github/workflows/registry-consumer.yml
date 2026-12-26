@@ -49,7 +49,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: registry-consumer-${{ github.ref }}-${{ inputs.mac }}
+  group: registry-consumer-${{ github.ref }}${{ inputs.mode == 'native-records' && format('-{0}', inputs.mac) || '' }}
   cancel-in-progress: true
 
 jobs:
