@@ -6,6 +6,8 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
+export { npmRegistryEnv } from './release-steps.mjs';
+
 export const STAGES = ['publish-next', 'verify-next', 'promote-latest', 'verify-latest'];
 
 function load(ledgerPath, pkg, version) {
@@ -209,20 +211,6 @@ export function formatReleaseReportVi(summary, { candidate = null, updatePath = 
   // Next safe resume trigger: the ledger keeps every receipted step, so re-running the same command continues here.
   if (s.state !== 'usable') lines.push(`Điều kiện còn lại / bước tiếp: ${s.failed ? `khắc phục lỗi tại ${s.failed.stage}` : 'hoàn tất các bước chưa có biên nhận'}, rồi chạy lại cùng lệnh; các bước đã có biên nhận không chạy lại.`);
   return lines.join('\n');
-}
-
-// `yarn <script>` (yarn v1) exports npm_config_registry=https://registry.yarnpkg.com to the child, so a staged release
-// started as `yarn release:staged` would publish to / read tags from yarn's mirror (ENEEDAUTH, stale dist-tags).
-// Drop only that injected mirror value; an explicitly configured other registry is kept as is.
-export function npmRegistryEnv(env = process.env) {
-  const out = { ...env };
-  for (const k of Object.keys(out)) {
-    if (!/^npm_config_registry$/i.test(k)) continue;
-    let host = '';
-    try { host = new URL(String(out[k])).hostname.toLowerCase(); } catch { /* not a URL: leave it to npm */ }
-    if (host === 'registry.yarnpkg.com') delete out[k];
-  }
-  return out;
 }
 
 export function runStagedRelease(options) {

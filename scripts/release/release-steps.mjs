@@ -97,3 +97,17 @@ export const releaseSteps = [
     },
   },
 ];
+
+// `yarn <script>` (yarn v1) exports npm_config_registry=https://registry.yarnpkg.com to the child, so a staged release
+// started as `yarn release:staged` would publish to / read tags from yarn's mirror (ENEEDAUTH, stale dist-tags).
+// Drop only that injected mirror value; an explicitly configured other registry is kept as is.
+export function npmRegistryEnv(env = process.env) {
+  const out = { ...env };
+  for (const k of Object.keys(out)) {
+    if (!/^npm_config_registry$/i.test(k)) continue;
+    let host = '';
+    try { host = new URL(String(out[k])).hostname.toLowerCase(); } catch { /* not a URL: leave it to npm */ }
+    if (host === 'registry.yarnpkg.com') delete out[k];
+  }
+  return out;
+}

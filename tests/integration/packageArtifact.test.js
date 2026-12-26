@@ -657,6 +657,7 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // Release steps that only run in the development checkout; no shipped file imports them (verify-release and its
     // imports stay, because `--post-publish` must load from an installed copy).
     '!scripts/release/staged-release.mjs',
+    '!scripts/release/staged-release-core.mjs',
     '!scripts/release/installed-package-check.mjs',
     '!scripts/release/run-core-batch.mjs',
     '!scripts/release/flaky-policy.mjs',

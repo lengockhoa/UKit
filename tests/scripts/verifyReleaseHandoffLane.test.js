@@ -12,7 +12,7 @@ const PKG = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 describe('release verifier includes the isolated handoff lane', () => {
   it('declares a Handoff isolated lane step that runs yarn test:handoff', () => {
-    expect(VERIFY).toContain("import { npmCacheDir, releaseSteps } from './release-steps.mjs'");
+    expect(VERIFY).toContain("import { npmCacheDir, npmRegistryEnv, releaseSteps } from './release-steps.mjs'");
     expect(VERIFY).toContain('const steps = releaseSteps;');
     const lane = releaseSteps.find((step) => step.label === 'Handoff isolated lane');
     expect(lane).toMatchObject({ command: 'yarn', args: ['test:handoff'] });

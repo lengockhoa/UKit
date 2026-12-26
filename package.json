@@ -80,6 +80,7 @@
     "!scripts/install/generate-v3-provenance.mjs",
     "!scripts/release/publish-guard-core.mjs",
     "!scripts/release/staged-release.mjs",
+    "!scripts/release/staged-release-core.mjs",
     "!manifests/documentation.yaml",
     "!scripts/release/prepare-release-worktree.mjs",
     "!scripts/release/installed-package-check.mjs",

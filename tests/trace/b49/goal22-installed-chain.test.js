@@ -1,7 +1,7 @@
 // @test-size large
 // Goal 22 hook scenarios on the hooks people really get: this tree is packed, installed into an isolated prefix/HOME next to
 // user-authored hooks, and each host event runs every command that both settings files register for it, as Claude Code does.
-// Host payloads are replayed; no model is called. Plan: 13 cases, one heavy fixture in beforeAll, removed in afterAll.
+// Host payloads are replayed; no model is called. Plan: 10 cases, one heavy fixture in beforeAll, removed in afterAll.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -56,14 +56,14 @@ describe('Goal 22: the installed hook chain', () => {
 
   // The transcript is what the host hands to a Stop hook: the prompt, then a reply that changed no file.
   const turn = (prompt, reply, id) => { say(prompt, id); fs.writeFileSync(path.join(work, 't.jsonl'), `${[{ type: 'user', message: { role: 'user', content: prompt } }, { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: reply }] } }].map((m) => JSON.stringify({ sessionId: id, timestamp: new Date().toISOString(), ...m })).join('\n')}\n`); return fire('Stop', { stop_hook_active: false }, id); };
-  it.each([
-    ['compare', 'Research only, do not change any file: compare two ways to make parseFields in src/cli.js skip empty fields and recommend one.', 'Filter after the split. It keeps the parser unchanged.'],
-    ['run', 'Run the test suite with: node --test test/cli.test.js and tell me whether label handling is covered.', 'Four tests ran, four passed. Label handling is not covered.'],
-    ['chay', 'chạy test rồi báo lại cho tôi kết quả', 'Đã chạy 4 test, cả 4 đều đạt.'],
-  ])('G22-H037 a turn that was asked only for a report (%s) ends with the report: no edit or proof is demanded', (id, prompt, reply) => {
-    const r = turn(prompt, reply, `report-${id}`); expect(r.reasons).toEqual([]); expect(r.ran).toBeGreaterThan(0);
+  it('G22-H037 a turn asked only for a report ends with the report, and a requested fix that changed no file is sent back to work', () => {
+    for (const [id, prompt, reply] of [
+      ['compare', 'Research only, do not change any file: compare two ways to make parseFields in src/cli.js skip empty fields and recommend one.', 'Filter after the split. It keeps the parser unchanged.'],
+      ['run', 'Run the test suite with: node --test test/cli.test.js and tell me whether label handling is covered.', 'Four tests ran, four passed. Label handling is not covered.'],
+      ['chay', 'chạy test rồi báo lại cho tôi kết quả', 'Đã chạy 4 test, cả 4 đều đạt.'],
+    ]) { const r = turn(prompt, reply, `report-${id}`); expect(r.reasons, id).toEqual([]); expect(r.ran).toBeGreaterThan(0); }
+    expect(turn('Fix the parser in src/cli.js: it must skip empty fields.', 'The parser should filter empty fields.', 'fix-open').denied).toBe(true);
   });
-  it('G22-H037 a requested fix that changed no file is sent back to work', () => { expect(turn('Fix the parser in src/cli.js: it must skip empty fields.', 'The parser should filter empty fields.', 'fix-open').denied).toBe(true); });
 
   it('G22-H039 G22-H040 a second update leaves every registration once and both owner hooks unchanged', () => {
     expect(second).toEqual(first);
