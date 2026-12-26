@@ -63,7 +63,8 @@ export const PRODUCT = {
 };
 
 const run = (cmd, args, opt) => new Promise((resolve) => {
-  const c = execFile(cmd, args, { encoding: 'utf8', timeout: 240_000, maxBuffer: 64 << 20, ...opt }, (e, stdout, stderr) => resolve({ status: e ? (typeof e.code === 'number' ? e.code : 1) : 0, stdout, stderr }));
+  // a whole calibration runs the suite 20+ times: next to other tests it needs more than 4 minutes, and SIGTERM ends it with 130
+  const c = execFile(cmd, args, { encoding: 'utf8', timeout: args.includes('shadow') ? 800_000 : 240_000, maxBuffer: 64 << 20, ...opt }, (e, stdout, stderr) => resolve({ status: e ? (typeof e.code === 'number' ? e.code : 1) : 0, stdout, stderr }));
   c.stdin?.on('error', () => {}); c.stdin?.end();
 });
 
