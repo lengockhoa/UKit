@@ -1,7 +1,7 @@
 # Topic: template_project/.claude/ukit/index
-<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=ffd8952ec6eb97f3e625277e352edc4e4d24d787 files=89 -->
+<!-- ukit-topic dir=template_project/.claude/ukit/index fingerprint=6e86c388523b55223af37ea071bebbd601cdb8a9 files=89 -->
 
-Generated skeleton for `template_project/.claude/ukit/index` (89 files, built 2026-12-25). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
+Generated skeleton for `template_project/.claude/ukit/index` (89 files, built 2026-12-26). Facts below come from the index, the edit graph and cited notes; rebuild with `ukit memory topic build template_project/.claude/ukit/index`. If the module changed since the build the page is stale: verify before relying on it.
 
 ## What it is for
 - `template_project/.claude/ukit/index/test-batches.mjs`: Memory-safe test execution + test-design audit (UKit testing standard). node .claude/ukit/index/test-batches.mjs plan [opts] discover + print the batch plan (runs nothing)
@@ -43,7 +43,7 @@ Generated skeleton for `template_project/.claude/ukit/index` (89 files, built 20
 - mirror: `template_project/.claude/ukit/index/lib/semantic-lane.mjs` -> `src/index/semanticLane.js`
 - mirror: `template_project/.claude/ukit/index/route-catalog.mjs` -> `src/index/routeCatalog.js`
 - mirror: `template_project/.claude/ukit/index/route-task.mjs` -> `src/index/taskRouting.js`
-- tests (290): `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/handoffContracts.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testSpeedAuditPortable.test.js`, `tests/audit/uveUnusedExports.test.js`, `tests/audit/w133LeanDeletionProof.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, ...
+- tests (291): `tests/audit/deadModulesRepoGuard.test.js`, `tests/audit/handoffContracts.test.js`, `tests/audit/scriptsToolchain.test.js`, `tests/audit/testSpeedAuditPortable.test.js`, `tests/audit/uveUnusedExports.test.js`, `tests/audit/w133LeanDeletionProof.test.js`, `tests/audit/w34TwinErrorParity.test.js`, `tests/audit/w44TwinParity.test.js`, ...
 
 ## Notes naming this module
 - [docs/MEMORY.md:15] [2026-11-15] Index vector lane 3.5.6: src/index/semanticLane.js has a byte-identical mirror template_project/.claude/ukit/index/lib/semantic-lane.mjs; opt-in by UKIT_INDEX_EMBED_URL, built only by embed-index.mjs, reached only ...
