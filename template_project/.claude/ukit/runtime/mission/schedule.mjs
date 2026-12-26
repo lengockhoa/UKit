@@ -28,7 +28,7 @@ export function resolveHeavyCap(config = null) {
 // a time ("any file outside src", "until the test fails"), or followed by a write order, is not a read-only brief.
 const BAN_VERB = '(?:edit|modify|writ(?:e|ing)|creat(?:e|ing)|chang(?:e|ing)|delet(?:e|ing)|remov(?:e|ing)|touch|updat(?:e|ing)|renam(?:e|ing)|modifying|prun(?:e|ing)|tick(?:ing)?|(?:re)?classify(?:ing)?|mark(?:ing)?|mov(?:e|ing)|add(?:ing)?|fix(?:ing)?|commit(?:ting)?|stag(?:e|ing)|stash(?:ing)?)';
 const TOTAL_BAN = new RegExp(`(?:\\b(?:do\\s+not|don['’]t|never|must\\s+not|without)\\s+(?:${BAN_VERB}(?:ing)?(?:\\s*,\\s*(?:or\\s+|and\\s+)?|\\s+or\\s+|\\s+and\\s+|\\s+))+(?:any\\s+(?:files?|code)|anything|files?)|\\b${BAN_VERB}\\s+(?:nothing|no\\s+(?:files?|code)))(?:\\s+in\\s+(?:the|this)\\s+(?:project|repo(?:sitory)?|codebase|worktree))?(?:\\s+or\\s+(?:the\\s+)?git\\s+state)?(?=\\s*(?:[.,;:!)(\\n—–]|-\\s|$))(?!\\s*[,(—–-]?\\s*(?:except|other\\s+than|apart|but|unless|until|before|outside|then)\\b)[^.\\n;]*(?:\\.(?=\\w)[^.\\n;]*)*`, 'gi');
-const WRITE_ORDER = /(?:^|[\n.;:,!]\s*|\b(?:then|and|please|must|should|you\s+to|is\s+to)\s+)[-*\d.)\s]*(?:edit|modify|write|implement|fix|update|refactor|create|change|patch|rewrite|rename|delete|remove|apply|add|append|insert|extend|replace|move|generate|convert|migrate|save)\s+(?!nothing\b|no\b)\S/i;
+const WRITE_ORDER = /(?:^|[\n.;:,!]\s*|\b(?:then|and|please|must|should|you\s+to|is\s+to)\s+)[-*\d.)\s]*(?:edit|modify|write|implement|fix|repair|update|refactor|create|change|patch|rewrite|rename|delete|remove|apply|add|append|insert|extend|replace|move|generate|convert|migrate|save)\s+(?!nothing\b|no\b)\S/i;
 // "do not create files" alone still allows editing the ones that exist, so it bans nothing here.
 const BANS_EDIT = /\b(?:edit|modify|writ|chang|touch|updat)/i;
 // A brief with a line that opens with "Read-only." says the same (a title and a [ukit-task ...] line may stand above it).
@@ -39,14 +39,14 @@ export function isReadOnlyBrief(text = '') {
   return (rest !== String(text) || READ_ONLY_OPENING.test(rest)) && !WRITE_ORDER.test(rest);
 }
 
-const WRITE_INTENT = /\b(?:edit|modify|write|implement|fix|update|refactor|create|change|patch|rewrite|rename)\b/i;
+const WRITE_INTENT = /\b(?:edit|modify|write|implement|fix|repair|update|refactor|create|change|patch|rewrite|rename)\b/i;
 const PATH_RE = /(?:^|[\s"'`(\[])((?:\.{0,2}\/)?(?:[\w@.-]+\/)+[\w@.-]+\.[A-Za-z0-9]{1,6})(?=$|[\s"'`)\],:;]|[.!?](?:\s|$))/g;
 // A verb inside "don't modify it" is a ban, not an intent to write; "don't edit anything except src/a.js" still names one.
 const BANNED_WRITE = new RegExp(`\\b(?:do\\s+not|don['’]t|never|must\\s+not|without)\\s+${BAN_VERB}\\b(?!(?:[^.;\\n]|\\.(?=\\w))*\\b(?:except|other\\s+than|outside|beyond|besides|but|only|until|unless|before)\\b)(?:[^.;\\n]|\\.(?=\\w))*`, 'gi');
 // Generated files are owned like written ones ("rebuild dist/bundle.js"). Shared project metadata sits at the root, so it has no folder in its name. It is a write target only as the direct object
 // of a write verb ("update package.json and yarn.lock"), never when it is just mentioned.
 const ROOT_META = /(?<![\w./-])(?:package(?:-lock)?\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|tsconfig\.json|CHANGELOG\.md|Cargo\.(?:toml|lock)|go\.(?:mod|sum)|pyproject\.toml|(?:poetry|uv)\.lock|composer\.(?:json|lock)|Gemfile(?:\.lock)?)(?![\w/-]|\.\w)/g;
-const WRITES_IT = /\b(?:edit|modify|write|fix|update|refactor|create|change|patch|rewrite|bump|(?:re-?)?generate|re-?build)\s+(?:(?:the|and|both|root|shared|only)\s+|["'`]?[\w@./-]+\.[A-Za-z0-9]{1,6}["'`]?\s*,?\s*)*["'`]?$/i;
+const WRITES_IT = /\b(?:edit|modify|write|fix|repair|update|refactor|create|change|patch|rewrite|bump|(?:re-?)?generate|re-?build)\s+(?:(?:the|and|both|root|shared|only)\s+|["'`]?[\w@./-]+\.[A-Za-z0-9]{1,6}["'`]?\s*,?\s*)*["'`]?$/i;
 // Two writers told to read the same guide do not contend for it.
 const GUIDE_FILE = /(?:^|\/)(?:SKILL|AGENTS|CLAUDE)\.md$/;
 const READ_BEFORE = /\b(?:read|follow|load|see|consult|open)(?:\s+(?:the|first))*:?[\s"'`(\[]*$/i;

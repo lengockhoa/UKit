@@ -60,10 +60,10 @@ const RE = {
   viQuestionTailRaw: /(?:chứ|hả|à|vậy|phải không)\s*[?!.]*$/u,
   // Progress/status checks are questions even when they name a work verb ("đã fix chưa", "xong tới đâu rồi").
   statusQuestion: /\b(?:da|xong|fix|sua|chay|lam|done)\b.*\bchua\s*[?!.]*$|\b(?:toi dau|den dau|the nao|ra sao|sao) roi\s*[?!.]*$|\btien do\b.*\b(?:roi|the nao|ra sao)\b|\broi sao\s*[?!.]*$|^(?:sao|tai sao) (?:van|lai|chua|khong|ko|con)\b|^(?:is it|are we|is this) (?:done|finished|ready)\b/,
-  imperative: /\b(?:implement|add|fix|create|make|build|change|update|remove|delete|write|refactor|include|replace|rename|move|thay|doi|them|sua|xoa|tao|lam|cap nhat|viet)\b/,
+  imperative: /\b(?:implement|add|fix|repair|create|make|build|change|update|remove|delete|write|refactor|include|replace|rename|move|thay|doi|them|sua|xoa|tao|lam|cap nhat|viet)\b/,
   supersede: /\b(?:instead of|no longer|rather than|replace|replaced|switch from|change\b.+\bto|thay vi|khong con|doi\b.+\bsang|doi\b.+\bthanh|bo\b.+\bdung)\b/,
   // folded "trả lời" (answer) ends in the same letters as "lỗi" (error)
-  defect: /\b(?:fix|bug|bugs|broken|crash|crashes|regress\w*|fails?|failing|(?<!tra )loi|hong|khong chay|sua loi)\b/,
+  defect: /\b(?:fix|repair(?! (?:orders?|shops?|jobs?|tickets?|status|services?|requests?|functions?|commands?|pages?)\b)|bug|bugs|broken|crash|crashes|regress\w*|fails?|failing|(?<!tra )loi|hong|khong chay|sua loi)\b/,
   extend: /\b(?:also|include|including|plus|additionally|as well|in addition|them|cung|bao gom|nua)\b/,
   edit: /\b(?:update|modify|change|edit|refine|improve|adjust|sua|cap nhat|chinh)\b/,
   priority: /\b(?:urgent|asap|critical|highest priority|high priority|top priority|priority|first|uu tien|gap|truoc tien)\b/,
@@ -174,12 +174,12 @@ export function classifyKind(text) {
 // ("đợi" is not "đổi"). Only a clause that STARTS with an order counts, and after a ban a plain list goes on banning ("do not
 // add, remove or change files"): there the order needs its own sentence, a contrast ("but ...") or a lead word ("just ...").
 const ORDER_LEAD = '(?:please|now|next|then|so|ok|okay|also|and|(?:can|could|would) you|i want you to|(?:in|at) \\S+|hãy|hay|giúp|giup|giờ|gio|bây giờ|bay gio|làm ơn|lam on|em|bạn|nhờ|trong \\S+|ở \\S+)';
-const ORDER_VERB = '(?:implement|add|fix|create|make(?! sure)|build|change|update|remove|delete|write|refactor|include|replace|rename|move|run|continue|resume|finish|complete|investigate|improve|optimi[sz]e|test|review|commit|push|publish|release|deploy|merge|thay(?! vì| vi)|đổi(?! ý)|doi(?! y| anh| em| toi| minh| chut| ti| da| den)|thêm(?! nữa)|them(?! nua)|sửa|sua|xóa|xoá|xoa|tạo|tao|làm(?! ơn)|lam(?! on)|cập nhật|cap nhat|viết|viet|chạy|chay|tiếp tục|tiep tuc|kiểm tra|kiem tra|hoàn thành|hoan thanh|tối ưu|toi uu|triển khai|trien khai|chỉnh|chinh|bổ sung|bo sung)';
+const ORDER_VERB = '(?:implement|add|fix|repair|create|make(?! sure)|build|change|update|remove|delete|write|refactor|include|replace|rename|move|run|continue|resume|finish|complete|investigate|improve|optimi[sz]e|test|review|commit|push|publish|release|deploy|merge|thay(?! vì| vi)|đổi(?! ý)|doi(?! y| anh| em| toi| minh| chut| ti| da| den)|thêm(?! nữa)|them(?! nua)|sửa|sua|xóa|xoá|xoa|tạo|tao|làm(?! ơn)|lam(?! on)|cập nhật|cap nhat|viết|viet|chạy|chay|tiếp tục|tiep tuc|kiểm tra|kiem tra|hoàn thành|hoan thanh|tối ưu|toi uu|triển khai|trien khai|chỉnh|chinh|bổ sung|bo sung)';
 const ORDER_AT_START = new RegExp(`^(?:${ORDER_LEAD}[\\s,]+)*${ORDER_VERB}(?:(?=\\s+\\S)|(?<=continue|resume|tiếp tục|tiep tuc)$)(?!\\s+(?:nothing|no|gì|gi|vậy|vay|thế|the nay|sau|with me|wait\\w*|to wait|dừng|dung|đợi|doi|chờ|cho den)(?![\\p{L}\\p{N}]))(?!\\s+(?:(?!what|whatever|all)\\S+\\s+)?(?:is|are|was|were|has|had|can|will|still|fails?|failed)\\s)`, 'u');
 const NOT_NOW = /^(?:when|if|once|after|until|unless|khi|nếu|neu|sau khi|chờ|đợi)(?![\p{L}])|(?<![\p{L}])(?:later|tomorrow|để sau|ngày mai)(?![\p{L}])/u;
 const ORDER_CLAUSE = /((?:\s*[,;:]\s+|\s+)(?:and|or|but|instead|then|và|va|hoặc|hoac|nhưng|nhung|rồi|roi|thay vào đó)\s+|\s*[,;:]\s+)/u;
 const SHIP_BAN = /^(?:please\s+)?(?:do not|don['’]?t|never|đừng|dung|không|khong|chưa|chua)\s+(?:được\s+|duoc\s+)?(?:publish|release|deploy|push|commit|merge|phát hành|phat hanh)(?:\s+(?:it|this|that|yet|now|anything|npm|vội|voi|gì|gi|nhé|nhe))*$/u;
-const WORK_ORDER = /^(?:fix|implement|sửa|sua)\s+\S/u;
+const WORK_ORDER = /^(?:fix|repair|implement|sửa|sua)\s+\S/u;
 export function carriesOrder(text) {
   const raw = String(text ?? '').normalize('NFC').toLowerCase().replace(/```[\s\S]*?```/g, ' ');
   return raw.split(/(?<=[.!?;])\s+|\n+/).some((part) => {

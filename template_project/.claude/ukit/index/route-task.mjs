@@ -85,7 +85,7 @@ import {
 import { applyMeasuredTier, loadTierMap } from './tier-selection.mjs';
 import { resolvePlaybookRoute, projectPlaybookNote, loadRegistry, deriveRouteOrchestrationSignals, readPlaybookBody as readRegistryPlaybookBody } from './playbook-registry.mjs';
 import { extractHistorySignalsAsync } from './session-history-extractor.mjs';
-import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue } from './lane-signals.mjs';
+import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } from './lane-signals.mjs';
 import { carryProgress, buildDecompositionPlan, estimateContextWindow, MIN_AUTO_SPLIT_CONFIDENCE } from '../runtime/context-budget-policy.mjs';
 import {
   applyFixLoopEscalation,
@@ -941,7 +941,7 @@ function buildReducedRouteState({ input, reason }) {
     intentMode,
     executionScores,
     executionCandidates,
-    signalText: buildNormalizedRouteSignalText(normalizedPrompt, normalizedCommand),
+    signalText: buildNormalizedRouteSignalText(repairAsFix(normalizedPrompt), normalizedCommand),
   });
   const routingContext = {
     adapter: String(input.adapter || 'claude').trim() || 'claude',
@@ -1998,7 +1998,7 @@ async function prepareTaskRoute({
     intentMode,
     executionScores,
     executionCandidates,
-    signalText: buildNormalizedRouteSignalText(normalizedPrompt, normalizedCommand),
+    signalText: buildNormalizedRouteSignalText(repairAsFix(normalizedPrompt), normalizedCommand),
   });
   const preservedPrompt = normalizedPrompt || String(lastExplicitUserPromptText || '').trim();
   const visionInfo = skipVision ? null : await resolveVisionLane({
@@ -3638,8 +3638,8 @@ export async function readAutoRouteFlag(rootDir) {
 
 async function selectActiveSkills({ rootDir, promptText, commandText, targetFile, intentMode = null }) {
   const routeSignals = {
-    promptRawText: String(promptText || '').toLowerCase(),
-    promptNormalizedText: buildNormalizedRouteSignalText(promptText),
+    promptRawText: repairAsFix(promptText).toLowerCase(),
+    promptNormalizedText: buildNormalizedRouteSignalText(repairAsFix(promptText)),
     commandRawText: String(commandText || '').toLowerCase(),
     commandNormalizedText: buildNormalizedRouteSignalText(commandText),
     fileText: String(targetFile || '').toLowerCase(),
@@ -3826,8 +3826,8 @@ export function getSignalTexts(signalType, routeSignals = {}) {
 }
 
 function deriveIntentMode({ promptText = '', commandText = '', targetFile = null } = {}) {
-  const lower = buildNormalizedRouteSignalText(promptText, commandText);
-  const raw = `${promptText ?? ''}\n${commandText ?? ''}`.toLowerCase();
+  const lower = buildNormalizedRouteSignalText(repairAsFix(promptText), commandText);
+  const raw = `${repairAsFix(promptText)}\n${commandText ?? ''}`.toLowerCase();
   const taskQueueNext = hasTaskQueueNextSignal(lower, raw);
   const docsSpecific = hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext });
   const statusUpdate = hasStatusUpdateSignal(lower, raw);
@@ -4756,7 +4756,7 @@ export function deriveExecutionScores({
   intentMode = null,
   taskType = null,
 } = {}) {
-  const raw = `${promptText ?? ''}\n${commandText ?? ''}`.toLowerCase();
+  const raw = `${repairAsFix(promptText)}\n${commandText ?? ''}`.toLowerCase();
   const sharedRisk = isSharedImpactFile(targetFile);
   // Vietnamese edit verbs (\b never matches around diacritics — JS word chars
   // are ASCII-only), so a small Vietnamese edit like "đổi màu nút thành đỏ"
@@ -4902,7 +4902,7 @@ function isInformationalPrompt({
   scores = null,
 } = {}) {
   if (String(commandText || '').trim()) return false;
-  const raw = String(promptText || '').toLowerCase().trim();
+  const raw = repairAsFix(promptText).toLowerCase().trim();
   if (!raw) return false;
   const questionSignal = raw.includes('?')
     || /\b(what|how|when|which|where|who|is|are|does|do|did|can|could|would|should|will)\b/.test(raw)
@@ -4972,7 +4972,7 @@ function isInformationalPrompt({
 function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
   // A standing owner policy about bugs in general is advisory: no defect is named, nothing to repro.
   if (!String(commandText || '').trim() && isStandingPolicyPrompt(promptText)) return true;
-  const folded = `${promptText ?? ''}\n${commandText ?? ''}`
+  const folded = `${repairAsFix(promptText)}\n${commandText ?? ''}`
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -5071,7 +5071,7 @@ function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
 // a "legal advisor" label or "replan the SQL index" stay null. Three copies
 // (taskRouting.js, route-task.mjs, skill-router.sh) — keep them identical.
 export function classifyAdvisorRequest({ promptText = '', commandText = '' } = {}) {
-  const folded = `${promptText ?? ''}\n${commandText ?? ''}`
+  const folded = `${repairAsFix(promptText)}\n${commandText ?? ''}`
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -5172,7 +5172,7 @@ export function ambiguousVerbOrder(text = '') {
   return /\b(?:chay|tao|cai)\b/.test(softenAmbiguousVerbs(folded));
 }
 function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
-  const folded = `${maskTonedNonVerbs(promptText)}\n${commandText ?? ''}`
+  const folded = `${maskTonedNonVerbs(repairAsFix(promptText))}\n${commandText ?? ''}`
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -5280,7 +5280,7 @@ function deriveExecutionMode({
   executionCandidates = null,
   signalText = '',
 } = {}) {
-  const raw = `${promptText ?? ''}\n${commandText ?? ''}`.toLowerCase();
+  const raw = `${repairAsFix(promptText)}\n${commandText ?? ''}`.toLowerCase();
   const signalRaw = `${raw}\n${String(signalText || '').toLowerCase()}`;
   const scores = executionScores;
   const candidates = executionCandidates ?? buildExecutionModeCandidates({
@@ -5427,7 +5427,7 @@ export function buildExecutionModeCandidates({
   executionScores = {},
 } = {}) {
   const scores = executionScores;
-  const raw = `${promptText ?? ''}\n${commandText ?? ''}`.toLowerCase();
+  const raw = `${repairAsFix(promptText)}\n${commandText ?? ''}`.toLowerCase();
   const explicitReviewLead = (intentMode === 'review-specific' || /\b(review this|audit this|review\b.*\brelease readiness|verify\b.*\brelease readiness)\b/.test(raw))
     && !scores.implementSignal;
 
@@ -5937,7 +5937,7 @@ function deriveContextIntent({ promptText, commandText, targetFile, selectedIds 
 }
 
 function inferTaskType({ promptText, commandText, selectedIds, targetFile = null }) {
-  const lower = buildNormalizedRouteSignalText(promptText, commandText);
+  const lower = buildNormalizedRouteSignalText(repairAsFix(promptText), commandText);
   if (
     selectedIds.includes('discover-security')
     || selectedIds.includes('repo-maintenance')

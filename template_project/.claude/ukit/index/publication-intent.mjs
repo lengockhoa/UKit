@@ -55,7 +55,7 @@ function analyzeTaskIntentUncached({ promptText = '', targetFile = '', taskInsta
     if (execution) description = false;
     else if (/\b(?:examples?|cases|inputs?|reproductions?|history|historical|observed|expected|distinguish|compare|checklist|findings)\b[^\n]*:\s*$/.test(label)) description = true;
     else if (!bullet && label && !/:\s*$/.test(label)) description = false;
-    const parts = [...rawLine.replace(/\r/g, ' ').matchAll(/.+?(?:[;\n]|\.(?=\s|$)|(?=\s*(?:,\s*)?(?:but|then|however|nhưng|sau đó)\s+(?:(?:now|please|run)\s+)*(?:implement|fix|modify|edit|apply|restart|deploy|publish|git|sửa)\b)|$)/gi)];
+    const parts = [...rawLine.replace(/\r/g, ' ').matchAll(/.+?(?:[;\n]|\.(?=\s|$)|(?=\s*(?:,\s*)?(?:but|then|however|nhưng|sau đó)\s+(?:(?:now|please|run)\s+)*(?:implement|fix|repair|modify|edit|apply|restart|deploy|publish|git|sửa)\b)|$)/gi)];
     for (const part of parts) {
       const raw = rawLine.slice(part.index, part.index + part[0].length);
       const text = foldIntent(raw);
@@ -138,7 +138,7 @@ function analyzeTaskIntentUncached({ promptText = '', targetFile = '', taskInsta
       ['publication', /\b(?:publish|npm publish|phat hanh)\b/],
       ['git', /\bgit\s+(?:push|commit|tag|reset|clean|merge|rebase)\b|\b(?:commit|tag|push)(?:\/(?:commit|tag|publish|push))+\b/],
       ['runtime', /\b(?:restart|deploy|redeploy)\b/],
-      ['source', /\b(?:implement|fix|modify|edit|sua|refactor|apply)\b/],
+      ['source', /\b(?:implement|fix|repair|modify|edit|sua|refactor|apply)\b/],
       ['verification', /\b(?:verify|test|rerun|confirm|validate)\b/],
     ].filter(([, pattern]) => pattern.test(text)).map(([category]) => category);
     const sourceTarget = span.raw.match(/\b((?:[\w.-]+\/)+[\w.-]+\.[cm]?[jt]sx?)\b/)?.[1];
@@ -166,7 +166,7 @@ function analyzeTaskIntentUncached({ promptText = '', targetFile = '', taskInsta
 }
 const NEED_OR_FAILURE_CONDITION = /\b(?:needed|necessary|required|requires?|broken|fails?|failed|failing|failure|down|unhealthy|stale|missing|wrong|errors?|crash\w*|unavailable|not\s+(?:working|healthy|running|live|ok)|neu\s+(?:can|loi|hong|that bai|thieu|sai|chet)|khi\s+can|loi)\b|^unless\s+(?:healthy|ok|working|running|live)\b/;
 const CONDITIONAL_RUNTIME_VERB = /\b(?:redeploy|deploy|restart|khoi dong lai|trien khai)\b/;
-const CONDITIONAL_RUNTIME_EXCLUDED = /\b(?:publish|phat hanh|commit|push|tag|git|implement|fix|edit|modify|sua)\b/;
+const CONDITIONAL_RUNTIME_EXCLUDED = /\b(?:publish|phat hanh|commit|push|tag|git|implement|fix|repair|edit|modify|sua)\b/;
 const VERIFICATION_LEAD = /^[-*+\u2022>\d.)\s]*(?:(?:please|hay|vui long|now|also|first)\s+)*(?:verify|check|confirm|validate|inspect|kiem tra|xac nhan)\b/;
 const PAST_RELEASE_SOURCE = 'release(?:\\s+\\S+)?\\s+(?:(?:(?:was|were|is|are|has been|have been|had been|just been)(?:\\s+already)?|already)\\s+(?:published|shipped|released|on npm|live|deployed|out)|da\\s+(?:publish|phat hanh|release|deploy))\\b';
 const PAST_RELEASE_ITEM = new RegExp(`^(?:(?:please|just|now|also)\\s+)*(?:${PAST_RELEASE_SOURCE}|release(?:\\s+\\S+)?\\s+(?:(?:co the|may|might|could)\\b|da\\s+len\\b|(?:has|have)\\s+gone\\s+live\\b))`);
@@ -236,7 +236,7 @@ export function publicationScope(promptText = '') {
 function publicationScopeUncached(promptText = '') {
   const plain = String(promptText).normalize('NFC')
     .replace(/\bdùng\b/giu, 'su dung').replace(/đừng/giu, 'khong')
-    .replace(/(?=dung)(?<=(?:^[ \t]*|[\n;.]\s*)(?:(?:[-*+•]|\d+[.)])[ \t]*)?)dung(?=\s+(?:publish|release|npm|git|run|fix|sua)\b)/gi, 'khong')
+    .replace(/(?=dung)(?<=(?:^[ \t]*|[\n;.]\s*)(?:(?:[-*+•]|\d+[.)])[ \t]*)?)dung(?=\s+(?:publish|release|npm|git|run|fix|repair|sua)\b)/gi, 'khong')
     .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
     .replace(/```[^]*?```|~~~[^]*?~~~/g, '').replace(/^[ \t]*>.*$/gm, '')
     .replace(/[“"][^”"\n]*[”"]|‘[^’\n]*’/g, '')
@@ -292,7 +292,7 @@ function publicationScopeUncached(promptText = '') {
     if (/^(?:input|observed|actual|expected|bug description|history|checklist)\s*:/.test(label)) continue;
     // Inspecting an operation names its subject, not an execution order. Keep later clauses active.
     if (/^(?:check|inspect|review|audit|compare)\s+git\b/.test(label)) {
-      lines.push(line.replace(/^[^.;\n]*?(?=\s+(?:then|but|instead)\s+|\s+and\s+(?:run|execute|implement|modify|edit|fix|publish)\b|[.;\n]|$)/, 'review subject'));
+      lines.push(line.replace(/^[^.;\n]*?(?=\s+(?:then|but|instead)\s+|\s+and\s+(?:run|execute|implement|modify|edit|fix|repair|publish)\b|[.;\n]|$)/, 'review subject'));
       continue;
     }
     lines.push(line);
@@ -428,7 +428,7 @@ function nativeOperationGoal(domain, actionable, text, rawPrompt = '') {
   return goal;
 }
 
-const NON_ORDER_VERBS = 'implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|restart|sua|viet|chinh|them|tao|xoa';
+const NON_ORDER_VERBS = 'implement|apply|update|modify|add|create|ship|deliver|fix|repair|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|restart|sua|viet|chinh|them|tao|xoa';
 const VERIFICATION_GOAL = /(?:^|\n)[ \t*#_-]*(?:muc tieu|goal|purpose|objective)\s*:[^\n]*\b(?:xac nhan|verify|confirm|kiem tra|validate|double-?check|re-?run)\b/;
 const CONDITIONAL_BRANCH = /(?:^|\n|\.\s+)[ \t]*(?:\d+[.)]\s*)?(?:neu\s+(?:phat hien\s+(?:false-block|loi|bug|defect)|co\s+(?:source fix|sua doi))|if\s+(?:(?:a\s+)?(?:bug|defect|failure)\s+is\s+found|(?:you\s+)?find\s+(?:a\s+)?(?:bug|defect)))\b[^\n]*?(?=\.\s+|$|\n)/g;
 const GOAL_LABEL = /\b(?:muc tieu|goal|purpose|objective)\s*:/g;
@@ -438,9 +438,9 @@ const noVerbList = () => new RegExp(`\\bno\\s+(?:${ORDER_VERBS})\\b(?:\\s*,\\s*(
 // bans ("do not edit code, add files, or commit") reads the same up to the comma, so the ban wins unless the ban names
 // only a part, is not about changing anything, or the order opens with "just"/"chỉ". Publishing never opens an order here.
 const BAN_OPENS = /\b(?:do\s+not|don['’]?t|must\s+not|never|shall\s+not|khong|chua)\s+/;
-const OWN_ORDER = /^(?:(?:please|now|then|vui long|xin|ma)\s+)*((?:(?:chi|just|only|instead|hay)\s+(?:can\s+)?)?)(fix|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|optimi[sz]e|improve|sua|viet|them|tao|xoa|doi|cap nhat|toi uu|bo sung|chinh|cai|lam)\s+(\S.*)$/;
-const CHANGE_OR_SHIP = /\b(?:fix|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|touch|install|sua|viet|them|tao|xoa|doi|cap nhat|bo sung|chinh|cai|(?<!su )dung(?!\s+lai)|cham|commit|push|publish|release|deploy|merge|tag|restart)\b/;
-const ITEM_LEAD = /^(?:run|execute|chay|stop|dung|commit|push|publish|release|deploy|redeploy|merge|tag|restart|install|touch|fix|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|sua|viet|them|tao|xoa|doi|cap nhat|bo sung|chinh|cai|lam|trien khai|phat hanh)\b/;
+const OWN_ORDER = /^(?:(?:please|now|then|vui long|xin|ma)\s+)*((?:(?:chi|just|only|instead|hay)\s+(?:can\s+)?)?)(fix|repair|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|optimi[sz]e|improve|sua|viet|them|tao|xoa|doi|cap nhat|toi uu|bo sung|chinh|cai|lam)\s+(\S.*)$/;
+const CHANGE_OR_SHIP = /\b(?:fix|repair|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|touch|install|sua|viet|them|tao|xoa|doi|cap nhat|bo sung|chinh|cai|(?<!su )dung(?!\s+lai)|cham|commit|push|publish|release|deploy|merge|tag|restart)\b/;
+const ITEM_LEAD = /^(?:run|execute|chay|stop|dung|commit|push|publish|release|deploy|redeploy|merge|tag|restart|install|touch|fix|repair|implement|add|create|write|update|refactor|edit|modify|change|remove|delete|rename|replace|build|sua|viet|them|tao|xoa|doi|cap nhat|bo sung|chinh|cai|lam|trien khai|phat hanh)\b/;
 const NAMES_A_PART = /\b(?:old|else|other|others|existing|generated|unrelated|that|those|these|this|rest|remaining|cu|khac|do|nay|con lai|rac|san co|hien tai|hien co|khong lien quan)\b|[\w-]\.[a-z]\w*\b|\w\/\w/;
 const ONLY_GENERIC = /^(?:(?:any|the|new|more|all|bat ky|source|code|files?|commands?|tests?|docs?|branch(?:es)?|config|dependenc(?:y|ies)|packages?|ma nguon|lenh|thu vien|tai lieu|gi|nao|ca|them|moi)\s*)*$/;
 const NAMES_ONE_THING = /\b(?:the|an?|this|that|my|our|its|loi|bug|moi|nay|do|giup|nhanh|toc do|hieu nang)\b|[\w-]\.[a-z]\w*\b|\w\/\w/;
@@ -542,7 +542,7 @@ export function neutralizeNonOrders(text, onlyExplicit = false) {
 }
 
 const READ_ONLY_DECLARATION = /\breviewer\s*[,—:-]?\s+read[\s_-]*only\b|\bread[\s_-]*only(?:\s+\w+){0,3}?\s+(?:audit|investigation|review|analysis|inspection|inventory|task|request|session|pass|check|diagnos\w+|verification|forensics?|reports?)\b|(?:^|\n)[\s*#>_-]*read[\s_-]*only\s*[.:!—-]|\b(?:audit|investigation|review|analysis|inventory)[\s-]*only\b|[(,]\s*read[\s_-]*only\s*[).]|\bchi\s+(?:doc|audit|kiem tra|kiem ke|phan tich|dieu tra)\b|\bkhong\s+sua\b(?=\s*(?:$|[.,;:!?)\n])|\s+(?:code|file|files|source|repo|repository|gi|bat|moi|them|lai|nua|du\s+an|tai\s+lieu|test|tests|mot|nao|ca|ledger|gate|receipts?|worklog)\b)|\b(?:make|with)\s+no\s+(?:source\s+|code\s+|file\s+)?(?:changes|edits|modifications)\b|\b(?:do\s+not|don't|dont|never)\s+(?:\w+\s+){0,2}edits?\b/;
-const ORDER_VERBS = 'implement|fix|apply|refactor|modify|edit|write|update|add|create|build|install|deploy|redeploy|restart|push|commit|rename|remove|delete|replace|change|sua|viet|chinh|them|bo sung|tao|xoa|enable|disable|set|toggle|configure|migrate|upgrade|publish|release|trien khai|khoi dong lai|(?:run|execute)\\s+(?:git\\s+(?:push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)|(?:npm|yarn)\\s+publish)|git\\s+(?:push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)';
+const ORDER_VERBS = 'implement|fix|repair|apply|refactor|modify|edit|write|update|add|create|build|install|deploy|redeploy|restart|push|commit|rename|remove|delete|replace|change|sua|viet|chinh|them|bo sung|tao|xoa|enable|disable|set|toggle|configure|migrate|upgrade|publish|release|trien khai|khoi dong lai|(?:run|execute)\\s+(?:git\\s+(?:push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)|(?:npm|yarn)\\s+publish)|git\\s+(?:push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)';
 const IMPERATIVE_ORDER = new RegExp(`^(?:[-*+\\u2022>\\d.)\\s]*)(?:(?:please|hay|vui long|now|also|first|then)\\s+)*(?:${ORDER_VERBS})\\b\\s+\\S`);
 const MODAL_ORDER = new RegExp(`\\b(?:please|hay|vui long|need to|needs to|must|should|want(?:\\s+you)? to|toi muon|can phai|yeu cau)\\s+(?:[\\w-]+\\s+){0,2}(?:${ORDER_VERBS})\\b`);
 function hasExplicitOrder(clauses) {
@@ -691,9 +691,9 @@ const ownerStopWithTail = (first) => {
   }
   return false;
 };
-const OWNER_CONTROL_TASK_WORD = /\b(?:fix|implement|add|update|edit|write|create|deploy|redeploy|publish|commit|refactor|rewrite|install|sua|sửa|them|thêm|chay|chạy|cap nhat|cập nhật)\b|[\w-]+\/[\w.-]+/;
+const OWNER_CONTROL_TASK_WORD = /\b(?:fix|repair|implement|add|update|edit|write|create|deploy|redeploy|publish|commit|refactor|rewrite|install|sua|sửa|them|thêm|chay|chạy|cap nhat|cập nhật)\b|[\w-]+\/[\w.-]+/;
 const OWNER_CONTROL_RESUME_ONLY = /^(?:(?:ok(?:ay)?|vang|vâng|uh|ừ)[\s,]+)?(?:continue|carry on|go on|keep going|resume|proceed|tiep tuc|tiếp tục|lam tiep|làm tiếp)(?:[\s,]+(?:đi|di|nhé|nhe|nha|please|now))?[\s,]*$/u;
-const OWNER_CONTROL_TASK_LEAD = /^(?:(?:and\s+)?then|also|afterwards?|after that|next|now|sau do|sau đó|roi|rồi|va|và)(?![\p{L}\p{N}])|^(?:please\s+)?(?:fix|implement|add|update|edit|write|create|run|deploy|redeploy|publish|commit|push|refactor|rewrite|install|build|sua|sửa|them|thêm|chay|chạy|trien khai|triển khai|cap nhat|cập nhật)(?![\p{L}\p{N}])/u;
+const OWNER_CONTROL_TASK_LEAD = /^(?:(?:and\s+)?then|also|afterwards?|after that|next|now|sau do|sau đó|roi|rồi|va|và)(?![\p{L}\p{N}])|^(?:please\s+)?(?:fix|repair|implement|add|update|edit|write|create|run|deploy|redeploy|publish|commit|push|refactor|rewrite|install|build|sua|sửa|them|thêm|chay|chạy|trien khai|triển khai|cap nhat|cập nhật)(?![\p{L}\p{N}])/u;
 // A STANDING POLICY states how the owner wants bugs handled in general ("luôn nhớ: có bug là phải fix ngay",
 // "always remember: any bug must be fixed immediately, at its root cause"). It names no defect, so it owes no
 // repro/root-cause contract. CLOSED GRAMMAR: the prompt is split into clauses and returns true ONLY if EVERY
@@ -1085,7 +1085,7 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
     return !CONFIG_CHANGE_REPORT_CLAUSE.test(clause) || Boolean(noun && noun.index > verb.index);
   });
   const repository = Boolean(targetFile) || /[\w.-]\.(?:json|ya?ml|toml|ini)\b/.test(text);
-  const mutationWord = /\b(?:implement|fix|refactor|modify|edit|write|update|add|create|build|make|install|deploy|remove|delete|rename|replace|change|sua|viet|chinh|them|tao|xoa|doi|cai|cap nhat)\b/.test(text);
+  const mutationWord = /\b(?:implement|fix|repair|refactor|modify|edit|write|update|add|create|build|make|install|deploy|remove|delete|rename|replace|change|sua|viet|chinh|them|tao|xoa|doi|cai|cap nhat)\b/.test(text);
   const ACTIONABLE_MUTATION_ORDER = /(?<!\b(?:what|which|how|nao|gi)\s)(?<!thay )\b(?:implement|fix(?:es)?|refactor|modify|edit|write|update|add|create|build|make|install|deploy|remove|delete|rename|replace|change|sua|viet|chinh|them|tao|xoa|doi|cai|cap nhat)\b/;
   const configReportQuestion = !actionable.some((clause) => ACTIONABLE_MUTATION_ORDER.test(clause))
     && actionable.some((clause) => /\b(?:configuration|config|toggle|cau hinh|tham so)\b/.test(clause)

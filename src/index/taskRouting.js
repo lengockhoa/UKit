@@ -1,4 +1,4 @@
-import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue } from '../../template_project/.claude/ukit/index/lane-signals.mjs';
+import { foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } from '../../template_project/.claude/ukit/index/lane-signals.mjs';
 // Pure duplicates collapsed in v4: the shipped route-task.mjs is the single source for these helpers.
 import {
   ambiguousVerbOrder,
@@ -361,7 +361,7 @@ export async function deriveTaskRoute({
     intentMode,
     executionScores,
     executionCandidates,
-    signalText: buildRouteSignalText(normalizedPrompt, normalizedCommand),
+    signalText: buildRouteSignalText(repairAsFix(normalizedPrompt), normalizedCommand),
   });
   const preservedPrompt = normalizedPrompt || String(lastExplicitUserPromptText || '').trim();
   const degradedWarnings = [];
@@ -978,7 +978,7 @@ function isInformationalPrompt({
   scores = null,
 } = {}) {
   if (String(commandText || '').trim()) return false;
-  const raw = String(promptText || '').toLowerCase().trim();
+  const raw = repairAsFix(promptText).toLowerCase().trim();
   if (!raw) return false;
   const questionSignal = raw.includes('?')
     || /\b(what|how|when|which|where|who|is|are|does|do|did|can|could|would|should|will)\b/.test(raw)
@@ -1056,7 +1056,7 @@ function isInformationalPrompt({
 // a bare "không biết…chưa" uncertainty is NOT an assertion and stays on the
 // plain question path.
 function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
-  const folded = `${promptText ?? ''}\n${commandText ?? ''}`
+  const folded = `${repairAsFix(promptText)}\n${commandText ?? ''}`
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -1154,7 +1154,7 @@ function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
 }
 
 function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
-  const folded = `${maskTonedNonVerbs(promptText)}\n${commandText ?? ''}`
+  const folded = `${maskTonedNonVerbs(repairAsFix(promptText))}\n${commandText ?? ''}`
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -1258,7 +1258,7 @@ function deriveExecutionMode({
   executionCandidates = null,
   signalText = '',
 } = {}) {
-  const raw = `${promptText ?? ''}\n${commandText ?? ''}`.toLowerCase();
+  const raw = `${repairAsFix(promptText)}\n${commandText ?? ''}`.toLowerCase();
   const signalRaw = `${raw}\n${String(signalText || '').toLowerCase()}`;
   const scores = executionScores;
   const candidates = executionCandidates ?? buildExecutionModeCandidates({
@@ -1459,8 +1459,8 @@ function buildApproachSelectorResult({
 
 async function selectActiveSkills({ rootDir, promptText, commandText, targetFile, intentMode = null }) {
   const routeSignals = {
-    promptRawText: String(promptText || '').toLowerCase(),
-    promptNormalizedText: buildRouteSignalText(promptText),
+    promptRawText: repairAsFix(promptText).toLowerCase(),
+    promptNormalizedText: buildRouteSignalText(repairAsFix(promptText)),
     commandRawText: String(commandText || '').toLowerCase(),
     commandNormalizedText: buildRouteSignalText(commandText),
     fileText: String(targetFile || '').toLowerCase(),
@@ -1541,8 +1541,8 @@ function scoreSkillRouteEntry(entry, routeSignals = {}) {
 }
 
 function deriveIntentMode({ promptText = '', commandText = '', targetFile = null } = {}) {
-  const lower = buildRouteSignalText(promptText, commandText);
-  const raw = `${promptText ?? ''}\n${commandText ?? ''}`.toLowerCase();
+  const lower = buildRouteSignalText(repairAsFix(promptText), commandText);
+  const raw = `${repairAsFix(promptText)}\n${commandText ?? ''}`.toLowerCase();
   const taskQueueNext = hasTaskQueueNextSignal(lower, raw);
   const docsSpecific = hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext });
   const statusUpdate = hasStatusUpdateSignal(lower, raw);
@@ -1752,7 +1752,7 @@ function deriveContextIntent({ promptText, commandText, targetFile, selectedIds 
 }
 
 function inferTaskType({ promptText, commandText, selectedIds, targetFile = null }) {
-  const lower = buildRouteSignalText(promptText, commandText);
+  const lower = buildRouteSignalText(repairAsFix(promptText), commandText);
 
   if (
     selectedIds.includes('discover-security')

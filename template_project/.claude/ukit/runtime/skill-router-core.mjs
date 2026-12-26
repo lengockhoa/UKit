@@ -42,7 +42,7 @@ setTimeout(() => {
 return (async () => {
 // Lane cues have one source (.claude/ukit/index/lane-signals.mjs), loaded once; the cue functions are
 // used synchronously below. A missing/unloadable runtime degrades to exit 0 with no routing output.
-let foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue;
+let foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix;
 try {
   // Beside this hook first (same tree as route-task/index-core), then the project's installed tree.
   const laneSignalsCandidates = [
@@ -53,9 +53,9 @@ try {
   for (const candidate of laneSignalsCandidates) {
     if (await fs.promises.access(candidate).then(() => true, () => false)) { laneSignalsPath = candidate; break; }
   }
-  ({ foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue } =
+  ({ foldLaneText, hasMechanicalEditCue, hasUnknownCauseCue, hasFailureSymptomCue, hasImpactAnalysisCue, hasReleaseOrderCue, repairAsFix } =
     await import(pathToFileURL(laneSignalsPath).href));
-  if (typeof hasReleaseOrderCue !== 'function') throw new Error('lane-signals incomplete');
+  if (typeof hasReleaseOrderCue !== 'function' || typeof repairAsFix !== 'function') throw new Error('lane-signals incomplete');
 } catch {
   process.exit(0);
 }
@@ -1030,8 +1030,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   }
 
   function deriveIntentMode({ promptText = '', commandText = '', targetFile = null } = {}) {
-    const lower = buildRouteSignalText(promptText, commandText);
-    const raw = `${promptText || ''}\n${commandText || ''}`.toLowerCase();
+    const lower = buildRouteSignalText(repairAsFix(promptText), commandText);
+    const raw = `${repairAsFix(promptText)}\n${commandText || ''}`.toLowerCase();
     const taskQueueNext = hasTaskQueueNextSignal(lower, raw);
     const docsSpecific = hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext });
     const statusUpdate = hasStatusUpdateSignal(lower, raw);
@@ -1340,7 +1340,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   }
 
   function inferTaskType({ promptText, commandText, selectedIds, buildRouteSignalText, targetFile = null }) {
-    const lower = buildRouteSignalText(promptText, commandText);
+    const lower = buildRouteSignalText(repairAsFix(promptText), commandText);
 
     if (
       selectedIds.includes('discover-security')
@@ -2247,7 +2247,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       intentMode = null,
       taskType = null,
     } = {}) {
-      const raw = `${promptText || ''}\n${commandText || ''}`.toLowerCase();
+      const raw = `${repairAsFix(promptText)}\n${commandText || ''}`.toLowerCase();
       const sharedRisk = isSharedImpactFile(targetFile);
       // Vietnamese edit verbs (\b never matches around diacritics — JS word chars
       // are ASCII-only), so a small Vietnamese edit like "đổi màu nút thành đỏ"
@@ -2343,7 +2343,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     scores = null,
   } = {}) {
     if (String(commandText || '').trim()) return false;
-    const raw = String(promptText || '').toLowerCase().trim();
+    const raw = repairAsFix(promptText).toLowerCase().trim();
     if (!raw) return false;
     const questionSignal = raw.includes('?')
       || /\b(what|how|when|which|where|who|is|are|does|do|did|can|could|would|should|will)\b/.test(raw)
@@ -2429,7 +2429,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
     // A standing owner policy about bugs in general is advisory: no defect is named, nothing to repro.
     if (!String(commandText || '').trim() && isStandingPolicyPrompt(promptText)) return true;
-    const folded = `${promptText ?? ''}\n${commandText ?? ''}`
+    const folded = `${repairAsFix(promptText)}\n${commandText ?? ''}`
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -2548,7 +2548,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     return /\b(?:chay|tao|cai)\b/.test(softenAmbiguousVerbs(folded));
   }
   function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
-    const folded = `${publicationScope(maskTonedNonVerbs(promptText)).text}\n${commandText ?? ''}`
+    const folded = `${publicationScope(maskTonedNonVerbs(repairAsFix(promptText))).text}\n${commandText ?? ''}`
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -2625,7 +2625,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   // a "legal advisor" label or "replan the SQL index" stay null. Three copies
   // (taskRouting.js, route-task.mjs, skill-router.sh) — keep them identical.
   function classifyAdvisorRequest({ promptText = '', commandText = '' } = {}) {
-    const folded = `${promptText ?? ''}\n${commandText ?? ''}`
+    const folded = `${repairAsFix(promptText)}\n${commandText ?? ''}`
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -2680,7 +2680,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   // for. Plan-only = explicit plan-request signal AND no surviving mutation
   // order ("lên plan rồi sửa luôn" is an implement request, not plan-only).
   function isPlanOnlyRequest({ promptText = '', commandText = '' } = {}) {
-    const folded = `${promptText ?? ''}\n${commandText ?? ''}`
+    const folded = `${repairAsFix(promptText)}\n${commandText ?? ''}`
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -2708,7 +2708,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     executionCandidates = null,
     signalText = '',
   } = {}) {
-    const raw = `${promptText || ''}\n${commandText || ''}`.toLowerCase();
+    const raw = `${repairAsFix(promptText)}\n${commandText || ''}`.toLowerCase();
     const signalRaw = `${raw}\n${String(signalText || '').toLowerCase()}`;
     const scores = executionScores;
     const candidates = executionCandidates ?? buildExecutionModeCandidates({
@@ -2864,7 +2864,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     executionScores = {},
   } = {}) {
     const scores = executionScores;
-    const raw = `${promptText || ''}\n${commandText || ''}`.toLowerCase();
+    const raw = `${repairAsFix(promptText)}\n${commandText || ''}`.toLowerCase();
     const explicitReviewLead = (intentMode === 'review-specific' || /\b(review this|audit this|review\b.*\brelease readiness|verify\b.*\brelease readiness)\b/.test(raw))
       && !scores.implementSignal;
 
@@ -5142,8 +5142,8 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   const filePath = normalizeRelativeFile(projectRoot, payload.tool_input?.file_path || payload.file_path || '');
   const { buildRouteSignalText } = await loadLanguageTools(projectRoot);
   const routeSignals = {
-    promptRawText: String(promptText || '').toLowerCase(),
-    promptNormalizedText: buildRouteSignalText(promptText),
+    promptRawText: repairAsFix(promptText).toLowerCase(),
+    promptNormalizedText: buildRouteSignalText(repairAsFix(promptText)),
     commandRawText: String(commandText || '').toLowerCase(),
     commandNormalizedText: buildRouteSignalText(commandText),
     fileText: String(filePath || '').toLowerCase(),

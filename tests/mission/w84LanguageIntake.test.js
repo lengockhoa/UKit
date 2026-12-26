@@ -193,7 +193,7 @@ describe('V5-01 English representation boundary and reuse', () => {
   // V5-01 #16
   it('the default operating language is english and a vietnamese prompt is told to work from its english representation', () => {
     expect(resolveLanguagePolicy({})).toEqual({ operating: 'en', delivery: 'vi' });
-    expect(languageInstruction({ lang: 'vi', cached: false, promptId: 'P-1', delivery: 'en' })).toBe('Owner prompt P-1 is Vietnamese: read the original directly — it is the source of truth for every requirement, term and name (do not translate or rewrite the ask first); think, plan, code and brief workers in English; complete it this turn.');
+    expect(languageInstruction({ lang: 'vi', cached: false, promptId: 'P-1', delivery: 'en' })).toBe('Owner prompt P-1 is Vietnamese: read the original directly — it is the source of truth for every requirement, term and name (do not translate or rewrite the ask first); think, plan, code and brief workers in English; code comments and test names are English too, unless the owner asks for another language or the file already uses one; complete it this turn.');
     expect(languageInstruction({ lang: 'vi', cached: true, promptId: 'P-2', delivery: 'en' })).toContain('use it only next to the original, never instead of it');
   });
 

@@ -22,6 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isRunAllRequest } from '../runtime/handoff-intent.mjs';
+import { repairAsFix } from './lane-signals.mjs';
 import { isStandingPolicyPrompt } from './publication-intent.mjs';
 import { deriveEscalationTriggers, deriveRiskFloor } from './route-resolver.mjs';
 
@@ -534,7 +535,7 @@ function laneFallbackRow(s) {
     case 'local-build': return s.createIdx !== -1 ? byGroup('small-feature') : null;
     case 'shared-edit': return (s.changeRequested || s.createIdx !== -1) && !/\bmove\b/i.test(s.signalText) ? byGroup('feature-implementation') : null;
     case 'map-impact': return byGroup(IMPACT_MIGRATION_RE.test(s.signalText) ? 'migration' : 'investigation');
-    case 'find-cause': return FAULT_SYMPTOM_RE.test(s.signalText) ? byGroup('bug-fix') : null;
+    case 'find-cause': return FAULT_SYMPTOM_RE.test(s.signalText) || (s.changeRequested && SYMPTOM_RE.test(s.signalText)) ? byGroup('bug-fix') : null;
     default: return null;
   }
 }
@@ -873,7 +874,7 @@ export async function resolvePlaybookId({
 } = {}) {
   const lane = executionMode ?? null;
   try {
-    const signalText = [promptText, commandText]
+    const signalText = [repairAsFix(promptText), commandText]
       .map((value) => String(value || '').trim().toLowerCase())
       .filter(Boolean)
       .join('\n');
