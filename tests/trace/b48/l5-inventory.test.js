@@ -24,7 +24,7 @@ const real = fsp.rename; fsp.rename = async (a, b) => { if (/index[\\\\/]meta\\.
 syncBuiltinESMExports();\n`);
   const child = spawn(process.execPath, ['--import', pathToFileURL(hook).href, '.claude/ukit/index/refresh-index.mjs'], { cwd: s.root, env: { ...s.env, L5_AT: at, L5_GO: go }, stdio: ['ignore', 'pipe', 'pipe'] });
   let said = ''; for (const o of [child.stdout, child.stderr]) o.on('data', (d) => { said += d; });
-  let end = null; const ended = new Promise((r) => { child.on('exit', (code, signal) => { end = { code, signal }; r(end); }); });
+  let end = null; const ended = new Promise((r) => { child.on('close', (code, signal) => { end = { code, signal }; r(end); }); });
   try { await until(() => fs.existsSync(at) || end); if (!fs.existsSync(at)) throw new Error('the refresh ended before it published'); }
   catch (e) { child.kill('SIGKILL'); throw new Error(`${e.message}: ${JSON.stringify(end)} ${said.slice(-1500)}`); }
   return { pid: child.pid, go: () => { fs.writeFileSync(go, ''); return ended; }, kill: () => { child.kill('SIGKILL'); return ended; } };

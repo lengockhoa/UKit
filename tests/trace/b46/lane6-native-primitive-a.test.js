@@ -67,7 +67,10 @@ if (!registering) {} else {
       const t = await traceRun();
       // startup floor measured separately from computation
       must(isSaneMs(l.startup.floorMs, 5_000) && l.startup.samplesMs.length === 3, `subprocess startup floor measured (${l.startup.floorMs} ms, median of 3)`);
-      must(l.nativePath.result.wallMs > l.startup.floorMs, `full-path wall strictly exceeds the pure startup floor (${l.nativePath.result.wallMs} > ${l.startup.floorMs})`);
+      // The floor above is an empty Node child and the native program starts faster than Node, so the two walls have no fixed order.
+      // The native program's own start (a request it refuses) and its full request are two separate numbers.
+      const own = l.nativePath.startup.refusalWallMs; const full = l.nativePath.result.wallMs;
+      must(isSaneMs(own, 60_000) && isSaneMs(full, 120_000), `the native start and the full native request are measured separately (${own} and ${full} ms)`);
       // fixture / disk / copying overheads measured as their own numbers
       must(l.overhead.fixture.files > 0, `fixture input size counted (${l.overhead.fixture.files} files)`);
       must(isSaneMs(l.overhead.copying.ms, 30_000) && l.overhead.copying.targetBytes > 0, `copying overhead measured (${l.overhead.copying.ms} ms over ${l.overhead.copying.targetBytes} B)`);
@@ -78,9 +81,9 @@ if (!registering) {} else {
       must(cats.length >= 2 && cats.includes('js-cpu'), `the profile separates computation (js-cpu) from other categories (${cats.join(', ')})`);
       const total = Object.values(prof.categoryShare).reduce((a, b) => a + b, 0);
       must(Math.abs(total - 1) < 0.05 && prof.totalSampledMs > 0, `category shares sum to the sampled total (${total} of ${prof.totalSampledMs} ms)`);
-      persistRowEvidence('V5-16:103', { startupFloorMs: l.startup.floorMs, startupSamplesMs: l.startup.samplesMs, overhead: l.overhead, fullPathWallMs: l.nativePath.result.wallMs, profileCategories: prof.categoryShare, totalSampledMs: prof.totalSampledMs });
+      persistRowEvidence('V5-16:103', { startupFloorMs: l.startup.floorMs, startupSamplesMs: l.startup.samplesMs, overhead: l.overhead, nativeStartMs: own, fullPathWallMs: full, profileCategories: prof.categoryShare, totalSampledMs: prof.totalSampledMs });
       const art = readArtifact('V5-16:103');
-      must(art.startupFloorMs > 0 && art.overhead.copying.ms > 0 && art.overhead.disk.ms > 0, 'artifact separates startup/fixture/disk/copying numbers');
+      must(art.startupFloorMs > 0 && art.nativeStartMs > 0 && art.fullPathWallMs > 0 && art.overhead.copying.ms > 0 && art.overhead.disk.ms > 0, 'artifact separates startup/fixture/disk/copying numbers');
     });
 
     // row 105 — warm and cold cases included
