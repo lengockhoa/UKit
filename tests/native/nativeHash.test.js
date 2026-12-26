@@ -106,6 +106,19 @@ describe.skipIf(process.platform === 'win32')('native hash fallback and capabili
     expect(files.map((f) => f.sha256)).toEqual(['2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824']);
   });
 
+  it('a binary that refuses this processor (startup error, exit 2): every caller gets its answer from JS', async () => {
+    const root = mk();
+    const bins = mk();
+    fs.writeFileSync(path.join(root, 'a.js'), 'hello');
+    const refuse = `console.log(JSON.stringify({ok:false,protocol:1,error:{code:'startup',message:'this processor has no SHA-256 instructions'}})); process.exitCode = 2;`;
+    useBin(fakeBin(bins, refuse));
+    expect(await getNativeCapabilities()).toEqual([]);
+    expect(await nativeHashFiles(root, ['a.js'], { maxBytes: MAX })).toBeNull();
+    resetNativeBackendCache(); // a process whose first request is the work itself
+    const files = await discoverProjectFiles(root);
+    expect(files.map((f) => f.sha256)).toEqual(['2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824']);
+  });
+
   it('old binary without hash capability: hash op is never sent, JS path is used', async () => {
     const root = mk();
     const bins = mk();

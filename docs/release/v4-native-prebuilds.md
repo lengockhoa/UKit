@@ -1,6 +1,6 @@
 # v4 native prebuilds (rc track, not stable v4)
 
-Status: packaging, install and CI workflow are in place. All eight targets ship in `prebuilds/` (see Qualification for what each was tested with). `darwin-arm64` and the four linux targets were built locally; `darwin-x64`, `win32-x64` and `win32-arm64` come from the manual `native-prebuilds` workflow (run 47597807615, 2026-12-06). A host whose binary is missing or fails the handshake uses the JavaScript backend.
+Status: packaging, install and CI workflow are in place. All eight targets ship in `prebuilds/` (see Qualification for what each was tested with). All of them come from the manual `native-prebuilds` workflow (run 52000998370, 2026-12-27). A host whose binary is missing or fails the handshake uses the JavaScript backend.
 
 ## Constraints
 End users never install Rust or compile. No daemon. The algorithm lives only in `native/crates/ukit-core`; the CLI binary is a thin stdin/stdout transport. `native/target` and project data are never shipped. Install never deletes `.claude/.omp/.codex/.ukit` trees.
@@ -8,12 +8,12 @@ End users never install Rust or compile. No daemon. The algorithm lives only in 
 ## Targets (8)
 | key | triple | notes |
 |---|---|---|
-| darwin-arm64 | aarch64-apple-darwin | built locally |
+| darwin-arm64 | aarch64-apple-darwin | CI |
 | darwin-x64 | x86_64-apple-darwin | CI, cross-built on macos-15 |
-| linux-x64-gnu | x86_64-unknown-linux-gnu | local Docker build, glibc 2.30 floor; qualified |
-| linux-arm64-gnu | aarch64-unknown-linux-gnu | local Docker build, glibc 2.30 floor; qualified |
-| linux-x64-musl | x86_64-unknown-linux-musl | local Docker build (static musl); qualified |
-| linux-arm64-musl | aarch64-unknown-linux-musl | local Docker build (static musl); qualified |
+| linux-x64-gnu | x86_64-unknown-linux-gnu | CI (cargo-zigbuild), glibc 2.17 floor; qualified |
+| linux-arm64-gnu | aarch64-unknown-linux-gnu | CI (cargo-zigbuild), glibc 2.17 floor; qualified |
+| linux-x64-musl | x86_64-unknown-linux-musl | CI (cargo-zigbuild, static musl); qualified |
+| linux-arm64-musl | aarch64-unknown-linux-musl | CI (cargo-zigbuild, static musl); qualified |
 | win32-x64 | x86_64-pc-windows-msvc | CI |
 | win32-arm64 | aarch64-pc-windows-msvc | CI, cross-compiled on windows-latest |
 
@@ -28,7 +28,7 @@ prebuilds/<key>/ukit-native[.exe]
 `package.json` `files` lists `prebuilds/`. Installed per project: `.claude/ukit/native/ukit-native[.exe]` + generated `manifest.json` (protocol, platform, target, sha256, size, version) for the host only; both are tracked in `install.json` so update overwrites and uninstall removes them like other managed files.
 
 ## Size
-The release binary (opt-level 3, fat LTO, strip, panic=abort) is about 0.6 MB on darwin-arm64. Eight targets are expected at roughly 0.6-1.0 MB each, about 5-7 MB unpacked and 2-3 MB compressed in the tarball (estimate; measure after the first full collect). Each project receives one binary.
+The release binary (opt-level 3, fat LTO, strip, panic=abort) is about 1.2 MB on darwin-arm64; the eight targets take 1.1-1.6 MB each, about 11 MB unpacked (5.2.92). Each project receives one binary.
 
 ## Maintainer flow
 1. Run the `native-prebuilds` workflow manually (workflow_dispatch only; read-only token, no secrets). It runs three jobs (macos-14, ubuntu-22.04, windows-latest; plain `key` matrices because the repo's workflow parser rejects `matrix.include`) and builds each target with `cargo --locked`, or `cargo-zigbuild` on linux, and uploads `native-prebuilds-<key>` artifacts with a `SHA256SUMS`.
@@ -40,9 +40,9 @@ The release binary (opt-level 3, fat LTO, strip, panic=abort) is about 0.6 MB on
 
 ## Verification
 - `tests/native/*` (install mapping, checksum, fallback reasons, collect script, pack contents, workflow trigger, pipeline, native/JS discovery parity when the local binary exists).
-- Benchmark: `node scripts/native/bench-discover.mjs` (this repo, 2750 files, darwin-arm64, 5 runs median after warm-up: JS 95.2 ms, native 59.5 ms, 1.6x).
-- Benchmark: `node scripts/native/bench-grep.mjs` (this repo, 1717 source files, 3 needles, darwin-arm64, 5 runs median after warm-up: JS 69.8 ms, native 33.1 ms, 2.11x, 0 probe mismatches; probe only, not end-to-end query latency).
-- Benchmark: `node scripts/native/bench-hash.mjs` (this repo, 2980 files, darwin-arm64, 5 runs median after warm-up: JS 56.4 ms, native 39.4 ms, 1.43x, 0 digest mismatches). Gains are modest because the JS reference is already I/O bound; the value is one process instead of per-file streams.
+- Benchmark: `node scripts/native/bench-discover.mjs` (this repo, 6931 files, darwin-arm64, 2026-12-27, median after warm-up: JS 231.9 ms, native 145.1 ms, 1.6x).
+- Benchmark: `node scripts/native/bench-grep.mjs` (this repo, 4237 source files, 3 needles, darwin-arm64, 2026-12-27, median after warm-up: JS 151 ms, native 79.6 ms, 1.9x, 0 probe mismatches; probe only, not end-to-end query latency).
+- Benchmark: `node scripts/native/bench-hash.mjs` (this repo, 7204 files, darwin-arm64, 2026-12-27, median after warm-up: JS 160.6 ms, native 124 ms, 1.3x, 0 digest mismatches). Gains are modest because the JS reference is already I/O bound; the value is one process instead of per-file streams.
 
 ## Capabilities
 
@@ -55,6 +55,10 @@ The handshake lists `capabilities`; protocol stays v1 and a capability is only u
   Used by the `queryCodeIndex` content lane (`scanContentLane` in `index-core.mjs` and `src/index/queryIndex.js`), chosen because it reads the most files per request (up to 1,500) with a deterministic literal algorithm. Native answers only files it read and searched; every other slot, and any failure, is re-decided by the JS scan, which stays the reference. Byte/file caps, order and `contentLaneTruncated` are evaluated in JS exactly as before.
 
 ## Qualification
+SHA-256 (since 5.2.92): every target hashes with the processor's own instructions; `tests/native/prebuildShaInstructions.test.js` looks for them in the shipped files. Up to 5.2.91 the four ARM binaries had none (`sha2` 0.10 needs its `asm` feature there) and hashing was slower than Node: `UKIT_NATIVE_BIN=<binary> node scripts/native/bench-hash.mjs` on an M-series Mac, 7204 files, two alternating rounds, median: 5.2.91 binary 197.5 and 198.6 ms (0.79-0.86x of Node), 5.2.92 binary 123.8 and 125.2 ms (1.25x), 0 digest mismatches. macOS, Linux and x64 ask the processor while running. `sha2` cannot ask Windows on ARM, so that build always uses the instructions and answers the handshake with an error on a processor without them; the JavaScript path is used there.
+
+The builds described next are the first ones (2026-12-06); the shipped files are rebuilt by the workflow named under Status.
+
 Linux binaries (2026-12-06) were built with `cargo build --release --locked` in `rust:1-bullseye` (gnu, highest symbol GLIBC_2.30) and `rust:1-alpine` (musl). Each was run through `tests/native` (hash/grep/strip/adoption parity against the JS reference, 59 passed, 1 skipped) inside `node:22-bookworm-slim` (glibc 2.36) or `node:22-alpine`, on arm64 natively and x64 under emulation (OrbStack). Hosts with glibc older than 2.30 cannot load the gnu binary; the loader then falls back to the JS backend.
 
 `darwin-x64` (CI, cross-built on macos-15 arm64) was run through `tests/native` locally under Rosetta 2: 60 passed. `win32-x64` passed the protocol handshake and the `tests/native` hash/grep/strip parity suites on a real `windows-latest` runner (cross-platform-ci run 47598875928; the fake-binary negotiation cases and the POSIX adoption wrapper are skipped there). `win32-arm64` passed the same hash/grep/strip parity suites using the shipped prebuild on a real `windows-11-arm` runner (arm64 Node, cross-platform-ci run 47624021432; `assert-native-ran.mjs` requires those suites to pass). All three artifacts were verified against their workflow `SHA256SUMS` before collection.
