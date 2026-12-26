@@ -40,6 +40,22 @@ struct Envelope {
     protocol: Option<u32>,
 }
 
+/// False on a processor without an instruction this build always uses; the caller then takes its JS path.
+/// Only the Windows ARM64 build has such an instruction (SHA-256, see native/.cargo/config.toml).
+pub fn processor_supported() -> bool {
+    #[cfg(all(windows, target_arch = "aarch64", target_feature = "sha2"))]
+    {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn IsProcessorFeaturePresent(feature: u32) -> i32;
+        }
+        const ARM_V8_CRYPTO: u32 = 30;
+        unsafe { IsProcessorFeaturePresent(ARM_V8_CRYPTO) != 0 } // SAFETY: takes and returns an integer, no memory is shared
+    }
+    #[cfg(not(all(windows, target_arch = "aarch64", target_feature = "sha2")))]
+    true
+}
+
 pub fn handshake() -> Value {
     json!({
         "ok": true,

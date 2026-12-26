@@ -37,7 +37,9 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let out = Mutex::new(std::io::stdout());
     let cancel: &'static AtomicBool = Box::leak(Box::new(AtomicBool::new(false)));
-    let response = if args.iter().any(|a| a == "--handshake") {
+    let response = if !ukit_core::protocol::processor_supported() {
+        error("startup", "this processor has no SHA-256 instructions")
+    } else if args.iter().any(|a| a == "--handshake") {
         ukit_core::protocol::handshake()
     } else {
         // The lock ends with this statement: the thread below needs it to see a cancel line while the op runs.

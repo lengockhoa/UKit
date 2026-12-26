@@ -5,3 +5,8 @@ rustflags = ["-C", "link-arg=-Wl,-S"]
 
 [target.'cfg(target_env = "msvc")']
 rustflags = ["-C", "link-arg=/Brepro", "-C", "link-arg=/DEBUG:NONE"]
+
+# sha2 cannot ask Windows on ARM whether the processor has the SHA-256 instructions and would hash without
+# them, slower than Node. They are switched on here; processor_supported() asks Windows at the start.
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+sha2"]
