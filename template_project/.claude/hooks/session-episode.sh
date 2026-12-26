@@ -53,6 +53,7 @@ if [ "${UKIT_TEL_ARMED:-}" = "1" ]; then
   ukit_hook_telemetry_arm
   __ukit_tel_finish() {
     local __ukit_tel_rc=$?
+    [ "${UKIT_HOOK_FORKING:-0}" = "1" ] && return 0
     if [ "${UKIT_TEL_ARMED:-}" = "1" ] && command -v ukit_hook_telemetry_finish >/dev/null 2>&1; then
       UKIT_TEL_RC="$__ukit_tel_rc" UKIT_TEL_EVENT="SessionEnd" ukit_hook_telemetry_finish
     fi
@@ -79,8 +80,11 @@ if [ -e /dev/fd/0 ]; then
   # TASK-002: detach the watchdog's inherited stdout/stderr — otherwise a
   # captured-stdio caller (hook-chain-runner) sees the pipe held open ~2s
   # after the script exits, inflating the SessionEnd residual to ~2000ms.
+  # Marked while it forks: a copy killed before it drops the EXIT trap must not run it (see hook-input.sh).
+  UKIT_HOOK_FORKING=1
   ( sleep "$__ukit_ep_stage_s"; kill "$UKIT_HEAD_PID" 2>/dev/null ) >/dev/null 2>&1 &
   UKIT_WATCH_PID=$!
+  UKIT_HOOK_FORKING=0
   wait "$UKIT_HEAD_PID" 2>/dev/null
   kill "$UKIT_WATCH_PID" 2>/dev/null
 fi

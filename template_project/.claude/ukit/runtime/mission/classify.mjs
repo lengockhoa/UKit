@@ -116,7 +116,10 @@ function isStatusQuestion(f) {
   return !clauses.some((c) => !RE.statusQuestion.test(c) && IMPERATIVE_START.test(c));
 }
 
+// For reading only, never for what is stored: long runs of blanks make the patterns below slow and say nothing.
+const tight = (text) => String(text ?? '').replace(/[^\S\n]{9,}/g, '        ');
 function kindOf(segment) {
+  segment = tight(segment);
   const f = foldIntent(segment);
   if (isStatusQuestion(f)) return 'question';
   if (RE.asks.test(f) && !f.split(CLAUSE_SPLIT).some((c) => IMPERATIVE_START.test(c.trim()))) return 'question';
@@ -165,7 +168,7 @@ export function isRestrictionReq(kind, text) {
 // said in; another session of the same mission does not inherit them.
 const TURN_LIMIT = /^(?:answer|reply|report|read)[ -]only$|^(?:do not |don't |never )?(?:change|edit|modify|touch|write|create|delete)\s+(?:nothing|(?:no|any)\s+(?:files?|code|source)|anything)$|\b(?:no|not use(?: any| a)?|never use(?: any| a)?)\s+(?:sub-?)?agents?$/;
 export function isTurnLimit(text) {
-  const c = foldIntent(String(text ?? '')).split(RESTRICTION_SPLIT).map((x) => x.replace(/[.!\s]+$/, '').trim()).filter((x) => x && !POLITE.test(x));
+  const c = foldIntent(tight(text)).split(RESTRICTION_SPLIT).map((x) => x.replace(/[.!\s]+$/, '').trim()).filter((x) => x && !POLITE.test(x));
   return c.length > 0 && c.every((x) => TURN_LIMIT.test(x));
 }
 

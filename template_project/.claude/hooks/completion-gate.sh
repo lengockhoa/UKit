@@ -92,8 +92,11 @@ __ukit_coord_ms="${UKIT_HOOK_DEADLINE_MS:-10000}"
 case "$__ukit_coord_ms" in ''|*[!0-9]*) __ukit_coord_ms=10000 ;; esac
 __ukit_coord_ms=$((__ukit_coord_ms + 1500))
 printf -v __ukit_coord_s '%d.%03d' $((__ukit_coord_ms / 1000)) $((__ukit_coord_ms % 1000))
+# Marked while it forks: a copy killed before it drops the EXIT trap must not run it (see hook-input.sh).
+UKIT_HOOK_FORKING=1
 ( sleep "$__ukit_coord_s" 2>/dev/null; kill -9 "$__ukit_coord_pid" 2>/dev/null ) <&- >/dev/null 2>&1 &
 __ukit_killer_pid=$!
+UKIT_HOOK_FORKING=0
 wait "$__ukit_coord_pid" 2>/dev/null
 STATUS=$?
 # One redirect around both: bash 3.2 can reap the killed job between the two commands and would print its

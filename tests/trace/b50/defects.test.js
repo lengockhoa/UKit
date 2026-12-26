@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { makeProject } from '../../helpers/uveFixture.mjs';
 import { cleanRoots, setup } from '../../mission/_wp3-helpers.js';
+import { extractRequirements, isTurnLimit } from '../../../template_project/.claude/ukit/runtime/mission/classify.mjs';
 
 const RT = path.resolve(process.env.UKIT_DEFECTS_RUNTIME ?? 'template_project/.claude/ukit'); // the old runtime can be put here to see each case fail
 const { runHook } = await import('../../../template_project/.claude/hooks/mission-capture.mjs');
@@ -73,6 +74,8 @@ describe('a word that can be a noun lifts no STOP by itself', () => {
     expect(keepsOwnerStop(`Do not publish. Fix${gap}the login page.`)).toBe(false);
     expect(keepsOwnerStop(`Do not publish. Continue${gap}to hold.`)).toBe(true);
     expect(keepsOwnerStop(`Fix src/a.js${gap}`)).toBe(false);
+    expect(isTurnLimit(`Answer only.${gap}`)).toBe(true);
+    expect(extractRequirements(`Fix${gap}the login page.`).requirements).toMatchObject([{ kind: 'defect' }]);
     expect(Date.now() - from).toBeLessThan(1000);
   });
   it('an order that names its object lifts it', () => { expect(["Chưa publish. Sửa footer trước.","Don't push. Refactor the lead scoring module.","Đừng publish. Thêm cột khách hàng.","Đừng publish. Sửa phần tính tiền.","Đừng publish. Thêm tính năng xuất Excel.","Đừng push. Sửa menu bên phải.","Đừng push. Sửa trang khuyến mãi.","Do not push. Fix our login page.","Do not publish. Fix the bug first.","Do not publish. Fix the crash in checkout.","Do not push. Refactor src/a.js.","Dung push. Them nut dang xuat.","Do not deploy. Write tests for the parser.","Do not publish. Continue the work.","Đừng push. Chạy tiếp.","Đừng push. Tiếp tục công việc.","Tiếp tục công việc.","Fix it.","Sửa đi.","Update Sarah's name in the header.","Do not push. Rename the helper.","Do not push. Fix the crash when clicking save.","Đừng push. Sửa lỗi khi bấm nút lưu.","Do not push. Fix the page with tailwind.","Do not push. Fix the login page, then run the tests.","Đừng push. Sửa trang login rồi chạy test.","Đừng push. Sửa trang login ngay.","Dung push. Sua trang login ngay nhe.","Do not push. Fix the login page. The wait is too long.","Đừng push. Sửa lỗi login. Cho người dùng nhập email.","Do not push. Fix the login page, then run the tests. Do not wait for me.","Do not publish. Fix the login bug, then wait.","Tiếp tục đừng chờ anh.","Tiếp tục đừng dừng lại.","Continue, don't stop.","Tiếp tục, không cần chờ anh nhé."].filter((t) => keepsOwnerStop(t) !== false)).toEqual([]); });
