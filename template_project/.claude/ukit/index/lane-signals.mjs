@@ -7,7 +7,7 @@ export function foldLaneText(text) {
 
 // "Repair X" and "khắc phục X" order the same work as "fix X": every router word list knows "fix", so the order is read
 // as that word. Only the verb counts: "a repair function" and "hướng dẫn khắc phục" stay as they are.
-const REPAIR_ORDER = /(^|[.!?;:\n]\s*(?:[-*+•]\s+|\d+[.)]\s+)?|\b(?:and|then|please|to|must|now|should|just|also|not|don['’]?t|never|you|let['’]?s|hãy|và|rồi|không|đừng|phải|cần|xin)\s+)repair(?=\s+(?!(?:shops?|orders?|jobs?|tickets?|status|costs?|history|requests?|kits?|services?|manuals?|guides?)\b)\S|\s*$)/giu;
+const REPAIR_ORDER = /(^|[.!?;:\n]\s*(?:[-*+•]\s+|\d+[.)]\s+)?|\b(?:and|then|please|to|must|now|should|just|also|not|don['’]?t|never|you|let['’]?s|hãy|và|rồi|không|đừng|phải|cần|xin)\s+)repair(?=\s+(?!(?:shops?|orders?|jobs?|tickets?|status|costs?|history|requests?|kits?|services?|manuals?|guides?|reports?|logs?)\b)\S|\s*$)/giu;
 const KHAC_PHUC_ORDER = /(?<!(?:hướng dẫn|tài liệu|cách|kế hoạch|quy trình|bước|biện pháp|phương án|hành động|huong dan|tai lieu|cach|ke hoach|quy trinh|buoc|bien phap|phuong an)\s+)(?<![\p{L}\p{N}_])(?:khắc phục|khac phuc)(?![\p{L}\p{N}_])/giu;
 export function repairAsFix(text) {
   const raw = String(text ?? '');

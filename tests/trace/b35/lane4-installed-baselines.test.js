@@ -20,7 +20,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  adviseWithRetry, disposeInstalled, driveRecord, envOf, expectRowIdentity, ensureInstalled, makeProject, runInstalled,
+  adviseWithRetry, codexSignedIn, disposeInstalled, driveRecord, envOf, expectRowIdentity, ensureInstalled, makeProject, runInstalled,
 } from './lane4-helpers.mjs';
 import { versionAtLeast } from './lane1-helpers.mjs';
 
@@ -95,7 +95,7 @@ describe('b35 lane 4 — installed baselines: the recorded traces the gaps name,
     }
   }, 240_000);
 
-  it('[V5-02:031] "Add focused regression proof where existing checks miss a real risk introduced or repaired by the change." — an ordinary long request and a real installed sol-review invocation are recorded as the live baseline', { timeout: 240_000 }, async () => {
+  it.skipIf(!codexSignedIn())('[V5-02:031] "Add focused regression proof where existing checks miss a real risk introduced or repaired by the change." — an ordinary long request and a real installed sol-review invocation are recorded as the live baseline', { timeout: 240_000 }, async () => {
     expectRowIdentity('V5-02', '031');
     expect(expect.getState().currentTestName, 'V5-02:031 the it() title carries the exact master sentence').toContain('Add focused regression proof where existing checks miss a real risk introduced or repaired by the change.');
     const { root, git } = makeProject(ctx.base, 'proj-031-long');

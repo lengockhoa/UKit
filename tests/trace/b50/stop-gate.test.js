@@ -13,6 +13,7 @@ let h; let n = 0;
 beforeAll(() => {
   h = install({
     'src/price.js': 'export const a = 1;\n', 'check.js': "import { a } from './src/price.js';\nif (a !== 2) { console.error('no'); process.exit(1); }\n", 'data/orders.json': '[1,2]\n', 'NOTES.md': 'two ideas\n',
+    'test/other.test.js': "import { test } from 'node:test'; test('b', () => {});\n",
     'test/a.test.js': "import { test } from 'node:test'; import assert from 'node:assert'; import { a } from '../src/price.js'; test('a', () => assert.equal(a, 2));\n",
   });
 }, 300_000);
@@ -51,6 +52,11 @@ describe('a task that is not proven does not end', () => {
     ['the owner mentions the program without making it the check', 'Set a in src/price.js to 2. node check.js is an old script.', [WRITE, 'node check.js']],
     ['the ban covers other things only', 'Set a in src/price.js to 2. Do not change anything else.', [WRITE]],
   ])('%s', (_, prompt, steps) => { expect(drive(prompt, steps, 'Done, a is 2.').blocks.join()).toMatch(/UKit (?:completion gate|mission continuity)/); }, 120_000);
+  it('a test with no change before it, or one part of a joined order, closes nothing', () => {
+    expect(drive('Set a in src/price.js to 2 for the July sale.', ['node --test test/other.test.js'], 'Done, a is 2.').blocks.join()).toContain('UKit mission continuity');
+    expect(drive('Fix a in src/price.js so it is 2, and add a logout button in src/logout.js.', [WRITE, 'node --test test/a.test.js'], 'Done.').blocks.join()).toContain('UKit mission continuity');
+    h.reset(); expect(drive('Set a in src/price.js to 2 because the shop asked for it.', [WRITE, 'node --test test/a.test.js'], 'Done, a is 2.').blocks).toEqual([]);
+  }, 120_000);
   it('two orders are not closed by one passing test', () => {
     const r = drive(`${TWO} 3) a in src/price.js becomes 2.`, [`${WRITE}\nmkdir -p bin && echo 'console.log(2)' > bin/top.js`, 'node --test'], 'All done.');
     expect(r.kinds).toEqual(['write', 'test-verified']); expect(r.blocks.join()).toContain('UKit mission continuity');
@@ -85,8 +91,18 @@ describe('the words that decide it', () => {
     'Lỗi gì vậy? Sửa giúp tôi, đừng sửa file khác.', 'What broke? Repair it, but do not touch files outside src.',
     'Do not change any files. Run the migration and tell me what happened.', 'Do not touch the code, tell me why it fails and fix the config.',
   ])('work with a limit: %s', (p) => { expect(declaredReadOnly(p)).toBe(false); });
-  it.each([
-    [true, ['Run the test script of this project and repair what fails']], [true, ['Set a to 2', 'The work is done when node check.js passes']], [true, ['node --test fails', 'Find out which side is wrong and repair that one']],
-    [false, ['Set a to 2', 'Rename b to c']], [false, ['1) print the highest number']], [false, ['Set a to 2; also rename b']], [false, []], [false, ['']], [false, ['Fix a\nFix b']],
-  ])('one order is %s for %j', (want, texts) => { expect(restsOnOneOrder(texts)).toBe(want); });
+  it('counts the orders of an item', () => {
+    expect([
+      [true, ['Run the test script of this project and repair what fails']], [true, ['Set a to 2', 'The work is done when node check.js passes']], [true, ['node --test fails', 'Find out which side is wrong and repair that one']],
+      [false, ['Set a to 2', 'Rename b to c']], [false, ['1) print the highest number']], [false, ['Set a to 2; also rename b']], [false, []], [false, ['']], [false, ['Fix a\nFix b']],
+    ].filter(([want, texts]) => restsOnOneOrder(texts) !== want)).toEqual([]);
+  });
+  it('several orders', () => { expect(['Fix a in src/price.js so it is 2, and add a logout button in src/logout.js.','Sửa a trong src/price.js thành 2 và thêm nút logout trong src/logout.js','Set a in src/price.js to 2, add a README.md, and create docs/x.md.','Create src/x.js, src/y.js and a README.md section about them','Set a to 2 and b to 3','Add a logout button and a search box','Update src/a.js and src/b.js','Fix the total. Add a page','Thêm nút xuất và một ô tìm kiếm'].filter((t) => restsOnOneOrder([t]) !== false)).toEqual([]); });
+  it('one order', () => { expect(['Run the test script of this project and repair what fails','Find out which side is wrong and repair that one','Set a in src/price.js to 2.','Create bin/top.js that prints the highest number in data/orders.json.','Khắc phục giúp tôi: src/a.js trả sai tổng','Sửa lỗi tổng sai trong src/a.js','Fix src/a.js so node --test passes','Add a --json flag to bin/a.js and test it','node bin/import.js data/a.csv stops with an error although the file is fine. Repair what is broken'].filter((t) => restsOnOneOrder([t]) !== true)).toEqual([]); });
+  it('several orders, second set', () => { expect(["Fix login and signup so both reject empty passwords", "Fix the login bug and the logout bug", "Fix login, logout", "Fix login and logout", "Create src/x.js, src/y.js", "Create x.js and y.js", "Add dark mode, light mode and a toggle", "Add tests for a and b", "Add logout; add login", "Set a to 2, b to 5", "Set a = 2 and b = 3", "Fix a in src/price.js so it is 2, while adding a logout button", "Fix a, then deploy docs", "Fix a. Add b", "Sửa login và logout", "Sửa login, logout, signup", "Sửa nút A và nút B", "Tạo trang login với trang logout", "Thêm nút logout, đổi màu header", "Create a CLI with a web page", "Write docs/x.md plus tests", "Implement login, plus logout", "Create login page, logout page, profile page", "Create login page, logout page, profile page in src.", "Tạo trang login, trang logout, trang profile trong src.", "Create the pages: login, logout, profile.", "Fix the header; footer too", "Fix three bugs in src/a.js", "Implement all items in TODO.md", "Implement the plan in docs/plan.md", "Fix a and check the logout page works", "Login page, logout page: create them", "Rename foo to bar everywhere, as well as baz to qux", "Fix a and run the migration"].filter((t) => restsOnOneOrder([t]) !== false)).toEqual([]); });
+  it('one order, second set', () => { expect(["Fix src/a.js: it returns 3 instead of 2", "Set a in src/price.js to 2 for the July sale.", "Set a in src/price.js to 2 because the shop asked for it.", "Fix src/a.js, then run the tests", "Sửa lỗi trong src/a.js rồi chạy test", "In src/a.js, set a to 2", "Fix src/a.js and tell me what was wrong", "Fix the total in src/a.js, but do not change the test", "Sửa a trong src/price.js thành 2"].filter((t) => restsOnOneOrder([t]) !== true)).toEqual([]); });
+  it('a choice asked beside a ban is a question', () => { expect(['Do not change anything yet. Split or merge: which is better?', 'Do not change anything yet. Move or copy, which one?', 'Switch to dark mode. Do not change anything until I confirm. Which colour is best?', 'Đừng sửa gì. Gộp hay tách?'].filter((p) => declaredReadOnly(p) !== true)).toEqual([]); });
+  it('asks for words only', () => { expect(['Set out your findings in a short report','Switch branches: explain how that works','Show me the repair status of order 12','Check the repair orders report'].filter((p) => classifyTaskSemantics({ promptText: p }).taskKind !== 'READ_ONLY')).toEqual([]); });
+  it('orders work', () => { expect(['Set a in src/price.js to 2.','Repair src/a.js and check it','Switch the flag on in a.js: show the result','Repair what fails and report the result'].filter((p) => classifyTaskSemantics({ promptText: p }).taskKind === 'READ_ONLY')).toEqual([]); });
+  it('an order beside the ban stays one', () => { expect(['Move the helpers into src/util.js. Do not change the code. What do you think about the name?','Optimize src/a.js. Do not change any files outside src. Which way is best?'].filter((p) => declaredReadOnly(p) !== false)).toEqual([]); });
 });

@@ -49,6 +49,21 @@ jobs:
           node bin/ukit install --yes || node bin/ukit install || true
           git checkout -- .
           yarn docs:render
+      - name: Programs that only some tests look for
+        if: matrix.part == 'tools'
+        run: |
+          npm install --global --no-fund --no-audit bun @oh-my-pi/pi-coding-agent @openai/codex @anthropic-ai/claude-code
+          kit=/opt/ukit-kit; sudo mkdir -p "$kit"; sudo chown "$(id -u)" "$kit"
+          (cd "$kit" && echo '{"private":true}' > package.json && npm install --no-fund --no-audit jest@30 @playwright/test@1)
+          node .github/ci/full-suite/maven-kit.mjs "$kit/m2"
+          cargo fetch --locked --manifest-path native/Cargo.toml
+          {
+            echo "UKIT_TEST_JEST_MODULES=$kit/node_modules"
+            echo "UKIT_TEST_PLAYWRIGHT_MODULES=$kit/node_modules"
+            echo "UKIT_TEST_MAVEN_REPO=$kit/m2"
+            echo "CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}"
+            echo "RUSTUP_HOME=${RUSTUP_HOME:-$HOME/.rustup}"
+          } >> "$GITHUB_ENV"
       - name: Tests
         env:
           GH_TOKEN: ${{ github.token }}

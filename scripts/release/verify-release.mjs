@@ -24,8 +24,8 @@ const collectAll = process.argv.includes('--collect-all') || process.env.UKIT_VE
 // The result.json of an earlier run on the same bytes that did not finish: only what it leaves open runs.
 const resumeFile = process.argv.includes('--resume') ? process.argv[process.argv.indexOf('--resume') + 1] ?? '' : null;
 
-// --suite <dir>: the core lanes check a finished whole-suite run on GitHub for this commit instead of running the files here.
-// Without it every test runs on this machine (the thorough check).
+// --suite <dir>: every test phase checks a finished whole-suite run on GitHub for this commit instead of running the files here.
+// Without it every test runs on this machine: only for a runner, never on the owner's Mac.
 const suiteDir = process.argv.includes('--suite') ? path.resolve(process.argv[process.argv.indexOf('--suite') + 1] ?? '') : null;
 
 if (postPublish) {
@@ -123,7 +123,7 @@ if (!process.env.VITEST && process.env.UKIT_VERIFY_NO_TMP_PREFLIGHT !== '1') {
   try { runTmpPreflight(); } catch (error) { console.warn(`[release:verify] tmp preflight skipped: ${error.message}`); }
 }
 
-const steps = releaseSteps;
+const steps = suiteDir ? releaseSteps.map(({ fromSuite, ...s }) => (fromSuite ? { ...s, command: process.execPath, args: ['scripts/release/suite-evidence.mjs', suiteDir, ...fromSuite] } : s)) : releaseSteps;
 
 const runDirectory = mkdtempSync(path.join(os.tmpdir(), 'ukit-release-run-'));
 // Only the core lanes share the work queue; other phases (and test children they spawn) never see it.

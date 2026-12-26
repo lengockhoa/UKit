@@ -99,7 +99,8 @@ function readOwnerList(projectRoot) {
 }
 
 // Real path of the deepest existing ancestor + the not-yet-existing remainder (new files, symlinked parents).
-function physicalPath(abs) {
+function physicalPath(abs, seen) {
+  if (seen && abs.split(/[\\/]/).length < 64) return physicalOnce(abs, seen).at;
   let probe = abs;
   const rest = [];
   for (let i = 0; i < 64; i += 1) {
@@ -112,12 +113,22 @@ function physicalPath(abs) {
   return null;
 }
 
+// The same answer with one lookup per folder: a command with many writes names the same few folders again and again.
+function physicalOnce(abs, seen) {
+  const known = seen.get(abs); if (known) return known;
+  const parent = path.dirname(abs); const up = parent === abs ? null : physicalOnce(parent, seen);
+  let own = null;
+  if (!up || up.real) try { own = { at: fs.realpathSync.native(abs), real: true }; } catch { /* not there */ }
+  own ??= { at: up?.at ? path.join(up.at, path.basename(abs)) : null, real: false };
+  seen.set(abs, own); return own;
+}
+
 /**
  * Classify a mutation target. Returns `{ ruleId, category }` or null.
  * Checks the lexical spelling, the resolved absolute path and (when resolvable) the physical path, so a
  * symlink/junction into a protected location is caught. Unresolvable shell words ($VAR, `cmd`) stay lexical.
  */
-export function classifyTarget(raw, { projectRoot = '', cwd = '' } = {}) {
+export function classifyTarget(raw, { projectRoot = '', cwd = '', memo = {} } = {}) {
   const text = String(raw ?? '').trim();
   if (!text) return null;
   const candidates = [normalise(text)];
@@ -127,9 +138,9 @@ export function classifyTarget(raw, { projectRoot = '', cwd = '' } = {}) {
     let abs = text.startsWith('~/') ? path.join(os.homedir(), text.slice(2)) : text;
     if (!path.isAbsolute(abs) && !/^[A-Za-z]:[\\/]/.test(abs)) abs = path.resolve(cwd || projectRoot || process.cwd(), abs);
     candidates.push(normalise(abs));
-    const phys = physicalPath(abs);
+    const phys = physicalPath(abs, memo.seen);
     if (phys) candidates.push(normalise(phys));
-    const owner = readOwnerList(projectRoot);
+    const owner = memo.owner ??= readOwnerList(projectRoot);
     if (owner.length && projectRoot) {
       const roots = [normalise(path.resolve(projectRoot))];
       try { roots.push(normalise(fs.realpathSync.native(projectRoot))); } catch { /* lexical root only */ }
@@ -285,12 +296,14 @@ const RUNS_LATER = /\(\s*\)|\b(?:function|alias|trap)\b/;
 const LOOPS = /\b(?:for|while|until|select|repeat|foreach)\b/g;
 /** Where a write may land when the order cannot be told (loop, function, variable): `/` and every folder the text names, one after the other. */
 function anyNamedDir(segments) {
-  const dirs = new Set(['/']);
+  const dirs = new Set(['/']); let chain = '/';
   for (const raw of segments) {
     const [cmd, ...args] = commandWords(raw);
     const to = args.find((x) => !isFlag(x));
     if (!/^(?:cd|chdir|pushd)$/.test(cmd ?? '') || !to || /[$`*?[\]{}!\\~]/.test(to)) continue;
     for (const d of [...dirs]) if (dirs.size < 64) dirs.add(path.posix.resolve(d, to));
+    // Past the limit the plain reading (each step after the one before) and the folder under `/` are still kept.
+    chain = path.posix.resolve(chain, to); dirs.add(chain); dirs.add(path.posix.resolve('/', to));
   }
   return dirs;
 }
@@ -320,7 +333,7 @@ function stretches(command, cwd, projectRoot) {
 export function evaluateFileGuard(payload, { projectRoot = '' } = {}) {
   const tool = String(payload?.tool_name ?? '');
   const input = payload?.tool_input && typeof payload.tool_input === 'object' ? payload.tool_input : {};
-  const ctx = { projectRoot, cwd: payload?.cwd || projectRoot };
+  const ctx = { projectRoot, cwd: payload?.cwd || projectRoot, memo: { seen: new Map() } };
   const parts = tool === 'Bash' ? stretches(String(input.command ?? ''), ctx.cwd || process.cwd(), projectRoot)
     : [{ ops: editTargets(input).map((target) => ({ action: EDIT_ACTIONS[tool] || 'edit', target })), dirs: [] }];
   for (const { ops, dirs } of parts) for (const op of ops) {

@@ -12,6 +12,8 @@ export const npmCacheDir = path.join(os.tmpdir(), 'ukit-npm-cache');
 // (list-scheduling model: 426 -> 366 s at 3 lanes, 620 -> 538 s at 2). Same file set, every file runs once.
 export const CORE_BATCHES = 5;
 
+// fromSuite: what a whole-suite run on GitHub already tested. With --suite the verifier checks that evidence instead of running the
+// phase's tests on this machine: test files, a folder of them, or the handoff part.
 export const releaseSteps = [
   {
     // TRC: design-time test audit over every test file added/changed this release cycle
@@ -46,6 +48,7 @@ export const releaseSteps = [
     label: 'Live documentation preflight (headers, budgets, current status)',
     command: 'yarn',
     args: ['vitest', 'run', 'tests/consistency/liveStateDocs.test.js', 'tests/consistency/advisorStatusDocs.test.js'],
+    fromSuite: ['tests/consistency/liveStateDocs.test.js', 'tests/consistency/advisorStatusDocs.test.js'],
     env: process.env,
   },
   {
@@ -59,18 +62,21 @@ export const releaseSteps = [
     label: 'Consistency suite (template<->active sync, watchdog coverage, render parity)',
     command: 'yarn',
     args: ['vitest', 'run', 'tests/consistency'],
+    fromSuite: ['tests/consistency'],
     env: process.env,
   },
   {
     label: 'Artifact smoke',
     command: 'yarn',
     args: ['test:artifact'],
+    fromSuite: ['tests/integration/packageArtifact.test.js', 'tests/integration/packageArtifactInstall.test.js', 'tests/integration/packageArtifactProject.test.js', 'tests/integration/artifactReferenceIntegrity.test.js'],
     env: process.env,
   },
   {
     label: 'Doc contracts',
     command: 'yarn',
     args: ['vitest', 'run', 'tests/consistency/docContracts.test.js'],
+    fromSuite: ['tests/consistency/docContracts.test.js'],
     env: process.env,
   },
   {
@@ -78,6 +84,7 @@ export const releaseSteps = [
     label: 'Handoff isolated lane',
     command: 'yarn',
     args: ['test:handoff'],
+    fromSuite: ['handoff'],
     env: process.env,
   },
   ...Array.from({ length: CORE_BATCHES }, (_, i) => ({

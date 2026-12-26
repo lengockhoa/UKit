@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -159,4 +159,10 @@ describe('a write is judged by the folder it stands in, not by one entered later
     'f(){ echo 1 > hosts; }; cd /etc; f', 'repeat 2 { echo 1 > hosts; cd /etc }', "echo 'a; cd /' > b/x; cd /tmp; cd /etc; tee hosts", 'cd /etc; cd -; echo 1 > hosts', "echo 1 > a; sh -c 'cd /etc; echo 1 > hosts'",
     `${Array.from({ length: 70 }, (_, i) => `echo 1 > f${i}`).join('; ')}; echo 1 > /etc/hosts`,
   ])('refused: %s', (c) => { expect(guard(c)).toBe('FG-SYSTEM-PATH'); });
+  it('a long command that changes folder often is judged with few disk reads', () => {
+    const c = Array.from({ length: 20 }, (_, i) => `cd sub${i}\n${Array.from({ length: 30 }, (_, j) => `echo 1 > f${i}_${j}`).join('\n')}`).join('\n');
+    const real = vi.spyOn(fs.realpathSync, 'native'); const read = vi.spyOn(fs, 'readFileSync');
+    try { expect(guard(c)).toBeNull(); expect(read.mock.calls.length).toBeLessThan(5); expect(real.mock.calls.length).toBeLessThan(3000); } finally { real.mockRestore(); read.mockRestore(); }
+    expect(guard(`${c}\ncd /etc\necho 1 > hosts`)).toBe('FG-SYSTEM-PATH');
+  });
 });

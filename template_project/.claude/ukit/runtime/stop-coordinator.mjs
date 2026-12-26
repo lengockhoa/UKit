@@ -3192,8 +3192,8 @@ async function newestPassingVerification(projectRoot, sid = null) {
       if (r.success === true && r.verdict?.kind !== 'failed' && r.verdict?.kind !== 'unproven') {
         const ts = Date.parse(r.verdict?.ts || r.ts || '') || 0;
         // `closing`: a test of this session after its last write, i.e. the check the completion gate has just accepted.
-        const closing = !written && newest === `${sid}.json` && /^(?:test|live)-verified$/.test(r.verdict?.kind || '');
-        return { ts, closing, ref: `receipt:${crypto.createHash('sha1').update(`${r.command || ''}|${ts}`).digest('hex').slice(0, 12)}` };
+        const wrote = receipts.slice(0, i).reduce((at, w) => (w?.kind === 'write' && w.success === true ? Math.max(at, Number(w.ts) || Date.parse(w.ts || '') || 0) : at), 0); const closing = wrote > 0 && !written && newest === `${sid}.json` && /^(?:test|live)-verified$/.test(r.verdict?.kind || '');
+        return { ts, wrote, closing, ref: `receipt:${crypto.createHash('sha1').update(`${r.command || ''}|${ts}`).digest('hex').slice(0, 12)}` };
       }
       return null; // newest verification failed/unproven: no evidence
     }
@@ -3334,7 +3334,7 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // One small order, changed and then tested: the agent of such a task files no progress, so its open item is not a gap. Several orders
     // are never closed by one check.
     const open = g.isComplete().missing.filter((id) => !foreign.has(id)).map((id) => g.state.reqs[id]);
-    const single = Boolean(receipt?.closing) && !hasPlan && open.length <= 4 && open.every((r) => (r.ts || 0) <= receipt.ts) && oneOrder(open.map((r) => r.text));
+    const single = Boolean(receipt?.closing) && !hasPlan && open.length <= 4 && open.every((r) => (r.ts || 0) <= receipt.wrote) && oneOrder(open.map((r) => r.text));
     if (receipt) {
       let head = null;
       try { head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: projectRoot, encoding: 'utf8', timeout: 700 }).stdout?.trim() || null; } catch { /* no git */ }

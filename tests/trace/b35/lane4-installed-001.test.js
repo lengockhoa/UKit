@@ -15,7 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { adviseWithRetry, disposeInstalled, expectRowIdentity, ensureInstalled, makeProject, runInstalled } from './lane4-helpers.mjs';
+import { adviseWithRetry, codexSignedIn, disposeInstalled, expectRowIdentity, ensureInstalled, makeProject, runInstalled } from './lane4-helpers.mjs';
 
 let ctx;
 
@@ -25,7 +25,7 @@ afterAll(() => { disposeInstalled(); });
 const readOut = (r) => `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
 
 describe('b35 lane 4 — family 001: the normal installed workflow run end to end, through the installed copy', () => {
-  it('[V5-01:001] "[UKit v5 | V5-01 | Admit the complete owner master through sol-review] Implement and verify V5-01 in the authorized UKit checkout through its normal installed workflow." — ukit install lands the runtime and the installed sol-review admits the master live', { timeout: 420_000 }, async () => {
+  it.skipIf(!codexSignedIn())('[V5-01:001] "[UKit v5 | V5-01 | Admit the complete owner master through sol-review] Implement and verify V5-01 in the authorized UKit checkout through its normal installed workflow." — ukit install lands the runtime and the installed sol-review admits the master live', { timeout: 420_000 }, async () => {
     expectRowIdentity('V5-01', '001');
     expect(expect.getState().currentTestName, 'V5-01:001 the it() title carries the exact master sentence').toContain('[UKit v5 | V5-01 | Admit the complete owner master through sol-review]');
     const { root, git } = makeProject(ctx.base, 'proj-001-v501');

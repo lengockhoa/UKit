@@ -13,7 +13,7 @@ import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, readScopeRef, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts, readPromptText } from './journal.mjs';
 import { bannedEffect, buttonAnswers, commandEffects, EFFECTS, standingEffectBans } from './effect-ban.mjs';
-import { carriesOrder, classifyKind, continuesEarlierWork } from './classify.mjs';
+import { bansAllWork, carriesOrder, classifyKind, continuesEarlierWork } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
 import { ROLES, selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
@@ -204,7 +204,7 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
   if (prev?.status === 'success') return { ok: false, reason: 'already-done' };
   if (prev?.status === 'unknown') return { ok: false, reason: 'unreconciled-intent' };
   // A registry takes a version once: another id does not make the same publish a new effect.
-  const same = /\d\.\d/.test(target) && effectOf(action) === 'publish' && st?.mutations.find((m) => m.id !== id && m.target === clean(target, 200) && effectOf(m.action) === 'publish' && ['success', 'unknown'].includes(m.status));
+  const same = /\d\.\d/.test(target) && registryPublish(action) && st?.mutations.find((m) => m.id !== id && m.target === clean(target, 200) && registryPublish(m.action) && ['success', 'unknown'].includes(m.status));
   if (same) return { ok: false, reason: same.status === 'success' ? 'already-done' : 'unreconciled-intent', detail: same.id };
   { const scope = effectAuthority(st, action, target); if (!scope.ok) return scope; }
   { const said = bannedEffect(ownerEffectBans(projectRoot, missionId), [effectOf(action)]); if (said) return { ok: false, reason: 'owner-prohibited', effect: said.effect, detail: `${said.promptId}: "${said.text}"` }; }
@@ -365,7 +365,7 @@ export function isBareAcknowledgement(text) {
 export function keepsOwnerStop(text) {
   if (isBareAcknowledgement(text)) return true;
   const k = classifyKind(text);
-  return k === 'question' || (k === 'prohibition' && !carriesOrder(text));
+  return k === 'question' || ((k === 'prohibition' || bansAllWork(text)) && !carriesOrder(text));
 }
 const sessionOf = (p) => String(p?.sessionKey ?? '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
 // Sessions share the project's mission. New work ordered in another session is that session's own: it does not wake the
@@ -803,9 +803,15 @@ export function effectAuthority(st, action, target = '') {
   return { ok: true, effect };
 }
 
+/** An action that puts a package on the registry. A rehearsal, a GitHub release or a site takes no version there. */
+function registryPublish(action) {
+  // One command may hold the rehearsal and the real thing: "npm publish --dry-run && npm publish".
+  return String(action ?? '').split(/&&|\|\||[;\n]/).some((text) => effectOf(text) === 'publish' && !/\bdry[- ]?run\b(?!=false)|\brehears/i.test(text)
+    && (SIDE_EFFECT[1][0].test(text) || (/^\s*publish\b/i.test(text) && !/\b(?:github|gh|site|website|pages|docs|blog|docker|image|container|notes)\b/i.test(text))));
+}
 /** A successful publish receipt for this version, unless a publish of the same version to another target is under way. */
 function receiptPublished(st, version) {
-  const pub = (st.mutations || []).filter((m) => effectOf(m.action) === 'publish' && (m.action + " " + m.target).split(/[\s@]+/).some((w) => w.replace(/^v(?=\d)/, '') === version));
+  const pub = (st.mutations || []).filter((m) => registryPublish(m.action) && (m.action + " " + m.target).split(/[\s@]+/).some((w) => w.replace(/^v(?=\d)/, '') === version));
   return pub.some((m) => m.status === 'success') && !pub.some((m) => m.status === 'unknown');
 }
 

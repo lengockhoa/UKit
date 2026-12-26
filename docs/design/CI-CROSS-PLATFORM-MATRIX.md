@@ -55,12 +55,13 @@ Do not enable a push trigger as a workaround.
 ## Whole test suite on GitHub, on demand (maintainers; never shipped)
 `node .github/ci/full-suite/suite.mjs run [--out <dir>]` tests the commit at HEAD. It needs `gh` signed in and a clean tree.
 
-- It pushes one throwaway branch, dispatches once, runs the files on 20 Linux machines at the same time and deletes the branch. The files that need macOS or programs of this machine run here meanwhile.
+- It pushes one throwaway branch, dispatches once, runs everything on 20 machines at the same time (14 Linux, 4 macOS, one Linux with the agent programs, one Linux for the handoff tests) and deletes the branch. Nothing is tested on this machine.
 - `FULL_SUITE: PASS` means: every test file of the suite reported a result and nothing failed. A machine without a result, a file without a result or another file list is `INCOMPLETE`, never a pass. Cases that no machine ran are listed in `summary.json`.
-- 20 is what a free account gets at once; more parts only wait in the queue. macOS machines are often not available at all, so `--mac` is 0 by default.
-- `lists.json` says why a file runs on this Mac and how long each file takes (4 s and more). Refresh the times when one machine finishes long after the others.
-- Files that compare two running times run one at a time after the others on their machine (`measures()` finds them), because next to other tests they fail for the load alone. On this Mac the measurements of over a minute stay with the others: alone they would double the time of the run. Keep this Mac free of other heavy work during a run.
+- 20 is what a free account gets at once; more parts only wait in the queue. Five of them may be macOS. If GitHub has no macOS machine, the run is `INCOMPLETE`: start it again later on the same commit.
+- `lists.json` says which files need macOS (`mac`) or the agent programs and offline package kits (`tools`), and how long each file takes (4 s and more). Refresh the times when one machine finishes long after the others.
+- Files that compare two running times run one at a time after the others on their machine (`measures()` finds them), because next to other tests they fail for the load alone. 
 - The whole suite takes about 10 minutes this way; one machine needed 136.5 minutes.
 - It adds to `/ukit:ci-check` (Windows, macOS, Linux smoke) and does not replace it.
-- A normal release check: `yarn release:verify --suite <dir>` with the `--out` folder of a finished run. The core lanes then do not run the files again. They read every stored part again, require a result for each core file, the same commit, a clean tree, and a GitHub run that succeeded on exactly that commit; any doubt fails the lane. All other phases still run here.
-- A thorough check: `yarn release:verify` without `--suite` runs every test on this Mac (about 65-75 minutes).
+- A runner has no Codex account, so the two cases that call a Codex model (V5-01:001, V5-02:031) are skipped there and counted as skipped.
+- A release check: `yarn release:verify --suite <dir>` with the `--out` folder of a finished run. The test phases then run no file again. They read every stored part again, require a result for each file they stand for, the same commit, a clean tree, and a GitHub run that succeeded on exactly that commit; any doubt fails the phase. Only the light phases run here (test audit, security, dead code, docs, skills, `npm pack --dry-run`).
+- Owner rule 2026-12-26: tests of this repository never run on the owner's Mac; it hangs. Do not use `yarn test*`, vitest or `yarn release:verify` without `--suite` there.

@@ -191,6 +191,9 @@ const realCodexHome = () => {
   return fs.existsSync(path.join(passwdHome, '.codex')) ? path.join(passwdHome, '.codex') : null;
 };
 
+/** The cases that ask a real model need a signed-in Codex on the machine; a GitHub runner has the program but no account. */
+export const codexSignedIn = () => { const home = realCodexHome(); return Boolean(home) && (fs.existsSync(path.join(home, 'auth.json')) || Boolean(process.env.UKIT_B35_CODEX_HOME)); };
+
 export const adviseWithRetry = (solPath, { cwd, env = {}, question, attempts = 2, timeout = 180_000 } = {}) => {
   const codexHome = realCodexHome();
   const childEnv = { ...process.env, ...env, HOME: env.HOME ?? process.env.HOME };

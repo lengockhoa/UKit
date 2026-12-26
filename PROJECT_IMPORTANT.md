@@ -89,3 +89,9 @@ quality > token savings
 - When the work is finished, bump the version and run the whole ship chain in the same cycle. Do not wait for, or ask for, a publish confirmation: to the owner a release is only a new version number that lets users tell builds apart and check the change.
 - There is no owner-approval step for publishing, and none may be added again.
 - The two quality gates are mandatory and must be kept: release verification (`yarn release:verify`) PASS and an independent review with final verdict APPROVED, both on the exact candidate. Stop only when one of them fails or a credential is missing.
+
+### 4.5 Tests run on GitHub Actions only (owner rule 2026-12-26)
+
+- Every test of this toolkit runs on GitHub Actions, never on the owner's Mac: a test run there makes the Mac hang. No vitest, no `yarn test*`, no `yarn release:verify` without `--suite` on the Mac, not even for one file.
+- No need to ask: commit, then `node .github/ci/full-suite/suite.mjs run --out <dir>` in the background (about 10-15 minutes on 20 machines), and verify a release with `yarn release:verify --suite <dir>`. A new version also gets `/ukit:ci-check` (Windows, macOS, Linux).
+- Light checks without a test run are fine on the Mac (`node --check`, `yarn test:audit-cycle`, `yarn docs:render:check`).

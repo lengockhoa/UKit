@@ -120,26 +120,30 @@
    "also": true
   }
  },
- "local": {
+ "tools": {
   "tests/trace/b34/p-entrypaths-023-026.test.js": {
-   "reason": "uses the agent programs installed and signed in on the owner's machine"
+   "reason": "drives the installed agent programs"
   },
   "tests/trace/b35/lane4-installed-001.test.js": {
-   "reason": "uses the agent programs installed and signed in on the owner's machine"
+   "reason": "drives the installed agent programs"
   },
   "tests/trace/b35/lane4-installed-baselines.test.js": {
-   "reason": "uses the agent programs installed and signed in on the owner's machine"
+   "reason": "drives the installed agent programs"
   },
   "tests/trace/b48/l1-adapter-contract.test.js": {
-   "reason": "jest, Maven and Playwright are installed here, not on the runners",
+   "reason": "jest, Maven and Playwright are installed only there",
    "also": true
   },
   "tests/trace/b48/l1-native-journey.test.js": {
-   "reason": "needs the Rust crates already downloaded on this machine",
+   "reason": "needs the Rust crates already downloaded",
    "also": true
   },
   "tests/trace/b48/l5-native-cost.test.js": {
-   "reason": "needs the Rust crates already downloaded on this machine",
+   "reason": "needs the Rust crates already downloaded",
+   "also": true
+  },
+  "tests/trace/b50/c8-2.test.js": {
+   "reason": "needs the Rust crates already downloaded",
    "also": true
   }
  },

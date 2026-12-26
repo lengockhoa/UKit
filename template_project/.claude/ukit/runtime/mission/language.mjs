@@ -411,11 +411,14 @@ const HAND_BACK = [
 const RUN_THEN_SEND = new RegExp(String.raw`(?<![\p{L}])(?:run|chạy)\s+\x60?(?<cmd>${ROUTINE})(?<after>[^.!?;\n]{0,40}(?:and|then|rồi|và)\s+(?:send|paste|share|tell|gửi|dán|báo)[^.!?;\n]{0,40})`, 'giu');
 const NOT_ASKED = /(?<![\p{L}])(?:đã|vừa|không cần|đừng|không phải|no need|not|never|don['’]t|nếu (?:bạn |anh |chị )?(?:muốn|cần|thích)|khi (?:nào )?(?:bạn |anh |chị )?(?:muốn|cần)|if you (?:want|like|wish|prefer|ever)|whenever|optional(?:ly)?|tuỳ chọn|cách dùng|usage|I|we)(?![\p{L}])[^.!?;,\n]*$/iu;
 const ELSEWHERE = /(?<![\p{L}])(?:if you (?:want|like|wish|prefer)|nếu (?:bạn |anh |chị )?(?:muốn|cần)|on (?:your|the) (?:other|production|server|phone|laptop|windows)|in production|máy khác|máy chủ|server)(?![\p{L}])/iu;
+// Words quoted from a document are not the agent's own ask, and `ukit update` is how the owner's other projects get a new version.
+const QUOTED = /^(?:[^"“”]*(?:"[^"]*"|“[^”]*”))*[^"“”]*["“][^"“”]*$/u;
+const NEW_VERSION = /^\W*(?:để|to)\s+(?:(?:có|nhận|lấy|lên|cập nhật|get|receive|move to|upgrade to)\s+)(?:\S+\s+){0,3}(?:bản|phiên bản|version|v?\d+\.\d+)/iu;
 function routineHandedBack(text) {
   const found = new Set();
   for (const re of [...HAND_BACK, RUN_THEN_SEND]) for (const m of text.matchAll(re)) {
     const line = text.slice(text.lastIndexOf('\n', m.index) + 1, m.index);
-    if (NOT_ASKED.test(line) || /(?:if you want|nếu (?:bạn |anh |chị )?(?:muốn|cần)|if you'd like)[^.!?;\n]*$/iu.test(line) || ELSEWHERE.test(`${m.groups.gap ?? ''} ${m.groups.after}`)) continue;
+    if (NOT_ASKED.test(line) || /(?:if you want|nếu (?:bạn |anh |chị )?(?:muốn|cần)|if you'd like)[^.!?;\n]*$/iu.test(line) || QUOTED.test(line) || (/^ukit +update$/i.test(m.groups.cmd.trim()) && NEW_VERSION.test(m.groups.after)) || ELSEWHERE.test(`${m.groups.gap ?? ''} ${m.groups.after}`)) continue;
     found.add(m.groups.cmd.replace(/\s+/g, ' ').trim());
   }
   return [...found];

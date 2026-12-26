@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Final V5 report. The record (docs/release/evidence/v5-final-report.json) holds one owner sentence per claim and the test
 // refs that prove it; the Vietnamese report is rendered from it, so a number is always read from its evidence file.
-//   render  write the report            run    run every cited test file once and store the result with file hashes
+//   render  write the report            run <dir>  store the result of the cited test files from a suite run on GitHub
 //   check   compare record, ledger, report and stored run (exit 1 on findings)
 import { createHash } from 'node:crypto';
-import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readPart } from '../../.github/ci/full-suite/suite.mjs';
 import { makeResolver } from './trace-master.mjs';
 
 export const RECORD = 'docs/release/evidence/v5-final-report.json';
@@ -179,33 +179,33 @@ export function checkRun(root, state = load(root)) {
   });
 }
 
-export function runCited(root, state = load(root), { workers = 4 } = {}) {
+/** Stores what a whole-suite run on GitHub (suite.mjs, its --out folder) says about the cited files. Nothing is tested here. */
+export function storeRun(root, dir, state = load(root)) {
   const files = citedFiles(state);
   if (!files.length) throw new Error('the record cites no test file');
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'ukit-final-report-'));
-  try {
-    const out = path.join(dir, 'out.json');
-    const startedAt = new Date().toISOString();
-    spawnSync(process.execPath, [path.join(root, 'node_modules/vitest/vitest.mjs'), 'run', '--reporter=json', `--outputFile=${out}`, `--maxWorkers=${workers}`, ...files], { cwd: root, stdio: 'ignore', timeout: 3 * 3600_000 });
-    const rows = JSON.parse(readFileSync(out, 'utf8')).testResults.map((t) => ({
-      file: path.relative(root, t.name).split(path.sep).join('/'),
-      passed: t.assertionResults.filter((a) => a.status === 'passed').length,
-      failed: t.assertionResults.filter((a) => a.status === 'failed').length + (t.status === 'failed' && !t.assertionResults.length ? 1 : 0),
-    })).sort((a, b) => (a.file < b.file ? -1 : 1)).map((r) => ({ ...r, sha256: sha(path.join(root, r.file)) }));
-    const candidate = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', timeout: 15000 }).trim();
-    const total = (k) => rows.reduce((n, r) => n + r[k], 0);
-    const run = { kind: 'ukit-v5-final-report-run', candidate, startedAt, endedAt: new Date().toISOString(), platform: `${os.platform()} ${os.arch()}, Node ${process.version}`, passed: total('passed'), failed: total('failed'), files: rows };
-    writeFileSync(path.join(root, RUN), `${JSON.stringify(run, null, 1)}\n`);
-    return run;
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const summary = JSON.parse(readFileSync(path.join(dir, 'summary.json'), 'utf8'));
+  const parts = summary.parts.map((name) => ({ ...readPart(dir, name), machine: JSON.parse(readFileSync(path.join(dir, name, 'machine.json'), 'utf8')) }));
+  const other = parts.filter((p) => p.head !== summary.head || !p.report);
+  if (other.length) throw new Error(`no result for ${summary.head} from ${other.map((p) => p.part).join(' ')}`);
+  const results = parts.flatMap((p) => p.report.testResults);
+  const rows = files.map((file) => {
+    const own = results.filter((t) => t.name === file); const names = (status) => new Set(own.flatMap((t) => t.assertionResults.filter((a) => a.status === status).map((a) => a.fullName))).size;
+    const at = execFileSync('git', ['show', `${summary.head}:${file}`], { cwd: root, timeout: 15000, maxBuffer: 1 << 26 });
+    return { file, passed: names('passed'), failed: names('failed') + (own.some((t) => t.status === 'failed' && !t.assertionResults.length) ? 1 : 0), sha256: createHash('sha256').update(at).digest('hex') };
+  });
+  const times = results.flatMap((t) => [t.startTime, t.endTime]).filter(Number.isFinite); const total = (k) => rows.reduce((n, r) => n + r[k], 0);
+  const machines = [...new Set(parts.map((p) => `${p.machine.platform} ${p.machine.arch}`))].sort().join(' và ');
+  const run = { kind: 'ukit-v5-final-report-run', candidate: summary.head, githubRun: summary.run, startedAt: new Date(Math.min(...times)).toISOString(), endedAt: new Date(Math.max(...times)).toISOString(), platform: `GitHub Actions (${machines}, Node ${parts[0].machine.node})`, passed: total('passed'), failed: total('failed'), files: rows };
+  writeFileSync(path.join(root, RUN), `${JSON.stringify(run, null, 1)}\n`);
+  return run;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = process.cwd();
   const verb = process.argv[2];
   if (verb === 'render') { writeFileSync(path.join(root, REPORT), render(root)); console.log(REPORT); } else if (verb === 'files') console.log(citedFiles(load(root)).join('\n'));
-  else if (verb === 'run') {
-    const r = runCited(root);
+  else if (verb === 'run' && process.argv[3]) {
+    const r = storeRun(root, path.resolve(process.argv[3]));
     for (const f of r.files.filter((x) => x.failed || !x.passed)) console.log(`${f.file}: ${f.passed} passed, ${f.failed} failed`);
     console.log(`${r.files.length} files, ${r.passed} passed, ${r.failed} failed`);
     process.exitCode = r.failed ? 1 : 0;
@@ -213,5 +213,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const bad = check(root);
     for (const b of bad) console.log(b);
     process.exitCode = bad.length ? 1 : 0;
-  } else { console.log('Usage: final-report.mjs render|files|run|check'); process.exitCode = 2; }
+  } else { console.log('Usage: final-report.mjs render|files|run <suite dir>|check'); process.exitCode = 2; }
 }

@@ -5,11 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { assign, measures, readLists, summarize, workflowText } from '../../.github/ci/full-suite/suite.mjs';
+import { assign, measures, nodeTestCounts, partNames, readLists, summarize, workflowText } from '../../.github/ci/full-suite/suite.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DIR = path.join(ROOT, '.github/ci/full-suite');
-const lists = { mac: { 'b.test.js': { reason: 'r' }, 'c.test.js': { reason: 'r', also: true } }, local: { 'd.test.js': { reason: 'r' } }, seconds: { 'e.test.js': 100 } };
+const lists = { mac: { 'b.test.js': { reason: 'r' }, 'c.test.js': { reason: 'r', also: true } }, tools: { 'd.test.js': { reason: 'r' } }, seconds: { 'e.test.js': 100 } };
 const files = ['a.test.js', 'b.test.js', 'c.test.js', 'd.test.js', 'e.test.js', 'f.test.js'];
 const ok = (name) => ({ name, status: 'passed', assertionResults: [{ status: 'passed', fullName: 'works' }] });
 const part = (name, own, results = own.map(ok)) => ({ part: name, inventory: files, files: own, report: { testResults: results }, exit: 0 });
@@ -21,17 +21,18 @@ describe('assign', () => {
     expect(by.linux1).toEqual(['e.test.js']);
     expect(by.linux2.sort()).toEqual(['a.test.js', 'c.test.js', 'f.test.js']);
     expect(by.mac1.sort()).toEqual(['b.test.js', 'c.test.js']);
-    expect(by.local).toEqual(['d.test.js']);
+    expect(by.tools).toEqual(['d.test.js']);
     expect(new Set(parts.flatMap((p) => p.files))).toEqual(new Set(files));
   });
-  it('without a macOS runner the macOS files go to the machine that starts the run', () => {
-    const by = Object.fromEntries(assign(files, lists, { linux: 1, mac: 0 }).map((p) => [p.part, p.files]));
-    expect(Object.keys(by)).toEqual(['linux1', 'local']); expect(by.linux1.sort()).toEqual(['a.test.js', 'c.test.js', 'e.test.js', 'f.test.js']);
-    expect(by.local.sort()).toEqual(['b.test.js', 'c.test.js', 'd.test.js']);
+  it('no part runs on the machine that starts the suite, and no kind of machine can be left out', () => {
+    expect(assign(files, lists, { linux: 2, mac: 1 }).map((p) => p.part)).toEqual(partNames(2, 1));
+    expect(partNames(2, 1)).toEqual(['linux1', 'linux2', 'mac1', 'tools', 'handoff']);
+    expect(fs.readFileSync(path.join(DIR, 'suite.mjs'), 'utf8')).not.toMatch(/execPart\('/); // the only caller is `exec`, on a runner
+    for (const n of [{ linux: 1, mac: 0 }, { linux: 0, mac: 1 }]) expect(() => assign(files, lists, n)).toThrow(/at least one Linux and one macOS/);
   });
   it('a file that compares running times is set aside to run alone, and its machine gets less of the rest', () => {
-    const parts = assign(files, { mac: {}, local: {}, seconds: { 'e.test.js': 10, 'a.test.js': 12 } }, { linux: 2, mac: 0, measures: (f) => f === 'e.test.js' });
-    expect(parts.map((p) => p.quiet)).toEqual([['e.test.js'], [], []]); expect(parts[0].files).toEqual(['e.test.js']);
+    const parts = assign(files, { mac: {}, tools: {}, seconds: { 'e.test.js': 10, 'a.test.js': 12 } }, { linux: 2, mac: 1, measures: (f) => f === 'e.test.js' });
+    expect(parts.map((p) => p.quiet)).toEqual([['e.test.js'], [], [], [], []]); expect(parts[0].files).toEqual(['e.test.js']);
     expect(new Set(parts.flatMap((p) => p.files))).toEqual(new Set(files));
     expect(measures('tests/trace/b37/lane6-measured-v513.test.js')).toBe(true); // through its helper
     expect(measures('tests/trace/b42/lane2-native-evidence-a.test.js')).toBe(true); // by its @test-serial line
@@ -42,19 +43,19 @@ describe('assign', () => {
   });
   it('the stored lists name real test files and give a reason for each', () => {
     const real = readLists();
-    for (const lane of ['mac', 'local']) for (const [f, v] of Object.entries(real[lane])) { expect(fs.existsSync(path.join(ROOT, f)), f).toBe(true); expect(v.reason.length, f).toBeGreaterThan(10); }
+    for (const lane of ['mac', 'tools']) for (const [f, v] of Object.entries(real[lane])) { expect(fs.existsSync(path.join(ROOT, f)), f).toBe(true); expect(v.reason.length, f).toBeGreaterThan(10); }
   });
 });
 
 describe('summarize', () => {
-  const good = () => [part('linux1', ['a.test.js', 'c.test.js', 'e.test.js', 'f.test.js']), part('mac1', ['b.test.js', 'c.test.js']), part('local', ['d.test.js'])];
-  const names = ['linux1', 'mac1', 'local'];
+  const good = () => [part('linux1', ['a.test.js', 'c.test.js', 'e.test.js', 'f.test.js']), part('mac1', ['b.test.js', 'c.test.js']), part('tools', ['d.test.js'])];
+  const names = ['linux1', 'mac1', 'tools'];
   it('passes only when every file of the inventory reported', () => {
     expect(summarize(names, good())).toMatchObject({ verdict: 'PASS', files: 6, inventory: 6, failed: [], problems: [] });
   });
   it('a missing part, a silent file or another inventory is INCOMPLETE and named', () => {
     const lost = good(); lost[2].report = null;
-    expect(summarize(names, lost)).toMatchObject({ verdict: 'INCOMPLETE', problems: ['local: no result', '1 test files never ran: d.test.js'] });
+    expect(summarize(names, lost)).toMatchObject({ verdict: 'INCOMPLETE', problems: ['tools: no result', '1 test files never ran: d.test.js'] });
     const silent = good(); silent[1].report.testResults.pop();
     expect(summarize(names, silent).problems).toEqual(['mac1: 1 files without a result: c.test.js']);
     const other = good(); other[1].inventory = ['b.test.js'];
@@ -88,20 +89,23 @@ describe('summarize', () => {
 describe('the workflow and the package', () => {
   it('stays manual, read-only and names one job per part', () => {
     const text = workflowText(fs.readFileSync(path.join(DIR, 'workflow.yml'), 'utf8'), 2, 1);
-    expect(text).toContain('part: [linux1, linux2, mac1]');
+    expect(text).toContain('part: [linux1, linux2, mac1, tools, handoff]');
     expect(text).toContain('exec ${{ matrix.part }} 2 1 ');
     expect(text).not.toMatch(/__[A-Z]+__|\bpush:|pull_request|schedule:/);
     expect(text).toMatch(/permissions:\n {2}contents: read\n/);
+  });
+  it('reads how many node:test cases of the handoff part passed, and nothing when the end is missing', () => {
+    expect([nodeTestCounts('ok 1\n# tests 3\n# pass 2\n# fail 1\n'), nodeTestCounts('ℹ pass 5\nℹ fail 0\n'), nodeTestCounts('# pass 2\n')]).toEqual([{ pass: 2, fail: 1 }, { pass: 5, fail: 0 }, null]);
   });
   it('is not one of the live workflows and is not published', () => {
     expect(fs.readdirSync(path.join(ROOT, '.github/workflows')).join()).not.toMatch(/full-suite/);
     expect(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).files.join()).not.toMatch(/\.github/);
   });
   it('does not mix with the results of an earlier run in the same folder', () => {
-    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-full-suite-used-')); fs.mkdirSync(path.join(out, 'local'));
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-full-suite-used-')); fs.mkdirSync(path.join(out, 'tools'));
     try {
       const r = spawnSync(process.execPath, [path.join(DIR, 'suite.mjs'), 'run', '--out', out], { cwd: ROOT, encoding: 'utf8', timeout: 30_000 });
-      expect(r.status).toBe(1); expect(r.stderr).toContain('is not empty'); expect(fs.readdirSync(out)).toEqual(['local']);
+      expect(r.status).toBe(1); expect(r.stderr).toContain('is not empty'); expect(fs.readdirSync(out)).toEqual(['tools']);
     } finally { fs.rmSync(out, { recursive: true, force: true }); }
   });
   it('without a command it explains itself and starts nothing', () => {

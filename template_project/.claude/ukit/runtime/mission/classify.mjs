@@ -180,9 +180,26 @@ const NOT_NOW = /^(?:when|if|once|after|until|unless|khi|nếu|neu|sau khi|chờ
 const ORDER_CLAUSE = /((?:\s*[,;:]\s+|\s+)(?:and|or|but|instead|then|và|va|hoặc|hoac|nhưng|nhung|rồi|roi|thay vào đó)\s+|\s*[,;:]\s+)/u;
 const SHIP_BAN = /^(?:please\s+)?(?:do not|don['’]?t|never|đừng|dung|không|khong|chưa|chua)\s+(?:được\s+|duoc\s+)?(?:publish|release|deploy|push|commit|merge|phát hành|phat hanh)(?:\s+(?:it|this|that|yet|now|anything|npm|vội|voi|gì|gi|nhé|nhe))*$/u;
 const WORK_ORDER = /^(?:fix|repair|implement|sửa|sua)\s+\S/u;
+// "Test results come from me", "Release notes need my review", "Run by me first", "Test đang hỏng": the word is a noun there, or the
+// owner speaks of their own work. A word that can be a noun orders only with its object behind it; in doubt the STOP stands.
+const NOUN_OR_VERB = new RegExp(`^(?:${ORDER_LEAD}[\\s,]+)*(?:build|change|update|run|test|review|commit|push|publish|release|deploy|merge|fix|repair|move|write|finish)\\s+(?!(?:the|a|an|this|that|these|those|all|every|each|it|them|my|our|your|its|both|any|one|what|whatever|only|again|tests?$|npm|npx|yarn|pnpm|node|git|ukit|mọi|tất cả|lại|lỗi|file|thư mục)(?![\\p{L}\\p{N}])|\\S*[./\`_]\\S)`, 'u');
+const FREE_OBJECT = /^(?:\S+\s+)*?(?:fix|repair|move|write|finish|update|change)\s+\S+(?:\s+\S+){0,12}$/u;
+const TELLS = /^(?:\S+\s+){1,5}?(?:is|are|was|were|needs?|comes?|came|must|should|will|has|have|belongs?|requires?|depends?|goes|stays?|waits?|happens?|remains?|đang|là|cần|phải|chưa|đã|để|bị|của)(?![\p{L}\p{N}])/u;
+const OWN_WORK = /^(?:\S+\s+){0,2}(?:by (?:me|us|the owner)|is mine|là việc của|là của|để (?:anh|chị|tôi|mình|em)|(?:anh|chị|tôi|mình) (?:tự|sẽ|làm|lo))(?![\p{L}\p{N}])/u;
+const NAMES_A_THING = new RegExp(`^(?:${ORDER_LEAD}[\\s,]+)*(?:(?:build|change|update|run|test|review|commit|push|publish|release|deploy|merge|fix|repair|move|write|finish|complete)\\s+(?:in|from|by|of|coming|pending|waiting|requests?|access|freeze|window|logs?|notes?|results?|mess|back|\\d+\\s+\\S+s)|(?:thay đổi|kiểm tra|cập nhật|bổ sung|chỉnh sửa) này|\\S+(?:\\s+\\S+){0,3}\\s+(?:xong|rồi) (?:anh|chị|tôi|mình))(?![\\p{L}\\p{N}])`, 'u');
+const mayBeNoun = (clause) => OWN_WORK.test(clause) || NAMES_A_THING.test(clause) || (NOUN_OR_VERB.test(clause) && (!FREE_OBJECT.test(clause) || TELLS.test(clause)));
+// "Do not continue.", "Đừng làm gì nữa.": a ban on all work keeps the STOP whatever the next sentence starts with. Only a clear
+// resume, a contrast in the same sentence or a lead word ("just run the tests", "now fix it") lifts it.
+const BAN_ON_ALL = /^(?:please\s+)?(?:do not|don['’]?t|never|must not|đừng|dung|không|khong|chưa|chua|khoan)\s+(?:được\s+|duoc\s+|có\s+|hãy\s+)?(?:continue|proceed|go on|go ahead|go further|do|run|start|work|touch|change|edit|modify|execute|make|tiếp tục|tiep tuc|bắt đầu|bat dau|thực hiện|thuc hien|thay đổi|thay doi|làm|lam|chạy|chay|đụng|dung|động|dong|sửa|sua|chỉnh|chinh|viết|viet)(?:\s+(?:anything|any|further|yet|now|for|changes?|work|please|at|all|vào|vao|gì|gi|nữa|nua|cả|ca|hết|het|nhé|nhe|nha|vội|voi|tiếp|tiep|việc|viec|ngay|đi|di))*$/u;
+const RESUMES = /^(?:(?:please|ok|okay|now|hãy|giờ|bây giờ|em|just|only|chỉ)[\s,]+)*(?:continue|resume|go ahead|tiếp tục|tiep tuc|làm tiếp|lam tiep|(?:now|giờ|gio|bây giờ|just|only|chỉ)(?![\p{L}]))(?![\p{L}])/u;
+const sentencesOf = (text) => String(text ?? '').normalize('NFC').toLowerCase().replace(/```[\s\S]*?```/g, ' ').split(/(?<=[.!?;])\s+|\n+/);
+const banOf = (part) => part.replace(/^\s*(?:[-*+•>#]+|\d+[.)])\s+/, '').trim().replace(/[.!?;\s]+$/, '').split(ORDER_CLAUSE).some((c, i) => i % 2 === 0 && BAN_ON_ALL.test(c.trim()));
+export const bansAllWork = (text) => sentencesOf(text).some(banOf);
 export function carriesOrder(text) {
-  const raw = String(text ?? '').normalize('NFC').toLowerCase().replace(/```[\s\S]*?```/g, ' ');
-  return raw.split(/(?<=[.!?;])\s+|\n+/).some((part) => {
+  const parts = sentencesOf(text);
+  const frozen = parts.some(banOf);
+  return parts.some((part) => {
+    if (frozen && !banOf(part) && !RESUMES.test(part.replace(/^\s*(?:[-*+•>#]+|\d+[.)])\s+/, '').trim())) return false;
     const s = part.replace(/^\s*(?:[-*+•>#]+|\d+[.)])\s+/, '').trim();
     if (NOT_NOW.test(s) || (s.endsWith('?') && !/^(?:please |ok,? )?(?:can|could|would) you\b/.test(s))) return false;
     const pieces = s.replace(/[.!?;\s]+$/, '').split(ORDER_CLAUSE); // clause, joint, clause, ...
@@ -190,10 +207,10 @@ export function carriesOrder(text) {
     for (let i = 0; i < pieces.length; i += 2) {
       const clause = pieces[i].trim();
       if (/but|instead|nhưng|nhung|thay vào/u.test(pieces[i - 1] ?? '')) turned = true;
-      if (ORDER_AT_START.test(clause) && (!banned || turned)) return true;
-      if (banned && /^(?:just|only|please|hãy|chỉ)\s/u.test(clause) && ORDER_AT_START.test(clause.replace(/^(?:just|only|chỉ)\s+(?:cần\s+)?/u, ''))) return true;
+      if (ORDER_AT_START.test(clause) && (!banned || turned) && !mayBeNoun(clause)) return true;
+      if (banned && /^(?:just|only|please|hãy|chỉ)\s/u.test(clause) && ORDER_AT_START.test(clause.replace(/^(?:just|only|chỉ)\s+(?:cần\s+)?/u, '')) && !mayBeNoun(clause.replace(/^(?:just|only|please|hãy|chỉ)\s+(?:cần\s+)?/u, ''))) return true;
       // "Do not publish, fix the split bug": nobody bans repairing beside shipping, unless the list goes on with "or".
-      if (banned && shipping && WORK_ORDER.test(clause) && ORDER_AT_START.test(clause) && !pieces.some((p, k) => k % 2 && k > i && /\bor\b|hoặc|hoac/u.test(p))) return true;
+      if (banned && shipping && WORK_ORDER.test(clause) && ORDER_AT_START.test(clause) && !mayBeNoun(clause) && !pieces.some((p, k) => k % 2 && k > i && /\bor\b|hoặc|hoac/u.test(p))) return true;
       if (isProhibition(clause, foldIntent(clause))) { banned = true; turned = false; shipping = SHIP_BAN.test(clause); }
     }
     return false;
@@ -209,12 +226,36 @@ const NOT_AN_ORDER = [
   /^(?:the |cac |bo )?(?:`[^`]+`|[\w./-]+(?: [\w./-]+){0,4}?) (?:fails?|is failing|is red|bi loi|bi do)$/,
   /^(?:verify|check|test) only what\b.*$/, /^(?:tell|show|let) me (?:know )?(?:exactly )?(?:what|which|how|why)\b[^,;]*$/, /^(?:cho toi biet|bao toi biet|noi ro)\b[^,;]*$/,
 ];
+// One order is one change. Whatever stands behind a comma, a colon, "and", "then" or a full stop is a second thing unless it is one of the
+// known companions of an order: its check, its report, its reason or its limit. Read strictly on purpose: a wrong "several" costs one
+// more question, a wrong "one" closes work that is missing.
+const ORDER_HEAD = /^(?:(?:please|also|now|then|to|giup|hay|gio|nho|em|ban|can you|could you)\s+)*(?:implement|add|fix|repair|create|make|build|change|update|remove|delete|write|refactor|include|replace|rename|move|set|turn|switch|enable|disable|bump|improve|optimi[sz]e|convert|extract|split|merge|migrate|upgrade|install|document|run|find|sua|them|tao|xoa|doi|thay|viet|cap nhat|chinh|bo sung|toi uu|chuyen|tach|gop|cai|bat|tat|dat|lam|khac phuc|chay|tim)(?=\s)/;
+const COMPANION = /^(?:(?:then|also|please|roi|hay)\s+)*(?:(?:re-?)?(?:run|test|check|verify|confirm)(?:\s+(?:it|that|this|them|again|the (?:tests?|suite|checks?|result)|all tests|tests?|npm \S+|yarn \S+|node \S+(?: \S+)?))?$|make sure (?:it|the tests?|all tests)\b|(?:tell|show|let) me\b|(?:report|explain|say)\b|(?:so|because|since|which|when|if|but|not|without|even|otherwise|although|do not|don't|never|keep)\b|(?:repair|fix|sua|khac phuc) (?:what|whatever|that one|that|it|them|the one|cai do|no|cho hong)\b|(?:chay|kiem tra|test)(?: lai)?(?: (?:test|bo test|no|giup toi|giup anh))?$|(?:bao|noi|cho (?:toi|anh) biet|giai thich)\b|(?:vi|neu|khi|nhung|ma|khong|dung|de)\b)/;
+const SYMPTOM = /\b(?:returns?|gives?|prints?|shows?|fails?|failed|crash\w*|stops?|throws?|hangs?|is|are|was|does|tra|sai|loi|hong|khong)\b/;
+const PLACE = /^(?:in|for|at|on|when|if|after|before|trong|o|khi|neu|hi|hello|ok|please)\b/;
+const MANY = /^(?:\S+\s+)?(?:two|three|four|five|six|\d+|both|several|all|every|everything|hai|ba|bon|nam|cac|nhung|tat ca|moi)\s|^(?:implement|do|lam|hoan thanh|execute)\s+(?:the |ke hoach|plan)/;
+const WITH_ANOTHER = /\b(?:while|along with|together with|trong khi|cung voi|kem|with an?)\b|\s(?:voi|cung)\s/;
+function severalChanges(text) {
+  const t = text.replace(/"[^"]*"|'[^'\n]*'(?!\w)|`[^`]*`/g, (q) => (/\s/.test(q) ? 'x' : q.slice(1, -1)));
+  const cut = t.split(/(\s*,(?!\d)\s*(?:(?:and then|and|then|va|roi)\s+)?|:\s+|\s*[&+]\s+|\s+(?:and then|and|then|plus|va|roi)\s+|[.!?]\s+)/);
+  let head = -1; for (let i = 0; i < cut.length; i += 2) if (ORDER_HEAD.test(cut[i])) { head = i; break; }
+  if (head < 0) return cut.length > 1;
+  const order = cut[head].replace(/^(?:(?:please|also|now|then|to|giup|hay|gio|nho|em|ban|can you|could you)\s+)*/, '');
+  if (MANY.test(order.replace(/^\S+\s+/, '')) || MANY.test(order) || WITH_ANOTHER.test(order)) return true;
+  for (let i = 0; i < cut.length; i += 2) {
+    const piece = cut[i].trim(); if (i === head || !piece) continue;
+    if (i < head ? (SYMPTOM.test(piece) || PLACE.test(piece)) : COMPANION.test(piece)) continue;
+    if (i === head + 2 && cut[i - 1].startsWith(':') && i === cut.length - 1 && SYMPTOM.test(piece)) continue; // "Fix this: a.js returns 3"
+    return true;
+  }
+  return false;
+}
 /** Whether everything a mission still asks for is one short order with its explanations: then one passing check of it is enough. */
 export function restsOnOneOrder(texts) {
   const list = (texts ?? []).map((t) => foldText(String(t ?? '')).trim().replace(/^[-*]\s+|[.!\s]+$/g, ''));
   if (!list.length || list.some((t) => !t || t.length > 300 || t.includes('\n'))) return false;
   const orders = list.filter((t) => !NOT_AN_ORDER.some((re) => re.test(t)));
-  return orders.length <= 1 && !orders.some((t) => /^\(?\d+[).]\s|;\s|\b(?:also|as well as|additionally|dong thoi|ngoai ra|them nua)\b/.test(t));
+  return orders.length <= 1 && !orders.some((t) => severalChanges(t) || /^\(?\d+[).]\s|;\s|\b(?:also|as well as|additionally|dong thoi|ngoai ra|them nua)\b/.test(t));
 }
 
 const FILE_WRAPPER_LINE = /^\s*<\/?file(?:\s+name=[^>]*)?>\s*$/i;

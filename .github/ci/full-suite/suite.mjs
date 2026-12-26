@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // The whole vitest suite of this repository on GitHub's standard runners, on demand (repository tool; never shipped).
-//   node .github/ci/full-suite/suite.mjs run [--linux 20] [--mac 0] [--no-local] [--out <dir>]
-// GitHub gives a free account 20 machines at once, but often no macOS one at all. So the files that need macOS run on the Mac
-// that starts the run; `--mac 2` sends them to GitHub instead.
-// It tests the commit at HEAD: pushes one throwaway branch, dispatches once, runs the files that need this machine here,
-// collects every part and prints one summary. PASS means: every test file of the inventory ran, and nothing failed.
+//   node .github/ci/full-suite/suite.mjs run [--linux 14] [--mac 4] [--out <dir>]
+// No test runs on the machine that starts it. GitHub gives a free account 20 machines at once, up to 5 of them with macOS. Besides
+// those two kinds there are always two Linux ones: `tools` has the programs only some tests look for (agent programs, jest,
+// Playwright, Maven, Rust crates), `handoff` runs the node:test files of tests/handoff in their isolated copy.
+// It tests the commit at HEAD: pushes one throwaway branch, dispatches once, collects every part and prints one summary.
+// PASS means: every test file of the inventory ran, and nothing failed.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -36,22 +37,23 @@ export function measures(file, root = ROOT) {
   return found;
 }
 
-/** The mac list holds long measurements: a rented Mac (3 cores) takes them one at a time, this machine three. */
-const workersOf = (part) => (part.startsWith('linux') ? 4 : part.startsWith('mac') ? 1 : 3);
-const LONG_LOCAL = 60; // here the long measurements stay together: alone they would double the time of the whole run
+/** The mac list holds long measurements: a rented Mac (3 cores) takes them one at a time. */
+const workersOf = (part) => (part.startsWith('linux') ? 4 : part.startsWith('mac') ? 1 : 2);
+export const EXTRA = ['tools', 'handoff'];
+export const partNames = (linux, mac) => [...Array.from({ length: linux }, (_, i) => `linux${i + 1}`), ...Array.from({ length: mac }, (_, i) => `mac${i + 1}`), ...EXTRA];
 
-/** Every file goes to at least one lane: `mac`/`local` files leave Linux, unless `also` says they run there too. */
+/** Every file goes to at least one lane: `mac`/`tools` files leave Linux, unless `also` says they run there too. */
 export function assign(files, lists, { linux, mac, measures: isMeasure = () => false }) {
-  if (!mac) lists = { ...lists, mac: {}, local: { ...lists.mac, ...lists.local } };
+  if (!(linux > 0 && mac > 0)) throw new Error('the suite needs at least one Linux and one macOS machine');
   const known = new Set(files);
-  const stale = [...Object.keys(lists.mac), ...Object.keys(lists.local)].filter((f) => !known.has(f));
+  const stale = [...Object.keys(lists.mac), ...Object.keys(lists.tools)].filter((f) => !known.has(f));
   if (stale.length) throw new Error(`lists.json names files that are not in the suite: ${stale.join(', ')}`);
   const listed = (lane, f) => lists[lane][f] !== undefined;
-  const elsewhere = (f) => ['mac', 'local'].some((lane) => listed(lane, f) && !lists[lane][f].also);
+  const elsewhere = (f) => ['mac', 'tools'].some((lane) => listed(lane, f) && !lists[lane][f].also);
   const spread = (names, prefix, n) => {
     const bins = Array.from({ length: n }, (_, i) => ({ part: `${prefix}${i + 1}`, seconds: 0, files: [], quiet: [] }));
     const cost = (f) => lists.seconds[f] ?? UNKNOWN_SECONDS;
-    const alone = new Set(names.filter((f) => isMeasure(f) && !(prefix === 'local' && cost(f) > LONG_LOCAL)));
+    const alone = new Set(names.filter((f) => isMeasure(f)));
     const share = (f) => cost(f) / (alone.has(f) ? 1 : workersOf(prefix)); // the time it adds to its machine
     for (const f of [...names].sort((a, b) => share(b) - share(a) || (a < b ? -1 : 1))) {
       const bin = bins.reduce((best, b) => (b.seconds < best.seconds ? b : best));
@@ -62,7 +64,8 @@ export function assign(files, lists, { linux, mac, measures: isMeasure = () => f
   return [
     ...spread(files.filter((f) => !elsewhere(f)), 'linux', linux),
     ...spread(files.filter((f) => listed('mac', f)), 'mac', mac),
-    ...spread(files.filter((f) => listed('local', f)), 'local', 1).map((p) => ({ ...p, part: 'local' })),
+    ...spread(files.filter((f) => listed('tools', f)), 'tools', 1).map((p) => ({ ...p, part: 'tools' })),
+    { part: 'handoff', seconds: 0, files: [], quiet: [] },
   ];
 }
 
@@ -99,10 +102,10 @@ export function summarize(expected, parts) {
   return { verdict: failed.length ? 'FAIL' : problems.length ? 'INCOMPLETE' : 'PASS', files: ran.size, inventory: inventory.length, passed: cases, failed, skippedEverywhere: [...skipped.keys()].filter((id) => !passed.has(id)).sort(), problems };
 }
 
-export const workflowText = (template, linux, mac) => {
-  const parts = [...Array.from({ length: linux }, (_, i) => `linux${i + 1}`), ...Array.from({ length: mac }, (_, i) => `mac${i + 1}`)];
-  return template.replace('__PARTS__', parts.join(', ')).replace('__LINUX__', linux).replace('__MAC__', mac);
-};
+export const workflowText = (template, linux, mac) => template.replace('__PARTS__', partNames(linux, mac).join(', ')).replace('__LINUX__', linux).replace('__MAC__', mac);
+
+/** The two counts node:test prints at the end; null when they are not there. */
+export const nodeTestCounts = (text) => { const n = (k) => text.match(new RegExp(`^(?:#|ℹ) ${k} (\\d+)$`, 'm'))?.[1]; const [pass, fail] = [n('pass'), n('fail')]; return pass && fail ? { pass: Number(pass), fail: Number(fail) } : null; };
 
 const sh = (cmd, args, opts = {}) => {
   const r = spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
@@ -119,11 +122,23 @@ async function execPart(part, linux, mac, out) {
   const inventory = inventoryOf();
   const { files, quiet } = assign(inventory, readLists(), { linux, mac, measures }).find((p) => p.part === part);
   fs.writeFileSync(path.join(out, 'plan.json'), JSON.stringify({ part, head: sh('git', ['rev-parse', 'HEAD']), inventory, files, quiet }));
+  fs.writeFileSync(path.join(out, 'machine.json'), JSON.stringify({ platform: process.platform, arch: process.arch, node: process.version }));
   const ended = (code) => { fs.writeFileSync(path.join(out, 'exit.json'), JSON.stringify(code)); return code; };
   const log = fs.createWriteStream(path.join(out, 'out.txt'));
+  if (part === 'handoff') {
+    const code = await new Promise((resolve) => {
+      const child = spawn(process.execPath, ['scripts/test/run-handoff-isolated.mjs'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+      for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log.write(d); process.stdout.write(d); });
+      child.on('close', (c) => resolve(c ?? 1));
+    });
+    await new Promise((done) => log.end(done));
+    const counts = nodeTestCounts(fs.readFileSync(path.join(out, 'out.txt'), 'utf8'));
+    fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ testResults: [], nodeTest: counts }));
+    return ended(code || (counts?.pass > 0 && counts.fail === 0 ? 0 : 1));
+  }
   const phase = (names, workers, name) => !names.length ? null : new Promise((resolve) => {
     const child = spawn(process.execPath, [vitest, 'run', ...names, `--maxWorkers=${workers}`, '--testTimeout=60000', '--reporter=default', '--reporter=json', `--outputFile.json=${path.join(out, name)}`], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, UKIT_TEST_PRIORITY_FILES: JSON.stringify(names.slice(0, 40)) } }); // longest first
-    for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log.write(d); if (part !== 'local') process.stdout.write(d); });
+    for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log.write(d); process.stdout.write(d); });
     child.on('close', (code) => resolve(code ?? 1));
   });
   const first = await phase(files.filter((f) => !quiet.includes(f)), workersOf(part), 'report-together.json');
@@ -145,14 +160,13 @@ export function readPart(dir, part) {
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function run({ linux, mac, local, out }) {
+async function run({ linux, mac, out }) {
   const head = sh('git', ['rev-parse', 'HEAD']);
   fs.mkdirSync(out, { recursive: true });
   if (fs.readdirSync(out).length) throw new Error(`${out} is not empty: results of an earlier run must not mix with this one, name a new folder`);
   if (changes()) throw new Error('commit or set aside the local changes and new files first (session notes in docs/memory/topics do not count): the runners test the commit at HEAD');
   const branch = `ci/full-suite-${head.slice(0, 9)}-${Date.now().toString(36)}`;
   const env = { ...process.env, GIT_INDEX_FILE: path.join(out, 'index') };
-  if (local && !mac && process.platform !== 'darwin') throw new Error('the macOS files need a Mac: start this on one, or add --mac 2');
   const text = workflowText(fs.readFileSync(path.join(HERE, 'workflow.yml'), 'utf8'), linux, mac);
   const blob = sh('git', ['hash-object', '-w', '--stdin'], { input: text });
   sh('git', ['read-tree', head], { env });
@@ -160,13 +174,12 @@ async function run({ linux, mac, local, out }) {
   const commit = sh('git', ['commit-tree', sh('git', ['write-tree'], { env }), '-p', head, '-m', 'throwaway: whole suite on GitHub'], { env });
   sh('git', ['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
   const started = Date.now();
-  const localRun = local ? execPart('local', linux, mac, path.join(out, 'local')) : null;
   try {
     sh('gh', ['workflow', 'run', path.basename(WORKFLOW_FILE), '--ref', branch]);
     let id = null;
     for (let i = 0; i < 30 && !id; i += 1) { await wait(4000); id = JSON.parse(sh('gh', ['run', 'list', '--branch', branch, '--json', 'databaseId']))[0]?.databaseId ?? null; }
     if (!id) throw new Error('dispatched, but GitHub does not show the run');
-    console.log(`GitHub run ${id} for ${head.slice(0, 9)} (${linux} Linux + ${mac} macOS parts)`);
+    console.log(`GitHub run ${id} for ${head.slice(0, 9)} (${linux} Linux + ${mac} macOS parts + ${EXTRA.join(' + ')})`);
     let last = ''; let misses = 0;
     for (;;) {
       await wait(20_000);
@@ -177,21 +190,17 @@ async function run({ linux, mac, local, out }) {
       last = line;
       if (state.status === 'completed') break;
     }
-    await localRun;
-    const moved = local && (sh('git', ['rev-parse', 'HEAD']) !== head || changes()) ? ['local: the checkout changed while its tests ran'] : [];
     const got = spawnSync('gh', ['run', 'download', String(id), '-D', out], { cwd: ROOT, encoding: 'utf8' });
     if (got.status !== 0) console.log(`download: ${got.stderr.trim().slice(0, 300)}`);
-    return report(out, linux, mac, { local, moved, head, run: id, wallSeconds: Math.round((Date.now() - started) / 1000) });
+    return report(out, linux, mac, { head, run: id, wallSeconds: Math.round((Date.now() - started) / 1000) });
   } finally {
-    await localRun; // never leave a test run behind
     spawnSync('git', ['push', '-q', 'origin', '--delete', branch], { cwd: ROOT });
   }
 }
 
-function report(out, linux, mac, { local, moved = [], ...meta }) {
-  const names = [...Array.from({ length: linux }, (_, i) => `linux${i + 1}`), ...Array.from({ length: mac }, (_, i) => `mac${i + 1}`), ...(local ? ['local'] : [])];
+function report(out, linux, mac, meta) {
+  const names = partNames(linux, mac);
   const s = { ...meta, parts: names, ...summarize(names, names.map((n) => readPart(out, n))) };
-  if (moved.length) { s.problems.push(...moved); if (s.verdict === 'PASS') s.verdict = 'INCOMPLETE'; }
   fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify(s, null, 1));
   console.log(`FULL_SUITE: ${s.verdict}  files ${s.files}/${s.inventory}  passed ${s.passed}  failed ${s.failed.length}  skipped everywhere ${s.skippedEverywhere.length}  ${meta.wallSeconds ?? '?'} s`);
   for (const p of s.problems) console.log(`  problem: ${p}`);
@@ -202,8 +211,8 @@ function report(out, linux, mac, { local, moved = [], ...meta }) {
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   const [mode, ...rest] = process.argv.slice(2);
   const opt = (name, fallback) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : fallback);
-  const n = { linux: Number(opt('--linux', 20)), mac: Number(opt('--mac', 0)), local: !rest.includes('--no-local') };
-  const main = { exec: () => execPart(rest[0], Number(rest[1]), Number(rest[2]), path.resolve(rest[3])), run: () => run({ ...n, out: path.resolve(opt('--out', fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-full-suite-')))) }), summary: () => report(path.resolve(rest[0]), n.linux, n.mac, n) }[mode];
-  if (!main) { console.log('usage: suite.mjs run [--linux 20] [--mac 0] [--no-local] [--out <dir>] | summary <dir> [same options]'); process.exit(2); }
+  const n = { linux: Number(opt('--linux', 14)), mac: Number(opt('--mac', 4)) };
+  const main = { exec: () => execPart(rest[0], Number(rest[1]), Number(rest[2]), path.resolve(rest[3])), run: () => run({ ...n, out: path.resolve(opt('--out', fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-full-suite-')))) }), summary: () => report(path.resolve(rest[0]), n.linux, n.mac, {}) }[mode];
+  if (!main) { console.log('usage: suite.mjs run [--linux 14] [--mac 4] [--out <dir>] | summary <dir> [same options]'); process.exit(2); }
   Promise.resolve().then(main).then((code) => process.exit(code), (e) => { console.error(e.message); process.exit(1); });
 }
