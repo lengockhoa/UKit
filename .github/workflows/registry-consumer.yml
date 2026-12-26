@@ -40,11 +40,16 @@ on:
         type: boolean
         default: false
 
+      mac:
+        description: 'mode native-records: the macOS arm64 machine (macos-latest is sometimes out of machines)'
+        required: false
+        default: 'macos-latest'
+
 permissions:
   contents: read
 
 concurrency:
-  group: registry-consumer-${{ github.ref }}
+  group: registry-consumer-${{ github.ref }}-${{ inputs.mac }}
   cancel-in-progress: true
 
 jobs:
@@ -276,22 +281,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, macos-15-intel]
+        os: [ubuntu-latest, ubuntu-24.04-arm, '${{ inputs.mac }}', macos-15-intel]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
-        if: matrix.os == 'macos-latest'
+        if: matrix.os == inputs.mac
         with:
           node-version: '20.18.3'
-      - if: matrix.os == 'macos-latest'
+      - if: matrix.os == inputs.mac
         run: echo "NODE20=$(which node)" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
-        if: matrix.os == 'macos-latest'
+        if: matrix.os == inputs.mac
         with:
           node-version: '24.24.0'
-      - if: matrix.os == 'macos-latest'
+      - if: matrix.os == inputs.mac
         run: echo "NODE24=$(which node)" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
@@ -317,7 +322,7 @@ jobs:
     if: inputs.mode == 'native-records'
     needs: native-pack
     name: native measurements
-    runs-on: macos-latest
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

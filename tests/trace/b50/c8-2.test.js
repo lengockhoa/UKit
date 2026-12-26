@@ -68,7 +68,8 @@ function problems(files) {
 
 const home = os.userInfo().homedir;
 const env = { ...process.env, CARGO_HOME: process.env.CARGO_HOME ?? path.join(home, '.cargo'), RUSTUP_HOME: process.env.RUSTUP_HOME ?? path.join(home, '.rustup'), RUSTFLAGS: '-W unsafe_code' };
-const cargo = (...args) => spawnSync('cargo', args, { cwd: NATIVE, env, encoding: 'utf8', timeout: 240_000, maxBuffer: 1 << 28 });
+/** RUSTFLAGS replaces the flags of native/.cargo/config.toml, so a build for ARM Windows gets its SHA-256 setting here again. */
+const cargo = (...args) => spawnSync('cargo', args, { cwd: NATIVE, env: args.includes('aarch64-pc-windows-msvc') ? { ...env, RUSTFLAGS: `${env.RUSTFLAGS} -C target-feature=+sha2` } : env, encoding: 'utf8', timeout: 240_000, maxBuffer: 1 << 28 });
 const cached = cargo('metadata', '--offline', '--locked', '--format-version', '1').status === 0;
 const targets = cached ? String(spawnSync('rustup', ['target', 'list', '--installed'], { cwd: NATIVE, env, encoding: 'utf8' }).stdout ?? '').split(/\s+/) : [];
 const temp = []; afterAll(() => { for (const d of temp) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5 }); });
