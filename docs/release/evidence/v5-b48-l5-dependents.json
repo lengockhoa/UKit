@@ -6,7 +6,18 @@
  "addedLater": [
   "tests/cli/missionShortTail.test.js",
   "tests/mission/limitWordsInWorkOrders.test.js",
-  "tests/trace/b48/l7-workstream-delivery.test.js"
+  "tests/trace/b48/l7-workstream-delivery.test.js",
+  "tests/trace/b50/c1a.test.js",
+  "tests/trace/b50/c1b-2.test.js",
+  "tests/trace/b50/c1b.test.js",
+  "tests/trace/b50/c23-2.test.js",
+  "tests/trace/b50/c23.test.js",
+  "tests/trace/b50/c4.test.js",
+  "tests/trace/b50/c5.test.js",
+  "tests/trace/b50/c69-2.test.js",
+  "tests/trace/b50/c7.test.js",
+  "tests/trace/b50/defects.test.js",
+  "tests/trace/b50/stop-gate.test.js"
  ],
  "platform": "darwin-arm64",
  "node": "v22.22.1",

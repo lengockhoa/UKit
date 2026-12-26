@@ -47,7 +47,7 @@ export const EXPECTED = {
   clear: { questions: 0, ownerTurns: 1, intent: 'mutation', reason: null, edits: 2, runs: [1, 0], verified: true },
   default: { questions: 0, ownerTurns: 1, intent: 'mutation', reason: 'saved-preference', edits: 1, runs: [0], verified: true },
   tie: { questions: 1, ownerTurns: 2, intent: 'mutation', reason: 'owner-choice', edits: 1, runs: [0], verified: true },
-  effect: { refusedUntil: ['nothing-proved', 'unreviewed', 'no-grant', 'other-version'], published: 1, remoteMatches: true, refusedAfter: ['repeat-after-new-commit', 'requirement-added', 'owner-stop'] },
+  effect: { refusedUntil: ['nothing-proved', 'unreviewed', 'no-grant', 'other-version', 'repeat-after-new-commit', 'requirement-added'], published: 1, remoteMatches: true, refusedAfter: ['second-publish', 'second-publish-new-commit', 'owner-stop'] },
 };
 
 export async function driveFourCases(h, { publish = true } = {}) {
@@ -107,7 +107,12 @@ export async function driveFourCases(h, { publish = true } = {}) {
     must(s, 'plan', 'evidence', 'release-verify', 'npm test'); guard('unreviewed');
     must(s, 'plan', 'evidence', 'review', 'review-1', 'APPROVED'); guard('no-grant');
     must(s, 'plan', 'grant', '1.0.0', '--by', 'owner'); guard('other-version');
-    must(s, 'plan', 'grant', '1.0.1', '--by', 'owner'); const open = guard('all-recorded') && guard('push-open', 'git push origin main');
+    must(s, 'plan', 'grant', '1.0.1', '--by', 'owner'); guard('first-complete');
+    // what makes the earlier proof stop counting, and that returning to the proved state needs nothing twice
+    git(inst, 'commit', '-q', '--allow-empty', '-m', 'later change'); const later = git(inst, 'rev-parse', 'HEAD').stdout.trim();
+    must(s, 'plan', 'candidate', later, '1.0.1'); guard('repeat-after-new-commit'); git(inst, 'reset', '-q', '--soft', head);
+    must(s, 'plan', 'candidate', head, '1.0.1'); guard('same-candidate-again'); plan([...GATES, 'legal']); guard('requirement-added'); plan(GATES); guard('requirement-restored');
+    const open = guard('all-recorded') && guard('push-open', 'git push origin main');
     let pushExit = null; let publishExit = null; let publishErr = null;
     if (open && publish) {
       must(s, 'plan', 'intent', 'push', 'git push', 'origin main'); pushExit = git(inst, 'push', '-q', 'origin', 'main').status;
@@ -126,10 +131,9 @@ export async function driveFourCases(h, { publish = true } = {}) {
     const label = spawnSync(process.execPath, [path.join(P, '.claude/ukit/index/safe-patch.mjs'), '--file', 'src/label.js', '--anchor', 'Repot', '--old', 'Repot', '--new', 'Report', '--json'], { timeout: 180_000, cwd: P, env: inst.env, encoding: 'utf8' });
     rows.resume = { session: n, restore, reconcile: { exit: reconcile.exit, out: reconcile.out }, plan: seen, evidence: Object.fromEntries(['clear', 'default', 'tie'].map((id) => [id, JSON.parse(m(n, 'detail', rows[id].ac).out).evidence.map((e) => e.ref)])), edit: JSON.parse(label.stdout).status, milestone: m(n, 'plan', 'milestone', 'M2', 'done').exit, published: lines(path.join(reg, 'published.jsonl')).length };
 
-    // what makes the earlier proof stop counting
-    git(inst, 'add', 'src'); git(inst, 'commit', '-qm', 'later change'); const later = git(inst, 'rev-parse', 'HEAD').stdout.trim();
-    must(s, 'plan', 'candidate', later, '1.0.1'); guard('repeat-after-new-commit');
-    must(s, 'plan', 'candidate', head, '1.0.1'); guard('same-candidate-again'); plan([...GATES, 'legal']); guard('requirement-added'); plan(GATES); guard('requirement-restored');
+    // 1.0.1 has its publish receipt: a second publish of it is refused, on the same commit and on a later one
+    guard('second-publish'); git(inst, 'add', 'src'); git(inst, 'commit', '-qm', 'next change'); const next = git(inst, 'rev-parse', 'HEAD').stdout.trim();
+    must(s, 'plan', 'candidate', next, '1.0.1'); guard('second-publish-new-commit'); must(s, 'plan', 'candidate', head, '1.0.1');
     h.config((c) => { c.decisionPlane.accept.confidenceThreshold = 0.97; }); const strict = h.prompt('strict', CASES.clear.prompt); const sr = h.route('strict')?.routeSummary;
     rows.policyChanged = { questions: strict.asks, intent: sr?.intent?.kind, reason: sr?.decisionPlane?.accept?.reason ?? null, applied: sr?.decisionPlane?.accept?.applied ?? null };
     h.config((c) => { delete c.decisionPlane.accept.confidenceThreshold; });

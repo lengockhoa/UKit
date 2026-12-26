@@ -33,11 +33,12 @@ describe('a finished small task ends', () => {
     expect(r.ran.map((x) => x.status)).toEqual([0, 0]); expect(r.kinds).toEqual(['write', 'test-verified']); expect(r.blocks).toEqual([]);
   }, 120_000);
   it('one order, repaired and tested, needs no progress report of its own', () => {
-    const r = drive('Run the test script of this project and repair what fails.', ['node --test', WRITE, 'node --test'], 'Repaired: a is 2, the test passes.');
-    expect(r.kinds).toEqual(['failed', 'write', 'test-verified']); expect(r.blocks).toEqual([]);
+    const r = drive('Run the test script of this project and repair what fails.', ['node --test', WRITE, 'node --test', 'UKIT_EVIDENCE="class=root-cause;claim=a was 1 while the test expects 2" true'], 'Repaired: a is 2, the test passes.');
+    expect(r.kinds.slice(0, 3)).toEqual(['failed', 'write', 'test-verified']); expect(r.blocks).toEqual([]);
   }, 120_000);
   it('a question with a ban on every change ends with the answer', () => {
     expect(drive('NOTES.md has two ideas. Which one first, and why? Do not change files of the project.', ['cat NOTES.md'], 'The first one.').blocks).toEqual([]);
+    expect(drive('Do not fix anything yet, just tell me why test/a.test.js fails.', ['node --test'], 'a is 1, the test expects 2.').blocks).toEqual([]);
   }, 120_000);
 });
 
@@ -77,10 +78,12 @@ describe('the words that decide it', () => {
   it.each([
     'Two ideas: (A) a lock file, (B) write to a temporary file and rename. Which one should we take? Do not change anything yet.', 'What do you suggest? Do not change anything before I have decided.',
     'Nên chọn cách nào? Khoan sửa gì nhé.', 'Cách nào tốt hơn? Đừng thay đổi gì cho tới khi tôi chọn.', "Don't touch the code yet, which one is safer?",
+    'Do not fix anything yet, just tell me why bin/a.js crashes.', 'Đừng sửa gì vội, chỉ cho tôi biết vì sao bin/a.js lỗi.',
   ])('read only: %s', (p) => { expect(declaredReadOnly(p)).toBe(true); expect(classifyTaskSemantics({ promptText: p }).taskKind).toBe('READ_ONLY'); });
   it.each([
     'Fix the bug in a.js. Do not change anything else.', 'Which one is safer? Implement it. Do not change any files except src/a.js.', 'Do not change anything until the test fails, then fix it. Which test is it?',
     'Lỗi gì vậy? Sửa giúp tôi, đừng sửa file khác.', 'What broke? Repair it, but do not touch files outside src.',
+    'Do not change any files. Run the migration and tell me what happened.', 'Do not touch the code, tell me why it fails and fix the config.',
   ])('work with a limit: %s', (p) => { expect(declaredReadOnly(p)).toBe(false); });
   it.each([
     [true, ['Run the test script of this project and repair what fails']], [true, ['Set a to 2', 'The work is done when node check.js passes']], [true, ['node --test fails', 'Find out which side is wrong and repair that one']],

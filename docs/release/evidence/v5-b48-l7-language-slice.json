@@ -8,7 +8,7 @@
   "startedFrom": "7854be3c",
   "baselineRelease": "5.2.83",
   "baselineCommit": "883dc784836ce462b6ec64795a94aefeb4498eea",
-  "candidateVersion": "5.2.89",
+  "candidateVersion": "5.2.91",
   "workingState": "the product files of this slice are committed; only the maintainer harness, tests and records are new"
  },
  "instructionsRead": [
@@ -19,7 +19,10 @@
   {
    "file": "AGENTS.md",
    "rule": "npm and git always hold the same latest version",
-   "tracked": { "file": "PROJECT_IMPORTANT.md", "rule": "Three versions must always be identical" }
+   "tracked": {
+    "file": "PROJECT_IMPORTANT.md",
+    "rule": "Three versions must always be identical"
+   }
   },
   {
    "file": "PROJECT_IMPORTANT.md",
@@ -173,13 +176,43 @@
   "laterChange": {
    "function": "bindDelivery",
    "why": "two sessions that bind the delivery language at the same moment keep the first binding",
-   "commits": ["081aa165f", "f4ac410da"],
+   "commits": [
+    "081aa165f",
+    "f4ac410da"
+   ],
    "sentence": " An ask only to run, check, explain or report something changes no file: put what you find in the report.",
    "sentenceWhy": "5.2.89 adds one sentence to the report contract; live sessions edited a file when only a check was asked for (v5-b49-goal22-live.json)",
-   "digest": "2642bc4fff680c7578b8f0eccd3bb742550d66a571d6479ec7b2094a64f554f6",
+   "digest": "dcccdd5f27ef08e8ed51dbe6039c08488f7bf29c6c5901dc38ed993e35c2cfb2",
    "restOfFile5283": "70aa626020ea8e23d403a0b9b320e06bdc031acd59e706c87f61ef5224184707",
-   "tests": [{ "file": "tests/trace/b48/l3-signals.test.js", "title": "V5-06:075 concurrent sessions keep every classification and risk signal, one language binding" }],
-   "liveRecord": "was made again on a pack that holds both changes"
+   "tests": [
+    {
+     "file": "tests/trace/b48/l3-signals.test.js",
+     "title": "V5-06:075 concurrent sessions keep every classification and risk signal, one language binding"
+    }
+   ],
+   "liveRecord": "was made again on a pack that holds every one of these changes",
+   "additions": [
+    {
+     "from": "// A routine command (test, build, install, lint, ukit, reading git)",
+     "to": "  return [...found];\n}\n",
+     "why": "5.2.91 names a report that hands a routine command back to the owner"
+    },
+    {
+     "from": "  for (const cmd of routineHandedBack(text))",
+     "to": "\n",
+     "why": "the owner-report check calls it"
+    },
+    {
+     "from": " If what was asked already works, run it,",
+     "to": "(R-1, AC-2).",
+     "why": "5.2.91: no change to what already works, and one plain question for a decision only the owner can make"
+    },
+    {
+     "from": " code comments and test names are English too",
+     "to": "already uses one;",
+     "why": "5.2.91: a Vietnamese order no longer makes Vietnamese code comments"
+    }
+   ]
   }
  },
  "keptCoverage": [

@@ -3188,7 +3188,7 @@ async function newestPassingVerification(projectRoot, sid = null) {
     for (let i = receipts.length - 1; i >= 0; i -= 1) {
       const r = receipts[i];
       if (r?.kind === 'write' && r.success === true) written = true;
-      if (!r || r.kind !== 'verification') continue;
+      if (!r || r.kind !== 'verification' || (r.success === true && !r.verdict?.kind && r.evidence?.class === 'root-cause')) continue; // naming the cause runs no check: the test before it still counts
       if (r.success === true && r.verdict?.kind !== 'failed' && r.verdict?.kind !== 'unproven') {
         const ts = Date.parse(r.verdict?.ts || r.ts || '') || 0;
         // `closing`: a test of this session after its last write, i.e. the check the completion gate has just accepted.

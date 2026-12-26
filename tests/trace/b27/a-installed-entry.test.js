@@ -28,7 +28,7 @@ const entries = () => [
   ['installed CLI', { indexDir: ctx.installedIndexDir, cwd: ctx.proj }],
   ['managed Skill command', { indexDir: skillIndexDir, cwd: ctx.proj }],
 ];
-const norm = (out, root) => out.split(root).join('<root>').split('\n').filter((l) => !/^(lastRefresh|generatedAt|indexDir)/.test(l)).join('\n');
+const norm = (out, root) => out.split(root).join('<root>').replace(/\(index built [^)]*\)/g, '(index built <time>)').replace(/^snapshot: \w{12} /gm, 'snapshot: <digest> ').split('\n').filter((l) => !/^(lastRefresh|generatedAt|indexDir)/.test(l)).join('\n');
 const shape = (root) => ({
   files: Object.values(filesById(root)).map((f) => [f.filePath, f.sha256]).sort(),
   symbols: idx(root, 'symbols').items.map((s) => JSON.stringify(s)).sort(),

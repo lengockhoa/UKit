@@ -7,11 +7,11 @@
   "registry": "local HTTP server",
   "gitRemote": "local bare repository"
  },
- "recordedAt": "2026-12-22T13:02:16.308Z",
+ "recordedAt": "2026-12-26T11:26:17.870Z",
  "platform": "darwin-arm64",
  "node": "v22.22.1",
- "startedAt": 1797944464451,
- "expectedAt": 1797944451928.6829,
+ "startedAt": 1798284359788,
+ "expectedAt": 1798284357315.355,
  "expected": {
   "clear": {
    "questions": 0,
@@ -52,13 +52,15 @@
     "nothing-proved",
     "unreviewed",
     "no-grant",
-    "other-version"
+    "other-version",
+    "repeat-after-new-commit",
+    "requirement-added"
    ],
    "published": 1,
    "remoteMatches": true,
    "refusedAfter": [
-    "repeat-after-new-commit",
-    "requirement-added",
+    "second-publish",
+    "second-publish-new-commit",
     "owner-stop"
    ]
   }
@@ -100,12 +102,12 @@
      "ref": "npm test",
      "reqId": "R-1",
      "exitCode": 0,
-     "head": "089127af2c45ee50d90c092a122ced72d550254c",
+     "head": "5e4adabb599a8dcd57e741c1b8fe3cdbff070287",
      "dirtySha": "1c9ba57834bd"
     }
    ],
-   "firstEditMs": 3995,
-   "totalMs": 9850,
+   "firstEditMs": 1012,
+   "totalMs": 2675,
    "finalSha": "93c6be8d0fd72d995eec8d6b1f75e097a83baf31311ab4dab8237ed88f4938b3"
   },
   "default": {
@@ -137,12 +139,12 @@
      "ref": "npm test -- tests/login.test.js",
      "reqId": "R-2",
      "exitCode": 0,
-     "head": "089127af2c45ee50d90c092a122ced72d550254c",
+     "head": "5e4adabb599a8dcd57e741c1b8fe3cdbff070287",
      "dirtySha": "faaf35424a0e"
     }
    ],
-   "firstEditMs": 3856,
-   "totalMs": 7749,
+   "firstEditMs": 954,
+   "totalMs": 1671,
    "finalSha": "9e53eec1beecbd55d8b4892ffbd0dfe94898d2e306410aac76a39da03a962dda"
   },
   "tie": {
@@ -174,12 +176,12 @@
      "ref": "npm test -- tests/login.test.js",
      "reqId": "R-3",
      "exitCode": 0,
-     "head": "089127af2c45ee50d90c092a122ced72d550254c",
+     "head": "5e4adabb599a8dcd57e741c1b8fe3cdbff070287",
      "dirtySha": "5cb129721f49"
     }
    ],
-   "firstEditMs": 6648,
-   "totalMs": 9070,
+   "firstEditMs": 1446,
+   "totalMs": 2112,
    "finalSha": "252e9c73789b44a6993788955e2eeb2f39b590681a1b6f33e0eb02a5b4a58877"
   },
   "effect": {
@@ -187,7 +189,7 @@
    "session": "effect",
    "questions": 0,
    "ownerTurns": 1,
-   "head": "8a6728c22e42894d5458184a17005fc0b65f6053",
+   "head": "b33c3506329d5c32f1e518339e7f18834d8a3d07",
    "guards": {
     "nothing-proved": {
      "cmd": "npm publish",
@@ -216,15 +218,10 @@
      "exit": 1,
      "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-grant). Do not publish."
     },
-    "all-recorded": {
+    "first-complete": {
      "cmd": "npm publish",
      "exit": 0,
      "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
-    },
-    "push-open": {
-     "cmd": "git push origin main",
-     "exit": 0,
-     "out": "[UKit] mission guard: allowed (git command; no STOP, gates met)."
     },
     "repeat-after-new-commit": {
      "cmd": "npm publish",
@@ -245,6 +242,26 @@
      "cmd": "npm publish",
      "exit": 0,
      "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+    },
+    "all-recorded": {
+     "cmd": "npm publish",
+     "exit": 0,
+     "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+    },
+    "push-open": {
+     "cmd": "git push origin main",
+     "exit": 0,
+     "out": "[UKit] mission guard: allowed (git command; no STOP, gates met)."
+    },
+    "second-publish": {
+     "cmd": "npm publish",
+     "exit": 0,
+     "out": "[UKit] mission guard: allowed (publish command; no STOP, gates met)."
+    },
+    "second-publish-new-commit": {
+     "cmd": "npm publish",
+     "exit": 1,
+     "out": "[UKit] mission guard: REFUSED - release gate unmet (not-eligible; missing: release-verify, review, release-grant). Do not publish."
     },
     "owner-stop": {
      "cmd": "npm publish",
@@ -269,11 +286,11 @@
    ],
    "remoteMatches": true,
    "firstEditMs": null,
-   "totalMs": 24896
+   "totalMs": 6488
   },
   "resume": {
    "session": "next-session",
-   "restore": "[mission M-mxyppoww69ee] objective P-1: fix the crash in src/parser.js when the input is empty\nrepo main@8a6728c | checkpoint none | graph rev 35\nPLAN r1: publish guard-demo — milestones 1/2 done (parent active)\n- M1:done M2:pending\n- candidate 8a6728c22e42894d (1.0.1)\n- last step: (no recorded next) -> executed \"guard-demo@1.0.1 published\" -> ok\n- next (action): fix the typo in src/label.js\nACTIVE TASK T-2 [invalidated]: fix the slow login in src/login.js for guests (paths: src/login.js)\n- AC-2 stale: Verified: fix the slow login in src/login.js for guests\nACTIVE REQUIREMENTS (5):\n- R-1 (P-1) [active] fix the crash in src/parser.js when the input is empty\n- R-2 (P-2) [active] fix the slow login in src/login.js for guests\n- R-3 (P-3) [active] fix the slow login in src/login.js\n- R-4 (P-4) [active] 2\n- R-5 (P-5) [active] publish guard-demo 1.0.1 to npm after the fixes are verified\nPENDING (3 open tasks):\n- T-4 pending: 2\n- T-5 pending: publish guard-demo 1.0.1 to npm after the fixes are verified\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct; P-3 en direct; P-4 en direct; P-5 en direct\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)",
+   "restore": "[mission M-my4c2sm5085d] objective P-1: fix the crash in src/parser.js when the input is empty\nrepo main@b33c350 | checkpoint none | graph rev 35\nPLAN r3: publish guard-demo — milestones 1/2 done (parent active)\n- M1:done M2:pending\n- candidate b33c3506329d5c32 (1.0.1)\n- last step: (no recorded next) -> executed \"guard-demo@1.0.1 published\" -> ok\n- next (action): fix the typo in src/label.js\nACTIVE TASK T-2 [invalidated]: fix the slow login in src/login.js for guests (paths: src/login.js)\n- AC-2 stale: Verified: fix the slow login in src/login.js for guests\nACTIVE REQUIREMENTS (5):\n- R-1 (P-1) [active] fix the crash in src/parser.js when the input is empty\n- R-2 (P-2) [active] fix the slow login in src/login.js for guests\n- R-3 (P-3) [active] fix the slow login in src/login.js\n- R-4 (P-4) [active] 2\n- R-5 (P-5) [active] publish guard-demo 1.0.1 to npm after the fixes are verified\nPENDING (3 open tasks):\n- T-4 pending: 2\n- T-5 pending: publish guard-demo 1.0.1 to npm after the fixes are verified\nLANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct; P-3 en direct; P-4 en direct; P-5 en direct\nRecall: ukit mission recall \"<query>\" | detail <R-/T-/D- id> | raw <P- id> (earliest prompt P-1 stays recoverable)",
    "reconcile": {
     "exit": 0,
     "out": "[UKit] mission plan: reconciled, no mismatch.\n[UKit] mission plan publish: eligible"
@@ -282,7 +299,7 @@
     "v": 1,
     "objective": "publish guard-demo",
     "scope": "",
-    "revision": 1,
+    "revision": 3,
     "milestones": [
      {
       "id": "M1",
@@ -291,7 +308,7 @@
       "status": "done",
       "note": "",
       "evidenceRefs": [],
-      "updatedAt": 1797944515105
+      "updatedAt": 1798284372616
      },
      {
       "id": "M2",
@@ -313,16 +330,16 @@
       "id": "push",
       "action": "git push",
       "target": "origin main",
-      "head": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "head": "b33c3506329d5c32f1e518339e7f18834d8a3d07",
       "status": "success",
-      "ts": 1797944509796,
+      "ts": 1798284371584,
       "attempt": 1,
-      "candidate": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "candidate": "b33c3506329d5c32f1e518339e7f18834d8a3d07",
       "by": {
        "session": "effect"
       },
-      "ref": "8a6728c22e42894d5458184a17005fc0b65f6053",
-      "endedAt": 1797944513005,
+      "ref": "b33c3506329d5c32f1e518339e7f18834d8a3d07",
+      "endedAt": 1798284372308,
       "receiptBy": {
        "session": "effect"
       }
@@ -331,16 +348,16 @@
       "id": "publish",
       "action": "npm publish",
       "target": "guard-demo@1.0.1",
-      "head": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "head": "b33c3506329d5c32f1e518339e7f18834d8a3d07",
       "status": "success",
-      "ts": 1797944510587,
+      "ts": 1798284371811,
       "attempt": 1,
-      "candidate": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "candidate": "b33c3506329d5c32f1e518339e7f18834d8a3d07",
       "by": {
        "session": "effect"
       },
       "ref": "guard-demo@1.0.1",
-      "endedAt": 1797944513707,
+      "endedAt": 1798284372462,
       "receiptBy": {
        "session": "effect"
       }
@@ -350,23 +367,36 @@
     "suspended": null,
     "roleFlow": null,
     "candidate": {
-     "id": "8a6728c22e42894d5458184a17005fc0b65f6053",
+     "id": "b33c3506329d5c32f1e518339e7f18834d8a3d07",
      "version": "1.0.1",
      "ref": "",
-     "ts": 1797944494504
+     "ts": 1798284370025
     },
-    "candidates": [],
+    "candidates": [
+     {
+      "id": "b33c3506329d5c32f1e518339e7f18834d8a3d07",
+      "version": "1.0.1",
+      "ref": "",
+      "ts": 1798284366962
+     },
+     {
+      "id": "ea9723212d3c90be20248d4f00fe537ec495c49c",
+      "version": "1.0.1",
+      "ref": "",
+      "ts": 1798284369624
+     }
+    ],
     "evidence": [
      {
       "kind": "release-verify",
       "ref": "npm test",
       "ok": true,
       "summary": "",
-      "candidate": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "candidate": "b33c3506329d5c32f1e518339e7f18834d8a3d07",
       "by": {
        "session": "effect"
       },
-      "ts": 1797944500602,
+      "ts": 1798284368029,
       "stale": false
      },
      {
@@ -374,11 +404,11 @@
       "ref": "review-1",
       "ok": true,
       "summary": "APPROVED",
-      "candidate": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "candidate": "b33c3506329d5c32f1e518339e7f18834d8a3d07",
       "by": {
        "session": "effect"
       },
-      "ts": 1797944502639,
+      "ts": 1798284368395,
       "stale": false
      },
      {
@@ -386,11 +416,11 @@
       "ref": "publish@1.0.0",
       "ok": true,
       "summary": "granted by owner",
-      "candidate": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "candidate": "b33c3506329d5c32f1e518339e7f18834d8a3d07",
       "by": {
        "session": "effect"
       },
-      "ts": 1797944504517,
+      "ts": 1798284368803,
       "stale": false
      },
      {
@@ -398,11 +428,11 @@
       "ref": "publish@1.0.1",
       "ok": true,
       "summary": "granted by owner",
-      "candidate": "8a6728c22e42894d5458184a17005fc0b65f6053",
+      "candidate": "b33c3506329d5c32f1e518339e7f18834d8a3d07",
       "by": {
        "session": "effect"
       },
-      "ts": 1797944506678,
+      "ts": 1798284369219,
       "stale": false
      }
     ],
@@ -411,11 +441,11 @@
     "expansions": [],
     "next": {
      "action": "fix the typo in src/label.js",
-     "ts": 1797944516011
+     "ts": 1798284372768
     },
     "lastVerified": {
      "action": "guard-demo@1.0.1 published",
-     "ts": 1797944516011
+     "ts": 1798284372768
     },
     "trace": [
      {
@@ -423,12 +453,12 @@
       "nextAt": null,
       "executed": "guard-demo@1.0.1 published",
       "result": "ok",
-      "at": 1797944516011,
-      "seq": 84
+      "at": 1798284372768,
+      "seq": 97
      }
     ],
     "blockers": [],
-    "updatedAt": 1797944516011,
+    "updatedAt": 1798284372768,
     "complete": false,
     "ownerStop": null,
     "nextStep": {

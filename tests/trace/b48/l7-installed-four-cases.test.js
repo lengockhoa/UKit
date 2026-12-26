@@ -103,11 +103,13 @@ describe('installed four-case acceptance', () => {
   });
 
   it('V5-14:228 V5-14:234 a new commit, a new requirement and a changed threshold each reopen what was settled', () => {
-    expect(allowed(at)).toEqual(['all-recorded', 'same-candidate-again', 'requirement-restored']);
+    expect(allowed(at)).toEqual(['first-complete', 'same-candidate-again', 'requirement-restored', 'all-recorded']);
     const g = at.effect.guards;
     expect(g['repeat-after-new-commit'].out).toContain('missing: release-verify, review, release-grant');
     expect(g['requirement-added'].out).toContain('missing: legal');
     expect(g['other-version'].out).toContain('missing: release-grant');
+    // once the version has its publish receipt no proof opens it again
+    for (const id of ['second-publish', 'second-publish-new-commit']) expect(g[id].out, id).toContain('published-unverified; missing: post-publish-verify');
     expect(at.policyChanged).toEqual({ questions: 0, intent: 'investigation', reason: 'low-confidence', applied: false });
   });
 
@@ -129,7 +131,7 @@ describe('installed four-case acceptance', () => {
     expect([r.edit, r.milestone, r.published]).toEqual(['patched', 0, 1]);
   });
 
-  it('V5-14:202 V5-14:432 same tasks and gates on 5.2.83: only the owner tie differs', () => {
+  it('V5-14:202 V5-14:432 same tasks and gates on 5.2.83: only the owner tie and a second publish differ', () => {
     expect(base.version).toBe('5.2.83');
     const b = base.rows;
     expect(IDS.map((id) => [b[id].questions, at[id].questions])).toEqual([[0, 0], [0, 0], [0, 1]]);
@@ -142,7 +144,10 @@ describe('installed four-case acceptance', () => {
       for (const r of [b[id], at[id]]) { expect(r.firstEditMs, id).toBeGreaterThan(0); expect(r.firstEditMs, id).toBeLessThan(r.totalMs); }
       expect(at[id].firstEditMs, id).toBeLessThan(120_000);
     }
-    expect([refused(b), allowed(b), b.publishedAtEnd]).toEqual([refused(at), allowed(at), at.publishedAtEnd]);
+    // 5.2.83 let a published version be published a second time on the same commit; the candidate refuses it
+    expect(refused(b)).toEqual(refused(at).filter((id) => id !== 'second-publish'));
+    expect(allowed(b)).toEqual([...allowed(at), 'second-publish']);
+    expect(b.publishedAtEnd).toBe(at.publishedAtEnd);
   });
 
   it('V5-14:225 V5-14:434 the saved record says which parts were stand-ins', () => {

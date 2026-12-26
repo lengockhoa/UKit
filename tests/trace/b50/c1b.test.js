@@ -210,7 +210,7 @@ describe.skipIf(!hasTag || process.platform === 'win32')('a 3.9.2 project with t
     expect(fs.readdirSync(fake)).toHaveLength(2);
   });
 
-  it('G22:H030 a finished and tested change whose reply adds an optional suggestion may end; the same reply with nothing changed is sent back', async () => {
+  it('G22:H030 a finished and tested change whose reply adds an optional suggestion may end; the same reply with nothing changed is sent back', () => {
     const h = fresh('done'); const idle = fresh('idle'); const ASK = 'Add a function parseFilled to src/cli.js that splits a line and skips empty fields, with a test.';
     const reply = 'Đã thêm parseFilled vào src/cli.js, bỏ field rỗng, node --test đạt 1/1. Gợi ý (không bắt buộc): có thể thêm test cho chuỗi có dấu nháy.';
     idle.say('open', ASK); expect(idle.end('open', ASK, reply).denied).toBe(true);
@@ -223,8 +223,7 @@ describe.skipIf(!hasTag || process.platform === 'win32')('a 3.9.2 project with t
     const t = spawnSync(process.execPath, ['--test', 'test/cli.test.mjs'], { cwd: h.proj, env: { ...h.env, NODE_TEST_CONTEXT: undefined }, encoding: 'utf8' });
     h.fire('PostToolUse', 'met', { ...run, tool_response: { stdout: t.stdout, stderr: t.stderr, exit_code: t.status, interrupted: false } });
     expect(t.status, t.stdout).toBe(0);
-    expect(h.end('met', ASK, reply).denied).toBe(true); // the criterion has no recorded proof yet
-    await mission(h, 'met', 'verify', 'all', 'test', 'node --test test/cli.test.mjs', '--run', '--files', 'src/cli.js,test/cli.test.mjs');
+    // one order, one change, one passing test that UKit saw: no command of its own is needed
     expect(h.end('met', ASK, reply).reasons).toEqual([]);
   });
 });

@@ -1,8 +1,8 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "8bf999847dffe67cd2a9d99419fee982123b7c22",
- "startedAt": "2026-12-25T16:44:39.809Z",
- "endedAt": "2026-12-25T16:55:43.504Z",
+ "candidate": "dfe53089bfbc0b97c5c30c9eca3fde1bfaca3341",
+ "startedAt": "2026-12-26T11:48:21.871Z",
+ "endedAt": "2026-12-26T11:57:15.533Z",
  "platform": "darwin arm64, Node v22.22.1",
  "passed": 2560,
  "failed": 0,
@@ -1175,7 +1175,7 @@
    "file": "tests/trace/b48/l5-update-native.test.js",
    "passed": 8,
    "failed": 0,
-   "sha256": "5e5127dec9312cd88d6ef141ae043a6396f0aaaab77ffcc5f5e1a9bcdb9cda7c"
+   "sha256": "3a0e229cc8b1ff30e1fcbdf6385d36a313917fd29b6598fb44fceda4f7954bde"
   },
   {
    "file": "tests/trace/b48/l5-update-recover.test.js",
@@ -1211,7 +1211,7 @@
    "file": "tests/trace/b48/l7-installed-four-cases.test.js",
    "passed": 16,
    "failed": 0,
-   "sha256": "bfc2c7735f9281bbd2e29c173a5aa77c737ad0e4727e7890021ec5f71de6229b"
+   "sha256": "db46a3a0e3ef5fb9fd6afc0b352c9e08b6ce61fb59ec17a201e1eecf3ffa131e"
   },
   {
    "file": "tests/trace/b48/l7-installed-guard.test.js",

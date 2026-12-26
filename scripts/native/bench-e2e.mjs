@@ -42,7 +42,7 @@ function run(script, argv, mode, timeout) {
 }
 const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 // Drop volatile lines (timings, paths with timestamps) before comparing query output.
-const norm = (s) => s.split('\n').filter((l) => !/ms\b|generated|mtime|took/i.test(l)).join('\n');
+const norm = (s) => s.split('\n').filter((l) => !/ms\b|generated|mtime|took|^snapshot: /i.test(l)).join('\n');
 function fileHashes() {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(root, '.cache', 'index', 'files.json'), 'utf8'));

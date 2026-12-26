@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:1b46b9fa74c440a4f0b9638f13f2a810fb48fcbe230f6da3a699088d60eeed32';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:c7bb88cc5ce31c83fdc27bf354cc9394fb779d05b86f008965d95e7e53cb8c95';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -549,7 +549,7 @@ function hasExplicitOrder(clauses) {
   return clauses.some((clause) => IMPERATIVE_ORDER.test(clause) || MODAL_ORDER.test(clause));
 }
 const CLAUSE_ORDER_LEAD = /^(?:[-*+•>\d.)\s]*)(?:(?:please|hay|vui long|now|also|first|then)\s+)*(?:commit|push(?!\s+back\b)|publish|release(?!\s+(?:notes?|process|works?|plan|candidate|checklist)\b)|apply|(?:run|execute)\s+(?:the\s+)?(?:implementation|build|migration|deploy(?:ment)?|publish|release|script|command))\b/;
-const SET_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|hay|vui long|now|also|first|then|(?:can|could|would) you)\s+)*(?:set|turn|switch|toggle|enable|disable|bump|swap|hide|extract|repair)\s+(?!(?:is|are|was|were|of|up for)\b)\S/;
+const SET_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|hay|vui long|now|also|first|then|(?:can|could|would) you)\s+)*(?:set|turn(?=\s[^.;\n]*\b(?:on|off|into)\b)|switch|toggle|enable|disable|bump|swap|hide|extract(?=\s[^.;\n]*\b(?:into|out|to|as)\b)|repair)\s+(?!(?:is|are|was|were|of|up for)\b)\S/;
 const ADDITIVE_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|hay|vui long|now|also|first|then)\s+)*(?:add|create|build|implement|them|bo sung|tao)\s+(?=[^.;\n]{0,80}?(?:\b(?:tests?|checks?|e2e|specs?|fixtures?|files?|modules?|functions?|features?|endpoints?|handlers?|resolvers?|parsers?|helpers?|scripts?|hooks?|options?|flags?|source|code)\b|\.[cm]?[jt]sx?\b))/;
 function ordersChangeAcrossClauses(clauses) {
   return clauses.some((clause) => CLAUSE_ORDER_LEAD.test(clause));
@@ -619,12 +619,17 @@ const pluralWord = (text) => String(text ?? '').normalize('NFC').replace(/nhữn
 // "Which of the two? Do not change anything yet." — a whole sentence that bans every change, with nothing it leaves open ("anything else",
 // "the code in b.js", "until the test fails") and beside it a question or a request for advice, never an order of its own.
 const OWNER_LATER = String.raw`(?:\s*,?\s*(?:yet|for now|right now|now|please|at (?:this|the) (?:point|moment|stage)|(?:before|until|till) (?:i|we)\b[^.;,\n]*|(?:voi|nhe|nha|ca|het|luc nay|bay gio)|(?:truoc khi|cho (?:den|toi) khi|den khi|khi) (?:toi|minh|anh|em|chung toi)\b[^.;,\n]*))*`;
-const BANS_EVERY_CHANGE = new RegExp(String.raw`(?:^|[.;!?\n,]|\band\b|\bbut\b|\bva\b|\bnhung\b)\s*(?:please\s+|(?:tam thoi|hien tai)\s+)?(?:(?:do not|don'?t|don’t|must not|never)\s+(?:change|modify|edit|touch|alter)\s+(?:anything|(?:any|the|my)\s+(?:files?|code|source)|files|code)(?:\s+(?:of|in)\s+(?:the|this|my)\s+(?:project|repo(?:sitory)?|code ?base))?|(?:khoan(?:\s+hay)?|dung|chua|khong|khoan da|dung co)\s+(?:sua|doi|thay doi|chinh|chinh sua|dong vao|dung vao|cham vao)\s+(?:gi|(?:bat (?:cu|ky)\s+)?(?:file|code)(?:\s+(?:nao|gi))?))${OWNER_LATER}\s*(?=[.!?;\n]|,\s*(?:but\s+)?(?:which|what|why|how|cach nao|nen)\b|$)`);
+const WANTS_TO_KNOW = String.raw`(?:(?:just|only|chi|chi can)\s+)?(?:(?:tell me|let me know|show me|explain(?: to me)?)\s+(?:why|what|how|which|where)|(?:cho|noi|giai thich)(?:\s+(?:cho|toi|minh|anh|em|biet|ro)){1,3}\s+(?:vi sao|tai sao|nguyen nhan|cai gi|cach nao|o dau))`;
+const BANS_EVERY_CHANGE = new RegExp(String.raw`(?:^|[.;!?\n,]|\band\b|\bbut\b|\bva\b|\bnhung\b)\s*(?:please\s+|(?:tam thoi|hien tai)\s+)?(?:(?:do not|don'?t|don’t|must not|never)\s+(?:change|modify|edit|touch|alter|fix|repair)\s+(?:anything|(?:any|the|my)\s+(?:files?|code|source)|files|code)(?:\s+(?:of|in)\s+(?:the|this|my)\s+(?:project|repo(?:sitory)?|code ?base))?|(?:khoan(?:\s+hay)?|dung|chua|khong|khoan da|dung co)\s+(?:sua|khac phuc|doi|thay doi|chinh|chinh sua|dong vao|dung vao|cham vao)\s+(?:gi|(?:bat (?:cu|ky)\s+)?(?:file|code)(?:\s+(?:nao|gi))?))${OWNER_LATER}\s*(?=[.!?;\n]|,\s*(?:but\s+)?(?:which|what|why|how|cach nao|nen|${WANTS_TO_KNOW})\b|$)`);
 const ASKS_FOR_ADVICE = /\?|\b(?:suggest|recommend|which (?:one|of)|what do you think|explain|compare|de xuat|goi y|khuyen|nen chon|so sanh|giai thich|phan tich)\b/;
 const ORDER_SENTENCE = new RegExp(String.raw`${POLITE}(?:implement|apply|update|modify|add|create|ship|fix|repair|refactor|remove|delete|rename|replace|change|write|build|make|install|deploy|edit|sua|them|tao|xoa|doi|cap nhat|viet|cai|trien khai)\b`);
+const RUN_SENTENCE = new RegExp(String.raw`${POLITE}(?:run|execute|commit|push|publish|release|migrate|chay|phat hanh)\b`);
 function bansEveryChange(plain) {
-  const ban = BANS_EVERY_CHANGE.exec(plain); if (!ban || !ASKS_FOR_ADVICE.test(plain)) return false;
-  return !`${plain.slice(0, ban.index)}\n${plain.slice(ban.index + ban[0].length)}`.split(/[;!?\n]|\.(?:\s+|$)|,?\s+(?:and then|then|roi)\s+/).some((c) => ORDER_SENTENCE.test(c.trim()));
+  const ban = BANS_EVERY_CHANGE.exec(plain); if (!ban) return false;
+  const rest = `${plain.slice(0, ban.index)}\n${plain.slice(ban.index + ban[0].length)}`;
+  if (ASKS_FOR_ADVICE.test(plain)) return !rest.split(/[;!?\n]|\.(?:\s+|$)|,?\s+(?:and then|then|roi)\s+/).some((c) => ORDER_SENTENCE.test(c.trim()));
+  // "..., just tell me why it crashes": no question mark, so any clause that orders something keeps the order.
+  return new RegExp(WANTS_TO_KNOW).test(rest) && !rest.split(/[;,!?\n]|\.(?:\s+|$)|\s(?:and|then|but|va|roi|nhung)\s/).some((c) => ORDER_SENTENCE.test(c.trim()) || RUN_SENTENCE.test(c.trim()));
 }
 export function declaredReadOnly(promptText, releasePolicy, written = promptText) {
   if (releasePolicy) return false;

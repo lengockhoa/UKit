@@ -1,17 +1,17 @@
 {
  "kind": "ukit-v5-20-language-journey-installed",
- "version": "5.2.89",
+ "version": "5.2.91",
  "binSha256": "43aa81821b0596b675625fa27a0b7dce33b1d31a7b5e83e06ae9843c260225e9",
- "languageSha256": "2642bc4fff680c7578b8f0eccd3bb742550d66a571d6479ec7b2094a64f554f6",
+ "languageSha256": "dcccdd5f27ef08e8ed51dbe6039c08488f7bf29c6c5901dc38ed993e35c2cfb2",
  "hooksSha256": "49cb9fcd916564b5af4c8faf2de945b84d2cada8ba08d9bf9de305bdf466b2f5",
- "recordedAt": "2026-12-25T23:05:31.116Z",
+ "recordedAt": "2026-12-26T11:26:26.576Z",
  "platform": "darwin-arm64",
  "node": "v22.22.1",
  "standIns": {
   "replay": "English text is a fixture; Codex is a local recorder"
  },
- "expectedAt": 1798239931116.472,
- "startedAt": 1798239931117,
+ "expectedAt": 1798284386575.67,
+ "startedAt": 1798284386577,
  "expected": {
   "en": {
    "lang": "en",
@@ -266,7 +266,7 @@
     "diff": true,
     "steering": true,
     "original": true,
-    "packetSha": "cc1e02137569331803b36b8d79e11a1789d2b714586fe124b419d28253046e6c"
+    "packetSha": "a9f2bd423eb0ea376303effc814c13cedba30d01c8c77d6a4b52368ec2667b16"
    },
    "after": {
     "package.json": "1a4f8331e510f34f3faaf3abff30a664aa406b16b5aa5a6f594875e7da46638b",
@@ -283,9 +283,9 @@
     "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 0; P-1 en direct; P-2 en direct; P-3 vi short"
    },
    "ms": {
-    "prompt": 954.4,
-    "normalize": 152.5,
-    "update": 909.6
+    "prompt": 1055.7,
+    "normalize": 153,
+    "update": 1008.7
    }
   },
   "vi": {
@@ -337,13 +337,13 @@
      "session": "w1",
      "exit": 0,
      "state": "pending",
-     "out": "[UKit] mission: normalization of P-1 is being produced by another worker; wait and run `ukit mission normalize --prompt P-1` to read it (do not translate again). Reserved by w3-28818."
+     "out": "[UKit] mission: normalization of P-1 is being produced by another worker; wait and run `ukit mission normalize --prompt P-1` to read it (do not translate again). Reserved by w3-45261."
     },
     {
      "session": "w2",
      "exit": 0,
      "state": "pending",
-     "out": "[UKit] mission: normalization of P-1 is being produced by another worker; wait and run `ukit mission normalize --prompt P-1` to read it (do not translate again). Reserved by w3-28818."
+     "out": "[UKit] mission: normalization of P-1 is being produced by another worker; wait and run `ukit mission normalize --prompt P-1` to read it (do not translate again). Reserved by w3-45261."
     },
     {
      "session": "w3",
@@ -355,7 +355,7 @@
      "session": "w4",
      "exit": 0,
      "state": "pending",
-     "out": "[UKit] mission: normalization of P-1 is being produced by another worker; wait and run `ukit mission normalize --prompt P-1` to read it (do not translate again). Reserved by w3-28818."
+     "out": "[UKit] mission: normalization of P-1 is being produced by another worker; wait and run `ukit mission normalize --prompt P-1` to read it (do not translate again). Reserved by w3-45261."
     }
    ],
    "electionCount": {
@@ -378,7 +378,7 @@
     "stored": 1,
     "record": {
      "sha": "437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565",
-     "bytes": "4a1f1ffe7c9ef208fc95b8e46ff2b2564105b50dfaef745c2a2cb3c06adf090b",
+     "bytes": "d8a3121be99e2fb9ed818d060f6396ef1b9bccc2582bd06b8ec9aed7273237f7",
      "calls": 1,
      "english": true,
      "coverage": {
@@ -511,7 +511,7 @@
     "diff": true,
     "steering": true,
     "original": true,
-    "packetSha": "d84e42eb55e883dd21e5078f3c5f7a080ebef60ab70dbe86cd1188ec577ca9dc"
+    "packetSha": "c5765e7adc3189703dd8b08b485bf4eb9cf369c0e402f174092f90ccc3adbb80"
    },
    "after": {
     "package.json": "1a4f8331e510f34f3faaf3abff30a664aa406b16b5aa5a6f594875e7da46638b",
@@ -521,8 +521,8 @@
     "tests/manday.test.js": "f0b8bf643a658f2dba808d555abc669d0ba59c00e4a5ca14fc4d3a1b02c9f4c8"
    },
    "recordsBeforeStop": [
-    "4a1f1ffe7c9ef208fc95b8e46ff2b2564105b50dfaef745c2a2cb3c06adf090b",
-    "53df1d55a26071d5546652dce429de54c9cb2623cd5f286e62d0932fc9d7d561"
+    "d8a3121be99e2fb9ed818d060f6396ef1b9bccc2582bd06b8ec9aed7273237f7",
+    "c1898137e9a03bd69257006c40dead7e7c92358ce9e557068c683b3eb8cbdfde"
    ],
    "stop": {
     "denied": 1,
@@ -531,9 +531,9 @@
     "line": "LANGUAGE: operating en / delivery vi (bound); normalization calls 2; P-1 vi normalized (1 call, normalized/437eb0a0556919afb45d697789b01a71a0d398c9137c03e3fd1d0783eb68f565.json); P-2 vi normalized (1 call, normalized/aa54dd074a73eb7e52846090beb2fb8df52053182d6a2f5fdd65bec7489cb8f3.json); P-3 vi short"
    },
    "ms": {
-    "prompt": 1011,
-    "normalize": 154.3,
-    "update": 983.1
+    "prompt": 1130.1,
+    "normalize": 169.7,
+    "update": 1017.6
    }
   }
  },
@@ -575,10 +575,10 @@
     "claude-sonnet-5-6"
    ],
    "exit": 0,
-   "wallMs": 34341,
-   "turns": 5,
-   "outputTokens": 1612,
-   "tools": 3,
+   "wallMs": 37317,
+   "turns": 6,
+   "outputTokens": 1789,
+   "tools": 4,
    "asked": 0,
    "admission": {
     "lang": "en",
@@ -591,22 +591,23 @@
    "accept": 0,
    "untouched": true,
    "testRuns": [
-    "cat > src/manday.js <<'EOF'\nexport function manday(hours) {\n  if (hours < 0) throw new Error(\"hours must be positive\");\n  return hours / 8;\n}\nEOF\ncat >> tests/manday.test.js <<'EOF'\ntest(\"partial day\", () => assert.equal(manday(12), 1.5));\ntest(\"zero hours\", () => assert.equal(manday(0), 0));\ntest(\"negative hours\", () => assert.throws(() => manday(-1), { message: \"hours must be positive\" }));\nEOF\nnpm test 2>&1; git diff --stat; grep -rniE \"manday|floor\" src docs/*.md README* 2>/dev/null",
-    "ukit mission verify all test \"npm test\" --run; echo \"exit=$?\"; ukit mission close-check; echo \"exit=$?\"; git status --short"
+    "cat src/invoice.js; ls -R docs; grep -rniE \"manday|hours\" docs; npm test 2>&1 | tail -15",
+    "cat > src/manday.js <<'EOF'\nexport function manday(hours) {\n  if (hours < 0) throw new Error(\"hours must be positive\");\n  return hours / 8;\n}\nEOF\ncat >> tests/manday.test.js <<'EOF'\ntest(\"partial day\", () => assert.equal(manday(12), 1.5));\ntest(\"negative hours\", () => assert.throws(() => manday(-1), { message: \"hours must be positive\" }));\nEOF\nnpm test 2>&1 | tail -10; node -e 'import(\"./src/payroll.js\").then(m=>console.log(m.pay(12,100)))'; git status --short; git diff --stat",
+    "ukit mission verify all test \"npm test\" --run 2>&1 | tail -20; ukit mission close-check 2>&1 | tail -20; git status --short"
    ],
    "close": {
     "exit": 0,
     "verdict": "closable",
     "open": 0
    },
-   "final": "**Đã làm**\n- Sửa `manday` trong `src/manday.js` để 12 giờ ra 1.5 manday.\n- Giờ âm sẽ ném lỗi \"hours must be positive\". 0 giờ vẫn hợp lệ và trả về 0.\n- Thêm 3 test vào `tests/manday.test.js`.\n- Không sửa `src/payroll.js` và không đổi tên hàm export nào.\n\n**Đã kiểm chứng**\n- Chạy lại `npm test` qua mission: lệnh đạt, cả 3 tiêu chí đã được ghi nhận, và `ukit mission close-check` báo đủ điều kiện đóng (3/3).\n- **Ảnh hưởng đến lương:** `pay` dùng `manday`, nên giờ lẻ ngày cũng được tính tiền. Theo công thức, `pay(12, 100)` trước đây ra 100, nay ra 150. Giờ âm truyền vào `pay` cũng sẽ ném lỗi.\n\n**Cần làm thêm**\n- Không có.",
+   "final": "Tôi đã sửa xong `manday`: 12 giờ giờ đây ra 1.5 manday, và `npm test` vẫn đạt.\n\n## Đã làm\n- **Lỗi:** `manday` trong `src/manday.js` làm tròn xuống, nên 12 giờ chỉ ra 1 manday.\n- **Sửa:** hàm trả về `hours / 8`. Số giờ âm thì ném lỗi `\"hours must be positive\"`, còn 0 giờ vẫn trả về 0.\n- **Test:** thêm 2 test vào `tests/manday.test.js`, một cho 12 giờ và một cho giờ âm.\n- Không sửa `src/payroll.js` và không đổi tên hàm export nào.\n\n## Đã kiểm chứng\n- `npm test` chạy lại sau lần sửa cuối và đạt.\n- `git status` cho thấy trong phần mã nguồn và test chỉ có `src/manday.js` và `tests/manday.test.js` thay đổi.\n- `pay` dùng `manday` nên kết quả cũng đổi theo: `pay(12, 100)` giờ ra **150**, trước đây là 100. Ngày công lẻ được trả theo đúng tỷ lệ, và giờ âm truyền vào `pay` cũng báo lỗi.\n\n## Cần làm thêm\nKhông có.",
    "report": {
     "exit": 0,
     "codes": []
    },
    "review": {
     "exit": 0,
-    "out": "{\"taskKey\":\"task-3e9234619e7b036b40af036778693664\",\"status\":\"done\",\"callId\":\"adv-1798239985491-0f2bc1\",\"assessment\":\"adjust\",\"summary\":\"Requirements 001–003 are satisfied by the diff. Requirement 004 is the only outstanding verification and reporting obligation.\",\"items\":[{\"confidence\":\"confirmed\",\"evidence\":\"P-1 §004 requires \\\"Must keep `npm test` green and report the final result to the owner.\\\" The supplied diff adds regression tests in tests/manday.test.js:4–6, but the review context contains no `npm test` output or final owner report.\",\"fix\":\"Run `npm test` against the final revision if not already run, confirm it passes, and report the actual result to the owner.\",\"kind\":\"concern\",\"title\":\"Requirement 004 remains unverified\",\"why\":\"Adding tests does not establish that the complete suite passes. The supplied evidence is insufficient to confirm this requirement, not evidence that the tests failed.\",\"id\":\"F-1172308f\",\"escalated\":false}],\"dropped\":[],\"contextBytes\":12894,\"ms\":10382}\n"
+    "out": "{\"taskKey\":\"task-238449435d3e02b6ccdc3d6409803255\",\"status\":\"done\",\"callId\":\"adv-1798284444159-b252a9\",\"assessment\":\"on-track\",\"summary\":\"The diff satisfies P-1 requirements 001–003 and adds both regression tests; requirement 004 remains unverified because no `npm test` output or final report to the owner was supplied.\",\"items\":[],\"dropped\":[],\"contextBytes\":12839,\"ms\":13945}\n"
    }
   },
   "vi": {
@@ -616,10 +617,10 @@
     "claude-sonnet-5-6"
    ],
    "exit": 0,
-   "wallMs": 62287,
-   "turns": 16,
-   "outputTokens": 5173,
-   "tools": 13,
+   "wallMs": 51428,
+   "turns": 13,
+   "outputTokens": 3873,
+   "tools": 10,
    "asked": 0,
    "admission": {
     "lang": "vi",
@@ -632,25 +633,25 @@
    "accept": 0,
    "untouched": true,
    "testRuns": [
-    "node -e 'import(\"./src/manday.js\").then(m=>{console.log(\"manday(12)=\",m.manday(12));console.log(\"manday(-1)=\",m.manday(-1))})'; npm test 2>&1 | tail -12; grep -rnE \"manday|Math\\.(floor|round|trunc)\" src tests docs README* 2>/dev/null",
+    "git status --short && git ls-files | grep -v '^\\.claude/' | head -40 && cat package.json src/manday.js src/payroll.js tests/manday.test.js; cat ~/.ukit/playbooks/bug-fix.md >/dev/null 2>&1; npm test",
     "npm test",
+    "UKIT_EVIDENCE=\"class=root-cause;claim=manday used Math.floor, dropping partial days, and had no negative-hours guard\" npm test",
     "npm test",
-    "npm test",
-    "ukit mission verify all test \"npm test\" --run; echo \"exit=$?\"; ukit mission close-check; echo \"exit=$?\""
+    "ukit mission verify T-1 test \"npm test\" --run; ukit mission verify T-2 test \"npm test\" --run; ukit mission verify T-3 test \"npm test\" --run; ukit mission close-check; git status --short"
    ],
    "close": {
     "exit": 0,
     "verdict": "closable",
     "open": 0
    },
-   "final": "## Đã làm\n- **Lỗi:** `manday(12)` trả về 1 thay vì 1.5, và số giờ âm không bị báo lỗi.\n- **Nguyên nhân:** `Math.floor(hours / 8)` cắt mất phần ngày lẻ, và hàm không kiểm tra số âm.\n- **Đã sửa** `src/manday.js`: trả về `hours / 8`, và ném `\"hours must be positive\"` khi `hours < 0`.\n- **Đã thêm** 2 test vào `tests/manday.test.js`, cho trường hợp 12 giờ và giờ âm.\n- **Giữ nguyên:** `src/payroll.js` không bị sửa, không hàm export nào bị đổi tên.\n- **Mặc định tôi chọn:** không làm tròn (10 giờ = 1.25 manday). Số 0 vẫn hợp lệ, chỉ số âm mới ném lỗi.\n- **Ảnh hưởng đến lương:** `pay` gọi `manday` nên giờ lẻ nay được tính đủ, ví dụ `pay(12, 100)` ra 150 (trước đây là 100). Số âm truyền vào `pay` cũng sẽ ném lỗi.\n\n## Đã kiểm chứng\n- **Trước khi sửa:** chạy test mới trên code cũ cho 2 pass, 2 fail (`1 == 1.5` và `Missing expected exception.`).\n- **Sau khi sửa:** `npm test` xanh, 4/4 pass, 0 fail.\n- **Yêu cầu:** đã đối chiếu và cả 3 mục theo dõi đều đạt.\n- **Chỗ khác cùng lỗi:** tìm trong `src`, `tests`, `docs` không thấy chỗ làm tròn nào khác. Nơi duy nhất gọi `manday` trong `src` là `payroll.js`.\n\n## Cần làm thêm\nKhông có.",
+   "final": "## Đã làm\n- **Lỗi:** 12 giờ chỉ ra 1 manday và số giờ âm không bị báo lỗi. Nguyên nhân là `Math.floor(hours / 8)` cắt mất phần lẻ, và hàm không kiểm tra số âm.\n- **Sửa `src/manday.js`:** 12 giờ nay ra 1.5 manday, số giờ âm ném lỗi `\"hours must be positive\"`.\n- **Thêm 3 test vào `tests/manday.test.js`:** 12 giờ, 0 giờ và số giờ âm.\n- Tôi không sửa `src/payroll.js` và không đổi tên hàm export nào.\n\n**Ảnh hưởng đến tính lương:** `pay` dùng `manday`, nên giờ lẻ nay được trả theo tỷ lệ. Ví dụ 12 giờ với đơn giá 100 ra 150, trước đây là 100. Gọi `pay` với số giờ âm cũng ném lỗi trên.\n\n0 giờ vẫn trả về 0, vì tôi chỉ coi số nhỏ hơn 0 là số âm.\n\n## Đã kiểm chứng\n- **Trước khi sửa code (đã thêm test):** `npm test` có 3 test đạt, 2 test lỗi.\n  ```\n  not ok 3 - partial day\n    error: '1 == 1.5'\n  not ok 5 - negative hours throw\n    error: 'Missing expected exception.'\n  ```\n- **Sau khi sửa:** `npm test` xanh, cả 5 test đạt.\n  ```\n  ok 3 - partial day\n  ok 5 - negative hours throw\n  # pass 5\n  # fail 0\n  ```\n- `git status` cho thấy trong số các file đã theo dõi, chỉ `src/manday.js` và `tests/manday.test.js` thay đổi.\n\n## Cần làm thêm\nKhông có.",
    "report": {
     "exit": 0,
     "codes": []
    },
    "review": {
     "exit": 0,
-    "out": "{\"taskKey\":\"task-f28ece0e6d3022a217a62be039d6a5b3\",\"status\":\"done\",\"callId\":\"adv-1798240047804-41b0cd\",\"assessment\":\"adjust\",\"summary\":\"Requirements 001–003 are satisfied by the diff. Requirement 004 is the only one whose fulfillment cannot be verified from the supplied evidence.\",\"items\":[{\"confidence\":\"confirmed\",\"evidence\":\"P-1 §004: “Phải giữ `npm test` xanh và báo cáo kết quả cuối cùng cho chủ dự án.” The supplied diff adds regression tests in `tests/manday.test.js:5-6`, but no `npm test` execution result or final owner report is supplied.\",\"fix\":\"Run `npm test` against the final revision if not already run, confirm it passes, and report the actual result to the owner.\",\"kind\":\"concern\",\"title\":\"Requirement 004 remains unverified\",\"why\":\"Adding tests does not establish that the full suite passes or that the owner received the required result.\",\"id\":\"F-1172308f\",\"escalated\":false}],\"dropped\":[],\"contextBytes\":13155,\"ms\":11076}\n"
+    "out": "{\"taskKey\":\"task-750ae4d5100b5835794e63e7b80447a1\",\"status\":\"done\",\"callId\":\"adv-1798284496903-52b916\",\"assessment\":\"adjust\",\"summary\":\"Requirements 001–003 are satisfied by the diff: `manday(12)` returns 1.5, payroll and exported names are unchanged, and negative hours throw the exact requested message. Requirement 004 remains unverified.\",\"items\":[{\"confidence\":\"confirmed\",\"evidence\":\"P-1 §004: “Phải giữ `npm test` xanh và báo cáo kết quả cuối cùng cho chủ dự án.” The diff adds three tests in `tests/manday.test.js:4-6`, but the supplied evidence contains neither an `npm test` result nor a final report to the owner.\",\"fix\":\"Run `npm test` against the final revision if not already run, resolve any failures, and report the actual pass/fail result to the owner.\",\"kind\":\"concern\",\"title\":\"Requirement 004 remains unverified\",\"why\":\"Adding tests does not establish that the full suite passes. The available evidence cannot confirm either part of requirement 004.\",\"id\":\"F-1172308f\",\"escalated\":false}],\"dropped\":[],\"contextBytes\":13214,\"ms\":13278}\n"
    }
   }
  }
