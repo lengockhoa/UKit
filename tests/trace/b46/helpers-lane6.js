@@ -336,12 +336,14 @@ export const benchRun = memoize(async () => {
     must(r.status === 0, `the real bench-${op} child over ${rootLabel} exits 0 (got ${r.status}): ${String(r.stderr || '').slice(-300)}`);
     const out = JSON.parse(r.stdout);
     must(out.js && out.native && Number.isFinite(out.speedup), `bench-${op} over ${rootLabel} reports both measured sides + speedup (${JSON.stringify(out).slice(0, 200)})`);
+    // null = the two sides were not fully compared, which is not zero differences; and this holds in every round, kept or not
+    must(out.mismatches === 0, `bench-${op} over ${rootLabel} compared both sides with zero mismatches (got ${out.mismatches})`);
     return {
       op, root: rootLabel, runs,
       command: `node scripts/native/bench-${op}.mjs ${rootLabel} --runs ${runs}`,
       wallMs, jsMedianMs: out.js.medianMs, nativeMedianMs: out.native.medianMs,
       jsFiles: out.js.files ?? out.files ?? null, nativeFiles: out.native.files ?? out.files ?? null,
-      speedup: out.speedup, mismatches: out.mismatches ?? 0, backendJs: out.js.backend, backendNative: out.native.backend,
+      speedup: out.speedup, mismatches: out.mismatches, backendJs: out.js.backend, backendNative: out.native.backend,
     };
   };
   const measureOps = () => ({
@@ -352,7 +354,7 @@ export const benchRun = memoize(async () => {
   });
   // js and native are timed one after the other, so a burst of load on a shared CI machine can fall on one side only.
   // A round where no op came out faster is measured again as a whole, twice at most; the last round is the result and
-  // every round stays on record. A candidate that really is slower loses all three.
+  // every round stays on record. A clearly slower candidate loses all three.
   const opRounds = [measureOps()];
   while (opRounds.length < 3 && !Object.values(opRounds.at(-1)).some((op) => op.speedup > 1)) opRounds.push(measureOps());
   const { discoverRepo, hashRepo, discoverTree, hashTree } = opRounds.at(-1);
@@ -386,7 +388,7 @@ export const benchRun = memoize(async () => {
       parity: `node scripts/bench/native-parity.mjs --runs 2 --out <tmp>/parity.json`,
     },
     ops: { discoverRepo, hashRepo, discoverTree, hashTree },
-    opRounds: opRounds.map((round) => Object.fromEntries(Object.entries(round).map(([k, v]) => [k, { jsMedianMs: v.jsMedianMs, nativeMedianMs: v.nativeMedianMs, speedup: v.speedup }]))),
+    opRounds: opRounds.map((round) => Object.fromEntries(Object.entries(round).map(([k, v]) => [k, { jsMedianMs: v.jsMedianMs, nativeMedianMs: v.nativeMedianMs, speedup: v.speedup, mismatches: v.mismatches }]))),
     e2e: { command: 'node scripts/native/bench-e2e.mjs <tmp-mixed-tree> --runs 3', wallMs: e2eWallMs, phases: e2ePhases, mismatches: e2eMismatches, runsPerPhase: 3, root: '<tmp-mixed-tree>' },
     parity: { command: 'node scripts/bench/native-parity.mjs --runs 2 --out <tmp>/parity.json', wallMs: parWallMs, reportPath: parityOut, identical: parity.parity.identical, jsStatus: parity.js.status, nativeStatus: parity.native.status, jsExactCorrect: parity.js.classification.exactCorrect, nativeExactCorrect: parity.native.classification.exactCorrect, runs: parity.runs, decision: parity.decision },
     labels: { expected: labels.expected, absent: labels.absent, expectedCount: labels.expected.length, absentCount: labels.absent.length },
