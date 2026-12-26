@@ -8,7 +8,7 @@ permissions:
 jobs:
   suite:
     name: ${{ matrix.part }}
-    runs-on: ${{ startsWith(matrix.part, 'mac') && 'macos-latest' || 'ubuntu-latest' }}
+    runs-on: ${{ startsWith(matrix.part, 'mac') && 'macos-26' || 'ubuntu-latest' }}
     timeout-minutes: 60
     strategy:
       fail-fast: false

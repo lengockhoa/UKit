@@ -47,18 +47,18 @@ the host process and one more artifact chain, so the CLI stays; the decision res
 
 ## What native support was checked on, and what it was not
 
-From `docs/release/evidence/v5-b48-l5-platform-cells.json` (package 5.2.85 built from commit 980930cc, installed by npm from a
-local tarball). The programs for Windows were not run when this was recorded;
+From `docs/release/evidence/v5-b48-l5-platform-cells.json` (package 5.2.92 built from commit ab9e35e3, installed by npm from a
+local tarball on GitHub machines). The programs for Windows were not run when this was recorded;
 the Windows jobs before it had older ones.
 
 | Platform | Node versions run | How |
 |---|---|---|
 | darwin-arm64 | 20.18.3, 22.22.1, 24.24.0 | live |
-| darwin-x64 | 22.22.1 | live, emulated by Rosetta |
-| linux-arm64-gnu | 22.23.5 | live, container |
-| linux-x64-gnu | 22.22.1 | live, emulated container |
-| linux-arm64-musl | 22.23.5 | live, container, with and without bash |
-| linux-x64-musl | 22.23.5 | live, emulated container |
+| darwin-x64 | 22.22.1 | live |
+| linux-arm64-gnu | 22.24.0 | live, container |
+| linux-x64-gnu | 22.24.0 | live, container |
+| linux-arm64-musl | 22.24.0 | live, container, with and without bash |
+| linux-x64-musl | 22.24.0 | live, container |
 | win32-x64 | none | not installed from a package yet |
 | win32-arm64 | none | not installed from a package yet |
 
@@ -67,7 +67,7 @@ the Windows jobs before it had older ones.
 - Configuration: Node 20 and 24 were run on darwin-arm64 only. `engines` allows any later Node; those are not checked.
 - Policy: installs ran with npm `--ignore-scripts`. Hosts that forbid running unsigned executables were not tried.
 - Without bash (stock Alpine) the Claude Code shell hooks do not run; `ukit doctor` says so.
-- Not covered: a download from the npm registry, real x64 hardware for darwin-x64 and linux-x64, a model session on these platforms,
+- Not covered: a download from the npm registry, a model session on these platforms,
   an installed package on Windows with these programs, and speed.
 
 ## Measured gain, and where there is none
@@ -84,8 +84,8 @@ wall time. Same index content in every sample. Raw samples: `docs/release/eviden
 | 321 | cold | 435 ms | 435.5 ms | 5 of 10 |
 | 1021 | cold | 1131.5 ms | 1493.5 ms | 2 of 10 |
 
-Repeated with the program of 5.2.85 on 6703 indexed files (native requests bounded to a quarter of the processors, 1-minute load 14.83 to 93.35): cold 8527.5 ms against 5970.5 ms,
-warm 1165.5 ms against 601 ms, JavaScript first. Raw samples: `docs/release/evidence/v5-b48-l5-native-ab-current.json`.
+Repeated with the program of 5.2.92 on 6910 indexed files on a GitHub machine with 3 processors (1-minute load 2.12 to 43.87): cold 12479.5 ms against 9408 ms,
+warm 1339.5 ms against 820.5 ms, JavaScript first. Raw samples: `docs/release/evidence/v5-b48-l5-native-ab-current.json`.
 
 The large project is this repository; the others are generated projects of short files. Native pays on the large one. On the small ones
 there is no reliable gain, and the 26-file and 1021-file projects were slower. That version (5.2.84) used native at every size; the next
