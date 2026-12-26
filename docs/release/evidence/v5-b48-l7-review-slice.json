@@ -155,6 +155,13 @@
       "adds": "candidateNow",
       "contract": "each recorded reviewer call names the code state it looked at; the verdict still opens and closes nothing",
       "test": "tests/trace/b48/l7-candidate-results.test.js"
+    },
+    {
+      "commit": "896738517f0416534845007b1ff878693281244f",
+      "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+      "adds": "env.OMP_SESSION_ID || env.PI_SESSION_ID",
+      "contract": "a session of omp is recognised by the name omp gives its own shell; the verdict still opens and closes nothing",
+      "test": "tests/decision/w66ConsentDefaultsAndHosts.test.js"
     }
   ],
   "scope": {
