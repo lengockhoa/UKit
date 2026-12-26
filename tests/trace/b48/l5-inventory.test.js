@@ -75,9 +75,12 @@ describe('b48 l5: inventory of callers and owners in an installed project', () =
 
   it('V5-13:058 the same questions and failures get the answers published 5.2.83 gave, except the cut short index, which 5.2.83 answered wrongly', () => {
     const before = readJson(path.join(REPO, 'docs/release/evidence/v5-b48-l5-inventory-5.2.83.json')); expect(before.version).toBe('5.2.83');
-    // Since 5.2.83 an answer the index cannot confirm is followed by places found in the text, labelled as such. That block is the only addition.
+    // Since 5.2.83 an answer the index cannot confirm is followed by places found in the text, labelled as such. An answer read from the index also names
+    // its snapshot (V5-18:344). These two are the only additions.
     const SEARCHED = /\nsource: text-search \(not an index entry\)((?:\n\d+\. \S+:\d+ needs-confirmation: true)+)$/; const searched = [];
-    const now = Object.fromEntries(Object.entries(observe(base, prefix)).map(([f, qs]) => [f, Object.fromEntries(Object.entries(qs).map(([q, r]) => [q, { ...r, out: r.out.replace(SEARCHED, () => { searched.push(`${f}: ${q}`); return ''; }) }]))]));
+    const SNAPSHOT = /\nsnapshot: [\w-]{12} \(index built [\dT:.-]+Z\)(?=\n|$)/; const named = [];
+    const now = Object.fromEntries(Object.entries(observe(base, prefix)).map(([f, qs]) => [f, Object.fromEntries(Object.entries(qs).map(([q, r]) => [q, { ...r, out: r.out.replace(SNAPSHOT, () => { named.push(`${f}: ${q}`); return ''; }).replace(SEARCHED, () => { searched.push(`${f}: ${q}`); return ''; }) }]))]));
+    expect(named).toContain('intact: symbol'); expect(named.filter((x) => x.endsWith('callers'))).toEqual([]);
     expect(searched).toContain('rule deleted: symbol'); expect(searched.filter((x) => /unknown|nothing|callers/.test(x))).toEqual([]);
     const { 'index cut short': torn, ...same } = now; const { 'index cut short': tornBefore, ...sameBefore } = before.observed;
     expect(Object.keys(same)).toHaveLength(6); expect(same).toEqual(sameBefore);

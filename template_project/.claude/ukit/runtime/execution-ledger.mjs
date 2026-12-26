@@ -1028,6 +1028,27 @@ function isVerificationCommand(command, depth = 0) {
   return classifyVerifierCommand(command, depth).any;
 }
 
+// "The work is done when node check.js passes": a program the owner names as THE check of this request counts as a test, whatever
+// its name. Only the owner's own words name it, and only a command that ends in exactly that program — alone or after `&&` —
+// carries its exit status.
+const OWNER_CHECK = /(?:^|[\s"'`(:])((?:node|deno run|bun|python[\d.]*|ruby|php|perl|bash|sh|make|go run|cargo run)(?:[ \t]+[\w@%+=:,./-]+){1,6}|\.\/[\w@%+=:,./-]+(?:[ \t]+[\w@%+=:,./-]+){0,6})/giu;
+const PASSES = /^["'`]?\s+(?:(?:must|has to|should|phải)\s+)?(?:pass(?:es)?|succeeds?|exits? (?:with )?(?:0|zero)|(?:is|runs?) (?:green|clean)|chạy (?:qua|được|đạt)|thành công|xanh|đạt|pass)(?![\p{L}])/iu;
+function ownerNamedChecks(promptText) {
+  const text = String(promptText || '').slice(0, 20_000); const found = new Set();
+  for (const m of text.matchAll(OWNER_CHECK)) {
+    // The words after the program ("passes") are matched greedily with it: give them back one at a time.
+    const at = m.index + m[0].length - m[1].length; const words = m[1].split(/[ \t]+/);
+    for (let n = words.length; n >= 1; n -= 1) { const cmd = words.slice(0, n).join(' '); if ((n > 1 || cmd.startsWith('./')) && PASSES.test(text.slice(at + cmd.length))) { found.add(cmd); break; } }
+  }
+  return found;
+}
+function runsOwnerCheck(command, state) {
+  const named = ownerNamedChecks(state?.routingContext?.lastExplicitUserPromptText ?? state?.routingContext?.promptText); if (!named.size) return false;
+  const units = verificationShellUnits(String(command || '').trim())?.filter((u) => u.text) ?? [];
+  return units.length > 0 && units.slice(0, -1).every((u) => u.separator === '&&') && ['', ';'].includes(units.at(-1).separator)
+    && named.has(units.at(-1).text.split(/\s+/).join(' '));
+}
+
 // Bounded shell exit-proof recognition, not a shell interpreter. Keep separators so a
 // later echo/OR/background job cannot turn a child runner failure into verification PASS.
 function verificationShellUnits(command) {
@@ -1516,7 +1537,7 @@ function compactReceipt(receipt) {
     kind: receipt.kind,
     success: receipt.success,
   };
-  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'exitProof', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'agentId', 'agentType', 'contentSha', 'timedOut']) {
+  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'exitProof', 'ownerCheck', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'agentId', 'agentType', 'contentSha', 'timedOut']) {
     if (receipt[key] !== undefined && receipt[key] !== null && receipt[key] !== '') {
       compact[key] = key === 'operation' ? compactOperation(receipt[key]) : receipt[key];
     }
@@ -1952,7 +1973,7 @@ function mintVerificationVerdict(receipt, payload, projectRoot, sessionRoot = pr
     // never 'failed' (the runner may have passed) and never a satisfying kind.
     if (receipt.exitStatusUnproven === true) kind = 'unproven';
     else if (receipt.success !== true) kind = 'failed';
-    else kind = isTestGateCommand(receipt.command) ? 'test-verified' : 'check-only';
+    else kind = receipt.ownerCheck || isTestGateCommand(receipt.command) ? 'test-verified' : 'check-only';
   }
   return {
     kind,
@@ -2594,7 +2615,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceUntracked', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'bashEdits', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'ownerCheck', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'exitProof', 'file', 'command', 'scope', 'workspaceFp', 'workspaceUntracked', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'bashEdits', 'exitStatusUnproven', 'backgroundTaskId', 'backgroundCompletion', 'detail', 'operation', 'transportSuccess', 'taskInstanceId', 'sessionKey', 'sequence', 'agentId', 'agentType', 'contentSha', 'timedOut', 'handback', 'review', 'verdict'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -4150,6 +4171,7 @@ export async function recordExecutionReceipt({
   const success = !failed && (exitCode === null || exitCode === 0);
   const toolInput = payload.tool_input || {};
   const evidence = receiptEvidenceAttestation(payload, toolInput);
+  const ownerCheck = toolName === 'Bash' && !isVerificationCommand(toolInput.command) && runsOwnerCheck(toolInput.command, routeState);
   const bashScope = toolName === 'Bash'
     ? bashWorkspaceScope(toolInput.command, projectRoot, payload.cwd, payload?.session_id || payload?.sessionId)
     : { root: projectRoot, foreign: false };
@@ -4218,7 +4240,7 @@ export async function recordExecutionReceipt({
         return { rejected: true, eventId: null, reason: 'outside-product-workspace' };
       }
     }
-  } else if (toolName === 'Bash' && !bashScope.foreign && (isVerificationCommand(toolInput.command) || evidence)) {
+  } else if (toolName === 'Bash' && !bashScope.foreign && (isVerificationCommand(toolInput.command) || evidence || ownerCheck)) {
     // TASK-009 (BL-011): a Bash command carrying an evidence attestation
     // records as a verification receipt even when the command is not a known
     // test runner — a repro command, a trace, a one-off check. The typed
@@ -4229,10 +4251,10 @@ export async function recordExecutionReceipt({
     receipt.sessionKey = sessionIdentity(payload);
     receipt.command = String(toolInput.command || '').trim();
     // A pipe-masked runner status (exit 0 from `| tail`) is not evidence of a pass.
-    const recognizedRunner = isVerificationCommand(toolInput.command);
+    const recognizedRunner = ownerCheck || isVerificationCommand(toolInput.command); if (ownerCheck) receipt.ownerCheck = true;
     const attestedProgram = Boolean(evidence) && !recognizedRunner;
     const maskDetail = {};
-    const maskedStage = recognizedRunner || attestedProgram
+    const maskedStage = !ownerCheck && (recognizedRunner || attestedProgram)
       ? maskedVerificationStage(toolInput.command, 0, { attested: attestedProgram, detail: maskDetail }) : null;
     if (backgroundLaunchAck) receipt.backgroundTaskId = backgroundTaskIdOf(toolResponse);
     if (!backgroundLaunchAck && receipt.success) {
@@ -4257,7 +4279,7 @@ export async function recordExecutionReceipt({
       receipt.success = false;
       receipt.exitStatusUnproven = true;
       noteUnprovenExitStatus(maskedStage, maskDetail, toolInput.command);
-    } else if (receipt.success && isVerificationCommand(toolInput.command) && malformedNativeExitPayload(payload)) {
+    } else if (receipt.success && recognizedRunner && malformedNativeExitPayload(payload)) {
       // F-4: a malformed native payload (exit field present but non-numeric/null, or a result
       // container of the wrong type) is unproven input — fail closed, never mint a passing
       // verification receipt from it. A wholly absent exit code stays host-legitimate.

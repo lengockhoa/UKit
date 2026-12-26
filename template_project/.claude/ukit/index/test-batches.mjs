@@ -1623,7 +1623,7 @@ const PY_APP_RE = /\b(Sanic|FastAPI|Flask|Starlette|Quart|Litestar|web\.Applicat
 const JS_APP_RE = /\b(express\(\)|new\s+Koa\(|Fastify\(|fastify\(|createServer\(|\.listen\(|NestFactory\.create|createApp\(|buildApp\(|chromium\.launch|puppeteer\.launch|new\s+(?:Pool|Client|PrismaClient)\()/;
 const PY_TEARDOWN_RE = /\b(\.close\(|\.cancel\(|\.stop\(|\.shutdown\(|\.dispose\(|\.aclose\(|_app_registry|gc\.collect|\.clear\(\)|unregister|reset_)/;
 const JS_TEARDOWN_RE = /\b(after(Each|All)|onTestFinished)\s*\(/;
-const REAL_PATH_RE = /(['"`])(\/Users\/[^'"`]+|\/home\/[^'"`]+|[A-Za-z]:\\\\[^'"`]+|~\/[^'"`]+)\1/;
+const REAL_PATH_RE = /(['"`])(\/Users\/[^'"`]+|\/home\/[^'"`]+|[A-Za-z]:\\\\(?!Windows\b)[^'"`]+|~\/[^'"`]+)\1/;
 const UNIQUE_APP_NAME_RE = /\b(Sanic|FastAPI|Flask)\s*\(\s*(f['"][^'"]*\{|.*uuid|.*random|.*time\(\)|.*next\()/;
 
 // Static estimate when the framework cannot list cases: decorators/params are expanded only when the
@@ -1740,7 +1740,7 @@ export function auditFileText(file, text, { cases = null, budgets = BUDGETS, con
     // Source held in a template literal (fixture text fed to a scanner, preload scripts) never runs as part of the file:
     // mask it for the structural checks below so only executed code is judged. Line numbers are preserved.
     const code = maskTemplateLiterals(text);
-    const hook = /\bbeforeEach\s*\(([\s\S]*?)\n\}\);/.exec(code);
+    const hook = /\bbeforeEach\s*\((.*\);[ \t]*$|[\s\S]*?\n[ \t]*\}(?:, *\w+)?\);[ \t]*$)/m.exec(code); // a one-line hook ends on its own line
     if (hook && /runInstallPipeline|['"`]install['"`]\s*[,\]]|cpSync\([^)]*template_project|fs\.cp\([^)]*template_project/.test(hook[1])) add('per-test-install', code.slice(0, hook.index).split('\n').length, 'beforeEach runs an install / template copy for every test — hoist to beforeAll and clone a prepared snapshot per test');
     const loopSpawn = /\b(?:for|while)\s*\([^\n]*\)\s*\{[^{}]*\b(?:execFileSync|spawnSync|execSync)\s*\(/.exec(code);
     if (loopSpawn) add('spawn-in-loop', code.slice(0, loopSpawn.index).split('\n').length, 'process spawn inside a loop — run the bulk in-process and keep a small sampled spawn subset, or use test.each');
@@ -1970,8 +1970,9 @@ export function renderSummary(s) {
   const spent = t && s.verdict !== 'PLANNED' ? [`  time ${sec(t.wallMs)}: finding tests ${sec(t.collectionMs)}${c ? ` (cases listed again for ${c.listed} of ${c.wanted} files)` : ''}, finding dependencies ${sec(t.analysisMs)}, looking up and storing results ${sec(t.cachingMs)}, asking the model ${sec(t.modelMs)}, ordering ${sec(t.rankingMs)}, making batches ${sec(t.schedulingMs)}, running ${sec(t.executionMs)}, checks ${sec(t.preflightMs)}, other ${sec(t.otherMs)}`] : [];
   return [renderResult(s), ...spent, ...(e.failures ?? []).map((f) => `  ENVIRONMENT ${f.id}: ${f.detail} - ${f.remedy}`), ...(e.regenerated?.length ? [`  environment: rebuilt ${e.regenerated.join(', ')}`] : []), ...(e.warnings ?? []).map((f) => `  warn environment ${f.id}: ${f.detail} - ${f.remedy}`)].join('\n');
 }
+const flakyLines = (s) => (s.flaky?.length ? [`  FLAKY (passed only on retry, not cached as evidence): ${s.flaky.length}`, ...s.flaky.slice(0, 20).map((x) => `    flaky ${x.test} (${x.attempts} attempts, first ${x.initial})`)] : []);
 function renderResult(s) {
-  if (s.uvePlanText) return s.uvePlanText + (s.verdict && s.verdict !== 'PLANNED' ? `\n[test-batches] ${s.verdict}${s.uveProblems?.length ? `: ${s.uveProblems.length} problem(s): ${s.uveProblems.slice(0, 5).map((p) => `${p.file} (${p.kind})`).join(', ')}` : ''}` : '');
+  if (s.uvePlanText) return [s.uvePlanText, ...flakyLines(s)].join('\n') + (s.verdict && s.verdict !== 'PLANNED' ? `\n[test-batches] ${s.verdict}${s.uveProblems?.length ? `: ${s.uveProblems.length} problem(s): ${s.uveProblems.slice(0, 5).map((p) => `${p.file} (${p.kind})`).join(', ')}` : ''}` : '');
   if (s.error) return `[test-batches] ${s.verdict}: ${s.error}`;
   const L = [];
   if (s.verdict === 'PLANNED') {
@@ -2004,8 +2005,7 @@ function renderResult(s) {
   if (s.fileAccess) L.push(`  ${describeAccess(s.fileAccess)}`);
   if (s.failFirst) L.push(`  ${s.failFirst}`);
   L.push(`  duration ${Math.round((s.durationMs ?? 0) / 1000)} s · max batch RSS ${s.maxBatchRssMb ?? 'unknown'} MB`);
-  if (s.flaky?.length) L.push(`  FLAKY (passed only on retry, not cached as evidence): ${s.flaky.length}`);
-  for (const x of (s.flaky ?? []).slice(0, 20)) L.push(`    flaky ${x.test} (${x.attempts} attempts, first ${x.initial})`);
+  L.push(...flakyLines(s));
   for (const id of s.failedIds.slice(0, 50)) L.push(`  FAILED ${id}`);
   if (s.failedIds.length > 50) L.push(`  … ${s.failedIds.length - 50} more failed ids in summary.json`);
   for (const e of s.fileErrors) L.push(`  FILE ERROR ${e.file}: ${e.message.split('\n')[0]}`);
@@ -2225,7 +2225,7 @@ export async function uveChanged(ctx, args, framework, root) {
   if (out.calibration) process.stderr.write(`[test-batches] calibration: ${out.calibration.reason}\n`);
   if (rec.verdict === 'PASS' && selection.execute.length === universe.length) writeFullBaseline(root, { framework, files: universe.length, durationMs: out.report.elapsedMs });
   if (ctx.clock) ctx.clock.cachingMs += performance.now() - stored;
-  return { ...out, runId: summary.runId, runDir: '', candidate: summary.candidate, batchDetail: summary.batchDetail, ...(summary.collection ? { collection: summary.collection } : {}), ...(summary.warnings?.length ? { warnings: summary.warnings } : {}), counts: summary.counts, failedIds: summary.failedIds, ...(summary.cancelled ? { cancelled: summary.cancelled } : {}), verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText };
+  return { ...out, runId: summary.runId, runDir: '', candidate: summary.candidate, batchDetail: summary.batchDetail, ...(summary.collection ? { collection: summary.collection } : {}), ...(summary.warnings?.length ? { warnings: summary.warnings } : {}), counts: summary.counts, failedIds: summary.failedIds, flaky: summary.flaky ?? [], ...(summary.cancelled ? { cancelled: summary.cancelled } : {}), verdict: rec.verdict, exitCode: rec.exitCode, uveProblems: rec.problems, uvePlanText };
 }
 
 // Cheap environment checks before a slot, a snapshot or a collection is paid for. The record stays in the run directory with the

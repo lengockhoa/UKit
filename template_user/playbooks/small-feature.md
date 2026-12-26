@@ -5,7 +5,8 @@ lanes: [local-fix, local-build]
 You own this slice. Make it appear and work on the real surface — a created file
 nothing reaches is not done.
 If the user says "new task", re-route — do not treat the message as the next step.
-1. Infer scope and the done predicate from the request plus repo conventions —
+1. Run what exists first: already does what was asked → show it, change no code.
+   Infer scope and the done predicate from the request plus repo conventions —
    routine choices (file name, style, component split, state pattern) are yours;
    ask only when the choices diverge into materially different product behavior.
 2. Build the smallest usable slice — everything needed for the behavior to appear

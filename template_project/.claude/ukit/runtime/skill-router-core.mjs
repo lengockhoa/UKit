@@ -4031,6 +4031,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       }));
     });
   };
+  let workspaceBaseline = null;
   async function persistRouteState(text, recoveryOwner = null) {
     // After the deadline fired the only permitted write is the kill marker above.
     if (deadlineReached) throw new Error('hook deadline reached before route publication');
@@ -4276,6 +4277,19 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       const analysis = analyzeTaskIntent(intentInput);
       persisted.semanticProvenance = { engineVersion: analysis.engineVersion, actions: analysis.actions,
         spans: analysis.spans.map(({ raw, ...span }) => span) };
+    }
+    // One look at the checkout when a task starts: without it the task's FIRST shell command only seeds the
+    // comparison, and the files it created are credited to nobody.
+    if (sessionId && persisted.taskInstanceId) {
+      let seen = [workspaceBaseline, previous.workspaceBaseline].find((b) => b?.taskInstanceId === persisted.taskInstanceId) ?? null;
+      if (!seen && !payload.tool_name) {
+        try {
+          const { captureWorkspaceBaseline } = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs')).href);
+          const now = captureWorkspaceBaseline(projectRoot);
+          if (now) seen = { ...now, taskInstanceId: persisted.taskInstanceId };
+        } catch { /* no baseline: the first command seeds it, as before */ }
+      }
+      if (seen) { workspaceBaseline = seen; persisted.workspaceBaseline = seen; } else delete persisted.workspaceBaseline;
     }
     // Persistence revision prevents byte-identical ABA; it is not ownership authority.
     if (sessionId) persisted.routePersistenceRevision = crypto.randomUUID();

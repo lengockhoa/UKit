@@ -186,9 +186,9 @@ export function shellMutationTargets(command, depth = 0) {
   }
   return mutationTargets(raw, depth);
 }
-function mutationTargets(raw, depth) {
+function mutationTargets(raw, depth) { return targetsOfText(extractHeredocs(raw).text, depth); }
+function targetsOfText(text, depth) {
   const out = [];
-  const { text } = extractHeredocs(raw);
   const { segments, redirects } = tokenize(text);
   for (const target of redirects) out.push({ action: 'write (redirect)', target });
   for (const rawWords of segments) {
@@ -249,15 +249,15 @@ const LEAVES_UNSEEN = /\b(?:env|sudo|doas|unshare|nsenter|systemd-run)\b(?:(?!(?
 const SAME_DIR = new Set(['.', './', '$PWD', '${PWD}', '$(pwd)']);
 /**
  * Directories a command may work in: its cwd plus every place a `cd`/`pushd` can lead to from there. Null when one of them
- * cannot be told from the text (variable, option, loop, `cd -`); a relative target is then judged as if it lay under `/`.
+ * cannot be told from the text (variable, option, loop, `cd -`); a relative target is then judged under `/` and every folder the text names.
  */
 function workingDirs(command, cwd, projectRoot, depth = 0) {
   const all = readings(command).map((c) => dirsOf(c, cwd, projectRoot, depth));
   return all.includes(null) ? null : new Set(all.flatMap((x) => [...x]));
 }
-function dirsOf(command, cwd, projectRoot, depth) {
+function dirsOf(command, cwd, projectRoot, depth) { return dirsOfText(extractHeredocs(command).text, cwd, projectRoot, depth); }
+function dirsOfText(text, cwd, projectRoot, depth) {
   let dirs = new Set([cwd]);
-  const { text } = extractHeredocs(command);
   const { segments } = tokenize(text);
   const repeats = /\(\s*\)/.test(text) || segments.some((w) => /^(?:for|while|until|function)$/.test(w[0]));
   for (const raw of segments) {
@@ -281,18 +281,51 @@ function dirsOf(command, cwd, projectRoot, depth) {
   return dirs;
 }
 
+const RUNS_LATER = /\(\s*\)|\b(?:function|alias|trap)\b/;
+const LOOPS = /\b(?:for|while|until|select|repeat|foreach)\b/g;
+/** Where a write may land when the order cannot be told (loop, function, variable): `/` and every folder the text names, one after the other. */
+function anyNamedDir(segments) {
+  const dirs = new Set(['/']);
+  for (const raw of segments) {
+    const [cmd, ...args] = commandWords(raw);
+    const to = args.find((x) => !isFlag(x));
+    if (!/^(?:cd|chdir|pushd)$/.test(cmd ?? '') || !to || /[$`*?[\]{}!\\~]/.test(to)) continue;
+    for (const d of [...dirs]) if (dirs.size < 64) dirs.add(path.posix.resolve(d, to));
+  }
+  return dirs;
+}
+/**
+ * The stretches of a command between one change of folder and the next, each with the folders its writes can land in: a write that
+ * stands before `cd /` is not judged as if it came after it. A place where the text cannot be cut without reading it differently
+ * (inside quotes, after `then`), a loop still open there, or a function that can run an earlier part again allows no cut.
+ */
+function stretches(command, cwd, projectRoot) {
+  return readings(command).flatMap((reading) => {
+    const { text } = extractHeredocs(reading);
+    const all = tokenize(text);
+    const whole = JSON.stringify([all.segments, all.redirects]);
+    const cuts = RUNS_LATER.test(text) ? [] : [...text.matchAll(/[\n;&|()]\s*(?=(?:cd|chdir|pushd|popd)\b)/g)].slice(0, 32).map((m) => m.index + m[0].length).filter((c) => {
+      const [x, y] = [tokenize(text.slice(0, c)), tokenize(text.slice(c))];
+      return JSON.stringify([[...x.segments, ...y.segments], [...x.redirects, ...y.redirects]]) === whole
+        && (text.slice(0, c).match(LOOPS) ?? []).length === x.segments.filter((w) => w[0] === 'done').length;
+    });
+    return [...cuts, text.length].map((end, i) => {
+      const ops = targetsOfText(text.slice(cuts[i - 1] ?? 0, end), 0);
+      return { ops, dirs: ops.length ? dirsOfText(text.slice(0, end), cwd, projectRoot, 0) ?? anyNamedDir(all.segments) : [] };
+    });
+  });
+}
+
 /** Evaluate a parsed payload. Returns null (allow) or { action, ruleId }. */
 export function evaluateFileGuard(payload, { projectRoot = '' } = {}) {
   const tool = String(payload?.tool_name ?? '');
   const input = payload?.tool_input && typeof payload.tool_input === 'object' ? payload.tool_input : {};
   const ctx = { projectRoot, cwd: payload?.cwd || projectRoot };
-  let ops;
-  if (tool === 'Bash') ops = shellMutationTargets(input.command).slice(0, 64);
-  else ops = editTargets(input).map((target) => ({ action: EDIT_ACTIONS[tool] || 'edit', target }));
-  const dirs = tool === 'Bash' && ops.length ? workingDirs(String(input.command ?? ''), ctx.cwd || process.cwd(), projectRoot) : new Set();
-  for (const op of ops) {
+  const parts = tool === 'Bash' ? stretches(String(input.command ?? ''), ctx.cwd || process.cwd(), projectRoot)
+    : [{ ops: editTargets(input).map((target) => ({ action: EDIT_ACTIONS[tool] || 'edit', target })), dirs: [] }];
+  for (const { ops, dirs } of parts) for (const op of ops) {
     const hit = classifyTarget(op.target, ctx) || (/^(?:[/\\~$]|[A-Za-z]:)/.test(op.target) ? null
-      : [...(dirs ?? ['/'])].map((d) => classifyTarget(d.startsWith('/') ? path.posix.join(d, op.target) : path.join(d, op.target), ctx)).find(Boolean));
+      : [...dirs].map((d) => classifyTarget(d.startsWith('/') ? path.posix.join(d, op.target) : path.join(d, op.target), ctx)).find(Boolean));
     if (hit) return { action: op.action, ruleId: hit.ruleId };
   }
   return null;

@@ -400,6 +400,26 @@ export function renderLanguageLine(st, max = 400) {
 //   checkOwnerReport({reply, delivery='vi', requiredLiterals=[], closure?, releases?}) -> {ok, findings:[{code, detail}]}
 const SECTIONS_VI = ['Đã làm', 'Đã kiểm chứng', 'Cần làm thêm'];
 const RELEASE_CLAIM = /(?:đã|vừa)\s+(?:publish|phát hành|xuất bản|đẩy)[^\n]{0,40}\bnpm\b|\bnpm\b[^\n]{0,40}(?:đã|vừa)\s+(?:publish|phát hành|lên)|\bpublished\b[^\n]{0,30}\bnpm\b|@ngockhoale\/ukit@\d+\.\d+\.\d+/iu;
+// A routine command (test, build, install, lint, ukit, reading git) is the agent's own step. Reported as `routine-handed-back`
+// when the owner is asked to run one; a login, an approval, a restart, a report of what ran and optional usage are not.
+const ROUTINE = String.raw`(?:cd \S+ *&& *)?(?:\w+=\S+ +)*(?:(?:npx|yarn|pnpm|bunx|npm exec) +)?(?:(?:npm|yarn|pnpm|bun)(?: run)? +(?:tests?|build|install|i|ci|lint|check|typecheck|format|verify)(?![\w-])|node +--test(?![\w-])|(?:pytest|vitest|jest|tsc|eslint)(?![\w-])|(?:cargo|go|make) +(?:tests?|build|check|lint|vet|install)(?![\w-])|ukit +(?:install|update|doctor|status|diff|memory|mission)(?![\w-])|git +(?:status|diff|log|show|fetch|branch)(?![\w-]))`;
+const HAND_BACK = [
+  String.raw`(?:please|kindly)\s+(?:re-?)?run|(?:could|can|would|will) you\s+(?:please\s+)?(?:re-?)?run|you(?:'ll)?\s+(?:(?:still|just|also|now)\s+)?(?:need to|have to|should|must)\s+(?:re-?)?run`,
+  String.raw`(?:vui lòng|hãy|nhờ|phiền|(?:bạn|anh|chị|em)\s+(?:(?:chỉ|vẫn|còn)\s+)?(?:cần|phải|hãy|giúp|thử))(?:\s+(?:bạn|anh|chị|giúp|cần|phải|thử|mở terminal(?: và| rồi)?))*\s+(?:chạy|gõ)|(?:chạy|gõ)\s+(?:giúp|hộ|giùm)`,
+  String.raw`(?:WAITING ON YOU:?|cần làm thêm:?|remaining:?)[\s*#:-]*(?:(?:re-?)?run|chạy|gõ)`,
+].map((ask) => new RegExp(String.raw`(?<![\p{L}])(?:${ask})(?![\p{L}])(?<gap>[^.!?;\n\x60]{0,40}?:?\s*(?:\x60{3}\w*\n\s*|\x60)?)(?<cmd>${ROUTINE})(?<after>[^.!?;\n]{0,80})`, 'giu'));
+const RUN_THEN_SEND = new RegExp(String.raw`(?<![\p{L}])(?:run|chạy)\s+\x60?(?<cmd>${ROUTINE})(?<after>[^.!?;\n]{0,40}(?:and|then|rồi|và)\s+(?:send|paste|share|tell|gửi|dán|báo)[^.!?;\n]{0,40})`, 'giu');
+const NOT_ASKED = /(?<![\p{L}])(?:đã|vừa|không cần|đừng|không phải|no need|not|never|don['’]t|nếu (?:bạn |anh |chị )?(?:muốn|cần|thích)|khi (?:nào )?(?:bạn |anh |chị )?(?:muốn|cần)|if you (?:want|like|wish|prefer|ever)|whenever|optional(?:ly)?|tuỳ chọn|cách dùng|usage|I|we)(?![\p{L}])[^.!?;,\n]*$/iu;
+const ELSEWHERE = /(?<![\p{L}])(?:if you (?:want|like|wish|prefer)|nếu (?:bạn |anh |chị )?(?:muốn|cần)|on (?:your|the) (?:other|production|server|phone|laptop|windows)|in production|máy khác|máy chủ|server)(?![\p{L}])/iu;
+function routineHandedBack(text) {
+  const found = new Set();
+  for (const re of [...HAND_BACK, RUN_THEN_SEND]) for (const m of text.matchAll(re)) {
+    const line = text.slice(text.lastIndexOf('\n', m.index) + 1, m.index);
+    if (NOT_ASKED.test(line) || /(?:if you want|nếu (?:bạn |anh |chị )?(?:muốn|cần)|if you'd like)[^.!?;\n]*$/iu.test(line) || ELSEWHERE.test(`${m.groups.gap ?? ''} ${m.groups.after}`)) continue;
+    found.add(m.groups.cmd.replace(/\s+/g, ' ').trim());
+  }
+  return [...found];
+}
 const NEG_CLAIM = /(?:chưa|không|not|never)\s+(?:được\s+)?(?:publish|phát hành|xuất bản|đẩy|published)/iu;
 export function checkOwnerReport({ reply, delivery = 'vi', requiredLiterals = [], closure = null, releases = null } = {}) {
   const text = String(reply ?? '').normalize('NFC');
@@ -415,6 +435,7 @@ export function checkOwnerReport({ reply, delivery = 'vi', requiredLiterals = []
     if (/còn dở/i.test(text)) findings.push({ code: 'forbidden-label', detail: 'Còn dở' });
   }
   for (const lit of requiredLiterals.map(String).filter(Boolean)) if (!text.includes(lit)) findings.push({ code: 'literal-altered', detail: lit });
+  for (const cmd of routineHandedBack(text)) findings.push({ code: 'routine-handed-back', detail: `run it yourself and report the result: ${cmd}` });
   if (RELEASE_CLAIM.test(text) && !NEG_CLAIM.test(text) && Array.isArray(releases) && !releases.some((r) => r?.verifiedRef)) {
     findings.push({ code: 'unobserved-release-claim', detail: 'report claims an npm release but no post-publish verified release is recorded' });
   }
@@ -438,7 +459,7 @@ export function checkOwnerReport({ reply, delivery = 'vi', requiredLiterals = []
   return { ok: findings.length === 0, findings };
 }
 
-const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. An ask only to run, check, explain or report something changes no file: put what you find in the report. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.';
+const FINAL = 'Final report to owner: Vietnamese, sections Đã làm / Đã kiểm chứng / Cần làm thêm (never use the label "Còn dở"); Cần làm thêm holds only owner-only inputs, product decisions or irreversible steps — anything you could do safely yourself, do before replying. An ask only to run, check, explain or report something changes no file: put what you find in the report. Never hand back a step you can run, read or check yourself (asking the owner to run a command or send you its output), and never stop after one sub-step while the ask still has safe steps left. If what was asked already works, run it, show how to use it and change no code. A decision only the owner can make: ask one plain question - what each choice leads to, your recommendation and why - with no word to type back and no internal id (R-1, AC-2). A detail the prompt leaves out but the code, docs or conventions imply: pick the sensible default, state it in one line and finish the task.';
 
 // G22 short-prompt lane: a short one-task Vietnamese prompt (the laptop flow: many short consecutive prompts) is read
 // directly — the normalize round-trip only pays off for long masters whose tail requirements must survive compaction.

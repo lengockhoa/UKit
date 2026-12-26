@@ -80,6 +80,7 @@ if (!query && !symbolQuery) {
   if (existingResults.length === 0) {
     console.log('[ukit:index:query] no matches');
     printContentLaneNotice(contentLaneTruncated);
+    await printSnapshot(indexGeneratedAtMs);
     await printTextMatches(query);
   } else {
     console.log(`[ukit:index:query] top ${existingResults.length} matches for: ${query}`);
@@ -96,6 +97,7 @@ if (!query && !symbolQuery) {
       }
     }
     printContentLaneNotice(contentLaneTruncated);
+    await printSnapshot(indexGeneratedAtMs);
     // Ranked by words: also say where the exact text is, unless the query is a path or a known symbol.
     if (!existingResults.some((r) => r.reasons?.some((x) => x.startsWith('symbol_exact'))) && !(await fileExists(path.join(rootDir, query)))) await printTextMatches(query, 3, true);
   }
@@ -117,9 +119,39 @@ function printContentLaneNotice(truncated) {
   }
 }
 
+// Name the index generation the rows came from (its source digest and build time), so an answer kept from another worktree
+// or an earlier build can be told apart. meta.json is written last: when it is still the generation asked for and no artifact
+// is newer than it, every row was read from that generation. The text-search rows printed after this are live source.
+async function printSnapshot(generatedAtMs) {
+  try {
+    const dir = indexCore.getIndexDir(rootDir);
+    const { generatedAt, sourceFingerprint } = JSON.parse(await fs.readFile(path.join(dir, indexCore.INDEX_ARTIFACTS.meta), 'utf8'));
+    const builtAt = await Promise.all(Object.values(indexCore.INDEX_ARTIFACTS).map((name) => readGeneratedAt(path.join(dir, name))));
+    const replaced = Date.parse(generatedAt) !== generatedAtMs || builtAt.some((at) => at > generatedAt);
+    console.log(replaced
+      ? 'snapshot: unknown (the index was rebuilt while this answer was read; ask again)'
+      : `snapshot: ${sourceFingerprint.digest.slice(0, 12)} (index built ${generatedAt})`);
+  } catch {
+    // no readable meta.json: there is no snapshot to name
+    console.log('snapshot: unknown (index metadata is not readable)');
+  }
+}
+
+// Every artifact starts with its schema version and build time; the head is enough.
+async function readGeneratedAt(file) {
+  const handle = await fs.open(file).catch(() => null);
+  if (!handle) return '';
+  try {
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(256), 0, 256, 0);
+    return /"generatedAt":\s*"([^"]+)"/.exec(buffer.toString('utf8', 0, bytesRead))?.[1] ?? '';
+  } finally {
+    await handle.close();
+  }
+}
+
 async function runSymbolMode(symbolQuery) {
   try {
-    await ensureFreshIndex({ rootDir, logPrefix: 'index:query' });
+    const indexGeneratedAtMs = await ensureFreshIndex({ rootDir, logPrefix: 'index:query' });
     const effectiveLimit = Number.isNaN(limit) ? 8 : limit;
     const resolveSymbolCandidates = typeof indexCore.querySymbolCandidates === 'function'
       ? indexCore.querySymbolCandidates
@@ -129,6 +161,7 @@ async function runSymbolMode(symbolQuery) {
     }
     const candidates = await resolveSymbolCandidates({ rootDir, query: symbolQuery, limit: effectiveLimit });
     printSymbolCandidates(candidates, 'index');
+    await printSnapshot(indexGeneratedAtMs);
     if (!candidates?.length) await printTextMatches(symbolQuery);
   } catch (error) {
     const fallbackRows = await runFallbackSearch(symbolQuery);

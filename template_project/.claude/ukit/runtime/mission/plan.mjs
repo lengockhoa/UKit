@@ -13,7 +13,7 @@ import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { appendEvent, readEventsOfKinds, readEventsTail, readKeyedEvents, readActive, readScopeRef, missionDir, writeJsonAtomicFile } from './store.mjs';
 import { listPrompts, readPromptText } from './journal.mjs';
 import { bannedEffect, buttonAnswers, commandEffects, EFFECTS, standingEffectBans } from './effect-ban.mjs';
-import { classifyKind, continuesEarlierWork } from './classify.mjs';
+import { carriesOrder, classifyKind, continuesEarlierWork } from './classify.mjs';
 import { controllerStatus, guardController } from './controller.mjs';
 import { redactText } from './redact.mjs';
 import { ROLES, selectRoleFlow, sanitizeRoleFlow, renderRoleFlow } from './roleflow.mjs';
@@ -203,6 +203,9 @@ export async function intendMutation({ projectRoot, missionId, id, action, targe
   const prev = st?.mutations.find((m) => m.id === id);
   if (prev?.status === 'success') return { ok: false, reason: 'already-done' };
   if (prev?.status === 'unknown') return { ok: false, reason: 'unreconciled-intent' };
+  // A registry takes a version once: another id does not make the same publish a new effect.
+  const same = /\d\.\d/.test(target) && effectOf(action) === 'publish' && st?.mutations.find((m) => m.id !== id && m.target === clean(target, 200) && effectOf(m.action) === 'publish' && ['success', 'unknown'].includes(m.status));
+  if (same) return { ok: false, reason: same.status === 'success' ? 'already-done' : 'unreconciled-intent', detail: same.id };
   { const scope = effectAuthority(st, action, target); if (!scope.ok) return scope; }
   { const said = bannedEffect(ownerEffectBans(projectRoot, missionId), [effectOf(action)]); if (said) return { ok: false, reason: 'owner-prohibited', effect: said.effect, detail: `${said.promptId}: "${said.text}"` }; }
   // V5-10: the intent is keyed on id+attempt, so racing intents for the same effect collapse in the store's locked dedupe
@@ -351,7 +354,8 @@ export function standingOwnerStop(prompts) {
   }
   return null;
 }
-// Prompt text that does NOT lift a standing STOP (question / status query / pure prohibition).
+// Prompt text that does NOT lift a standing STOP (question / status query / pure prohibition). An order that also names a
+// ban ("Fix src/a.js. Do not publish.") lifts it; the ban itself stays in force through the effect bans.
 // V5-09: a bare acknowledgement / short confirmation ("ok", "ừ", "được", "yes", "👍") has no resume verb, so it keeps the STOP.
 const ACK_WORDS = new Set(['ok', 'okay', 'oke', 'okie', 'oki', 'k', 'kê', 'ô', 'ừ', 'ừm', 'ừa', 'uh', 'um', 'ờ', 'được', 'đc', 'đúng', 'vâng', 'dạ', 'rồi', 'vậy', 'nhé', 'nha', 'nhỉ', 'yes', 'yeah', 'yep', 'yup', 'sure', 'fine', 'right', 'thanks', 'thank', 'you', 'thx', 'cảm', 'ơn', 'got', 'it', 'understood', 'hiểu', 'biết', 'good', 'great', 'cool', 'nice', 'alright', 'agreed']);
 export function isBareAcknowledgement(text) {
@@ -361,7 +365,7 @@ export function isBareAcknowledgement(text) {
 export function keepsOwnerStop(text) {
   if (isBareAcknowledgement(text)) return true;
   const k = classifyKind(text);
-  return k === 'question' || k === 'prohibition';
+  return k === 'question' || (k === 'prohibition' && !carriesOrder(text));
 }
 const sessionOf = (p) => String(p?.sessionKey ?? '').replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 80);
 // Sessions share the project's mission. New work ordered in another session is that session's own: it does not wake the
@@ -799,13 +803,19 @@ export function effectAuthority(st, action, target = '') {
   return { ok: true, effect };
 }
 
+/** A successful publish receipt for this version, unless a publish of the same version to another target is under way. */
+function receiptPublished(st, version) {
+  const pub = (st.mutations || []).filter((m) => effectOf(m.action) === 'publish' && (m.action + " " + m.target).split(/[\s@]+/).some((w) => w.replace(/^v(?=\d)/, '') === version));
+  return pub.some((m) => m.status === 'success') && !pub.some((m) => m.status === 'unknown');
+}
+
 export function publishDecision(st, { version, registryVersion, requiredEvidence, channel = 'latest' } = {}) {
   if (!st || !version) return { decision: 'not-eligible', missing: ['plan'] };
   const rel = st.releases.find((r) => r.version === version);
   // Never republish. "Served by the registry" is not "the served artifact is the qualified candidate": that needs a
   // post-publish verification ref on the release record.
   if (rel?.verifiedRef) return { decision: 'already-published', missing: [] };
-  if (rel || registryVersion === version) return { decision: 'published-unverified', missing: ['post-publish-verify'] };
+  if (rel || registryVersion === version || receiptPublished(st, version)) return { decision: 'published-unverified', missing: ['post-publish-verify'] };
   if (st.ownerStop) return { decision: 'stopped', missing: [] };
   requiredEvidence = requiredEvidence || st.releaseGates || DEFAULT_RELEASE_GATES;
   const cur = st.candidate?.id || '';

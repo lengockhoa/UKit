@@ -19,6 +19,7 @@ import {
   userMemoryStats,
 } from '../../core/memory/userMemory.js';
 import { runMigration } from '../../core/memory/migrate.js';
+import { resolveProjectIdentity } from '../../core/memory/projectIdentity.js';
 import { createBackup, restoreBackup, diagnoseStore } from '../../core/memory/storeBackup.js';
 import { mutateMemory } from '../../core/memory/mutateMemory.js';
 import { redactWritePayload } from '../../core/memory/writeGuard.js';
@@ -525,6 +526,18 @@ const LEARNED_START = '<!-- ukit-learned:start -->';
 const LEARNED_END = '<!-- ukit-learned:end -->';
 const MEM_REF_RE = /<!--\s*mem:(mem_[0-9a-f]{12})\s*-->/g;
 
+/** Why a candidate needs a closer look before it is approved; empty for an ordinary one. */
+const reviewNote = ({ reviewReason }) => (!reviewReason ? '' : reviewReason === 'contradiction'
+  ? ' (says the opposite of an active rule: if you approve it, remove the old one with `ukit memory forget <id>`, ids: `ukit memory list`)'
+  : ' (the same text is already stored for another scope or project name)');
+
+// A project whose name another project already has gets no memory back (policy: never serve one project's rules to
+// another), so saying only "Approved" would promise a recall that cannot happen.
+async function warnSharedName(projectRoot, homeDir) {
+  const identity = await resolveProjectIdentity(projectRoot, { homeDir, mint: false }).catch(() => null);
+  if (identity?.ambiguous) console.log('[UKit] WARNING: another project on this machine has the same folder or package name, so this rule will NOT be recalled here. Give this project its own folder name and package.json name, run `ukit install`, then propose and approve the rule again.');
+}
+
 // Approved promotable records: active project_rule/procedure belonging to the
 // project, not bulk-migrated v1 leftovers (created_by 'migration'), and not
 // still-pending candidates (meta.legacyStatus 'pending').
@@ -818,7 +831,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       }
 
       for (const candidate of pending) {
-        console.log(`${candidate.id} [${candidate.projectId}] — ${candidate.text}`);
+        console.log(`${candidate.id} [${candidate.projectId}] — ${candidate.text}${reviewNote(candidate)}`);
       }
       return;
     }
@@ -869,7 +882,8 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       detectedFrom: 'cli',
     }, { homeDir });
 
-    console.log(`[UKit] Proposed ${candidate.id} (${candidate.status}) for project ${projectId}.`);
+    console.log(`[UKit] Proposed ${candidate.id} (${candidate.status}) for project ${projectId}.${reviewNote(candidate)}`);
+    await warnSharedName(projectRoot, homeDir);
     console.log('[UKit] Review with `ukit memory list --pending`, then `ukit memory approve <id>`.');
     return;
   }
@@ -969,6 +983,7 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     );
 
     console.log(`[UKit] ${resolved.status === 'approved' ? 'Approved' : 'Rejected'} ${candidateId}.`);
+    if (resolved.status === 'approved') await warnSharedName(projectRoot, homeDir);
     return;
   }
 

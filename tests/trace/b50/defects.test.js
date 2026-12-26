@@ -1,0 +1,108 @@
+// Defects found on installed copies: an order that also names a ban must lift a STOP, `run --changed` must show a test that
+// passed only on retry, and the owner report check must notice a routine command handed back to the owner.
+import { afterAll, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { makeProject } from '../../helpers/uveFixture.mjs';
+import { cleanRoots, setup } from '../../mission/_wp3-helpers.js';
+
+const RT = path.resolve(process.env.UKIT_DEFECTS_RUNTIME ?? 'template_project/.claude/ukit'); // the old runtime can be put here to see each case fail
+const { runHook } = await import('../../../template_project/.claude/hooks/mission-capture.mjs');
+const { listPrompts } = await import(path.join(RT, 'runtime/mission/journal.mjs'));
+const { intendMutation, keepsOwnerStop, setPlan, standingOwnerStop } = await import(path.join(RT, 'runtime/mission/plan.mjs'));
+const { checkOwnerReport } = await import(path.join(RT, 'runtime/mission/language.mjs'));
+
+const undo = [];
+afterAll(async () => { while (undo.length) undo.pop()(); await cleanRoots(); });
+
+describe('owner STOP and a new order that carries a ban', () => {
+  const say = (c, prompt) => runHook({ projectRoot: c.projectRoot, deadlineMs: 6000, env: {}, payload: { session_id: c.sessionKey, hook_event_name: 'UserPromptSubmit', prompt } });
+  const stands = (c) => Boolean(standingOwnerStop(listPrompts(c.projectRoot, c.missionId)));
+
+  it.each([
+    ['Fix the split bug in src/cli.js. Do not publish to npm.', 'Do not publish.'],
+    ['Sửa lỗi tách chuỗi trong src/cli.js. Đừng publish lên npm.', 'Đừng sửa gì nữa.'],
+  ])('%s lifts the STOP and the publish stays banned', async (order, pureBan) => {
+    const c = await setup();
+    await say(c, 'implement the export feature in src/export.js');
+    await setPlan({ projectRoot: c.projectRoot, missionId: c.missionId, goal: 'g', milestones: [{ id: 'M1', title: 'm' }] });
+    await say(c, 'stop');
+    await say(c, pureBan);
+    expect(stands(c)).toBe(true);
+    await say(c, order);
+    expect(stands(c)).toBe(false);
+    const m = await intendMutation({ projectRoot: c.projectRoot, missionId: c.missionId, id: 'pub', action: 'npm publish', target: 'x@1.0.0' });
+    expect(m).toMatchObject({ ok: false, reason: 'owner-prohibited', effect: 'publish' });
+  });
+
+  it('an order lifts wherever the ban stands beside it', () => {
+    const lifts = ['Do not publish to npm. Fix the split bug in src/cli.js.', 'Đừng publish. Giờ sửa lỗi trong src/cli.js đi.', 'Fix src/a.js but do not push', 'Sửa lỗi ở src/cli.js nhưng đừng publish',
+      'Do not publish, but fix src/a.js', 'Đừng publish, chỉ sửa src/a.js', 'Continue. Do not publish.', 'Tiếp tục đi, đừng publish', '1. Fix src/a.js\n2. Do not publish', 'Can you fix src/a.js? Do not publish.'];
+    expect(lifts.filter(keepsOwnerStop)).toEqual([]);
+  });
+
+  it('a repair behind a ban on shipping is an order, unless the list of bans goes on', () => {
+    const lifts = ['Do not publish, fix the split bug', 'Do not push yet, fix src/a.js and test it.', 'Đừng publish, sửa lỗi ở src/a.js', 'Không push nhé, sửa file a.js'];
+    expect(lifts.filter(keepsOwnerStop)).toEqual([]);
+    const keeps = ['Do not publish, fix or change anything', 'Do not edit, fix the docs', 'Do not publish, fix nothing', 'Đừng publish, sửa hoặc xóa file nào', 'Do not push, publish the package'];
+    expect(keeps.filter((t) => !keepsOwnerStop(t))).toEqual([]);
+  });
+
+  it('a ban, a wait, a report or a question keeps the STOP even when it names a work verb', () => {
+    const keeps = ['Do not publish.', 'Đừng sửa gì nữa.', 'Do not edit src/a.js, b.js and c.js.', 'Do not add, remove or change files', 'Do not commit, push and publish.', 'Đừng thêm, xóa hay sửa file nào.',
+      "Don't publish yet, wait for me.", 'Do not continue. I need to think.', 'Never publish without tests and approval', 'Build is broken. Do not publish.', 'Fix can wait. Do not push.', 'Đợi anh. Đừng publish.', 'Đổi ý rồi. Đừng publish.',
+      'Fix it later. Do not touch it now.', 'When tests pass, fix the docs. Do not publish.', 'Tiếp tục dừng. Đừng sửa.', 'Làm ơn đừng publish', 'Do not change src/cli.js: fix nothing.', 'Do not publish. I will fix it myself.',
+      'Should we fix it? Do not publish.', 'Is it done? Do not publish.', 'What is the status?', 'Xong chưa?', 'ok'];
+    expect(keeps.filter((t) => !keepsOwnerStop(t))).toEqual([]);
+  });
+});
+
+describe('run --changed and a test that passes only on retry', () => {
+  const project = (need) => {
+    const p = makeProject({ 'package.json': '{"name":"fx","type":"module"}\n', 'vitest.config.js': 'export default { test: { retry: 2 } };\n', '.gitignore': 'node_modules\n.cache\n.ukit\n', 'src/v.js': 'export const v = 1;\n',
+      'tests/shaky.test.js': `import { it, expect } from 'vitest';\nimport { v } from '../src/v.js';\nlet tries = 0;\nit('f', () => { tries += v; expect(tries).toBeGreaterThan(${need}); });\n` });
+    undo.push(p.cleanup);
+    fs.symlinkSync(path.resolve('node_modules'), path.join(p.root, 'node_modules'), 'dir');
+    for (const a of [['init', '-q'], ['add', '-A'], ['-c', 'user.email=a@b.c', '-c', 'user.name=x', 'commit', '-qm', 'base']]) expect(spawnSync('git', a, { cwd: p.root }).status).toBe(0);
+    const node = (args) => spawnSync(process.execPath, args, { cwd: p.root, encoding: 'utf8', timeout: 120000, maxBuffer: 64 << 20 }).stdout;
+    node([path.join(RT, 'index/refresh-index.mjs'), '--root', p.root]);
+    return (...args) => node([path.join(RT, 'index/test-batches.mjs'), 'run', ...args, '--framework', 'vitest', '--root', p.root]);
+  };
+  const lines = (out) => out.split('\n').filter((l) => /flaky/i.test(l) && /attempts|FLAKY/.test(l));
+
+  it('it is reported exactly as the plain run reports it, in the JSON and in print', () => {
+    const run = project(1);
+    const strip = (r) => r.flaky?.map(({ batch, ...x }) => x);
+    const plain = strip(JSON.parse(run('--json')));
+    expect(plain).toEqual([expect.objectContaining({ file: 'tests/shaky.test.js', attempts: 2, initial: 'failed' })]);
+    expect(strip(JSON.parse(run('--changed', '--json')))).toEqual(plain);
+    const printed = lines(run());
+    expect(printed).toHaveLength(2);
+    expect(lines(run('--changed'))).toEqual(printed);
+  });
+
+  it('a test that passes at once is not called flaky', () => {
+    const run = project(0);
+    expect(JSON.parse(run('--changed', '--json'))).toMatchObject({ verdict: 'PASS', flaky: [] });
+    expect(lines(run('--changed'))).toEqual([]);
+  });
+});
+
+describe('owner report: a routine command handed back', () => {
+  const handed = (reply) => checkOwnerReport({ reply, delivery: 'en' }).findings.filter((f) => f.code === 'routine-handed-back').map((f) => f.detail.split(': ').pop());
+
+  it('names the command the owner was asked to run', () => {
+    expect(handed('The parser is fixed, please run `yarn test`.')).toEqual(['yarn test']);
+    expect(handed('Đã sửa xong, bạn chạy giúp `ukit install` nhé.')).toEqual(['ukit install']);
+    expect(handed('Vui lòng chạy:\n```sh\nyarn build\n```')).toEqual(['yarn build']);
+    const others = ['You need to run npm install first.', 'Run `git log -3` and paste the result here.', 'Cần làm thêm\n- Chạy `yarn lint`', 'WAITING ON YOU: run `npm ci`', 'Bạn cần chạy `npx vitest run` để kiểm tra.', 'Please run `cd app && npm run build`.'];
+    expect(others.filter((t) => !handed(t).length)).toEqual([]);
+  });
+
+  it('leaves owner-only steps, reports of what ran, refusals and optional usage alone', () => {
+    const fine = ['I ran `yarn test`: 12 passed.', 'Đã chạy `yarn test`: 12 đạt.', 'WAITING ON YOU: run `npm login`', 'WAITING ON YOU: đăng nhập bằng `gh auth login`', 'Please approve the pull request.', 'Bạn cần khởi động lại ứng dụng.',
+      'You do not need to run `yarn test`.', 'Bạn không cần chạy lại `yarn test`.', 'Nếu muốn, bạn hãy chạy `yarn test`.', 'Cách dùng: `ukit status`', 'Please run `ukit install` on your other laptop.', 'The hook will run `yarn lint` on commit.', 'Vui lòng duyệt PR, em đã chạy `yarn test`.'];
+    expect(fine.filter((t) => handed(t).length)).toEqual([]);
+  });
+});

@@ -161,20 +161,20 @@ it(rowTitle('V5-13:290', SENTENCES['V5-13:290'], 'driven: real npm pack of the c
   assert.ok(tgzBytes > 100000, `the tarball must be the real package (${tgzBytes} bytes)`);
   assert.ok(tgz.includes(PKG_VERSION), `the tarball must be the candidate version: ${tgz}`);
 
-  // extraction + packed-CLI run: behavior only observable through the packaged artifact.
+  // extraction + packed-CLI run: behavior only observable through the packaged artifact. npm itself unpacks it, as for a user,
+  // together with the one runtime dependency packed from this checkout: nothing is asked of the registry, whose slowness or
+  // absence would fail this case (installing inside the extracted package also looked up every dev dependency there).
   const extractDir = path.join(work, 'extracted');
   fs.mkdirSync(extractDir, { recursive: true });
-  const tar = spawnTar(tgzPath, extractDir);
-  assert.equal(tar.status, 0, `tar -xzf must succeed: ${(tar.stderr || '').slice(-200)}`);
-  const pkgDir = path.join(extractDir, 'package');
+  fs.writeFileSync(path.join(extractDir, 'package.json'), JSON.stringify({ name: 'b44-packed-host', private: true }));
+  const dep = spawnPack(extractDir, fs.realpathSync(path.join(ROOT, 'node_modules', 'yaml')));
+  assert.equal(dep.status, 0, `npm pack of the runtime dependency must succeed: ${(dep.stderr || dep.stdout).slice(-300)}`);
+  const ni = spawnNpmInstall(extractDir, [tgzPath, path.join(extractDir, fs.readdirSync(extractDir).find((f) => f.endsWith('.tgz')))]);
+  assert.equal(ni.status, 0, `npm install of the packed tarball must succeed: ${(ni.stderr || ni.stdout).slice(-300)}`);
+  const pkgDir = path.join(extractDir, 'node_modules', '@ngockhoale', 'ukit');
   assert.ok(fs.existsSync(path.join(pkgDir, 'bin', 'ukit')), 'the extracted package must ship the real bin/ukit entry point');
   assert.ok(fs.existsSync(path.join(pkgDir, 'package.json')), 'the extracted package must ship its manifest');
-  // the packed package ships its dependency manifest, not a dependency tree: a real offline
-  // `npm install --omit=dev` materializes the runtime deps the packed CLI imports (packaging
-  // behavior a source-level test never sees — the worktree runs against the worktree node_modules).
-  const ni = spawnNpmInstall(pkgDir);
-  assert.equal(ni.status, 0, `npm install in the extracted package must succeed: ${(ni.stderr || ni.stdout).slice(-300)}`);
-  assert.ok(fs.existsSync(path.join(pkgDir, 'node_modules')), 'the runtime dependency tree must be materialized in the packed copy');
+  assert.ok(fs.existsSync(path.join(extractDir, 'node_modules', 'yaml', 'package.json')), 'the runtime dependency tree must be materialized beside the packed copy');
   const ver = spawnPackedCli(pkgDir, ['--version']);
   assert.equal(ver.status, 0, `the packed CLI must run: ${(ver.stderr || '').slice(-200)}`);
   assert.equal(ver.stdout.trim(), `ukit ${PKG_VERSION}`, `the packed CLI must report the candidate version, got: ${ver.stdout.trim()}`);
@@ -643,14 +643,11 @@ it(rowTitle('V5-02:239', SENTENCES['V5-02:239'], 'driven: real earlier data (mig
 });
 
 // --- child-process helpers local to this file ------------------------------------------------
-function spawnPack(dest) {
-  return spawnSync('npm', ['pack', '--pack-destination', dest, '--silent'], { cwd: ROOT, encoding: 'utf8', timeout: 240000 });
+function spawnPack(dest, from = ROOT) {
+  return spawnSync('npm', ['pack', '--ignore-scripts', '--pack-destination', dest, '--silent'], { cwd: from, encoding: 'utf8', timeout: 240000 });
 }
-function spawnTar(tgzPath, extractDir) {
-  return spawnSync('tar', ['-xzf', tgzPath, '-C', extractDir], { encoding: 'utf8', timeout: 120000 });
-}
-function spawnNpmInstall(pkgDir) {
-  return spawnSync('npm', ['install', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: pkgDir, encoding: 'utf8', timeout: 420000 });
+function spawnNpmInstall(cwd, tarballs) {
+  return spawnSync('npm', ['install', '--offline', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error', ...tarballs], { cwd, encoding: 'utf8', timeout: 240000 });
 }
 function spawnPackedCli(pkgDir, args, { cwd, home } = {}) {
   return spawnSync(process.execPath, [path.join(pkgDir, 'bin', 'ukit'), ...args], {

@@ -3174,7 +3174,7 @@ export const MISSION_GATE_MAX_BLOCKS = 20;
 export const MISSION_GATE_MAX_SAME = 2;
 const MISSION_DRIFT_ACTIONABLE = new Set(['req-without-task', 'stale-ac', 'stale-done-unverified', 'write-to-verified-paths']);
 
-async function newestPassingVerification(projectRoot) {
+async function newestPassingVerification(projectRoot, sid = null) {
   try {
     const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'exec-ledger');
     const names = (await fs.readdir(dir)).filter((f) => f.endsWith('.json') && f !== 'gate-crash-counter.json');
@@ -3183,14 +3183,17 @@ async function newestPassingVerification(projectRoot) {
       try { const st = await fs.stat(path.join(dir, n)); if (st.mtimeMs > ms) { ms = st.mtimeMs; newest = n; } } catch { /* vanished */ }
     }
     if (!newest) return null;
-    const receipts = JSON.parse(await fs.readFile(path.join(dir, newest), 'utf8'))?.receipts;
+    const receipts = JSON.parse(await fs.readFile(path.join(dir, newest), 'utf8'))?.receipts; let written = false;
     if (!Array.isArray(receipts)) return null;
     for (let i = receipts.length - 1; i >= 0; i -= 1) {
       const r = receipts[i];
+      if (r?.kind === 'write' && r.success === true) written = true;
       if (!r || r.kind !== 'verification') continue;
       if (r.success === true && r.verdict?.kind !== 'failed' && r.verdict?.kind !== 'unproven') {
         const ts = Date.parse(r.verdict?.ts || r.ts || '') || 0;
-        return { ts, ref: `receipt:${crypto.createHash('sha1').update(`${r.command || ''}|${ts}`).digest('hex').slice(0, 12)}` };
+        // `closing`: a test of this session after its last write, i.e. the check the completion gate has just accepted.
+        const closing = !written && newest === `${sid}.json` && /^(?:test|live)-verified$/.test(r.verdict?.kind || '');
+        return { ts, closing, ref: `receipt:${crypto.createHash('sha1').update(`${r.command || ''}|${ts}`).digest('hex').slice(0, 12)}` };
       }
       return null; // newest verification failed/unproven: no evidence
     }
@@ -3294,10 +3297,11 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
     // question or only asks for a report) asked for an answer, not a change: advise, never block or count against the loop-breaker.
     const readOnlyRelease = typeof merged.gateRelease === 'string' && /no-mutation|planning-only/.test(merged.gateRelease);
     let questionTurn = false;
-    let foreign = new Set();
+    let foreign = new Set(); let oneOrder = () => false;
     try {
       const prompts = (await import('./mission/journal.mjs')).listPrompts(projectRoot, mid, { origin: 'user' });
       const cm = await import('./mission/classify.mjs');
+      oneOrder = cm.restsOnOneOrder;
       const scope = cm.otherSessionReqs({ prompts, reqs: g.state.reqs, sid });
       foreign = scope.foreign;
       const lastUser = (scope.ownPrompts.length ? scope.ownPrompts : prompts).slice(-1)[0];
@@ -3320,13 +3324,18 @@ export async function evaluateMissionGate({ merged, projectRoot, payload = {}, o
 
 
     // Ledger evidence: a passing verification receipt newer than the task's done claim verifies its ACs.
-    const receipt = await newestPassingVerification(projectRoot);
+    const receipt = await newestPassingVerification(projectRoot, sid);
+    // One small order, changed and then tested: the agent of such a task files no progress, so its open item is not a gap. Several orders
+    // are never closed by one check.
+    const open = g.isComplete().missing.filter((id) => !foreign.has(id)).map((id) => g.state.reqs[id]);
+    const single = Boolean(receipt?.closing) && !hasPlan && open.length <= 4 && open.every((r) => (r.ts || 0) <= receipt.ts) && oneOrder(open.map((r) => r.text));
     if (receipt) {
       let head = null;
       try { head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: projectRoot, encoding: 'utf8', timeout: 700 }).stdout?.trim() || null; } catch { /* no git */ }
       let changed = false;
       for (const t of Object.values(g.state.tasks)) {
-        if (t.status !== 'done_unverified' || (t.ts || 0) > receipt.ts) continue;
+        const only = single && ['ready', 'in_progress', 'pending'].includes(t.status) && (t.reqIds || []).some((id) => open.some((r) => r.id === id));
+        if (!only && (t.status !== 'done_unverified' || (t.ts || 0) > receipt.ts)) continue;
         for (const acId of t.acIds || []) {
           const ac = g.state.acs[acId];
           if (!ac || ac.status === 'verified' || (ac.evidence || []).some((e) => e.ref === receipt.ref)) continue;

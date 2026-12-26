@@ -549,6 +549,7 @@ function hasExplicitOrder(clauses) {
   return clauses.some((clause) => IMPERATIVE_ORDER.test(clause) || MODAL_ORDER.test(clause));
 }
 const CLAUSE_ORDER_LEAD = /^(?:[-*+•>\d.)\s]*)(?:(?:please|hay|vui long|now|also|first|then)\s+)*(?:commit|push(?!\s+back\b)|publish|release(?!\s+(?:notes?|process|works?|plan|candidate|checklist)\b)|apply|(?:run|execute)\s+(?:the\s+)?(?:implementation|build|migration|deploy(?:ment)?|publish|release|script|command))\b/;
+const SET_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|hay|vui long|now|also|first|then|(?:can|could|would) you)\s+)*(?:set|turn|switch|toggle|enable|disable|bump|swap|hide|extract|repair)\s+(?!(?:is|are|was|were|of|up for)\b)\S/;
 const ADDITIVE_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|hay|vui long|now|also|first|then)\s+)*(?:add|create|build|implement|them|bo sung|tao)\s+(?=[^.;\n]{0,80}?(?:\b(?:tests?|checks?|e2e|specs?|fixtures?|files?|modules?|functions?|features?|endpoints?|handlers?|resolvers?|parsers?|helpers?|scripts?|hooks?|options?|flags?|source|code)\b|\.[cm]?[jt]sx?\b))/;
 function ordersChangeAcrossClauses(clauses) {
   return clauses.some((clause) => CLAUSE_ORDER_LEAD.test(clause));
@@ -615,11 +616,21 @@ function asksOnlyToReport(promptText, written = promptText) {
 }
 // Without its marks "những" (the plural) looks like "nhưng" (but), which would split "báo lại những gì hỏng" in two.
 const pluralWord = (text) => String(text ?? '').normalize('NFC').replace(/những/gi, 'các');
+// "Which of the two? Do not change anything yet." — a whole sentence that bans every change, with nothing it leaves open ("anything else",
+// "the code in b.js", "until the test fails") and beside it a question or a request for advice, never an order of its own.
+const OWNER_LATER = String.raw`(?:\s*,?\s*(?:yet|for now|right now|now|please|at (?:this|the) (?:point|moment|stage)|(?:before|until|till) (?:i|we)\b[^.;,\n]*|(?:voi|nhe|nha|ca|het|luc nay|bay gio)|(?:truoc khi|cho (?:den|toi) khi|den khi|khi) (?:toi|minh|anh|em|chung toi)\b[^.;,\n]*))*`;
+const BANS_EVERY_CHANGE = new RegExp(String.raw`(?:^|[.;!?\n,]|\band\b|\bbut\b|\bva\b|\bnhung\b)\s*(?:please\s+|(?:tam thoi|hien tai)\s+)?(?:(?:do not|don'?t|don’t|must not|never)\s+(?:change|modify|edit|touch|alter)\s+(?:anything|(?:any|the|my)\s+(?:files?|code|source)|files|code)(?:\s+(?:of|in)\s+(?:the|this|my)\s+(?:project|repo(?:sitory)?|code ?base))?|(?:khoan(?:\s+hay)?|dung|chua|khong|khoan da|dung co)\s+(?:sua|doi|thay doi|chinh|chinh sua|dong vao|dung vao|cham vao)\s+(?:gi|(?:bat (?:cu|ky)\s+)?(?:file|code)(?:\s+(?:nao|gi))?))${OWNER_LATER}\s*(?=[.!?;\n]|,\s*(?:but\s+)?(?:which|what|why|how|cach nao|nen)\b|$)`);
+const ASKS_FOR_ADVICE = /\?|\b(?:suggest|recommend|which (?:one|of)|what do you think|explain|compare|de xuat|goi y|khuyen|nen chon|so sanh|giai thich|phan tich)\b/;
+const ORDER_SENTENCE = new RegExp(String.raw`${POLITE}(?:implement|apply|update|modify|add|create|ship|fix|repair|refactor|remove|delete|rename|replace|change|write|build|make|install|deploy|edit|sua|them|tao|xoa|doi|cap nhat|viet|cai|trien khai)\b`);
+function bansEveryChange(plain) {
+  const ban = BANS_EVERY_CHANGE.exec(plain); if (!ban || !ASKS_FOR_ADVICE.test(plain)) return false;
+  return !`${plain.slice(0, ban.index)}\n${plain.slice(ban.index + ban[0].length)}`.split(/[;!?\n]|\.(?:\s+|$)|,?\s+(?:and then|then|roi)\s+/).some((c) => ORDER_SENTENCE.test(c.trim()));
+}
 export function declaredReadOnly(promptText, releasePolicy, written = promptText) {
   if (releasePolicy) return false;
   const plain = String(promptText ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
     .replace(/```[\s\S]*?```/g, ' ').replace(/^[ \t]*>.*$/gm, ' ');
-  if (asksForAnswerOnly(plain) || asksOnlyToReport(promptText, written)) return true;
+  if (asksForAnswerOnly(plain) || bansEveryChange(plain) || asksOnlyToReport(promptText, written)) return true;
   if (!READ_ONLY_DECLARATION.test(plain)) return false;
   const text = neutralizeNonOrders(plain);
   const clauses = text.split(/(?:(?<!\s)\s+)?(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b)\s*/)
@@ -1079,14 +1090,17 @@ function classifySemanticCore({ promptText = '', targetFile = '' } = {}) {
   const configReportQuestion = !actionable.some((clause) => ACTIONABLE_MUTATION_ORDER.test(clause))
     && actionable.some((clause) => /\b(?:configuration|config|toggle|cau hinh|tham so)\b/.test(clause)
       && CONFIG_CHANGE_REPORT_CLAUSE.test(clause));
+  // "node check.js", "set `debug` to false": a name is not the word it is made of. And "set a to 2" is an order whatever else is said.
+  const prose = promptText.includes('?') ? text : text.replace(/`[^`\n]*`|(?<![\w./-])[\w./-]*(?:\/[\w.-]+|\.[a-z]\w*)\b/g, ' _ ');
+  const setOrder = actionable.some((clause) => SET_ORDER_LEAD.test(clause));
   const statusReport = (configReportQuestion || (!mutationWord
-      && /\b(?:check|status|report|show|summari[sz]e|result|results|kiem tra|bao cao|trang thai|ket qua|da len chua)\b/.test(text)))
-    && !operation && !config;
-  const readOnly = (/\b(?:audit|inspect|review|analyze|analyse|explain|read|investigate|debug|forensic|root cause|kiem tra|phan tich|dieu tra|doc log|tim hieu)\b/.test(text.replace(/\bread[\s-]*only\b/g, ' ')) || statusReport)
+      && /\b(?:check|status|report|show|summari[sz]e|result|results|kiem tra|bao cao|trang thai|ket qua|da len chua)\b/.test(prose)))
+    && !operation && !config && !setOrder;
+  const readOnly = (/\b(?:audit|inspect|review|analyze|analyse|explain|read|investigate|debug|forensic|root cause|kiem tra|phan tich|dieu tra|doc log|tim hieu)\b/.test(prose.replace(/\bread[\s-]*only\b/g, ' ')) || statusReport)
     // An additive imperative (add/create/build/them/bo sung/tao) leading its own clause is an implementation order even
     // when a sibling clause only reviews or checks, provided its object is a code/test/check artifact (a report such as
     // "create a timeline" stays read-only); descriptive mentions never lead a clause.
-    && !sourceOrder && !codeChangeVerb && !operation && !config && !ordersChangeAcrossClauses(actionable)
+    && !sourceOrder && !codeChangeVerb && !setOrder && !operation && !config && !ordersChangeAcrossClauses(actionable)
     && !actionable.some((clause) => ADDITIVE_ORDER_LEAD.test(clause));
   const taskKind = operation ? (sourceOrder || codeChangeVerb ? 'MIXED' : 'OPERATIONAL')
     : config ? 'CONFIGURATION' : documentation ? 'DOCUMENTATION_OUTPUT' : readOnly ? 'READ_ONLY' : 'CODE_IMPLEMENTATION';

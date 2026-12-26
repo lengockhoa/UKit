@@ -170,6 +170,53 @@ export function classifyKind(text) {
   try { return kindOf(String(text ?? '')); } catch { return 'feature'; }
 }
 
+// A ban does not cancel the order beside it: "Fix src/a.js. Do not publish." is work with a limit. Read on the accented text
+// ("đợi" is not "đổi"). Only a clause that STARTS with an order counts, and after a ban a plain list goes on banning ("do not
+// add, remove or change files"): there the order needs its own sentence, a contrast ("but ...") or a lead word ("just ...").
+const ORDER_LEAD = '(?:please|now|next|then|so|ok|okay|also|and|(?:can|could|would) you|i want you to|(?:in|at) \\S+|hãy|hay|giúp|giup|giờ|gio|bây giờ|bay gio|làm ơn|lam on|em|bạn|nhờ|trong \\S+|ở \\S+)';
+const ORDER_VERB = '(?:implement|add|fix|create|make(?! sure)|build|change|update|remove|delete|write|refactor|include|replace|rename|move|run|continue|resume|finish|complete|investigate|improve|optimi[sz]e|test|review|commit|push|publish|release|deploy|merge|thay(?! vì| vi)|đổi(?! ý)|doi(?! y| anh| em| toi| minh| chut| ti| da| den)|thêm(?! nữa)|them(?! nua)|sửa|sua|xóa|xoá|xoa|tạo|tao|làm(?! ơn)|lam(?! on)|cập nhật|cap nhat|viết|viet|chạy|chay|tiếp tục|tiep tuc|kiểm tra|kiem tra|hoàn thành|hoan thanh|tối ưu|toi uu|triển khai|trien khai|chỉnh|chinh|bổ sung|bo sung)';
+const ORDER_AT_START = new RegExp(`^(?:${ORDER_LEAD}[\\s,]+)*${ORDER_VERB}(?:(?=\\s+\\S)|(?<=continue|resume|tiếp tục|tiep tuc)$)(?!\\s+(?:nothing|no|gì|gi|vậy|vay|thế|the nay|sau|with me|wait\\w*|to wait|dừng|dung|đợi|doi|chờ|cho den)(?![\\p{L}\\p{N}]))(?!\\s+(?:(?!what|whatever|all)\\S+\\s+)?(?:is|are|was|were|has|had|can|will|still|fails?|failed)\\s)`, 'u');
+const NOT_NOW = /^(?:when|if|once|after|until|unless|khi|nếu|neu|sau khi|chờ|đợi)(?![\p{L}])|(?<![\p{L}])(?:later|tomorrow|để sau|ngày mai)(?![\p{L}])/u;
+const ORDER_CLAUSE = /((?:\s*[,;:]\s+|\s+)(?:and|or|but|instead|then|và|va|hoặc|hoac|nhưng|nhung|rồi|roi|thay vào đó)\s+|\s*[,;:]\s+)/u;
+const SHIP_BAN = /^(?:please\s+)?(?:do not|don['’]?t|never|đừng|dung|không|khong|chưa|chua)\s+(?:được\s+|duoc\s+)?(?:publish|release|deploy|push|commit|merge|phát hành|phat hanh)(?:\s+(?:it|this|that|yet|now|anything|npm|vội|voi|gì|gi|nhé|nhe))*$/u;
+const WORK_ORDER = /^(?:fix|implement|sửa|sua)\s+\S/u;
+export function carriesOrder(text) {
+  const raw = String(text ?? '').normalize('NFC').toLowerCase().replace(/```[\s\S]*?```/g, ' ');
+  return raw.split(/(?<=[.!?;])\s+|\n+/).some((part) => {
+    const s = part.replace(/^\s*(?:[-*+•>#]+|\d+[.)])\s+/, '').trim();
+    if (NOT_NOW.test(s) || (s.endsWith('?') && !/^(?:please |ok,? )?(?:can|could|would) you\b/.test(s))) return false;
+    const pieces = s.replace(/[.!?;\s]+$/, '').split(ORDER_CLAUSE); // clause, joint, clause, ...
+    let banned = false; let turned = false; let shipping = false;
+    for (let i = 0; i < pieces.length; i += 2) {
+      const clause = pieces[i].trim();
+      if (/but|instead|nhưng|nhung|thay vào/u.test(pieces[i - 1] ?? '')) turned = true;
+      if (ORDER_AT_START.test(clause) && (!banned || turned)) return true;
+      if (banned && /^(?:just|only|please|hãy|chỉ)\s/u.test(clause) && ORDER_AT_START.test(clause.replace(/^(?:just|only|chỉ)\s+(?:cần\s+)?/u, ''))) return true;
+      // "Do not publish, fix the split bug": nobody bans repairing beside shipping, unless the list goes on with "or".
+      if (banned && shipping && WORK_ORDER.test(clause) && ORDER_AT_START.test(clause) && !pieces.some((p, k) => k % 2 && k > i && /\bor\b|hoặc|hoac/u.test(p))) return true;
+      if (isProhibition(clause, foldIntent(clause))) { banned = true; turned = false; shipping = SHIP_BAN.test(clause); }
+    }
+    return false;
+  });
+}
+
+// Sentences that say when, why or how ONE order is meant, not a second piece of work: a heading, the condition the work is done
+// under, the symptom behind it, how to check and report it. Anything not listed here counts as an order.
+const NOT_AN_ORDER = [
+  /^(?:the |this |viec |cong viec )?(?:work|task|job|change|viec|cong viec)?\s*(?:is|counts as|chi)?\s*(?:done|finished|complete|xong|hoan thanh)\s+(?:only )?(?:when|once|if|khi)\b/,
+  /^(?:(?:one|two|three|four|five|\d+|a few|some|mot|hai|ba|bon|vai) )(?:things?|points?|tasks?|viec|dieu|diem)\b[^.]{0,20}$/,
+  /^\S+(?: \S+){0,3} (?:shows?|proves?|covers?|the hien|cho thay) (?:it|this|that|dieu nay|dieu do)$/,
+  /^(?:the |cac |bo )?(?:`[^`]+`|[\w./-]+(?: [\w./-]+){0,4}?) (?:fails?|is failing|is red|bi loi|bi do)$/,
+  /^(?:verify|check|test) only what\b.*$/, /^(?:tell|show|let) me (?:know )?(?:exactly )?(?:what|which|how|why)\b[^,;]*$/, /^(?:cho toi biet|bao toi biet|noi ro)\b[^,;]*$/,
+];
+/** Whether everything a mission still asks for is one short order with its explanations: then one passing check of it is enough. */
+export function restsOnOneOrder(texts) {
+  const list = (texts ?? []).map((t) => foldText(String(t ?? '')).trim().replace(/^[-*]\s+|[.!\s]+$/g, ''));
+  if (!list.length || list.some((t) => !t || t.length > 300 || t.includes('\n'))) return false;
+  const orders = list.filter((t) => !NOT_AN_ORDER.some((re) => re.test(t)));
+  return orders.length <= 1 && !orders.some((t) => /^\(?\d+[).]\s|;\s|\b(?:also|as well as|additionally|dong thoi|ngoai ra|them nua)\b/.test(t));
+}
+
 const FILE_WRAPPER_LINE = /^\s*<\/?file(?:\s+name=[^>]*)?>\s*$/i;
 // V5-01 (305): a closed fenced block is inert only when it is an EXAMPLE — a code/shell language tag (```sh, ```js ...)
 // or the nearest non-empty line before it is an example LABEL ("Example:", "E.g.:", "Ví dụ:" — starts with the cue, ends

@@ -591,6 +591,10 @@ export async function runProjectHygiene(projectRoot, projectId) {
 }
 
 
+/** Quarantined by the write check (same text in another scope, or the opposite of an active rule) and not decided yet. */
+const awaitsReview = (record) => record.status === 'archived' && record.reason !== 'forgotten'
+  && record.meta?.review_status === 'pending' && record.meta?.legacyStatus === 'pending';
+
 function patternCandidateFromRecord(record) {
   const isLearningCandidate = record.provenance === 'learning-candidate';
   return {
@@ -614,6 +618,7 @@ function patternCandidateFromRecord(record) {
       evidenceRefs: record.meta?.evidenceRefs ?? [],
       conflicts: record.meta?.conflicts ?? [],
     } : {}),
+    ...(awaitsReview(record) ? { reviewReason: record.meta.review_reason } : {}),
     _recordId: record.id,
   };
 }
@@ -647,7 +652,7 @@ async function proposePatternCandidateV2(projectRoot, projectId, candidate, { ho
   };
   if (candidate?.signature) entry.signature = candidate.signature;
 
-  await v2.addRecord(projectRoot, {
+  const stored = await v2.addRecord(projectRoot, {
     type: 'derived_fact',
     scope: 'task',
     text: entry.text,
@@ -670,14 +675,14 @@ async function proposePatternCandidateV2(projectRoot, projectId, candidate, { ho
     })),
     meta: { ...entry, legacyStatus: 'pending' },
   }, { homeDir });
-  return entry;
+  return awaitsReview(stored) ? { ...entry, reviewReason: stored.meta.review_reason } : entry;
 }
 
 async function listPendingPatternCandidatesV2(projectRoot, projectId, { homeDir } = {}) {
   const v2 = await storeV2();
   return (await v2.queryRecords(projectRoot, { projectId, homeDir }))
     .filter((record) => record.type === 'derived_fact'
-      && record.status !== 'archived'
+      && (record.status !== 'archived' || awaitsReview(record))
       && (record.meta?.legacyStatus === 'pending'
         // Learning candidates (TASK-008) surface through the same pending
         // listing — no second store. C11 'proposed' maps to 'pending'.
@@ -711,8 +716,11 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
       trust_tier: 'verified',
       // A promoted rule must not inherit a mined lesson's expiry.
       valid_until: null,
+      // A person decided: a quarantined candidate takes effect like any other.
+      ...(awaitsReview(target) ? { status: 'active' } : {}),
       meta: {
         ...target.meta,
+        ...(target.meta?.review_status ? { review_status: 'resolved' } : {}),
         legacyStatus: 'approved',
         // Keep the C11 status field in sync for learning candidates.
         ...(isLearningCandidate ? { status: 'approved' } : {}),
@@ -723,6 +731,7 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
       status: 'archived',
       meta: {
         ...target.meta,
+        ...(target.meta?.review_status ? { review_status: 'resolved' } : {}),
         legacyStatus: 'rejected',
         ...(isLearningCandidate ? { status: 'rejected' } : {}),
       },

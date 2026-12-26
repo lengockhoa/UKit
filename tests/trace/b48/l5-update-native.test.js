@@ -134,7 +134,9 @@ describe.skipIf(!POSIX)('b48 l5 ordinary update retires the old native and hook 
     const a = search(app); const b = search(app, { UKIT_NATIVE: '0' });
     expect(a.out).toContain('src/notes.js');
     expect([a.ops.includes('grep'), a.ok, b.ops, oldRuns()]).toEqual([true, true, [], []]);
-    expect([a.out, b.out]).toEqual([S.search0.out, S.search0.out]);
+    // each answer names the snapshot it was read from (V5-18:344), and every build is one of its own; the answer itself is the same
+    const SNAPSHOT = /^snapshot: [\w-]{12} \(index built [\dT:.-]+Z\)\n/m; expect([a.out, b.out]).toEqual([expect.stringMatching(SNAPSHOT), expect.stringMatching(SNAPSHOT)]);
+    expect([a.out, b.out].map((t) => t.replace(SNAPSHOT, ''))).toEqual(Array(2).fill(S.search0.out.replace(SNAPSHOT, '')));
   }, 120_000);
 
   it('V5-16:350 an owner-edited retired wrapper is kept but no longer called, and with native switched off the caller still answers', () => {

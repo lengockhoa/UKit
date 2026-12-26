@@ -74,7 +74,8 @@ export const suiteFiles = (tests, fixtures = []) => ({
   ...Object.fromEntries(fixtures.map((f) => [`tests/${f}/helpers.js`, `import { mark } from '../log/mark.js';\nmark('setup:${f}');\n`])),
   ...Object.fromEntries(Object.entries(tests).map(([n, o]) => [`tests/s/${n}.test.js`, testFile(n, o)])),
 });
-export const commitAll = (root) => { spawnSync('git', ['add', '-A'], { cwd: root }); spawnSync('git', ['-c', 'user.email=f@example.invalid', '-c', 'user.name=f', 'commit', '-qm', 'c'], { cwd: root }); };
+// Without hooks: the installed post-commit hook refreshes the index in the background and could finish in the middle of a case.
+export const commitAll = (root) => { spawnSync('git', ['add', '-A'], { cwd: root }); spawnSync('git', ['-c', 'core.hooksPath=no-hooks', '-c', 'user.email=f@example.invalid', '-c', 'user.name=f', 'commit', '-qm', 'c'], { cwd: root }); };
 
 /** Run the project's INSTALLED runner; returns exit code, output, executed operations and the parsed summary. */
 export function batches(root, args, env) {

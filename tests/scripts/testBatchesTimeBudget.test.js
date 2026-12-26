@@ -15,6 +15,13 @@ describe('audit: fast-test static rules', () => {
     const bad = j('before', 'Each(async () => {\n  await run', 'InstallPipeline({});\n});\n');
     expect(codes(auditFileText('tests/a.test.js', bad))).toContain('per-test-install');
     expect(codes(auditFileText('tests/a.test.js', bad.replace('beforeEach', 'beforeAll')))).not.toContain('per-test-install');
+    // a hook that ends on its own line does not swallow the tests below it
+    expect(codes(auditFileText('tests/a.test.js', j('before', "Each(() => { reset(); });\nit('x', () => {\n  run(['install']);\n});\n")))).not.toContain('per-test-install');
+    expect(codes(auditFileText('tests/a.test.js', j("describe('d', () => {\n  before", "Each(() => {\n    run(['install']);\n  });\n});\n")))).toContain('per-test-install');
+  });
+  it('a path of the operating system is not the path of a user', () => {
+    expect(codes(auditFileText('tests/a.test.js', j("const a = 'C:\\\\", "Windows\\\\cmd.exe';")))).not.toContain('real-path');
+    expect(codes(auditFileText('tests/a.test.js', j("const a = 'C:\\\\", "Users\\\\me\\\\x';")))).toContain('real-path');
   });
   it('flags a spawn inside a loop', () => {
     const t = j('for (const p of prompts) {\n  exec', 'FileSync(HOOK, [p]);\n}\n');

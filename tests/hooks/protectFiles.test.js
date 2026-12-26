@@ -146,3 +146,17 @@ describe('protect-files.sh — truncated payload salvage (TASK-003)', () => {
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 });
+
+describe('a write is judged by the folder it stands in, not by one entered later', () => {
+  const guard = (command) => evaluateFileGuard({ tool_name: 'Bash', tool_input: { command }, cwd: PROJECT_ROOT }, { projectRoot: PROJECT_ROOT })?.ruleId ?? null;
+  it.each([
+    'echo 1 > bin/a.js; cd / && node x', "mkdir -p bin && cat > bin/t.js <<'EOF'\nx\nEOF\ncd / && ls", 'echo 1 > a.csv && cd /etc',
+    'for d in a b; do echo 1 > $d/x; done; cd /usr/share && ls', 'R=$PWD; cd / && node $R/b.js',
+  ])('allowed: %s', (c) => { expect(guard(c)).toBeNull(); });
+  it.each([
+    'cd /etc && echo 1 > hosts', 'cd /; echo 1 > etc/hosts', 'echo 1 > a; cd /; echo 1 > etc/hosts', 'echo 1 > a # it is\ncd /etc\necho 1 > hosts',
+    'for i in 1 2; do echo 1 > hosts; cd /etc; done', 'for i in 1; do cd /etc; echo 1 > hosts; done', 'for i in 1 2; do echo done; echo 1 > hosts; cd /etc; done', 'for i in 1 2; do cd etc; echo 1 > hosts; cd /; done',
+    'f(){ echo 1 > hosts; }; cd /etc; f', 'repeat 2 { echo 1 > hosts; cd /etc }', "echo 'a; cd /' > b/x; cd /tmp; cd /etc; tee hosts", 'cd /etc; cd -; echo 1 > hosts', "echo 1 > a; sh -c 'cd /etc; echo 1 > hosts'",
+    `${Array.from({ length: 70 }, (_, i) => `echo 1 > f${i}`).join('; ')}; echo 1 > /etc/hosts`,
+  ])('refused: %s', (c) => { expect(guard(c)).toBe('FG-SYSTEM-PATH'); });
+});
