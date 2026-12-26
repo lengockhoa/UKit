@@ -691,7 +691,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         const rep = missionId && closure ? await closure.closureCheck({ projectRoot, missionId, sessionKey }) : null;
         const releases = missionId && plan ? (plan.readPlan(projectRoot, missionId)?.releases || []) : [];
         const lits = String(arg('--literals') || '').split(',').map((x) => x.trim()).filter(Boolean);
-        const r = lang.checkOwnerReport({ reply: replyText, delivery: st?.binding.delivery || 'vi', requiredLiterals: lits, closure: rep, releases });
+        const { checkOwnerReply } = await import('../../core/ownerReply.js');
+        const r = checkOwnerReply(lang.checkOwnerReport, { reply: replyText, delivery: st?.binding.delivery || 'vi', requiredLiterals: lits, closure: rep, releases });
         // V5-10: without a task record there is nothing to hold the counts and open items against; say so instead of "consistent with the ledger".
         if (r.ok) { log(rep?.requirements ? '[UKit] mission reply-check: owner report consistent with delivery language, ledger and release records.' : '[UKit] mission reply-check: owner report in the delivery language; this session has no task record, so its counts and open items were NOT checked.'); return; }
         for (const f of r.findings) log(safe(`[UKit] mission reply-check: owner report ${f.code}: ${f.detail}`));

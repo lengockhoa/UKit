@@ -102,6 +102,9 @@ export function summarize(expected, parts) {
   return { verdict: failed.length ? 'FAIL' : problems.length ? 'INCOMPLETE' : 'PASS', files: ran.size, inventory: inventory.length, passed: cases, failed, skippedEverywhere: [...skipped.keys()].filter((id) => !passed.has(id)).sort(), problems };
 }
 
+/** Jobs GitHub cancelled before any step began. */
+export const unserved = (jobs) => jobs.filter((j) => j.conclusion === 'cancelled' && !(j.steps ?? []).length).map((j) => j.name);
+
 export const workflowText = (template, linux, mac) => template.replace('__PARTS__', partNames(linux, mac).join(', ')).replace('__LINUX__', linux).replace('__MAC__', mac);
 
 /** The two counts node:test prints at the end; null when they are not there. */
@@ -180,7 +183,7 @@ async function run({ linux, mac, out }) {
     for (let i = 0; i < 30 && !id; i += 1) { await wait(4000); id = JSON.parse(sh('gh', ['run', 'list', '--branch', branch, '--json', 'databaseId']))[0]?.databaseId ?? null; }
     if (!id) throw new Error('dispatched, but GitHub does not show the run');
     console.log(`GitHub run ${id} for ${head.slice(0, 9)} (${linux} Linux + ${mac} macOS parts + ${EXTRA.join(' + ')})`);
-    let last = ''; let misses = 0;
+    let last = ''; let misses = 0; let again = 0;
     for (;;) {
       await wait(20_000);
       let state;
@@ -188,7 +191,11 @@ async function run({ linux, mac, out }) {
       const line = `${state.jobs.filter((j) => j.status === 'completed').length}/${state.jobs.length} parts done`;
       if (line !== last) console.log(`${Math.round((Date.now() - started) / 1000)} s: ${line}`);
       last = line;
-      if (state.status === 'completed') break;
+      if (state.status !== 'completed') continue;
+      // GitHub gives up on a job it finds no machine for within 15 minutes; no step of it ran, so asking again hides no test result.
+      if (again >= 3 || !unserved(state.jobs).length) break;
+      again += 1; console.log(`no machine for ${unserved(state.jobs).join(', ')}: asking again (${again}/3)`);
+      try { sh('gh', ['run', 'rerun', String(id), '--failed']); } catch (e) { console.log(e.message); break; }
     }
     const got = spawnSync('gh', ['run', 'download', String(id), '-D', out], { cwd: ROOT, encoding: 'utf8' });
     if (got.status !== 0) console.log(`download: ${got.stderr.trim().slice(0, 300)}`);

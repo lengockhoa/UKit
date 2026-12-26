@@ -83,7 +83,7 @@ async function laneFromSuite(index, count, dir, suiteDir) {
   if (!seen.ok) { for (const p of seen.problems) console.error(`[core-batch] the suite run does not count: ${p}`); process.exit(1); }
   const queue = publishQueue(dir, [{ files, priority: [] }]);
   queue.forEach((_, i) => markChunkDone(dir, i));
-  console.log(`[core-batch] lane ${index}/${count}: ${files.length} core files passed in GitHub run ${seen.run} on this commit (${seen.passed} passed tests in the whole suite)`);
+  console.log(`[core-batch] lane ${index}/${count}: ${files.length} core files passed in GitHub run ${seen.run} on this commit (${seen.passed} passed tests in the whole suite, ${seen.skipped} skipped on every machine)`);
   process.exit(0);
 }
 

@@ -30,7 +30,7 @@ const check = (dir, w, list = files) => checkSuiteEvidence({ root: '/', dir, fil
 
 describe('checkSuiteEvidence', () => {
   it('accepts a complete run of this commit', () => {
-    expect(check(stored())).toEqual({ ok: true, run: 7, passed: 2, handoff: 3, problems: [] });
+    expect(check(stored())).toEqual({ ok: true, run: 7, passed: 2, skipped: 0, handoff: 3, problems: [] });
     expect(check(stored(), {}, null).ok).toBe(true); // asked about the run as a whole
   });
   it.each([

@@ -88,7 +88,9 @@ const RE = {
 // R8-5: cấm / đừng are matched on the accented text. Fully unaccented input ("dung xoa file", "cam xoa")
 // has no accent to disambiguate, so it keeps the legacy reading (prohibition), except the common "cam on" (thanks).
 const PROHIBIT_ACCENTED = /(?:^|[^\p{L}])(?:cấm|đừng)(?![\p{L}])/u;
-function isProhibition(segment, f) {
+function isProhibition(said, folded) {
+  // "Do not forget to add a button" asks for the button; "do not forget to ask me" and "đừng quên anh đã bảo dừng" still hold back.
+  const segment = String(said).replace(/(?:don['’]?t|do not|đừng|dung)\s+(?:forget to|quên|quen)\s+(?=(?:add|create|update|remove|delete|write|rename|run|test|fix|include|thêm|tạo|xóa|xoá|sửa|viết|cập nhật|chạy|them|tao|xoa|sua|viet|cap nhat|chay)\s)/giu, ''); const f = folded.replace(/\b(?:don'?t|do not|dung) (?:forget to|quen) (?=(?:add|create|update|remove|delete|write|rename|run|test|fix|include|them|tao|xoa|sua|viet|cap nhat|chay) )/g, '');
   if (RE.prohibition.test(f) || f.split(RESTRICTION_SPLIT).some((c) => RE.limit.test(c.trim()))) return true;
   const raw = String(segment).normalize('NFC').toLowerCase();
   if (PROHIBIT_ACCENTED.test(raw)) return true;
@@ -185,15 +187,17 @@ const WORK_ORDER = /^(?:fix|repair|implement|sửa|sua)\s+\S/u;
 const NOUN_OR_VERB = new RegExp(`^(?:${ORDER_LEAD}[\\s,]+)*(?:build|change|update|run|test|review|commit|push|publish|release|deploy|merge|fix|repair|move|write|finish)\\s+(?!(?:the|a|an|this|that|these|those|all|every|each|it|them|my|our|your|its|both|any|one|what|whatever|only|again|tests?$|npm|npx|yarn|pnpm|node|git|ukit|mọi|tất cả|lại|lỗi|file|thư mục)(?![\\p{L}\\p{N}])|\\S*[./\`_]\\S)`, 'u');
 const FREE_OBJECT = /^(?:\S+\s+)*?(?:fix|repair|move|write|finish|update|change)\s+\S+(?:\s+\S+){0,12}$/u;
 const TELLS = /^(?:\S+\s+){1,5}?(?:is|are|was|were|needs?|comes?|came|must|should|will|has|have|belongs?|requires?|depends?|goes|stays?|waits?|happens?|remains?|đang|là|cần|phải|chưa|đã|để|bị|của)(?![\p{L}\p{N}])/u;
-const OWN_WORK = /^(?:\S+\s+){0,2}(?:by (?:me|us|the owner)|is mine|là việc của|là của|để (?:anh|chị|tôi|mình|em)|(?:anh|chị|tôi|mình) (?:tự|sẽ|làm|lo))(?![\p{L}\p{N}])/u;
+const OWN_WORK = /^(?:\S+\s+){0,2}(?:by (?:me|us|the owner)|is mine|là việc của|là của|để (?:anh|chị|tôi|mình|em)|(?:anh|chị|tôi|mình) (?:tự|sẽ|làm|lo))(?![\p{L}\p{N}])|^(?:\S+\s+){1,12}?(?:(?:with|by) (?:me|us) first|is (?:mine|my (?:job|task|work))|là việc (?:của )?(?:anh|chị|tôi|mình)|để (?:anh|chị|tôi|mình)$)/u;
 const NAMES_A_THING = new RegExp(`^(?:${ORDER_LEAD}[\\s,]+)*(?:(?:build|change|update|run|test|review|commit|push|publish|release|deploy|merge|fix|repair|move|write|finish|complete)\\s+(?:in|from|by|of|coming|pending|waiting|requests?|access|freeze|window|logs?|notes?|results?|mess|back|\\d+\\s+\\S+s)|(?:thay đổi|kiểm tra|cập nhật|bổ sung|chỉnh sửa) này|\\S+(?:\\s+\\S+){0,3}\\s+(?:xong|rồi) (?:anh|chị|tôi|mình))(?![\\p{L}\\p{N}])`, 'u');
 const mayBeNoun = (clause) => OWN_WORK.test(clause) || NAMES_A_THING.test(clause) || (NOUN_OR_VERB.test(clause) && (!FREE_OBJECT.test(clause) || TELLS.test(clause)));
 // "Do not continue.", "Đừng làm gì nữa.": a ban on all work keeps the STOP whatever the next sentence starts with. Only a clear
 // resume, a contrast in the same sentence or a lead word ("just run the tests", "now fix it") lifts it.
-const BAN_ON_ALL = /^(?:please\s+)?(?:do not|don['’]?t|never|must not|đừng|dung|không|khong|chưa|chua|khoan)\s+(?:được\s+|duoc\s+|có\s+|hãy\s+)?(?:continue|proceed|go on|go ahead|go further|do|run|start|work|touch|change|edit|modify|execute|make|tiếp tục|tiep tuc|bắt đầu|bat dau|thực hiện|thuc hien|thay đổi|thay doi|làm|lam|chạy|chay|đụng|dung|động|dong|sửa|sua|chỉnh|chinh|viết|viet)(?:\s+(?:anything|any|further|yet|now|for|changes?|work|please|at|all|vào|vao|gì|gi|nữa|nua|cả|ca|hết|het|nhé|nhe|nha|vội|voi|tiếp|tiep|việc|viec|ngay|đi|di))*$/u;
+const BAN_ON_ALL = /^(?:please\s+)?(?:do not|don['’]?t|never|must not|đừng|dung|khoan)\s+(?:có\s+|hãy\s+)?(?:continue|proceed|go on|go ahead|go further|do|run|start|work|touch|change|edit|modify|execute|make|tiếp tục|tiep tuc|bắt đầu|bat dau|thực hiện|thuc hien|thay đổi|thay doi|làm|lam|chạy|chay|đụng|dung|động|dong|sửa|sua|chỉnh|chinh|viết|viet)(?:\s+(?:anything|any|more|further|yet|now|for|changes?|work|please|at|all|vào|vao|gì|gi|nữa|nua|cả|ca|hết|het|nhé|nhe|nha|vội|voi|tiếp|tiep|việc|viec|ngay|đi|di))*$/u;
+// "không chạy", "không làm gì cả" also say how things are: they ban all work only as a sentence of their own that ends in "nữa".
+const NO_WORK = /^(?:không|khong)\s+(?:được\s+|duoc\s+)?(?:làm|lam|sửa|sua|đụng|thay đổi|thay doi|tiếp tục|tiep tuc|chỉnh|chinh|viết|viet)(?:\s+(?:vào|vao|thêm|them))?(?:\s+(?:gì|gi))?\s+(?:nữa|nua)(?:\s+(?:cả|ca|hết|het|nhé|nhe|nha))*$/u;
 const RESUMES = /^(?:(?:please|ok|okay|now|hãy|giờ|bây giờ|em|just|only|chỉ)[\s,]+)*(?:continue|resume|go ahead|tiếp tục|tiep tuc|làm tiếp|lam tiep|(?:now|giờ|gio|bây giờ|just|only|chỉ)(?![\p{L}]))(?![\p{L}])/u;
 const sentencesOf = (text) => String(text ?? '').normalize('NFC').toLowerCase().replace(/```[\s\S]*?```/g, ' ').split(/(?<=[.!?;])\s+|\n+/);
-const banOf = (part) => part.replace(/^\s*(?:[-*+•>#]+|\d+[.)])\s+/, '').trim().replace(/[.!?;\s]+$/, '').split(ORDER_CLAUSE).some((c, i) => i % 2 === 0 && BAN_ON_ALL.test(c.trim()));
+const banOf = (part) => part.replace(/^\s*(?:[-*+•>#]+|\d+[.)])\s+/, '').trim().replace(/[.!?;\s]+$/, '').split(ORDER_CLAUSE).some((c, i) => i % 2 === 0 && (BAN_ON_ALL.test(c.trim()) || (i === 0 && !/^\s*[-*+•>\d]/.test(part) && NO_WORK.test(c.trim()))));
 export const bansAllWork = (text) => sentencesOf(text).some(banOf);
 export function carriesOrder(text) {
   const parts = sentencesOf(text);
@@ -230,21 +234,49 @@ const NOT_AN_ORDER = [
 // known companions of an order: its check, its report, its reason or its limit. Read strictly on purpose: a wrong "several" costs one
 // more question, a wrong "one" closes work that is missing.
 const ORDER_HEAD = /^(?:(?:please|also|now|then|to|giup|hay|gio|nho|em|ban|can you|could you)\s+)*(?:implement|add|fix|repair|create|make|build|change|update|remove|delete|write|refactor|include|replace|rename|move|set|turn|switch|enable|disable|bump|improve|optimi[sz]e|convert|extract|split|merge|migrate|upgrade|install|document|run|find|sua|them|tao|xoa|doi|thay|viet|cap nhat|chinh|bo sung|toi uu|chuyen|tach|gop|cai|bat|tat|dat|lam|khac phuc|chay|tim)(?=\s)/;
-const COMPANION = /^(?:(?:then|also|please|roi|hay)\s+)*(?:(?:re-?)?(?:run|test|check|verify|confirm)(?:\s+(?:it|that|this|them|again|the (?:tests?|suite|checks?|result)|all tests|tests?|npm \S+|yarn \S+|node \S+(?: \S+)?))?$|make sure (?:it|the tests?|all tests)\b|(?:tell|show|let) me\b|(?:report|explain|say)\b|(?:so|because|since|which|when|if|but|not|without|even|otherwise|although|do not|don't|never|keep)\b|(?:repair|fix|sua|khac phuc) (?:what|whatever|that one|that|it|them|the one|cai do|no|cho hong)\b|(?:chay|kiem tra|test)(?: lai)?(?: (?:test|bo test|no|giup toi|giup anh))?$|(?:bao|noi|cho (?:toi|anh) biet|giai thich)\b|(?:vi|neu|khi|nhung|ma|khong|dung|de)\b)/;
-const SYMPTOM = /\b(?:returns?|gives?|prints?|shows?|fails?|failed|crash\w*|stops?|throws?|hangs?|is|are|was|does|tra|sai|loi|hong|khong)\b/;
+const COMPANION = /^(?:(?:then|also|please|roi|hay|nho|xong|xong thi)\s+)*(?:(?:re-?)?(?:run|test|check|verify|confirm)(?:\s+(?:it|that|this|them|again|the (?:tests?|suite|checks?|result)|all tests|tests?|npm \S+|yarn \S+|node \S+(?: \S+)?))?$|make sure (?:it|the tests?|all tests)\b|(?:tell|show|let) me\b|(?:report|explain|say)\b|(?:so|because|since|which|when|if|but|not|without|even|otherwise|although|do not|don't|never|keep)\b|(?:repair|fix|sua|khac phuc) (?:what|whatever|that one|that|it|them|the one|cai do|no|cho hong)\b|(?:chay|kiem tra|test)(?: lai)?(?: (?:test|bo test|no|giup toi|giup anh))?$|(?:bao|noi|cho (?:toi|anh) biet|giai thich)\b|(?:vi|neu|khi|nhung|ma|khong|dung|de)\b)/;
+const SYMPTOM = /\b(?:returns?|gives?|prints?|shows?|fails?|failed|crash\w*|stops?|throws?|hangs?|is|are|was|does|should|tra|sai|loi|hong|khong)\b/;
 const PLACE = /^(?:in|for|at|on|when|if|after|before|trong|o|khi|neu|hi|hello|ok|please)\b/;
-const MANY = /^(?:\S+\s+)?(?:two|three|four|five|six|\d+|both|several|all|every|everything|hai|ba|bon|nam|cac|nhung|tat ca|moi)\s|^(?:implement|do|lam|hoan thanh|execute)\s+(?:the |ke hoach|plan)/;
+const MANY = /^(?:\S+\s+)?(?:two|three|four|five|six|\d{1,2}|both|several|all|every|everything|hai|ba|bon|nam|cac|nhung|tat ca|moi)\s|^(?:implement|do|lam|hoan thanh|execute)\s+(?:the |ke hoach|plan)/;
+// A change verb in the rest of the text is a second order, whatever word joins it ("when done add", "but add", "xong làm"), unless it is
+// denied, a noun ("the change"), a repair of what the check shows, or part of a condition or a moment ("when adding a row").
+const CHANGE_EN = '(?:add|creat|build|chang|updat|remov|delet|writ|refactor|replac|renam|mov|set|enabl|disabl|implement|convert|extract|split|merg|migrat|install|fix|repair|mak)(?:t?ing|e)?|do(?= (?:the|an?)\\b)';
+const CHANGE_VI = 'them|tao|xoa|sua|doi|thay|viet|cap nhat|chinh|bo sung|chuyen|tach|gop|cai|bat|tat|dat|lam';
+const VIETNAMESE = /\b(?:sua|trang|nut|khi|xong|loi|giup|trong|cho|thanh|khong|dung|roi|neu|nhung|cua|tao|xoa)\b/;
+const DENIED = /\b(?:not|don't|never|without|no|khong|dung|chua)(?: \S+){0,2} $/;
+const NO_VERB = /(?:^|\s)(?:the|an?|any|this|that|these|those|your|my|one|every|each|last|new|tieng|cach|viec|ban|loi|phan|nut|ham|lenh|trang|chuc nang|tinh nang|tab|form|script|api) $/;
+const MOMENT = /(?:^|\s)(?:when|while|if|after|before|by|on|whenever|khi|neu|sau khi|truoc khi|luc)(?: (?:you|we|i|users?|one|the user|someone|nguoi dung|ban|bam|bam nut|dang))? $|\bso (?:that )?(?:\S+ ){1,3}(?:can|could) $/;
+const FILE_NAME = /(?:^|\s)\S*\.[a-z]{1,4}\b/;
+const SECOND_THING = [/\bor (?:the|an?|also)\b/, /\bhoac\b/, /\blan (?:trang|nut|file|cot|man|form|chuc|ca)\b/, /\b\w+ \/ \w+ (?:pages?|buttons?|screens?|files?|forms?|tabs?)\b/, /\.\w+ - \S*\.\w/, /(?:^|\s)\S+\.\w+ \S+\/\S+\.\w+(?:\s|$)/, /\bneeds? the same\b/,
+  /\bmake sure\b.*\b(?:has|have|contains?|includes?|offers?) (?:(?:an?|its) )?(?:own |new )/];
+function ordersMore(order) {
+  if (SECOND_THING.some((re) => re.test(order))) return true;
+  const vi = VIETNAMESE.test(order); const verb = new RegExp(`(?<![\\w./-])(?:${CHANGE_EN}${vi ? `|${CHANGE_VI}` : ''})(?= )`, 'g');
+  let first = true;
+  for (const m of order.matchAll(verb)) {
+    if (first) { first = false; if (m.index === 0) continue; }
+    const before = order.slice(0, m.index); const after = order.slice(m.index + m[0].length); const near = before.split(/[,;:]/).at(-1).replace(/^ /, '');
+    if (DENIED.test(near) || NO_VERB.test(before) || /^ (?:what|whatever|it|them|that|this|sure|sense|no|cho hong|cai do|sao|cham)\b/.test(after)) continue;
+    // "Update README.md after adding a button in src/nav.js": a moment that names its own file is a change of its own.
+    if (MOMENT.test(before) && !(FILE_NAME.test(before) && FILE_NAME.test(after)) && !/^(?:(?:fix|repair)ing|do)$/.test(m[0])) continue;
+    return true;
+  }
+  return false;
+}
+const ITS_TEST = /\b(?:with|kem|cung|voi) (?:(?:an?|its|one|unit|mot|mot bai|bai) )*tests?(?=\s*$| (?:for|in|of|cho|trong)\b)/;
 const WITH_ANOTHER = /\b(?:while|along with|together with|trong khi|cung voi|kem|with an?)\b|\s(?:voi|cung)\s/;
 function severalChanges(text) {
-  const t = text.replace(/"[^"]*"|'[^'\n]*'(?!\w)|`[^`]*`/g, (q) => (/\s/.test(q) ? 'x' : q.slice(1, -1)));
+  const t = text.replace(/\b(?:don't|do not|dung) (?:forget to|forget|quen) /g, '').replace(/"[^"]*"|'[^'\n]*'(?!\w)|`[^`]*`/g, (q) => (/\s/.test(q) ? 'x' : q.slice(1, -1)));
   const cut = t.split(/(\s*,(?!\d)\s*(?:(?:and then|and|then|va|roi)\s+)?|:\s+|\s*[&+]\s+|\s+(?:and then|and|then|plus|va|roi)\s+|[.!?]\s+)/);
   let head = -1; for (let i = 0; i < cut.length; i += 2) if (ORDER_HEAD.test(cut[i])) { head = i; break; }
   if (head < 0) return cut.length > 1;
   const order = cut[head].replace(/^(?:(?:please|also|now|then|to|giup|hay|gio|nho|em|ban|can you|could you)\s+)*/, '');
-  if (MANY.test(order.replace(/^\S+\s+/, '')) || MANY.test(order) || WITH_ANOTHER.test(order)) return true;
+  if (ordersMore(cut.slice(head).join('').replace(cut[head], () => order)) || MANY.test(order.replace(/^\S+\s+/, '')) || MANY.test(order) || WITH_ANOTHER.test(order.replace(ITS_TEST, ''))) return true;
+  const told = /\b(?:that|which) \w+s\b/.test(order); // "a function that splits a line and skips empty fields" goes on describing the same thing
   for (let i = 0; i < cut.length; i += 2) {
     const piece = cut[i].trim(); if (i === head || !piece) continue;
-    if (i < head ? (SYMPTOM.test(piece) || PLACE.test(piece)) : COMPANION.test(piece)) continue;
+    if (i > head && ((told && /^(?!(?:its|this)\b)\w+[^s\W]s (?!(?:and|or|for|in|on|of|to|at|with|from|by)\b)/.test(piece)) || piece.replace(ITS_TEST, '') === '')) continue;
+    if (i < head ? (SYMPTOM.test(piece) || PLACE.test(piece)) : (COMPANION.test(piece) || (/^(?:it|no)\b/.test(piece) && SYMPTOM.test(piece)))) continue;
     if (i === head + 2 && cut[i - 1].startsWith(':') && i === cut.length - 1 && SYMPTOM.test(piece)) continue; // "Fix this: a.js returns 3"
     return true;
   }

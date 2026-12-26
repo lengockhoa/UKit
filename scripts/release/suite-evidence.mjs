@@ -60,7 +60,7 @@ export function checkSuiteEvidence({ root, dir, files, ask = tell(root) }) {
       if (!same(seen.jobs.map((j) => j.name), parts)) problems.push(`GitHub run ${run} had the parts ${seen.jobs.map((j) => j.name).join(' ')}, not those stored here`);
     }
   } catch (e) { problems.push(`cannot be checked: ${e.message}`); }
-  return { ok: problems.length === 0, run: run ?? null, passed: again.passed, handoff: node?.pass ?? 0, problems };
+  return { ok: problems.length === 0, run: run ?? null, passed: again.passed, skipped: again.skippedEverywhere.length, handoff: node?.pass ?? 0, problems };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
@@ -70,6 +70,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process
   const files = asked[0] === 'handoff' ? null : asked.flatMap((a) => { const own = inventory.filter((f) => f === a || f.startsWith(`${a}/`)); return own.length ? own : [a]; });
   const seen = checkSuiteEvidence({ root, dir: dir ?? '', files });
   for (const p of seen.problems) console.error(`the suite run does not count: ${p}`);
-  if (seen.ok) console.log(files === null ? `handoff: ${seen.handoff} tests passed in GitHub run ${seen.run}` : `${files.length} test files passed in GitHub run ${seen.run}`);
+  if (seen.ok) console.log(files === null ? `handoff: ${seen.handoff} tests passed in GitHub run ${seen.run}` : `${files.length} test files passed in GitHub run ${seen.run} (${seen.skipped} cases of the whole suite were skipped on every machine; summary.json names them)`);
   process.exitCode = seen.ok ? 0 : 1;
 }

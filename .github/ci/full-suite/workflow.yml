@@ -56,7 +56,7 @@ jobs:
           kit=/opt/ukit-kit; sudo mkdir -p "$kit"; sudo chown "$(id -u)" "$kit"
           (cd "$kit" && echo '{"private":true}' > package.json && npm install --no-fund --no-audit jest@30 @playwright/test@1)
           node .github/ci/full-suite/maven-kit.mjs "$kit/m2"
-          cargo fetch --locked --manifest-path native/Cargo.toml
+          for lock in $(git ls-files 'native/*Cargo.lock'); do cargo fetch --locked --manifest-path "${lock%.lock}.toml"; done
           {
             echo "UKIT_TEST_JEST_MODULES=$kit/node_modules"
             echo "UKIT_TEST_PLAYWRIGHT_MODULES=$kit/node_modules"

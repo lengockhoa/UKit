@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { assign, measures, nodeTestCounts, partNames, readLists, summarize, workflowText } from '../../.github/ci/full-suite/suite.mjs';
+import { assign, measures, nodeTestCounts, partNames, readLists, summarize, unserved, workflowText } from '../../.github/ci/full-suite/suite.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const DIR = path.join(ROOT, '.github/ci/full-suite');
@@ -93,6 +93,10 @@ describe('the workflow and the package', () => {
     expect(text).toContain('exec ${{ matrix.part }} 2 1 ');
     expect(text).not.toMatch(/__[A-Z]+__|\bpush:|pull_request|schedule:/);
     expect(text).toMatch(/permissions:\n {2}contents: read\n/);
+  });
+  it('asks again only for a job that never got a machine', () => {
+    const jobs = [{ name: 'mac1', conclusion: 'cancelled', steps: [] }, { name: 'mac2', conclusion: 'cancelled', steps: [{ name: 'Tests' }] }, { name: 'mac3', conclusion: 'failure', steps: [] }, { name: 'mac4', conclusion: 'success', steps: [{}] }];
+    expect(unserved(jobs)).toEqual(['mac1']);
   });
   it('reads how many node:test cases of the handoff part passed, and nothing when the end is missing', () => {
     expect([nodeTestCounts('ok 1\n# tests 3\n# pass 2\n# fail 1\n'), nodeTestCounts('ℹ pass 5\nℹ fail 0\n'), nodeTestCounts('# pass 2\n')]).toEqual([{ pass: 2, fail: 1 }, { pass: 5, fail: 0 }, null]);
