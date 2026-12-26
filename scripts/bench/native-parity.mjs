@@ -83,13 +83,16 @@ function relList(root, files) {
 // The 10 min timeout keeps the bench from stalling. Under /usr/bin/time it kills `time`, not the measured child, which can
 // outlive a timed-out run (spawnSync has no process-group kill; a wrapper would skew the wall times measured here).
 // A timed-out run reports timedOut: true.
-function timeRun(cmd, args, input) {
+// `file`: the input comes from that file, for a request the program reads to its end (a pipe's end can arrive late on a busy macOS).
+function timeRun(cmd, args, input, file) {
+  const fd = file ? fs.openSync(file, 'r') : null; const from = fd === null ? { input } : { stdio: [fd, 'pipe', 'pipe'] };
   const t0 = performance.now();
   let r;
   const wrap = process.platform === 'darwin' ? ['-l'] : process.platform === 'linux' ? ['-v'] : null;
-  if (wrap && fs.existsSync('/usr/bin/time')) r = spawnSync('/usr/bin/time', [...wrap, cmd, ...args], { input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 600_000 });
-  else r = spawnSync(cmd, args, { input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 600_000 });
-  return { wallMs: performance.now() - t0, status: r.status, ...(r.error?.code === 'ETIMEDOUT' ? { timedOut: true } : {}), stdout: r.stdout ?? '', stderr: r.stderr ?? '', ...(wrap ? parseTimeOutput(r.stderr) : { peakRssKb: UNKNOWN, source: UNKNOWN }) };
+  if (wrap && fs.existsSync('/usr/bin/time')) r = spawnSync('/usr/bin/time', [...wrap, cmd, ...args], { ...from, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 600_000 });
+  else r = spawnSync(cmd, args, { ...from, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 600_000 });
+  const wallMs = performance.now() - t0; if (fd !== null) fs.closeSync(fd);
+  return { wallMs, status: r.status, ...(r.error?.code === 'ETIMEDOUT' ? { timedOut: true } : {}), stdout: r.stdout ?? '', stderr: r.stderr ?? '', ...(wrap ? parseTimeOutput(r.stderr) : { peakRssKb: UNKNOWN, source: UNKNOWN }) };
 }
 
 function resolvePrebuild() {
@@ -169,7 +172,8 @@ async function main() {
       report.native = { status: UNKNOWN, reason: pre.reason, platformKey: pre.key };
     } else {
       const req = JSON.stringify({ op: 'discover', protocol: 1, root, extensions: EXTENSIONS, excludedDirs: ['node_modules', '.git', '.cache', '.next', '.nuxt', '.output', '.vercel', '.turbo', '.yarn', 'dist', 'build', 'out', 'coverage', 'tmp', 'temp', 'vendor', '.venv', 'venv'], deadlineMs: 30000 });
-      const call = (input) => timeRun(pre.bin, [], input);
+      const call = (input) => timeRun(pre.bin, [], `${input}\n`);
+      const badRequest = path.join(tmp, 'bad-request'); fs.writeFileSync(badRequest, '{not json');
       const parse = (o) => { try { return JSON.parse(o.stdout.trim().split('\n').pop()); } catch { return null; } };
       const first = call(req); const resp = parse(first);
       const natFiles = resp?.ok ? resp.files.map((f) => ({ path: f.path, sha256: f.sha256 })) : [];
@@ -195,7 +199,7 @@ async function main() {
       };
       // malformed request parity (native side)
       report.malformedRequest = {
-        native: { badJson: parse(call('{not json')) ?.error?.code ?? 'no-response', unknownOp: parse(call('{"op":"nope"}'))?.error?.code ?? 'no-response', missingRoot: parse(call(JSON.stringify({ op: 'discover', root: path.join(tmp, 'absent'), extensions: ['.js'] })))?.error?.code ?? 'no-response' },
+        native: { badJson: parse(timeRun(pre.bin, [], null, badRequest)) ?.error?.code ?? 'no-response', unknownOp: parse(call('{"op":"nope"}'))?.error?.code ?? 'no-response', missingRoot: parse(call(JSON.stringify({ op: 'discover', root: path.join(tmp, 'absent'), extensions: ['.js'] })))?.error?.code ?? 'no-response' },
       };
     }
     // JS side of malformed root
@@ -218,7 +222,7 @@ async function main() {
       const sc = { root: path.relative(repo, sroot) || '.', jsDiscoverMs: timing(jsT), fileCount: (await jsDiscover(sroot)).length };
       if (pre.ok) {
         const sreq = JSON.stringify({ op: 'discover', protocol: 1, root: sroot, extensions: EXTENSIONS, excludedDirs: ['node_modules', '.git', '.cache', 'dist', 'build', 'out', 'coverage', 'tmp', 'temp', 'vendor'], deadlineMs: 60000 });
-        const nT = []; let rss = UNKNOWN; for (let i = 0; i < runs; i++) { const r = timeRun(pre.bin, [], sreq); nT.push(r.wallMs); rss = r.peakRssKb; }
+        const nT = []; let rss = UNKNOWN; for (let i = 0; i < runs; i++) { const r = timeRun(pre.bin, [], `${sreq}\n`); nT.push(r.wallMs); rss = r.peakRssKb; }
         sc.nativeDiscoverMs = timing(nT); sc.nativePeakRssKb = rss;
       }
       const sj = timeRun(process.execPath, [fileURLToPath(import.meta.url), '--child-js', sroot]); sc.jsChildPeakRssKb = sj.peakRssKb;

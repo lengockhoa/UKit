@@ -28,7 +28,7 @@ export function installedPackageProblem({ prefix, pkgDir, version, dir, env }) {
     const file = path.join(nativeDir, win ? 'ukit-native.exe' : 'ukit-native');
     const sha = crypto.createHash('sha256').update(readFileSync(file)).digest('hex');
     if (got.version !== version || !want || sha !== want.sha256) return `the project got native binary ${got.target} ${got.version} ${sha.slice(0, 12)}, not the one ${version} ships`;
-    const r = spawnSync(file, [], { input: JSON.stringify({ protocol: got.protocol, op: 'handshake' }), encoding: 'utf8', timeout: 30000 });
+    const r = spawnSync(file, [], { input: `${JSON.stringify({ protocol: got.protocol, op: 'handshake' })}\n`, encoding: 'utf8', timeout: 30000 });
     if (JSON.parse(r.stdout).ok !== true) return `native binary ${got.target} refused the handshake`;
   } catch (error) { return `no usable native binary for ${process.platform}-${process.arch}: ${String(error?.message ?? error).slice(0, 200)}`; }
   return null;
