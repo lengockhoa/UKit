@@ -66,6 +66,7 @@ describe('V5-14 per-engine host identity differences', () => {
     expect(hostIdentity({ CLAUDE_CODE_SESSION_ID: 'c1' })).toEqual({ id: 'c1', engine: 'claude' });
     expect(hostIdentity({ CLAUDE_SESSION_ID: 'c2' })).toEqual({ id: 'c2', engine: 'claude' });
     expect(hostIdentity({ OMP_SESSION_ID: 'o1' })).toEqual({ id: 'o1', engine: 'omp' });
+    expect(hostIdentity({ PI_SESSION_ID: 'o2' })).toEqual({ id: 'o2', engine: 'omp' }); // the name omp itself gives its shell
     expect(hostIdentity({ CODEX_SESSION_ID: 'x1' })).toEqual({ id: 'x1', engine: 'codex' });
   });
   // V5-14 #72

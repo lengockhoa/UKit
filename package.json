@@ -85,6 +85,7 @@
     "!scripts/release/prepare-release-worktree.mjs",
     "!scripts/release/installed-package-check.mjs",
     "!scripts/release/run-core-batch.mjs",
+    "!scripts/release/suite-evidence.mjs",
     "!scripts/release/flaky-policy.mjs",
     "!scripts/e2e/real-v3-upgrade.mjs",
     "!scripts/native/collect-prebuilds.mjs",

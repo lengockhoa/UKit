@@ -41,6 +41,7 @@ describe.skipIf(process.platform === 'win32' || shallow)('UVE part 2: the releas
     expect(seen.first).toEqual({ parts: PARTS, realModules: true, head: sha, product: '' });
   });
   it('UVE-P2:L323 after packages, tools, index, settings and a source file were lost or damaged, the same command restores all of them', () => {
+    expect(again, 'the first command did not succeed, so nothing was damaged and restored').toBeDefined();
     expect(lost.length).toBeGreaterThanOrEqual(6); expect(again.status, again.out.slice(-3000)).toBe(0); expect(again.out).toContain('preflight PASS');
     expect(seen.again).toEqual({ parts: PARTS, realModules: true, head: sha, product: '' });
   });

@@ -8,6 +8,7 @@ describe('w152 the installed host and its current supported capabilities', () =>
     expect(detectHost({ CLAUDECODE: '1' })).toBe('claude-code');
     expect(detectHost({ CODEX_SANDBOX: 'seatbelt' })).toBe('codex');
     expect(detectHost({ OMP_SESSION_ID: 's' })).toBe('omp');
+    expect(detectHost({ PI_SESSION_ID: 's' })).toBe('omp');
   });
   // V5-10 #26
   it('explicit UKIT_HOST wins over markers, and markers from two engines resolve to no host instead of a guess', () => {

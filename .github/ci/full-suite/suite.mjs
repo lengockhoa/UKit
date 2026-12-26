@@ -16,6 +16,7 @@ import { SERIAL_MARK } from '../../../scripts/release/core-plan.mjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../../..');
 export const WORKFLOW_FILE = '.github/workflows/cross-platform-ci.yml'; // GitHub only dispatches a workflow whose file name is on the default branch
+export const NOTES = ':!docs/memory/topics'; // the only tracked files a candidate's fingerprint leaves out
 const UNKNOWN_SECONDS = 0.7; // the mean of the files that lists.json leaves out (under 4 s)
 export const readLists = () => JSON.parse(fs.readFileSync(path.join(HERE, 'lists.json'), 'utf8'));
 
@@ -111,11 +112,13 @@ const sh = (cmd, args, opts = {}) => {
 const vitest = path.join(ROOT, 'node_modules/vitest/vitest.mjs');
 const inventoryOf = () => sh(process.execPath, [vitest, 'list', '--filesOnly']).split('\n').map((l) => l.trim().split(path.sep).join('/')).filter((l) => /\.(?:test|spec)\./.test(l)).sort();
 
+// The tests see every file of the checkout, so an untracked one counts as a change too. The session notes no test reads do not.
+const changes = () => sh('git', ['status', '--porcelain', '--', '.', NOTES]);
 async function execPart(part, linux, mac, out) {
   fs.mkdirSync(out, { recursive: true });
   const inventory = inventoryOf();
   const { files, quiet } = assign(inventory, readLists(), { linux, mac, measures }).find((p) => p.part === part);
-  fs.writeFileSync(path.join(out, 'plan.json'), JSON.stringify({ part, inventory, files, quiet }));
+  fs.writeFileSync(path.join(out, 'plan.json'), JSON.stringify({ part, head: sh('git', ['rev-parse', 'HEAD']), inventory, files, quiet }));
   const ended = (code) => { fs.writeFileSync(path.join(out, 'exit.json'), JSON.stringify(code)); return code; };
   const log = fs.createWriteStream(path.join(out, 'out.txt'));
   const phase = (names, workers, name) => !names.length ? null : new Promise((resolve) => {
@@ -144,8 +147,9 @@ export function readPart(dir, part) {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function run({ linux, mac, local, out }) {
   const head = sh('git', ['rev-parse', 'HEAD']);
-  if (sh('git', ['status', '--porcelain', '--untracked-files=no', '--', '.', ':!docs/memory'])) throw new Error('commit or set aside the local changes first (session notes in docs/memory do not count): the runners test the commit at HEAD');
   fs.mkdirSync(out, { recursive: true });
+  if (fs.readdirSync(out).length) throw new Error(`${out} is not empty: results of an earlier run must not mix with this one, name a new folder`);
+  if (changes()) throw new Error('commit or set aside the local changes and new files first (session notes in docs/memory/topics do not count): the runners test the commit at HEAD');
   const branch = `ci/full-suite-${head.slice(0, 9)}-${Date.now().toString(36)}`;
   const env = { ...process.env, GIT_INDEX_FILE: path.join(out, 'index') };
   if (local && !mac && process.platform !== 'darwin') throw new Error('the macOS files need a Mac: start this on one, or add --mac 2');
@@ -174,18 +178,20 @@ async function run({ linux, mac, local, out }) {
       if (state.status === 'completed') break;
     }
     await localRun;
+    const moved = local && (sh('git', ['rev-parse', 'HEAD']) !== head || changes()) ? ['local: the checkout changed while its tests ran'] : [];
     const got = spawnSync('gh', ['run', 'download', String(id), '-D', out], { cwd: ROOT, encoding: 'utf8' });
     if (got.status !== 0) console.log(`download: ${got.stderr.trim().slice(0, 300)}`);
-    return report(out, linux, mac, { local, head, run: id, wallSeconds: Math.round((Date.now() - started) / 1000) });
+    return report(out, linux, mac, { local, moved, head, run: id, wallSeconds: Math.round((Date.now() - started) / 1000) });
   } finally {
     await localRun; // never leave a test run behind
     spawnSync('git', ['push', '-q', 'origin', '--delete', branch], { cwd: ROOT });
   }
 }
 
-function report(out, linux, mac, { local, ...meta }) {
+function report(out, linux, mac, { local, moved = [], ...meta }) {
   const names = [...Array.from({ length: linux }, (_, i) => `linux${i + 1}`), ...Array.from({ length: mac }, (_, i) => `mac${i + 1}`), ...(local ? ['local'] : [])];
-  const s = { ...meta, ...summarize(names, names.map((n) => readPart(out, n))) };
+  const s = { ...meta, parts: names, ...summarize(names, names.map((n) => readPart(out, n))) };
+  if (moved.length) { s.problems.push(...moved); if (s.verdict === 'PASS') s.verdict = 'INCOMPLETE'; }
   fs.writeFileSync(path.join(out, 'summary.json'), JSON.stringify(s, null, 1));
   console.log(`FULL_SUITE: ${s.verdict}  files ${s.files}/${s.inventory}  passed ${s.passed}  failed ${s.failed.length}  skipped everywhere ${s.skippedEverywhere.length}  ${meta.wallSeconds ?? '?'} s`);
   for (const p of s.problems) console.log(`  problem: ${p}`);

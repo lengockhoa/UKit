@@ -1394,14 +1394,14 @@ function parseArgs(argv) {
 }
 
 // Session id: explicit flag, else the host's own session id (Claude Code exports CLAUDE_CODE_SESSION_ID to Bash;
-// omp/Codex callers pass --session or fall back to a per-project 'default' ledger).
+// omp exports PI_SESSION_ID; Codex callers pass --session or fall back to a per-project 'default' ledger).
 // The calling engine's own id. Two engines can share one shell env (omp launched from Claude Code): when the
 // harness is named its id is used; when it is not and the exported ids disagree, no id is trusted.
 // Limit: an id inherited from a parent engine's env (omp started inside a Claude Code shell, no UKIT_HARNESS and no
 // own id exported) cannot be told apart from the env alone — name the harness (UKIT_HARNESS) in nested launches.
 export function hostIdentity(env) {
   const claude = env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID || null;
-  const byHarness = { claude, omp: env.OMP_SESSION_ID || null, codex: env.CODEX_SESSION_ID || null };
+  const byHarness = { claude, omp: env.OMP_SESSION_ID || env.PI_SESSION_ID || null, codex: env.CODEX_SESSION_ID || null };
   let h = String(env.UKIT_HARNESS || '').toLowerCase();
   if (h === 'claude-code') h = 'claude';
   if (h in byHarness) return byHarness[h] ? { id: byHarness[h], engine: h } : null;
@@ -1495,7 +1495,7 @@ export function computeSolTiming(s, { now = null } = {}) {
 export function adapterCapabilities(env = process.env) {
   let engine = hostIdentity(env)?.engine || null;
   // Two or more host session ids with no UKIT_HARNESS is ambiguous: never fall back to an inherited CLAUDECODE.
-  const ids = [env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID, env.OMP_SESSION_ID, env.CODEX_SESSION_ID].filter(Boolean).length;
+  const ids = [env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID, env.OMP_SESSION_ID || env.PI_SESSION_ID, env.CODEX_SESSION_ID].filter(Boolean).length;
   const ambiguous = !engine && !env.UKIT_HARNESS && ids > 1;
   if (!engine && !ambiguous) { const h = String(env.UKIT_HARNESS || '').toLowerCase(); engine = h === 'claude-code' ? 'claude' : ['omp', 'codex'].includes(h) ? h : env.CLAUDECODE === '1' ? 'claude' : null; }
   const claude = engine === 'claude';

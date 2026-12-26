@@ -68,5 +68,7 @@ describe('which phase of an earlier run counts', () => {
     for (const k of ['node', 'platform', 'arch', 'osRelease', 'gitHead', 'installed']) { expect(count(ask((p) => { p.invocation[k] = 'x'; return p; })), k).toBe(0); expect(count(ask((p) => { delete p.invocation[k]; return p; })), k).toBe(0); }
     expect(count(ask((p) => { p.invocation.config = { UKIT_VERIFY_X: '1' }; return p; }))).toBe(0); expect(count(ask((p) => ({ ...p, result: 'passed' })))).toBe(0); expect(count(ask(() => ({})))).toBe(0); expect(count(ask(() => null))).toBe(0);
     expect(count(ask(undefined, { coreDone: () => false }))).toBe(all - core.length);
+    // The core tests of a run that took them from GitHub do not count for one that runs them here.
+    expect(count(ask((p) => { p.invocation.coreTests = 'whole suite on GitHub'; return p; }, { invocation: { ...invocation, coreTests: 'this machine' } }))).toBe(all - core.length);
   });
 });

@@ -183,6 +183,7 @@ export function carriedPhases({ steps, previous, candidate, invocation, coreDone
   });
   // The core lanes share one work queue: one lane's pass says nothing about the files another lane had taken.
   const core = steps.map((s, i) => (s.label.startsWith('Core test suite') ? i : -1)).filter((i) => i >= 0);
-  if (!core.every((i) => phases[i]) || !coreDone(phases[core[0]]?.carriedFrom ?? null)) for (const i of core) phases[i] = null;
+  // Core tests that ran on GitHub do not stand for the ones this run was asked to make here, nor the other way round.
+  if (was.coreTests !== invocation.coreTests || !core.every((i) => phases[i]) || !coreDone(phases[core[0]]?.carriedFrom ?? null)) for (const i of core) phases[i] = null;
   return { phases, reason: null };
 }

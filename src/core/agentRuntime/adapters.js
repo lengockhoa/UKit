@@ -404,7 +404,7 @@ export const HOST_ADAPTERS = Object.freeze({
 // sets — a hit in >1 marker set is ambiguous and resolves null (never a
 // guessed lane).
 const HOST_ENV_MARKERS = {
-  'omp': ['OMP_HOME', 'OMP_SESSION_ID', 'ORCA_OMP_SOURCE_AGENT_DIR'],
+  'omp': ['OMP_HOME', 'OMP_SESSION_ID', 'PI_SESSION_ID', 'ORCA_OMP_SOURCE_AGENT_DIR'],
   'claude-code': ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'],
   'codex': ['CODEX_SANDBOX', 'CODEX_CI', 'ORCA_CODEX_HOME'],
 };

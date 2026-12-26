@@ -1,6 +1,7 @@
 // The on-demand whole-suite run on GitHub must never call a run complete that left a test file out.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -95,6 +96,13 @@ describe('the workflow and the package', () => {
   it('is not one of the live workflows and is not published', () => {
     expect(fs.readdirSync(path.join(ROOT, '.github/workflows')).join()).not.toMatch(/full-suite/);
     expect(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).files.join()).not.toMatch(/\.github/);
+  });
+  it('does not mix with the results of an earlier run in the same folder', () => {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-full-suite-used-')); fs.mkdirSync(path.join(out, 'local'));
+    try {
+      const r = spawnSync(process.execPath, [path.join(DIR, 'suite.mjs'), 'run', '--out', out], { cwd: ROOT, encoding: 'utf8', timeout: 30_000 });
+      expect(r.status).toBe(1); expect(r.stderr).toContain('is not empty'); expect(fs.readdirSync(out)).toEqual(['local']);
+    } finally { fs.rmSync(out, { recursive: true, force: true }); }
   });
   it('without a command it explains itself and starts nothing', () => {
     const r = spawnSync(process.execPath, [path.join(DIR, 'suite.mjs')], { encoding: 'utf8', timeout: 20_000 });

@@ -29,7 +29,7 @@ describe('V5-08 commands typed inside a Claude Code session', () => {
     for (const r of [at.codex, at.unknown]) expect(r.out).toContain('not attached (no-goal'); expect(at.named.out).toContain('job nm started on goal');
   });
   it('V5-08 the caller is taken from what the host exports, and two hosts at once name nobody', () => {
-    const c = { CLAUDE_CODE_SESSION_ID: 'c' }; expect(hostSessionOf(c)).toEqual({ key: 'c', engine: 'claude' }); expect(hostSessionOf({ OMP_SESSION_ID: 'o' })).toEqual({ key: 'o', engine: 'omp' });
-    for (const e of [{}, { ...c, OMP_SESSION_ID: 'o' }, { ...c, CODEX_THREAD_ID: 't' }, { ...c, UKIT_HARNESS: 'codex' }, { ...c, UKIT_HARNESS: 'omp' }]) expect(hostSessionOf(e)).toBe(null); expect(hostSessionOf({ ...c, OMP_SESSION_ID: 'o', UKIT_HARNESS: 'claude-code' })).toEqual({ key: 'c', engine: 'claude' });
+    const c = { CLAUDE_CODE_SESSION_ID: 'c' }; expect(hostSessionOf(c)).toEqual({ key: 'c', engine: 'claude' }); for (const k of ['OMP_SESSION_ID', 'PI_SESSION_ID']) expect(hostSessionOf({ [k]: 'o' })).toEqual({ key: 'o', engine: 'omp' });
+    for (const e of [{}, { ...c, OMP_SESSION_ID: 'o' }, { ...c, PI_SESSION_ID: 'o' }, { PI_SESSION_ID: '' }, { ...c, CODEX_THREAD_ID: 't' }, { ...c, UKIT_HARNESS: 'codex' }, { ...c, UKIT_HARNESS: 'omp' }]) expect(hostSessionOf(e)).toBe(null); expect(hostSessionOf({ ...c, OMP_SESSION_ID: 'o', UKIT_HARNESS: 'claude-code' })).toEqual({ key: 'c', engine: 'claude' });
   });
 });

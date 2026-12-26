@@ -41,7 +41,7 @@ export function bindFiles(projectRoot, files) {
 // Ambiguous or absent markers resolve 'unknown' (never a guessed engine). CODEX_HOME is deliberately NOT
 // a codex marker: a user shell profile exports it everywhere, so it would mislabel omp and plain shells.
 const ENGINE_MARKERS = {
-  omp: ['OMP_HOME', 'OMP_SESSION_ID', 'ORCA_OMP_SOURCE_AGENT_DIR'],
+  omp: ['OMP_HOME', 'OMP_SESSION_ID', 'PI_SESSION_ID', 'ORCA_OMP_SOURCE_AGENT_DIR'],
   'claude-code': ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'],
   codex: ['CODEX_SANDBOX', 'CODEX_CI', 'ORCA_CODEX_HOME'],
 };

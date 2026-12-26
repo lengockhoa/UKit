@@ -140,7 +140,7 @@ function fileShaOrNull(rel) {
 }
 const invocation = {
   argv: process.argv.slice(2), cwd: rootDir, node: process.version, platform: process.platform, arch: process.arch,
-  osRelease: os.release(), cpus: os.cpus().length, totalMemMb: Math.round(os.totalmem() / 1048576), gitHead: gitHeadOrNull(),
+  coreTests: suiteDir ? 'whole suite on GitHub' : 'this machine', osRelease: os.release(), cpus: os.cpus().length, totalMemMb: Math.round(os.totalmem() / 1048576), gitHead: gitHeadOrNull(),
   installed: fileShaOrNull('yarn.lock') && fileShaOrNull('node_modules/.yarn-integrity'), collectAll, config: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^UKIT_VERIFY_/.test(k)).sort()),
 };
 const run = { pid: process.pid, candidate, invocation, startedAt: new Date().toISOString(), phase: null, result: 'running', exitCode: null, expectedPhases: steps.length, phases: [] };
@@ -152,7 +152,7 @@ const earlier = resumeFile === null ? { phases: none(), reason: null } : (() => 
   return carriedPhases({ steps, previous, candidate, invocation, coreDone: (from) => undoneChunks(path.join(path.dirname(path.resolve(from ?? resumeFile)), 'core-queue'))?.length === 0 });
 })();
 if (resumeFile !== null) run.resumed = { from: path.resolve(resumeFile), carried: earlier.phases.filter(Boolean).map((p) => p.label), reason: earlier.reason };
-run.coreTests = suiteDir ? 'whole suite on GitHub' : 'this machine';
+run.coreTests = invocation.coreTests;
 const thaw = engageFreeze(rootDir, { candidate });
 process.on('exit', thaw);
 console.log(`[release:verify] Candidate ${candidate}; run evidence ${runDirectory}`);

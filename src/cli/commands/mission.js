@@ -461,7 +461,7 @@ export async function runMission(opts = {}) {
 export function hostSessionOf(env = process.env) {
   const named = String(env.UKIT_HARNESS || '').toLowerCase().replace('claude-code', 'claude');
   if (named === 'codex' || (!named && (env.CODEX_THREAD_ID || env.CODEX_SESSION_ID || env.CODEX_SANDBOX))) return null;
-  const ids = { claude: env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID, omp: env.OMP_SESSION_ID };
+  const ids = { claude: env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID, omp: env.OMP_SESSION_ID || env.PI_SESSION_ID }; // omp names it PI_SESSION_ID in its shell
   const found = Object.keys(ids).filter((h) => ids[h] && (!named || h === named));
   return found.length === 1 ? { key: String(ids[found[0]]), engine: found[0] } : null;
 }

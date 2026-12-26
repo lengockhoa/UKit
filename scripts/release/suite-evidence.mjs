@@ -1,10 +1,11 @@
 // A finished whole-suite run on GitHub (.github/ci/full-suite/suite.mjs) as the evidence of the core lanes of release:verify --suite.
 // Everything is derived again from the stored parts and from GitHub; the verdict in summary.json is not taken for granted.
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { readPart, summarize, WORKFLOW_FILE } from '../../.github/ci/full-suite/suite.mjs';
+import { NOTES, readPart, summarize, WORKFLOW_FILE, workflowText } from '../../.github/ci/full-suite/suite.mjs';
 
 const tell = (root) => (cmd, args) => {
   const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', timeout: 60_000, maxBuffer: 16 * 1024 * 1024 });
@@ -12,34 +13,45 @@ const tell = (root) => (cmd, args) => {
   return r.stdout.trim();
 };
 
+// What the throwaway commit must hold: the suite's own workflow for exactly these parts, as git names its content.
+export const workflowBlob = (parts, template = fs.readFileSync(new URL('../../.github/ci/full-suite/workflow.yml', import.meta.url), 'utf8')) => {
+  const text = Buffer.from(workflowText(template, parts.filter((p) => p.startsWith('linux')).length, parts.filter((p) => p.startsWith('mac')).length));
+  return crypto.createHash('sha1').update(`blob ${text.length}\0`).update(text).digest('hex');
+};
+const same = (a, b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+
 /** files = the core files that must have run. Returns { ok, run, passed, problems }: any doubt is a problem, never a pass. */
 export function checkSuiteEvidence({ root, dir, files, ask = tell(root) }) {
   const problems = [];
   let summary;
   try { summary = JSON.parse(fs.readFileSync(path.join(dir, 'summary.json'), 'utf8')); } catch { return { ok: false, run: null, passed: 0, problems: [`no readable summary.json in ${dir}`] }; }
-  const { head, run } = summary;
-  const parts = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && /^(?:linux\d+|mac\d+|local)$/.test(d.name)).map((d) => d.name);
+  const { head, run } = summary; const parts = Array.isArray(summary.parts) ? summary.parts.map(String) : [];
+  const stored = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && /^(?:linux\d+|mac\d+|local)$/.test(d.name)).map((d) => d.name);
+  if (summary.verdict !== 'PASS') problems.push(`its own verdict is ${summary.verdict}`);
+  if (!parts.length || !same(parts, stored)) problems.push(`the run had the parts ${parts.join(' ') || '(not said)'}, stored are ${stored.join(' ') || 'none'}`);
   const read = parts.map((name) => readPart(dir, name));
   const again = summarize(parts, read);
   if (again.verdict !== 'PASS') problems.push(`the stored parts say ${again.verdict}: ${[...again.problems, ...again.failed.map((f) => `${f.file} # ${f.title}`)].slice(0, 3).join('; ')}`);
-  const ran = new Set(read.flatMap((p) => p.report?.testResults.map((t) => t.name) ?? []));
+  const foreign = read.filter((p) => p.head !== head).map((p) => p.part);
+  if (foreign.length) problems.push(`${foreign.join(' ')} tested another commit than ${String(head).slice(0, 9)}`);
+  // A file whose cases were all skipped has a result, but nothing was tested.
+  const ran = new Set(read.flatMap((p) => p.report?.testResults.filter((t) => t.assertionResults.some((a) => a.status === 'passed')).map((t) => t.name) ?? []));
   const missing = files.filter((f) => !ran.has(f));
   if (!files.length) problems.push('no core files listed');
-  if (missing.length) problems.push(`${missing.length} core files have no result there: ${missing.slice(0, 5).join(', ')}`);
+  if (missing.length) problems.push(`${missing.length} core files have no passed test there: ${missing.slice(0, 5).join(', ')}`);
   try {
     const now = ask('git', ['rev-parse', 'HEAD']);
     if (head !== now) problems.push(`it tested ${String(head).slice(0, 9)}, this checkout is at ${now.slice(0, 9)}`);
-    const changed = ask('git', ['status', '--porcelain', '--', '.', ':!docs/memory']);
+    const changed = ask('git', ['status', '--porcelain', '--', '.', NOTES]);
     if (changed) problems.push(`this checkout has changes that the run did not see: ${changed.split('\n')[0].trim()}`);
     if (!Number.isInteger(run)) problems.push('it names no GitHub run');
     else {
       const seen = JSON.parse(ask('gh', ['run', 'view', String(run), '--json', 'status,conclusion,headSha,jobs']));
       if (seen.status !== 'completed' || seen.conclusion !== 'success') problems.push(`GitHub run ${run} ended as ${seen.conclusion || seen.status}`);
       const commit = JSON.parse(ask('gh', ['api', `repos/{owner}/{repo}/commits/${seen.headSha}`]));
-      const other = (commit.files ?? []).map((f) => f.filename).filter((f) => f !== WORKFLOW_FILE);
-      if (commit.parents?.length !== 1 || commit.parents[0].sha !== head || other.length) problems.push(`GitHub run ${run} did not test the files of ${String(head).slice(0, 9)}`);
-      const remote = parts.filter((p) => p !== 'local').length;
-      if (seen.jobs.length !== remote) problems.push(`GitHub run ${run} had ${seen.jobs.length} parts, ${remote} are stored here`);
+      const only = commit.files?.length === 1 && commit.files[0].filename === WORKFLOW_FILE && commit.files[0].sha === workflowBlob(parts);
+      if (commit.parents?.length !== 1 || commit.parents[0].sha !== head || !only) problems.push(`GitHub run ${run} did not test the files of ${String(head).slice(0, 9)}`);
+      if (!same(seen.jobs.map((j) => j.name), parts.filter((p) => p !== 'local'))) problems.push(`GitHub run ${run} had the parts ${seen.jobs.map((j) => j.name).join(' ')}, not those stored here`);
     }
   } catch (e) { problems.push(`cannot be checked: ${e.message}`); }
   return { ok: problems.length === 0, run: run ?? null, passed: again.passed, problems };
