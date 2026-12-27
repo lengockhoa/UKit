@@ -156,10 +156,10 @@
  },
  "contract": {
   "jest": {
-   "date": "2026-12-23",
+   "date": "2026-12-27",
    "platform": "darwin-arm64",
    "adapter": "jest",
-   "adapterHash": "b0a2303e5b5aac2273f86be1ab6f366dc425704c972fbba64f1f165d0c82d438",
+   "adapterHash": "4f60ad29e7f7c44f30beb8519db42ba6fb8211bb5c9658b18bbfdc54ec10de2f",
    "frameworkVersion": "30.5.2",
    "facts": {
     "discovered": true,
@@ -193,10 +193,10 @@
    }
   },
   "vitest": {
-   "date": "2026-12-23",
+   "date": "2026-12-27",
    "platform": "darwin-arm64",
    "adapter": "vitest",
-   "adapterHash": "5c3af4aaa20515203500c6d767cf1b28cfddb530d1a9c277ef5a8bc70a041b5e",
+   "adapterHash": "a3a80b622751386737de4e4c6970afdf90235d4d0b91504e630294f5549c37ce",
    "frameworkVersion": "2.1.9",
    "facts": {
     "discovered": true,
@@ -267,10 +267,10 @@
    }
   },
   "cargo": {
-   "date": "2026-12-23",
+   "date": "2026-12-27",
    "platform": "darwin-arm64",
    "adapter": "cargo",
-   "adapterHash": "b89b339e1dfa68137166bf40c0b4d2367c3c20bb171eca1d4f963119e282ed7f",
+   "adapterHash": "8c3f9b2a699e5b7f7b40375e20979dc718f5c63175192919d234874dc0db0163",
    "frameworkVersion": "1.100.1",
    "facts": {
     "discovered": true,
@@ -417,12 +417,12 @@
  },
  "project": {
   "commander": {
-   "date": "2026-12-23",
+   "date": "2026-12-27",
    "platform": "darwin-arm64",
    "repository": "https://github.com/tj/commander.js",
    "commit": "395cf7145fe28122f5a69026b310e02df114f907",
    "frameworkVersion": "29.7.0",
-   "adapterHash": "b0a2303e5b5aac2273f86be1ab6f366dc425704c972fbba64f1f165d0c82d438",
+   "adapterHash": "4f60ad29e7f7c44f30beb8519db42ba6fb8211bb5c9658b18bbfdc54ec10de2f",
    "adapter": "jest",
    "command": "npx jest",
    "own": {
@@ -449,12 +449,12 @@
    "sourcesUntouched": true
   },
   "commander, two workers": {
-   "date": "2026-12-23",
+   "date": "2026-12-27",
    "platform": "darwin-arm64",
    "repository": "https://github.com/tj/commander.js",
    "commit": "395cf7145fe28122f5a69026b310e02df114f907",
    "frameworkVersion": "29.7.0",
-   "adapterHash": "b0a2303e5b5aac2273f86be1ab6f366dc425704c972fbba64f1f165d0c82d438",
+   "adapterHash": "4f60ad29e7f7c44f30beb8519db42ba6fb8211bb5c9658b18bbfdc54ec10de2f",
    "adapter": "jest",
    "command": "npx jest",
    "own": {
@@ -481,12 +481,12 @@
    "sourcesUntouched": true
   },
   "ufo": {
-   "date": "2026-12-23",
+   "date": "2026-12-27",
    "platform": "darwin-arm64",
    "repository": "https://github.com/unjs/ufo",
    "commit": "f06c800d0c59f2a4a1b9ba65eb6cb61a84419be6",
    "frameworkVersion": "4.1.5",
-   "adapterHash": "5c3af4aaa20515203500c6d767cf1b28cfddb530d1a9c277ef5a8bc70a041b5e",
+   "adapterHash": "a3a80b622751386737de4e4c6970afdf90235d4d0b91504e630294f5549c37ce",
    "adapter": "vitest",
    "command": "npx vitest run",
    "own": {
@@ -544,12 +544,12 @@
    "sourcesUntouched": true
   },
   "semver": {
-   "date": "2026-12-23",
+   "date": "2026-12-27",
    "platform": "darwin-arm64",
    "repository": "https://github.com/dtolnay/semver",
    "commit": "9e60e4c214ce1d6df47e0db031eb5bf9453789d4",
    "frameworkVersion": "1.100.1",
-   "adapterHash": "b89b339e1dfa68137166bf40c0b4d2367c3c20bb171eca1d4f963119e282ed7f",
+   "adapterHash": "8c3f9b2a699e5b7f7b40375e20979dc718f5c63175192919d234874dc0db0163",
    "adapter": "cargo",
    "command": "cargo test --tests",
    "own": {

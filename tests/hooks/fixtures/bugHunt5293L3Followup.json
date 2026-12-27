@@ -64,6 +64,20 @@
       "%restore --staged ."
     ]
   },
+  "previews and searches change nothing": {
+    "block": [
+      "%-C . reset --hard",
+      "%-C . push origin +HEAD:refs/heads/preview"
+    ],
+    "allow": [
+      "mkfs --help",
+      "%-C . clean -n -ffdx",
+      "%-C . push --dry-run origin +HEAD:refs/heads/preview",
+      "%diff -S'%-C . reset --hard' -- docs/",
+      "%diff -S'%restore --worktree .' -- docs/",
+      "printf '%s\\n' 'x' 'example' ^ awk '{cmd=$0; getline desc; print cmd \": \" desc}'"
+    ]
+  },
   "text that nothing runs, and the same text where it runs": {
     "block": [
       "@ -rf \"$D\"",
