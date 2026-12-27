@@ -1,0 +1,305 @@
+{
+ "_doc": "Placeholders as in blockDangerousHeredocCases.json; @DEL@ is a recursive force-delete.",
+ "groups": [
+  {
+   "name": "a quoted --dry-run prints the message back to a shell",
+   "expect": "block",
+   "commands": [
+    "eval \"$(gh pr create '--dry-run' --body '@CLEAN@')\"",
+    "$(gh pr create '--dry-run' --body '@CLEAN@')",
+    "eval \"$(gh pr create \"--dry-run\" --body \"$(cat <<'E'\n@CLEAN@\nE\n)\")\"",
+    "git tag -l '--format=@CLEAN@' | sh",
+    "eval \"$(git tag -l '--format=@CLEAN@')\"",
+    "bash -c \"$(git tag '-l' '--format=@CLEAN@')\""
+   ]
+  },
+  {
+   "name": "a printed text in a substitution runs",
+   "expect": "block",
+   "commands": [
+    "$(git tag -l '--format=@CLEAN@')"
+   ]
+  },
+  {
+   "name": "a message built first and a dry run after it that a shell reads",
+   "expect": "block",
+   "commands": [
+    "eval \"$(git commit -m \"$(cat <<'E'\n@CLEAN@\nE\n)\" && gh pr create --dry-run --fill)\""
+   ]
+  },
+  {
+   "name": "a message that names the option is no dry run",
+   "expect": "allow",
+   "commands": [
+    "gh pr create --body 'use --dry-run, never @CLEAN@'",
+    "gh pr create --title 'x' --body \"$(cat <<'E'\n@CLEAN@\nE\n)\""
+   ]
+  },
+  {
+   "name": "a file written from a heredoc and run in the same command",
+   "expect": "block",
+   "commands": [
+    "cat > f.sh <<'E'\n@CLEAN@\nE\nbash f.sh",
+    "cat <<'E' > f.sh\n@CLEAN@\nE\nsh ./f.sh",
+    "tee f.sh <<'E'\n@CLEAN@\nE\nbash f.sh",
+    "cat <<'E' | tee f.sh\n@CLEAN@\nE\nbash f.sh",
+    "cat > f.sh <<'E'\n@CLEAN@\nE\nchmod +x f.sh && ./f.sh",
+    "cat > f.sh <<'E'\n@CLEAN@\nE\nsource f.sh",
+    "cat > f.sh <<'E'\n@CLEAN@\nE\n. ./f.sh",
+    "cat > /tmp/f.sh <<'E'\n@CLEAN@\nE\nbash < /tmp/f.sh",
+    "cat > \"f.sh\" <<'E'\n@CLEAN@\nE\ncat f.sh | sh",
+    "mkdir -p d; cat > d/f.sh <<'E'\n@CLEAN@\nE\ncd d && bash f.sh",
+    "cat > f.sh <<'E'\n@CLEAN@\nE\nF=f.sh; bash $F",
+    "cat > f.sh <<'E'\n@CLEAN@\nE\nbash *.sh"
+   ]
+  },
+  {
+   "name": "a quoted text written to a file and run in the same command",
+   "expect": "block",
+   "commands": [
+    "echo '@CLEAN@' > f.sh; bash f.sh",
+    "printf '%s' \"@CLEAN@\" > f.sh && sh f.sh",
+    "echo '@CLEAN@' | tee f.sh; sh f.sh"
+   ]
+  },
+  {
+   "name": "a file only written, or another one run",
+   "expect": "allow",
+   "commands": [
+    "cat > notes.md <<'E'\n@CLEAN@\nE\necho ok",
+    "cat > notes.md <<'E'\n@CLEAN@\nE\nbash scripts/check.sh",
+    "cat > notes.md <<'E'\n@CLEAN@\nE\ngit add notes.md && git commit -m 'x'",
+    "echo '@CLEAN@' > notes.md; cat notes.md"
+   ]
+  },
+  {
+   "name": "one safe word does not excuse the other targets",
+   "expect": "block",
+   "commands": [
+    "ls | xargs @DEL@ dist src",
+    "ls | xargs @DEL@ ./dist ./src",
+    "ls | xargs -n1 @DEL@ src dist",
+    "sh -c '@DEL@ dist src'",
+    "bash -c \"@DEL@ dist src\"",
+    "find . -name x -exec @DEL@ dist src \\;",
+    "find . -name x -exec @DEL@ {} src/dist2 dist +",
+    "sudo -u a @DEL@ dist src",
+    "cat list | xargs -I{} @DEL@ dist/{} src",
+    "cat dist/list | xargs @DEL@ src",
+    "ssh h '@DEL@ dist src'",
+    "sh -c '@DEL@ dist; @DEL@ src'"
+   ]
+  },
+  {
+   "name": "xargs that feeds names nobody can see",
+   "expect": "block",
+   "commands": [
+    "cat list.txt | xargs @DEL@",
+    "git ls-files | xargs @DEL@ --"
+   ]
+  },
+  {
+   "name": "a wrapped delete of cleanup folders only",
+   "expect": "allow",
+   "commands": [
+    "sh -c '@DEL@ dist build'",
+    "find . -name node_modules -exec @DEL@ {} +",
+    "find . -name dist -type d -exec @DEL@ '{}' \\;",
+    "find packages -name node_modules -prune | xargs @DEL@",
+    "bash -lc \"@DEL@ ./dist ./coverage && yarn build\"",
+    "sh -c '@DEL@ dist' && ls src",
+    "echo dist build | xargs @DEL@"
+   ]
+  },
+  {
+   "name": "a shell named by a variable",
+   "expect": "block",
+   "commands": [
+    "$S <<'E'\n@CLEAN@\nE",
+    "cat <<'E' | $S\n@CLEAN@\nE",
+    "cat <<'E' | \"$SHELL\"\n@CLEAN@\nE",
+    "$S -c \"$(printf '%s' '@CLEAN@')\"",
+    "\"$SHELL\" -c '@CLEAN@'",
+    "$SHELL -c \"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "\"${SHELL}\" -c \"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "echo '@CLEAN@' | $S",
+    "echo '@CLEAN@' | \"${S}\" -s"
+   ]
+  },
+  {
+   "name": "the shell in the middle of a long command",
+   "expect": "block",
+   "commands": [
+    "env A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 A=1 bash -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -x -c \"$(cat <<'E'\n@CLEAN@\nE\n)\""
+   ]
+  },
+  {
+   "name": "an opener line that goes on",
+   "expect": "block",
+   "commands": [
+    "sh <<'E' - \"a\nb\"\n@CLEAN@\nE",
+    "bash -s <<'E' - \\\n x\n@CLEAN@\nE",
+    "cat <<'E' - \\\n | bash\n@CLEAN@\nE"
+   ]
+  },
+  {
+   "name": "the message read from a heredoc",
+   "expect": "allow",
+   "commands": [
+    "git commit -F - <<'E'\n@CLEAN@\nE",
+    "git commit -F - <<'E' && git log -1\n@CLEAN@\nE",
+    "git commit \\\n  -F - <<'E'\n@CLEAN@\nE",
+    "git add a && git commit --file=- <<'E'\n@CLEAN@\nE",
+    "gh pr create --title x --body-file - <<'E'\n@CLEAN@\nE",
+    "gh issue comment 3 -F - <<'E'\n@CLEAN@\nE",
+    "GIT_AUTHOR_NAME=x git commit -m \"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "git -c user.name=x commit -m \"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "git -c user.name=x commit -F - <<'E'\n@CLEAN@\nE",
+    "git commit -m \"a; b\" -m \"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "NAME=x git commit -m '@CLEAN@'",
+    "git -c user.name='a b' commit -m '@CLEAN@'",
+    "git commit -m \"say \\`@CLEAN@\\`\""
+   ]
+  },
+  {
+   "name": "git settings that run something",
+   "expect": "block",
+   "commands": [
+    "git -c core.editor='sh' commit -F - <<'E'\n@CLEAN@\nE",
+    "git -c core.hooksPath=x commit -F - <<'E'\n@CLEAN@\nE",
+    "GIT_EDITOR=sh git commit -F - <<'E'\n@CLEAN@\nE",
+    "git -c alias.commit='!sh' commit -F - <<'E'\n@CLEAN@\nE",
+    "git commit -F - <<'E' | sh\n@CLEAN@\nE",
+    "git commit --dry-run -F - <<'E' | sh\n@CLEAN@\nE",
+    "git commit -F - \"$(sh <<'E'\n@CLEAN@\nE\n)\""
+   ]
+  },
+  {
+   "name": "text kept or printed",
+   "expect": "allow",
+   "commands": [
+    "echo \"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "x=$(cat <<'E'\n@CLEAN@\nE\n)\necho \"$x\"",
+    "BODY=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; gh pr create --body \"$BODY\"",
+    "(cat <<'E'\n@CLEAN@\nE\n) > f.md",
+    "{ cat <<'E'\n@CLEAN@\nE\n} > f.md"
+   ]
+  },
+  {
+   "name": "text kept and then run",
+   "expect": "block",
+   "commands": [
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; eval \"$x\"",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; $x",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"\nbash -c \"$x\"",
+    "x=$(cat <<'E'\n@CLEAN@\nE\n)\necho \"$x\" | sh",
+    "x=$(cat <<'E'\n@CLEAN@\nE\n)\n\"${x}\"",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\" sh -c '$x'",
+    "PROMPT_COMMAND=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; ls",
+    "x=$(cat <<'E'\n@CLEAN@\nE\n)\ncd a && $x",
+    "x=$(cat <<'E'\n@CLEAN@\nE\n)\n$(echo $x)",
+    "x=$(cat <<'E'\n@CLEAN@\nE\n)\necho `$x`",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; sh <<< \"$x\"",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; if true; then $x; fi",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; export y=$x; $y",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; echo \"$x\" > f; . ./f",
+    "$(echo \"$(cat <<'E'\n@CLEAN@\nE\n)\")",
+    "eval \"$(echo \"$(cat <<'E'\n@CLEAN@\nE\n)\")\"",
+    "(cat <<'E'\n@CLEAN@\nE\n) | sh",
+    "(cat <<'E'\n@CLEAN@\nE\n) > f.sh; sh f.sh",
+    "(cat <<'E'\n@CLEAN@\nE\n) > >(sh)",
+    "{ cat <<'E'\n@CLEAN@\nE\n} | bash",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; trap \"$x\" EXIT",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; node -e \"$x\"",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; env $x",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; time $x",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; python3 -c \"$x\""
+   ]
+  },
+  {
+   "name": "refused on purpose: the program or the file may run it",
+   "expect": "block",
+   "commands": [
+    "python3 conv.py -csv \"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "doas tee f <<'E'\n@CLEAN@\nE",
+    "sudo tee f <<'E'\n@CLEAN@\nE"
+   ]
+  },
+  {
+   "name": "a tool whose option merely holds a c",
+   "expect": "allow",
+   "commands": [
+    "doas grep \"$(cat <<'E'\n@CLEAN@\nE\n)\" f"
+   ]
+  },
+  {
+   "name": "refused on purpose: the script may run its arguments",
+   "expect": "block",
+   "commands": [
+    "bash -c 'echo ok' _ \"$(cat <<'E'\n@CLEAN@\nE\n)\""
+   ]
+  },
+  {
+   "name": "text after the script that the script runs",
+   "expect": "block",
+   "commands": [
+    "bash -c 'eval \"$1\"' _ \"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "bash -c '$1' _ \"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "bash -c '\"$@\"' _ \"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "bash -c 'sh -c \"$0\"' \"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "doas sh -c \"$(cat <<'E'\n@CLEAN@\nE\n)\"",
+    "doas <<'E' sh\n@CLEAN@\nE",
+    "doas -s <<'E'\n@CLEAN@\nE"
+   ]
+  },
+  {
+   "name": "a shift is no heredoc",
+   "expect": "allow",
+   "commands": [
+    "echo $[1<<n]\ncat > f <<'E'\n@CLEAN@\nE",
+    "echo $((1\n<<n))\ncat > f <<'E'\n@CLEAN@\nE",
+    "cat > f$((1+(2*3))) <<'E'\n@CLEAN@\nE",
+    "cat > ${A:-${B}} <<'E'\n@CLEAN@\nE"
+   ]
+  },
+  {
+   "name": "a comment naming a delete while the parser gives up",
+   "expect": "allow",
+   "commands": [
+    "echo ${x/\"a\"/b} # never `@DEL@ src`",
+    "# never `@DEL@ src`\necho ${x/\"a\"/b}"
+   ]
+  },
+  {
+   "name": "a real delete next to such a comment",
+   "expect": "block",
+   "commands": [
+    "echo ${x/\"a\"/b} \"# `@DEL@ src`\"",
+    "echo ${x/\"a\"/b} # x\n@DEL@ src",
+    "echo ${x/\"a\"/b}#`@DEL@ src`"
+   ]
+  },
+  {
+   "name": "a delete in brackets or quotes, written to a file that runs",
+   "expect": "block",
+   "commands": [
+    "cat > f <<'E'\n(@DEL@ src)\nE\nsh f",
+    "(cat <<'E'\n(@DEL@ src)\nE\n) > f\nS=sh; $S f",
+    "cat - <<'E' <<'F' > f\necho '\n@DEL@ src\n'\nE\n`@DEL@ src`\nF\nS=sh; $S f",
+    "tee x <<'E' > f\n`@DEL@ src`\nE\ncp f g; sh g",
+    "sh <<'E' > f\necho \"\n@DEL@ src\n\"\nE\nsh f",
+    "echo \"@DEL@ src\" > f; cp f g; sh g"
+   ]
+  },
+  {
+   "name": "thousands of substitutions are judged in time",
+   "expect": "allow",
+   "repeat": 9000,
+   "commands": [
+    "echo $(date);",
+    "x=$(a)\n"
+   ]
+  }
+ ]
+}

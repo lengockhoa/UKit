@@ -96,7 +96,8 @@ function extractCommand({ rawInput, env }) {
 // --- verbatim ports of the .sh scan semantics ---------------------------------
 // CMD_HEAD=$(echo "$COMMAND" | sed -E 's/^[[:space:]]*//' | awk '{print $1}' | basename)
 const SAFE_TEXT_HEADS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'awk', 'sed', 'echo', 'printf', 'cat']);
-const PIPE_TO_SHELL_RE = new RegExp(`\\|${SP}*(bash|sh|zsh|eval|xargs)(${SP}|$)`, 'm');
+// `| $S` may be a shell as well: the name is not known.
+const PIPE_TO_SHELL_RE = new RegExp(`\\|${SP}*(bash|sh|zsh|eval|xargs)(${SP}|$)|(?<!\\|)\\|&?${SP}*["']?\\$\\{?\\w`, 'm');
 
 // `git -C dir <cmd>`, `git -c k=v <cmd>`, `git --no-pager <cmd>` run the same <cmd>.
 const GIT_GLOBAL_OPTS_RE = /\bgit(?: (?:-[Cc] (?:"[^"]*"|'[^']*'|[^\s;&|]+)|--(?:git-dir|work-tree|namespace)[= ][^\s;&|]+|--no-pager|--no-optional-locks|--literal-pathspecs|--bare|-P))+(?= )/g;
@@ -109,7 +110,9 @@ const CONTINUATION_RE = /(?<!\\)((?:\\\\)*)\\\n/g;
 const TEXT_OPENER = '\uE000';
 
 // A substitution that only builds a path ($(pwd), $(dirname "$x")) reads nothing from the heredoc and hides no quote.
-const plainSubs = (text) => text.replace(/\$\((?:pwd|dirname|basename|date)(?![\w./-])(?:[\w./ -]|\$\w+(?!\w)|"\$\w+")*\)/g, 'x');
+// So does plain arithmetic.
+const ARITHMETIC = /\$\(\((?:[\w+*/%<>=. -]|\([\w+*/%<>=. -]*\))*\)\)/g;
+const plainSubs = (text) => text.replace(ARITHMETIC, 'x').replace(/\$\((?:pwd|dirname|basename|date)(?![\w./-])(?:[\w./ -]|\$\w+(?!\w)|"\$\w+")*\)/g, 'x');
 
 // Quoted-delimiter heredocs, found line by line: the opener is text[open..openEnd], the body starts at
 // `from` and `end` is after the closing delimiter. The body starts after the whole line the shell reads:
@@ -172,7 +175,7 @@ function quotedHeredocs(text) {
         }
         if (!from) { // once per line: what follows the first opener holds the others too
           const rest = line.slice(m.index + m[0].length);
-          if (line.slice(0, m.index).replace(/(?<!\()\(\([^()]*\)\)/g, '').includes('((')) return out; // `$((1<<n))` shifts
+          if (line.slice(0, m.index).replace(/(?<!\()\(\((?:[^()]|\([^()]*\))*\)\)/g, '').includes('((')) return out; // `$((1<<n))` shifts
           if (endsOpen(rest) || (rest.includes('#') && endsOpen(line.slice(0, m.index)))) return out;
           from = eol + 1;
         }
@@ -243,6 +246,7 @@ const TEXT_SINKS = new Set([...SAFE_TEXT_HEADS, 'tee', 'head', 'tail', 'wc', 'so
 const INTERPRETER_RE = /^(?:python[\d.]*|node|perl|ruby|php|deno|bun)$/;
 const ANY_SHELL_RE = /(?:^|[^\w.-])(?:bash|sh|zsh|dash|ksh|fish|eval|xargs|parallel|ssh|source)(?![\w.-])/;
 const REDIRECT_TARGET = /'[^']*'|"[^"]*"|\\[^]|>>?[ \t]*[^\s;&|()<>'"]+/g; // or a quoted part, which is kept
+const VARIABLE_WORD_RE = /^["']*\$\{?\w+\}?["']*$/; // `$S`, `"${SHELL}"`: any command, so also a shell
 function toolStartsCommands(head, seg) {
   if (seg.includes('>(') && ANY_SHELL_RE.test(seg)) return true;
   if (head === 'awk') return /\bsystem[\s\\]*\(|@ ?\w+ ?\(|\bgetline\b|\| ?&? ?"|" ?\|/.test(seg);
@@ -258,7 +262,7 @@ function runsItsInput(seg, wholeHasShell) {
   if (/^\s*(?:[({]|(?:while|until|for|if|case)\s)/.test(seg)) return wholeHasShell;
   const words = unwrapCommand(seg.replace(LEAD_RE, ''));
   const head = normalizeExecWord(words[0] || '');
-  if (INPUT_RUNNERS.has(head)) return true;
+  if (INPUT_RUNNERS.has(head) || VARIABLE_WORD_RE.test(words[0] || '')) return true;
   if (INTERPRETER_RE.test(head)) return !words.slice(1).some((w) => !w.startsWith('-') || /^-[ce]/.test(w));
   if (toolStartsCommands(head, seg)) return true;
   if (head === 'sed') return words.slice(1).some((w) => /^['"]?\d*e['"]?$/.test(w));
@@ -308,10 +312,15 @@ function runsSubstitution(seg, opener) {
   const head = normalizeExecWord(words[0] || '');
   if (head === 'git') return gitRunsText(words);
   if (TEXT_SINKS.has(head) || head === 'gh' || head === 'glab') return false;
+  if (VARIABLE_WORD_RE.test(words[0] || '')) return true;
   const runner = INPUT_RUNNERS.has(head) ? head : words.map(normalizeExecWord).find((w) => SHELL_WORDS.has(w));
   if (!runner) return false;
   return !PLAIN_SHELLS.has(runner) || opener === '<(' || /<<<|\s['"]?-[a-zA-Z]*c[BCEHPTefilmopsuvx]*(?=['"\s]|$)/.test(seg) || shellTakesText(seg); // `bash x.sh "$(…)"` only passes it on
 }
+const onlyTakesText = (seg) => {
+  const head = normalizeExecWord(unwrapCommand(seg.replace(LEAD_RE, ''))[0] || '');
+  return TEXT_SINKS.has(head) || ['git', 'gh', 'glab'].includes(head);
+};
 function substitutionFollower(text, trackCases) {
   const stack = [{ close: '', runs: false, dq: false, from: 0, cases: 0 }];
   const caseWord = /case\s+(?:"[^"\n]*"|'[^'\n]*'|\$\([^()\n]*\)|[^\s;&|()]+)\s+in(?=\s)|esac(?![\w-])/y;
@@ -324,8 +333,14 @@ function substitutionFollower(text, trackCases) {
   const handedToShell = (f, opener) => {
     const since = f.asked === f.from + opener ? text.slice(f.askedAt, i) : null;
     if (since === null || i - f.from <= 500 || ANY_SHELL_RE.test(since) || /\s(?:foreach|run|filter-branch|--exec|-[a-zA-Z]*x|--extcmd)[\s=]|<<<|\s['"]?-[a-zA-Z]*c/.test(since)) {
-      const seg = i - f.from <= 3000 ? text.slice(f.from, i) : `${text.slice(f.from, f.from + 2000)} ${text.slice(i - 1000, i)}`;
+      const long = i - f.from > 3000;
+      const seg = long ? `${text.slice(f.from, f.from + 2000)} ${text.slice(i - 1000, i)}` : text.slice(f.from, i);
       f.answer = runsSubstitution(seg, opener);
+      if (long && !f.answer) { // a shell named in the part left out, unless the command only takes text
+        f.middle ||= ANY_SHELL_RE.test(text.slice(Math.max(f.from + 1900, f.looked ?? 0), i - 900));
+        f.looked = i - 1000;
+        f.answer = f.middle && !onlyTakesText(seg);
+      }
       f.asked = f.from + opener;
     }
     f.askedAt = i;
@@ -390,14 +405,19 @@ function reachesRunner(parts, wholeHasShell) {
 // Quoted words handed to a pure text tool are data. Only that tool's own segment is scrubbed, and a
 // double-quoted word holding a substitution still runs, so it stays.
 const cutOff = (span) => span[0] === '"' && span.includes('$(') && span.replace(/\([^()]*\)/g, '').includes('(');
-function scrubTextQuotes(text) {
+const pipelineFrom = (parts, i) => {
+  let out = parts[i].text;
+  for (let k = i + 1; parts[k]?.text === '|' && parts[k + 1] && !parts[k + 1].separator; k += 2) out += `|${parts[k + 1].text}`;
+  return out;
+};
+function scrubTextQuotes(text, run = null) {
   const parts = walkShell(text);
   const toRunner = reachesRunner(parts, ANY_SHELL_RE.test(text));
   let tick = false; // a backtick, or a substitution cut off by a quote inside it: a later quote over several lines may be none
   return parts.map((part, i) => {
     let ticked = tick;
     tick ||= part.text.includes('`') || part.spans.some(([a, b]) => cutOff(part.text.slice(a, b)));
-    if (part.separator || !part.spans.length || toRunner[i]) return part.text;
+    if (part.separator || !part.spans.length || toRunner[i] || (run && feedsRun(run, pipelineFrom(parts, i)))) return part.text;
     const head = normalizeExecWord(/\S*/.exec(part.text.trimStart())[0]);
     if (!(SAFE_TEXT_HEADS.has(head) || takesMessage(part.text)) || toolStartsCommands(head, part.text)) return part.text;
     let out = '';
@@ -406,7 +426,7 @@ function scrubTextQuotes(text) {
       const span = part.text.slice(from, to);
       const sure = !ticked;
       ticked ||= cutOff(span);
-      if ((span[0] === '"' && /\$\(|`/.test(span)) || (span.includes('\n') && (!sure || part.text.lastIndexOf('`', from) >= 0))) continue;
+      if ((span[0] === '"' && /\$\(|`/.test(span.replace(/\\[^]/g, ''))) || (span.includes('\n') && (!sure || part.text.lastIndexOf('`', from) >= 0))) continue;
       out += `${part.text.slice(last, from)}${span[0]}Q${span[0]}`;
       last = to;
     }
@@ -426,8 +446,53 @@ const inertWords = (text) => {
 };
 // `git commit -m …` and `gh pr create --body …`: their quoted words are a message. Commands that print a text
 // back (`git tag -l --format`, `gh pr list --template`, `--dry-run`) are not in the list: that output can be run.
-const MESSAGE_RE = /^\s*(?:git(?:\s+-C\s+\S+|\s+--no-pager)*\s+(?:commit|merge|tag(?!.*\s(?:-[a-z]*l|--(?:l|fo(?!rce(?!\S)))))|stash\s+(?:push|save)|notes\s+(?:add|append))(?!\S)|(?:gh|glab)(?!.*\s--dry-run)\s+(?:pr|mr|issue|release)\s+(?:create|new|comment|note|edit|update|review|merge|close|reopen)\s)/s;
-const takesMessage = (seg) => MESSAGE_RE.test(inertWords(seg));
+// A variable or `-c` setting may stand before it when it cannot name a program (an editor would open the message).
+const PLAIN_NAME = '(?!GIT_(?!AUTHOR_|COMMITTER_)|PS\\d|IFS|\\w*(?:EDITOR|PAGER|VISUAL|PATH|HOME|SHELL|ENV|CONFIG|XDG|LD_|EXEC|ASKPASS|SSH|CMD|COMMAND|BROWSER|BASH))[A-Za-z_]\\w*';
+const MESSAGE_RE = new RegExp(`^\\s*(?:${PLAIN_NAME}=[^\\s$]*\\s+)*(?:git(?:\\s+-C\\s+\\S+|\\s+--no-pager|\\s+-c\\s+(?:user|color|advice|i18n)\\.\\w+=[^\\s$]*|\\s+-c\\s+(?:commit|tag)\\.gpgsign=\\w+)*\\s+(?:commit|merge|(tag)|stash\\s+(?:push|save)|notes\\s+(?:add|append))(?!\\S)|(gh|glab)\\s+(?:pr|mr|issue|release)\\s+(?:create|new|comment|note|edit|update|review|merge|close|reopen)\\s)`, 's');
+// The words of a command as it receives them, without their quotes.
+const shellWords = (text) => (text.match(/(?:\\[^]|'[^']*'|"(?:[^"\\]|\\[^])*"|[^\s\\'"]+|['"\\])+/g) ?? [])
+  .map((w) => w.replace(/\\([^])|'([^']*)'|"((?:[^"\\]|\\[^])*)"/g, (m, a, b, c) => a ?? b ?? c));
+const takesMessage = (seg) => {
+  const m = MESSAGE_RE.exec(inertWords(seg));
+  if (!m) return false;
+  const prints = m[1] ? /^(?:-[a-z]*l|--(?:l|fo(?!rce$)))/ : m[2] ? /^--dry-run/ : null;
+  return !prints || !shellWords(seg).some((w) => prints.test(w));
+};
+const sudoless = (seg) => seg.replace(/^\s*(?:sudo|doas)(?: -n| -u [\w-]+)* (?=\w)/, '');
+
+// Files the command writes and then runs: `cat > f.sh … ; bash f.sh`. What is written there is not only text.
+const WRITES_RE = /(?:>[>|]?|&>>?) ?("[^"\n]*"|'[^'\n]*'|[^\s;&|()<>"']+)|\btee((?: +[^\s;&|()<>]+)+)/g;
+const fileNames = (text) => text.split(/[\s"'\\()<>`{}=]+/).filter(Boolean).map((w) => basename(w)).filter(Boolean);
+const writtenNames = (text) => [...text.matchAll(WRITES_RE)].flatMap((m) => fileNames(m[1] ?? m[2])).filter((n) => !/^(?:-.*|null|\d)$/.test(n));
+function filesRun(text) { // null when nothing written is run
+  const written = new Set(writtenNames(text));
+  if (!written.size) return null;
+  let all = false; // which one is not known
+  const names = new Set();
+  const segs = text.replace(/<<-? ?["']?\w+["']?/g, '').split(/[;&|\n]+/); // a delimiter is no file
+  for (let k = segs.length - 1; k >= 0; k -= 1) {
+    const words = unwrapCommand(segs[k].replace(LEAD_RE, ''));
+    const raw = words[0] ?? '';
+    const head = normalizeExecWord(raw);
+    const mentioned = fileNames(segs[k]);
+    if (VARIABLE_WORD_RE.test(raw)) all = true;
+    else if (INPUT_RUNNERS.has(head)) {
+      const script = shellTakesText(segs[k]); // its variables are not the names of files to run
+      for (const n of mentioned) if (!/[$*?[]/.test(n)) names.add(n); else all ||= !script && n !== '$';
+    } else if (written.has(head) && !TEXT_SINKS.has(head)) names.add(head);
+    else if ((/^(?:cp|mv|ln|install|rsync)$/.test(head) || segs[k].includes('>')) && mentioned.some((n) => names.has(n))) {
+      for (const n of mentioned) names.add(n); // a copy that is run is the file itself
+    }
+  }
+  all ||= names.size > 0 && [...written].some((n) => /[$*?[]/.test(n));
+  if (!all && ![...written].some((n) => names.has(n))) return null;
+  return { all, names, grouped: /(?:[)}]|\b(?:done|fi|esac)) ?\d?(?:>|&>|\|)|\b(?:eval|(?:ba|z)?sh) [^\n;&|]*>|\bexec\b/.test(text) };
+}
+const feedsRun = (run, line) => {
+  if (!run) return false;
+  const names = writtenNames(line);
+  return names.length ? run.all || names.some((n) => run.names.has(n)) : run.grouped;
+};
 function textRole(seg, wholeHasShell) {
   const flat = unwrapCommand(seg.replace(/[^\S\n]+/g, ' ')).join(' ');
   if (/^[A-Za-z_]\w*=/.test(flat)) return wholeHasShell ? '' : 'code';
@@ -595,7 +660,7 @@ function wordEnd(text, from) {
  * it is taken out of play. code: everything that is only text is blanked. joined: both, with exactly the
  * line breaks joined that the shell joins; null when that is unknown.
  */
-function separateText(command) {
+function separateText(command, run = null) {
   const plain = { text: command, code: command, joined: null };
   if (!/[`'"#\\]|<</.test(command)) return plain;
   const lexed = lexShell(command);
@@ -603,7 +668,8 @@ function separateText(command) {
   const { mark, owner, cmds } = lexed;
   const segs = cmds.map((c) => command.slice(c.start, c.end));
   const hasRunner = segs.some((seg) => INPUT_RUNNERS.has(normalizeExecWord(unwrapCommand(seg.slice(0, 200))[0] || '')));
-  const piped = segs.some((seg, i) => cmds[i].piped && runsItsInput(seg, hasRunner));
+  // text written to a file that this command runs is no text either
+  const piped = (run && segs.some((seg) => feedsRun(run, seg))) || segs.some((seg, i) => cmds[i].piped && runsItsInput(seg, hasRunner));
   const roles = [];
   cmds.forEach((c, i) => { // a parent always comes first
     const own = piped ? '' : textRole(segs[i], hasRunner);
@@ -849,10 +915,10 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   const withoutBodies = (text, keep) => {
     let out = '';
     let last = 0;
-    const inRunner = keep && (ANY_SHELL_RE.test(text) || RUNS_TEXT_HINT_RE.test(text) || /(?:^|[\s;&|(])\. +<\(/.test(text)) ? handedToRunner(text) : null;
+    const inRunner = keep && (ANY_SHELL_RE.test(text) || RUNS_TEXT_HINT_RE.test(text) || /(?:^|[\s;&|(])\. +<\(|(?:^|[\s;&|({])["']?\$\{?\w+\}?["']?(?: +[-+][^\s;&|]*)* *(?:["']?\$\(|["']?`|<)/.test(text)) ? handedToRunner(text) : null;
     for (const h of quotedHeredocs(text)) {
       if (inRunner?.(h.open, h.end)) continue;
-      if (keep && !keep(text.slice(h.lineStart, h.open), text.slice(h.openEnd, h.from))) continue;
+      if (keep && !keep(text.slice(h.lineStart, h.open), text.slice(h.openEnd, h.from), text.slice(h.end, h.end + 2000))) continue;
       out += `${text.slice(last, h.from)}${keep ? 'Q' : ''}`;
       last = h.end;
     }
@@ -860,26 +926,58 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   };
   const live = withoutBodies(source);
   const pipesToShell = [live, live.replace(CONTINUATION_RE, '$1')].some((text) => PIPE_TO_SHELL_RE.test(text));
-  const dryRun = /\s--dry-run/.test(live); // `gh pr create --dry-run` prints the body back
-  const isTextHeredoc = (lead, tail) => {
+  const dryRun = /\s--dry-run/.test(live.replace(/["'\\]/g, '')); // `gh pr create --dry-run` prints the body back
+  const run = filesRun(live);
+  const liveSegs = live.split(/[;&|\n]+/);
+  const headOf = (seg) => unwrapCommand(seg.replace(LEAD_RE, ''))[0] || '';
+  const mayBeShell = (word) => INPUT_RUNNERS.has(normalizeExecWord(word)) || VARIABLE_WORD_RE.test(word);
+  // A shell given the output of another command may read the message back: `eval "$(git log -1 --format=%B)"`.
+  const replays = liveSegs.some((seg) => /\$\(|`|<\(/.test(seg) && mayBeShell(headOf(seg)));
+  // Nothing in the command starts a shell, uses another command's output or runs a file it wrote.
+  const calm = !run && !pipesToShell && !liveSegs.some((seg) => mayBeShell(headOf(seg)))
+    && !/\$\(|`|[<>]\(|\$\{!/.test(plainSubs(live).replace(/\$\( ?cat ?<<-? ?["']?\w+["']?\s*\)/g, ''))
+    && !walkShell(live).some((p, i, all) => all[i - 1]?.text === '|' && p.text.trim() && !p.separator && !TEXT_SINKS.has(normalizeExecWord(headOf(p.text))));
+  // `x="$(cat <<'EOF' …)"`: only text while `$x` is given to nothing but text commands.
+  const onlyPrinted = (name) => new RegExp(`^${PLAIN_NAME}$`).test(name) && liveSegs.every((seg) => !new RegExp(`\\$\\{?${name}\\b`).test(seg)
+    || /^(?:echo|printf|\[|test)$/.test(normalizeExecWord(headOf(seg))) || takesMessage(seg));
+  const joinedLines = (text) => text.replace(/\\\n/g, ' ');
+  const lastCommand = (text) => text.split(/[;&|]/).pop();
+  const ENDS_HERE = '(?:$|[\\n;&])';
+  const isTextHeredoc = (lead, tail, next) => {
+    if (feedsRun(run, lead + tail)) return false;
+    if (calm && !tail.trim()) {
+      const kept = /^(?:[^"'`#]*[;&])? ?([A-Za-z_]\w*)=("?)\$\( ?cat $/.exec(lead);
+      if (kept && new RegExp(`^\\s*\\)${kept[2]} ?${ENDS_HERE}`).test(next) && onlyPrinted(kept[1])) return true;
+      const group = /^ ?([({]) ?cat $/.exec(lead);
+      if (group && new RegExp(`^\\s*\\${group[1] === '(' ? ')' : '}'} ?(?:>{1,2} ?[\\w./"-]+ ?)?${ENDS_HERE}`).test(next)) return true;
+    }
+    // `git commit -F - <<'EOF'`, `gh pr create --body-file -`: the message is the heredoc itself.
+    if (!replays && !dryRun) {
+      const line = inertWords(joinedLines(lead));
+      const more = joinedLines(tail).split(/[;&|]/)[0];
+      const command = line && (!more.trim() || inertWords(more)) ? `${lastCommand(line)} ${more && inertWords(more)}` : '';
+      if (command && !/[(){}]/.test(line) && / (?:-F|--(?:file|body-file|notes-file))[ =]?-(?!\S)/.test(command) && takesMessage(command)) return true;
+    }
     // `git commit -m "$(cat <<'EOF'`: the body is the message, when nothing before it can run text.
     // Whole quotes are taken out first, so a separator inside an open one never starts a command.
     const opened = inertWords(/^([^]*)"\$\( ?cat $/.exec(lead)?.[1] || '');
     const command = opened.split(/[;&]/).pop();
-    if (opened && !tail.trim() && !opened.includes('|') && !(dryRun && !/^\s*git\s/.test(command)) && takesMessage(command)) return true;
+    if (opened && !tail.trim() && !opened.includes('|') && !replays && !(dryRun && !/^\s*(?:\w+=\S* )*git\s/.test(command)) && takesMessage(command)) return true;
+    if (opened && calm && !tail.trim() && /^(?:echo|printf|[ef]?grep) /.test(sudoless(command).trimStart())) return true;
     const before = plainSubs(lead);
     const [rest, ...pipes] = plainSubs(tail).split(/\|(?!\|)/);
     if (pipes.some((p) => !TEXT_SINKS.has(normalizeExecWord(/\S*/.exec(p.trimStart())[0])) || /[;&]/.test(p) || runsItsInput(p, false))) return false;
     if (/[|`]|\$\(/.test(before) && !/[;&]/.test(before.split(/[|`]/).pop() || '')) return false;
     if (/[|`]|\$\(/.test(rest + pipes.join(' '))) return false;
-    const receiver = before.split(/&&|\|\||[;&]/).pop().trim();
+    const receiver = sudoless(before.split(/&&|\|\||[;&]/).pop().trim());
     const word = normalizeExecWord(receiver.split(/\s+/)[0] || '');
+    if (/>\([^)]*\$/.test(receiver + rest)) return false;
     return SAFE_TEXT_HEADS.has(word) && !runsItsInput(`${receiver} ${rest}`, false);
   };
   const dropText = (text) => (pipesToShell ? text : withoutBodies(text, isTextHeredoc));
-  const scrub = (text) => (pipesToShell ? text : scrubTextQuotes(text));
+  const scrub = (text) => (pipesToShell ? text : scrubTextQuotes(text, run));
 
-  const views = pipesToShell ? { text: source, code: source, joined: null } : separateText(source);
+  const views = pipesToShell ? { text: source, code: source, joined: null } : separateText(source, run);
   const asWritten = dropText(views.text);
   const continued = (text) => {
     const joined = text.replace(CONTINUATION_RE, '$1');
@@ -1042,13 +1140,21 @@ async function judgeDeletes(scan, { isTempTarget, isContained }) {
       // absolute/home/parent target we can also see. xargs without a target of its own takes it from
       // the other side of the pipe, so there the whole pipeline is judged.
       if (RM_WORD_RE.test(segment) && HAS_RECURSIVE_RE.test(segment) && HAS_FORCE_RE.test(segment)) {
-        const fed = after(segment, /\bxargs\b/);
-        const own = after(fed, /^.*?\brm(?=["'\s]|$)/).split(/\s+/).map((w) => w.replace(/["']/g, '')).filter((w) => w && !w.startsWith('-') && w !== '{}');
-        const judged = /\brm\b/.test(fed) && !own.length ? pipelines[segIdx] : { text: segment };
-        judged.unsafe ??= UNSAFE_TARGET_RE.test(judged.text);
-        judged.safe ??= SAFE_DELETE_RE.test(judged.text);
-        if (judged.unsafe) verdictUnsafe = true;
-        else if (!judged.safe) verdictGeneric = true;
+        const fed = /\brm\b/.test(after(segment, /\bxargs\b/));
+        const { own, fromElsewhere } = wrappedTargets(segment);
+        for (const target of own) {
+          if (UNSAFE_ONE_TARGET_RE.test(target)) verdictUnsafe = true;
+          else if (!SAFE_ONE_TARGET_RE.test(target) || target.includes('..')) verdictGeneric = true;
+        }
+        // names that find or the pipe put in: a cleanup folder must stand there
+        if (fromElsewhere || !own.length || (fed && !/ (?:-I|-J|-i|--replace)/.test(segment))) {
+          const judged = fed ? pipelines[segIdx] : {};
+          judged.source ??= fed ? judged.texts.filter((t) => !/\brm\b/.test(after(t, /\bxargs\b/))).join(' | ') : segment;
+          judged.unsafe ??= UNSAFE_TARGET_RE.test(judged.source);
+          judged.safe ??= SAFE_DELETE_RE.test(judged.source);
+          if (judged.unsafe) verdictUnsafe = true;
+          else if (!judged.safe) verdictGeneric = true;
+        }
       }
       continue;
     }
@@ -1095,6 +1201,8 @@ async function judgeDeletes(scan, { isTempTarget, isContained }) {
     let anyUnsafe = false;
     // the closer of a surrounding subshell or substitution
     const words = targets.map((t) => (t.includes('(') ? t : t.replace(/(?<=[^)`])[)`]+$/, '')));
+    // `bash -c "cd app && rm -rf dist"`: the last word also holds the quote that ends the script
+    if (/^[\w./-]+["']$/.test(words.at(-1) ?? '')) words[words.length - 1] = words.at(-1).slice(0, -1);
     for (let target of words.flatMap((t) => loopWords(t, segIdx) ?? [t])) {
       // Strip ONE trailing slash (never shrink a bare `/` or `~` to '').
       // A fully-quoted literal word is the same word after shell quote removal.
@@ -1126,6 +1234,34 @@ async function judgeDeletes(scan, { isTempTarget, isContained }) {
   }
 
   return { unsafe: verdictUnsafe, generic: verdictGeneric };
+}
+
+// What a wrapped delete (`sh -c 'rm -rf a b'`, `find -exec rm -rf {} +`) names itself, up to the end of the quote it stands in.
+function wrappedTargets(segment) {
+  const own = [];
+  let fromElsewhere = false;
+  let quote = '';
+  let at = 0;
+  for (const m of segment.matchAll(/(?<=^|[\s"'`(/\\])rm(?=["'\s]|$)/g)) {
+    for (; at < m.index; at += 1) {
+      const c = segment[at];
+      if (c === '\\' && quote !== "'") at += 1;
+      else if (quote) { if (c === quote) quote = ''; }
+      else if (c === '"' || c === "'") quote = c;
+    }
+    let inside = quote;
+    let from = m.index + 2;
+    if (inside && segment[from] === inside) { from += 1; inside = ''; }
+    const ends = inside && new RegExp(`^[^'"\\\\]*${inside}[)\\],}]*$`);
+    for (const { 0: w } of segment.slice(from).matchAll(/\S+/g)) {
+      const word = w.replace(/^["'\\]+/, '').replace(/(?<!["'\\)\],}`])["'\\)\],}`]+$/, '');
+      if (/^["'\\]*\{\}["'\\]*$/.test(w)) fromElsewhere = true;
+      else if (word && word !== '+' && !word.startsWith('-') && !/^\d?[<>]/.test(word) && !/^["'\\]+$/.test(w)) own.push(word);
+      if (own.length > 1000) { own.push('?'); break; } // too many to follow: ask
+      if (ends && ends.test(w)) break;
+    }
+  }
+  return { own, fromElsewhere };
 }
 
 const unquoteWord = (word) => /^(["'])([^"'$`\\\s]+)\1$/.exec(word)?.[2] ?? word;
