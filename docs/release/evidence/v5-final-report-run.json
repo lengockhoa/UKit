@@ -1,9 +1,9 @@
 {
  "kind": "ukit-v5-final-report-run",
- "candidate": "b55de3d71b85836cadb462862f4efb20c7994b4e",
- "githubRun": 52059789609,
- "startedAt": "2026-12-27T04:59:01.160Z",
- "endedAt": "2026-12-27T05:17:30.217Z",
+ "candidate": "4c9f0826ec6c75e3364e635cfe03581c6daac034",
+ "githubRun": 52085001643,
+ "startedAt": "2026-12-27T09:01:22.576Z",
+ "endedAt": "2026-12-27T09:52:20.442Z",
  "platform": "GitHub Actions (darwin arm64 và linux x64, Node v22.24.0)",
  "passed": 2560,
  "failed": 0,
