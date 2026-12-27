@@ -251,10 +251,12 @@ function toolStartsCommands(head, seg) {
   if (head === 'rg' || head === 'ag') return / --(?:pre|hostname-bin|pager)[= ]/.test(seg);
   return false;
 }
+// What stands before the command itself: a condition word, or another user's name with its options.
+const LEAD_RE = /^\s*(?:(?:if|elif|while|until)\s+|(?:sudo|doas)(?:\s+-[a-zA-Z]*[ugCDhpRrTtU]\s+(?!-)\S+|\s+-\S+)*\s+(?=[\w./])|env\s+(?:-u\s+(?!-)\S+\s+)+)+/;
 // Does a command at the receiving end of a pipe run what it reads?
 function runsItsInput(seg, wholeHasShell) {
   if (/^\s*(?:[({]|(?:while|until|for|if|case)\s)/.test(seg)) return wholeHasShell;
-  const words = unwrapCommand(seg);
+  const words = unwrapCommand(seg.replace(LEAD_RE, ''));
   const head = normalizeExecWord(words[0] || '');
   if (INPUT_RUNNERS.has(head)) return true;
   if (INTERPRETER_RE.test(head)) return !words.slice(1).some((w) => !w.startsWith('-') || /^-[ce]/.test(w));
@@ -302,7 +304,7 @@ function shellTakesText(seg) {
   });
 }
 function runsSubstitution(seg, opener) {
-  const words = unwrapCommand(seg.replace(/^\s*(?:(?:if|elif|while|until)\s+)+/, ''));
+  const words = unwrapCommand(seg.replace(LEAD_RE, ''));
   const head = normalizeExecWord(words[0] || '');
   if (head === 'git') return gitRunsText(words);
   if (TEXT_SINKS.has(head) || head === 'gh' || head === 'glab') return false;

@@ -149,6 +149,20 @@
     { "name": "compound substitution as text: a commit as a condition", "expect": "allow",
       "command": "if git commit -m \"$(true; cat <<'E'\n@CLEAN@\nE\n)\"; then :; fi" },
     { "name": "compound substitution as text: a search pattern of bisect run", "expect": "allow",
-      "command": "git bisect run git grep -q -F \"$(true; cat <<'E'\n@CLEAN@\nE\n)\" -- README.md" }
+      "command": "git bisect run git grep -q -F \"$(true; cat <<'E'\n@CLEAN@\nE\n)\" -- README.md" },
+    { "name": "compound substitution run by git as another user", "expect": "block",
+      "command": "sudo -u deploy git submodule foreach \"$(true; cat <<'E'\n@CLEAN@\nE\n)\"" },
+    { "name": "compound substitution run by git with a variable removed", "expect": "block",
+      "command": "env -u NAME git rebase -x \"$(true; cat <<'E'\n@CLEAN@\nE\n)\"" },
+    { "name": "compound substitution run by a shell as another user", "expect": "block",
+      "command": "doas -u app sh -c \"$(true; cat <<'E'\n@CLEAN@\nE\n)\"" },
+    { "name": "compound substitution run by doas itself", "expect": "block",
+      "command": "doas -s \"$(true; cat <<'E'\n@CLEAN@\nE\n)\"" },
+    { "name": "compound substitution as text: a commit as another user", "expect": "allow",
+      "command": "sudo -u deploy git commit -m \"$(true; cat <<'E'\n@CLEAN@\nE\n)\"" },
+    { "name": "compound substitution as text: a search as another user", "expect": "allow",
+      "command": "doas -u app grep -F \"$(true; cat <<'E'\n@CLEAN@\nE\n)\" x" },
+    { "name": "compound substitution read by bisect run", "expect": "block",
+      "command": "git bisect run bash <(cat <<'E'\n@CLEAN@\nE\n)" }
   ]
 }
