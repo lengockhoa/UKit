@@ -298,7 +298,7 @@ function substitutionFollower(text) {
       else if (c === ')' && f.close === ')') stack.pop();
       else if (c === "'") { const end = text.indexOf("'", i + 1); i = end < 0 || end > open ? i : end; }
       else if (c === '#' && (i === 0 || /[\s;&|(]/.test(text[i - 1]))) { const eol = text.indexOf('\n', i); i = eol < 0 ? open : eol - 1; }
-      else if (';&|\n'.includes(c)) f.from = i + 1;
+      else if (';&|\n'.includes(c) && !(c === '&' && (/[<>]/.test(text[i - 1] ?? '') || text[i + 1] === '>'))) f.from = i + 1; // `2>&1` and `&>` end no command
       i += 1;
     }
     i = Math.max(i, bodyEnd);

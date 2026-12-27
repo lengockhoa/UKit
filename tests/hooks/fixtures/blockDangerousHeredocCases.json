@@ -63,6 +63,14 @@
     { "name": "compound text substitution: after a finished substitution", "expect": "allow",
       "command": "bash -c \"$(true)\" && cat <<'E'\n@CLEAN@\nE\n" },
     { "name": "compound text substitution: a commit message naming a shell", "expect": "allow",
-      "command": "git commit -m \"fix ssh $(cd a; cat <<'E'\n@CLEAN@\nE\n)\"" }
+      "command": "git commit -m \"fix ssh $(cd a; cat <<'E'\n@CLEAN@\nE\n)\"" },
+    { "name": "compound substitution run by a shell: after 2>&1", "expect": "block",
+      "command": "bash >/dev/null 2>&1 -c \"$(true; cat <<'E'\n@CLEAN@\nE\n)\"" },
+    { "name": "compound substitution run by a shell: after &>", "expect": "block",
+      "command": "bash &>/dev/null -c \"$(true; cat <<'E'\n@CLEAN@\nE\n)\"" },
+    { "name": "compound text substitution: a shell in the background before it", "expect": "allow",
+      "command": "bash -c x & git commit -m \"$(true; cat <<'E'\n@CLEAN@\nE\n)\"" },
+    { "name": "compound text substitution: a shell with 2>&1 before it", "expect": "allow",
+      "command": "bash -c x 2>&1; git commit -m \"$(true; cat <<'E'\n@CLEAN@\nE\n)\"" }
   ]
 }
