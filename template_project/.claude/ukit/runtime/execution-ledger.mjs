@@ -1089,7 +1089,8 @@ function verificationShellUnits(command) {
 const CHECK_STAGE = /^(?:(?:[ef]?grep|rg|test|diff|cmp)(?:\s|$)|\[\[?\s|jq\s+(?:\S+\s+)*?(?:-\w*e\w*|--exit-status)(?:\s|$))/;
 const INERT_STAGE = /^(?:echo|printf|cat|yes|true|:)(?:\s|$)/;
 const OUTPUT_FILTER = /^(?:cat|tee|tail|head|sed|awk|sort|uniq|wc|tr|cut|column|less|more|jq|xargs|echo|printf|true|:)(?:\s|$)/;
-const SETUP_STAGE = /^(?:(?:cd|export|set|unset|pushd|popd|echo|printf|shopt|umask|source|\.)(?:\s|$)|(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s*)+$)/;
+const SETUP_STAGE = /^(?:(?:cd|export|set|unset|pushd|popd|echo|printf|shopt|umask|source|mkdir|\.)(?:\s|$)|for\s+\w+\s+in\s|if\s+(?:!\s+)?(?:\[\[?|test)\s|(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s*)+$)/;
+const INSTALL_STAGE = /^(?:npm|pnpm|yarn|bun)\s+(?:ci|i|install)(?:\s|$)/; // a check after a failed install fails by itself
 export function maskedRunStage(command, depth = 0) {
   // The stricter reading knows `exit ${PIPESTATUS[n]}` and finished loops, but not what a shell wrapper runs.
   const wrapped = /(?:^|[\s/])(?:bash|sh|zsh|dash|ksh)\s+-/.test(command);
@@ -1104,7 +1105,7 @@ export function maskedRunStage(command, depth = 0) {
   const units = verificationShellUnits(text);
   if (!units) return lost(text, 'an unclosed quote');
   const bare = (u) => (u?.text || '').replace(/^(?:[({]\s*)+/, '').replace(/(?:\s+\}|\))+$/, '').trim();
-  const closes = (u) => /^[)}\s]*$/.test(u?.text || '');
+  const closes = (u) => /^(?:fi)?[)}\s]*$/.test(u?.text || '');
   const subshell = units.some((u) => /^\(/.test(u.text));
   let errexit = false; let pipefail = false;
   for (let i = 0; i < units.length; i += 1) {
@@ -1139,7 +1140,7 @@ export function maskedRunStage(command, depth = 0) {
       return lost(whole, `|| ${bare(units[i + 1])}`);
     }
     const next = units.slice(i + 1).find((u) => !closes(u));
-    if (separator === ';' && next && !SETUP_STAGE.test(last) && !/^exit(?:\s+"?\$\?"?)?$/.test(bare(next))
+    if (separator === ';' && next && !SETUP_STAGE.test(last) && !(INSTALL_STAGE.test(last) && !INERT_STAGE.test(bare(next))) && !/^exit(?:\s+"?\$\?"?)?$/.test(bare(next))
       && !(errexit && !inverted && units[first - 1]?.separator !== '&&')) return lost(whole, `; ${bare(next)}`);
   }
   return null;

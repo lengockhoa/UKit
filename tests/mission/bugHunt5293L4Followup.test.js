@@ -18,10 +18,12 @@ afterEach(cleanRoots);
 describe('verify --run judges only a hidden exit status', () => {
   test('commands whose status is their own are accepted', () => {
     for (const command of ['test -f x', 'test ! -e x', '[ -f x ] && node t.js', '! grep -q zzz t.js', 'X=$(pwd) node t.js',
-      'node .claude/ukit/index/route-task.mjs "fix it; then yarn test" | grep \'^skills:\'', 'cat a.json | jq -e .ok']) expect(maskedRunStage(command), command).toBeNull();
+      'node .claude/ukit/index/route-task.mjs "fix it; then yarn test" | grep \'^skills:\'', 'cat a.json | jq -e .ok',
+      'mkdir -p out; npm test', 'npm ci; npm test', 'for f in a b; do node $f || exit 1; done', 'if [ -f a ]; then npm test; fi']) expect(maskedRunStage(command), command).toBeNull();
   });
   test('commands that lose it are refused with what loses it', () => {
-    for (const [command, stage, by] of [['node t.js | cat', 'node t.js', '| cat'], ['node t.js || true', 'node t.js', '|| true'],
+    for (const [command, stage, by] of [['npm ci; true', 'npm ci', '; true'], ['for f in a b; do node $f; done', 'do node $f', '; done'], ['if [ -f a ]; then npm test; fi; true', 'then npm test', '; true'],
+      ['node t.js | cat', 'node t.js', '| cat'], ['node t.js || true', 'node t.js', '|| true'],
       ['node t.js; true', 'node t.js', '; true'], ['yarn test | grep ok', 'yarn test', '| grep ok'], ['cat a | grep x || true', 'cat a | grep x', '|| true'],
       ["bash -c 'node t.js | tee log'", 'node t.js', '| tee log']]) expect(maskedRunStage(command), command).toEqual({ stage, by });
   });

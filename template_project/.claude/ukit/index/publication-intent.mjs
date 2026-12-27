@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:c440d09e44da71175ed53b97d67ac16fe811a8dde45a4d1c2f98671ba457079a';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:47b54b6bba411a99397d54009b51e64405842d7090bcb2ef5cc8055a2957e56c';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -244,6 +244,25 @@ const VI_ASKS = /\s+(?:(?:duoc\s+|hay\s+)?(?:khong|chua|chu)(?=\s*\?)|duoc\s+(?:
 // "bản trước chưa phát hành" says how an earlier version stands; it forbids nothing.
 const UNRELEASED_STATUS = /^(?:cac |nhung )?(?:ban|phien ban|version|goi)(?: (?!nay\b)\S+){1,3}? (?:van |con )?chua (?:duoc )?(?:npm )?(?:publish|release|phat hanh|xuat ban)$/;
 // "đừng commit rồi publish": one ban over both git and npm, unlike "không sửa config rồi phát hành".
+const VI_RELEASE = /\b(?:(?<!\bchua duoc )(?<!\bda )(?<!\btrang thai )phat hanh(?<!\bchua phat hanh(?= tren\b))|xuat ban)\b/;
+// "đừng phát hành", "không commit, push hay phát hành" ban the release; "không cần đợi, phát hành ngay" and "test không
+// fail nữa và phát hành" negate something else. The nearest negation before the verb decides, and it reaches past a
+// comma, "và" or "thì" only through a list of release steps.
+const RELEASE_STEP = /^\s*(?:(?:duoc|nen|can|phai|co|the|tu y|tu|hay|voi|cho|phep)\s+)*(?:(?:git|npm)\s+)?(?:commit|push|merge|tag|deploy|publish|release|bump|day|trien khai|phat hanh|xuat ban|tao\s+(?:tag|release))\b(?!.*\bduoc\s*$)/;
+const NEGATES_ELSE = /^\s*(?:(?:can|phai)\s+cho\b|(?:(?:can|phai|co|con)\s+)?(?:doi|cho(?!\s*$|\s+(?:phep|\S+\s+(?:phat hanh|xuat ban)))|hoi|loi|van de|bao)\b)/;
+const NEGATED_AFTER = /^(?:\s+[^\s,]+){0,4}?\s+(?:khong|chua)\b(?!\s+(?:can|phai|hoi|doi|cho\b(?!\s+phep)|loi|co|bi|van de|sao|thay|quen|the\s+cham)\b)/;
+function bansViRelease(before, item) {
+  const verb = VI_RELEASE.exec(item);
+  if (!verb) return false;
+  const lead = before + item.slice(0, verb.index);
+  let from = -1;
+  for (const m of lead.matchAll(new RegExp(PUBLISH_ORDER_NEGATOR.source, 'g'))) from = m.index + m[0].length;
+  if (from < 0) return NEGATED_AFTER.test(item.slice(verb.index + verb[0].length));
+  const parts = lead.slice(from).split(/,|\bva\b|\bthi\b/);
+  const last = parts.pop();
+  if (!parts.length) return !NEGATES_ELSE.test(last);
+  return parts.every((part) => !part.trim() || RELEASE_STEP.test(part)) || NEGATED_AFTER.test(item.slice(verb.index + verb[0].length));
+}
 const BAN_GOES_ON = /(\bkhong (?:duoc |nen )?(?:git )?(?:commit|push|merge|tag|deploy)\b(?:\s+(?!roi\b|sau do\b)[\w.-]+){0,3})\s+(?:roi|sau do)\s+(?=(?:npm )?(?:publish|release|phat hanh|xuat ban)\b)/g;
 export function publicationScope(promptText = '') {
   return memoCloned(scopeMemo, String(promptText), () => publicationScopeUncached(promptText));
@@ -327,8 +346,11 @@ function publicationScopeUncached(promptText = '') {
       // A temporary restriction pending prerequisites is not a task-wide prohibition.
       // This classification does not authorize execution or establish those prerequisites.
       let negated = bullet && prohibitionBlock;
+      let said = '';
       for (const raw of clause.split(/,|\band\b|\bor\b|\bnor\b/)) {
         const item = raw.replace(/^[\s*•-]+/, '').trim();
+        const before = said;
+        said = `${said}${item}, `.slice(-400);
         if (UNRELEASED_STATUS.test(item.replace(/[.!]+$/, ''))) continue;
         if (/\b(?:do not|don't|must not|not yet)\b[^,]*\b(?:publish|publication|release)\b[^,]*\b(?:while|until|before)\b/.test(item)
           || /\b(?:publish|publication|release)\b[^,]*\b(?:must not|not yet)\b[^,]*\b(?:until|before|while)\b/.test(item)) continue;
@@ -337,9 +359,9 @@ function publicationScopeUncached(promptText = '') {
         if (PUBLISH_ORDER_NEGATOR.test(item)) negated = true;
         else if (/^(?:please\s+|now\s+|also\s+)*(?:run|execute|perform|chay)\s+\S/.test(item)) negated = false;
         const revoked = REVOCATION_ITEM.test(item);
-        if (!revoked && !(negated && (/\b(?:release|publish|publication|(?<!\bchua duoc )(?<!\bda )(?<!\btrang thai )phat hanh(?<!\bchua phat hanh(?= tren\b))|xuat ban)\b/.test(item) || DIRECT_DEPLOY_BAN.test(item)))) continue;
+        if (!revoked && !(negated && (/\b(?:release|publish|publication)\b/.test(item) || (bullet && prohibitionBlock ? VI_RELEASE.test(item) : bansViRelease(before, item)) || DIRECT_DEPLOY_BAN.test(item)))) continue;
         let verdict = revoked ? null : classifyProhibitionItem(item, authorized, proper);
-        if (!verdict && !revoked && !/\b(?:release|publish|publication|(?<!\bchua duoc )(?<!\bda )(?<!\btrang thai )phat hanh(?<!\bchua phat hanh(?= tren\b))|xuat ban)\b/.test(item)) verdict = { scope: 'deploy', conditional: false };
+        if (!verdict && !revoked && !/\b(?:release|publish|publication)\b/.test(item) && !VI_RELEASE.test(item)) verdict = { scope: 'deploy', conditional: false };
         if (prohibitions.length < 20) prohibitions.push({ span: item.slice(0, 160), line: line.trim().slice(0, 160), ...(verdict || { scope: 'workspace', conditional: false }) });
       }
     }
