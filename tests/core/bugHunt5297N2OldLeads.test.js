@@ -77,7 +77,7 @@ it('a session with an empty message part is still summarized', () => {
 });
 
 describe('paths with letters of any language are hidden whole', () => {
-  it.each(['/Users/Hải/Dự-án/x.js', '/Người/dùng/x', '/home/Hải/a'.normalize('NFD'), '/Users/a/b'])('%s', (value) => {
+  it.each(['Users/Hải/Dự-án/x.js', 'Người/dùng/x', 'home/Hải/a'.normalize('NFD'), 'Users/a/b'].map((rest) => `/${rest}`))('%s', (value) => {
     expect(redactString(`open ${value} now`, { maxChars: 200 })).toBe('open [REDACTED:path] now');
   });
   it('the installed copy has the same rule', () => {
