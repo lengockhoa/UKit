@@ -108,8 +108,8 @@ const CONTINUATION_RE = /(?<!\\)((?:\\\\)*)\\\n/g;
 // Private-use character standing for a command opener that is only text.
 const TEXT_OPENER = '\uE000';
 
-// A substitution of plain words ($(pwd), $(dirname "$x")) reads nothing from the heredoc and hides no quote.
-const plainSubs = (text) => text.replace(/\$\((?:[\w./ -]|\$\w+(?!\w)|"\$\w+")*\)/g, 'x');
+// A substitution that only builds a path ($(pwd), $(dirname "$x")) reads nothing from the heredoc and hides no quote.
+const plainSubs = (text) => text.replace(/\$\((?:pwd|dirname|basename|date)(?![\w./-])(?:[\w./ -]|\$\w+(?!\w)|"\$\w+")*\)/g, 'x');
 
 // Quoted-delimiter heredocs, found line by line: the opener is text[open..openEnd], the body starts at
 // `from` and `end` is after the closing delimiter. The body starts after the whole line the shell reads:
@@ -135,9 +135,10 @@ function closerLines(text) {
 // Read once from the left, as the shell does: a backslash means nothing inside single quotes. A substitution
 // inside double quotes can hold quotes of its own, so that counts as open.
 const CLOSED_PART = /\$'(?:\\[^]|[^'\\])*'|'[^']*'|"(?:\\[^]|[^"\\])*"|\\[^]|(?<=^|[ \t])#[^\n]*/g;
+const SIMPLE_VAR = /\$\{(?:[^\s{}'"`$()\\]| (?!#))*\}/g;
 const holdsMore = (part) => part[0] === '"' && (/\$\(|`/.test(plainSubs(part)) || part.lastIndexOf('${') > part.lastIndexOf('}'));
 const endsOpen = (part) => /['"`(]|\$\{/.test(plainSubs(part).replace(CLOSED_PART, (m) => (holdsMore(m) ? '`' : ''))
-  .replace(/\$\{[^\s{}'"`$()\\]*\}/g, '').replace(/\([^()]*\)/g, ''));
+  .replace(SIMPLE_VAR, '').replace(/\([^()]*\)/g, ''));
 const continues = (text, eol) => {
   let k = eol;
   while (k > 0 && text[k - 1] === '\\') k -= 1;
@@ -157,6 +158,7 @@ function quotedHeredocs(text) {
     const line = text.slice(at, eol);
     let found = null;
     let after = eol;
+    carried ||= line.includes('${') && /['"]/.test(line) && line.replace(SIMPLE_VAR, '').includes('${'); // quotes and `#` in it follow other rules
     if (line.includes('<<')) {
       if (eol > first && /(?:^|[\s;&|(])#/.test(line)) return out; // a comment does not go on in the next line
       const parts = line.matchAll(CLOSED_PART);
@@ -170,6 +172,7 @@ function quotedHeredocs(text) {
         }
         if (!from) { // once per line: what follows the first opener holds the others too
           const rest = line.slice(m.index + m[0].length);
+          if (line.lastIndexOf('((', m.index) >= 0) return out; // `$((1<<n))` shifts
           if (endsOpen(rest) || (rest.includes('#') && endsOpen(line.slice(0, m.index)))) return out;
           from = eol + 1;
         }
@@ -242,8 +245,9 @@ const ANY_SHELL_RE = /(?:^|[^\w.-])(?:bash|sh|zsh|dash|ksh|fish|eval|xargs|paral
 const REDIRECT_TARGET = /'[^']*'|"[^"]*"|\\[^]|>>?[ \t]*[^\s;&|()<>'"]+/g; // or a quoted part, which is kept
 function toolStartsCommands(head, seg) {
   if (seg.includes('>(') && ANY_SHELL_RE.test(seg)) return true;
-  if (head === 'awk') return /\bsystem\s*\(|\bgetline\b|\| ?&? ?"|" ?\|/.test(seg);
+  if (head === 'awk') return /\bsystem[\s\\]*\(|@ ?\w+ ?\(|\bgetline\b|\| ?&? ?"|" ?\|/.test(seg);
   if (head === 'sed') return /['";{}\d$/!,] ?e +\S|\/[gpiImM\d]*e[gpiImM\d]*(?:['"\s;}]|$)/.test(seg.replace(REDIRECT_TARGET, (m) => (m[0] === '>' ? '' : m)));
+  if (head === 'sort') return / --comp/.test(seg);
   if (head === 'rg' || head === 'ag') return / --(?:pre|hostname-bin|pager)[= ]/.test(seg);
   return false;
 }
@@ -277,13 +281,14 @@ function reachesRunner(parts, wholeHasShell) {
 
 // Quoted words handed to a pure text tool are data. Only that tool's own segment is scrubbed, and a
 // double-quoted word holding a substitution still runs, so it stays.
+const cutOff = (span) => span[0] === '"' && span.includes('$(') && span.replace(/\([^()]*\)/g, '').includes('(');
 function scrubTextQuotes(text) {
   const parts = walkShell(text);
   const toRunner = reachesRunner(parts, ANY_SHELL_RE.test(text));
-  let tick = false; // backticks end before a quote left open in them, so a quote over several lines may be none
+  let tick = false; // a backtick, or a substitution cut off by a quote inside it: a later quote over several lines may be none
   return parts.map((part, i) => {
-    const ticked = tick;
-    tick ||= part.text.includes('`');
+    let ticked = tick;
+    tick ||= part.text.includes('`') || part.spans.some(([a, b]) => cutOff(part.text.slice(a, b)));
     if (part.separator || !part.spans.length || toRunner[i]) return part.text;
     const head = normalizeExecWord(/\S*/.exec(part.text.trimStart())[0]);
     if (!SAFE_TEXT_HEADS.has(head) || toolStartsCommands(head, part.text)) return part.text;
@@ -291,7 +296,9 @@ function scrubTextQuotes(text) {
     let last = 0;
     for (const [from, to] of part.spans) {
       const span = part.text.slice(from, to);
-      if ((span[0] === '"' && /\$\(|`/.test(span)) || (span.includes('\n') && (ticked || part.text.lastIndexOf('`', from) >= 0))) continue;
+      const sure = !ticked;
+      ticked ||= cutOff(span);
+      if ((span[0] === '"' && /\$\(|`/.test(span)) || (span.includes('\n') && (!sure || part.text.lastIndexOf('`', from) >= 0))) continue;
       out += `${part.text.slice(last, from)}${span[0]}Q${span[0]}`;
       last = to;
     }

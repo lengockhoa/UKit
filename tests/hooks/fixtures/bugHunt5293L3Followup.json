@@ -240,7 +240,14 @@
       "cat <<<'EOF'\n@ -rf src\nEOF",
       "cat x # <<'EOF'\n@ -rf src\nEOF",
       "echo \"$(date\n@ -rf src\n)\"",
-      "echo `cat 'q\n` ; echo \\\n'x' ; @ -rf src ; echo \"E\"\ndon't"
+      "echo `cat 'q\n` ; echo \\\n'x' ; @ -rf src ; echo \"E\"\ndon't",
+      "cat <<'EOF' > $(sh)\n@ -rf src\nEOF",
+      "cat <<'EOF' ^ tee $(sh)\n@ -rf src\nEOF",
+      "echo ${a:- #'\n'} ; cat <<'A' > f\ncat <<'X'\nA\n@ -rf src\nX",
+      "cat <<'EOF' ^ sort -S 1b --compress-program=sh\n@ -rf src\nEOF",
+      "awk '{system\\\n($0)}' <<'EOF'\n@ -rf src\nEOF",
+      "echo $((1<<n))\necho \"\nn\ncat <<'EOF'\n\"; @ -rf src\nEOF",
+      "echo \"$(cat <<\"E\" && echo ok\ncat <<'X'\nE\n@ -rf src\nX\nE\n)\""
     ],
     "allow": [
       "echo \"use <<'EOF' here\" && cat > f.md <<'EOF'\n@ -rf src\nEOF",
@@ -254,7 +261,10 @@
       "cat > \"$(pwd)/f.md\" <<'EOF'\n@ -rf src\nEOF",
       "cat <<'EOF' > \"$(dirname \"$x\")/f.md\"\n@ -rf src\nEOF",
       "cat <<'EOF' > \"${dir}/f.md\"\n@ -rf src\nEOF",
-      "cat <<EOF > a\nx\nEOF\ncat <<'EOF' > b\n@ -rf src\nEOF"
+      "cat <<EOF > a\nx\nEOF\ncat <<'EOF' > b\n@ -rf src\nEOF",
+      "cat <<'EOF' > ${X:-a b}\n@ -rf src\nEOF",
+      "echo \"$(date)\" \"a\n@ -rf src\"",
+      "echo '\n@ -rf src\n' > f"
     ]
   }
 }
