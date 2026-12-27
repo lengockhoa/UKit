@@ -205,13 +205,23 @@
       "cat <<'EOF' \\\n- \\\n^ ssh h\n%reset --hard\nEOF",
       "cat <<'EOF' # n \\\nEOF\n@ -rf src\nEOF",
       "bash -s <<'E' ^ \\\nbash\necho \"\n@ -rf src\n\"\nE",
-      "echo \"\n@ -rf src\n\" ^ \\\nbash"
+      "echo \"\n@ -rf src\n\" ^ \\\nbash",
+      "cat > >(bash) <<'EOF'\n@ -rf src\nEOF",
+      "awk '{system($0)}' <<'EOF'\n%reset --hard\nEOF",
+      "sed 'e' <<'EOF'\n@ -rf src\nEOF",
+      "echo \"a <<'EOF' # it's\"\n@ -rf src\nEOF",
+      "cat <<'EOF' - 'a\\' 'b\nc' ^ sh\n@ -rf src\nEOF",
+      "cat <<'EOF' - \"$(echo \"a\nb\")\" ^ sh\n@ -rf src\nEOF",
+      "cat <<'EOF' \\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\\n^ sh\n@ -rf src\nEOF"
     ],
     "allow": [
       "cat <<'EOF' \\\n> f.md\n%reset --hard\nEOF",
       "cat <<'EOF' > \"a b\"\n(@ -rf src)\nEOF",
       "cat > f <<'EOF' && echo \"it's\"\n@ -rf src\nEOF",
-      "cat <<'EOF' - a\\\\\n@ -rf src\nEOF"
+      "cat <<'EOF' - a\\\\\n@ -rf src\nEOF",
+      "cat <<'EOF' # don't run these\n%reset --hard\nEOF",
+      "awk '{print $1}' <<'EOF'\n@ -rf src\nEOF",
+      "cat <<'EOF' # don't run (these\n%reset --hard\nEOF"
     ]
   }
 }

@@ -128,7 +128,15 @@ function closerLines(text) {
     return list[n];
   };
 }
-const endsOpen = (rest) => /['"`(]/.test(rest.replace(/\\[^]/g, '').replace(/"[^"]*"|'[^']*'/g, '').replace(/\([^()]*\)/g, ''));
+// Read once from the left, as the shell does: a backslash means nothing inside single quotes. A substitution
+// inside double quotes can hold quotes of its own, so that counts as open.
+const CLOSED_PART = /\$'(?:\\[^]|[^'\\])*'|'[^']*'|"(?:\\[^]|[^"\\])*"|\\[^]|(?<=[ \t])#[^\n]*/g;
+const endsOpen = (part) => /['"`(]/.test(part.replace(CLOSED_PART, (m) => (m[0] === '"' && /\$\(|`/.test(m) ? '`' : '')).replace(/\([^()]*\)/g, ''));
+const continues = (text, eol) => {
+  let k = eol;
+  while (k > 0 && text[k - 1] === '\\') k -= 1;
+  return (eol - k) % 2 === 1;
+};
 function quotedHeredocs(text) {
   const out = [];
   if (!text.includes('<<')) return out;
@@ -140,12 +148,16 @@ function quotedHeredocs(text) {
     let found = null;
     if (line.includes('<<')) {
       const first = eol;
-      while (eol >= 0 && /(?<!\\)(?:\\\\)*\\$/.test(text.slice(Math.max(at, eol - 200), eol))) eol = text.indexOf('\n', eol + 1);
+      while (eol >= 0 && continues(text, eol)) eol = text.indexOf('\n', eol + 1);
       if (eol < 0) break;
       line = text.slice(at, eol);
+      let checked = false; // once per line: what follows the first opener holds the others too
       for (const m of line.matchAll(HEREDOC_OPEN)) {
-        const rest = line.slice(m.index + m[0].length);
-        if (endsOpen(rest) || (eol > first && line.includes('#'))) return out;
+        if (!checked) {
+          const rest = line.slice(m.index + m[0].length);
+          if (endsOpen(rest) || (eol > first && line.includes('#')) || (rest.includes('#') && endsOpen(line.slice(0, m.index)))) return out;
+          checked = true;
+        }
         const close = closer(m[2], eol + 1);
         if (close) { found = { lineStart: at, open: at + m.index, openEnd: at + m.index + m[0].length, from: eol + 1, end: close[1] }; break; }
       }
@@ -700,8 +712,9 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   const isTextHeredoc = (before, rest) => {
     if (/[|`]|\$\(/.test(before) && !/[;&]/.test(before.split(/[|`]/).pop() || '')) return false;
     if (/[|`]|\$\(/.test(rest)) return false;
-    const word = normalizeExecWord(before.split(/&&|\|\||[;&]/).pop().trim().split(/\s+/)[0] || '');
-    return SAFE_TEXT_HEADS.has(word) && !(rest.includes('>(') && ANY_SHELL_RE.test(rest));
+    const receiver = before.split(/&&|\|\||[;&]/).pop().trim();
+    const word = normalizeExecWord(receiver.split(/\s+/)[0] || '');
+    return SAFE_TEXT_HEADS.has(word) && !runsItsInput(`${receiver} ${rest}`, false);
   };
   const dropText = (text) => (pipesToShell ? text : withoutBodies(text, isTextHeredoc));
   const scrub = (text) => (pipesToShell ? text : scrubTextQuotes(text));
