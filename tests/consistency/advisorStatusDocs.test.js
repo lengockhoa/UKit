@@ -12,7 +12,9 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 describe('C94 advisor-plan living docs', () => {
   it('WORKLOG has a C94 advisor-plan entry', () => {
-    const text = read('docs/WORKLOG.md');
+    // older entries move to docs/archive/WORKLOG-<month>.md
+    const kept = fs.readdirSync(path.join(root, 'docs/archive')).filter((f) => /^WORKLOG-.*\.md$/.test(f)).map((f) => `docs/archive/${f}`);
+    const text = ['docs/WORKLOG.md', ...kept].map(read).join('\n');
     expect(text).toMatch(/^## 20\d{2}-\d{2}-\d{2} — .*C94/m);
     expect(text).toContain('advisor-plan');
   });

@@ -101,7 +101,22 @@ export function approxSpan(text, reqText, from = 0) {
   return best && bestScore >= APPROX_MIN_OVERLAP ? { ...best, kind: 'approx' } : undefined;
 }
 
+// A requirement names at most this many related requirements. Versions before 5.0.1 linked every candidate to every tie
+// (2.6 million links, a graph.json of 189 MB); the surplus of such a store is left out when it is read, so the next write heals it.
+const MAX_RELATED = 16;
+function relatedLimit() {
+  const counts = new Map();
+  const roomFor = (edge) => edge?.type !== 'RELATES_TO' || (counts.get(edge.from) ?? 0) < MAX_RELATED;
+  const take = (edge) => {
+    if (!roomFor(edge)) return false;
+    if (edge?.type === 'RELATES_TO') counts.set(edge.from, (counts.get(edge.from) ?? 0) + 1);
+    return true;
+  };
+  return { roomFor, take };
+}
+
 export function createGraph(snap) {
+  const { roomFor, take } = relatedLimit();
   const s = {
     v: 1, rev: 0, lastSeq: 0, lastId: null, counters: { R: 0, T: 0, AC: 0, W: 0, ev: 0 },
     reqs: {}, tasks: {}, acs: {}, edges: [], workstreams: {}, blockers: {},
@@ -110,7 +125,7 @@ export function createGraph(snap) {
     Object.assign(s, { rev: snap.rev || 0, lastSeq: snap.lastSeq || 0, lastId: typeof snap.lastId === 'string' ? snap.lastId : null });
     Object.assign(s.counters, snap.counters || {});
     for (const k of ['reqs', 'tasks', 'acs', 'workstreams', 'blockers']) s[k] = { ...(snap[k] || {}) };
-    s.edges = Array.isArray(snap.edges) ? [...snap.edges] : [];
+    s.edges = Array.isArray(snap.edges) ? snap.edges.filter(take) : [];
     for (const a of Object.values(s.acs)) if (!a.reqId) a.reqId = s.tasks[a.taskId]?.reqIds?.[0];
   }
   const bindings = new Map();
@@ -143,7 +158,7 @@ export function createGraph(snap) {
       } break;
       // V5-08: a refused receipt association is kept beside the AC with the receipt's true origin (never as evidence).
       case 'ac.reject': if (s.acs[d.id]) { const ac = s.acs[d.id]; ac.rejected = [...(ac.rejected || []), d.rejection].slice(-10); } break;
-      case 'edge.add': { const k = `${d.edge.from}|${d.edge.to}|${d.edge.type}`; if (!edgeKeys.has(k)) { edgeKeys.add(k); s.edges.push(d.edge); } } break;
+      case 'edge.add': { const k = `${d.edge.from}|${d.edge.to}|${d.edge.type}`; if (!edgeKeys.has(k) && take(d.edge)) { edgeKeys.add(k); s.edges.push(d.edge); } } break;
       case 'ws.add': if (!s.workstreams[d.ws.id]) { s.workstreams[d.ws.id] = d.ws; bump('W', d.ws.id); } break;
       case 'bind': bindings.delete(d.iid); bindings.set(d.iid, { taskId: d.taskId, reqIds: d.reqIds || [] });
         while (bindings.size > BIND_LRU) bindings.delete(bindings.keys().next().value); break;
@@ -226,6 +241,7 @@ export function createGraph(snap) {
       const edge = { from, to, type };
       if (promptId) edge.promptId = promptId;
       if (edgeKeys.has(`${from}|${to}|${type}`)) return edge;
+      if (!roomFor(edge)) return null;
       emit('edge.add', { edge });
       return edge;
     },

@@ -88,7 +88,7 @@ describe('templatePathStaleness — live docs name current template roots (FR-00
     // Prove exclusions are real: these files exist and DO contain `templates/`
     // today, yet must never enter the scan set.
     expect(files).not.toContain('docs/WORKLOG.md');
-    expect(read('docs/WORKLOG.md')).toMatch(STALE_TOKEN_RE);
+    expect(read('docs/archive/WORKLOG-2026-10.md')).toMatch(STALE_TOKEN_RE);
     expect(files.some((f) => f.startsWith('docs/archive/'))).toBe(false);
     expect(files.some((f) => f.startsWith('docs/research/'))).toBe(false);
     expect(files.some((f) => f.startsWith('docs/plans/'))).toBe(false);

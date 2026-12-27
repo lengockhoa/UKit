@@ -20,6 +20,8 @@
   "tests/trace/b50/c4.test.js",
   "tests/trace/b50/c5.test.js",
   "tests/trace/b50/c69-2.test.js",
+  "tests/mission/bugHunt5297N1Takeover.test.js",
+  "tests/mission/bugHunt5297RelatedLimit.test.js",
   "tests/trace/b50/c7.test.js",
   "tests/trace/b50/defects.test.js",
   "tests/trace/b50/stop-gate.test.js"
