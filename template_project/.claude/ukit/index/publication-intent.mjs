@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:df4d81689d65ebabfc9264416e5cd54104bca598f6bdb2570957614da5f48c68';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:f57e646de34ac5898e9255b68bbe00cb8d49bc7f51ea67b4ec17735c99e4c9a9';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
