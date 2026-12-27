@@ -158,7 +158,7 @@ function quotedHeredocs(text) {
     const line = text.slice(at, eol);
     let found = null;
     let after = eol;
-    carried ||= line.includes('${') && /['"]/.test(line) && line.replace(SIMPLE_VAR, '').includes('${'); // quotes and `#` in it follow other rules
+    carried ||= line.includes('${') && line.replace(SIMPLE_VAR, '').includes('${'); // quotes and `#` in it follow other rules
     if (line.includes('<<')) {
       if (eol > first && /(?:^|[\s;&|(])#/.test(line)) return out; // a comment does not go on in the next line
       const parts = line.matchAll(CLOSED_PART);
@@ -172,7 +172,7 @@ function quotedHeredocs(text) {
         }
         if (!from) { // once per line: what follows the first opener holds the others too
           const rest = line.slice(m.index + m[0].length);
-          if (line.lastIndexOf('((', m.index) >= 0) return out; // `$((1<<n))` shifts
+          if (line.slice(0, m.index).replace(/(?<!\()\(\([^()]*\)\)/g, '').includes('((')) return out; // `$((1<<n))` shifts
           if (endsOpen(rest) || (rest.includes('#') && endsOpen(line.slice(0, m.index)))) return out;
           from = eol + 1;
         }
@@ -247,7 +247,7 @@ function toolStartsCommands(head, seg) {
   if (seg.includes('>(') && ANY_SHELL_RE.test(seg)) return true;
   if (head === 'awk') return /\bsystem[\s\\]*\(|@ ?\w+ ?\(|\bgetline\b|\| ?&? ?"|" ?\|/.test(seg);
   if (head === 'sed') return /['";{}\d$/!,] ?e +\S|\/[gpiImM\d]*e[gpiImM\d]*(?:['"\s;}]|$)/.test(seg.replace(REDIRECT_TARGET, (m) => (m[0] === '>' ? '' : m)));
-  if (head === 'sort') return / --comp/.test(seg);
+  if (head === 'sort') return / ['"]?--co/.test(seg);
   if (head === 'rg' || head === 'ag') return / --(?:pre|hostname-bin|pager)[= ]/.test(seg);
   return false;
 }

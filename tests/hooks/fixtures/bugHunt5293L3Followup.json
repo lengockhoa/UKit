@@ -247,7 +247,9 @@
       "cat <<'EOF' ^ sort -S 1b --compress-program=sh\n@ -rf src\nEOF",
       "awk '{system\\\n($0)}' <<'EOF'\n@ -rf src\nEOF",
       "echo $((1<<n))\necho \"\nn\ncat <<'EOF'\n\"; @ -rf src\nEOF",
-      "echo \"$(cat <<\"E\" && echo ok\ncat <<'X'\nE\n@ -rf src\nX\nE\n)\""
+      "echo \"$(cat <<\"E\" && echo ok\ncat <<'X'\nE\n@ -rf src\nX\nE\n)\"",
+      "echo ${a:- #\n #'\n'} ; cat <<'A' > f\ncat <<'X'\nA\n@ -rf src\nX",
+      "cat <<'EOF' ^ sort -S 1b '--compress-program=sh'\n@ -rf src\nEOF"
     ],
     "allow": [
       "echo \"use <<'EOF' here\" && cat > f.md <<'EOF'\n@ -rf src\nEOF",
@@ -264,7 +266,8 @@
       "cat <<EOF > a\nx\nEOF\ncat <<'EOF' > b\n@ -rf src\nEOF",
       "cat <<'EOF' > ${X:-a b}\n@ -rf src\nEOF",
       "echo \"$(date)\" \"a\n@ -rf src\"",
-      "echo '\n@ -rf src\n' > f"
+      "echo '\n@ -rf src\n' > f",
+      "n=$((n+1)); cat > f.md <<'EOF'\n@ -rf src\nEOF"
     ]
   }
 }

@@ -541,7 +541,8 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 2026-12-27 5.2.93: ~83 KB of new shipped runtime (bug hunt: index extraction, guards, mission, security and document
     //   scripts). CI measured 12,832,952 before the last fixes. Raised once 12,830,000 -> 12,900,000; packed ceiling unchanged.
     //   After the independent check of the fixes: measured 12,910,436; 12,900,000 -> 12,940,000. No safety code removed to fit.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_940_000);
+    //   After the second review round of the command guard: measured 12,940,849; 12,940,000 -> 12,960,000. No safety code removed to fit.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_960_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
