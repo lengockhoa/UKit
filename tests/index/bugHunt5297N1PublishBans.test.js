@@ -1,0 +1,26 @@
+// Publish bans that used to be missed, and the look-alikes that must not become bans.
+import { describe, expect, it } from 'vitest';
+import { ordersPublication, publicationScope } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
+
+const banned = (text) => ['NFC', 'NFD'].map((form) => publicationScope(text.normalize(form)).prohibited);
+
+describe('publish bans', () => {
+  it.each([
+    'dung phat hanh', 'tam thoi dung phat hanh', 'dung co publish', 'sua code thoi, dung phat hanh', 'anh bao dung phat hanh', 'dung tu y phat hanh',
+    'chưa được phát hành', 'chỉ sửa code, chưa được phát hành', 'không sửa, commit, phát hành', 'không sửa, push hay phát hành',
+    'khi chưa có lệnh thì không phát hành', 'khi chưa được anh duyệt thì không phát hành', 'dừng phát hành', 'tạm thời dừng phát hành',
+    'publish bị cấm từ hôm nay', 'phát hành là bị cấm', 'anh bảo đừng publish', 'stop publishing', 'publishing is forbidden',
+  ])('%s', (text) => {
+    expect(banned(text)).toEqual([true, true]);
+    expect(ordersPublication(text)).toBe(false);
+  });
+});
+
+describe('not a publish ban', () => {
+  it.each([
+    'không cần đợi, phát hành ngay', 'đừng hỏi nữa, phát hành đi', 'không lỗi gì, phát hành đi', 'dung ban phat hanh moi', 'dùng bản phát hành mới',
+    'dung hoi nua, phat hanh di', 'dung roi, phat hanh di', 'đúng phát hành bản 5.2.97', 'bản 5.2.96 chưa được phát hành', 'chưa được phát hành à?',
+    'bản này chưa được phát hành, phát hành đi', 'không sửa code nữa, commit và phát hành đi', 'nếu test lỗi thì dừng phát hành', 'nếu test hỏng, dừng phát hành',
+    'publish không bị cấm', 'no more bugs, release it', 'fix the stop publishing button',
+  ])('%s', (text) => expect(banned(text)).toEqual([false, false]));
+});
