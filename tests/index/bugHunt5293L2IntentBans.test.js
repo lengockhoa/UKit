@@ -11,6 +11,9 @@ describe('5.2.93 lane 2: publication intent, bans that must hold', () => {
     for (const form of ['NFC', 'NFD']) expect(publicationScope(prompt.normalize(form)).prohibited).toBe(true);
     expect(ordersPublication(prompt)).toBe(false);
   });
+  it.each(['không publish được không?', 'release the fix without publishing to npm', 'publish without approval is not allowed', 'phát hành bản sửa lỗi này không được nhé'])('keeps a real ban: %s', (prompt) => {
+    expect(publicationScope(prompt).prohibited).toBe(true);
+  });
   // Unaccented "dung publish" after a dropped idiom or before a question stays a ban.
   it.each(['khong sao, dung publish', 'khong can hoi lai, nhung dung publish', 'ban dung publish duoc khong'])('keeps the unaccented ban: %s', (prompt) => {
     expect(publicationScope(prompt).prohibited).toBe(true);

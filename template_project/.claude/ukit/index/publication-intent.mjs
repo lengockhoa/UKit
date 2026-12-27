@@ -251,7 +251,7 @@ const VI_RELEASE = /\b(?:(?<!\bchua duoc )(?<!\bda )(?<!\btrang thai )phat hanh(
 const RELEASE_STEP = /^\s*(?:(?:duoc|nen|can|phai|co|the|tu y|tu|hay|voi|cho|phep)\s+)*(?:(?:git|npm)\s+)?(?:commit|push|merge|tag|deploy|publish|release|bump|build|dong goi|(?:doi|tang|sua|viet|update|cap nhat)\s+(?:version|phien ban|changelog)|day|trien khai|phat hanh|xuat ban|tao\s+(?:tag|release))\b(?!.*\bduoc\s*$)/;
 const NEGATES_ELSE = /^\s*(?:(?:can|phai)\s+cho\b|(?:(?:can|phai|co|con)\s+)?(?:doi|cho(?!\s*$|\s+(?:phep|\S+\s+(?:phat hanh|xuat ban)))|hoi|loi|bug|van de|bao)\b)|^(?!\s*nghi\b).*\S\s+\S+\s+nen\s*$/;
 // "phát hành thì không nhé", "phát hành chưa được phép"; the "không" of "phát hành bản sửa lỗi không lưu được" describes the bug
-const NEGATED_AFTER = /^(?:\s+[^\s,]+){0,4}?\s+(?:thi\s+(?:la\s+)?(?:khong|chua)(?:\s+(?:duoc|phep|nen|voi))*|(?:khong|chua)\s+(?:duoc\s+phep|nen|phep)|la\s+khong\s+(?:duoc|nen)|khong\s+duoc(?=\s+(?:nhe|nha|dau)\b))(?:\s+(?:nhe|nha|dau|a))*\s*$/;
+const NEGATED_AFTER = /^(?:\s+[^\s,]+){0,4}?\s+(?:thi\s+(?:la\s+)?(?:khong|chua)(?:\s+(?:duoc|phep|nen|voi))*|(?:khong|chua)\s+(?:duoc\s+phep|nen|phep)|la\s+khong\s+(?:duoc|nen)|(?<!\bloi\s+(?!(?:nay|do|kia)\b)\S+(?:\s+\S+){0,2}\s+)khong\s+duoc(?=\s+(?:nhe|nha|dau)\b))(?:\s+(?:nhe|nha|dau|a))*\s*$/;
 const GO_AHEAD = /^(?:\s+\S+){0,3}?\s+(?:ngay|luon|di)\b/; // "không build, phát hành ngay" drops the build only
 function bansViRelease(before, item) {
   const verb = VI_RELEASE.exec(item);

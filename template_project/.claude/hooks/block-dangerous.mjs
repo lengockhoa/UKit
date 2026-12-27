@@ -108,11 +108,15 @@ const CONTINUATION_RE = /(?<!\\)((?:\\\\)*)\\\n/g;
 // Private-use character standing for a command opener that is only text.
 const TEXT_OPENER = '\uE000';
 
+// A substitution of plain words ($(pwd), $(dirname "$x")) reads nothing from the heredoc and hides no quote.
+const plainSubs = (text) => text.replace(/\$\((?:[\w./ -]|\$\w+(?!\w)|"\$\w+")*\)/g, 'x');
+
 // Quoted-delimiter heredocs, found line by line: the opener is text[open..openEnd], the body starts at
 // `from` and `end` is after the closing delimiter. The body starts after the whole line the shell reads:
 // a backslash at its end adds the next one, which can hold the pipe that runs the body. Where that end
 // is not certain (an open quote or bracket, a comment), nothing from there on counts as a body.
-const HEREDOC_OPEN = /<<-?[ \t]*(['"])([A-Za-z_]\w*)\1/g;
+// An unquoted one is followed to its end as well, so nothing in its body is taken for an opener, but it is not listed.
+const HEREDOC_OPEN = /(?<!<)<<-?[ \t]*(['"]?)([A-Za-z_]\w*)\1/g;
 function closerLines(text) {
   const lines = new Map(); // delimiter -> starts of the lines that hold only it
   for (const m of text.matchAll(/^[ \t]*([A-Za-z_]\w*)[ \t]*$/gm)) {
@@ -130,8 +134,10 @@ function closerLines(text) {
 }
 // Read once from the left, as the shell does: a backslash means nothing inside single quotes. A substitution
 // inside double quotes can hold quotes of its own, so that counts as open.
-const CLOSED_PART = /\$'(?:\\[^]|[^'\\])*'|'[^']*'|"(?:\\[^]|[^"\\])*"|\\[^]|(?<=[ \t])#[^\n]*/g;
-const endsOpen = (part) => /['"`(]/.test(part.replace(CLOSED_PART, (m) => (m[0] === '"' && /\$\(|`/.test(m) ? '`' : '')).replace(/\([^()]*\)/g, ''));
+const CLOSED_PART = /\$'(?:\\[^]|[^'\\])*'|'[^']*'|"(?:\\[^]|[^"\\])*"|\\[^]|(?<=^|[ \t])#[^\n]*/g;
+const holdsMore = (part) => part[0] === '"' && (/\$\(|`/.test(plainSubs(part)) || part.lastIndexOf('${') > part.lastIndexOf('}'));
+const endsOpen = (part) => /['"`(]|\$\{/.test(plainSubs(part).replace(CLOSED_PART, (m) => (holdsMore(m) ? '`' : ''))
+  .replace(/\$\{[^\s{}'"`$()\\]*\}/g, '').replace(/\([^()]*\)/g, ''));
 const continues = (text, eol) => {
   let k = eol;
   while (k > 0 && text[k - 1] === '\\') k -= 1;
@@ -141,29 +147,42 @@ function quotedHeredocs(text) {
   const out = [];
   if (!text.includes('<<')) return out;
   const closer = closerLines(text);
+  let carried = false; // a line left a quote open, so what looks quoted further on may not be
   for (let at = 0; at < text.length;) {
     let eol = text.indexOf('\n', at);
     if (eol < 0) break;
-    let line = text.slice(at, eol);
+    const first = eol;
+    while (eol >= 0 && continues(text, eol)) eol = text.indexOf('\n', eol + 1);
+    if (eol < 0) break;
+    const line = text.slice(at, eol);
     let found = null;
+    let after = eol;
     if (line.includes('<<')) {
-      const first = eol;
-      while (eol >= 0 && continues(text, eol)) eol = text.indexOf('\n', eol + 1);
-      if (eol < 0) break;
-      line = text.slice(at, eol);
-      let checked = false; // once per line: what follows the first opener holds the others too
+      if (eol > first && /(?:^|[\s;&|(])#/.test(line)) return out; // a comment does not go on in the next line
+      const parts = line.matchAll(CLOSED_PART);
+      let part = parts.next().value;
+      let from = 0; // where the next body starts; 0 until the first real opener
       for (const m of line.matchAll(HEREDOC_OPEN)) {
-        if (!checked) {
-          const rest = line.slice(m.index + m[0].length);
-          if (endsOpen(rest) || (eol > first && line.includes('#')) || (rest.includes('#') && endsOpen(line.slice(0, m.index)))) return out;
-          checked = true;
+        while (part && part.index + part[0].length <= m.index) part = parts.next().value;
+        if (part && part.index <= m.index) { // only quoted, escaped or commented out
+          if (carried || holdsMore(part[0])) return out;
+          continue;
         }
-        const close = closer(m[2], eol + 1);
-        if (close) { found = { lineStart: at, open: at + m.index, openEnd: at + m.index + m[0].length, from: eol + 1, end: close[1] }; break; }
+        if (!from) { // once per line: what follows the first opener holds the others too
+          const rest = line.slice(m.index + m[0].length);
+          if (endsOpen(rest) || (rest.includes('#') && endsOpen(line.slice(0, m.index)))) return out;
+          from = eol + 1;
+        }
+        const close = closer(m[2], from);
+        if (!close) continue;
+        if (m[1] && !found) found = { lineStart: at, open: at + m.index, openEnd: at + m.index + m[0].length, from, end: close[1] };
+        from = close[1] + 1;
+        after = close[1];
       }
     }
+    carried ||= /['"]/.test(line) && /['"]/.test(line.replace(CLOSED_PART, ''));
     if (found) out.push(found);
-    const nl = found ? text.indexOf('\n', found.end) : eol;
+    const nl = text.indexOf('\n', after);
     if (nl < 0) break;
     at = nl + 1;
   }
@@ -220,10 +239,11 @@ const INPUT_RUNNERS = new Set([...SHELL_WORDS, 'source', '.', 'at', 'batch', 'cr
 const TEXT_SINKS = new Set([...SAFE_TEXT_HEADS, 'tee', 'head', 'tail', 'wc', 'sort', 'uniq', 'less', 'cut', 'tr', 'jq']);
 const INTERPRETER_RE = /^(?:python[\d.]*|node|perl|ruby|php|deno|bun)$/;
 const ANY_SHELL_RE = /(?:^|[^\w.-])(?:bash|sh|zsh|dash|ksh|fish|eval|xargs|parallel|ssh|source)(?![\w.-])/;
+const REDIRECT_TARGET = /'[^']*'|"[^"]*"|\\[^]|>>?[ \t]*[^\s;&|()<>'"]+/g; // or a quoted part, which is kept
 function toolStartsCommands(head, seg) {
   if (seg.includes('>(') && ANY_SHELL_RE.test(seg)) return true;
-  if (head === 'awk') return /\bsystem\b|\bgetline\b|\| ?&? ?"|" ?\|/.test(seg);
-  if (head === 'sed') return /['";{}\d$/!,] ?e +\S|\/[gpiImM\d]*e[gpiImM\d]*(?:['"\s;}]|$)/.test(seg);
+  if (head === 'awk') return /\bsystem\s*\(|\bgetline\b|\| ?&? ?"|" ?\|/.test(seg);
+  if (head === 'sed') return /['";{}\d$/!,] ?e +\S|\/[gpiImM\d]*e[gpiImM\d]*(?:['"\s;}]|$)/.test(seg.replace(REDIRECT_TARGET, (m) => (m[0] === '>' ? '' : m)));
   if (head === 'rg' || head === 'ag') return / --(?:pre|hostname-bin|pager)[= ]/.test(seg);
   return false;
 }
@@ -260,7 +280,10 @@ function reachesRunner(parts, wholeHasShell) {
 function scrubTextQuotes(text) {
   const parts = walkShell(text);
   const toRunner = reachesRunner(parts, ANY_SHELL_RE.test(text));
+  let tick = false; // backticks end before a quote left open in them, so a quote over several lines may be none
   return parts.map((part, i) => {
+    const ticked = tick;
+    tick ||= part.text.includes('`');
     if (part.separator || !part.spans.length || toRunner[i]) return part.text;
     const head = normalizeExecWord(/\S*/.exec(part.text.trimStart())[0]);
     if (!SAFE_TEXT_HEADS.has(head) || toolStartsCommands(head, part.text)) return part.text;
@@ -268,7 +291,7 @@ function scrubTextQuotes(text) {
     let last = 0;
     for (const [from, to] of part.spans) {
       const span = part.text.slice(from, to);
-      if (span[0] === '"' && /\$\(|`/.test(span)) continue;
+      if ((span[0] === '"' && /\$\(|`/.test(span)) || (span.includes('\n') && (ticked || part.text.lastIndexOf('`', from) >= 0))) continue;
       out += `${part.text.slice(last, from)}${span[0]}Q${span[0]}`;
       last = to;
     }
@@ -299,6 +322,7 @@ function lexShell(text) {
   const mark = new Uint8Array(text.length);
   const owner = new Int32Array(text.length);
   const cmds = [];
+  const startedShell = ANY_SHELL_RE.test(text);
   let sawCase = false;
   const begin = (start, parent, piped) => {
     if (/^\s*(?:(?:do|then|else|elif|if|while|until|!|\{)\s+)*case\s/.test(text.slice(start, start + 60))) sawCase = true;
@@ -396,7 +420,7 @@ function lexShell(text) {
       if (!m || (m.length > 1 && !/[\s;&|<>)]/.test(text[i + m[0].length] ?? ' '))) return null;
       if (m.length > 1) { f.heres.push({ word: m[2] ?? m[3], quoted: m[2] !== undefined || m[0].includes('\\'), cmd: f.cmd }); pending += 1; }
       i += m[0].length - 1;
-    } else if (c === '(' && text[i + 1] === '(') return null;
+    } else if (c === '(' && (text[i + 1] === '(' || (startedShell && /[<>]/.test(text[i - 1])))) return null; // `bash <(cat …)` runs what it is given
     else if (c === '(') stack.push(code(')', i + 1, f.parent));
     else if (c === ')') {
       if (f.close === ')') {
@@ -709,9 +733,12 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   };
   const live = withoutBodies(source);
   const pipesToShell = [live, live.replace(CONTINUATION_RE, '$1')].some((text) => PIPE_TO_SHELL_RE.test(text));
-  const isTextHeredoc = (before, rest) => {
+  const isTextHeredoc = (lead, tail) => {
+    const before = plainSubs(lead);
+    const [rest, ...pipes] = plainSubs(tail).split(/\|(?!\|)/);
+    if (pipes.some((p) => !TEXT_SINKS.has(normalizeExecWord(/\S*/.exec(p.trimStart())[0])) || /[;&]/.test(p) || runsItsInput(p, false))) return false;
     if (/[|`]|\$\(/.test(before) && !/[;&]/.test(before.split(/[|`]/).pop() || '')) return false;
-    if (/[|`]|\$\(/.test(rest)) return false;
+    if (/[|`]|\$\(/.test(rest + pipes.join(' '))) return false;
     const receiver = before.split(/&&|\|\||[;&]/).pop().trim();
     const word = normalizeExecWord(receiver.split(/\s+/)[0] || '');
     return SAFE_TEXT_HEADS.has(word) && !runsItsInput(`${receiver} ${rest}`, false);

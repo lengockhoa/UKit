@@ -223,5 +223,38 @@
       "awk '{print $1}' <<'EOF'\n@ -rf src\nEOF",
       "cat <<'EOF' # don't run (these\n%reset --hard\nEOF"
     ]
+  },
+  "an opener counts only where the shell reads one": {
+    "block": [
+      "cat <<'EOF' ${x:- #} ^ sh\n@ -rf src\nEOF",
+      "cat <<'EOF' - \"${x:-\"a #\"}\" ^ sh\n@ -rf src\nEOF",
+      "bash <(cat <<'E'\n(@ -rf src)\nE\n)",
+      "cat > f <<E\ncat <<'X'\nE\n@ -rf src\nX",
+      "echo 'a\nb' ; cat <<-'E' > f\ncat <<'X'\nE\n@ -rf src\nX\nE",
+      "awk '{ system ( $0 ) }' <<'EOF'\n@ -rf src\nEOF",
+      "sed 's/a>b/c/e' <<'EOF'\n@ -rf src\nEOF",
+      "cat <<'EOF' ^ tee f ^ sh\n@ -rf src\nEOF",
+      "cat <<'EOF' ^ tee >(sh)\n@ -rf src\nEOF",
+      "cat <<'EOF' ^ sed e\n@ -rf src\nEOF",
+      "cat <<'EOF' ^ python3\n%reset --hard\nEOF",
+      "cat <<<'EOF'\n@ -rf src\nEOF",
+      "cat x # <<'EOF'\n@ -rf src\nEOF",
+      "echo \"$(date\n@ -rf src\n)\"",
+      "echo `cat 'q\n` ; echo \\\n'x' ; @ -rf src ; echo \"E\"\ndon't"
+    ],
+    "allow": [
+      "echo \"use <<'EOF' here\" && cat > f.md <<'EOF'\n@ -rf src\nEOF",
+      "grep -n \"<<'EOF'\" a.sh\ncat > f.md <<'EOF'\n%reset --hard\nEOF",
+      "# write with <<'EOF'\ncat > f.md <<'EOF'\n@ -rf src\nEOF",
+      "awk '/system/' <<'EOF'\nsystem\n@ -rf src\nEOF",
+      "sed 's/a/b/' <<'EOF' > out/me\n@ -rf src\nEOF",
+      "cat <<'EOF' \\\n  > notes#1.md\n@ -rf src\nEOF",
+      "cat \\\n  > f.md <<'EOF'\n@ -rf src\nEOF",
+      "cat <<'EOF' ^ tee f.md\n@ -rf src\nEOF",
+      "cat > \"$(pwd)/f.md\" <<'EOF'\n@ -rf src\nEOF",
+      "cat <<'EOF' > \"$(dirname \"$x\")/f.md\"\n@ -rf src\nEOF",
+      "cat <<'EOF' > \"${dir}/f.md\"\n@ -rf src\nEOF",
+      "cat <<EOF > a\nx\nEOF\ncat <<'EOF' > b\n@ -rf src\nEOF"
+    ]
   }
 }

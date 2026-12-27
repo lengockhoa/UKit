@@ -287,7 +287,8 @@ const buildRecord = async () => {
   const sameDecision = () => {
     const pair = [reportFile1, reportFile2].map((f) => JSON.parse(fs.readFileSync(f, 'utf8')));
     nativeWins.push(pair.map((p) => (p.native?.coldMs?.medianMs ? +(p.native.jsColdMs?.medianMs / p.native.coldMs.medianMs).toFixed(3) : null)));
-    return pair[0].decision.decision === pair[1].decision.decision;
+    // Different results are a fault to report, not noise to retry away.
+    return pair.some((p) => p.parity?.identical !== true) || pair[0].decision.decision === pair[1].decision.decision;
   };
   while (run1.r.status === 0 && run2.r.status === 0 && [sameDecision(), samePace()].includes(false) && repeatAttempts < 5) { repeatAttempts++; run1 = spawnParity(reportFile1); run2 = spawnParity(reportFile2); }
   must(run2.r.status === 0, `the real native-parity re-run exits 0 (got ${run2.r.status}): ${String(run2.r.stderr).slice(-600)}`);

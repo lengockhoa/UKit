@@ -2614,7 +2614,7 @@ const WORK_CLAUSE = new RegExp(`(?:[,;.:\\n]|(?<![\\p{L}\\p{N}])(?:then|and|inst
   + `(?!\\s+(?:is|was|are|were|has|keeps?|failed|fails|sai|nhầm|hỏng)${WORD_END}|\\s+(?:later|nothing|none|no\\s|sau|gì))(?![^,;.\\n]*\\s(?:later|sau)\\s*(?:[,;.\\n]|$))`, 'iu');
 // A stop word that stands alone before the punctuation or line end is a stop, whatever follows ("dừng, làm vậy sai rồi").
 const BARE_STOP = new RegExp(`^(?:please\\s+)?(?:cancel|abort|pause|halt|stop|hold\\s+(?:on|off)|tạm\\s+(?:dừng|ngưng|ngừng)|tam\\s+dung|dừng|dung\\s+lai|ngừng|hủy|huỷ|huy)`
-  + `(?:[^\\S\\n]+(?:lại|lai|đi|di|ngay|luôn|đã|nhé|nha|bỏ|hết|tay|hẳn|(?:một\\s+)?(?:chút|lát|tí|xíu)|(?:cho|giúp)\\s+(?:tôi|mình|em|anh)|giúp|now|here|it|that|this|everything|all|please|right|immediately|working|for\\s+(?:a\\s+(?:moment|sec|second|minute|bit)|now)))*[^\\S\\n]*(?:\\n|[^\\p{L}\\p{N}\\s'’"“\`(]|$)`, 'iu');
+  + `(?:[^\\S\\n]+(?:lại|lai|đi|di|ngay|luôn|đã|nhé|nha|bỏ|hết|tay|hẳn|(?:một\\s+)?(?:chút|lát|tí|xíu)|(?:cho|giúp)\\s+(?:tôi|mình|em|anh)|giúp|now|here|it|that|this|everything|all|please|right|immediately|working|(?:for\\s+)?(?:a|one)\\s+(?:moment|sec|second|minute|min|bit)|for\\s+now))*[^\\S\\n]*(?:\\n|[^\\p{L}\\p{N}\\s'’"“\`(]|$)`, 'iu');
 function handsOutWork(text) {
   if (BARE_STOP.test(text)) return false;
   if (NAMES_A_THING.test(text)) return true;
