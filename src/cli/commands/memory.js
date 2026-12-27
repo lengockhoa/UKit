@@ -563,13 +563,16 @@ function renderLearnedBlock(records) {
 // Ids already referenced in mem:<id> comments OUTSIDE the managed block are
 // user-promoted manually — promote must not duplicate them inside the block.
 function externallyReferencedIds(content) {
-  const withoutBlock = content.replace(
-    new RegExp(`${escapeRe(LEARNED_START)}(?:(?!${escapeRe(LEARNED_START)})[\\s\\S])*?${escapeRe(LEARNED_END)}`, 'g'),
-    '',
-  );
+  const withoutBlock = content.replace(learnedBlockRe('g'), '');
   const ids = new Set();
   for (const m of withoutBlock.matchAll(MEM_REF_RE)) ids.add(m[1]);
   return ids;
+}
+
+// A start marker and the next end marker with no other start between them. A marker that lost its partner by hand
+// belongs to no block: it must neither swallow the notes next to it nor hide the real block.
+function learnedBlockRe(flags) {
+  return new RegExp(`${escapeRe(LEARNED_START)}(?:(?!${escapeRe(LEARNED_START)})[\\s\\S])*?${escapeRe(LEARNED_END)}`, flags);
 }
 
 function escapeRe(s) {
@@ -618,12 +621,8 @@ async function runMemoryPromote(projectRoot, homeDir, args) {
   }
 
   let next;
-  // Pair the end marker with the nearest start before it: an orphan start (end marker lost by hand)
-  // must not swallow the notes between it and a later block.
-  const endIdx = existing.indexOf(LEARNED_END);
-  const startIdx = endIdx < 0 ? -1 : existing.lastIndexOf(LEARNED_START, endIdx);
-  if (startIdx >= 0 && endIdx > startIdx) {
-    next = `${existing.slice(0, startIdx)}${block}${existing.slice(endIdx + LEARNED_END.length)}`;
+  if (learnedBlockRe('').test(existing)) {
+    next = existing.replace(learnedBlockRe(''), () => block);
   } else if (existing.length > 0) {
     next = `${existing.replace(/\s*$/, '')}\n\n${block}\n`;
   } else {

@@ -81,6 +81,14 @@ async function checkJson(absPath, relPath) {
   }
 }
 
+// Many projects write JSX in plain .js files. Node cannot read it, so its verdict says nothing about the file:
+// such a file is skipped like a .jsx one. Only when the refused `<` opens a tag and the file also closes one.
+function isJsxInJs(relPath, stderr, content) {
+  if (!/\.js$/i.test(relPath) || !/SyntaxError: Unexpected token '<'/.test(stderr)) return false;
+  const refusedLine = String(stderr).split('\n')[1] ?? '';
+  return /<(?:>|[A-Za-z][\w.:-]*(?=[\s/>]|$))/.test(refusedLine) && /<\/[\w.:-]*\s*>|\/>/.test(content);
+}
+
 async function checkSyntax(absPath, relPath, timeoutMs, exec) {
   try {
     await fs.access(absPath);
@@ -109,6 +117,7 @@ async function checkSyntax(absPath, relPath, timeoutMs, exec) {
       // spawn failure (ENOENT, EACCES, …) — no syntax verdict.
       return { file: relPath, severity: 'warning', message: `spawn failed: ${error.message ?? String(error)}`, source: 'syntax' };
     }
+    if (isJsxInJs(relPath, error.stderr ?? '', await fs.readFile(absPath, 'utf8').catch(() => ''))) return null;
     const { message, line } = parseCheckLine(error.stderr || error.stdout);
     const diag = { file: relPath, severity: 'error', message, source: 'syntax' };
     if (line !== null) diag.line = line;

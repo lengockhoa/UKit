@@ -143,6 +143,7 @@ export function summarizeSessionTail(text) {
     }
     if (Array.isArray(message.content)) {
       for (const part of message.content) {
+        if (part === null || typeof part !== 'object') continue;
         if (part.type === 'toolCall' && id(part.id)) tools.set(part.id, { id: id(part.id), name: id(part.name) });
         if (part.type === 'text' && ts) {
           result.lastOutputAt = Date.parse(ts);

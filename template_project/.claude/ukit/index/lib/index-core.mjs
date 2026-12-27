@@ -6801,7 +6801,7 @@ export function areSourceFingerprintsEqual(previousFingerprint, nextFingerprint)
     && previousFingerprint?.digest === nextFingerprint?.digest;
 }
 
-async function buildTestCommand(rootDir, testFile) {
+export async function buildTestCommand(rootDir, testFile) {
   const packageManager = await detectPackageManager(rootDir);
   // `npm init` writes a test script that only fails: it is not a test command (as in verification-plan).
   // `bun test` is bun's own runner and never reads the script.

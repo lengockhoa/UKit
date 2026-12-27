@@ -47,8 +47,8 @@ export const REDACTION_RULES = [
   { tag: 'secret', re: /\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}/g },
   // UNC paths (\\host\share\…)
   { tag: 'path', re: /\\\\[\w.$-]+(?:\\[^\s"'\\]+)+/g },
-  // absolute POSIX paths (two or more segments)
-  { tag: 'path', re: /\/(?:[\w.@+-]+)(?:\/[\w.@+-]+)+/g },
+  // absolute POSIX paths (two or more segments); a folder name may have letters of any language
+  { tag: 'path', re: /\/[\p{L}\p{M}\p{N}_.@+-]+(?:\/[\p{L}\p{M}\p{N}_.@+-]+)+/gu },
   // absolute Windows paths
   { tag: 'path', re: /\b[A-Za-z]:\\(?:[^\s"']+\\)*[^\s"']*/g },
   // email addresses

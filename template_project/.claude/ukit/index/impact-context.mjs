@@ -60,7 +60,7 @@ async function main() {
     return;
   }
 
-  printCompact(impact);
+  await printCompact(impact, rootDir);
 
   if ((impact.unverifiedImpact ?? []).length > 0) {
     console.log(`unverified-impact: ${impact.unverifiedImpact.slice(0, CALLER_CAP).join(', ')}`);
@@ -132,7 +132,7 @@ async function ensureFreshIndex(rootDir) {
   await buildCodeIndex({ rootDir });
 }
 
-function printCompact(impact) {
+async function printCompact(impact, rootDir) {
   const changed = (impact.changedFiles ?? []).slice(0, 5).join(', ');
   const symbols = (impact.changedSymbols ?? []).slice(0, 5).join(', ');
   const risk = (impact.riskLabels ?? []).slice(0, 5).join(', ');
@@ -140,7 +140,10 @@ function printCompact(impact) {
   const callers = unique((impact.callers ?? []).map((entry) => entry?.filePath).filter(Boolean)).slice(0, CALLER_CAP).join(', ');
   const mirrors = unique((impact.mirrorCounterparts ?? []).map((entry) => entry?.filePath).filter(Boolean)).slice(0, MIRROR_CAP).join(', ');
   const tests = (impact.recommendedTestFiles ?? impact.relatedTests ?? []).slice(0, TEST_CAP);
-  const verify = tests.slice(0, VERIFY_CAP).map((testFile) => `yarn test ${testFile}`).join(' | ');
+  const commands = typeof indexCore.buildTestCommand === 'function'
+    ? await Promise.all(tests.slice(0, VERIFY_CAP).map((testFile) => indexCore.buildTestCommand(rootDir, testFile)))
+    : [];
+  const verify = commands.filter(Boolean).join(' | ');
 
   console.log('[ukit:impact]');
   console.log(`changed: ${changed || '(none)'}`);
