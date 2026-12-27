@@ -572,7 +572,7 @@ export async function reclassifyPrompt(input = {}) {
   return result;
 }
 
-const CONTINUES_EARLIER_WORK = /^(?:please |hay |ok(?:ay)? |vay )*(?:continue|resume|carry on|keep going|go on|pick up|finish the (?:rest|remaining)|tiep tuc|lam tiep|lam not|chay tiep)(?![a-z0-9])(?! (?:button|btn|link|icon|label|text|page|screen|token|flag|statement|template|parser)(?![a-z0-9]))/; // not "continue button is broken"
+const CONTINUES_EARLIER_WORK = /^(?:please |hay |ok(?:ay)? |vay )*(?:continue|resume|carry on|keep going|go on|pick up|finish the (?:rest|remaining)|tiep tuc|lam tiep|lam not|chay tiep)(?![a-z0-9])(?! (?:(?:button|btn|link|icon|label)(?![a-z0-9])|(?:text|page|screen|token|flag|statement|template|parser)(?: *$| (?:is|are|was|were|does|did|has|should|must|on|in|not|never|keeps?|bi|khong|dang)(?![a-z0-9]))))/; // not "continue button is broken"
 export const continuesEarlierWork = (text) => CONTINUES_EARLIER_WORK.test(foldIntent(String(text || '')).trim());
 
 // The owner may also ask for the earlier work in other words, or name the session that ended. Only a whole clause that orders it counts:

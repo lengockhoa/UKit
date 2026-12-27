@@ -37,3 +37,12 @@ describe('an order not to wait', () => {
     expect(banned(text)).toEqual([true, true]);
   });
 });
+
+describe('an order, a question or a condition near a ban', () => {
+  it.each([
+    'Đừng sửa code, hãy phát hành bản hiện tại.', 'Không sửa, hãy phát hành nhé', 'khong sua, hay phat hanh nhe',
+    'Nếu QA chưa duyệt thì không phát hành.', 'Nếu khách hàng chưa xác nhận thì không phát hành',
+    'Explain why publishing is prohibited.', 'Check whether publishing is forbidden.', 'the docs say publishing is not allowed on Fridays',
+  ])('%s', (text) => expect(banned(text)).toEqual([false, false]));
+  it.each(['Không được sửa hay phát hành', 'khong sua hay phat hanh', 'Khi chưa có lệnh của tôi thì không phát hành'])('%s', (text) => expect(banned(text)).toEqual([true, true]));
+});

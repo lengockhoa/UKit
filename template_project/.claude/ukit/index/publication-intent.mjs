@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:935ece0eba62a44d08bf8a70a7796b1efbb1ee86c1da41edc04d9c9da8eeb9c0';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:e3facb8fe693477424e25a78029e79ec1452b9964c0d633cbba475adc5c634b7';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -211,7 +211,8 @@ function properNames(promptText) {
 }
 const GATE_LEAD = /\b(?:bi bao|bao rang|reports?|reported|says?|said|shows?|showed|message|thong bao|log|logs|gate|gates|hook|hooks)\b/;
 // "khi chưa có lệnh thì không phát hành": what is missing is the owner's word itself, so the ban holds now.
-const NO_GO_AHEAD_YET = /\b(?:chua|khong)\s+(?:(?:co|duoc|nhan|cho|ra|anh|toi|minh|owner)\s+){0,3}(?:lenh|phep|cho phep|dong y|yeu cau|xac nhan|duyet|su dong y|su cho phep)\b.*\b(?:khong|chua|cam)\b/;
+// "nếu QA chưa duyệt", "nếu chưa được duyệt" may be met already: those stay conditions.
+const NO_GO_AHEAD_YET = /(?:^|\b(?:khi|luc|neu|ma|vi|do|con)\s+)(?:(?:(?:anh|toi|minh|sep|owner)\s+)?(?:chua|khong)\s+(?:(?:co|duoc|nhan|ra|cho)\s+){0,2}(?:lenh|phep|cho phep|yeu cau|su dong y|su cho phep)|(?:anh|toi|minh|sep|owner)\s+(?:chua|khong)\s+(?:dong y|xac nhan|duyet)|(?:chua|khong)\s+duoc\s+(?:anh|toi|minh|sep|owner)\s+(?:dong y|xac nhan|duyet))\b.*\b(?:khong|chua|cam)\b/;
 function classifyProhibitionItem(item, authorized, proper) {
   const strongGate = /\b(?:prohibits? publication|publication blocked|ukit completion gate)\b/.test(item);
   const quotedGate = GATE_QUOTE.test(item) && (item.includes('`') || GATE_LEAD.test(item)) && (strongGate || GATE_ANCHOR.test(item));
@@ -233,7 +234,7 @@ function classifyProhibitionItem(item, authorized, proper) {
 
 const scopeMemo = new Map();
 // The ban written after its subject ("publish là cấm", "npm publish is banned"): it used to read as an order.
-const POSTFIX_BAN = /(?<!\b(?:why|whether|if|when|vi sao|tai sao|neu)\s+(?:the\s+)?)\b(?:npm\s+)?(?:publish|publishing|publication|release|phat hanh|xuat ban)(?:\s+(?:(?:len|to)\s+)?npm)?\s+(?:(?:is|are|remains?)\s+(?:(?:still|currently|now|strictly)\s+)?(?:banned|disallowed|off[- ]limits)\b|(?:(?:hien|van|con|dang|tuyet doi)\s+)*(?:(?:(?:la|thi)\s+)?bi|la|thi)\s+cam\b(?!\s+on\b))|\b(?:publishing|releasing)\s+(?:is|remains)\s+(?:(?:still|currently|now|strictly)\s+)?(?:forbidden|prohibited|not allowed)\b/g;
+const POSTFIX_BAN = /(?<!\b(?:why|whether|if|when|vi sao|tai sao|neu)\s+(?:the\s+)?)\b(?:npm\s+)?(?:publish|publishing|publication|release|phat hanh|xuat ban)(?:\s+(?:(?:len|to)\s+)?npm)?\s+(?:(?:is|are|remains?)\s+(?:(?:still|currently|now|strictly)\s+)?(?:banned|disallowed|off[- ]limits)\b|(?:(?:hien|van|con|dang|tuyet doi)\s+)*(?:(?:(?:la|thi)\s+)?bi|la|thi)\s+cam\b(?!\s+on\b))|(?<!\b(?:why|whether|if|when|says?|said|that)\s+)\b(?:publishing|releasing)\s+(?:is|remains)\s+(?:(?:still|currently|now|strictly)\s+)?(?:forbidden|prohibited|not allowed)\b(?!\s+on\b)/g;
 const BAN_LIFTED = /\b(?:npm\s+)?(?:publish|release|phat hanh|xuat ban)\s+(?:khong|het|chua)\s+(?:con\s+|he\s+)?bi\s+cam\b/g;
 // Bans that open their clause without "không" or "do not": "dừng phát hành", "tạm thời dung phat hanh" (typed without
 // accents, where "dung ban phat hanh moi" uses a release), "chưa được phát hành" with no subject, "stop publishing".
@@ -290,7 +291,8 @@ function bansViRelease(before, item) {
   if (!parts.length) return !NEGATES_ELSE.test(last);
   if (NEGATED_AFTER.test(rest)) return true;
   // "không sửa, commit, phát hành" lists what is off limits; "không sửa nữa, phát hành đi" is done with the edits
-  if (EDIT_STEP.test(parts[0]) && !GO_AHEAD.test(rest) && (parts.length > 1 || RELEASE_STEP.test(last) || /^\s*(?:hay|hoac)\b/.test(last) || /^\s+gi\b/.test(rest))) parts.shift();
+  const orderAfterEdits = parts.length === 1 && /^\s*hay\s*$/.test(last); // "khong sua, hay phat hanh"
+  if (EDIT_STEP.test(parts[0]) && !orderAfterEdits && !GO_AHEAD.test(rest) && (parts.length > 1 || RELEASE_STEP.test(last) || /^\s*(?:hay|hoac)\b/.test(last) || /^\s+gi\b/.test(rest))) parts.shift();
   return !(!last.trim() && GO_AHEAD.test(rest)) && parts.every((part) => !part.trim() || RELEASE_STEP.test(part));
 }
 const BAN_GOES_ON = /(\bkhong (?:duoc |nen )?(?:git )?(?:commit|push|merge|tag|deploy)\b(?:\s+(?!roi\b|sau do\b)[\w.-]+){0,3})\s+(?:roi|sau do)\s+(?=(?:npm )?(?:publish|release|phat hanh|xuat ban)\b)/g;
@@ -299,6 +301,7 @@ export function publicationScope(promptText = '') {
 }
 function publicationScopeUncached(promptText = '') {
   let plain = String(promptText).normalize('NFC')
+    .replace(/((?:^|[.;,\n])[ \t]*(?:đừng|không|chớ|khỏi)(?!\p{L})[^.;,\n]*),\s*hãy(?=\s+(?:npm|publish|release|commit|push|phát|xuất))/giu, '$1.') // "đừng sửa code, hãy phát hành": two orders
     .replace(/\bdùng\b/giu, 'su dung').replace(/đừng|(?<!\p{L})chớ(?!\p{L})/giu, 'khong').replace(/đúng(?=\s+(?:npm|publish|release|phát|xuất))/giu, 'chuan')
     .replace(/(?=dung)(?<=(?:^[ \t]*|[\n;.]\s*|\bnhung\s+|\bkhong (?:sao(?: ca)?|van de(?: gi)?|can hoi(?: lai)?)\s*,\s*)(?:(?:[-*+•]|\d+[.)])[ \t]*)?)dung(?=\s+(?:publish|release|npm|git|run|fix|repair|sua)\b)/gi, 'khong')
     .replace(/(\bban )dung(?= (?:npm )?(?:publish|release)\b[^.;\n]*\bduoc khong\b)/gi, '$1khong')

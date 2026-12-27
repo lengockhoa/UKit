@@ -15,11 +15,11 @@ async function oldWorkIsForeign(text, { stopped = false } = {}) {
   const { foreign } = otherSessionReqs({ prompts: listPrompts(old.projectRoot, old.missionId, { origin: 'user' }), reqs, sid: 'new' });
   return Object.values(reqs).filter((r) => r.promptId === prompt.promptId).some((r) => foreign.has(r.id));
 }
-const TAKES = ['continue', 'tiếp tục', "let's continue", 'em tiếp tục đi', 'finish the open tasks', 'hoàn thành nốt các việc còn dở',
+const TAKES = ['continue', 'Continue parser work from the previous session.', 'Resume token migration from the previous session.', 'tiếp tục', "let's continue", 'em tiếp tục đi', 'finish the open tasks', 'hoàn thành nốt các việc còn dở',
   'phiên trước bị tắt rồi, làm tiếp đi', 'tiếp quản việc của phiên cũ', 'take over the work of the previous session', 'finish what the previous session started'];
 const LEAVES = ['Add a CSV export to the reports page.', 'phiên cũ vẫn đang chạy, em làm tiếp file a.js', 'đừng làm tiếp việc của phiên cũ',
   'đừng đụng việc phiên cũ, em làm tiếp đi', 'the old session is still running, do not touch its work', 'what did the previous session do?',
-  'close the previous session on logout', 'Fix the total in src/tax.js, then keep going', 'continue button is broken, fix it'];
+  'close the previous session on logout', 'Fix the total in src/tax.js, then keep going', 'continue button is broken, fix it', 'resume token is invalid, fix it'];
 
 describe('open work of an earlier session', () => {
   it.each(TAKES)('goes to the session told %j', async (text) => { expect(await oldWorkIsForeign(text)).toBe(false); });
