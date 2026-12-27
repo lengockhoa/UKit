@@ -121,10 +121,14 @@ pub fn strip_comments(content: &str) -> String {
             State::Single | State::Double | State::Template | State::Regex
         ) {
             if escaped {
-                escaped = false;
+                escaped = ch == '\r' && next == Some('\n');
             } else if ch == '\\' {
                 escaped = true;
             } else {
+                // Only a template goes on over a line end; anything else was an apostrophe in JSX text.
+                if ch == '\n' && state != State::Template {
+                    state = State::Normal;
+                }
                 if state == State::Single && ch == '\'' {
                     state = State::Normal;
                 }
@@ -154,6 +158,14 @@ pub fn strip_comments(content: &str) -> String {
             continue;
         }
         if ch == '/' && next == Some('/') {
+            // an address in JSX text
+            if chars[..i].ends_with(&['h', 't', 't', 'p', ':'])
+                || chars[..i].ends_with(&['h', 't', 't', 'p', 's', ':'])
+            {
+                result.push('/');
+                i += 2;
+                continue;
+            }
             result.pop();
             state = State::LineComment;
             i += 2;
@@ -250,6 +262,16 @@ mod tests {
             "x = /\\/\\/[/]/g; \n"
         );
         assert_eq!(strip_comments("a / b // c"), "a / b ");
+    }
+
+    #[test]
+    fn jsx_text_is_no_open_string() {
+        assert_eq!(strip_comments("<p>Don't</p>\nb // c"), "<p>Don't</p>\nb ");
+        assert_eq!(
+            strip_comments("<a>http://x.y</a> /* c */\n<b>https://z</b>"),
+            "<a>http://x.y</a> \n<b>https://z</b>"
+        );
+        assert_eq!(strip_comments("'a\\\r\n// b' // c"), "'a\\\r\n// b' ");
     }
 
     #[test]

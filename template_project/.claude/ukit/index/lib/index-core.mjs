@@ -4025,6 +4025,11 @@ export function stripCommentsStringAware(content) {
 
     // Before appending: trimming `result` back made comments quadratic.
     if (state === 'normal' && char === '/' && (next === '/' || next === '*')) {
+      if (next === '/' && /https?:$/.test(content.slice(Math.max(0, index - 6), index))) { // an address in JSX text
+        result += '//';
+        index += 1;
+        continue;
+      }
       state = next === '/' ? 'line-comment' : 'block-comment';
       index += 1;
       continue;
@@ -4034,13 +4039,15 @@ export function stripCommentsStringAware(content) {
 
     if (state === 'single' || state === 'double' || state === 'template' || state === 'regex') {
       if (escaped) {
-        escaped = false;
+        escaped = char === '\r' && next === '\n';
         continue;
       }
       if (char === '\\') {
         escaped = true;
         continue;
       }
+      // Only a template goes on over a line end; anything else was an apostrophe in JSX text.
+      if (char === '\n' && state !== 'template') state = 'normal';
       if (state === 'single' && char === "'") state = 'normal';
       if (state === 'double' && char === '"') state = 'normal';
       if (state === 'template') {

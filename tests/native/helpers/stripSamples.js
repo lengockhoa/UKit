@@ -10,4 +10,7 @@ export const STRIP_SAMPLES = {
   'tpl.js': "const a = `x ${ `y ${z}` } // k`; // real\n",
   'empty.js': '',
   'bom.js': '﻿// c\nimport q from "q"\n',
+  'jsx.jsx': "const a = <p>Don't // x</p>;\n// require('./dead');\nimport b from './b.js';\nconst g = 'src/*';\nimport c from './c.js';\n",
+  'jsx-url.jsx': "const a = <a>https://x.y/z</a>; import('./d.js'); // c\nconst b = <i>http://q</i>; /* c */ const e = 1;\n",
+  'continued.js': "const a = 'x\\\n// in'; // c\nconst b = 'y\\\r\n// in'; // c\r\n",
 };
