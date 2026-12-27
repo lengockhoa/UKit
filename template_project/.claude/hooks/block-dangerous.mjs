@@ -109,7 +109,9 @@ const CONTINUATION_RE = /(?<!\\)((?:\\\\)*)\\\n/g;
 const TEXT_OPENER = '\uE000';
 
 // Quoted-delimiter heredocs, found line by line: the opener is text[open..openEnd], the body starts at
-// `from` and `end` is after the closing delimiter.
+// `from` and `end` is after the closing delimiter. The body starts after the whole line the shell reads:
+// a backslash at its end adds the next one, which can hold the pipe that runs the body. Where that end
+// is not certain (an open quote or bracket, a comment), nothing from there on counts as a body.
 const HEREDOC_OPEN = /<<-?[ \t]*(['"])([A-Za-z_]\w*)\1/g;
 function closerLines(text) {
   const lines = new Map(); // delimiter -> starts of the lines that hold only it
@@ -126,17 +128,24 @@ function closerLines(text) {
     return list[n];
   };
 }
+const endsOpen = (rest) => /['"`(]/.test(rest.replace(/\\[^]/g, '').replace(/"[^"]*"|'[^']*'/g, '').replace(/\([^()]*\)/g, ''));
 function quotedHeredocs(text) {
   const out = [];
   if (!text.includes('<<')) return out;
   const closer = closerLines(text);
   for (let at = 0; at < text.length;) {
-    const eol = text.indexOf('\n', at);
+    let eol = text.indexOf('\n', at);
     if (eol < 0) break;
-    const line = text.slice(at, eol);
+    let line = text.slice(at, eol);
     let found = null;
     if (line.includes('<<')) {
+      const first = eol;
+      while (eol >= 0 && /(?<!\\)(?:\\\\)*\\$/.test(text.slice(Math.max(at, eol - 200), eol))) eol = text.indexOf('\n', eol + 1);
+      if (eol < 0) break;
+      line = text.slice(at, eol);
       for (const m of line.matchAll(HEREDOC_OPEN)) {
+        const rest = line.slice(m.index + m[0].length);
+        if (endsOpen(rest) || (eol > first && line.includes('#'))) return out;
         const close = closer(m[2], eol + 1);
         if (close) { found = { lineStart: at, open: at + m.index, openEnd: at + m.index + m[0].length, from: eol + 1, end: close[1] }; break; }
       }
@@ -674,7 +683,8 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   // (`cd x && cat > f <<'EOF'`). An interpreter (`python3 - <<'EOF'`, `bash <<'EOF'`) executes its
   // body, and a pipe on the heredoc line can forward it to one, so those stay scanned. Unquoted
   // delimiters expand $(...) and stay scanned too. Only the body is dropped.
-  // A pipe written inside an inert heredoc body is data too; only a real one forwards anything.
+  // A pipe written inside an inert heredoc body is data too; only a real one forwards anything, also
+  // when a backslash carries the line on between the pipe and the shell.
   const withoutBodies = (text, keep) => {
     let out = '';
     let last = 0;
@@ -685,7 +695,8 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     }
     return out + text.slice(last);
   };
-  const pipesToShell = PIPE_TO_SHELL_RE.test(withoutBodies(source));
+  const live = withoutBodies(source);
+  const pipesToShell = [live, live.replace(CONTINUATION_RE, '$1')].some((text) => PIPE_TO_SHELL_RE.test(text));
   const isTextHeredoc = (before, rest) => {
     if (/[|`]|\$\(/.test(before) && !/[;&]/.test(before.split(/[|`]/).pop() || '')) return false;
     if (/[|`]|\$\(/.test(rest)) return false;

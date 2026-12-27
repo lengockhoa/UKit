@@ -192,5 +192,26 @@
       "gh issue comment 3 --body 'x (@ -rf src)' 2>&1 ^ tail -1",
       "node -e \"console.log('(@ -rf src)')\""
     ]
+  },
+  "a continued opener line can still hold the pipe": {
+    "block": [
+      "cat <<'EOF' \\\n^ sh\n%reset --hard\nEOF",
+      "cat <<'EOF' \\\n^ sh\n@ -rf src\nEOF",
+      "cat <<'EOF' \\\n^ sh\n(@ -rf src)\nEOF",
+      "cat <<'EOF' - \"a\nb\" ^ sh\n%reset --hard\nEOF",
+      "cat <<'EOF' - \"a\nb\" ^ sh\n@ -rf src\nEOF",
+      "cat <<'EOF' - \"a\nb\" ^ sh\n(@ -rf src)\nEOF",
+      "cat <<'EOF' ^ \\\nsh\n(@ -rf src)\nEOF",
+      "cat <<'EOF' \\\n- \\\n^ ssh h\n%reset --hard\nEOF",
+      "cat <<'EOF' # n \\\nEOF\n@ -rf src\nEOF",
+      "bash -s <<'E' ^ \\\nbash\necho \"\n@ -rf src\n\"\nE",
+      "echo \"\n@ -rf src\n\" ^ \\\nbash"
+    ],
+    "allow": [
+      "cat <<'EOF' \\\n> f.md\n%reset --hard\nEOF",
+      "cat <<'EOF' > \"a b\"\n(@ -rf src)\nEOF",
+      "cat > f <<'EOF' && echo \"it's\"\n@ -rf src\nEOF",
+      "cat <<'EOF' - a\\\\\n@ -rf src\nEOF"
+    ]
   }
 }
