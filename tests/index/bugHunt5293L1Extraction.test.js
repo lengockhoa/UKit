@@ -50,6 +50,12 @@ describe('bug hunt 5.2.93 lane 1: extraction', () => {
     has('a.tsx', 'export const useX = <T,>(x: T) => x;\nconst pick = <K extends string>(k: K) => k;\n', 'useX', 'pick');
   });
 
+  it('unclosed type parameters do not slow the scan down', () => {
+    const started = Date.now();
+    extractSymbols('a.ts', `${'const a = <'.repeat(24_000)}=> class {`); // took 2.7 s
+    expect(Date.now() - started).toBeLessThan(1000);
+  });
+
   it('non-ASCII identifiers are kept whole', () => {
     has('a.js', 'export function tínhTổng(a) {}\nclass ĐơnHàng {}\n', 'tínhTổng', 'ĐơnHàng'); has('a.py', 'def tính_tổng(a):\n  pass\nclass Đơn:\n  pass\n', 'tính_tổng', 'Đơn');
   });
