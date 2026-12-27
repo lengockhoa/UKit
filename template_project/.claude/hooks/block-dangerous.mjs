@@ -860,11 +860,13 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   };
   const live = withoutBodies(source);
   const pipesToShell = [live, live.replace(CONTINUATION_RE, '$1')].some((text) => PIPE_TO_SHELL_RE.test(text));
+  const dryRun = /\s--dry-run/.test(live); // `gh pr create --dry-run` prints the body back
   const isTextHeredoc = (lead, tail) => {
     // `git commit -m "$(cat <<'EOF'`: the body is the message, when nothing before it can run text.
     // Whole quotes are taken out first, so a separator inside an open one never starts a command.
     const opened = inertWords(/^([^]*)"\$\( ?cat $/.exec(lead)?.[1] || '');
-    if (opened && !tail.trim() && !opened.includes('|') && !live.includes(' --dry-run') && takesMessage(opened.split(/[;&]/).pop())) return true;
+    const command = opened.split(/[;&]/).pop();
+    if (opened && !tail.trim() && !opened.includes('|') && !(dryRun && !/^\s*git\s/.test(command)) && takesMessage(command)) return true;
     const before = plainSubs(lead);
     const [rest, ...pipes] = plainSubs(tail).split(/\|(?!\|)/);
     if (pipes.some((p) => !TEXT_SINKS.has(normalizeExecWord(/\S*/.exec(p.trimStart())[0])) || /[;&]/.test(p) || runsItsInput(p, false))) return false;

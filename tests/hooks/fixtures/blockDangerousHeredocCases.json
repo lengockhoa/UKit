@@ -221,6 +221,10 @@
     { "name": "message: a dry run prints the body back", "expect": "block",
       "command": "gh pr create --dry-run --title t --body '@RM@' > x.sh; sh x.sh" },
     { "name": "message: a dry run option behind the heredoc", "expect": "block",
-      "command": "gh pr create --title t --body \"$(cat <<'E'\n@RM@\nE\n)\" --dry-run > x.sh; sh x.sh" }
+      "command": "gh pr create --title t --body \"$(cat <<'E'\n@RM@\nE\n)\" --dry-run > x.sh; sh x.sh" },
+    { "name": "message: a dry run of another command does not matter to a commit", "expect": "allow",
+      "command": "npm publish --dry-run && git commit -m \"$(cat <<'E'\nno @RM@\nE\n)\"" },
+    { "name": "message: a dry run option on a continued line", "expect": "block",
+      "command": "gh pr create --title t --body \"$(cat <<'E'\n@RM@\nE\n)\" \\\n--dry-run > x.sh; sh x.sh" }
   ]
 }
