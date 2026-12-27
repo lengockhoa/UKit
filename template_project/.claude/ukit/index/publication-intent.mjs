@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:453c112ab1c396ea1625ea8851c2f16c750a4002538729931b08e0863efcf4fe';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:a39ce7b98dfb3f6898d2257606ee0a0049cdd795fb82c933dfea0c419a660d54';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -129,7 +129,11 @@ function analyzeTaskIntentUncached({ promptText = '', targetFile = '', taskInsta
       semanticInput = semanticInput.slice(0, span.start) + masked + semanticInput.slice(span.end);
     }
   }
-  const semantic = classifySemanticText({ promptText: semanticInput.replace(/\r\n?/g, '\n'), targetFile });
+  let semantic = classifySemanticText({ promptText: semanticInput.replace(/\r\n?/g, '\n'), targetFile });
+  // "no changes, publish it. Only after I approve.": the masked words held the order back, so the prompt is read whole.
+  if (semantic.publication && semanticInput !== original && publicationScope(original).prohibited && !publicationScope(semanticInput).prohibited) {
+    semantic = classifySemanticText({ promptText: original.replace(/\r\n?/g, '\n'), targetFile });
+  }
   const actions = spans.flatMap((span, spanIndex) => {
     const text = foldIntent(span.raw);
     // Categories are independent obligations, not mutually exclusive labels. Keep
@@ -267,13 +271,15 @@ const IDLE_NEGATION = /\b(?:(?:khong|chang) (?:can|phai)(?: phai)? (?:cho|doi)|(
 // "no changes, publish nothing", "don't wait, the release is cancelled": the opening goes only when every clause behind it
 // is a plain order ("publish it", "release 5.2.97 to npm now") or plainly harmless; otherwise its "no" stays.
 // "run the tests", "all green", "thanks": known to hold nothing back. "after I approve", "maybe later", "chờ anh duyệt" are not on the list.
-const HARMLESS = /^\s*(?:(?:(?:so|then|just|please|also|now|and|hay|thi|cu|roi|em|sau do)\s+)*(?:commit|push|build|merge|bump|run|rerun|test|fix|update|write|add|finish|complete|continue|clean up|sua|chay|kiem tra|cap nhat|viet|them|lam|hoan thanh|tiep tuc|thanks?|thank you|cam on|ok|okay|yes|go ahead|good job|great|(?:all|every|the)\s+(?:tests?|checks?|suites?)\s+(?:pass\w*|(?:is|are)\s+green|green)|(?:everything|all|it|ci)\s+(?:is\s+)?(?:fine|ok|green|done|good|ready)|no (?:questions|rush)|moi thu\s+(?:deu\s+)?(?:on|xong|xanh)|test\s+(?:da\s+)?xanh)\b.*)?$/;
-const HOLDS_BACK = /\b(?:after|before|when\w*|while|until|till|unless|if|once|later|pending|subject|maybe|not|hold|wait\w*|approv\w*|yet|tomorrow|tonight|next|ask|confirm|first|me|my|i|khi|neu|sau(?! do\b)|truoc|chua|cho|doi|khoan|dung|duyet|mai|hoi|da)\b/;
+const HARMLESS = /^\s*(?:(?:please|now|right away|asap|di|nhe|nha|luon|ngay)\s*|(?:(?:so|then|just|please|also|now|and|hay|thi|cu|roi|em|sau do)\s+)*(?:commit|push|build|merge|bump|run|rerun|test|fix|update|write|add|finish|complete|continue|clean up|sua|chay|kiem tra|cap nhat|viet|them|lam|hoan thanh|tiep tuc|thanks?|thank you|cam on|ok|okay|yes|go ahead|good job|great|(?:all|every|the)\s+(?:tests?|checks?|suites?)\s+(?:pass\w*|(?:is|are)\s+green|green)|(?:everything|all|it|ci)\s+(?:is\s+)?(?:fine|ok|green|done|good|ready)|no (?:questions|rush)|moi thu\s+(?:deu\s+)?(?:on|xong|xanh)|test\s+(?:da\s+)?xanh)\b.*)?$/;
+const HOLDS_BACK = /\b(?:after|before|when\w*|while|until|till|unless|if|once|later|pending|subject|maybe|not|hold|wait\w*|approv\w*|yet|tomorrow|tonight|next|ask|confirm|first|prior|me|my|i|anh(?<!cam on anh)|toi|minh|chi|thi|khi|neu|sau(?! do\b)|truoc|chua|cho|doi|khoan|dung|duyet|mai|hoi|da(?! xanh))\b/;
 const RELEASE_WORD = /\b(?:publish\w*|releas\w*|unpublish\w*|tag|npm|phat hanh|xuat ban)\b/;
 const PLAIN_ORDER = new RegExp(`^\\s*(?:(?:so|then|just|please|also|now|go ahead|you can|and|to|let's|lets|hay|thi|cu|roi|em|sau do)\\s+)*(?:(?:commit|push|build|merge|bump)\\s+(?:it\\s+)?(?:and\\s+|va\\s+)?)?(?:tag|${RELEASE_VERB})(?:\\s+(?:it|this|that|now|today|right away|immediately|please|the|new|next|latest|version|package|build|patch|release|ban|moi|nay|do|luon|ngay|di|nhe|nha|giup|cho|anh|toi|minh|em|to|on|len|npm|npmjs|github|git|v?\\d[\\w.-]*))*\\s*$`);
 const dropIdle = (text) => text.replace(IDLE_NEGATION, (all, ...args) => {
   if (!/^(?:no (?!need to (?:ask|confirm)|problem\b|worries)|(?:do not|don't|dont)(?: need to)? wait|(?:khong|chang) (?:can|phai)(?: phai)? (?:cho|doi))/.test(all)) return ' ';
-  const rest = /^[^\n]{0,240}/.exec(args.at(-1).slice(args.at(-2) + all.length))[0];
+  // the whole paragraph counts: "publish it.\nBut wait for my ok."; one too long to read keeps the "no"
+  const rest = args.at(-1).slice(args.at(-2) + all.length, args.at(-2) + all.length + 4001).split(/\n[ \t]*\n/)[0];
+  if (rest.length > 4000) return all;
   const clauses = rest.replace(IDLE_NEGATION, ' ').split(/[,;!?\n]|\.(?!\d)|\s-\s|\s(?:and|va|then|roi|but|nhung)\s/);
   return clauses.every((c) => PLAIN_ORDER.test(c) || (HARMLESS.test(c) && !HOLDS_BACK.test(c) && !RELEASE_WORD.test(c))) ? ' ' : all;
 });
