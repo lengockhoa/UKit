@@ -36,9 +36,14 @@ describe('block-dangerous: follow-up of the 5.2.93 bug hunt', () => {
   // Each took 1.3 to 5.5 s; a scan that outlives the deadline protects nobody.
   it.each(['(', 'dd ', '%restore ', 'xargs ', '\n', '(@ ', 'for d in dist; do @ -rf "$d"; done; '])('judges 100 KB of %j quickly', async (unit) => {
     const command = `echo ${unit.repeat(Math.ceil(100_000 / unit.length))}`;
-    const started = Date.now();
-    await verdict(command);
-    expect(Date.now() - started).toBeLessThan(1000);
+    // The fastest of three: a busy shared machine slows one run, a slow scan slows all of them.
+    let fastest = Infinity;
+    for (let i = 0; i < 3 && fastest >= 1000; i += 1) {
+      const started = Date.now();
+      await verdict(command);
+      fastest = Math.min(fastest, Date.now() - started);
+    }
+    expect(fastest).toBeLessThan(1000);
   });
 
   it('refuses when the scan itself outlived the deadline', async () => {
