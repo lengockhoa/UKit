@@ -271,14 +271,21 @@ function runsSubstitution(seg, opener) {
   if (TEXT_SINKS.has(head) || /^(?:git|gh|glab)$/.test(head)) return false;
   const runner = INPUT_RUNNERS.has(head) ? head : words.map(normalizeExecWord).find((w) => SHELL_WORDS.has(w));
   if (!runner) return false;
-  return !PLAIN_SHELLS.has(runner) || opener === '<(' || /<<<|\s['"]?-[a-zA-Z]*c(?=['"\s]|$)/.test(seg); // `bash x.sh "$(…)"` only passes it on
+  return !PLAIN_SHELLS.has(runner) || opener === '<(' || /<<<|\s['"]?-[a-zA-Z]*c[efiluvx]*(?=['"\s]|$)/.test(seg); // `bash x.sh "$(…)"` only passes it on
 }
 function substitutionFollower(text) {
   const stack = [{ close: '', runs: false, dq: false, from: 0 }];
   let i = 0;
-  // Past the first words of a command the last answer stands, so many substitutions in one command stay cheap.
+  // Past the first words of a command the last answer stands until a shell or its option appears, so many substitutions
+  // in one command stay cheap. Of a very long command the first words (what it is) and the last ones are looked at.
   const handedToShell = (f, opener) => {
-    if (i - f.from <= 500 || f.asked !== f.from) { f.answer = runsSubstitution(text.slice(f.from, Math.min(i, f.from + 2000)), opener); f.asked = f.from; }
+    const since = f.asked === f.from + opener ? text.slice(f.askedAt, i) : null;
+    if (since === null || i - f.from <= 500 || ANY_SHELL_RE.test(since) || /<<<|\s['"]?-[a-zA-Z]*c/.test(since)) {
+      const seg = i - f.from <= 2000 ? text.slice(f.from, i) : `${text.slice(f.from, f.from + 1000)} ${text.slice(i - 1000, i)}`;
+      f.answer = runsSubstitution(seg, opener);
+      f.asked = f.from + opener;
+    }
+    f.askedAt = i;
     return f.answer;
   };
   return (open, bodyEnd) => {
