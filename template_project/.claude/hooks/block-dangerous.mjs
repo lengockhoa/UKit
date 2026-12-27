@@ -425,8 +425,8 @@ const inertWords = (text) => {
   return /["'`#]|\$[(\0]|[<>]\(/.test(bare) ? '' : bare;
 };
 // `git commit -m …` and `gh pr create --body …`: their quoted words are a message. Commands that print a text
-// back (`git tag -l --format`, `gh pr list --template`) are not in the list: that output can be run.
-const MESSAGE_RE = /^\s*(?:git(?:\s+-C\s+\S+|\s+--no-pager)*\s+(?:commit|merge|tag(?!.*\s(?:-[a-z]*l|--(?:l|fo(?!rce(?!\S)))))|stash\s+(?:push|save)|notes\s+(?:add|append))(?!\S)|(?:gh|glab)\s+(?:pr|mr|issue|release)\s+(?:create|new|comment|note|edit|update|review|merge|close|reopen)\s)/s;
+// back (`git tag -l --format`, `gh pr list --template`, `--dry-run`) are not in the list: that output can be run.
+const MESSAGE_RE = /^\s*(?:git(?:\s+-C\s+\S+|\s+--no-pager)*\s+(?:commit|merge|tag(?!.*\s(?:-[a-z]*l|--(?:l|fo(?!rce(?!\S)))))|stash\s+(?:push|save)|notes\s+(?:add|append))(?!\S)|(?:gh|glab)(?!.*\s--dry-run)\s+(?:pr|mr|issue|release)\s+(?:create|new|comment|note|edit|update|review|merge|close|reopen)\s)/s;
 const takesMessage = (seg) => MESSAGE_RE.test(inertWords(seg));
 function textRole(seg, wholeHasShell) {
   const flat = unwrapCommand(seg.replace(/[^\S\n]+/g, ' ')).join(' ');
@@ -864,7 +864,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     // `git commit -m "$(cat <<'EOF'`: the body is the message, when nothing before it can run text.
     // Whole quotes are taken out first, so a separator inside an open one never starts a command.
     const opened = inertWords(/^([^]*)"\$\( ?cat $/.exec(lead)?.[1] || '');
-    if (opened && !tail.trim() && !opened.includes('|') && takesMessage(opened.split(/[;&]/).pop())) return true;
+    if (opened && !tail.trim() && !opened.includes('|') && !live.includes(' --dry-run') && takesMessage(opened.split(/[;&]/).pop())) return true;
     const before = plainSubs(lead);
     const [rest, ...pipes] = plainSubs(tail).split(/\|(?!\|)/);
     if (pipes.some((p) => !TEXT_SINKS.has(normalizeExecWord(/\S*/.exec(p.trimStart())[0])) || /[;&]/.test(p) || runsItsInput(p, false))) return false;
