@@ -86,5 +86,6 @@ describe('reviewVerdictOf: a verdict that names its commit', () => {
     both(`Verdict: APPROVED for commit ${tail}`, 'APPROVED');
     expect(performance.now() - started).toBeLessThan(500);
   });
+  it('keeps the refusal beside an approval nobody agrees with', () => both('Verdict: CHANGES-REQUESTED\nVerdict: APPROVED, with which I disagree.', 'CHANGES-REQUESTED'));
   it('takes the refusal back', () => both('Verdict: CHANGES-REQUESTED\nVerdict: APPROVED for commit 69029cf1d98ddd0a5a8f267813244b63d338f3b6 (opus/b48), no findings.', 'APPROVED'));
 });
