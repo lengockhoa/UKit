@@ -399,7 +399,7 @@ function scrubTextQuotes(text) {
     tick ||= part.text.includes('`') || part.spans.some(([a, b]) => cutOff(part.text.slice(a, b)));
     if (part.separator || !part.spans.length || toRunner[i]) return part.text;
     const head = normalizeExecWord(/\S*/.exec(part.text.trimStart())[0]);
-    if (!SAFE_TEXT_HEADS.has(head) || toolStartsCommands(head, part.text)) return part.text;
+    if (!(SAFE_TEXT_HEADS.has(head) || takesMessage(part.text)) || toolStartsCommands(head, part.text)) return part.text;
     let out = '';
     let last = 0;
     for (const [from, to] of part.spans) {
@@ -418,6 +418,14 @@ function scrubTextQuotes(text) {
 // (aliases, --exec, submodule foreach), so just the message and search commands count.
 const TEXT_GIT_RE = /^git(?: -C (?:"[^"]*"|'[^']*'|\S+)| --no-pager)*(?: (?:commit|tag|log|notes|stash|merge|show|shortlog|diff)(?!\S)| grep(?!\S)(?!.* (?:-O|--open-files)))/;
 const TEXT_GH_RE = /^(?:gh|glab) (?!alias|codespace|cs |extension|ext )/;
+// The text with each whole quote replaced, or '' when anything in it could run: a substitution, a backtick,
+// a quote this simple reading cannot close, `$'…'`, a comment.
+const inertWords = (text) => {
+  const bare = text.replace(/\\[^]|'[^']*'|"(?:[^"\\`$]|\\[^]|\$(?!\())*"/g, '\0');
+  return /["'`#]|\$[(\0]|[<>]\(/.test(bare) ? '' : bare;
+};
+// `git commit -m …` and `gh pr create --body …`: their quoted words are a message.
+const takesMessage = (seg) => /^\s*(?:git(?:\s+-C\s+\S+|\s+--no-pager)*\s+(?:commit|tag|notes|stash|merge)(?!\S)|(?:gh|glab)\s+(?:pr|mr|issue|release)\s)/.test(inertWords(seg));
 function textRole(seg, wholeHasShell) {
   const flat = unwrapCommand(seg.replace(/[^\S\n]+/g, ' ')).join(' ');
   if (/^[A-Za-z_]\w*=/.test(flat)) return wholeHasShell ? '' : 'code';
@@ -851,6 +859,10 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   const live = withoutBodies(source);
   const pipesToShell = [live, live.replace(CONTINUATION_RE, '$1')].some((text) => PIPE_TO_SHELL_RE.test(text));
   const isTextHeredoc = (lead, tail) => {
+    // `git commit -m "$(cat <<'EOF'`: the body is the message, when nothing before it can run text.
+    // Whole quotes are taken out first, so a separator inside an open one never starts a command.
+    const opened = inertWords(/^([^]*)"\$\( ?cat $/.exec(lead)?.[1] || '');
+    if (opened && !tail.trim() && !opened.includes('|') && takesMessage(opened.split(/[;&]/).pop())) return true;
     const before = plainSubs(lead);
     const [rest, ...pipes] = plainSubs(tail).split(/\|(?!\|)/);
     if (pipes.some((p) => !TEXT_SINKS.has(normalizeExecWord(/\S*/.exec(p.trimStart())[0])) || /[;&]/.test(p) || runsItsInput(p, false))) return false;
