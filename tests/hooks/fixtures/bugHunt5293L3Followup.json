@@ -68,6 +68,13 @@
     "block": [
       "%-C . reset --hard",
       "%-C . push origin +HEAD:refs/heads/preview",
+      "%-C . clean -ffdx -e -n",
+      "%-C . clean -n --no-dry-run -ffdx",
+      "%-C . clean -n && %-C . clean -ffdx",
+      "%-C . clean -n $(%-C . clean -ffdx)",
+      "%-C . push origin +HEAD:main --push-option --dry-run",
+      "%diff $(%-C . reset --hard)",
+      "%diff -S\"$(%-C . reset --hard)\"",
       "mkfs -t ext4 /dev/sdz9",
       "mkfs --help -t ext4 /dev/sdz9",
       "mkfs -V /dev/sdz9"

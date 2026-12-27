@@ -257,7 +257,7 @@ function scrubTextQuotes(text) {
 
 // Commands whose quoted arguments and heredoc input are only text. `git`/`gh` can run text too
 // (aliases, --exec, submodule foreach), so just the message and search commands count.
-const TEXT_GIT_RE = /^git(?: -C (?:"[^"]*"|'[^']*'|\S+)| --no-pager)*(?: (?:commit|tag|log|notes|stash|merge|show|shortlog)(?!\S)| grep(?!\S)(?!.* (?:-O|--open-files)))/;
+const TEXT_GIT_RE = /^git(?: -C (?:"[^"]*"|'[^']*'|\S+)| --no-pager)*(?: (?:commit|tag|log|notes|stash|merge|show|shortlog|diff)(?!\S)| grep(?!\S)(?!.* (?:-O|--open-files)))/;
 const TEXT_GH_RE = /^(?:gh|glab) (?!alias|codespace|cs |extension|ext )/;
 function textRole(seg, wholeHasShell) {
   const flat = unwrapCommand(seg.replace(/[^\S\n]+/g, ' ')).join(' ');
@@ -509,14 +509,18 @@ const DANGEROUS_LITERALS = [
 // The rest of a command segment from the first `lead` on. One start per segment keeps every check linear.
 const after = (seg, lead) => { const at = seg.search(lead); return at < 0 ? '' : seg.slice(at).replace(lead, ''); };
 const FORCE_WORD = '-(?=[a-zA-Z]*f)[a-zA-Z]+';
+// `clean -n -ffdx` and `push --dry-run` only list. The switch comes first and plain words follow, so it is no other option's value
+// and nothing else can run in the segment.
+const PREVIEW_RE = /^ (?:-n|--dry-run)(?= |$|[;&|\n])(?!.* --no-d)(?: [\w@%+:.,~/=-]+)* ?[;&|\n]?$/;
+const acts = (rest) => (PREVIEW_RE.test(rest) ? '' : rest);
 // Checked everywhere, also inside quoted text. Input: one segment with its separator, blank runs collapsed.
 function dangerousAnywhere(seg) {
   // "rm -rf \.?\.([[:space:]]|$)" — rm -rf . / rm -rf .. (+ trailing ws/EOL)
   if (/rm -rf \.?\.(?:\s|$)/.test(seg)) return true;
   // git clean with any flag cluster/order containing f (-df, -xdf, -f -d, --force)
-  if (new RegExp(`^.* (?:${FORCE_WORD}|--force)(?:\\s|$)`).test(after(seg, /git clean(?=\s)/))) return true;
+  if (new RegExp(`^.* (?:${FORCE_WORD}|--force)(?:\\s|$)`).test(acts(after(seg, /git clean(?=\s)/)))) return true;
   // git push with -f/--force/+refspec AFTER the remote/branch
-  if (new RegExp(`^ .* (?:(?:${FORCE_WORD}|--force[a-z-]*)(?:\\s|$)|\\+\\S)`).test(after(seg, /git push(?=\s)/))) return true;
+  if (new RegExp(`^ .* (?:(?:${FORCE_WORD}|--force[a-z-]*)(?:\\s|$)|\\+\\S)`).test(acts(after(seg, /git push(?=\s)/)))) return true;
   return /git (?:checkout(?: --)?|restore) \.(?:\*|\/\*?)?(?=$|[\s;&|)"'`])/.test(seg);
 }
 
