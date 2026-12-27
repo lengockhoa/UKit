@@ -33,7 +33,9 @@ test('work that opens with a stop word is not an interruption', async () => {
 });
 test('a stop word standing alone is a stop, whatever is said after it', async () => {
   for (const t of forms(['stop, run tests are too slow', 'stop, use less tokens', 'stop, change of plan, wait for me', 'stop. finish for today', 'stop now, update me on status', 'dừng, làm vậy sai rồi',
-    'dừng, đổi ý rồi', 'dừng, thay đổi kế hoạch, chờ tôi', 'dừng đi, chạy lâu quá', 'dừng lại, thay vì sửa thì giải thích cho tôi', 'dừng, build lỗi rồi', 'tạm dừng: tạo nhiều file rác quá'])) expect(await kindOf(t), t).toBe('pause');
+    'dừng, đổi ý rồi', 'dừng tay, làm vậy sai rồi', 'dừng một chút, đổi ý rồi', 'dừng lại giúp tôi, đổi ý rồi', 'dừng ngay lại cho tôi, thay đổi kế hoạch',
+    'stop\nrun tests are too slow', 'stop right now, run tests are too slow', 'stop for a moment, update me on status', 'stop working, use less tokens',
+    'dừng, thay đổi kế hoạch, chờ tôi', 'dừng đi, chạy lâu quá', 'dừng lại, thay vì sửa thì giải thích cho tôi', 'dừng, build lỗi rồi', 'tạm dừng: tạo nhiều file rác quá'])) expect(await kindOf(t), t).toBe('pause');
   for (const t of ['stop using moment, then fix the parser', 'stop the server and run the tests', 'dừng dùng moment, chuyển sang dayjs']) expect(await kindOf(t), t).toBeNull();
 });
 test('every way to say stop still is', async () => {

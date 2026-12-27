@@ -46,7 +46,8 @@ describe('builtin providers', () => {
   });
   it('a webhook URL with a random segment is a secret, a plain address is not', async () => {
     const random = ['aZ9kQ2mX7', 'pL4vB8nR1tY6'].join('');
-    for (const [name, value, count] of [['webhookSecret', `https://hooks.acme.io/services/T0/B0/${random}`, 1], ['tokenUrl', `https://login.acme.io/${random}/token`, 0], ['token', 'https://acme.io/oauth2/v2/authorize', 0]]) {
+    for (const [name, value, count] of [['webhookSecret', `https://hooks.acme.io/services/T0/B0/${random}`, 1], ['webhookSecret', `https://hooks.acme.io/12345/${random.replace('L', '-L')}`, 1],
+      ['webhookToken', `https://hooks.acme.io/${['3f2b8c1d', '9a4e', '4c7b', '8d21', '5e6f7a8b9c0d'].join('-')}`, 1], ['tokenHelp', 'https://acme.io/docs/how-to-rotate-2fa-tokens', 0], ['tokenUrl', `https://login.acme.io/${random}/token`, 0], ['token', 'https://acme.io/oauth2/v2/authorize', 0]]) {
       const root = tmp(); put(root, 'a.js', `const ${name} = "${value}";\n`);
       const r = await runProvider(providerById('builtin-secrets'), { root, discovery: { files: ['a.js'] } });
       expect(r.findings, name).toHaveLength(count);
