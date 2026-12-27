@@ -46,6 +46,8 @@ const GENERIC_ASSIGN = /\b([A-Za-z0-9_.-]*(?:secret|passw(?:or)?d|api[_-]?key|ac
 const PLACEHOLDER = /(example|changeme|your[_-]|xxxx|placeholder|dummy|<[^>]+>|\$\{|process\.env|os\.environ|getenv|\*{4,}|redacted|test|fake|sample)/i;
 // Values that name something instead of holding a secret: a plain URL, a dotted message key, a dependency source.
 const NOT_SECRET_VALUE = /^(?:https?:\/\/[^\s@?#]+|[a-z]+(?:\.[a-z]+)+|(?:npm|github|gitlab|workspace|file|link):\S+)$/i;
+// A webhook URL is itself the credential: a random path segment counts unless the name says the value is an address.
+const SECRET_URL = (name, value) => /^https?:/i.test(value) && !/(?:ur[il]|endpoint|link|href|host|issuer)$/i.test(name) && value.split('/').slice(3).some((s) => /^(?=.*\d)(?=.*[a-z])[a-z0-9_]{16,}$/i.test(s));
 const builtinSecrets = {
   id: 'builtin-secrets', label: 'UKit builtin secrets', caps: ['secrets'], license: 'MIT', maintained: true, network: 'none', defaultEnabled: true, depth: 'quick', builtin: true,
   async version() { return 'builtin-1'; },
@@ -64,7 +66,7 @@ const builtinSecrets = {
         }
         if (hit) continue;
         const m = GENERIC_ASSIGN.exec(l.slice(0, 500));
-        if (m && !PLACEHOLDER.test(m[2]) && !NOT_SECRET_VALUE.test(m[2]) && entropy(m[2]) >= 3.2 && !seen.has(m[1])) { seen.add(m[1]); out.push(raw('builtin-secrets', { ruleId: 'generic-high-entropy-assignment', category: 'DAT-HARDCODED-SECRET', title: 'High-entropy credential assignment', severity: 'medium', confidence: 'low', file: rel, line: i + 1, ...mask(l, m[2]), cwe: ['CWE-798'], message: 'credential-like literal assigned (value redacted)' })); }
+        if (m && !PLACEHOLDER.test(m[2]) && (!NOT_SECRET_VALUE.test(m[2]) || SECRET_URL(m[1], m[2])) && entropy(m[2]) >= 3.2 && !seen.has(m[1])) { seen.add(m[1]); out.push(raw('builtin-secrets', { ruleId: 'generic-high-entropy-assignment', category: 'DAT-HARDCODED-SECRET', title: 'High-entropy credential assignment', severity: 'medium', confidence: 'low', file: rel, line: i + 1, ...mask(l, m[2]), cwe: ['CWE-798'], message: 'credential-like literal assigned (value redacted)' })); }
       }
     }
     return out;

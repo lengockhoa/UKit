@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:47b54b6bba411a99397d54009b51e64405842d7090bcb2ef5cc8055a2957e56c';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:fdff572efaf49f434445fadca7c3980a3ea1ec3c59c6b8e34630c222beb3b23b';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -248,20 +248,25 @@ const VI_RELEASE = /\b(?:(?<!\bchua duoc )(?<!\bda )(?<!\btrang thai )phat hanh(
 // "đừng phát hành", "không commit, push hay phát hành" ban the release; "không cần đợi, phát hành ngay" and "test không
 // fail nữa và phát hành" negate something else. The nearest negation before the verb decides, and it reaches past a
 // comma, "và" or "thì" only through a list of release steps.
-const RELEASE_STEP = /^\s*(?:(?:duoc|nen|can|phai|co|the|tu y|tu|hay|voi|cho|phep)\s+)*(?:(?:git|npm)\s+)?(?:commit|push|merge|tag|deploy|publish|release|bump|day|trien khai|phat hanh|xuat ban|tao\s+(?:tag|release))\b(?!.*\bduoc\s*$)/;
-const NEGATES_ELSE = /^\s*(?:(?:can|phai)\s+cho\b|(?:(?:can|phai|co|con)\s+)?(?:doi|cho(?!\s*$|\s+(?:phep|\S+\s+(?:phat hanh|xuat ban)))|hoi|loi|van de|bao)\b)/;
-const NEGATED_AFTER = /^(?:\s+[^\s,]+){0,4}?\s+(?:khong|chua)\b(?!\s+(?:can|phai|hoi|doi|cho\b(?!\s+phep)|loi|co|bi|van de|sao|thay|quen|the\s+cham)\b)/;
+const RELEASE_STEP = /^\s*(?:(?:duoc|nen|can|phai|co|the|tu y|tu|hay|voi|cho|phep)\s+)*(?:(?:git|npm)\s+)?(?:commit|push|merge|tag|deploy|publish|release|bump|build|dong goi|(?:doi|tang|sua|viet|update|cap nhat)\s+(?:version|phien ban|changelog)|day|trien khai|phat hanh|xuat ban|tao\s+(?:tag|release))\b(?!.*\bduoc\s*$)/;
+const NEGATES_ELSE = /^\s*(?:(?:can|phai)\s+cho\b|(?:(?:can|phai|co|con)\s+)?(?:doi|cho(?!\s*$|\s+(?:phep|\S+\s+(?:phat hanh|xuat ban)))|hoi|loi|bug|van de|bao)\b)|\S+\s+\S+\s+nen\s*$/;
+// "phát hành thì không nhé", "phát hành chưa được phép"; the "không" of "phát hành bản sửa lỗi không lưu được" describes the bug
+const NEGATED_AFTER = /^(?:\s+[^\s,]+){0,4}?\s+(?:thi\s+(?:la\s+)?(?:khong|chua)(?:\s+(?:duoc|phep|nen|voi))*|(?:khong|chua)\s+(?:duoc\s+phep|nen|phep))(?:\s+(?:nhe|nha|dau|a))?\s*$/;
+const GO_AHEAD = /^(?:\s+\S+){0,3}?\s+(?:ngay|luon|di)\b/; // "không build, phát hành ngay" drops the build only
 function bansViRelease(before, item) {
   const verb = VI_RELEASE.exec(item);
   if (!verb) return false;
+  const rest = item.slice(verb.index + verb[0].length);
+  if (/^\s+thi\b/.test(rest) && VI_RELEASE.test(rest)) return false; // "chưa phát hành thì phát hành đi"
   const lead = before + item.slice(0, verb.index);
   let from = -1;
   for (const m of lead.matchAll(new RegExp(PUBLISH_ORDER_NEGATOR.source, 'g'))) from = m.index + m[0].length;
-  if (from < 0) return NEGATED_AFTER.test(item.slice(verb.index + verb[0].length));
+  if (from < 0) return NEGATED_AFTER.test(rest);
   const parts = lead.slice(from).split(/,|\bva\b|\bthi\b/);
   const last = parts.pop();
   if (!parts.length) return !NEGATES_ELSE.test(last);
-  return parts.every((part) => !part.trim() || RELEASE_STEP.test(part)) || NEGATED_AFTER.test(item.slice(verb.index + verb[0].length));
+  if (NEGATED_AFTER.test(rest)) return true;
+  return !(!last.trim() && GO_AHEAD.test(rest)) && parts.every((part) => !part.trim() || RELEASE_STEP.test(part));
 }
 const BAN_GOES_ON = /(\bkhong (?:duoc |nen )?(?:git )?(?:commit|push|merge|tag|deploy)\b(?:\s+(?!roi\b|sau do\b)[\w.-]+){0,3})\s+(?:roi|sau do)\s+(?=(?:npm )?(?:publish|release|phat hanh|xuat ban)\b)/g;
 export function publicationScope(promptText = '') {

@@ -44,6 +44,14 @@ describe('builtin providers', () => {
       expect(r.findings, f).toHaveLength(1);
     }
   });
+  it('a webhook URL with a random segment is a secret, a plain address is not', async () => {
+    const random = ['aZ9kQ2mX7', 'pL4vB8nR1tY6'].join('');
+    for (const [name, value, count] of [['webhookSecret', `https://hooks.acme.io/services/T0/B0/${random}`, 1], ['tokenUrl', `https://login.acme.io/${random}/token`, 0], ['token', 'https://acme.io/oauth2/v2/authorize', 0]]) {
+      const root = tmp(); put(root, 'a.js', `const ${name} = "${value}";\n`);
+      const r = await runProvider(providerById('builtin-secrets'), { root, discovery: { files: ['a.js'] } });
+      expect(r.findings, name).toHaveLength(count);
+    }
+  });
   it('judges Dockerfile USER and base tags per stage', async () => {
     const rules = async (t) => {
       const root = tmp(); put(root, 'Dockerfile', t);

@@ -462,9 +462,10 @@ async function ingestOnce({
   // The recorder queue is bounded and evicts its oldest record when full, so a
   // backlog wider than the queue must be flushed while it is being emitted.
   // false = the queue could not be drained; the row stays behind the cursor.
-  let drained = null;
+  let drained = null; let lastFlush = null;
   const noteFlush = (res) => {
     if (!res) return;
+    lastFlush = res;
     const worst = [drained?.status, res.status].includes('error') ? 'error' : res.status;
     drained = drained
       ? { ...res, status: worst, reason: res.reason ?? drained.reason,
@@ -711,7 +712,8 @@ async function ingestOnce({
   // same rows are read again once it can be written instead of being lost.
   if (typeof flush === 'function') noteFlush(await flush());
   const flushed = drained;
-  const undelivered = flushed?.status === 'error' && !(flushed.written > 0);
+  const tookNothing = (res) => res?.status === 'error' && !(res.written > 0);
+  const undelivered = tookNothing(flushed) || tookNothing(lastFlush); // an earlier batch says nothing about the last one
   let cursorError = null;
   if (!undelivered) try {
     await saveCursors(projectRoot, cursors);

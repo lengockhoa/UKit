@@ -51,6 +51,24 @@ describe('ingest keeps every stored row', () => {
     expect(recorder.health().dropped_oldest).toBe(0);
   });
 
+  it('reads the rows again when the last flush stored nothing, even after an earlier batch was stored', async () => {
+    const root = tmp();
+    put(root, '.ukit/storage/decisions.tsv', HEADER + tsv('a1') + tsv('a2') + tsv('a3'));
+    let queued = 0; let stored = 0; let healthy = false;
+    const recorder = { emit: () => { queued += 1; return { status: 'accepted' }; }, health: () => ({ queue_depth: queued, queue_bound: 2 }) };
+    const flush = async () => {
+      if (!healthy && stored > 0) return { status: 'error', written: 0 };
+      const written = queued; stored += written; queued = 0;
+      return { status: 'ok', written };
+    };
+    const run = () => ingestStoredTelemetry({ projectRoot: root, recorder, sources: ['decision_receipts'], flush });
+    await run();
+    expect(stored).toBeLessThan(3);
+    healthy = true; queued = 0; stored = 0;
+    await run();
+    expect(stored).toBe(3);
+  });
+
   it('finishes a rotated log, then reads the new one from the start', async () => {
     const root = tmp();
     const got = [];

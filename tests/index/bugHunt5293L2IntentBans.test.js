@@ -13,12 +13,14 @@ describe('5.2.93 lane 2: publication intent, bans', () => {
   // The negation belongs to waiting, asking or an error, not to the release that follows it.
   it.each(['không cần đợi, phát hành ngay', 'đừng hỏi nữa, phát hành đi', 'không lỗi gì, phát hành đi', 'không cần đợi, hãy phát hành lên npm',
     'test không fail nữa và phát hành npm', 'sửa lỗi không đăng nhập được và phát hành lên npm', 'fix xong không cần báo lại, phát hành lên npm',
-    'không cần chờ phát hành, sửa tiếp đi', 'phát hành đi, không cần hỏi', 'không cần review nữa, commit rồi phát hành', 'đừng sửa file a.js, phát hành bản này'])('a negation of something else is not a release ban: %s', (prompt) => {
+    'không cần chờ phát hành, sửa tiếp đi', 'phát hành đi, không cần hỏi', 'không cần review nữa, commit rồi phát hành', 'đừng sửa file a.js, phát hành bản này',
+    'phát hành bản sửa lỗi không tải được file', 'phát hành bản sửa lỗi không đăng nhập được', 'phát hành bản vá nút không bấm được', 'commit, push và phát hành bản sửa lỗi không lưu được',
+    'không còn bug nào nên phát hành luôn', 'chưa phát hành thì phát hành đi', 'phát hành đi chứ không để lâu', 'không build, phát hành ngay'])('a negation of something else is not a release ban: %s', (prompt) => {
     for (const form of ['NFC', 'NFD']) expect(publicationScope(prompt.normalize(form)).prohibited).toBe(false);
   });
   it.each(['đừng phát hành', 'không được phát hành', 'chưa phát hành vội', 'chưa cho phát hành', 'không cho phép phát hành', 'đừng commit, push hay phát hành',
     'không commit, push và phát hành', 'không được tự ý commit, push và phát hành', 'không cần phát hành', 'phát hành thì không nhé', 'phát hành thì chưa được phép',
-    'sửa lỗi nhưng đừng phát hành', 'đừng để agent phát hành', 'không tạo tag, phát hành', 'Không được:\n- commit\n- phát hành', 'tuyệt đối không xuất bản'])('keeps the Vietnamese ban: %s', (prompt) => {
+    'sửa lỗi nhưng đừng phát hành', 'đừng để agent phát hành', 'không tạo tag, phát hành', 'không được đổi version và phát hành', 'không build, đóng gói và phát hành', 'đừng update changelog và phát hành', 'bản này không nên phát hành', 'Không được:\n- commit\n- phát hành', 'tuyệt đối không xuất bản'])('keeps the Vietnamese ban: %s', (prompt) => {
     for (const form of ['NFC', 'NFD']) expect(publicationScope(prompt.normalize(form)).prohibited).toBe(true);
     expect(ordersPublication(prompt)).toBe(false);
   });

@@ -2612,7 +2612,11 @@ const WORK_CLAUSE = new RegExp(`(?:[,;.:\\n]|(?<![\\p{L}\\p{N}])(?:then|and|inst
   + `(?:fix|run|add|implement|write|build|create|update|refactor|remove|replace|rename|use|switch|change|make(?!\\s+sure)|finish|sửa|chạy|thêm|viết|làm(?!\\s+ơn)|tạo|cập\\s+nhật|xoá|xóa|đổi|thay|dùng|chuyển)${WORD_END}`
   // "build is red" and "chạy sai rồi" say what went wrong; they ask for nothing
   + `(?!\\s+(?:is|was|are|were|has|keeps?|failed|fails|sai|nhầm|hỏng)${WORD_END}|\\s+(?:later|nothing|none|no\\s|sau|gì))(?![^,;.\\n]*\\s(?:later|sau)\\s*(?:[,;.\\n]|$))`, 'iu');
+// A stop word that stands alone before the punctuation is a stop, whatever follows ("dừng, làm vậy sai rồi").
+const BARE_STOP = new RegExp(`^(?:please\\s+)?(?:cancel|abort|pause|halt|stop|hold\\s+(?:on|off)|tạm\\s+(?:dừng|ngưng|ngừng)|tam\\s+dung|dừng|dung\\s+lai|ngừng|hủy|huỷ|huy)`
+  + `(?:\\s+(?:lại|lai|đi|di|ngay|luôn|đã|nhé|bỏ|hết|now|here|it|that|this|everything|all|please))*\\s*(?:[^\\p{L}\\p{N}\\s'’"“\`(]|$)`, 'iu');
 function handsOutWork(text) {
+  if (BARE_STOP.test(text)) return false;
   if (NAMES_A_THING.test(text)) return true;
   if (!WORK_CLAUSE.test(text)) return false;
   try { return classifyOwnerControl(text)?.kind !== 'stop'; } catch { return false; }

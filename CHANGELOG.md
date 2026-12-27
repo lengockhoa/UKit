@@ -8,7 +8,7 @@ A bug hunt over the whole toolkit: every bug below was reproduced on 5.2.92 befo
 
 ### Fixes
 - **Guards**: deletes and git discards hidden in `$( )`, brackets, `sudo`, `bash -c` or a continued line are stopped, while ordinary cleanup such as `rm -rf dist 2>/dev/null` is allowed again. Copying a secret file, shell globs such as `.e*`, PGP key blocks and quoted credential names are recognised; patches with several files and omp's own edit format are checked file by file.
-- **Do not publish**: the ban also holds when it is written without accents or after its subject ("publish là cấm"). A question or a failure report is no longer read as an order or a ban.
+- **Do not publish**: Vietnamese bans on "phát hành" are recognised, and so is a ban written after its subject ("publish là cấm"). A question or a failure report is no longer read as an order or a ban.
 - **Missions and STOP**: two sessions started together keep one mission and their own todos; a later failure withdraws an earlier pass; a check whose exit status is hidden by a pipe is not accepted as proof; "stop the dev server, then ..." is no longer read as a pause.
 - **Code index**: functions and classes are no longer lost or invented in TypeScript, SQL, Python, PHP, Java, C# and files with a byte order mark; edits in new folders and in projects below the repository root are noticed.
 - **Routing and memory**: Vietnamese typed without accents or stored in decomposed form is understood like normal text; shortened output keeps the error line and its `file:line`; memory entries with Windows line endings are read, changed and forgotten correctly.
