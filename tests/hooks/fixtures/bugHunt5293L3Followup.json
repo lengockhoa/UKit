@@ -92,7 +92,7 @@
       "mkfs --version && ls",
       "%-C . clean -n -ffdx",
       "%commit -m 'guard %clean -ffdx'",
-      "%log --grep=\"%push --force\"",
+      "%log --grep=\"%clean -ffdx\"",
       "%-C . push --dry-run origin +HEAD:refs/heads/preview",
       "%diff -S'%-C . reset --hard' -- docs/",
       "%diff -S'%restore --worktree .' -- docs/",
