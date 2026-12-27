@@ -359,6 +359,24 @@
    "test": "tests/trace/b48/l5-admission-steering.test.js",
    "mutation": "producers",
    "result": "KILLED"
+  },
+  {
+   "area": "sol and verification packets",
+   "requirement": "V5-01:401",
+   "commit": "194d822c8089c69330b8450cddd1dd093ccdb017",
+   "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+   "adds": "ctx.filesKey, ctx.binding",
+   "what": "an answer is reused only while the files it was given have the same content",
+   "test": "tests/hooks/bugHunt5293L7Round2Sol.test.js"
+  },
+  {
+   "area": "sol and verification packets",
+   "requirement": "V5-01:411",
+   "commit": "194d822c8089c69330b8450cddd1dd093ccdb017",
+   "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
+   "adds": "fs.lstatSync(abs).isSymbolicLink()",
+   "what": "a new symlink is never followed into content the diff would not carry",
+   "test": "tests/hooks/bugHunt5293L7Round2Sol.test.js"
   }
  ],
  "reuse": [

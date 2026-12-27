@@ -5,6 +5,11 @@
  "commit": "3b6e0dfeb6326cee17b0ffc898a4ccba9ee2000b",
  "addedLater": [
   "tests/cli/missionShortTail.test.js",
+  "tests/hooks/bugHunt5293L2Router.test.js",
+  "tests/mission/bugHunt5293L4Cli.test.js",
+  "tests/mission/bugHunt5293L4Followup.test.js",
+  "tests/mission/bugHunt5293L4Round2Cli.test.js",
+  "tests/mission/bugHunt5293L4Round2Hooks.test.js",
   "tests/mission/limitWordsInWorkOrders.test.js",
   "tests/trace/b48/l7-workstream-delivery.test.js",
   "tests/trace/b50/c1a.test.js",
