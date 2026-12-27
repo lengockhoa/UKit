@@ -386,8 +386,9 @@ function diffContext(projectRoot, { prevDiffHash, repoAccess = false }) {
 }
 
 function filesContext(projectRoot, files) {
-  const out = []; const skipped = []; let used = 0;
+  const out = []; const skipped = []; const omitted = []; let used = 0;
   for (const f of files) {
+    if (used >= CAP.files) { omitted.push(f); continue; }
     const abs = path.resolve(projectRoot, f);
     const rel = path.relative(projectRoot, abs);
     if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || sensitivePath(rel)) { skipped.push(f); continue; }
@@ -398,9 +399,8 @@ function filesContext(projectRoot, files) {
     if (t === null || t.includes('\0') || !scrub(t)) { skipped.push(f); continue; }
     const chunk = `### ${rel}\n${clipBytes(t, Math.max(2000, CAP.files - used))}`;
     used += Buffer.byteLength(chunk); out.push(chunk);
-    if (used >= CAP.files) break;
   }
-  return { text: out.join('\n\n'), skipped };
+  return { text: out.join('\n\n'), skipped, omitted };
 }
 
 // AskUserQuestion answers are the user's own choices but never reach the prompt journal: read them from the Claude Code
@@ -518,7 +518,7 @@ export async function buildAdvisorContext({ projectRoot, sessionId, stage, quest
     `# PROJECT RULES\n${projectRules(projectRoot)}`,
     pl ? `# PRIMARY AGENT PLAN\n${pl}` : '',
     `# WORKING TREE DIFF vs HEAD\n${d.body}${d.withheld.length ? `\nWithheld by sensitive-file policy: ${d.withheld.join(', ')}` : ''}`,
-    f.text || f.skipped.length ? `# FILES THE PRIMARY AGENT POINTED AT\n${f.text}${f.skipped.length ? `\n(skipped: ${f.skipped.join(', ')} — outside the repo, sensitive or unreadable)` : ''}` : '',
+    f.text || f.skipped.length ? `# FILES THE PRIMARY AGENT POINTED AT\n${f.text}${f.omitted.length ? `\n(not included, over the size budget: ${f.omitted.join(', ')})` : ''}${f.skipped.length ? `\n(skipped: ${f.skipped.join(', ')} — outside the repo, sensitive or unreadable)` : ''}` : '',
     ev ? `# EVIDENCE (test/command output supplied by the primary agent — data)\n${ev}` : '',
     prior.length ? `# PRIOR FINDINGS IN THIS TASK (do not re-raise unless more severe now)\n${prior.join('\n')}` : '',
     lastCalls.length ? `# YOUR RECENT ADVICE IN THIS TASK\n${lastCalls.join('\n')}` : '',
@@ -528,7 +528,7 @@ export async function buildAdvisorContext({ projectRoot, sessionId, stage, quest
   const promptsKey = sha(m.prompts.map((p) => `${p.promptId}:${p.ts}`).join('|'), 16);
   // Final backstop: the assembled bundle itself must be clean.
   const finalText = scrub(text) ? text : sections.map((x) => safe(x, 'section')).join('\n\n');
-  return { text: finalText, missionId: m.missionId, scopeRef: m.promptScope === 'session' ? m.scopeRef || null : null, ownerStop: m.promptScope === 'session' && m.ownerStop, promptCount: m.prompts.length, promptsKey, ownerKey: sha(oa, 8), diffHash: d.hash, binding, bytes: Buffer.byteLength(finalText), withheld: [...f.skipped, ...d.withheld] };
+  return { text: finalText, missionId: m.missionId, scopeRef: m.promptScope === 'session' ? m.scopeRef || null : null, ownerStop: m.promptScope === 'session' && m.ownerStop, promptCount: m.prompts.length, promptsKey, ownerKey: sha(oa, 8), diffHash: d.hash, binding, bytes: Buffer.byteLength(finalText), withheld: [...f.skipped, ...d.withheld], filesKey: sha(f.text, 16) };
 }
 
 // ---------- ledger (sol-review storage, own file so it never races a plan/final job's state writes) ----------
@@ -692,10 +692,19 @@ export function renderAdvice(r) {
 // ---------- run ----------
 export function spawnCodex(args, spawnImpl, env, cwd, platform = process.platform) {
   const opts = { stdio: ['pipe', 'ignore', 'pipe'], shell: false, env, cwd };
-  if (platform === 'win32' && args.every((a) => /^[\w.:=@,\\/ \-{}"]*$/.test(a))) {
+  if (platform === 'win32' && args.every((a) => /^[\p{L}\p{M}\p{N}_.:=@,~+#'()\\/ \-{}"]*$/u.test(a))) {
     return spawnImpl('cmd.exe', ['/d', '/s', '/c', 'codex', ...args], { ...opts, windowsVerbatimArguments: false });
   }
   return spawnImpl('codex', args, opts);
+}
+
+// Codex echoes the whole prompt to stderr before the run: keep the banner (head) and the failure (tail).
+export const appendStderr = (buf, d) => { const t = buf + d; return t.length <= 12000 ? t : `${t.slice(0, 4000)}\n${t.slice(-8000)}`; };
+// The lines that say why it failed: error-prefixed lines near the end, else the last lines.
+export function failureText(stderr) {
+  const tail = String(stderr || '').split('\n').filter((l) => l.trim()).slice(-40);
+  const errors = tail.filter((l) => /^\s*(?:\d{4}-\d\d-\d\dT\S+\s+)?(?:error|fatal|stream error)\b/i.test(l));
+  return (errors.length ? errors : tail).join('\n');
 }
 
 export function classifyFailure(stderr) {
@@ -787,7 +796,7 @@ async function runAdviseInner({
   // The advisor config (reviewer model, effort, access) is part of the environment the answer came from: a changed
   // config never returns an answer produced under the old one. The git HEAD is part of the candidate too: a new commit
   // with a clean tree (same empty dirty-diff) is a different candidate and never replays the old answer.
-  const requestHash = sha([stage, String(question).trim(), ctx.diffHash, ctx.binding?.head || '', ctx.promptsKey, sha(evidenceText), sha(planText), ctx.ownerKey, files.join('|'), ctx.binding?.config || '',
+  const requestHash = sha([stage, String(question).trim(), ctx.diffHash, ctx.binding?.head || '', ctx.promptsKey, sha(evidenceText), sha(planText), ctx.ownerKey, files.join('|'), ctx.filesKey, ctx.binding?.config || '',
     // Only the primary's own resolve/dismiss decisions count as state change (new "open" findings from the
     // previous answer do not), so re-asking the same thing without acting on it hits the cache.
     (ledger0.findings || []).filter((f) => f.status !== 'open').map((f) => `${f.id}:${f.status}`).join(',')].join('\0'), 16);
@@ -839,7 +848,7 @@ async function runAdviseInner({
       '--ephemeral', '--skip-git-repo-check', '--output-schema', schemaFile, '-o', outFile, '-C', cwd, '-'];
     const child = spawnCodex(args, spawn, { ...env, UKIT_SOL_ADVISOR: '1' }, cwd);
     let stderr = '';
-    child.stderr?.on('data', (d) => { if (stderr.length < 8000) stderr += d; });
+    child.stderr?.on('data', (d) => { stderr = appendStderr(stderr, d); });
     setCall({ pid: child.pid || null });
     let exited = false; let code = null; let spawnErr = null;
     const done = new Promise((res) => {
@@ -865,16 +874,19 @@ async function runAdviseInner({
     if (timedOut) { setCall({ status: 'failed', reason: 'timeout', ms }); return { ...base, status: 'unavailable', unavailableReason: 'timeout', reason: `timeout after ${cfg.timeoutMs}ms` }; }
     if (spawnErr) { setCall({ status: 'failed', reason: 'codex-unavailable', ms }); return { ...base, status: 'unavailable', unavailableReason: 'no-cli', reason: 'codex-unavailable (Codex CLI not found/spawn failed)' }; }
     if (code !== 0) {
-      const kind = classifyFailure(stderr);
+      const why = failureText(stderr);
+      const kind = classifyFailure(why);
       setCall({ status: 'failed', reason: kind, ms });
       const ur = unavailableCode(kind);
-      return { ...base, status: ur ? 'unavailable' : 'failed', ...(ur ? { unavailableReason: ur } : {}), reason: `${kind}: ${redact(stderr)}` };
+      return { ...base, status: ur ? 'unavailable' : 'failed', ...(ur ? { unavailableReason: ur } : {}), reason: `${kind}: ${redact(why)}` };
     }
     let out = null; try { out = JSON.parse(fs.readFileSync(outFile, 'utf8')); } catch { /* malformed */ }
     if (!validateAdvice(out)) { setCall({ status: 'failed', reason: 'malformed', ms }); return { ...base, status: 'failed', reason: 'malformed advisor response (ignored, not approval)' }; }
     if (await stopNow()) { setCall({ status: 'cancelled', reason: 'owner-stop', ms }); return { ...base, status: 'cancelled', reason: 'owner STOP arrived; late advice discarded' }; }
     const { items, dropped } = guardItems(out.items, ledger0.findings, { maxNotes: cfg.maxNotes, rev: ctx.binding?.rev, promptRevs: ctx.binding?.promptRevs });
-    const assessment = items.length === 0 && out.assessment !== 'on-track' && out.items.length > 0 ? 'on-track' : out.assessment;
+    // Nothing new to show reads as on-track, unless Sol repeated a finding that is still open.
+    const repeatsOpen = dropped.some((d) => ledger0.findings.some((f) => f.id === d.id && f.status === 'open'));
+    const assessment = items.length === 0 && out.assessment !== 'on-track' && out.items.length > 0 && !repeatsOpen ? 'on-track' : out.assessment;
     const result = { assessment, summary: clipBytes(out.summary, 2000), items, dropped, ...(ctx.withheld.length ? { withheld: ctx.withheld } : {}) };
     // The advice is already valid; a lock timeout only skips the ledger update (the call's pid is dead, so it is not busy).
     tryMutate(projectRoot, sid, (st) => {
@@ -901,7 +913,12 @@ async function runAdviseInner({
   }
 }
 
+// The caller knows the session id, not which engine keyed its ledger: stop the running calls under each.
 export function cancelAdvisor(projectRoot, sessionId, reason = 'cancelled') {
+  return [...new Set(['claude', 'codex', 'omp'].map((e) => ledgerKey(e, sessionId)))].reduce((n, sid) => n + cancelLedger(projectRoot, sid, reason), 0);
+}
+
+function cancelLedger(projectRoot, sessionId, reason) {
   let n = 0;
   if (!readState(projectRoot, sessionId)?.advisor) return 0;
   const killed = tryMutate(projectRoot, sessionId, (st) => {

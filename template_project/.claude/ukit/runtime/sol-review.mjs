@@ -10,7 +10,7 @@ import { spawn as nodeSpawn, execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanText } from './sensitive-value-scanner.mjs';
 import { URL_CRED_RE, redactBearer } from './mission/redact.mjs';
-import { sessionScope, userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, sensitivePath } from './sol-advisor.mjs';
+import { sessionScope, userGoalSection, projectRules, runAdvise, renderAdvice, cancelAdvisor, semanticTokens, jaccard, STAGES, readAdvisorState, advisorSummary, appendStderr, failureText, sensitivePath } from './sol-advisor.mjs';
 
 const SCHEMA = 'ukit-sol-review/1';
 const HINT = 'Trong lúc đó task vẫn chạy tiếp theo default của UKit.';
@@ -844,7 +844,10 @@ function buildBundle({ projectRoot, phase, planText, approvedPlan, goalText = ''
       if (sensitivePath(rel)) { skipped.push(rel); continue; }
       let text;
       try {
-        const buf = fs.readFileSync(path.join(projectRoot, rel));
+        const abs = path.join(projectRoot, rel);
+        // git stores a symlink as its target path: never follow one into content the diff would not carry.
+        if (fs.lstatSync(abs).isSymbolicLink()) { skipped.push(rel); continue; }
+        const buf = fs.readFileSync(abs);
         if (buf.includes(0)) { skipped.push(rel); continue; }
         text = buf.toString('utf8');
       } catch { skipped.push(rel); continue; }
@@ -1090,7 +1093,7 @@ export function observedReviewer(stderr) {
 }
 function spawnCodex(args, spawnImpl, env) {
   const opts = { stdio: ['pipe', 'ignore', 'pipe'], shell: false, env };
-  if (process.platform === 'win32' && args.every((a) => /^[\w.:=@,\\/ \-{}"]*$/.test(a))) {
+  if (process.platform === 'win32' && args.every((a) => /^[\p{L}\p{M}\p{N}_.:=@,~+#'()\\/ \-{}"]*$/u.test(a))) {
     return spawnImpl('cmd.exe', ['/d', '/s', '/c', 'codex', ...args], { ...opts, windowsVerbatimArguments: false });
   }
   return spawnImpl('codex', args, opts);
@@ -1262,7 +1265,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     const child = spawnCodex(args, spawn, process.env);
     child.on('error', () => {});
     let stderr = '';
-    child.stderr?.on('data', (d) => { if (stderr.length < 4000) stderr += d; });
+    child.stderr?.on('data', (d) => { stderr = appendStderr(stderr, d); });
     setJob({ pid: child.pid || null });
     try { child.stdin.on('error', () => {}); child.stdin.end(PROMPTS[phase] + snap.ledger); } catch { /* exit handler reports */ }
 
@@ -1289,7 +1292,7 @@ async function runReviewInner({ projectRoot, sessionId, phase, planText, fingerp
     if (cancelled) { setJob({ status: 'cancelled', reason: 'cancelled' }); return { status: 'cancelled' }; }
     if (timedOut) return failRound({ status: 'failed', reason: 'timeout' });
     if (spawnErr || exitCode !== 0) {
-      const reason = spawnErr ? 'spawn-error' : `exit-${exitCode}: ${redactReason(stderr)}`;
+      const reason = spawnErr ? 'spawn-error' : `exit-${exitCode}: ${redactReason(failureText(stderr))}`;
       return failRound({ status: 'failed', reason });
     }
     // late / stale / cancelled gates
