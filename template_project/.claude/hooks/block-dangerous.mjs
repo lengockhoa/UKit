@@ -265,22 +265,63 @@ function runsItsInput(seg, wholeHasShell) {
 // Follows a command from heredoc to heredoc and tells whether the opener sits in a substitution whose text a shell is
 // given to run: `bash -c "$(cd x && cat <<'EOF'`. Positions must be asked in rising order; bodies are skipped.
 const PLAIN_SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish']);
+// The git commands that run a text they are given. Read word by word: one pattern for it all can take minutes.
+const RUNS_TEXT_HINT_RE = /\b(?:foreach|rebase|bisect|filter-branch|difftool|su|doas)\b/;
+function gitRunsText(words) {
+  let i = 1;
+  const pass = () => { // one word of the shell, which may hold blanks in quotes
+    let quote = '';
+    do {
+      for (const c of words[i] ?? '') if (c === quote) quote = ''; else if (!quote && (c === '"' || c === "'")) quote = c;
+      i += 1;
+    } while (quote && i < words.length);
+  };
+  while (words[i]?.startsWith('-')) {
+    if (/^(?:-[Cc]|--(?:git-dir|work-tree|namespace|config-env))$/.test(words[i])) i += 1;
+    pass();
+  }
+  const rest = words.slice(i + 1);
+  switch (words[i]) {
+    case 'filter-branch': return true;
+    case 'bisect': return rest[0] === 'run' && (/^["']?$/.test(rest.slice(1).join(' ')) || runsSubstitution(rest.slice(1).join(' '), '$('));
+    case 'submodule': return rest.includes('foreach');
+    case 'rebase': return rest.some((w) => /^(?:-[a-zA-Z]*x|--exec(?![\w-]))/.test(w));
+    case 'difftool': return rest.some((w) => /^(?:-[a-zA-Z]*x|--extcmd(?![\w-]))/.test(w));
+    default: return false;
+  }
+}
+// A shell with `-c` as one of its own options, whatever letters stand around the c.
+function shellTakesText(seg) {
+  let own = false; // among the options right after a shell's name
+  let value = false; // the word after `-o` names a setting
+  return seg.trim().split(/\s+/).some((w) => {
+    if (own && /^-[a-zA-Z]+(?=['"]|$)/.exec(w)?.[0].includes('c')) return true;
+    own = PLAIN_SHELLS.has(normalizeExecWord(w)) || (own && (value || /^[-+]/.test(w)));
+    value = own && !value && /^[-+][a-zA-Z]*[oO]$/.test(w);
+    return false;
+  });
+}
 function runsSubstitution(seg, opener) {
-  const words = unwrapCommand(seg);
+  const words = unwrapCommand(seg.replace(/^\s*(?:(?:if|elif|while|until)\s+)+/, ''));
   const head = normalizeExecWord(words[0] || '');
-  if (TEXT_SINKS.has(head) || /^(?:git|gh|glab)$/.test(head)) return false;
+  if (head === 'git') return gitRunsText(words);
+  if (TEXT_SINKS.has(head) || head === 'gh' || head === 'glab') return false;
   const runner = INPUT_RUNNERS.has(head) ? head : words.map(normalizeExecWord).find((w) => SHELL_WORDS.has(w));
   if (!runner) return false;
-  return !PLAIN_SHELLS.has(runner) || opener === '<(' || /<<<|\s['"]?-[a-zA-Z]*c[BCEHPTefilmopsuvx]*(?=['"\s]|$)/.test(seg); // `bash x.sh "$(…)"` only passes it on
+  return !PLAIN_SHELLS.has(runner) || opener === '<(' || /<<<|\s['"]?-[a-zA-Z]*c[BCEHPTefilmopsuvx]*(?=['"\s]|$)/.test(seg) || shellTakesText(seg); // `bash x.sh "$(…)"` only passes it on
 }
-function substitutionFollower(text) {
-  const stack = [{ close: '', runs: false, dq: false, from: 0 }];
+function substitutionFollower(text, trackCases) {
+  const stack = [{ close: '', runs: false, dq: false, from: 0, cases: 0 }];
+  const caseWord = /case\s+(?:"[^"\n]*"|'[^'\n]*'|\$\([^()\n]*\)|[^\s;&|()]+)\s+in(?=\s)|esac(?![\w-])/y;
+  // Only a word that starts a command opens or ends a case; in `echo case a in b` it is text.
+  const startsCommand = (f, at) => at - f.from <= 200
+    && /^\s*(?:(?:then|do|else|elif|if|while|until|!|[{}]|fi|done|[\w-]+\s*\(\))\s+)*$/.test(text.slice(f.from, at));
   let i = 0;
   // Past the first words of a command the last answer stands until a shell or its option appears, so many substitutions
   // in one command stay cheap. Of a very long command the first words (what it is) and the last ones are looked at.
   const handedToShell = (f, opener) => {
     const since = f.asked === f.from + opener ? text.slice(f.askedAt, i) : null;
-    if (since === null || i - f.from <= 500 || ANY_SHELL_RE.test(since) || /<<<|\s['"]?-[a-zA-Z]*c/.test(since)) {
+    if (since === null || i - f.from <= 500 || ANY_SHELL_RE.test(since) || /\s(?:foreach|run|filter-branch|--exec|-[a-zA-Z]*x|--extcmd)[\s=]|<<<|\s['"]?-[a-zA-Z]*c/.test(since)) {
       const seg = i - f.from <= 3000 ? text.slice(f.from, i) : `${text.slice(f.from, f.from + 2000)} ${text.slice(i - 1000, i)}`;
       f.answer = runsSubstitution(seg, opener);
       f.asked = f.from + opener;
@@ -299,10 +340,19 @@ function substitutionFollower(text) {
       else if (c === '`' || two === '$(' || (!f.dq && (c === '(' || two === '<('))) {
         const opener = c === '`' || c === '(' ? c : two;
         // A plain group belongs to what is around it; a substitution is handed to the command it stands in.
-        stack.push({ close: c === '`' ? '`' : ')', runs: f.runs || (c !== '(' && handedToShell(f, opener)), dq: false, from: i + opener.length });
+        stack.push({ close: c === '`' ? '`' : ')', runs: f.runs || (c !== '(' && handedToShell(f, opener)), dq: false, from: i + opener.length, cases: 0, group: c === '(' });
         i += opener.length - 1;
       } else if (f.dq) { /* text of the word */ }
-      else if (c === ')' && f.close === ')') stack.pop();
+      else if (c === ')' && (f.close === ')' || f.cases)) {
+        if (!f.cases) stack.pop(); // in `case x in a)` it ends a pattern, and `(a)` is one too
+        if ((f.cases || f.group) && stack.at(-1).cases) stack.at(-1).from = i + 1;
+      }
+      else if (trackCases && (two === 'ca' || two === 'es') && (i === 0 || /[\s;&|()]/.test(text[i - 1])) && startsCommand(f, i)) {
+        caseWord.lastIndex = i;
+        const word = caseWord.exec(text)?.[0];
+        if (word === 'esac') f.cases = Math.max(0, f.cases - 1);
+        else if (word) { f.cases += 1; i += word.length - 1; f.from = i + 1; }
+      }
       else if (c === "'") { const end = text.indexOf("'", i + 1); i = end < 0 || end > open ? i : end; }
       else if (c === '#' && (i === 0 || /[\s;&|(]/.test(text[i - 1]))) { const eol = text.indexOf('\n', i); i = eol < 0 ? open : eol - 1; }
       else if (';&|\n'.includes(c) && !(c === '&' && (/[<>]/.test(text[i - 1] ?? '') || text[i + 1] === '>'))) f.from = i + 1; // `2>&1` and `&>` end no command
@@ -311,6 +361,12 @@ function substitutionFollower(text) {
     i = Math.max(i, bodyEnd);
     return stack.at(-1).runs;
   };
+}
+// A `case` without its `esac` (or in a text) would keep a substitution open, so the text is also read without looking
+// at cases, and either answer counts: following cases can only add refusals.
+function handedToRunner(text) {
+  const readings = [substitutionFollower(text, true), substitutionFollower(text, false)];
+  return (open, bodyEnd) => readings.map((follow) => follow(open, bodyEnd)).includes(true); // both must move on
 }
 // For parts split at separators: does the output of part i reach something that runs it?
 function reachesRunner(parts, wholeHasShell) {
@@ -781,7 +837,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   const withoutBodies = (text, keep) => {
     let out = '';
     let last = 0;
-    const inRunner = keep && (ANY_SHELL_RE.test(text) || /(?:^|[\s;&|(])\. +<\(/.test(text)) ? substitutionFollower(text) : null;
+    const inRunner = keep && (ANY_SHELL_RE.test(text) || RUNS_TEXT_HINT_RE.test(text) || /(?:^|[\s;&|(])\. +<\(/.test(text)) ? handedToRunner(text) : null;
     for (const h of quotedHeredocs(text)) {
       if (inRunner?.(h.open, h.end)) continue;
       if (keep && !keep(text.slice(h.lineStart, h.open), text.slice(h.openEnd, h.from))) continue;

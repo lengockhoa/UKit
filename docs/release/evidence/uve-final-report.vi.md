@@ -134,16 +134,16 @@ Cùng một bộ 65 file test, mỗi cách chạy đo một lần trên máy đa
 
 ## P. Commit và bản phát hành
 
-- Bản mới nhất có hồ sơ phát hành: 5.2.93, tag `v5.2.93`, commit `4c9f0826ec6c75e3364e635cfe03581c6daac034`.
+- Bản mới nhất có hồ sơ phát hành: 5.2.94, tag `v5.2.94`, commit `08fdffea4101ebeb9a3f944f12ce2a08d2589520`.
 - Kiểm tra trước phát hành trên đúng commit đó: 16 bước, kết quả passed. Duyệt độc lập: APPROVED.
 - Bản đã kiểm tra, bản được duyệt và bản đóng gói là cùng một mã nguồn; gói khác đi thì bước phát hành từ chối.
 
 ## Q. Tình trạng trên npm
 
-- Trạng thái phát hành: bản 5.2.94 chưa phát hành trên npm; bản gần nhất đã xác nhận trên npm là 5.2.93.
-- Trên npm: bản 5.2.93, lúc 2026-12-27T10:07:54.485Z, mã toàn vẹn `sha512-4fFp07pFAsJiK+CtelOrBckVzPLcCNiQzoEtaX5XOu9KOSmgLw3sa0V1MCD4I534kLXQrJRPZXV/lvJedyDyiA==`.
+- Trạng thái phát hành: bản 5.2.95 chưa phát hành trên npm; bản gần nhất đã xác nhận trên npm là 5.2.94.
+- Trên npm: bản 5.2.94, lúc 2026-12-27T12:40:33.600Z, mã toàn vẹn `sha512-5v0SMQwUa8fEoRpaZQuMODCpWu2CmCJSwH8XCNQZ37h1eHEijrXauFusfIsQhOusHRXI59tGCECmocys5YfI/w==`.
 - Gói tải từ npm đã được cài và chạy thử sau khi đăng.
 
 ## R. Kết luận
 
-**CHƯA PASS** cho bản 5.2.94: bản này chưa được xác nhận trên npm.
+**CHƯA PASS** cho bản 5.2.95: bản này chưa được xác nhận trên npm.

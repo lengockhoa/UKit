@@ -1,6 +1,6 @@
 {
   "name": "@ngockhoale/ukit",
-  "version": "5.2.94",
+  "version": "5.2.95",
   "description": "Install/update an index-first AI workspace for Claude Code, OpenAI Codex and omp (Oh My Pi).",
   "license": "MIT",
   "type": "module",

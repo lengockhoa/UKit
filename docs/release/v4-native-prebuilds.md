@@ -63,6 +63,8 @@ Linux binaries (2026-12-06) were built with `cargo build --release --locked` in 
 
 `darwin-x64` (CI, cross-built on macos-15 arm64) was run through `tests/native` locally under Rosetta 2: 60 passed. `win32-x64` passed the protocol handshake and the `tests/native` hash/grep/strip parity suites on a real `windows-latest` runner (cross-platform-ci run 47598875928; the fake-binary negotiation cases and the POSIX adoption wrapper are skipped there). `win32-arm64` passed the same hash/grep/strip parity suites using the shipped prebuild on a real `windows-11-arm` runner (arm64 Node, cross-platform-ci run 47624021432; `assert-native-ran.mjs` requires those suites to pass). All three artifacts were verified against their workflow `SHA256SUMS` before collection.
 
+The 5.2.94 files passed cross-platform-ci run 52102722311 on Windows, macOS and Linux.
+
 The 5.2.93 files passed cross-platform-ci run 52085017350 on Windows, macOS and Linux.
 
 The 5.2.92 files passed cross-platform-ci run 52026544925 on `windows-latest`, `windows-11-arm`, `ubuntu-latest`, `ubuntu-24.04-arm` and `macos-latest`. The refusal of an ARM Windows processor without SHA-256 instructions is tested with a stand-in program only; no such machine was available.
