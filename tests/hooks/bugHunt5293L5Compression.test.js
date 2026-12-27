@@ -77,4 +77,13 @@ describe('lane 5 output compression', () => {
     expect(compressLine(line)).toBe(line);
     expect(coreCompressLine(line)).toBe(line);
   });
+
+  it('takes no long time over a line with a very long run of blanks (5.2.94)', () => {
+    const line = `error${' '.repeat(60_000)}x`;
+    const start = performance.now();
+    expect(compressLine(line)).toBe('error x');
+    expect(coreCompressLine(line)).toBe('error x');
+    expect(compressToolOutput({ command: 'make', stdout: `${line}\n${noise(300)}`, exitCode: 1 }).summary).toContain('error');
+    expect(performance.now() - start).toBeLessThan(5_000); // about 30 s in all before
+  });
 });

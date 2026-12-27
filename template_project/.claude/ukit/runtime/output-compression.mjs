@@ -296,7 +296,7 @@ function stripAnsi(value) {
 function splitLines(value) {
   return stripAnsi(value)
     .split(/\r?\n/)
-    .map((line) => line.replace(/\s+$/g, ''));
+    .map((line) => line.trimEnd());
 }
 
 function normalizeLineForDedupe(line) {
@@ -909,7 +909,7 @@ function buildTreePathList(lines) {
   for (const line of lines) {
     const raw = String(line ?? '')
       .replace(/^stderr:\s*/i, '')
-      .replace(/\s+$/g, '');
+      .trimEnd();
     const trimmed = raw.trim();
     if (!trimmed || /^\d+\s+directories?,\s+\d+\s+files?$/i.test(trimmed)) continue;
 

@@ -151,6 +151,7 @@ function spaceSeparator(_re, out) {
 
 function normalizeWhitespace(value) {
   return value
+    .replace(/\s+/g, ' ') // first: the patterns below retry a long blank run from every blank in it
     .replace(/\s+\|\s+/g, ' | ')
     .replace(/(?<!:)\s*:(?!:)\s*/g, (match, offset, str) => (
       // `server.js:41`, `localhost:3000`, `41:7` are addresses: splitting them breaks the location (`timeout:30s` is not one)

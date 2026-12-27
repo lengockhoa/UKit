@@ -262,6 +262,49 @@ function runsItsInput(seg, wholeHasShell) {
   if (head === 'sed') return words.slice(1).some((w) => /^['"]?\d*e['"]?$/.test(w));
   return !TEXT_SINKS.has(head) && words.some((w) => SHELL_WORDS.has(normalizeExecWord(w)));
 }
+// Follows a command from heredoc to heredoc and tells whether the opener sits in a substitution whose text a shell is
+// given to run: `bash -c "$(cd x && cat <<'EOF'`. Positions must be asked in rising order; bodies are skipped.
+const PLAIN_SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish']);
+function runsSubstitution(seg, opener) {
+  const words = unwrapCommand(seg);
+  const head = normalizeExecWord(words[0] || '');
+  if (TEXT_SINKS.has(head) || /^(?:git|gh|glab)$/.test(head)) return false;
+  const runner = INPUT_RUNNERS.has(head) ? head : words.map(normalizeExecWord).find((w) => SHELL_WORDS.has(w));
+  if (!runner) return false;
+  return !PLAIN_SHELLS.has(runner) || opener === '<(' || /<<<|\s['"]?-[a-zA-Z]*c(?=['"\s]|$)/.test(seg); // `bash x.sh "$(…)"` only passes it on
+}
+function substitutionFollower(text) {
+  const stack = [{ close: '', runs: false, dq: false, from: 0 }];
+  let i = 0;
+  // Past the first words of a command the last answer stands, so many substitutions in one command stay cheap.
+  const handedToShell = (f, opener) => {
+    if (i - f.from <= 500 || f.asked !== f.from) { f.answer = runsSubstitution(text.slice(f.from, Math.min(i, f.from + 2000)), opener); f.asked = f.from; }
+    return f.answer;
+  };
+  return (open, bodyEnd) => {
+    while (i < open) {
+      const f = stack.at(-1);
+      const c = text[i];
+      const two = c + (text[i + 1] ?? '');
+      if (c === '\\') i += 1;
+      else if (c === '"') f.dq = !f.dq;
+      else if (c === '`' && f.close === '`') stack.pop();
+      else if (c === '`' || two === '$(' || (!f.dq && (c === '(' || two === '<('))) {
+        const opener = c === '`' || c === '(' ? c : two;
+        // A plain group belongs to what is around it; a substitution is handed to the command it stands in.
+        stack.push({ close: c === '`' ? '`' : ')', runs: f.runs || (c !== '(' && handedToShell(f, opener)), dq: false, from: i + opener.length });
+        i += opener.length - 1;
+      } else if (f.dq) { /* text of the word */ }
+      else if (c === ')' && f.close === ')') stack.pop();
+      else if (c === "'") { const end = text.indexOf("'", i + 1); i = end < 0 || end > open ? i : end; }
+      else if (c === '#' && (i === 0 || /[\s;&|(]/.test(text[i - 1]))) { const eol = text.indexOf('\n', i); i = eol < 0 ? open : eol - 1; }
+      else if (';&|\n'.includes(c)) f.from = i + 1;
+      i += 1;
+    }
+    i = Math.max(i, bodyEnd);
+    return stack.at(-1).runs;
+  };
+}
 // For parts split at separators: does the output of part i reach something that runs it?
 function reachesRunner(parts, wholeHasShell) {
   const out = new Array(parts.length).fill(false);
@@ -731,7 +774,9 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   const withoutBodies = (text, keep) => {
     let out = '';
     let last = 0;
+    const inRunner = keep && (ANY_SHELL_RE.test(text) || /(?:^|[\s;&|(])\. +<\(/.test(text)) ? substitutionFollower(text) : null;
     for (const h of quotedHeredocs(text)) {
+      if (inRunner?.(h.open, h.end)) continue;
       if (keep && !keep(text.slice(h.lineStart, h.open), text.slice(h.openEnd, h.from))) continue;
       out += `${text.slice(last, h.from)}${keep ? 'Q' : ''}`;
       last = h.end;
