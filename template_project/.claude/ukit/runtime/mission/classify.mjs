@@ -597,7 +597,7 @@ const sessionIsLive = (text) => {
   const who = text.slice(0, live.index).trim();
   return /(?:own|belong)/.test(live[0]) ? SESSION_WORD.test(text) || /^(?:it|that|this|no)$/.test(who) : !who || SESSION_WORD.test(who) || /^(?:(?:but|vi|because|since|nhung) )*(?:it|that|which|he|she|they|no|vi|nhung|but)(?: (?:is|van|con))?$/.test(who);
 };
-const SESSION_WORD = /(?:^|\s)(?:sessions?|agents?|phien|worker|conversation|chat)(?=\s|$)/;
+const SESSION_WORD = /(?:^|\s)(?:sessions?|agents?|phien|worker|conversation|chat|(?:old|other|first|previous|last|earlier|former) one|ben (?:kia|do|ay)|cai (?:kia|cu))(?=\s|$)/;
 export function takesOverEarlierWork(text, { first = false } = {}) {
   const raw = String(text ?? '').normalize('NFC');
   if (raw.length > 400) return false; // a long brief describes its own work

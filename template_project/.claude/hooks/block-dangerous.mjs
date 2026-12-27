@@ -946,7 +946,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   // Only the plain `$x` or `${x}` counts: arithmetic, `${x@P}` and an index run what the text holds.
   // The bare word is read as a variable only where the command holds such a place, not in `--body` or "msg: …".
   let keptNames = 0;
-  const evaluates = /\(\(|\$\[|\$\{[^}]*[!@[]|\[\[|\w\[|\s-(?:eq|ne|lt|le|gt|ge|v)\s|(?:^|[\s;&|(])(?:let|declare|typeset|local|integer|readonly|eval)\s/.test(live);
+  const evaluates = /\(\(|\$\[|\$\{[^}]*(?:[!@[]|:(?![-=+?]))|\[\[|\w\[|\s-(?:eq|ne|lt|le|gt|ge|v)\s|(?:^|[\s;&|(])(?:let|declare|typeset|local|integer|readonly|eval)\s/.test(live);
   const onlyPrinted = (name) => {
     if ((keptNames += 1) > 100 || !new RegExp(`^${PLAIN_NAME}$`).test(name)) return false;
     const word = new RegExp(`\\b${name}\\b`);
