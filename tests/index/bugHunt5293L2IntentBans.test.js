@@ -23,7 +23,4 @@ describe('5.2.93 lane 2: publication intent, bans that must hold', () => {
     expect(publicationScope(prompt).prohibited).toBe(true);
     expect(ordersPublication(prompt)).toBe(false);
   });
-  it.each(['release the fix for banned users', 'publish bản sửa cho user bị cấm'])('a banned user is not a publication ban: %s', (prompt) => {
-    expect(ordersPublication(prompt)).toBe(true);
-  });
 });

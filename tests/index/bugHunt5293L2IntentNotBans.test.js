@@ -22,4 +22,7 @@ describe('5.2.93 lane 2: publication intent, what is not a ban', () => {
     'release failed yesterday so release it today'])('a failure report that asks for another try is an order: %s', (prompt) => {
     expect(ordersPublication(prompt)).toBe(true);
   });
+  it.each(['release the fix for banned users', 'publish bản sửa cho user bị cấm'])('a banned user is not a publication ban: %s', (prompt) => {
+    expect(ordersPublication(prompt)).toBe(true);
+  });
 });
