@@ -1,5 +1,5 @@
 import { spawn, execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, unlinkSync, existsSync, mkdtempSync, openSync, closeSync } from 'node:fs';
+import { readFileSync, writeFileSync, renameSync, unlinkSync, existsSync, mkdtempSync, openSync, closeSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import os from 'node:os';
@@ -144,7 +144,8 @@ const invocation = {
   installed: fileShaOrNull('yarn.lock') && fileShaOrNull('node_modules/.yarn-integrity'), collectAll, config: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^UKIT_VERIFY_/.test(k)).sort()),
 };
 const run = { pid: process.pid, candidate, invocation, startedAt: new Date().toISOString(), phase: null, result: 'running', exitCode: null, expectedPhases: steps.length, phases: [] };
-const persistRun = () => writeFileSync(path.join(runDirectory, 'result.json'), `${JSON.stringify(run, null, 2)}\n`);
+// Replaced in one step: a phase (or --resume) that reads the record while it is written must not see an empty file.
+const persistRun = () => { const file = path.join(runDirectory, 'result.json'); writeFileSync(`${file}.tmp`, `${JSON.stringify(run, null, 2)}\n`); renameSync(`${file}.tmp`, file); };
 persistRun();
 const none = () => steps.map(() => null);
 const earlier = resumeFile === null ? { phases: none(), reason: null } : (() => {

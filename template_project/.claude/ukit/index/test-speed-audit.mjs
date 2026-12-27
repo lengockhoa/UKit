@@ -41,7 +41,8 @@ const HEAVY_SETUP = /\b(?:create_all|drop_all|copytree|cpSync|copySync|git init|
 
 export function stripComments(src, lang) {
   if (lang === 'py') return src.replace(/^\s*(?:"""|''')[\s\S]*?(?:"""|''')/gm, '').replace(/(^|\s)#[^\n]*/g, '$1');
-  return src.replace(/\/\*[\s\S]*?\*\/|(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+  // Strings are matched too and kept: '/*' in a glob would otherwise remove every case up to the next '*/'.
+  return src.replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`|(?<![\\:])(\/\*[\s\S]*?\*\/|\/\/[^\n]*)/g, (m, comment) => (comment ? '' : m));
 }
 
 export function countCases(src, lang) {
@@ -302,4 +303,7 @@ function main(argv) {
   else if (!opt.json && !opt.md) process.stdout.write(renderMarkdown(inv, opt.top));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
+// realpath on both sides: through a linked folder argv[1] keeps the link, and the audit would print nothing and exit 0.
+// Loaded by another program (`node -e … <argument>`), argv[1] need not be a file at all.
+const isCli = (() => { try { return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();
+if (isCli) main(process.argv.slice(2));

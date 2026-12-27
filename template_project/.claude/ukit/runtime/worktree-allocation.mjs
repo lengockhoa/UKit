@@ -13,7 +13,7 @@ const DIRTY_CAP = 200;
 export function allocationPolicy(cursor, taskId) {
   if (!/^TASK-\d+$/.test(taskId)) throw new Error('invalid task id');
   if (!/^Worktree-Policy:[ \t]*existing-only[ \t]*$/m.test(cursor)) throw new Error('existing-only policy required');
-  const cycles = [...cursor.matchAll(/^Cycle:[ \t]*(\d+)[ \t]*$/gm)];
+  const cycles = [...cursor.matchAll(/^Cycle:[ \t]*(\d+)(?:[ \t]+#.*)?[ \t]*$/gm)];
   if (cycles.length !== 1) throw new Error('ambiguous cycle');
   const cycle = cycles[0][1];
   const entries = [...cursor.matchAll(/^Worktree-Allow:[ \t]*(\S+)[ \t]+(\S+)[ \t]+(\S+)[ \t]+(\S+)[ \t]*$/gm)].filter(m => m[1] === taskId);
@@ -24,7 +24,8 @@ export function allocationPolicy(cursor, taskId) {
   if (branch !== `handoff/${slug}`) throw new Error('invalid task branch');
   if (relativePath !== `.worktrees/${slug}`) throw new Error('invalid task path');
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$/.test(authorization)) throw new Error('invalid authorization reference');
-  const scope = new RegExp(`^TaskScope:[ \\t]*cycle-${cycle}/${taskId}[ \\t]*=[ \\t]*(?:plan|queue):[a-zA-Z0-9_-]+[ \\t]*$`, 'm');
+  // `Cycle: 1` and `cycle-01/…` name the same cycle, as everywhere else in the run cursor.
+  const scope = new RegExp(`^TaskScope:[ \\t]*cycle-0*${Number(cycle)}/${taskId}[ \\t]*=[ \\t]*(?:plan|queue):[a-zA-Z0-9_-]+[ \\t]*$`, 'm');
   if (!scope.test(cursor)) throw new Error('task outside frozen scope');
   return { taskId, branch, relativePath, authorization, cycle };
 }

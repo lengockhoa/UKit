@@ -196,8 +196,9 @@ class XMLEditor:
         text_parts = []
         for node in elem.childNodes:
             if node.nodeType == node.TEXT_NODE:
-                # Skip whitespace-only text nodes (XML formatting)
-                if node.data.strip():
+                # Skip whitespace-only text nodes (XML formatting), but not
+                # inside a text element, where the space is document content
+                if node.data.strip() or elem.tagName.split(":")[-1] in ("t", "delText"):
                     text_parts.append(node.data)
             elif node.nodeType == node.ELEMENT_NODE:
                 text_parts.append(self._get_element_text(node))

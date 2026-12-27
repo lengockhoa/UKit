@@ -12,8 +12,8 @@
 //     object is still returned.
 //   * EVIDENCE-ONLY / ADVISORY. Zero writes to memory store, MEMORY.md, or routing
 //     inputs — the only side effect is the last-result cache artifact.
-//   * Deterministic normalization: first two whitespace tokens, lowercased;
-//     path-like and numeric tokens collapse to `<arg>`.
+//   * Deterministic normalization: first two whitespace tokens after any leading
+//     `cd <dir> &&`, lowercased; path-like and numeric tokens collapse to `<arg>`.
 //   * Same ledger-dir discipline as SPEC §4: glob `*.json`, skip
 //     `gate-crash-counter.json`, `*.journal*`, `*.quarantine*`, bound by mtime.
 
@@ -32,10 +32,15 @@ function isObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-// First two whitespace tokens, lowercased; path-like or numeric tokens become `<arg>`.
+// Leading `cd <dir> &&` (or `;` / newline): where the command ran, not what failed.
+// Every alternative starts with a different character, so a long unmatched command cannot backtrack.
+const CD_PREFIX_RE = /^(?:cd(?:[ \t]+(?:\\[^\r\n]|"[^"]*"|'[^']*'|[^\s;&|\\"'])+)*[ \t]*(?:&&|;|\r?\n)\s*)+/i;
+
+// First two whitespace tokens (after any `cd` prefix), lowercased; path-like or numeric tokens become `<arg>`.
 function normalizeSignature(command) {
   if (typeof command !== 'string') return null;
-  const tokens = command.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const trimmed = command.trim();
+  const tokens = (trimmed.replace(CD_PREFIX_RE, '') || trimmed).toLowerCase().split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return null;
   const head = tokens.slice(0, 2).map((token) => {
     if (/^\d+(\.\d+)?$/.test(token)) return '<arg>';

@@ -72,6 +72,8 @@ function normalizeWhitespace(value) {
   return value
     .replace(/\s+\|\s+/g, ' | ')
     .replace(/(?<!:)\s*:(?!:)\s*/g, (match, offset, str) => (
+      // `server.js:41`, `localhost:3000`, `41:7` are addresses: splitting them breaks the location (`timeout:30s` is not one)
+      !/\s/.test(match) && /^\d/.test(str.slice(offset + match.length)) && /(?:\.\w+|\blocalhost|\]|\d)$/i.test(str.slice(Math.max(0, offset - 40), offset)) ? match :
       // Windows drive prefix (C:\dir) is data, not punctuation
       !/\s/.test(match) && /(?:^|[^A-Za-z0-9])[A-Za-z]$/.test(str.slice(0, offset)) && /^\\/.test(str.slice(offset + match.length))
         ? match

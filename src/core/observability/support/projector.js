@@ -578,14 +578,12 @@ export async function projectSupport(snapshot = {}, options = {}) {
   // remove. Without a manifest, convention-named digests are ours; anything
   // else pre-existing is foreign and skipped.
   let prevFiles = null;
-  let prevRedaction = null;
   try {
     const prev = JSON.parse(await fs.promises.readFile(path.join(dir, 'manifest.json'), 'utf8'));
     // Only a manifest carrying our format marker confers ownership — a
     // foreign manifest.json must not make foreign files overwritable.
     if (isPlainObject(prev) && prev.format === SUPPORT_FORMAT && isPlainObject(prev.files)) {
       prevFiles = new Set(Object.keys(prev.files));
-      prevRedaction = prev.redaction_version;
     }
   } catch {
     prevFiles = null;
@@ -630,11 +628,10 @@ export async function projectSupport(snapshot = {}, options = {}) {
   }
 
   // Stale owned files: listed in the previous manifest but not re-written.
-  // Redaction-version bump invalidates all prior owned material.
+  // Files written above already replaced their older-redaction content.
   if (prevFiles !== null) {
-    const invalidated = prevRedaction !== REDACTION_VERSION;
     for (const name of prevFiles) {
-      if (Object.hasOwn(files, name) && !invalidated) continue;
+      if (Object.hasOwn(files, name)) continue;
       if (!isOwnedName(name) && !/^digest-/.test(name)) continue;
       const target = path.join(dir, name);
       try {

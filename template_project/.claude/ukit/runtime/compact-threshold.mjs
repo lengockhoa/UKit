@@ -72,6 +72,7 @@ function uniqueStrings(values) {
 
 function normalizeWhitespace(value) {
   return String(value ?? '')
+    .normalize('NFC') // decomposed Vietnamese: the combining marks are not \p{L}
     .replace(/[^\p{L}\p{N}\s./:_-]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -207,7 +208,7 @@ function normalizeOutputEntry(entry) {
     timestamp: finiteNumber(entry.timestamp, Date.now()),
     command: entry.command ? String(entry.command).trim() : '',
     profile: entry.profile ? String(entry.profile).trim() : 'generic',
-    exitCode: Number.isFinite(Number(entry.exitCode)) ? Number(entry.exitCode) : null,
+    exitCode: entry.exitCode !== null && entry.exitCode !== undefined && Number.isFinite(Number(entry.exitCode)) ? Number(entry.exitCode) : null,
     tokensBefore,
     tokensAfter,
     savedTokens: Math.max(0, finiteNumber(entry.savedTokens, tokensBefore - tokensAfter)),

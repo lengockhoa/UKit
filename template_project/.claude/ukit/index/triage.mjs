@@ -53,7 +53,7 @@ if (!signature) {
   console.log(`signature: ${result.signature}`);
   console.log(`suspects: ${result.suspectFiles.join(', ') || 'none'}`);
   console.log(`analogs: ${result.analogFiles.join(', ') || 'none'}`);
-  console.log(`test: ${result.recommendedTestCommand}`);
+  console.log(`test: ${result.recommendedTestCommand ?? 'none (package.json has only the npm init test placeholder)'}`);
 }
 
 catch (error) {

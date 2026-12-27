@@ -10,13 +10,17 @@ Slides can be repeated (e.g., 34 appears twice).
 """
 
 import argparse
+import os
 import shutil
 import sys
 from copy import deepcopy
 from pathlib import Path
 
-import six
 from pptx import Presentation
+
+RELATIONSHIPS_NS = (
+    "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+)
 
 
 def main():
@@ -79,50 +83,41 @@ def duplicate_slide(pres, index):
     # Use source's layout to preserve formatting
     new_slide = pres.slides.add_slide(source.slide_layout)
 
-    # Collect all image and media relationships from the source slide
-    image_rels = {}
-    for rel_id, rel in six.iteritems(source.part.rels):
-        if "image" in rel.reltype or "media" in rel.reltype:
-            image_rels[rel_id] = rel
-
     # CRITICAL: Clear placeholder shapes to avoid duplicates
-    for shape in new_slide.shapes:
+    for shape in list(new_slide.shapes):
         sp = shape.element
         sp.getparent().remove(sp)
 
+    # Copy the relationships the copied XML points at (images, media, links,
+    # charts, ...). The layout is already related; a notes slide belongs to one
+    # slide only.
+    rid_map = {}
+    for rel_id, rel in source.part.rels.items():
+        if rel.reltype.endswith(("/slideLayout", "/notesSlide")):
+            continue
+        target = rel.target_ref if rel.is_external else rel.target_part
+        rid_map[rel_id] = new_slide.part.relate_to(
+            target, rel.reltype, is_external=rel.is_external
+        )
+
+    def remap_rids(element):
+        for node in element.iter():
+            for name, value in node.attrib.items():
+                if name.startswith(RELATIONSHIPS_NS) and value in rid_map:
+                    node.set(name, rid_map[value])
+
     # Copy all shapes from source
     for shape in source.shapes:
-        el = shape.element
-        new_el = deepcopy(el)
+        new_el = deepcopy(shape.element)
         new_slide.shapes._spTree.insert_element_before(new_el, "p:extLst")
+        remap_rids(new_el)
 
-        # Handle picture shapes - need to update the blip reference
-        # Look for all blip elements (they can be in pic or other contexts)
-        # Using the element's own xpath method without namespaces argument
-        blips = new_el.xpath(".//a:blip[@r:embed]")
-        for blip in blips:
-            old_rId = blip.get(
-                "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed"
-            )
-            if old_rId in image_rels:
-                # Create a new relationship in the destination slide for this image
-                old_rel = image_rels[old_rId]
-                # get_or_add returns the rId directly, or adds and returns new rId
-                new_rId = new_slide.part.rels.get_or_add(
-                    old_rel.reltype, old_rel._target
-                )
-                # Update the blip's embed reference to use the new relationship ID
-                blip.set(
-                    "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed",
-                    new_rId,
-                )
-
-    # Copy any additional image/media relationships that might be referenced elsewhere
-    for rel_id, rel in image_rels.items():
-        try:
-            new_slide.part.rels.get_or_add(rel.reltype, rel._target)
-        except Exception:
-            pass  # Relationship might already exist
+    # The slide's own background lives outside the shape tree
+    source_bg = source._element.cSld.bg
+    if source_bg is not None:
+        new_bg = deepcopy(source_bg)
+        new_slide._element.cSld.insert(0, new_bg)
+        remap_rids(new_bg)
 
     return new_slide
 

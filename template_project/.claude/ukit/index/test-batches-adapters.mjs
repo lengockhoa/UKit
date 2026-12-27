@@ -336,7 +336,7 @@ export function parseCargoPackageName(toml) {
 
 // Result lines of libtest. A `Running <kind> <path> (...)` header (also `Doc-tests <crate>`) names the target the
 // following `test <name> ... <status>` rows belong to; `test result: ok. N passed; M failed; ...` closes it.
-export function parseCargoTestOutput(stdout) { // the text, or its lines one by one
+export function parseCargoTestOutput(stdout, fileOf = (file) => file) { // the text, or its lines one by one
   const results = [];
   const summaries = [];
   const fileErrors = [];
@@ -344,8 +344,8 @@ export function parseCargoTestOutput(stdout) { // the text, or its lines one by 
   const map = { ok: 'passed', FAILED: 'failed', ignored: 'skipped' };
   for (const raw of typeof stdout === 'string' ? stdout.split('\n') : stdout) {
     const line = raw.trim();
-    const run = /^Running\s+(?:unittests\s+)?(\S+\.rs)\b/.exec(line);
-    if (run) { file = toPosix(run[1]); continue; }
+    const run = /^Running\s+(?:unittests\s+)?(\S+\.rs)\b(?:\s+\(([^)]*)\))?/.exec(line);
+    if (run) { file = fileOf(toPosix(run[1]), toPosix(run[2] ?? '').split('/').pop().replace(/(?:-[0-9a-f]+)?(?:\.exe)?$/, '')); continue; }
     const doc = /^Doc-tests\s+(\S+)/.exec(line);
     if (doc) { file = `doctest:${doc[1]}`; continue; }
     // Doc-test names carry spaces (`src/lib.rs - add (line 3)`): match up to the ` ... <status>` separator.
@@ -416,6 +416,24 @@ const cargoTargets = (ctx, files) => {
   return walkCrates(ctx.root).flatMap((c) => discoverCargoTargets(ctx.root, c)).filter((t) => wanted.has(t.file));
 };
 
+// Cargo names a target by its path inside the package. Map it back to the path from the project root, so two crates'
+// `src/lib.rs` stay apart. A binary is named after its package; same-named integration tests run in package order.
+function cargoFileOf(ctx, files) {
+  const picked = new Set(cargoTargets(ctx, files).map((t) => t.crate));
+  const all = walkCrates(ctx.root).filter((c) => picked.has(c.name)).sort((a, b) => (a.name < b.name ? -1 : 1))
+    .flatMap((c) => discoverCargoTargets(ctx.root, c).map((t) => ({ ...t, sub: toPosix(path.relative(c.dir, path.resolve(ctx.root, t.file))) })));
+  const seen = new Map();
+  return (header, binary) => {
+    let same = all.filter((t) => t.sub === header);
+    const named = same.filter((t) => t.kind !== 'test' && t.crate.replace(/-/g, '_') === binary);
+    if (named.length) same = named;
+    if (!same.length) return header;
+    const at = seen.get(header) ?? 0;
+    if (same.length > 1) seen.set(header, at + 1);
+    return same[Math.min(at, same.length - 1)].file;
+  };
+}
+
 // Cargo has no report file: this wrapper runs it, tees stdout into the report path and maps the libtest
 // failure exit (101) onto 1 so test failures stay "complete" while build errors / signals do not.
 const CARGO_WRAPPER = `const { spawnSync } = require('child_process');
@@ -476,7 +494,7 @@ const cargo = {
         yield line;
       }
     };
-    const parsed = parseCargoTestOutput(lines());
+    const parsed = parseCargoTestOutput(lines(), cargoFileOf(ctx, files));
     if (missing || rustup) {
       return { ok: false, results: [], fileErrors: [], error: missing ? `cargo toolchain unavailable (${missing[1]}): install Rust via rustup and make cargo reachable on PATH` : `cargo toolchain unavailable: ${rustup[0].replace(/^error:\s*/, '')}; run rustup default stable or install the pinned toolchain` };
     }
@@ -641,8 +659,9 @@ export function parseJestLikeReport(root, files, json) {
         : 0;
       results.push({ id, file, outcome: map[a.status] ?? 'error', ...(Number.isFinite(a.duration) ? { ms: a.duration } : {}), ...(failedAttempts > 0 ? { flaky: { attempts: failedAttempts + 1, initial: 'failed' } } : {}) });
     }
-    if (suite.status === 'failed' && suite.message && !asserts.some((a) => a.status === 'failed')) {
-      fileErrors.push({ file, message: tail(suite.message, 600) });
+    // vitest leaves the message empty when a hook of a `describe` block threw: its cases only show as skipped.
+    if (suite.status === 'failed' && !asserts.some((a) => a.status === 'failed')) {
+      fileErrors.push({ file, message: tail(suite.message || 'the file failed outside its test cases (a hook or a collection error)', 600) });
     }
   }
   for (const f of files) if (!seenFiles.has(f)) fileErrors.push({ file: f, message: 'file missing from the framework report' });

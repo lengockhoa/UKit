@@ -154,7 +154,7 @@ export async function checkMemorySources(projectRoot, { sources, engine, scan = 
 
   const core = raw.get(CORE_FILE);
   if (core !== undefined) {
-    const lines = core.split('\n');
+    const lines = core.split(/\r?\n/);
     const lineCount = core.endsWith('\n') ? lines.length - 1 : lines.length;
     const bytes = Buffer.byteLength(core, 'utf8');
     stats.coreLines = lineCount;
@@ -179,7 +179,7 @@ export async function checkMemorySources(projectRoot, { sources, engine, scan = 
   }
   for (const [rel, text] of raw) {
     if (rel === CORE_FILE) continue;
-    text.split('\n').forEach((line, i) => {
+    text.split(/\r?\n/).forEach((line, i) => {
       if (/^[-*]\s/.test(line) && line.length > DETAIL_BULLET_MAX) {
         add(violations, rel, i + 1, 'bullet-too-long', `bullet is ${line.length} chars (max ${DETAIL_BULLET_MAX}); split it`);
       }

@@ -224,6 +224,36 @@ async function evaluate({ rawInput, projectRoot, env }) {
     return null;
   };
 
+  // `cat .env*`, `cat .e?v` and `cat {.env,x}` name the file as surely as `cat .env`: the shell
+  // expands them before the verb runs. Quoted words are not expanded, so they are left alone.
+  const DOTENV_NAMES = ['.env', '.env.local', '.env.production'];
+  const expandedSecret = (rawToken) => {
+    if (/["'\\]/.test(rawToken) || !/[*?[{]/.test(rawToken)) return null;
+    let words = [rawToken];
+    for (let round = 0; round < 4; round += 1) {
+      words = words.flatMap((w) => {
+        const m = /^(.*?)(?<!\$)\{([^{}]*,[^{}]*)\}(.*)$/.exec(w);
+        return m ? m[2].split(',').map((alt) => m[1] + alt + m[3]) : [w];
+      }).slice(0, 32);
+    }
+    for (const word of words) {
+      const cut = word.lastIndexOf('/') + 1;
+      const dir = word.slice(0, cut);
+      const base = word.slice(cut);
+      let names = [base];
+      // a leading `*` or `?` never matches a dotfile
+      if (/[*?[]/.test(base) && base.startsWith('.')) {
+        const re = base.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+        try { names = DOTENV_NAMES.filter((n) => new RegExp(`^${re}$`, 'i').test(n)); } catch { names = []; }
+      }
+      for (const name of names) {
+        const kind = classifySecretFile(dir + name);
+        if (kind && !pathAllowed(dir + name)) return { kind, value: dir + name };
+      }
+    }
+    return null;
+  };
+
   // --- bash command shapes that dump secrets ---
   const DUMP_VERBS = new Set([
     'cat', 'head', 'tail', 'less', 'more', 'zless', 'zcat', 'xxd', 'strings',
@@ -975,8 +1005,11 @@ async function evaluate({ rawInput, projectRoot, env }) {
             : null;
           const cleaned = cleanPathToken(attachedFile ? attachedFile[1] : token);
           const kind = classifySecretFile(cleaned);
-          if (kind && !pathAllowed(cleaned)) {
-            found.push({ label: `${effectiveHead} reads ${kind}`, value: cleaned, isPath: true });
+          if (kind) {
+            if (!pathAllowed(cleaned)) found.push({ label: `${effectiveHead} reads ${kind}`, value: cleaned, isPath: true });
+          } else {
+            const hit = expandedSecret(token);
+            if (hit) found.push({ label: `${effectiveHead} reads ${hit.kind}`, value: hit.value, isPath: true });
           }
         }
       }
@@ -1053,9 +1086,15 @@ async function evaluate({ rawInput, projectRoot, env }) {
       // `Grep { path: <dir>, glob: '.env*' }` prints the matching lines of every
       // secret file the glob selects without naming one in `path`.
       if (typeof toolInput.glob === 'string' && toolInput.glob.trim()) {
-        for (const piece of toolInput.glob.split(/[\s,{}]+/)) {
+        // `!.env*` leaves those files out of the search (blanks and commas outside braces separate globs)
+        const included = toolInput.glob.replace(/\{[^{}]*\}/g, (group) => group.replace(/[\s,]+/g, '{'))
+          .split(/[\s,]+/).filter((glob) => !/^!(?!!)/.test(glob));
+        for (const piece of included.join(' ').split(/[\s{}]+/)) {
           const bare = piece.replace(/^!+/, '').split('/').pop().replace(/[*?[\]]/g, '');
           if (bare) filePathChannels.push(bare);
+          const name = piece.replace(/^!+/, '').split('/').pop();
+          const hit = name.startsWith('.') && /[*?[]/.test(name) ? expandedSecret(name) : null;
+          if (hit) filePathChannels.push(hit.value);
         }
       }
     } else if (toolName === 'Bash' && typeof toolInput.command === 'string') {

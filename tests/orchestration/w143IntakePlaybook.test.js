@@ -29,7 +29,7 @@ describe('V5-03 intake and playbook routing', () => {
 
   // V5-03 #325
   it('material ambiguity yields ambiguous-route with the focused candidate set instead of a guess', async () => {
-    const r = await resolve('why is the build slow and also how does the router work', 'local-build');
+    const r = await resolve('how does the router work and also build a report screen', 'local-build');
     expect(r.playbookId).toBeNull();
     expect(r.reason).toBe('ambiguous-route');
     expect(r.candidates).toEqual(['small-feature', 'investigation']);

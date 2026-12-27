@@ -1150,7 +1150,9 @@ export async function taskStopStep({ projectRoot, payload, config } = {}) {
 }
 
 const TODO_STATUS = { pending: 'pending', in_progress: 'in_progress', completed: 'done_unverified', deleted: 'cancelled', cancelled: 'cancelled' };
-const iidOf = (kind, key) => `${kind}:${crypto.createHash('sha1').update(String(key)).digest('hex').slice(0, 16)}`;
+// Hosts number their tasks per session and the mission is shared by every session, so the key names the session.
+const sessionlessIid = (key) => `task:${crypto.createHash('sha1').update(String(key)).digest('hex').slice(0, 16)}`; // the key before that
+const iidOf = (kind, sessionKey, key) => `${kind}:${crypto.createHash('sha1').update(`${sessionKey}\n${key}`).digest('hex').slice(0, 16)}`;
 
 function responseText(payload) {
   const r = payload?.tool_response ?? payload?.tool_result ?? payload?.tool_output;
@@ -1189,16 +1191,26 @@ export async function todoMirrorStep({ projectRoot, payload, config } = {}) {
       else if (cur && !changed) changed = true; // task created/bound
       return cur ? taskId : null;
     };
+    // An update of a task created before keys named the session finds it under the old key. The old key says nothing about
+    // the owner, so it is followed only when every prompt of the mission up to that binding is this session's.
+    const adopt = (k) => {
+      const iid = iidOf('task', sessionKey, k); if (g.getBinding(iid)) return;
+      const old = sessionlessIid(k); const taskId = g.getBinding(old)?.taskId; if (!taskId || !g.state.tasks[taskId]) return;
+      const boundAt = Math.max(0, ...readEventsOfKinds(projectRoot, mid, ['bind']).filter((e) => e.data?.iid === old).map((e) => Number(e.ts) || 0)) || Infinity;
+      const earlier = listPrompts(projectRoot, mid).filter((p) => !(Number(p.ts) > boundAt));
+      if (earlier.length && earlier.every((p) => p.sessionKey === sessionKey)) g.bindTaskInstance(iid, taskId);
+    };
     if (tool === 'TodoWrite') {
-      for (const t of (Array.isArray(input.todos) ? input.todos : []).slice(0, 100)) sync(iidOf('todo', t.id || t.content), t.content || t.subject, t.status);
+      for (const t of (Array.isArray(input.todos) ? input.todos : []).slice(0, 100)) sync(iidOf('todo', sessionKey, t.id || t.content), t.content || t.subject, t.status);
     } else if (tool === 'TaskCreate') {
       const idMatch = /"id"\s*:\s*"?(\w+)"?|#(\d+)/.exec(responseText(payload));
       const key = idMatch ? (idMatch[1] || idMatch[2]) : input.subject;
-      sync(iidOf('task', key), input.subject || input.title, input.status || 'pending');
+      sync(iidOf('task', sessionKey, key), input.subject || input.title, input.status || 'pending');
     } else if (tool === 'TaskUpdate') {
       const key = input.taskId ?? input.id;
-      const id = key !== undefined ? sync(iidOf('task', key), input.subject || input.title || null, input.status ?? null) : null;
-      const other = (k) => g.getBinding(iidOf('task', k))?.taskId;
+      for (const k of [key, input.addBlockedBy, input.addBlocks].flat().slice(0, 100)) if (k !== undefined && k !== null) adopt(k);
+      const id = key !== undefined ? sync(iidOf('task', sessionKey, key), input.subject || input.title || null, input.status ?? null) : null;
+      const other = (k) => g.getBinding(iidOf('task', sessionKey, k))?.taskId;
       const list = (v) => (Array.isArray(v) ? v.slice(0, 50) : []);
       if (id) {
         for (const k of list(input.addBlockedBy)) if (other(k) && other(k) !== id) g.addEdge({ from: id, to: other(k), type: 'DEPENDS_ON' });

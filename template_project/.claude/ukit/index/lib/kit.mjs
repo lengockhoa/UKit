@@ -133,6 +133,9 @@ export function readStdin(maxBytes = Infinity) {
 
 // Hook steps
 export const getFilePath = (payload = {}) => payload.tool_input?.file_path || payload.file_path || '';
+/** The other files of a multi-file edit (omp lists every target in `paths`), without the one getFilePath returns. */
+export const extraTargets = (payload = {}) => unique(Array.isArray(payload.tool_input?.paths) ? payload.tool_input.paths : [])
+  .filter((file) => typeof file === 'string' && file !== getFilePath(payload));
 /**
  * SPEC §8: stdout is the only surface the hook consumer reliably shows the user (stderr reaches the model). writeSync(1)
  * because a same-tick process.exit() can discard a buffered async write on a pipe.

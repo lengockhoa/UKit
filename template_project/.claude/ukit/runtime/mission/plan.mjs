@@ -832,10 +832,12 @@ export function publishDecision(st, { version, registryVersion, requiredEvidence
   // A release grant authorizes one action on one version of one candidate (V5-14): releaseAuthority.
   const missing = requiredEvidence.filter((k) => (k === 'release-grant'
     ? !releaseAuthority(st, { version, channel }).reuse
-    : !st.evidence.some((x) => x.kind === k && x.ok && !x.stale && x.candidate === cur)));
+    : !latestEvidence(st, k)?.ok)); // the newest result for this candidate decides
   if (!cur) missing.unshift('candidate');
   return { decision: missing.length ? 'not-eligible' : 'eligible', missing };
 }
+
+const latestEvidence = (st, kind) => st.evidence.findLast((x) => x.kind === kind && !x.stale && x.candidate === (st.candidate?.id || ''));
 
 // V5-14: why a new owner decision/grant is necessary - one line per missing gate, naming evidence that exists but is bound
 // to a superseded candidate (or a grant for another version), so the owner is asked once for exactly what changed.
@@ -847,6 +849,7 @@ export function explainMissing(st, { version, requiredEvidence, channel = 'lates
   return pd.missing.map((k) => {
     const old = st.evidence.filter((x) => x.kind === k && x.ok && x.stale);
     const other = k === 'release-grant' ? st.evidence.filter((x) => x.kind === k && x.ok && !x.stale && x.candidate === cur && x.ref !== want) : [];
+    if (k !== 'release-grant' && latestEvidence(st, k)?.ok === false) return `${k}: the latest result on this candidate failed`;
     if (old.length) return `${k}: bound to superseded candidate ${String(old[old.length - 1].candidate).slice(0, 24)}, current is ${cur.slice(0, 24) || 'none'}`;
     if (other.length) return `${k}: granted for ${other[other.length - 1].ref}, not ${want}`;
     return `${k}: none recorded`;
@@ -916,14 +919,18 @@ export function publishChannel(command, configChannel = null) {
 }
 export function guardCommand(command, { st = null, stop = false, configChannel = null, bans = null } = {}) {
   const text = String(command ?? '');
-  const hit = SIDE_EFFECT.find(([re]) => re.test(text));
-  const said = bannedEffect(bans, commandEffects(text));
+  const effects = commandEffects(text); // the word-level reading: quoted paths, option values, `gh release create`
+  const hit = SIDE_EFFECT.find(([re]) => re.test(text))
+    ?? (!effects.length ? undefined : [null, effects.includes('publish') && !/\bgh\b/.test(text) ? 'publish' : 'git']);
+  const said = bannedEffect(bans, effects);
   const prohibited = said && { allowed: false, kind: hit?.[1] ?? 'git', reason: 'owner-prohibited', effect: said.effect, promptId: said.promptId, detail: said.text };
   if (!hit) return prohibited || { allowed: true, kind: null };
   if (stop || st?.ownerStop) return { allowed: false, kind: hit[1], reason: 'owner-stop' };
   { // every side effect in a compound command is checked against the plan's own exclusions and authorized effects
-    for (const [re, kind] of SIDE_EFFECT) for (const m of text.matchAll(new RegExp(re.source, 'g'))) {
-      const scope = effectAuthority(st, kind === 'git' ? `git ${m[1]}` : 'npm publish');
+    const seen = SIDE_EFFECT.flatMap(([re, kind]) => [...text.matchAll(new RegExp(re.source, 'g'))].map((m) => [kind, kind === 'git' ? `git ${m[1]}` : 'npm publish']));
+    for (const e of effects) if (e !== 'publish') seen.push(['git', `git ${e}`]); // the ones the pattern cannot see
+    for (const [kind, action] of seen) {
+      const scope = effectAuthority(st, action);
       if (!scope.ok) return { allowed: false, kind, reason: scope.reason, effect: scope.effect, detail: scope.detail };
     }
   }
@@ -1139,7 +1146,7 @@ export function renderPlan(st, maxChars = 900) {
       : n.kind === 'recover-job' ? `${n.strategy} ${n.job.kind} (${n.job.jobId} ${n.job.status})`
         : n.kind === 'reconcile-job' ? `check host task ${n.job.hostId || n.job.jobId} (${n.job.kind}) before any retry; endJob with its real outcome`
         : n.kind === 'reconcile-mutation' ? `reconcile ${n.mutations.map((m) => `${m.id} (${m.action})`).join(', ')} against the real target; never replay`
-        : n.kind === 'blocked' ? `blocked: ${n.blockers.map((b) => `${b.id} needs ${b.prerequisite || b.cause}`).join('; ')}`
+        : n.kind === 'blocked' ? `blocked: ${n.blockers.map((b) => `${b.id} needs ${b.prerequisite || b.cause}`).join('; ') || st.milestones.filter((m) => m.status !== 'done').map((m) => (m.status === 'blocked' ? `${m.id} is marked blocked${m.note ? ` (${m.note})` : ''}` : `${m.id} waits on ${(m.after || []).join(', ')}`)).join('; ')}`
           : n.kind === 'stopped' ? n.reason : n.kind;
   L.push(`- next (${n.kind}): ${String(nx).slice(0, 200)}`);
   const text = redactText(L.join('\n')).text;

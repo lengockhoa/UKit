@@ -1,13 +1,12 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot } from '../../core/updateSafety.js';
 import { updateUkit, runInstallAfterUpdate, runAdvisorRefreshAfterUpdate, readInstalledGlobalVersion, verifyInstalledPackage, isGlobalUkitLinked, isPublishedVersion, rollbackGlobalPackage, UKIT_PACKAGE_NAME } from '../../core/update.js';
+import { hasUkitInstalled } from '../../core/installedMarkers.js';
 import { recordGlobalRollback } from '../../core/installJournal.js';
 
 const KNOWN_UPDATE_FLAGS = new Set(['--help', '-h', '--no-install']);
 
-const projectHasUkit = (cwd) => ['.ukit', path.join('.claude', 'ukit')].some((m) => fs.existsSync(path.join(cwd, m)));
 const INSTALL_FAILURE = /^install-(failed|exited)/;
 
 export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd(), safety = { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot, refreshAdvisor: runAdvisorRefreshAfterUpdate, verifyInstalledPackage, isGlobalUkitLinked, isPublishedVersion, rollbackGlobalPackage, recordGlobalRollback } }) {
@@ -39,7 +38,7 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
 
   // F5: preflight + project snapshot BEFORE anything changes. A failed preflight aborts
   // with nothing modified; the snapshot is what makes a failed project refresh recoverable.
-  const refreshWanted = !argv.includes('--no-install') && projectHasUkit(cwd);
+  const refreshWanted = !argv.includes('--no-install') && hasUkitInstalled(cwd);
   let snapshot = null;
   if (refreshWanted) {
     const pre = await safety.preflightUpdate({ projectRoot: cwd });
@@ -166,6 +165,10 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
     }
     if (result.ok) {
       console.log(`[UKit] PROJECT files restored from the snapshot and verified (${result.restored} files).`);
+      if (result.remaining?.length) {
+        console.log(`[UKit] Left in place: ${result.remaining.length} new path(s) the failed refresh added that could not be proven unchanged — check and remove them yourself:`);
+        for (const item of result.remaining) console.log(`  - ${item}`);
+      }
     } else {
       console.log('[UKit] PROJECT restore was incomplete — snapshot kept for manual recovery:');
       for (const item of [...result.failures, ...result.mismatches]) console.log(`  - ${item}`);

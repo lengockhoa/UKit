@@ -35,6 +35,28 @@ def is_server_ready(port, timeout=30):
     return False
 
 
+def _terminate_group(process):
+    """SIGTERM the whole process group on POSIX; fall back to terminate()."""
+    if os.name == 'posix':
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+            return
+        except (ProcessLookupError, PermissionError):
+            return  # group already gone
+    process.terminate()
+
+
+def _kill_group(process):
+    """SIGKILL the whole process group on POSIX; fall back to kill()."""
+    if os.name == 'posix':
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+            return
+        except (ProcessLookupError, PermissionError):
+            return
+    process.kill()
+
+
 def main():
     parser = argparse.ArgumentParser(description='Run command with one or more servers')
     parser.add_argument('--server', action='append', dest='servers', required=True, help='Server command (can be repeated)')
@@ -114,24 +136,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-
-def _terminate_group(process):
-    """SIGTERM the whole process group on POSIX; fall back to terminate()."""
-    if os.name == 'posix':
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-            return
-        except (ProcessLookupError, PermissionError):
-            return  # group already gone
-    process.terminate()
-
-
-def _kill_group(process):
-    """SIGKILL the whole process group on POSIX; fall back to kill()."""
-    if os.name == 'posix':
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-            return
-        except (ProcessLookupError, PermissionError):
-            return
-    process.kill()

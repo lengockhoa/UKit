@@ -13,7 +13,7 @@ import { triageBug } from '../../bug/triageBug.js';
 import { installIndexRefreshHooks, removeIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
 import { INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, getArtifactPath } from '../../index/paths.js';
-import { computeIdentity, readSnapshot, guardLevel } from '../../core/codeintel/freshness.js';
+import { computeIdentity, readSnapshot, guardLevel, writeSnapshot } from '../../core/codeintel/freshness.js';
 import {
   parseIndexArgs,
   CONTEXT_FLAG_DEFINITIONS,
@@ -46,6 +46,12 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
     // Derived artifacts (CI-303/CI-305): cochange.json + codegraph.json.
     // Best-effort, config-gated, never fatal.
     await buildDerivedIndexArtifacts(projectRoot);
+    // The freshness snapshot `status`/`doctor` compare against; best-effort.
+    try {
+      await writeSnapshot(projectRoot, await computeIdentity(projectRoot, { incremental: false }));
+    } catch {
+      // a missing snapshot only makes the index read as stale
+    }
     const label = subcommand === 'build' ? 'build' : 'refresh';
     console.log(`[UKit] Index ${label} completed.`);
     console.log(`[UKit] files=${summary.fileCount}, symbols=${summary.symbolCount}, imports=${summary.importCount}`);
@@ -120,7 +126,7 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
     console.log(`lane: ${result.lane}`);
     console.log(`confidence: ${result.confidence.toFixed(2)}`);
     console.log(`suspects: ${result.suspectFiles.join(', ') || 'none'}`);
-    console.log(`test: ${result.recommendedTestCommand}`);
+    console.log(`test: ${result.recommendedTestCommand ?? 'none (package.json has only the npm init test placeholder)'}`);
     return;
   }
 
@@ -323,6 +329,7 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
       const result = await installIndexRefreshHooks({ projectRoot });
       console.log('[UKit] Installed index auto-refresh git hooks.');
       console.log(`[UKit] installed=${result.installed}, unchanged=${result.unchanged}`);
+      if (result.skipped) console.log(`[UKit] skipped=${result.skipped}: an existing hook is not a shell script, so it was left alone.`);
       return;
     }
 

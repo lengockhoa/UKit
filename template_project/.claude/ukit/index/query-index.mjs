@@ -20,6 +20,12 @@ const {
 const OUTLINE_TOP_FILES_LIMIT = 3;
 const OUTLINE_SYMBOLS_LIMIT = 12;
 
+// A reader that stops early (`| head`) closes the pipe: that ends the run, it is not a crash.
+process.stdout.on('error', (error) => {
+  if (error.code !== 'EPIPE') throw error;
+  process.exit(process.exitCode ?? 0);
+});
+
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
 const limitArg = readFlagValue(args, '--limit');
@@ -35,7 +41,7 @@ if (!query && !symbolQuery) {
   await runSymbolMode(symbolQuery);
 } else try {
   const indexGeneratedAtMs = await ensureFreshIndex({ rootDir, logPrefix: 'index:query' });
-  const effectiveLimit = Number.isNaN(limit) ? 5 : limit;
+  const effectiveLimit = limit > 0 ? limit : 5;
   const cachePath = path.join(rootDir, '.claude', 'ukit', 'query-index-cache.json');
   const requestKey = buildQueryRequestKey({
     indexGeneratedAtMs,
@@ -152,7 +158,7 @@ async function readGeneratedAt(file) {
 async function runSymbolMode(symbolQuery) {
   try {
     const indexGeneratedAtMs = await ensureFreshIndex({ rootDir, logPrefix: 'index:query' });
-    const effectiveLimit = Number.isNaN(limit) ? 8 : limit;
+    const effectiveLimit = limit > 0 ? limit : 8;
     const resolveSymbolCandidates = typeof indexCore.querySymbolCandidates === 'function'
       ? indexCore.querySymbolCandidates
       : null;
@@ -215,7 +221,7 @@ async function runFallbackSearch(searchQuery) {
     return null;
   }
   try {
-    const effectiveLimit = Number.isNaN(limit) ? 5 : limit;
+    const effectiveLimit = limit > 0 ? limit : 5;
     const rows = await indexCore.boundedSourceSearch({ rootDir, query: searchQuery, limit: effectiveLimit });
     console.log(`[ukit:index:query] index unavailable — source: fallback-search (${rows.length} matches for: ${searchQuery})`);
     for (const [idx, row] of rows.entries()) {

@@ -22,7 +22,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+import { isDirectRun } from './lib/kit.mjs';
 
 const PLAN_SECTIONS = ['§1', '§2', '§3', '§4', '§5', '§6'];
 
@@ -190,6 +190,6 @@ function main() {
   process.exit(failed ? 1 : 0);
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (isDirectRun(import.meta.url)) {
   main();
 }

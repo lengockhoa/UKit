@@ -225,11 +225,28 @@ export async function compileContext(projectRoot, task, options = {}) {
     packet.omitted.push(entry);
   }
 
+  // Impact of a named file or symbol: walk dependents from that target only, not
+  // from every fuzzy search hit that merely shares a path token with it.
+  let impactSeeds = null;
+  if (mode === 'impact') {
+    const named = (opts.filesHinted ?? input.filesHinted ?? [])
+      .map((file) => String(file).replace(/\\/g, '/').replace(/^(\.\/)+/, ''));
+    const symbol = query.trim().toLowerCase();
+    const paths = (result.anchors ?? [])
+      .filter((a) => a?.path && (named.some((n) => a.path === n || a.path.endsWith(`/${n}`))
+        || (a.symbol && a.symbol.toLowerCase() === symbol)))
+      .map((a) => a.path);
+    if (paths.length > 0) {
+      impactSeeds = paths;
+      result = { ...result, relations: (result.relations ?? []).filter((r) => paths.includes(r.to)) };
+    }
+  }
+
   // Multi-hop impact relations (SPEC §8): BFS over imports/calls artifacts at
   // the requested depth, mapped to the canonical createEdge shape.
   if (multiHopImpact) {
     try {
-      const seeds = (result.anchors ?? []).map((a) => a?.path).filter(Boolean);
+      const seeds = impactSeeds ?? (result.anchors ?? []).map((a) => a?.path).filter(Boolean);
       const impact = await impactSet(rootDir, seeds, { depth, direction: 'dependents' });
       result = {
         ...result,

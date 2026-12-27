@@ -68,6 +68,7 @@ export function encodeTextWithProfile(text, profile = {}) {
 
 export function normalizeNewlinesForProfile(text, profile = {}) {
   const value = String(text ?? '');
+  if (profile.newline === 'LF') return value.replace(/\r\n/g, '\n');
   if (profile.newline !== 'CRLF' && profile.newline !== 'CR') {
     return value;
   }

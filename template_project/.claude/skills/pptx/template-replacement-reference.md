@@ -70,7 +70,7 @@ template_mapping = [
 - **Default font size**: `default_font_size` in points extracted from layout placeholders (when available)
 - **Slide numbers are filtered**: Shapes with SLIDE_NUMBER placeholder type are automatically excluded from inventory
 - **Bullets**: When `bullet: true`, `level` is always included (even if 0)
-- **Spacing**: `space_before`, `space_after`, and `line_spacing` in points (only included when set)
+- **Spacing**: `space_before`, `space_after`, and `line_spacing` in points (only included when set). When a proportional line spacing sits on an inherited font size, `line_spacing_multiple` (e.g. 0.9) is reported instead
 - **Colors**: `color` for RGB (e.g., "FF0000"), `theme_color` for theme colors (e.g., "DARK_1")
 - **Properties**: Only non-default values are included in the output
 

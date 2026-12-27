@@ -476,7 +476,7 @@ export async function forgetMemoryItem(projectRoot, memoryId, { homeDir } = {}) 
 }
 
 function normalizePatternText(text) {
-  return String(text ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return String(text ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 function sanitizeProjectId(projectId) {
@@ -716,8 +716,9 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
       trust_tier: 'verified',
       // A promoted rule must not inherit a mined lesson's expiry.
       valid_until: null,
-      // A person decided: a quarantined candidate takes effect like any other.
-      ...(awaitsReview(target) ? { status: 'active' } : {}),
+      // A person decided: a quarantined candidate, or one rejected earlier,
+      // takes effect like any other.
+      ...(awaitsReview(target) || target.meta?.legacyStatus === 'rejected' ? { status: 'active' } : {}),
       meta: {
         ...target.meta,
         ...(target.meta?.review_status ? { review_status: 'resolved' } : {}),

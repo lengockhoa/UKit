@@ -571,7 +571,7 @@ export function validate(docPath, opts = {}) {
   const drift = { fingerprintChanged: Boolean(meta.source_fingerprint && meta.source_fingerprint !== cur.sourceFingerprint), citedFilesChanged: [], uncitedComponents: [] };
   if (meta.commit && !safeCommit(meta.commit)) add('error', 'metadata', 'commit: not a hex commit id; drift check skipped');
   if (safeCommit(meta.commit) && cur.vcs.type === 'git') {
-    const changed = new Set(((git(root, ['diff', '--name-only', safeCommit(meta.commit)]) || '') + (git(root, ['ls-files', '--others', '--exclude-standard']) || '')).split('\n').filter(Boolean));
+    const changed = new Set(changedSince(root, safeCommit(meta.commit)) ?? []);
     drift.citedFilesChanged = [...new Set(refs.map((r) => r.file))].filter((f) => changed.has(f));
     if (drift.citedFilesChanged.length) add('warn', 'drift', `${drift.citedFilesChanged.length} cited file(s) changed since ${meta.commit.slice(0, 7)}`);
   }
@@ -589,6 +589,15 @@ export function validate(docPath, opts = {}) {
   if (drift.uncitedComponents.length) add('warn', 'coverage', `components not covered: ${drift.uncitedComponents.slice(0, 20).join(', ')}`);
   const errors = findings.filter((f) => f.severity === 'error').length;
   return { code: errors ? 1 : 0, summary: { errors, warnings: findings.filter((f) => f.severity === 'warn').length, references: refs.length, validReferences: okRefs }, drift, findings };
+}
+
+// -z: without it git quotes non-ASCII names ("\\304\\221..."), which then match no file. --relative: a root below the
+// work tree gets paths relative to itself, like ls-files. Returns [] for the untracked part on failure, null for diff.
+function changedSince(root, commit) {
+  const diff = git(root, ['diff', '--name-only', '--relative', '-z', commit]);
+  if (diff === null) return null;
+  const untracked = git(root, ['ls-files', '--others', '--exclude-standard', '-z']) || '';
+  return [...new Set(`${diff}${untracked}`.split('\0').filter(Boolean))];
 }
 
 // ---------- compare (documents only; no repository needed) ----------
@@ -739,9 +748,9 @@ export function planUpdate(docPath, opts = {}) {
   let changed = [];
   if (meta.commit && !safeCommit(meta.commit)) reasonsFull.push('baseline commit is not a hex commit id');
   else if (meta.commit && cur.vcs.type === 'git') {
-    const out = git(root, ['diff', '--name-only', safeCommit(meta.commit)]);
+    const out = changedSince(root, safeCommit(meta.commit));
     if (out === null) reasonsFull.push(`baseline commit ${String(meta.commit).slice(0, 7)} not reachable`);
-    else changed = [...new Set([...out.split('\n'), ...(git(root, ['ls-files', '--others', '--exclude-standard']) || '').split('\n')].filter(Boolean))];
+    else changed = out;
   } else reasonsFull.push('no git baseline — cannot compute changed files reliably');
   changed = changed.filter((f) => !SENSITIVE_RE.test(f) && !f.startsWith(`${toPosix(DEFAULT_OUT_DIR)}/`));
   // Global triggers: manifests, lockfiles, build/CI/deploy config change behaviour without touching consumers.
@@ -809,6 +818,11 @@ function parseArgs(argv) {
 }
 
 if (isDirectRun(import.meta.url)) {
+  // A reader that stops early (`| head`) closes the pipe: that ends the run, it is not a crash.
+  process.stdout.on('error', (error) => {
+    if (error.code !== 'EPIPE') throw error;
+    process.exit(process.exitCode ?? 0);
+  });
   const [cmd, ...rest] = process.argv.slice(2);
   const { pos, opt } = parseArgs(rest);
   let res;

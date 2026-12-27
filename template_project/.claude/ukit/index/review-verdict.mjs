@@ -663,7 +663,7 @@ async function main() {
 
   let parsed;
   try {
-    parsed = JSON.parse(raw);
+    parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
   } catch {
     process.stderr.write(
       'review-verdict: expected findings JSON on stdin or --file '

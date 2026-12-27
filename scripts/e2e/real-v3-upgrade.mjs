@@ -189,7 +189,7 @@ export async function runRealV3Upgrade({ log = console.log, keep = false } = {})
     const sum = JSON.parse(stateAfter.install).summary ?? {};
     check('second update summary is a no-op (create=0, update=0)', sum.create === 0 && sum.update === 0, JSON.stringify(sum));
     check('install.json / cli.json stable modulo timestamps', sd === '', sd);
-    const volatile = /(^|[\\/])((\.claude[\\/]ukit[\\/]\.ukit[\\/](install\.json|update-snapshots|backups))|(\.ukit[\\/](storage[\\/](cli\.json|cache|journal|logs|runtime)|update-snapshots))|\.cache)([\\/]|$)/;
+    const volatile = /(^|[\\/])((\.claude[\\/]ukit[\\/]\.ukit[\\/](install\.json|update\.created\.json|update-snapshots|backups))|(\.ukit[\\/](storage[\\/](cli\.json|cache|journal|logs|runtime)|update-snapshots))|\.cache)([\\/]|$)/;
     const changed = Object.keys({ ...snap1, ...snap2 }).filter((f) => snap1[f] !== snap2[f] && !volatile.test(f));
     check('second update idempotent (no managed-file changes)', changed.length === 0, changed.slice(0, 8).join(', '));
 

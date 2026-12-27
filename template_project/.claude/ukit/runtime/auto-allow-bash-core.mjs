@@ -40,8 +40,9 @@ const DENY_TOKENS = new Set(
 );
 export const denyTokens = () => new Set(DENY_TOKENS);
 
-const DANGEROUS_RE = /^(rm|sudo|dd|mkfs|shutdown|reboot|halt|poweroff|chown|killall|pkill)$/;
-const INTERPRETER_RE = /^(bash|sh|zsh|fish|dash|ksh|node|nodejs|bun|deno|python|python3|python2|ruby|perl|php|pwsh|powershell|cmd|wscript|cscript|osascript)$/;
+const DANGEROUS_RE = /^(rm|sudo|dd|mkfs(\.[a-z0-9]+)?|shutdown|reboot|halt|poweroff|chown|killall|pkill)$/;
+// A version suffix (python3.12, node18) or Windows pythonw names the same interpreter.
+const INTERPRETER_RE = /^(bash|sh|zsh|fish|dash|ksh|node|nodejs|bun|deno|python|pythonw|ruby|perl|php|pwsh|powershell|cmd|wscript|cscript|osascript)([0-9]+(\.[0-9]+)*)?$/;
 const SIMPLE_BRACE_RE = /^\$\{[A-Za-z_][A-Za-z_0-9]*\}/;
 const ASSIGN_RE = /^[A-Za-z_][A-Za-z_0-9]*\+?=/;
 const WORD_BREAK = ' \t;|&()<>\n';
@@ -167,7 +168,8 @@ export function ruleForCommand(command) {
   // A leading dash is an option of a skipped wrapper or leftover junk, never a binary.
   if (bin.startsWith('-')) return '';
   if (!/^[a-zA-Z0-9._/-]+$/.test(bin)) return '';
-  const base = path.posix.basename(bin);
+  // `python.exe` and `BASH` (case-insensitive file systems) run the same program as `python` and `bash`.
+  const base = path.posix.basename(bin).toLowerCase().replace(/\.(exe|cmd|bat|com)$/, '');
   if (DANGEROUS_RE.test(base)) return '';
   if (DENY_TOKENS.has(base)) return '';
   if (INTERPRETER_RE.test(base)) return '';

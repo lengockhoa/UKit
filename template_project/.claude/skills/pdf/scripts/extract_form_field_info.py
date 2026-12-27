@@ -41,10 +41,13 @@ def make_field_dict(field, field_id):
     elif ft == "/Ch":
         field_dict["type"] = "choice"
         states = field.get("/_States_", [])
-        field_dict["choice_options"] = [{
-            "value": state[0],
-            "text": state[1],
-        } for state in states]
+        # An option is either a [value, text] pair or a plain string
+        field_dict["choice_options"] = [
+            {"value": state, "text": state}
+            if isinstance(state, str)
+            else {"value": state[0], "text": state[1]}
+            for state in states
+        ]
     else:
         field_dict["type"] = f"unknown ({ft})"
     return field_dict
@@ -60,15 +63,20 @@ def make_field_dict(field, field_id):
 #   },
 # ]
 def get_field_info(reader: PdfReader):
-    fields = reader.get_fields()
+    fields = reader.get_fields() or {}  # None for a PDF without a form
 
     field_info_by_id = {}
     possible_radio_names = set()
 
     for field_id, field in fields.items():
         # Skip if this is a container field with children, except that it might be
-        # a parent group for radio button options.
-        if field.get("/Kids"):
+        # a parent group for radio button options. Kids without their own name
+        # are only the widgets of this field (it is shown in several places).
+        kids = field.get("/Kids")
+        if kids and (
+            field.get("/FT") == "/Btn"
+            or any("/T" in kid.get_object() for kid in kids)
+        ):
             if field.get("/FT") == "/Btn":
                 possible_radio_names.add(field_id)
             continue

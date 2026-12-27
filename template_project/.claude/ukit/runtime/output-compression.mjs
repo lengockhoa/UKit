@@ -410,7 +410,7 @@ function buildRecoveryFileName({
     command: String(command ?? '').trim(),
     summary: String(summary ?? '').trim(),
     profile: String(profile ?? 'generic').trim(),
-    exitCode: Number.isFinite(Number(exitCode)) ? Number(exitCode) : null,
+    exitCode: exitCode !== null && exitCode !== undefined && Number.isFinite(Number(exitCode)) ? Number(exitCode) : null,
     // C90-05: bind the name to the bytes it stores. The older inputs let two
     // compressions of the same command compressing to the same summary (the
     // normal retry loop) collide at the tee dir and overwrite each other.
@@ -424,7 +424,7 @@ function buildRawOutputText({ command = '', stdout = '', stderr = '', exitCode =
     `Command: ${String(command ?? '').trim() || 'unknown command'}`,
   ];
 
-  if (Number.isFinite(Number(exitCode))) {
+  if (exitCode !== null && exitCode !== undefined && Number.isFinite(Number(exitCode))) { // Number(null) is 0
     sections.push(`Exit code: ${Number(exitCode)}`);
   }
 
@@ -1130,6 +1130,9 @@ function buildGitSelection(lines) {
   };
 }
 
+const SOURCE_POSITION_RE = /:\d+:\d+|\(\d+,\d+\)/;
+const FAILURE_LINE_RE = /(?:error|exception|fatal)\s*:|\berror\s+[A-Z]+\d+|^(?:stderr:\s*)?\s*(?:error\b|fatal\b|fail(?:ed)?\b)/i;
+
 function selectCandidateLines(lines, profile = null) {
   if (profile?.id === 'git') {
     const gitSelection = buildGitSelection(lines);
@@ -1197,8 +1200,19 @@ function selectCandidateLines(lines, profile = null) {
     if (tail.length >= 4) break;
   }
 
+  // Only six anchors are guaranteed: each failure, with the location line right after it, goes
+  // before lines that merely name a path.
+  const failures = [];
+  anchors.forEach((line, index) => {
+    if (!FAILURE_LINE_RE.test(line)) return;
+    failures.push(line);
+    const next = anchors[index + 1];
+    if (next && !FAILURE_LINE_RE.test(next) && SOURCE_POSITION_RE.test(next)) failures.push(next);
+  });
+  const failureFirst = [...failures, ...anchors];
+
   return {
-    anchorLines: uniqueLines([...anchors, ...tail]).slice(0, 6),
+    anchorLines: uniqueLines([...failureFirst, ...tail]).slice(0, 6),
     candidateLines: uniqueLines([...important, ...tail, ...fallback]),
   };
 }
@@ -1360,22 +1374,13 @@ function normalizeOutputHistoryEntry(entry) {
   };
 }
 
-function normalizeOutputSummaryForDedupe(summary) {
-  return String(summary ?? '')
-    .split(/\r?\n/)
-    .map((line) => String(line ?? '').trim())
-    .filter((line) => line
-      && !/^- (?:Full output|Tee log):\s+/i.test(line)
-      && !/^-\s*FAIL(?:ED)?\b/i.test(line)
-      && !/^-\s*PASS\b/i.test(line)
-      && !/^-\s*(?:Test Files|Tests|Duration|Start at)\b/i.test(line))
-    .join('\n');
-}
-
 function buildOutputHistoryDedupeKey(entry) {
   return [
     String(entry?.command ?? '').trim(),
-    normalizeOutputSummaryForDedupe(entry?.summary),
+    // Only the tee path may differ: a different FAIL line or test count is a different result.
+    String(entry?.summary ?? '').split(/\r?\n/).map((line) => line.trim())
+      .filter((line) => line && !/^- (?:Full output|Tee log):\s+/i.test(line))
+      .join('\n'),
   ].join('\n').trim().toLowerCase();
 }
 
@@ -1417,14 +1422,21 @@ export async function appendOutputHistory(projectRoot, entry) {
   });
 }
 
-async function findOutputHistoryEntry(projectRoot, command, summary) {
+// A summary stored with a tee path dies with that file (7-day / 500-file sweep): reusing it
+// would replace fresh output with a pointer to nothing.
+function teeLogAvailable(projectRoot, rawPath) {
+  return !rawPath || fsSync.existsSync(path.resolve(projectRoot, rawPath));
+}
+
+// Reusable only when the stored summary is exactly what this run would print: the fresh summary,
+// or the fresh summary with the recovery line (which may trim lines to fit) for the stored path.
+async function findOutputHistoryEntry(projectRoot, command, summary, tokensBefore) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const current = normalizeOutputHistoryDocument(await readJson(runtimePaths.outputHistoryPath, { entries: [] }));
-  const lookupKey = [
-    String(command ?? '').trim(),
-    normalizeOutputSummaryForDedupe(summary),
-  ].join('\n').trim().toLowerCase();
-  return current.entries.find((candidate) => buildOutputHistoryDedupeKey(candidate) === lookupKey) ?? null;
+  return current.entries.find((candidate) => candidate.command === String(command ?? '').trim()
+    && (candidate.summary === summary
+      || candidate.summary === buildRecoveryHintSummary(summary, candidate.rawPath, { tokensBefore }))
+    && teeLogAvailable(projectRoot, candidate.rawPath)) ?? null;
 }
 
 function shouldCompress(config) {
@@ -1669,7 +1681,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
 
   if (config?.tokenPipeline?.promptCache) {
     const cached = await readPromptCacheEntry(projectRoot, requestKey, { touch: true });
-    if (cached?.content) {
+    if (cached?.content && teeLogAvailable(projectRoot, cached.metadata?.rawPath)) {
       const cachedCommand = String(cached.metadata?.command ?? command ?? '').trim();
       const cachedDisplayCommand = shortenProjectRootSegments(cachedCommand, projectRoot).trim() || cachedCommand;
       const cachedProfile = typeof cached.metadata?.profile === 'string' && cached.metadata.profile.trim()
@@ -1721,7 +1733,7 @@ export async function compressHookPayload(payload, { projectRoot } = {}) {
     projectRoot,
   });
 
-  const historyMatch = await findOutputHistoryEntry(projectRoot, result.command, result.summary);
+  const historyMatch = await findOutputHistoryEntry(projectRoot, result.command, result.summary, result.tokensBefore);
   if (historyMatch?.summary) {
     await appendOutputHistory(projectRoot, {
       timestamp: Date.now(),

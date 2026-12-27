@@ -1899,7 +1899,9 @@ async function prepareTaskRoute({
   skipVision = false,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
-  const normalizedPrompt = String(promptText || '').trim();
+  // Classify the composed form (macOS input can arrive NFD); the stored prompt stays as the user typed it.
+  const typedPrompt = String(promptText || '').trim();
+  const normalizedPrompt = typedPrompt.normalize('NFC');
   const normalizedCommand = String(commandText || '').trim();
   const normalizedTarget = normalizeRelativeFile(absoluteRoot, targetFile);
   // Greeting fast-path: a pure social turn short-circuits BEFORE any skill
@@ -1925,7 +1927,7 @@ async function prepareTaskRoute({
       routingContext: {
         adapter: String(adapter || 'claude').trim() || 'claude',
         promptText: normalizedPrompt,
-        lastExplicitUserPromptText: normalizedPrompt || String(lastExplicitUserPromptText || '').trim(),
+        lastExplicitUserPromptText: typedPrompt || String(lastExplicitUserPromptText || '').trim(),
         commandText: normalizedCommand,
         targetFile: null,
         contextIntent: '',
@@ -2000,7 +2002,7 @@ async function prepareTaskRoute({
     executionCandidates,
     signalText: buildNormalizedRouteSignalText(repairAsFix(normalizedPrompt), normalizedCommand),
   });
-  const preservedPrompt = normalizedPrompt || String(lastExplicitUserPromptText || '').trim();
+  const preservedPrompt = typedPrompt || String(lastExplicitUserPromptText || '').trim();
   const visionInfo = skipVision ? null : await resolveVisionLane({
     rootDir: absoluteRoot,
     promptText: normalizedPrompt,

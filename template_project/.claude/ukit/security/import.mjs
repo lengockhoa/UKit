@@ -19,6 +19,7 @@ const objs = (x) => arr(x).filter((o) => o && typeof o === 'object');
 function sev(v, scale) {
   if (typeof v === 'number' || /^\d+(\.\d+)?$/.test(str(v).trim())) {
     const n = Number(v);
+    if (scale === 'nexpose') return n >= 8 ? 'critical' : n >= 4 ? 'high' : n > 0 ? 'medium' : 'info'; // 1-10: Moderate 1-3, Severe 4-7, Critical 8-10
     if (scale === 'cvss') return n >= 9 ? 'critical' : n >= 7 ? 'high' : n >= 4 ? 'medium' : n > 0 ? 'low' : 'info';
     const m = scale === 'qualys' ? [null, 'info', 'low', 'medium', 'high', 'critical'] : ['info', 'low', 'medium', 'high', 'critical'];
     return m[n] ?? 'unknown';
@@ -106,7 +107,7 @@ function fromCsv(text, fmt, w) {
   return rows.slice(hi + 1).map((r) => {
     const title = col(r, 'title'); const all = r.join(' ');
     if (!title && !col(r, 'id')) return null;
-    return mk({ id: col(r, 'id'), title, severity: sev(col(r, 'severity'), fmt === 'qualys' ? 'qualys' : undefined), osev: col(r, 'severity'), asset: col(r, 'asset'), file: col(r, 'file'), cves: ids(CVE_RE, col(r, 'cve') || all), fix: col(r, 'fix'), detail: col(r, 'detail') });
+    return mk({ id: col(r, 'id'), title, severity: sev(col(r, 'severity'), { qualys: 'qualys', rapid7: 'nexpose' }[fmt]), osev: col(r, 'severity'), asset: col(r, 'asset'), file: col(r, 'file'), cves: ids(CVE_RE, col(r, 'cve') || all), fix: col(r, 'fix'), detail: col(r, 'detail') });
   }).filter(Boolean);
 }
 
@@ -220,18 +221,19 @@ const P = {
     }
     return out;
   },
-  sonarqube(d) { return objs(d.issues).map((i) => ({ ...mk({ id: i.rule, title: i.message, severity: sev(i.severity), osev: i.severity, file: str(i.component).split(':').slice(1).join(':') || i.component, line: i.line ?? i.textRange?.startLine, detail: i.message }), scanner: 'sonarqube' })); },
+  // fixed issues stay in the export; importing them would report them as still open. WONTFIX/FALSE-POSITIVE are kept: not fixes.
+  sonarqube(d) { return objs(d.issues).filter((i) => ![i.status, i.resolution, i.issueStatus].some((s) => s === 'CLOSED' || s === 'FIXED')).map((i) => ({ ...mk({ id: i.rule, title: i.message, severity: sev(i.severity), osev: i.severity, file: str(i.component).split(':').slice(1).join(':') || i.component, line: i.line ?? i.textRange?.startLine, detail: i.message }), scanner: 'sonarqube' })); },
   rapid7(x) {
     const defs = new Map(walk(x, 'vulnerability').map((v) => [v.attrs.id, v])); const out = [];
     for (const n of walk(x, 'node')) for (const t of walk(n, 'test')) {
       if (!/^vulnerable/i.test(t.attrs.status ?? '')) continue;
       const d = defs.get(t.attrs.id); const cv = walk(d ?? t, 'reference').filter((r) => /cve/i.test(r.attrs.source)).map((r) => r.text.trim().toUpperCase());
-      out.push({ ...mk({ id: t.attrs.id, title: d?.attrs.title ?? t.attrs.id, severity: sev(d?.attrs.severity), osev: d?.attrs.severity, asset: n.attrs.address, cves: cv, detail: txt(walk(t, 'Paragraph')[0]), fix: txt(walk(d ?? t, 'solution')[0]) }), scanner: 'rapid7' });
+      out.push({ ...mk({ id: t.attrs.id, title: d?.attrs.title ?? t.attrs.id, severity: sev(d?.attrs.severity, 'nexpose'), osev: d?.attrs.severity, asset: n.attrs.address, cves: cv, detail: txt(walk(t, 'Paragraph')[0]), fix: txt(walk(d ?? t, 'solution')[0]) }), scanner: 'rapid7' });
     }
     return out;
   },
   tenable(d) {
-    return objs(Array.isArray(d) ? d : d?.vulnerabilities ?? d?.response?.results ?? d?.findings).map((v) => { const p = v.plugin ?? v; return { ...mk({ id: p.id ?? v.pluginID ?? v.plugin_id, title: p.name ?? v.pluginName ?? v.plugin_name, severity: sev(v.severity ?? p.risk_factor), osev: v.severity ?? p.risk_factor, asset: v.asset?.ipv4 ?? v.asset?.hostname ?? v.ip ?? v.host, port: v.port?.port ?? v.port, cves: arr(p.cve ?? v.cve).map((c) => str(c).toUpperCase()), fix: p.solution ?? v.solution, detail: v.output ?? p.description ?? v.description }), scanner: 'tenable' }; });
+    return objs(Array.isArray(d) ? d : d?.vulnerabilities ?? d?.response?.results ?? d?.findings).map((v) => { const p = v.plugin ?? v; const s = v.severity?.name ?? v.severity ?? p.risk_factor; return { ...mk({ id: p.id ?? v.pluginID ?? v.plugin_id, title: p.name ?? v.pluginName ?? v.plugin_name, severity: sev(s), osev: s, asset: v.asset?.ipv4 ?? v.asset?.hostname ?? v.ip ?? v.host, port: v.port?.port ?? v.port, cves: arr(p.cve ?? v.cve).map((c) => str(c).toUpperCase()), fix: p.solution ?? v.solution, detail: v.output ?? p.description ?? v.description }), scanner: 'tenable' }; });
   },
   fortify(x) { return walk(x, 'Vulnerability').map((v) => { const c = kid(v, 'ClassInfo'); const fp = kid(kid(v, 'AnalysisInfo'), 'Unified')?.children?.find((n) => n.name === 'Context')?.children?.find((n) => n.name === 'FunctionDeclarationSourceLocation')?.attrs; const sev0 = txt(c, 'DefaultSeverity'); return { ...mk({ id: txt(c, 'ClassID') || txt(c, 'Type'), title: [txt(c, 'Type'), txt(c, 'Subtype')].filter(Boolean).join(': '), severity: sev(+sev0 >= 4 ? 'high' : +sev0 >= 3 ? 'medium' : +sev0 > 0 ? 'low' : sev0), osev: sev0, file: fp?.path, line: Number(fp?.line) || undefined, asset: fp?.path, detail: txt(c, 'Kingdom') }), scanner: 'fortify' }; }); },
   checkmarx(d) {

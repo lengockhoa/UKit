@@ -31,7 +31,7 @@ async function main() {
   console.log(`confidence: ${result.confidence.toFixed(2)}`);
   console.log(`signature: ${result.signature}`);
   console.log(`suspects: ${result.suspectFiles.join(', ') || 'none'}`);
-  console.log(`test: ${result.recommendedTestCommand}`);
+  console.log(`test: ${result.recommendedTestCommand ?? 'none (package.json has only the npm init test placeholder)'}`);
 }
 
 function extractFlagValue(argv, flag) {

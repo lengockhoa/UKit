@@ -47,7 +47,7 @@ function maxObservedAt(evidence, fallback) {
 //   summary, source, timestamp}
 export function buildMemoryHit(record, { freshness = null, score = 0, reasons = [] } = {}) {
   const text = String(record?.text ?? '');
-  const snippet = text.length > SNIPPET_MAX ? text.slice(0, SNIPPET_MAX) : text;
+  const snippet = text.length > SNIPPET_MAX ? text.slice(0, SNIPPET_MAX).replace(/[\uD800-\uDBFF]$/, '') : text;
   const createdAt = record?.created_at ?? 0;
   return {
     id: record?.id ?? null,
@@ -107,7 +107,7 @@ export function rankHits(records, opts = {}) {
 // hits with a file citation; they are never records.
 export function buildMarkdownHit(doc, { score = 0 } = {}) {
   const text = String(doc?.text ?? '');
-  const snippet = text.length > SNIPPET_MAX ? text.slice(0, SNIPPET_MAX) : text;
+  const snippet = text.length > SNIPPET_MAX ? text.slice(0, SNIPPET_MAX).replace(/[\uD800-\uDBFF]$/, '') : text;
   return {
     id: doc.id,
     type: 'markdown',

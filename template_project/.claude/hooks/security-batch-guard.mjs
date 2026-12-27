@@ -34,6 +34,10 @@ function patchTargets(i) {
       // a header-looking line we do not recognise exactly (indented, odd spacing) could be honoured by a lenient applier: fail closed
       if (/^\s*\*\*\*\s*(?:Update|Add|Delete|Move)\b/i.test(line)) return null;
     }
+    if (!found.length) { // omp hashline: `[PATH#TAG]` section headers and `MV DEST` ops; body rows start with `+`
+      const sections = lines.map((l) => /^\[(.+?)(?:#[0-9A-Fa-f]{4})?\]\s*$/.exec(l)?.[1]).filter(Boolean);
+      if (sections.length) found.push(...sections, ...lines.map((l) => /^MV[ \t]+(.+?)\s*$/.exec(l)?.[1]).filter(Boolean));
+    }
     if (!found.length) { // unified-diff style only when there is no `***` header (a removed `-- x` line would look like `--- x`)
       for (const line of lines) {
         const m = /^(?:---|\+\+\+) (?:[ab]\/)?([^\t]+?)\s*$/.exec(line);

@@ -41,7 +41,10 @@ export function parseVerdictBlock(text) {
   const verdictRe = /^VERDICT[ \t]*:[ \t]*(APPROVED[-_]WITH[-_]MINOR|APPROVED|CHANGES[-_]REQUESTED|CRITICAL[-_]BLOCK|CRITICAL)[ \t]*\r?$/img;
   const VERDICT_RANK = { APPROVED: 0, 'APPROVED-WITH-MINOR': 1, 'CHANGES-REQUESTED': 2, CRITICAL: 3 };
   let verdict = null;
-  for (const m of src.matchAll(verdictRe)) {
+  // A blocking verdict still counts when the reviewer bolds it or adds a reason after it: dropping that block would
+  // let the other members approve. An approval has to stand alone on its line.
+  const blockingRe = /^\**VERDICT\**[ \t]*:[ \t*]*(CHANGES[-_]REQUESTED|CRITICAL(?:[-_]BLOCK)?)\b(?![ \t*]*\|)/img;
+  for (const m of [...src.matchAll(verdictRe), ...src.matchAll(blockingRe)]) {
     const raw = m[1].toUpperCase().replace(/_/g, '-');
     const v = raw === 'CRITICAL-BLOCK' ? 'CRITICAL' : raw;
     if (verdict === null || VERDICT_RANK[v] > VERDICT_RANK[verdict]) verdict = v;

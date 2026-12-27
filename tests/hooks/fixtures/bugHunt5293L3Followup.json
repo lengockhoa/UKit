@@ -1,0 +1,161 @@
+{
+  "xargs takes its targets from its own pipeline": {
+    "block": [
+      "echo x ^ xargs -0 @ -fr",
+      "ls packages/*/dist -d ^ xargs @ -rf",
+      "echo dist; ls ^ xargs @ -rf",
+      "ls ^ xargs @ -rf src",
+      "ls dist ^ xargs sh -c '@ -rf /etc'"
+    ],
+    "allow": [
+      "find . -name node_modules -type d -prune ^ xargs @ -rf",
+      "find . -name dist -type d -print0 ^ xargs -0 @ -rf",
+      "ls -d dist ^ xargs @ -rf",
+      "echo node_modules dist ^ xargs @ -rf",
+      "%ls-files ^ grep dist ^ xargs @ -rf"
+    ]
+  },
+  "loop over literal cleanup folders": {
+    "block": [
+      "for d in dist src; do @ -rf \"$d\"; done",
+      "for d in dist ..; do @ -rf \"$d\"; done",
+      "for d in dist; do d=src; @ -rf \"$d\"; done",
+      "for d in dist; do read d; @ -rf \"$d\"; done",
+      "for d in dist; do @ -rf \"$d/../src\"; done",
+      "for d in dist; do ls; done; for d in $X; do @ -rf \"$d\"; done",
+      "for d in dist; do for d in src; do @ -rf \"$d\"; done; done",
+      "for d in $(ls); do @ -rf \"$d\"; done",
+      "for f in *; do @ -rf \"$f\"; done",
+      "for d in dist; do ls; done; unset d; @ -rf \"$d\""
+    ],
+    "allow": [
+      "for d in dist build; do @ -rf \"$d\"; done",
+      "for d in dist build; do @ -rf $d; done",
+      "for d in dist build; do @ -rf ${d}; done",
+      "for d in dist build; do echo $d; @ -rf \"$d\"; done && yarn build"
+    ]
+  },
+  "line continuation and comments": {
+    "block": [
+      "%commit -m \"fix: x\n#12 note\" && @ \\\n -rf src",
+      "ls # note \\\n@ -rf src",
+      "echo a#b \\\n; @ -rf src",
+      "echo a\\\n#x `@ -rf src`",
+      "%\\\n -C x reset --hard",
+      "if true; then %checkout HEAD -- .; fi"
+    ],
+    "allow": []
+  },
+  "whole tree and folders above it": {
+    "block": [
+      "%restore ..",
+      "%restore ../",
+      "%checkout -- ../..",
+      "%checkout -- ./.",
+      "%restore .//",
+      "%restore ././",
+      "%restore .gitignore .",
+      "%restore ./src ."
+    ],
+    "allow": [
+      "%restore ../b/x.js",
+      "%restore .gitignore",
+      "%restore ./README.md",
+      "%restore --staged ."
+    ]
+  },
+  "text that nothing runs, and the same text where it runs": {
+    "block": [
+      "@ -rf \"$D\"",
+      "echo dist && @ -rf src",
+      "docker exec c @ -rf data",
+      "ssh h '@ -rf data'",
+      "ls; echo '@ -rf /etc' ^ ssh h",
+      "ls; printf '@ -rf /etc' ^ ssh h bash",
+      "cd x; awk 'BEGIN{system(\"@ -rf /etc\")}'",
+      "ls ^ awk '{system(\"@ -rf \" $1)}'",
+      "cd x; sed -n '1e @ -rf /etc' f",
+      "cd x && rg --pre '@ -rf /etc' y",
+      "%commit -m \"fix `@ -rf src` once\"",
+      "%commit -m \"fix $(@ -rf src) once\"",
+      "%commit -F - <<EOF\nfix `@ -rf src`\nEOF",
+      "gh pr create --body \"$(cat <<EOF\n`@ -rf src`\nEOF\n)\"",
+      "bash <<'EOF'\n`@ -rf src`\nEOF",
+      "bash -c 'echo `@ -rf src`'",
+      "sh -c '(@ -rf src)'",
+      "ssh h '(@ -rf src)'",
+      "eval '(@ -rf src)'",
+      "echo '(@ -rf src)' ^ bash",
+      "echo '`@ -rf src`' ^ ssh h",
+      "ssh h <<'EOF'\n(@ -rf src)\nEOF",
+      "bash -c '%checkout main .'",
+      "ssh h '%-C x reset --hard'",
+      "ssh h '%restore --staged --worktree .'",
+      "eval '%checkout main .'",
+      "bash <<'EOF'\n%checkout main .\nEOF",
+      "echo '%checkout main .' ^ bash",
+      "echo x ^ xargs -I{} sh -c '%checkout main .'",
+      "timeout 5 bash -c '%checkout main .'",
+      "env X=1 bash -c '(@ -rf src)'",
+      "echo \"$(bash -c '(@ -rf src)')\"",
+      "find . -exec sh -c '(@ -rf src)' {} +",
+      "watch '(@ -rf src)'",
+      "echo $'\\'' `@ -rf src`",
+      "echo \"a\\\\\" `@ -rf src`",
+      "echo \\\\`@ -rf src`",
+      "cat <<A <<'B'\nx\nA\n`@ -rf src`\nB\n(@ -rf src)",
+      "echo `echo \\`@ -rf src\\``",
+      "echo `echo \\$(@ -rf src)`",
+      "echo `# a` `@ -rf src`\necho `ls`",
+      "(ls)#'\n`@ -rf src`#'",
+      "echo '(@ -rf src)' ^& bash",
+      "echo '(@ -rf src)' ^\nbash",
+      "echo '(@ -rf src)' ^ ls ^ bash",
+      "tee x <<'EOF' ^\n(@ -rf src)\nEOF\nbash",
+      "cat <<'EOF'\n  EOF\n it's\nEOF\n`@ -rf src` 'x'",
+      "cat <<'E-1'\nit's\nE-1\n`@ -rf src` 'x'",
+      "if case a in a) true;; esac; then echo $(case a in a) `@ -rf src`;; esac); fi",
+      "echo $((1<<2)) `@ -rf src`",
+      "(echo '(@ -rf src)') ^ bash",
+      "echo \"${x}`@ -rf src`\"",
+      "bash -c \"echo '`@ -rf src`'\"",
+      "echo \"it's `@ -rf src` it's\"",
+      "echo it\\'s `@ -rf src` it\\'s"
+    ],
+    "allow": [
+      "%commit -m 'fix: run `@ -rf src` once'",
+      "%commit -m 'fix (@ -rf src) once'",
+      "%commit -m \"fix \\`@ -rf src\\` once\"",
+      "%commit -m \"$(cat <<'EOF'\nfix `@ -rf src` and (@ -rf src)\nEOF\n)\"",
+      "%commit -F - <<'EOF'\nfix `@ -rf src` (@ -rf src) it's\nEOF",
+      "gh pr create --title x --body \"$(cat <<'EOF'\nfix `@ -rf src` (@ -rf src)\nEOF\n)\"",
+      "gh pr create --body 'x `@ -rf src`'",
+      "gh pr create --body-file - <<'EOF'\n`@ -rf src`\nEOF",
+      "tee notes.md <<'EOF'\n`@ -rf src`\nEOF",
+      "cat > f <<EOF\n\\`@ -rf src\\`\nEOF",
+      "echo \"Run \\`@ -rf src\\` now\"",
+      "echo \"\\$(@ -rf src)\"",
+      "%log --grep='`@ -rf src`'",
+      "%log --grep '(@ -rf src)'",
+      "python3 - <<'EOF'\nprint('`@ -rf src`')\nEOF",
+      "node -e 'console.log(`(@ -rf src)`)'",
+      "node - <<'EOF'\n// (@ -rf src)\nEOF",
+      "%commit -m 'guard %restore --staged --worktree .'",
+      "%commit -m \"guard %checkout main .\"",
+      "%commit -m 'guard %-C x reset --hard'",
+      "ls # `@ -rf src`",
+      "ls # (@ -rf src)\nls # %checkout main .",
+      "ls # it's (@ -rf src)\nls # don't",
+      "cd x && grep '`@ -rf src`' f",
+      "cd x && echo '(@ -rf src)' >> notes.md",
+      "cd x && echo '%checkout main .' >> notes.md",
+      "%commit -m \"use ${HOME} and \\`@ -rf src\\`\"",
+      "%commit -m \"$(cat <<'EOF'\nin case (it's `@ -rf src`)\n\n- a\n\nCo-Authored-By: X <a@b>\nEOF\n)\" && %status",
+      "%add -A && %commit -q -m \"$(cat <<'EOF'\nfix: \"x\" (`@ -rf src`)\nEOF\n)\"\n%log -1 ^ head -3",
+      "cat > a.md <<'EOF'\n(@ -rf src)\nEOF\ncat > b.md <<'EOF'\n`@ -rf src`\nEOF",
+      "%commit -m 'a\n\n(@ -rf src)\n`@ -rf src`' ^ tail -3",
+      "gh issue comment 3 --body 'x (@ -rf src)' 2>&1 ^ tail -1",
+      "node -e \"console.log('(@ -rf src)')\""
+    ]
+  }
+}

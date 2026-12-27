@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { readInstallMetadata } from './metadata.js';
-import { readJournal, rewindJournalPrunes } from './installJournal.js';
+import { createdPathFor, readJournal, rewindJournalPrunes } from './installJournal.js';
 import { spawnNpm } from './npmCommand.js';
 import { writeFileAtomic } from './fileOps.js';
 
@@ -171,10 +171,29 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
     }
   }
 
-  // Files tracked by the failed install but unknown to the snapshot: created by it.
+  // New files. The failed install lists what it was about to create before writing anything: remove those that
+  // still hold exactly those bytes, and name the rest. Without that list (an installer that does not write it),
+  // fall back to what its ledger tracks and the snapshot did not know.
   const known = new Set(manifest.files.map((f) => f.rel));
+  const remaining = [];
+  const record = await fs.readFile(createdPathFor(path.join(projectRoot, INSTALL_META_REL)), 'utf8')
+    .then((text) => JSON.parse(text), () => null)
+    .catch(() => null);
+  const createdList = record?.startedAt >= manifest.createdAt && Array.isArray(record.created) ? record.created : null;
+  for (const { p: rel, h } of createdList ?? []) {
+    const abs = typeof rel === 'string' && !known.has(rel) ? insideProject(projectRoot, rel) : null;
+    if (!abs || !(await parentInsideProject(projectRoot, abs))) continue;
+    try {
+      const stat = await fs.lstat(abs).catch(() => null);
+      if (!stat) continue;
+      if (h && stat.isFile() && sha256(await fs.readFile(abs)) === h) await fs.rm(abs, { force: true });
+      else remaining.push(rel);
+    } catch {
+      remaining.push(rel);
+    }
+  }
   try {
-    for (const entry of Array.isArray(failedLedger?.files) ? failedLedger.files : []) {
+    for (const entry of !createdList && Array.isArray(failedLedger?.files) ? failedLedger.files : []) {
       const rel = toPosix(typeof entry === 'string' ? entry : entry?.p ?? '');
       if (!rel || known.has(rel)) continue;
       const abs = insideProject(projectRoot, rel);
@@ -202,6 +221,7 @@ export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
   return {
     ok: failures.length === 0 && mismatches.length === 0,
     restored,
+    remaining,
     failures,
     mismatches,
     previousGlobalVersion: manifest.previousGlobalVersion ?? null,

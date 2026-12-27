@@ -9,7 +9,8 @@ import { TOKEN_PATTERNS } from '../sensitive-value-scanner.mjs';
 // [\w-]*? prefix: that one backtracks quadratically on long a-a-a-… runs (200 KB ≈ 20 s).
 // Quoted values: once 6 chars are read the match cannot fail (closing quote, else run on to the
 // line end), so a value longer than the 4000 cap is still redacted whole and the scan stays linear.
-export const ASSIGN_RE = /(?<![A-Za-z0-9])((?:pass(?:word|wd|phrase)?|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|api[_-]?key|private[_-]?key|access[_-]?token|auth[_-]?token|token)(?:\\*["'])?\s*[:=]\s*)(?:"(?:[^"\\\r\n]|\\.){6,4000}(?:"|(?:[^"\\\r\n]|\\.)*"?)|'(?:[^'\\\r\n]|\\.){6,4000}(?:'|(?:[^'\\\r\n]|\\.)*'?)|(\\+)"(?:[^\\\r\n"]|\2\\(?:\2\\|\2"|[^\\\r\n"])){6,4000}(?:\2"|(?:[^\\\r\n"]|\2\\(?:\2\\|\2"|[^\\\r\n"]))*(?:\2")?)|\\*["']?[^\s"']{6,})/gi;
+// A value that is already a marker is left alone, so redacting stored text again changes nothing.
+export const ASSIGN_RE = /(?<![A-Za-z0-9])((?:pass(?:word|wd|phrase)?|pwd|secret(?:[_-]?(?:access[_-]?)?key)?|api[_-]?key|private[_-]?key|access[_-]?token|auth[_-]?token|token)(?:\\*["'])?\s*[:=]\s*)(?!\\*["']?\[REDACTED(?::[a-z ]+)?\])(?:"(?:[^"\\\r\n]|\\.){6,4000}(?:"|(?:[^"\\\r\n]|\\.)*"?)|'(?:[^'\\\r\n]|\\.){6,4000}(?:'|(?:[^'\\\r\n]|\\.)*'?)|(\\+)"(?:[^\\\r\n"]|\2\\(?:\2\\|\2"|[^\\\r\n"])){6,4000}(?:\2"|(?:[^\\\r\n"]|\2\\(?:\2\\|\2"|[^\\\r\n"]))*(?:\2")?)|\\*["']?[^\s"']{6,})/gi;
 
 // `Bearer <token>` / `Basic <b64>` credentials and `scheme://user:password@host` userinfo.
 // Case-sensitive scheme, and the token must look like a credential (digit, `=`, `.` or >= 20 chars):

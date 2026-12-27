@@ -145,7 +145,7 @@ export function renderEditHint({ target, neighbours, memory = [], maxChars = 600
       const tag = doc.validity ? ` ${STALE_MARKER}` : '';
       const body = flat(doc.text);
       const room = Math.max(0, LINE_CHARS - head.length - tag.length);
-      mem.push(head + (body.length > room ? `${body.slice(0, Math.max(0, room - 3))}...` : body) + tag);
+      mem.push(head + (body.length > room ? `${body.slice(0, Math.max(0, room - 3)).replace(/[\uD800-\uDBFF]$/, '')}...` : body) + tag);
     }
     if (lines.length === 0 && mem.length === 0) return '';
     // Impact as leads (EXEC-05): the graph says what this edit can affect; the agent checks it.
@@ -175,7 +175,7 @@ export function renderEditHint({ target, neighbours, memory = [], maxChars = 600
       kept = kept.filter((_, i) => i !== at);
       out = build(kept, [], lines.length - kept.length);
     }
-    return out.length <= maxChars ? out : `${out.slice(0, Math.max(0, maxChars - 3))}...`;
+    return out.length <= maxChars ? out : `${out.slice(0, Math.max(0, maxChars - 3)).replace(/[\uD800-\uDBFF]$/, '')}...`;
   } catch {
     return '';
   }

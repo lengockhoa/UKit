@@ -26,7 +26,7 @@ export function extractPolyglotImports(filePath, content) {
 }
 
 function extractPython(filePath, content) {
-  const text = String(content).replace(/("""|''')[\s\S]*?\1/g, '');
+  const text = String(content).replace(/^\uFEFF/, '').replace(/("""|''')[\s\S]*?\1/g, '');
   const out = [];
   const push = (raw, optional = false) => out.push({ from: filePath, to: raw, kind: 'py-import', raw, ...(optional ? { optional: true } : {}) });
   for (const m of text.matchAll(/^[ \t]*import[ \t]+([^\n#;]+)/gm)) {

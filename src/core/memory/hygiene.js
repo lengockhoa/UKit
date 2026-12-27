@@ -28,6 +28,7 @@ function clone(value) {
 
 function normalize(text) {
   return String(text ?? '')
+    .normalize('NFC')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
     .replace(/\s+/g, ' ')

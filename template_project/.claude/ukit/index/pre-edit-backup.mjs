@@ -3,7 +3,7 @@ import path from 'node:path';
 import { analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
 import { classifySafePatchRisk, parseJsonInput, pathExists, readRuntimeSafePatchConfig, readBoundWorktree, resolveEditTarget } from '../runtime/safe-patch-core.mjs';
 import { fileURLToPath } from 'node:url';
-import { getFilePath, readStdin } from './lib/kit.mjs';
+import { extraTargets, getFilePath, readStdin } from './lib/kit.mjs';
 
 const isCli = Boolean(process.argv[1]) && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1]);
 
@@ -72,9 +72,25 @@ export async function backupIfNeeded({ projectRoot, payload }) {
 }
 
 // Hook outcome shared by the CLI and the in-proc chain step: { code, stdout, stderr }.
+// A multi-file omp edit lists every target in `paths`: each one gets its backup and its worktree check.
 export async function runBackupHook({ projectRoot, payloadText }) {
+  const payload = parseJsonInput(payloadText, {});
+  const out = await backupOne(projectRoot, payload);
+  for (const file of extraTargets(payload)) {
+    if (out.deny) break;
+    if (!(await fs.stat(path.resolve(projectRoot || process.cwd(), file)).then((s) => s.isFile(), () => false))) continue;
+    const next = await backupOne(projectRoot, { ...payload, tool_input: { ...payload.tool_input, file_path: file } });
+    if (next.deny) return next;
+    out.code = out.code || next.code;
+    out.stdout += next.stdout;
+    out.stderr += next.stderr;
+  }
+  return out;
+}
+
+async function backupOne(projectRoot, payload) {
   try {
-    const result = await backupIfNeeded({ projectRoot, payload: parseJsonInput(payloadText, {}) });
+    const result = await backupIfNeeded({ projectRoot, payload });
     const stdout = result.status === 'backed-up' ? `[ukit-safe-patch] backup=${result.rollbackPath} file=${result.file}\n` : '';
     return { code: 0, stdout, stderr: '' };
   } catch (error) {

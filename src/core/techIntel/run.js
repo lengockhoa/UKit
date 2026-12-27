@@ -68,7 +68,7 @@ export async function runTechIntel(opts) {
     const key = cacheKey({ inputDigests: admits.map((a) => a.digest), op, params, providerVersion: LEAN_VERSION });
     const normQ = String(question ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
     if (normQ && !opts.force) {
-      const prior = (await listEnvelopes(projectRoot)).find((e) => e.resultKey === key && String(e.question ?? '').trim().replace(/\s+/g, ' ').toLowerCase() === normQ);
+      const prior = (await listEnvelopes(projectRoot)).find((e) => !e.partial && e.resultKey === key && String(e.question ?? '').trim().replace(/\s+/g, ' ').toLowerCase() === normQ);
       if (prior) return { status: 'no-new-evidence', evidenceId: prior.evidenceId, info: `same question + same target digest already analyzed; reuse evidence ${prior.evidenceId} (use --force to re-run)` };
     }
     const cached = await readResult(projectRoot, key);
@@ -111,9 +111,11 @@ export async function runTechIntel(opts) {
       let combined = results[0];
       let diff = null;
       if (op === 'compare') { diff = diffInventory(results[0], results[1]); combined = { ...results[0], diffObservations: diff.observations }; }
-      if (!results.some((r) => r.partial)) await writeResult(projectRoot, key, combined); // never cache a deadline/read-error partial
+      const partial = results.some((r) => r.partial);
+      if (!partial) await writeResult(projectRoot, key, combined); // never cache a deadline/read-error partial
       const envelope = buildEnvelope({ ...base, runId: runRec.runId, target: target(0), result: combined, hypotheses: opts.hypotheses, resources: { elapsedMs: Date.now() - Date.parse(runRec.startedAt), bytesRead: results.reduce((s, r) => s + r.bytesRead, 0) } });
       if (diff) { envelope.observations.push(...diff.observations); envelope.target.compareWith = target(1); }
+      if (partial) envelope.partial = true; // kept for audit, never answers a later identical question
       await writeEnvelope(projectRoot, envelope);
       await evictResults(projectRoot, config.cache).catch(() => {});
       await updateRun(projectRoot, runRec.runId, { state: 'completed', evidenceId: envelope.evidenceId });

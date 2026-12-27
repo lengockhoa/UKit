@@ -42,8 +42,10 @@ const lineSnippet = (l) => l.trim().slice(0, 200);
 const mask = (l, v) => ({ snippet: lineSnippet(l.split(v).join('[REDACTED]')), snippetHash: createHash('sha256').update(v).digest('hex') });
 
 // ---------- builtin-secrets ----------
-const GENERIC_ASSIGN = /\b([A-Za-z0-9_.-]*(?:secret|passw(?:or)?d|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|token)[A-Za-z0-9_.-]*)\s*[:=]\s*["']([^"'\s]{12,})["']/i;
+const GENERIC_ASSIGN = /\b([A-Za-z0-9_.-]*(?:secret|passw(?:or)?d|api[_-]?key|access[_-]?key|private[_-]?key|auth[_-]?token|token)[A-Za-z0-9_.-]*)["']?\]?\s*(?::=|=>|[:=])\s*["']([^"'\s]{12,})["']/i;
 const PLACEHOLDER = /(example|changeme|your[_-]|xxxx|placeholder|dummy|<[^>]+>|\$\{|process\.env|os\.environ|getenv|\*{4,}|redacted|test|fake|sample)/i;
+// Values that name something instead of holding a secret: a plain URL, a dotted message key, a dependency source.
+const NOT_SECRET_VALUE = /^(?:https?:\/\/[^\s@?#]+|[a-z]+(?:\.[a-z]+)+|(?:npm|github|gitlab|workspace|file|link):\S+)$/i;
 const builtinSecrets = {
   id: 'builtin-secrets', label: 'UKit builtin secrets', caps: ['secrets'], license: 'MIT', maintained: true, network: 'none', defaultEnabled: true, depth: 'quick', builtin: true,
   async version() { return 'builtin-1'; },
@@ -62,7 +64,7 @@ const builtinSecrets = {
         }
         if (hit) continue;
         const m = GENERIC_ASSIGN.exec(l.slice(0, 500));
-        if (m && !PLACEHOLDER.test(m[2]) && entropy(m[2]) >= 3.2 && !seen.has(m[1])) { seen.add(m[1]); out.push(raw('builtin-secrets', { ruleId: 'generic-high-entropy-assignment', category: 'DAT-HARDCODED-SECRET', title: 'High-entropy credential assignment', severity: 'medium', confidence: 'low', file: rel, line: i + 1, ...mask(l, m[2]), cwe: ['CWE-798'], message: 'credential-like literal assigned (value redacted)' })); }
+        if (m && !PLACEHOLDER.test(m[2]) && !NOT_SECRET_VALUE.test(m[2]) && entropy(m[2]) >= 3.2 && !seen.has(m[1])) { seen.add(m[1]); out.push(raw('builtin-secrets', { ruleId: 'generic-high-entropy-assignment', category: 'DAT-HARDCODED-SECRET', title: 'High-entropy credential assignment', severity: 'medium', confidence: 'low', file: rel, line: i + 1, ...mask(l, m[2]), cwe: ['CWE-798'], message: 'credential-like literal assigned (value redacted)' })); }
       }
     }
     return out;
@@ -165,16 +167,20 @@ function configFindings(ctx) {
   const rd = (rel) => { try { return fs.readFileSync(path.join(ctx.root, rel), 'utf8').slice(0, MAX_TEXT); } catch { return ''; } };
   const each = (rel, fn) => rd(rel).split('\n').forEach((l, i) => { if (l.length < 1000) fn(l, i + 1); });
   for (const f of inf.dockerfiles || []) {
-    const t = rd(f); const lines = t.split('\n'); let user = null; let fromLine = 0;
+    const t = rd(f); const lines = t.split('\n'); let user = null; let fromLine = 0; let based = false; let stage = null; const stages = new Map(); // stage name -> effective USER
     lines.forEach((l, i) => {
       let m;
-      if ((m = /^\s*USER\s+(\S+)/i.exec(l))) user = m[1];
-      if ((m = /^\s*FROM\s+(?:--\S+\s+)?(\S+)/i.exec(l)) && m[1].toLowerCase() !== 'scratch' && !/^\$/.test(m[1])) { fromLine = i + 1; if (/:latest$/.test(m[1]) || !/[:@]/.test(m[1])) add('docker-unpinned-base', 'SUP-DOCKERFILE', 'Base image is :latest or untagged', 'medium', 'high', f, i + 1, l.trim(), 'CWE-1104'); }
+      if ((m = /^\s*USER\s+(\S+)/i.exec(l))) { user = m[1]; if (stage) stages.set(stage, user); }
+      if ((m = /^\s*FROM\s+(?:--\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?/i.exec(l))) {
+        const ref = m[1]; const parent = ref.toLowerCase(); const earlier = stages.has(parent);
+        fromLine = i + 1; user = earlier ? stages.get(parent) : null; stage = m[2]?.toLowerCase() ?? null; if (stage) stages.set(stage, user);
+        if (!earlier && parent !== 'scratch' && !/^\$/.test(ref)) { based = true; if (/:latest$/.test(ref) || !/[:@]/.test(ref.slice(ref.lastIndexOf('/') + 1))) add('docker-unpinned-base', 'SUP-DOCKERFILE', 'Base image is :latest or untagged', 'medium', 'high', f, i + 1, l.trim(), 'CWE-1104'); }
+      }
       if (/^\s*ADD\s+https?:/i.test(l)) add('docker-add-url', 'SUP-DOCKERFILE', 'ADD from remote URL', 'medium', 'high', f, i + 1, l.trim(), 'CWE-494');
       if ((m = /^\s*(?:ENV|ARG)\s+\w*(?:PASSWORD|SECRET|TOKEN|API_?KEY)\w*[= ]\s*(\S{4,})/i.exec(l))) add('docker-secret-env', 'SUP-DOCKERFILE', 'Secret in ENV/ARG', 'high', 'medium', f, i + 1, mask(l, m[1]), 'CWE-798');
       if (/(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:ba)?sh/.test(l)) add('docker-curl-pipe-sh', 'SUP-DOCKERFILE', 'curl | sh in build', 'high', 'high', f, i + 1, l.trim(), 'CWE-494');
     });
-    if (fromLine && (user === null || /^(root|0)$/.test(user))) add('docker-root-user', 'SUP-DOCKERFILE', user === null ? 'No USER instruction (runs as root)' : 'Runs as root', 'medium', 'high', f, fromLine, undefined, 'CWE-250');
+    if (based && (user === null || /^(root|0)(:|$)/.test(user))) add('docker-root-user', 'SUP-DOCKERFILE', user === null ? 'No USER instruction (runs as root)' : 'Runs as root', 'medium', 'high', f, fromLine, undefined, 'CWE-250');
   }
   for (const f of inf.compose || []) each(f, (l, n) => {
     if (/^\s*privileged:\s*true/i.test(l)) add('compose-privileged', 'SUP-COMPOSE', 'privileged container', 'high', 'high', f, n, l.trim(), 'CWE-250');
@@ -336,10 +342,23 @@ const semgrep = {
     return arr(j.results).map((r) => raw('semgrep', { ruleId: r.check_id, category: null, title: r.extra?.message || r.check_id, severity: sev(r.extra?.severity), confidence: sev(r.extra?.metadata?.confidence) === 'high' ? 'high' : 'medium', file: safeRel(ctx.root, r.path), line: r.start?.line, endLine: r.end?.line, cwe: cweList(arr(r.extra?.metadata?.cwe).concat(r.extra?.metadata?.cwe)), message: r.extra?.message, ruleset: 'semgrep' }));
   },
 };
+// yarn 2+ `npm audit --json`: one {value, children} object per line, nothing when clean. null = some other shape.
+function yarnBerry(text) {
+  const rows = [];
+  for (const line of String(text).split('\n')) {
+    if (!line.trim()) continue;
+    let r; try { r = JSON.parse(line); } catch { return null; }
+    if (typeof r?.value !== 'string' || !r.children || typeof r.children !== 'object') return null;
+    rows.push(r);
+  }
+  return rows.filter((r) => !/\(deprecation\)/.test(String(r.children.ID))).map(({ value, children: c }) => ({ ruleId: `yarn-audit:${c.ID ?? value}`, category: 'SUP-VULN-DEPS', title: c.Issue || `vulnerable dependency ${value}`, severity: sev(c.Severity), confidence: 'medium', package: { ecosystem: 'npm', name: clean(value, 120), version: clean(arr(c['Tree Versions'])[0] ?? c['Vulnerable Versions'], 60), fixedIn: [] }, message: `${value} ${clean(c['Vulnerable Versions'], 60)}` }));
+}
 const auditProvider = (id, pm, args, kinds) => ({
   id, label: `${pm} audit`, caps: ['deps'], license: 'n/a', maintained: true, network: 'sends-deps', defaultEnabled: false, depth: 'scan', components: ['node'], binary: { name: pm, acquirable: false }, lockfile: kinds, version: verProbe(id, pm),
   buildArgs(ctx) { return { command: bin(ctx, id, pm), args, cwd: ctx.cwd || ctx.root, env: baseEnv(ctx) }; },
   parse(text, ctx) {
+    const berry = pm === 'yarn' ? yarnBerry(text) : null;
+    if (berry) return berry.map((r) => raw(id, r));
     const j = json(text, ctx); if (!j) return [];
     const out = [];
     if (j.vulnerabilities && typeof j.vulnerabilities === 'object') for (const [name, v] of Object.entries(j.vulnerabilities)) out.push(raw(id, { ruleId: `${pm}-audit:${name}`, category: 'SUP-VULN-DEPS', title: `vulnerable dependency ${name}`, severity: sev(v.severity), confidence: 'medium', package: { ecosystem: 'npm', name: clean(name, 120), version: clean(v.range, 60), fixedIn: [] }, message: `${name} ${clean(v.range, 60)}` }));
@@ -558,7 +577,9 @@ export async function runProvider(provider, ctx = {}) {
   try { findings = provider.parse(text, c) || []; } catch { warn('parse-error'); }
   cleanup();
   const bad = warnings.includes('malformed-output') || (!text.trim() && lastRun.code !== 0);
-  if (bad && lastRun.code !== 0 || (warnings.includes('malformed-output') && !findings.length)) return { status: 'failed', findings: [], reason: warnings.includes('malformed-output') ? 'malformed-output' : `exit-${lastRun.code}`, ...done };
+  // an error object or unknown report shape with nothing in it is not a clean result
+  const unread = ['malformed-output', 'unexpected-shape'].find((w) => warnings.includes(w));
+  if (bad && lastRun.code !== 0 || (unread && !findings.length)) return { status: 'failed', findings: [], reason: unread ?? `exit-${lastRun.code}`, ...done };
   return { status: 'ok', findings: findings.slice(0, 5000), ...done };
 }
 function splitSteps(spec, ctx) {

@@ -1,3 +1,5 @@
+import { realpathSync } from 'node:fs';
+import path from 'node:path';
 import { queryCodeIndex } from './queryIndex.js';
 import { inferRelatedTestsFromArtifacts, loadRelatedTestArtifacts } from './relatedTests.js';
 
@@ -50,12 +52,34 @@ function containsSignalWord(lower, signals) {
   return signals.some((signal) => new RegExp(`\\b${escapeSignalRegExp(signal)}(?:s|es|ed|d|ing)?\\b`).test(lower));
 }
 
+// `./a/b.js`, an absolute path or Windows backslashes name the same file as the indexed repo-relative `a/b.js`; left as
+// typed, the target matched no relations (no related tests) and could be listed twice. Outside the repo: unchanged.
+function toRepoTargetPath(rootDir, targetFile) {
+  const inside = (root, file) => {
+    const relative = path.relative(root, file);
+    return relative && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
+      ? relative.split(path.sep).join('/')
+      : null;
+  };
+  const root = path.resolve(rootDir);
+  const absolute = path.resolve(root, String(targetFile));
+  const direct = inside(root, absolute);
+  if (direct) return direct;
+  try {
+    // The root or the path may be spelled through a symlink (macOS /tmp -> /private/tmp).
+    return inside(realpathSync(root), path.join(realpathSync(path.dirname(absolute)), path.basename(absolute))) ?? targetFile;
+  } catch {
+    return targetFile;
+  }
+}
+
 export async function resolveContext({
   rootDir = process.cwd(),
   intent = '',
   targetFile = null,
   taskType = null,
 } = {}) {
+  if (targetFile) targetFile = toRepoTargetPath(rootDir, targetFile);
   const classifiedType = taskType ?? classifyTask(intent);
   const budget = TASK_TYPE_BUDGETS[classifiedType] ?? TASK_TYPE_BUDGETS.simple;
   const queryWasUsed = shouldQueryIndex({ intent, targetFile, taskType: classifiedType });

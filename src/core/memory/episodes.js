@@ -59,7 +59,7 @@ const PROMPT_MAX = 240;
 const FILES_MAX = 6;
 const LINE_MAX = 160;
 
-const oneLine = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const oneLine = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
 
 // Orchestrator envelopes that precede the real task: `[ukit-task <id>]`, a bare leading
 // `TASK-xxx:` tag, "Complete assignment thoroughly:". Stripped (repeatedly) BEFORE the length
@@ -156,7 +156,7 @@ export function normalizeCommand(command, projectRoot) {
  * attached only when route-state and ledger agree on taskInstanceId.
  * Transcript content is never read.
  */
-export function buildEpisode(ledger, { routeState = null, projectRoot = '' } = {}) {
+export function buildEpisode(ledger, { routeState = null, projectRoot = '', config } = {}) {
   if (!ledger || typeof ledger !== 'object') return null;
   const receipts = (Array.isArray(ledger.receipts) ? ledger.receipts : []).filter((r) => r && typeof r === 'object');
   const writes = receipts.filter((r) => r.kind === 'write' && r.success === true);
@@ -172,7 +172,9 @@ export function buildEpisode(ledger, { routeState = null, projectRoot = '' } = {
   if (files.length === 0) return null;
   const verifications = receipts.filter((r) => r.kind === 'verification');
   const lastVerification = verifications.length > 0 ? verifications[verifications.length - 1] : null;
-  const command = oneLine(normalizeCommand(lastVerification?.command, projectRoot), LINE_MAX) || null;
+  // Redact before cutting: a cut secret no longer matches its pattern and would be stored.
+  const scrub = (value) => redactWritePayload({ text: String(value ?? '') }, { config }).payload.text;
+  const command = oneLine(scrub(normalizeCommand(lastVerification?.command, projectRoot)), LINE_MAX) || null;
   let verify = 'not-run';
   if (ledger.verificationAttempted === true || lastVerification) {
     verify = ledger.verificationSucceeded === true ? 'ok' : 'fail';
@@ -192,10 +194,10 @@ export function buildEpisode(ledger, { routeState = null, projectRoot = '' } = {
     && routeState.taskInstanceId === ledger.taskInstanceId;
   const legacyMatch = routeState && !ledger.taskInstanceId && !routeState.taskInstanceId;
   const task = oneLine(
-    stripPromptBoilerplate(
+    scrub(stripPromptBoilerplate(
       ledger.taskPrompt
         ?? (provenMatch || legacyMatch ? routeState?.routingContext?.lastExplicitUserPromptText : ''),
-    ),
+    )),
     PROMPT_MAX,
   );
 
@@ -205,7 +207,7 @@ export function buildEpisode(ledger, { routeState = null, projectRoot = '' } = {
   parts.push(`Wrote: ${shown.length > 0 ? shown.join(', ') : `${writes.length} file(s)`}${files.length > FILES_MAX ? ` (+${files.length - FILES_MAX} more)` : ''}`);
   parts.push(`Verify: ${verify}${command ? ` via ${command}` : ''}`);
   if (unfinished.length > 0) parts.push(`Unfinished: ${unfinished.join('; ')}`);
-  return { text: parts.join('. ').slice(0, 900), files, verify, command, unfinished, hasTask: Boolean(task) };
+  return { text: parts.join('. ').slice(0, 900).replace(/[\uD800-\uDBFF]$/, ''), files, verify, command, unfinished, hasTask: Boolean(task) };
 }
 
 export function episodeText(ledger, sessionId, opts = {}) {
@@ -281,7 +283,7 @@ async function writeTaskEpisode(projectRoot, {
   const routeState = ledger?.taskPrompt !== undefined
     ? null
     : await readRouteState(projectRoot, ledger?.sessionKey ?? ledger?.sessionId ?? sessionId);
-  const built = buildEpisode(ledger, { routeState, projectRoot });
+  const built = buildEpisode(ledger, { routeState, projectRoot, config });
   if (!built) return { status: 'empty' };
   const observedAt = Date.now();
   const ev = (kind, locator) => ({

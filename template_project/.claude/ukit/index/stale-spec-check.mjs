@@ -1,4 +1,4 @@
-import { analyzeTextFile, publicTextProfile } from '../runtime/text-profile.mjs';
+import { analyzeTextFile, normalizeNewlinesForProfile, publicTextProfile } from '../runtime/text-profile.mjs';
 import { TRANSIENT_FS_CODES, withTransientFsRetry } from '../runtime/async-lock.mjs';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs/promises';
@@ -13,7 +13,7 @@ import {
   resolveProjectFile,
   summarizeSnippet,
 } from '../runtime/safe-patch-core.mjs';
-import { emitSystemMessage, getFilePath, readStdin } from './lib/kit.mjs';
+import { emitSystemMessage, extraTargets, getFilePath, readStdin } from './lib/kit.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): the stale-spec-guard hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
@@ -201,6 +201,10 @@ export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {}
   if (!exists) {
     return { status: 'skipped', reason: 'new-file', file: resolved.relative, risk };
   }
+  // omp apply_patch / hashline edits have no old_string: the body carries its own anchors (context lines, snapshot tag).
+  if (oldString == null && [payload.tool_input?.input, payload.tool_input?.patch].some((v) => typeof v === 'string' && v)) {
+    return { status: 'skipped', reason: 'patch-body', file: resolved.relative, risk };
+  }
   if (typeof oldString !== 'string' || oldString.length === 0) {
     if (strict) {
       return {
@@ -215,7 +219,9 @@ export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {}
     return { status: 'warn', code: 'missing-old-string', file: resolved.relative, risk };
   }
 
-  const occurrence = countOccurrences(profile.text, oldString);
+  // Agents read a CRLF file with LF endings and send old_string that way; the Edit tool matches it.
+  const needle = profile.newline === 'CRLF' ? normalizeNewlinesForProfile(oldString, profile) : oldString;
+  const occurrence = countOccurrences(profile.text, needle);
   if (occurrence.count === 1 || (occurrence.count > 1 && getReplaceAll(payload))) {
     // W3-04: replace_all:true is an explicit whole-file replace of every match —
     // a multi-match old_string is the contract, not ambiguity.
@@ -247,7 +253,7 @@ export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {}
       profile: publicTextProfile(profile),
       matches: occurrence.indexes.slice(0, 5).map((index) => ({
         line: lineNumberForIndex(profile.text, index),
-        snippet: summarizeSnippet(profile.text.slice(index, index + Math.min(oldString.length, 180))),
+        snippet: summarizeSnippet(profile.text.slice(index, index + Math.min(needle.length, 180))),
       })),
     };
   }
@@ -291,7 +297,14 @@ async function main() {
 export async function runStaleSpecHook({ projectRoot, payloadText, json = false }) {
   const payload = parseJsonInput(payloadText, {});
   const runtimeConfig = await readRuntimeSafePatchConfig(projectRoot);
-  const result = await checkStaleSpec({ projectRoot, payload });
+  let result = await checkStaleSpec({ projectRoot, payload });
+  // A multi-file omp edit lists every target in `paths`; the first blocked one decides.
+  for (const file of extraTargets(payload)) {
+    if (result.status === 'blocked') break;
+    if (!(await fs.stat(path.resolve(projectRoot || process.cwd(), file)).then((s) => s.isFile(), () => false))) continue;
+    const next = await checkStaleSpec({ projectRoot, payload: { ...payload, tool_input: { ...payload.tool_input, file_path: file } } });
+    if (next.status === 'blocked') result = next;
+  }
   let stdout = '';
   let stderr = '';
   if (json) {

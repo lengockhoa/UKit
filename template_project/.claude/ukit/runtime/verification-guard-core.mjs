@@ -328,6 +328,7 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
   
   const NEW_SOURCE_FILE_RE = /\.(jsx?|tsx?|mjs|cjs|vue|svelte|css|scss|sass|less|html)$/i;
   
+  // Lines are trimmed, so ` M path` arrives as `M path`: the status prefix is one or two characters.
   // `git status --porcelain` positions: untracked entries start '??', index-staged
   // adds start 'A'. Both are "component-create" candidates for the wiring check.
   // W2-D06: async execFile — a wedged git (slow index lock, network fs) must not
@@ -382,7 +383,7 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
     const gitLines = await readGitChangedPaths(projectRoot);
     const newSourceFiles = gitLines === null ? [] : gitLines
       .filter((line) => (line.startsWith('??') || line.startsWith('A')) && NEW_SOURCE_FILE_RE.test(line))
-      .map((line) => line.replace(/^(..)\s+/, ''))
+      .map((line) => line.replace(/^\S{1,2}\s+/, ''))
       // Rename lines carry "old -> new"; keep the destination only.
       .map((entry) => entry.split(' -> ').pop());
     const existingFileChanges = gitLines === null ? [] : gitLines
@@ -489,7 +490,7 @@ export async function evaluateVerificationGuard({ payload, projectRoot, runtimeD
   
     const gitLines = await readGitChangedPaths(projectRoot);
     if (gitLines === null) return; // no git answer → no classification, no recipe
-    const changedPaths = gitLines.map((line) => line.replace(/^(..)\s+/, ''));
+    const changedPaths = gitLines.map((line) => line.replace(/^\S{1,2}\s+/, ''));
     const artifactClass = mapModule.classifyArtifactClass(changedPaths);
     if (!artifactClass) return; // unknown class → pre-map behavior (case 5)
   

@@ -47,6 +47,10 @@ const MAX_HOOK_FILES = 256;
 const DEFAULT_LIMIT_LEDGERS = 500;
 
 const LF = 0x0a;
+// Bytes before a stored offset whose hash proves the file is still the one the cursor was taken from.
+const MARK_BYTES = 128;
+// Widest single source row (a retriever-lane line adapts to 32 records): flush before the queue can evict.
+const QUEUE_HEADROOM = 40;
 const UTF8_BOM = '\uFEFF';
 
 function zeroCoverage() {
@@ -113,32 +117,51 @@ function splitLines(buf, start) {
   return lines;
 }
 
+function markAt(buf, offset) {
+  return crypto.createHash('sha1')
+    .update(buf.subarray(Math.max(0, offset - MARK_BYTES), offset))
+    .digest('hex');
+}
+
+// A cursor without a mark (older cursor file) can only be checked by size.
+function cursorFits(buf, offset, mark) {
+  return offset <= buf.length && (typeof mark !== 'string' || markAt(buf, offset) === mark);
+}
+
 /**
  * Consume an append-only JSONL file from its stored byte cursor.
  * `rowFn(line)` adapts+emits one parsed row and updates `cov` itself;
  * the consumer owns `read`, malformed-line `rejected`, deadline `skipped`,
- * and cursor advancement. Rotation/truncation (file smaller than the
- * stored offset) resets the cursor to 0 — the kept lines re-emit as
- * bounded duplicates rather than silently vanishing.
+ * and cursor advancement. A file that was rotated or rewritten (smaller than
+ * the stored offset, or different bytes before it) is first finished from its
+ * `.1` generation when that still matches the cursor, then read from 0 — kept
+ * lines re-emit as bounded duplicates rather than silently vanishing.
  */
 async function consumeJsonlFile(filePath, cursorEntry, cov, rowFn, expired, parseLine = JSON.parse) {
-  let stat;
-  try {
-    stat = await fs.stat(filePath);
-  } catch (error) {
-    return error?.code === 'ENOENT' ? {} : { error: 'io_stat' };
-  }
-  let offset = cursorEntry?.offset ?? 0;
-  if (!Number.isInteger(offset) || offset < 0 || offset > stat.size) offset = 0;
-  if (offset === stat.size) return {}; // no new bytes
-
   let buf;
   try {
     buf = await fs.readFile(filePath);
-  } catch {
-    return { error: 'io_read' };
+  } catch (error) {
+    return error?.code === 'ENOENT' ? {} : { error: 'io_read' };
   }
+  let offset = cursorEntry?.offset ?? 0;
+  if (!Number.isInteger(offset) || offset < 0) offset = 0;
+  if (offset > 0 && !cursorFits(buf, offset, cursorEntry.mark)) {
+    const older = await fs.readFile(`${filePath}.1`).catch(() => null);
+    if (older && typeof cursorEntry.mark === 'string' && cursorFits(older, offset, cursorEntry.mark)) {
+      const tail = await consumeLines(older, offset, cov, rowFn, expired, parseLine);
+      if (tail.partial) return tail;
+    }
+    offset = 0;
+  }
+  if (offset === buf.length) {
+    // No new bytes. A rotation that left an empty file must still move the cursor, or the `.1` tail re-emits.
+    return offset === 0 && cursorEntry?.offset > 0 ? { entry: { offset: 0, size: 0 } } : {};
+  }
+  return consumeLines(buf, offset, cov, rowFn, expired, parseLine);
+}
 
+async function consumeLines(buf, offset, cov, rowFn, expired, parseLine) {
   const lines = splitLines(buf, offset);
   let consumed = offset;
   let partial = false;
@@ -162,7 +185,8 @@ async function consumeJsonlFile(filePath, cursorEntry, cov, rowFn, expired, pars
       if (parsed === undefined) {
         cov.read -= 1; // parseLine asked to skip silently (e.g. TSV header)
       } else if (parsed === null) cov.rejected += 1;
-      else if (rowFn(parsed) === 'skipped') {
+      else if (await rowFn(parsed) === 'skipped') {
+        cov.read -= 1;
         cov.skipped += lines.length - i;
         partial = true;
         break;
@@ -172,7 +196,7 @@ async function consumeJsonlFile(filePath, cursorEntry, cov, rowFn, expired, pars
     // them; only a rowFn('skipped') stop leaves the cursor behind.
     consumed = line.next;
   }
-  return { partial, entry: { offset: consumed, size: stat.size } };
+  return { partial, entry: { offset: consumed, size: buf.length, mark: markAt(buf, consumed) } };
 }
 
 // --- source: routes -----------------------------------------------------------
@@ -435,6 +459,31 @@ async function ingestOnce({
   let partial = false;
 
 
+  // The recorder queue is bounded and evicts its oldest record when full, so a
+  // backlog wider than the queue must be flushed while it is being emitted.
+  // false = the queue could not be drained; the row stays behind the cursor.
+  let drained = null;
+  const noteFlush = (res) => {
+    if (!res) return;
+    const worst = [drained?.status, res.status].includes('error') ? 'error' : res.status;
+    drained = drained
+      ? { ...res, status: worst, reason: res.reason ?? drained.reason,
+        written: (drained.written ?? 0) + (res.written ?? 0),
+        dropped: (drained.dropped ?? 0) + (res.dropped ?? 0) }
+      : res;
+  };
+  const queueNearlyFull = () => {
+    const health = typeof recorder.health === 'function' ? recorder.health() : null;
+    return Boolean(health) && health.queue_depth > 0
+      && health.queue_depth + QUEUE_HEADROOM > health.queue_bound;
+  };
+  const makeRoom = async () => {
+    if (typeof flush !== 'function' || !queueNearlyFull()) return true;
+    const res = await flush();
+    noteFlush(res);
+    return res?.status === 'ok';
+  };
+
   const runSource = async (name, fn) => {
     const cov = zeroCoverage();
     coverage[name] = cov;
@@ -490,7 +539,8 @@ async function ingestOnce({
         path.join(dir, name),
         fileCursors.get(name),
         cov,
-        (row) => {
+        async (row) => {
+          if (!await makeRoom()) return 'skipped';
           const record = adaptHookTelemetryEvent(row, ctx);
           if (!record) {
             cov.rejected += 1;
@@ -537,6 +587,11 @@ async function ingestOnce({
       }
       const { key, row } = rows[i];
       if (seen.has(key)) continue;
+      if (!await makeRoom()) {
+        cov.skipped += rows.length - i;
+        cov.deadlineHit = true;
+        break;
+      }
       cov.read += 1;
       const records = adaptRouteOutcomes([row], ctxOpts);
       if (records.length === 0) {
@@ -563,7 +618,8 @@ async function ingestOnce({
       path.join(projectRoot, ROLLOUT_RECEIPTS_REL),
       isPlainObject(stored?.entry) ? stored.entry : null,
       cov,
-      (line) => {
+      async (line) => {
+        if (!await makeRoom()) return 'skipped';
         const shaped = decisionReceiptShape(line);
         const records = shaped ? adaptDecisionReceipts([shaped], ctxOpts) : [];
         if (records.length === 0) {
@@ -593,7 +649,8 @@ async function ingestOnce({
       path.join(projectRoot, DECISIONS_TSV_REL),
       isPlainObject(stored?.entry) ? stored.entry : null,
       cov,
-      (row) => {
+      async (row) => {
+        if (!await makeRoom()) return 'skipped';
         const shaped = decisionTsvShape(row);
         const records = shaped ? adaptDecisionReceipts([shaped], ctxOpts) : [];
         if (records.length === 0) {
@@ -624,7 +681,8 @@ async function ingestOnce({
       path.join(projectRoot, RETRIEVER_LANES_REL),
       isPlainObject(stored?.entry) ? stored.entry : null,
       cov,
-      (line) => {
+      async (line) => {
+        if (!await makeRoom()) return 'skipped';
         const records = adaptContextItems(contextItemShapes(line), ctxOpts);
         if (records.length === 0) {
           cov.rejected += 1;
@@ -651,7 +709,8 @@ async function ingestOnce({
   // The caller's `flush` runs before that point: when the store took nothing
   // (unwritable or unsafe root), the cursors stay where they were, so the
   // same rows are read again once it can be written instead of being lost.
-  const flushed = typeof flush === 'function' ? await flush() : null;
+  if (typeof flush === 'function') noteFlush(await flush());
+  const flushed = drained;
   const undelivered = flushed?.status === 'error' && !(flushed.written > 0);
   let cursorError = null;
   if (!undelivered) try {

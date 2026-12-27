@@ -378,7 +378,7 @@ export async function evaluateStopWatchdog({ projectRoot, now = Date.now(), conf
   const state = await readState(statePath);
   // Same identity rule as the claim stamps (resumable-run.mjs normalizeClaimCycle):
   // `cycle-NN`/`NN` → `cycle-NN`, anything else → no scoping this pass.
-  const cycleMatch = String(cycle ?? '').trim().match(/^(?:cycle-)?(\d+)$/i);
+  const cycleMatch = String(cycle ?? '').trim().match(/^(?:cycle-)?(\d+)(?:\s+#.*)?$/i);
   const cycleTag = cycleMatch ? `cycle-${cycleMatch[1].padStart(2, '0')}` : null;
   // A missing stamp (pre-upgrade state) resets too: the only legacy window is
   // the upgrade transition, and a fresh clock under-enforces mildly where a

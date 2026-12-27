@@ -938,11 +938,10 @@ class Document:
                 continue
 
             # Find para_id from the w:p element within the comment
+            # Word threads replies on the comment's LAST paragraph
             para_id = None
             for p_elem in comment_elem.getElementsByTagName("w:p"):
-                para_id = p_elem.getAttribute("w14:paraId")
-                if para_id:
-                    break
+                para_id = p_elem.getAttribute("w14:paraId") or para_id
 
             if not para_id:
                 continue
@@ -1227,48 +1226,46 @@ class Document:
         """Ensure word/_rels/document.xml.rels has comment relationships."""
         editor = self["word/_rels/document.xml.rels"]
 
-        if self._has_relationship(editor, "comments.xml"):
-            return
-
         root = editor.dom.documentElement
         root_tag = root.tagName  # type: ignore
         prefix = root_tag.split(":")[0] + ":" if ":" in root_tag else ""
         next_rid_num = int(editor.get_next_rid()[3:])
 
-        # Add relationship elements
+        # Add relationship elements. Each part is checked on its own: a document
+        # written by another editor may register only some of them.
         rels = [
             (
-                next_rid_num,
                 "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments",
                 "comments.xml",
             ),
             (
-                next_rid_num + 1,
                 "http://schemas.microsoft.com/office/2011/relationships/commentsExtended",
                 "commentsExtended.xml",
             ),
             (
-                next_rid_num + 2,
                 "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds",
                 "commentsIds.xml",
             ),
             (
-                next_rid_num + 3,
                 "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible",
                 "commentsExtensible.xml",
             ),
         ]
 
-        for rel_id, rel_type, target in rels:
+        for rel_type, target in rels:
+            if not (self.word_path / target).exists():
+                continue
+            if self._has_relationship(editor, target) or self._has_relationship(
+                editor, f"/word/{target}"
+            ):
+                continue
+            rel_id, next_rid_num = next_rid_num, next_rid_num + 1
             rel_xml = f'<{prefix}Relationship Id="rId{rel_id}" Type="{rel_type}" Target="{target}"/>'
             editor.append_to(root, rel_xml)
 
     def _ensure_comment_content_types(self):
         """Ensure [Content_Types].xml has comment content types."""
         editor = self["[Content_Types].xml"]
-
-        if self._has_override(editor, "/word/comments.xml"):
-            return
 
         root = editor.dom.documentElement
 
@@ -1293,6 +1290,10 @@ class Document:
         ]
 
         for part_name, content_type in overrides:
+            if not (self.unpacked_path / part_name.lstrip("/")).exists():
+                continue
+            if self._has_override(editor, part_name):
+                continue
             override_xml = (
                 f'<Override PartName="{part_name}" ContentType="{content_type}"/>'
             )

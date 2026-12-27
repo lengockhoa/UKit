@@ -324,11 +324,17 @@ class BaseSchemaValidator:
                     namespaces={"ns": self.PACKAGE_RELATIONSHIPS_NAMESPACE},
                 ):
                     target = rel.get("Target")
-                    if target and not target.startswith(
-                        ("http", "mailto:")
+                    external = rel.get("TargetMode") == "External"
+                    if (
+                        target
+                        and not external
+                        and not target.startswith(("http", "mailto:"))
                     ):  # Skip external URLs
                         # Resolve the target path relative to the .rels file location
-                        if rels_file.name == ".rels":
+                        if target.startswith("/"):
+                            # Absolute part name, relative to the package root
+                            target_path = self.unpacked_dir / target.lstrip("/")
+                        elif rels_file.name == ".rels":
                             # Root .rels file - targets are relative to unpacked_dir
                             target_path = self.unpacked_dir / target
                         else:
@@ -839,7 +845,7 @@ class BaseSchemaValidator:
                 schema = lxml.etree.XMLSchema(xsd_doc)
 
             # Load and preprocess XML
-            with open(xml_file, "r") as f:
+            with open(xml_file, "rb") as f:  # lxml reads the declared encoding
                 xml_doc = lxml.etree.parse(f)
 
             xml_doc, _ = self._remove_template_tags_from_text_nodes(xml_doc)

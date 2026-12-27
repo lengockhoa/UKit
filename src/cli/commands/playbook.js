@@ -26,6 +26,7 @@ export async function runPlaybook({ projectRoot, homeDir, argv = [], builtins, b
   }
 
   if (subcommand === 'list') {
+    if (rest.length > 0) throw new Error(`Unknown argument(s): ${rest.join(', ')}. Run ukit playbook --help for usage.`);
     const rows = await listPlaybooks({ projectRoot, homeDir, builtins, builtinDir });
     if (rows.length === 0) {
       console.log('No playbooks found (built-ins: bug-fix, feature-implementation)');

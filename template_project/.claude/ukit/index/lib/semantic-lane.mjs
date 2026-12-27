@@ -175,8 +175,8 @@ const SECRET_PATTERNS = [
   /(?<![A-Za-z0-9+/_-])AIza[0-9A-Za-z_-]{20,}(?![A-Za-z0-9+/_-])/,
   /\b[srp]k_live_[A-Za-z0-9]{20,}/,
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
-  /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----/,
-  /(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\s*[:=]\s*['"]?[A-Za-z0-9/+=_.\-]{16,}/i,
+  /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----/,
+  /(?:password|passwd|secret(?:[_-]?(?:access[_-]?)?key)?|api[_-]?key|access[_-]?token|auth[_-]?token)['"]?\s*[:=]\s*(?!(?:process\.env|import\.meta\.env|os\.environ|config|cfg|conf|settings|options|opts|props|params|args|env|response|resp|res|request|req|result|data|body|payload|this|self|ctx|context|state)(?:\.[A-Za-z_$][\w$]*)+!?(?=[\s;,)\]}\[:?|&'"`\\]|$)|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\((?:[^()\n]|\([^()\n]*\))*\)(?![A-Za-z0-9]))['"]?[A-Za-z0-9/+=_.\-]{16,}/i,
 ];
 export function descriptorHasSecret(text) {
   const t = String(text ?? '');

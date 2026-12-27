@@ -122,7 +122,7 @@ const vitest = path.join(ROOT, 'node_modules/vitest/vitest.mjs');
 const inventoryOf = () => sh(process.execPath, [vitest, 'list', '--filesOnly']).split('\n').map((l) => l.trim().split(path.sep).join('/')).filter((l) => /\.(?:test|spec)\./.test(l)).sort();
 
 // The tests see every file of the checkout, so an untracked one counts as a change too. The session notes no test reads do not.
-const changes = () => sh('git', ['status', '--porcelain', '--', '.', NOTES]);
+const changes = () => sh('git', ['status', '--porcelain', '--untracked-files=normal', '--', '.', NOTES]);
 async function execPart(part, linux, mac, out) {
   fs.mkdirSync(out, { recursive: true });
   const inventory = inventoryOf();

@@ -564,7 +564,7 @@ function renderLearnedBlock(records) {
 // user-promoted manually — promote must not duplicate them inside the block.
 function externallyReferencedIds(content) {
   const withoutBlock = content.replace(
-    new RegExp(`${escapeRe(LEARNED_START)}[\\s\\S]*?${escapeRe(LEARNED_END)}`, 'g'),
+    new RegExp(`${escapeRe(LEARNED_START)}(?:(?!${escapeRe(LEARNED_START)})[\\s\\S])*?${escapeRe(LEARNED_END)}`, 'g'),
     '',
   );
   const ids = new Set();
@@ -618,8 +618,10 @@ async function runMemoryPromote(projectRoot, homeDir, args) {
   }
 
   let next;
-  const startIdx = existing.indexOf(LEARNED_START);
+  // Pair the end marker with the nearest start before it: an orphan start (end marker lost by hand)
+  // must not swallow the notes between it and a later block.
   const endIdx = existing.indexOf(LEARNED_END);
+  const startIdx = endIdx < 0 ? -1 : existing.lastIndexOf(LEARNED_START, endIdx);
   if (startIdx >= 0 && endIdx > startIdx) {
     next = `${existing.slice(0, startIdx)}${block}${existing.slice(endIdx + LEARNED_END.length)}`;
   } else if (existing.length > 0) {

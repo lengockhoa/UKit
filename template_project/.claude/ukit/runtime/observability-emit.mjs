@@ -173,7 +173,7 @@ const MAX_DEPTH = 8;
 // --- redaction (mirror of privacy/redaction.js) ----------------------------
 
 const REDACTION_RULES = [
-  { tag: 'secret', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----/g },
+  { tag: 'secret', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----/g },
   { tag: 'secret', re: /\bsk-(?:proj-|ant-|svc-|acct-|admin-)?[A-Za-z0-9_-]{20,}/g },
   { tag: 'secret', re: /(?<![A-Za-z0-9+/_-])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9+/_-])/g },
   { tag: 'secret', re: /\bgithub_pat_[A-Za-z0-9_]{20,}/g },
@@ -765,6 +765,22 @@ async function writeState(root, state, timeoutMs) {
   }
 }
 
+// A writer killed mid-row leaves no newline; appending straight after it would
+// glue the next record onto that torn row and lose both.
+async function tornTail(file, size, timeoutMs) {
+  if (size === 0) return false;
+  let handle;
+  try {
+    handle = await withTimeout(fs.promises.open(file, 'r'), timeoutMs);
+    const { buffer, bytesRead } = await withTimeout(handle.read(Buffer.alloc(1), 0, 1, size - 1), timeoutMs);
+    return bytesRead === 1 && buffer[0] !== 0x0a;
+  } catch {
+    return false;
+  } finally {
+    await handle?.close().catch(() => {});
+  }
+}
+
 // Bounded append: replicate appendRecord's durable invariants (mkdir, state
 // gate, symlink rejection, O_APPEND, active_since stamp) without the seal
 // lane — an oversized active file drops typed, the total cap flips disabled.
@@ -791,12 +807,14 @@ async function appendBounded(root, record, { nowMs } = {}) {
   if (state.disabled) return { ok: false, reason: 'disabled' };
 
   const activePath = path.join(root, ACTIVE_FILE);
+  let separator = '';
   try {
     const st = await withTimeout(fs.promises.lstat(activePath), timeoutMs);
     if (st.isSymbolicLink()) return { ok: false, reason: 'unsafe_path' };
     if (st.isFile() && st.size > 0 && st.size + lineBytes > MAX_SEGMENT_BYTES) {
       return { ok: false, reason: 'segment_full' };
     }
+    if (st.isFile() && await tornTail(activePath, st.size, timeoutMs)) separator = '\n';
   } catch (err) {
     if (!err || err.code !== 'ENOENT') return { ok: false, reason: `io_${err?.code || 'error'}` };
   }
@@ -805,7 +823,7 @@ async function appendBounded(root, record, { nowMs } = {}) {
     fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND |
     (fs.constants.O_NOFOLLOW || 0);
   try {
-    await withTimeout(fs.promises.appendFile(activePath, line, { flag: appendFlags }), timeoutMs);
+    await withTimeout(fs.promises.appendFile(activePath, separator + line, { flag: appendFlags }), timeoutMs);
   } catch (err) {
     return { ok: false, reason: `io_${err?.code || 'error'}` };
   }

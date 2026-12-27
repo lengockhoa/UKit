@@ -12,7 +12,7 @@ const PERSONAL = ['/Users', '/home', '/root', '/Volumes', '/mnt', '/media', '/sr
 const CACHES = ['.cache', '.npm', '.yarn', '.pnpm-store', '.bun', '.deno', '.nvm', '.volta', '.fnm', '.asdf', '.pyenv', '.rbenv', '.local', '.cargo', '.rustup', '.gradle', '.m2', '.sdkman', 'go', 'Library/Caches', 'Library/pnpm', 'Library/Python'];
 const real = (p) => { try { return fs.realpathSync(p); } catch { return null; } };
 const within = (p, dir) => p === dir || p.startsWith(dir.endsWith('/') ? dir : `${dir}/`);
-const readConfig = (root) => { try { return JSON.parse(fs.readFileSync(path.join(root, '.ukit', 'storage', 'test-batches.json'), 'utf8')) ?? {}; } catch { return {}; } };
+const readConfig = (root) => { try { return JSON.parse(fs.readFileSync(path.join(root, '.ukit', 'storage', 'test-batches.json'), 'utf8').replace(/^\uFEFF/, '')) ?? {}; } catch { return {}; } };
 
 /** 'restricted' or 'open': the run's own choice first, then the project's. */
 export function fileAccessMode(root, { env = process.env, config = readConfig(root) } = {}) {

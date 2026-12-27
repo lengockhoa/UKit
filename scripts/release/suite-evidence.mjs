@@ -48,7 +48,7 @@ export function checkSuiteEvidence({ root, dir, files, ask = tell(root) }) {
   try {
     const now = ask('git', ['rev-parse', 'HEAD']);
     if (head !== now) problems.push(`it tested ${String(head).slice(0, 9)}, this checkout is at ${now.slice(0, 9)}`);
-    const changed = ask('git', ['status', '--porcelain', '--', '.', NOTES]);
+    const changed = ask('git', ['status', '--porcelain', '--untracked-files=normal', '--', '.', NOTES]);
     if (changed) problems.push(`this checkout has changes that the run did not see: ${changed.split('\n')[0].trim()}`);
     if (!Number.isInteger(run)) problems.push('it names no GitHub run');
     else {

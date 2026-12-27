@@ -301,7 +301,12 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot, r
     // default mode; skipping the entry would misreport a committed write.
     if (typeof entry.mode === 'number') {
       try {
-        await fs.chmod(entry.targetPath, entry.mode);
+        // An existing file keeps the mode its owner gave it (a 0600 settings.json must not widen); only the
+        // executable bits the template ships are added.
+        const mode = entry.action === 'update'
+          ? ((await fs.stat(entry.targetPath)).mode & 0o777) | (entry.mode & 0o111)
+          : entry.mode;
+        await fs.chmod(entry.targetPath, mode);
       } catch (chmodError) {
         console.warn(
           `[UKit] Warning: chmod ${entry.mode.toString(8)} failed for ${entry.targetPath} — ${chmodError?.code ?? chmodError?.message ?? chmodError}. File content was written; adjust permissions manually if needed.`,

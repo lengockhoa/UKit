@@ -45,6 +45,18 @@ function parseCheckLine(stderr) {
   };
 }
 
+// Files their own tools read as JSONC: comments and trailing commas are valid.
+const JSONC_PATH = /(^|\/)((tsconfig|jsconfig)(\.[\w-]+)*\.json|devcontainer\.json|\.vscode\/[^/]+\.json)$/;
+
+// Blank out comments and trailing commas, keeping offsets (so line numbers hold).
+function stripJsonc(text) {
+  const keepStrings = (re) => (input) => input.replace(re, (match, string) => (
+    string ?? match.replace(/[^\n]/g, ' ')
+  ));
+  const noComments = keepStrings(/("(?:\\.|[^"\\\n])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g)(text);
+  return keepStrings(/("(?:\\.|[^"\\\n])*")|,(?=\s*[}\]])/g)(noComments);
+}
+
 async function checkJson(absPath, relPath) {
   let content;
   try {
@@ -53,7 +65,8 @@ async function checkJson(absPath, relPath) {
     return null; // missing file → skip
   }
   try {
-    JSON.parse(content.charCodeAt(0) === 0xFEFF ? content.slice(1) : content);
+    const text = content.charCodeAt(0) === 0xFEFF ? content.slice(1) : content;
+    JSON.parse(JSONC_PATH.test(relPath.replace(/\\/g, '/')) ? stripJsonc(text) : text);
     return null;
   } catch (error) {
     const message = error?.message ?? String(error);

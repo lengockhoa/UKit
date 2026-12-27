@@ -6,6 +6,7 @@ const SKIP = new Set(['node_modules', '.git', 'dist', 'build', '.next', '.nuxt',
 export const MAX_SCAN = 4000; const MAX_READ = 65536;
 const COMP_EXT = /\.(vue|svelte|tsx|jsx|astro)$/;
 const SRC_EXT = /\.(vue|svelte|tsx|jsx|ts|js|mjs|astro|html|mdx?)$/;
+const NATIVE_TAGS = new Set('address article aside audio button canvas code data details dialog embed footer form header image img input label legend link main map menu meter nav object option output progress search section select slot source summary table template textarea time title video'.split(' '));
 const PATTERN_RE = /(AppShell|Layout|Sidebar|PageHeader|Breadcrumb|ResourceList|DataTable|FilterBar|Toolbar|MasterDetail|Wizard|Timeline|EmptyState|ConfirmDialog|SettingsSection|FormPage|SearchBar|ChatWorkspace|DocumentWorkspace)/;
 const VARIANT_PROPS = new Set(['variant', 'size', 'color', 'intent', 'tone']);
 export const invCachePath = (root) => path.join(root, '.ukit', 'storage', 'uiux', 'inventory.json');
@@ -15,10 +16,12 @@ const fp = (f) => { try { const s = fs.statSync(f); return `${Math.round(s.mtime
 const uniq = (a) => [...new Set(a)];
 const norm = (n) => n.replace(/[-_]/g, '').toLowerCase();
 const pascal = (n) => n.replace(/(^|[-_ ]+)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
-const keysOfObj = (body) => { const out = []; let depth = 0; let cur = ''; for (const ch of body) { if ('{[('.includes(ch)) depth++; else if ('}])'.includes(ch)) depth--; if (depth === 0 && ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map((x) => /^\s*['"]?([A-Za-z_$][\w$]*)['"]?\s*[?:=,}]?/.exec(x)?.[1]).filter(Boolean); };
+// Drop comments (strings are kept) so a documented entry still starts with its key.
+const stripComments = (s) => s.replace(/('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (_, str) => str ?? ' ');
+const keysOfObj = (body) => { const out = []; let depth = 0; let cur = ''; for (const ch of stripComments(body)) { if ('{[('.includes(ch)) depth++; else if ('}])'.includes(ch)) depth--; if (depth === 0 && ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map((x) => /^\s*['"]?([A-Za-z_$][\w$]*)['"]?\s*[?:=,}]?/.exec(x)?.[1]).filter(Boolean); };
 const balanced = (src, i, open = '{', close = '}') => { let d = 0; for (let j = i; j < src.length; j++) { if (src[j] === open) d++; else if (src[j] === close && --d === 0) return src.slice(i + 1, j); } return ''; };
 const membersOf = (body) => uniq([...body.matchAll(/(?:^|[;,\n{])\s*(?:readonly\s+)?([A-Za-z_$][\w$]*)\??\s*:/g)].map((m) => m[1]));
-const unionValues = (src, prop) => { const m = new RegExp(`\\b${prop}\\??\\s*:\\s*((?:['"][\\w-]+['"]\\s*\\|?\\s*)+)`).exec(src); return m ? [...m[1].matchAll(/['"]([\w-]+)['"]/g)].map((x) => x[1]) : []; };
+const unionValues = (src, prop) => { const m = new RegExp(`\\b${prop}\\??\\s*:\\s*((?:\\|?\\s*['"][\\w-]+['"]\\s*)+)`).exec(src); return m ? [...m[1].matchAll(/['"]([\w-]+)['"]/g)].map((x) => x[1]) : []; };
 
 function extractProps(src, framework, name) {
   let props = [];
@@ -137,8 +140,8 @@ export function computeUsage(root, components) {
       if (n >= MAX_SCAN) { truncated = true; return; } n++;
       const src = readBounded(path.join(root, rel));
       for (const [name, list] of byName) {
-        const k = kebab(name);
-        const used = new RegExp(`import\\s+(?:[\\w$]+\\s*,\\s*)?(?:[\\w$]+|\\{[^}]*\\b${name}\\b[^}]*\\})\\s+from\\s+['"][^'"]*\\/${name}(?:\\.\\w+)?['"]|import\\s+${name}\\b|\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*['"][^'"]+['"]|<${name}[\\s/>]|<${k}[\\s/>]|components\\/${name}\\b`).test(src);
+        const k = kebab(name); const tag = NATIVE_TAGS.has(k) ? '' : `|<${k}[\\s/>]`; // `<button>` is the HTML element, not Button
+        const used = new RegExp(`import\\s+(?:[\\w$]+\\s*,\\s*)?(?:[\\w$]+|\\{[^}]*\\b${name}\\b[^}]*\\})\\s+from\\s+['"][^'"]*\\/${name}(?:\\.\\w+)?['"]|import\\s+${name}\\b|\\{[^}]*\\b${name}\\b[^}]*\\}\\s*from\\s*['"][^'"]+['"]|<${name}[\\s/>]${tag}|components\\/${name}\\b`).test(src);
         if (!used) continue;
         for (const c of list) if (c.path !== rel) counts.set(c.path, counts.get(c.path) + 1);
       }

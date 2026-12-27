@@ -21,6 +21,21 @@ import {
 } from './lib/semantic-lane.mjs';
 
 const args = process.argv.slice(2);
+// A foreground run is the opt-in and sends data: a command line this script does not understand (`--help`, a typo,
+// `--root=DIR`, a flag without its value) must never start one.
+const USAGE = 'Usage: node .claude/ukit/index/embed-index.mjs [--dims N] [--root DIR] [--rebuild] [--background]';
+if (args.includes('--help') || args.includes('-h')) {
+  console.log(USAGE);
+  process.exit(0);
+}
+for (let i = 0; i < args.length; i += 1) {
+  const takesValue = args[i] === '--dims' || args[i] === '--root';
+  if (takesValue && args[i + 1] && !args[i + 1].startsWith('--')) i += 1;
+  else if (args[i] !== '--rebuild' && args[i] !== '--background') {
+    console.error(`[ukit:index:embed] ${takesValue ? `${args[i]} needs a value` : `unknown argument: ${args[i]}`}\n${USAGE}`);
+    process.exit(2);
+  }
+}
 const flag = (name, fallback) => {
   const i = args.indexOf(name);
   return i >= 0 && args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : fallback;

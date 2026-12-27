@@ -25,6 +25,7 @@ Usage:
 import argparse
 import json
 import platform
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -132,6 +133,8 @@ class ShapeWithPosition:
     shape: BaseShape
     absolute_left: int  # in EMUs
     absolute_top: int  # in EMUs
+    absolute_width: int  # in EMUs
+    absolute_height: int  # in EMUs
 
 
 class ParagraphData:
@@ -157,6 +160,7 @@ class ParagraphData:
         self.color: Optional[str] = None
         self.theme_color: Optional[str] = None
         self.line_spacing: Optional[float] = None
+        self.line_spacing_multiple: Optional[float] = None
 
         # Check for bullet formatting
         if (
@@ -223,10 +227,12 @@ class ParagraphData:
         if hasattr(paragraph, "line_spacing") and paragraph.line_spacing is not None:
             if hasattr(paragraph.line_spacing, "pt"):
                 self.line_spacing = round(paragraph.line_spacing.pt, 2)
-            else:
+            elif self.font_size:
                 # Multiplier - convert to points
-                font_size = self.font_size if self.font_size else 12.0
-                self.line_spacing = round(paragraph.line_spacing * font_size, 2)
+                self.line_spacing = round(paragraph.line_spacing * self.font_size, 2)
+            else:
+                # The font size is inherited, so points cannot be computed
+                self.line_spacing_multiple = round(paragraph.line_spacing, 2)
 
     def to_dict(self) -> ParagraphDict:
         """Convert to dictionary for JSON serialization, excluding None values."""
@@ -259,6 +265,8 @@ class ParagraphData:
             result["theme_color"] = self.theme_color
         if self.line_spacing is not None:
             result["line_spacing"] = self.line_spacing
+        if self.line_spacing_multiple is not None:
+            result["line_spacing_multiple"] = self.line_spacing_multiple
 
         return result
 
@@ -391,6 +399,8 @@ class ShapeData:
         absolute_left: Optional[int] = None,
         absolute_top: Optional[int] = None,
         slide: Optional[Any] = None,
+        absolute_width: Optional[int] = None,
+        absolute_height: Optional[int] = None,
     ):
         """Initialize from a PowerPoint shape object.
 
@@ -438,20 +448,24 @@ class ShapeData:
 
         self.left: float = round(self.emu_to_inches(left_emu), 2)  # type: ignore
         self.top: float = round(self.emu_to_inches(top_emu), 2)  # type: ignore
-        self.width: float = round(
-            self.emu_to_inches(shape.width if hasattr(shape, "width") else 0),
-            2,  # type: ignore
+        width_emu = (
+            absolute_width
+            if absolute_width is not None
+            else (shape.width if hasattr(shape, "width") else 0)
         )
-        self.height: float = round(
-            self.emu_to_inches(shape.height if hasattr(shape, "height") else 0),
-            2,  # type: ignore
+        height_emu = (
+            absolute_height
+            if absolute_height is not None
+            else (shape.height if hasattr(shape, "height") else 0)
         )
+        self.width: float = round(self.emu_to_inches(width_emu), 2)  # type: ignore
+        self.height: float = round(self.emu_to_inches(height_emu), 2)  # type: ignore
 
         # Store EMU positions for overflow calculations
         self.left_emu = left_emu
         self.top_emu = top_emu
-        self.width_emu = shape.width if hasattr(shape, "width") else 0
-        self.height_emu = shape.height if hasattr(shape, "height") else 0
+        self.width_emu = width_emu
+        self.height_emu = height_emu
 
         # Calculate overflow status
         self.frame_overflow_bottom: Optional[float] = None
@@ -511,15 +525,11 @@ class ShapeData:
         # Default PowerPoint margins in inches
         margins = {"top": 0.05, "bottom": 0.05, "left": 0.1, "right": 0.1}
 
-        # Override with actual margins if set
-        if hasattr(text_frame, "margin_top") and text_frame.margin_top:
-            margins["top"] = self.emu_to_inches(text_frame.margin_top)
-        if hasattr(text_frame, "margin_bottom") and text_frame.margin_bottom:
-            margins["bottom"] = self.emu_to_inches(text_frame.margin_bottom)
-        if hasattr(text_frame, "margin_left") and text_frame.margin_left:
-            margins["left"] = self.emu_to_inches(text_frame.margin_left)
-        if hasattr(text_frame, "margin_right") and text_frame.margin_right:
-            margins["right"] = self.emu_to_inches(text_frame.margin_right)
+        # Override with actual margins; an explicit 0 is a real margin
+        for side in margins:
+            value = getattr(text_frame, f"margin_{side}", None)
+            if value is not None:
+                margins[side] = self.emu_to_inches(value)
 
         # Calculate usable area
         usable_width = self.width - margins["left"] - margins["right"]
@@ -605,7 +615,8 @@ class ShapeData:
 
             # Wrap all lines in this paragraph
             all_wrapped_lines = []
-            for line in paragraph.text.split("\n"):
+            # python-pptx reports a soft line break as "\v"
+            for line in re.split("[\n\v]", paragraph.text):
                 wrapped = self._wrap_text_line(line, usable_width_px, draw, font)
                 all_wrapped_lines.extend(wrapped)
 
@@ -617,6 +628,7 @@ class ShapeData:
                 else:
                     # PowerPoint default single spacing (1.0x font size)
                     line_height_px = font_size * 96 / 72
+                    line_height_px *= para_data.line_spacing_multiple or 1
 
                 # Add space_before (except first paragraph)
                 if para_idx > 0 and para_data.space_before:
@@ -763,53 +775,58 @@ def is_valid_shape(shape: BaseShape) -> bool:
     return True
 
 
+def _group_transform(group: BaseShape) -> Tuple[float, float, float, float]:
+    """Return (offset_x, scale_x, offset_y, scale_y) mapping child to parent EMUs."""
+    xfrm = group._element.grpSpPr.xfrm  # type: ignore
+    if xfrm is None or xfrm.off is None or xfrm.ext is None:
+        return 0, 1, 0, 1
+    off, ext = xfrm.off, xfrm.ext
+    child_off, child_ext = xfrm.chOff, xfrm.chExt
+    child_x = child_off.x if child_off is not None else off.x
+    child_y = child_off.y if child_off is not None else off.y
+    scale_x = ext.cx / child_ext.cx if child_ext is not None and child_ext.cx else 1
+    scale_y = ext.cy / child_ext.cy if child_ext is not None and child_ext.cy else 1
+    return off.x - child_x * scale_x, scale_x, off.y - child_y * scale_y, scale_y
+
+
 def collect_shapes_with_absolute_positions(
-    shape: BaseShape, parent_left: int = 0, parent_top: int = 0
+    shape: BaseShape, transform: Tuple[float, float, float, float] = (0, 1, 0, 1)
 ) -> List[ShapeWithPosition]:
     """Recursively collect all shapes with valid text, calculating absolute positions.
 
-    For shapes within groups, their positions are relative to the group.
-    This function calculates the absolute position on the slide by accumulating
-    parent group offsets.
+    A group maps its children's coordinate space (chOff/chExt) onto its own
+    position and size (off/ext), so both must be applied, outermost last.
 
     Args:
         shape: The shape to process
-        parent_left: Accumulated left offset from parent groups (in EMUs)
-        parent_top: Accumulated top offset from parent groups (in EMUs)
+        transform: (offset_x, scale_x, offset_y, scale_y) of the parent groups
 
     Returns:
         List of ShapeWithPosition objects with absolute positions
     """
+    offset_x, scale_x, offset_y, scale_y = transform
     if hasattr(shape, "shapes"):  # GroupShape
+        inner_x, inner_scale_x, inner_y, inner_scale_y = _group_transform(shape)
+        combined = (
+            offset_x + inner_x * scale_x,
+            inner_scale_x * scale_x,
+            offset_y + inner_y * scale_y,
+            inner_scale_y * scale_y,
+        )
         result = []
-        # Get this group's position
-        group_left = shape.left if hasattr(shape, "left") else 0
-        group_top = shape.top if hasattr(shape, "top") else 0
-
-        # Calculate absolute position for this group
-        abs_group_left = parent_left + group_left
-        abs_group_top = parent_top + group_top
-
-        # Process children with accumulated offsets
         for child in shape.shapes:  # type: ignore
-            result.extend(
-                collect_shapes_with_absolute_positions(
-                    child, abs_group_left, abs_group_top
-                )
-            )
+            result.extend(collect_shapes_with_absolute_positions(child, combined))
         return result
 
     # Regular shape - check if it has valid text
     if is_valid_shape(shape):
-        # Calculate absolute position
-        shape_left = shape.left if hasattr(shape, "left") else 0
-        shape_top = shape.top if hasattr(shape, "top") else 0
-
         return [
             ShapeWithPosition(
                 shape=shape,
-                absolute_left=parent_left + shape_left,
-                absolute_top=parent_top + shape_top,
+                absolute_left=round(offset_x + (shape.left or 0) * scale_x),
+                absolute_top=round(offset_y + (shape.top or 0) * scale_y),
+                absolute_width=round((shape.width or 0) * scale_x),
+                absolute_height=round((shape.height or 0) * scale_y),
             )
         ]
 
@@ -946,6 +963,8 @@ def extract_text_inventory(
                 swp.absolute_left,
                 swp.absolute_top,
                 slide,
+                swp.absolute_width,
+                swp.absolute_height,
             )
             for swp in shapes_with_positions
         ]

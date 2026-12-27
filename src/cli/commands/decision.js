@@ -305,6 +305,12 @@ export async function runDecision({ projectRoot, argv, homeDir = os.homedir(), b
     return;
   }
 
+  if (args.baseUrl && !/^https?:\/\/[^/]/i.test(args.baseUrl)) {
+    console.error(`--base-url must be an http:// or https:// URL, got: ${args.baseUrl}`);
+    process.exitCode = 1;
+    return;
+  }
+
   const filePath = path.join(homeDir, GATEWAY_FILE);
 
   if (args.status || (!args.baseUrl && !args.key && !args.scheme && !args.setUnic && !args.clear)) {

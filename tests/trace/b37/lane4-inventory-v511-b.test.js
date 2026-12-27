@@ -166,9 +166,10 @@ describe('b37 lane4 — ownership inventory and preservation (V5-11:080)', () =>
     const dryRestored = await silenced(() => uninstallUkit({ projectRoot: fixture.root, dryRun: true }));
     expect(dryRestored.wouldRemove.map((abs) => relOf(fixture.root, abs))).toContain('CLAUDE.md');
 
-    // every planned removal comes from the real recorded registry (+ the always-owned state dir)
+    // every planned removal comes from the real recorded registry (+ the always-owned state dir and the built index)
     const tracked = new Set(raw.files.map((e) => e.p));
     tracked.add('.claude/ukit/.ukit');
+    tracked.add('.cache/index'); // the source index UKit built itself
     for (const abs of dryRestored.wouldRemove) {
       expect(tracked.has(relOf(fixture.root, abs)), `unplanned removal path ${relOf(fixture.root, abs)}`).toBe(true);
     }

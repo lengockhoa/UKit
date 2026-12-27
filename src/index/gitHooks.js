@@ -14,6 +14,7 @@ export async function installIndexRefreshHooks({ projectRoot }) {
 
   let installed = 0;
   let unchanged = 0;
+  let skipped = 0;
 
   for (const hookName of HOOK_NAMES) {
     const hookPath = path.join(hooksDir, hookName);
@@ -29,6 +30,13 @@ export async function installIndexRefreshHooks({ projectRoot }) {
       // produced a complete but synchronous, deadline-free block — marker-only
       // detection would keep counting it 'unchanged' forever and the deadline
       // fix would never reach exactly the users who already installed.
+      // The block is shell code: appended to a node/python hook it is a syntax error that breaks the user's hook.
+      // An earlier install may have done that, so take it out again.
+      if (existing && !isShellHook(existing)) {
+        if (hasCompleteManagedBlock(existing)) await writeFileAtomic(hookPath, `${removeManagedBlock(existing).trimEnd()}\n`);
+        return 'skipped';
+      }
+
       const existingBlock = extractManagedBlock(base);
       const wanted = buildManagedBlock();
       if (existingBlock === wanted) return 'unchanged';
@@ -41,6 +49,7 @@ export async function installIndexRefreshHooks({ projectRoot }) {
     });
 
     if (result === 'installed') installed += 1;
+    else if (result === 'skipped') skipped += 1;
     else unchanged += 1; // includes lock-wait-expired (dropped mutation, journaled)
   }
 
@@ -48,6 +57,7 @@ export async function installIndexRefreshHooks({ projectRoot }) {
     hookNames: HOOK_NAMES,
     installed,
     unchanged,
+    ...(skipped > 0 ? { skipped } : {}),
   };
 }
 
@@ -108,6 +118,11 @@ function buildManagedBlock() {
     '( sleep $((UKIT_HOOK_DEADLINE_MS / 1000 + 1)) 2>/dev/null; kill -0 "$UKIT_REFRESH_PID" 2>/dev/null && kill -9 "$UKIT_REFRESH_PID" 2>/dev/null ) </dev/null >/dev/null 2>&1 &',
     END,
   ].join('\n');
+}
+
+// No shebang counts as shell; a shebang must name sh, bash, dash, zsh, ksh or ash.
+function isShellHook(content) {
+  return !content.startsWith('#!') || /^#![^\n]*[/ \t](?:ba|da|z|k|a)?sh(?:[ \t\r]|\n|$)/.test(content);
 }
 
 /**

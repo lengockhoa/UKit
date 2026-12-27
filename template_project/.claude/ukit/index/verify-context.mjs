@@ -254,7 +254,8 @@ function deriveSharedTargetCommandFamily(commands = []) {
 
 function parseSharedTargetCommand(command) {
   const normalized = String(command || '').trim();
-  if (!normalized) {
+  // A quoted argument may hold spaces; splitting it apart would print a broken command.
+  if (!normalized || /['"]/.test(normalized)) {
     return null;
   }
 

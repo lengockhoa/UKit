@@ -61,6 +61,8 @@ export function refusalReason(action, ruleId) {
 const asciiLower = (s) => s.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32));
 
 const ENV_SOURCE_NAMES = new Set(['.env.example', '.env.sample', '.env.template', '.env.dist', '.env.d.ts']);
+// `.env.local.example`, `.env.test.sample`: a template by its last suffix, whatever environment it describes.
+const ENV_TEMPLATE_RE = /^\.env\..*\.(?:example|sample|template|dist)$/;
 const KEY_NAMES = /^(id_rsa|id_dsa|id_ecdsa|id_ed25519|id_ecdsa_sk|id_ed25519_sk)$/;
 const KEY_EXT = /\.(pem|key|p12|pfx|jks|keystore|ppk)$/;
 const STORE_NAMES = new Set(['.netrc', '_netrc', '.pgpass', '.git-credentials']);
@@ -73,7 +75,7 @@ function classifyLexical(lc) {
   const rooted = lc.startsWith('/') || /^[a-z]:\//.test(lc);
   const slashed = rooted ? lc : `/${lc}`;
   const base = slashed.replace(/\/+$/, '').split('/').pop();
-  if (!ENV_SOURCE_NAMES.has(base) && (base === '.env' || base.startsWith('.env.'))) return 'FG-CRED-ENV';
+  if (!ENV_SOURCE_NAMES.has(base) && !ENV_TEMPLATE_RE.test(base) && (base === '.env' || base.startsWith('.env.'))) return 'FG-CRED-ENV';
   if (KEY_NAMES.test(base) || KEY_EXT.test(base)) return 'FG-CRED-KEY';
   if (STORE_NAMES.has(base) || STORE_DIRS.some((d) => slashed.includes(d) || `${slashed}/`.endsWith(d))) return 'FG-CRED-STORE';
   if (slashed.includes('/.git/') || base === '.git') return 'FG-GIT-INTERNAL';
@@ -170,6 +172,8 @@ export function protectedMatch(filePath) {
 
 // ─── Bash: literal mutation targets ──────────────────────────────────────────
 
+// rsync options whose value is the next word.
+const RSYNC_VALUE_RE = /^(?:-[A-Za-z]*[efTBM]|--(?:exclude|include|exclude-from|include-from|files-from|rsh|rsync-path|filter|chmod|chown|usermap|groupmap|log-file|log-file-format|out-format|bwlimit|max-size|min-size|max-delete|backup-dir|partial-dir|suffix|compare-dest|copy-dest|link-dest|timeout|contimeout|port|temp-dir|password-file|block-size|info|debug))$/;
 const DELETE_CMDS = new Set(['rm', 'unlink', 'shred', 'rmdir']);
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash']);
 const isFlag = (w) => /^-/.test(w);
@@ -215,14 +219,23 @@ function targetsOfText(text, depth) {
       if (inPlace) {
         const eIndex = args.findIndex((a) => a === '-e' || a === '-f');
         const files = args.filter((a, idx) => a !== '' && !isFlag(a) && !(eIndex >= 0 && idx === eIndex + 1));
-        for (const t of (cmd === 'sed' && eIndex < 0 ? files.slice(1) : files)) out.push({ action: 'in-place edit', target: t });
+        // `--expression=…` / `--file=…` carry the script themselves, so every plain word is a file.
+        const scriptInFlag = eIndex >= 0 || args.some((a) => /^--(?:expression|file)(?:=|$)/.test(a));
+        for (const t of (cmd === 'sed' && !scriptInFlag ? files.slice(1) : files)) out.push({ action: 'in-place edit', target: t });
       }
     } else if (cmd === 'cp' || cmd === 'mv' || cmd === 'install' || cmd === 'ln' || cmd === 'rsync') {
       const tIdx = args.findIndex((a) => a === '-t' || a.startsWith('--target-directory'));
+      // rsync: `--exclude NAME` and the like take a value that is neither source nor destination
+      const named = cmd === 'rsync' ? args.filter((a, idx) => a !== '' && !isFlag(a) && !RSYNC_VALUE_RE.test(args[idx - 1] ?? '')) : plain;
       let dest = null;
       if (tIdx >= 0) dest = args[tIdx].includes('=') ? args[tIdx].split('=').slice(1).join('=') : args[tIdx + 1];
-      else if (plain.length >= 2) dest = plain[plain.length - 1];
+      else if (named.length >= 2) dest = named[named.length - 1];
       if (dest) out.push({ action: cmd === 'mv' ? 'move' : 'write (copy)', target: dest });
+      // Into a folder, the file written is the folder plus the source's own name.
+      if (dest) {
+        // rsync `dir/` copies what is in the folder, not the folder
+        for (const s of named.filter((a) => a !== dest && !(cmd === 'rsync' && a.endsWith('/')))) out.push({ action: cmd === 'mv' ? 'move' : 'write (copy)', target: path.posix.join(dest, path.posix.basename(s)), into: dest });
+      }
       if (cmd === 'mv') {
         const sources = tIdx >= 0 ? plain.filter((a) => a !== dest) : plain.slice(0, -1);
         for (const s of sources) out.push({ action: 'move', target: s });
@@ -254,8 +267,10 @@ function targetsOfText(text, depth) {
 const EDIT_ACTIONS = { Write: 'write', Edit: 'edit', MultiEdit: 'edit', NotebookEdit: 'notebook edit' };
 
 function editTargets(input) {
-  const t = input?.file_path ?? input?.notebook_path ?? input?.path;
-  return typeof t === 'string' && t ? [t] : [];
+  // `paths`: every file of an omp multi-file apply_patch / ast_edit, as listed by the bridge or the host.
+  const more = Array.isArray(input?.paths) ? input.paths : [];
+  const all = [input?.file_path ?? input?.notebook_path ?? input?.path, ...more];
+  return [...new Set(all.filter((t) => typeof t === 'string' && t))];
 }
 
 const LEAVES_UNSEEN = /\b(?:env|sudo|doas|unshare|nsenter|systemd-run)\b(?:(?!(?<!\s-[ugU])\s(?:make|git|tar|cmake|ninja|go|npm|pnpm|yarn)\s)[\s\S])*\s(?:-\w*[CD]|--chdir|--cwd|--working-directory)|(?:^|\s)chroot\b|\s-execdir\b|(?:^|\s)CDPATH=/;
@@ -337,6 +352,13 @@ function stretches(command, cwd, projectRoot) {
   });
 }
 
+// `cp a secrets` writes a file named `secrets`; `cp a .` or `cp a dir` writes dir/a. Only a real folder counts.
+function isFolder(word, cwd, dirs) {
+  if (/(?:^|\/)\.{0,2}$/.test(word)) return true;
+  const abs = word === '~' || word.startsWith('~/') ? path.join(os.homedir(), word.slice(1)) : word;
+  return [cwd, ...dirs].some((d) => { try { return fs.statSync(path.resolve(d, abs)).isDirectory(); } catch { return false; } });
+}
+
 /** Evaluate a parsed payload. Returns null (allow) or { action, ruleId }. */
 export function evaluateFileGuard(payload, { projectRoot = '' } = {}) {
   const tool = String(payload?.tool_name ?? '');
@@ -345,6 +367,7 @@ export function evaluateFileGuard(payload, { projectRoot = '' } = {}) {
   const parts = tool === 'Bash' ? stretches(String(input.command ?? ''), ctx.cwd || process.cwd(), projectRoot)
     : [{ ops: editTargets(input).map((target) => ({ action: EDIT_ACTIONS[tool] || 'edit', target })), dirs: [] }];
   for (const { ops, dirs } of parts) for (const op of ops) {
+    if (op.into !== undefined && !isFolder(op.into, ctx.cwd || process.cwd(), dirs)) continue;
     const hit = classifyTarget(op.target, ctx) || (/^(?:[/\\~$]|[A-Za-z]:)/.test(op.target) ? null
       : [...dirs].map((d) => classifyTarget(d.startsWith('/') ? path.posix.join(d, op.target) : path.join(d, op.target), ctx)).find(Boolean));
     if (hit) return { action: op.action, ruleId: hit.ruleId };

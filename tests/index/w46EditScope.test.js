@@ -107,11 +107,11 @@ describe('V5-18 patch provenance and installed entry', () => {
   });
 
   // V5-18 #139 missing required flags yield the usage text instead of a partial edit
-  it('the safe-patch CLI without flags prints usage and changes nothing', () => {
+  it('the safe-patch CLI without its required flags names them, fails and changes nothing', () => {
     const d = mk({ 'a.js': 'x\n' });
     const r = run('safe-patch.mjs', ['--file', 'a.js'], d, { CLAUDE_PROJECT_DIR: d });
-    expect(r.code).toBe(0);
-    expect(r.out).toMatch(/Usage: node \.claude\/ukit\/index\/safe-patch\.mjs/);
+    expect(r.code).toBe(1);
+    expect(r.err).toMatch(/Missing .*nothing was written\. Usage: node \.claude\/ukit\/index\/safe-patch\.mjs/);
     expect(fs.readFileSync(path.join(d, 'a.js'), 'utf8')).toBe('x\n');
   });
 });

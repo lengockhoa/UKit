@@ -97,7 +97,7 @@ export function fuseVector(hits, vectorIds, docsById, { weight = VECTOR_WEIGHT, 
   return out.slice(0, Math.max(limit, 1));
 }
 
-const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const oneLine = (text, max) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, max).replace(/[\uD800-\uDBFF]$/, '');
 
 export function buildRerankBatch(query, hits) {
   const questions = hits.map((hit, i) => ({

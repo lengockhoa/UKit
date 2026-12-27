@@ -139,10 +139,44 @@ const STEPS_MARKER_RE = /\[ukit-steps\s+([A-Za-z0-9_, -]{1,160})\]/;
 const SCOPE_MARKER_RE = /\[ukit-scope\s+([^\]]{1,480})\]/;
 const SUBTASK_RE = /\[ukit-subtask\s+([A-Za-z0-9_-]+\.(?:\d+|integrate))\]/;
 const AGENT_ID_RE = /^[A-Za-z0-9_-]{4,96}$/;
-// "no CRITICAL issues" / "not approved" must not mint the verdict word they negate.
-const NEGATED_VERDICT_RE = /\b(?:no|not|without|zero|0)\s+(?:\w+\s+)?(?:APPROVED-WITH-MINOR|APPROVED|CHANGES-REQUESTED|CRITICAL)\b/gi;
+// The verdict a reviewer states. A word that is negated ("no CRITICAL issues", "NOT-APPROVED", "chưa APPROVED") or, for an
+// approval, only promised ("APPROVED once the leak is fixed", "APPROVED? no") is not the verdict; a negation reaches no
+// further than its own clause.
+const VERDICT_WORDS = 'APPROVED[-_]WITH[-_]MINOR|APPROVED|CHANGES[-_]REQUESTED|CRITICAL';
+const LABELLED_VERDICT_RE = new RegExp(`verdict\\W{0,6}(${VERDICT_WORDS})`, 'gi');
+const VERDICT_RE = new RegExp(`(?<![\\p{L}\\p{N}]_*)(${VERDICT_WORDS})(?!_*[\\p{L}\\p{N}])`, 'gu');
+const CLAUSE_END_RE = new RegExp(`[\\n.!?;:,—–→]|\\s-+>?\\s|=>|(?<!\\p{L})(?:but|so|however|hence|therefore|nhưng)(?!\\p{L})|${VERDICT_WORDS}`, 'giu');
+const GAP = '(?:\\s*[*_`"\'“”‘’(]+\\s*|\\s+|-)'; // what may stand between a negation and its word: spaces, markup, a hyphen
+const NEGATED_BEFORE_RE = new RegExp([
+  `(?<!\\p{L})(?:no|without|zero|0|non)${GAP}(?:\\w+${GAP})?$`,
+  `(?:(?<!\\p{L})(?:not|never|cannot|neither|nor)|n['’]t)${GAP}(?:\\w+${GAP}){0,3}$`,
+  `(?:(?<!\\p{L})(?:not|never|cannot)|n['’]t)(?!\\p{L}).*(?<!\\p{L})(?:be|(?:mark|call|consider|rate|deem)(?:ed)?(?:\\s+(?:it|this|that))?(?:\\s+as)?)${GAP}$`,
+  `(?<!\\p{L})(?:unable|refus\\w+|declin\\w+|yet)\\s+to${GAP}(?:\\w+${GAP}){0,4}$`,
+  `(?<!\\p{L})(?:far\\s+from|short\\s+of)${GAP}$`,
+  `(?<!\\p{L})(?:chưa|không|đừng|chẳng|chua|khong)${GAP}(?:(?:thể|được|nên|phải|là|coi|xem|đạt|mức|hề|có|the|duoc|nen|phai|la|dat|co)${GAP}){0,4}$`,
+].join('|'), 'iu');
+const NO_FAULT_BEFORE_RE = new RegExp(`(?<!\\p{L})(?:không|khong)\\s+(?:có|co|còn|con)\\s+(?:lỗi|loi|vấn\\s+đề|van\\s+de|issue)${GAP}$`, 'iu');
+const WOULD_HAVE_RE = new RegExp(`(?:(?<!\\p{L})would\\s+have|['’]d\\s+have|would['’]ve)${GAP}(?:been${GAP})?$`, 'iu');
+const NEGATED_AFTER_RE = /^(?:\s*\?\s*(?:no|not|nope|never|không|chưa|khong|chua)(?!\p{L})|\s*[:=]\s*(?:no|false|không|chưa)\s*[.!]?\s*$|\s+(?:(?:is|was|can|could)\s+not|isn['’]t|wasn['’]t|cannot|can['’]t)(?!\p{L}))/iu;
+const NOT_YET_RE = /^(?:\s*\?(?!\s*(?:yes|yep|có|rồi)(?!\p{L}))|\s*[,(]?\s*(?:but\s+)?(?:only\s+)?(?:(?:once|when|provided|assuming|pending|unless|until|as\s+soon\s+as|subject\s+to|only\s+after|khi|sau\s+khi|với\s+điều\s+kiện)|(?:if|nếu)(?!\s+(?:you|anyone|bạn|anh|muốn)(?!\p{L})))(?!\p{L}))/iu;
+export function reviewVerdictOf(input) {
+  const text = String(input ?? '').normalize('NFC');
+  const withdrawn = (word, at) => {
+    const line = text.slice(at + word.length).split(/\r?\n/, 1)[0].slice(0, 160).replace(/^[*_`"'”’)]+/, '');
+    return NEGATED_AFTER_RE.test(line) || (/^APPROVED/i.test(word) && NOT_YET_RE.test(line));
+  };
+  const negated = (word, at) => {
+    const near = text.slice(Math.max(0, at - 240), at);
+    let from = 0; for (const m of near.matchAll(CLAUSE_END_RE)) from = m.index + m[0].length;
+    const clause = near.slice(from);
+    return NEGATED_BEFORE_RE.test(clause) || (/^APPROVED/.test(word) ? WOULD_HAVE_RE : NO_FAULT_BEFORE_RE).test(clause);
+  };
+  const canonical = (word) => word.toUpperCase().replace(/_/g, '-');
+  for (const m of text.matchAll(LABELLED_VERDICT_RE)) if (!withdrawn(m[1], m.index + m[0].length - m[1].length)) return canonical(m[1]);
+  for (const m of text.matchAll(VERDICT_RE)) if (!withdrawn(m[1], m.index) && !negated(m[1], m.index)) return canonical(m[1]);
+  return null;
+}
 const NEGATED_PASS_RE = /\b(?:not|never|no|n't|un|without|didn't|did\s+not|does\s+not|doesn't|cannot|can't)\s+(?:\w+\s+)?(?:pass(?:ed|es|ing)?|verified)\b|\b(?:fail(?:ed|s|ing)?)\s+to\s+(?:pass|verify)\b/gi;
-const VERDICT_RE = /\b(APPROVED-WITH-MINOR|APPROVED|CHANGES-REQUESTED|CRITICAL)\b/;
 export const REVIEW_VERDICTS = Object.freeze(['APPROVED', 'APPROVED-WITH-MINOR', 'CHANGES-REQUESTED', 'CRITICAL']);
 const APPROVING_VERDICTS = new Set(['APPROVED', 'APPROVED-WITH-MINOR']);
 const MAX_HANDBACKS = 16;
@@ -225,8 +259,7 @@ export function buildHandbackRecord({ toolInput, toolResponse, projectRoot, succ
   let reviewVerdict = null;
   let findings = [];
   if (role === 'reviewer' && text) {
-    const labelled = /verdict\W{0,6}(APPROVED-WITH-MINOR|APPROVED|CHANGES-REQUESTED|CRITICAL)/i.exec(text);
-    reviewVerdict = labelled ? labelled[1].toUpperCase() : (VERDICT_RE.exec(text.replace(NEGATED_VERDICT_RE, ' '))?.[1] ?? null);
+    reviewVerdict = reviewVerdictOf(text);
     findings = text.split(/\r?\n/).map((line) => /^\s*[-*]\s+(.{4,})$/.exec(line)?.[1]).filter(Boolean)
       .slice(0, 5).map((line) => line.trim().slice(0, 160));
   }
@@ -429,10 +462,23 @@ export function assessWorkers(run) {
     return { agentId: h.agentId, agentType: h.agentType, state, writes, claimedPass: h.claimedPass, outOfScope, failures: worker?.failures || 0 };
   });
   const count = (state) => workers.filter((w) => w.state === state).length;
+  // A failed dispatch that a later, evidenced one redid (same subtask) stays counted as a failure and a
+  // retry, but no longer keeps the run unevidenced forever. Without a subtask id only the very same dispatch (same
+  // digest) counts as a redo, and one success redoes one failure: two workers may have been given the same brief.
+  const redoneBy = new Map(); const spent = new Set();
+  for (let i = workers.length - 1; i >= 0; i -= 1) {
+    if (workers[i].state !== 'failed') continue;
+    const { subtaskId, digest } = handbacks[i];
+    const j = workers.findIndex((w, k) => k > i && w.state === 'evidenced' && (subtaskId
+      ? handbacks[k].subtaskId === subtaskId
+      : !handbacks[k].subtaskId && Boolean(digest) && handbacks[k].digest === digest && !spent.has(k)));
+    if (j < 0) continue;
+    redoneBy.set(i, j); if (!subtaskId) spent.add(j);
+  }
   return {
     workers,
     total: workers.length,
-    evidenced: workers.length > 0 && workers.every((w) => w.state === 'evidenced'),
+    evidenced: workers.length > 0 && workers.every((w, i) => w.state === 'evidenced' || redoneBy.has(i)),
     claimOnly: count('claim-only'),
     bashUnattributed: count('bash-unattributed'),
     unobservable: count('unobservable') + count('isolated-unobserved'),

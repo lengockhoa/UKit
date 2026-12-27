@@ -177,7 +177,7 @@ const TASK_SCOPE_MAX_SHOWN = 24;
 
 // Cycle identity — the same shape stop-coordinator.mjs parseRunCursor reads.
 function normalizeScopeCycle(value) {
-  const m = String(value ?? '').trim().match(/^(?:cycle-)?(\d+)$/i);
+  const m = String(value ?? '').trim().match(/^(?:cycle-)?(\d+)(?:\s+#.*)?$/i);
   return m ? `cycle-${m[1].padStart(2, '0')}` : null;
 }
 

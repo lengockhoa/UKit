@@ -49,13 +49,13 @@ export const PLAYBOOK_ID_ALIASES = Object.freeze({
 // --- Shared signal vocabulary ------------------------------------------------
 // Compiled once; every row's discriminator reads the same normalized signals so
 // confusable pairs split on the discriminator column, never trigger text.
-const CREATE_VERB_RE = /\b(create|add|write|build|implement|scaffold|tạo|thêm)\b|(?<![\p{L}\p{N}_])(?:viết|viet)(?![\p{L}\p{N}_])/iu;
+const CREATE_VERB_RE = /\b(create|add|write|build|implement|scaffold|tạo|thêm)\b|(?<![\p{L}\p{N}_])(?:viết|viet)(?![\p{L}\p{N}_])|\b(?:them|tao)\s+(?:nut|tinh\s+nang|chuc\s+nang|man\s+hinh|trang|cot|truong)\b/iu;
 // Vietnamese words never match `\b` (JS word chars are ASCII-only — 'sửa' ends
 // in a non-word char, 'đổi' starts with one), so the diacritic alternates use
 // explicit lookarounds instead. Same word list as the original literal.
 const CHANGE_VERB_RE = /(?:\b(?:fix|update|modify|change|rename|refactor|restructure|remove|delete|move|migrate|improve|patch|rework)\b|(?<![A-Za-z0-9_])(?:sửa|sua|đổi|doi|cập\s+nhật|cap\s+nhat|thay\s+thế|thay\s+the|thay|chỉnh(?:\s+sửa|\s+sua)?|chinh(?:\s+sua)?|xóa|xoa)(?![A-Za-z0-9_]))/i;
 const INVESTIGATION_TRIGGER_RE = /\b(how does|how do|why does|why do|why is|why are|explain|what happens|investigate|understand how|validate the assumption|tại sao|như thế nào|thế nào)\b/i;
-const DEFECT_TRIGGER_RE = /\b(fix|bug|defect|broken|crash(?:es|ed)?|regression|not working|doesn['’]?t work|won['’]?t work|fails?|failing|không hoạt động|lỗi)\b/i;
+const DEFECT_TRIGGER_RE = /\b(fix|bug|defect|broken|crash(?:es|ed)?|regression|not working|doesn['’]?t work|won['’]?t work|fails?|failing|không hoạt động|lỗi|(?:sua|bi)\s+loi)\b/i;
 // A standing/conditional instruction ("fix bug trong quá trình code và test", "fix bugs during development")
 // names no defect: it is a working policy, not a defect order. Only a clause of this shape counts, and only
 // when no OTHER defect trigger remains once it is removed ("fix bug trong quá trình" + "login crashes" stays a defect).
@@ -153,6 +153,12 @@ const RELEASE_TRIGGER_RE = /\b(publish|ship it|release|bump (?:the )?version|dep
 // boundary on the work, not a ship order: it must not claim the release row nor make the route ambiguous.
 const NEGATED_RELEASE_RE = /(?:\b(?:do\s+not|don['’]?t|dont|never|without|avoid|no|not)\s+(?:[\w-]+\s+){0,2}?|(?<![\p{L}\p{N}_])(?:không|khong|đừng|dung|chưa|chua)\s+(?:[\p{L}-]+\s+){0,2}?)(?:publish\w*|release[sd]?|deploy\w*|ship\s+it|cut\s+a\s+release|bump\s+(?:the\s+)?version)\b/giu;
 const stripNegatedRelease = (text) => String(text ?? '').replace(NEGATED_RELEASE_RE, ' ');
+// "add a deploy button", "fix the release script": the word names the thing being edited, not an order to ship.
+const RELEASE_AS_NOUN_RE = /\b(a|an|the|this|that|our|add|fix|update|implement|create|build|write|edit|rename|remove)\s+((?:(?:the|a|an|this|our|new)\s+)?)(?:publish|release|deploy)\s+(?=(?:button|page|screen|notes|script|docs|documentation|guide|workflow|pipeline|form|dialog|modal|icon|menu|tab|config|log|history)\b)/giu;
+// "run the release script" is the ship order itself; there the noun keeps its release word.
+const RUNS_IT_RE = /(?<![\p{L}\p{N}_])(?:re-?run|run|(?:re)?start|re-?trigger|trigger|execute|continue|resume|launch|invoke|kick\s+off|chạy|chay|tiếp\s+tục|tiep\s+tuc)\s+$/iu;
+const stripReleaseNoun = (text) => text.replace(RELEASE_AS_NOUN_RE, (whole, lead, article, at) => (
+  RUNS_IT_RE.test(text.slice(0, at)) && /^(?:script|workflow|pipeline)\b/i.test(text.slice(at + whole.length)) ? whole : `${lead} ${article}`));
 const HANDOFF_CYCLE_TRIGGER_RE = /\b(handoff|multi[- ]?task cycle|task pipeline|execute the plan|worktree)\b/i;
 
 // --- Routing-orchestration signals (reference/clone/SQL/reuse/run-all) -------
@@ -269,7 +275,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'small-feature',
     playbookId: 'small-feature',
     lanes: ['local-fix', 'local-build'],
-    triggers: [/create|add|write|build|implement|scaffold|tạo|thêm|update/i],
+    triggers: [/create|add|write|build|implement|scaffold|tạo|thêm|update|\b(?:them|tao)\s+(?:nut|tinh\s+nang|chuc\s+nang|man\s+hinh|trang|cot|truong)\b/i],
     // confusable pair 1: no escalation trigger AND single-surface scope. The
     // `!s.escalated` clause is the BL-010 fast-path guard — any derived
     // floor-raising trigger (the six listed triggers map to risk codes +
@@ -307,7 +313,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'bug-fix',
     playbookId: 'bug-fix',
     lanes: ['find-cause'],
-    triggers: [/fix|bug|defect|broken|crash|regression|not working|doesn['’]?t work|won['’]?t work|fails?|failing|không hoạt động|lỗi/i],
+    triggers: [/fix|bug|defect|broken|crash|regression|not working|doesn['’]?t work|won['’]?t work|fails?|failing|không hoạt động|lỗi|\b(?:sua|bi)\s+loi\b/i],
     // confusable pairs 3/4: deterministic repro (no live/intermittent signal,
     // or a test-harness repro), and a change is requested — not an
     // explanation ask, not a verification ask. ARCH §Fast-Path Separation:
@@ -510,7 +516,7 @@ function stripAdverbialThem(text) {
 // impact map of a data/platform change is migration, a root-cause hunt on a
 // defect symptom is bug-fix. Questions never take a fallback.
 const IMPACT_MIGRATION_RE = /\b(?:upgrade|migrat\w*|drop|convert|switch|move)\b|nâng|chuyển|(?:đổi|doi)\s+(?:format|định dạng|schema)/iu;
-const FAULT_SYMPTOM_RE = /\b(?:error|exception|throws?|crash\w*|fail\w*|timeouts?|broken)\b|lỗi|báo lỗi/iu;
+const FAULT_SYMPTOM_RE = /\b(?:error|exception|throws?|crash\w*|fail\w*|timeouts?|broken)\b|lỗi|báo lỗi|\b(?:sua|bi)\s+loi\b/iu;
 // Symptom wording of a misbehaving feature ("returns 500", "never responds", "doesn't save",
 // "wrong total", "không lưu được", "hiển thị sai"); also vetoes the standing-policy early return.
 const SYMPTOM_RE = /\b(?:returns?\s+(?:null|undefined|nothing|empty|[45]\d\d)\b|(?:never|not|n't|fails?\s+to)\s+(?:responds?|save[sd]?|work(?:s|ing)?|load(?:s|ed|ing)?|show(?:s|n)?|updates?)|doesn't\s+\w+|does\s+not\s+\w+|wrong|incorrect|empty|null|undefined|blank\s+(?:page|screen)|white\s+(?:page|screen)|produces?\s+(?:an?\s+)?(?:empty|blank|wrong))\b|(?<![\p{L}\p{N}_])(?:sai|trắng trang|không\s+(?:lưu|hoạt động|chạy|hiển thị|load|phản hồi|hiện)|hiển thị sai)(?![\p{L}\p{N}_])/iu;
@@ -552,6 +558,12 @@ function leanCodeOrder(signalText, verbScanText, s) {
   return !s.questionAsk || verbIdx === verbScanText.search(/\S/);
 }
 
+// "add pagination to the table" is screen work on a table widget, not a schema or data move.
+function isUiTableAsk(text) {
+  return /\b(?:pagination|paging|sorting|tooltip|button|header|footer|checkbox|hover|padding|border|styling)\b/i.test(text)
+    && !/\b(?:database|db|schema|migrat\w*|sql|ddl|columns?|postgres\w*|mysql|mariadb|sqlite|mssql|oracle|mongo\w*|supabase)\b|\b(?:drop|alter|truncate)\b/i.test(text);
+}
+
 async function buildRouteSignals({
   signalText,
   rawPromptText = '',
@@ -573,7 +585,10 @@ async function buildRouteSignals({
     // ('rồi' stays out: "fix X rồi, chạy test" means "then").
     .replace(/[^\n.,;?]{0,80}(?:\b(?:không|khong|chưa|chua|được không|duoc khong|đúng không|dung khong|nhỉ)|(?<![A-Za-z0-9_])vậy)\s*[?.!,;]/g, ' ');
   const changeIdx = verbScanText.search(CHANGE_VERB_RE);
-  const createIdx = stripAdverbialThem(verbScanText).search(CREATE_VERB_RE);
+  // "fix the build": there `build` is the thing that is broken, not a create order.
+  const createIdx = stripAdverbialThem(verbScanText)
+    .replace(/\b(the|a|this|our|my|ci|broken|failing)(\s+(?:(?:ci|broken|failing)\s+)?)build\b/gi, '$1$2     ')
+    .search(CREATE_VERB_RE);
   const explainIdx = signalText.search(EXPLAIN_ASK_RE);
   const defectIdx = signalText.search(DEFECT_TRIGGER_RE);
   const checkIdx = signalText.search(CHECK_VERB_RE);
@@ -632,14 +647,14 @@ async function buildRouteSignals({
     disposable: (PROTOTYPE_TRIGGER_RE.test(signalText) || /\b(spike|disposable|throwaway)\b/i.test(signalText))
       && !WIRE_OR_SHIP_RE.test(signalText),
     wiredShipAsk: WIRE_OR_SHIP_RE.test(signalText),
-    releaseAsk: RELEASE_TRIGGER_RE.test(stripNegatedRelease(signalText)),
+    releaseAsk: RELEASE_TRIGGER_RE.test(stripReleaseNoun(stripNegatedRelease(signalText))),
     checkGatesRelease: checkFirst && /(?:trước khi|truoc khi|before)\s+(?:[\w-]+\s+){0,2}(?:release|publish|ship|deploy|phát hành)/i.test(signalText),
     forensicsSignal: FORENSICS_TRIGGER_RE.test(signalText)
       || (INTERMITTENT_RE.test(signalText) && !TEST_HARNESS_RE.test(signalText)),
     testHarness: TEST_HARNESS_RE.test(signalText),
     measurable: /\d/.test(signalText) || MEASURABLE_RE.test(signalText),
     perfImproveOrder: PERF_IMPROVE_RE.test(signalText) && !SPEED_FEATURE_RE.test(signalText) && defectIdx === -1 && !questionAsk && !explanationAsk,
-    dataMove: DATA_MOVE_RE.test(signalText),
+    dataMove: DATA_MOVE_RE.test(signalText) && !isUiTableAsk(signalText),
     leanCodeOrder: leanCodeOrder(signalText, verbScanText, { defectIdx, createIdx, explainIdx, consultLead, questionAsk, changeRequested, explanationAsk }),
     hasResumableRecord: await hasResumableRecord(projectRoot),
     // BL-026 review fix: ask to convert/author a skill — beats defect verbs in
@@ -649,7 +664,7 @@ async function buildRouteSignals({
     // Competing asks: any of these anywhere blocks a weak match; a strong match must come first.
     instructionAudit: instructionAuditLead(signalText, [defectIdx,
     [...signalText.matchAll(new RegExp(CHECK_VERB_RE.source, 'giu'))].map((m) => m.index), changeIdx, createIdx,
-      stripNegatedRelease(signalText).search(RELEASE_TRIGGER_RE), signalText.search(PERFORMANCE_TRIGGER_RE),
+      stripReleaseNoun(stripNegatedRelease(signalText)).search(RELEASE_TRIGGER_RE), signalText.search(PERFORMANCE_TRIGGER_RE),
       signalText.search(FORENSICS_TRIGGER_RE), signalText.search(REFACTOR_TRIGGER_RE),
       signalText.search(DATA_MOVE_RE), signalText.search(/\bmemory usage\b/i),
       signalText.search(/\b(?:resume|left off|pick up where)\b|làm tiếp/i)], { questionAsk }),
@@ -874,8 +889,9 @@ export async function resolvePlaybookId({
 } = {}) {
   const lane = executionMode ?? null;
   try {
-    const signalText = [repairAsFix(promptText), commandText]
-      .map((value) => String(value || '').trim().toLowerCase())
+    // NFC first: every Vietnamese pattern here is written composed, and macOS input can arrive decomposed.
+    const signalText = [repairAsFix(String(promptText || '').normalize('NFC')), commandText]
+      .map((value) => String(value || '').normalize('NFC').trim().toLowerCase())
       .filter(Boolean)
       .join('\n');
     if (signalText === '') {
@@ -901,7 +917,7 @@ export async function resolvePlaybookId({
     }
     const signals = await buildRouteSignals({
       signalText,
-      rawPromptText: String(promptText || ''),
+      rawPromptText: String(promptText || '').normalize('NFC'),
       executionMode,
       escalationTriggers: mergedTriggers,
       projectRoot,

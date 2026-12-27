@@ -280,7 +280,7 @@ async function headComment(root, file) {
         if (picked.join(' ').length > 170) break;
       }
       const joined = flat(picked.join(' '));
-      return joined.length > 190 ? `${joined.slice(0, 187)}...` : joined;
+      return joined.length > 190 ? `${joined.slice(0, 187).replace(/[\uD800-\uDBFF]$/, '')}...` : joined;
     } finally { await fh.close(); }
   } catch {
     return '';
@@ -328,7 +328,7 @@ export async function buildTopicPage({ root, dir, notes = [], existingText = '',
   const code = info.filter((x) => /\.(?:[cm]?[jt]sx?|vue|py|go|java|cs|php|rb|rs|sh)$/i.test(x.file) && !x.tests.includes(x.file));
   const ranked = [...code].sort((a, b) => b.importers.length - a.importers.length || b.exports.length - a.exports.length || cmp(a.file, b.file));
   const shown = ranked.slice(0, SHOW_FILES);
-  const bullet = (s) => `- ${flat(s).slice(0, TOPIC_LINE_MAX - 2)}`;
+  const bullet = (s) => `- ${flat(s).slice(0, TOPIC_LINE_MAX - 2).replace(/[\uD800-\uDBFF]$/, '')}`;
 
   const lines = [];
   lines.push(`# Topic: ${d}`);
@@ -382,7 +382,7 @@ export async function buildTopicPage({ root, dir, notes = [], existingText = '',
   }
   named.sort((a, b) => cmp(a.ref, b.ref));
   if (named.length === 0) lines.push('- No memory note names a path in this module.');
-  for (const n of named.slice(0, SHOW_NOTES)) lines.push(bullet(`[${n.ref}] ${n.text.length > 230 ? `${n.text.slice(0, 227)}...` : n.text}`));
+  for (const n of named.slice(0, SHOW_NOTES)) lines.push(bullet(`[${n.ref}] ${n.text.length > 230 ? `${n.text.slice(0, 227).replace(/[\uD800-\uDBFF]$/, '')}...` : n.text}`));
   lines.push('');
   lines.push('## Evidence');
   lines.push(bullet(`built from: .cache/index/edit-graph.json, .cache/index/symbols.json, ${fp.count} file(s) under \`${d}\``));
@@ -461,7 +461,9 @@ export async function scrubTopicNotes(root, ids = []) {
       const abs = path.resolve(root, rel);
       const text = await readRegular(abs);
       if (text == null || ![...refs].some((r) => text.includes(`[${r}]`))) continue;
-      const lines = text.split('\n');
+      // A CRLF checkout must not leave '\r' glued to the last id on the Evidence line.
+      const eol = text.includes('\r\n') ? '\r\n' : '\n';
+      const lines = text.split(/\r?\n/);
       const out = [];
       let section = '';
       for (const l of lines) {
@@ -480,7 +482,7 @@ export async function scrubTopicNotes(root, ids = []) {
       if (!(await topicsDirOk(root))) throw new Error(`Refusing to write: ${TOPIC_DIR} does not resolve inside the project`);
       const tmp = path.join(path.dirname(abs), `.scrub.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`);
       try {
-        await fsp.writeFile(tmp, out.join('\n'), { encoding: 'utf8', flag: 'wx' });
+        await fsp.writeFile(tmp, out.join(eol), { encoding: 'utf8', flag: 'wx' });
         await fsp.rename(tmp, abs);
       } catch (error) {
         await fsp.unlink(tmp).catch(() => {});
@@ -552,7 +554,7 @@ export async function loadTopicDocs(root, { maxPages = TOPIC_MAX_PAGES } = {}) {
       ];
       docs.push({
         id: `topic:${topicSlug(page.dir)}`, type: 'markdown', source: 'markdown', kind: 'topic',
-        text: flat(parts.join(' ')).slice(0, 1400), provenance: `${rel}:1`, line: 1, heading: `Topic: ${page.dir}`,
+        text: flat(parts.join(' ')).slice(0, 1400).replace(/[\uD800-\uDBFF]$/, ''), provenance: `${rel}:1`, line: 1, heading: `Topic: ${page.dir}`,
         created_at: 0, ...(page.stale ? { validity: page.missing ? 'missing' : 'changed' } : {}),
       });
     }

@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import { createReadStream, realpathSync } from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
 import { withFileLock } from '../../runtime/token-utils.mjs';
 import { withAsyncLock } from '../../runtime/async-lock.mjs';
@@ -149,7 +149,7 @@ const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 // Bump whenever extraction output changes, so older artifacts are never reused.
-export const INDEX_SCHEMA_VERSION = 16;
+export const INDEX_SCHEMA_VERSION = 17;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
 export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;
@@ -193,7 +193,7 @@ const QUERY_SUPPORT_BUNDLE_CACHE = new Map();
 const QUERY_RESULT_CACHE = new Map();
 const ANALOG_RESULT_CACHE = new Map();
 const RELATED_TEST_LOOKUP_CACHE = new Map();
-const RESOLUTION_SUFFIXES = ['', '.js', '.ts', '.jsx', '.tsx', '.mjs', '.cjs', '.vue', '/index.js', '/index.ts', '/index.jsx', '/index.tsx', '/index.mjs', '/index.cjs', '/index.vue'];
+const RESOLUTION_SUFFIXES = ['', '.js', '.ts', '.jsx', '.tsx', '.mjs', '.cjs', '.vue', '/index.js', '/index.ts', '/index.jsx', '/index.tsx', '/index.mjs', '/index.cjs', '/index.vue', '.d.ts', '/index.d.ts'];
 const TS_SOURCE_FOR_EMITTED = { js: ['.ts', '.tsx'], jsx: ['.tsx'], mjs: ['.mts'], cjs: ['.cts'] };
 const DEFAULT_ALIAS_RULES = [
   { pattern: '@/*', targets: ['src/*', '*'] },
@@ -1969,12 +1969,34 @@ function containsSignalWord(lower, signals) {
   return signals.some((signal) => new RegExp(`\\b${escapeSignalRegExp(signal)}(?:s|es|ed|d|ing)?\\b`).test(lower));
 }
 
+// `./a/b.js`, an absolute path or Windows backslashes name the same file as the indexed repo-relative `a/b.js`; left as
+// typed, the target matched no relations (no related tests) and could be listed twice. Outside the repo: unchanged.
+function toRepoTargetPath(rootDir, targetFile) {
+  const inside = (root, file) => {
+    const relative = path.relative(root, file);
+    return relative && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative)
+      ? relative.split(path.sep).join('/')
+      : null;
+  };
+  const root = path.resolve(rootDir);
+  const absolute = path.resolve(root, String(targetFile));
+  const direct = inside(root, absolute);
+  if (direct) return direct;
+  try {
+    // The root or the path may be spelled through a symlink (macOS /tmp -> /private/tmp).
+    return inside(realpathSync(root), path.join(realpathSync(path.dirname(absolute)), path.basename(absolute))) ?? targetFile;
+  } catch {
+    return targetFile;
+  }
+}
+
 export async function resolveContext({
   rootDir = process.cwd(),
   intent = '',
   targetFile = null,
   taskType = null,
 } = {}) {
+  if (targetFile) targetFile = toRepoTargetPath(rootDir, targetFile);
   const classifiedType = taskType ?? classifyTask(intent);
   const budget = TASK_TYPE_BUDGETS[classifiedType] ?? TASK_TYPE_BUDGETS.simple;
   const queryWasUsed = shouldQueryIndex({ intent, targetFile, taskType: classifiedType });
@@ -3051,6 +3073,42 @@ async function collectFiles(scanRoots, discovery = null) {
   return result;
 }
 
+// Same-length copy of the given ranges as spaces (newlines kept), so offsets and line numbers stay valid.
+const blankText = (text) => text.replace(/[^\n]/g, ' ');
+
+// Unicode identifiers (`tínhTổng`, `class Đơn`): extraction patterns are written with ASCII classes and widened here.
+// Plain code-unit ranges (letters and marks, not the U+2000 punctuation block): `\p{…}` with the `u` flag cost a third more time.
+const IDENT_LETTERS = 'A-Za-z_\\u00c0-\\u00d6\\u00d8-\\u00f6\\u00f8-\\u1fff\\u3040-\\ud7ff\\uf900-\\ufaff';
+const widened = new Map();
+function unicodeIdents(regex) {
+  let wide = widened.get(regex.source);
+  if (!wide) {
+    const source = regex.source
+      .replaceAll('[A-Za-z_$][A-Za-z0-9_$]*', `[${IDENT_LETTERS}$][${IDENT_LETTERS}$0-9\\u200c\\u200d]*`)
+      .replaceAll('[A-Za-z_]\\w*', `[${IDENT_LETTERS}][${IDENT_LETTERS}0-9]*`);
+    widened.set(regex.source, (wide = new RegExp(source, regex.flags)));
+  }
+  return wide;
+}
+
+// Index of the `/` closing a regex literal opened at `index`, or -1 when that slash is not one.
+// `}/` and `</` are left alone: in JSX they are text and closing tags far more often than a regex.
+function regexLiteralEnd(content, index) {
+  const next = content[index + 1];
+  if (next === '/' || next === '*' || next === '>') return -1;
+  const prefix = content.slice(Math.max(0, index - 40), index).trimEnd();
+  if (/[}<]$/.test(prefix) || !(prefix.endsWith('=>') || isRegexLiteralStart(prefix))) return -1;
+  let inClass = false;
+  const limit = Math.min(content.length, index + 1000);
+  for (let i = index + 1; i < limit && content[i] !== '\n'; i += 1) {
+    if (content[i] === '\\') i += 1;
+    else if (content[i] === '[') inClass = true;
+    else if (content[i] === ']') inClass = false;
+    else if (content[i] === '/' && !inClass) return i;
+  }
+  return -1;
+}
+
 function findScriptClose(content, startIndex) {
   const lower = content.toLowerCase();
   let state = 'normal';
@@ -3081,8 +3139,8 @@ function findScriptClose(content, startIndex) {
         escaped = true;
         continue;
       }
-      if (state === 'single' && char === "'") state = 'normal';
-      else if (state === 'double' && char === '"') state = 'normal';
+      if (state === 'single' && (char === "'" || char === '\n')) state = 'normal';
+      else if (state === 'double' && (char === '"' || char === '\n')) state = 'normal';
       else if (state === 'template') {
         if (char === '`' && templateExpressionDepth === 0) state = 'normal';
         else if (char === '{' && content[index - 1] === '$') templateExpressionDepth += 1;
@@ -3092,6 +3150,8 @@ function findScriptClose(content, startIndex) {
     }
 
     if (lower.startsWith('</script>', index)) return index;
+    const regexEnd = char === '/' ? regexLiteralEnd(content, index) : -1;
+    if (regexEnd !== -1) { index = regexEnd; continue; }
     if (char === '/' && next === '/') {
       state = 'line-comment';
       index += 1;
@@ -3237,7 +3297,7 @@ const POLY_RS_MACRO_RE = /^[ \t]*macro_rules!\s*([A-Za-z_]\w*)/;
 
 // Same-length copy with comments (and, per mode, string bodies) blanked, so offsets/lines stay valid.
 // mode 0 = comments only, 1 = + "strings", 2 = + "strings" and 'chars'.
-function maskCLike(content, mode) {
+function maskCLike(content, mode, hashComments = false) {
   const out = content.split('');
   const n = content.length;
   const blank = (from, to) => {
@@ -3246,14 +3306,26 @@ function maskCLike(content, mode) {
     }
   };
   let i = 0;
+  let html = false; // PHP only: between `?>` and the next `<?`, where `#` is CSS or text, not a comment
   while (i < n) {
     const c = content[i];
     const d = content[i + 1];
-    if (c === '/' && d === '/') {
+    if (hashComments && ((c === '?' && d === '>') || (c === '<' && d === '?'))) {
+      html = c === '?';
+      i += 2;
+    } else if ((c === '/' && d === '/') || (hashComments && !html && c === '#' && d !== '[')) {
       let end = content.indexOf('\n', i);
       if (end < 0) end = n;
       blank(i, end);
       i = end;
+    } else if (mode >= 2 && c === '"' && d === '"' && content[i + 2] === '"' && !/@\$?$/.test(content.slice(Math.max(0, i - 2), i))) {
+      // C# `@"""…` is a verbatim string that starts with an escaped quote, not a raw string.
+      let end = content.indexOf('"""', i + 3);
+      // In a Java text block (it opens with a line break) `\"""` is text.
+      if (/^[ \t]*\r?\n/.test(content.slice(i + 3, i + 80))) while (end >= 0 && content[end - 1] === '\\') end = content.indexOf('"""', end + 1);
+      end = end < 0 ? n : end;
+      blank(i + 3, end);
+      i = end + 3;
     } else if (c === '/' && d === '*') {
       let end = content.indexOf('*/', i + 2);
       end = end < 0 ? n : end + 2;
@@ -3288,10 +3360,29 @@ function maskCLike(content, mode) {
   return out.join('');
 }
 
+// The triple quote still open after `line`; quotes inside comments and ordinary strings do not count.
+function pyDocQuoteAfter(line, open) {
+  let quote = open;
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i];
+    if (quote) {
+      if (c === '\\') i += 1;
+      else if (line.startsWith(quote, i)) { i += 2; quote = null; }
+    } else if (c === '#') {
+      break;
+    } else if (c === '"' || c === "'") {
+      if (line.startsWith(c.repeat(3), i)) { quote = c.repeat(3); i += 2; continue; }
+      for (i += 1; i < line.length && line[i] !== c; i += 1) if (line[i] === '\\') i += 1;
+    }
+  }
+  return quote;
+}
+
 function extractIndentLanguageSymbols(filePath, content) {
   const isPy = /\.py$/i.test(filePath);
   const scopeRe = isPy ? /^([ \t]*)class[ \t]+([A-Za-z_]\w*)/ : /^([ \t]*)(?:module|class)[ \t]+([A-Z][\w:]*)/;
   const defRe = isPy ? /^([ \t]*)(?:async[ \t]+)?def[ \t]+([A-Za-z_]\w*)/ : /^([ \t]*)def[ \t]+(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*[?!=]?)/;
+  const [scopePattern, defPattern] = [unicodeIdents(scopeRe), unicodeIdents(defRe)];
   const rows = [];
   const stack = [];
   let docQuote = null;
@@ -3301,14 +3392,11 @@ function extractIndentLanguageSymbols(filePath, content) {
     offset += line.length + 1;
     const startedInDoc = docQuote !== null;
     if (isPy) {
-      for (const quote of ['"""', "'''"]) {
-        const count = line.split(quote).length - 1;
-        if (count % 2 === 1) docQuote = docQuote === quote ? null : (docQuote ?? quote);
-      }
+      docQuote = pyDocQuoteAfter(line, docQuote);
       if (startedInDoc) continue;
     }
-    const scope = scopeRe.exec(line);
-    const def = scope ? null : defRe.exec(line);
+    const scope = scopePattern.exec(line);
+    const def = scope ? null : defPattern.exec(line);
     const m = scope ?? def;
     if (!m) continue;
     const indent = m[1].length;
@@ -3336,13 +3424,13 @@ function extractIndentLanguageSymbols(filePath, content) {
 function extractGoSymbols(content) {
   const text = maskCLike(content, 0);
   const rows = [];
-  for (const m of text.matchAll(/^type[ \t]+([A-Za-z_]\w*)/gm)) {
+  for (const m of text.matchAll(unicodeIdents(/^type[ \t]+([A-Za-z_]\w*)/gm))) {
     rows.push({ name: m[1], type: 'type', index: m.index });
   }
-  for (const m of text.matchAll(/^func[ \t]+([A-Za-z_]\w*)[ \t]*[[(]/gm)) {
+  for (const m of text.matchAll(unicodeIdents(/^func[ \t]+([A-Za-z_]\w*)[ \t]*[[(]/gm))) {
     rows.push({ name: m[1], type: /^[A-Z]/.test(m[1]) ? 'function' : 'local-function', index: m.index });
   }
-  for (const m of text.matchAll(/^func[ \t]*\([ \t]*(?:[A-Za-z_]\w*[ \t]+)?(?:\*[ \t]*)?([A-Za-z_]\w*)(?:\[[^\]\n]*\])?[ \t]*\)[ \t]*([A-Za-z_]\w*)/gm)) {
+  for (const m of text.matchAll(unicodeIdents(/^func[ \t]*\([ \t]*(?:[A-Za-z_]\w*[ \t]+)?(?:\*[ \t]*)?([A-Za-z_]\w*)(?:\[[^\]\n]*\])?[ \t]*\)[ \t]*([A-Za-z_]\w*)/gm))) {
     rows.push({ name: m[2], type: 'method', index: m.index, parent: m[1] });
   }
   return rows;
@@ -3352,7 +3440,7 @@ function extractGoSymbols(content) {
 // (class, trait, impl, mod ...) owns the lines exactly one brace level below its declaration.
 function extractBraceLanguageSymbols(filePath, content) {
   const ext = filePath.slice(filePath.lastIndexOf('.') + 1).toLowerCase();
-  const text = maskCLike(content, ext === 'rs' ? 'rs' : 2);
+  const text = maskCLike(content, ext === 'rs' ? 'rs' : 2, ext === 'php');
   const rows = [];
   const stack = [];
   let depth = 0;
@@ -3464,12 +3552,25 @@ function extractPolyglotSymbols(filePath, rawContent) {
 // parameter list whose closing paren is followed by `=>` (optionally after a return type) is a function.
 function findParenArrowDeclarations(content) {
   const found = [];
-  for (const match of content.matchAll(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s*)?\(/g)) {
+  const header = /(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::(?:[^=;\n]|=>){0,300})?=\s*(?:async\s*)?(?:<[^()\n]*>\s*)?\(/g;
+  for (const match of content.matchAll(unicodeIdents(header))) {
     const open = match.index + match[0].length - 1;
     const limit = Math.min(content.length, open + 2000);
     let depth = 0;
     let close = -1;
     for (let i = open; i < limit; i += 1) {
+      const c = content[i];
+      if (c === '"' || c === "'" || c === '`') {
+        for (i += 1; i < limit && content[i] !== c && (c === '`' || content[i] !== '\n'); i += 1) if (content[i] === '\\') i += 1;
+        continue;
+      }
+      const regexEnd = c === '/' ? regexLiteralEnd(content, i) : -1;
+      if (regexEnd !== -1) { i = regexEnd; continue; }
+      if (c === '/' && (content[i + 1] === '/' || content[i + 1] === '*')) {
+        const end = content.indexOf(content[i + 1] === '/' ? '\n' : '*/', i + 2);
+        i = end < 0 ? limit : end + (content[i + 1] === '/' ? 0 : 1);
+        continue;
+      }
       if (content[i] === '(') depth += 1;
       else if (content[i] === ')') {
         depth -= 1;
@@ -3488,7 +3589,18 @@ function findParenArrowDeclarations(content) {
 
 const CLASS_METHOD_SKIP = new Set(['if', 'for', 'while', 'switch', 'catch', 'function', 'return', 'with', 'constructor', 'super']);
 
-export function extractSymbols(filePath, content) {
+// Only a comment that could yield a symbol is worth blanking.
+const DECLARATION_HINT = /function|class|export|const|interface|type|enum|=>|\{|window|global/;
+
+export function extractSymbols(filePath, rawContent) {
+  // A byte-order mark would hide the first declaration from every line-anchored pattern.
+  const content = rawContent.charCodeAt(0) === 0xFEFF ? rawContent.slice(1) : rawContent;
+  // Commented-out code is not a symbol. Only comments that start their line are blanked, and not a span with an odd
+  // number of backticks: its opening line sits inside a template literal that ends within the span.
+  const code = POLYGLOT_EXT.test(filePath) || filePath.endsWith('.sql')
+    ? content
+    : content.replace(/^[ \t]*\/\*[\s\S]*?(\*\/|(?![\s\S]))/gm, (m, end) => (end && DECLARATION_HINT.test(m) && m.split('`').length % 2 === 1 ? blankText(m) : m))
+      .replace(/^[ \t]*\/\/.*$/gm, (m) => (DECLARATION_HINT.test(m) ? blankText(m) : m));
   const out = [];
   const lineStarts = computeLineStarts(content);
   const addSymbol = (name, type, matchIndex = null, extra = null) => {
@@ -3502,7 +3614,7 @@ export function extractSymbols(filePath, content) {
     out.push(extra ? { name, type, filePath, line, signature, ...extra } : { name, type, filePath, line, signature });
   };
   const addMatches = (regex, type, idx = 1) => {
-    for (const match of content.matchAll(regex)) {
+    for (const match of code.matchAll(unicodeIdents(regex))) {
       const name = match[idx];
       if (!name) continue;
       addSymbol(name, type, match.index);
@@ -3517,29 +3629,33 @@ export function extractSymbols(filePath, content) {
   }
 
   if (filePath.endsWith('.sql')) {
+    const sql = blankSqlComments(content);
+    const addSql = (regex, type) => {
+      for (const match of sql.matchAll(regex)) addSymbol(match[1], type, match.index);
+    };
     // Capture the object name, skipping an optional schema qualifier (qas.fn_rpt_billing → fn_rpt_billing).
-    const sqlIdent = '(?:(?:["`]?[A-Za-z_][A-Za-z0-9_$]*["`]?)\\s*\\.\\s*)?["`]?([A-Za-z_][A-Za-z0-9_$]*)["`]?';
-    addMatches(new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'table');
-    addMatches(new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?VIEW\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'view');
-    addMatches(new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'function');
-    addMatches(new RegExp(`CREATE\\s+(?:OR\\s+REPLACE\\s+)?PROCEDURE\\s+${sqlIdent}`, 'gi'), 'procedure');
-    addMatches(new RegExp(`CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'index');
-    addMatches(new RegExp(`CREATE\\s+(?:TYPE|DOMAIN|SEQUENCE|MATERIALIZED\\s+VIEW)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'type');
-    addMatches(new RegExp(`ALTER\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'table');
+    const sqlIdent = '(?:(?:["`\\[]?[A-Za-z_][A-Za-z0-9_$]*["`\\]]?)\\s*\\.\\s*)?["`\\[]?([A-Za-z_][A-Za-z0-9_$]*)["`\\]]?';
+    addSql(new RegExp(`${SQL_CREATE}${SQL_TABLE_KIND}TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'table');
+    addSql(new RegExp(`${SQL_CREATE}VIEW\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'view');
+    addSql(new RegExp(`${SQL_CREATE}FUNCTION\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'function');
+    addSql(new RegExp(`${SQL_CREATE}PROCEDURE\\s+${sqlIdent}`, 'gi'), 'procedure');
+    addSql(new RegExp(`CREATE\\s+(?:UNIQUE\\s+)?INDEX\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'index');
+    addSql(new RegExp(`CREATE\\s+(?:TYPE|DOMAIN|SEQUENCE|MATERIALIZED\\s+VIEW)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'type');
+    addSql(new RegExp(`ALTER\\s+TABLE\\s+(?:IF\\s+EXISTS\\s+)?${sqlIdent}`, 'gi'), 'table');
 
     // Column-level symbols: CREATE TABLE bodies (with parent + schema kept so
     // same-named columns in different schemas/tables stay distinct) and view
     // output aliases (`expr AS alias`).
-    const sqlObjects = findSqlObjects(content);
+    const sqlObjects = findSqlObjects(sql);
     for (const [objectIndex, sqlObject] of sqlObjects.entries()) {
       if (sqlObject.type === 'table') {
-        for (const column of extractSqlTableColumns(content, sqlObject)) {
+        for (const column of extractSqlTableColumns(sql, sqlObject)) {
           addSymbol(column.name, 'column', column.matchIndex, { parent: sqlObject.name, schema: sqlObject.schema });
         }
       }
       if (sqlObject.type === 'view') {
-        const bodyEnd = objectIndex + 1 < sqlObjects.length ? sqlObjects[objectIndex + 1].matchIndex : content.length;
-        for (const alias of extractSqlViewAliases(content.slice(sqlObject.matchIndex, Math.min(bodyEnd, sqlObject.matchIndex + 20000)))) {
+        const bodyEnd = objectIndex + 1 < sqlObjects.length ? sqlObjects[objectIndex + 1].matchIndex : sql.length;
+        for (const alias of extractSqlViewAliases(sql.slice(sqlObject.matchIndex, Math.min(bodyEnd, sqlObject.matchIndex + 20000)))) {
           addSymbol(alias.name, 'column', sqlObject.matchIndex + alias.matchIndex, { parent: sqlObject.name, schema: sqlObject.schema });
         }
       }
@@ -3553,8 +3669,8 @@ export function extractSymbols(filePath, content) {
     if (hasExport && hasFunction) addMatches(/export\s+(?:declare\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)/g, 'function');
     if (hasExport && hasClass) addMatches(/export\s+(?:(?:abstract|declare)\s+)*class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'class');
     if (has('=>')) {
-      for (const decl of findParenArrowDeclarations(content)) addSymbol(decl.name, 'callable', decl.index);
-      addMatches(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?[A-Za-z_$][A-Za-z0-9_$]*\s*=>/g, 'callable');
+      for (const decl of findParenArrowDeclarations(code)) addSymbol(decl.name, 'callable', decl.index);
+      addMatches(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::(?:[^=;\n]|=>){0,300})?=\s*(?:async\s+)?[A-Za-z_$][A-Za-z0-9_$]*\s*=>/g, 'callable');
     }
     if (hasDefault && hasFunction) addMatches(/export\s+default\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-function');
     if (hasDefault && hasClass) addMatches(/export\s+default\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
@@ -3573,13 +3689,13 @@ export function extractSymbols(filePath, content) {
       addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?type\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^=\n]*>)?\s*=/gm, 'type');
     }
     // Class methods: indented `name(args) {` lines inside a balanced class body.
-    for (const classMatch of !hasClass ? [] : content.matchAll(/(?:^|[^\w$.])class\s+([A-Za-z_$][A-Za-z0-9_$]*)(?:\s+extends\s+[\w$.]+(?:\([^)]*\))?)?\s*\{/g)) {
+    for (const classMatch of !hasClass ? [] : code.matchAll(unicodeIdents(/(?:^|[^\w$.])class\s+([A-Za-z_$][A-Za-z0-9_$]*)(?:\s*<[^{}()]{0,300}>)?(?:\s+extends\s+[\w$.]+(?:\s*<[^{}()]{0,300}>)?(?:\([^)]*\))?)?(?:\s+implements\s+[^{}()=;]{1,300})?\s*\{/g))) {
       const bodyStart = classMatch.index + classMatch[0].length;
-      const classBody = sliceBalancedBlock(content, bodyStart);
+      const classBody = sliceBalancedBlock(code, bodyStart);
       if (!classBody) {
         continue;
       }
-      for (const methodMatch of classBody.matchAll(/^[ \t]+(?:(?:static|async|get|set)\s+)*\*?\s*(#?[A-Za-z_$][A-Za-z0-9_$]*)\s*\([^()]*\)\s*\{/gm)) {
+      for (const methodMatch of classBody.matchAll(unicodeIdents(/^[ \t]+(?:(?:public|private|protected|override|static|async|get|set)\s+)*\*?\s*(#?[A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^()\n{}]*>)?\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\)){0,2000}\)\s*(?::[^;{}\n=]*(?:=>[^;{}\n=]*)?)?\{/gm))) {
         if (CLASS_METHOD_SKIP.has(methodMatch[1])) {
           continue;
         }
@@ -3607,6 +3723,7 @@ export function extractSymbols(filePath, content) {
       }
       const methodsStart = methodsMatch.index + methodsMatch[0].length;
       for (const methodMatch of methodsBody.matchAll(/(?:^|[,{\n]\s*)([A-Za-z_$][A-Za-z0-9_$]*)\s*\((?:[^()]|\([^)]*\))*\)\s*\{/g)) {
+        if (CLASS_METHOD_SKIP.has(methodMatch[1])) continue;
         addSymbol(methodMatch[1], 'method', methodsStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]));
       }
       for (const methodMatch of methodsBody.matchAll(/(?:^|[,{]\s*)([A-Za-z_$][A-Za-z0-9_$]*)\s*:\s*(?:async\s+)?(?:function\b|\([^)]*\)\s*=>|[A-Za-z_$][A-Za-z0-9_$]*\s*=>)/g)) {
@@ -3636,16 +3753,24 @@ export function extractSymbols(filePath, content) {
   });
 }
 
+const SQL_CREATE = 'CREATE\\s+(?:OR\\s+(?:REPLACE|ALTER)\\s+)?';
+const SQL_TABLE_KIND = '(?:(?:GLOBAL|LOCAL)\\s+)?(?:(?:TEMP|TEMPORARY|UNLOGGED)\\s+)?';
+
+// Offset-preserving copy without `--` and block comments; quoted text is kept, so a `--` inside a string is not a comment.
+function blankSqlComments(content) {
+  return content.replace(/'[^'\\]*(?:\\.[^'\\]*)*'|"[^"\n]*"|(--[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S])))/g, (match, comment) => (comment ? blankText(match) : match));
+}
+
 // Locates every CREATE <object> statement with its schema qualifier (or null)
 // so same-named objects in different schemas stay distinct records. Used for
 // column extraction and SQL reference segmentation.
 function findSqlObjects(content) {
-  const sqlQualifiedIdent = '(?:(["`]?[A-Za-z_][A-Za-z0-9_$]*["`]?)\\s*\\.\\s*)?["`]?([A-Za-z_][A-Za-z0-9_$]*)["`]?';
+  const sqlQualifiedIdent = '(?:\\[?(["`]?[A-Za-z_][A-Za-z0-9_$]*["`]?)\\]?\\s*\\.\\s*)?["`\\[]?([A-Za-z_][A-Za-z0-9_$]*)["`\\]]?';
   const patterns = [
-    ['table', `CREATE\\s+(?:OR\\s+REPLACE\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlQualifiedIdent}`],
-    ['view', `CREATE\\s+(?:OR\\s+REPLACE\\s+)?VIEW\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlQualifiedIdent}`],
-    ['function', `CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlQualifiedIdent}`],
-    ['procedure', `CREATE\\s+(?:OR\\s+REPLACE\\s+)?PROCEDURE\\s+${sqlQualifiedIdent}`],
+    ['table', `${SQL_CREATE}${SQL_TABLE_KIND}TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlQualifiedIdent}`],
+    ['view', `${SQL_CREATE}VIEW\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlQualifiedIdent}`],
+    ['function', `${SQL_CREATE}FUNCTION\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlQualifiedIdent}`],
+    ['procedure', `${SQL_CREATE}PROCEDURE\\s+${sqlQualifiedIdent}`],
     ['type', `CREATE\\s+(?:TYPE|DOMAIN|SEQUENCE)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?${sqlQualifiedIdent}`],
   ];
   const objects = [];
@@ -3673,7 +3798,7 @@ const SQL_COLUMN_CONSTRAINT_KEYWORDS = new Set([
 // top-level column definition (constraint rows are skipped).
 function extractSqlTableColumns(content, sqlObject) {
   const headerPattern = new RegExp(
-    `CREATE\\s+(?:OR\\s+REPLACE\\s+)?TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(?:(?:["\`]?[A-Za-z_][A-Za-z0-9_$]*["\`]?)\\s*\\.\\s*)?["\`]?${escapeRegExp(sqlObject.name)}["\`]?`,
+    `${SQL_CREATE}${SQL_TABLE_KIND}TABLE\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?(?:(?:["\`\\[]?[A-Za-z_][A-Za-z0-9_$]*["\`\\]]?)\\s*\\.\\s*)?["\`\\[]?${escapeRegExp(sqlObject.name)}["\`\\]]?`,
     'gi',
   );
   headerPattern.lastIndex = sqlObject.matchIndex;
@@ -3712,7 +3837,10 @@ function extractSqlTableColumns(content, sqlObject) {
   const segments = [];
   for (let index = 0; index < body.length; index += 1) {
     const char = body[index];
-    if (char === '(') {
+    if (char === "'" || char === '"') {
+      // A comma or paren inside a quoted default belongs to the column, not to the list.
+      for (index += 1; index < body.length && body[index] !== char; index += 1) if (body[index] === '\\') index += 1;
+    } else if (char === '(') {
       topLevelDepth += 1;
     } else if (char === ')') {
       topLevelDepth -= 1;
@@ -3725,7 +3853,7 @@ function extractSqlTableColumns(content, sqlObject) {
 
   let offset = openParenAbsolute + 1;
   for (const segment of segments) {
-    const columnMatch = segment.match(/^\s*["`]?([A-Za-z_][A-Za-z0-9_$]*)["`]?/);
+    const columnMatch = segment.match(/^\s*["`[]?([A-Za-z_][A-Za-z0-9_$]*)["`\]]?/);
     const columnName = columnMatch?.[1];
     if (columnName && !SQL_COLUMN_CONSTRAINT_KEYWORDS.has(columnName.toLowerCase())) {
       columns.push({ name: columnName, matchIndex: offset + columnMatch[0].indexOf(columnMatch[1]) });
@@ -3868,7 +3996,7 @@ export function extractImports(filePath, content, preStripped = null) {
   for (const match of !hasExport ? [] : stripped.matchAll(/(?:^|[;\n])[^\S\n]*export\s+(?:type\s+)?\{[^}]+\}\s*from\s*['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 're-export' });
   }
-  for (const match of !hasExport ? [] : stripped.matchAll(/(?:^|[;\n])[^\S\n]*export\s+\*(?:\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*)?\s*from\s*['"]([^'"]+)['"]/g)) {
+  for (const match of !hasExport ? [] : stripped.matchAll(/(?:^|[;\n])[^\S\n]*export\s+(?:type\s+)?\*(?:\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*)?\s*from\s*['"]([^'"]+)['"]/g)) {
     out.push({ from: filePath, to: match[1], kind: 're-export-all' });
   }
   return out;
@@ -3950,8 +4078,8 @@ function sliceBalancedBlock(content, startIndex) {
         escaped = true;
         continue;
       }
-      if (state === 'single' && char === "'") state = 'normal';
-      else if (state === 'double' && char === '"') state = 'normal';
+      if (state === 'single' && (char === "'" || char === '\n')) state = 'normal';
+      else if (state === 'double' && (char === '"' || char === '\n')) state = 'normal';
       else if (state === 'template') {
         if (char === '`' && templateExpressionDepth === 0) state = 'normal';
         else if (char === '{' && content[index - 1] === '$') templateExpressionDepth += 1;
@@ -3960,6 +4088,8 @@ function sliceBalancedBlock(content, startIndex) {
       continue;
     }
 
+    const regexEnd = char === '/' ? regexLiteralEnd(content, index) : -1;
+    if (regexEnd !== -1) { index = regexEnd; continue; }
     if (char === '/' && next === '/') {
       state = 'line-comment';
       index += 1;
@@ -4019,13 +4149,12 @@ const SQL_CALL_KEYWORDS = new Set([
 // FROM/JOIN targets, EXEC targets, and `name(` function calls. This is the
 // dependency edge impact analysis uses to surface dependent views/functions.
 function extractSqlFunctionCalls(filePath, content) {
-  const objects = findSqlObjects(content);
+  // Comments are blanked in place: the statement offsets below must stay valid, and a commented-out CREATE is not one.
+  const stripped = blankSqlComments(content);
+  const objects = findSqlObjects(stripped);
   if (objects.length === 0) {
     return [];
   }
-  const stripped = content
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/--[^\n]*/g, '');
 
   const records = [];
   for (const [objectIndex, sqlObject] of objects.entries()) {
@@ -5820,6 +5949,8 @@ function resolveImportSpecifier({
   aliasContext,
 }) {
   if (typeof specifier !== 'string' || !specifier.trim()) return null;
+  // Bundler suffixes (`./icon.svg?raw`, `./w.js?worker`) name the same file.
+  specifier = specifier.replace(/\?.*$/s, '');
 
   if (specifier.startsWith('.')) {
     // A relative specifier cannot be resolved without the importing file, so a
@@ -5933,15 +6064,20 @@ async function loadAliasConfig(configPath, visited = new Set(), tracker = null) 
   const configDir = path.dirname(resolvedPath);
   const compilerOptions = parsed?.compilerOptions ?? {};
 
-  let inherited = null;
-  const extendsValue = typeof parsed?.extends === 'string' ? parsed.extends.trim() : '';
-  if (extendsValue) {
-    const inheritedPath = await resolveExtendedConfigPath(configDir, extendsValue);
-    inherited = inheritedPath ? await loadAliasConfig(inheritedPath, visited, tracker) : null;
+  // `extends` is a string or (TS 5) an array in which a later entry overrides an earlier one.
+  const inheritedRules = [];
+  const inheritedBaseUrls = [];
+  let inheritedBaseUrl = null;
+  for (const value of [parsed?.extends].flat()) {
+    if (typeof value !== 'string' || !value.trim()) continue;
+    const inheritedPath = await resolveExtendedConfigPath(configDir, value.trim());
+    // A copy of `visited` per branch: two bases may share a parent.
+    const inherited = inheritedPath ? await loadAliasConfig(inheritedPath, new Set(visited), tracker) : null;
+    inheritedRules.push(...(inherited?.pathRules ?? []));
+    inheritedBaseUrls.push(...(inherited?.baseUrlDirs ?? []));
+    inheritedBaseUrl = inherited?.baseUrl ?? inheritedBaseUrl;
   }
 
-  const inheritedRules = inherited?.pathRules ?? [];
-  const inheritedBaseUrls = inherited?.baseUrlDirs ?? [];
   const currentRules = buildPathRules({ rootDir: configDir, compilerOptions });
   const currentBaseUrls = buildBaseUrlDirs({ rootDir: configDir, compilerOptions });
 
@@ -5950,9 +6086,12 @@ async function loadAliasConfig(configPath, visited = new Set(), tracker = null) 
     pathRuleMap.set(rule.pattern, rule);
   }
 
+  // TypeScript resolves every `paths` target against the effective baseUrl, wherever in the chain the two are written.
+  const baseUrl = currentBaseUrls[0] ?? inheritedBaseUrl;
   return {
-    pathRules: [...pathRuleMap.values()],
+    pathRules: [...pathRuleMap.values()].map((rule) => (baseUrl ? { ...rule, baseDir: baseUrl } : rule)),
     baseUrlDirs: [...new Set([...currentBaseUrls, ...inheritedBaseUrls])],
+    baseUrl,
   };
 }
 
@@ -6545,10 +6684,26 @@ export function areSourceFingerprintsEqual(previousFingerprint, nextFingerprint)
 
 async function buildTestCommand(rootDir, testFile) {
   const packageManager = await detectPackageManager(rootDir);
-  if (packageManager === 'pnpm') return `pnpm test ${testFile}`;
-  if (packageManager === 'yarn') return `yarn test ${testFile}`;
-  if (packageManager === 'bun') return `bun test ${testFile}`;
-  return `npm test -- ${testFile}`;
+  // `npm init` writes a test script that only fails: it is not a test command (as in verification-plan).
+  // `bun test` is bun's own runner and never reads the script.
+  if (packageManager !== 'bun' && await hasPlaceholderTestScript(rootDir)) return null;
+  // Shell string: a path with spaces, `(group)`, `[id]` or `$id` must stay one argument (as in verification-plan).
+  const arg = testFile === '<target-test-file>' || /^[\w./-][\w./@+=,:-]*$/.test(testFile)
+    ? testFile
+    : `'${String(testFile).replace(/'/g, `'\\''`)}'`;
+  if (packageManager === 'pnpm') return `pnpm test ${arg}`;
+  if (packageManager === 'yarn') return `yarn test ${arg}`;
+  if (packageManager === 'bun') return `bun test ${arg}`;
+  return `npm test -- ${arg}`;
+}
+
+async function hasPlaceholderTestScript(rootDir) {
+  try {
+    const pkg = JSON.parse(await fs.readFile(path.join(rootDir, 'package.json'), 'utf8'));
+    return /^\s*echo\s+\\?["']Error: no test specified\\?["']\s*&&\s*exit 1\s*$/.test(String(pkg?.scripts?.test ?? ''));
+  } catch {
+    return false;
+  }
 }
 
 async function detectPackageManager(rootDir) {

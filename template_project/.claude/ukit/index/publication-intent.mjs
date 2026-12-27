@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:acc9a9f46710ef9a0468eb0a9e5f34026f3ce196b918037e00165c505b25609b';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:c440d09e44da71175ed53b97d67ac16fe811a8dde45a4d1c2f98671ba457079a';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -230,19 +230,36 @@ function classifyProhibitionItem(item, authorized, proper) {
 }
 
 const scopeMemo = new Map();
+// The ban written after its subject ("publish là cấm", "npm publish is banned"): it used to read as an order.
+const POSTFIX_BAN = /(?<!\b(?:why|whether|if|when|vi sao|tai sao|neu)\s+(?:the\s+)?)\b(?:npm\s+)?(?:publish|publishing|publication|release|phat hanh|xuat ban)(?:\s+(?:(?:len|to)\s+)?npm)?\s+(?:(?:is|are|remains?)\s+(?:(?:still|currently|now|strictly)\s+)?(?:banned|disallowed|off[- ]limits)\b|(?:(?:hien|van|con|dang|tuyet doi)\s+)*(?:bi|la|thi)\s+cam\b(?!\s+on\b))/g;
+// "cấm publish", "khoan phát hành" opening a clause; a question or "bị cấm publish" is none.
+const PLAIN_BAN = /((?:^|[.;,\n]|\b(?:nhung|va|roi)\b)[ \t]*)(?:(?:nghiem )?cam|khoan(?: hay)?)\s+(?=(?:npm\s+)?(?:publish|release|phat hanh|xuat ban)\b(?![^.;,\n]*\?))/g;
+// Words that only look like a ban: a reminder ("do not forget to publish"), an idiom ("never mind, publish it"), an
+// order not to stop and ask ("publish without asking"). They are removed before any negation is read.
+const IDLE_NEGATION = /\b(?:do not|don't|dont) forget(?: to)?(?=\s+(?:publish|release|push|commit|npm)\b)|\b(?:khong|dung) (?:duoc )?quen(?=\s+(?:publish|release|push|commit|npm|phat hanh|xuat ban)\b)|\b(?:never ?mind|no problem|no worries|khong sao(?: ca)?|khong van de(?: gi)?)(?=\s*[,.;!])|\bwithout (?:asking|confirmation|confirming)(?: me)?(?: again| first)?\b|\bno need to (?:ask|confirm)(?: me)?(?: again| first)?\b|\b(?:khong|chang) (?:can|phai) (?:hoi|xac nhan)(?: lai)?(?: (?:anh|toi|minh|em|chi))?(?: lai| nua)?\b|\b(?:do not|don't|dont) (?:need to )?(?:ask|confirm)(?: me)?(?: again| first)?(?=\s*(?:$|[,.;!\n]))/g;
+// "release without the changelog update": how to publish, not whether to.
+const PUBLISH_MANNER = /((?:^|[.;,\n]|\band\b)[ \t]*(?:(?:please|just|now|then)\s+)*(?:npm\s+)?(?:publish|release)\b[^.;,\n]{0,60}?)\s+(?:with no|without)\b(?![^.;,\n]*\b(?:publish\w*|releas\w*|npm|not|forbidden|prohibit\w*|authorization|approval|permission|consent|owner|banned|disallowed|my (?:\w+ )?(?:ok|okay|go-?ahead|sign-?off|say-?so|word|review))\b)[^.;,\n]*/g;
+// A trailing Vietnamese question particle ("publish lên npm chưa?", "release được không?") is not a ban.
+const VI_ASKS = /\s+(?:(?:duoc\s+|hay\s+)?(?:khong|chua|chu)(?=\s*\?)|duoc\s+(?:khong|chua)(?=\s*[.!]?$))|^((?:.*\s)?da\s.*)\s+chua(?=\s*[.!]?$)/;
+// "bản trước chưa phát hành" says how an earlier version stands; it forbids nothing.
+const UNRELEASED_STATUS = /^(?:cac |nhung )?(?:ban|phien ban|version|goi)(?: (?!nay\b)\S+){1,3}? (?:van |con )?chua (?:duoc )?(?:npm )?(?:publish|release|phat hanh|xuat ban)$/;
+// "đừng commit rồi publish": one ban over both git and npm, unlike "không sửa config rồi phát hành".
+const BAN_GOES_ON = /(\bkhong (?:duoc |nen )?(?:git )?(?:commit|push|merge|tag|deploy)\b(?:\s+(?!roi\b|sau do\b)[\w.-]+){0,3})\s+(?:roi|sau do)\s+(?=(?:npm )?(?:publish|release|phat hanh|xuat ban)\b)/g;
 export function publicationScope(promptText = '') {
   return memoCloned(scopeMemo, String(promptText), () => publicationScopeUncached(promptText));
 }
 function publicationScopeUncached(promptText = '') {
   const plain = String(promptText).normalize('NFC')
     .replace(/\bdùng\b/giu, 'su dung').replace(/đừng/giu, 'khong')
-    .replace(/(?=dung)(?<=(?:^[ \t]*|[\n;.]\s*)(?:(?:[-*+•]|\d+[.)])[ \t]*)?)dung(?=\s+(?:publish|release|npm|git|run|fix|repair|sua)\b)/gi, 'khong')
+    .replace(/(?=dung)(?<=(?:^[ \t]*|[\n;.]\s*|\bnhung\s+|\bkhong (?:sao(?: ca)?|van de(?: gi)?|can hoi(?: lai)?)\s*,\s*)(?:(?:[-*+•]|\d+[.)])[ \t]*)?)dung(?=\s+(?:publish|release|npm|git|run|fix|repair|sua)\b)/gi, 'khong')
+    .replace(/(\bban )dung(?= (?:npm )?(?:publish|release)\b[^.;\n]*\bduoc khong\b)/gi, '$1khong')
     .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
     .replace(/```[^]*?```|~~~[^]*?~~~/g, '').replace(/^[ \t]*>.*$/gm, '')
     .replace(/[“"][^”"\n]*[”"]|‘[^’\n]*’/g, '')
     .replace(/\b(?:not a request to|khong phai yeu cau)\b[^.;\n]*(?=[.;\n]|$)/g, 'review')
     .replace(/^([ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]*)?)(?:(?:hay|vui long|xin)\s+)+/gm, '$1')
     .replace(/\bout of scope\s*:[^.;\n]*/g, 'review')
+    .replace(IDLE_NEGATION, ' ').replace(PUBLISH_MANNER, '$1').replace(POSTFIX_BAN, 'do not publish').replace(PLAIN_BAN, '$1do not ')
     .replace(/(?:^|(?<=[.;\n]))\s*(?:to\s+[^.;\n]{0,80},\s*you can\s+|(?:the\s+)?reviewer\s+suggested\s*:)\s*[^.;\n]*(?=[.;\n]|$)/g, '');
   let section = null;
   let review = false;
@@ -306,20 +323,23 @@ function publicationScopeUncached(promptText = '') {
     if (!line.trim()) continue;
     const bullet = /^\s*(?:[-*•]|\d+[.)])\s+/.test(line);
     if (!bullet) prohibitionBlock = PUBLISH_ORDER_NEGATOR.test(line) && /:\s*$/.test(line);
-    for (const clause of line.split(/;|\.\s+|\bthen\b|\bbut\b|\binstead\b/)) {
+    for (const clause of line.replace(BAN_GOES_ON, '$1 va ').split(/;|\.\s+|\bthen\b|\bbut\b|\binstead\b|\bnhung\b|\broi\b|\bsau do\b/)) {
       // A temporary restriction pending prerequisites is not a task-wide prohibition.
       // This classification does not authorize execution or establish those prerequisites.
       let negated = bullet && prohibitionBlock;
       for (const raw of clause.split(/,|\band\b|\bor\b|\bnor\b/)) {
         const item = raw.replace(/^[\s*•-]+/, '').trim();
+        if (UNRELEASED_STATUS.test(item.replace(/[.!]+$/, ''))) continue;
         if (/\b(?:do not|don't|must not|not yet)\b[^,]*\b(?:publish|publication|release)\b[^,]*\b(?:while|until|before)\b/.test(item)
           || /\b(?:publish|publication|release)\b[^,]*\b(?:must not|not yet)\b[^,]*\b(?:until|before|while)\b/.test(item)) continue;
+        const stated = item.replace(VI_ASKS, '$1');
+        if (stated !== item && !PUBLISH_ORDER_NEGATOR.test(stated)) continue;
         if (PUBLISH_ORDER_NEGATOR.test(item)) negated = true;
         else if (/^(?:please\s+|now\s+|also\s+)*(?:run|execute|perform|chay)\s+\S/.test(item)) negated = false;
         const revoked = REVOCATION_ITEM.test(item);
-        if (!revoked && !(negated && (/\b(?:release|publish|publication)\b/.test(item) || DIRECT_DEPLOY_BAN.test(item)))) continue;
+        if (!revoked && !(negated && (/\b(?:release|publish|publication|(?<!\bchua duoc )(?<!\bda )(?<!\btrang thai )phat hanh(?<!\bchua phat hanh(?= tren\b))|xuat ban)\b/.test(item) || DIRECT_DEPLOY_BAN.test(item)))) continue;
         let verdict = revoked ? null : classifyProhibitionItem(item, authorized, proper);
-        if (!verdict && !revoked && !/\b(?:release|publish|publication)\b/.test(item)) verdict = { scope: 'deploy', conditional: false };
+        if (!verdict && !revoked && !/\b(?:release|publish|publication|(?<!\bchua duoc )(?<!\bda )(?<!\btrang thai )phat hanh(?<!\bchua phat hanh(?= tren\b))|xuat ban)\b/.test(item)) verdict = { scope: 'deploy', conditional: false };
         if (prohibitions.length < 20) prohibitions.push({ span: item.slice(0, 160), line: line.trim().slice(0, 160), ...(verdict || { scope: 'workspace', conditional: false }) });
       }
     }
@@ -338,6 +358,13 @@ function ordersPublicationText(promptText = '') {
   return ordersPublicationFromText(publicationScope(promptText).text);
 }
 
+// "release the lock", "publish the event to the queue": the object is something a program hands back or sends, not a
+// package. It only counts as that when the object ends there ("release the memory leak fix" is still a release).
+const RUNTIME_OBJECT = /^(?:(?:please|just|now|also)\s+)*(?:release|publish)\s+(?:(?:the|a|an|this|that|its|their|each|all|any|every)\s+)?(?:[\w-]+\s+){0,2}?(?:locks?|mutex(?:es)?|semaphores?|memory|handles?|connections?|reservations?|lease|buffers?|sockets?|cursor|permits?|ownership|references?|messages?|events?|topics?)(?=$|\s*[.:!?)]|\s+(?:when|after|before|once|in|on|to|back|from|if|so|as|at|by|during|now|immediately|first|correctly|properly)\b(?!(?<=\bto)\s+(?:the\s+)?(?:npm|(?:public\s+)?registry)\b))/;
+// "publish is broken", "npm publish fails with E403": a report that publishing failed, not an order to publish.
+const FAILURE_REPORT = /^(?:(?:please|just|now|also)\s+)*(?:npm\s+publish|publish|release)\s+(?:(?:len|to)\s+npm\s+)?(?:(?:is|are|was|were|keeps?)\s+(?:still\s+)?(?:broken|failing|failed|down|blocked|stuck|erroring|hanging|slow|wrong|crashing|timing|refused|rejected|off|disabled)|fails?|failed|failing|errors?\s+(?:out|with)|errored|broke|crashes|crashed|hangs|hung|times?\s+out|bi\s+(?:loi|fail\w*|hong|tu choi))(?=$|\s|[.:!?,])/;
+// …unless the same line goes on to ask for another try: "publish failed, retry it", "release failed so release it today".
+const TRY_AGAIN = /(?:[,.;]|\b(?:and|so|then|roi)\b)\s*(?:(?:please|just|now|then|so|and)\s+)*(?:(?:re-?try|re-?run)(?:\s+(?:it|that|now|please|the (?:publish|release)))*|try\s+(?:(?:it|that|to publish)\s+)?(?:again|once more)(?:\s+(?:now|please))*|(?:publish|release|ship)(?:\s+(?:it|this|now|today|again|please))*|(?:thu|chay|lam)\s+lai(?:\s+(?:di|nhe|nha|giup|minh|anh|luon))*)\s*(?=$|[,.;!]|\band\b)/;
 function ordersPublicationFromText(scopedText = '') {
   let active = collapseInspectionSentences(scopedText).replace(/```[^]*?```|~~~[^]*?~~~/g, '')
     .replace(/^[ \t]*>.*$/gm, '').replace(/[“"][^”"\n]*[”"]|‘[^’\n]*’/g, '');
@@ -354,15 +381,17 @@ function ordersPublicationFromText(scopedText = '') {
         let negated = bullet && blockNegated;
         for (const raw of hard.split(/,|\band\b|\bor\b|\bnor\b/)) {
           const item = raw.replace(/^[\s\-*\u2022]+|^\d+[.)]\s*/g, '').trim();
+          if (UNRELEASED_STATUS.test(item)) continue;
           if (PUBLISH_ORDER_NEGATOR.test(item)) negated = true;
           else if (/^(?:please\s+|now\s+|also\s+)*(?:run|execute|perform|chay)\s+\S/.test(item)) negated = false;
           const commandItem = item.replace(/^(?:please|just|now|also|then)\s+/, '');
           const publication = /\bnpm\s+publish\b/.test(commandItem) && /^(?:npm\s+publish|run|do|execute|perform|thuc hien|go|ship|publish|release|push|tag|commit|verify|make|cut|chay)\b/.test(commandItem);
-          const releaseOrder = !PAST_RELEASE_ITEM.test(item) && /^(?:please\s+|just\s+|now\s+|also\s+)*(?:release|ship|publish)\s+(?!instructions?\b|obligations?\b|policies\b|boundary\b|safety\b|history\b|line\b|receipts?\b|lich\s+su\b|progress\b|candidate\s+review\b|readiness\b|verifier\b|verification\b|evidence\b|policy\b|intent\b|notes\b|terminology\b)\S/.test(item);
+          const releaseOrder = !PAST_RELEASE_ITEM.test(item) && !RUNTIME_OBJECT.test(item) && /^(?:please\s+|just\s+|now\s+|also\s+)*(?:release|ship|publish)\s+(?!nothing\b|none\b|neither\b|instructions?\b|obligations?\b|policies\b|boundary\b|safety\b|history\b|line\b|receipts?\b|lich\s+su\b|progress\b|candidate\s+review\b|readiness\b|verifier\b|verification\b|evidence\b|policy\b|intent\b|notes\b|terminology\b)\S/.test(item);
           const politeItem = item.replace(/^(?:(?:please|just|now|also|then|vui long|hay)\s+)+/, '');
           const viPublish = /^(?:(?:su dung(?: lenh)?|phat hanh bang)\s+`?npm\s+publish\b|(?:dua|phat hanh|xuat ban|deploy|day)\b(?:[^.;\n]|\.(?=\d)){0,60}\b(?:len|to|vao)\s+npm\b)/.test(politeItem)
-            || /^(?:(?:sua|kiem thu|hoan tat)\b[^.;\n]*\b(?:va|roi)\s+|(?:va|roi)\s+)(?:phat hanh|xuat ban)\s+npm\b/.test(politeItem);
-          if (!negated && (releaseOrder || viPublish || (publication && (
+            || /^(?:(?:sua|fix|kiem thu|hoan tat)\b[^.;\n]*\b(?:va|roi|xong|sau do)\s+|(?:va|roi)\s+)(?:(?:phat hanh|xuat ban)(?:\s+(?:len|to|vao))?|(?:day|dua)\s+(?:len|vao))\s+npm\b/.test(politeItem)
+            || /^(?:phat hanh|xuat ban)\s+npm(?:\s+(?:nhe|nha|di|luon|ngay))*\s*[.!]?$/.test(politeItem);
+          if (!negated && !(FAILURE_REPORT.test(politeItem) && !TRY_AGAIN.test(line.slice(line.indexOf(raw)))) && (releaseOrder || viPublish || (publication && (
             (/^npm\s+publish\b/.test(politeItem) && (/^(?:[\s*•-]|\d+[.)])*(?:(?:please|just|now|also)\s+)*(?:npm\s+publish|run|execute|perform|commit|push|tag)\b/.test(hard.trim()) || /\bcontinue the release workflow:/.test(hard))) || PUBLISH_ORDER_IMPERATIVE.test(item)
             || /\b(?:chay|run)\s+`?npm\s+publish\b/.test(item)
             || /continue the release workflow:/.test(item))))) ordered = true;
@@ -555,7 +584,7 @@ const ADDITIVE_ORDER_LEAD = /^(?:[-*+\u2022>\d.)\s]*)(?:(?:please|hay|vui long|n
 function ordersChangeAcrossClauses(clauses) {
   return clauses.some((clause) => CLAUSE_ORDER_LEAD.test(clause));
 }
-const GIT_ORDER_LEAD = /^(?:[-*+•>\d.)\s]*)(?:(?:please|hay|vui long|chi|now|also|first|then)\s+)*(commit|push(?!\s+back\b))\b/;
+const GIT_ORDER_LEAD = /^(?:[-*+•>\d.)\s]*)(?:(?:please|hay|vui long|chi|now|also|first|then|roi|sau do)\s+)*(commit|push(?!\s+back\b))\b/;
 const PRIVATE_ORDER = /\b(?:make|set|keep|switch|change|lam|giu|chuyen|dat)\b[^.;\n]{0,40}\b(?:private|rieng tu|che do private)\b|\bvisibility\s+(?:to\s+|sang\s+)?private\b|\b(?:create|tao|push|publish|day)\b[^.;\n]{0,40}\b(?:private\s+(?:github\s+|git\s+)?(?:repo|repos|repository|remote)|(?:repo|repos|repository|remote)\s+(?:github\s+)?private)\b|\b(?:to|vao|len|tren)\s+(?:the\s+)?private\s+(?:repo|repository|remote)\b/;
 // "Answer only and change nothing: which file ...?" is a question by the owner's own words. The phrase must stand on
 // its own ("answer only after you fix it" does not), and any order left in the rest of the prompt wins.
@@ -868,7 +897,7 @@ const collapseInspectionSentences = (text) => text.replace(INSPECTION_SENTENCE, 
 
 function actionableClauses(promptText) {
   const text = neutralizeBannedLists(neutralizeNonOrders(collapseInspectionSentences(String(promptText).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase())));
-  const clauses = text.split(/(?:(?<!\s)\s+)?(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b|\broi\b(?=\s+(?:redeploy|deploy|restart|khoi dong lai|trien khai)\b))\s*/);
+  const clauses = text.split(/(?:(?<!\s)\s+)?(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b|\broi\b(?=\s+(?:redeploy|deploy|restart|khoi dong lai|trien khai)\b)|(?<=\b(?:commit|push|fix|sua|implement)\b[^.;,\n]{0,60}?)\b(?:roi|sau do|xong)\b(?=\s+(?:commit|push)\b))\s*/);
   const actionable = clauses.map((clause) => clause.split(/\bwithout\b/)[0]).filter((clause) => !/\b(?:do not|don't|never|khong)\b|^[\s*+•>\d.)-]*(?:(?:vui long|xin|hay|please)\s+)*dung\b/.test(clause)
     && !/^[\s*+•>\d.)-]*(?:(?:please|just|hay|vui long|now|also)\s+)*(?:audit|inspect|review|analyze|analyse|explain|read|kiem tra|phan tich)\b/.test(clause)
     // A fragment led by a subordinator continues the previous clause's predicate ("…, including source

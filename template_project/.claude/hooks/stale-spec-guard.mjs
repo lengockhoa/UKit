@@ -19,7 +19,10 @@ export function isWorktreeScoped(payloadText) {
   try {
     const payload = JSON.parse(payloadText || '{}');
     const ti = payload && typeof payload === 'object' && payload.tool_input && typeof payload.tool_input === 'object' ? payload.tool_input : {};
-    return [ti.file_path, ti.path, ti.command].some((v) => typeof v === 'string' && WORKTREE_COMPONENT.test(v));
+    const inWorktree = (v) => typeof v === 'string' && WORKTREE_COMPONENT.test(v);
+    // A multi-file edit is skipped only when every file it lists is in a worktree.
+    if (Array.isArray(ti.paths) && ti.paths.length) return ti.paths.every(inWorktree);
+    return [ti.file_path, ti.path, ti.command].some(inWorktree);
   } catch {
     return false; // fail open to the real check, as the .sh does
   }

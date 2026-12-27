@@ -30,7 +30,14 @@ export function printRescueHelp() {
 export async function runRescue({ projectRoot = process.cwd(), argv = [], log = console.log } = {}) {
   const sub = (argv[0] ?? 'status').toLowerCase();
   const rescueDir = path.join(projectRoot, '.ukit', 'storage', 'rescue');
-  if (['help', '--help', '-h'].includes(sub)) { printRescueHelp(); return; }
+  if ([sub, ...argv.slice(1)].some((arg) => ['help', '--help', '-h'].includes(arg))) { printRescueHelp(); return; }
+  // No subcommand takes options: running one anyway would turn `reset-breaker --dry-run` into a real reset.
+  if (argv.length > 1) {
+    log(`[UKit] Unknown argument(s): ${argv.slice(1).join(' ')}`);
+    printRescueHelp();
+    process.exitCode = 1;
+    return;
+  }
 
   const rs = await load(projectRoot, 'recovery-state.mjs');
   const latest = await readJson(path.join(rescueDir, 'latest.json'));

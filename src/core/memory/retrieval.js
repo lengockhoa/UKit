@@ -31,6 +31,7 @@ const STOPWORDS = new Set([
 
 function normalize(text) {
   return String(text ?? '')
+    .normalize('NFC')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s./:_-]/gu, ' ')
     .replace(/\s+/g, ' ')
@@ -552,7 +553,7 @@ function buildRecordSnippet(record) {
   const task = record.scope === 'task'
     ? ` (task${typeof record.meta?.taskId === 'string' ? ` ${record.meta.taskId}` : ''})`
     : '';
-  return `${record.type}=${text.length > 160 ? `${text.slice(0, 157)}...` : text}${task}${tier}`;
+  return `${record.type}=${text.length > 160 ? `${text.slice(0, 157).replace(/[\uD800-\uDBFF]$/, '')}...` : text}${task}${tier}`;
 }
 
 function normalizePressurePhase(phase) {

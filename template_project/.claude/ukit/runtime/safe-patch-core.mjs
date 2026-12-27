@@ -278,7 +278,7 @@ export function readWorktreeBinding(projectRoot, cwd, sessionKey) {
     // Intents are never deleted (recovery debt), so only the live run's cycle counts: a finished or
     // blocked run, or an intent left from an older cycle, must not keep binding later work.
     const phase = /^Phase:[ \t]*(\S+)/m.exec(cursor)?.[1];
-    const cycles = [...cursor.matchAll(/^Cycle:[ \t]*(\d+)[ \t]*$/gm)];
+    const cycles = [...cursor.matchAll(/^Cycle:[ \t]*(\d+)(?:[ \t]+#.*)?[ \t]*$/gm)];
     if (!phase || /^(done|blocked)$/i.test(phase) || cycles.length !== 1) return { worktree: null, source: 'allocation', reason: 'run-not-live' };
     const files = intents.filter((f) => f.startsWith(`${cycles[0][1]}-`));
     if (files.length !== 1) return { worktree: null, source: 'allocation', reason: files.length ? 'allocation-ambiguous' : 'no-allocation-for-cycle' };

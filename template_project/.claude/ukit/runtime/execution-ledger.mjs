@@ -1084,6 +1084,91 @@ function verificationShellUnits(command) {
   return units.filter((unit) => unit.text || unit.separator !== ';');
 }
 
+// `ukit mission verify ... --run` executes the command itself and reads its exit status, so any command is a check there as
+// long as that status is its own: `{ stage, by }` names the part whose failure is lost and what loses it, else null.
+const CHECK_STAGE = /^(?:(?:[ef]?grep|rg|test|diff|cmp)(?:\s|$)|\[\[?\s|jq\s+(?:\S+\s+)*?(?:-\w*e\w*|--exit-status)(?:\s|$))/;
+const INERT_STAGE = /^(?:echo|printf|cat|yes|true|:)(?:\s|$)/;
+const OUTPUT_FILTER = /^(?:cat|tee|tail|head|sed|awk|sort|uniq|wc|tr|cut|column|less|more|jq|xargs|echo|printf|true|:)(?:\s|$)/;
+const SETUP_STAGE = /^(?:(?:cd|export|set|unset|pushd|popd|echo|printf|shopt|umask|source|\.)(?:\s|$)|(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s*)+$)/;
+export function maskedRunStage(command, depth = 0) {
+  // The stricter reading knows `exit ${PIPESTATUS[n]}` and finished loops, but not what a shell wrapper runs.
+  const wrapped = /(?:^|[\s/])(?:bash|sh|zsh|dash|ksh)\s+-/.test(command);
+  if (!wrapped && maskedVerificationStage(command, 0, { attested: true }) === null) return null;
+  const inner = []; // substitutions are read apart: their separators are not the command's
+  const text = withoutSubstitutions(withoutInertHeredocBodies(String(command ?? '')).trim(), inner)
+    .replace(/(^|[\s;&|(!])\[\[\s[^\]\n]*\]\]/g, '$1[[ x ]]');
+  const said = (s) => s.replace(/\$UKIT_SUB_(\d+)_/g, (_, n) => inner[Number(n)]).slice(0, 120);
+  const lost = (stage, by) => ({ stage: said(stage), by: said(by) });
+  const ranInside = inner.find((s) => isVerificationCommand(s.replace(/^\$\(|^`|[)`]$/g, '')));
+  if (ranInside) return lost(ranInside, 'the substitution around it');
+  const units = verificationShellUnits(text);
+  if (!units) return lost(text, 'an unclosed quote');
+  const bare = (u) => (u?.text || '').replace(/^(?:[({]\s*)+/, '').replace(/(?:\s+\}|\))+$/, '').trim();
+  const closes = (u) => /^[)}\s]*$/.test(u?.text || '');
+  const subshell = units.some((u) => /^\(/.test(u.text));
+  let errexit = false; let pipefail = false;
+  for (let i = 0; i < units.length; i += 1) {
+    const first = i;
+    while (/^\|&?$/.test(units[i].separator) && i + 1 < units.length) i += 1;
+    const stages = units.slice(first, i + 1).map(bare); const last = stages.at(-1); const { separator } = units[i];
+    const inverted = /^!\s/.test(stages[0]); if (inverted) stages[0] = stages[0].replace(/^!\s+/, '');
+    const whole = stages.length > 1 ? stages.join(' | ') : stages[0]; const deciding = stages.at(-1);
+    if (/^set\s/.test(last)) {
+      if (/\s-[a-z]*e/.test(last) || /-o\s+errexit/.test(last)) errexit = true; else if (/\s\+[a-z]*e/.test(last)) errexit = false;
+      if (/\s-[a-z]*o\s+pipefail/.test(last)) pipefail = true; else if (/\s\+[a-z]*o\s+pipefail/.test(last)) pipefail = false;
+    }
+    if (inverted && !CHECK_STAGE.test(deciding)) return lost(whole, '!');
+    if (stages.length > 1 && !pipefail) {
+      const runner = stages.slice(0, -1).find((s) => isVerificationCommand(s));
+      const decides = CHECK_STAGE.test(deciding) || (stages.slice(0, -1).every((s) => INERT_STAGE.test(s)) && !OUTPUT_FILTER.test(deciding));
+      if (runner || !decides) return lost(runner ?? stages.slice(0, -1).join(' | '), `| ${deciding}`);
+    }
+    const wrapper = /^(?:\w+=\S*\s+)*(?:bash|sh|zsh|dash|ksh)\s+((?:-[a-z]*o\s+\w+\s+|-[a-z]+\s+)*-[a-z]*c)\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)")/.exec(deciding);
+    if (wrapper && depth < 3) {
+      const flags = wrapper[1].replace(/pipefail/g, '');
+      const hidden = maskedRunStage(`${/-[a-z]*e/.test(flags) ? 'set -e; ' : ''}${/pipefail/.test(wrapper[1]) ? 'set -o pipefail; ' : ''}${said(wrapper[2] ?? wrapper[3].replace(/\\(["\\$`])/g, '$1'))}`, depth + 1);
+      if (hidden) return hidden;
+    }
+    if (separator === '&') return lost(whole, '&');
+    if (separator === '||') {
+      let k = i + 1;
+      while (/^(?:echo|printf)(?:\s|$)/.test(bare(units[k])) && /^(?:;|&&)$/.test(units[k].separator)) k += 1;
+      const other = bare(units[k]);
+      if (/^(?:exit\s+0*[1-9]\d*|false)$/.test(other)) { if (/^exit/.test(other) && !subshell) i = k; continue; }
+      if (CHECK_STAGE.test(deciding) && CHECK_STAGE.test(bare(units[i + 1]))) continue; // one of two checks is enough
+      return lost(whole, `|| ${bare(units[i + 1])}`);
+    }
+    const next = units.slice(i + 1).find((u) => !closes(u));
+    if (separator === ';' && next && !SETUP_STAGE.test(last) && !/^exit(?:\s+"?\$\?"?)?$/.test(bare(next))
+      && !(errexit && !inverted && units[first - 1]?.separator !== '&&')) return lost(whole, `; ${bare(next)}`);
+  }
+  return null;
+}
+function withoutSubstitutions(text, found) {
+  let out = ''; let quote = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '\\' && quote !== "'") { out += text.slice(i, i + 2); i += 1; continue; }
+    if (quote === "'") { if (c === "'") quote = null; out += c; continue; }
+    if (c === '"') quote = quote ? null : '"'; else if (c === "'" && !quote) quote = "'";
+    let end = -1;
+    if (c === '`') end = text.indexOf('`', i + 1);
+    else if (c === '$' && text[i + 1] === '(') {
+      let q = null;
+      for (let k = i + 1, open = 0; k < text.length && end < 0; k += 1) {
+        if (text[k] === '\\' && q !== "'") { k += 1; continue; }
+        if (q) { if (text[k] === q) q = null; continue; }
+        if (/['"]/.test(text[k])) q = text[k];
+        else if (text[k] === '(') open += 1;
+        else if (text[k] === ')' && (open -= 1) === 0) end = k;
+      }
+    }
+    if (end < 0) { out += c; continue; }
+    out += `$UKIT_SUB_${found.push(text.slice(i, end + 1)) - 1}_`; i = end;
+  }
+  return out;
+}
+
 function maskedVerificationStage(command, depth = 0, options = {}) {
   const text = withoutInertHeredocBodies(command).trim();
   if (executableSubstitutions(text).length) return text;

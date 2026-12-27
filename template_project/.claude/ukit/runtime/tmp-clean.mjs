@@ -386,7 +386,9 @@ async function main(argv) {
   }
   if (argv[0] === 'clean') {
     setTimeout(() => process.exit(1), 10 * MIN).unref(); // never linger; the next pass finishes the rest
-    const res = await clean({ idleMinutes: opt('--idle') === null ? cfg.idleMinutes : Math.max(0, Number(opt('--idle')) || 0), anyIdleHours: opt('--any') === null ? cfg.anyIdleHours : Math.max(0, Number(opt('--any')) || 0), end: opt('--end'), skip: opt('--skip'), sweep: !argv.includes('--only-end'), projectRoot: real(projectRoot) });
+    // 0 means "everything now", so a missing or unreadable value must not turn into it
+    const num = (n) => (opt(n)?.trim() && Number.isFinite(Number(opt(n))) ? Math.max(0, Number(opt(n))) : null);
+    const res = await clean({ idleMinutes: num('--idle') ?? cfg.idleMinutes, anyIdleHours: opt('--any') === null ? cfg.anyIdleHours : Math.max(0, Number(opt('--any')) || 0), end: opt('--end'), skip: opt('--skip'), sweep: !argv.includes('--only-end'), projectRoot: real(projectRoot) });
     if (fs.existsSync(path.dirname(stateFile(projectRoot)))) fs.writeFileSync(stateFile(projectRoot), `${JSON.stringify({ at: res.at, removed: res.removed.length, inUse: res.inUse.slice(0, 50), failed: res.failed.slice(0, 50) })}\n`);
     console.log(`tmp-clean: removed ${res.removed.length}, in use ${res.inUse.length}, kept ${res.kept.length}, failed ${res.failed.length}`);
     for (const p of res.kept) console.log(`  kept ${p}: holds a mounted volume, a linked git worktree or a recent clone`);

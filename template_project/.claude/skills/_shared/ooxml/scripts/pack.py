@@ -16,6 +16,9 @@ import zipfile
 from pathlib import Path
 
 
+TEXT_ELEMENTS = {"t", "delText", "instrText", "delInstrText"}
+
+
 def main():
     parser = argparse.ArgumentParser(description="Pack a directory into an Office file")
     parser.add_argument("input_directory", help="Unpacked Office document directory")
@@ -71,18 +74,22 @@ def pack_document(input_dir, output_file, validate=False):
             for xml_file in temp_content_dir.rglob(pattern):
                 condense_xml(xml_file)
 
-        # Create final Office file as zip archive
-        output_file.parent.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(output_file, "w", zipfile.ZIP_DEFLATED) as zf:
+        # Create final Office file as zip archive. Build and validate it in the
+        # temporary directory so a failed run leaves an existing file untouched.
+        packed_file = Path(temp_dir) / output_file.name
+        with zipfile.ZipFile(packed_file, "w", zipfile.ZIP_DEFLATED) as zf:
             for f in temp_content_dir.rglob("*"):
                 if f.is_file():
                     zf.write(f, f.relative_to(temp_content_dir))
 
         # Validate if requested
-        if validate:
-            if not validate_document(output_file):
-                output_file.unlink()  # Delete the corrupt file
-                return False
+        if validate and not validate_document(packed_file):
+            return False
+
+        output_file.parent.mkdir(parents=True, exist_ok=True)
+        # Copy the bytes in, so an existing file keeps its permissions and a
+        # link still points at its target.
+        shutil.copyfile(packed_file, output_file)
 
     return True
 
@@ -137,8 +144,11 @@ def condense_xml(xml_file):
 
     # Process each element to remove whitespace and comments
     for element in dom.getElementsByTagName("*"):
-        # Skip w:t elements and their processing
-        if element.tagName.endswith(":t"):
+        # Keep the content of text elements as is: whitespace there is data
+        # (w:t, w:delText, w:instrText, and the unprefixed <t> of xlsx)
+        if element.tagName.split(":")[-1] in TEXT_ELEMENTS or (
+            element.getAttribute("xml:space") == "preserve"
+        ):
             continue
 
         # Remove whitespace-only text nodes and comment nodes

@@ -554,6 +554,11 @@ function patchTargets(input) {
       m = line.match(/^(?:---|\+\+\+)\s+(?:[ab]\/)?([^\t]+?)\s*(?:\t.*)?$/);
       if (m && m[1] !== '/dev/null') found.push(m[1]);
     }
+    // omp hashline: `[PATH#TAG]` section headers and `MV DEST` ops; body rows start with `+`.
+    if (!found.length) {
+      const sections = lines.map((l) => /^\[(.+?)(?:#[0-9A-Fa-f]{4})?\]\s*$/.exec(l)?.[1]).filter(Boolean);
+      if (sections.length) found.push(...sections, ...lines.map((l) => /^MV[ \t]+(.+?)\s*$/.exec(l)?.[1]).filter(Boolean));
+    }
     const looksLikePatch = /^\s*\*\*\* Begin Patch/.test(body)
       || lines.some((l) => /^diff --git /.test(l))
       || (lines.some((l) => /^--- \S/.test(l)) && lines.some((l) => /^\+\+\+ \S/.test(l)));

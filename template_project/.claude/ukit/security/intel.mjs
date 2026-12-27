@@ -323,7 +323,7 @@ async function httpJson(url, init, o) {
         cur = nx.toString();
       }
       if (res.status === 429 || res.status >= 500) {
-        err = `http-${res.status}`; const ra = Number(res.headers?.get?.('retry-after')); if (res.status === 429 && Number.isFinite(ra)) wait = Math.min(ra * 1000, RETRY_AFTER_CAP_MS);
+        err = `http-${res.status}`; const h = res.headers?.get?.('retry-after'); const ra = h ? Number(h) : NaN; if (res.status === 429 && Number.isFinite(ra)) wait = Math.min(ra * 1000, RETRY_AFTER_CAP_MS);
         try { await res.text?.(); } catch { /* */ }
       } else if (!res.ok) { return { error: `http-${res.status}` };
       } else {
@@ -389,6 +389,20 @@ function nvdCpe(d, prods) {
 }
 
 /** Refresh intelligence for an inventory -> snapshot. */
+// querybatch pages per query (next_page_token): follow every token, or report the lookup as incomplete
+async function osvQueryBatch(ep, purls, ctx) {
+  const results = purls.map(() => ({ vulns: [] }));
+  let pending = purls.map((p, k) => [k, { package: { purl: p } }]);
+  for (let page = 0; pending.length; page++) {
+    if (page >= 50) return { results: null, error: 'pagination-limit' };
+    const r = await httpJson(`${ep.osv}/v1/querybatch`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ queries: pending.map(([, q]) => q) }) }, ctx);
+    if (r.error) return { results: null, error: r.error };
+    if (!Array.isArray(r.data?.results) || r.data.results.length !== pending.length) return { results: null, error: 'empty-response' };
+    pending = pending.flatMap(([k, q], i) => { const x = r.data.results[i]; results[k].vulns.push(...arr(x?.vulns)); return x?.next_page_token ? [[k, { ...q, page_token: x.next_page_token }]] : []; });
+  }
+  return { results };
+}
+
 export async function refreshIntel(inventory, opts = {}) {
   const ctx = {
     cacheDir: opts.cacheDir ?? defaultCache(), maxAgeMs: (opts.maxAgeHours ?? 24) * 3600e3, force: !!opts.force, network: opts.network === 'off' ? 'off' : 'auto',
@@ -410,7 +424,7 @@ export async function refreshIntel(inventory, opts = {}) {
       const chunk = need.slice(i, i + 500); const key = `batch:${chunk[0]}`;
       let results = null; let err = null;
       if (ctx.network === 'off') err = 'network-off';
-      else { const r = await httpJson(`${ep.osv}/v1/querybatch`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ queries: chunk.map((p) => ({ package: { purl: p } })) }) }, ctx); if (r.error) err = r.error; else if (!Array.isArray(r.data?.results) || r.data.results.length !== chunk.length) err = 'empty-response'; else results = r.data.results; }
+      else ({ results, error: err = null } = await osvQueryBatch(ep, chunk, ctx));
       if (!results) { track(ctx, 'osv', { error: err }); for (const p of chunk) { const e = readCache(ctx.cacheDir, 'osv-query', p); if (e) { idsByPurl.set(p, e.data); track(ctx, 'osv', { stale: true, retrievedAt: e.retrievedAt }); } } continue; }
       const at = isoNow(ctx);
       chunk.forEach((p, k) => { const ids = arr(results[k]?.vulns).map((v) => ({ id: str(v?.id), modified: str(v?.modified) })).filter((v) => v.id); idsByPurl.set(p, ids); writeCache(ctx.cacheDir, 'osv-query', p, { source: 'osv-query', retrievedAt: at, data: ids }); });

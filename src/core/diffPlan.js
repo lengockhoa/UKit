@@ -62,6 +62,9 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
   if (installedHash === templateHash) {
     return { ...entry, exists: true, action: 'unchanged', existingContent: installed, managedHash: templateHash, managedSections };
   }
+  if (differsOnlyByCrlf(entry.targetPath, installed, template)) {
+    return { ...entry, exists: true, action: 'unchanged', existingContent: installed, managedHash: installedHash, managedSections };
+  }
   if (recordedHashes?.get(entry.targetPath) === installedHash) {
     return { ...entry, exists: true, action: 'update', existingContent: installed, managedHash: templateHash, managedSections };
   }
@@ -85,6 +88,13 @@ async function resolveManagedTemplateAction(entry, recordedHashes, recordedSecti
     renderedContent: mergedBuf,
     managedHash: sha256(mergedBuf) === templateHash ? templateHash : null,
   };
+}
+
+// A CRLF checkout (git autocrlf) of an unedited file is not drift. Shell scripts are excluded: bash rejects CRLF.
+function differsOnlyByCrlf(targetPath, installed, shipped) {
+  if (/\.sh$/i.test(targetPath) || installed.includes('\0')) return false;
+  const lf = (value) => Buffer.from(value).toString('latin1').replace(/\r\n/g, '\n');
+  return lf(installed) === lf(shipped);
 }
 
 async function readFileOrStatus(filePath, encoding = 'utf8') {
@@ -442,6 +452,9 @@ function resolveFileAction(entry, existingContent, ompOwnership = null, settings
         ompOwnership: { originalText: null, installedText: entry.renderedContent },
       };
     }
+  } else if (entry.mergeStrategy === 'overwrite_with_backup' && entry.id !== 'runtime-config' && !isOmpConfigTarget(entry.targetPath)
+    && differsOnlyByCrlf(entry.targetPath, existingContent, entry.renderedContent)) {
+    action = 'unchanged';
   } else if (entry.mergeStrategy === 'append' && !binaryEntry) {
     action = existingContent.endsWith(entry.renderedContent) ? 'unchanged' : 'update';
   } else if (entry.mergeStrategy === 'prepend' && !binaryEntry) {
@@ -470,6 +483,8 @@ function resolveFileAction(entry, existingContent, ompOwnership = null, settings
       // with the template — leave it untouched and let install report it.
       return { ...entry, renderedContent: existingContent, migrationReport: merged.report, exists, action: 'unchanged', existingContent };
     }
+    // The merge writes LF: an EOL-only difference keeps the file as it is on disk.
+    if (differsOnlyByCrlf(entry.targetPath, existingContent, merged.text)) merged.text = existingContent;
     action = merged.text === existingContent ? 'unchanged' : 'update';
     const ownership = projectMerge
       ? { originalText: projectMerge.ownership.originalText, installedText: ukitInstalledText(merged.text, entry.renderedContent) }

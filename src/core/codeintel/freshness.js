@@ -106,7 +106,12 @@ async function readDirtySet(rootDir) {
 async function overlayEntriesGit(rootDir, statusOutput, extraPaths = []) {
   const entries = {};
   const seen = new Set();
-  for (const rel of [...parsePorcelainPaths(statusOutput), ...extraPaths]) {
+  // Porcelain paths are repo-root relative; a project in a subfolder needs its
+  // prefix removed before they can be stat'ed.
+  const prefix = (runGit(rootDir, ['rev-parse', '--show-prefix']) || '').trim();
+  const changed = parsePorcelainPaths(statusOutput)
+    .map((rel) => (rel.startsWith(prefix) ? rel.slice(prefix.length) : rel));
+  for (const rel of [...changed, ...extraPaths]) {
     // Skip index-internal artifacts (.cache/) — snapshot/dirty writes must not
     // self-invalidate the overlay.
     if (!rel || rel.startsWith('.cache/') || seen.has(rel)) continue;
@@ -188,7 +193,7 @@ function hashEntries(entries) {
 async function computeOverlayEntries(rootDir, headSha, { incremental = true, snapshot } = {}) {
   const dirty = await readDirtySet(rootDir);
   if (headSha !== 'nogit') {
-    const status = runGit(rootDir, ['-c', 'core.quotePath=false', 'status', '--porcelain', '-z']);
+    const status = runGit(rootDir, ['-c', 'core.quotePath=false', 'status', '--porcelain', '-z', '--untracked-files=all', '--', '.']);
     if (status !== null) {
       // Git mode: porcelain output IS the diff — dirty.json unioned defensively.
       const extra = dirty && !dirty.saturated ? dirty.paths : [];

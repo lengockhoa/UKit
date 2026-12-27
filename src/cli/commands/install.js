@@ -10,7 +10,9 @@ import { installIndexRefreshHooks } from '../../index/gitHooks.js';
 import { spawnBackgroundEmbed } from '../../index/semanticLane.js';
 import fs from 'node:fs/promises';
 import { archiveLegacyEpisodes } from '../../core/memory/episodeArchive.js';
-import { pathExists, removeFileOrLinkOnly } from '../../core/fileOps.js';
+import { copyFileSafe, hasSymlinkedParent, pathExists, removeFileOrLinkOnly } from '../../core/fileOps.js';
+import { OWNER_BACKUP_SUFFIX } from '../../core/applyPlan.js';
+import { createHash } from 'node:crypto';
 import { readInstallMetadata, removeTrackedPathsFromMetadata } from '../../core/metadata.js';
 import { provisionSupportDir } from '../../core/observability/support/provision.js';
 import {
@@ -88,6 +90,23 @@ async function loadTrackedManagedPathSet(projectRoot) {
       .map((entry) => normalizeTrackedPath(typeof entry === 'string' ? entry : entry?.p))
       .filter(Boolean),
   );
+}
+
+async function loadUkitFileHashes(installMetaPath) {
+  const meta = await readInstallMetadata(installMetaPath);
+  return new Map((meta?.files ?? []).map((entry) => [normalizeTrackedPath(entry?.p), entry?.h]));
+}
+
+// A file whose bytes are not provably UKit's may hold the owner's edits: copy it before it is removed.
+async function backupOwnerContent(projectRoot, relativePath, ukitHashes) {
+  const absolutePath = path.join(projectRoot, relativePath);
+  if (await hasSymlinkedParent(projectRoot, absolutePath)) return;
+  if (!(await fs.lstat(absolutePath).then((st) => st.isFile(), () => false))) return;
+  const hash = createHash('sha256').update(await fs.readFile(absolutePath)).digest('hex');
+  if (hash === ukitHashes.get(relativePath)) return;
+  const backup = `.claude/ukit/.ukit/backups/${relativePath}.${Date.now()}${OWNER_BACKUP_SUFFIX}`;
+  await copyFileSafe(absolutePath, path.join(projectRoot, backup));
+  console.log(`[UKit] ${relativePath} differs from what UKit wrote — copy kept at ${backup}`);
 }
 
 // BUG-C21-13: `readline/promises` `question()` does not settle when the input
@@ -203,6 +222,7 @@ export async function pruneDeselectedAdapters({
     return { retainedManagedPaths: [...new Set(retainedManagedPaths)] };
   }
 
+  const ukitHashes = await loadUkitFileHashes(installMetaPath);
   const line = createInterface({ input: inputStream, output: outputStream });
 
   try {
@@ -228,6 +248,7 @@ export async function pruneDeselectedAdapters({
       let removedCount = 0;
       for (const relativePath of existingManagedPaths) {
         const absolutePath = path.join(projectRoot, relativePath);
+        await backupOwnerContent(projectRoot, relativePath, ukitHashes);
         const removed = await removeFileOrLinkOnly(absolutePath);
         if (removed) {
           removedCount += 1;

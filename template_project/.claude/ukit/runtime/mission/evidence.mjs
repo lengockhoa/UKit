@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const MAX_EVIDENCE_FILES = 20;
-const run = (cwd, args) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 700, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
+const run = (cwd, args) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', timeout: 700, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
 
 // {head, dirtySha}: git HEAD + sha1 of the working-tree diff (same notion as the sol-review candidate revision).
 export function candidateOf(projectRoot) {

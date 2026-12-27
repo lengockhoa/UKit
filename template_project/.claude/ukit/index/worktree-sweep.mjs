@@ -156,7 +156,8 @@ if (defaultBranch) {
 // spawn error/timeout on that worktree (degraded, never fatal: C92-D-02).
 // Unknown state is never removable.
 function dirtyState(wtPath) {
-  const res = git(wtPath, ['status', '--porcelain'], { degrade: true });
+  // status.showUntrackedFiles=no would hide untracked work, and `git worktree remove` obeys it too.
+  const res = git(wtPath, ['status', '--porcelain', '--untracked-files=normal'], { degrade: true });
   if (res.error) return { dirty: true, reason: `status check failed: ${res.error.message ?? res.error}` };
   if (res.status !== 0) {
     const detail = (res.stderr || '').split('\n')[0].trim();

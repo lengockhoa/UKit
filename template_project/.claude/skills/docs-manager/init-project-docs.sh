@@ -16,7 +16,9 @@ echo ""
 # C80-19: verify every template exists BEFORE touching ./docs — previously a
 # missing template + redirect produced empty files while `rm -rf ./docs` had
 # already destroyed the old docs (data loss).
-SKILL_DIR="$HOME/.claude/skills/docs-manager/templates"
+# Templates ship next to this script: UKit installs skills inside the project,
+# not under $HOME.
+SKILL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/templates"
 TEMPLATES=(
     "README.md.template:docs/README.md"
     "project.md.template:docs/PROJECT.md"

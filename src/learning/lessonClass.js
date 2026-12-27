@@ -44,7 +44,7 @@ export function classifyReedit(reedit) {
   return SOURCE_RE.test(file) ? 'lesson' : 'ambiguous';
 }
 
-const oneLine = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, TEXT_CHARS);
+const oneLine = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, TEXT_CHARS).replace(/[\uD800-\uDBFF]$/, '');
 
 function withTimeout(promise, ms) {
   let timer;

@@ -83,34 +83,60 @@ export function readGoverning(projectRoot, missionId, sessionKey) {
   return out;
 }
 
-export function ensureMission({ projectRoot, sessionKey } = {}) {
-  try {
-    const file = path.join(missionRoot(projectRoot), 'active.json');
+// active.json is one file shared by every session: its read-modify-write is serialized across processes. A holder that
+// died is taken over after 10s; a lock that cannot be had within 2s does not block the caller, and one that cannot be
+// made at all (read-only or missing store) is not waited for.
+function withActiveLock(projectRoot, fn) {
+  const lock = path.join(missionRoot(projectRoot), 'active.lock');
+  const nap = new Int32Array(new SharedArrayBuffer(4));
+  let held = false;
+  try { fs.mkdirSync(path.dirname(lock), { recursive: true }); } catch { /* the write below reports it */ }
+  for (const until = Date.now() + 2000; !held && Date.now() < until;) {
+    try { fs.mkdirSync(lock); held = true; } catch (e) {
+      // Windows answers EPERM/EACCES/EBUSY for a folder that is just being removed: only there is it worth another try.
+      if (e?.code !== 'EEXIST' && !(process.platform === 'win32' && /^(?:EPERM|EACCES|EBUSY)$/.test(e?.code))) break;
+      try { if (Date.now() - fs.statSync(lock).mtimeMs > 10_000) fs.rmdirSync(lock); } catch { /* just released */ }
+      Atomics.wait(nap, 0, 0, 5);
+    }
+  }
+  try { return fn(); } finally { if (held) { try { fs.rmdirSync(lock); } catch { /* taken over */ } } }
+}
+
+/** Apply `change(active)` to active.json as it is now and write it unless `change` returns false. */
+export function updateActive(projectRoot, change) {
+  return withActiveLock(projectRoot, () => {
     const active = readActive(projectRoot);
     active.v = 1;
     active.sessions = nullMap(active.sessions);
-    let created = false;
-    if (!active.activeMissionId) {
-      active.activeMissionId = `M-${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}`;
-      created = true;
-      // V5-08 #198: the mission records the project root it was created in, so restore in a copied/relocated tree (or a
-      // store reused by another project) reports "repository root differs" before any write. Older stores have none: no check.
-      try { active.repoRoot = fs.realpathSync(projectRoot); } catch { active.repoRoot = path.resolve(String(projectRoot)); }
-    }
+    if (change(active) !== false) writeJsonAtomic(path.join(missionRoot(projectRoot), 'active.json'), active);
+    return active;
+  });
+}
+
+export function ensureMission({ projectRoot, sessionKey } = {}) {
+  try {
     const key = reservedSafe(sessionKey || 'default');
     // V5-08: a session already bound to a mission keeps it, so its prompts (an owner STOP above all) are journaled in the
     // same mission the session map and the STOP gate read; only an unbound session joins the active mission.
-    const own = active.sessions[key]?.missionId;
-    const mid = own && fs.existsSync(missionDir(projectRoot, own)) ? own : active.activeMissionId;
-    if (!active.sessions[key] || active.sessions[key].missionId !== mid) {
+    const bound = readActive(projectRoot).sessions[key]?.missionId;
+    if (bound && fs.existsSync(missionDir(projectRoot, bound))) return { missionId: bound, created: false };
+    let mid = null;
+    let created = false;
+    updateActive(projectRoot, (active) => {
+      if (!active.activeMissionId) {
+        active.activeMissionId = `M-${Date.now().toString(36)}${crypto.randomBytes(2).toString('hex')}`;
+        created = true;
+        // V5-08 #198: the mission records the project root it was created in, so restore in a copied/relocated tree (or a
+        // store reused by another project) reports "repository root differs" before any write. Older stores have none: no check.
+        try { active.repoRoot = fs.realpathSync(projectRoot); } catch { active.repoRoot = path.resolve(String(projectRoot)); }
+      }
+      const own = active.sessions[key]?.missionId;
+      mid = own && fs.existsSync(missionDir(projectRoot, own)) ? own : active.activeMissionId;
+      fs.mkdirSync(missionDir(projectRoot, mid), { recursive: true });
+      if (!created && own === mid) return false;
       active.sessions[key] = { ...(active.sessions[key] || {}), missionId: mid, lastSeq: active.sessions[key]?.lastSeq || 0 };
-      created = created || false;
-    }
-    fs.mkdirSync(missionDir(projectRoot, mid), { recursive: true });
-    if (created || !fs.existsSync(file) || !active.sessions[key]._saved) {
-      active.sessions[key]._saved = true;
-      writeJsonAtomic(file, active);
-    }
+      return true;
+    });
     return { missionId: mid, created };
   } catch { return null; }
 }

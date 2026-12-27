@@ -152,15 +152,18 @@ export function reportWorktrees({ projectRoot, sessionKey }) {
 
 /** Path argument of a `git worktree add [opts] <path> [<commit-ish>]` command, or null. */
 export function worktreeAddPath(command, cwd) {
-  const m = /(?:^|[;&|]\s*|\s)git\s+(?:-C\s+(\S+)\s+)?worktree\s+add\s+([^;&|]*)/.exec(String(command || ''));
+  // A shell word keeps quoted text and escaped spaces together: paths may hold spaces.
+  const word = String.raw`(?:"[^"]*"|'[^']*'|\\ |[^\s;&|"'])+`;
+  const m = new RegExp(String.raw`(?:^|[;&|]\s*|\s)git\s+(?:-C\s+(${word})\s+)?worktree\s+add\s+((?:${word}|[^\S\n]+)*)`).exec(String(command || ''));
   if (!m) return null;
+  const unquote = (w) => w.replace(/"([^"]*)"|'([^']*)'|\\ /g, (x, d, q) => d ?? q ?? ' ');
   const withValue = new Set(['-b', '-B', '--reason']);
-  const t = m[2].trim().split(/\s+/).filter(Boolean);
+  const t = m[2].match(new RegExp(word, 'g')) || [];
   for (let i = 0; i < t.length; i += 1) {
     if (withValue.has(t[i])) { i += 1; continue; }
     if (t[i].startsWith('-')) continue;
-    const base = m[1] ? path.resolve(cwd, m[1]) : cwd;
-    return path.resolve(base, t[i].replace(/^["']|["']$/g, ''));
+    const base = m[1] ? path.resolve(cwd, unquote(m[1])) : cwd;
+    return path.resolve(base, unquote(t[i]));
   }
   return null;
 }

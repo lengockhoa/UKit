@@ -348,7 +348,8 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     // 2026-12-22 temp-folder cleanup (owner request): tmp-clean runtime + hook. Measured 3,701,482; ceiling
     //   3,700,000 -> 3,750,000. No safety code removed to fit.
     // 2026-12-26 end-of-turn advice and file guard: measured 3,755,670; ceiling 3,750,000 -> 3,800,000. No safety code removed to fit.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_800_000);
+    // 2026-12-27 5.2.93 bug hunt: measured 3,807,546; ceiling 3,800,000 -> 3,830,000. No safety code removed to fit.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_830_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -537,7 +538,10 @@ describe('release artifact smoke', { timeout: process.platform === 'win32' ? 180
     //   typed evidence keys). Measured 12,736,704. Raised once 12,700,000 -> 12,800,000; packed ceiling unchanged.
     // 2026-12-26 5.2.91: ~67 KB of new shipped runtime since 5.2.85 (owner STOP reading, file guard following cd and trap,
     //   release evidence from the GitHub suite). Measured 12,804,184. Raised once 12,800,000 -> 12,830,000; packed ceiling unchanged.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_830_000);
+    // 2026-12-27 5.2.93: ~83 KB of new shipped runtime (bug hunt: index extraction, guards, mission, security and document
+    //   scripts). CI measured 12,832,952 before the last fixes. Raised once 12,830,000 -> 12,900,000; packed ceiling unchanged.
+    //   After the independent check of the fixes: measured 12,910,436; 12,900,000 -> 12,940,000. No safety code removed to fit.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(12_940_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

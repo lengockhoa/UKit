@@ -172,7 +172,7 @@ export async function readRescueInjection(projectRoot, sessionId, now = Date.now
     const next = Object.fromEntries(keys.map((k) => [k, marker[k]]));
     next[sid] = latest.sha256;
     await fs.writeFile(markerFile, JSON.stringify(next));
-    return text.slice(0, 6000);
+    return text.slice(0, 6000).replace(/[\uD800-\uDBFF]$/, '');
   } catch { return ''; }
 }
 
@@ -184,7 +184,7 @@ export async function missionPreCompact(projectRoot, payload) {
   try { return await (await missionHooks()).preCompactStep({ projectRoot, payload }); } catch { return ''; }
 }
 export async function missionRestore(projectRoot, payload, rescue = '') {
-  try { return await (await missionHooks()).sessionRestoreStep({ projectRoot, payload, rescue }); } catch { return String(rescue || '').slice(0, 6000); }
+  try { return await (await missionHooks()).sessionRestoreStep({ projectRoot, payload, rescue }); } catch { return String(rescue || '').slice(0, 6000).replace(/[\uD800-\uDBFF]$/, ''); }
 }
 
 export function capSummaryInstructions(output, cap = PRECOMPACT_OUTPUT_CAP) {
@@ -227,7 +227,7 @@ async function main() {
     const rescue = await readRescueInjection(projectRoot, hookPayload.session_id);
     // Resume also restores the mission graph (WP4); startup/clear keep the rescue-only behavior.
     const restored = hookPayload.source === 'resume' ? await missionRestore(projectRoot, hookPayload, rescue) : rescue;
-    if (restored) process.stdout.write(restored.slice(0, HOST_CONTEXT_CAP));
+    if (restored) process.stdout.write(restored.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, ''));
     return;
   }
   const sessionConfig = {
@@ -253,9 +253,9 @@ async function main() {
       const rescue = await readRescueInjection(projectRoot, sessionConfig.sessionId);
       // Mission restore + rescue bundle share one <=6000-char budget (WP4), deduped against each other.
       const restored = await missionRestore(projectRoot, hookPayload, rescue);
-      if (!restored) return out.slice(0, HOST_CONTEXT_CAP);
+      if (!restored) return out.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, '');
       const room = HOST_CONTEXT_CAP - restored.length - 1;
-      return `${room > 0 ? out.slice(0, room) : ''}\n${restored}`.slice(0, HOST_CONTEXT_CAP);
+      return `${room > 0 ? out.slice(0, room).replace(/[\uD800-\uDBFF]$/, '') : ''}\n${restored}`.slice(0, HOST_CONTEXT_CAP).replace(/[\uD800-\uDBFF]$/, '');
     }
     if (hookEvent !== 'PreCompact') return out;
     if (!missionNote) return capSummaryInstructions(out);
@@ -612,7 +612,7 @@ function compactHelperHint(command) {
 
   const normalized = command.trim().replace(/\s+/g, ' ');
   const scriptMatch = normalized.match(/^node\s+([^\s]+)(?:\s+(.*))?$/i);
-  if (!scriptMatch) return normalized.length > 96 ? normalized.slice(0, 93) + '...' : normalized;
+  if (!scriptMatch) return normalized.length > 96 ? normalized.slice(0, 93).replace(/[\uD800-\uDBFF]$/, '') + '...' : normalized;
 
   const scriptName = scriptMatch[1].split('/').pop() || scriptMatch[1];
   const rest = scriptMatch[2] || '';
@@ -1249,7 +1249,7 @@ function buildPreviousContextSnippet(item, freshness = null) {
   const content = item.content ?? {};
   if (item.type === 'record') {
     const text = String(content.text ?? '').trim();
-    const truncated = text.length > 120 ? `${text.slice(0, 117)}...` : text;
+    const truncated = text.length > 120 ? `${text.slice(0, 117).replace(/[\uD800-\uDBFF]$/, '')}...` : text;
     const label = freshness?.state === 'stale'
       ? ' [stale]'
       : freshness?.state === 'unknown' && Array.isArray(item.record?.evidence) && item.record.evidence.length > 0

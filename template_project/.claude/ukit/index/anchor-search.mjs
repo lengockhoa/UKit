@@ -92,6 +92,11 @@ async function main() {
 }
 
 if (process.argv[1] && path.basename(fileURLToPath(import.meta.url)) === path.basename(process.argv[1])) {
+  // A reader that stops early (`| head`) closes the pipe: that ends the run, it is not a crash.
+  process.stdout.on('error', (error) => {
+    if (error.code !== 'EPIPE') throw error;
+    process.exit(process.exitCode ?? 0);
+  });
   main().catch((error) => {
     process.stderr.write(`[ukit:anchor] ERROR: ${error?.message || error}\n`);
     process.exit(1);

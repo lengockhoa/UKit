@@ -18,6 +18,12 @@ const CONTEXT_REASON_LIMIT = 2;
 const OUTLINE_TOP_FILES_LIMIT = 3;
 const OUTLINE_SYMBOLS_LIMIT = 12;
 
+// A reader that stops early (`| head`) closes the pipe: that ends the run, it is not a crash.
+process.stdout.on('error', (error) => {
+  if (error.code !== 'EPIPE') throw error;
+  process.exit(process.exitCode ?? 0);
+});
+
 const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
 const targetFile = readFlagValue(args, '--target');

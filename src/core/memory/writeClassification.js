@@ -17,7 +17,7 @@ const USER_WRITERS = new Set(['user', 'cli']);
 const NEGATION_PREFIXES = ['not ', 'never '];
 
 function normalizeText(text) {
-  return String(text ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return String(text ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 function candidateProjectId(candidate) {

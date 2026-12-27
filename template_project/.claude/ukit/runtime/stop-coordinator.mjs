@@ -34,9 +34,9 @@ import { selectTaskScope } from './handoff-task-scope.mjs';
 // Peer-message recogniser: ONE shared implementation (index/publication-intent.mjs). Loaded fail-open — a runtime
 // without that sibling degrades to "never a peer prompt" (old behaviour), it must not break the Stop hook import.
 let isPeerMessagePrompt = () => false;
-let declaredReadOnly = () => false; let classifyTaskSemantics = () => ({});
+let declaredReadOnly = () => false; let classifyTaskSemantics = () => ({}); let classifyOwnerControl = () => ({});
 try {
-  ({ isPeerMessagePrompt, declaredReadOnly = declaredReadOnly, classifyTaskSemantics = classifyTaskSemantics } = await import('../index/publication-intent.mjs'));
+  ({ isPeerMessagePrompt, declaredReadOnly = declaredReadOnly, classifyTaskSemantics = classifyTaskSemantics, classifyOwnerControl = classifyOwnerControl } = await import('../index/publication-intent.mjs'));
 } catch { /* degrade: peer text then counts as user text, as before */ }
 // PreToolUse block-breaker cause matching for stop reconciliation — advisory and
 // fail-open: a missing/corrupt breaker module degrades to "no match" (a block then
@@ -930,7 +930,7 @@ export function parseRunCursor(text) {
 function parseRunCycle(value) {
   const raw = String(value ?? '').trim();
   if (!raw) return null;
-  const m = raw.match(/^(?:cycle-)?(\d+)$/i);
+  const m = raw.match(/^(?:cycle-)?(\d+)(?:\s+#.*)?$/i);
   return m ? `cycle-${m[1].padStart(2, '0')}` : `invalid:${raw}`;
 }
 
@@ -2605,6 +2605,17 @@ const RESUME_RE = new RegExp(
   + `|^(?:tiếp\\s+tục|tiep\\s+tuc)${WORD_END}`,
   'iu',
 );
+// "Stop using moment, then fix the parser" and "Cancel button is broken, fix it" open with a stop word but hand out work;
+// "huy hiệu" is a badge. A plain stop ("dừng, để tôi xem đã", "stop, run nothing") stays one.
+const NAMES_A_THING = new RegExp(`^(?:please\\s+)?(?:cancel|abort|pause|stop)\\s+(?:button|btn|icon|dialog|handler)${WORD_END}|^huy\\s+(?:hiệu|hieu|động|dong|chương|chuong)${WORD_END}`, 'iu');
+const WORK_CLAUSE = new RegExp(`(?:[,;.:\\n]|(?<![\\p{L}\\p{N}])(?:then|and|instead|rồi|roi|sau\\s+đó|và)(?![\\p{L}\\p{N}]))\\s*(?:(?:then|and|please|just|now|instead|rồi|hãy)\\s+)*`
+  + `(?:fix|run|add|implement|write|build|create|update|refactor|remove|replace|rename|use|switch|change|make|finish|sửa|chạy|thêm|viết|làm|tạo|cập\\s+nhật|xoá|xóa|đổi|thay|dùng|chuyển)${WORD_END}`
+  + `(?!\\s+(?:later|nothing|none|no\\s|sau|gì))(?![^,;.\\n]*\\s(?:later|sau)\\s*(?:[,;.\\n]|$))`, 'iu');
+function handsOutWork(text) {
+  if (NAMES_A_THING.test(text)) return true;
+  if (!WORK_CLAUSE.test(text)) return false;
+  try { return classifyOwnerControl(text)?.kind !== 'stop'; } catch { return false; }
+}
 const SYNTHETIC_USER_PREFIX = /^(?:<system-reminder|<task-notification|<local-command|<user-prompt-submit-hook|Stop hook feedback|\[ukit|Caveat:|\[Request interrupted)/i;
 // Lazy: the mission classifier is optional for this module (partial installs / sandboxes); without it a
 // trailing '?' is the only question signal.
@@ -2644,7 +2655,8 @@ function genuineUserText(entry) {
   } else {
     return null;
   }
-  text = text.trim();
+  // Pasted / macOS-produced Vietnamese is often decomposed (NFD); the pause and resume words are matched composed.
+  text = text.normalize('NFC').trim();
   if (!text || SYNTHETIC_USER_PREFIX.test(text) || (!hostStampedHuman && isPeerMessagePrompt(text))) return null;
   return text;
 }
@@ -2686,8 +2698,8 @@ export async function detectUserInterruption(transcriptPath, {
       // Peer-envelope-shaped text (merged peer block) is not a decisive owner turn: keep scanning.
       if (PEER_ENVELOPE_START.test(text)) continue;
       if (text.length <= INTERRUPT_MAX_TEXT) {
-        if (CANCEL_RE.test(text)) return { kind: 'cancel' };
-        if (PAUSE_RE.test(text)) return { kind: 'pause' };
+        const stopWord = CANCEL_RE.test(text) ? 'cancel' : PAUSE_RE.test(text) ? 'pause' : null;
+        if (stopWord && !handsOutWork(text)) return { kind: stopWord };
         if (RESUME_RE.test(text)) return { kind: null };
       }
       // R6-7: a read-only question during a pause ("health check: is everything ok?") keeps the pause;

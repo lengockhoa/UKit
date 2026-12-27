@@ -56,7 +56,11 @@ export function gitChangedFiles(root, { since = null } = {}) {
   const untracked = git(root, ['ls-files', '--others', '--exclude-standard']);
   if (!diff || !untracked) return { ok: false, reason: 'git diff failed (not a git work tree or bad ref)', files: [] };
   const head = git(root, ['rev-parse', 'HEAD'])?.[0] ?? null;
-  return { ok: true, base, head, files: [...new Set([...diff, ...untracked].map(toPosix))].sort() };
+  // git diff names files from the repository root, ls-files from `root`: in a package below the repository root,
+  // name both from `root` (a change outside the package stays in the list as ../...).
+  const prefix = git(root, ['rev-parse', '--show-prefix'])?.[0] ?? '';
+  const changed = prefix ? diff.map((p) => path.posix.relative(prefix, toPosix(p))) : diff;
+  return { ok: true, base, head, files: [...new Set([...changed, ...untracked].map(toPosix))].sort() };
 }
 
 // ---------------------------------------------------------------- index + import graph

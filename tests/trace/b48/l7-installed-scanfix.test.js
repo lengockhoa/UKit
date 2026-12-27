@@ -4,6 +4,7 @@
 // 5.2.82, recorded interleaved with a candidate (scripts/e2e/v5-scanfix-installed.mjs). The advisory service is a local
 // stand-in and this script plays the agent, so that origin is "replay". The real Claude Code sessions are a separate, small
 // record (origin "live", 2 per arm). Plan: 8 cases, one heavy fixture in beforeAll, removed in afterAll.
+import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -106,9 +107,11 @@ describe('installed scan request and the routine approval question', () => {
 
   it('V5-14:411 V5-14:401 live sessions and replay are separate records, and only the owner replies are claimed from live', () => {
     expect([rec.replay.origin, rec.live, live.replay]).toEqual(['replay', undefined, undefined]);
-    // live ran the same installed command file as the replay arms and as this tree
+    // live ran the same installed command file as the replay arms: the one of the commit that recorded both. Later scan
+    // fixes (5.2.93) changed that file; this tree is driven by the replay in beforeAll and compared case by case above.
     for (const a of ['baseline', 'candidate']) expect(live.arms[a].cliSha256, a).toBe(rec.arms[a].cliSha256);
-    expect(live.arms.candidate.cliSha256).toBe(sha(path.join(h.arms.candidate.inst.project, CLI)));
+    const recorded = execFileSync('git', ['show', `d99f9943f:template_project/${CLI}`], { cwd: PACKAGE_ROOT, maxBuffer: 16 << 20 });
+    expect(live.arms.candidate.cliSha256).toBe(crypto.createHash('sha256').update(recorded).digest('hex'));
     for (const [arm, replies] of [['baseline', 1], ['candidate', 0]]) {
       expect(live.live[arm].length, arm).toBe(2);
       for (const r of live.live[arm]) {

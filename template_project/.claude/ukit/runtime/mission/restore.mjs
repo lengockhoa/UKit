@@ -15,7 +15,7 @@ import { loadGraph } from './graph.mjs';
 import { listPrompts, masterBindings } from './journal.mjs';
 import { latestCheckpoint, buildBuckets } from './checkpoint.mjs';
 import { redactText } from './redact.mjs';
-import { maintainMissionLocked, missionDir, missionRoot, readActive, reservedSafe, writeJsonAtomicFile } from './store.mjs';
+import { maintainMissionLocked, missionDir, readActive, reservedSafe, updateActive } from './store.mjs';
 import { activeTaskOf, buildWorkingMemory, readMemoryItems } from './working.mjs';
 import { publishDecision, readPlan, renderPlan, standingOwnerStop } from './plan.mjs';
 import { goalStatus, jobLiveness, predecessorGoals, renderGoal, staleDispatches } from './goal.mjs';
@@ -183,9 +183,8 @@ export async function renderRestore({ projectRoot, missionId, sessionKey = 'defa
       return { text: `[mission ${missionId}] context unchanged since last restore (${hash})${keep ? `; ${keep}` : ''}; recall: ukit mission recall "<query>"`, hash, deduped: true, mismatches: mism };
     }
     try {
-      active.sessions = active.sessions || {};
-      active.sessions[reservedSafe(sessionKey)] = { ...(sess || { missionId }), lastInjectHash: hash, lastInjectAt: Date.now() };
-      writeJsonAtomicFile(path.join(missionRoot(projectRoot), 'active.json'), active);
+      // re-read under the store's lock: other sessions bind themselves while this restore is being built
+      updateActive(projectRoot, (now) => { now.sessions[reservedSafe(sessionKey)] = { ...(now.sessions[reservedSafe(sessionKey)] || { missionId }), lastInjectHash: hash, lastInjectAt: Date.now() }; });
     } catch { /* dedupe is best effort */ }
     return { text, hash, deduped: false, mismatches: mism };
   } catch (e) {

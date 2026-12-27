@@ -717,6 +717,6 @@ async function emitRecallTelemetry(projectRoot, config, result) {
 // Cited-data rendering: provenance first so truncation never drops it.
 export function renderMarkdownDoc(doc, maxChars = SNIPPET_CHARS) {
   const text = String(doc?.text ?? '');
-  const body = text.length > maxChars ? `${text.slice(0, maxChars - 3)}...` : text;
+  const body = text.length > maxChars ? `${text.slice(0, maxChars - 3).replace(/[\uD800-\uDBFF]$/, '')}...` : text;
   return `[${doc?.provenance ?? 'markdown'}] ${body}${doc?.validity ? ` ${STALE_MARKER}` : ''}`;
 }

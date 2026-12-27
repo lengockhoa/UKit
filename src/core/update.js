@@ -3,12 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnNpm } from './npmCommand.js';
 import { INSTALL_BUSY_EXIT } from './installJournal.js';
+import { hasUkitInstalled } from './installedMarkers.js';
 
 export const UKIT_PACKAGE_NAME = '@ngockhoale/ukit';
-
-// Markers of a project someone already ran `ukit install` in; `ukit update` refreshes only those and never scaffolds
-// another directory. A plain Claude Code repo has .claude/ + CLAUDE.md too, so those are NOT markers.
-const INSTALLED_MARKERS = ['.ukit', '.claude/ukit'];
+export { hasUkitInstalled };
 
 // spawnSync has no default timeout, so a wedged npm (network partition, hung credential helper) would block the CLI
 // forever. Resolving a root is cheap (~15s); an install gets 10 minutes. SIGKILL, because a child that ignores
@@ -16,10 +14,6 @@ const INSTALLED_MARKERS = ['.ukit', '.claude/ukit'];
 export const NPM_QUERY_TIMEOUT_MS = 15_000;
 export const NPM_INSTALL_TIMEOUT_MS = 10 * 60 * 1000;
 const KILL_ON_TIMEOUT = 'SIGKILL';
-
-export function hasUkitInstalled(projectRoot) {
-  return INSTALLED_MARKERS.some((marker) => fs.existsSync(path.join(projectRoot, marker)));
-}
 
 /**
  * Absolute path to the globally installed `bin/ukit`, or null if it cannot be resolved.

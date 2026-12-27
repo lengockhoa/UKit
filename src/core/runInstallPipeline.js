@@ -239,6 +239,7 @@ export async function pruneObsoleteManagedPaths({
   projectRoot,
   managedRelativePaths,
   managedLinkRelativePaths = [],
+  retainedRelativePaths = [],
   backupRoot,
   journal = null,
 }) {
@@ -286,6 +287,10 @@ export async function pruneObsoleteManagedPaths({
       continue;
     }
     if (activeLinkPaths.some((linkPath) => relativePath.startsWith(`${linkPath}/`))) {
+      continue;
+    }
+    // A deselected adapter's files the owner did not agree to remove stay.
+    if (retainedRelativePaths.some((kept) => relativePath === kept || relativePath.startsWith(`${kept}/`))) {
       continue;
     }
 
@@ -638,6 +643,15 @@ async function runPipeline({
       version: packageVersion,
       operation,
       provenance,
+      // Only an update restores a snapshot; its restore may remove exactly these, while their bytes are still these.
+      created: operation.kind === 'update'
+        ? diffResults.filter((e) => e.action === 'create').map((e) => ({
+          p: path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/'),
+          h: typeof e.renderedContent === 'string' || Buffer.isBuffer(e.renderedContent)
+            ? createHash('sha256').update(e.renderedContent).digest('hex')
+            : null,
+        }))
+        : null,
       planned: [...new Set([
         ...resumedPlanned, // survives repeated interruptions
         ...diffResults
@@ -789,6 +803,7 @@ async function runPipeline({
       projectRoot: pathConfig.projectRoot,
       managedRelativePaths,
       managedLinkRelativePaths,
+      retainedRelativePaths: retainedManagedRelativePaths,
       backupRoot: pathConfig.backupRoot,
     });
 

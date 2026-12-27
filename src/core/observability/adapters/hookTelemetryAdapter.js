@@ -44,6 +44,12 @@ const FAILED_OUTCOMES = new Set([
   'blocked',
   'crash',
   'killed',
+  // hook-chain-runner taxonomy
+  'exit-code',
+  'signal',
+  'output-overflow',
+  'budget-exhausted',
+  'spawn-unavailable',
 ]);
 
 function finiteMs(value) {

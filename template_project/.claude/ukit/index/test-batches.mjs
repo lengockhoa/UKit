@@ -147,7 +147,8 @@ export function parseArgs(argv) {
 
 export function loadProjectConfig(root) {
   try {
-    const raw = JSON.parse(fs.readFileSync(path.join(root, '.ukit/storage/test-batches.json'), 'utf8'));
+    // Windows editors write a byte order mark; with it the whole file (guard, exclusions) would be silently ignored.
+    const raw = JSON.parse(fs.readFileSync(path.join(root, '.ukit/storage/test-batches.json'), 'utf8').replace(/^\uFEFF/, ''));
     return raw && typeof raw === 'object' ? raw : {};
   } catch { return {}; }
 }
@@ -1805,9 +1806,10 @@ export function resolveSinceRef(root, since) {
 export function gitTestFileStatus(root, { since = null } = {}) {
   const base = resolveSinceRef(root, since);
   if (!base) return { isGit: false, newFiles: new Set(), modified: new Set(), baseError: `cannot resolve --since ${since}` };
-  const added = gitLines(root, ['diff', '--name-only', '--diff-filter=A', base]) ?? [];
+  // --relative: in a package below the repository root, git would otherwise name files from the repository root.
+  const added = gitLines(root, ['diff', '--name-only', '--relative', '--diff-filter=A', base]) ?? [];
   const untracked = gitLines(root, ['ls-files', '--others', '--exclude-standard']) ?? [];
-  const modified = gitLines(root, ['diff', '--name-only', '--diff-filter=M', base]) ?? [];
+  const modified = gitLines(root, ['diff', '--name-only', '--relative', '--diff-filter=M', base]) ?? [];
   return { isGit: gitLines(root, ['rev-parse', '--is-inside-work-tree']) != null, newFiles: new Set([...added, ...untracked].map(toPosix)), modified: new Set(modified.map(toPosix)) };
 }
 

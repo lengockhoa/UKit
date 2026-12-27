@@ -751,7 +751,7 @@ function claimActive(claim, now) {
 // null (no stamp → the legacy, cycle-blind behavior).
 export function normalizeClaimCycle(value) {
   const raw = String(value ?? '').trim();
-  const m = raw.match(/^(?:cycle-)?(\d+)$/i);
+  const m = raw.match(/^(?:cycle-)?(\d+)(?:\s+#.*)?$/i);
   return m ? `cycle-${m[1].padStart(2, '0')}` : null;
 }
 

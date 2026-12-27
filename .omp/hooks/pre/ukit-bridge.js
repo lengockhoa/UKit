@@ -252,7 +252,7 @@ const INFRASTRUCTURE_FAILURE_KINDS = new Set([
 // recorded); stderr excerpts are bounded and high-signal secret shapes are masked
 // before anything is written to .ukit/storage/cache/hook-errors/ or logged.
 const SECRET_SHAPE_PATTERNS = [
-  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)/g,
+  /-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|$)/g,
   /\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}\b/g,
   /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/g,
   /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g,
@@ -965,6 +965,28 @@ function scriptsForToolResult(claudeToolName) {
   return matcherGroup ? (HOOK_EVENT_MAP.tool_result[matcherGroup] ?? []) : [];
 }
 
+// omp accepts a read header as a path: `write` to `[src/a.js#1A2B]` writes src/a.js (its unwrapHashlineHeaderPath).
+function unwrapHashlineHeaderPath(value) {
+  if (typeof value !== 'string') return value;
+  const text = value.trimEnd();
+  if (text.length < 3 || text[0] !== '[' || !text.endsWith(']')) return value;
+  const inner = text.slice(1, -1);
+  const tag = /#[0-9A-Fa-f]{4}$/.exec(inner);
+  const file = tag ? inner.slice(0, tag.index) : inner;
+  return !file || (!tag && file.includes('#')) ? value : file;
+}
+
+// Every file an edit body writes. apply_patch names them in `*** ... File:` / `Move to:` headers; hashline (omp's
+// default `edit`) in `[PATH#TAG]` section headers and `MV DEST` ops, its body rows always starting with `+`.
+function editBodyTargets(body) {
+  const patch = [...body.matchAll(/^\*\*\* (?:Update File|Add File|Delete File|Move to):[ \t]*(.+?)[ \t]*$/gm)].map((m) => m[1]);
+  if (patch.length || /^(?:diff --git |--- |@@)/m.test(body)) return patch;
+  const sections = [...body.matchAll(/^[ \t]*(\[.+\])[ \t\r]*$/gm)].map((m) => unwrapHashlineHeaderPath(m[1]));
+  if (!sections.length) return [];
+  const moves = [...body.matchAll(/^[ \t]*MV[ \t]+(.+?)[ \t\r]*$/gm)].map((m) => unwrapHashlineHeaderPath(m[1]));
+  return [...sections, ...moves].map((file) => file.replace(/^(["'])(.*)\1$/, '$2')).filter(Boolean);
+}
+
 function normalizeToolInput(toolName, input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return input ?? {};
   const normalized = { ...input };
@@ -972,13 +994,17 @@ function normalizeToolInput(toolName, input) {
     const paths = Array.isArray(normalized.paths) ? normalized.paths.filter(Boolean) : [];
     normalized.file_path = normalized.path || paths[0] || undefined;
   }
-  // omp apply_patch: targets live in the patch body (`*** Update File:` / `Add File:` / `Delete File:` / `Move to:`).
-  if (toolName === 'Edit' && !normalized.file_path) {
+  if (toolName === 'Edit' || toolName === 'Write') {
+    if (typeof normalized.file_path === 'string') normalized.file_path = unwrapHashlineHeaderPath(normalized.file_path);
+    if (Array.isArray(normalized.paths)) normalized.paths = normalized.paths.map(unwrapHashlineHeaderPath);
+  }
+  // omp apply_patch and hashline edits: the targets live in the body, and are checked even beside a `path` field.
+  if (toolName === 'Edit') {
     const body = [normalized.input, normalized.patch].find((v) => typeof v === 'string' && v) || '';
-    const found = [...body.matchAll(/^\*\*\* (?:Update File|Add File|Delete File|Move to):[ \t]*(.+?)[ \t]*$/gm)].map((m) => m[1]);
+    const found = [...new Set(editBodyTargets(body))];
     if (found.length) {
       normalized.paths = [...(Array.isArray(normalized.paths) ? normalized.paths : []), ...found];
-      normalized.file_path = found[0];
+      normalized.file_path = normalized.file_path || found[0];
     }
   }
   // omp's eval tool carries `{language, code}` (no `command`), but block-dangerous and the

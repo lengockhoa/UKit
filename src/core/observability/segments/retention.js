@@ -286,6 +286,22 @@ async function sealActive(root, state, policy) {
   return { ok: true, sealed: true, name: path.basename(payloadPath) };
 }
 
+// A writer killed mid-row leaves no newline; appending straight after it would
+// glue the next record onto that torn row and lose both.
+async function tornTail(file, size, timeoutMs) {
+  if (size === 0) return false;
+  let handle;
+  try {
+    handle = await withTimeout(fs.promises.open(file, 'r'), timeoutMs);
+    const { buffer, bytesRead } = await withTimeout(handle.read(Buffer.alloc(1), 0, 1, size - 1), timeoutMs);
+    return bytesRead === 1 && buffer[0] !== 0x0a;
+  } catch {
+    return false;
+  } finally {
+    await handle?.close().catch(() => {});
+  }
+}
+
 /**
  * Append one validated record to the active segment. Validates the envelope
  * (records reaching this layer are already sanitizeObserved output — this is
@@ -319,6 +335,7 @@ export async function appendRecord(root, record, policy) {
   let state = await readState(realRoot, timeoutMs);
   if (state.disabled) return { ok: false, reason: 'disabled' };
 
+  let separator = '';
   // Rotate before writing when this line would overflow the active segment.
   // A symlinked active.jsonl is rejected outright — appending through it
   // would write outside the storage root (same rule as rotateIfNeeded).
@@ -329,6 +346,8 @@ export async function appendRecord(root, record, policy) {
       const sealed = await sealActive(realRoot, state, p);
       if (!sealed.ok) return { ok: false, reason: sealed.reason };
       state = await readState(realRoot, timeoutMs);
+    } else if (st.isFile() && await tornTail(path.join(realRoot, ACTIVE_FILE), st.size, timeoutMs)) {
+      separator = '\n';
     }
   } catch (err) {
     if (!(err && err.code === 'ENOENT')) return { ok: false, reason: ioReason(err) };
@@ -341,7 +360,7 @@ export async function appendRecord(root, record, policy) {
     (fs.constants.O_NOFOLLOW || 0);
   try {
     await withTimeout(
-      fs.promises.appendFile(path.join(realRoot, ACTIVE_FILE), line, { flag: appendFlags }),
+      fs.promises.appendFile(path.join(realRoot, ACTIVE_FILE), separator + line, { flag: appendFlags }),
       timeoutMs,
     );
   } catch (err) {

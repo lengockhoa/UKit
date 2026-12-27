@@ -1202,7 +1202,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     return /(?:^|\/)(?:src|test|tests|app|lib|components|pages|screens|layouts|composables|api|routes?|controllers?|services?|db|database|migrations?|prisma|SQL)\//i.test(normalized);
   }
 
-  function extractPrompt(payload) {
+  function typedPrompt(payload) {
     const candidates = [
       payload.prompt,
       payload.user_prompt,
@@ -1211,6 +1211,11 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       payload.input,
     ];
     return candidates.find((value) => typeof value === 'string' && value.trim()) || '';
+  }
+
+  // NFC: input methods and macOS pastes send decomposed Vietnamese, which the lane classifiers below miss.
+  function extractPrompt(payload) {
+    return typedPrompt(payload).normalize('NFC');
   }
 
   function normalizeRelativeFile(projectRoot, rawFilePath) {
@@ -1808,7 +1813,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
   }
 
   function buildScriptCommand(packageManager, scriptName, args = []) {
-    const safeArgs = args.filter(Boolean);
+    // Shell string: a test path with spaces, `(group)`, `[id]` or `$id` must stay one argument (as in verification-plan).
+    const safeArgs = args.filter(Boolean)
+      .map((arg) => (/^[\p{L}\p{M}\p{N}_./-][\p{L}\p{M}\p{N}_./@+=,:-]*$/u.test(arg) ? arg : `'${String(arg).replace(/'/g, `'\\''`)}'`));
 
     if (packageManager === 'npm') {
       if (scriptName === 'test') {
@@ -1835,7 +1842,9 @@ function planRequiredEvidence(plan, routeSummary = {}) {
     pkg = null,
   }) {
     const resolvedPkg = pkg || (await readProjectPackage(projectRoot)) || {};
-    const scripts = typeof resolvedPkg.scripts === 'object' && resolvedPkg.scripts ? resolvedPkg.scripts : {};
+    const scripts = typeof resolvedPkg.scripts === 'object' && resolvedPkg.scripts ? { ...resolvedPkg.scripts } : {};
+    // `npm init` writes a test script that only fails: it is not a test command (as in verification-plan).
+    if (/^\s*echo\s+\\?["']Error: no test specified\\?["']\s*&&\s*exit 1\s*$/.test(String(scripts.test ?? ''))) delete scripts.test;
     const packageManager = await detectPackageManager(projectRoot, resolvedPkg);
     const preview = contextRecommendation?.preview || {};
     const relatedTests = [...new Set([
@@ -4382,7 +4391,7 @@ function planRequiredEvidence(plan, routeSummary = {}) {
       const sidFile = (() => { const s = sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'; return s === sessionId && s === s.toLowerCase() ? s : `${s.slice(0, 80).toLowerCase()}~${crypto.createHash('sha256').update(sessionId).digest('hex').slice(0, 16)}`; })();
       const p = JSON.parse(await fsp.readFile(path.join(dir, `${sidFile}.json`), 'utf8'));
       return p?.status === 'confirmed' && p.sessionId === sessionId && Date.now() - Number(p.resolvedAt) < 120000
-        && p.consumedBy === crypto.createHash('sha256').update(String(extractPrompt(payload).trim())).digest('hex').slice(0, 16);
+        && p.consumedBy === crypto.createHash('sha256').update(String(typedPrompt(payload).trim())).digest('hex').slice(0, 16);
     } catch { return false; }
   })();
   const affirmativeAnswerTurn = confirmedProposalTurn || (() => {

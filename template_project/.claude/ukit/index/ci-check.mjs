@@ -93,13 +93,14 @@ export function parseWorkflowFacts(text) {
       job.matrix = {};
       let inMatrix = false;
       let matrixIndent = -1;
+      const keyIndent = Math.min(...job.lines.map(indentOf)); // the job's own keys, however wide the file indents
       for (const l of job.lines) {
         const t = l.trim();
         const ind = indentOf(l);
         let m = t.match(/^timeout-minutes\s*:\s*(\d+)$/);
-        if (m && ind === jobIndent + 2) job.timeoutMinutes = Number(m[1]);
+        if (m && ind === keyIndent) job.timeoutMinutes = Number(m[1]);
         m = t.match(/^runs-on\s*:\s*(.+)$/);
-        if (m && ind === jobIndent + 2) job.runsOn = unquote(m[1]);
+        if (m && ind === keyIndent) job.runsOn = unquote(m[1]);
         if (/^matrix\s*:\s*$/.test(t)) { inMatrix = true; matrixIndent = ind; continue; }
         if (/^matrix\s*:\s*\S/.test(t)) { errors.push(`job ${job.id}: matrix must be a block mapping (fail-closed)`); continue; }
         if (inMatrix && ind <= matrixIndent) inMatrix = false;
@@ -138,7 +139,7 @@ export function loadPolicy(root) {
   const p = path.join(root, '.ukit', 'storage', 'config.json');
   let override = {};
   if (fs.existsSync(p)) {
-    try { override = JSON.parse(fs.readFileSync(p, 'utf8')).ciCheck || {}; } catch { return { policy: { ...DEFAULTS }, error: `${p} is not valid JSON` }; }
+    try { override = JSON.parse(fs.readFileSync(p, 'utf8').replace(/^\uFEFF/, '')).ciCheck || {}; } catch { return { policy: { ...DEFAULTS }, error: `${p} is not valid JSON` }; }
   }
   return { policy: { ...DEFAULTS, ...override }, error: null };
 }
@@ -332,7 +333,7 @@ export function precheck({ root, deps, args, policy, policyError }) {
   ctx.sha = remoteSha;
 
   const wfPath = `.github/workflows/${ctx.workflow}`;
-  const dirty = deps.git(['status', '--porcelain', '--', '.github']);
+  const dirty = deps.git(['status', '--porcelain', '--untracked-files=normal', '--', '.github']);
   if (dirty.stdout.trim()) warnings.push('uncommitted changes under .github/: CI runs the committed remote version');
 
   let wfText = null;
@@ -585,7 +586,11 @@ export function buildReport(run, logs = {}) {
     for (const s of failed) failingStages.push(`${os.label}: ${s}`);
   }
   const vs = expected.map((l) => (platforms[l].present ? platforms[l].verdict : 'INCOMPLETE'));
-  const verdict = run.status !== 'completed' ? 'INCOMPLETE' : vs.includes('FAIL') ? 'FAIL' : vs.every((v) => v === 'PASS') ? 'PASS' : 'INCOMPLETE';
+  // The platform jobs are not the whole run: a job outside them (lint, a release gate) can fail it while all three are green.
+  const runFailed = ['failure', 'timed_out', 'startup_failure'].includes(run.conclusion);
+  const passed = vs.every((v) => v === 'PASS') && !['cancelled', 'action_required', 'stale'].includes(run.conclusion);
+  const verdict = run.status !== 'completed' ? 'INCOMPLETE' : vs.includes('FAIL') || runFailed ? 'FAIL' : passed ? 'PASS' : 'INCOMPLETE';
+  for (const job of run.jobs || []) if (!osOf(job.name) && ['failure', 'timed_out'].includes(job.conclusion)) failingStages.push(`${job.name}: job ${job.conclusion}`);
   const sum = (k) => expected.reduce((n, l) => n + (platforms[l].tests?.[k] || 0), 0);
   return {
     verdict, runId: run.databaseId, sha: run.headSha, url: run.url, status: run.status, conclusion: run.conclusion || null,

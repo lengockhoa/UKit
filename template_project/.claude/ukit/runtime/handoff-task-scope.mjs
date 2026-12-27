@@ -19,7 +19,7 @@ const RUN_CYCLE_FIELD = /^Cycle:(.*)$/im;
 const norm = (v) => String(v ?? '').trim().toLowerCase();
 
 export function normalizeScopeCycle(value) {
-  const m = String(value ?? '').trim().match(/^(?:cycle-)?(\d+)$/i);
+  const m = String(value ?? '').trim().match(/^(?:cycle-)?(\d+)(?:\s+#.*)?$/i);
   return m ? `cycle-${m[1].padStart(2, '0')}` : null;
 }
 

@@ -610,15 +610,29 @@ export const RUN_ALL_RE = new RegExp(
  * @returns {boolean}
  */
 export function isRunAllRequest(text) {
-  const t = String(text ?? '');
+  const t = String(text ?? '').normalize('NFC'); // Vietnamese may arrive decomposed
   if (!t.trim()) return false;
   // Read/list requests and plan-only / negated asks never authorize a backlog run.
   if (RUN_ALL_READ_RE.test(t) || RUN_ALL_VETO_RE.test(t)) return false;
   if (SINGLE_TASK_REF_RE.test(t)) return false;
-  return RUN_ALL_RE.test(t);
+  // "why did it stop? run all remaining tasks": a question word speaks only for its own clause, so every place the phrase
+  // starts is judged by the clause it stands in.
+  const re = new RegExp(RUN_ALL_RE.source, 'giu');
+  for (let m = re.exec(t); m; re.lastIndex = m.index + 1, m = re.exec(t)) if (!askedAbout(t, m)) return true;
+  return false;
+}
+const CLAUSE_BREAK_RE = /[.?!;:](?=\s)|\n|\s[-–—]\s/gu;
+const ASKING_RE = /^\s*(?:(?:so|and|but|ok|okay|hey|please)[\s,]+)?(?!how\s+about\b|what\s+(?:i|we)\s+(?:want|need)\b)(?:why|what|how|which|tại\s+sao|vì\s+sao)(?![\p{L}\p{N}])/iu;
+function askedAbout(t, m) {
+  let from = 0; let to = t.length;
+  for (const b of t.matchAll(CLAUSE_BREAK_RE)) { if (b.index < m.index) from = b.index + b[0].length; else { to = b.index; break; } }
+  if (!ASKING_RE.test(t.slice(from, m.index))) return false;
+  // "what are you waiting for, run all tasks": an order set off by a comma; not "why, after you said …, did it stop?"
+  const order = /,\s*(?:(?:please|then|just|now|hãy)\s+)?$/iu.test(t.slice(from, m.index)) && !/^(?:all|every|t[ấa]t|to[àa]n|until)(?!\p{L})/iu.test(m[0]);
+  return !order || t[to] === '?' || /\?\s*$/.test(t.slice(from, to));
 }
 
-const RUN_ALL_READ_RE = /^\s*(?:please\s+)?(?:show|list|view|display|print|count|xem|liệt\s+kê|hiển\s+thị)\b/iu;
+const RUN_ALL_READ_RE = /^\s*(?:please\s+)?(?:show|list|view|display|print|count|xem|liệt\s+kê|hiển\s+thị)(?![\p{L}\p{N}])/iu;
 const RUN_ALL_VETO_RE = new RegExp(
   [
     String.raw`\b(?:do\s+not|don'?t|dont|never|no\s+need\s+to|without|not)\b(?!\s+(?:stop|ask|pause|wait|hesitat|worry|bother))[^.,;\n]{0,30}?\b(?:run|execute|do|process|implement|finish|complete|handle)\b`,

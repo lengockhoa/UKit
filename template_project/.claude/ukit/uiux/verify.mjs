@@ -215,7 +215,7 @@ export async function runVerify(root, opts = {}, env = process.env) {
       if (page.violation) break;
       const audit = await page.eval(`(${auditInPage.toString()})(${JSON.stringify({ mobile, reducedMotion: Boolean(opts.reducedMotion) })})`);
       for (const f of audit.findings) ev.findings.push({ id: nextId(f.rule), kind: 'objective', severity: f.severity, rule: f.rule, selector: f.selector, rect: f.rect, viewport: vp.name, detail: f.detail });
-      if (audit.unknownContrast) ev.limitations.push(`${vp.name}: contrast unknown for ${audit.unknownContrast} text element(s) over image/gradient backgrounds`);
+      if (audit.unknownContrast) ev.limitations.push(`${vp.name}: contrast unknown for ${audit.unknownContrast} text element(s) (image/gradient background or unsupported colour format)`);
       for (const [r, n] of Object.entries(audit.suppressed ?? {})) ev.limitations.push(`${vp.name}: ${n} more "${r}" finding(s) not listed (cap per rule)`);
       const pf = await collectPerf(page);
       const lowContrast = audit.findings.filter((f) => f.rule === 'low-contrast').length + (audit.suppressed?.['low-contrast'] ?? 0);

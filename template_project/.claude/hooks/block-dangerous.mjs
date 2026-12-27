@@ -98,6 +98,399 @@ function extractCommand({ rawInput, env }) {
 const SAFE_TEXT_HEADS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'awk', 'sed', 'echo', 'printf', 'cat']);
 const PIPE_TO_SHELL_RE = new RegExp(`\\|${SP}*(bash|sh|zsh|eval|xargs)(${SP}|$)`, 'm');
 
+// `git -C dir <cmd>`, `git -c k=v <cmd>`, `git --no-pager <cmd>` run the same <cmd>.
+const GIT_GLOBAL_OPTS_RE = /\bgit(?: (?:-[Cc] (?:"[^"]*"|'[^']*'|[^\s;&|]+)|--(?:git-dir|work-tree|namespace)[= ][^\s;&|]+|--no-pager|--no-optional-locks|--literal-pathspecs|--bare|-P))+(?= )/g;
+
+// Backslash-newline joins two lines into one command before the shell reads words, but not inside a
+// comment. When a `#` is around, the command is judged in each reading, so none can hide a line.
+const CONTINUATION_RE = /(?<!\\)((?:\\\\)*)\\\n/g;
+
+// Private-use character standing for a command opener that is only text.
+const TEXT_OPENER = '\uE000';
+
+// Quoted-delimiter heredocs, found line by line: the opener is text[open..openEnd], the body starts at
+// `from` and `end` is after the closing delimiter.
+const HEREDOC_OPEN = /<<-?[ \t]*(['"])([A-Za-z_]\w*)\1/g;
+function closerLines(text) {
+  const lines = new Map(); // delimiter -> starts of the lines that hold only it
+  for (const m of text.matchAll(/^[ \t]*([A-Za-z_]\w*)[ \t]*$/gm)) {
+    if (!lines.has(m[1])) lines.set(m[1], []);
+    lines.get(m[1]).push([m.index, m.index + m[0].length]);
+  }
+  const next = new Map();
+  return (word, from) => { // callers move forward only
+    const list = lines.get(word) ?? [];
+    let n = next.get(word) ?? 0;
+    while (n < list.length && list[n][0] < from) n += 1;
+    next.set(word, n);
+    return list[n];
+  };
+}
+function quotedHeredocs(text) {
+  const out = [];
+  if (!text.includes('<<')) return out;
+  const closer = closerLines(text);
+  for (let at = 0; at < text.length;) {
+    const eol = text.indexOf('\n', at);
+    if (eol < 0) break;
+    const line = text.slice(at, eol);
+    let found = null;
+    if (line.includes('<<')) {
+      for (const m of line.matchAll(HEREDOC_OPEN)) {
+        const close = closer(m[2], eol + 1);
+        if (close) { found = { lineStart: at, open: at + m.index, openEnd: at + m.index + m[0].length, from: eol + 1, end: close[1] }; break; }
+      }
+    }
+    if (found) out.push(found);
+    const nl = found ? text.indexOf('\n', found.end) : eol;
+    if (nl < 0) break;
+    at = nl + 1;
+  }
+  return out;
+}
+
+// Quote-aware walk: split on unquoted command separators; optionally drop `#` comments.
+function walkShell(text, { dropComments = false } = {}) {
+  const parts = [];
+  let part = { text: '', spans: [] };
+  let quote = '';
+  let open = 0;
+  const confusing = text.search(/\$[('"]|`/);
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '\\' && quote !== "'") {
+      part.text += c + (text[i + 1] ?? '');
+      i += 1;
+      continue;
+    }
+    if (quote) {
+      part.text += c;
+      if (c === quote.at(-1)) {
+        part.spans.push([open, part.text.length]);
+        quote = '';
+      }
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      quote = c === "'" && text[i - 1] === '$' ? "$'" : c; // `$'…'` takes backslash escapes
+      open = part.text.length;
+    } else if (c === '#' && (i === 0 || /[ \t\n;&|(]/.test(text[i - 1]))) {
+      // A quote or separator inside a comment is not one. It is only dropped when nothing before
+      // it can have confused the quote tracking.
+      const eol = text.indexOf('\n', i);
+      const end = eol < 0 ? text.length : eol;
+      if (!dropComments || (confusing >= 0 && confusing < i)) part.text += text.slice(i, end);
+      i = end - 1;
+      continue;
+    } else if (';&|\n'.includes(c)) {
+      parts.push(part, { text: c, spans: [], separator: true });
+      part = { text: '', spans: [] };
+      continue;
+    }
+    part.text += c;
+  }
+  parts.push(part);
+  return parts;
+}
+
+// Which text can run what it is given. A text tool that can start a command is not a pure one.
+const SHELL_WORDS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'fish', 'eval', 'xargs', 'parallel', 'ssh']);
+const INPUT_RUNNERS = new Set([...SHELL_WORDS, 'source', '.', 'at', 'batch', 'crontab', 'su', 'doas']);
+const TEXT_SINKS = new Set([...SAFE_TEXT_HEADS, 'tee', 'head', 'tail', 'wc', 'sort', 'uniq', 'less', 'cut', 'tr', 'jq']);
+const INTERPRETER_RE = /^(?:python[\d.]*|node|perl|ruby|php|deno|bun)$/;
+const ANY_SHELL_RE = /(?:^|[^\w.-])(?:bash|sh|zsh|dash|ksh|fish|eval|xargs|parallel|ssh|source)(?![\w.-])/;
+function toolStartsCommands(head, seg) {
+  if (seg.includes('>(') && ANY_SHELL_RE.test(seg)) return true;
+  if (head === 'awk') return /\bsystem\b|\bgetline\b|\| ?&? ?"|" ?\|/.test(seg);
+  if (head === 'sed') return /['";{}\d$/!,] ?e +\S|\/[gpiImM\d]*e[gpiImM\d]*(?:['"\s;}]|$)/.test(seg);
+  if (head === 'rg' || head === 'ag') return / --(?:pre|hostname-bin|pager)[= ]/.test(seg);
+  return false;
+}
+// Does a command at the receiving end of a pipe run what it reads?
+function runsItsInput(seg, wholeHasShell) {
+  if (/^\s*(?:[({]|(?:while|until|for|if|case)\s)/.test(seg)) return wholeHasShell;
+  const words = unwrapCommand(seg);
+  const head = normalizeExecWord(words[0] || '');
+  if (INPUT_RUNNERS.has(head)) return true;
+  if (INTERPRETER_RE.test(head)) return !words.slice(1).some((w) => !w.startsWith('-') || /^-[ce]/.test(w));
+  if (toolStartsCommands(head, seg)) return true;
+  if (head === 'sed') return words.slice(1).some((w) => /^['"]?\d*e['"]?$/.test(w));
+  return !TEXT_SINKS.has(head) && words.some((w) => SHELL_WORDS.has(normalizeExecWord(w)));
+}
+// For parts split at separators: does the output of part i reach something that runs it?
+function reachesRunner(parts, wholeHasShell) {
+  const out = new Array(parts.length).fill(false);
+  let later = false; // a runner further down the current pipeline
+  let sep = '';
+  for (let i = parts.length - 1; i >= 0; i -= 1) {
+    const { text, separator } = parts[i];
+    if (separator) { sep = text + sep; continue; }
+    if (!text.trim() && sep) continue; // `||`, `|&` and a line break after `|` come as two separators
+    if (!/^\|(?!\|)/.test(sep)) later = false;
+    out[i] = later;
+    later ||= runsItsInput(text, wholeHasShell);
+    sep = '';
+  }
+  return out;
+}
+
+// Quoted words handed to a pure text tool are data. Only that tool's own segment is scrubbed, and a
+// double-quoted word holding a substitution still runs, so it stays.
+function scrubTextQuotes(text) {
+  const parts = walkShell(text);
+  const toRunner = reachesRunner(parts, ANY_SHELL_RE.test(text));
+  return parts.map((part, i) => {
+    if (part.separator || !part.spans.length || toRunner[i]) return part.text;
+    const head = normalizeExecWord(/\S*/.exec(part.text.trimStart())[0]);
+    if (!SAFE_TEXT_HEADS.has(head) || toolStartsCommands(head, part.text)) return part.text;
+    let out = '';
+    let last = 0;
+    for (const [from, to] of part.spans) {
+      const span = part.text.slice(from, to);
+      if (span[0] === '"' && /\$\(|`/.test(span)) continue;
+      out += `${part.text.slice(last, from)}${span[0]}Q${span[0]}`;
+      last = to;
+    }
+    return out + part.text.slice(last);
+  }).join('');
+}
+
+// Commands whose quoted arguments and heredoc input are only text. `git`/`gh` can run text too
+// (aliases, --exec, submodule foreach), so just the message and search commands count.
+const TEXT_GIT_RE = /^git(?: -C (?:"[^"]*"|'[^']*'|\S+)| --no-pager)*(?: (?:commit|tag|log|notes|stash|merge|show|shortlog)(?!\S)| grep(?!\S)(?!.* (?:-O|--open-files)))/;
+const TEXT_GH_RE = /^(?:gh|glab) (?!alias|codespace|cs |extension|ext )/;
+function textRole(seg, wholeHasShell) {
+  const flat = unwrapCommand(seg.replace(/[^\S\n]+/g, ' ')).join(' ');
+  if (/^[A-Za-z_]\w*=/.test(flat)) return wholeHasShell ? '' : 'code';
+  const head = normalizeExecWord(/^\S*/.exec(flat)[0]);
+  if (head === 'tee' || SAFE_TEXT_HEADS.has(head)) return toolStartsCommands(head, seg) ? '' : 'text';
+  if (TEXT_GIT_RE.test(flat) || TEXT_GH_RE.test(flat)) return seg.includes('>(') ? '' : 'text';
+  return INTERPRETER_RE.test(head) ? 'code' : '';
+}
+
+/**
+ * Tell text apart from what the shell runs: single quotes, quoted heredocs, escaped characters and
+ * plain double-quoted text are inert; a substitution in double quotes or in an unquoted heredoc is not.
+ * Returns null when the text cannot be followed for sure, and then nothing counts as inert.
+ * mark: 0 runs, 1 inert, 2 comment, 3 a line break joined by a backslash; owner: the command it belongs to.
+ */
+function lexShell(text) {
+  const mark = new Uint8Array(text.length);
+  const owner = new Int32Array(text.length);
+  const cmds = [];
+  let sawCase = false;
+  const begin = (start, parent, piped) => {
+    if (/^\s*(?:(?:do|then|else|elif|if|while|until|!|\{)\s+)*case\s/.test(text.slice(start, start + 60))) sawCase = true;
+    cmds.push({ start, end: text.length, parent, piped });
+    return cmds.length - 1;
+  };
+  const code = (close, start, parent) => ({ mode: 'code', close, cmd: begin(start, parent, false), parent, heres: [] });
+  const stack = [code('', 0, -1)];
+  const closer = text.includes('<<') ? closerLines(text) : null;
+  let ticks = 0;
+  let pending = 0; // heredocs whose body has not started yet
+  const pop = (i) => { const f = stack.pop(); cmds[f.cmd].end = i; if (f.close === '`') ticks -= 1; };
+  // Take the heredoc bodies that start after the line break at i; returns the line break to go on from.
+  const takeHeres = (f, i) => {
+    while (f.heres.length) {
+      const h = f.heres.shift();
+      pending -= 1;
+      const close = closer(h.word, i + 1);
+      if (!close || close[1] - close[0] !== h.word.length) return -1; // open, or an indented delimiter
+      if (!h.quoted) { stack.push({ mode: 'here', cmd: h.cmd, to: close[0], end: close[1] }); return i; }
+      for (let k = i + 1; k < close[0] - 1; k += 1) { mark[k] = 1; owner[k] = h.cmd; }
+      i = close[1];
+    }
+    return i;
+  };
+  // `a |& b` and a line break (or comment) after `|` still pipe into the next command
+  const stillPiped = (f, i) => cmds[f.cmd].piped && /^\s*(?:#.*)?$/.test(text.slice(cmds[f.cmd].start, i));
+  const newLine = (f, i, piped) => {
+    const at = takeHeres(f, i);
+    if (at < 0) return null;
+    if (stack.at(-1) === f) f.cmd = begin(at + 1, f.parent, piped);
+    else f.piped = piped;
+    return at;
+  };
+  const startsWord = (i) => { // joined lines are no gap, an escaped blank is part of a word
+    let k = i - 1;
+    while (k >= 0 && mark[k] === 3) k -= 1;
+    return k < 0 || (mark[k] !== 1 && /[ \t\n;&|(]/.test(text[k]));
+  };
+  for (let i = 0; i < text.length; i += 1) {
+    if (stack.length > 40) return null;
+    const f = stack.at(-1);
+    if (f.mode === 'here' && i >= f.to) {
+      if (i > f.to) return null;
+      stack.pop();
+      i = newLine(stack.at(-1), f.end, stack.at(-1).piped);
+      if (i === null) return null;
+      continue;
+    }
+    const c = text[i];
+    owner[i] = f.cmd;
+    if (c === '\n' && pending > (f.heres?.length ?? 0)) return null;
+    if (c === '\\') {
+      if (i + 1 >= text.length) break;
+      if (ticks && '`$\\'.includes(text[i + 1])) return null; // read twice inside backticks
+      owner[i + 1] = f.cmd;
+      if (text[i + 1] === '\n') mark[i] = mark[i + 1] = 3;
+      else { mark[i] = f.mode === 'code' ? 0 : 1; mark[i + 1] = 1; }
+      i += 1;
+    } else if (c === '$' && text[i + 1] === '{') {
+      if (!/^\$\{[^\s"'`\\$(){}]*\}/.test(text.slice(i, i + 200))) return null; // quotes in it follow other rules
+      if (f.mode !== 'code') mark[i] = 1;
+    } else if (c === '$' && text[i + 1] === '(') {
+      if (text[i + 2] === '(') return null; // arithmetic, where `<<` and `#` mean something else
+      owner[i + 1] = f.cmd;
+      stack.push(code(')', i + 2, f.cmd));
+      i += 1;
+    } else if (c === '`') {
+      if (f.mode === 'code' && f.close === '`') { if (f.heres.length) return null; pop(i); }
+      else if (ticks) return null;
+      else { ticks += 1; stack.push(code('`', i + 1, f.cmd)); }
+    } else if (f.mode === 'dq' && c === '"') stack.pop();
+    else if (f.mode !== 'code') mark[i] = 1;
+    else if (c === '"') stack.push({ mode: 'dq', cmd: f.cmd });
+    else if (c === "'") {
+      const ansi = text[i - 1] === '$' && mark[i - 1] !== 1;
+      if (ansi && text[i - 2] === '$') return null;
+      let k = i + 1;
+      while (k < text.length && text[k] !== "'") {
+        mark[k] = 1; owner[k] = f.cmd;
+        if (ansi && text[k] === '\\' && k + 1 < text.length) { k += 1; mark[k] = 1; owner[k] = f.cmd; }
+        k += 1;
+      }
+      if (k >= text.length || ((ticks || pending) && /[`\\\n]/.test(text.slice(i, k)))) return null;
+      owner[k] = f.cmd;
+      i = k;
+    } else if (c === '#' && startsWord(i)) {
+      const eol = text.indexOf('\n', i);
+      const end = eol < 0 ? text.length : eol;
+      if (ticks && text.slice(i, end).includes('`')) return null;
+      mark.fill(2, i, end);
+      i = end - 1;
+    } else if (c === '<' && text[i + 1] === '<') {
+      const m = text[i + 2] === '<' ? ['<<<'] : /^<<-?[ \t]*(?:(['"])([A-Za-z_]\w*)\1|\\?([A-Za-z_]\w*))/.exec(text.slice(i, i + 200));
+      if (!m || (m.length > 1 && !/[\s;&|<>)]/.test(text[i + m[0].length] ?? ' '))) return null;
+      if (m.length > 1) { f.heres.push({ word: m[2] ?? m[3], quoted: m[2] !== undefined || m[0].includes('\\'), cmd: f.cmd }); pending += 1; }
+      i += m[0].length - 1;
+    } else if (c === '(' && text[i + 1] === '(') return null;
+    else if (c === '(') stack.push(code(')', i + 1, f.parent));
+    else if (c === ')') {
+      if (f.close === ')') {
+        // "case x in a)" would close it too early; a `#` right after it may start a comment
+        if (sawCase || f.heres.length || text[i + 1] === '#') return null;
+        pop(i);
+      }
+    } else if (';&|\n'.includes(c)) {
+      cmds[f.cmd].end = i;
+      const piped = c === '|' ? text[i - 1] !== '|' && text[i + 1] !== '|' : c !== ';' && stillPiped(f, i);
+      if (c === '\n') { i = newLine(f, i, piped); if (i === null) return null; }
+      else f.cmd = begin(i + 1, f.parent, piped);
+    }
+  }
+  return stack.length > 1 ? null : { mark, owner, cmds };
+}
+
+// Indexes of a "(" (also of "$(") or backtick whose first word is the delete command, bare or with a path.
+function deleteOpeners(text) {
+  const out = [];
+  let blank = text.length; // the first blank after i
+  for (let i = text.length - 1; i >= 0; i -= 1) {
+    const c = text[i];
+    if ((c === '(' || c === '`') && text[blank] === ' ') {
+      const from = i + 1;
+      const to = blank === from ? wordEnd(text, from + 1) : blank;
+      const word = to - from;
+      if (text.slice(to - 2, to) === 'rm' && word >= 2) {
+        const start = blank === from ? from + 1 : from;
+        if (start === to - 2 || text[to - 3] === '/' || (start === to - 3 && text[start] === '\\')) out.push(i);
+      }
+    }
+    if (c === ' ' || c === '\n') blank = i;
+  }
+  return out.reverse();
+}
+// Only for the one word after a blank; nested openers in it are capped by the blank before it.
+function wordEnd(text, from) {
+  const m = /[ \n]/g;
+  m.lastIndex = from;
+  const at = m.exec(text)?.index ?? -1;
+  return at > 0 && text[at] === ' ' ? at : 0;
+}
+
+/**
+ * Same-length views of the command. text: a bracket or backtick that is only text starts no delete, so
+ * it is taken out of play. code: everything that is only text is blanked. joined: both, with exactly the
+ * line breaks joined that the shell joins; null when that is unknown.
+ */
+function separateText(command) {
+  const plain = { text: command, code: command, joined: null };
+  if (!/[`'"#\\]|<</.test(command)) return plain;
+  const lexed = lexShell(command);
+  if (!lexed) return plain;
+  const { mark, owner, cmds } = lexed;
+  const segs = cmds.map((c) => command.slice(c.start, c.end));
+  const hasRunner = segs.some((seg) => INPUT_RUNNERS.has(normalizeExecWord(unwrapCommand(seg.slice(0, 200))[0] || '')));
+  const piped = segs.some((seg, i) => cmds[i].piped && runsItsInput(seg, hasRunner));
+  const roles = [];
+  cmds.forEach((c, i) => { // a parent always comes first
+    const own = piped ? '' : textRole(segs[i], hasRunner);
+    const up = c.parent < 0 ? 'text' : roles[c.parent];
+    roles.push(!own || !up ? '' : own === 'text' && up === 'text' ? 'text' : 'code');
+  });
+  const text = command.split('');
+  for (const at of deleteOpeners(command)) if (mark[at] === 2 || (mark[at] === 1 && roles[owner[at]])) text[at] = TEXT_OPENER;
+  // nor does a `sudo rm` line in a message run as the delete it names
+  for (const m of command.matchAll(/(?<=^|[;&|\n] ?)[^\s;&|](?=\S* [^;&|\n]*\brm )/g)) {
+    if (mark[m.index] === 1 && roles[owner[m.index]] && !/^\S*\brm /.test(command.slice(m.index, m.index + 200))) text[m.index] = TEXT_OPENER;
+  }
+  const code = text.map((c, i) => (mark[i] === 2 || (mark[i] === 1 && roles[owner[i]] === 'text') ? 'Q' : c));
+  const join = (chars) => chars.map((c, i) => (mark[i] === 3 ? '' : c === '\\' && command[i + 1] === '\n' ? ' ' : c)).join('');
+  return { text: text.join(''), code: code.join(''), joined: { text: join(text), code: join(code) } };
+}
+
+// A `)` (or the closing backtick) the segment did not open ends a subshell or substitution: the
+// words after it are not arguments of the command inside, but may still run.
+function splitAtCloser(segment, opener) {
+  const out = [];
+  let from = 0;
+  let depth = 0;
+  let quote = '';
+  let tick = opener === '`';
+  for (let i = 0; i < segment.length; i += 1) {
+    const c = segment[i];
+    if (c === '\\' && quote !== "'") { i += 1; continue; }
+    if (quote) { if (c === quote) quote = ''; continue; }
+    if (tick && c === '`') { out.push(segment.slice(from, i), segment.slice(i + 1)); return out; }
+    if (c === '"' || c === "'") quote = c;
+    else if (c === '(') depth += 1;
+    else if (c === ')') {
+      if (depth) depth -= 1;
+      else { out.push(segment.slice(from, i)); from = i + 1; tick = false; }
+    }
+  }
+  out.push(segment.slice(from));
+  return out;
+}
+
+// Words that run the command that follows them.
+const PREFIX_WORDS = new Set(['then', 'do', 'else', '!', '{', 'sudo', 'nohup', 'time', 'command', 'builtin', 'exec', 'env', 'nice', 'timeout']);
+function unwrapCommand(segment) {
+  const words = segment.trim().split(/\s+/).filter(Boolean);
+  let wrapped = false;
+  let n = 0;
+  for (; n < words.length; n += 1) {
+    words[n] = words[n].replace(/^(?:\$?\(|`)+/, '');
+    const w = words[n];
+    if (!w || /^[A-Za-z_]\w*=[^$`(]*$/.test(w)) continue;
+    if (PREFIX_WORDS.has(w)) wrapped = true;
+    else if (!(wrapped && /^(?:-\S*|\d+[smhd]?)$/.test(w))) break;
+  }
+  return words.slice(n);
+}
+
 // DANGEROUS_PATTERNS — grep -E semantics preserved. Verified against BSD/GNU
 // grep: the fork-bomb entry's `{` is an invalid interval, so it (and every
 // other entry) is a literal substring except the three that carry real ERE.
@@ -113,25 +506,68 @@ const DANGEROUS_LITERALS = [
   ':(){ :|:& };:',
   'dd if=/dev/',
 ];
-const DANGEROUS_REGEXES = [
+// The rest of a command segment from the first `lead` on. One start per segment keeps every check linear.
+const after = (seg, lead) => { const at = seg.search(lead); return at < 0 ? '' : seg.slice(at).replace(lead, ''); };
+const FORCE_WORD = '-(?=[a-zA-Z]*f)[a-zA-Z]+';
+// Checked everywhere, also inside quoted text. Input: one segment with its separator, blank runs collapsed.
+function dangerousAnywhere(seg) {
   // "rm -rf \.?\.([[:space:]]|$)" — rm -rf . / rm -rf .. (+ trailing ws/EOL)
-  new RegExp(`rm -rf \\.?\\.(${SP}|$)`, 'm'),
-  /git checkout \./,
+  if (/rm -rf \.?\.(?:\s|$)/.test(seg)) return true;
   // git clean with any flag cluster/order containing f (-df, -xdf, -f -d, --force)
-  new RegExp(`git clean${SP}+(?:[^;&|\\n]*${SP})?(?:-[a-zA-Z]*f[a-zA-Z]*|--force)(?:${SP}|$)`),
+  if (new RegExp(`^.* (?:${FORCE_WORD}|--force)(?:\\s|$)`).test(after(seg, /git clean(?=\s)/))) return true;
   // git push with -f/--force/+refspec AFTER the remote/branch
-  new RegExp(`git push${SP}+[^;&|\\n]*${SP}(?:-[a-zA-Z]*f[a-zA-Z]*|--force[a-z-]*)(?:${SP}|$)`),
-  new RegExp(`git push${SP}+[^;&|\\n]*${SP}\\+[^\\t\\n\\v\\f\\r ]`),
-  // git checkout -- .  (same effect as git checkout .)
-  new RegExp(`git checkout${SP}+--${SP}+\\.(?:${SP}|$)`),
-  /git restore \./,
-];
+  if (new RegExp(`^ .* (?:(?:${FORCE_WORD}|--force[a-z-]*)(?:\\s|$)|\\+\\S)`).test(after(seg, /git push(?=\s)/))) return true;
+  return /git (?:checkout(?: --)?|restore) \.(?:\*|\/\*?)?(?=$|[\s;&|)"'`])/.test(seg);
+}
+
+// The whole tree, or a folder above it: `.`, `./`, `../..`, `./*`, `:/`. A path that merely starts
+// with a dot (`.gitignore`, `../b/x.js`) is one file.
+function isWholeTree(raw) {
+  const word = raw.replace(/["'\\]/g, '');
+  if (/^(?::\/\.?\*?|:\(top\)\.?|\.\.?\*)$/.test(word)) return true;
+  if (!word || word.startsWith('/') || !/^[^\s*]*\*{0,2}$/.test(word)) return false;
+  const plain = word.replace(/(?<=\/)\*{1,2}$/, '');
+  return Boolean(plain) && /^(?:\.\.?\/?)+$/.test(path.posix.normalize(plain));
+}
+function discardsTree(rest, restore) {
+  const words = rest.trim().split(/\s+/);
+  let whole = false;
+  let staged = false;
+  let worktree = false;
+  for (let i = 0; i < words.length; i += 1) {
+    const w = words[i];
+    if (w.startsWith('#')) break;
+    if (restore && (w === '-s' || w === '--source')) i += 1;
+    else if (/^-[a-zA-Z]/.test(w)) {
+      const flags = w.split('s')[0];
+      staged ||= flags.includes('S');
+      worktree ||= flags.includes('W');
+    } else if (w === '--staged') staged = true;
+    else if (w === '--worktree') worktree = true;
+    else whole ||= isWholeTree(w);
+  }
+  // --staged alone only unstages; with --worktree (or without --staged) the files are overwritten
+  return whole && !(restore && staged && !worktree);
+}
+// Checked where the text can run: quoted data of a text command and comments are already blanked.
+function dangerousCommand(seg) {
+  for (const part of /[()`]/.test(seg) ? [seg, ...seg.split(/[()`]/)] : [seg]) {
+    const checkout = after(part, /git checkout(?=\s)/);
+    if (checkout && discardsTree(checkout, false)) return true;
+    const restore = after(part, /git restore(?=\s)/);
+    if (restore && discardsTree(restore, true)) return true;
+  }
+  // writing a block device, however spelled
+  return / of=\/dev\/(?:sd|hd|vd|nvme|r?disk|mmcblk)/.test(after(seg, /\bdd\b/))
+    || />[ \t]*\/dev\/(?:sd[a-z]|nvme\d|r?disk\d)/.test(seg)
+    || /\bmkfs[ \t]+-/.test(seg);
+}
 
 // rm segment analysis — byte-identical port of the .sh per-segment allowlist.
 const SAFE_NAMES = '(?:dist|build|coverage|\\.next|\\.nuxt|\\.turbo|tmp|temp|\\.cache|node_modules)';
 const SAFE_ONE_TARGET_RE = new RegExp(`^(?:\\./)?${SAFE_NAMES}(?:/.*)?$`);
 const UNSAFE_ONE_TARGET_RE = /^(\/.*|~|~\/.*|\.\.|\.\.\/.*|\.)$/;
-const RM_WORD_RE = new RegExp(`(^|[;&|${SP.slice(1, -1)}"'])rm([${SP.slice(1, -1)}"']|$)`, 'm');
+const RM_WORD_RE = new RegExp(`(^|[;&|(\`${SP.slice(1, -1)}"'])rm([${SP.slice(1, -1)}"']|$)`, 'm');
 const UNSAFE_TARGET_RE = new RegExp(`(^|${SP})(\\/|~|\\.\\.?($|\\/)|\\.($|\\/))`, 'm');
 const SAFE_DELETE_RE = new RegExp(`(^|${SP})(\\./)?${SAFE_NAMES}(\\/|${SP}|$)`, 'm');
 const HAS_RECURSIVE_RE = new RegExp(`(^|${SP})--recursive|(^|${SP})-[a-zA-Z]*[rR]`, 'm');
@@ -220,57 +656,80 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   const deadlineAt = Date.now() + (Number.isFinite(deadlineMs) ? deadlineMs : FS_OP_BUDGET_MS);
   const remaining = () => deadlineAt - Date.now();
 
-  // Quoted-span scrub: only when the invoked command is a pure text tool AND
-  // its output cannot reach a shell — `echo "rm -rf /" | bash` executes the
-  // quoted text, so it must never be scrubbed.
-  const head = (command.trimStart().split(/\s+/)[0] || '');
-  const cmdHead = normalizeExecWord(head);
-  let scan = command;
+  // Blank runs between words are one separator to the shell: `git  reset  --hard` and
+  // `git<TAB>push -f` run exactly like the single-space spelling. Line breaks separate commands, so
+  // they stay (a long run of empty lines is cut to one).
+  const source = command.replace(/\r\n/g, '\n').replace(/[ \t\v\f\r]+/g, ' ').replace(/\n ?\n(?: ?\n)+/g, '\n\n');
+
+  // Quoted text is scrubbed only for a pure text tool whose output cannot reach a shell —
+  // `echo "rm -rf /" | bash` executes the quoted text, so it must never be scrubbed.
   // A quoted-delimiter heredoc body is inert literal text (no expansion, no execution) when the
   // command that RECEIVES it is a pure text tool — wherever it sits in a compound command
   // (`cd x && cat > f <<'EOF'`). An interpreter (`python3 - <<'EOF'`, `bash <<'EOF'`) executes its
   // body, and a pipe on the heredoc line can forward it to one, so those stay scanned. Unquoted
   // delimiters expand $(...) and stay scanned too. Only the body is dropped.
-  if (!PIPE_TO_SHELL_RE.test(command)) {
-    scan = scan.replace(/^([^\n]*?)(<<-?[ \t]*(['"])([A-Za-z_]\w*)\3([^\n]*)\n)[\s\S]*?\n[ \t]*\4[ \t]*(?=\n|$)/gm,
-      (whole, before, opener, _q, _d, after) => {
-        if (/[|`]|\$\(/.test(before) && !/[;&]/.test(before.split(/[|`]/).pop() || '')) return whole;
-        if (/[|`]|\$\(/.test(after)) return whole;
-        const last = before.split(/&&|\|\||[;&]/).pop().trim();
-        const word = normalizeExecWord(last.split(/\s+/)[0] || '');
-        return SAFE_TEXT_HEADS.has(word) ? `${before}${opener}Q` : whole;
-      });
+  // A pipe written inside an inert heredoc body is data too; only a real one forwards anything.
+  const withoutBodies = (text, keep) => {
+    let out = '';
+    let last = 0;
+    for (const h of quotedHeredocs(text)) {
+      if (keep && !keep(text.slice(h.lineStart, h.open), text.slice(h.openEnd, h.from))) continue;
+      out += `${text.slice(last, h.from)}${keep ? 'Q' : ''}`;
+      last = h.end;
+    }
+    return out + text.slice(last);
+  };
+  const pipesToShell = PIPE_TO_SHELL_RE.test(withoutBodies(source));
+  const isTextHeredoc = (before, rest) => {
+    if (/[|`]|\$\(/.test(before) && !/[;&]/.test(before.split(/[|`]/).pop() || '')) return false;
+    if (/[|`]|\$\(/.test(rest)) return false;
+    const word = normalizeExecWord(before.split(/&&|\|\||[;&]/).pop().trim().split(/\s+/)[0] || '');
+    return SAFE_TEXT_HEADS.has(word) && !(rest.includes('>(') && ANY_SHELL_RE.test(rest));
+  };
+  const dropText = (text) => (pipesToShell ? text : withoutBodies(text, isTextHeredoc));
+  const scrub = (text) => (pipesToShell ? text : scrubTextQuotes(text));
+
+  const views = pipesToShell ? { text: source, code: source, joined: null } : separateText(source);
+  const asWritten = dropText(views.text);
+  const continued = (text) => {
+    const joined = text.replace(CONTINUATION_RE, '$1');
+    return joined !== text && /(?:^|[ \t;&|(])#/m.test(text) ? [joined, text.replace(CONTINUATION_RE, '$1\n')] : [joined];
+  };
+  const textReadings = continued(asWritten);
+  const codeReadings = continued(dropText(views.code));
+  if (textReadings.length > 1 && views.joined) {
+    textReadings.push(dropText(views.joined.text));
+    codeReadings.push(dropText(views.joined.code));
   }
-  if (SAFE_TEXT_HEADS.has(cmdHead) && !PIPE_TO_SHELL_RE.test(command)) {
-    // A quoted-delimiter heredoc body (<<'EOF') is inert literal text — no
-    // expansion, no execution. Unquoted delimiters expand $(...) so they stay
-    // scanned. Only the body is dropped; the command line itself is still scanned.
-    scan = command
-      .replace(/(<<-?[ \t]*(['"])([A-Za-z_][\w]*)\2[^\n]*\n)[\s\S]*?\n[ \t]*\3[ \t]*(?=\n|$)/g, '$1Q')
-      .replace(/'[^']*'/g, "'Q'")
-      .replace(/"[^"]*"/g, '"Q"');
-  }
+  const unique = (list) => [...new Set(list.map((text) => scrub(text).replace(/ {2,}/g, ' ')))]; // a joined line leaves two blanks
+  const scans = unique(textReadings);
+  const allText = scans.join('\n');
 
   // Garbage in the OS temp folder may go. Not when this command could still move the target: a new link or another TMPDIR.
-  const hint = /\/tmp\b|\/var\/folders\/|\bTMPDIR\b|[\\/]Temp[\\/]/.test(scan) ? TEMP_HINT : '';
-  const tempStable = !/\bln\b|\bmklink\b|TMPDIR/.test(scan.replace(/\$TMPDIR\b|\$\{TMPDIR\}/g, ''));
+  const hint = /\/tmp\b|\/var\/folders\/|\bTMPDIR\b|[\\/]Temp[\\/]/.test(allText) ? TEMP_HINT : '';
+  const tempStable = !/\bln\b|\bmklink\b|TMPDIR/.test(allText.replace(/\$TMPDIR\b|\$\{TMPDIR\}/g, ''));
   // Something else may have changed or emptied the variable: `$TMPDIR/usr` would then be `/usr`.
-  const varStable = !/\b(?:unset|source|eval|read|env|sudo|su|doas)\b|(?:^|[;&|({\n])\s*\.\s/.test(scan);
+  const varStable = !/\b(?:unset|source|eval|read|env|sudo|su|doas)\b|(?:^|[;&|({\n]) ?\.\s/.test(allText);
   const SHELL_ROOT = process.platform === 'win32' ? [...'abcdefghijklmnopqrstuvwxyz', 'usr', 'bin', 'var', 'opt', 'clangarm64', 'clang64', 'ucrt64', 'mingw32', 'etc', 'dev', 'proc', 'tmp', 'home', 'cmd', 'mingw64', 'Users', 'Windows'] : []; // what `/` is in Git Bash
   const atRoot = (top) => { const lit = top.split(/[*?[]/)[0]; try { return [...fs.readdirSync('/'), ...SHELL_ROOT].some((n) => (lit === top ? n.toLowerCase() === top.toLowerCase() : n.toLowerCase().startsWith(lit.toLowerCase()))); } catch { return true; } };
+  const tempSeen = new Map();
   const isTempTarget = (word) => {
+    if (!tempSeen.has(word)) tempSeen.set(word, judgeTempTarget(word));
+    return tempSeen.get(word);
+  };
+  const judgeTempTarget = (word) => {
     if (!tempStable) return false;
     // "$TMPDIR/x", "$TMPDIR"/x and $TMPDIR/x are the same word (single quotes would keep the name literal).
     const v = /^(?:"(\$TMPDIR|\$\{TMPDIR\})(\/[^"'$`\\\s]+)"|"(\$TMPDIR|\$\{TMPDIR\})"(\/[^"'$`\\\s]+)|(\$TMPDIR|\$\{TMPDIR\})(\/[^"'$`\\\s]+))$/.exec(word);
     const q = /^(["'])([^"'$`\s]+)\1$/.exec(word);
     if (v && (!varStable || atRoot((v[2] ?? v[4] ?? v[6]).split('/').find(Boolean) ?? ''))) return false;
     let t = v ? (v[1] ?? v[3] ?? v[5]) + (v[2] ?? v[4] ?? v[6]) : q ? q[2] : word;
-    if (t.length > 1) t = t.replace(/\/+$/, '');
+    if (t.length > 1) t = t.replace(/(?<!\/)\/+$/, '');
     if (!v && t.includes('$')) return false;
     try { return isTempGarbage(shellPath(t, env), { env, projectRoot }); } catch { return false; }
   };
   // A plain delete of nothing but such paths is settled here, so the literal patterns below never see it.
-  scan = scan.split(/([;&|\n])/).map((segment) => {
+  const settleTemp = (text) => text.split(/([;&|\n])/).map((segment) => {
     const words = segment.trim().split(/\s+/).filter((w) => !/^2?>{1,2}\/dev\/null$/.test(w));
     if (/^(?:then|do|else)$/.test(words[0])) words.shift();
     if (words[0] !== 'rm') return segment;
@@ -281,24 +740,51 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     return targets.length && targets.every(isTempTarget) ? ' true ' : segment;
   }).join('');
 
-  // Blank runs between words are one separator to the shell: `git  reset  --hard` and
-  // `git<TAB>push -f` run exactly like the single-space spelling, so the single-space literals
-  // below must see them collapsed (newlines stay: they separate commands).
-  const flatScan = scan.replace(/[ \t]+/g, ' ');
-  for (const literal of DANGEROUS_LITERALS) {
-    if (flatScan.includes(literal)) return emitDangerous(REASON_DANGEROUS + (literal.startsWith('rm ') ? hint : ''), env);
+  // The known patterns count everywhere, also in quoted text. The ones that need the words of a real
+  // command (whole-tree discards, global git options, devices) skip text that nothing runs.
+  const scan = (text, segmentCheck) => {
+    for (const literal of DANGEROUS_LITERALS) {
+      if (text.includes(literal)) return REASON_DANGEROUS + (literal.startsWith('rm ') ? hint : '');
+    }
+    return text.match(/[^;&|\n]*(?:[;&|\n]|$)/g).some(segmentCheck) ? REASON_DANGEROUS : '';
+  };
+  for (const text of unique([asWritten])) {
+    const reason = scan(settleTemp(text), dangerousAnywhere);
+    if (reason) return emitDangerous(reason, env);
   }
-  for (const re of DANGEROUS_REGEXES) {
-    if (re.test(flatScan)) return emitDangerous(REASON_DANGEROUS, env);
+  for (const text of unique(codeReadings)) {
+    const reason = scan(settleTemp(text).replace(GIT_GLOBAL_OPTS_RE, 'git'), (seg) => dangerousAnywhere(seg) || dangerousCommand(seg.replace(/[;&|\n]$/, '')));
+    if (reason) return emitDangerous(reason, env);
   }
-
 
   // rm handling: allow safe cleanup targets only; everything else defers.
   const projectRootCanon = await canonicalPath(projectRoot, env, remaining(), signal);
+  const contained = new Map();
+  const isContained = async (target) => {
+    if (!contained.has(target)) {
+      if (contained.size >= 1000) return false; // each one reads the disk: past this, ask
+      const abs = target.startsWith('/') ? target : `${projectRootCanon}/${target}`;
+      const canon = await canonicalPath(abs, env, remaining(), signal);
+      contained.set(target, Boolean(projectRootCanon && canon && canon.startsWith(`${projectRootCanon}/`)));
+    }
+    return contained.get(target);
+  };
+  let unsafe = false;
+  let generic = false;
+  for (const text of scans) {
+    const verdict = await judgeDeletes(settleTemp(text), { isTempTarget, isContained });
+    unsafe ||= verdict.unsafe;
+    generic ||= verdict.generic;
+  }
+  if (unsafe) return emitDangerous(REASON_UNSAFE_TARGET + hint, env);
+  if (generic) return emitDangerous(REASON_GENERIC_RM + hint, env);
+  return { code: 0, stdout: '', stderr: '' };
+}
 
+// Every recursive force-delete of one reading of the command: { unsafe, generic }.
+async function judgeDeletes(scan, { isTempTarget, isContained }) {
   let verdictUnsafe = false;
   let verdictGeneric = false;
-  let directSeen = false;
 
   // R6-4: a quoted `"$P"` target is a directory this same command just created with
   // `P=$(mktemp -d …)` — safe to remove. Only when that assignment is the ONLY place the
@@ -306,7 +792,11 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   // printf -v/eval/((…))/wait -p …), so enumerating them is unsound: instead EVERY other
   // segment must start with a literal allow-listed command that cannot assign shell
   // variables, and the command may hold no other substitution/arithmetic/grouping syntax.
-  const segments = scan.split(/[;&|\n]/);
+  // Redirections and comments are not delete targets. A command substitution or subshell that
+  // starts with rm is its own segment.
+  const uncommented = scan.includes('<<') ? scan : walkShell(scan, { dropComments: true }).map((p) => p.text).join('');
+  const rmScan = uncommented.replace(/(?<=^|[ \t])(?:\d{0,3}|&)>>?(?:&\d+|[ \t]*"[^"$`\n]*"|[ \t]*'[^'\n]*'|[ \t]*[^\s;&|()<>"'`]+)/gm, ' ');
+  const { segments, pipelines } = splitCommands(rmScan);
   const mktempVars = new Map(); // name -> index of the segment that assigned it
   const MKTEMP_ASSIGN = /^\s*([A-Za-z_]\w*)=\$\(\s*mktemp((?:\s+[-\w.\/]+)*)\s*\)\s*$/;
   const SAFE_HEAD = new Set(['cd', 'echo', 'ls', 'cat', 'cp', 'mv', 'mkdir', 'touch', 'git', 'node', 'npm', 'npx', 'yarn', 'pnpm', 'tar', 'unzip', 'grep', 'find', 'true', 'pwd', 'rm', 'sed', 'head', 'tail', 'wc', 'diff', 'cmp']);
@@ -317,12 +807,14 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   });
   const scanWithoutAssigns = scan.split('\n').join(';').split(/(?=[;&|])/).map((s) => s.replace(/^([;&|]+\s*)?[A-Za-z_]\w*=\$\(\s*mktemp[^)]*\)/, '$1')).join('');
   const plainBraces = scanWithoutAssigns.replace(/\$\{[A-Za-z_]\w*\}/g, '$V');
-  const exoticSyntax = /\$\(|`|\$'|\$"|\(\(|[(){}]|\beval\b|\bprintf\b/.test(plainBraces);
+  const exoticSyntax = /\$\(|`|\uE000|\$'|\$"|\(\(|[(){}]|\beval\b|\bprintf\b/.test(plainBraces);
+  // How often each name stands in the text without a `$`.
+  const bareNames = new Map();
+  for (const m of scan.matchAll(/(?<![$\w{])[A-Za-z_]\w*/g)) bareNames.set(m[0], (bareNames.get(m[0]) ?? 0) + 1);
   if (otherSegmentsSafe && !exoticSyntax) segments.forEach((seg, idx) => {
     const m = MKTEMP_ASSIGN.exec(seg);
     if (!m || !/(^|\s)-[a-zA-Z]*d/.test(m[2]) || /(^|\s)-[a-zA-Z]*u/.test(m[2])) return;
-    const bare = scan.match(new RegExp(`(^|[^$\\w{])${m[1]}(?!\\w)`, 'g')) || [];
-    if (bare.length === 1 && !mktempVars.has(m[1])) mktempVars.set(m[1], idx);
+    if (bareNames.get(m[1]) === 1 && !mktempVars.has(m[1])) mktempVars.set(m[1], idx);
   });
   const isFreshTempTarget = (target, idx) => {
     const v = /^"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))"$/.exec(target);
@@ -330,11 +822,46 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     return Boolean(name) && mktempVars.has(name) && mktempVars.get(name) < idx;
   };
 
-  for (const [segIdx, rawSegment] of segments.entries()) {
-    const segment = rawSegment;
+  // `for d in dist build; do rm -rf "$d"; done`: the variable holds one of the listed cleanup folders,
+  // as long as the loop headers are the only places that name it and nothing assigns by another way.
+  const loopVars = new Map(); // name -> { at, words, headers }
+  if (!/\b(?:read|eval|source|declare|typeset|local|export|printf|getopts|mapfile|readarray|let|unset)\b|\(\(|(?:^|[;&|({\n]) ?\. |\$\{\w+:?=/.test(scan)) segments.forEach((seg, at) => {
+    const m = /^\s*(?:(?:do|then|else|\{) )?for ([A-Za-z_]\w*) in (\S.*)$/.exec(seg);
+    if (!m) return;
+    const v = loopVars.get(m[1]) ?? { at, words: new Set(), headers: 0 };
+    for (const word of m[2].trim().split(/\s+/)) v.words.add(unquoteWord(word));
+    v.headers += 1;
+    loopVars.set(m[1], v);
+  });
+  const flagNames = new Map();
+  if (loopVars.size) for (const m of scan.matchAll(/(?<=(?:^|\s)-)[A-Za-z_]\w*/g)) flagNames.set(m[0], (flagNames.get(m[0]) ?? 0) + 1);
+  const loopWords = (target, idx) => {
+    const m = /^("?)\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))\1$/.exec(target);
+    const v = m && loopVars.get(m[2] ?? m[3]);
+    if (!v || v.at >= idx || (bareNames.get(m[2] ?? m[3]) ?? 0) - (flagNames.get(m[2] ?? m[3]) ?? 0) !== v.headers) return null;
+    // long lists are not worth following (the bound keeps many deletes in one loop cheap)
+    return v.words.size <= 20 && [...v.words].every((w) => SAFE_ONE_TARGET_RE.test(w) && !/[$`"'\\{(]/.test(w)) ? [...v.words] : null;
+  };
+
+  for (const [segIdx, segment] of segments.entries()) {
     if (!segment) continue;
-    const tokens = segment.trimStart().split(/\s+/).filter(Boolean);
-    if (normalizeExecWord(tokens[0] || '') !== 'rm') continue;
+    const tokens = unwrapCommand(segment);
+    if (normalizeExecWord(tokens[0] || '') !== 'rm') {
+      // Wrapped or quoted rm (find -exec, xargs, sh -c, ssh): judged inside its own segment —
+      // unsafe wins over the allowlist, a safe word elsewhere never legitimises an
+      // absolute/home/parent target we can also see. xargs without a target of its own takes it from
+      // the other side of the pipe, so there the whole pipeline is judged.
+      if (RM_WORD_RE.test(segment) && HAS_RECURSIVE_RE.test(segment) && HAS_FORCE_RE.test(segment)) {
+        const fed = after(segment, /\bxargs\b/);
+        const own = after(fed, /^.*?\brm(?=["'\s]|$)/).split(/\s+/).map((w) => w.replace(/["']/g, '')).filter((w) => w && !w.startsWith('-') && w !== '{}');
+        const judged = /\brm\b/.test(fed) && !own.length ? pipelines[segIdx] : { text: segment };
+        judged.unsafe ??= UNSAFE_TARGET_RE.test(judged.text);
+        judged.safe ??= SAFE_DELETE_RE.test(judged.text);
+        if (judged.unsafe) verdictUnsafe = true;
+        else if (!judged.safe) verdictGeneric = true;
+      }
+      continue;
+    }
 
     // flags: leading -x tokens until `--` or the first non-flag word.
     let hasR = false;
@@ -353,7 +880,6 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
       }
     }
     if (!(hasR && hasF)) continue;
-    directSeen = true;
 
     // targets: the first non-flag word and every later non-dash word.
     const targets = [];
@@ -377,11 +903,12 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
 
     let allSafe = true;
     let anyUnsafe = false;
-    for (let target of targets) {
+    // the closer of a surrounding subshell or substitution
+    const words = targets.map((t) => (t.includes('(') ? t : t.replace(/(?<=[^)`])[)`]+$/, '')));
+    for (let target of words.flatMap((t) => loopWords(t, segIdx) ?? [t])) {
       // Strip ONE trailing slash (never shrink a bare `/` or `~` to '').
       // A fully-quoted literal word is the same word after shell quote removal.
-      const q = /^(["'])([^"'$`\\\s]+)\1$/.exec(target);
-      if (q) target = q[2];
+      target = unquoteWord(target);
       if (target.length > 1 && target.endsWith('/')) target = target.slice(0, -1);
       if (isFreshTempTarget(target, segIdx)) {
         // created by this command's own `mktemp -d`: always inside the OS temp area
@@ -393,15 +920,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
       } else if (SAFE_ONE_TARGET_RE.test(target)) {
         // TASK-013 containment gate: the allowlisted NAME is not enough — the
         // canonical target must live inside the canonical project root.
-        if (target.includes('..')) {
-          allSafe = false;
-        } else {
-          const abs = target.startsWith('/') ? target : `${projectRootCanon}/${target}`;
-          const canon = await canonicalPath(abs, env, remaining(), signal);
-          if (!projectRootCanon || !canon || !canon.startsWith(`${projectRootCanon}/`)) {
-            allSafe = false;
-          }
-        }
+        if (target.includes('..') || !(await isContained(target))) allSafe = false;
       } else {
         allSafe = false;
       }
@@ -410,17 +929,42 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     else if (!allSafe) verdictGeneric = true;
   }
 
-  if (!directSeen && RM_WORD_RE.test(scan) && HAS_RECURSIVE_RE.test(scan) && HAS_FORCE_RE.test(scan)) {
-    // Whole-command fallback (wrapped/quoted rm, flags after targets): unsafe
-    // wins over the allowlist — a safe word elsewhere never legitimises an
-    // absolute/home/parent target we can also see.
-    if (UNSAFE_TARGET_RE.test(scan)) verdictUnsafe = true;
-    else if (!SAFE_DELETE_RE.test(scan)) verdictGeneric = true;
+  // xargs takes its arguments from the other side of the pipe, so judge the whole command.
+  if (rmScan.split(/[;&|\n]/).some((seg) => /\brm\b/.test(after(seg, /\bxargs\b/))) && HAS_RECURSIVE_RE.test(rmScan) && HAS_FORCE_RE.test(rmScan)) {
+    if (UNSAFE_TARGET_RE.test(rmScan)) verdictUnsafe = true;
+    else if (!SAFE_DELETE_RE.test(rmScan)) verdictGeneric = true;
   }
 
-  if (verdictUnsafe) return emitDangerous(REASON_UNSAFE_TARGET + hint, env);
-  if (verdictGeneric) return emitDangerous(REASON_GENERIC_RM + hint, env);
-  return { code: 0, stdout: '', stderr: '' };
+  return { unsafe: verdictUnsafe, generic: verdictGeneric };
+}
+
+const unquoteWord = (word) => /^(["'])([^"'$`\\\s]+)\1$/.exec(word)?.[2] ?? word;
+
+// Command segments, each with the pipeline it stands in. An opener right before a delete starts its own.
+function splitCommands(text) {
+  const pieces = [];
+  let last = 0;
+  const openers = new Set(deleteOpeners(text));
+  for (const m of text.matchAll(/[;&|\n]|\$\(|\(|`/g)) {
+    const { index: at, 0: sep } = m;
+    if (!/[;&|\n]/.test(sep) && !openers.has(at + sep.length - 1)) continue;
+    pieces.push(text.slice(last, at), sep);
+    last = at + sep.length;
+  }
+  pieces.push(text.slice(last));
+  const segments = [];
+  const pipelines = [];
+  let pipeline = { texts: [] };
+  for (let i = 0; i < pieces.length; i += 2) {
+    const sep = pieces[i - 1] ?? '';
+    // `a |⏎ b` and `a |& b` are one pipeline, `a || b` is two
+    const joinsOn = i > 2 && pieces[i - 3] === '|' && !pieces[i - 2].trim();
+    if (sep && (joinsOn ? sep === '|' : sep !== '|')) pipeline = { texts: [] };
+    pipeline.texts.push(pieces[i]);
+    for (const seg of splitAtCloser(pieces[i], sep)) { segments.push(seg); pipelines.push(pipeline); }
+  }
+  for (const p of new Set(pipelines)) p.text = p.texts.join(' | ');
+  return { segments, pipelines };
 }
 
 // --- SPEC §8 chain-step entry --------------------------------------------------
@@ -464,6 +1008,7 @@ export async function runHook(ctx) {
     timer = setTimeout(() => resolve(TIMEOUT_REFUSAL), Math.max(1, deadlineMs));
     if (timer && typeof timer.unref === 'function') timer.unref();
   });
+  const startedAt = Date.now();
   try {
     const run = (async () => {
       if (ctx && ctx.signal && ctx.signal.aborted) return TIMEOUT_REFUSAL;
@@ -475,7 +1020,9 @@ export async function runHook(ctx) {
         signal: ctx && ctx.signal,
       });
     })();
-    return await Promise.race([run, timeout]);
+    const verdict = await Promise.race([run, timeout]);
+    // The timer cannot interrupt a synchronous scan: an allow that came too late is not one.
+    return Date.now() - startedAt > deadlineMs && !verdict.stdout ? TIMEOUT_REFUSAL : verdict;
   } catch {
     return CRASH_REFUSAL;
   } finally {
@@ -518,7 +1065,9 @@ async function main() {
   try {
     const extracted = extractCommand({ rawInput, env });
     const command = extracted.unparseable ? '' : extracted.command;
-    const verdict = await evaluate({ command, projectRoot, env, deadlineMs: HOOK_DEADLINE_MS });
+    const startedAt = Date.now();
+    let verdict = await evaluate({ command, projectRoot, env, deadlineMs: HOOK_DEADLINE_MS });
+    if (Date.now() - startedAt > HOOK_DEADLINE_MS && !verdict.stdout) verdict = TIMEOUT_REFUSAL;
     if (verdict.stdout) process.stdout.write(verdict.stdout);
     if (verdict.stderr) process.stderr.write(verdict.stderr);
     process.exit(verdict.code);

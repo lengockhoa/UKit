@@ -48,18 +48,26 @@ export async function uiuxStopReminder({ projectRoot, payload = {}, budgetMs = 7
     try { marker = JSON.parse(fs.readFileSync(markerFile, 'utf8')) || {}; } catch { /* first run */ }
     if (marker[key]) return '';
 
-    const g = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: projectRoot, encoding: 'utf8', timeout: budgetMs, maxBuffer: 4 << 20 });
+    // -z: names are never quoted or octal-escaped. Paths are repo-root relative, so strip the project's prefix.
+    const git = (args) => spawnSync('git', args, { cwd: projectRoot, encoding: 'utf8', timeout: budgetMs, maxBuffer: 4 << 20 });
+    const g = git(['status', '--porcelain', '-z', '--untracked-files=all', '--', '.']);
     if (g.error || g.status !== 0 || !g.stdout) return '';
     const { ROUTE_CATALOG } = await import(new URL('../index/route-catalog.mjs', import.meta.url).href);
     const re = ROUTE_CATALOG.find((r) => r.id === 'uiux')?.signals?.find((s) => s.type === 'file')?.regex;
     if (!re) return '';
 
+    const top = git(['rev-parse', '--show-prefix']);
+    if (top.error || top.status !== 0) return '';
+    const prefix = top.stdout.replace(/\r?\n$/, '');
     const changed = [];
     let latest = 0;
-    for (const line of g.stdout.split('\n')) {
-      if (line.length < 4 || line[0] === 'D' || line[1] === 'D') continue;
-      let f = line.slice(3); if (f.includes(' -> ')) f = f.split(' -> ').pop();
-      f = f.replace(/^"|"$/g, '');
+    const entries = g.stdout.split('\0');
+    for (let i = 0; i < entries.length; i++) {
+      const line = entries[i];
+      if (line.length < 4) continue;
+      if (/[RC]/.test(line.slice(0, 2))) i++; // the next field is the old name of a rename/copy
+      if (line[0] === 'D' || line[1] === 'D') continue;
+      const f = line.slice(3).slice(prefix.length);
       if (EXCLUDE.test(f) || !re.test(f)) continue;
       let m; try { m = fs.statSync(path.join(projectRoot, f)).mtimeMs; } catch { continue; }
       if (taskStart && m < taskStart) continue; // dirty before this task started

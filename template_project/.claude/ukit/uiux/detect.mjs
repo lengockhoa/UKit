@@ -38,8 +38,14 @@ const UI_TERMS = [
   [/\b(ui|ux|gui|frontend|front-end|css|tailwind|stylesheet|dark ?mode|light ?mode|theming|responsive|breakpoint|viewport|layout|screen|screens|button|buttons|modal|dialog|popover|tooltip|dropdown|sidebar|navbar|navigation|toolbar|breadcrumb|landing|hero|homepage|dashboard|widget|icon|typography|font|animation|transition|hover|tap target|wireframe|mockup|figma|look and feel|accessib\w*|a11y|aria|contrast|screen reader|keyboard nav\w*|onboarding|toast|snackbar|skeleton|spinner|empty state|design system|design tokens?|storybook|settings page|profile page)\b/g, 2],
   [/\b(giao dien|man hinh|nut bam|nut|bieu mau|bo cuc|trang chu|thanh dieu huong|menu|thiet ke|mau sac|phong chu|hieu ung|do tuong phan|di dong|dien thoai|bang dieu khien|hop thoai|dep|xau|roi mat|kho nhin|kho tim|khong tim thay nut)\b/g, 2],
   [/\b(page|pages|component|components|form|forms|table|tables|menu|card|cards|tab|tabs|view|colou?r|colou?rs|spacing|padding|margin|label|style|styles|styled|theme|list|chart|graph|input field|checkbox|select|badge|avatar|mobile|tablet|visual|looks?|design)\b/g, 1],
-  [/\b(trang|bang|form|the|danh sach|bieu do|o nhap|mau|khoang cach|nhan)\b/g, 1],
+  [/\b(trang|bang|form|danh sach|bieu do|o nhap|mau|khoang cach|nhan)\b/g, 1],
+  [/\b(?:restyle|reskin|beautify|(?:redesign|re-design|revamp|overhaul|polish)\b[^.]{0,30}\b(?:app|apps|site|website|web ?app|product|checkout|interface)|make\b[^.]{0,30}\b(?:nicer|prettier|beautiful))\b/g, 1],
 ];
+// "thẻ" (card) folds to the English article "the": count it with its diacritics, or in Vietnamese
+// typed without any when the words around it name a card ("sua cai the", "the san pham").
+const CARD_VI = /(?<!\p{L})thẻ(?!\p{L})/u;
+const CARD_PLAIN = /\b(?:(?:sua|tao|xoa|doi|cac|cai)(?: lai| cai)? the(?! (?:nao|nay|kia|gioi)\b)|the (?:san pham|thanh vien|khach hang|nguoi dung|bai viet|thong tin))\b/;
+const namesCard = (prompt, t) => { const raw = String(prompt).normalize('NFC').toLowerCase(); return CARD_VI.test(raw) || (!/\p{M}/u.test(raw.normalize('NFD')) && CARD_PLAIN.test(t)); };
 const BACKEND_TERMS = /\b(api|apis|endpoint|endpoints|database|db|migration|migrations|schema|cron|worker|workers|queue|queues|job|jobs|cli|sql|backend|back-end|server|webhook|retry|orm|docker|dockerfile|kubernetes|deploy\w*|ci|pipeline|redis|kafka|grpc|rest|graphql resolver|cache|index|indexes|etl|batch|daemon|cau hinh may chu|co so du lieu|hang doi|dich vu)\b/g;
 
 const TYPES = {
@@ -86,7 +92,7 @@ export function detectUiTask({ prompt = '', files = [], planText = '' } = {}) {
   const list = (Array.isArray(files) ? files : []).map(posix).filter(Boolean);
   const uiFiles = list.filter(isUiFile); const beFiles = list.filter(isBackendFile);
   const reasons = [];
-  const p = score(t, UI_TERMS); const b = 2 * new Set(t.match(BACKEND_TERMS) || []).size;
+  const p = score(t, UI_TERMS) + (namesCard(prompt, t) ? 1 : 0); const b = 2 * new Set(t.match(BACKEND_TERMS) || []).size;
   const planHits = new Set(plan.match(PLAN_UI) || []).size; const pl = Math.min(planHits, 3);
   const arrowAi = TYPES['chat-ai'].test(t) && /\b(step|view|panel|screen|ui|button|approval|display|show|render)\b/.test(t);
   const pEff = p + (arrowAi ? 2 : 0);

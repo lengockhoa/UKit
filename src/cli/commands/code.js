@@ -1,6 +1,7 @@
 import { compileContext } from '../../core/codeintel/compiler.js';
 import { packetToText, validatePacket } from '../../core/codeintel/packet.js';
 import { IndexFileSyntaxProvider } from '../../core/codeintel/providers.js';
+import { routeTask } from '../../core/codeintel/router.js';
 
 // `ukit code` — CLI surface over the codeintel plane (SPEC §11).
 // Every subcommand emits a Context Packet v1: `--json` prints the raw packet,
@@ -144,7 +145,10 @@ export async function runCode({ projectRoot, argv = [] }) {
       process.exitCode = 1;
       return;
     }
-    const packet = await compileContext(projectRoot, query);
+    // An explicit search must search: the router's trivial-edit gate ("label",
+    // "toggle", ...) answers prompts, not a query the user typed to look up.
+    const skipped = routeTask({ prompt: query }).mode === 'none';
+    const packet = await compileContext(projectRoot, query, skipped ? { mode: 'targeted' } : {});
     if (packet.evidence.length > limit) {
       const dropped = packet.evidence.splice(limit);
       for (const item of dropped) {

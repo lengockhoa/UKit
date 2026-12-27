@@ -461,7 +461,11 @@ async function loadProjectVerificationEnvironment({
 }
 
 function extractScripts(pkg = null) {
-  return pkg?.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {};
+  const scripts = pkg?.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {};
+  // `npm init` writes a test script that only fails: it is not a test command (the ledger ignores it too).
+  if (!/^\s*echo\s+\\?["']Error: no test specified\\?["']\s*&&\s*exit 1\s*$/.test(String(scripts.test ?? ''))) return scripts;
+  const { test: _placeholder, ...rest } = scripts;
+  return rest;
 }
 
 // Cargo verification: `.rs` targets map to their owning crate (nearest Cargo.toml with a [package] name).
@@ -616,6 +620,8 @@ export function workspaceOwns(rootToml, relDir) {
 
 // S35 audit: plan commands are shell strings; a path or filter token outside [\w./-] is single-quoted.
 const shq = (s) => (/^[\w./-]+$/.test(s) ? s : `'${String(s).replace(/'/g, `'\\''`)}'`);
+// `@ + = , :` are literal in every shell we target (past the first character), so such paths stay unquoted.
+const shqPath = (s) => (/^[\p{L}\p{M}\p{N}_./-][\p{L}\p{M}\p{N}_./@+=,:-]*$/u.test(s) ? s : shq(s));
 const relManifest = (rootDir, dir) => shq(path.relative(rootDir, path.join(dir, 'Cargo.toml')).split(path.sep).join('/'));
 
 export async function deriveCargoCommands({ rootDir, targets = [], risky = false, rootManifest = true } = {}) {
@@ -700,7 +706,8 @@ export async function cargoTestCommandFor(rootDir, file) {
 }
 
 function buildScriptCommand(packageManager, scriptName, args = []) {
-  const filteredArgs = args.filter(Boolean);
+  // The plan is a shell string: a test path with spaces, `(group)`, `[id]` or `$id` must stay one argument.
+  const filteredArgs = args.filter(Boolean).map(shqPath);
 
   if (packageManager === 'npm') {
     if (scriptName === 'test') {

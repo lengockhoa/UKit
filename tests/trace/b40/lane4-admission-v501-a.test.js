@@ -181,8 +181,10 @@ describe('b40 lane 4 (a/3) — sol-review admission recorded evidence artifacts 
 
     // the measured comparison: N runs of the representative workload vs the equivalent minimal one
     const RUNS = 40;
-    const tRep = measureMs(() => { for (let i = 0; i < RUNS; i += 1) { validateVerdict('final', repVerdict); validateCounter(repCounter); } });
-    const tBase = measureMs(() => { for (let i = 0; i < RUNS; i += 1) { validateVerdict('final', baseVerdict); validateCounter(baseCounter); } });
+    // best of five rounds each: the minimal workload takes microseconds, so one round measures the machine's noise
+    const best = (fn) => Array.from({ length: 5 }, () => measureMs(fn)).reduce((a, b) => (b.ms < a.ms ? b : a));
+    const tRep = best(() => { for (let i = 0; i < RUNS; i += 1) { validateVerdict('final', repVerdict); validateCounter(repCounter); } });
+    const tBase = best(() => { for (let i = 0; i < RUNS; i += 1) { validateVerdict('final', baseVerdict); validateCounter(baseCounter); } });
     expect(tRep.ms, 'the representative workload produced a recorded duration').toBeGreaterThan(0);
     expect(tBase.ms, 'the equivalent minimal workload produced a recorded duration').toBeGreaterThan(0);
     // the resource effect is bounded: 120x the packet size must not approach super-linear cost

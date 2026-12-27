@@ -32,9 +32,9 @@ const SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 // Secret patterns — kept in sync with the 'secret' rules of
 // src/core/observability/privacy/redaction.js (a test enforces parity).
 export const SECRET_RULES = [
-  /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
+  /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|$)/g,
   // A tail window can start inside a key block: its END line without the BEGIN line.
-  /^[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
+  /^[\s\S]*?-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/g,
   /\bsk-(?:proj-|ant-|svc-|acct-|admin-)?[A-Za-z0-9_-]{20,}/g,
   /(?<![A-Za-z0-9+/_-])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9+/_-])/g,
   /\bgithub_pat_[A-Za-z0-9_]{20,}/g,

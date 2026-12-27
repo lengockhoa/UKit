@@ -29,7 +29,7 @@ def fill_pdf_form(input_pdf_path, fields_json_path, output_pdf_path):
     """Fill the PDF form with data from fields.json"""
     
     # `fields.json` format described in forms.md.
-    with open(fields_json_path, "r") as f:
+    with open(fields_json_path, "r", encoding="utf-8-sig") as f:
         fields_data = json.load(f)
     
     # Open the PDF
@@ -41,9 +41,12 @@ def fill_pdf_form(input_pdf_path, fields_json_path, output_pdf_path):
     
     # Get PDF dimensions for each page
     pdf_dimensions = {}
+    pdf_origins = {}
     for i, page in enumerate(reader.pages):
         mediabox = page.mediabox
         pdf_dimensions[i + 1] = [mediabox.width, mediabox.height]
+        # A page's mediabox need not start at (0, 0)
+        pdf_origins[i + 1] = [mediabox.left, mediabox.bottom]
     
     # Process each form field
     annotations = []
@@ -60,6 +63,12 @@ def fill_pdf_form(input_pdf_path, fields_json_path, output_pdf_path):
             field["entry_bounding_box"],
             image_width, image_height,
             pdf_width, pdf_height
+        )
+        
+        origin_x, origin_y = pdf_origins[page_num]
+        left, bottom, right, top = transformed_entry_box
+        transformed_entry_box = (
+            left + origin_x, bottom + origin_y, right + origin_x, top + origin_y
         )
         
         # Skip empty fields

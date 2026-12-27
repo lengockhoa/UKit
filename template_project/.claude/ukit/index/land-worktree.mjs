@@ -397,7 +397,9 @@ async function main() {
   const toleratedUntracked = checkDestinationClean(destinationRoot, targetPaths, taskId);
 
   // Build the exact binary patch and preflight the WHOLE thing before mutation.
-  const patch = gitBytes(sourceRoot, ['diff', '--binary', '--full-index', '--no-renames', base, snapshotTree]);
+  // The user's git settings (diff.noprefix, diff.context, an external or textconv diff) must not reshape the patch.
+  const patch = gitBytes(sourceRoot, ['diff', '--binary', '--full-index', '--no-renames', '--no-ext-diff', '--no-textconv',
+    '--unified=3', '--src-prefix=a/', '--dst-prefix=b/', base, snapshotTree]);
   if (patch.status !== 0) runtimeError(taskId, 'diff-failed', String(patch.stderr).split('\n')[0]);
   const patchBuf = patch.stdout;
   const patchSha256 = crypto.createHash('sha256').update(patchBuf).digest('hex');
@@ -544,14 +546,14 @@ async function main() {
   const tmpPatch = path.join(os.tmpdir(), `ukit-land-${process.pid}-${crypto.randomBytes(6).toString('hex')}.patch`);
   fs.writeFileSync(tmpPatch, patchBuf);
   try {
-    const check = gitText(destinationRoot, ['apply', '--check', '--binary', tmpPatch]);
+    const check = gitText(destinationRoot, ['apply', '--check', '--binary', '--whitespace=nowarn', tmpPatch]);
     if (check.status !== 0) {
       refuse(taskId, 'apply-conflict', check.stderr.split('\n')[0] || 'patch does not apply cleanly');
     }
 
     // Apply. A failure here is a runtime error (exit 1) — never a success, and
     // the source is preserved; only touched preimages are rolled back.
-    const apply = gitText(destinationRoot, ['apply', '--binary', tmpPatch]);
+    const apply = gitText(destinationRoot, ['apply', '--binary', '--whitespace=nowarn', tmpPatch]);
     if (apply.status !== 0) {
       rollback(destinationRoot, tmpPatch);
       runtimeError(taskId, 'apply-failed', apply.stderr.split('\n')[0] || 'git apply failed');
@@ -626,7 +628,7 @@ function computeWorktreeTree(root) {
 function rollback(root, patchPath) {
   // Restore only the preimages this patch touched; unrelated destination
   // content is never discarded.
-  gitText(root, ['apply', '--reverse', '--binary', patchPath]);
+  gitText(root, ['apply', '--reverse', '--binary', '--whitespace=nowarn', patchPath]);
 }
 
 // blob+mode of `path` in `treeish` — null when the path is absent (a deletion).

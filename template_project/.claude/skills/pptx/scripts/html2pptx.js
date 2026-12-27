@@ -27,6 +27,7 @@
 
 const { chromium } = require('playwright');
 const path = require('path');
+const { pathToFileURL, fileURLToPath } = require('url');
 const sharp = require('sharp');
 
 const PT_PER_PX = 0.75;
@@ -121,7 +122,7 @@ function validateTextBoxPosition(slideData, bodyDimensions) {
 async function addBackground(slideData, targetSlide, tmpDir) {
   if (slideData.background.type === 'image' && slideData.background.path) {
     let imagePath = slideData.background.path.startsWith('file://')
-      ? slideData.background.path.replace('file://', '')
+      ? fileURLToPath(slideData.background.path)
       : slideData.background.path;
     targetSlide.background = { path: imagePath };
   } else if (slideData.background.type === 'color' && slideData.background.value) {
@@ -133,7 +134,7 @@ async function addBackground(slideData, targetSlide, tmpDir) {
 function addElements(slideData, targetSlide, pres) {
   for (const el of slideData.elements) {
     if (el.type === 'image') {
-      let imagePath = el.src.startsWith('file://') ? el.src.replace('file://', '') : el.src;
+      let imagePath = el.src.startsWith('file://') ? fileURLToPath(el.src) : el.src;
       targetSlide.addImage({
         path: imagePath,
         x: el.position.x,
@@ -280,7 +281,8 @@ async function extractSlideData(page) {
       if (textTransform === 'uppercase') return text.toUpperCase();
       if (textTransform === 'lowercase') return text.toLowerCase();
       if (textTransform === 'capitalize') {
-        return text.replace(/\b\w/g, c => c.toUpperCase());
+        // \b\w is ASCII-only: it capitalized letters in the middle of "việt" and after the apostrophe in "don't".
+        return text.replace(/(^|[^\p{L}\p{M}\p{N}_'’])(\p{L})/gu, (m, before, c) => before + c.toUpperCase());
       }
       return text;
     };
@@ -416,7 +418,7 @@ async function extractSlideData(page) {
     };
 
     // Parse inline formatting tags (<b>, <i>, <u>, <strong>, <em>, <span>) into text runs
-    const parseInlineFormatting = (element, baseOptions = {}, runs = [], baseTextTransform = (x) => x) => {
+    const parseInlineFormatting = (element, baseOptions = {}, runs = [], baseTextTransform = (x) => x, nested = false) => {
       let prevNodeIsText = false;
 
       element.childNodes.forEach((node) => {
@@ -436,8 +438,10 @@ async function extractSlideData(page) {
           const options = { ...baseOptions };
           const computed = window.getComputedStyle(node);
 
-          // Handle inline elements with computed styles
-          if (node.tagName === 'SPAN' || node.tagName === 'B' || node.tagName === 'STRONG' || node.tagName === 'I' || node.tagName === 'EM' || node.tagName === 'U') {
+          // Handle inline elements with computed styles. Every element keeps its text (links, code,
+          // sup...); nested lists are skipped because their <li> are collected on their own.
+          if (node.tagName !== 'UL' && node.tagName !== 'OL') {
+            const checkMargins = ['SPAN', 'B', 'STRONG', 'I', 'EM', 'U'].includes(node.tagName);
             const isBold = computed.fontWeight === 'bold' || parseInt(computed.fontWeight) >= 600;
             if (isBold && !shouldSkipBold(computed.fontFamily)) options.bold = true;
             if (computed.fontStyle === 'italic') options.italic = true;
@@ -456,34 +460,35 @@ async function extractSlideData(page) {
             }
 
             // Validate: Check for margins on inline elements
-            if (computed.marginLeft && parseFloat(computed.marginLeft) > 0) {
+            if (checkMargins && computed.marginLeft && parseFloat(computed.marginLeft) > 0) {
               errors.push(`Inline element <${node.tagName.toLowerCase()}> has margin-left which is not supported in PowerPoint. Remove margin from inline elements.`);
             }
-            if (computed.marginRight && parseFloat(computed.marginRight) > 0) {
+            if (checkMargins && computed.marginRight && parseFloat(computed.marginRight) > 0) {
               errors.push(`Inline element <${node.tagName.toLowerCase()}> has margin-right which is not supported in PowerPoint. Remove margin from inline elements.`);
             }
-            if (computed.marginTop && parseFloat(computed.marginTop) > 0) {
+            if (checkMargins && computed.marginTop && parseFloat(computed.marginTop) > 0) {
               errors.push(`Inline element <${node.tagName.toLowerCase()}> has margin-top which is not supported in PowerPoint. Remove margin from inline elements.`);
             }
-            if (computed.marginBottom && parseFloat(computed.marginBottom) > 0) {
+            if (checkMargins && computed.marginBottom && parseFloat(computed.marginBottom) > 0) {
               errors.push(`Inline element <${node.tagName.toLowerCase()}> has margin-bottom which is not supported in PowerPoint. Remove margin from inline elements.`);
             }
 
             // Recursively process the child node. This will flatten nested spans into multiple runs.
-            parseInlineFormatting(node, options, runs, textTransform);
+            parseInlineFormatting(node, options, runs, textTransform, true);
           }
         }
 
         prevNodeIsText = isText;
       });
 
-      // Trim leading space from first run and trailing space from last run
-      if (runs.length > 0) {
+      // Trim leading space from first run and trailing space from last run of the whole text only:
+      // trimming inside an inline element would glue its words to the text around it.
+      if (!nested && runs.length > 0) {
         runs[0].text = runs[0].text.replace(/^\s+/, '');
         runs[runs.length - 1].text = runs[runs.length - 1].text.replace(/\s+$/, '');
       }
 
-      return runs.filter(r => r.text.length > 0);
+      return nested ? runs : runs.filter(r => r.text.length > 0);
     };
 
     // Extract background from body (image or color)
@@ -555,7 +560,7 @@ async function extractSlideData(page) {
       }
 
       // Extract placeholder elements (for charts, etc.)
-      if (el.className && el.className.includes('placeholder')) {
+      if (typeof el.className === 'string' && el.className.includes('placeholder')) {
         const rect = el.getBoundingClientRect();
         if (rect.width === 0 || rect.height === 0) {
           errors.push(
@@ -921,7 +926,7 @@ async function html2pptx(htmlFile, pres, options = {}) {
         console.log(`Browser console: ${msg.text()}`);
       });
 
-      await page.goto(`file://${filePath}`);
+      await page.goto(pathToFileURL(filePath).href);
 
       bodyDimensions = await getBodyDimensions(page);
 

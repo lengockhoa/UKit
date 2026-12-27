@@ -15,6 +15,10 @@ export const JOURNAL_SCHEMA_VERSION = 1;
 export const journalPathFor = (installMetaPath) =>
   path.join(path.dirname(installMetaPath), 'install.journal.json');
 
+// What an update's install is about to create, with the bytes it will write. Unlike the journal it survives a
+// completed install, because `ukit update` can still fail (and restore the project) after that point.
+export const createdPathFor = (installMetaPath) => path.join(path.dirname(installMetaPath), 'update.created.json');
+
 /** Exit code of an install refused because another live run owns this project's managed files. */
 export const INSTALL_BUSY_EXIT = 75;
 const LOCK_WAIT_MS = 180_000;
@@ -206,7 +210,7 @@ export class InstallJournal {
     }
   }
 
-  async begin({ version, planned, operation = null, provenance = null }) {
+  async begin({ version, planned, operation = null, provenance = null, created = null }) {
     this.state = {
       schemaVersion: JOURNAL_SCHEMA_VERSION,
       status: 'in-progress',
@@ -220,6 +224,10 @@ export class InstallJournal {
       planned,
       pruned: [...this.carried], // survives repeated interruptions
     };
+    if (created) {
+      await ensureDir(path.dirname(this.file));
+      await writeJson(createdPathFor(path.join(path.dirname(this.file), 'install.json')), { startedAt: this.state.startedAt, created });
+    }
     await this.#flush('intent');
   }
 

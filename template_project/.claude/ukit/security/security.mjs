@@ -32,6 +32,8 @@ const oneLine = (s) => String(s).replace(/[\r\n\u2028\u2029]+/g, ' ');
 const ukitFix = (f) => (f.origin === 'import' && !fixFor(f.provenance?.[0]?.ruleId, f.checkId) ? null : f.remediation || null);
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+// cached findings are only reusable by the provider code that produced them
+const PROVIDER_CODE = sha(fs.readFileSync(new URL('./providers.mjs', import.meta.url)));
 const arr = (x) => (Array.isArray(x) ? x : x == null ? [] : [x]);
 const uniq = (a) => [...new Set(a)];
 const MODES = ['auto', 'scan', 'quick', 'deep', 'fix', 'verify', 'incident'];
@@ -96,10 +98,12 @@ const latestOf = (root) => rj(path.join(secDir(root), 'reports', 'latest.json'))
 function git(root, args) { const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer: 64 << 20 }); return r.status === 0 ? r.stdout : null; }
 function treeDigest(root, files) {
   const head = git(root, ['rev-parse', 'HEAD'])?.trim() || null;
-  const st = git(root, ['status', '--porcelain', '-z']);
+  // -uall lists files inside new folders; porcelain paths are relative to the repository top, not to root
+  const st = git(root, ['status', '--porcelain', '-z', '--untracked-files=all', '--no-renames', '--', '.']);
+  const prefix = git(root, ['rev-parse', '--show-prefix'])?.trim() ?? '';
   const h = crypto.createHash('sha256');
   if (st != null) {
-    for (const l of st.split('\0').filter(Boolean).map((x) => x.slice(3)).filter((r) => !r.startsWith('.ukit/storage/')).sort()) {
+    for (const l of st.split('\0').filter(Boolean).map((x) => x.slice(3 + prefix.length)).filter((r) => !r.startsWith('.ukit/storage/') && r !== '.claude/ukit/skill-router-state.json').sort()) {
       let c = ''; try { c = sha(fs.readFileSync(path.join(root, l))); } catch { c = 'absent'; }
       h.update(`${l}:${c}\n`);
     }
@@ -188,14 +192,15 @@ async function scan(ctx, { depth, files = null, mode = 'scan' } = {}) {
   for (const s of sel.selected) {
     if (await stopped(ctx)) { stoppedEarly = true; break; }
     const p = s.provider;
-    const ver = (() => { try { return typeof p.version === 'function' ? null : p.version ?? null; } catch { return null; } })();
-    const key = sha([p.id, ver, p.rulesetVersion ?? '', REGISTRY_VERSION, inputDigest, '', String(flags.target ?? ''), depth].join('|'));
+    const ver = await Promise.resolve().then(() => p.version({ bins: tools.bins })).catch(() => null);
+    const cacheable = p.network === 'none'; // advisory feeds change while the files do not
+    const key = sha([p.id, ver, PROVIDER_CODE, REGISTRY_VERSION, inputDigest, '', String(flags.target ?? ''), depth].join('|'));
     const cf = path.join(cacheDir, `${p.id}-${key.slice(0, 20)}.json`);
-    const hit = rj(cf);
+    const hit = cacheable ? rj(cf) : null;
     if (hit && hit.key === key && !flags.refresh) { results.push({ id: p.id, status: 'cache-hit', version: hit.version, elapsedMs: 0, caps: p.caps, count: hit.findings.length }); raws.push(...hit.findings); continue; }
     const r = await runProvider(p, { root, discovery, changed: changed ?? undefined, deadlineMs: Number(flags['deadline-ms']) || 120000, memMb: Number(flags['mem-mb']) || 1536, shouldStop: () => ctx.stopFlag, bins: tools.bins, allowNetwork: Boolean(flags['allow-network']), offline: Boolean(flags.offline), target, targetAuthorized: Boolean(target), warn: (w) => ctx.warn.push(String(w).slice(0, 160)) });
     results.push({ id: p.id, status: r.status, version: r.version, reason: r.reason, elapsedMs: r.elapsedMs, caps: p.caps, count: r.findings.length });
-    if (r.status === 'ok') { raws.push(...r.findings); try { wj(cf, { key, version: r.version, findings: r.findings }); } catch { /* cache is best effort */ } }
+    if (r.status === 'ok') { raws.push(...r.findings); if (cacheable) try { wj(cf, { key, version: r.version, findings: r.findings }); } catch { /* cache is best effort */ } }
     else if (r.status === 'cancelled') { stoppedEarly = true; break; }
   }
   if (target && !stoppedEarly) {
@@ -414,8 +419,9 @@ async function doVerify(ctx) {
   const before = allFindings(root).filter((f) => f.status === 'fixed').map((f) => f.id);
   const r = await scan(ctx, { depth: 'scan', files: target, mode: 'verify' });
   if (r.stopped) return 3;
-  const fixedFirst = before.length ? before : [];
   let list = allFindings(root);
+  // the re-scan itself turns a just-fixed finding into 'fixed', so collect after it too
+  const fixedFirst = [...new Set([...before, ...list.filter((f) => f.status === 'fixed').map((f) => f.id)])];
   const vr = { coveredIds: ctx.covered, fps: new Set(r.findings.filter((f) => f.status !== 'fixed').map((f) => f.fingerprint)) };
   if (flags.test) { const a = splitArgv(flags.test); const t = spawnSync(a[0], a.slice(1), { cwd: root, encoding: 'utf8', timeout: 300000, shell: false }); vr.testExit = t.status ?? 1; }
   for (const id of fixedFirst) { const x = F.verify(list, id, { rescanFingerprints: vr.fps, providerCovers: covers(vr.coveredIds, list.find((f) => f.id === id) ?? {}), testExit: vr.testExit, by: 'verify' }); if (x.findings) list = x.findings; }

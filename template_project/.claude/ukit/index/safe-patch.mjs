@@ -155,10 +155,14 @@ function binaryLikeOrInvalid(profile) {
 
 async function main() {
   const args = parseArgs();
-  if (args.help || !args.file || !args.anchor || !args.oldString) {
+  if (args.help) {
     const help = usage();
     process.stdout.write(args.json ? `${JSON.stringify({ help })}\n` : `${help}\n`);
     return;
+  }
+  // Exit 0 would read as "patched", and a forgotten --new would delete the old text.
+  if (!args.file || !args.anchor || !args.oldString || args.newString === undefined) {
+    throw new Error(`Missing --file, --anchor, --old or --new; nothing was written. ${usage()}`);
   }
   let result;
   try {
@@ -167,7 +171,7 @@ async function main() {
       filePath: args.file,
       anchor: args.anchor,
       oldString: args.oldString,
-      newString: args.newString ?? '',
+      newString: args.newString,
       contextLines: args.contextLines,
       expectSha: args.expectSha,
     });

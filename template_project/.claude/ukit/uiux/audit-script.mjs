@@ -88,19 +88,34 @@ export function auditInPage(opts) {
   let prev = 0; for (const h of vis.filter((e) => /^H[1-6]$/.test(e.tagName))) { const l = +h.tagName[1]; if (prev && l > prev + 1) add('heading-order', 'warn', h, `h${prev} followed by h${l}`); prev = l; }
 
   // 5. contrast
-  const parse = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p[3] === undefined ? 1 : p[3] }; };
+  // Computed colours keep their authored space (Tailwind v4 is oklch): rgb, oklab, oklch and color(srgb) are read, others are null.
+  const parse = (c) => {
+    const m = /^(rgba?|oklab|oklch|color)\(([^)]*)\)/.exec(String(c).trim()); if (!m) return null;
+    const w = m[2].split(/[ ,/]+/).filter(Boolean); const space = m[1] === 'color' ? w.shift() : m[1];
+    const n = (v, full = 1) => (v === undefined || v === 'none' ? 0 : v.endsWith('%') ? (parseFloat(v) / 100) * full : parseFloat(v));
+    const a = w[3] === undefined ? 1 : n(w[3]);
+    const enc = (v) => 255 * Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
+    if (space === 'rgb' || space === 'rgba') return { r: n(w[0], 255), g: n(w[1], 255), b: n(w[2], 255), a };
+    if (space === 'srgb') return { r: 255 * n(w[0]), g: 255 * n(w[1]), b: 255 * n(w[2]), a };
+    if (space === 'srgb-linear') return { r: enc(n(w[0])), g: enc(n(w[1])), b: enc(n(w[2])), a };
+    if (space !== 'oklab' && space !== 'oklch') return null;
+    const L = n(w[0]); let x = n(w[1], 0.4); let y = n(w[2], 0.4);
+    if (space === 'oklch') { const h = (n(w[2]) * Math.PI) / 180; y = x * Math.sin(h); x *= Math.cos(h); }
+    const l = (L + 0.3963377774 * x + 0.2158037573 * y) ** 3, s = (L - 0.0894841775 * x - 1.291485548 * y) ** 3, md = (L - 0.1055613458 * x - 0.0638541728 * y) ** 3;
+    return { r: enc(4.0767416621 * l - 3.3077115913 * md + 0.2309699292 * s), g: enc(-1.2684380046 * l + 2.6097574011 * md - 0.3413193965 * s), b: enc(-0.0041960863 * l - 0.7034186147 * md + 1.707614701 * s), a };
+  };
   const lum = ({ r, g, b }) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
   const blend = (top, bot) => ({ r: top.r * top.a + bot.r * (1 - top.a), g: top.g * top.a + bot.g * (1 - top.a), b: top.b * top.a + bot.b * (1 - top.a), a: 1 });
   const bgOf = (el) => {
-    const stack = []; for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none') return null; const c = parse(cs.backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a === 1) break; } }
+    const stack = []; for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.backgroundImage !== 'none') return null; const c = parse(cs.backgroundColor); if (!c && cs.backgroundColor) return null; if (c && c.a > 0) { stack.push(c); if (c.a === 1) break; } }
     let base = { r: 255, g: 255, b: 255, a: 1 }; for (let i = stack.length - 1; i >= 0; i--) base = blend(stack[i], base); return base;
   };
   let checked = 0;
   for (const e of vis) {
     if (checked >= 400) break;
     if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue; checked++;
-    const cs = getComputedStyle(e); const fg = parse(cs.color); const bg = bgOf(e); if (!fg) continue;
-    if (!bg) { unknownContrast++; continue; }
+    const cs = getComputedStyle(e); const fg = parse(cs.color); const bg = bgOf(e);
+    if (!fg || !bg) { unknownContrast++; continue; }
     const f = fg.a < 1 ? blend(fg, bg) : fg; const l1 = lum(f), l2 = lum(bg); const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     const px = parseFloat(cs.fontSize); const large = px >= 24 || (px >= 18.66 && parseInt(cs.fontWeight, 10) >= 700); const need = large ? 3 : 4.5;
     if (ratio < need) add('low-contrast', 'error', e, `contrast ${ratio.toFixed(2)}:1 < ${need}:1 (${cs.color} on rgb(${Math.round(bg.r)},${Math.round(bg.g)},${Math.round(bg.b)}))`);
@@ -128,7 +143,22 @@ export function perfObserverSource() {
 
 /** In-page palette facts (not a score). Serialized and evaluated in the page: no imports, no closures. */
 export function paletteInPage(opts) {
-  const parse = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p[3] === undefined ? 1 : p[3] }; };
+  // Computed colours keep their authored space (Tailwind v4 is oklch): rgb, oklab, oklch and color(srgb) are read, others are null.
+  const parse = (c) => {
+    const m = /^(rgba?|oklab|oklch|color)\(([^)]*)\)/.exec(String(c).trim()); if (!m) return null;
+    const w = m[2].split(/[ ,/]+/).filter(Boolean); const space = m[1] === 'color' ? w.shift() : m[1];
+    const n = (v, full = 1) => (v === undefined || v === 'none' ? 0 : v.endsWith('%') ? (parseFloat(v) / 100) * full : parseFloat(v));
+    const a = w[3] === undefined ? 1 : n(w[3]);
+    const enc = (v) => 255 * Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055));
+    if (space === 'rgb' || space === 'rgba') return { r: n(w[0], 255), g: n(w[1], 255), b: n(w[2], 255), a };
+    if (space === 'srgb') return { r: 255 * n(w[0]), g: 255 * n(w[1]), b: 255 * n(w[2]), a };
+    if (space === 'srgb-linear') return { r: enc(n(w[0])), g: enc(n(w[1])), b: enc(n(w[2])), a };
+    if (space !== 'oklab' && space !== 'oklch') return null;
+    const L = n(w[0]); let x = n(w[1], 0.4); let y = n(w[2], 0.4);
+    if (space === 'oklch') { const h = (n(w[2]) * Math.PI) / 180; y = x * Math.sin(h); x *= Math.cos(h); }
+    const l = (L + 0.3963377774 * x + 0.2158037573 * y) ** 3, s = (L - 0.0894841775 * x - 1.291485548 * y) ** 3, md = (L - 0.1055613458 * x - 0.0638541728 * y) ** 3;
+    return { r: enc(4.0767416621 * l - 3.3077115913 * md + 0.2309699292 * s), g: enc(-1.2684380046 * l + 2.6097574011 * md - 0.3413193965 * s), b: enc(-0.0041960863 * l - 0.7034186147 * md + 1.707614701 * s), a };
+  };
   const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
   const lum = ({ r, g, b }) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
   const chroma = ({ r, g, b }) => { // OKLab chroma from sRGB
@@ -163,7 +193,7 @@ export function paletteInPage(opts) {
     try { e.focus({ focusVisible: true }); } catch (_) { e.focus(); }
     const cs = getComputedStyle(e); const after = sig(e); const changed = before !== after;
     let color = null; const hasOutline = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0;
-    if (hasOutline) color = parse(cs.outlineColor); else { const m = /rgba?\([^)]+\)/.exec(cs.boxShadow); if (m && cs.boxShadow !== 'none') color = parse(m[0]); }
+    if (hasOutline) color = parse(cs.outlineColor); else { const m = /(?:rgba?|oklab|oklch|color)\([^)]+\)/.exec(cs.boxShadow); if (m && cs.boxShadow !== 'none') color = parse(m[0]); }
     const fc = color && color.a < 1 ? blend(color, bg) : color;
     focusIndicator.push({ selector: selOf(e), changed, outline: hasOutline ? `${cs.outlineWidth} ${cs.outlineStyle} ${cs.outlineColor}` : 'none', boxShadow: cs.boxShadow === 'none' ? null : cs.boxShadow, contrast: fc ? Math.round(ratio(fc, bg) * 100) / 100 : null });
     e.blur();

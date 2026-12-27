@@ -10,6 +10,7 @@ unless "paragraphs" is specified in the replacements for that shape.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -97,17 +98,20 @@ def apply_paragraph_properties(paragraph, para_data: Dict[str, Any]):
         paragraph.space_after = Pt(para_data["space_after"])
     if "line_spacing" in para_data:
         paragraph.line_spacing = Pt(para_data["line_spacing"])
+    elif "line_spacing_multiple" in para_data:
+        paragraph.line_spacing = float(para_data["line_spacing_multiple"])
 
-    # Apply run-level formatting
-    if not paragraph.runs:
-        run = paragraph.add_run()
-        run.text = text
-    else:
-        run = paragraph.runs[0]
-        run.text = text
-
-    # Apply font properties
+    # Apply run-level formatting. A soft line break ("\v" in inventory text)
+    # must become a:br: run text cannot hold it.
+    first_line, *more_lines = re.split("[\n\v]", text)
+    run = paragraph.runs[0] if paragraph.runs else paragraph.add_run()
+    run.text = first_line
     apply_font_properties(run, para_data)
+    for line in more_lines:
+        paragraph.add_line_break()
+        run = paragraph.add_run()
+        run.text = line
+        apply_font_properties(run, para_data)
 
 
 def apply_font_properties(run, para_data: Dict[str, Any]):
@@ -225,7 +229,7 @@ def apply_replacements(pptx_file: str, json_file: str, output_file: str):
     original_overflow = detect_frame_overflow(inventory)
 
     # Load replacement data with duplicate key detection
-    with open(json_file, "r") as f:
+    with open(json_file, "r", encoding="utf-8-sig") as f:
         replacements = json.load(f, object_pairs_hook=check_duplicate_keys)
 
     # Validate replacements

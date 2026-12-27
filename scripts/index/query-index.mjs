@@ -16,6 +16,12 @@ import {
 } from '../../src/index/buildIndex.js';
 import { parseIndexArgs, QUERY_FLAG_DEFINITIONS } from '../../src/cli/commands/indexArgs.js';
 
+// A reader that stops early (`| head`) closes the pipe: that ends the run, it is not a crash.
+process.stdout.on('error', (error) => {
+  if (error.code !== 'EPIPE') throw error;
+  process.exit(process.exitCode ?? 0);
+});
+
 async function main() {
   const args = process.argv.slice(2);
   const { value: rootArg, args: afterRootArgs } = extractFlagValue(args, '--root');
@@ -49,7 +55,7 @@ async function main() {
   const results = await queryCodeIndex({
     rootDir,
     query,
-    limit: Number.isNaN(limit) ? 5 : limit,
+    limit: limit > 0 ? limit : 5,
   });
 
   if (changedFiles.length > 0) {

@@ -13,10 +13,12 @@ import {
   writeFileAtomic,
 } from './fileOps.js';
 import { readInstallMetadata } from './metadata.js';
+import { OWNER_BACKUP_SUFFIX } from './applyPlan.js';
 import { cleanupOmpProjectConfig } from './ompProjectConfig.js';
 import { ownerSettingsRemainder } from './diffPlan.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
+import { getIndexDir } from '../index/paths.js';
 import { PROJECT_IMPORTANT_FILENAME } from './projectImportant.js';
 
 // PROJECT_IMPORTANT.md is owner content, never UKit-managed. It must NEVER appear
@@ -319,6 +321,29 @@ async function isOwnerEditedManagedFile(absolutePath, relativePath, managedMap, 
   return shipped === null || !current.equals(shipped);
 }
 
+// Splits a directory into what may be removed and the owner backups that stay. A subtree holding none is one entry.
+async function removalAroundOwnerBackups(dir) {
+  const remove = [];
+  const kept = [];
+  const entries = await fs.readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    const abs = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const inner = await removalAroundOwnerBackups(abs);
+      if (inner.kept.length === 0) remove.push({ abs, recursive: true });
+      else {
+        remove.push(...inner.remove);
+        kept.push(...inner.kept);
+      }
+    } else if (entry.isFile() && entry.name.endsWith(OWNER_BACKUP_SUFFIX)) {
+      kept.push(abs);
+    } else {
+      remove.push({ abs, recursive: false });
+    }
+  }
+  return { remove, kept };
+}
+
 // Hardcoded fallback for installs that predate file tracking (no 'files' field
 // in install.json). New installs always have a 'files' list, so this fallback
 // only applies when upgrading from a very old UKit version.
@@ -487,7 +512,13 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
       }
 
       // CR-13: an owner-edited managed template is kept byte-identical and reported.
-      const ownerEdited = await isOwnerEditedManagedFile(
+      // A section-managed file with no recorded hash (CLAUDE.md, AGENTS.md) was merged into the owner's own file:
+      // install records `h` only when the bytes on disk are UKit's template.
+      const mergedWithOwnerText = entry.recordedHash === null
+        && !managedMap.has(entry.normalizedRelative)
+        && Boolean(installData.managedSections?.[entry.normalizedRelative])
+        && await fs.lstat(entry.absolutePath).then((st) => st.isFile(), () => false);
+      const ownerEdited = mergedWithOwnerText || await isOwnerEditedManagedFile(
         entry.absolutePath,
         entry.normalizedRelative,
         managedMap,
@@ -583,6 +614,23 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
         if (text !== currentText) settingsRewrite = text;
       }
     }
+  }
+
+  // The `.edited.bak` files are the only copy of what install replaced; the state dir goes around them.
+  const stateIdx = regularPaths.findIndex((p) => p.abs === stateDir);
+  if (stateIdx !== -1 && !(await hasSymlinkedParent(projectRoot, path.join(stateDir, 'backups', 'x')))) {
+    const aroundKept = await removalAroundOwnerBackups(stateDir);
+    if (aroundKept.kept.length > 0) {
+      regularPaths.splice(stateIdx, 1, ...aroundKept.remove);
+      preservedOwnerEdited.push(...aroundKept.kept);
+    }
+  }
+
+  // The source index is UKit's own build output; left behind it loses its ignore rule with the .gitignore block.
+  const indexDir = getIndexDir(projectRoot);
+  const indexMeta = await fs.readFile(path.join(indexDir, 'meta.json'), 'utf8').then(JSON.parse).catch(() => null);
+  if (typeof indexMeta?.schemaVersion === 'number' && await fs.lstat(indexDir).then((st) => st.isDirectory(), () => false)) {
+    regularPaths.push({ abs: indexDir, recursive: true });
   }
 
   const allEntries = [

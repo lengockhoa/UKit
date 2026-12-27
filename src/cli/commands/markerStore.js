@@ -1,7 +1,12 @@
 import { migrateMarkerStore } from '../../core/markerStoreMigration.js';
 
 export async function runMarkerStore({ projectRoot, argv = [] }) {
-  if (argv[0] !== 'migrate' || argv.includes('--help')) {
+  const [subcommand, ...flags] = argv;
+  if (!argv.includes('--help') && !argv.includes('-h') && subcommand !== undefined) {
+    const unknown = subcommand === 'migrate' ? flags.filter((a) => a !== '--apply' && a !== '--writers-stopped') : [subcommand];
+    if (unknown.length > 0) throw new Error(`Unknown argument(s): ${unknown.join(', ')}. Run \`ukit marker-store --help\` for usage.`);
+  }
+  if (subcommand !== 'migrate' || argv.includes('--help') || argv.includes('-h')) {
     console.log('Usage: ukit marker-store migrate [--apply --writers-stopped]');
     console.log('');
     console.log('Plan (default) or apply the OMP bridge UNKNOWN marker-store migration. Apply needs --writers-stopped');

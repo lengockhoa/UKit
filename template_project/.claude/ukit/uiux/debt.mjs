@@ -26,16 +26,25 @@ const INTERPRET = {
   'competing-css': `Exceptions: staged migration with a documented end date or scoped isolation. ${NOTE}.`,
 };
 const isTokenFile = (f, ctx) => (ctx?.tokenFiles ?? []).includes(f) || /(^|\/)(tailwind\.config\.[a-z]+|uno\.config\.[a-z]+|(design-)?tokens?\.[a-z]+|[^/]*\.tokens\.[a-z]+|theme\.[a-z]+|variables\.[a-z]+|_variables\.[a-z]+)$/i.test(f);
-const isVizOrSvg = (f) => /chart|graph|plot|viz/i.test(path.posix.basename(f)) || /\.svg$/i.test(f);
+// Whole words of the file name (kebab/camel case), so Typography or Paragraph is not taken for a graph.
+const isVizOrSvg = (f) => /\.svg$/i.test(f) || path.posix.basename(f).replace(/([a-z0-9])([A-Z])/g, '$1 $2').split(/[^a-zA-Z0-9]+/).some((w) => /^(chart\w*|\w*charts?|(?!(?:para|typo|photo|mono|auto|bio|tele|litho|epi)graph)\w*graphs?|\w*plots?|plotly|graphviz|\w*viz)$/i.test(w));
 const isVendorOrUtility = (f) => /(^|\/)(vendor|vendors|third[-_]?party|utilities|utility|utils?)(\/|\.)|(utilities|utility|overrides?|vendor)\.[a-z]+$/i.test(f);
 const readBounded = (f) => { try { const fd = fs.openSync(f, 'r'); const b = Buffer.alloc(MAX_READ); const n = fs.readSync(fd, b, 0, MAX_READ, 0); fs.closeSync(fd); return b.toString('utf8', 0, n); } catch { return null; } };
 const lineOf = (src, idx) => { let n = 1; for (let i = 0; i < idx; i++) if (src.charCodeAt(i) === 10) n++; return n; };
 
 /** Blank out `:root{}`/theme/dark blocks so declarations there are not counted as raw usage (keeps offsets). */
 function maskTokenBlocks(src) {
-  return src.replace(/(?::root|\.dark|\[data-(?:bs-)?theme[^\]]*\]|@theme[^{]*|html\.dark)[^{}]*\{[^{}]*\}/g, (m) => m.replace(/[^\n]/g, ' '));
+  return src.replace(/(?::root(?![\w-])|\.dark(?![\w-])|\[data-(?:bs-)?theme[^\]]*\]|@theme[^{]*|html\.dark(?![\w-]))[^{}]*\{[^{}]*\}/g, (m) => m.replace(/[^\n]/g, ' '));
 }
 const maskComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+
+/** Only the text inside <style> blocks, everything else reduced to its line breaks: line numbers stay true, offsets do not. */
+function styleOnly(src) {
+  let out = ''; let last = 0;
+  const blank = (s) => s.replace(/[^\n]+/g, '');
+  for (const m of src.matchAll(/(<style[^>]*>)([\s\S]*?)<\/style>/g)) { const at = m.index + m[1].length; out += blank(src.slice(last, at)) + m[2]; last = at + m[2].length; }
+  return out + blank(src.slice(last));
+}
 
 const COLOR_RE = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(\s*[\d.]/g;
 
@@ -54,12 +63,13 @@ export function scanFile(rel, src, ctx = {}, rules = null) {
   if (on('arbitrary-tailwind') && !style) for (const m of src.matchAll(/(?<![\w-])(?:[a-z0-9:-]+:)?-?[a-z]+(?:-[a-z]+)*-\[(?:[\d.]+(?:px|rem|em|vh|vw)|#[0-9a-fA-F]{3,8}|[^\]]*(?:px|#[0-9a-fA-F]{3,8})[^\]]*)\]/g)) f.push({ rule: 'arbitrary-tailwind', file: rel, line: lineOf(src, m.index), detail: m[0] });
   if (on('important') && !isVendorOrUtility(rel)) for (const m of body.matchAll(/!important/g)) { if (!style && !/<style|style=/.test(src)) continue; f.push({ rule: 'important', file: rel, line: lineOf(src, m.index), detail: '!important' }); }
   if (on('deep-selector')) {
-    const css = style ? body : (/<style[\s\S]*?<\/style>/.exec(body)?.[0] ?? '');
-    const off = style ? 0 : body.indexOf(css);
-    for (const m of css.matchAll(/(^|[}{;])\s*([^{}@;/][^{};]*)\{/g)) {
+    const css = style ? body : styleOnly(body);
+    for (const m of css.matchAll(/(^|[}{;])\s*([^\s{}@;/][^{};]*)\{/g)) {
+      let at = m.index + m[0].length - m[2].length - 1;
       for (const sel of m[2].split(',')) {
+        const start = at + sel.search(/\S|$/); at += sel.length + 1;
         const compounds = sel.trim().replace(/\s*[>+~]\s*/g, ' ').split(/\s+/).filter((x) => x && !/^(&|:{1,2}(where|is|not|has)\()/.test(x));
-        if (compounds.length > 3 && /[.#\w[]/.test(sel)) f.push({ rule: 'deep-selector', file: rel, line: lineOf(src, off + m.index + m[1].length), detail: sel.trim().slice(0, 80) });
+        if (compounds.length > 3 && /[.#\w[]/.test(sel)) f.push({ rule: 'deep-selector', file: rel, line: lineOf(css, start), detail: sel.trim().slice(0, 80) });
       }
     }
   }
@@ -149,18 +159,19 @@ export const debtBaselinePath = (root, name) => path.join(root, '.ukit', 'storag
 
 export function scanDebt(root, ctx = {}, { files = null, baseline = null } = {}) {
   let list; let truncated = false;
-  if (files?.length) list = files.map((f) => f.split(path.sep).join('/')).filter((f) => UI_RE.test(f));
+  if (files?.length) list = files.map((f) => path.relative(root, path.resolve(root, f)).split(path.sep).join('/')).filter((f) => UI_RE.test(f));
   else { const r = listUi(root, MAX_DEBT_FILES); list = r.files; truncated = r.truncated; }
-  const findings = []; const styleSrc = []; let cssBytes = 0;
+  const findings = []; let cssBytes = 0; let scanned = 0;
   const defs = []; const radius = []; const shadow = []; const zi = []; const fs_ = []; const heights = []; const px = new Map();
   for (const rel of list) {
     const src = readBounded(path.join(root, rel)); if (src == null) continue;
+    scanned++;
     findings.push(...scanFile(rel, src, ctx));
     const style = STYLE_RE.test(rel);
     if (style || /<style/.test(src)) for (const d of definedClasses(rel, src)) defs.push({ ...d, file: rel });
     if (style) { try { cssBytes += fs.statSync(path.join(root, rel)).size; } catch { /* ignore */ } }
     if (style || /<style/.test(src)) {
-      const css = maskComments(style ? src : (src.match(/<style[\s\S]*?<\/style>/g) ?? []).join('\n'));
+      const css = maskComments(style ? src : styleOnly(src));
       const decl = maskTokenBlocks(css); const tok = isTokenFile(rel, ctx);
       const tag = (arr, prop, re) => { for (const d of distinct(decl, prop, re)) arr.push({ ...d, file: rel, line: lineOf(css, d.i) }); };
       if (!tok) {
@@ -168,7 +179,6 @@ export function scanDebt(root, ctx = {}, { files = null, baseline = null } = {})
         for (const m of decl.matchAll(/([^{}]+)\{([^{}]*)\}/g)) if (/button|input|\.btn|select|control/i.test(m[1])) for (const h of m[2].matchAll(/(?:^|;)\s*(?:min-)?height\s*:\s*(\d+(?:\.\d+)?px)/g)) heights.push({ v: h[1], file: rel, line: lineOf(css, m.index) });
         for (const m of decl.matchAll(/:\s*[^;{}]*?\b(\d+(?:\.\d+)?)px\b/g)) { const v = `${Number(m[1])}px`; if (Number(m[1]) <= 1) continue; const e = px.get(v) ?? px.set(v, []).get(v); e.push({ file: rel, line: lineOf(css, m.index) }); }
       }
-      styleSrc.push(rel);
     }
   }
   const drift = (arr, rule, max, label, f = (v) => v) => { const vs = new Map(); for (const x of arr) { const k = f(x.v); if (!vs.has(k)) vs.set(k, x); } if (vs.size > max) { const first = [...vs.values()][0]; findings.push({ rule, file: first.file, line: first.line, detail: `${vs.size} distinct ${label}: ${[...vs.keys()].slice(0, 8).join(' | ')}` }); } };
@@ -187,7 +197,7 @@ export function scanDebt(root, ctx = {}, { files = null, baseline = null } = {})
   const summary = {}; for (const x of findings) summary[x.rule] = (summary[x.rule] ?? 0) + 1;
   let bundle = null;
   for (const d of ['dist', 'build', '.output/public', '.next/static']) if (fs.existsSync(path.join(root, d))) { bundle ??= { css: 0, js: 0, dirs: [] }; bundle.css += dirBytes(root, d, /\.css$/); bundle.js += dirBytes(root, d, /\.m?js$/); bundle.dirs.push(d); }
-  const res = { scanned: list.length, truncated, ...(unused.skipped ? { unusedClassSkipped: 'usage scan exceeded file limit; unused-class not evaluated' } : {}), summary, total: findings.length, cssBytes, bundle, findings };
+  const res = { scanned, truncated, ...(unused.skipped ? { unusedClassSkipped: 'usage scan exceeded file limit; unused-class not evaluated' } : {}), summary, total: findings.length, cssBytes, bundle, findings };
   if (baseline) {
     const bp = debtBaselinePath(root, baseline); let prev = null; try { prev = JSON.parse(fs.readFileSync(bp, 'utf8')); } catch { /* none */ }
     const cur = { summary, cssBytes, bundle: bundle ? { css: bundle.css, js: bundle.js } : null };

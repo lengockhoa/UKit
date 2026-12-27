@@ -198,7 +198,7 @@ describe('V5-18 installed entries reach the same canonical edit and inspector lo
     expect(j.evidenceOwner).toMatchObject({ engine: expect.any(String) });
     expect(fs.existsSync(path.join(elsewhere, 'src'))).toBe(false);
     expect(fs.readFileSync(path.join(d, 'src/cfg.js'), 'utf8')).toBe('export const level = "warn";\n');
-    const bad = run('safe-patch.mjs', ['--file', 'src/cfg.js', '--anchor', 'nope', '--old', 'x'], elsewhere, { CLAUDE_PROJECT_DIR: d });
+    const bad = run('safe-patch.mjs', ['--file', 'src/cfg.js', '--anchor', 'nope', '--old', 'x', '--new', 'y'], elsewhere, { CLAUDE_PROJECT_DIR: d });
     expect(bad.code).toBe(1);
     expect(bad.err).toBe('[ukit:safe-patch] ERROR: Anchor is not-found; expected unique anchor before patching.\n');
   });

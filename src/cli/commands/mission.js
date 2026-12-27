@@ -52,7 +52,10 @@ function headCommitMs(cwd) {
   try { return Number(execFileSync('git', ['log', '-1', '--format=%ct', 'HEAD'], { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim()) * 1000 || 0; } catch { return 0; }
 }
 
-async function findLedgerRunProof(projectRoot, ref, { now = Date.now() } = {}) {
+// The newest run of a command decides: a pass recorded before a later failure of it proves nothing.
+async function findLedgerRunProof(projectRoot, ref, { now = Date.now(), failedAt = 0, seen = null } = {}) {
+  let pass = null;
+  let passedAt = 0;
   const notBefore = Math.max(now - RUN_PROOF_MAX_AGE_MS(), headCommitMs(projectRoot));
   const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'exec-ledger');
   let names;
@@ -75,14 +78,29 @@ async function findLedgerRunProof(projectRoot, ref, { now = Date.now() } = {}) {
       const raw = await fsp.readFile(path.join(dir, n), 'utf8');
       if (raw.length > 8_000_000) continue;
       const ledger = JSON.parse(raw);
-      for (const r of [...(ledger.receipts || [])].reverse()) {
-        if (r?.kind === 'verification' && r.success === true && (r.exitCode === 0 || hostClean(r)) && !r.exitStatusUnproven
-          && Number.isFinite(r.ts) && r.ts >= notBefore && r.ts <= now + 60_000
-          && normCmd(r.command) === want && testedCurrentTree(r)) return { exitCode: 0, source: `ledger:${n.replace(/\.json$/, '').slice(0, 24)}` };
+      for (const r of ledger.receipts || []) {
+        if (r?.kind !== 'verification' || r.exitStatusUnproven || !Number.isFinite(r.ts) || r.ts > now + 60_000
+          || normCmd(r.command) !== want) continue;
+        if (r.success === false) failedAt = Math.max(failedAt, r.ts);
+        else if (r.success === true && r.ts >= notBefore && (r.exitCode === 0 || hostClean(r)) && r.ts > passedAt && testedCurrentTree(r)) {
+          passedAt = r.ts;
+          pass = { exitCode: 0, source: `ledger:${n.replace(/\.json$/, '').slice(0, 24)}` };
+        }
       }
     } catch { /* unreadable ledger: not proof */ }
   }
-  return null;
+  if (seen) seen.failedAt = failedAt;
+  return passedAt > failedAt ? pass : null;
+}
+
+/** When `verify ... --run` last saw this command fail (0 = never). */
+function lastFailedRunAt(store, projectRoot, missionId, ref) {
+  try {
+    const want = normCmd(ref);
+    return Math.max(0, ...store.readEvents(projectRoot, missionId)
+      .filter((e) => e?.kind === 'verify.run' && e.data?.status === 'failed' && normCmd(e.data.command || e.data.invocation) === want)
+      .map((e) => Number(e.ts) || 0));
+  } catch { return 0; }
 }
 
 // b30 (V5-09:438 / V5-10:415): a journaled verify.run of the same command (or a receipt citing its result sha) is a
@@ -95,11 +113,11 @@ async function findJournalRunProof(projectRoot, missionId, ref, store, evMod) {
   const cur = evMod?.candidateOf ? evMod.candidateOf(projectRoot) : null;
   for (const e of [...(events || [])].reverse()) {
     const d = e?.data;
-    if (e?.kind !== 'verify.run' || d?.status !== 'passed') continue;
+    if (e?.kind !== 'verify.run') continue;
     if (normCmd(d.command || d.invocation) !== want && !(d.observed?.sha256 && String(ref).includes(d.observed.sha256))) continue;
     // fail-closed on candidate scope: a recorded run without a candidate, or on another one, is not current proof
     if (!d.candidate || !cur || d.candidate.head !== cur.head || d.candidate.dirtySha !== cur.dirtySha) continue;
-    return { sha256: d.observed?.sha256 || null };
+    return d.status === 'passed' ? { sha256: d.observed?.sha256 || null, command: d.command || d.invocation, ts: Number(e.ts) || 0 } : null;
   }
   return null;
 }
@@ -236,6 +254,12 @@ function flag(args, name) {
   args.splice(i, v === undefined || v.startsWith('--') ? 1 : 2);
   return v === undefined || v.startsWith('--') ? true : v;
 }
+// A switch takes no value: the next word stays a positional argument (`--fail changes requested`).
+function toggle(args, name) {
+  const i = args.indexOf(name);
+  if (i >= 0) args.splice(i, 1);
+  return i >= 0;
+}
 
 function gitHead(cwd) {
   try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; }
@@ -291,7 +315,7 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'milestone') { done(await plan.updateMilestone({ ...ctx, id: args[0], status: args[1], note: args.slice(2).join(' ') }), `milestone ${args[0]} -> ${args[1]}`); return; }
   if (sub === 'candidate') { done(await plan.setCandidate({ ...ctx, id: args[0], version: args[1] || '' }), `candidate ${String(args[0] || '').slice(0, 12)}`); return; }
   if (sub === 'evidence') {
-    const failed = flag(args, '--fail') === true;
+    const failed = toggle(args, '--fail');
     const role = flag(args, '--role'); const roleScope = flag(args, '--scope');
     if (role !== undefined) {
       if (!plan.addRoleEvidence) { fail('role evidence runtime unavailable (run `ukit install`).'); return; }
@@ -316,6 +340,9 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
       const rep = flag(args, '--reported');
       const sc = flag(args, '--scope');
       const cand = flag(args, '--candidate'); const own = flag(args, '--owner'); const cmd = flag(args, '--command');
+      // a mistyped id must not be reported as ended: the fold ignores it and the real job stays open
+      const known = plan.readPlan(projectRoot, missionId);
+      if (known && args[0] && !known.jobs.some((j) => j.jobId === String(args[0]).slice(0, 80))) { fail(safe(`no job ${args[0]} is recorded in this plan; nothing ended.`)); return; }
       const r = await plan.endJob({ ...ctx, jobId: args[0], outcome: args[1], ref: args.slice(2).join(' '), reported: typeof rep === 'string' ? rep : '', scope: typeof sc === 'string' ? sc : '', candidate: typeof cand === 'string' ? cand : '', owner: typeof own === 'string' ? own : '', command: typeof cmd === 'string' ? cmd : '' });
       done(r, r?.ownerMismatch ? `job ${args[0]} recorded as failure: result came from owner "${r.ownerMismatch.executed}", not the job owner "${r.ownerMismatch.requested}"` : r?.commandMismatch ? `job ${args[0]} recorded as failure: result is for command "${r.commandMismatch.executed}", not the job command "${r.commandMismatch.requested}"` : r?.candidateMismatch ? `job ${args[0]} recorded as failure: result ran on candidate "${r.candidateMismatch.executed}", not the job candidate "${r.candidateMismatch.requested}"` : r?.scopeMismatch ? `job ${args[0]} recorded as failure: executed scope "${r.scopeMismatch.executed}" is not the requested "${r.scopeMismatch.requested}"` : `job ${args[0]} ${args[1]}`);
       return;
@@ -357,14 +384,18 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'blocker') {
     const op = args.shift();
     if (op === 'set') { const ms = flag(args, '--milestone'); done(await plan.setPlanBlocker({ ...ctx, id: args[0], cause: args[1], prerequisite: args[2], milestone: typeof ms === 'string' ? ms : '' }), `blocker ${args[0]} set`); return; }
-    if (op === 'clear') { done(await plan.clearPlanBlocker({ ...ctx, id: args[0] }), `blocker ${args[0]} cleared`); return; }
+    if (op === 'clear') {
+      const known = plan.readPlan(projectRoot, missionId);
+      if (known && args[0] && !known.blockers.some((b) => b.id === String(args[0]).slice(0, 40))) { fail(safe(`no blocker ${args[0]} is set; nothing cleared.`)); return; }
+      done(await plan.clearPlanBlocker({ ...ctx, id: args[0] }), `blocker ${args[0]} cleared`); return;
+    }
     fail('plan blocker set|clear');
     return;
   }
   if (sub === 'intent') { done(await plan.intendMutation({ ...ctx, id: args[0], action: args[1], target: args[2] || '', head: gitHead(projectRoot) }), `intent ${args[0]} recorded`); return; }
   if (sub === 'receipt') { done(await plan.confirmMutation({ ...ctx, id: args[0], outcome: args[1], ref: args.slice(2).join(' ') }), `receipt ${args[0]} ${args[1]}`); return; }
   if (sub === 'decision') {
-    const rejected = flag(args, '--rejected') === true; const scope = flag(args, '--scope');
+    const rejected = toggle(args, '--rejected'); const scope = flag(args, '--scope');
     const str = (v) => (typeof v === 'string' ? v : '');
     const taskId = str(flag(args, '--task')); const reqId = str(flag(args, '--req')); const files = str(flag(args, '--files')).split(',').filter(Boolean);
     done(await plan.recordDecision({ ...ctx, id: args[0], decision: args.slice(1).join(' '), scope: str(scope), rejected, taskId, reqId, files, decisionScope: await load(projectRoot, 'decision-scope.mjs') }), `decision ${args[0]} recorded`);
@@ -404,6 +435,8 @@ async function runPlan({ projectRoot, missionId, args, log, fail, plan, safe, se
   if (sub === 'suspend') { done(await plan.suspend({ ...ctx, reason: args.join(' ') }), 'suspended'); return; }
   if (sub === 'reconcile') {
     const st = plan.readPlan(projectRoot, missionId);
+    const bare = ['--candidate', '--version', '--registry-version', '--live-jobs'].find((o) => args.includes(o) && String(args[args.indexOf(o) + 1] ?? '--').startsWith('--'));
+    if (bare) { fail(`plan reconcile: ${bare} needs a value.`); return; }
     const live = flag(args, '--live-jobs');
     // V5-01/02:452 — reconcile consults the ACTUAL host/destination state: the CLI binds the real
     // destination probes (git tag consult, npm registry consult) of THIS checkout to every run.
@@ -764,7 +797,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
         return;
       }
       const pidFlag = flag(rest, '--pid');
-      const bg = flag(rest, '--background') === true;
+      const bg = toggle(rest, '--background');
       const agent = flag(rest, '--agent'); const model = flag(rest, '--model'); const filesArg = flag(rest, '--files'); const taskArg = flag(rest, '--task');
       const [op, id, ...words] = rest;
       const STATUS = ['completed', 'failed', 'killed'];
@@ -931,7 +964,8 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       }
       files = files ? files.split(',').map((f) => f.trim()).filter(Boolean) : null;
       const [target, kind, ...refParts] = pos;
-      const ref = safe(refParts.join(' ').trim());
+      const typed = refParts.join(' ').trim(); // what `--run` executes; only the redacted form is stored
+      const ref = safe(typed);
       if (!target || !kind || !ref) { fail('verify needs a target, kind and ref: ukit mission verify <AC-n|T-n|all> <receipt|test|commit|review> <ref> [--run] [--files a,b] [--job <id>] [--worktree <path>]'); return; }
       if (!KINDS.includes(kind)) { fail(`unknown evidence kind ${kind} (expected ${KINDS.join('|')}).`); return; }
       if (runIt && kind !== 'test') { fail('--run only applies to kind test (it executes <ref> and records its exit code).'); return; }
@@ -963,17 +997,23 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
       // verify.run of the same command on the current candidate / its result sha), the record carries that run
       // binding; otherwise it stays unbound and the closure audit will not let the mission rest on it.
       if (kind === 'receipt') {
-        const ledgerProof = await findLedgerRunProof(projectRoot, ref);
+        const ledgerProof = await findLedgerRunProof(projectRoot, ref, { failedAt: lastFailedRunAt(store, projectRoot, missionId, ref) });
         if (ledgerProof) runBound = { exitCode: 0, via: ledgerProof.source, ts: Date.now() };
         else {
           const journalProof = await findJournalRunProof(projectRoot, missionId, ref, store, evMod);
-          if (journalProof) runBound = { exitCode: 0, via: 'journal', ...(journalProof.sha256 ? { sha256: journalProof.sha256 } : {}), ts: Date.now() };
+          // The run decides only while the same command has not failed since, whoever recorded that failure.
+          const seen = { failedAt: 0 };
+          if (journalProof) await findLedgerRunProof(projectRoot, journalProof.command, { failedAt: lastFailedRunAt(store, projectRoot, missionId, journalProof.command), seen });
+          if (journalProof && journalProof.ts > seen.failedAt) runBound = { exitCode: 0, via: 'journal', ...(journalProof.sha256 ? { sha256: journalProof.sha256 } : {}), ts: Date.now() };
         }
       }
       // An UNKNOWN/unavailable result is no evidence at all: let the graph reject it with its own reason.
       if (kind === 'test' && !/^\s*(unknown|unavailable)\s*(:.*)?$/i.test(ref)) {
         if (runIt) {
-          const run = runVerificationCommand(projectRoot, ref);
+          const masked = (await load(projectRoot, path.join('..', 'execution-ledger.mjs')))?.maskedRunStage?.(typed);
+          // A runtime installed before this version answers with the stage only.
+          if (masked) { fail(safe(`refused: the exit status of \`${masked.stage ?? ref}\` can be hidden by \`${masked.by ?? 'what follows it'}\`. Run the check on its own.`)); return; }
+          const run = runVerificationCommand(projectRoot, typed);
           // V5-10: exit 0 with every test filtered out or skipped proves nothing.
           const executed = (await load(projectRoot, 'test-selection.mjs'))?.executedTests(run.raw) ?? null;
           const nothingRan = run.exitCode === 0 && executed === 0;
@@ -1011,7 +1051,7 @@ async function runMissionCommand({ projectRoot = process.cwd(), argv: rawArgv = 
           }
           runBound = { exitCode: 0, via: 'run', sha256: run.sha, ts: Date.now() };
         } else {
-          const proof = await findLedgerRunProof(projectRoot, ref);
+          const proof = await findLedgerRunProof(projectRoot, ref, { failedAt: lastFailedRunAt(store, projectRoot, missionId, ref) });
           if (!proof) {
             fail(`refused: no passing run of \`${ref}\` is recorded for this project. Run the command first (hook engines record it automatically), or use \`ukit mission verify ${target} test ${ref} --run\` to execute it now and record its exit code.`);
             return;

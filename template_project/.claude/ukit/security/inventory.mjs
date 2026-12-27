@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { matchGlob } from './protect.mjs';
 
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'coverage', 'vendor', '.next', '.nuxt', 'target', '__pycache__', '.venv', 'venv', '.ukit', '.cache', '.turbo', 'bower_components']);
 const WANT = /^(package\.json|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lock|bun\.lockb|composer\.json|composer\.lock|poetry\.lock|uv\.lock|Pipfile|Pipfile\.lock|pyproject\.toml|requirements[^/]*\.txt|go\.mod|go\.sum|Cargo\.toml|Cargo\.lock|Gemfile|Gemfile\.lock|packages\.lock\.json|gradle\.lockfile|build\.gradle(\.kts)?|pom\.xml|\.nvmrc|\.node-version|\.python-version|\.tool-versions|Dockerfile[^/]*|[^/]*\.Dockerfile|[^/]+\.csproj)$/;
@@ -158,15 +159,27 @@ const PARSERS = {
     return out;
   },
   'go.mod'(t) {
-    const out = []; let inReq = false;
+    let out = []; let inReq = false; let inRep = false; const replaces = [];
     for (const raw of t.split(/\r?\n/)) {
       const line = raw.trim();
+      if (/^replace\s*\($/.test(line)) { inRep = true; continue; }
+      if (inRep && line === ')') { inRep = false; continue; }
+      const r = /^(\S+)(?:\s+(v\S+))?\s+=>\s+(\S+)(?:\s+(v\S+))?/.exec(inRep ? line : (/^replace\s+(.*)$/.exec(line)?.[1] ?? ''));
+      if (r) { replaces.push({ from: r[1], at: r[2], to: r[3], version: r[4] }); continue; }
       if (/^require\s*\($/.test(line)) { inReq = true; continue; }
       if (inReq && line === ')') { inReq = false; continue; }
       const m = inReq ? /^(\S+)\s+(v\S+)(.*)$/.exec(line) : /^require\s+(\S+)\s+(v\S+)(.*)$/.exec(line);
       if (m) out.push({ name: m[1], version: m[2], direct: !/\/\/\s*indirect/.test(m[3]) });
     }
-    return out;
+    const listed = new Set(out.map((p) => p.name)); const local = [];
+    out = out.flatMap((p) => {
+      const r = replaces.find((x) => x.from === p.name && x.at === p.version) ?? replaces.find((x) => x.from === p.name && !x.at);
+      if (!r) return [p];
+      if (!r.version) { local.push(`${p.name} => ${r.to}`); return []; }
+      listed.add(r.to);
+      return [{ ...p, name: r.to, version: r.version }];
+    });
+    return Object.assign(out, { listed, local });
   },
   'go.sum'(t) {
     const out = [];
@@ -208,7 +221,8 @@ function runtime(name, version, o) {
 const OS_BY = [[/alpine/i, 'Alpine'], [/ubuntu|focal|jammy|noble|bionic/i, 'Ubuntu'], [/debian|bookworm|bullseye|buster|slim/i, 'Debian']];
 
 function parseDockerfile(text, o, comps, gaps) {
-  const lines = text.replace(/\\\r?\n/g, ' ').split(/\r?\n/); const stages = new Set(); let os = null; const unpinned = new Set(); let sawFrom = false;
+  // Docker drops comment lines before joining continuations
+  const lines = text.replace(/^[ \t]*#.*(?:\r?\n|$)/gm, '').replace(/\\\r?\n/g, ' ').split(/\r?\n/); const stages = new Set(); let os = null; const unpinned = new Set(); let sawFrom = false;
   for (const raw of lines) {
     const line = raw.trim();
     const f = /^FROM\s+(?:--\S+\s+)?(\S+)(?:\s+AS\s+(\S+))?/i.exec(line);
@@ -267,6 +281,21 @@ export function buildInventory(root, opts = {}) {
     const ok = (d) => !filter.length || filter.some((c) => c === '.' || d === '.' || d === c || d.startsWith(c + '/') || c.startsWith(d + '/'));
     const set = new Set(files);
     const hasLockUp = (dir, names) => { let d = dir; for (;;) { if (names.some((n) => set.has(d === '.' ? n : `${d}/${n}`))) return true; if (d === '.') return false; d = dirOf(d); } };
+    // an ancestor lockfile covers a nested package only when that package is one of its workspaces
+    const npmLocked = (dir) => {
+      for (let d = dir; ; d = dirOf(d)) {
+        const at = (n) => (d === '.' ? n : `${d}/${n}`);
+        if (NPM_LOCKS.some((n) => set.has(at(n)))) {
+          if (d === dir) return true;
+          const rel = d === '.' ? dir : dir.slice(d.length + 1);
+          const ws = jp(rd(path.join(root, d, 'package.json')))?.workspaces;
+          const globs = [ws?.packages ?? ws ?? []].flat().filter((g) => typeof g === 'string').map((g) => `/${g.replace(/^\.?\/+/, '').replace(/\/+$/, '')}`);
+          return set.has(at('pnpm-workspace.yaml')) || globs.some((g) => matchGlob(g, rel, true))
+            || ['package-lock.json', 'npm-shrinkwrap.json'].some((n) => set.has(at(n)) && jp(rd(path.join(root, at(n))))?.packages?.[rel]);
+        }
+        if (d === '.') return false;
+      }
+    };
     const pkgCache = {};
     const dirCtx = (d) => {
       if (pkgCache[d]) return pkgCache[d];
@@ -283,12 +312,17 @@ export function buildInventory(root, opts = {}) {
       if (!text && (PARSERS[b] || b === 'npm-shrinkwrap.json' || b === 'package.json' || isReq(f))) { try { if (fs.lstatSync(path.join(root, f)).size > 0 || fs.lstatSync(path.join(root, f)).isSymbolicLink()) gaps.push({ kind: 'unreadable', detail: `${b} not read (over ${MAX_FILE >> 20} MiB, symlink outside root, or not a regular file)`, path: f }); } catch { /* vanished */ } }
       try {
         if (PARSERS[b] || (b === 'npm-shrinkwrap.json' && (b = 'package-lock.json'))) {
-          if (b === 'go.sum' && set.has(d === '.' ? 'go.mod' : `${d}/go.mod`)) { sources.push(f); for (const p of PARSERS[b](text)) comps.push(mk('Go', p.name, p.version, { ...o, direct: false })); continue; }
+          if (b === 'go.sum' && set.has(d === '.' ? 'go.mod' : `${d}/go.mod`)) { // go.mod holds the selected version of every module it names; go.sum keeps older ones too
+            sources.push(f); const { listed } = PARSERS['go.mod'](rd(path.join(root, d, 'go.mod')));
+            for (const p of PARSERS[b](text)) if (!listed.has(p.name)) comps.push(mk('Go', p.name, p.version, { ...o, direct: false }));
+            continue;
+          }
           if (text && b.endsWith('.json') && !jp(text)) gaps.push({ kind: 'parse-error', detail: `invalid ${b}: resolved versions unknown`, path: f });
           sources.push(f);
           const parsed = PARSERS[b](text, dirCtx(d));
           for (const p of parsed) comps.push(mk(ECO[b], p.name, p.version, { ...o, scope: p.scope, direct: p.direct }));
           if (b === 'package-lock.json' && text) { const have = new Set(parsed.flatMap((p) => [p.name, p.key ?? p.name])); const miss = [...dirCtx(d).direct].filter((n) => !have.has(n)); if (miss.length) gaps.push({ kind: 'unresolved-declared', detail: clean(`${miss.length} declared dependency(ies) missing from ${base(f)}: ${miss.slice(0, 5).join(', ')}`), path: f }); }
+          if (b === 'go.mod' && parsed.local.length) gaps.push({ kind: 'unresolved-declared', detail: clean(`replaced by a local directory, version unknown: ${parsed.local.slice(0, 5).join(', ')}`), path: f });
           if (b === 'go.mod') { const g = /^go\s+(\d+(?:\.\d+)*)/m.exec(text); if (g) comps.push(runtime('go', g[1], { ...o, gaps })); }
         } else if (isReq(f)) {
           sources.push(f); let loose = 0; const seenReq = new Set([f]);
@@ -315,7 +349,7 @@ export function buildInventory(root, opts = {}) {
         } else if (b === 'package.json') {
           const pj = jp(text); if (!pj) { gaps.push({ kind: 'parse-error', detail: 'invalid package.json', path: f }); continue; }
           const eng = pj.engines?.node ?? pj.volta?.node; if (eng) comps.push(runtime('node', eng, { ...o, gaps }));
-          if (!hasLockUp(d, NPM_LOCKS)) {
+          if (!npmLocked(d)) {
             let loose = 0;
             for (const [k, scope] of [['dependencies', 'prod'], ['devDependencies', 'dev'], ['optionalDependencies', 'prod']]) for (const [n, v] of Object.entries(pj[k] ?? {})) { if (/^\d+\.\d+\.\d+([-+][\w.+-]*)?$/.test(v)) comps.push(mk('npm', n, v, { ...o, kind: 'declared', scope, direct: true })); else loose++; }
             if (loose) gaps.push({ kind: 'unresolved-declared', detail: `${loose} npm dependency range(s) without a lockfile`, path: f });
