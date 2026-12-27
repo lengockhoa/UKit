@@ -1092,9 +1092,10 @@ const OUTPUT_FILTER = /^(?:cat|tee|tail|head|sed|awk|sort|uniq|wc|tr|cut|column|
 const SETUP_STAGE = /^(?:(?:cd|export|set|unset|pushd|popd|echo|printf|shopt|umask|source|mkdir|\.)(?:\s|$)|for\s+\w+\s+in\s|(?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|\S*)\s*)+$)/;
 const INSTALL_STAGE = /^(?:(?:npm|pnpm|yarn|bun)\s+(?:ci|i|install)(?:\s|$)|yarn$|pip3?\s+install\s)/; // a check after a failed install fails by itself
 export function maskedRunStage(command, depth = 0) {
-  // The stricter reading knows `exit ${PIPESTATUS[n]}` and finished loops, but not what a shell wrapper runs.
+  // The stricter reading knows `exit ${PIPESTATUS[n]}` and finished loops, but not what a shell wrapper runs or a block skips.
   const wrapped = /(?:^|[\s/])(?:bash|sh|zsh|dash|ksh)\s+-/.test(command);
-  if (!wrapped && maskedVerificationStage(command, 0, { attested: true }) === null) return null;
+  const structured = /(?:^|[\s;&|({])(?:if|for|while|until|case|select|function)\s|\(\s*\)|\(\s*!\s|(?:^|[\s;&|({])exit(?:\s+0+)?\s*(?:&&|[;\n])/.test(command);
+  if (!wrapped && !structured && maskedVerificationStage(command, 0, { attested: true }) === null) return null;
   const inner = []; // substitutions are read apart: their separators are not the command's
   const text = withoutSubstitutions(withoutInertHeredocBodies(String(command ?? '')).trim(), inner)
     .replace(/(^|[\s;&|(!])\[\[\s[^\]\n]*\]\]/g, '$1[[ x ]]');
@@ -1102,14 +1103,142 @@ export function maskedRunStage(command, depth = 0) {
   const lost = (stage, by) => ({ stage: said(stage), by: said(by) });
   const ranInside = inner.find((s) => isVerificationCommand(s.replace(/^\$\(|^`|[)`]$/g, '')));
   if (ranInside) return lost(ranInside, 'the substitution around it');
-  const units = verificationShellUnits(text);
-  if (!units) return lost(text, 'an unclosed quote');
+  return hiddenStageIn(text, { errexit: false, pipefail: false, depth, said, lost });
+}
+// Shell blocks. A block that only prepares (echo, tests, installs) is read as preparation. One that holds the check must run it
+// on every path that can end in 0: an `if` needs an `else` that checks or fails, a loop must stop at the first failure and have
+// something to loop over, and `case` is not followed.
+const BLOCK_OPENS = /^(?:if|for|while|until|case|select)(?:\s|$|\()/;
+const BLOCK_CLOSES = /^(?:fi|done|esac)(?![\w./-])/;
+const BLOCK_WORDS = /^(?:(?:[({!]|then|else|elif|do)(?:\s+|$)|[({](?=\S)|[^\s()'"]+\)\s*(?!$))+/;
+const BLOCK_FILLER = /^(?:(?:sleep|date|ls|read|true|false|wait|exit|break|continue|return|local)(?:\s|$)|$)/;
+const LEAVES_WITH_ZERO = /^(?:exit(?!\s+0*[1-9])|break|continue|return(?!\s+0*[1-9]))(?:\s|$)/;
+const FAILS = /^(?:exit\s+0*[1-9]\d*|false)$/;
+const UNIT_BARE = (u) => (u?.text || '').replace(/^(?:[({]\s*)+/, '').replace(/(?:\s+\}|\))+$/, '').trim();
+const BLOCK_STEP = (u) => { let t = (u?.text || '').trim(); for (let w; (w = BLOCK_WORDS.exec(t));) t = t.slice(w[0].length); return UNIT_BARE({ text: t }); };
+const unitsText = (units) => units.map((u) => `${u.text}${u.separator || ';'}`).join(' ').replace(/;$/, '');
+const preparesOnly = (step) => BLOCK_FILLER.test(step) || INERT_STAGE.test(step) || CHECK_STAGE.test(step) || SETUP_STAGE.test(step) || INSTALL_STAGE.test(step) || BLOCK_CLOSES.test(step);
+
+// Reads the block at units[from..to]: { prepares } or { proves } (its status is the check's), or { hidden } (stage + by).
+function readShellBlock(block, ctx, followed, atEnd) {
+  const { lost } = ctx; const leaves = !atEnd && !ctx.subshell; // `exit 1` in it ends the whole command
+  const steps = block.map((u) => BLOCK_STEP(u).replace(/^(?:if|while|until)\s+(?:!\s+)?/, '').replace(/^case\s+.*?\sin(?:\s+\(?[^()]*\)\s*|$)/, '')).filter((t) => !/^(?:for|case|select)(?:\s|\()/.test(t));
+  const work = steps.find((t) => !preparesOnly(t));
+  const zeroExit = steps.find((t) => LEAVES_WITH_ZERO.test(t) && (/^(?:exit|return)/.test(t) || work));
+  const kind = /^\w+/.exec(block[0].text)[0];
+  if (!atEnd && work && steps.some((t) => /^set\s+\+[a-z]*e/.test(t))) return { hidden: lost(work, 'set +e') };
+  if (!atEnd && ctx.errexit) { // `set -e` does not stop on an && list that failed before its last command, not even at the end of a block
+    for (let n = 0; n < block.length; n += 1) {
+      const first = n; while (block[n]?.separator === '&&') n += 1;
+      const listed = block[n]?.separator === '||' ? undefined : block.slice(first, n).map(BLOCK_STEP).find((t) => !preparesOnly(t));
+      if (listed) return { hidden: lost(listed, '; what follows the block') };
+    }
+  }
+  if (zeroExit) return { hidden: lost(work ?? zeroExit, zeroExit) };
+  if (!work && followed) return { prepares: true };
+  const shown = work ?? steps.find((t) => CHECK_STAGE.test(t)) ?? steps[0] ?? kind;
+
+  // the pieces between the block's own words, each as [word, units]
+  const parts = [[kind, []]]; let open = 0;
+  const words = kind === 'if' ? /^(then|elif|else|fi)(?![\w./-])\s*/ : /^(do|done)(?![\w./-])\s*/;
+  block.forEach((u, n) => {
+    let t = u.text; if (n === 0) t = t.slice(kind.length).trim();
+    const word = open === 0 && n > 0 ? words.exec(t) : null;
+    if (word) { t = t.slice(word[0].length); parts.push([word[1], []]); }
+    const step = BLOCK_STEP({ text: t });
+    if (BLOCK_OPENS.test(step)) open += 1; else if (BLOCK_CLOSES.test(step) && open > 0) open -= 1;
+    if (t) parts.at(-1)[1].push({ text: t, separator: u.separator });
+  });
+  const body = (part) => unitsText(part[1]);
+  const sub = (textIn, over = {}) => hiddenStageIn(textIn, { ...ctx, ...over });
+  const checks = (part) => part[1].some((u) => { const t = BLOCK_STEP(u).replace(/^(?:if|while|until)\s+/, ''); return !preparesOnly(t) || CHECK_STAGE.test(t); });
+  const fails = (part) => Boolean(part?.[1].length) && FAILS.test(UNIT_BARE(part[1].at(-1))) && !/^(?:&&|\|\|?)$/.test(part[1].at(-2)?.separator ?? '');
+  const holdsWork = (part) => part[1].some((u) => !preparesOnly(BLOCK_STEP(u)));
+  const cond = parts[0]; const condRuns = holdsWork([kind, cond[1].map((u) => ({ ...u, text: u.text.replace(/^!\s+/, '') }))]);
+  const inverted = /^!\s/.test(cond[1][0]?.text ?? ''); const alone = cond[1].length === 1;
+
+  if (kind === 'if') {
+    const last = parts.findLast(([word]) => word === 'else');
+    const single = !parts.some(([word]) => word === 'elif');
+    if (single && alone && (condRuns || !work)) { // the condition is the check: the side taken when it fails must fail
+      const failSide = inverted ? parts[1] : last; const okSide = inverted ? last : parts[1];
+      if (fails(failSide) && (!okSide || !holdsWork(okSide) || sub(body(okSide)) === null)) return { proves: true, prepares: leaves && !(okSide && holdsWork(okSide)) && /^exit/.test(UNIT_BARE(failSide[1].at(-1))) };
+      if (condRuns) return { hidden: lost(shown, 'the if around it') };
+    }
+    if (condRuns) return { hidden: lost(shown, 'the if around it') };
+    // a preparing step whose failure stops the script proves nothing, and hides nothing when a check follows
+    if (!last) return ctx.errexit && followed && !steps.some((t) => classifyVerifierCommand(t).test) ? { prepares: true } : { hidden: lost(shown, 'an if without an else') };
+    for (const part of parts.filter(([word]) => word === 'then' || word === 'else')) {
+      if (fails(part)) continue;
+      const hidden = sub(body(part)); if (hidden) return { hidden };
+      if (!(work ? holdsWork(part) : checks(part))) return { hidden: lost(shown, `${part[0]} ${body(part)}`.trim()) };
+    }
+    return { proves: true };
+  }
+  const loop = parts.find(([word]) => word === 'do');
+  if ((kind === 'while' || kind === 'until') && loop && alone && inverted === (kind === 'while') && !holdsWork(loop) && !steps.some((t) => LEAVES_WITH_ZERO.test(t))) return { proves: true, prepares: followed };
+  if (kind === 'for' && loop && checks(loop)) {
+    const list = /^\s*\w+\s+in\s+(.*)$/.exec(cond[1][0]?.text ?? '')?.[1];
+    if (list !== undefined && list.split(/\s+/).every((w) => /^["']?\$/.test(w))) return { hidden: lost(shown, 'a loop over a list that may be empty') };
+    if (!ctx.errexit) { // only the last round decides, unless each failure leaves
+      const hidden = sub(`${body(loop)}; UKIT_NEXT_ROUND`);
+      if (hidden) return { hidden: hidden.by === '; UKIT_NEXT_ROUND' ? { stage: `do ${hidden.stage}`, by: '; done' } : hidden };
+    }
+    const hidden = sub(body(loop)); if (hidden) return { hidden };
+    return { proves: true, prepares: leaves && !ctx.errexit };
+  }
+  return { hidden: lost(shown, `the ${kind} around it`) };
+}
+
+function foldShellBlocks(units, ctx) {
+  const out = []; const names = units.map((u) => /^(?:function\s+([\w-]+)|([\w-]+)\s*\(\s*\))/.exec(UNIT_BARE(u))).map((m) => m?.[1] ?? m?.[2]);
+  let { errexit } = ctx; const subshell = ctx.subshell || units.some((u) => /^[({!\s]*\(/.test(u.text));
+  for (let i = 0; i < units.length; i += 1) {
+    if (names[i]) { // a function runs only when it is called
+      let to = i; while (to < units.length - 1 && !/(?:^|\s)\}$/.test(units[to].text)) to += 1;
+      const inside = unitsText(units.slice(i, to + 1)).replace(/^(?:function\s+)?[\w-]+\s*(?:\(\s*\))?\s*;?\s*\{?\s*/, '').replace(/\s*;?\s*\}$/, '');
+      const called = units.slice(to + 1).some((u) => BLOCK_STEP(u).split(/\s/)[0] === names[i]);
+      if (!called) { if (to === units.length - 1 || isVerificationCommand(inside)) return { hidden: ctx.lost(inside, 'a function that is never called') }; } else {
+        const hidden = hiddenStageIn(inside, { ...ctx, errexit }); if (hidden) return { hidden };
+      }
+      out.push({ text: 'export UKIT_BLOCK', separator: units[to].separator }); i = to; continue;
+    }
+    const set = /^set\s+(.*)$/.exec(UNIT_BARE(units[i]))?.[1];
+    if (set && /(?:^|\s)-[a-z]*e|-o\s+errexit/.test(set)) errexit = true; else if (set && /(?:^|\s)\+[a-z]*e/.test(set)) errexit = false;
+    const lead = /^(?:[({]\s*|!\s+)*/.exec(units[i].text)[0];
+    if (!BLOCK_OPENS.test(units[i].text.slice(lead.length))) { out.push(units[i]); continue; }
+    let to = i; let open = 0;
+    for (; to < units.length; to += 1) {
+      const step = BLOCK_STEP(units[to]);
+      if (BLOCK_OPENS.test(step)) open += 1; else if (BLOCK_CLOSES.test(step) && (open -= 1) === 0) break;
+    }
+    if (to === units.length) { out.push(units[i]); continue; } // unfinished: the shell itself refuses it
+    const block = units.slice(i, to + 1).map((u) => ({ ...u })); block[0].text = block[0].text.slice(lead.length);
+    const tail = /(?:\s+\}|\))*$/.exec(block.at(-1).text)[0]; block.at(-1).text = block.at(-1).text.slice(0, block.at(-1).text.length - tail.length);
+    const next = units.slice(to + 1).find((u) => !/^[)}\s]*$/.test(u.text));
+    const goesOn = /^(?:;|&&)$/.test(units[to].separator) && Boolean(next);
+    const read = readShellBlock(block, { ...ctx, errexit, subshell }, goesOn && !(INERT_STAGE.test(UNIT_BARE(next)) && units.slice(to + 1).every((u) => INERT_STAGE.test(UNIT_BARE(u)) || !UNIT_BARE(u))), !goesOn);
+    if (read.hidden) return read;
+    out.push({ text: `${lead}${read.prepares ? 'export UKIT_BLOCK' : `UKIT_BLOCK_${ctx.blocks.push(unitsText(block)) - 1}_`}${tail}`, separator: units[to].separator }); i = to;
+  }
+  return { units: out };
+}
+
+function hiddenStageIn(text, outer) {
+  const { depth } = outer; const blocks = outer.blocks ?? [];
+  const said = (part) => outer.said(part.replace(/UKIT_BLOCK_(\d+)_/g, (_, n) => blocks[Number(n)])); const lost = (stage, by) => ({ stage: said(stage), by: said(by) });
+  const plain = verificationShellUnits(text);
+  if (!plain) return lost(text, 'an unclosed quote');
+  const folded = foldShellBlocks(plain, { ...outer, blocks, lost });
+  if (folded.hidden) return folded.hidden;
+  const { units } = folded;
   const bare = (u) => (u?.text || '').replace(/^(?:[({]\s*)+/, '').replace(/(?:\s+\}|\))+$/, '').trim();
   const closes = (u) => /^[)}\s]*$/.test(u?.text || '');
   const subshell = units.some((u) => /^\(/.test(u.text));
-  let errexit = false; let pipefail = false;
+  let { errexit, pipefail } = outer; const shells = []; // `set` inside ( ) ends with it
   for (let i = 0; i < units.length; i += 1) {
     const first = i;
+    const opened = /^(?:[({]\s*)*/.exec(units[i].text)[0].split('(').length - 1; for (let n = 0; n < opened; n += 1) shells.push([errexit, pipefail]);
     while (/^\|&?$/.test(units[i].separator) && i + 1 < units.length) i += 1;
     const stages = units.slice(first, i + 1).map(bare); const last = stages.at(-1); const { separator } = units[i];
     const inverted = /^!\s/.test(stages[0]); if (inverted) stages[0] = stages[0].replace(/^!\s+/, '');
@@ -1130,6 +1259,7 @@ export function maskedRunStage(command, depth = 0) {
       const hidden = maskedRunStage(`${/-[a-z]*e/.test(flags) ? 'set -e; ' : ''}${/pipefail/.test(wrapper[1]) ? 'set -o pipefail; ' : ''}${said(wrapper[2] ?? wrapper[3].replace(/\\(["\\$`])/g, '$1'))}`, depth + 1);
       if (hidden) return hidden;
     }
+    const shut = /(?:\s+\}|\))*$/.exec(units[i].text)[0].split(')').length - 1; for (let n = 0; n < shut && shells.length; n += 1) [errexit, pipefail] = shells.pop();
     if (separator === '&') return lost(whole, '&');
     if (separator === '||') {
       let k = i + 1;
@@ -1140,6 +1270,13 @@ export function maskedRunStage(command, depth = 0) {
       return lost(whole, `|| ${bare(units[i + 1])}`);
     }
     const next = units.slice(i + 1).find((u) => !closes(u));
+    if (/^exit(?:\s+0+)?$/.test(last) && next) { const skipped = units.slice(i + 1).map(bare).find((t) => !preparesOnly(t)); if (skipped) return lost(skipped, last); } // it leaves before the check
+    // "npm test && echo ok; echo done": the failure of an && list is lost to what follows, with or without `set -e`
+    if (separator === ';' && next && SETUP_STAGE.test(last) && units[first - 1]?.separator === '&&') {
+      let k = first - 1; while (units[k - 1]?.separator === '&&') k -= 1;
+      const work = units.slice(k, first).map(bare).find((t) => !preparesOnly(t));
+      if (work) return lost(work, `; ${bare(next)}`);
+    }
     if (separator === ';' && next && !SETUP_STAGE.test(last) && !(INSTALL_STAGE.test(last) && !INERT_STAGE.test(bare(next)) && !/^(?:exit|ls|true)(?:\s|$)/.test(bare(next))) && !/^exit(?:\s+"?\$\?"?)?$/.test(bare(next))
       && !(errexit && !inverted && units[first - 1]?.separator !== '&&')) return lost(whole, `; ${bare(next)}`);
   }
