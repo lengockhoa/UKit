@@ -24,6 +24,7 @@ describe('a bare stop and what follows it', () => {
 
   it.each([
     'hold on a sec, change of plan', 'dừng, sửa sai file a.js rồi', 'stop, fix in a.js is wrong', 'dừng lại, sửa a.js làm gì', 'stop, do not fix a.js',
+    'stop. make no changes to src/a.js', 'stop. write no more code first', 'stop, please make no further edits', 'stop. run no commands, leave src/a.js', 'stop, never change a.js',
     'stop, fix a.js later', 'stop, fix a.js when I say so', 'stop, update a.js failed', 'dừng lại, để tôi sửa a.js', 'stop, wait for me, then fix a.js',
     'dừng lại, thay vì sửa thì giải thích cho tôi', 'stop, use less tokens',
     'Dừng lại, sửa a.js sẽ làm mất dữ liệu.', 'stop, change a.js would lose data', 'Stop. Then fix the parser. Actually, stop.', 'dừng lại, rồi sửa lỗi này. À thôi, dừng đi',

@@ -1168,10 +1168,14 @@ function readShellBlock(block, ctx, followed, atEnd) {
     if (condRuns) return { hidden: lost(shown, 'the if around it') };
     // a preparing step whose failure stops the script proves nothing, and hides nothing when a check follows
     if (!last) return ctx.errexit && followed && !steps.some((t) => classifyVerifierCommand(t).test) ? { prepares: true } : { hidden: lost(shown, 'an if without an else') };
+    // every way through must run a check of the same kind: `else node -v` tests nothing
+    const isTest = (t) => Boolean(classifyVerifierCommand(t)?.test);
+    const wanted = steps.some(isTest) ? isTest : steps.some((t) => isVerificationCommand(t)) ? isVerificationCommand : null;
+    const runsWanted = (part) => !wanted || part[1].some((u) => wanted(BLOCK_STEP(u).replace(/^(?:if|while|until)\s+(?:!\s+)?/, '')));
     for (const part of parts.filter(([word]) => word === 'then' || word === 'else')) {
       if (fails(part)) continue;
       const hidden = sub(body(part)); if (hidden) return { hidden };
-      if (!(work ? holdsWork(part) : checks(part))) return { hidden: lost(shown, `${part[0]} ${body(part)}`.trim()) };
+      if (!(work ? holdsWork(part) && runsWanted(part) : checks(part))) return { hidden: lost(shown, `${part[0]} ${body(part)}`.trim()) };
     }
     return { proves: true };
   }

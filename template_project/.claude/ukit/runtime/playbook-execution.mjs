@@ -182,6 +182,19 @@ const DISAGREES_RE = /(?<!\p{L})(?:disagree|not\s+(?:agree|true|right|correct)|d
 const SCOPE_IN_LABEL_RE = /\(([^)\n]*)\)/u;
 const NO_SCOPE_RE = /(?<!\p{L})(?:round|pass|review\w*|re-?review|final|overall|all|whole|first|second|third|last|latest|new|old|updated?|revised|vòng|lần|cuối|mới|chung|tổng)(?!\p{L})|^[\s\p{N}.v:/-]*$/iu;
 const SCOPE_BEHIND_RE = /^[\s*_`]*(?:for|on|cho)\s+[*_`]*([\w./-]*\.[a-z]\w{0,5})(?![\w.])/iu;
+// Which labels may take back an earlier refusal: the reviewer's own verdict line ("Final verdict: …", "Verdict (round 2): …"),
+// not a line about somebody else's verdict, a quoted one or one about another task ("Sol verdict", "Task B verdict").
+const OWN_LEAD_RE = /^(?:(?:here|is|it|so|now|then|therefore|and|my|our|the|a|final|overall|new|updated?|correction|corrected|revised|current|latest|last|first|second|third|code|independent|review|reviewer|re|round|pass|vòng|lần|phán|quyết|kết|luận|cuối|cùng|mới|chung|của|tôi|\d+)\s+)*$/iu;
+const AFTER_LEAD_RE = /^(?:after|on|upon|having)\s+(?:re-?)?\w+(?:ing|ed)\b[^"'“”‘’`,]*,/iu;
+const FINAL_LEAD_RE = /(?<!\p{L})(?:final|overall|cuối|chung)(?!\p{L})/iu;
+const ROUND_RE = /(?:round|pass|vòng|lần)\s*(\d+)/iu;
+const leadOf = (before) => before.split(/[.;]\s/).pop().replace(AFTER_LEAD_RE, '').replace(/[^\p{L}\p{N}"'“”‘’`]+/gu, ' ').trimStart();
+function takesBack(later, refusal) {
+  const same = later.lead === refusal.lead && later.part === refusal.part;
+  if (!later.stated || later.part !== null && later.part !== refusal.part) return false;
+  if (!same && (!OWN_LEAD_RE.test(later.lead) || (FINAL_LEAD_RE.test(refusal.lead) && !FINAL_LEAD_RE.test(later.lead)))) return false;
+  return !(later.round && refusal.round && later.round < refusal.round);
+}
 // The last labelled verdict is the review's verdict. One that names an earlier round, quotes one, lists the choices or
 // supposes a case is not; one that is taken back ("Verdict: APPROVED once X") leaves the review without an approval.
 export function reviewVerdictOf(input) {
@@ -249,7 +262,8 @@ export function reviewVerdictOf(input) {
     const past = PAST_LABEL_RE.test(before) && !STILL_HOLDS_RE.test(line);
     const supposed = SUPPOSED_LABEL_RE.test(before);
     if ((past || supposed) && !(hit?.word && !approves(hit.word) && supposed && !past)) continue;
-    labels.push({ at: m.index, end: hit?.end ?? from, word: hit?.word ?? null, quoted: isQuoted(m.index), part: scopeOf(m[0], hit) ?? (PART_LABEL_RE.test(before + m[0]) ? `${before}${m[0]}`.replace(/[\s:=*_`]+/g, ' ').trim() : null) });
+    labels.push({ at: m.index, end: hit?.end ?? from, word: hit?.word ?? null, quoted: isQuoted(m.index), lead: leadOf(before), round: Number(ROUND_RE.exec(`${before} ${m[0]}`)?.[1] ?? 0), stated: Boolean(hit) && !/(?<!\p{L})(?:was|were|had|said|says|claim\w*|by|from|about|(?:for|on|of)(?!\s+(?:the|this|my)?\s*(?:whole|entire|review|round|pass|candidate|commit|release|\d)))(?!\p{L})/iu.test(text.slice(m.index, hit.at)),
+      part: scopeOf(m[0], hit) ?? (PART_LABEL_RE.test(before + m[0]) ? `${before}${m[0]}`.replace(/[\s:=*_`]+/g, ' ').trim() : null) });
   }
   const own = labels.filter((l) => !l.quoted); const last = (own.length ? own : labels).at(-1);
   if (last?.word && !approves(last.word)) return last.word;
@@ -268,7 +282,11 @@ export function reviewVerdictOf(input) {
     }
     // approved for one file or task: a part that was refused still is
     const refused = last.part && labels.findLast((l) => l.word && !approves(l.word) && l.part && l.part !== last.part);
-    return refused ? refused.word : last.word;
+    if (refused) return refused.word;
+    // a refusal stands until the reviewer's own later verdict takes it back
+    const approvals = own.filter((l) => l.word && approves(l.word));
+    const standing = own.findLast((l) => l.word && !approves(l.word) && !approvals.some((a) => a.at > l.at && takesBack(a, l)));
+    return standing ? standing.word : last.word;
   }
   // No label decided. The first verdict stated counts, but an approval that stands before an undecided label, or next to a
   // refusal that is stated later, is none.

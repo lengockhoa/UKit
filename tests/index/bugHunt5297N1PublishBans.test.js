@@ -46,3 +46,11 @@ describe('an order, a question or a condition near a ban', () => {
   ])('%s', (text) => expect(banned(text)).toEqual([false, false]));
   it.each(['Không được sửa hay phát hành', 'khong sua hay phat hanh', 'Khi chưa có lệnh của tôi thì không phát hành'])('%s', (text) => expect(banned(text)).toEqual([true, true]));
 });
+
+describe('an opening "no" or "do not wait" with a ban behind it', () => {
+  it.each(["don't wait, publish nothing", 'no changes, publish nothing', "no issues, we won't publish", "no more bugs, hold the release", 'không cần chờ, không phát hành'])('%s', (text) => {
+    expect(banned(text)[0] && !ordersPublication(text)).toBe(true);
+  });
+  it.each(['no known bugs, publish it', "don't wait, publish it now, no questions", 'dừng phát hành, sửa lỗi trước đã rồi phát hành đi'])('no ban: %s', (text) => expect(banned(text)).toEqual([false, false]));
+  it('publishing after a fix stays banned when it is only put off', () => expect(banned('dừng phát hành, sửa lỗi trước rồi hẵng phát hành')[0]).toBe(true));
+});

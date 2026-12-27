@@ -300,6 +300,32 @@
     "echo $(date);",
     "x=$(a)\n"
    ]
+  },
+  {
+   "name": "text kept in a variable or a commit and then run another way",
+   "expect": "block",
+   "commands": [
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; echo $((x))",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; echo \"${x@P}\"",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; echo $[x]",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; echo \"${a[$x]}\"",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; echo \"${y:-$(eval \"$x\")}\"",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; y=x; echo \"${!y@P}\"",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; [ -v \"a[$x]\" ]",
+    "git commit -F - <<'E'\n@CLEAN@\nE\nsh .git/COMMIT_EDITMSG",
+    "git commit -F - <<'E'\n@CLEAN@\nE\ngit log -1 --format=%B > f.sh; bash f.sh",
+    "git commit -F - <<'E'\n@CLEAN@\nE\ngit log -1 --format=%B | tee f.sh; bash f.sh"
+   ]
+  },
+  {
+   "name": "text kept and only printed or sent as a message",
+   "expect": "allow",
+   "commands": [
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; echo \"${x}\"",
+    "x=\"$(cat <<'E'\n@CLEAN@\nE\n)\"; [ -n \"$x\" ] && gh pr create --body \"$x\"",
+    "git commit -F - <<'E'\n@CLEAN@\nE\ngit log -1 --stat",
+    "git commit -F - <<'E'\n@CLEAN@\nE\ngit push origin x > push.log"
+   ]
   }
  ]
 }

@@ -1,6 +1,6 @@
 // Canonical task semantics; intent never grants authorization or proves completion.
 import crypto from 'node:crypto';
-export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:e3facb8fe693477424e25a78029e79ec1452b9964c0d633cbba475adc5c634b7';
+export const SEMANTIC_ENGINE_VERSION = 'round4-semantic-1:c12b320e71bdbc1060edb73e81a12204206772f13e80f2558a5b6dd71a6ee367';
 
 export function semanticContractIdentity({ promptText = '', targetFile = '', taskInstanceId = null } = {}) {
   return { taskInstanceId, targetFile, engineVersion: SEMANTIC_ENGINE_VERSION,
@@ -244,7 +244,7 @@ const OPENING_BAN = new RegExp('((?:^|[.;:,(\\n]|\\b(?:nhung|va|roi|thi|ma|chu|x
   + '(?:(?:tam thoi|hien tai|hien gio|hien nay|bay gio|luc nay|hom nay|tu (?:nay|gio|bay gio|hom nay)|truoc mat|tuyet doi|thoi|nho|hay|gio|nay|(?:em|ban)(?= dung))\\s+)*)'
   + `(?:(?:tam\\s+)?(?:dung|ngung)\\s+(?:(?:co(?:\\s+ma)?|ngay|viec|ngay viec|lai viec|voi|(?:de\\s+(?:agent|ai|no|em|may)\\s+)?tu(?:\\s+(?:y|dong))?|de\\s+(?:agent|ai|no|em|may))\\s+)?(?=${RELEASE_VERB})|chua\\s+duoc\\s+(?=${RELEASE_VERB}(?!\\s+tren\\b))|(?:phien\\s+)?ban nay\\s+chua\\s+duoc\\s+(?=${RELEASE_VERB}\\s+(?:nhe|nha)\\b)`
   + '|(?:(?:please|just)\\s+)?(?:stop|no|pause|halt|cease|hold off(?: on)?)\\s+(?:(?:any|all|the)\\s+)?(?:publishing|releasing|(?<=no )releases|publications?)\\b(?=\\s*(?:$|[.;,!\\n]|(?:for|until|now|today|yet|please|to npm|anything)\\b)))', 'g');
-const ORDERED_AFTER_ALL = new RegExp(`[,.;]\\s*(?:(?:thi|nen|hay|gio)\\s+)*${RELEASE_VERB}(?:\\s+[^\\s,.;]+){0,4}?\\s+(?:di|ngay|luon|now)\\b`);
+const ORDERED_AFTER_ALL = new RegExp(`[,.;]\\s*(?:(?:thi|nen|hay|gio)\\s+)*${RELEASE_VERB}(?:\\s+[^\\s,.;]+){0,4}?\\s+(?:di|ngay|luon|now)\\b|\\broi\\s+(?:(?:thi|hay)\\s+)*${RELEASE_VERB}(?:\\s+[^\\s,.;]+){0,4}?\\s+(?:di|ngay|luon)\\b`);
 function openingBans(text) {
   return text.replace(OPENING_BAN, (all, lead, offset) => {
     const rest = /^[^\n]*/.exec(text.slice(offset + all.length))[0];
@@ -260,6 +260,13 @@ const PLAIN_BAN = /((?:^|[.;,\n]|\b(?:nhung|va|roi)\b)[ \t]*)(?:(?:nghiem )?cam(
 // Words that only look like a ban: a reminder ("do not forget to publish"), an idiom ("never mind, publish it"), an
 // order not to stop and ask ("publish without asking"). They are removed before any negation is read.
 const IDLE_NEGATION = /\b(?:(?:khong|chang) (?:can|phai)(?: phai)? (?:cho|doi)|(?:do not|don't|dont)(?: need to)? wait|no need to wait)(?:\s+(?!(?:publish|release|phat|xuat|push|commit|npm|de)\b)[^\s,.;\n]+){0,5}(?=\s*(?:,|$|[.;\n]))|\bno (?:(?:more|other|known|open) )?(?:bugs?|errors?|issues?|failures?|problems?|changes?|release notes)(?: (?:left|found|needed|required|remain(?:s|ing)?))?(?=\s*,)|\b(?:do not|don't|dont) forget(?: to)?(?=\s+(?:publish|release|push|commit|npm)\b)|\b(?:khong|dung) (?:duoc )?quen(?=\s+(?:publish|release|push|commit|npm|phat hanh|xuat ban)\b)|\b(?:never ?mind|no problem|no worries|khong sao(?: ca)?|khong van de(?: gi)?)(?=\s*[,.;!])|\bwithout (?:asking|confirmation|confirming)(?: me)?(?: again| first)?\b|\bno need to (?:ask|confirm)(?: me)?(?: again| first)?\b|\b(?:khong|chang) (?:can|phai) (?:hoi|xac nhan)(?: lai)?(?: (?:anh|toi|minh|em|chi))?(?: lai| nua)?\b|\b(?:do not|don't|dont) (?:need to )?(?:ask|confirm)(?: me)?(?: again| first)?(?=\s*(?:$|[,.;!\n]))/g;
+// "no changes, publish nothing", "don't wait, hold the release": what follows the opening is itself a ban, so its "no" stays.
+const BAN_BEHIND = /\b(?:publish\w*|releas\w*|tag|phat hanh|xuat ban)\b[^.;\n]{0,30}?\b(?:nothing|none|no one|nobody|off|only|later|never|not|neither|thi khong)\b|\b(?:nothing|none|nobody|no one|neither|nor|never|not|hold|freeze|block|postpone|delay|defer|won't|wont|can't|cant|cannot|shouldn't|mustn't)\b[^.;\n]{0,40}?\b(?:publish\w*|releas\w*|npm|phat hanh|xuat ban)\b/;
+const dropIdle = (text) => text.replace(IDLE_NEGATION, (all, ...args) => {
+  if (!/^(?:no (?!need to (?:ask|confirm)|problem\b|worries)|(?:do not|don't|dont)(?: need to)? wait|(?:khong|chang) (?:can|phai)(?: phai)? (?:cho|doi))/.test(all)) return ' ';
+  const rest = /^[^\n]{0,240}/.exec(args.at(-1).slice(args.at(-2) + all.length))[0];
+  return BAN_BEHIND.test(rest.replace(IDLE_NEGATION, ' ')) ? all : ' ';
+});
 // "release without the changelog update": how to publish, not whether to.
 const PUBLISH_MANNER = /((?:^|[.;,\n]|\band\b)[ \t]*(?:(?:please|just|now|then)\s+)*(?:npm\s+)?(?:publish|release)\b[^.;,\n]{0,60}?)\s+(?:with no|without)\b(?![^.;,\n]*\b(?:publish\w*|releas\w*|npm|not|forbidden|prohibit\w*|authorization|approval|permission|consent|owner|banned|disallowed|my (?:\w+ )?(?:ok|okay|go-?ahead|sign-?off|say-?so|word|review))\b)[^.;,\n]*/g;
 // A trailing Vietnamese question particle ("publish lên npm chưa?", "release được không?") is not a ban.
@@ -311,7 +318,8 @@ function publicationScopeUncached(promptText = '') {
     .replace(/\b(?:not a request to|khong phai yeu cau)\b[^.;\n]*(?=[.;\n]|$)/g, 'review')
     .replace(/^([ \t]*(?:(?:[-*+•]|\d+[.)])[ \t]*)?)(?:(?:hay|vui long|xin)\s+)+/gm, '$1')
     .replace(/\bout of scope\s*:[^.;\n]*/g, 'review')
-    .replace(IDLE_NEGATION, ' ').replace(PUBLISH_MANNER, '$1').replace(BAN_LIFTED, 'review').replace(POSTFIX_BAN, 'do not publish').replace(PLAIN_BAN, '$1do not ')
+    
+    .replace(/^[^]*$/, dropIdle).replace(PUBLISH_MANNER, '$1').replace(BAN_LIFTED, 'review').replace(POSTFIX_BAN, 'do not publish').replace(PLAIN_BAN, '$1do not ')
     .replace(/(?:^|(?<=[.;\n]))\s*(?:to\s+[^.;\n]{0,80},\s*you can\s+|(?:the\s+)?reviewer\s+suggested\s*:)\s*[^.;\n]*(?=[.;\n]|$)/g, '');
   plain = openingBans(plain);
   let section = null;
