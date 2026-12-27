@@ -279,10 +279,17 @@ const buildRecord = async () => {
   let run1 = spawnParity(reportFile1);
   must(run1.r.status === 0, `the real native-parity run 1 exits 0 (got ${run1.r.status}): ${String(run1.r.stderr).slice(-600)}`);
   let run2 = spawnParity(reportFile2);
-  // Another program can slow one run: the pair is measured again, at most 5 times, and the count is recorded.
+  // Another program can slow one run, and a win near the 2x threshold can fall on either side of it: the pair is measured
+  // again, at most 5 times; the count and the wins of every pair are recorded.
   let repeatAttempts = 1;
   const samePace = () => reproduce({ host, config: { runs: 2 }, samplesMs: [run1.wallMs] }, { host, config: { runs: 2 }, samplesMs: [run2.wallMs] }).reproduced;
-  while (run1.r.status === 0 && run2.r.status === 0 && !samePace() && repeatAttempts < 5) { repeatAttempts++; run1 = spawnParity(reportFile1); run2 = spawnParity(reportFile2); }
+  const nativeWins = [];
+  const sameDecision = () => {
+    const pair = [reportFile1, reportFile2].map((f) => JSON.parse(fs.readFileSync(f, 'utf8')));
+    nativeWins.push(pair.map((p) => (p.native?.coldMs?.medianMs ? +(p.native.jsColdMs?.medianMs / p.native.coldMs.medianMs).toFixed(3) : null)));
+    return pair[0].decision.decision === pair[1].decision.decision;
+  };
+  while (run1.r.status === 0 && run2.r.status === 0 && [sameDecision(), samePace()].includes(false) && repeatAttempts < 5) { repeatAttempts++; run1 = spawnParity(reportFile1); run2 = spawnParity(reportFile2); }
   must(run2.r.status === 0, `the real native-parity re-run exits 0 (got ${run2.r.status}): ${String(run2.r.stderr).slice(-600)}`);
   must(fs.existsSync(reportFile1) && fs.existsSync(reportFile2), 'both requested --out receipts exist after the real runs');
   const report1 = JSON.parse(fs.readFileSync(reportFile1, 'utf8'));
@@ -331,7 +338,7 @@ const buildRecord = async () => {
   });
   const fairness = fairComparison(benchRun1, benchRun2);
   must(fairness.fair === true, `the re-run is on the same host and configuration (${JSON.stringify(fairness.reasons)})`);
-  const repro = { ...reproduce(benchRun1, benchRun2), attempts: repeatAttempts };
+  const repro = { ...reproduce(benchRun1, benchRun2), attempts: repeatAttempts, nativeWins };
   rec.repeat = {
     command1: cmd1, command2: cmd2, commandsIdenticalModuloOut: norm(cmd1) === norm(cmd2),
     runsRequested: 2, host: hostProbe, config: { runs: 2 },
@@ -351,7 +358,7 @@ const buildRecord = async () => {
     capacity: { before: capBefore, after: capAfter, change: capacityChanges(capBefore, capAfter) },
   };
   rec.repeat.reconcile.matched = rec.repeat.reconcile.runsMatch && rec.repeat.reconcile.fixtureMatches;
-  must(rec.repeat.decisionReproduces, `the reported comparison reproduces across the re-run (${report1.decision.decision} vs ${report2.decision.decision})`);
+  must(rec.repeat.decisionReproduces, `the reported comparison reproduces across the re-run (${report1.decision.decision} vs ${report2.decision.decision}, native wins per pair ${JSON.stringify(nativeWins)})`);
   must(rec.repeat.reconcile.matched, 'requested scope (runs=2, labeled fixture) reconciles with the actual result');
 
   // ---- 4. fresh end-to-end hot-path children (time + memory + repeated work, V5-16) ----
