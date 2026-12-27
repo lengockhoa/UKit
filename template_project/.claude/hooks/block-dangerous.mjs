@@ -424,8 +424,10 @@ const inertWords = (text) => {
   const bare = text.replace(/\\[^]|'[^']*'|"(?:[^"\\`$]|\\[^]|\$(?!\())*"/g, '\0');
   return /["'`#]|\$[(\0]|[<>]\(/.test(bare) ? '' : bare;
 };
-// `git commit -m …` and `gh pr create --body …`: their quoted words are a message.
-const takesMessage = (seg) => /^\s*(?:git(?:\s+-C\s+\S+|\s+--no-pager)*\s+(?:commit|tag|notes|stash|merge)(?!\S)|(?:gh|glab)\s+(?:pr|mr|issue|release)\s)/.test(inertWords(seg));
+// `git commit -m …` and `gh pr create --body …`: their quoted words are a message. Commands that print a text
+// back (`git tag -l --format`, `gh pr list --template`) are not in the list: that output can be run.
+const MESSAGE_RE = /^\s*(?:git(?:\s+-C\s+\S+|\s+--no-pager)*\s+(?:commit|merge|tag(?!.*\s(?:-[a-z]*l|--(?:l|fo(?!rce(?!\S)))))|stash\s+(?:push|save)|notes\s+(?:add|append))(?!\S)|(?:gh|glab)\s+(?:pr|mr|issue|release)\s+(?:create|new|comment|note|edit|update|review|merge|close|reopen)\s)/s;
+const takesMessage = (seg) => MESSAGE_RE.test(inertWords(seg));
 function textRole(seg, wholeHasShell) {
   const flat = unwrapCommand(seg.replace(/[^\S\n]+/g, ' ')).join(' ');
   if (/^[A-Za-z_]\w*=/.test(flat)) return wholeHasShell ? '' : 'code';

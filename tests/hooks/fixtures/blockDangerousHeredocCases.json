@@ -203,6 +203,20 @@
     { "name": "message: a default value runs its substitution", "expect": "block",
       "command": "gh pr create --body ${x:-$(python3 -c '@RM@')}" },
     { "name": "message: backticks in single quotes are text", "expect": "allow",
-      "command": "git commit -m 'refuse `@RM@` (#12)'" }
+      "command": "git commit -m 'refuse `@RM@` (#12)'" },
+    { "name": "message: a tag format is printed back", "expect": "block",
+      "command": "git tag -l --format=\"$(cat <<'E'\n@RM@\nE\n)\" v0 > x.sh; sh x.sh" },
+    { "name": "message: a shortened tag format is printed back", "expect": "block",
+      "command": "git tag --forma='@RM@' > x.sh; sh x.sh" },
+    { "name": "message: a stash format is printed back", "expect": "block",
+      "command": "git stash list --format='@RM@' > x.sh && bash x.sh" },
+    { "name": "message: a pull request query is printed back", "expect": "block",
+      "command": "x=$(true; gh pr view 1 --jq '\"@RM@\"'); eval \"$x\"" },
+    { "name": "message: a pull request template is printed back", "expect": "block",
+      "command": "gh pr list --template \"$(cat <<'E'\n@RM@\nE\n)\" > x.sh; sh x.sh" },
+    { "name": "message: stash, notes and forced tag", "expect": "allow",
+      "command": "git stash push -m 'before @RM@' && git notes add -m \"no @CLEAN@\" && git tag --force -a v1 -m 'no @RM@'" },
+    { "name": "message: pull request comment and release text", "expect": "allow",
+      "command": "gh pr comment 1 --body 'no @RM@' && gh release create v1 --notes \"no @CLEAN@\"" }
   ]
 }
