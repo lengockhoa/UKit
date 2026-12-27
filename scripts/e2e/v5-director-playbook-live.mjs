@@ -940,7 +940,7 @@ defineScenario('S18', async () => {
   S.check('custom-playbook-kept', exists(path.join(HOME, '.ukit/playbooks/my-flow.md')) && /my-flow/.test(ukit(p, v, ['playbook']).stdout), { listed: /my-flow/.test(ukit(p, v, ['playbook']).stdout) }, 'the custom playbook survives and is still listed');
   S.check('skip-file-untouched', sha256(fs.readFileSync(path.join(p, 'CLAUDE.md'))) === cmd0 || /OWNER-LINE-18/.test(fs.readFileSync(path.join(p, 'CLAUDE.md'), 'utf8')), { ownerLineKept: /OWNER-LINE-18/.test(fs.readFileSync(path.join(p, 'CLAUDE.md'), 'utf8')) }, 'an owner edit in a mergeStrategy-skip file (CLAUDE.md) survives the update', 'cli', 'the owner line in CLAUDE.md was lost by the update');
   const snap = hashTree(path.join(p, '.claude')); const up2 = ukit(p, v, ['update']);
-  const snap2 = hashTree(path.join(p, '.claude')); const changed = Object.keys(snap2).filter((k) => snap[k] !== snap2[k] && !/backups|install\.json|update-snapshots|\.ukit\//.test(k));
+  const snap2 = hashTree(path.join(p, '.claude')); const changed = Object.keys(snap2).filter((k) => snap[k] !== snap2[k] && !/backups|install\.json|update\.created\.json|update-snapshots|\.ukit\//.test(k));
   S.check('second-update-idempotent', up2.exit === 0 && !changed.length, { exit: up2.exit, changedFiles: changed.slice(0, 5) }, 'a second update changes no managed file', 'cli', `second update changed: ${changed.slice(0, 5).join(', ')}`);
   const cut = ukit(keep, v, ['update'], { timeout: 700 }); const wasKilled = cut.exit === -2 || cut.exit === null || cut.error != null;
   const leftovers = [path.join(keep, '.ukit'), path.join(keep, '.claude/ukit/.ukit')].filter(exists).flatMap((d) => walk(d).filter((f) => /lock|journal|pending|partial|\.tmp$/i.test(f)));

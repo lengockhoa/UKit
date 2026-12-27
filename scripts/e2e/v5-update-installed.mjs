@@ -238,7 +238,7 @@ const stopHook = (world, proj, session) => hook(world, proj, 'Stop', '', { sessi
 const routeOutput = (world, proj, session, text) => prompt(world, proj, session, text).map((x) => x.stdout + x.stderr).join('\n');
 
 // tree helpers
-const VOLATILE = /(^|\/)(\.claude\/ukit\/\.ukit\/(install\.json|install\.journal\.json|update-snapshots|backups)|\.ukit\/storage|\.cache|\.git)(\/|$)/;
+const VOLATILE = /(^|\/)(\.claude\/ukit\/\.ukit\/(install\.json|install\.journal\.json|update\.created\.json|update-snapshots|backups)|\.ukit\/storage|\.cache|\.git)(\/|$)/;
 // Text files carry the project directory name (templated); hash with it masked so two projects compare by content.
 const hashNorm = (buf, name) => (buf.includes(0) ? sha256(buf) : sha256(buf.toString('utf8').split(name).join('<PROJECT>')));
 function managedTree(proj, only = /^\.claude\//) {

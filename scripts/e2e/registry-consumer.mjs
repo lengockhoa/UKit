@@ -151,7 +151,7 @@ export function runRegistryConsumer({ from = null, log = console.log, keep = fal
     const d2 = node([ukit, 'doctor'], sub);
     check('ukit doctor clean after update', d2.status === 0, d2.status === 0 ? '' : d2.out.split('\n').filter((l) => /✗|FAIL|Some checks/.test(l)).join(' | ').slice(0, 400));
 
-    const volatile = /(^|[\\/])((\.claude[\\/]ukit[\\/]\.ukit[\\/](install\.json|update-snapshots|backups))|(\.ukit[\\/](storage[\\/](cli\.json|cache|journal|logs|runtime|mission|missions|events)|update-snapshots))|\.cache)([\\/]|$)/;
+    const volatile = /(^|[\\/])((\.claude[\\/]ukit[\\/]\.ukit[\\/](install\.json|update\.created\.json|update-snapshots|backups))|(\.ukit[\\/](storage[\\/](cli\.json|cache|journal|logs|runtime|mission|missions|events)|update-snapshots))|\.cache)([\\/]|$)/;
     const s1 = hashTree(proj);
     const up2 = node([ukit, 'update'], sub);
     check('second ukit update exits 0', up2.status === 0, up2.status === 0 ? '' : up2.out.slice(-300));
