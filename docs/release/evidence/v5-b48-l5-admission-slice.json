@@ -53,6 +53,13 @@
    "productFiles": [
     "template_project/.claude/ukit/runtime/sol-advisor.mjs"
    ]
+  },
+  {
+   "commit": "672e8e3cd16ec8210e38cc034fdb52ef1192fc71",
+   "productFiles": [
+    "template_project/.claude/ukit/runtime/sol-advisor.mjs",
+    "template_project/.claude/ukit/runtime/sol-review.mjs"
+   ]
   }
  ],
  "changes": [
@@ -363,7 +370,7 @@
   {
    "area": "sol and verification packets",
    "requirement": "V5-01:401",
-   "commit": "194d822c8089c69330b8450cddd1dd093ccdb017",
+   "commit": "672e8e3cd16ec8210e38cc034fdb52ef1192fc71",
    "file": "template_project/.claude/ukit/runtime/sol-advisor.mjs",
    "adds": "ctx.filesKey, ctx.binding",
    "what": "an answer is reused only while the files it was given have the same content",
@@ -372,7 +379,7 @@
   {
    "area": "sol and verification packets",
    "requirement": "V5-01:411",
-   "commit": "194d822c8089c69330b8450cddd1dd093ccdb017",
+   "commit": "672e8e3cd16ec8210e38cc034fdb52ef1192fc71",
    "file": "template_project/.claude/ukit/runtime/sol-review.mjs",
    "adds": "fs.lstatSync(abs).isSymbolicLink()",
    "what": "a new symlink is never followed into content the diff would not carry",
