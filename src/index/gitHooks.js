@@ -122,7 +122,7 @@ function buildManagedBlock() {
 
 // No shebang counts as shell; a shebang must name sh, bash, dash, zsh, ksh or ash.
 function isShellHook(content) {
-  return !content.startsWith('#!') || /^#![^\n]*[/ \t](?:ba|da|z|k|a)?sh(?:[ \t\r]|\n|$)/.test(content);
+  return !content.startsWith('#!') || /^#![^\n]*[/\\ \t](?:ba|da|z|k|a)?sh(?:\.exe)?(?:[ \t\r]|\n|$)/i.test(content);
 }
 
 /**

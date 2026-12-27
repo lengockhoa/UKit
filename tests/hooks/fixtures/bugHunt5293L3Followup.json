@@ -67,10 +67,14 @@
   "previews and searches change nothing": {
     "block": [
       "%-C . reset --hard",
-      "%-C . push origin +HEAD:refs/heads/preview"
+      "%-C . push origin +HEAD:refs/heads/preview",
+      "mkfs -t ext4 /dev/sdz9",
+      "mkfs --help -t ext4 /dev/sdz9",
+      "mkfs -V /dev/sdz9"
     ],
     "allow": [
       "mkfs --help",
+      "mkfs --version && ls",
       "%-C . clean -n -ffdx",
       "%-C . push --dry-run origin +HEAD:refs/heads/preview",
       "%diff -S'%-C . reset --hard' -- docs/",

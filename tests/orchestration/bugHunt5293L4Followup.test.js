@@ -22,10 +22,17 @@ test('an order to run everything next to a question is an order', () => {
 test('a question or a listing is not', () => {
   for (const t of forms(['why did all tasks fail?', 'how to run all tasks?', 'tại sao chạy hết các task lại lỗi?', 'liệt kê tất cả task', 'hiển thị tất cả task'])) expect(isRunAllRequest(t), t).toBe(false);
 });
+test('a very long question is judged quickly', () => {
+  const started = Date.now();
+  expect(isRunAllRequest('why run all tasks '.repeat(6000))).toBe(false);
+  expect(isRunAllRequest('why run all tasks? '.repeat(6000))).toBe(false);
+  expect(Date.now() - started).toBeLessThan(2000);
+});
 test('work that opens with a stop word is not an interruption', async () => {
   for (const t of forms(['dừng rồi sửa lỗi này', 'cancel button is broken', 'huy hiệu bị lỗi', 'ngừng dùng thư viện x và chuyển sang y'])) expect(await kindOf(t), t).toBeNull();
 });
 test('every way to say stop still is', async () => {
-  for (const t of forms(['stop', 'hold on', 'stop for now', 'tạm ngưng', 'dừng lại', 'dừng, để tôi xem đã', 'tạm dừng để tôi kiểm tra', 'tam dung'])) expect(await kindOf(t), t).toBe('pause');
+  for (const t of forms(['stop', 'hold on', 'stop for now', 'tạm ngưng', 'dừng lại', 'dừng, để tôi xem đã', 'tạm dừng để tôi kiểm tra', 'tam dung',
+    'stop, make sure nothing is running', 'stop and make sure you do not publish', 'dừng lại và làm ơn đừng chạy tiếp', 'dừng, chạy sai rồi', 'stop, build is red'])) expect(await kindOf(t), t).toBe('pause');
   for (const t of forms(['cancel that', 'huỷ bỏ', 'hủy đi', 'huy'])) expect(await kindOf(t), t).toBe('cancel');
 });

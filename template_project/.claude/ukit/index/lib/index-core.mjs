@@ -3552,7 +3552,7 @@ function extractPolyglotSymbols(filePath, rawContent) {
 // parameter list whose closing paren is followed by `=>` (optionally after a return type) is a function.
 function findParenArrowDeclarations(content) {
   const found = [];
-  const header = /(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::(?:[^=;\n]|=>){0,300})?=\s*(?:async\s*)?(?:<[^()\n]*>\s*)?\(/g;
+  const header = /(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::(?:[^=;\n]|=>){0,300})?=\s*(?:async\s*)?(?:<[^()\n]{0,300}>\s*)?\(/g;
   for (const match of content.matchAll(unicodeIdents(header))) {
     const open = match.index + match[0].length - 1;
     const limit = Math.min(content.length, open + 2000);

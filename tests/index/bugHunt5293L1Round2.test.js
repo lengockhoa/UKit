@@ -120,6 +120,12 @@ describe('bug hunt 5.2.93 lane 1 round 2: index helpers', () => {
     expect(fs.readFileSync(hook, 'utf8')).toBe(own);
   });
 
+  it('a hook that names Git for Windows sh.exe is a shell script', async () => {
+    const p = project({ 'a.txt': 'a\n' });
+    fs.writeFileSync(path.join(p.root, '.git/hooks/post-checkout'), '#!C:/Program Files/Git/usr/bin/sh.exe\necho mine\n', { mode: 0o755 });
+    expect(await installIndexRefreshHooks({ projectRoot: p.root })).toMatchObject({ installed: 3 });
+  });
+
   it('plan-update lists non-ASCII changes relative to a root below the work tree', () => {
     const p = project({ 'app/src/đơn-hàng.js': 'export const a = 1;\n' });
     const commit = p.git('rev-parse', 'HEAD').trim();

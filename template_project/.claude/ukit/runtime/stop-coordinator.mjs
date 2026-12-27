@@ -2609,8 +2609,9 @@ const RESUME_RE = new RegExp(
 // "huy hiệu" is a badge. A plain stop ("dừng, để tôi xem đã", "stop, run nothing") stays one.
 const NAMES_A_THING = new RegExp(`^(?:please\\s+)?(?:cancel|abort|pause|stop)\\s+(?:button|btn|icon|dialog|handler)${WORD_END}|^huy\\s+(?:hiệu|hieu|động|dong|chương|chuong)${WORD_END}`, 'iu');
 const WORK_CLAUSE = new RegExp(`(?:[,;.:\\n]|(?<![\\p{L}\\p{N}])(?:then|and|instead|rồi|roi|sau\\s+đó|và)(?![\\p{L}\\p{N}]))\\s*(?:(?:then|and|please|just|now|instead|rồi|hãy)\\s+)*`
-  + `(?:fix|run|add|implement|write|build|create|update|refactor|remove|replace|rename|use|switch|change|make|finish|sửa|chạy|thêm|viết|làm|tạo|cập\\s+nhật|xoá|xóa|đổi|thay|dùng|chuyển)${WORD_END}`
-  + `(?!\\s+(?:later|nothing|none|no\\s|sau|gì))(?![^,;.\\n]*\\s(?:later|sau)\\s*(?:[,;.\\n]|$))`, 'iu');
+  + `(?:fix|run|add|implement|write|build|create|update|refactor|remove|replace|rename|use|switch|change|make(?!\\s+sure)|finish|sửa|chạy|thêm|viết|làm(?!\\s+ơn)|tạo|cập\\s+nhật|xoá|xóa|đổi|thay|dùng|chuyển)${WORD_END}`
+  // "build is red" and "chạy sai rồi" say what went wrong; they ask for nothing
+  + `(?!\\s+(?:is|was|are|were|has|keeps?|failed|fails|sai|nhầm|hỏng)${WORD_END}|\\s+(?:later|nothing|none|no\\s|sau|gì))(?![^,;.\\n]*\\s(?:later|sau)\\s*(?:[,;.\\n]|$))`, 'iu');
 function handsOutWork(text) {
   if (NAMES_A_THING.test(text)) return true;
   if (!WORK_CLAUSE.test(text)) return false;

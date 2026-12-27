@@ -42,7 +42,7 @@ const TOKEN_PATTERNS = [
   { label: 'private key block', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----/g },
   // Code is no value: a path from a well-known object (`process.env.X`, `config.x`) or a closed call.
   // Any other dotted word can be a password (`correct.horse.battery`).
-  { label: 'generic-credential', re: /(?:password|passwd|secret(?:[_-]?(?:access[_-]?)?key)?|api[_-]?key|access[_-]?token|auth[_-]?token)['"]?\s*[:=]\s*(?!(?:process\.env|import\.meta\.env|os\.environ|config|cfg|conf|settings|options|opts|props|params|args|env|response|resp|res|request|req|result|data|body|payload|this|self|ctx|context|state)(?:\.[A-Za-z_$][\w$]*)+!?(?=[\s;,)\]}\[:?|&'"`\\]|$)|[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\((?:[^()\n]|\([^()\n]*\))*\)(?![A-Za-z0-9]))['"]?[A-Za-z0-9/+=_.\-]{16,}/gi },
+  { label: 'generic-credential', re: /(?:password|passwd|secret(?:[_-]?(?:access[_-]?)?key)?|api[_-]?key|access[_-]?token|auth[_-]?token)['"]?\s*[:=]\s*(?!(?:process\.env|import\.meta\.env|os\.environ|config|cfg|conf|settings|options|opts|props|params|args|env|response|resp|res|request|req|result|data|body|payload|this|self|ctx|context|state)(?:\.(?![A-Za-z_$]*\d+[A-Za-z_$]+\d)[A-Za-z_$][\w$]*)+!?(?=[\s;,)\]}\[:?|&'"`\\]|$)|(?![\w$.]*?\d[A-Za-z_$]+\d)[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\((?:[^()\n]|\([^()\n]*\))*\)(?![A-Za-z0-9]))['"]?[A-Za-z0-9/+=_.\-]{16,}/gi },
 ];
 
 // generic-credential matches `key = "value"`; an operator allowlists the bare

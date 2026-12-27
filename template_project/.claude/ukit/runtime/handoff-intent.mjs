@@ -618,18 +618,21 @@ export function isRunAllRequest(text) {
   // "why did it stop? run all remaining tasks": a question word speaks only for its own clause, so every place the phrase
   // starts is judged by the clause it stands in.
   const re = new RegExp(RUN_ALL_RE.source, 'giu');
-  for (let m = re.exec(t); m; re.lastIndex = m.index + 1, m = re.exec(t)) if (!askedAbout(t, m)) return true;
+  const breaks = [...t.matchAll(CLAUSE_BREAK_RE)];
+  let from = 0; let next = 0;
+  for (let m = re.exec(t); m; re.lastIndex = m.index + 1, m = re.exec(t)) {
+    for (; next < breaks.length && breaks[next].index < m.index; next += 1) from = breaks[next].index + breaks[next][0].length;
+    if (!askedAbout(t, m, from, breaks[next]?.index ?? t.length)) return true;
+  }
   return false;
 }
 const CLAUSE_BREAK_RE = /[.?!;:](?=\s)|\n|\s[-–—]\s/gu;
 const ASKING_RE = /^\s*(?:(?:so|and|but|ok|okay|hey|please)[\s,]+)?(?!how\s+about\b|what\s+(?:i|we)\s+(?:want|need)\b)(?:why|what|how|which|tại\s+sao|vì\s+sao)(?![\p{L}\p{N}])/iu;
-function askedAbout(t, m) {
-  let from = 0; let to = t.length;
-  for (const b of t.matchAll(CLAUSE_BREAK_RE)) { if (b.index < m.index) from = b.index + b[0].length; else { to = b.index; break; } }
+function askedAbout(t, m, from, to) {
   if (!ASKING_RE.test(t.slice(from, m.index))) return false;
   // "what are you waiting for, run all tasks": an order set off by a comma; not "why, after you said …, did it stop?"
-  const order = /,\s*(?:(?:please|then|just|now|hãy)\s+)?$/iu.test(t.slice(from, m.index)) && !/^(?:all|every|t[ấa]t|to[àa]n|until)(?!\p{L})/iu.test(m[0]);
-  return !order || t[to] === '?' || /\?\s*$/.test(t.slice(from, to));
+  const order = /,\s*(?:(?:please|then|just|now|hãy)\s+)?$/iu.test(t.slice(Math.max(from, m.index - 40), m.index)) && !/^(?:all|every|t[ấa]t|to[àa]n|until)(?!\p{L})/iu.test(m[0]);
+  return !order || t[to] === '?' || t.slice(from, to).trimEnd().endsWith('?');
 }
 
 const RUN_ALL_READ_RE = /^\s*(?:please\s+)?(?:show|list|view|display|print|count|xem|liệt\s+kê|hiển\s+thị)(?![\p{L}\p{N}])/iu;

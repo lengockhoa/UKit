@@ -40,10 +40,11 @@ describe('sensitive-data guard: Grep globs that leave files out (5.2.93)', () =>
 describe('secret value patterns (5.2.93)', () => {
   const KEY = 'pass' + 'word';
   it('a dotted or bracketed password is a value; a known object path or a closed call is code', () => {
-    for (const text of [`${KEY}=MyDog.LikesLongWalks`, `${KEY}: correct.horse.battery.staple`, 'API_KEY=AbCdEfGhIjKlMn.OpQrStUvWx12', `${KEY}=Abcdefghijklmnopq(rs`]) {
+    for (const text of [`${KEY}=MyDog.LikesLongWalks`, `${KEY}: correct.horse.battery.staple`, 'API_KEY=AbCdEfGhIjKlMn.OpQrStUvWx12', `${KEY}=Abcdefghijklmnopq(rs`,
+      `${KEY}=Zx9Kq7Lm2Pw8Rt5Yb3(x)`, `secret=config.Zx9Kq7Lm2Pw8Rt5Yb3`]) {
       expect([redactText(text).redacted, redactInstalled(text).redacted, descriptorHasSecret(text)], text).toEqual([true, true, true]);
     }
-    for (const text of ['const apiKey = process.env.OPENAI_API_KEY;', `${KEY} = getPasswordFromVault()`, 'access_token = response.data.accessTokenValue', 'api_key=settings.DEFAULT_API_KEY']) {
+    for (const text of ['const apiKey = process.env.OPENAI_API_KEY;', `${KEY} = getPasswordFromVault()`, 'access_token = response.data.accessTokenValue', 'api_key=settings.DEFAULT_API_KEY', 'secret=config.oauth2ClientSecret']) {
       expect([redactText(text).redacted, redactInstalled(text).redacted, descriptorHasSecret(text)], text).toEqual([false, false, false]);
     }
     expect(descriptorHasSecret(JSON.stringify({ [KEY]: VALUE }))).toBe(true);

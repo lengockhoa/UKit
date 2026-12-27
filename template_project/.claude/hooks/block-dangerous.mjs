@@ -560,7 +560,7 @@ function dangerousCommand(seg) {
   // writing a block device, however spelled
   return / of=\/dev\/(?:sd|hd|vd|nvme|r?disk|mmcblk)/.test(after(seg, /\bdd\b/))
     || />[ \t]*\/dev\/(?:sd[a-z]|nvme\d|r?disk\d)/.test(seg)
-    || /\bmkfs[ \t]+-/.test(seg);
+    || /\bmkfs[ \t]+-(?!-(?:help|version)[ \t]*$)/.test(seg);
 }
 
 // rm segment analysis — byte-identical port of the .sh per-segment allowlist.
