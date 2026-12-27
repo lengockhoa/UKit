@@ -149,7 +149,7 @@ const LABELLED_WORD_RE = new RegExp(VERDICT_RE.source, 'giu'); // after a label 
 const VERDICT_LABEL_RE = /(?<![\p{L}\p{N}_-])verdict(?:\s*\([^)\n]{0,40}\))?(?:([\s*_`"'“”‘’]{0,12}[:=]|\s{0,8}[*_`]{0,3}\s{0,8}\n|\s{1,8}[-–—])|\s+(?:is|isn['’]t|remains?|stays?|will|would|can|cannot|can['’]t|là|la)(?!\p{L})|(?=[^\p{L}\p{N}\n]{1,6}\p{Lu}))/giu;
 const PAST_LABEL_RE = /(?<!\p{L})(?:previous(?:ly)?|earlier|prior|old|original|initial|first|last\s+(?:round|time|review)['’]?s?|trước|cũ|lần\s+đầu)(?!\p{L})[^\n.;]*$/iu;
 const STILL_HOLDS_RE = /(?<!\p{L})(?:stands?|still|remains?|holds?|applies|unchanged|vẫn|giữ\s+nguyên)(?!\p{L})/iu;
-const SUPPOSED_LABEL_RE = /(?<!\p{L})(?:if|once|when|after|until|unless|would|could|should|expected|example|template|format|nếu|khi|sau\s+khi|ví\s+dụ)(?!\p{L})[^\n.;]*$/iu;
+const SUPPOSED_LABEL_RE = /(?<!\p{L})(?:if|once|when|after(?!\s+[\p{L}-]+ing(?!\p{L}))|until|unless|would|could|should|expected|example|template|format|nếu|khi|sau\s+khi|ví\s+dụ)(?!\p{L})[^\n.;]*$/iu;
 const PART_LABEL_RE = /[\w-]\.[a-z]\w{0,5}(?![\w.])|(?<!\p{L})(?:task|part|file|commit|phase)[\s-]*[\w-]*\d/iu;
 const NEXT_WORD_RE = new RegExp(`^[*_~\`"'\\s]*(?:\\||/|->|=>|→|(?<!\\p{L})(?:or|hoặc|then)(?!\\p{L}))[*_~\`"'\\s]*(${VERDICT_WORDS})`, 'iu');
 const CLAUSE_END_RE = new RegExp(`[\\n.!?;:,—–→]|\\s-+>?\\s|=>|(?<!\\p{L})(?:but|so|however|hence|therefore|nhưng)(?!\\p{L})|${VERDICT_WORDS}`, 'giu');
@@ -173,11 +173,15 @@ const CUT_OFF_DENIAL_RE = /(?:(?<!\p{L})(?:not|never|cannot|chưa|không|chẳng
 const NO_FAULT_BEFORE_RE = new RegExp(`(?<!\\p{L})(?:không|khong)\\s+(?:có|co|còn|con)\\s+(?:lỗi|loi|vấn\\s+đề|van\\s+de|issue)${GAP}$`, 'iu');
 const WOULD_HAVE_RE = new RegExp(`(?:(?<!\\p{L})would\\s+have|['’]d\\s+have|would['’]ve)${GAP}(?:been${GAP})?$`, 'iu');
 const NEGATED_AFTER_RE = /^(?:\s*\?\s*(?:no|not|nope|never|không|chưa|khong|chua)(?!\p{L})|\s*[:=]\s*(?:no|false|không|chưa)\s*[.!]?\s*$|\s+(?:(?:is|was|can|could)\s+not|isn['’]t|wasn['’]t|cannot|can['’]t)(?!\p{L}))/iu;
-const NOT_YET_RE = /^(?:\s*\?(?!\s*(?:yes|yep|có|rồi)(?!\p{L}))|\s*(?:[,(;:]|[-–—]+)?\s*(?:but\s+)?(?:only\s+)?(?:(?:once|when|provided|assuming|pending|unless|until|as\s+soon\s+as|subject\s+to|only\s+after|khi|sau\s+khi|với\s+điều\s+kiện)|(?:if|nếu)(?!\s+(?:(?:you|anyone|bạn|anh|chị)\s+(?:want|wish|like|prefer|need|asks?|wonder|care|muốn|cần|hỏi|thích)|muốn)(?!\p{L})))(?!\p{L}))/iu;
+const NOT_YET_RE = /^(?:\s*\?(?!\s*(?:yes|yep|có|rồi)(?!\p{L}))|\s*(?:[,(;:]|[-–—]+)?\s*(?:but\s+)?(?:only\s+)?(?:(?:once|when|provided|assuming|pending|unless|until|as\s+soon\s+as|subject\s+to|only\s+after|after\s+(?:you\s+(?!\p{L}+ed(?!\p{L}))|[^.;\n]{0,60}(?<!\p{L})(?:pass|passes|is|are|lands?|merges?|turns?|goes|gets?)(?!\p{L}))|khi|sau\s+khi|với\s+điều\s+kiện)|(?:if|nếu)(?!\s+(?:(?:you|anyone|bạn|anh|chị)\s+(?:want|wish|like|prefer|need|asks?|wonder|care|muốn|cần|hỏi|thích)|muốn)(?!\p{L})))(?!\p{L}))/iu;
 // A verdict that is put right after the label: "Correction: CHANGES_REQUESTED", or a line of its own.
-const CORRECTS_RE = /^[\s*_#>`-]*(?:(?:correction|corrected|update|edit|actually|wait|no|on\s+second\s+thoughts?|revised(?:\s+verdict)?|i\s+(?:disagree|take\s+(?:that|it)\s+back|changed\s+my\s+mind)|đính\s+chính|sửa\s+lại|cập\s+nhật|thực\s+ra|tôi\s+không\s+đồng\s+ý)(?!\p{L})[^\n]*)$/iu;
-const SETTLED_RE = /(?<!\p{L})(?:fixed|resolved|closed|gone|addressed|settled|done|(?:sửa|xử\s+lý|giải\s+quyết)\s+xong|đã\s+(?:sửa|xử\s+lý|giải\s+quyết))(?!\p{L})/iu;
-const DISAGREES_RE = /(?<!\p{L})(?:disagree|not\s+(?:agree|true|right|correct)|don['’]t\s+agree|wrong|không\s+(?:đồng\s+ý|đúng)|sai)(?!\p{L})/iu;
+const CORRECTS_RE = /^[\s*_#>`-]*(?:(?:correction|corrected|update|edit|actually|wait|no(?=\s*[,:;.!–—-])|on\s+second\s+thoughts?|revised(?:\s+verdict)?|i\s+(?:disagree|take\s+(?:that|it)\s+back|changed\s+my\s+mind)|đính\s+chính|sửa\s+lại|cập\s+nhật|thực\s+ra|tôi\s+không\s+đồng\s+ý)(?!\p{L})[^\n]*)$/iu;
+const SETTLED_RE = /^(?!.*(?<!\p{L})(?:not|never|until|unless|once|when|before|after|if|still|must|chưa|khi|nếu|phải)(?!\p{L}))(?!.*n['’]t(?!\p{L})).*(?<!\p{L})(?:fixed|resolved|closed|gone|addressed|settled|done|(?:sửa|xử\s+lý|giải\s+quyết)\s+xong|đã\s+(?:sửa|xử\s+lý|giải\s+quyết))(?!\p{L})/iu;
+const DISAGREES_RE = /(?<!\p{L})(?:disagree|not\s+(?:agree|true|right|correct)|don['’]t\s+agree|wrong|(?:not|never|cannot|can['’]t|won['’]t|unable\s+to)\s+(?:\p{L}+\s+)?approved?|(?:không|chưa)\s+(?:thể\s+)?(?:đồng\s+ý|đúng|duyệt)|sai)(?!\p{L})/iu;
+// What a verdict is for: "Verdict (backend): …", "… APPROVED for docs.md". A round or a reviewer is no part of the work.
+const SCOPE_IN_LABEL_RE = /\(([^)\n]*)\)/u;
+const NO_SCOPE_RE = /(?<!\p{L})(?:round|pass|review\w*|re-?review|final|overall|all|whole|first|second|third|last|latest|new|old|updated?|revised|vòng|lần|cuối|mới|chung|tổng)(?!\p{L})|^[\s\p{N}.v:/-]*$/iu;
+const SCOPE_BEHIND_RE = /^[\s*_`]*(?:for|on|cho)\s+[*_`]*([\w./-]*\.[a-z]\w{0,5})(?![\w.])/iu;
 // The last labelled verdict is the review's verdict. One that names an earlier round, quotes one, lists the choices or
 // supposes a case is not; one that is taken back ("Verdict: APPROVED once X") leaves the review without an approval.
 export function reviewVerdictOf(input) {
@@ -187,7 +191,9 @@ export function reviewVerdictOf(input) {
   const withdrawn = (word, at) => {
     const line = text.slice(at + word.length).split(/\r?\n/, 1)[0].slice(0, 160);
     if (approves(word) && /~~\s*$/.test(text.slice(Math.max(0, at - 4), at)) && /^\s*~~/.test(line)) return true;
-    const rest = line.replace(/^[*_`"'”’)]+/, '');
+    const behind = line.replace(/^[*_`"'”’)]+/, '');
+    // "APPROVED\nonly if CI passes": a sentence that goes on
+    const rest = behind.trim() ? behind : ` ${/^[^\n]*\n[ \t]*(\p{Ll}[^\n]{0,160})/u.exec(text.slice(at + word.length))?.[1] ?? ''}`;
     return NEGATED_AFTER_RE.test(rest) || (approves(word) && NOT_YET_RE.test(rest));
   };
   const negated = (word, at) => {
@@ -214,33 +220,51 @@ export function reviewVerdictOf(input) {
     return { word: canonical((approves(word) && words[1]) || word), end };
   };
 
+  // Lines of others: behind ">" or in a fence (an example, the output of a program).
+  const others = []; let fence = null; let lineAt = 0;
+  for (const l of text.split('\n')) {
+    const mark = /^\s*(```|~~~)/.exec(l)?.[1];
+    if (fence || mark || /^\s*>/.test(l)) others.push([lineAt, lineAt + l.length]);
+    if (mark && (!fence || fence === mark)) fence = fence ? null : mark;
+    lineAt += l.length + 1;
+  }
+  const isQuoted = (at) => others.some(([a, b]) => at >= a && at <= b);
+  const scopeOf = (label, hit) => {
+    const named = SCOPE_IN_LABEL_RE.exec(label)?.[1] ?? '';
+    const scope = named.trim() && !NO_SCOPE_RE.test(named) ? named : hit && SCOPE_BEHIND_RE.exec(text.slice(hit.end, hit.end + 200))?.[1];
+    return scope ? scope.replace(/[*_`\s]+/g, ' ').trim().toLowerCase() : null;
+  };
   const labels = [];
   for (const m of text.matchAll(VERDICT_LABEL_RE)) {
     const start = text.lastIndexOf('\n', m.index) + 1; const before = text.slice(Math.max(start, m.index - 160), m.index);
     let from = m.index + m[0].length; const gap = /^\s*/.exec(text.slice(from, from + 200))[0];
     if (m[1] && (gap.includes('\n') || m[1].includes('\n'))) from += gap.length; // the verdict stands under its heading
     const eol = text.indexOf('\n', from); const line = text.slice(from, eol < 0 ? text.length : eol).slice(0, 400);
-    const found = [...line.matchAll(LABELLED_WORD_RE)].map((w) => ({ at: from + w.index, ...read(w[1], from + w.index), direct: !/[\p{L}\p{N}]/u.test(line.slice(0, w.index)) }));
+    const found = [...line.matchAll(LABELLED_WORD_RE)].map((w) => ({ at: from + w.index, raw: w[1], ...read(w[1], from + w.index), direct: !/[\p{L}\p{N}]/u.test(line.slice(0, w.index)) }));
     if (!found.length && !(m[1] && /[:=]$/.test(m[1]) && line.trim())) continue;
-    const hit = found[0]?.direct ? found[0] : found.find((f) => f.word) ?? found[0];
+    // "not approved. The previous revision was approved.": an approval that is denied first is not found further on
+    const denied = found[0] && !found[0].word && approves(found[0].raw);
+    const hit = found[0]?.direct ? found[0] : found.find((f) => f.word && !(denied && approves(f.word))) ?? found[0];
     if (hit?.menu) continue;
     const past = PAST_LABEL_RE.test(before) && !STILL_HOLDS_RE.test(line);
     const supposed = SUPPOSED_LABEL_RE.test(before);
     if ((past || supposed) && !(hit?.word && !approves(hit.word) && supposed && !past)) continue;
-    labels.push({ at: m.index, end: hit?.end ?? from, word: hit?.word ?? null, quoted: /^\s*>/.test(text.slice(start, m.index)), part: PART_LABEL_RE.test(before + m[0]) ? `${before}${m[0]}`.replace(/[\s:=*_`]+/g, ' ').trim() : null });
+    labels.push({ at: m.index, end: hit?.end ?? from, word: hit?.word ?? null, quoted: isQuoted(m.index), part: scopeOf(m[0], hit) ?? (PART_LABEL_RE.test(before + m[0]) ? `${before}${m[0]}`.replace(/[\s:=*_`]+/g, ' ').trim() : null) });
   }
   const own = labels.filter((l) => !l.quoted); const last = (own.length ? own : labels).at(-1);
   if (last?.word && !approves(last.word)) return last.word;
   if (last?.word) {
-    const later = [...text.slice(last.end).matchAll(new RegExp(VERDICT_RE.source, 'gu'))].map((m) => ({ at: last.end + m.index, raw: m[1], ...read(m[1], last.end + m.index) })).filter((v) => v.word && !approves(v.word));
+    const later = [...text.slice(last.end).matchAll(new RegExp(LABELLED_WORD_RE.source, 'giu'))].map((m) => ({ at: last.end + m.index, raw: m[1], ...read(m[1], last.end + m.index) }))
+      .filter((v) => (v.word ? !approves(v.word) : approves(v.raw)) && !isQuoted(v.at));
     const lineOf = (v) => text.slice(text.lastIndexOf('\n', v.at) + 1, v.at);
-    const corrected = later.findLast((v) => (CORRECTS_RE.test(lineOf(v)) && !SETTLED_RE.test(text.slice(v.at + v.raw.length).split('\n', 1)[0])) || (v.word === 'CHANGES-REQUESTED' && /^[\s*_`]*$/.test(lineOf(v)) && /^[\s*_`.!]*(?:\n|$)/.test(text.slice(v.at + v.raw.length))));
+    const behind = (v) => text.slice(v.at + v.raw.length).split('\n', 1)[0];
+    const corrected = later.findLast((v) => (CORRECTS_RE.test(lineOf(v)) && !(v.word && SETTLED_RE.test(behind(v))) && (v.word || negated(v.raw, v.at)))
+      || (v.word === 'CHANGES-REQUESTED' && /^[\s*_`]*$/.test(lineOf(v)) && /^[\s*_`.!]*$/.test(behind(v))));
     if (corrected) return corrected.word;
     if (last.quoted) { // someone else's words: they count only when the reviewer says nothing against them
-      const said = text.slice(last.end).split('\n').slice(1).filter((l) => !/^\s*>/.test(l)).join('\n');
-      const refusal = later.findLast((v) => !/^\s*>/.test(lineOf(v)));
+      const refusal = later.findLast((v) => v.word);
       if (refusal) return refusal.word;
-      if (DISAGREES_RE.test(said)) return null;
+      if (DISAGREES_RE.test(text.split('\n').filter((l, i, all) => !isQuoted(all.slice(0, i).join('\n').length + (i ? 1 : 0))).join('\n'))) return null;
     }
     // approved for one file or task: a part that was refused still is
     const refused = last.part && labels.findLast((l) => l.word && !approves(l.word) && l.part && l.part !== last.part);
