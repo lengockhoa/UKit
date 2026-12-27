@@ -196,7 +196,7 @@ const REDACTION_RULES = [
   { tag: 'secret', re: /\bBasic\s+[A-Za-z0-9+/]{8,}={0,2}/g },
   // UNC paths (\\host\share\…)
   { tag: 'path', re: /\\\\[\w.$-]+(?:\\[^\s"'\\]+)+/g },
-  { tag: 'path', re: /\/(?:[\w.@+-]+)(?:\/[\w.@+-]+)+/g },
+  { tag: 'path', re: /\/[\p{L}\p{M}\p{N}_.@+-]+(?:\/[\p{L}\p{M}\p{N}_.@+-]+)+/gu },
   { tag: 'path', re: /\b[A-Za-z]:\\(?:[^\s"']+\\)*[^\s"']*/g },
   { tag: 'pii', re: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
 ];

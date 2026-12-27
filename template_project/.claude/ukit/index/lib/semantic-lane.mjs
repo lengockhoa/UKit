@@ -162,6 +162,20 @@ async function readJson(file) {
 }
 
 // ---- Content filter (E1) -------------------------------------------------------------------
+// `password: <value>` credentials. Code is no value: a path from a well-known object (`process.env.X`,
+// `config.x`) or a closed call. Any other dotted word can be a password (`correct.horse.battery`).
+// A name made of random characters is a value even in code form: two digit groups split by letters, or
+// six 1-3 character pieces in a row (`Zx9KqLmPwRt`), which no ordinary name has. That second test
+// needs real letter case, so the key words spell out both cases instead of using the `i` flag.
+const anyCase = (words) => words.replace(/[a-z]/g, (ch) => `[${ch}${ch.toUpperCase()}]`);
+const CREDENTIAL_KEY = anyCase('(?:password|passwd|secret(?:[_-]?(?:access[_-]?)?key)?|api[_-]?key|access[_-]?token|auth[_-]?token)');
+const KNOWN_OBJECT = anyCase('(?:process\\.env|import\\.meta\\.env|os\\.environ|config|cfg|conf|settings|options|opts|props|params|args|env|response|resp|res|request|req|result|data|body|payload|this|self|ctx|context|state)');
+const RANDOM_PIECES = String.raw`(?:(?:[A-Z]{1,3}(?![A-Z])[a-z]?|[a-z]{1,2}|\d{1,3})(?![a-z])){6}`;
+const GENERIC_CREDENTIAL_RE = new RegExp(
+  String.raw`${CREDENTIAL_KEY}['"]?\s*[:=]\s*(?!${KNOWN_OBJECT}(?:\.(?![A-Za-z_$]*\d+[A-Za-z_$]+\d|[\w$]*?${RANDOM_PIECES})[A-Za-z_$][\w$]*)+!?(?=[\s;,)\]}\[:?|&'"\x60\\]|$)`
+  + String.raw`|(?![\w$.]*?(?:\d[A-Za-z_$]+\d|${RANDOM_PIECES}))[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\((?:[^()\n]|\([^()\n]*\))*\)(?![A-Za-z0-9]))['"]?[A-Za-z0-9/+=_.\-]{16,}`,
+  '',
+);
 // Dependency-free copy of the high-confidence value patterns of src/core/sensitiveValueScanner.js
 // (this file is a byte-identical mirror and cannot import it). tests/index/semanticLaneOptIn.test.js
 // checks this list agrees with scanText().hasSecret. A descriptor with a secret is never sent.
@@ -176,7 +190,7 @@ const SECRET_PATTERNS = [
   /\b[srp]k_live_[A-Za-z0-9]{20,}/,
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/,
   /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----/,
-  /(?:password|passwd|secret(?:[_-]?(?:access[_-]?)?key)?|api[_-]?key|access[_-]?token|auth[_-]?token)['"]?\s*[:=]\s*(?!(?:process\.env|import\.meta\.env|os\.environ|config|cfg|conf|settings|options|opts|props|params|args|env|response|resp|res|request|req|result|data|body|payload|this|self|ctx|context|state)(?:\.(?![A-Za-z_$]*\d+[A-Za-z_$]+\d)[A-Za-z_$][\w$]*)+!?(?=[\s;,)\]}\[:?|&'"`\\]|$)|(?![\w$.]*?\d[A-Za-z_$]+\d)[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\((?:[^()\n]|\([^()\n]*\))*\)(?![A-Za-z0-9]))['"]?[A-Za-z0-9/+=_.\-]{16,}/i,
+  GENERIC_CREDENTIAL_RE,
 ];
 export function descriptorHasSecret(text) {
   const t = String(text ?? '');

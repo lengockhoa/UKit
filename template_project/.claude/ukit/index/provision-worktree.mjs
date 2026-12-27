@@ -165,7 +165,8 @@ if (modulesSt === null) {
   try {
     fs.symlinkSync(mainModules, wtModules, 'dir');
   } catch (err) {
-    fail(`cannot create node_modules symlink: ${err.message}`);
+    // No junction instead: `git worktree remove` may walk into one and empty the main tree's node_modules.
+    fail(`cannot create node_modules symlink: ${err.message}${process.platform === 'win32' && err.code === 'EPERM' ? '; turn on Windows Developer Mode, or run a real install in this worktree' : ''}`);
   }
   console.log(`provisioned node_modules -> symlink ${mainModules}`);
 } else if (modulesSt.isSymbolicLink()) {

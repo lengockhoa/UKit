@@ -166,31 +166,104 @@ export function readPart(dir, part) {
 }
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const BRANCH = 'ci/full-suite-';
+const STALE_MS = 24 * 3_600_000; // a run lasts minutes; GitHub ends any job after 6 hours
+/** Throwaway branches a killed run left behind: the name this tool gives, with a start time more than a day ago. */
+export const staleBranches = (names, now = Date.now()) => names.filter((name) => {
+  const time = parseInt(name.match(/^ci\/full-suite-[0-9a-f]{9}-([0-9a-z]{8})$/)?.[1] ?? '', 36);
+  return time > Date.UTC(2026, 0, 1) && now - time > STALE_MS;
+});
+
+// While a program runs through `call`, this process still answers signals; spawnSync would hold them back until it ends.
+let current = null;
+const call = (cmd, args, { timeout, detached = false } = {}) => new Promise((resolve, reject) => {
+  const child = spawn(cmd, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], timeout, killSignal: 'SIGKILL', detached, windowsHide: true });
+  const text = { stdout: '', stderr: '' };
+  for (const k of ['stdout', 'stderr']) child[k].setEncoding('utf8').on('data', (d) => { text[k] += d; });
+  let end; const mine = { child, ended: new Promise((done) => { end = done; }) };
+  if (!detached) current = mine;
+  const finish = (error) => { if (current === mine) current = null; end(); if (error) reject(new Error(`${cmd} ${args.slice(0, 3).join(' ')}: ${error.trim().slice(-600)}`)); else resolve(text.stdout.trim()); };
+  child.on('error', (e) => finish(e.message));
+  const ended = (code, signal) => finish(code === 0 ? null : text.stderr || text.stdout || `ended with ${signal ?? code}`);
+  child.on('close', ended);
+  // A helper of git that keeps the pipe open must not hold up the run: the rest of the output gets 5 seconds.
+  child.on('exit', (code, signal) => setTimeout(ended, 5000, code, signal).unref());
+});
+
+/**
+ * Deletes the branch on GitHub exactly once, whether the run ends, fails or is told to stop. A stop waits at most 25 s and
+ * then ends with the usual 128 + signal number. SIGKILL cannot be caught: the next run sweeps what it leaves.
+ */
+function branchGuard(branch) {
+  let removing = null; let stopping = false;
+  const remove = (options) => { removing ??= call('git', ['push', '-q', 'origin', '--delete', branch], options).then(() => true, (e) => console.error(`the branch ${branch} may still be on GitHub (git push origin --delete ${branch}): ${e.message}`)); return removing; };
+  const stop = async (signal) => {
+    if (stopping) return; // a second Ctrl-C does not cut the cleanup short
+    stopping = true;
+    console.error(`${signal}: deleting the branch ${branch}`);
+    // A push on its way must land first, or it would bring the branch back after the deletion.
+    const running = removing ? null : current;
+    if (running?.child.spawnfile === 'git') await Promise.race([running.ended, wait(10_000)]);
+    running?.child.kill('SIGKILL');
+    // Its own process group: a Ctrl-C in the terminal goes to every program of this one. It may also have cut the deletion
+    // that ends a normal run; only then is it asked for again.
+    const options = { timeout: 15_000, detached: process.platform !== 'win32' };
+    const again = async () => { const first = removing; if (await remove(options) || !first) return; removing = null; await remove(options); };
+    await Promise.race([again(), wait(15_000)]);
+    process.exit(128 + os.constants.signals[signal]);
+  };
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  const handlers = signals.map((signal) => [signal, () => { stop(signal); }]);
+  for (const [signal, handler] of handlers) process.on(signal, handler);
+  return {
+    async end({ pushed }) {
+      if (stopping) await new Promise(() => {}); // `stop` ends the process
+      if (pushed) await remove({ timeout: 60_000 });
+      if (stopping) await new Promise(() => {});
+      for (const [signal, handler] of handlers) process.off(signal, handler);
+    },
+  };
+}
+
+/** Best effort: a leftover never stops a run. */
+async function sweep() {
+  try {
+    const refs = await call('git', ['ls-remote', '--heads', 'origin', `${BRANCH}*`], { timeout: 30_000 });
+    const old = staleBranches(refs.split('\n').map((l) => l.split('\t')[1]?.replace('refs/heads/', '') ?? ''));
+    if (!old.length) return;
+    await call('git', ['push', '-q', 'origin', '--delete', ...old], { timeout: 30_000 });
+    console.log(`deleted ${old.length} leftover branches of earlier runs: ${old.join(', ')}`);
+  } catch (e) { console.log(`leftover branches not swept: ${e.message}`); }
+}
 async function run({ linux, mac, out }) {
   const head = sh('git', ['rev-parse', 'HEAD']);
   fs.mkdirSync(out, { recursive: true });
   if (fs.readdirSync(out).length) throw new Error(`${out} is not empty: results of an earlier run must not mix with this one, name a new folder`);
   if (changes()) throw new Error('commit or set aside the local changes and new files first (session notes in docs/memory/topics do not count): the runners test the commit at HEAD');
-  const branch = `ci/full-suite-${head.slice(0, 9)}-${Date.now().toString(36)}`;
+  const branch = `${BRANCH}${head.slice(0, 9)}-${Date.now().toString(36)}`;
   const env = { ...process.env, GIT_INDEX_FILE: path.join(out, 'index') };
   const text = workflowText(fs.readFileSync(path.join(HERE, 'workflow.yml'), 'utf8'), linux, mac);
   const blob = sh('git', ['hash-object', '-w', '--stdin'], { input: text });
   sh('git', ['read-tree', head], { env });
   sh('git', ['update-index', '--cacheinfo', `100644,${blob},${WORKFLOW_FILE}`], { env });
   const commit = sh('git', ['commit-tree', sh('git', ['write-tree'], { env }), '-p', head, '-m', 'throwaway: whole suite on GitHub'], { env });
-  sh('git', ['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
+  await sweep();
   const started = Date.now();
+  const guard = branchGuard(branch); let pushed = false;
   try {
-    sh('gh', ['workflow', 'run', path.basename(WORKFLOW_FILE), '--ref', branch]);
+    await call('git', ['push', '-q', 'origin', `${commit}:refs/heads/${branch}`]);
+    pushed = true;
+    await call('gh', ['workflow', 'run', path.basename(WORKFLOW_FILE), '--ref', branch]);
     let id = null;
-    for (let i = 0; i < 30 && !id; i += 1) { await wait(4000); id = JSON.parse(sh('gh', ['run', 'list', '--branch', branch, '--json', 'databaseId']))[0]?.databaseId ?? null; }
+    for (let i = 0; i < 30 && !id; i += 1) { await wait(4000); id = JSON.parse(await call('gh', ['run', 'list', '--branch', branch, '--json', 'databaseId']))[0]?.databaseId ?? null; }
     if (!id) throw new Error('dispatched, but GitHub does not show the run');
     console.log(`GitHub run ${id} for ${head.slice(0, 9)} (${linux} Linux + ${mac} macOS parts + ${EXTRA.join(' + ')})`);
     let last = ''; let misses = 0; let again = 0;
     for (;;) {
       await wait(20_000);
       let state;
-      try { state = JSON.parse(sh('gh', ['run', 'view', String(id), '--json', 'status,jobs'])); misses = 0; } catch (e) { misses += 1; if (misses > 15) throw e; continue; }
+      try { state = JSON.parse(await call('gh', ['run', 'view', String(id), '--json', 'status,jobs'])); misses = 0; } catch (e) { misses += 1; if (misses > 15) throw e; continue; }
       const line = `${state.jobs.filter((j) => j.status === 'completed').length}/${state.jobs.length} parts done`;
       if (line !== last) console.log(`${Math.round((Date.now() - started) / 1000)} s: ${line}`);
       last = line;
@@ -199,13 +272,12 @@ async function run({ linux, mac, out }) {
       // also repeat a part whose tests failed and could turn it green unseen, so ask again only when nothing else went wrong.
       if (again >= 3 || !unserved(state.jobs).length) break;
       again += 1; console.log(`no machine for ${unserved(state.jobs).join(', ')}: asking again (${again}/3)`);
-      try { sh('gh', ['run', 'rerun', String(id), '--failed']); } catch (e) { console.log(e.message); break; }
+      try { await call('gh', ['run', 'rerun', String(id), '--failed']); } catch (e) { console.log(e.message); break; }
     }
-    const got = spawnSync('gh', ['run', 'download', String(id), '-D', out], { cwd: ROOT, encoding: 'utf8' });
-    if (got.status !== 0) console.log(`download: ${got.stderr.trim().slice(0, 300)}`);
+    try { await call('gh', ['run', 'download', String(id), '-D', out]); } catch (e) { console.log(`download: ${e.message.slice(0, 300)}`); }
     return report(out, linux, mac, { head, run: id, wallSeconds: Math.round((Date.now() - started) / 1000) });
   } finally {
-    spawnSync('git', ['push', '-q', 'origin', '--delete', branch], { cwd: ROOT });
+    await guard.end({ pushed });
   }
 }
 

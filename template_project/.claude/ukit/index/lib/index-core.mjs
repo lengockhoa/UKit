@@ -149,7 +149,7 @@ const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 const TRACKED_EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.svelte', '.py', '.go', '.java', '.cs', '.php', '.rb', '.rs', '.sql', '.json', '.yaml', '.yml', '.md', '.sh']);
 const DISCOVERED_EXTENSIONS = new Set([...TRACKED_EXTENSIONS, ...STYLE_EXTENSIONS]);
 // Bump whenever extraction output changes, so older artifacts are never reused.
-export const INDEX_SCHEMA_VERSION = 17;
+export const INDEX_SCHEMA_VERSION = 18;
 // Files above this size are fingerprinted by size+mtime only (sha256 null) —
 // the same cap the native backend applies, so both backends agree.
 export const MAX_CONTENT_HASH_BYTES = 8 * 1024 * 1024;
@@ -3548,41 +3548,159 @@ function extractPolyglotSymbols(filePath, rawContent) {
   });
 }
 
+const TYPE_BRACKETS = { '>': '<', ')': '(', ']': '[', '}': '{' };
+// All type texts of one file may cost this many steps for each character of it; after that, each gets TYPE_TEXT_MIN steps.
+const TYPE_TEXT_STEPS = 4;
+const TYPE_TEXT_MIN = 300;
+
+// Walks a type of any length. With `stop`: the position of the first of these characters outside every bracket. Without it:
+// the position just after the bracket pair that opens at `start`. -1 when there is none; outside brackets `bail` ends the walk.
+function skipTypeText(code, start, budget, stop = '', bail = '') {
+  const open = [];
+  const limit = () => Math.min(code.length, start + Math.max(TYPE_TEXT_MIN, budget.left));
+  let i = start;
+  try {
+    for (; i < limit(); i += 1) {
+      const c = code[i];
+      if (c === '=' && code[i + 1] === '>') { i += 1; continue; }
+      if (!open.length) {
+        if (stop.includes(c)) return i;
+        if (bail.includes(c)) return -1;
+      }
+      if (c === '"' || c === "'" || c === '`') {
+        const last = limit();
+        let end = i + 1;
+        while (end < last && code[end] !== c && code[end] !== '\n') end += code[end] === '\\' ? 2 : 1;
+        if (code[end] === c) i = end;
+        else budget.left -= end - i;
+      } else if (c === '/' && (code[i + 1] === '/' || code[i + 1] === '*')) {
+        const last = limit();
+        const block = code[i + 1] === '*';
+        for (i += 2; i < last && !(block ? code[i] === '*' && code[i + 1] === '/' : code[i + 1] === '\n');) i += 1;
+        if (block) i += 1;
+      } else if (c === '<' || c === '(' || c === '[' || c === '{') {
+        open.push(c);
+      } else if (TYPE_BRACKETS[c]) {
+        if (open.at(-1) === TYPE_BRACKETS[c]) {
+          open.pop();
+          if (!open.length && !stop) return i + 1;
+        } else if (c !== '>') return -1;
+      } else if (c === '\\' || (c === ';' && open.at(-1) !== '{')) return -1;
+    }
+    return -1;
+  } finally {
+    budget.left -= i - start;
+  }
+}
+
+const DECLARED_VALUE = '=\\s*(?:((?:async\\s+)?function\\b)|(?:async\\s*)?([(<])|(?:async\\s+)?[A-Za-z_$][A-Za-z0-9_$]*\\s*=>)';
+const DECLARATION = new RegExp(`(?:const|let|var)\\s+([A-Za-z_$][A-Za-z0-9_$]*)\\s*(?:${DECLARED_VALUE}|:)`, 'g');
+const DECLARED_VALUE_HERE = new RegExp(DECLARED_VALUE, 'y');
+
+const DECLARATION_HEAD = /(?<=^([ \t]*(?:export\s+)?))/my;
+
+// Every `const|let|var` that holds a function, in one pass over the text: `(…) =>`, `x =>` and `function` values.
+function findCallableDeclarations(code, budget) {
+  const found = { paren: [], plain: [], fn: [] };
+  const header = unicodeIdents(DECLARATION);
+  const typed = unicodeIdents(DECLARED_VALUE_HERE);
+  header.lastIndex = 0;
+  for (let match = header.exec(code); match; match = header.exec(code)) {
+    const decl = { name: match[1], index: match.index };
+    let end = header.lastIndex;
+    let [, , isFunction, opener] = match;
+    const annotated = code[end - 1] === ':';
+    if (annotated) {
+      typed.lastIndex = skipTypeText(code, end, budget, '=', '\n;');
+      const value = typed.lastIndex < 0 ? null : typed.exec(code);
+      if (!value || value[1]) continue;
+      [, isFunction, opener] = value;
+      end = typed.lastIndex;
+    }
+    if (opener === '<') {
+      end = skipTypeText(code, end - 1, budget);
+      while (end > 0 && /\s/.test(code[end])) end += 1;
+      if (end < 0 || code[end] !== '(') continue;
+      end += 1;
+    }
+    header.lastIndex = end;
+    if (isFunction) {
+      DECLARATION_HEAD.lastIndex = decl.index;
+      const head = DECLARATION_HEAD.exec(code);
+      if (head) found.fn.push({ name: decl.name, index: decl.index - head[1].length });
+    } else if (!opener) found.plain.push(decl);
+    else if (opensArrowFunction(code, end - 1)) found.paren.push(decl);
+  }
+  return found;
+}
+
 // `const x = (` also opens plain parenthesised expressions (`const n = (a ?? 0)`), so only a
 // parameter list whose closing paren is followed by `=>` (optionally after a return type) is a function.
-function findParenArrowDeclarations(content) {
+function opensArrowFunction(content, open) {
+  const limit = Math.min(content.length, open + 2000);
+  let depth = 0;
+  let close = -1;
+  for (let i = open; i < limit; i += 1) {
+    const c = content[i];
+    if (c === '"' || c === "'" || c === '`') {
+      for (i += 1; i < limit && content[i] !== c && (c === '`' || content[i] !== '\n'); i += 1) if (content[i] === '\\') i += 1;
+      continue;
+    }
+    const regexEnd = c === '/' ? regexLiteralEnd(content, i) : -1;
+    if (regexEnd !== -1) { i = regexEnd; continue; }
+    if (c === '/' && (content[i + 1] === '/' || content[i + 1] === '*')) {
+      const end = content.indexOf(content[i + 1] === '/' ? '\n' : '*/', i + 2);
+      i = end < 0 ? limit : end + (content[i + 1] === '/' ? 0 : 1);
+      continue;
+    }
+    if (content[i] === '(') depth += 1;
+    else if (content[i] === ')') {
+      depth -= 1;
+      if (depth === 0) {
+        close = i;
+        break;
+      }
+    }
+  }
+  return close >= 0 && /^\s*(?::\s*[^;\n{}=]*?(?:=>\s*[^;\n{}=]*?)?)?=>/.test(content.slice(close + 1, close + 201));
+}
+
+const CLASS_NAME = /(?:^|[^\w$.])class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g;
+const CLASS_EXTENDS = /\s+extends\s+[\w$.]+/y;
+const CLASS_BASE_CALL = /\([^)]*\)/y;
+const CLASS_IMPLEMENTS = /\s+implements\s/y;
+
+// Name and body start of every class, its type parameters and `extends`/`implements` types of any length.
+function findClassBodies(code, budget) {
   const found = [];
-  const header = /(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::(?:[^=;\n]|=>){0,300})?=\s*(?:async\s*)?(?:<[^()\n]{0,300}>\s*)?\(/g;
-  for (const match of content.matchAll(unicodeIdents(header))) {
-    const open = match.index + match[0].length - 1;
-    const limit = Math.min(content.length, open + 2000);
-    let depth = 0;
-    let close = -1;
-    for (let i = open; i < limit; i += 1) {
-      const c = content[i];
-      if (c === '"' || c === "'" || c === '`') {
-        for (i += 1; i < limit && content[i] !== c && (c === '`' || content[i] !== '\n'); i += 1) if (content[i] === '\\') i += 1;
-        continue;
-      }
-      const regexEnd = c === '/' ? regexLiteralEnd(content, i) : -1;
-      if (regexEnd !== -1) { i = regexEnd; continue; }
-      if (c === '/' && (content[i + 1] === '/' || content[i + 1] === '*')) {
-        const end = content.indexOf(content[i + 1] === '/' ? '\n' : '*/', i + 2);
-        i = end < 0 ? limit : end + (content[i + 1] === '/' ? 0 : 1);
-        continue;
-      }
-      if (content[i] === '(') depth += 1;
-      else if (content[i] === ')') {
-        depth -= 1;
-        if (depth === 0) {
-          close = i;
-          break;
-        }
-      }
+  const classes = unicodeIdents(CLASS_NAME);
+  classes.lastIndex = 0;
+  for (let match = classes.exec(code); match; match = classes.exec(code)) {
+    let at = classes.lastIndex;
+    const take = (regex) => {
+      regex.lastIndex = at;
+      if (!regex.test(code)) return false;
+      at = regex.lastIndex;
+      return true;
+    };
+    const skipSpace = () => { while (/\s/.test(code[at] ?? '')) at += 1; };
+    const skipTypeArguments = () => {
+      const before = at;
+      skipSpace();
+      const end = code[at] === '<' ? skipTypeText(code, at, budget) : -1;
+      at = end < 0 ? before : end;
+    };
+    skipTypeArguments();
+    if (take(CLASS_EXTENDS)) {
+      skipTypeArguments();
+      take(CLASS_BASE_CALL);
     }
-    if (close >= 0 && /^\s*(?::\s*[^;\n{}=]*?(?:=>\s*[^;\n{}=]*?)?)?=>/.test(content.slice(close + 1, close + 201))) {
-      found.push({ name: match[1], index: match.index });
-    }
+    if (take(CLASS_IMPLEMENTS)) at = skipTypeText(code, at, budget, '{', '}()=;');
+    if (at < 0) continue;
+    skipSpace();
+    if (code[at] !== '{') continue;
+    classes.lastIndex = at + 1;
+    found.push({ name: match[1], bodyStart: at + 1 });
   }
   return found;
 }
@@ -3597,10 +3715,11 @@ export function extractSymbols(filePath, rawContent) {
   const content = rawContent.charCodeAt(0) === 0xFEFF ? rawContent.slice(1) : rawContent;
   // Commented-out code is not a symbol. Only comments that start their line are blanked, and not a span with an odd
   // number of backticks: its opening line sits inside a template literal that ends within the span.
+  // (Here and below: the word first and what precedes it as a lookbehind; a pattern that starts with `^[ \t]*` costs 3 times more.)
   const code = POLYGLOT_EXT.test(filePath) || filePath.endsWith('.sql')
     ? content
-    : content.replace(/^[ \t]*\/\*[\s\S]*?(\*\/|(?![\s\S]))/gm, (m, end) => (end && DECLARATION_HINT.test(m) && m.split('`').length % 2 === 1 ? blankText(m) : m))
-      .replace(/^[ \t]*\/\/.*$/gm, (m) => (DECLARATION_HINT.test(m) ? blankText(m) : m));
+    : content.replace(/\/\*(?<=^[ \t]*\/\*)[\s\S]*?(\*\/|(?![\s\S]))/gm, (m, end) => (end && DECLARATION_HINT.test(m) && m.split('`').length % 2 === 1 ? blankText(m) : m))
+      .replace(/\/\/(?<=^[ \t]*\/\/).*$/gm, (m) => (DECLARATION_HINT.test(m) ? blankText(m) : m));
   const out = [];
   const lineStarts = computeLineStarts(content);
   const addSymbol = (name, type, matchIndex = null, extra = null) => {
@@ -3617,7 +3736,7 @@ export function extractSymbols(filePath, rawContent) {
     for (const match of code.matchAll(unicodeIdents(regex))) {
       const name = match[idx];
       if (!name) continue;
-      addSymbol(name, type, match.index);
+      addSymbol(name, type, match.index - (match.groups?.head.length ?? 0));
     }
   };
 
@@ -3665,32 +3784,32 @@ export function extractSymbols(filePath, rawContent) {
     const has = (...words) => words.some((word) => content.includes(word));
     const [hasFunction, hasClass, hasExport] = ['function', 'class', 'export'].map((word) => has(word));
     const hasDefault = hasExport && has('default');
-    const hasGlobal = has('window', 'global');
+    const hasGlobal = /window|global/.test(content);
+    const hasDefine = has('define');
+    const hasApp = /\b(?:Vue|app|vueApp)\s*\.\s*(?:component|config|prototype|provide)\b/.test(code);
+    const typeBudget = { left: code.length * TYPE_TEXT_STEPS };
+    const callables = has('=>') || hasFunction ? findCallableDeclarations(code, typeBudget) : { paren: [], plain: [], fn: [] };
     if (hasExport && hasFunction) addMatches(/export\s+(?:declare\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)/g, 'function');
     if (hasExport && hasClass) addMatches(/export\s+(?:(?:abstract|declare)\s+)*class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'class');
-    if (has('=>')) {
-      for (const decl of findParenArrowDeclarations(code)) addSymbol(decl.name, 'callable', decl.index);
-      addMatches(/(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?::(?:[^=;\n]|=>){0,300})?=\s*(?:async\s+)?[A-Za-z_$][A-Za-z0-9_$]*\s*=>/g, 'callable');
-    }
+    for (const decl of [...callables.paren, ...callables.plain]) addSymbol(decl.name, 'callable', decl.index);
     if (hasDefault && hasFunction) addMatches(/export\s+default\s+(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-function');
     if (hasDefault && hasClass) addMatches(/export\s+default\s+class\s+([A-Za-z_$][A-Za-z0-9_$]*)/g, 'default-class');
     if (hasDefault) addMatches(/export\s+default\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:;|\n|$)/g, 'default-reference');
-    if (has('defineOptions(')) addMatches(/defineOptions\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
-    if (has('defineComponent(')) addMatches(/defineComponent\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
+    if (hasDefine && has('defineOptions(')) addMatches(/defineOptions\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
+    if (hasDefine && has('defineComponent(')) addMatches(/defineComponent\(\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
     if (hasDefault) addMatches(/export\s+default\s*\{[\s\S]*?name\s*:\s*['"]([^'"]+)['"]/g, 'component-name');
 
     // Unexported declarations (3.5.4). Line-anchored, so `export function` / `export class`
     // (indexed above as exported) never double-count. Local types rank below exported ones.
-    if (hasFunction) addMatches(/^[ \t]*(?:async\s+)?function\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*[(<]/gm, 'local-function');
-    if (hasFunction) addMatches(/^[ \t]*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*=\s*(?:async\s+)?function\b/gm, 'callable');
-    if (hasClass) addMatches(/^[ \t]*(?:abstract\s+)?class\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'local-class');
+    if (hasFunction) addMatches(/function(?<=^(?<head>[ \t]*(?:async\s+)?)function)\s*\*?\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*[(<]/gm, 'local-function', 2);
+    for (const decl of callables.fn) addSymbol(decl.name, 'callable', decl.index);
+    if (hasClass) addMatches(/class(?<=^(?<head>[ \t]*(?:abstract\s+)?)class)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'local-class', 2);
     if (/\.(?:ts|tsx|mts|cts|vue|svelte)$/.test(filePath)) {
       addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?(?:const\s+)?(?:interface|enum)\s+([A-Za-z_$][A-Za-z0-9_$]*)/gm, 'type');
       addMatches(/^[ \t]*(?:export\s+)?(?:declare\s+)?type\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*(?:<[^=\n]*>)?\s*=/gm, 'type');
     }
     // Class methods: indented `name(args) {` lines inside a balanced class body.
-    for (const classMatch of !hasClass ? [] : code.matchAll(unicodeIdents(/(?:^|[^\w$.])class\s+([A-Za-z_$][A-Za-z0-9_$]*)(?:\s*<[^{}()]{0,300}>)?(?:\s+extends\s+[\w$.]+(?:\s*<[^{}()]{0,300}>)?(?:\([^)]*\))?)?(?:\s+implements\s+[^{}()=;]{1,300})?\s*\{/g))) {
-      const bodyStart = classMatch.index + classMatch[0].length;
+    for (const { name: className, bodyStart } of hasClass ? findClassBodies(code, typeBudget) : []) {
       const classBody = sliceBalancedBlock(code, bodyStart);
       if (!classBody) {
         continue;
@@ -3700,7 +3819,7 @@ export function extractSymbols(filePath, rawContent) {
           continue;
         }
         // parent = owning class: same-named methods of different classes in one file stay distinct rows.
-        addSymbol(methodMatch[1], 'method', bodyStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]), { parent: classMatch[1] });
+        addSymbol(methodMatch[1], 'method', bodyStart + methodMatch.index + methodMatch[0].indexOf(methodMatch[1]), { parent: className });
       }
     }
 
@@ -3708,10 +3827,10 @@ export function extractSymbols(filePath, rawContent) {
     // import edge, so impact analysis must treat them as verified dependencies.
     if (hasGlobal) addMatches(/\b(?:window|globalThis|global)\s*\.\s*([A-Za-z_$][A-Za-z0-9_$]*)\s*=/g, 'global');
     if (hasGlobal) addMatches(/\b(?:window|globalThis|global)\s*\[\s*['"]([^'"]+)['"]\s*\]\s*=/g, 'global');
-    if (has('globalProperties')) addMatches(/\b(?:app|vueApp)\s*\.\s*config\s*\.\s*globalProperties\s*\.\s*(\$?[A-Za-z_$][A-Za-z0-9_$]*)\s*=/g, 'global');
-    if (has('Vue') && has('prototype')) addMatches(/\bVue\s*\.\s*prototype\s*\.\s*(\$?[A-Za-z_$][A-Za-z0-9_$]*)\s*=/g, 'global');
-    if (has('provide')) addMatches(/\b(?:app|vueApp)\s*\.\s*provide\s*\(\s*['"]([^'"]+)['"]/g, 'global');
-    if (has('component')) addMatches(/\b(?:Vue|app|vueApp)\s*\.\s*component\s*\(\s*['"]([^'"]+)['"]/g, 'global');
+    if (hasApp && has('globalProperties')) addMatches(/\b(?:app|vueApp)\s*\.\s*config\s*\.\s*globalProperties\s*\.\s*(\$?[A-Za-z_$][A-Za-z0-9_$]*)\s*=/g, 'global');
+    if (hasApp) addMatches(/\bVue\s*\.\s*prototype\s*\.\s*(\$?[A-Za-z_$][A-Za-z0-9_$]*)\s*=/g, 'global');
+    if (hasApp) addMatches(/\b(?:app|vueApp)\s*\.\s*provide\s*\(\s*['"]([^'"]+)['"]/g, 'global');
+    if (hasApp) addMatches(/\b(?:Vue|app|vueApp)\s*\.\s*component\s*\(\s*['"]([^'"]+)['"]/g, 'global');
 
     // Vue options-API methods: `methods: { submit() {...}, validate: () => ... }`.
     // Names inside the balanced `methods` block only — body-level matches keep
@@ -6682,7 +6801,7 @@ export function areSourceFingerprintsEqual(previousFingerprint, nextFingerprint)
     && previousFingerprint?.digest === nextFingerprint?.digest;
 }
 
-async function buildTestCommand(rootDir, testFile) {
+export async function buildTestCommand(rootDir, testFile) {
   const packageManager = await detectPackageManager(rootDir);
   // `npm init` writes a test script that only fails: it is not a test command (as in verification-plan).
   // `bun test` is bun's own runner and never reads the script.

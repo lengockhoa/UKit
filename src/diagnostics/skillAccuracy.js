@@ -191,7 +191,8 @@ export async function collectSkillAccuracy(projectRoot, { limitLedgers = 500 } =
       if (!isObject(ledger)) continue;
       result.ledgersScanned += 1;
       if (typeof ledger.requestKey === 'string' && ledger.requestKey) {
-        ledgerByKey.set(ledger.requestKey, ledger);
+        // the files come newest first: of two ledgers for one request the newest counts
+        if (!ledgerByKey.has(ledger.requestKey)) ledgerByKey.set(ledger.requestKey, ledger);
       }
     }
 

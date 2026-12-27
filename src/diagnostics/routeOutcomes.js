@@ -167,7 +167,8 @@ export async function collectRouteOutcomes(projectRoot, { limitLedgers = 500 } =
     for (const ledger of ledgers) {
       if (ledger && typeof ledger.requestKey === 'string' && ledger.requestKey) {
         ledgerKeys.add(ledger.requestKey);
-        ledgerByKey.set(ledger.requestKey, ledger);
+        // the files come newest first: of two ledgers for one request the newest counts
+        if (!ledgerByKey.has(ledger.requestKey)) ledgerByKey.set(ledger.requestKey, ledger);
       }
     }
 
